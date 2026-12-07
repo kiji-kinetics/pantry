@@ -35,7 +35,6 @@ import {
   Paperclip,
   Plug,
   Plus,
-  ShieldCheck,
   Split,
   SquarePen,
   X,
@@ -68,13 +67,6 @@ import {
   noteVoiceConversation,
   voiceSessionFor,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/host";
-import { CustomConnectorsWorkspace } from "@kiji-kinetics/area-integrations/ui/features/integrations/custom-connectors";
-import {
-  customConnectorCollectionPath,
-  customConnectorPath,
-  customConnectorRevisionPath,
-  mutateCustomConnector,
-} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/custom-connector-api";
 import {
   ChatAccessError,
   markChatRead,
@@ -106,7 +98,6 @@ import { configurationDraftInserts } from "./configuration-draft-cards";
 import { createSideCaseActions } from "./side-cases";
 import { sideCaseInserts } from "./side-case-cards"; import { chatCommerceActionCards, withoutCommerceActionLinks } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/chat-commerce-action-card";
 import "./styles.css";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ChatEffort, Project } from "@kiji-kinetics/control-api";
 import { errorMessage } from "@kiji-kinetics/std";
 import {
@@ -120,7 +111,6 @@ import {
   selectedModelFromState,
 } from "./model-choice";
 import {
-  EMPTY_DIRECTORY,
   SIGNAL_READ_DELAY_MS,
   SIGNAL_SAFETY_READ_MS,
   applyConversationRead,
@@ -131,8 +121,6 @@ import {
   initialConversationId,
   projectHasId,
   renderChatAttachmentPart,
-  renderOperation,
-  renderSource,
   streamAfterConversationRefresh,
   threadSidebarStyle,
   timelineEventHasId,
@@ -189,10 +177,8 @@ export type State = {
   readonly draftConflictNotice: {
     readonly conversationId: ConversationId;
   } | null;
-  readonly setupOpen: boolean;
   readonly history: "closed" | "open" | "closing";
   readonly openingConversationId: ConversationId | null;
-  readonly savingCard: string | null;
   readonly stream: ChatStreamState;
   readonly observationVersion: number;
   readonly metadataUpdate: ChatMetadataUpdateState;
@@ -236,10 +222,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     draftConflictNotice: null,
     history: "closed",
     openingConversationId: null,
-    setupOpen: new URLSearchParams(window.location.search).has(
-      "customConnector",
-    ),
-    savingCard: null,
     stream: { kind: "idle" },
     observationVersion: 0,
     metadataUpdate: { kind: "idle" },
@@ -250,7 +232,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   };
   private readonly historyDialog = React.createRef<HTMLDialogElement>();
   private readonly forkDialog = React.createRef<HTMLDialogElement>();
-  private readonly dialog = React.createRef<HTMLDialogElement>();
   readonly composer = React.createRef<HTMLTextAreaElement>();
   readonly goal = React.createRef<ChatGoalControl>();
   readonly transcript = React.createRef<MessageScroller>();
@@ -321,12 +302,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   private voice = voiceSessionFor(this.props.organisationId);
   private detachVoice: (() => void) | null = null;
   private voiceAnswer: VoiceAnswerWait | null = null;
-  /** True from the setup dialog's open until its fade-out ends. */
-  private setupPresent = false;
-  private readonly setupClosed = (): void => {
-    this.setupPresent = false;
-    this.forceUpdate();
-  };
 
   /** The chat text in the Portal's language. */
   get text(): ChatText {
@@ -387,8 +362,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     ) {
       this.cancelThreadsResize();
     }
-    if (this.state.setupOpen) this.setupPresent = true;
-    syncDialog(this.dialog, this.state.setupOpen, this.setupClosed);
     syncDialog(this.historyDialog, this.state.history !== "closed");
     syncDialog(this.forkDialog, this.state.forkConfirmation !== null);
     this.syncStream();
@@ -724,7 +697,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       steering: false,
       steeringQueuedId: null,
       openingConversationId: null,
-      savingCard: null,
       metadataUpdate: { kind: "idle" },
       stream: { kind: "idle" },
       selectedProject: null,
@@ -734,7 +706,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   }
   private markConversationRead(): void {
     if (
-      this.state.setupOpen ||
       this.state.history !== "closed" ||
       this.state.forkConfirmation !== null ||
       this.state.page.kind !== "ready"
@@ -1100,115 +1071,16 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   private retry(...args: Parameters<typeof chatComposerMethods.retry>) {
     return chatComposerMethods.retry.apply(this, args);
   }
-  updateLocation(includeSetup: boolean): void {
+  updateLocation(): void {
     const url = new URL(this.props.basePath, window.location.origin);
     if (this.conversationId !== null)
       url.searchParams.set("conversation", this.conversationId);
-    if (includeSetup) {
-      const current = new URLSearchParams(window.location.search);
-      for (const name of ["customConnector", "setupAttempt"]) {
-        const value = current.get(name);
-        if (value !== null) url.searchParams.set(name, value);
-      }
-    }
     window.history.replaceState(
       window.history.state,
       "",
       `${url.pathname}${url.search}`,
     );
     notifySurfaceListeners();
-  }
-  private async connect(
-    message: Variant<ChatMessage, "connector">,
-  ): Promise<void> {
-    const selectionVersion = this.selectionVersion;
-    if (this.state.savingCard !== null || this.state.page.kind !== "ready")
-      return;
-    this.setState({ savingCard: message.id, error: null });
-    try {
-      const latest = await readChat(
-        this.props.organisationId,
-        this.conversationId,
-      );
-      const path =
-        message.target.kind === "new"
-          ? customConnectorCollectionPath(this.props.organisationId)
-          : `${customConnectorPath(this.props.organisationId, message.target.connectorId)}/revisions`;
-      const body =
-        message.target.kind === "new"
-          ? { document: message.connector.document }
-          : {
-              document: message.connector.document,
-              expectedHeadRevision: message.target.expectedHeadRevision,
-            };
-      const created = await mutateCustomConnector(
-        path,
-        "POST",
-        body,
-        latest.configurationVersion,
-        `chat-${message.id}-create`,
-      );
-      const connectorId =
-        message.target.kind === "revision"
-          ? message.target.connectorId
-          : created.connectorId;
-      if (connectorId === null || created.revision === null)
-        throw new Error(this.text.page.savedConnectorUnavailable);
-      const validated = await mutateCustomConnector(
-        customConnectorRevisionPath(
-          this.props.organisationId,
-          connectorId,
-          created.revision.revision,
-          "validate",
-        ),
-        "POST",
-        { authoringDigest: created.revision.authoringDigest },
-        Math.max(created.configurationVersion, latest.configurationVersion),
-        `chat-${message.id}-validate`,
-      );
-      if (!this.mounted || selectionVersion !== this.selectionVersion) return;
-      const url = new URL(this.props.basePath, window.location.origin);
-      if (this.conversationId !== null)
-        url.searchParams.set("conversation", this.conversationId);
-      url.searchParams.set("customConnector", connectorId);
-      window.history.replaceState(
-        window.history.state,
-        "",
-        `${url.pathname}${url.search}`,
-      );
-      if (this.mounted && selectionVersion === this.selectionVersion)
-        this.setState({
-          setupOpen: true,
-          page: {
-            kind: "ready",
-            data: {
-              ...latest,
-              configurationVersion: Math.max(
-                validated.configurationVersion,
-                latest.configurationVersion,
-                created.configurationVersion,
-              ),
-            },
-          },
-        });
-    } catch (error) {
-      if (this.mounted && selectionVersion === this.selectionVersion)
-        this.setState({
-          error: errorMessage(error, this.text.somethingWentWrong),
-        });
-    } finally {
-      if (this.mounted && selectionVersion === this.selectionVersion)
-        this.setState({ savingCard: null });
-    }
-  }
-  private closeSetup(): void {
-    this.setState({ setupOpen: false });
-    this.updateLocation(false);
-    void this.refresh();
-  }
-  private continueAfterSetup(): void {
-    this.closeSetup();
-    void this.send(this.text.page.checkConnectorSetup, null);
   }
   chatBasePath(): string {
     if (this.conversationId === null) return this.props.basePath;
@@ -1253,10 +1125,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     const event = conversation?.timeline.find(
       timelineEventHasId.bind(null, message.id),
     );
-    const inherited =
-      conversation?.lineage.kind === "fork" &&
-      event !== undefined &&
-      event.sequence <= conversation.lineage.throughSequence;
     const sources = chatSourceParts(
       event?.kind === "assistant" ? (event.sources ?? []) : [],
     );
@@ -1265,53 +1133,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
         <p className="chat-activity" key={message.id}>
           {message.text}
         </p>
-      );
-    if (message.kind === "connector")
-      return (
-        <article className="chat-message chat-assistant" key={message.id}>
-          <p>{message.text}</p>
-          <section
-            className="chat-connector-card"
-            aria-label={text.page.connectorCard(message.connector.name)}
-          >
-            <div className="chat-card-title">
-              <Plug size={24} aria-hidden="true" />
-              <div>
-                <h3>{message.connector.name}</h3>
-                <span>{text.page.customConnector}</span>
-              </div>
-            </div>
-            <p>{message.connector.description}</p>
-            <span className="chat-destination">{message.connector.origin}</span>
-            <ul aria-label={text.page.proposedAccess}>
-              {message.connector.operations.map(renderOperation)}
-            </ul>
-            {message.connector.documentationUrls.length === 0 ? null : (
-              <section aria-label={text.sources}>
-                <h4>{text.sources}</h4>
-                <ul>{message.connector.documentationUrls.map(renderSource)}</ul>
-              </section>
-            )}
-            <button
-              type="button"
-              className="primary-button"
-              disabled={inherited || conversation?.lifecycle === "archived"}
-              aria-disabled={this.state.savingCard !== null}
-              aria-busy={this.state.savingCard === message.id}
-              onClick={this.connect.bind(this, message)}
-            >
-              {this.state.savingCard === message.id
-                ? text.page.openingConnector
-                : message.target.kind === "revision"
-                  ? text.page.reviewRevision
-                  : text.page.connect}
-            </button>
-            <small>
-              <ShieldCheck size={14} aria-hidden="true" />
-              {text.page.apiKeyStaysOut}
-            </small>
-          </section>
-        </article>
       );
     return (
       <article
@@ -2341,37 +2162,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
         ) : (
           this.renderProjectOverview()
         )}
-        <dialog
-          ref={this.dialog}
-          className="chat-setup-dialog"
-          aria-labelledby="chat-setup-title"
-          onCancel={cancelDialog.bind(null, this.closeSetup.bind(this))}
-        >
-          <DialogHeading
-            id="chat-setup-title"
-            title={text.page.connectYourApp}
-            close={this.closeSetup.bind(this)}
-          />
-          {this.state.setupOpen || this.setupPresent ? (
-            <CustomConnectorsWorkspace
-              organisationId={this.props.organisationId}
-              configurationVersion={data.configurationVersion}
-              canManage={true}
-              query=""
-              basePath={this.chatBasePath()}
-              accessPath={this.props.accessPath}
-              directory={EMPTY_DIRECTORY}
-              presentation={{ kind: "embedded" }}
-            />
-          ) : null}
-          <button
-            type="button"
-            className="primary-button"
-            onClick={this.continueAfterSetup.bind(this)}
-          >
-            {text.page.continueInChat}
-          </button>
-        </dialog>
       </>
     );
   }

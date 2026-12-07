@@ -85,7 +85,6 @@ const EMAIL_DISPLAY_NAME_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const DATA_CLASS_ORDER = exhaustiveList<IntegrationDiscoveryDataClass>()([
   "commerce",
   "payments",
-  "records",
   "files",
   "mail",
   "messaging",
@@ -94,11 +93,8 @@ const DISCOVERY_PROVIDERS: Readonly<
   Record<IntegrationDiscoveryProvider, true>
 > = {
   builtin_commerce: true,
-  airtable: true,
-  dropbox: true,
   gmail: true,
   google_drive: true,
-  notion: true,
   slack: true,
   square: true,
   whatsapp: true,
@@ -435,11 +431,8 @@ function discoveryProvider(
   provider: ActiveIntegrationProvider,
 ): IntegrationDiscoveryProvider {
   switch (provider) {
-    case "airtable":
-    case "dropbox":
     case "gmail":
     case "google_drive":
-    case "notion":
     case "slack":
     case "square":
     case "whatsapp":
@@ -779,16 +772,10 @@ function discoveryProviderDisplayName(
   provider: ActiveIntegrationProvider,
 ): string {
   switch (provider) {
-    case "airtable":
-      return "Airtable";
-    case "dropbox":
-      return "Dropbox";
     case "gmail":
       return "Gmail";
     case "google_drive":
       return "Google Drive";
-    case "notion":
-      return "Notion";
     case "slack":
       return "Slack";
     case "square":
@@ -820,7 +807,6 @@ function isDataClass(value: unknown): value is IntegrationDiscoveryDataClass {
   return (
     value === "commerce" ||
     value === "payments" ||
-    value === "records" ||
     value === "files" ||
     value === "mail" ||
     value === "messaging"

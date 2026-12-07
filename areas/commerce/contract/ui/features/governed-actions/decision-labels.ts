@@ -6,8 +6,7 @@ import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
 /**
  * The labels of a governed action decision, one look in every place: the
- * chat card, the status band and a custom connector write (Refactor 17, step
- * A2.1). This file is a public file of the commerce area, so another area can
+ * chat card and the status band (Refactor 17, step A2.1). This file is a public file of the commerce area, so another area can
  * import it. A contract reads no Portal state, so the caller gives the
  * language (Plan 101).
  */

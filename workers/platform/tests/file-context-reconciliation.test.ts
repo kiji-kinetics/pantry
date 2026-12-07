@@ -3,100 +3,6 @@ import { describe, expect, it } from "vitest";
 import { observeFileGrantScope } from "@kiji-kinetics/agent/context/files/reconciliation";
 
 describe("file context reconciliation cursors", () => {
-  it("preserves Dropbox admissions when the durable cursor has no changes", async () => {
-    const fetcher = new SequenceFetcher([
-      Response.json({ entries: [], cursor: "cursor-2", has_more: false }),
-    ]);
-
-    await expect(
-      observeFileGrantScope(
-        {
-          kind: "dropbox_folder",
-          providerFolderId: "id:recipes",
-          pathDisplay: "/Recipes",
-        },
-        { kind: "dropbox", accessToken: "token", homeNamespaceId: "ns-home" },
-        { kind: "dropbox", cursor: "cursor-1" },
-        fetcher.fetch.bind(fetcher),
-      ),
-    ).resolves.toEqual({
-      ok: true,
-      value: {
-        kind: "unchanged",
-        cursor: { kind: "dropbox", cursor: "cursor-2" },
-      },
-    });
-    expect(requestPath(fetcher.requests[0])).toBe(
-      "/2/files/list_folder/continue",
-    );
-  });
-
-  it("rebuilds a Dropbox snapshot when the cursor reports a deletion", async () => {
-    const fetcher = new SequenceFetcher([
-      Response.json({
-        entries: [
-          {
-            ".tag": "deleted",
-            name: "old.md",
-            path_display: "/Recipes/old.md",
-          },
-        ],
-        cursor: "cursor-change",
-        has_more: false,
-      }),
-      Response.json({
-        entries: [dropboxFile()],
-        cursor: "cursor-snapshot",
-        has_more: false,
-      }),
-    ]);
-
-    const result = await observeFileGrantScope(
-      {
-        kind: "dropbox_folder",
-        providerFolderId: "id:recipes",
-        pathDisplay: "/Recipes",
-      },
-      { kind: "dropbox", accessToken: "token", homeNamespaceId: "ns-home" },
-      { kind: "dropbox", cursor: "cursor-1" },
-      fetcher.fetch.bind(fetcher),
-    );
-
-    expect(result).toMatchObject({
-      ok: true,
-      value: {
-        kind: "snapshot",
-        cursor: { kind: "dropbox", cursor: "cursor-snapshot" },
-        files: [
-          { providerFileId: "id:recipe", displayPath: "/Recipes/recipe.md" },
-        ],
-      },
-    });
-    expect(fetcher.requests.map(requestPath)).toEqual([
-      "/2/files/list_folder/continue",
-      "/2/files/list_folder",
-    ]);
-  });
-
-  it("invalidates Dropbox folder authority when the provider denies the scope", async () => {
-    const fetcher = new SequenceFetcher([
-      Response.json({ error_summary: "path/not_found/" }, { status: 409 }),
-    ]);
-
-    await expect(
-      observeFileGrantScope(
-        {
-          kind: "dropbox_folder",
-          providerFolderId: "id:recipes",
-          pathDisplay: "/Recipes",
-        },
-        { kind: "dropbox", accessToken: "token", homeNamespaceId: "ns-home" },
-        { kind: "dropbox", cursor: "cursor-1" },
-        fetcher.fetch.bind(fetcher),
-      ),
-    ).resolves.toEqual({ ok: true, value: { kind: "unavailable" } });
-  });
-
   it("revalidates exact Drive files when the cursor has unrelated changes", async () => {
     const fetcher = new SequenceFetcher([
       Response.json({
@@ -173,20 +79,6 @@ class SequenceFetcher {
     if (response === undefined) throw new Error("missing fixture response");
     return response;
   }
-}
-
-function dropboxFile(): Readonly<Record<string, unknown>> {
-  return {
-    ".tag": "file",
-    id: "id:recipe",
-    name: "recipe.md",
-    path_display: "/Recipes/recipe.md",
-    rev: "016",
-    server_modified: "2026-08-29T00:00:00Z",
-    size: 6,
-    is_downloadable: true,
-    content_hash: "hash",
-  };
 }
 
 function googleDriveFile(): Readonly<Record<string, unknown>> {

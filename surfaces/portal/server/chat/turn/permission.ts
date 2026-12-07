@@ -320,13 +320,6 @@ function chatPermissionAttempt(
   switch (action.kind) {
     case "read_documentation":
       return { action: "Read a public link", object: action.url };
-    case "definition":
-      return { action: "Draft a custom connector", object: null };
-    case "revise":
-      return {
-        action: "Revise a custom connector",
-        object: action.connectorId,
-      };
     case "question":
     case "reply":
       return null;
@@ -344,9 +337,6 @@ export function chatFlowDenialMessage(
   switch (action.value.kind) {
     case "read_documentation":
       return "Reading API documentation is disabled for this workspace. Enable Read message links in Access, then retry.";
-    case "definition":
-    case "revise":
-      return "AI connector drafting is disabled for this workspace. Enable Draft custom connectors in Access, then retry.";
     case "question":
     case "reply":
       return "The workspace's data-flow policy does not allow this response.";

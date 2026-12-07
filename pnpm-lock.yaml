@@ -997,12 +997,6 @@ importers:
 
   areas/integrations:
     dependencies:
-      '@cloudflare/containers':
-        specifier: ^0.3.7
-        version: 0.3.7
-      '@earendil-works/pi-mcp':
-        specifier: 1.6.0
-        version: 1.6.0
       '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
@@ -3023,9 +3017,6 @@ importers:
       '@earendil-works/pi-durable':
         specifier: 1.6.0
         version: 1.6.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.3)(esbuild@0.28.1)(google-auth-library@10.9.1)(undici@8.10.2)(ws@8.21.0)(zod@4.4.3)
-      '@earendil-works/pi-mcp':
-        specifier: 1.6.0
-        version: 1.6.0
       '@earendil-works/pi-schema':
         specifier: 1.6.0
         version: 1.6.0
@@ -3622,10 +3613,6 @@ packages:
 
   '@earendil-works/pi-durable@1.6.0':
     resolution: {integrity: sha512-nyPjInj/7ZjLEUCDMS7oNGRj1ynftOCVqXilWRBhIuT/xoRHrPy5yFNle/64hvs3F1rukMZ7Ar/4reA7auvUWQ==}
-    engines: {node: '>=22.19.0'}
-
-  '@earendil-works/pi-mcp@1.6.0':
-    resolution: {integrity: sha512-dhqAR6MP8Fp3b8LEcBFOyxMZpGSozUAdzF0Dbl7OvojsjZrQsDV3ZKn85WRbwjHb4WjQUCVBsIZXwoyQxXeunw==}
     engines: {node: '>=22.19.0'}
 
   '@earendil-works/pi-schema@1.6.0':
@@ -8176,10 +8163,6 @@ snapshots:
       - utf-8-validate
       - ws
       - zod
-
-  '@earendil-works/pi-mcp@1.6.0':
-    dependencies:
-      cross-spawn: 7.0.6
 
   '@earendil-works/pi-schema@1.6.0': {}
 

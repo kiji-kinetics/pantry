@@ -185,7 +185,7 @@ const GMAIL = {
 } as const satisfies CapabilityDefinition["providerDependency"];
 const FILES = {
   kind: "provider",
-  providers: ["dropbox", "google_drive"],
+  providers: ["google_drive"],
 } as const satisfies CapabilityDefinition["providerDependency"];
 
 type Mode = AccessControlCapabilityView["mode"];

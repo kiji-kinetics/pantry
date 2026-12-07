@@ -17,7 +17,7 @@ import {
   isAuthorizedOrganisationAdminRequest,
   jsonBodyErrorResponse,
   resolveAdminOrganisationScope,
-} from "@kiji-kinetics/control/worker/gateway/request-helpers";
+} from "./request-helpers";
 
 type CueStatusRow = {
   cueId: unknown;

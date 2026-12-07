@@ -32,15 +32,7 @@ export function scopesAreComplete(
 }
 
 export function parseProviderOnlyStartContext<
-  P extends
-    | "airtable"
-    | "dropbox"
-    | "gmail"
-    | "google_drive"
-    | "notion"
-    | "slack"
-    | "square"
-    | "whatsapp",
+  P extends "gmail" | "google_drive" | "slack" | "square" | "whatsapp",
 >(provider: P, raw: unknown): { readonly provider: P } | null {
   return isRecord(raw) && raw.provider === provider ? { provider } : null;
 }

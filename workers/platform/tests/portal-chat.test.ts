@@ -34,13 +34,7 @@ vi.mock(
 import { timelineVisibleMessages } from "@kiji-kinetics/conversation/chat/conversation";
 import { chatActionFlowSink } from "@kiji-kinetics/surface-portal/server/chat/turn/timeline";
 import { resumeConversationExecution } from "@kiji-kinetics/surface-portal/server/chat/application";
-import {
-  createCustomConnectorDraft,
-  prepareCustomConnectorDraftDocument,
-} from "@kiji-kinetics/area-integrations/server/custom-connectors/revisions";
-import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { URL as NodeUrl } from "node:url";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { SqliteD1Database } from "./sqlite-d1";
 import {
@@ -179,14 +173,9 @@ vi.mock(
   },
 );
 vi.mock(
-  "@kiji-kinetics/area-integrations/server/custom-connectors/authoring",
-  async function authoringModule(importOriginal) {
-    return {
-      ...(await importOriginal<
-        typeof import("@kiji-kinetics/area-integrations/server/custom-connectors/authoring")
-      >()),
-      readConnectorDocumentation: mocks.documentation,
-    };
+  "@kiji-kinetics/surface-portal/server/chat/documentation",
+  function documentationModule() {
+    return { readChatDocumentation: mocks.documentation };
   },
 );
 
@@ -940,7 +929,7 @@ describe("persistent portal chat", function chatSuite() {
     });
   });
 
-  it("applies link-read policy to documentation and draft policy to connector artifacts", async function classifiesAgentActions() {
+  it("applies link-read policy to documentation reads and not to replies", async function classifiesAgentActions() {
     const authority = buildControlAuthority({
       organisationId: scope.organisationId,
       requesterPersonId: "person_chat_test",
@@ -954,49 +943,39 @@ describe("persistent portal chat", function chatSuite() {
         readers: [{ kind: "person", personId: "person_chat_test" }],
       },
     ]);
-    // The organisation's current policy denies connector drafts only.
+    if (!label.ok) throw new Error(label.error.code);
+    const documentationAction = {
+      kind: "read_documentation" as const,
+      url: "https://docs.shipandco.com/",
+    };
+    const replyAction = {
+      kind: "reply" as const,
+      text: "I found the API documentation.",
+    };
     const base = defaultDenyPolicy({ now: 0 });
-    const organisationAuthz = organisationAuthzFromPolicy({
+    const allowed = organisationAuthzFromPolicy(base);
+    // The organisation's current policy denies link reads only.
+    const denied = organisationAuthzFromPolicy({
       ...base,
       authz: {
         ...base.authz,
-        deniedTools: [CAPABILITY_KEYS.customConnectorDraft],
+        deniedTools: [CAPABILITY_KEYS.messageLinkRead],
       },
     });
-    if (!label.ok) throw new Error(label.error.code);
-    const documentation = evaluateFlowLabelSink({
-      flowLabel: label.value,
-      organisationAuthz,
-      sink: chatActionFlowSink(
-        {
-          kind: "read_documentation",
-          url: "https://docs.shipandco.com/",
-        },
-        authority,
-        requireConversationId("conv_7d980f41-a532-5387-9ea1-548f956b6e3e"),
-      ),
-    });
-    const definition = evaluateFlowLabelSink({
-      flowLabel: label.value,
-      organisationAuthz,
-      sink: chatActionFlowSink(
-        { kind: "definition", document: {} },
-        authority,
-        requireConversationId("conv_7d980f41-a532-5387-9ea1-548f956b6e3e"),
-      ),
-    });
-    const reply = evaluateFlowLabelSink({
-      flowLabel: label.value,
-      organisationAuthz,
-      sink: chatActionFlowSink(
-        { kind: "reply", text: "I found the API documentation." },
-        authority,
-        requireConversationId("conv_7d980f41-a532-5387-9ea1-548f956b6e3e"),
-      ),
-    });
-    expect(documentation.kind).toBe("allow");
-    expect(definition.kind).toBe("deny");
-    expect(reply.kind).toBe("allow");
+    function decide(
+      organisationAuthz: typeof allowed,
+      action: typeof documentationAction | typeof replyAction,
+    ) {
+      if (!label.ok) throw new Error(label.error.code);
+      return evaluateFlowLabelSink({
+        flowLabel: label.value,
+        organisationAuthz,
+        sink: chatActionFlowSink(action, authority),
+      }).kind;
+    }
+    expect(decide(allowed, documentationAction)).toBe("allow");
+    expect(decide(denied, documentationAction)).toBe("deny");
+    expect(decide(denied, replyAction)).toBe("allow");
   });
 
   it("settles an exact cancellation idempotently before stale output can publish", async function cancelsExactlyOnce() {
@@ -1468,9 +1447,9 @@ describe("persistent portal chat", function chatSuite() {
     });
   });
 
-  it("retains a question card across reload, accepts its answer once, and continues to documentation and a connector in the same Case", async function conversationJourney() {
+  it("retains a question card across reload, accepts its answer once, and continues to documentation and a reply in the same Case", async function conversationJourney() {
     const question = {
-      title: "Which app would you like to connect?",
+      title: "Which shipping provider do you use?",
       description: "Choose your shipping provider.",
       options: [
         {
@@ -1485,7 +1464,7 @@ describe("persistent portal chat", function chatSuite() {
       completed({ kind: "question", question }),
     );
     const first = await handlePortalChat(
-      request("Connect an app"),
+      request("Check my shipments"),
       env,
       scope.organisationId,
     );
@@ -1498,7 +1477,7 @@ describe("persistent portal chat", function chatSuite() {
           expect.objectContaining({ kind: "assistant", question }),
         ]),
         messages: [
-          { kind: "user", text: "Connect an app" },
+          { kind: "user", text: "Check my shipments" },
           {
             kind: "assistant",
             text: `${question.title}\n\n${question.description}`,
@@ -1506,15 +1485,6 @@ describe("persistent portal chat", function chatSuite() {
         ],
       },
     });
-    const document: unknown = JSON.parse(
-      readFileSync(
-        new NodeUrl(
-          "./fixtures/custom-connectors/easypost-rest.json",
-          import.meta.url,
-        ),
-        "utf8",
-      ),
-    );
     mocks.generate.mockResolvedValueOnce(
       completed({
         kind: "read_documentation",
@@ -1532,8 +1502,10 @@ describe("persistent portal chat", function chatSuite() {
         },
       ],
     });
+    const answer =
+      "EasyPost lists shipments at GET https://api.easypost.com/v2/shipments.";
     mocks.generate.mockResolvedValueOnce(
-      completed({ kind: "definition", document }),
+      completed({ kind: "reply", text: answer }),
     );
     const response = await handlePortalChat(
       request(
@@ -1548,13 +1520,7 @@ describe("persistent portal chat", function chatSuite() {
       conversation: {
         work: { kind: "ready" },
         messages: expect.arrayContaining([
-          {
-            kind: "connector",
-            id: expect.any(String),
-            text: expect.any(String),
-            document: expect.objectContaining({ name: "EasyPost" }),
-            target: { kind: "new" },
-          },
+          expect.objectContaining({ kind: "assistant", text: answer }),
         ]),
       },
     });
@@ -1641,82 +1607,6 @@ describe("persistent portal chat", function chatSuite() {
     );
     expect(missing.status).toBe(404);
     expect(mocks.generate).toHaveBeenCalledTimes(1);
-  });
-
-  it("repairs a draft and pins a revision card to the existing connector head", async function reviseConnector() {
-    const document: unknown = JSON.parse(
-      readFileSync(
-        new NodeUrl(
-          "./fixtures/custom-connectors/easypost-rest.json",
-          import.meta.url,
-        ),
-        "utf8",
-      ),
-    );
-    const prepared = await prepareCustomConnectorDraftDocument(document);
-    if (!prepared.ok) throw new Error(prepared.error.code);
-    const draft = await createCustomConnectorDraft({
-      db: env.DB,
-      organisationId: scope.organisationId,
-      createdByUserId: scope.userId,
-      document: prepared.value,
-      now: 1,
-    });
-    mocks.generate.mockResolvedValueOnce(
-      completed({
-        kind: "read_documentation",
-        url: "https://docs.easypost.com/llms.txt",
-      }),
-    );
-    mocks.documentation.mockResolvedValueOnce({
-      ok: true,
-      value: [
-        {
-          url: "https://docs.easypost.com/llms.txt",
-          sha256: "b".repeat(64),
-          text: "Read https://api.easypost.com/v2/users and /v2/shipments",
-          truncated: false,
-        },
-      ],
-    });
-    mocks.generate.mockResolvedValueOnce(
-      completed({
-        kind: "revise",
-        connectorId: draft.connectorId,
-        document: {},
-      }),
-    );
-    mocks.generate.mockResolvedValueOnce(
-      completed({ kind: "revise", connectorId: draft.connectorId, document }),
-    );
-    const response = await handlePortalChat(
-      request(
-        "Fix my EasyPost connector. Its docs are at https://docs.easypost.com/llms.txt",
-      ),
-      env,
-      scope.organisationId,
-    );
-    expect(await response.json()).toMatchObject({
-      conversation: {
-        work: { kind: "ready" },
-        messages: expect.arrayContaining([
-          expect.objectContaining({
-            kind: "connector",
-            target: {
-              kind: "revision",
-              connectorId: draft.connectorId,
-              expectedHeadRevision: 1,
-            },
-          }),
-        ]),
-      },
-    });
-    expect(mocks.generate).toHaveBeenCalledTimes(3);
-    expect(
-      database
-        .prepare("SELECT COUNT(*) AS count FROM custom_connector_revision")
-        .get(),
-    ).toMatchObject({ count: 1 });
   });
 
   it("keeps history private and refuses a changed model instead of switching inference authority", async function privatePinnedConversation() {

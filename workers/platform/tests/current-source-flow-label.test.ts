@@ -37,14 +37,14 @@ describe("current source-flow labels", () => {
     const fixture = createFixture();
     const grant = fileGrant();
     const resourceScope = integrationResourceScopeForGrant(grant);
-    expect(resourceScope).toBe("dropbox_file:file_contract");
+    expect(resourceScope).toBe("gdrive_file:file_contract");
     if (resourceScope === null) return;
 
     const current = await createCurrentSourceFlowLabel({
       kind: "integration_resource",
       db: fixture.db,
       organisationId: ORGANISATION_ID,
-      integrationAccountId: "account_source_dropbox",
+      integrationAccountId: "account_source_drive",
       capabilityId: "file.read",
       resourceScope,
       grantIds: [grant.grantId],
@@ -55,7 +55,7 @@ describe("current source-flow labels", () => {
         owner: {
           kind: "integration_resource",
           organisationId: ORGANISATION_ID,
-          integrationAccountId: "account_source_dropbox",
+          integrationAccountId: "account_source_drive",
           resourceScope,
         },
         readers: [{ kind: "person", personId: "person_source_owner" }],
@@ -71,7 +71,7 @@ describe("current source-flow labels", () => {
       kind: "integration_resource",
       db: fixture.db,
       organisationId: ORGANISATION_ID,
-      integrationAccountId: "account_source_dropbox",
+      integrationAccountId: "account_source_drive",
       capabilityId: "file.read",
       resourceScope,
       grantIds: [grant.grantId],
@@ -95,7 +95,7 @@ describe("current source-flow labels", () => {
       kind: "integration_resource",
       db: fixture.db,
       organisationId: ORGANISATION_ID,
-      integrationAccountId: "account_source_dropbox",
+      integrationAccountId: "account_source_drive",
       capabilityId: "file.read",
       resourceScope,
       grantIds: [grant.grantId],
@@ -104,7 +104,7 @@ describe("current source-flow labels", () => {
       ok: false,
       error: {
         code: "source_resource_inactive",
-        integrationAccountId: "account_source_dropbox",
+        integrationAccountId: "account_source_drive",
       },
     });
     fixture.sqlite.close();
@@ -136,9 +136,9 @@ describe("current source-flow labels", () => {
       kind: "integration_resource",
       db: fixture.db,
       organisationId: ORGANISATION_ID,
-      integrationAccountId: "account_source_dropbox",
+      integrationAccountId: "account_source_drive",
       capabilityId: "file.read",
-      resourceScope: "dropbox_file:file_other",
+      resourceScope: "gdrive_file:file_other",
       grantIds: ["grant_source_file"],
     });
     expect(wrongScope).toEqual({
@@ -154,9 +154,9 @@ describe("current source-flow labels", () => {
       kind: "integration_resource",
       db: fixture.db,
       organisationId: ORGANISATION_ID,
-      integrationAccountId: "account_source_dropbox",
+      integrationAccountId: "account_source_drive",
       capabilityId: "file.read",
-      resourceScope: "dropbox_file:file_contract",
+      resourceScope: "gdrive_file:file_contract",
       grantIds: ["grant_source_file"],
     });
     expect(disabled).toEqual({
@@ -226,7 +226,7 @@ function createFixture(): Readonly<{
     .run(ORGANISATION_ID);
   sqlite
     .prepare(
-      "INSERT INTO integration_account VALUES ('account_source_dropbox', ?, 'dropbox', 'active')",
+      "INSERT INTO integration_account VALUES ('account_source_drive', ?, 'google_drive', 'active')",
     )
     .run(ORGANISATION_ID);
   insertPolicy(sqlite, ["file.read", "integration.discovery.read"]);
@@ -323,11 +323,11 @@ function fileGrant() {
       kind: "file_resource" as const,
       capabilityId: "file.read",
       capabilityVersion: 1,
-      integrationAccountId: "account_source_dropbox",
+      integrationAccountId: "account_source_drive",
       scope: {
-        kind: "dropbox_file" as const,
+        kind: "gdrive_file" as const,
         providerFileId: "file_contract",
-        pathDisplay: "/Contracts/Supplier.pdf",
+        name: "Supplier.pdf",
       },
     },
     provenance: {

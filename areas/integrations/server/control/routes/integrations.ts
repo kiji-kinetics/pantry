@@ -25,7 +25,6 @@ import {
 } from "./integrations/provider-start";
 import {
   handleAccountDrivePickerConfig,
-  handleAccountFileResources,
   handleAccountResources,
   handleRefreshAccountResources,
 } from "./integrations/resources";
@@ -92,11 +91,6 @@ export type IntegrationControlRoute =
       integrationAccountIdRaw: string;
     }>
   | Readonly<{
-      kind: "accountFileResources";
-      organisationIdRaw: string;
-      integrationAccountIdRaw: string;
-    }>
-  | Readonly<{
       kind: "accountDrivePickerConfig";
       organisationIdRaw: string;
       integrationAccountIdRaw: string;
@@ -132,13 +126,13 @@ export function matchIntegrationControlRoute(
   pathname: string,
 ): IntegrationControlRoute | null {
   const callback =
-    /^\/v1\/control\/providers\/(airtable|notion|slack|square|gmail|whatsapp|dropbox|google_drive)\/callback$/u.exec(
+    /^\/v1\/control\/providers\/(slack|square|gmail|whatsapp|google_drive)\/callback$/u.exec(
       pathname,
     );
   if (callback?.[1] !== undefined)
     return { kind: "providerCallback", provider: provider(callback[1]) };
   const start =
-    /^\/v1\/control\/organisations\/([^/]+)\/providers\/(airtable|notion|slack|square|gmail|whatsapp|dropbox|google_drive)\/start$/u.exec(
+    /^\/v1\/control\/organisations\/([^/]+)\/providers\/(slack|square|gmail|whatsapp|google_drive)\/start$/u.exec(
       pathname,
     );
   if (start?.[1] !== undefined && start[2] !== undefined) {
@@ -228,7 +222,6 @@ export function matchIntegrationControlRoute(
     { suffix: "default-for-provider", kind: "defaultAccount" },
     { suffix: "resources/refresh", kind: "refreshAccountResources" },
     { suffix: "resources", kind: "accountResources" },
-    { suffix: "file-resources", kind: "accountFileResources" },
     { suffix: "google-drive-picker-config", kind: "accountDrivePickerConfig" },
   ];
   for (const route of accountRoutes) {
@@ -259,7 +252,6 @@ type AccountRouteKind =
   | "rotateAccount"
   | "defaultAccount"
   | "accountResources"
-  | "accountFileResources"
   | "accountDrivePickerConfig"
   | "refreshAccountResources";
 
@@ -288,9 +280,6 @@ export function account(
 
 function provider(value: string): OnboardingProvider {
   switch (value) {
-    case "airtable":
-    case "dropbox":
-    case "notion":
     case "slack":
     case "square":
     case "gmail":
@@ -383,13 +372,6 @@ export function handleIntegrationControlRoute(
       );
     case "accountResources":
       return handleAccountResources(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.integrationAccountIdRaw,
-      );
-    case "accountFileResources":
-      return handleAccountFileResources(
         request,
         env,
         route.organisationIdRaw,

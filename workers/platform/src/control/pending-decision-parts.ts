@@ -9,7 +9,6 @@ import { readPendingGovernedActions } from "@kiji-kinetics/control/worker/pendin
 import { pendingEmailReviews } from "@kiji-kinetics/area-inbox/server/control/pending-email-reviews";
 import { decideEmailReview } from "@kiji-kinetics/area-inbox/server/control/routes/agents/email-review-decision";
 import { decideCommerceAction } from "@kiji-kinetics/area-commerce/server/control/routes/commerce/actions";
-import { decideCustomConnectorWriteAction } from "@kiji-kinetics/area-integrations/server/control/routes/custom-connectors/write-actions";
 import {
   decideAgentPermission,
   pendingPermissionRequests,
@@ -44,8 +43,6 @@ function pendingDecisionDeciders(env: Env): PendingDecisionDeciders {
     heldOutput: (proof, call) => decideHeldOutput(env, proof, call),
     permissionRequest: (proof, call) => decideAgentPermission(env, proof, call),
     commerceAction: (proof, call) => decideCommerceAction(env, proof, call),
-    customConnectorAction: (proof, call) =>
-      decideCustomConnectorWriteAction(env, proof, call),
     emailReview: (proof, call) => decideEmailReview(env, proof, call),
   };
 }

@@ -168,10 +168,6 @@ export function parseProviderFileRevision(
 ): ProviderFileRevision | null {
   if (!isRecord(raw) || typeof raw.kind !== "string") return null;
   switch (raw.kind) {
-    case "dropbox":
-      return hasExactKeys(raw, ["kind", "rev"]) && nonEmptyString(raw.rev)
-        ? { kind: raw.kind, rev: raw.rev }
-        : null;
     case "gdrive":
       return hasExactKeys(raw, [
         "kind",
@@ -199,10 +195,6 @@ export function parseProviderFileCursor(
 ): ProviderFileCursor | null {
   if (!isRecord(raw) || typeof raw.kind !== "string") return null;
   switch (raw.kind) {
-    case "dropbox":
-      return hasExactKeys(raw, ["kind", "cursor"]) && nonEmptyString(raw.cursor)
-        ? { kind: raw.kind, cursor: raw.cursor }
-        : null;
     case "gdrive":
       return hasExactKeys(raw, ["kind", "pageToken"]) &&
         nonEmptyString(raw.pageToken)
@@ -215,27 +207,20 @@ export function parseProviderFileCursor(
 
 export function fileResourceScopeKey(scope: FileResourceScope): string {
   switch (scope.kind) {
-    case "dropbox_folder":
-      return `dropbox_folder:${scope.providerFolderId}`;
-    case "dropbox_file":
-      return `dropbox_file:${scope.providerFileId}`;
     case "gdrive_file":
       return `gdrive_file:${scope.providerFileId}`;
   }
 }
 
 function parseFileContextProvider(value: unknown): FileContextProvider | null {
-  return value === "dropbox" || value === "google_drive" ? value : null;
+  return value === "google_drive" ? value : null;
 }
 
 function revisionMatchesProvider(
   provider: FileContextProvider,
   revision: ProviderFileRevision,
 ): boolean {
-  return (
-    (provider === "dropbox" && revision.kind === "dropbox") ||
-    (provider === "google_drive" && revision.kind === "gdrive")
-  );
+  return provider === "google_drive" && revision.kind === "gdrive";
 }
 
 function nonEmptyString(value: unknown): value is string {

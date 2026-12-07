@@ -305,9 +305,7 @@ Neighbours:
   exported schemas, and the strict `raw*` schemas that its parser checks.
 - **Tool schemas.** In `agent-tools`, 121 tool inputs use `jsonSchema(...)` with a JSON
   Schema written by hand, 12 use a TypeBox object in the tool file and 3 use
-  `noArguments()`. A custom connector tool builds its `jsonSchema(...)` input at run
-  time (`custom-connectors/catalog-tools.ts`). No tool takes its `input` from a
-  contract package.
+  `noArguments()`. No tool takes its `input` from a contract package.
 - **One open integer.** An integer schema in `production-simulation`
   (`src/native/station-replies.ts`) has a `minimum` and no `maximum`. The file is a
   source of the pinned physics execution bundle, so a change needs a bundle rebuild

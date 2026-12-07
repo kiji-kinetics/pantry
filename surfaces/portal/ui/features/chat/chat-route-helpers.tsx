@@ -59,13 +59,6 @@ const THREAD_PREVIEW_ANSWER_MS = 5_000;
 export const SIGNAL_READ_DELAY_MS = 150;
 /** While the signal socket is live, the page still reads this often. */
 export const SIGNAL_SAFETY_READ_MS = 60_000;
-export const EMPTY_DIRECTORY = {
-  apps: [],
-  workspaceSetup: [],
-  connectedApps: [],
-  onQueryChange: ignoreQuery,
-};
-function ignoreQuery(): void {}
 
 export function streamAfterConversationRefresh(
   work: Chat["work"] | undefined,
@@ -95,23 +88,8 @@ export function formatUsage(usage: ChatTurnUsage | null): string {
     usage.totalTokens.toLocaleString(locale),
   );
 }
-export function renderOperation(text: string): React.ReactNode {
-  return <li key={text}>{text}</li>;
-}
-
 /** How long a stop or a steer settles before the Portal offers Retry stop. */
 export const STOP_RETRY_AFTER_MS = 6_000;
-
-export function renderSource(url: string): React.ReactNode {
-  return (
-    <li key={url}>
-      <a href={url} target="_blank" rel="noreferrer">
-        {url}
-      </a>
-    </li>
-  );
-}
-
 
 function applyReadSequence<
   T extends { id: ConversationId; lastReadSequence: number },
@@ -214,12 +192,7 @@ export function latestConversationMessage(
   events: readonly ChatTimelineView[],
 ): ChatTimelineView | null {
   for (const event of [...events].reverse()) {
-    if (
-      event.kind === "user" ||
-      event.kind === "assistant" ||
-      event.kind === "connector"
-    )
-      return event;
+    if (event.kind === "user" || event.kind === "assistant") return event;
   }
   return null;
 }

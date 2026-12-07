@@ -27,6 +27,7 @@ import {
 } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   errorResponse,
+  isLocalDebugRequest,
   jsonResponse,
   methodNotAllowed,
   notFound,
@@ -40,7 +41,15 @@ import {
 import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { assertNever } from "@kiji-kinetics/std";
-import { fieldErrorResponse, isAuthorizedFaultInjectionRequest, isLocalDebugRequest, jsonBodyErrorResponse, parseOrganisationPath, parseSurfaceKindPath, parseWorkspacePath, routeParamErrorResponse } from "@kiji-kinetics/control/worker/gateway/request-helpers";
+import {
+  fieldErrorResponse,
+  isAuthorizedFaultInjectionRequest,
+  jsonBodyErrorResponse,
+  parseOrganisationPath,
+  parseSurfaceKindPath,
+  parseWorkspacePath,
+  routeParamErrorResponse,
+} from "../request-helpers";
 
 export async function handleCreateOrganisationInstall(
   request: Request,

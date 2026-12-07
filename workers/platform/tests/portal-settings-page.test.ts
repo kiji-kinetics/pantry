@@ -567,8 +567,6 @@ describe("Café settings page ownership", () => {
     expect(markup).not.toContain('name="channelId"');
     expect(markup).toContain("Close slack");
     expect(markup).not.toContain("Back to apps</a>");
-    expect(markup).not.toContain(">Connect Airtable</button>");
-    expect(markup).not.toContain('name="airtableBaseId"');
     expect(markup).not.toContain('type="password"');
   });
 

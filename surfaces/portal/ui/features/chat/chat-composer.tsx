@@ -841,7 +841,7 @@ export const chatComposerMethods = {
     this.conversationId = newConversationId();
     this.threadFiles.delete("draft");
     this.threadFiles.set(this.conversationId, this.state.files);
-    this.updateLocation(false);
+    this.updateLocation();
     return this.conversationId;
   },
 

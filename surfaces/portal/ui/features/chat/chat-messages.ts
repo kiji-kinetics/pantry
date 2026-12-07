@@ -196,16 +196,6 @@ export const CHAT_MESSAGES = defineMessages({
       conversationUnavailable: "The conversation is unavailable.",
       projectAccessChanged:
         "Project access changed. Unavailable shared content has been cleared.",
-      savedConnectorUnavailable: "Could not open the saved connector.",
-      checkConnectorSetup:
-        "Check the current connector setup result. Explain any failure and help me continue, or tell me what I can do next if the connection is ready.",
-      connectorCard: (name: string) => `${name} connector`,
-      customConnector: "Custom connector",
-      proposedAccess: "Proposed access",
-      openingConnector: "Opening connector…",
-      reviewRevision: "Review revision",
-      connect: "Connect",
-      apiKeyStaysOut: " Your API key stays out of chat.",
       messageAttachments: "Message attachments",
       openHistory: "Open history",
       closeChat: "Close chat",
@@ -241,8 +231,6 @@ export const CHAT_MESSAGES = defineMessages({
       draftConflict:
         "This draft was updated elsewhere. Your local text is still here; refresh when you are ready to compare.",
       dismissDraftNotice: "Dismiss draft notice",
-      connectYourApp: "Connect your app",
-      continueInChat: "Continue in chat",
       threads: "Threads",
       resizeThreads: "Resize threads sidebar",
       searchChats: "Search chats",
@@ -529,16 +517,6 @@ export const CHAT_MESSAGES = defineMessages({
       conversationUnavailable: "この会話は利用できません。",
       projectAccessChanged:
         "プロジェクトへのアクセスが変わりました。表示できなくなった共有の内容を消去しました。",
-      savedConnectorUnavailable: "保存したコネクタを開けませんでした。",
-      checkConnectorSetup:
-        "コネクタの設定結果を確認してください。失敗があれば理由を説明して、続けられるように手伝ってください。接続の準備ができていれば、次にできることを教えてください。",
-      connectorCard: (name) => `${name} コネクタ`,
-      customConnector: "カスタムコネクタ",
-      proposedAccess: "提案されたアクセス",
-      openingConnector: "コネクタを開いています…",
-      reviewRevision: "変更内容を確認",
-      connect: "接続",
-      apiKeyStaysOut: " APIキーはチャットに入りません。",
       messageAttachments: "メッセージの添付ファイル",
       openHistory: "履歴を開く",
       closeChat: "チャットを閉じる",
@@ -577,8 +555,6 @@ export const CHAT_MESSAGES = defineMessages({
       draftConflict:
         "この下書きは別の場所で更新されました。この画面の文章はそのまま残っています。比べる準備ができたら更新してください。",
       dismissDraftNotice: "下書きの通知を閉じる",
-      connectYourApp: "アプリを接続",
-      continueInChat: "チャットで続ける",
       threads: "スレッド",
       resizeThreads: "スレッドのサイドバーの幅を変更",
       searchChats: "チャットを検索",

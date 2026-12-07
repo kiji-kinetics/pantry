@@ -110,10 +110,7 @@ const portalChatStreamRecordSchema = Type.Union([
   }),
 ]);
 
-const fileContextProviderSchema = Type.Union([
-  Type.Literal("dropbox"),
-  Type.Literal("google_drive"),
-]);
+const fileContextProviderSchema = Type.Literal("google_drive");
 const fileResourceGrantTargetSchema = Type.Object({
   kind: Type.Literal("file_resource"),
   capabilityId: Type.String(),
@@ -121,15 +118,12 @@ const fileResourceGrantTargetSchema = Type.Object({
   integrationAccountId: Type.String(),
   scope: fileResourceScopeSchema,
 });
-const providerFileRevisionSchema = Type.Union([
-  Type.Object({ kind: Type.Literal("dropbox"), rev: Type.String() }),
-  Type.Object({
-    kind: Type.Literal("gdrive"),
-    version: Type.String(),
-    modifiedTime: Type.String(),
-    headRevisionId: Type.Union([Type.String(), Type.Null()]),
-  }),
-]);
+const providerFileRevisionSchema = Type.Object({
+  kind: Type.Literal("gdrive"),
+  version: Type.String(),
+  modifiedTime: Type.String(),
+  headRevisionId: Type.Union([Type.String(), Type.Null()]),
+});
 const canonicalContextSourceRefSchema = Type.Union([
   Type.Object({
     kind: Type.Literal("case_entry"),
@@ -178,10 +172,10 @@ const fileGrantSyncStateSchema = Type.Union([
     cappedAt: Type.Number(),
   }),
 ]);
-const providerFileCursorSchema = Type.Union([
-  Type.Object({ kind: Type.Literal("dropbox"), cursor: Type.String() }),
-  Type.Object({ kind: Type.Literal("gdrive"), pageToken: Type.String() }),
-]);
+const providerFileCursorSchema = Type.Object({
+  kind: Type.Literal("gdrive"),
+  pageToken: Type.String(),
+});
 const fileGrantAdmissionSchema = Type.Object({
   grantId: Type.String(),
   grantRevision: Type.Number(),

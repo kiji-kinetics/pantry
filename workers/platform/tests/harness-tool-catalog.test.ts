@@ -50,10 +50,6 @@ function fixtureServices(
 describe("Harness Code Mode authority", harnessCodeModeSuite);
 
 function harnessCodeModeSuite(): void {
-  it(
-    "gates Airtable tools by base scopes and returns a write receipt",
-    executesAirtableTools,
-  );
   it("rejects a checkpoint bound to another catalog", rejectsCatalogMismatch);
   it(
     "lists governed integration metadata through a direct tool",
@@ -392,92 +388,6 @@ function recordBakerySurfaceTool(
       },
     },
   });
-}
-
-async function executesAirtableTools(): Promise<void> {
-  const integrationAccountId = requireIntegrationAccountId("ia_airtable");
-  const scopes = harnessCapabilitiesFromCapabilityKeys([
-    `provider:airtable.api.read:1:${integrationAccountId}:base:appBase12345`,
-    `provider:airtable.api.write:1:${integrationAccountId}:base:appBase12345`,
-  ]);
-  expect(scopes).toEqual({
-    ok: true,
-    value: ["airtable.api.read", "airtable.api.write"],
-  });
-  if (!scopes.ok) return;
-  const selection = { allowedCapabilities: scopes.value };
-  const claims: string[] = [];
-  const created = await createCatalogHarnessCodeMode({
-    registry: TOOL_REGISTRY,
-    expectedCatalogDigest: await catalogHarnessToolCatalogDigest(TOOL_REGISTRY, selection),
-    catalogSelection: selection,
-    admission: permissiveAdmission(),
-    claimCapability: recordAcceptedCapabilityClaim.bind(null, claims),
-    services: fixtureServices({
-      integrations: {
-        readAirtable: airtableReadFixture,
-        // An effect tool gives its effect; the fake has no exit check.
-        writeAirtable: async (input) =>
-          uncheckedEffect(() => airtableWriteFixture(input)),
-      },
-    }),
-  });
-  if (!created.ok) throw new Error(created.error.code);
-  const read = await created.value.executeTool(
-    "airtable_api_read",
-    JSON.stringify({
-      requestJson: JSON.stringify({
-        kind: "request",
-        integrationAccountId,
-        method: "GET",
-        path: "/v0/meta/bases/appBase12345/tables",
-        body: null,
-      }),
-    }),
-    "airtable_read",
-  );
-  expect(authorizedJson(read)).toMatchObject({ success: true });
-  const write = await created.value.executeTool(
-    "airtable_api_write",
-    JSON.stringify({
-      requestJson: JSON.stringify({
-        kind: "request",
-        integrationAccountId,
-        method: "POST",
-        path: "/v0/meta/bases/appBase12345/tables",
-        body: {
-          name: "Test",
-          fields: [{ name: "Name", type: "singleLineText" }],
-        },
-      }),
-    }),
-    "airtable_write",
-  );
-  expect(write).toMatchObject({
-    kind: "provider_effect",
-    authority: { receiptId: "airtable_write_test" },
-    status: "succeeded",
-  });
-  expect(claims).toEqual([
-    "direct_tool:airtable.api.read",
-    "direct_tool:airtable.api.write",
-  ]);
-}
-
-async function airtableReadFixture(input: unknown): Promise<unknown> {
-  expect(input).toMatchObject({
-    integrationAccountId: "ia_airtable",
-    request: { method: "GET", baseId: "appBase12345" },
-  });
-  return { records: [] };
-}
-
-async function airtableWriteFixture(input: unknown): Promise<unknown> {
-  expect(input).toMatchObject({
-    integrationAccountId: "ia_airtable",
-    request: { method: "POST", baseId: "appBase12345" },
-  });
-  return { receiptId: "airtable_write_test", record: { id: "recRecord12345" } };
 }
 
 async function executesWhatsAppSupportReplySend(): Promise<void> {

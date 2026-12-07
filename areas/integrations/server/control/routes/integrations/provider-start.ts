@@ -418,12 +418,6 @@ function providerStartContext(
   body: JsonRecord,
 ): ProviderStartContext | null {
   switch (provider) {
-    case "airtable":
-      return { provider: "airtable" };
-    case "dropbox":
-      return { provider: "dropbox" };
-    case "notion":
-      return { provider: "notion" };
     case "slack":
       return { provider: "slack" };
     case "square":

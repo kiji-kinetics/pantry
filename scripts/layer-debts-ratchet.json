@@ -1,7 +1,7 @@
 {
   "totals": {
     "env-merge": {
-      "merges": 16
+      "merges": 15
     },
     "foundation-misfit": {
       "links": 9,
@@ -11,13 +11,13 @@
       "reads": 6
     },
     "surface-nonpublic": {
-      "imports": 16
+      "imports": 15
     },
     "interpolated-table": {
       "writes": 9
     },
     "contract-runtime": {
-      "imports": 81
+      "imports": 80
     }
   },
   "kinds": {
@@ -28,7 +28,6 @@
         "merges areas/commerce -> foundation/contracts": 1,
         "merges areas/commerce -> foundation/kernel": 1,
         "merges areas/devices -> foundation/kernel": 1,
-        "merges areas/integrations -> foundation/kernel": 1,
         "merges foundation/actor-runtime -> foundation/kernel": 1,
         "merges foundation/agent -> foundation/kernel": 5,
         "merges surfaces/webhooks -> foundation/kernel": 1,
@@ -94,7 +93,6 @@
         "imports surfaces/portal -> areas/brain": 1,
         "imports surfaces/portal -> areas/cafe": 2,
         "imports surfaces/portal -> areas/commerce": 5,
-        "imports surfaces/portal -> areas/integrations": 1,
         "imports surfaces/portal -> areas/kitchen": 2,
         "imports surfaces/portal -> areas/organisation": 5
       }
@@ -158,7 +156,7 @@
         "imports areas/integrations -> foundation/agent": 1,
         "imports areas/integrations -> foundation/authority": 7,
         "imports areas/integrations -> foundation/connections": 7,
-        "imports areas/integrations -> foundation/control": 2,
+        "imports areas/integrations -> foundation/control": 1,
         "imports areas/integrations -> foundation/tenancy": 2,
         "imports areas/integrations -> foundation/ui": 5,
         "imports areas/kitchen -> foundation/agent-tools": 3,

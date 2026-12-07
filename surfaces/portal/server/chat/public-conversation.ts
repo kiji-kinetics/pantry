@@ -141,14 +141,6 @@ function publicTimelineEvent(event: ChatTimelineEvent): unknown {
         rating: event.rating ?? null,
         ...(event.question === undefined ? {} : { question: event.question }),
       };
-    case "connector":
-      return {
-        ...base,
-        kind: event.kind,
-        text: event.text,
-        document: event.document,
-        target: event.target,
-      };
     case "tool_started":
       return { ...base, kind: event.kind, tool: event.tool };
     case "tool_settled":

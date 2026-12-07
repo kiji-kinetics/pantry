@@ -27,8 +27,10 @@
   ],
   "durable_objects": {
     "bindings": [
-      { "name": "MESSAGE_LINK_FETCH", "class_name": "MessageLinkFetchContainer" },
-      { "name": "CUSTOM_CONNECTOR_FETCH", "class_name": "CustomConnectorFetchContainer" },
+      {
+        "name": "MESSAGE_LINK_FETCH",
+        "class_name": "MessageLinkFetchContainer",
+      },
       {
         "name": "ORGANISATION",
         "class_name": "OrganisationDO",
@@ -78,8 +80,10 @@
     ],
   },
   "exports": {
-    "MessageLinkFetchContainer": { "type": "durable-object", "storage": "sqlite" },
-    "CustomConnectorFetchContainer": { "type": "durable-object", "storage": "sqlite" },
+    "MessageLinkFetchContainer": {
+      "type": "durable-object",
+      "storage": "sqlite",
+    },
     "OrganisationDO": {
       "type": "durable-object",
       "storage": "sqlite",

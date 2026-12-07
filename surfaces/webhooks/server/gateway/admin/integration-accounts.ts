@@ -2,6 +2,7 @@ import { readOrganisationIdField } from "@kiji-kinetics/contracts/boundary";
 import { listIntegrationAccounts } from "@kiji-kinetics/connections/data/integration-account";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
+  isLocalDebugRequest,
   jsonResponse,
   methodNotAllowed,
   notFound,
@@ -10,10 +11,9 @@ import {
 import {
   fieldErrorResponse,
   isAuthorizedOrganisationAdminRequest,
-  isLocalDebugRequest,
   jsonBodyErrorResponse,
   resolveAdminOrganisationScope,
-} from "@kiji-kinetics/control/worker/gateway/request-helpers";
+} from "../request-helpers";
 
 export async function handleListIntegrationAccounts(
   request: Request,

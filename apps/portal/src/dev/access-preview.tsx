@@ -23,7 +23,6 @@ import type {
 } from "@kiji-kinetics/control-api";
 
 import "@kiji-kinetics/surface-portal/ui/styles.css";
-import { installCustomConnectorPreview } from "./custom-connector-preview";
 import { installPermissionRequestsPreview } from "./permission-requests-preview-data";
 import { AccessRoute } from "@kiji-kinetics/area-organisation/ui/features/access/route";
 import { WorkspaceLayout } from "@kiji-kinetics/surface-portal/ui/shell";
@@ -42,7 +41,6 @@ import type {
   AccessResult,
   AccessRouteTransport,
   AccessSubview,
-  DropboxResourcePage,
 } from "@kiji-kinetics/control-api/portal/access-models";
 import type { CapabilityDefinition } from "@kiji-kinetics/contracts";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -79,30 +77,10 @@ const COMMERCE: CapabilityDefinition["providerDependency"] = {
 };
 const FILES: CapabilityDefinition["providerDependency"] = {
   kind: "provider",
-  providers: ["dropbox", "google_drive"],
+  providers: ["google_drive"],
 };
 
 const DEFINITIONS: readonly CapabilityDefinition[] = [
-  seed(
-    "custom_connector.read",
-    "Read custom connector data",
-    "Use an approved read operation on an exact custom connector account.",
-    "customer_data",
-    "read",
-    "custom_connector_operation",
-    NONE,
-    "enabled_disabled",
-  ),
-  seed(
-    "custom_connector.write",
-    "Write through custom connectors",
-    "Propose a change through an approved operation; each write requires approval.",
-    "commerce",
-    "external_effect",
-    "custom_connector_operation",
-    NONE,
-    "approval_required_disabled",
-  ),
   seed(
     "context.case.read",
     "Read Case context",
@@ -681,16 +659,16 @@ function buildView(
   if (new URLSearchParams(window.location.search).has("filePicker")) {
     integrationResources.push(
       {
-        integrationAccountId: "intacc_dropbox_kitchen",
-        provider: "dropbox",
+        integrationAccountId: "intacc_drive_kitchen",
+        provider: "google_drive",
         displayName: "Kitchen recipes",
         availability: "available",
         updatedAt: NOW,
         actions: { kind: "none" },
       },
       {
-        integrationAccountId: "intacc_dropbox_office",
-        provider: "dropbox",
+        integrationAccountId: "intacc_drive_office",
+        provider: "google_drive",
         displayName: "Office documents",
         availability: "available",
         updatedAt: NOW,
@@ -810,7 +788,6 @@ function previewResource(
       };
     }
     case "file_resource":
-    case "custom_connector_operation":
       return {
         targetRefId: `target:${definition.capabilityId}:${target.integrationRef}`,
         kind: "integration_resource",
@@ -1011,7 +988,6 @@ async function reviewCaseContextCollectionPreview(
 }
 
 function buildTransport(scenario: Scenario): AccessRouteTransport {
-  const fileReads = { failedPage: false, failedSearch: false };
   const caseContextCollection: CaseContextCollectionPreviewState = {
     revision: 2,
     relationshipKind: "suggested",
@@ -1139,61 +1115,7 @@ function buildTransport(scenario: Scenario): AccessRouteTransport {
       await new Promise((resolve) => setTimeout(resolve, 350));
       return accessSuccess(explainResult(scenario));
     },
-    discoverDropbox: previewDropboxDiscovery.bind(null, fileReads),
     pickGoogleDrive: previewGoogleDriveSelection,
-  };
-}
-
-async function previewDropboxDiscovery(
-  reads: { failedPage: boolean; failedSearch: boolean },
-  _organisationId: string,
-  input: {
-    integrationAccountId: string;
-    path: string;
-    query: string;
-    cursor: string | null;
-  },
-): Promise<DropboxResourcePage> {
-  const mode = new URLSearchParams(window.location.search).get("filePicker");
-  if (
-    mode === "delayed" &&
-    input.integrationAccountId === "intacc_dropbox_kitchen"
-  )
-    await new Promise<void>(delayFilePreview);
-  if (mode === "retry" && !reads.failedSearch) {
-    reads.failedSearch = true;
-    throw new TypeError("Failed to fetch");
-  }
-  if (mode === "page-retry" && input.cursor !== null && !reads.failedPage) {
-    reads.failedPage = true;
-    throw new TypeError("Failed to fetch");
-  }
-  if (mode === "empty")
-    return { provider: "dropbox", entries: [], nextCursor: null };
-  const kitchen = input.integrationAccountId === "intacc_dropbox_kitchen";
-  const entries: DropboxResourcePage["entries"] =
-    input.cursor === null
-      ? [
-          {
-            kind: "dropbox_folder",
-            providerFolderId: kitchen ? "kitchen-recipes" : "office-contracts",
-            name: kitchen ? "Recipes" : "Contracts",
-            pathDisplay: kitchen ? "/Kitchen/Recipes" : "/Office/Contracts",
-          },
-        ]
-      : [
-          {
-            kind: "dropbox_file",
-            providerFileId: "kitchen-financier",
-            name: "Autumn financier production notes and ingredient specifications.pdf",
-            pathDisplay:
-              "/Kitchen/Recipes/Autumn financier production notes and ingredient specifications.pdf",
-          },
-        ];
-  return {
-    provider: "dropbox",
-    entries,
-    nextCursor: kitchen && input.cursor === null ? "page-2" : null,
   };
 }
 
@@ -1293,7 +1215,6 @@ function PreviewApp(): React.ReactNode {
 
 const container = document.getElementById("root");
 if (container !== null) {
-  installCustomConnectorPreview();
   if (new URLSearchParams(window.location.search).has("requests"))
     installPermissionRequestsPreview();
   // `?shell=1` puts the page in the workspace frame, with the account menu

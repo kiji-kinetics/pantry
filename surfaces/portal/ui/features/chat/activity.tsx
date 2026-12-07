@@ -193,8 +193,7 @@ export function renderChatTimeline(
       latestFailure.set(event.requestId, event.eventId);
       recoveredRequests.delete(event.requestId);
     }
-    if (event.kind === "assistant" || event.kind === "connector")
-      recoveredRequests.add(event.requestId);
+    if (event.kind === "assistant") recoveredRequests.add(event.requestId);
   }
   let tools: ToolEvent[] = [];
   for (const event of events) {

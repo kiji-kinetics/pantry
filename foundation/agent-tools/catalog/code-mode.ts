@@ -47,24 +47,7 @@ export function harnessCapabilitiesFromCapabilityKeys(
   const seen = new Set<HarnessCapabilityName>();
   const resourceDerived = new Set<HarnessCapabilityName>();
   for (const scope of capabilityKeys) {
-    if (
-      scope === CONTEXT_CASE_READ_SCOPE ||
-      scope === `platform:${CAPABILITY_KEYS.customConnectorDraft}:1`
-    ) {
-      continue;
-    }
-    if (scope.startsWith("custom_connector:")) {
-      const customCapability = customConnectorCapabilityFromKey(scope);
-      if (customCapability === null) {
-        return {
-          ok: false,
-          error: { code: "embedded_harness_resource_scope_invalid", scope },
-        };
-      }
-      if (!seen.has(customCapability)) {
-        seen.add(customCapability);
-        capabilities.push(customCapability);
-      }
+    if (scope === CONTEXT_CASE_READ_SCOPE) {
       continue;
     }
     if (scope.startsWith("provider:")) {
@@ -379,11 +362,6 @@ function capabilityFromProviderResourceScope(
     return null;
   }
   switch (capabilityId) {
-    case CAPABILITY_KEYS.airtableApiRead:
-    case CAPABILITY_KEYS.airtableApiWrite:
-      return /^base:app[A-Za-z0-9]{8,32}$/u.test(resourceScope)
-        ? capabilityId
-        : null;
     case CAPABILITY_KEYS.commerceEntityPlaneContext:
     case CAPABILITY_KEYS.commerceActionPropose:
     case CAPABILITY_KEYS.fileRead:
@@ -428,22 +406,4 @@ function compareCapabilities(
   right: HarnessCapabilityName,
 ): number {
   return left.localeCompare(right);
-}
-
-function customConnectorCapabilityFromKey(
-  scope: string,
-):
-  | typeof CAPABILITY_KEYS.customConnectorRead
-  | typeof CAPABILITY_KEYS.customConnectorWrite
-  | null {
-  const parsed = parseCapabilityKey(scope);
-  if (parsed.ok && parsed.value.kind === "custom_connector_operation") {
-    if (parsed.value.capabilityId === CAPABILITY_KEYS.customConnectorRead) {
-      return CAPABILITY_KEYS.customConnectorRead;
-    }
-    if (parsed.value.capabilityId === CAPABILITY_KEYS.customConnectorWrite) {
-      return CAPABILITY_KEYS.customConnectorWrite;
-    }
-  }
-  return null;
 }

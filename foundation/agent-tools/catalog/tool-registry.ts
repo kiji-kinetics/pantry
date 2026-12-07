@@ -24,9 +24,8 @@ export function createToolRegistry(
 }
 
 /**
- * A tool that one turn adds to the catalog from data, for example one
- * operation of a custom connector. The pin enters the catalog digest: it
- * names the revisions that the definition came from.
+ * A tool that one turn adds to the catalog from data. The pin enters the
+ * catalog digest: it names the revisions that the definition came from.
  */
 export type TurnTool = Readonly<{
   tool: AnyRegisteredTool;

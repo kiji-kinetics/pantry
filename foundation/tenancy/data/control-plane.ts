@@ -789,27 +789,6 @@ export async function authorizeOrganisationControl(input: {
   };
 }
 
-export async function resolveOrganisationProvisioningActor(input: {
-  readonly db: OrganisationQuerySource;
-  readonly organisationId: OrganisationId;
-}): Promise<UserId | null> {
-  const row = await input.db
-    .prepare(
-      `SELECT user_id AS userId FROM service_role_grant
-       WHERE organisation_id = ? AND status = 'active' AND role = 'owner'
-       ORDER BY user_id LIMIT 1`,
-    )
-    .bind(input.organisationId)
-    .first<{ userId: unknown }>();
-
-  if (row === null || typeof row.userId !== "string") {
-    return null;
-  }
-
-  const parsed = parseUserId(row.userId);
-  return parsed.ok ? parsed.value : null;
-}
-
 type OrganisationBootstrapError =
   | OrganisationExecutionScopeError
   | { readonly code: "idempotency_key_conflict" }

@@ -1,10 +1,8 @@
 import type { InstallModel, SurfaceKind } from "@kiji-kinetics/contracts";
 import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import {
-  parseIntegrationAccountId,
   parseOrganisationId,
   parseWorkspaceId,
-  type IntegrationAccountId,
   type OrganisationId,
   type WorkspaceId,
 } from "@kiji-kinetics/kernel/ids";
@@ -17,13 +15,11 @@ export type FieldError =
 
 const SURFACE_KINDS = exhaustiveList<SurfaceKind>()([
   "slack",
-  "discord",
   "telegram",
   "whatsapp",
   "teams",
   "line-works",
   "gdrive",
-  "dropbox",
 ]);
 const INSTALL_MODELS = ["unlisted", "marketplace", "custom"] as const;
 
@@ -122,24 +118,6 @@ export function readOrganisationIdField(
   }
 
   return parsed;
-}
-
-export function readIntegrationAccountIdField(
-  body: JsonObject,
-): Result<IntegrationAccountId, FieldError> {
-  const raw = readStringField(body, "integrationAccountId");
-
-  if (!raw.ok) {
-    return raw;
-  }
-
-  const parsed = parseIntegrationAccountId(raw.value);
-  return parsed.ok
-    ? parsed
-    : {
-        ok: false,
-        error: { code: "invalid_field", field: "integrationAccountId" },
-      };
 }
 
 export function readWorkspaceIdField(

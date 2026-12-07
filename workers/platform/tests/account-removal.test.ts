@@ -286,11 +286,7 @@ describe("integration account removal", () => {
 
   it("settles manual provider cleanup after destroying retained local credentials", async () => {
     const db = createMigratedDatabase();
-    const fixture = await createDisabledAccount(
-      db,
-      "airtable-manual",
-      "airtable",
-    );
+    const fixture = await createDisabledAccount(db, "square-manual", "square");
     await seedStoredCredential(
       db,
       fixture.organisationId,
@@ -306,7 +302,7 @@ describe("integration account removal", () => {
       mutation: accountMutation(
         fixture.userId,
         fixture.organisationId,
-        "remove-airtable-manual",
+        "remove-square-manual",
         3,
         NOW + 3,
       ),
@@ -334,8 +330,8 @@ describe("integration account removal", () => {
         .first(),
     ).resolves.toEqual({
       lifecycle: "manual_action_required",
-      reasonCode: "provider_cleanup_provider_rejected",
-      instructionCode: "revoke_airtable_access_in_airtable",
+      reasonCode: "provider_cleanup_credential_missing",
+      instructionCode: "revoke_square_access_in_square",
       attempt: 1,
       completedAt: NOW + 3,
     });
@@ -529,7 +525,7 @@ async function removesSlackAccountOnSplitTopologyTest(): Promise<void> {
 async function createDisabledAccount(
   db: SingleDatabase,
   suffix: string,
-  provider: "slack" | "airtable" = "slack",
+  provider: "slack" | "square" = "slack",
 ): Promise<{
   readonly organisationId: Awaited<
     ReturnType<typeof requireOrganisationBootstrap>
@@ -627,7 +623,7 @@ async function seedStoredCredential(
       `INSERT INTO credential_ref (
        organisation_id, provider, name, vault_handle, host_pattern,
        inject_as, created_at, revoked_at
-     ) VALUES (?, 'airtable', 'oauth', ?, 'api.airtable.com',
+     ) VALUES (?, 'square', 'oauth', ?, 'connect.squareup.com',
        '{"kind":"header","header":"authorization","scheme":"Bearer"}', ?, NULL)`,
     )
     .bind(organisationId, credentialRef, NOW + 1)

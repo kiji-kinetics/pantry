@@ -83,28 +83,18 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
 - `e2e/message-link-fetch-placement.test.ts` follows a documentation read of
   a Portal chat and a link read of a Session to the link-fetch Actor of the
   Organisation's region.
-- `e2e/custom-connector-fetch-placement.test.ts` follows the Portal setup of a
-  custom connector, from the draft to the test of its key, to the fetch
-  container of the Organisation, asked for in the Organisation's region, and
-  checks that the operator's erase refuses that container.
-- `e2e/outside-written-effect.test.ts` is the allowed/denied journey of the
-  writer rule (Plan 89): a Portal request that read text of an outside person
-  asks before an Airtable write, shows the exact record to the person who
-  asked, refuses another member, writes one time after Allow, and asks again
-  for another record. `e2e/outside-written-link.test.ts` reads a fake public
-  page through the link read of a Slack thread: after the channel's Allow the
-  Airtable write asks again with the exact record, and a thread with no link
-  writes. Its second journey sends a WhatsApp reply to a fake Meta from a
-  thread with no link, and a reply after the page read waits for the member
-  who asked, with the exact Case and text. `e2e/outside-written-documentation.test.ts` reads a fake public
-  page through the documentation read of a Portal chat: the next step's
-  Airtable write asks with the exact record, a later message of that chat asks
-  too, and a chat with no page writes. Step 10 of `e2e/chat-agent-recipes-suppliers.test.ts`
+- `e2e/outside-written-link.test.ts` is the allowed/denied journey of the
+  rule that asks before an effect with a consequence (Plan 89). It sends a
+  WhatsApp reply to a fake Meta from a Slack thread with no link, and a reply
+  after the read of a fake public page waits for the member who asked, with
+  the exact Case and text. `e2e/outside-written-documentation.test.ts` reads
+  a fake public page through the documentation read of a Portal chat: the next
+  step's order-ahead change asks with the exact change, a later message of
+  that chat asks too, and a chat with no page changes the setting. Step 10 of `e2e/chat-agent-recipes-suppliers.test.ts`
   follows the rule in a Portal chat, in a later message of the chat that read
   the text. The supplier Memory journey of `e2e/mail-inbox.test.ts` covers
   the direct reply rule: a stranger's direct reply becomes a draft, and a
-  verified supplier's goes. `e2e/airtable-exit-support.ts` holds the Airtable
-  account that it shares with `e2e/airtable-exit-approval.test.ts`.
+  verified supplier's goes.
 - `e2e/mailbox-model-change.test.ts` follows a mailbox after its model leaves
   the list: new mail waits until the owner accepts the terms of the new
   default, the Inbox says that the agent waits, one card goes to the

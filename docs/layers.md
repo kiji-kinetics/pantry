@@ -56,10 +56,8 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/connections
 
-- Folders: 7
-  - `foundation/connections/custom-connectors/`
+- Folders: 5
   - `foundation/connections/data/`
-  - `foundation/connections/external-records/`
   - `foundation/connections/mail/`
   - `foundation/connections/provider-adapters/`
   - `foundation/connections/slack/`
@@ -88,11 +86,10 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/control
 
-- Folders: 5
+- Folders: 4
   - `foundation/control/portal/`
   - `foundation/control/worker/`
   - `foundation/control/worker/admission/`
-  - `foundation/control/worker/gateway/`
   - `foundation/control/worker/routes/`
 - Packages: `foundation/control`
 - Tables (1): `control_oidc_state`
@@ -345,19 +342,13 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/integrations
 
-- Folders: 23
-  - `areas/integrations/server/`
-  - `areas/integrations/server/actors/`
+- Folders: 17
   - `areas/integrations/server/agent-tools/integrations/`
   - `areas/integrations/server/agent-tools/jev/`
   - `areas/integrations/server/contract/`
   - `areas/integrations/server/control/routes/`
-  - `areas/integrations/server/control/routes/custom-connectors/`
   - `areas/integrations/server/control/routes/integrations/`
-  - `areas/integrations/server/custom-connectors/`
   - `areas/integrations/server/data/`
-  - `areas/integrations/server/external-records/`
-  - `areas/integrations/server/gateway/`
   - `areas/integrations/server/google-profile/`
   - `areas/integrations/server/jev-features/`
   - `areas/integrations/server/provider-adapters/`
@@ -370,7 +361,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/integrations/ui/features/vault/`
   - `areas/integrations/ui/pages/`
 - Packages: `areas/integrations`
-- Tables (9): `credential_rotation`, `custom_connector`, `custom_connector_account_binding`, `custom_connector_revision`, `custom_connector_setup_attempt`, `discord_interaction_install`, `google_profile_link`, `mail_classification_eligibility`, `provider_account_cleanup`
+- Tables (5): `credential_rotation`, `custom_connector`, `google_profile_link`, `mail_classification_eligibility`, `provider_account_cleanup`
 - Public files: `areas/integrations/server/contract/`, `areas/integrations/ui/features/integrations/connect-consent-dialog.tsx`, `areas/integrations/ui/provider-onboarding.tsx`
 
 ## areas/integrations/contract

@@ -162,8 +162,7 @@ a.commerce-count:hover {
   background: var(--surface);
 }
 
-.connected-app-row .provider-tile,
-.connected-app-row .custom-connector-card-mark {
+.connected-app-row .provider-tile {
   width: 40px;
   height: 40px;
   min-height: 0;
@@ -214,37 +213,6 @@ a.commerce-count:hover {
   font-weight: 400;
 }
 
-.integration-add-other {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  border-radius: 16px;
-  color: var(--ink);
-  background: var(--surface);
-  text-decoration: none;
-}
-
-.integration-add-other:hover {
-  background: var(--ground);
-}
-
-.integration-add-other-mark {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-  background: var(--paper);
-  box-shadow: var(--ring);
-}
-
-.integration-add-other .connected-app-identity > span {
-  white-space: normal;
-}
-
 .integration-detail {
   display: grid;
   gap: 24px;
@@ -269,7 +237,7 @@ a.commerce-count:hover {
     padding-inline: 14px;
   }
 
-  .connected-app-row > :is(.provider-tile, .custom-connector-card-mark) {
+  .connected-app-row > .provider-tile {
     grid-row: 1 / span 2;
   }
 
@@ -283,8 +251,7 @@ a.commerce-count:hover {
     grid-row: 1;
   }
 
-  .connected-app-row
-    > :is(.status-chip, .connection-default-tag, .custom-connector-state) {
+  .connected-app-row > :is(.status-chip, .connection-default-tag) {
     grid-column: 2 / 4;
     grid-row: 2;
     justify-self: start;
@@ -2008,17 +1975,6 @@ label.inference-choice-row {
   --provider-tile-bg: #fff;
 
   color: #000;
-}
-
-.provider-tile-dropbox {
-  --provider-tile-bg: #0061ff;
-
-  color: #fff;
-  box-shadow: none;
-}
-
-.provider-tile-notion {
-  color: #191918;
 }
 
 .provider-tile-whatsapp {

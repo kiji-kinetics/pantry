@@ -4,15 +4,10 @@ import type {
 } from "@kiji-kinetics/contracts";
 
 export const CAPABILITY_KEYS = {
-  airtableApiRead: "airtable.api.read",
-  airtableApiWrite: "airtable.api.write",
   contextCaseRead: "context.case.read",
   caseContextCollectionMetadataRead:
     "context.case_context_collection_metadata.read",
   integrationDiscoveryRead: "integration.discovery.read",
-  customConnectorDraft: "custom_connector.draft",
-  customConnectorRead: "custom_connector.read",
-  customConnectorWrite: "custom_connector.write",
   fileRead: "file.read",
   messageAttachmentInspect: "message.attachment.inspect",
   messageLinkRead: "message.link.read",
@@ -105,7 +100,7 @@ const BUILTIN_COMMERCE: CapabilityProviderDependency = {
 };
 const CONNECTED_FILES: CapabilityProviderDependency = {
   kind: "provider",
-  providers: ["dropbox", "google_drive"],
+  providers: ["google_drive"],
 };
 const WHATSAPP: CapabilityProviderDependency = {
   kind: "provider",
@@ -121,56 +116,6 @@ const SLACK: CapabilityProviderDependency = {
 };
 
 const CAPABILITY_SEEDS = {
-  [CAPABILITY_KEYS.customConnectorDraft]: {
-    label: "Draft custom connectors",
-    description:
-      "Create or revise a bounded custom API connector draft for operator review.",
-    category: "agent_operations",
-    risk: "propose",
-    target: "platform",
-    providerDependency: NONE,
-    policyModes: "enabled_disabled",
-  },
-  [CAPABILITY_KEYS.customConnectorRead]: {
-    label: "Read through custom connectors",
-    description:
-      "Run one approved read operation against an exact custom connector account and revision.",
-    category: "customer_data",
-    risk: "read",
-    target: "custom_connector_operation",
-    providerDependency: NONE,
-    policyModes: "enabled_disabled",
-  },
-  [CAPABILITY_KEYS.customConnectorWrite]: {
-    label: "Write through custom connectors",
-    description:
-      "Propose one approved external record create or update through an exact custom connector account and revision.",
-    category: "customer_data",
-    risk: "external_effect",
-    target: "custom_connector_operation",
-    providerDependency: NONE,
-    policyModes: "approval_required_disabled",
-  },
-  [CAPABILITY_KEYS.airtableApiRead]: {
-    label: "Read Airtable bases",
-    description:
-      "Discover schema and read records throughout an explicitly granted Airtable base.",
-    category: "customer_data",
-    risk: "read",
-    target: "provider_resource",
-    providerDependency: { kind: "provider", providers: ["airtable"] },
-    policyModes: "enabled_disabled",
-  },
-  [CAPABILITY_KEYS.airtableApiWrite]: {
-    label: "Manage Airtable bases",
-    description:
-      "Create, update, and delete records and manage tables, fields, and other API resources throughout an explicitly granted base, including new tables.",
-    category: "customer_data",
-    risk: "external_effect",
-    target: "provider_resource",
-    providerDependency: { kind: "provider", providers: ["airtable"] },
-    policyModes: "enabled_disabled",
-  },
   [CAPABILITY_KEYS.contextCaseRead]: {
     label: "Read Case context",
     description:
@@ -971,14 +916,6 @@ function validateDefinition(definition: CapabilityDefinition): void {
     if (definition.providerDependency.kind !== "none") {
       throw new Error(
         `Platform capability has a provider dependency: ${definition.capabilityId}`,
-      );
-    }
-    return;
-  }
-  if (definition.target === "custom_connector_operation") {
-    if (definition.providerDependency.kind !== "none") {
-      throw new Error(
-        `Custom connector capability has a provider dependency: ${definition.capabilityId}`,
       );
     }
     return;

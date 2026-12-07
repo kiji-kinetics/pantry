@@ -624,9 +624,6 @@ function parseStoredRevision(value: string): ProviderFileRevision | null {
     return null;
   }
   if (typeof raw !== "object" || raw === null || !("kind" in raw)) return null;
-  if (raw.kind === "dropbox" && "rev" in raw && typeof raw.rev === "string") {
-    return { kind: "dropbox", rev: raw.rev };
-  }
   if (
     raw.kind === "gdrive" &&
     "version" in raw &&

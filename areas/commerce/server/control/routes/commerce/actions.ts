@@ -910,8 +910,8 @@ async function handleCommerceActionRejection(
 
 /**
  * Reads one commerce action of the ledger for a commerce route. The ledger
- * also holds the writes of custom connectors, which have their own routes and
- * checks, so another kind of entry answers 404 before any write.
+ * also holds the writes of the custom connectors from before Refactor 19, so
+ * another kind of entry answers 404 before any write.
  */
 async function readCommerceLedgerAction(
   organisation: OrganisationActorStub,

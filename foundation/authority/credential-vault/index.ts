@@ -34,10 +34,7 @@ export {
   type AuthorizedProviderAction,
   type ProviderActionResolution,
 } from "./provider-action-resolution";
-export {
-  resolveDiscordInteractionVerificationCredential,
-  resolveProviderWebhookCredential,
-} from "./webhook-resolution";
+export { resolveProviderWebhookCredential } from "./webhook-resolution";
 export {
   resolveActiveProviderConnectionCredential,
   resolveProviderManifestCredential,

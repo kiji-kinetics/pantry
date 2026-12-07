@@ -189,7 +189,10 @@ export async function handleRevokeAccountCredential(
   );
 }
 
-const CREDENTIAL_ROTATION_PROVIDERS = ["airtable", "notion"] as const;
+// No provider takes a supplied replacement secret: Refactor 19 removed the
+// last ones (Shopify, Airtable and Notion). A request still records its
+// refused rotation, so the Vault alert sweep sees it.
+const CREDENTIAL_ROTATION_PROVIDERS: readonly string[] = [];
 
 export async function handleRotateAccountCredentialSupplied(
   request: Request,

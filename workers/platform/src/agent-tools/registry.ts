@@ -78,8 +78,6 @@ import {
   workspaceQuery,
 } from "@kiji-kinetics/agent-tools/files/files";
 import {
-  airtableApiRead,
-  airtableApiWrite,
   googleProfileRead,
   integrationList,
 } from "@kiji-kinetics/area-integrations/server/agent-tools/integrations/integrations";
@@ -161,8 +159,6 @@ import {
 export const TOOLS = [
   // The tools that a capability selects.
   savedBakeryRunRead,
-  airtableApiRead,
-  airtableApiWrite,
   integrationList,
   emailMailboxSearch,
   emailReplyProposal,

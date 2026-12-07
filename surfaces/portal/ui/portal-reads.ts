@@ -482,7 +482,7 @@ export async function beginProviderConnection(
   configurationVersion: number,
 ): Promise<ProviderStartResult> {
   const returnPath =
-    provider === "dropbox" || provider === "google_drive"
+    provider === "google_drive"
       ? initialFileAccessPath(organisationHandle, workspaceHandle, provider)
       : workspacePagePath(organisationHandle, workspaceHandle, "overview");
   const raw = await controlMutation(

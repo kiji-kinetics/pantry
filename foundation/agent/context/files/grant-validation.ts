@@ -4,17 +4,12 @@ import type { FileResourceAccessGrantTarget } from "@kiji-kinetics/authority/aut
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
-import {
-  readDropboxMetadata,
-  type DropboxListEntry,
-} from "../../provider-adapters/dropbox";
 import { readGoogleDriveFileMetadata } from "../../provider-adapters/google-drive";
 import {
   resolveFileProviderAccess,
   storeFilePlacementCredential,
 } from "../../provider-workflows/file-context-credential";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { FileContextProvider } from "@kiji-kinetics/contracts";
 
 import type { FileGrantValidationError } from "@kiji-kinetics/authority/authorization/access-grants/file-grant-parts";
 export type { FileGrantValidationError } from "@kiji-kinetics/authority/authorization/access-grants/file-grant-parts";
@@ -32,7 +27,6 @@ export async function validateFileGrantTarget(
     input.scope,
     runtimeFetch,
   );
-  const provider = providerForScope(input.target.scope);
   const integrationAccountId = parseIntegrationAccountId(
     input.target.integrationAccountId,
   );
@@ -47,122 +41,34 @@ export async function validateFileGrantTarget(
     ),
     organisationId: input.scope.organisationId,
     integrationAccountId: integrationAccountId.value,
-    provider,
+    provider: "google_drive",
     fetcher,
     now: input.now,
   });
   if (!access.ok) return inaccessible();
-  switch (access.value.kind) {
-    case "dropbox": {
-      if (provider !== "dropbox") return identityMismatch();
-      const providerResourceId = dropboxResourceId(input.target);
-      if (providerResourceId === null) return identityMismatch();
-      const metadata = await readDropboxMetadata({
-        accessToken: access.value.accessToken,
-        providerFileId: providerResourceId,
-        pathRootNamespaceId: access.value.homeNamespaceId,
-        fetcher,
-      });
-      if (!metadata.ok) return inaccessible();
-      return normalizeDropboxTarget(input.target, metadata.value);
-    }
-    case "google_drive": {
-      if (
-        provider !== "google_drive" ||
-        input.target.scope.kind !== "gdrive_file"
-      ) {
-        return identityMismatch();
-      }
-      const metadata = await readGoogleDriveFileMetadata({
-        accessToken: access.value.accessToken,
-        providerFileId: input.target.scope.providerFileId,
-        fetcher,
-      });
-      if (
-        !metadata.ok ||
-        metadata.value.trashed ||
-        metadata.value.providerFileId !== input.target.scope.providerFileId
-      ) {
-        return inaccessible();
-      }
-      return {
-        ok: true,
-        value: {
-          ...input.target,
-          scope: {
-            kind: "gdrive_file",
-            providerFileId: metadata.value.providerFileId,
-            name: metadata.value.name,
-          },
-        },
-      };
-    }
+  const metadata = await readGoogleDriveFileMetadata({
+    accessToken: access.value.accessToken,
+    providerFileId: input.target.scope.providerFileId,
+    fetcher,
+  });
+  if (
+    !metadata.ok ||
+    metadata.value.trashed ||
+    metadata.value.providerFileId !== input.target.scope.providerFileId
+  ) {
+    return inaccessible();
   }
-}
-
-function providerForScope(
-  scope: FileResourceAccessGrantTarget["scope"],
-): FileContextProvider {
-  switch (scope.kind) {
-    case "dropbox_folder":
-    case "dropbox_file":
-      return "dropbox";
-    case "gdrive_file":
-      return "google_drive";
-  }
-}
-
-function dropboxResourceId(
-  target: FileResourceAccessGrantTarget,
-): string | null {
-  switch (target.scope.kind) {
-    case "dropbox_folder":
-      return target.scope.providerFolderId;
-    case "dropbox_file":
-      return target.scope.providerFileId;
-    case "gdrive_file":
-      return null;
-  }
-}
-
-function normalizeDropboxTarget(
-  target: FileResourceAccessGrantTarget,
-  metadata: DropboxListEntry,
-): Result<FileResourceAccessGrantTarget, FileGrantValidationError> {
-  switch (target.scope.kind) {
-    case "dropbox_folder":
-      return metadata.kind === "folder" &&
-        metadata.providerFolderId === target.scope.providerFolderId
-        ? {
-            ok: true,
-            value: {
-              ...target,
-              scope: {
-                kind: "dropbox_folder",
-                providerFolderId: metadata.providerFolderId,
-                pathDisplay: metadata.pathDisplay,
-              },
-            },
-          }
-        : identityMismatch();
-    case "dropbox_file":
-      return metadata.kind === "file" &&
-        metadata.providerFileId === target.scope.providerFileId
-        ? {
-            ok: true,
-            value: {
-              ...target,
-              scope: {
-                kind: "dropbox_file",
-                providerFileId: metadata.providerFileId,
-                pathDisplay: metadata.pathDisplay,
-              },
-            },
-          }
-        : identityMismatch();
-    case "gdrive_file":
-      return identityMismatch();
-  }
+  return {
+    ok: true,
+    value: {
+      ...input.target,
+      scope: {
+        kind: "gdrive_file",
+        providerFileId: metadata.value.providerFileId,
+        name: metadata.value.name,
+      },
+    },
+  };
 }
 
 function inaccessible(): Result<never, FileGrantValidationError> {

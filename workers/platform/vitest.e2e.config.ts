@@ -18,10 +18,8 @@ import { modulePackPlugin, moduleRequest } from "./tests/module-pack";
 const lane = laneFiles(process.env.PANTRY_E2E_LANE);
 
 const TEST_SECRET_BINDINGS = {
-  AIRTABLE_OAUTH_CLIENT_SECRET: "airtable-e2e-secret",
   GMAIL_OAUTH_CLIENT_SECRET: "gmail-e2e-secret",
   GOOGLE_OIDC_CLIENT_SECRET: "google-oidc-e2e-secret",
-  NOTION_OAUTH_CLIENT_SECRET: "notion-e2e-secret",
   OPENROUTER_API_KEY: "openrouter-e2e-key",
   TYPESAFE_API_KEY: "typesafe-pantry-e2e-key-0000000000",
   SESSION_TOKEN_SECRET: "session-token-e2e-secret",
@@ -43,11 +41,9 @@ const TEST_VALUE_BINDINGS = {
   // A job of the Kitchen simulation runs in short chunks here, so that a
   // journey sees a job between two chunks (Plan 107, Phase 4).
   KITCHEN_SIMULATION_CHUNK_MS: "400",
-  AIRTABLE_OAUTH_CLIENT_ID: "airtable-e2e-client",
   GMAIL_OAUTH_CLIENT_ID: "gmail-e2e-client",
   GMAIL_PUBSUB_TOPIC: "projects/mail-e2e/topics/mail-e2e",
   GOOGLE_OIDC_CLIENT_ID: "google-oidc-e2e-client",
-  NOTION_OAUTH_CLIENT_ID: "notion-e2e-client",
   PANTRY_DEPLOYMENT_PROFILE: "local",
   PANTRY_PUBLIC_ORIGIN: "https://localhost",
   PANTRY_STRIPE_BILLING_PRICE_ID: "price_pantryjeve2e",

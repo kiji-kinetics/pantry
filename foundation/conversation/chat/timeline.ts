@@ -20,8 +20,6 @@ import {
 } from "@kiji-kinetics/contracts";
 import type { JsonRecord } from "@kiji-kinetics/control/worker/http";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { ConnectorCardTarget as ConversationCardTarget } from "./conversation";
-import { parseCustomConnectorId } from "@kiji-kinetics/connections/custom-connectors/identity";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import {
   type ChatApproval,
@@ -34,7 +32,6 @@ import {
   parseChatTurnUsage,
 } from "@kiji-kinetics/control-api";
 import type { Variant } from "@kiji-kinetics/type-utils";
-type ConnectorCardTarget = ConversationCardTarget;
 
 /** The provider-neutral content that can be accepted into a conversation. */
 export type ChatInputPart =
@@ -126,12 +123,6 @@ export type ChatTimelineEvent =
       readonly kind: "activity" | "context" | "progress";
       readonly text: string;
       readonly contextDetails?: ChatContextDetails;
-    })
-  | (TimelineBase & {
-      readonly kind: "connector";
-      readonly text: string;
-      readonly document: JsonRecord;
-      readonly target: ConnectorCardTarget;
     })
   | (TimelineBase & {
       readonly kind: "tool_started";
@@ -287,24 +278,12 @@ export function parseChatTimelineEvent(
       },
     };
   }
-  if (
-    raw.kind === "connector" &&
-    typeof raw.text === "string" &&
-    isRecord(raw.document)
-  ) {
-    const target = parseConnectorTarget(raw.target);
-    if (target.ok)
-      return {
-        ok: true,
-        value: {
-          ...base.value,
-          kind: "connector",
-          text: raw.text,
-          document: raw.document,
-          target: target.value,
-        },
-      };
-  }
+  // A connector card of a chat from before Refactor 19 reads as its text.
+  if (raw.kind === "connector" && typeof raw.text === "string")
+    return {
+      ok: true,
+      value: { ...base.value, kind: "activity", text: raw.text },
+    };
   if (raw.kind === "tool_started" && isRecord(raw.tool)) {
     const tool = parseToolView(raw.tool);
     if (tool.ok)
@@ -617,28 +596,4 @@ function parseUsage(raw: unknown): Result<ChatTurnUsage, string> {
   return usage === null
     ? { ok: false, error: "timeline_usage_invalid" }
     : { ok: true, value: usage };
-}
-
-function parseConnectorTarget(
-  raw: unknown,
-): Result<ConnectorCardTarget, string> {
-  if (!isRecord(raw)) return { ok: false, error: "timeline_connector_invalid" };
-  if (raw.kind === "new") return { ok: true, value: { kind: "new" } };
-  const id = parseCustomConnectorId(raw.connectorId);
-  if (
-    raw.kind === "revision" &&
-    id.ok &&
-    typeof raw.expectedHeadRevision === "number" &&
-    Number.isSafeInteger(raw.expectedHeadRevision) &&
-    raw.expectedHeadRevision > 0
-  )
-    return {
-      ok: true,
-      value: {
-        kind: "revision",
-        connectorId: id.value,
-        expectedHeadRevision: raw.expectedHeadRevision,
-      },
-    };
-  return { ok: false, error: "timeline_connector_invalid" };
 }

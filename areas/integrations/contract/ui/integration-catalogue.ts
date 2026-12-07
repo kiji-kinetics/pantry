@@ -4,14 +4,7 @@ import type { ProviderTileName } from "@kiji-kinetics/ui/page-components";
 
 export type Provider = Extract<
   OnboardingProvider,
-  | "airtable"
-  | "dropbox"
-  | "gmail"
-  | "google_drive"
-  | "notion"
-  | "slack"
-  | "square"
-  | "whatsapp"
+  "gmail" | "google_drive" | "slack" | "square" | "whatsapp"
 >;
 
 type ProviderPresentation = {
@@ -35,16 +28,6 @@ const PROVIDER_TEXT = defineMessages<
   Readonly<Record<Provider, ProviderText>> & { unknownConsequence: string }
 >({
   en: {
-    airtable: {
-      description: "Let agents read and update your tables.",
-      disconnectedConsequence:
-        "Agents can no longer read or update this Airtable connection.",
-    },
-    dropbox: {
-      description: "Share folders and files with your agents.",
-      disconnectedConsequence:
-        "Agents can no longer use the Dropbox folders and files you shared.",
-    },
     gmail: {
       description: "Let an agent read a mailbox and answer new mail.",
       disconnectedConsequence:
@@ -54,11 +37,6 @@ const PROVIDER_TEXT = defineMessages<
       description: "Let agents use the files you pick.",
       disconnectedConsequence:
         "Agents can no longer use the Google Drive files you picked.",
-    },
-    notion: {
-      description: "Let agents search your Notion pages.",
-      disconnectedConsequence:
-        "Kiji Pantry can no longer search this source for operational context.",
     },
     slack: {
       description: "Get alerts and talk to your agents in Slack.",
@@ -79,16 +57,6 @@ const PROVIDER_TEXT = defineMessages<
       "Kiji Pantry has stopped exchanging data with this connection.",
   },
   ja: {
-    airtable: {
-      description: "エージェントがテーブルを読み、更新できるようにします。",
-      disconnectedConsequence:
-        "エージェントはこの Airtable の接続を読むことも更新することもできません。",
-    },
-    dropbox: {
-      description: "フォルダとファイルをエージェントと共有します。",
-      disconnectedConsequence:
-        "エージェントは共有した Dropbox のフォルダとファイルを使えません。",
-    },
     gmail: {
       description:
         "エージェントがメールボックスを読み、新しいメールに返信します。",
@@ -99,11 +67,6 @@ const PROVIDER_TEXT = defineMessages<
       description: "選んだファイルをエージェントが使えるようにします。",
       disconnectedConsequence:
         "エージェントは選んだ Google Drive のファイルを使えません。",
-    },
-    notion: {
-      description: "エージェントが Notion のページを検索できるようにします。",
-      disconnectedConsequence:
-        "Kiji Pantry はこの情報源から業務の情報を検索できません。",
     },
     slack: {
       description: "Slack で通知を受け取り、エージェントと話します。",
@@ -126,16 +89,6 @@ const PROVIDER_TEXT = defineMessages<
 });
 
 export const PROVIDER_PRESENTATION = {
-  airtable: {
-    label: "Airtable",
-    searchAliases: ["records", "tables", "database"],
-    tile: "airtable",
-  },
-  dropbox: {
-    label: "Dropbox",
-    searchAliases: ["files", "folders", "documents", "storage"],
-    tile: "dropbox",
-  },
   gmail: {
     label: "Gmail",
     searchAliases: ["email", "mail", "mailbox", "support", "google"],
@@ -145,11 +98,6 @@ export const PROVIDER_PRESENTATION = {
     label: "Google Drive",
     searchAliases: ["drive", "google", "files", "documents", "storage"],
     tile: "google_drive",
-  },
-  notion: {
-    label: "Notion",
-    searchAliases: ["wiki", "documents", "docs", "knowledge"],
-    tile: "notion",
   },
   slack: {
     label: "Slack",

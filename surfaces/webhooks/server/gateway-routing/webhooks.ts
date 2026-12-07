@@ -31,8 +31,6 @@ export function matchWebhookRoute(
   switch (provider) {
     case "commerce":
       return { kind: "commerceWebhook", organisationIdRaw: parameter };
-    case "discord":
-      return { kind: "discordInteraction", organisationIdRaw: parameter };
     case "email":
       if (parameter === "google") {
         return { kind: "emailGoogleWebhook" };
@@ -47,8 +45,6 @@ function matchStaticWebhook(
   provider: string | undefined,
 ): GatewayWebhookRoute | null {
   switch (provider) {
-    case "dropbox":
-      return { kind: "dropboxWebhook" };
     case "whatsapp":
       return { kind: "whatsappWebhook" };
     default:

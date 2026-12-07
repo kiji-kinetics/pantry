@@ -39,11 +39,8 @@ type ProviderCleanupBase<P extends ActiveIntegrationProvider> = {
 };
 
 export type ProviderCleanupByProvider = {
-  readonly airtable: ProviderCleanupBase<"airtable">;
-  readonly dropbox: ProviderCleanupBase<"dropbox">;
   readonly gmail: ProviderCleanupBase<"gmail">;
   readonly google_drive: ProviderCleanupBase<"google_drive">;
-  readonly notion: ProviderCleanupBase<"notion">;
   readonly slack: ProviderCleanupBase<"slack">;
   readonly square: ProviderCleanupBase<"square">;
   readonly whatsapp: ProviderCleanupBase<"whatsapp"> & {
@@ -70,10 +67,6 @@ export type ProviderAdapterBindings = Pick<
   Env,
   | "PANTRY_DEPLOYMENT_PROFILE"
   | "SLACK_APP_ID"
-  | "AIRTABLE_OAUTH_CLIENT_ID"
-  | "AIRTABLE_OAUTH_CLIENT_SECRET"
-  | "DROPBOX_OAUTH_CLIENT_ID"
-  | "DROPBOX_OAUTH_CLIENT_SECRET"
   | "GMAIL_OAUTH_CLIENT_ID"
   | "GMAIL_OAUTH_CLIENT_SECRET"
   | "GDRIVE_OAUTH_CLIENT_ID"
@@ -83,8 +76,6 @@ export type ProviderAdapterBindings = Pick<
   | "SQUARE_OAUTH_ENVIRONMENT"
   | "SQUARE_OAUTH_CLIENT_ID"
   | "SQUARE_OAUTH_CLIENT_SECRET"
-  | "NOTION_OAUTH_CLIENT_ID"
-  | "NOTION_OAUTH_CLIENT_SECRET"
   | "WHATSAPP_APP_ID"
   | "WHATSAPP_APP_SECRET"
   | "WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID"
@@ -102,14 +93,11 @@ export interface SquareApplication {
 }
 
 export type ProviderStartContextByProvider = {
-  readonly airtable: { readonly provider: "airtable" };
-  readonly dropbox: { readonly provider: "dropbox" };
   readonly gmail: {
     readonly provider: "gmail";
     readonly authorizationProduct: GmailAuthorizationProduct;
   };
   readonly google_drive: { readonly provider: "google_drive" };
-  readonly notion: { readonly provider: "notion" };
   readonly slack: { readonly provider: "slack" };
   readonly square: { readonly provider: "square" };
   readonly whatsapp: { readonly provider: "whatsapp" };
@@ -119,11 +107,8 @@ export type ProviderStartContext =
   ProviderStartContextByProvider[ActiveIntegrationProvider];
 
 export type ProviderAuthorizationConfigurationByProvider = {
-  readonly airtable: { readonly clientId: string };
-  readonly dropbox: { readonly clientId: string };
   readonly gmail: { readonly clientId: string };
   readonly google_drive: { readonly clientId: string };
-  readonly notion: { readonly clientId: string };
   readonly slack: { readonly clientId: string };
   readonly square: SquareApplication;
   readonly whatsapp: {
@@ -159,14 +144,6 @@ export type ProviderOnboardingAdapter<P extends ActiveIntegrationProvider> = {
 };
 
 type ProviderConnectionFamilyByProvider = {
-  readonly airtable: {
-    readonly kind: "oauth_connection";
-    readonly pkce: "required";
-  };
-  readonly dropbox: {
-    readonly kind: "oauth_connection";
-    readonly pkce: "required";
-  };
   readonly gmail: {
     readonly kind: "oauth_connection";
     readonly pkce: "required";
@@ -175,7 +152,6 @@ type ProviderConnectionFamilyByProvider = {
     readonly kind: "oauth_connection";
     readonly pkce: "required";
   };
-  readonly notion: { readonly kind: "oauth_connection"; readonly pkce: "none" };
   readonly slack: { readonly kind: "oauth_connection"; readonly pkce: "none" };
   readonly square: { readonly kind: "oauth_connection"; readonly pkce: "none" };
   readonly whatsapp: {
@@ -215,11 +191,8 @@ export type ProviderCleanupReason =
   | "provider_cleanup_response_invalid";
 
 export type ProviderManualActionInstruction =
-  | "revoke_airtable_access_in_airtable"
-  | "revoke_dropbox_access_in_dropbox"
   | "revoke_gmail_access_in_google"
   | "revoke_google_drive_access_in_google"
-  | "revoke_notion_access_in_notion"
   | "remove_slack_app_in_slack"
   | "revoke_square_access_in_square"
   | "remove_whatsapp_access_in_meta";
@@ -229,11 +202,6 @@ export type ProviderCleanupResult =
   | {
       readonly kind: "retryable_failure";
       readonly reason: ProviderCleanupReason;
-    }
-  | {
-      readonly kind: "manual_action_required";
-      readonly reason: ProviderCleanupReason;
-      readonly instruction: ProviderManualActionInstruction;
     }
   | {
       readonly kind: "permanent_failure";

@@ -29,7 +29,6 @@ bodies, logs or receipts. Agents get no raw network access.
 | Typed capability   | purpose-bound Vault resolution     | Harness Tool Host, accepted catalog, bounded output (`actors/embedded-harness-tool-host.ts`)          |
 | Provider mutation  | provider action resolver           | needs an action ledger entry in state `executing`; see [Action ledger](#action-ledger)                |
 | Connector delivery | installation credential            | immutable Case outbox address; exact account, environment and generation                              |
-| Custom connector   | connector account credential       | fetch container; DoH lookup refuses an address that is not public (`custom-connector-egress.ts`)      |
 | Public link fetch  | none                               | link fetch container; DoH lookup refuses an address that is not public (`message-link-reader.ts`)     |
 | Generated code     | none                               | `CodeModeSandbox` Worker has no binding; the Actor admits each call (`actors/code-mode-admission.ts`) |
 | Heavy execution    | none                               | `WorkspaceExecutorContainer`, `enableInternet = false`; trusted code accepts its changeset            |
@@ -243,13 +242,13 @@ writes to a provider.
 
 ### Action classes
 
-| Class                 | Examples                                                     | Required path                     |
-| --------------------- | ------------------------------------------------------------ | --------------------------------- |
-| Read                  | product, order, inventory, integration health                | granted typed capability          |
-| Proposal              | draft reply, catalog correction, refund recommendation       | Case proposal acceptance          |
-| Notification or draft | operator notice, communication draft                         | Case outbox and Connector receipt |
-| Governed effect       | listing, cancellation, price, payout, custom connector write | action ledger and approval        |
-| Destructive control   | removal, erasure, root rotation                              | authenticated operator route      |
+| Class                 | Examples                                               | Required path                     |
+| --------------------- | ------------------------------------------------------ | --------------------------------- |
+| Read                  | product, order, inventory, integration health          | granted typed capability          |
+| Proposal              | draft reply, catalog correction, refund recommendation | Case proposal acceptance          |
+| Notification or draft | operator notice, communication draft                   | Case outbox and Connector receipt |
+| Governed effect       | listing, cancellation, price, payout                   | action ledger and approval        |
+| Destructive control   | removal, erasure, root rotation                        | authenticated operator route      |
 
 The notification lane never creates a provider mutation.
 `CommerceActionRequest` (`commerce-actions.ts`) binds exact resource

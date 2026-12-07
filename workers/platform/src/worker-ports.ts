@@ -202,16 +202,6 @@ import {
   readLatestBakerySurfaceOfRequests,
 } from "@kiji-kinetics/area-kitchen/server/actors/bakery-surface-effect";
 import { deviceReads } from "@kiji-kinetics/area-devices-contract/server/device-reads";
-import { customConnectorChat } from "@kiji-kinetics/area-integrations-contract/server/custom-connector-chat";
-import { readChatConnectorSetup } from "@kiji-kinetics/area-integrations/server/custom-connectors/setup";
-import {
-  listCustomConnectorSummaries,
-  readCustomConnectorHeadRevision,
-} from "@kiji-kinetics/area-integrations/server/custom-connectors/projection";
-import {
-  parseConnectorAuthoringOutput,
-  readConnectorDocumentation,
-} from "@kiji-kinetics/area-integrations/server/custom-connectors/authoring";
 import { connectionFlowParts } from "@kiji-kinetics/connections/data/connection-flow-parts";
 import { prepareCredentialRefReplacement } from "@kiji-kinetics/authority/credential-vault/service";
 import { prepareCommunicationDestinationAccount } from "@kiji-kinetics/area-organisation/server/data/onboarding";
@@ -266,8 +256,6 @@ import {
 } from "@kiji-kinetics/actor-runtime/data/placement-move-conditions";
 import { integrationCredentialReads } from "@kiji-kinetics/authority/credential-vault/integration-reads";
 import { INTEGRATION_CREDENTIAL_READS } from "@kiji-kinetics/area-integrations/server/data/vault-reads";
-import { externalRecordsDiscovery } from "@kiji-kinetics/connections/external-records/records";
-import { discoverAirtableBases } from "@kiji-kinetics/area-integrations/server/external-records/records";
 import { organisationConnectionReads } from "@kiji-kinetics/connections/data/organisation-reads";
 import { ORGANISATION_CONNECTION_READS } from "@kiji-kinetics/area-organisation/server/data/connection-reads";
 import { agentInstallationPinReads } from "@kiji-kinetics/control/worker/installation-pins";
@@ -548,15 +536,6 @@ bakeParts.register({
   },
 });
 
-// The Portal chat sets up and revises a custom connector.
-customConnectorChat.register({
-  listSummaries: (input) => listCustomConnectorSummaries(input),
-  readSetup: (input) => readChatConnectorSetup(input),
-  readHeadRevision: (input) => readCustomConnectorHeadRevision(input),
-  readDocumentation: (...input) => readConnectorDocumentation(...input),
-  parseAuthoringOutput: (...input) => parseConnectorAuthoringOutput(...input),
-});
-
 deviceReads.register({
   listDevices: (...input) => listDevices(...input),
 });
@@ -600,11 +579,6 @@ placementMoveConditions.register({
   ...RELOCATION_JOURNAL_CONDITIONS,
 });
 
-// The access model of the control module lists the Airtable bases of an
-// account through the external records client of the integrations area.
-externalRecordsDiscovery.register({
-  discoverAirtableBases: (...input) => discoverAirtableBases(...input),
-});
 // Paid Jev use above the free use (Plan 95 step 6): the ledger of the
 // foundation asks the Jev features of the integrations area.
 typeSafePaidUse.register(admitJevPaidUse);

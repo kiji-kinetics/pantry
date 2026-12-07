@@ -259,56 +259,23 @@ export const ACCESS_MESSAGES = defineMessages({
       applying: "Applying recommended access…",
     },
     files: {
-      connectFirst:
-        "Connect Dropbox or Google Drive before granting file access.",
+      connectFirst: "Connect Google Drive before granting file access.",
       account: "Connected file account",
-      dropboxPath: "Dropbox folder path",
-      pathPlaceholder: "/ or /Recipes",
-      find: "Find a folder or file",
-      searching: "Searching Dropbox…",
-      search: "Search Dropbox",
-      noMatch: "No files or folders match. Try another folder path or search.",
-      results: "Dropbox search results",
-      loadMore: "Load more Dropbox results",
       chooseInDrive:
         "Choose a file in Google Drive. Sign in to the connected account if Google asks.",
       openingDrive: "Opening Google Drive…",
       chooseDriveFile: "Choose a Google Drive file",
       noSelection: "No file resource selected.",
-      selectedFolder: (path: string) => `Selected folder: ${path}`,
       selectedFile: (path: string) => `Selected file: ${path}`,
       unreachable: "The file provider could not be reached. Try again.",
       failed: "File selection failed. Try again.",
-    },
-    connector: {
-      loadingAccounts: "Loading connector accounts…",
-      account: "3. Connector account",
-      selectAccount: "Select a connected account",
-      enableFirst:
-        "Connect and enable a custom connector account before granting access.",
-      loadingOperations: "Loading reviewed operations…",
-      operation: "4. Operation",
-      selectOperation: "Select an operation",
-      noOperations: (write: boolean) =>
-        `This account has no approved ${write ? "write" : "read"} operations.`,
-      covers: (version: number, write: boolean) =>
-        `Access covers this operation on this account at version ${version}.${
-          write
-            ? " Every write requires approval. The capability must also be enabled in Access policy."
-            : " The capability must also be enabled in Access policy."
-        }`,
-      customConnector: "Custom connector",
-      accountsFailed:
-        "Connector accounts could not be loaded. Close this dialog and try again.",
-      operationsFailed:
-        "Reviewed operations could not be loaded. Select the account again to retry.",
     },
     grant: {
       chooseFilesTitle: "Choose files for Kiji Pantry",
       grantAccess: "Grant access",
       filesIntro:
-        "Choose files or folders, then where Pantry can use them. Access is read-only.",
-      filesOrFolders: "Files or folders",
+        "Choose files, then where Pantry can use them. Access is read-only.",
+      files: "Files",
       availableIn: "Available in",
       chooseWhere: "Choose where Pantry can use these files",
       filesNote: (place: string | null) =>
@@ -318,8 +285,6 @@ export const ACCESS_MESSAGES = defineMessages({
       whatTheyCanDo: "What they can do",
       selectLevelOrAction: "Select a level or an action",
       levels: "Levels",
-      apiChanges:
-        "Allows real changes through the selected API operation. Every write requires approval.",
       realChanges: (provider: string) =>
         `Allows real changes at ${provider}. Capability policy can require an approval for each use.`,
       noAccountForCapability:
@@ -330,7 +295,7 @@ export const ACCESS_MESSAGES = defineMessages({
       selectAccount: "Select an account",
       resource: "Resource",
       selectResource: "Select a resource",
-      fileOrFolder: "File or folder",
+      file: "File",
       commerceScope: "Commerce scope",
       selectCommerceScope: "Select a commerce scope",
       customRecordType: "Custom record type",
@@ -361,9 +326,7 @@ export const ACCESS_MESSAGES = defineMessages({
       noResourceReady:
         "No resource of this account is ready for these actions yet.",
       onResource: (label: string, detail: string) => `On ${label} · ${detail}`,
-      chooseOperation:
-        "Choose an approved operation on a connected account before granting access.",
-      chooseFile: "Choose a current file or folder before granting access.",
+      chooseFile: "Choose a current file before granting access.",
       chooseCommerceScope:
         "Choose a commerce scope before granting read access.",
       chooseRecordType: "Choose a record type before granting read access.",
@@ -778,55 +741,24 @@ export const ACCESS_MESSAGES = defineMessages({
     },
     files: {
       connectFirst:
-        "ファイルへのアクセスを付与する前に、Dropbox または Google Drive を接続してください。",
+        "ファイルへのアクセスを付与する前に、Google Drive を接続してください。",
       account: "接続したファイルのアカウント",
-      dropboxPath: "Dropbox のフォルダーのパス",
-      pathPlaceholder: "/ または /Recipes",
-      find: "フォルダーまたはファイルを検索",
-      searching: "Dropbox を検索しています…",
-      search: "Dropbox を検索",
-      noMatch:
-        "一致するファイルやフォルダーはありません。別のパスか検索語をお試しください。",
-      results: "Dropbox の検索結果",
-      loadMore: "Dropbox の結果をさらに読み込む",
       chooseInDrive:
         "Google Drive でファイルを選んでください。Google に求められたら、接続したアカウントでログインしてください。",
       openingDrive: "Google Drive を開いています…",
       chooseDriveFile: "Google Drive のファイルを選ぶ",
       noSelection: "ファイルが選ばれていません。",
-      selectedFolder: (path) => `選んだフォルダー: ${path}`,
       selectedFile: (path) => `選んだファイル: ${path}`,
       unreachable:
         "ファイルのサービスに接続できませんでした。もう一度お試しください。",
       failed: "ファイルを選べませんでした。もう一度お試しください。",
     },
-    connector: {
-      loadingAccounts: "コネクターのアカウントを読み込んでいます…",
-      account: "3. コネクターのアカウント",
-      selectAccount: "接続したアカウントを選択",
-      enableFirst:
-        "アクセスを付与する前に、カスタムコネクターのアカウントを接続して有効にしてください。",
-      loadingOperations: "確認済みの操作を読み込んでいます…",
-      operation: "4. 操作",
-      selectOperation: "操作を選択",
-      noOperations: (write) =>
-        `このアカウントには、承認済みの${write ? "書き込み" : "読み取り"}操作がありません。`,
-      covers: (version, write) =>
-        `このアカウントのこの操作（バージョン ${version}）が対象です。${
-          write ? "書き込みは毎回承認が必要です。" : ""
-        }アクセスポリシーでこの権限を有効にする必要もあります。`,
-      customConnector: "カスタムコネクター",
-      accountsFailed:
-        "コネクターのアカウントを読み込めませんでした。このダイアログを閉じて、もう一度お試しください。",
-      operationsFailed:
-        "確認済みの操作を読み込めませんでした。アカウントをもう一度選ぶと再試行します。",
-    },
     grant: {
       chooseFilesTitle: "Kiji Pantry で使うファイルを選ぶ",
       grantAccess: "アクセスを付与",
       filesIntro:
-        "ファイルまたはフォルダーを選び、Pantry が使える場所を選んでください。アクセスは読み取り専用です。",
-      filesOrFolders: "ファイルまたはフォルダー",
+        "ファイルを選び、Pantry が使える場所を選んでください。アクセスは読み取り専用です。",
+      files: "ファイル",
       availableIn: "使える場所",
       chooseWhere: "Pantry がこのファイルを使える場所を選択",
       filesNote: (place) =>
@@ -836,8 +768,6 @@ export const ACCESS_MESSAGES = defineMessages({
       whatTheyCanDo: "できること",
       selectLevelOrAction: "レベルまたは操作を選択",
       levels: "レベル",
-      apiChanges:
-        "選んだ API の操作で、実際の変更を許可します。書き込みは毎回承認が必要です。",
       realChanges: (provider) =>
         `${provider} での実際の変更を許可します。権限ポリシーで、使うたびに承認を必要にできます。`,
       noAccountForCapability:
@@ -848,7 +778,7 @@ export const ACCESS_MESSAGES = defineMessages({
       selectAccount: "アカウントを選択",
       resource: "リソース",
       selectResource: "リソースを選択",
-      fileOrFolder: "ファイルまたはフォルダー",
+      file: "ファイル",
       commerceScope: "販売の範囲",
       selectCommerceScope: "販売の範囲を選択",
       customRecordType: "カスタムの記録の種類",
@@ -879,10 +809,7 @@ export const ACCESS_MESSAGES = defineMessages({
       noResourceReady:
         "このアカウントには、これらの操作に使えるリソースがまだありません。",
       onResource: (label, detail) => `対象: ${label} · ${detail}`,
-      chooseOperation:
-        "アクセスを付与する前に、接続したアカウントの承認済みの操作を選んでください。",
-      chooseFile:
-        "アクセスを付与する前に、現在のファイルまたはフォルダーを選んでください。",
+      chooseFile: "アクセスを付与する前に、現在のファイルを選んでください。",
       chooseCommerceScope:
         "読み取りのアクセスを付与する前に、販売の範囲を選んでください。",
       chooseRecordType:

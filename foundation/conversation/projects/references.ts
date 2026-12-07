@@ -195,10 +195,8 @@ type ResourceRow = Readonly<{
 }>;
 function referenceFromResource(row: ResourceRow): ProjectReference | null {
   if (
-    (row.provider === "google_drive" || row.provider === "dropbox") &&
-    (row.resource_kind === "file" ||
-      row.resource_kind === "google_drive_file" ||
-      row.resource_kind === "dropbox_file")
+    row.provider === "google_drive" &&
+    (row.resource_kind === "file" || row.resource_kind === "google_drive_file")
   )
     return {
       kind: "file",

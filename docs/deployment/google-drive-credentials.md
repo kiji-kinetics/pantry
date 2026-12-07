@@ -1,11 +1,11 @@
-# Google Drive and Dropbox deployment credentials
+# Google Drive deployment credentials
 
 Status: Active deployment procedure
 
-Pantry owns the Google Drive and Dropbox provider applications. An organisation never
-creates an API key, OAuth client, or Dropbox app. Organisation operators only select
-**Connect Google Drive** or **Connect Dropbox**, sign in to the provider, and
-approve access.
+Pantry owns the Google Drive provider application. Google Drive is the only file
+provider. An organisation never creates an API key or an OAuth client. Organisation
+operators only select **Connect Google Drive**, sign in to Google, and approve
+access.
 
 Create separate provider applications for staging and production. Separate
 applications keep test users, callback allowlists, consent branding, secrets,
@@ -28,8 +28,6 @@ For each active origin, the provider URLs are:
 
 | Provider                    | Production                                                          |
 | --------------------------- | ------------------------------------------------------------------- |
-| Dropbox OAuth callback      | `https://pantry.kiji.sh/v1/control/providers/dropbox/callback`      |
-| Dropbox webhook             | `https://pantry.kiji.sh/hook/dropbox`                               |
 | Google Drive OAuth callback | `https://pantry.kiji.sh/v1/control/providers/google_drive/callback` |
 | Google JavaScript origin    | `https://pantry.kiji.sh`                                            |
 
@@ -38,77 +36,22 @@ adding an environment or changing a hostname.
 
 ## Credential placement
 
-The six deployment values identify Pantry's provider applications. OAuth access
+The four deployment values identify Pantry's Google Drive application. OAuth access
 and refresh tokens issued for individual organisations are stored by Pantry's Vault
 after consent. They do not belong in Worker configuration.
 
-| Name                          | Source                            | Placement       | Browser-visible                     |
-| ----------------------------- | --------------------------------- | --------------- | ----------------------------------- |
-| `DROPBOX_OAUTH_CLIENT_ID`     | Dropbox **App key**               | Wrangler `vars` | Yes                                 |
-| `DROPBOX_OAUTH_CLIENT_SECRET` | Dropbox **App secret**            | Wrangler secret | No                                  |
-| `GDRIVE_OAUTH_CLIENT_ID`      | Google OAuth web client ID        | Wrangler `vars` | Yes; Google Picker uses it          |
-| `GDRIVE_OAUTH_CLIENT_SECRET`  | Google OAuth web client secret    | Wrangler secret | No                                  |
-| `GDRIVE_PICKER_API_KEY`       | Restricted Google browser API key | Wrangler `vars` | Yes; restrict it by website and API |
-| `GDRIVE_PICKER_APP_ID`        | Google Cloud project number       | Wrangler `vars` | Yes                                 |
+| Name                         | Source                            | Placement       | Browser-visible                     |
+| ---------------------------- | --------------------------------- | --------------- | ----------------------------------- |
+| `GDRIVE_OAUTH_CLIENT_ID`     | Google OAuth web client ID        | Wrangler `vars` | Yes; Google Picker uses it          |
+| `GDRIVE_OAUTH_CLIENT_SECRET` | Google OAuth web client secret    | Wrangler secret | No                                  |
+| `GDRIVE_PICKER_API_KEY`      | Restricted Google browser API key | Wrangler secret | Yes; restrict it by website and API |
+| `GDRIVE_PICKER_APP_ID`       | Google Cloud project number       | Wrangler `vars` | Yes                                 |
 
-Client IDs, the restricted Picker API key, and the project number are public
-application configuration. Client secrets are confidential server credentials.
-Never put a client secret in `vars`, Portal code, D1, documentation, command
-arguments, screenshots, or Git.
-
-Do not generate a Dropbox access token for deployment. Generated tokens are for
-single-account experiments and do not replace organisation OAuth.
-
-## Dropbox application
-
-Official links:
-
-- [Dropbox App Console](https://www.dropbox.com/developers/apps)
-- [Create a Dropbox app](https://www.dropbox.com/developers/apps/create)
-- [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide)
-
-Repeat this procedure once for staging and once for production.
-
-1. Open the [Dropbox App Console](https://www.dropbox.com/developers/apps) and
-   select **Create app**.
-2. Choose **Scoped access** and **Full Dropbox**.
-
-   Pantry must read pre-existing files that an organisation explicitly grants. **App
-   folder** limits the app to its own `/Apps` folder and cannot support that
-   flow.
-
-3. Give the app an environment-specific name, such as `Pantry Drive Staging` or
-   `Pantry Drive Production`.
-4. On **Permissions**, enable only:
-
-   - `account_info.read`
-   - `files.metadata.read`
-   - `files.content.read`
-
-   Pantry requests and validates this exact scope set. Write, sharing, team,
-   file-request, and collaboration permissions are unnecessary.
-
-5. On **Settings**, add the environment's exact OAuth redirect URI from the
-   table above. Scheme, hostname, path, and trailing-slash behavior must match.
-6. Set **Allow public clients (Implicit Grant & PKCE)** to **Allow**. Pantry uses
-   authorization-code flow with PKCE and a server-side client secret. It does
-   not use implicit grant.
-7. Add the environment's `/hook/dropbox` URL as the webhook URI. Dropbox should
-   verify it by sending a `challenge` request and receiving the same value in an
-   HTTP 200 response.
-8. Do not configure Chooser, Saver, or Embedder domains. Pantry uses the Dropbox
-   API and its own granted-resource UI.
-9. Copy the **App key** to `DROPBOX_OAUTH_CLIENT_ID` for the matching Pantry
-   environment.
-10. Reveal the **App secret** only when entering it into Wrangler as
-    `DROPBOX_OAUTH_CLIENT_SECRET`.
-11. Keep the staging app in development status and limit it to test accounts.
-    After production acceptance, complete Dropbox's production review for the
-    production app before offering the connection broadly.
-
-Dropbox application status and organisation connection status are separate. Changing
-the app from development to production does not connect an organisation; every organisation
-still completes OAuth.
+The client ID and the project number are public application configuration. The
+Worker gives the restricted Picker API key to the browser, but `wrangler.jsonc` keeps
+it as a secret. The client secret is a confidential server credential. Never put a
+client secret in `vars`, Portal code, D1, documentation, command arguments,
+screenshots, or Git.
 
 ## Google Drive project and application
 
@@ -206,7 +149,8 @@ application's secret.
 
 5. Set **API restrictions** to **Restrict key** and allow the **Google Picker
    API**.
-6. Save the key as `GDRIVE_PICKER_API_KEY` in the matching Worker `vars`.
+6. Enter the key into Wrangler as the secret `GDRIVE_PICKER_API_KEY` of the
+   matching profile.
 
 The Picker key is sent to the organisation's browser. Its website and API
 restrictions are the security boundary. Never reuse an unrestricted server key.
@@ -215,55 +159,38 @@ restrictions are the security boundary. Never reuse an unrestricted server key.
 
 ### Public application values
 
-Add the four public values to the matching Wrangler environment's `vars`:
+`workers/platform/wrangler.jsonc` has two profiles, `local` and `production`. Each
+profile has its own `vars`, because Wrangler environment variables are not
+inherited. Add the two public values to the `vars` of the matching profile:
 
 ```jsonc
 {
-  "DROPBOX_OAUTH_CLIENT_ID": "<dropbox-app-key>",
   "GDRIVE_OAUTH_CLIENT_ID": "<google-web-client-id>",
-  "GDRIVE_PICKER_API_KEY": "<restricted-picker-api-key>",
   "GDRIVE_PICKER_APP_ID": "<google-cloud-project-number>",
 }
 ```
 
-The current production deployment uses the top-level `vars` in
-`workers/platform/wrangler.jsonc`. A staging deployment must first have a real
-`env.staging` Worker configuration with its own name, D1 database, Durable
-Objects, queues, buckets, service bindings, origins, and `vars`. The repository
-does not currently define that environment. Do not point `--env staging` at
-production bindings.
-
-Wrangler environment variables are non-inheritable. When adding `env.staging`,
-define its complete `vars` set instead of assuming top-level production values
-carry over.
+Pantry has no staging profile. A staging deployment needs its own profile first,
+with its own name, D1 databases, Durable Objects, queues, buckets, service
+bindings, origins and `vars`. Do not point a staging deployment at production
+bindings.
 
 ### Server secrets
 
-Enter secrets interactively so they do not appear in shell history.
-
-Current production, which is Wrangler's default environment:
+The `secrets.required` list of the production profile names
+`GDRIVE_OAUTH_CLIENT_SECRET` and `GDRIVE_PICKER_API_KEY`, so a deployment fails if
+one is absent. Enter each secret interactively, so that it does not appear in the
+shell history:
 
 ```bash
-pnpm --filter @kiji-kinetics/platform exec wrangler secret put DROPBOX_OAUTH_CLIENT_SECRET
-pnpm --filter @kiji-kinetics/platform exec wrangler secret put GDRIVE_OAUTH_CLIENT_SECRET
+pnpm --filter @kiji-kinetics/platform exec wrangler secret put GDRIVE_OAUTH_CLIENT_SECRET --env production
+pnpm --filter @kiji-kinetics/platform exec wrangler secret put GDRIVE_PICKER_API_KEY --env production
 ```
 
-Staging, after `env.staging` and its isolated resources exist:
+List the secret names without their values:
 
 ```bash
-pnpm --filter @kiji-kinetics/platform exec wrangler secret put DROPBOX_OAUTH_CLIENT_SECRET --env staging
-pnpm --filter @kiji-kinetics/platform exec wrangler secret put GDRIVE_OAUTH_CLIENT_SECRET --env staging
-```
-
-Once an integration is intentionally enabled in an environment, include its
-server secret in that environment's `secrets.required` list so deployment fails
-closed if the secret is absent.
-
-List configured secret names without reading their values:
-
-```bash
-pnpm --filter @kiji-kinetics/platform exec wrangler secret list
-pnpm --filter @kiji-kinetics/platform exec wrangler secret list --env staging
+pnpm --filter @kiji-kinetics/platform exec wrangler secret list --env production
 ```
 
 ## Deployment preflight
@@ -279,10 +206,8 @@ pnpm --filter @kiji-kinetics/platform exec wrangler secret list --env staging
    pnpm --filter @kiji-kinetics/platform test:migrations
    pnpm --filter @kiji-kinetics/platform d1:schema:remote:check
    pnpm --filter @kiji-kinetics/platform exec vitest run \
-     tests/dropbox-provider-adapter.test.ts \
-     tests/dropbox-file-context-webhook.test.ts \
      tests/google-drive-provider-adapter.test.ts \
-     tests/provider-callback-authority.test.ts
+     tests/google-drive-picker.test.ts
    pnpm --filter @kiji-kinetics/platform check:types
    pnpm portal:build
    ```
@@ -306,34 +231,13 @@ pnpm --filter @kiji-kinetics/platform exec wrangler secret list --env staging
        'provider_provisioning_attempt',
        'provider_manifest'
      )
-     AND (sql NOT LIKE '%dropbox%' OR sql NOT LIKE '%google_drive%');
+     AND sql NOT LIKE '%google_drive%';
    ```
 
 6. Deploy staging first. Complete its browser acceptance before promoting the
    same code revision to production.
 
 ## Post-deployment acceptance
-
-### Dropbox
-
-1. Verify the webhook challenge:
-
-   ```bash
-   curl -fsS "${PANTRY_OAUTH_CALLBACK_ORIGIN}/hook/dropbox?challenge=pantry-dropbox-check"
-   ```
-
-   The response must be `pantry-dropbox-check` with HTTP 200.
-
-2. In a disposable organisation workspace, select **Connect Dropbox**.
-3. Confirm Dropbox displays the expected environment-specific app name and only
-   the three read scopes.
-4. Approve the connection and confirm the Portal returns to **Connected**.
-5. Grant a test file or folder, run reconciliation, and prove search, bounded
-   read, and citation behavior.
-6. Edit and remove the test resource, then confirm reconciliation supersedes
-   stale projections.
-
-### Google Drive
 
 1. In a disposable organisation workspace, select **Connect Google Drive**.
 2. Confirm Google displays the matching environment's branding and only
@@ -359,14 +263,11 @@ credential references and lifecycle state only.
   `GDRIVE_PICKER_API_KEY`, deploy, verify Picker, then delete the old key.
 - Remove obsolete callback URLs and website referrers after an origin cutover
   and after in-flight OAuth attempts have expired.
-- Revoke any generated Dropbox access tokens used during development. They are
-  unrelated to organisation OAuth and should not remain active.
 - If a secret appears in chat, logs, a screenshot, shell history, or Git, treat
   it as compromised and rotate it.
 
 Official references:
 
-- [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide)
 - [Google OAuth for web server applications](https://developers.google.com/identity/protocols/oauth2/web-server)
 - [Google Picker for web apps](https://developers.google.com/workspace/drive/picker/guides/web-picker)
 - [Google Drive OAuth scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)

@@ -152,8 +152,7 @@ export function compileSelectedGrantSet(
       if (
         (grant.target.kind === "platform_capability" ||
           grant.target.kind === "provider_resource" ||
-          grant.target.kind === "file_resource" ||
-          grant.target.kind === "custom_connector_operation") &&
+          grant.target.kind === "file_resource") &&
         encodeCapabilityKey(grant.target) === encodeCapabilityKey(definition)
       ) {
         matchingGrants.push(grant);
@@ -315,41 +314,11 @@ function isValidDefinition(definition: ImmutableCapabilityDefinition): boolean {
       fileScopeIsValid(definition.scope)
     );
   }
-  if (definition.kind === "custom_connector_operation") {
-    return (
-      (definition.capabilityId === "custom_connector.read" ||
-        definition.capabilityId === "custom_connector.write") &&
-      definition.capabilityVersion === 1 &&
-      definition.integrationAccountId.trim().length > 0 &&
-      !definition.integrationAccountId.includes(":") &&
-      definition.connectorId.trim().length > 0 &&
-      !definition.connectorId.includes(":") &&
-      Number.isSafeInteger(definition.definitionRevision) &&
-      definition.definitionRevision > 0 &&
-      /^[0-9a-f]{64}$/u.test(definition.definitionDigest) &&
-      /^[a-z][a-z0-9_]{0,47}$/u.test(definition.operationId)
-    );
-  }
   return definition.kind === "platform_capability";
 }
 
 function fileScopeIsValid(scope: FileCapabilityDefinition["scope"]): boolean {
-  switch (scope.kind) {
-    case "dropbox_folder":
-      return (
-        scope.providerFolderId.trim().length > 0 &&
-        scope.pathDisplay.trim().length > 0
-      );
-    case "dropbox_file":
-      return (
-        scope.providerFileId.trim().length > 0 &&
-        scope.pathDisplay.trim().length > 0
-      );
-    case "gdrive_file":
-      return (
-        scope.providerFileId.trim().length > 0 && scope.name.trim().length > 0
-      );
-  }
+  return scope.providerFileId.trim().length > 0 && scope.name.trim().length > 0;
 }
 
 function compareGrantIds(left: AccessGrant, right: AccessGrant): number {

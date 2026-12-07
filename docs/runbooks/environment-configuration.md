@@ -77,7 +77,7 @@ loads `.dev.vars.local` directly. Origins and provider modes come from vars,
 so the required-secret filter cannot drop them.
 Platform local startup requires only its service and session/state-signing
 secrets. Optional integration credentials are loaded from the same file and
-validated by the provider boundary, so missing Dropbox or Gmail credentials
+validated by the provider boundary, so missing Google Drive or Gmail credentials
 cannot prevent Square testing or unrelated portal functions from starting.
 
 Square uses `development`, which selects `connect.squareupsandbox.com`.

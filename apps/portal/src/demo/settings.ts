@@ -164,11 +164,6 @@ export const settingsArea: DemoArea = (request) => {
       return ok(terminalOperations());
     case "/commerce/checkout-profiles":
       return ok(checkoutProfiles());
-    case "/custom-connectors":
-      return {
-        status: 200,
-        body: { kind: "custom_connector_catalog", items: [] },
-      };
     case "/integrations/typesafe":
       return ok({
         value: {

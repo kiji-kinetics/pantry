@@ -38,11 +38,8 @@ import {
   OnePasswordIntegrationPanel,
   integrationAccountIsConnected,
   isActiveIntegrationAccount,
-  isAirtableAccount,
-  isDropboxAccount,
   isGmailAccount,
   isGoogleDriveAccount,
-  isNotionAccount,
   isSlackAccount,
   isSquareAccount,
   isWhatsAppAccount,
@@ -57,7 +54,6 @@ import type { IntegrationsPageProps } from "@kiji-kinetics/area-integrations-con
 import {
   FileStorageIntegrationPanel,
   IntegrationSetup,
-  ProviderConnectButton,
   providerAttemptDiagnostics,
 } from "./setup";
 import {
@@ -83,7 +79,6 @@ const MESSAGES = defineMessages({
     checkoutStartsWithDemo:
       "Kiji Checkout starts with a demo café and patisserie catalogue. You can edit or replace its sample products and orders.",
     setUpCheckout: "Set up Kiji Checkout",
-    connectAnotherNotionWorkspace: "Connect another Notion workspace",
     komojuDescription: "Take konbini, bank transfer and Japanese app payments.",
     komojuNeedsCheckout:
       "KOMOJU takes payments for Kiji Checkout. Set up Kiji Checkout first.",
@@ -107,7 +102,6 @@ const MESSAGES = defineMessages({
     checkoutStartsWithDemo:
       "Kiji Checkout には、カフェとパティスリーのデモ用カタログが入っています。サンプルの商品と注文は編集や置き換えができます。",
     setUpCheckout: "Kiji Checkout を設定する",
-    connectAnotherNotionWorkspace: "別の Notion ワークスペースを接続",
     komojuDescription:
       "コンビニ払い、銀行振込、国内のアプリ決済を受け付けます。",
     komojuNeedsCheckout:
@@ -163,11 +157,8 @@ function integrationEntries(
   const app = providerEntryText.bind(null, language);
   const square = props.accounts.filter(isSquareAccount);
   const slack = props.accounts.filter(isSlackAccount);
-  const airtable = props.accounts.filter(isAirtableAccount);
   const gmail = props.accounts.filter(isGmailAccount);
-  const dropbox = props.accounts.filter(isDropboxAccount);
   const googleDrive = props.accounts.filter(isGoogleDriveAccount);
-  const notion = props.accounts.filter(isNotionAccount);
   const whatsapp = props.accounts.filter(isWhatsAppAccount);
   const whatsappConnectionAction = whatsappConnectionActionState(
     props.mutations,
@@ -437,37 +428,6 @@ function integrationEntries(
       ),
     },
     {
-      id: "airtable",
-      ...app("airtable"),
-      accounts: airtable,
-      connected: airtable.some(integrationAccountIsConnected),
-      panel: (
-        <>
-          {list(airtable)}
-          {props.canManage ? (
-            <IntegrationSetup
-              title={
-                airtable.length === 0
-                  ? null
-                  : shared.connectAnotherAccount("Airtable")
-              }
-            >
-              <ProviderConnectButton
-                provider="airtable"
-                onClick={props.actions.connectAirtable}
-                busy={providerConnectionBusy(
-                  props.mutations,
-                  props.pendingAuthorization,
-                  "airtable",
-                )}
-                feedback={props.feedback}
-              />
-            </IntegrationSetup>
-          ) : null}
-        </>
-      ),
-    },
-    {
       id: "gmail",
       ...app("gmail"),
       accounts: gmail,
@@ -487,27 +447,6 @@ function integrationEntries(
           requestConfirm={props.requestConfirm}
           lastAttempt={providerAttemptDiagnostics(props.supportDiagnostics, [
             "gmail",
-          ])}
-          actions={props.actions}
-          feedback={props.feedback}
-        />
-      ),
-    },
-    {
-      id: "dropbox",
-      ...app("dropbox"),
-      accounts: dropbox,
-      connected: dropbox.some(integrationAccountIsConnected),
-      panel: (
-        <FileStorageIntegrationPanel
-          provider="dropbox"
-          accounts={dropbox}
-          accountList={list}
-          canManage={props.canManage}
-          mutations={props.mutations}
-          pendingAuthorization={props.pendingAuthorization}
-          lastAttempt={providerAttemptDiagnostics(props.supportDiagnostics, [
-            "dropbox",
           ])}
           actions={props.actions}
           feedback={props.feedback}
@@ -558,37 +497,6 @@ function integrationEntries(
             canManage={props.canManage}
             actions={props.whatsappActions}
           />
-        </>
-      ),
-    },
-    {
-      id: "notion",
-      ...app("notion"),
-      accounts: notion,
-      connected: notion.some(integrationAccountIsConnected),
-      panel: (
-        <>
-          {list(notion)}
-          {props.canManage ? (
-            <IntegrationSetup
-              title={
-                notion.length === 0
-                  ? null
-                  : messages.connectAnotherNotionWorkspace
-              }
-            >
-              <ProviderConnectButton
-                provider="notion"
-                onClick={props.actions.connectNotion}
-                busy={providerConnectionBusy(
-                  props.mutations,
-                  props.pendingAuthorization,
-                  "notion",
-                )}
-                feedback={props.feedback}
-              />
-            </IntegrationSetup>
-          ) : null}
         </>
       ),
     },

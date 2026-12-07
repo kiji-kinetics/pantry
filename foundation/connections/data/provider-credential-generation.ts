@@ -5,10 +5,7 @@ import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
 } from "@kiji-kinetics/kernel/database-handles";
-import {
-  purgeGuarded,
-  type OrganisationPurgeContext,
-} from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
+import type { OrganisationPurgeContext } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
 import type { RowGuard } from "@kiji-kinetics/tenancy/data/shared-rows/organisation-row";
 
 type Database = OrganisationDatabase | OrganisationDatabaseSession;
@@ -214,19 +211,11 @@ export function prepareDisconnectedAccountGenerationsRevocation(
     );
 }
 
-/** The purge deletes the custom generations and revokes the handle of the others. */
+/** The purge revokes the handle of each credential generation. */
 export function prepareOrganisationPurgeCredentialGenerations(
   context: OrganisationPurgeContext,
 ): D1PreparedStatement[] {
   return [
-    purgeGuarded(
-      context,
-      `DELETE FROM provider_credential_generation
-       WHERE organisation_id = ? AND provider_connection_id IN (
-         SELECT provider_connection_id FROM provider_connection
-         WHERE source_kind = 'custom_api'
-       )`,
-    ),
     ...context.connections.map((connection) =>
       context.session
         .prepare(

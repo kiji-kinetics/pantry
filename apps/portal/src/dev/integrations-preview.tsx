@@ -5,10 +5,10 @@
  * IntegrationsPage against fixture props so the file storage, email, and
  * WhatsApp onboarding states can be reviewed without the control plane:
  *
- *   ?integration=dropbox | gmail | whatsapp (omit for the overview)
+ *   ?integration=google_drive | gmail | whatsapp (omit for the overview)
  *   &scenario=empty | mixed | multiple-account | incomplete-setup | attention
  *             | viewer | loading | stale-refresh | search-empty
- *   &provider=dropbox | google_drive | gmail | whatsapp   (which provider the scenario is about)
+ *   &provider=google_drive | gmail | whatsapp   (which provider the scenario is about)
  *   &account=<integrationAccountId>   (opens one account; omit it for the list)
  *   &detailDelay=<ms>   (route mode: holds each detail read, as a slow one)
  *
@@ -49,7 +49,6 @@ import { Toaster } from "sonner";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { installClaudeConnectionPreview } from "./claude-connection-preview";
 import { installVaultIntegrationPreview } from "./vault-integration-preview";
-import { installCustomConnectorPreview } from "./custom-connector-preview";
 import {
   MutationLedger,
   type MutationProvider,
@@ -111,7 +110,7 @@ type Scenario =
   | "viewer";
 type PreviewProvider = Extract<
   MutationProvider,
-  "dropbox" | "google_drive" | "gmail" | "whatsapp"
+  "google_drive" | "gmail" | "whatsapp"
 >;
 
 const NOW = Date.parse("2026-09-05T09:00:00+09:00");
@@ -135,13 +134,10 @@ const ACTIONS: IntegrationsPageActions = {
   syncCommerceSystemQuietly: settle,
   setupBuiltInCommerce: settle,
   publishExportCoordination: settle,
-  connectAirtable: settle,
-  connectDropbox: settle,
   connectGmail: settle,
   connectGmailSendOnly: settle,
   connectGoogleDrive: settle,
   connectWhatsApp: settle,
-  connectNotion: settle,
   connectSquare: settle,
   connectSlack: settle,
   cancelProviderAuthorization: nothing,
@@ -237,23 +233,6 @@ function account(
     ...fields,
   };
 }
-
-const DROPBOX_ACCOUNT = account({
-  integrationAccountId: "intacc_dropbox",
-  provider: "dropbox",
-  providerAccountId: "dbid:nuki",
-  accountKind: "account",
-  displayName: "Nuki Cafe",
-  scopes: ["files.metadata.read", "files.content.read"],
-  selectedResources: [
-    {
-      resource_kind: "dropbox_folder",
-      canonical_resource_id: "id:menus",
-      display_label: "/Business/Menus",
-    },
-  ],
-  eventRecency: { kind: "available", at: NOW - 3_600_000 },
-});
 
 const GOOGLE_DRIVE_ACCOUNT = account({
   integrationAccountId: "intacc_drive",
@@ -626,10 +605,9 @@ function scenarioAccounts(scenario: Scenario): readonly IntegrationAccount[] {
     case "loading":
     case "stale-refresh":
     case "viewer":
-      return [DROPBOX_ACCOUNT, GOOGLE_DRIVE_ACCOUNT, GMAIL_ACCOUNT];
+      return [GOOGLE_DRIVE_ACCOUNT, GMAIL_ACCOUNT];
     case "connected":
       return [
-        DROPBOX_ACCOUNT,
         GOOGLE_DRIVE_ACCOUNT,
         GMAIL_ACCOUNT,
         GMAIL_ORDERS_ACCOUNT,
@@ -649,11 +627,10 @@ function scenarioAccounts(scenario: Scenario): readonly IntegrationAccount[] {
     case "reconnect":
       return [
         {
-          ...DROPBOX_ACCOUNT,
+          ...GOOGLE_DRIVE_ACCOUNT,
           lifecycle: REAUTH_REQUIRED,
           credentialHealth: { kind: "degraded" },
         },
-        GOOGLE_DRIVE_ACCOUNT,
         {
           ...GMAIL_ACCOUNT,
           lifecycle: REAUTH_REQUIRED,
@@ -1024,7 +1001,6 @@ const SCENARIOS: readonly Scenario[] = [
   "viewer",
 ];
 const PROVIDERS: readonly PreviewProvider[] = [
-  "dropbox",
   "google_drive",
   "gmail",
   "whatsapp",
@@ -1044,7 +1020,7 @@ function parseProvider(
     ? "gmail"
     : integration === "whatsapp"
       ? "whatsapp"
-      : "dropbox";
+      : "google_drive";
 }
 
 function providerTab(provider: PreviewProvider): string {
@@ -1136,11 +1112,6 @@ function executePreviewCommand(
   command: IntegrationsCommand,
 ): IntegrationsCommandResult {
   switch (command.kind) {
-    case "connect_dropbox":
-      return {
-        kind: "authorization",
-        authorizationUrl: providerWindowUrl("dropbox"),
-      };
     case "connect_google_drive":
       return {
         kind: "authorization",
@@ -1173,7 +1144,9 @@ function executePreviewCommand(
       );
       return {
         kind: "authorization",
-        authorizationUrl: providerWindowUrl(account?.provider ?? "dropbox"),
+        authorizationUrl: providerWindowUrl(
+          account?.provider ?? "google_drive",
+        ),
       };
     }
     default:
@@ -1796,7 +1769,6 @@ function komojuPreviewAccount(
 }
 
 installTypeSafePreview();
-installCustomConnectorPreview();
 installClaudeConnectionPreview();
 installVaultIntegrationPreview("organisation_preview");
 // A new page load starts unconnected; the stand-in window keeps the mark.

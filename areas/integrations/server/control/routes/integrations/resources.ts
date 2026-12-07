@@ -1,9 +1,5 @@
 import { resolveCommerceMerchant } from "@kiji-kinetics/area-commerce-contract/server/square-link";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
-import {
-  fetchWithOrganisationPlacement,
-  OrganisationExecutionScope,
-} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { resolveActiveSlackOrganisationCredential } from "@kiji-kinetics/authority/credential-vault/index";
 import {
@@ -15,15 +11,7 @@ import {
   refreshProviderResourceSnapshot,
   type DiscoveredProviderResource,
 } from "@kiji-kinetics/connections/data/provider-resource";
-import { discoverFileResources } from "@kiji-kinetics/agent/context/files/index";
-import {
-  parseIntegrationAccountId,
-  parseWorkspaceId,
-} from "@kiji-kinetics/kernel/ids";
-import {
-  resolveFileProviderAccess,
-  storeFilePlacementCredential,
-} from "@kiji-kinetics/agent/provider-workflows/file-context-credential";
+import { parseWorkspaceId } from "@kiji-kinetics/kernel/ids";
 import { configuredValue } from "@kiji-kinetics/connections/provider-adapters/authorization";
 import { discoverSlackChannels } from "../../../provider-adapters/slack";
 import { discoverSquareTerminalResources } from "../../../provider-adapters/square";
@@ -33,14 +21,12 @@ import {
   projectionReplay,
   projectionResponse,
 } from "@kiji-kinetics/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
-import { assertNever } from "@kiji-kinetics/std";
 import { account } from "../integrations";
 import { authorizeAccountRequest } from "./account-request";
 import { providerErrorStatus } from "./provider-start";
@@ -86,84 +72,6 @@ export async function handleAccountResources(
         page.error.code,
         page.error.code === "provider_resource_query_invalid" ? 422 : 404,
       );
-}
-
-export async function handleAccountFileResources(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-  integrationAccountIdRaw: string,
-): Promise<Response> {
-  if (request.method !== "GET") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    false,
-  );
-  if (!authorized.ok) return authorized.response;
-  const execution = await OrganisationExecutionScope.resolve(
-    env,
-    authorized.organisationId,
-  );
-  if (!execution.ok) return controlError(execution.error.code, 409);
-  const scope = execution.value;
-  const fetcher = fetchWithOrganisationPlacement.bind(
-    null,
-    scope,
-    runtimeFetch,
-  );
-  const integrationAccountId = parseIntegrationAccountId(
-    integrationAccountIdRaw,
-  );
-  if (!integrationAccountId.ok)
-    return controlError("integration_account_not_found", 404);
-  const account = await resolveIntegrationAccount({
-    db: scope.database,
-    organisationId: authorized.organisationId,
-    integrationAccountId: integrationAccountId.value,
-  });
-  if (!account.ok) return controlError(account.error.code, 404);
-  if (
-    account.value.lifecycle.kind !== "active" ||
-    (account.value.provider !== "dropbox" &&
-      account.value.provider !== "google_drive")
-  ) {
-    return controlError("provider_account_ineligible", 409);
-  }
-  const access = await resolveFileProviderAccess({
-    env,
-    db: scope.database,
-    storeCredential: storeFilePlacementCredential.bind(null, env, scope),
-    organisationId: authorized.organisationId,
-    integrationAccountId: integrationAccountId.value,
-    provider: account.value.provider,
-    fetcher,
-    now: Date.now(),
-  });
-  if (!access.ok) return controlError(access.error.code, 409);
-  const url = new URL(request.url);
-  const discovered = await discoverFileResources({
-    access: access.value,
-    path: url.searchParams.get("path") ?? "",
-    query: url.searchParams.get("query") ?? "",
-    cursor: url.searchParams.get("cursor"),
-    fetcher,
-  });
-  if (!(await scope.isActive()))
-    return controlError("organisation_execution_authority_inactive", 409);
-  if (discovered.ok) return controlJson({ ok: true, page: discovered.value });
-  switch (discovered.error.code) {
-    case "file_resource_discovery_invalid":
-      return controlError(discovered.error.code, 422);
-    case "file_resource_picker_required":
-      return controlError(discovered.error.code, 409);
-    case "file_resource_discovery_failed":
-      return controlError(discovered.error.code, 502);
-    default:
-      return assertNever(discovered.error.code);
-  }
 }
 
 export async function handleAccountDrivePickerConfig(

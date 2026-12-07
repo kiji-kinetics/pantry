@@ -59,13 +59,9 @@ function credentialLifecycleSuite(): void {
 
 async function listsInventoryForEveryProvider(): Promise<void> {
   const declared: Readonly<Record<IntegrationProvider, true>> = {
-    airtable: true,
-    discord: true,
-    dropbox: true,
     gmail: true,
     gmo_aozora: true,
     google_drive: true,
-    notion: true,
     slack: true,
     square: true,
     whatsapp: true,

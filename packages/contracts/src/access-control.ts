@@ -65,16 +65,6 @@ const grantSubjectSchema = Type.Union([
 // FileResourceScope has no deny_unknown_fields.
 export const fileResourceScopeSchema = Type.Union([
   Type.Object({
-    kind: Type.Literal("dropbox_folder"),
-    providerFolderId: Type.String(),
-    pathDisplay: Type.String(),
-  }),
-  Type.Object({
-    kind: Type.Literal("dropbox_file"),
-    providerFileId: Type.String(),
-    pathDisplay: Type.String(),
-  }),
-  Type.Object({
     kind: Type.Literal("gdrive_file"),
     providerFileId: Type.String(),
     name: Type.String(),
@@ -114,17 +104,13 @@ const capabilityTargetKindSchema = Type.Union([
   Type.Literal("platform"),
   Type.Literal("provider_resource"),
   Type.Literal("file_resource"),
-  Type.Literal("custom_connector_operation"),
   Type.Literal("commerce_read"),
   Type.Literal("commerce_command"),
 ]);
 const capabilityProviderSchema = Type.Union([
-  Type.Literal("airtable"),
-  Type.Literal("dropbox"),
   Type.Literal("gmail"),
   Type.Literal("gmo_aozora"),
   Type.Literal("google_drive"),
-  Type.Literal("notion"),
   Type.Literal("slack"),
   Type.Literal("square"),
   Type.Literal("whatsapp"),

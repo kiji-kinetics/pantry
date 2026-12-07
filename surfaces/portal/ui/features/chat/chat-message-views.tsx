@@ -514,14 +514,6 @@ export const chatMessageViews = {
         id: event.eventId,
         text: event.text,
       });
-    if (event.kind === "connector")
-      return this.renderMessage({
-        kind: "connector",
-        id: event.eventId,
-        text: event.text,
-        connector: event.connector,
-        target: event.target,
-      });
     if (event.kind === "approval")
       return (
         <ChatApprovalTrace

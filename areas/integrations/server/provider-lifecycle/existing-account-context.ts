@@ -20,14 +20,8 @@ function existingAccountContext(
   authorizationProduct: string | null = null,
 ): ProviderStartContext | null {
   switch (provider) {
-    case "airtable":
-      return { provider: "airtable" };
     case "square":
       return { provider: "square" };
-    case "dropbox":
-      return { provider: "dropbox" };
-    case "notion":
-      return { provider: "notion" };
     case "slack":
       return { provider: "slack" };
     case "gmail": {

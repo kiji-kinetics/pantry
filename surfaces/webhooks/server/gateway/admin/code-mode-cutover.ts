@@ -19,7 +19,10 @@ import {
 } from "@kiji-kinetics/kernel/http";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { actorResolutionErrorResponse } from "../support";
-import { isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse } from "@kiji-kinetics/control/worker/gateway/request-helpers";
+import {
+  isAuthorizedOrganisationAdminRequest,
+  jsonBodyErrorResponse,
+} from "../request-helpers";
 
 export async function handleAdministerCodeModePlatformCutover(
   request: Request,

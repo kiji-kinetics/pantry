@@ -106,7 +106,7 @@ export interface ToolTurnContext extends SessionToolContext {
   readonly turnPrompt: string;
   /** What the person's page gave with the message. */
   readonly browserContext: TurnPageContext;
-  /** The grants of the turn's authority partition, for a custom connector. */
+  /** The grants of the turn's authority partition, for a tool that the turn adds. */
   readonly effectiveGrantSet: EffectiveGrantSet;
   /** The files of the turn's own message, for a tool that takes one. */
   readonly attachments: readonly StoredMessageAttachment[];
@@ -174,8 +174,8 @@ export interface SessionToolWiring {
   /** The tools, in the order of the model definitions. */
   readonly registry: ToolRegistry;
   /**
-   * The tools that a turn adds to the list, for example the operations of a
-   * custom connector that the grants of the turn select.
+   * The tools that a turn adds to the list from data. No area adds one since
+   * Refactor 19 removed the custom connectors.
    */
   turnTools(
     input: Readonly<{

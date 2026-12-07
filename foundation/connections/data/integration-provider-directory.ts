@@ -11,25 +11,15 @@ import type { IntegrationProvider } from "./integration-account";
 
 export type ActiveIntegrationProvider = Extract<
   IntegrationProvider,
-  | "airtable"
-  | "dropbox"
-  | "gmail"
-  | "google_drive"
-  | "notion"
-  | "slack"
-  | "square"
-  | "whatsapp"
+  "gmail" | "google_drive" | "slack" | "square" | "whatsapp"
 >;
 
 export function parseActiveIntegrationProvider(
   value: unknown,
 ): ActiveIntegrationProvider | null {
   switch (value) {
-    case "airtable":
-    case "dropbox":
     case "gmail":
     case "google_drive":
-    case "notion":
     case "slack":
     case "square":
     case "whatsapp":
@@ -41,11 +31,8 @@ export function parseActiveIntegrationProvider(
 
 /** The data classes that a connection of each provider can hold. */
 export const PROVIDER_DATA_CLASSES = {
-  airtable: ["records"],
-  dropbox: ["files"],
   gmail: ["mail"],
   google_drive: ["files"],
-  notion: ["records"],
   slack: ["messaging"],
   square: ["payments"],
   whatsapp: ["messaging"],

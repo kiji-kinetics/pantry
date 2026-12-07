@@ -41,7 +41,6 @@ binds:
 | `CODE_MODE_SANDBOX`                 | `CodeModeSandbox` (own Worker)  | the QuickJS VM of a Pi Code Mode script                             |
 | `WORKSPACE_EXECUTOR`                | `WorkspaceExecutorContainer`    | short-lived Linux-heavy execution                                   |
 | `MESSAGE_LINK_FETCH`                | `MessageLinkFetchContainer`     | reads of links in messages                                          |
-| `CUSTOM_CONNECTOR_FETCH`            | `CustomConnectorFetchContainer` | egress of custom API connectors                                     |
 | `DB`                                | D1, global                      | identity, ingress directory, placement, relocation, restore         |
 | `ORGANISATION_DB_<REGION>`          | D1, one per placement cell      | the Organisation's operational records                              |
 | `POLICY_KV`                         | KV                              | compiled policy and cue snapshots, ignored-cue counters             |
@@ -74,7 +73,8 @@ the binding is missing, a Pi script fails before admission.
 
 Durable Object classes are declared in the `exports` map of `wrangler.jsonc`.
 A removed class stays there with `"state": "deleted"` until the release that
-deletes its namespace.
+deletes its namespace. `CustomConnectorFetchContainer` is such a class: it has
+no binding and no code.
 
 ### Actor routing
 

@@ -75,12 +75,18 @@ import {
   inspectRetainedVaultRootClosure,
   type RetainedVaultRootClosureError,
 } from "@kiji-kinetics/authority/credential-vault/root-closure";
-import { customConnectorFetchObjectName } from "@kiji-kinetics/area-integrations-contract/server/custom-connector-fetch";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import { conversationResidencyStub } from "@kiji-kinetics/actor-runtime/actors/conversation-residency";
-import { type QuarantinedCaseActorRegistryEntry, actorResolutionErrorResponse } from "../support";
-import { isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse, readPositiveSafeIntegerField } from "@kiji-kinetics/control/worker/gateway/request-helpers";
+import {
+  type QuarantinedCaseActorRegistryEntry,
+  actorResolutionErrorResponse,
+} from "../support";
+import {
+  isAuthorizedOrganisationAdminRequest,
+  jsonBodyErrorResponse,
+  readPositiveSafeIntegerField,
+} from "../request-helpers";
 
 type ActorRegistryAdminRequest =
   | {
@@ -245,13 +251,8 @@ async function eraseUnregisteredActorResponse(
       if (!entries.ok) {
         return actorRegistryReconciliationErrorResponse(entries.error);
       }
-      // What serves a registered Actor's Organisation is in use as well: its
-      // custom connector container and the residency Actor of its Connector.
-      registered.add(
-        env.CUSTOM_CONNECTOR_FETCH.idFromName(
-          customConnectorFetchObjectName(organisationId.value),
-        ).toString(),
-      );
+      // What serves a registered Actor's Organisation is in use as well: the
+      // residency Actor of its Connector.
       for (const entry of entries.value) {
         const objectId = registeredActorObjectId(env, entry);
         if (objectId !== null) registered.add(objectId);
@@ -350,15 +351,6 @@ function unregisteredActorStub(
       return env.DEVICE_FLEET === undefined
         ? null
         : env.DEVICE_FLEET.get(env.DEVICE_FLEET.idFromString(objectId));
-    case "custom_connector_fetch":
-      try {
-        return env.CUSTOM_CONNECTOR_FETCH.get(
-          env.CUSTOM_CONNECTOR_FETCH.idFromString(objectId),
-        );
-      } catch {
-        // The identifier is of another class.
-        return null;
-      }
     default:
       return assertNever(objectKind);
   }

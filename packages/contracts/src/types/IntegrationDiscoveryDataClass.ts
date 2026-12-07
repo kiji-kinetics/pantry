@@ -1,3 +1,3 @@
 
 export type IntegrationDiscoveryDataClass =
-  "commerce" | "payments" | "records" | "files" | "mail" | "messaging";
+  "commerce" | "payments" | "files" | "mail" | "messaging";

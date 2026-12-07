@@ -2,10 +2,6 @@ import { CaseScreenObservations } from "./case-screen-observations";
 import React from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link, useLocation } from "react-router";
-import {
-  readCustomConnectorAccessHandoff,
-  type CustomConnectorAccessHandoff,
-} from "./custom-operation-picker";
 
 import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
 import { AccessCheckPanel } from "./access-check";
@@ -93,9 +89,6 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
   >(null);
   const [grantDialogOpen, setGrantDialogOpen] = React.useState(false);
   const location = useLocation();
-  const [initialCustomConnector, setInitialCustomConnector] =
-    React.useState<CustomConnectorAccessHandoff | null>(null);
-  const openedCustomHandoff = React.useRef("");
   const [initialFileProvider, setInitialFileProvider] = React.useState(
     readBrowserInitialFileProvider,
   );
@@ -148,18 +141,6 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
       setMutation,
     ),
     [content, initialFileProvider],
-  );
-
-  React.useEffect(
-    openCustomConnectorGrant.bind(
-      null,
-      location.search,
-      content,
-      openedCustomHandoff,
-      setInitialCustomConnector,
-      setGrantDialogOpen,
-    ),
-    [location.search, content],
   );
 
   if (content.kind === "loading")
@@ -432,7 +413,6 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
       ) : null}
       <GrantAccessDialog
         organisationId={props.organisationId}
-        initialCustomConnector={initialCustomConnector}
         problem={mutation.kind === "failed" ? mutation.message : null}
         open={grantDialogOpen}
         busy={busy}
@@ -454,7 +434,6 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
           setGrantDialogOpen,
           grantTrigger,
           setInitialFileProvider,
-          setInitialCustomConnector,
         )}
         chooseCapability={selectCapabilityResources.bind(
           null,
@@ -478,7 +457,6 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
           setGrantDialogOpen,
           grantTrigger,
           setInitialFileProvider,
-          setInitialCustomConnector,
           view,
         )}
       />
@@ -768,19 +746,11 @@ async function submitGrantDialog(
   setInitialFileProvider: React.Dispatch<
     React.SetStateAction<FileResourceAccount["provider"] | null>
   >,
-  setInitialCustomConnector: React.Dispatch<
-    React.SetStateAction<CustomConnectorAccessHandoff | null>
-  >,
   view: AccessControlView,
   draft: GrantDraft,
 ): Promise<void> {
   if (await createGrant(props, revision, setContent, setMutation, view, draft))
-    closeGrantDialog(
-      setOpen,
-      trigger,
-      setInitialFileProvider,
-      setInitialCustomConnector,
-    );
+    closeGrantDialog(setOpen, trigger, setInitialFileProvider);
 }
 
 /**
@@ -808,7 +778,6 @@ function renderSystemGrantForm(
     <GrantForm
       key={`${system.key}:${view.revision}`}
       organisationId={props.organisationId}
-      initialCustomConnector={null}
       active
       busy={mutation.kind === "busy"}
       problem={mutation.kind === "failed" ? mutation.message : null}
@@ -1314,24 +1283,6 @@ function grantTarget(
     capabilityVersion: definition.capabilityVersion,
   };
   switch (draft.kind) {
-    case "custom_connector_operation":
-      if (
-        definition.target !== draft.kind ||
-        definition.capabilityId !== draft.selection.capabilityId
-      )
-        return grantTargetMismatch();
-      return {
-        ok: true,
-        value: {
-          kind: "custom_connector_operation",
-          capabilityRef,
-          integrationRef: `integration:${draft.selection.integrationAccountId}`,
-          connectorId: draft.selection.connectorId,
-          definitionRevision: draft.selection.definitionRevision,
-          definitionDigest: draft.selection.definitionDigest,
-          operationId: draft.selection.operationId,
-        },
-      };
     case "commerce_entity_type":
       return definition.target === "commerce_read"
         ? {
@@ -1502,10 +1453,7 @@ function fileResourceAccounts(
   const accounts: FileResourceAccount[] = [];
   for (const integration of view.integrationResources) {
     if (integration.availability !== "available") continue;
-    if (
-      integration.provider === "dropbox" ||
-      integration.provider === "google_drive"
-    ) {
+    if (integration.provider === "google_drive") {
       if (provider !== null && integration.provider !== provider) continue;
       accounts.push({
         integrationAccountId: integration.integrationAccountId,
@@ -1522,7 +1470,6 @@ function bindFileResourcePicker(
   organisationId: string,
 ): FileResourcePickerTransport {
   return {
-    discoverDropbox: transport.discoverDropbox.bind(null, organisationId),
     pickGoogleDrive: transport.pickGoogleDrive.bind(null, organisationId),
   };
 }
@@ -1614,11 +1561,7 @@ function fileSetupProvider(
   view: AccessControlView,
   system: AccessSystem | null,
 ): FileResourceAccount["provider"] | null {
-  if (
-    system === null ||
-    (system.provider !== "dropbox" && system.provider !== "google_drive")
-  )
-    return null;
+  if (system === null || system.provider !== "google_drive") return null;
   const capability = findCapabilityView(view.capabilities, "file.read");
   return capability?.availability === "available" &&
     fileResourceAccounts(view, system.provider).length > 0
@@ -1681,13 +1624,9 @@ function closeGrantDialog(
   setInitialFileProvider: React.Dispatch<
     React.SetStateAction<FileResourceAccount["provider"] | null>
   >,
-  setInitialCustomConnector: React.Dispatch<
-    React.SetStateAction<CustomConnectorAccessHandoff | null>
-  >,
 ): void {
   setOpen(false);
   setInitialFileProvider(null);
-  setInitialCustomConnector(null);
   window.requestAnimationFrame(focusElement.bind(null, trigger.current));
 }
 
@@ -1697,9 +1636,7 @@ function readInitialFileAccessProvider(
   const query = new URLSearchParams(search);
   if (query.get("setup") !== "files") return null;
   const provider = query.get("provider");
-  return provider === "dropbox" || provider === "google_drive"
-    ? provider
-    : null;
+  return provider === "google_drive" ? provider : null;
 }
 
 function readBrowserInitialFileProvider():
@@ -1841,22 +1778,4 @@ function readHeldOutputId(search: string): string | null {
 function readPermissionRequestId(search: string): string | null {
   const value = new URLSearchParams(search).get("permissionRequest");
   return value !== null && /^[0-9a-f]{32}$/u.test(value) ? value : null;
-}
-
-function openCustomConnectorGrant(
-  search: string,
-  content: AccessContent,
-  opened: React.MutableRefObject<string>,
-  setHandoff: React.Dispatch<
-    React.SetStateAction<CustomConnectorAccessHandoff | null>
-  >,
-  setOpen: React.Dispatch<React.SetStateAction<boolean>>,
-): void {
-  if (content.kind !== "ready" || opened.current === search) return;
-  const handoff = readCustomConnectorAccessHandoff(search);
-  if (handoff === null || content.view.organisation.actions.kind !== "manage")
-    return;
-  opened.current = search;
-  setHandoff(handoff);
-  setOpen(true);
 }

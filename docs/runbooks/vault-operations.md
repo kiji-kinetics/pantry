@@ -89,8 +89,9 @@ or key material.
 
 ### Rotate a credential
 
-For Airtable and Notion connections, one typed command performs the
-validated rotation:
+No provider takes a supplied replacement secret now: Refactor 19 removed
+Shopify, Airtable and Notion. The typed command stays. For every provider it
+records a `failed` rotation and answers `credential_rotation_provider_unsupported`:
 
 ```text
 POST /v1/control/organisations/{organisation_id}/accounts/{integration_account_id}/credential-rotations

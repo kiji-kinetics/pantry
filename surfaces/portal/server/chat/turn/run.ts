@@ -44,15 +44,13 @@ import {
 import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import type { OrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
 import { createWorkerMessageLinkEgress } from "@kiji-kinetics/agent/messages/link-egress";
-import { customConnectorChat } from "@kiji-kinetics/area-integrations-contract/server/custom-connector-chat";
-import { readChatConnectorStatus } from "../connector-status";
+import { readChatDocumentation } from "../documentation";
 import {
   conversationTimeline,
   timelineVisibleMessages,
   normalizeConversationTimeline,
   type Conversation,
   type ConversationDocument,
-  type ConnectorCardTarget,
 } from "@kiji-kinetics/conversation/chat/conversation";
 import type { ChatDocumentRead } from "@kiji-kinetics/conversation/chat/input-admission";
 import { buildAssistantTimelineEvent } from "@kiji-kinetics/conversation/chat/timeline";
@@ -154,7 +152,7 @@ export async function runConversation(
       const authorityStartedAt = Date.now();
       // These reads share the captured scope and have no dependency on each
       // other. No prompt or Actor work is admitted until authorization succeeds.
-      const [current, membershipRevision, connectors] = await Promise.all([
+      const [current, membershipRevision] = await Promise.all([
         authorizeConversationExecution(
           env,
           placement,
@@ -166,7 +164,6 @@ export async function runConversation(
           db: placement.database,
           organisationId: scope.organisationId,
         }),
-        readChatConnectorStatus(placement, scope),
       ]);
       traceConversationPreparation(
         requestId.value,
@@ -230,7 +227,7 @@ export async function runConversation(
               conversation,
               current.access.access.documentId,
             )
-          : conversationPrompt(conversation, connectors, latestSurface, {
+          : conversationPrompt(conversation, latestSurface, {
               surfaceObservation: screenObservationReachesModel(
                 current.access.access,
                 conversation,
@@ -397,7 +394,6 @@ export async function runConversation(
       const actionSink = chatActionFlowSink(
         action.ok ? action.value : { kind: "reply", text: action.error },
         authority,
-        conversation.id,
       );
       if (
         actionSink.kind !== "conversation_delivery" &&
@@ -494,7 +490,7 @@ export async function runConversation(
               work.requestId,
               tool,
             );
-            const fetched = await customConnectorChat.use().readDocumentation(
+            const fetched = await readChatDocumentation(
               [action.value.url],
               createWorkerMessageLinkEgress(
                 env.MESSAGE_LINK_FETCH,
@@ -542,61 +538,6 @@ export async function runConversation(
                 documents.push(document);
               }
               while (documents.length > 8) documents.shift();
-            }
-            break;
-          }
-          case "revise":
-          case "definition": {
-            let target: ConnectorCardTarget = { kind: "new" };
-            if (action.value.kind === "revise") {
-              const headRevision = await customConnectorChat
-                .use()
-                .readHeadRevision({
-                  db: placement.database,
-                  organisationId: scope.organisationId,
-                  connectorId: action.value.connectorId,
-                });
-              if (headRevision === null) {
-                messages.push({
-                  kind: "context",
-                  id: crypto.randomUUID(),
-                  text: "That connector is unavailable. Use a connector ID from the current server status.",
-                });
-                break;
-              }
-              target = {
-                kind: "revision",
-                connectorId: action.value.connectorId,
-                expectedHeadRevision: headRevision,
-              };
-            }
-            const validated = await customConnectorChat.use().parseAuthoringOutput(
-              JSON.stringify({
-                kind: "definition",
-                document: action.value.document,
-              }),
-              documents,
-            );
-            if (validated.ok) {
-              messages.push({
-                kind: "connector",
-                id: crypto.randomUUID(),
-                text: "Review this connector, then add your key securely. Once connected, continue here with your first request.",
-                document: validated.value,
-                target,
-              });
-              finished = true;
-            } else {
-              messages.push({
-                kind: "context",
-                id: crypto.randomUUID(),
-                text: validated.error.reason,
-              });
-              messages.push({
-                kind: "activity",
-                id: crypto.randomUUID(),
-                text: "Revising the connector after validation.",
-              });
             }
             break;
           }

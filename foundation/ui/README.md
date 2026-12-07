@@ -263,8 +263,8 @@ button and a row that opens a record are not a `Button`.
 ### Confirm in place
 
 `ConfirmInPlace` (`confirm-in-place.tsx`) is an action that must be checked
-before it runs: a remove of an account, a connector or a grant, or a resume
-after a pause. The first press replaces the button with the question, the
+before it runs: a remove of an account or a grant, or a resume after a pause.
+The first press replaces the button with the question, the
 consequence and two buttons, in place. Only the second press runs
 `onConfirm`. No dialog opens over the page or the drawer. `variant` is
 `danger` by default; use `primary` or `secondary` for an action that removes
@@ -761,12 +761,12 @@ proves the toast path in a Portal chat; see
 
 `DecisionButtons` shows the buttons of one decision that waits for a person:
 allow, then refuse. Use it for every place that shows such a decision outside
-the `PermissionRequestDialog`: a governed action, a custom connector write and
-an email reply. One kind of decision has one set of labels in every place,
-and each place gives its own classes. The component knows no label: the area
-that owns the decision keeps its labels in a public file. A governed action (a
-commerce change or a custom connector write) takes `GOVERNED_ACTION_ALLOW`
-("Approve and apply", then "Apply change") and `governedActionRefusal`
+the `PermissionRequestDialog`: a governed action and an email reply. One kind
+of decision has one set of labels in every place, and each place gives its own
+classes. The component knows no label: the area that owns the decision keeps
+its labels in a public file. A governed action (a commerce change) takes
+`GOVERNED_ACTION_ALLOW` ("Approve and apply", then "Apply change") and
+`governedActionRefusal`
 ("Reject", then "Reject change" or "Keep proposal") from
 `features/governed-actions/decision-labels.ts`. An email reply takes
 `EMAIL_REPLY_DECISION` ("Approve and send", "Edit", "Reject") and

@@ -25,7 +25,11 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import { traceLog } from "@kiji-kinetics/kernel/observability";
 import { assertNever } from "@kiji-kinetics/std";
-import { fieldErrorResponse, isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse } from "@kiji-kinetics/control/worker/gateway/request-helpers";
+import {
+  fieldErrorResponse,
+  isAuthorizedOrganisationAdminRequest,
+  jsonBodyErrorResponse,
+} from "../request-helpers";
 
 export async function handleAdministerPersonRoles(
   request: Request,

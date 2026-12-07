@@ -8,7 +8,6 @@ import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { chatInputParts } from "../input-parts";
 import type {
-  ConversationId,
   ChatReceiptReference,
   ChatToolView,
   ChatTurnUsage,
@@ -168,14 +167,6 @@ function timelineEventForMessage(
         kind: message.kind,
         text: message.text,
       });
-    case "connector":
-      return {
-        ...base,
-        kind: "connector",
-        text: message.text,
-        document: message.document,
-        target: message.target,
-      };
   }
 }
 
@@ -396,7 +387,6 @@ function appendBakerySurfaceTimelineEvent(
 export function chatActionFlowSink(
   action: ChatModelAction,
   authority: Variant<RequestAuthority, "control">,
-  conversationId: ConversationId,
 ): FlowSink {
   switch (action.kind) {
     case "question":
@@ -414,25 +404,7 @@ export function chatActionFlowSink(
         resourceScope: action.url,
         approvalSatisfied: false,
       };
-    case "definition":
-      return customConnectorDraftSink(authority, conversationId);
-    case "revise":
-      return customConnectorDraftSink(authority, action.connectorId);
   }
-}
-
-function customConnectorDraftSink(
-  authority: Variant<RequestAuthority, "control">,
-  resourceScope: string,
-): FlowSink {
-  return {
-    kind: "tool_effect",
-    destinationAuthority: authority,
-    capabilityId: CAPABILITY_KEYS.customConnectorDraft,
-    integrationAccountId: "portal_chat",
-    resourceScope,
-    approvalSatisfied: false,
-  };
 }
 
 /**

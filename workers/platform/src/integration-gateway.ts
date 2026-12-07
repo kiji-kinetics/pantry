@@ -54,23 +54,14 @@ import {
   settleQueuedCue,
 } from "@kiji-kinetics/surface-webhooks/server/gateway/cue-delivery";
 import { handleCueStatus } from "@kiji-kinetics/surface-webhooks/server/gateway/cue-status";
-import {
-  handleConfigureDiscordInteraction,
-  handleDiscordInteraction,
-} from "@kiji-kinetics/area-integrations/server/gateway/discord";
-import { handleDropboxWebhook } from "@kiji-kinetics/area-integrations/server/gateway/dropbox-webhook";
 import { handleStripeBillingWebhook } from "@kiji-kinetics/area-organisation/server/gateway/stripe-billing-webhook";
 import { handleEventQueueMessage } from "@kiji-kinetics/surface-webhooks/server/gateway/event-queue";
-import {
-  handleConfigureExternalRecordsCredential,
-  handleReadExternalRecords,
-} from "@kiji-kinetics/area-integrations/server/gateway/external-records";
 import {
   handleCompleteIdentityLink,
   handleIdentityLinkChallenge,
   handleIssueIdentityLink,
 } from "@kiji-kinetics/surface-webhooks/server/gateway/identity-link";
-import { handleListIntegrationAccounts } from "@kiji-kinetics/area-integrations/server/gateway/integration-accounts";
+import { handleListIntegrationAccounts } from "@kiji-kinetics/surface-webhooks/server/gateway/admin/integration-accounts";
 import { handleEmailGoogleWebhook } from "@kiji-kinetics/surface-email/server/gateway/mail-webhooks";
 import {
   EVENT_QUEUE_RETRY_DELAY_SECONDS,
@@ -107,8 +98,6 @@ export { ConnectorDO } from "./actors/connector";
 export { WorkspaceExecutorContainer } from "@kiji-kinetics/agent/workspace-executor-container";
 
 export { MessageLinkFetchContainer } from "@kiji-kinetics/agent/messages/link-fetch-container";
-
-export { CustomConnectorFetchContainer } from "@kiji-kinetics/area-integrations/server/custom-connectors/fetch-container";
 
 export { BakerySimulationContainer } from "@kiji-kinetics/area-kitchen/server/simulation/container";
 
@@ -230,22 +219,12 @@ async function handleRequest(
         return handleAdministerActorRestore(request, env);
       case "cueStatus":
         return handleCueStatus(request, env);
-      case "configureExternalRecordsCredential":
-        return handleConfigureExternalRecordsCredential(request, env);
-      case "readExternalRecords":
-        return handleReadExternalRecords(request, env);
       case "listIntegrationAccounts":
         return handleListIntegrationAccounts(request, env);
-      case "configureDiscordInteraction":
-        return handleConfigureDiscordInteraction(request, env);
       case "commerceWebhook":
         return handleCommerceWebhook(request, env, route.organisationIdRaw);
       case "stripeBillingWebhook":
         return handleStripeBillingWebhook(request, env);
-      case "dropboxWebhook":
-        return handleDropboxWebhook(request, env);
-      case "discordInteraction":
-        return handleDiscordInteraction(request, env, route.organisationIdRaw);
       case "emailGoogleWebhook":
         return handleEmailGoogleWebhook(request, env);
       case "whatsappWebhook":

@@ -1,24 +1,22 @@
 # Integration architecture
 
 This document describes how provider traffic enters Pantry, how agents reach
-providers through typed capabilities, how an Organisation connects a built-in
-provider, and how it adds its own API as a custom connector. It describes the
-code as built. Commerce behavior belongs to Commerce; see
-[the Commerce spec](../../services/commerce/docs/spec.md).
+providers through typed capabilities, and how an Organisation connects a
+built-in provider. It describes the code as built. Commerce behavior belongs to
+Commerce; see [the Commerce spec](../../services/commerce/docs/spec.md).
 
 | Replaces                                                   | Section                                           |
 | ---------------------------------------------------------- | ------------------------------------------------- |
 | Spec 5 — Integration Gateway and Connector Ingress         | [Ingress gateway](#ingress-gateway)               |
 | Spec 10 — Capabilities, Provider Actions, and Tool Gateway | [Capabilities and tools](#capabilities-and-tools) |
 | Spec 12 — Provider Connection and Provisioning             | [Provider connections](#provider-connections)     |
-| Spec 14 — Custom API Connector Definitions and Execution   | [Custom API connectors](#custom-api-connectors)   |
 
 Related: [Security architecture](./security.md) (egress, Vault, action
 ledger, approval), [Onboarding architecture](./onboarding.md), the
 [IFC integration guide](../../foundation/authority/policy/information-flow/README.md),
 and provider setup for [Google OAuth](../integrations/google-oauth.md),
 [OAuth configuration](../deployment/organisation-integration-oauth-configuration.md),
-[Drive and Dropbox](../deployment/google-drive-dropbox-credentials.md) and
+[Google Drive](../deployment/google-drive-credentials.md) and
 [Slack distribution](../deployment/slack-public-distribution.md).
 
 This document uses the Actor names of `AGENTS.md`. The Durable Object classes
@@ -48,9 +46,7 @@ Portal chat, address `CaseActor` without a Connector.
 | `/hook/square/:org`                      | Square Terminal webhook            | signature, then terminal state                |
 | `/hook/commerce/:org`                  | Commerce merchant webhook        | signature, then a queued feed read            |
 | `/hook/email/google`                     | Gmail watch through Google Pub/Sub | `email.change.v1` on the event Queue          |
-| `/hook/dropbox`                          | Dropbox file change                | signature, then a file reconciliation hint    |
 | `/hook/whatsapp`                         | WhatsApp Cloud API                 | WhatsApp Case ingress                         |
-| `/hook/discord/:org`                     | Discord interaction                | signed interaction                            |
 | `/v1/control/providers/...`              | provider OAuth callback            | [Provider connections](#provider-connections) |
 
 ### Slack ingress
@@ -151,25 +147,25 @@ parses arguments and runs the trusted handlers. `OrganisationActor` owns the
 action ledger. A Connector delivers. It is not a tool executor and not a
 commerce source of truth.
 
-| Class                    | Examples                                     | Execution                        |
-| ------------------------ | -------------------------------------------- | -------------------------------- |
-| Commerce read            | products, inventory, orders, fulfillment     | trusted handler over projections |
-| Workspace read or change | query, product folder update                 | trusted workspace boundary       |
-| Case operation           | proposal, follow-up, side Case, permission   | typed Actor RPC                  |
-| Message read             | current attachment, authored link            | message tools                    |
-| Governed provider effect | cancel, publish, price, payout, custom write | action ledger and approval       |
-| Connector delivery       | Slack, email or WhatsApp output              | `ConnectorActor`                 |
-| Bounded composition      | filter, join, aggregate, branch              | Code Mode                        |
-| Heavy execution          | Linux filesystem work                        | `WorkspaceExecutorContainer`     |
+| Class                    | Examples                                   | Execution                        |
+| ------------------------ | ------------------------------------------ | -------------------------------- |
+| Commerce read            | products, inventory, orders, fulfillment   | trusted handler over projections |
+| Workspace read or change | query, product folder update               | trusted workspace boundary       |
+| Case operation           | proposal, follow-up, side Case, permission | typed Actor RPC                  |
+| Message read             | current attachment, authored link          | message tools                    |
+| Governed provider effect | cancel, publish, price, payout             | action ledger and approval       |
+| Connector delivery       | Slack, email or WhatsApp output            | `ConnectorActor`                 |
+| Bounded composition      | filter, join, aggregate, branch            | Code Mode                        |
+| Heavy execution          | Linux filesystem work                      | `WorkspaceExecutorContainer`     |
 
 ### Catalog and admission
 
 `CAPABILITY_KEYS` in
 [`capability-catalogue.ts`](../../foundation/authority/authorization/capability-catalogue.ts)
 is the closed list of capability identities, such as `message.link.read`,
-`integration.discovery.read`, `commerce.order.cancel` and
-`custom_connector.read`. Each built-in provider declares the capability IDs
-that its connection supplies. Grants target a capability and a resource
+`integration.discovery.read`, `commerce.order.cancel` and `file.read`. Each
+built-in provider declares the capability IDs that its connection supplies.
+Grants target a capability and a resource
 (`AccessGrantTarget`, a TypeBox schema in
 [`access-control.ts`](../../packages/contracts/src/access-control.ts)).
 
@@ -216,8 +212,8 @@ A provider mutation starts as a typed proposal, such as
 parameters in the ledger
 ([`action-ledger.ts`](../../foundation/authority/actors/action-ledger.ts));
 see [Action ledger](./security.md#action-ledger) and
-[Approval](./security.md#approval). `ActionAuthority` is `commerce_system`,
-`integration_account` or `custom_connector`.
+[Approval](./security.md#approval). `ActionAuthority` is `commerce_system` or
+`integration_account`.
 
 `CommerceActionRequest`
 ([`commerce-actions.ts`](../../workers/platform/src/commerce-actions.ts))
@@ -308,16 +304,13 @@ URLs, requests and parsers. Shared code accepts only provider-neutral results.
 is the only behavioral registry. Each entry declares its data classes,
 capability IDs, connection family, onboarding adapter, `completeConnection`,
 `observe`, `remove` and `manualActionInstruction`. Shared code has no
-provider-name dispatch. `ActiveIntegrationProvider` is the union of ten
+provider-name dispatch. `ActiveIntegrationProvider` is the union of six
 providers:
 
 | Provider       | Family          | Removal; manual instruction if it fails                             |
 | -------------- | --------------- | ------------------------------------------------------------------- |
-| `airtable`     | OAuth, PKCE     | always manual: `revoke_airtable_access_in_airtable`                 |
-| `dropbox`      | OAuth, PKCE     | token revoke                                                        |
 | `gmail`        | OAuth, PKCE     | Google grant revoke; `revoke_gmail_access_in_google`                |
 | `google_drive` | OAuth, PKCE     | Google token revoke                                                 |
-| `notion`       | OAuth           | token revoke; `revoke_notion_access_in_notion`                      |
 | `slack`        | OAuth           | `apps.uninstall`; `remove_slack_app_in_slack`                       |
 | `square`       | OAuth           | provider cleanup; `revoke_square_access_in_square`                  |
 | `whatsapp`     | Embedded Signup | unsubscribe the app from the WABA; `remove_whatsapp_access_in_meta` |
@@ -332,7 +325,7 @@ cannot report a connection healthy from stored configuration alone.
 Routes are in
 [`control/routes/integrations.ts`](../../areas/integrations/server/control/routes/integrations.ts),
 under `/v1/control/organisations/:organisationId` unless shown. The patterns
-accept only the ten providers.
+accept only the six providers.
 
 | Method   | Path                                                       | Purpose                                         |
 | -------- | ---------------------------------------------------------- | ----------------------------------------------- |
@@ -347,8 +340,7 @@ accept only the ten providers.
 | `GET`    | `/accounts/:id/resources`, `/file-resources`               | discover resources (`POST .../refresh`)         |
 | `DELETE` | `/accounts/:id`                                            | remove a disabled, unused account               |
 
-Slack channel routing has its own routes under `/slack-routing`. Custom
-connectors use [their own routes](#custom-connector-routes).
+Slack channel routing has its own routes under `/slack-routing`.
 
 ### Attempt, OAuth state and browser completion
 
@@ -389,8 +381,8 @@ the server attempt, so a lost message loses no progress.
 
 ### Connection and account identity
 
-`provider_connection` records the shared grant: `source_kind` (`built_in` or
-`custom_api`), provider, environment, `provider_subject_id`, `auth_mode`
+`provider_connection` records the shared grant: `source_kind` (`built_in`),
+provider, environment, `provider_subject_id`, `auth_mode`
 (`shared_pantry_app`, `api_key` or `webhook_secret`), credential generation,
 `granted_scopes` and, for Gmail, the `authorization_product` (`standard`,
 `full_mailbox_pilot` or `send_only`). Its lifecycle is `connecting`, `active`,
@@ -487,292 +479,3 @@ Reason codes such as `provider_scope_missing` or
 `provider_webhook_unhealthy` come with a retry, settings or reconnect action,
 or a support correlation ID. Provider error text stays in redacted
 diagnostics.
-
-## Custom API connectors
-
-An Organisation can connect its own HTTPS JSON API or MCP server. One compiled
-adapter runs reviewed, Organisation-owned operation definitions
-([`custom-connectors/`](../../areas/integrations/server/custom-connectors/)). A
-definition is data and schemas. It cannot contain code, packages,
-credentials, callbacks or authorization decisions.
-
-Built: format v1 with REST and MCP, review, account setup, granted reads,
-approved writes with a single attempt or a provider idempotency key, the
-fetch container, connector lifecycle, Portal chat drafting and revision
-rejection. Open: OpenAPI import and per-account rate and concurrency limits.
-
-### Trust model and records
-
-An admin reviews the destination and the operation semantics against the
-service documentation. Pantry enforces the declared request contract. It cannot
-prove that a remote service is honest, complete or free of side effects. The
-service receives the API key, so destination approval is a real trust
-decision. The connected account and each named operation are the access
-boundary. There is no generic row, folder or team filter, so prefer
-provider-restricted keys. A custom connector has source kind `custom_api`; its
-service name never enters the built-in provider union.
-
-| Record                                       | Content                                                                                     |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `custom_connector`                           | `lifecycle` (`draft`, `active`, `disabled`, `removed`), `head_revision`                     |
-| `custom_connector_revision`                  | authoring and canonical documents with digests, review state, approval                      |
-| `custom_connector_setup_attempt`             | pinned revision and digest, target kind, lifecycle, candidate credential, verified identity |
-| `custom_connector_account_binding`           | accepted revision and digest, binding revision, credential generation, connector default    |
-| `provider_connection`, `integration_account` | `source_kind` and `provider` `custom_api`, `auth_mode` `api_key`                            |
-| access grant / action ledger                 | `custom_connector_operation` target / `custom_connector` authority                          |
-
-Every join and foreign key binds the Organisation and the connector, and
-bindings are unique per connector, so unrelated services never share a
-namespace. A custom account cannot be the provider default.
-
-### Definition format v1
-
-`parseCustomConnectorDefinition`
-([`definition.ts`](../../areas/integrations/server/custom-connectors/definition.ts))
-accepts exactly these fields:
-
-| Field                 | Content                                                                         |
-| --------------------- | ------------------------------------------------------------------------------- |
-| `schemaVersion`       | literal `1`                                                                     |
-| `name`, `description` | bounded plain text                                                              |
-| `origin`              | canonical HTTPS origin on port 443; no credentials, path, query or fragment     |
-| `authentication`      | `{ kind: "bearer" }`, `{ kind: "basic_api_key" }` or `{ kind: "header", name }` |
-| `documentation`       | `{ url, sha256 }` references                                                    |
-| `operations`          | non-empty list of uniquely named operations                                     |
-| `identity`            | operation, fixed arguments, `accountIdPointer`, `displayNamePointer`            |
-| `limits`              | lower values for the platform ceilings only                                     |
-
-`basic_api_key` sends the key as the username with an empty password. A header
-name is stored in lower case. Headers that control routing, framing, cookies or
-transport are refused, such as `host`, `cookie`, `content-type`, `forwarded`,
-`proxy-*`, `x-forwarded-*` and `cf-*`. A key in a query, path, body or
-definition is not supported. The identity pointers must select a string or
-integer account ID and a string display name in the projected schema, so a
-service without a stable authenticated account identity is not supported.
-
-An operation has `id`, `description`, `effect`, `inputSchema`, `transport`,
-`response` and `pagination`. An `id` matches `[a-z][a-z0-9_]{0,47}`;
-`connect`, `disconnect`, `remove`, `rotate` and `test` are reserved. `effect`
-is `read`, `external_record_create` or `external_record_update`. Both writes
-need a `retryPolicy`, and an update names its `resourceIdentityInput`. The
-policy is `{ kind: "single_attempt" }` or, for a REST operation only,
-`{ kind: "provider_idempotent", header }`. The header is a valid name of at
-most 64 characters, stored in lower case. It cannot be `authorization`, the
-authentication header or a header that the authentication rules refuse. The
-admin who approves the revision confirms from the service documentation that
-the service applies one write for each key. The canonical JSON and its SHA-256 digest cover every
-field that affects execution.
-
-### Transport, schemas and pagination
-
-- **REST** (`kind: "rest"`) has `method`, `pathTemplate`, `pathBindings`,
-  `queryBindings` and `bodyBindings`. `GET` needs `bodyBindings: null`. `POST`
-  sends a top-level JSON field map. Other methods are refused.
-- **Bindings** are `{ kind: "input", field }` or `{ kind: "constant", value }`.
-  Path and query values must be scalar. Path bindings must match the
-  whole-segment placeholders exactly. Query names that differ only by case are
-  refused. There is no expression language.
-- **MCP** (`kind: "mcp"`) has a fixed `endpointPath` and a bounded `toolName`
-  ([`mcp.ts`](../../areas/integrations/server/custom-connectors/mcp.ts)). Each call
-  connects over Streamable HTTP, lists the tools, checks that the reviewed tool
-  exists and calls it. A `tools/call` must match the reviewed name and the
-  digest of the admitted arguments. Every MCP request uses the fetch
-  container.
-
-Schemas use `object`, `array`, `string`, `integer`, `number`, `boolean`,
-`null`, `enum` and `const`. Objects need `additionalProperties: false`;
-strings and arrays need length bounds. An optional input must accept `null`.
-References, composition and patterns are refused.
-
-`response` has 1 to 10 2xx `successStatuses`, a `resultPointer`, an
-`outputSchema` and a `classification` (`CommerceSensitivity`). The adapter
-projects only the declared properties, recursively, then validates them
-([`response-projection.ts`](../../areas/integrations/server/custom-connectors/response-projection.ts)).
-Extra fields never reach the agent or the preview. A missing field or wrong
-type fails with `custom_connector_response_contract_changed`.
-
-`pagination` is `none` or `cursor` (an optional string input and a
-`nextCursorPointer` to a string). One invocation reads one page and counts as
-one call. The returned cursor is signed, bound to the Organisation, account,
-connector, revision, digest, binding revision, credential generation and
-operation, and expires after 10 minutes. There is no automatic page loop.
-
-| `CUSTOM_CONNECTOR_LIMITS` ([`limits.ts`](../../areas/integrations/server/custom-connectors/limits.ts)) | Ceiling                |
-| -------------------------------------------------------------------------------------------------- | ---------------------- |
-| Canonical definition                                                                               | 256 KiB                |
-| Operations per connector / in one catalog                                                          | 20 / 64                |
-| Schema depth / properties / enum values                                                            | 8 / 64 / 50            |
-| Model arguments / outbound JSON body                                                               | 32 KiB / 64 KiB        |
-| Wire bytes / decoded response / model result                                                       | 1 MiB / 1 MiB / 64 KiB |
-| One attempt / whole invocation (the turn deadline can shorten them)                                | 15 s / 30 s            |
-
-### Review, setup and commit
-
-Revision content is immutable
-([`revisions.ts`](../../areas/integrations/server/custom-connectors/revisions.ts)).
-An edit writes a new revision with a compare-and-swap on the head. The review
-path is `draft -> validated -> approved -> retired`, and validation errors stay
-on the draft. Only an owner or admin approves; approval records the digest,
-user, time, origin and effects. The drafting agent cannot approve or change its
-own grants. An owner or admin can instead reject a validated revision
-(`validated -> rejected`) with a reason of 1 to 500 characters. A rejected
-revision is final: it cannot be approved or set up, and the corrected
-definition is a new revision on the head. Retirement closes new execution against every binding of the
-revision but keeps receipt history.
-
-One setup workflow serves `new_account`, `rotate_account`, `upgrade_account`
-and `resume_account`
-([`setup.ts`](../../areas/integrations/server/custom-connectors/setup.ts)):
-
-```text
-awaiting_credential -> credential_stored -> testing -> verified -> committed
-testing -> failed;  verified -> testing (explicit retest)
-any open state -> cancelled | expired (after 30 minutes)
-```
-
-The attempt pins the revision, digest, environment, target and user before it
-receives a key. An existing-account target needs the exact account and binding
-revision. Rotation accepts an `active`, `degraded` or `reauth_required`
-account, upgrade an `active` one and resume a `disabled` one, so rotation or
-upgrade cannot resume a disabled account
-([`setup-target.ts`](../../areas/integrations/server/custom-connectors/setup-target.ts)).
-The key enters only the `credential` route and goes to the Vault as a
-candidate; the response has no value, handle or fingerprint. **Test
-connection** runs only the fixed identity probe
-([`setup-execution.ts`](../../areas/integrations/server/custom-connectors/setup-execution.ts)).
-The live response may show up to 8 KiB of projected sample to the operator.
-Only the verified identity, display name and result-schema digest persist.
-
-Commit needs an admin, an approved revision, a verified test, the matching
-identity and the expected versions
-([`accounts.ts`](../../areas/integrations/server/custom-connectors/accounts.ts)).
-In one D1 batch it activates the candidate generation, writes the binding,
-marks the connector `active` and increments the onboarding
-`configuration_version`. A rotation revokes the old generation in the same
-cutover. A failure before commit leaves the old account usable. The same
-identity for the same connector and environment fails with
-`custom_connector_account_already_connected`. A rotation or upgrade that
-verifies another account fails with
-`custom_connector_account_identity_mismatch`. A connection creates no grants,
-and grants name an exact revision, so an upgrade does not carry them over.
-
-[`lifecycle.ts`](../../areas/integrations/server/custom-connectors/lifecycle.ts):
-**Disable** sets the connector, its accounts, bindings and connections to
-`disabled`. **Resume** makes the connector `active`; its accounts stay disabled
-until a `resume_account` setup commits. **Remove** needs a disabled connector
-with no unrevoked binding (`custom_connector_cleanup_required`). It revokes
-staged keys, cancels open attempts and makes the connector `removed` and
-immutable.
-
-### Grants and execution
-
-| Capability               | Authority                                                    |
-| ------------------------ | ------------------------------------------------------------ |
-| `custom_connector.draft` | write a bounded draft for an authorized admin request        |
-| `custom_connector.read`  | one approved read operation on an exact account and revision |
-| `custom_connector.write` | propose one approved write; execution needs human approval   |
-
-A `custom_connector_operation` grant holds the capability, account, connector,
-revision, digest and operation. The Organisation capability policy stays the
-ceiling. [`grants.ts`](../../areas/integrations/server/custom-connectors/grants.ts)
-compiles catalog entries from the effective grants. A tool name is `cc_` plus
-a digest of the capability key, so a definition cannot replace a built-in
-tool. More than 64 operations fail with
-`custom_connector_catalog_limit_exceeded`, and a collision with
-`custom_connector_catalog_collision`. A new grant appears in the next turn's
-catalog. Model arguments hold only operation inputs, so a guessed account ID
-cannot redirect a tool.
-
-A read
-([`execution.ts`](../../areas/integrations/server/custom-connectors/execution.ts))
-compiles the catalog again and fails with `custom_connector_read_stale` if the
-accepted entry is gone. It checks the grant revision, the binding and the
-lease. It decides the outbound information-flow sink before any request,
-because a read can carry protected data (`custom_connector_flow_denied`). It
-resolves the current credential, builds the request from the bindings, sends
-it through the fetch container and rechecks authority on the response. The
-result gets the source label of the exact account, revision and operation.
-A response cannot revive cancelled or revoked work.
-
-### Credentialed transport
-
-A Worker cannot pin a validated address and still verify the TLS host name, so
-`CustomConnectorFetchContainer`
-([`crates/custom-connector-fetch`](../../crates/custom-connector-fetch/)), one
-for each Organisation at its location hint, sends every credentialed request.
-The Worker side
-([`custom-connector-egress.ts`](../../workers/platform/src/custom-connector-egress.ts))
-resolves A and AAAA records over DoH, refuses the name if any answer is not
-public (`destination_not_public`), keeps the absolute deadline, and only then
-builds the secret-bearing request. The Rust client revalidates the address,
-pins the reviewed host to it, keeps Host, SNI and certificate checks, and
-disables proxies, redirects, retries, referrers, HTTP/2 and compression. It
-uses a monotonic deadline, enforces streamed wire and decoded limits, and
-returns only the status, content type and body. A body that echoes the
-credential, also in standard or URL-safe base64, fails with
-`credential_exposed`. A redirect fails with `redirect_denied`.
-
-The key goes only to the reviewed origin. A new origin or authentication
-scheme needs a new credential.
-
-### Writes and reconciliation
-
-A write needs `post_json` or MCP transport
-([`writes.ts`](../../areas/integrations/server/custom-connectors/writes.ts)).
-`CustomConnectorActionAuthority` in the ledger pins the revision, digest,
-binding revision, credential generation, operation, canonical input, resource
-identity and provider effect identity, so a rotation invalidates a queued
-approval.
-
-Under `/custom-connectors/:id/actions/:nonce`, a viewer can `GET` the preview
-(account, operation, origin, path and fields). An admin can `POST /approval`,
-`/execute`, `/retry` and `/reconcile`. Execution rechecks the payload and authority,
-takes the lease and then resolves the credential. The outcome is `confirmed`
-(with a `custom_connector_write_receipt`), `failed_before_send` or
-`indeterminate`. After a request may have started, a timeout, cancellation,
-lost response, lease loss or unreadable success is `indeterminate`, and nothing
-is resent automatically. A `provider_idempotent` write sends
-`pantry-<SHA-256 of the ledger idempotency key>` in its header; the value is
-the same for every attempt of the action and names no internal account. The
-fetch container sends it only on a REST request. For such a write an admin
-can `POST /retry` on an `indeterminate` action: the ledger accepts
-`provider_idempotent_replay` evidence only for this policy, and the request
-goes out again with the same key. A retry of a `single_attempt` write answers
-`409 custom_connector_retry_unsupported`. Reconciliation needs `expectedState: "indeterminate"`, the digest,
-the effect identity, an outcome (`confirmed`, `failed` or `indeterminate`) and
-up to 2,000 characters of operator evidence. An agent cannot declare its own
-outcome. Changed arguments need a new proposal.
-
-### Authoring in Portal chat
-
-Portal chat can draft a connector
-([`chat/application.ts`](../../surfaces/portal/server/chat/application.ts),
-[`authoring.ts`](../../areas/integrations/server/custom-connectors/authoring.ts)).
-A turn has at most eight model steps: replies, documentation reads through the
-credential-free link path, and new or revised definitions. The real parser
-checks each definition, and errors return to the model. Approval, the key, the
-test and the commit stay human steps. Keys never enter chat or prompts.
-
-### Custom connector routes
-
-Paths are under `/v1/control/organisations/:organisationId/custom-connectors`
-([`control/routes/custom-connectors.ts`](../../areas/integrations/server/control/routes/custom-connectors.ts);
-portal client
-[`custom-connector-api.ts`](../../areas/integrations/contract/ui/features/integrations/custom-connector-api.ts)).
-Mutations use the control session, CSRF, idempotency, the configuration version
-fence and the mutation receipt. Reads are `no-store`. Viewers read metadata.
-Owners and admins make every change.
-
-| Path                                                                     | Methods and purpose               |
-| ------------------------------------------------------------------------ | --------------------------------- |
-| `/`                                                                      | `GET` list; `POST` create a draft |
-| `/:id`                                                                   | `GET` detail; `DELETE` remove     |
-| `/:id/disable`, `/:id/resume`                                            | `POST` connector lifecycle        |
-| `/:id/revisions`                                                         | `POST` new revision on the head   |
-| `/:id/revisions/:revision/validate`, `/approve`, `/retire`               | `POST` review an exact digest     |
-| `/:id/setup-attempts`, `/:id/setup-attempts/:attempt`                    | `POST` start; `GET` read          |
-| `/:id/setup-attempts/:attempt/credential`, `/test`, `/commit`, `/cancel` | `POST` setup steps                |
-| `/:id/actions/:nonce`, `/approval`, `/execute`, `/reconcile`             | write actions                     |
-
-Errors map to `404` (unknown), `422` (invalid or mismatch), `503` (transport)
-and `409` (other conflicts). Provider bodies never become errors.

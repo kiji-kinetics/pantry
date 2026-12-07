@@ -1,14 +1,6 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
-  downloadDropboxFile,
-  dropboxDeepLink,
-  exportDropboxFile,
-  readDropboxMetadata,
-  type DropboxFileMetadata,
-  type DropboxProtocolError,
-} from "../../provider-adapters/dropbox";
-import {
   downloadGoogleDriveFile,
   exportGoogleDriveFile,
   googleDriveExportMediaType,
@@ -29,7 +21,6 @@ import type {
   FileProjectionSourceError,
   FileProjectionSourceReader,
 } from "./projection";
-import type { Variant } from "@kiji-kinetics/type-utils";
 
 export class ProviderFileProjectionSourceReader implements FileProjectionSourceReader {
   readonly #env: Env;
@@ -67,16 +58,7 @@ export class ProviderFileProjectionSourceReader implements FileProjectionSourceR
     }
     const access = await this.resolveAccess();
     if (!access.ok) return accessFailure(access.error);
-    switch (access.value.kind) {
-      case "dropbox":
-        return command.provider === "dropbox"
-          ? this.readDropboxProjectionMetadata(command, access.value)
-          : sourceFailure("file_provider_scope_mismatch", false);
-      case "google_drive":
-        return command.provider === "google_drive"
-          ? this.readGoogleDriveProjectionMetadata(command, access.value)
-          : sourceFailure("file_provider_scope_mismatch", false);
-    }
+    return this.readGoogleDriveProjectionMetadata(command, access.value);
   }
 
   async readTextContent(
@@ -94,39 +76,7 @@ export class ProviderFileProjectionSourceReader implements FileProjectionSourceR
     }
     const access = await this.resolveAccess();
     if (!access.ok) return accessFailure(access.error);
-    switch (access.value.kind) {
-      case "dropbox":
-        return input.command.provider === "dropbox"
-          ? this.readDropboxText(input, access.value)
-          : sourceFailure("file_provider_scope_mismatch", false);
-      case "google_drive":
-        return input.command.provider === "google_drive"
-          ? this.readGoogleDriveText(input, access.value)
-          : sourceFailure("file_provider_scope_mismatch", false);
-    }
-  }
-
-  async readDropboxFolderPath(
-    providerFolderId: string,
-  ): Promise<Result<string, FileProjectionSourceError>> {
-    if (this.#command.provider !== "dropbox") {
-      return sourceFailure("file_provider_scope_mismatch", false);
-    }
-    const access = await this.resolveAccess();
-    if (!access.ok) return accessFailure(access.error);
-    if (access.value.kind !== "dropbox") {
-      return sourceFailure("file_provider_scope_mismatch", false);
-    }
-    const metadata = await readDropboxMetadata({
-      accessToken: access.value.accessToken,
-      providerFileId: providerFolderId,
-      pathRootNamespaceId: access.value.homeNamespaceId,
-      fetcher: this.#fetcher,
-    });
-    if (!metadata.ok) return dropboxFailure(metadata.error);
-    return metadata.value.kind === "folder"
-      ? { ok: true, value: metadata.value.pathDisplay }
-      : sourceFailure("dropbox_granted_resource_not_folder", false);
+    return this.readGoogleDriveText(input, access.value);
   }
 
   private resolveAccess(): Promise<
@@ -145,29 +95,9 @@ export class ProviderFileProjectionSourceReader implements FileProjectionSourceR
     return this.#access;
   }
 
-  private async readDropboxProjectionMetadata(
-    command: FileProjectionCommand,
-    access: Variant<FileProviderAccess, "dropbox">,
-  ): Promise<Result<FileProjectionMetadata, FileProjectionSourceError>> {
-    const metadata = await readDropboxMetadata({
-      accessToken: access.accessToken,
-      providerFileId: command.providerFileId,
-      pathRootNamespaceId: access.homeNamespaceId,
-      fetcher: this.#fetcher,
-    });
-    if (!metadata.ok) return dropboxFailure(metadata.error);
-    if (metadata.value.kind !== "file") {
-      return sourceFailure("dropbox_projection_source_not_file", false);
-    }
-    return {
-      ok: true,
-      value: projectionMetadataFromDropbox(metadata.value),
-    };
-  }
-
   private async readGoogleDriveProjectionMetadata(
     command: FileProjectionCommand,
-    access: Variant<FileProviderAccess, "google_drive">,
+    access: FileProviderAccess,
   ): Promise<Result<FileProjectionMetadata, FileProjectionSourceError>> {
     const metadata = await readGoogleDriveFileMetadata({
       accessToken: access.accessToken,
@@ -184,58 +114,13 @@ export class ProviderFileProjectionSourceReader implements FileProjectionSourceR
     };
   }
 
-  private async readDropboxText(
-    input: Readonly<{
-      readonly command: FileProjectionCommand;
-      readonly metadata: FileProjectionMetadata;
-      readonly maximumBytes: number;
-    }>,
-    access: Variant<FileProviderAccess, "dropbox">,
-  ): Promise<Result<Uint8Array, FileProjectionSourceError>> {
-    if (input.command.providerRevision.kind !== "dropbox") {
-      return sourceFailure("dropbox_projection_revision_mismatch", false);
-    }
-    const current = await readDropboxMetadata({
-      accessToken: access.accessToken,
-      providerFileId: input.command.providerFileId,
-      pathRootNamespaceId: access.homeNamespaceId,
-      fetcher: this.#fetcher,
-    });
-    if (!current.ok) return dropboxFailure(current.error);
-    if (current.value.kind !== "file") {
-      return sourceFailure("dropbox_projection_source_not_file", false);
-    }
-    const content = current.value.downloadable
-      ? await downloadDropboxFile({
-          accessToken: access.accessToken,
-          providerFileId: input.command.providerFileId,
-          expectedRevision: input.command.providerRevision.rev,
-          pathRootNamespaceId: access.homeNamespaceId,
-          maximumBytes: input.maximumBytes,
-          fetcher: this.#fetcher,
-        })
-      : await exportDropboxFile({
-          accessToken: access.accessToken,
-          providerFileId: input.command.providerFileId,
-          exportFormat: "txt",
-          pathRootNamespaceId: access.homeNamespaceId,
-          maximumBytes: input.maximumBytes,
-          fetcher: this.#fetcher,
-        });
-    if (!content.ok) return dropboxFailure(content.error);
-    return content.value.metadata.revision.rev ===
-      input.command.providerRevision.rev
-      ? { ok: true, value: content.value.bytes }
-      : sourceFailure("dropbox_revision_changed", true);
-  }
-
   private async readGoogleDriveText(
     input: Readonly<{
       readonly command: FileProjectionCommand;
       readonly metadata: FileProjectionMetadata;
       readonly maximumBytes: number;
     }>,
-    access: Variant<FileProviderAccess, "google_drive">,
+    access: FileProviderAccess,
   ): Promise<Result<Uint8Array, FileProjectionSourceError>> {
     if (input.command.providerRevision.kind !== "gdrive") {
       return sourceFailure("gdrive_projection_revision_mismatch", false);
@@ -264,24 +149,6 @@ export class ProviderFileProjectionSourceReader implements FileProjectionSourceR
       ? { ok: true, value: content.value.bytes }
       : googleDriveFailure(content.error);
   }
-}
-
-function projectionMetadataFromDropbox(
-  metadata: DropboxFileMetadata,
-): FileProjectionMetadata {
-  return {
-    displayName: metadata.name,
-    displayPath: metadata.pathDisplay,
-    mediaType: metadata.mediaType,
-    deepLink: dropboxDeepLink(metadata.pathDisplay),
-    sourceBytes: metadata.byteLength,
-    providerRevision: metadata.revision,
-    extraction: fileExtraction(
-      metadata.mediaType,
-      metadata.byteLength,
-      !metadata.downloadable,
-    ),
-  };
 }
 
 function projectionMetadataFromGoogleDrive(
@@ -333,12 +200,6 @@ function sameCommandIdentity(
     expected.sourceSequence === actual.sourceSequence &&
     expected.visibilityKey === actual.visibilityKey
   );
-}
-
-function dropboxFailure(
-  error: DropboxProtocolError,
-): Result<never, FileProjectionSourceError> {
-  return sourceFailure(error.code, error.retryable);
 }
 
 function googleDriveFailure(

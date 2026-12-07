@@ -1012,10 +1012,11 @@ function isTrustedProviderDeepLink(
   try {
     const url = new URL(value);
     if (url.protocol !== "https:") return false;
-    return provider === "dropbox"
-      ? url.hostname === "www.dropbox.com" || url.hostname === "dropbox.com"
-      : url.hostname === "drive.google.com" ||
-          url.hostname === "docs.google.com";
+    return (
+      provider === "google_drive" &&
+      (url.hostname === "drive.google.com" ||
+        url.hostname === "docs.google.com")
+    );
   } catch {
     return false;
   }
@@ -1206,7 +1207,7 @@ function parseSourceRef(
         return invalidField("source.integrationAccountId");
       const providerFileId = readIdentifier(raw, "providerFileId");
       if (!providerFileId.ok) return invalidField("source.providerFileId");
-      if (raw.provider !== "dropbox" && raw.provider !== "google_drive") {
+      if (raw.provider !== "google_drive") {
         return invalidField("source.provider");
       }
       if (

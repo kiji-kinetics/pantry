@@ -223,11 +223,11 @@ reason. A later note in the same entry describes the code today.
   exists.
 - **AD-047, 2026-08-29, Holds in part: a compiled provider catalogue.** One closed
   catalogue (`provider-adapters/catalogue.ts`) is compiled into the Worker, and a missing
-  entry is a type error. It has 9 providers: Airtable, Dropbox, Gmail, Google Drive,
-  Notion, Slack, Square, Stripe and WhatsApp. Airtable, Gmail, Notion and
-  WhatsApp have no observe step (`observeUnsupportedConnection`). Shared lifecycle code
-  still branches on some provider names. Custom API connectors and the merchant plugins
-  of the commerce engine are later, separate extension paths.
+  entry is a type error. It has 5 providers: Gmail, Google Drive, Slack, Square and
+  WhatsApp. Gmail and WhatsApp have no observe step (`observeUnsupportedConnection`).
+  Shared lifecycle code still branches on some provider names. The merchant plugins of
+  the commerce engine are a later, separate extension path. Refactor 19 removed
+  Airtable, Dropbox, Notion, Shopify, Stripe Connect and the custom API connectors.
 
 ### Commerce
 
@@ -364,7 +364,7 @@ it records that person as the approver.
 | Checkpoint plaintext                          | 16 MiB   | `MAX_CHECKPOINT_PLAINTEXT_BYTES`                                                                   |
 | WhatsApp service window                       | 24 hours | `WHATSAPP_SERVICE_WINDOW_MS`                                                                       |
 | Workspace executor instances                  | 4        | `max_instances`, `workers/platform/wrangler.jsonc`                                                 |
-| Link fetch, custom connector fetch instances  | 1, 10    | `max_instances`, `workers/platform/wrangler.jsonc`                                                 |
+| Link fetch instances                          | 1        | `max_instances`, `workers/platform/wrangler.jsonc`                                                 |
 
 ### Information flow
 

@@ -4,7 +4,6 @@
   "docs/architecture/integrations.md -> ../../workers/platform/src/commerce-actions.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/commerce-provider-execution.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/commerce-webhooks.ts": 1,
-  "docs/architecture/integrations.md -> ../../workers/platform/src/custom-connector-egress.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/message-link-reader.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/provider-credential-cutover.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/slack-stream.ts": 1,

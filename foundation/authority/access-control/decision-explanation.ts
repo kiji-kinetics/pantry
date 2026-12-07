@@ -14,7 +14,6 @@ import type {
 import type {
   AccessGrant,
   AccessGrantTarget,
-  FileResourceAccessGrantTarget,
   GrantSubject,
 } from "../authorization/access-grants/types";
 import { selectActiveGrants } from "../authorization/access-grants";
@@ -70,40 +69,10 @@ import {
 } from "./references";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
-import type {
-  CustomConnectorId,
-  CustomConnectorRevision,
-} from "@kiji-kinetics/connections/custom-connectors/identity";
 
 const SUBJECT_RESOLUTION_LIMIT = 1_000;
 
-/**
- * Reads the active custom connector account of an integration account: its
- * connector and the binding that the Organisation accepted. The integrations
- * area gives the read through the Worker.
- */
-export type CustomConnectorAccountRead = (
-  input: Readonly<{
-    db: OrganisationDatabase;
-    organisationId: OrganisationId;
-    integrationAccountId: IntegrationAccountId;
-  }>,
-) => Promise<
-  Result<
-    Readonly<{
-      source: Readonly<{ connectorId: CustomConnectorId }>;
-      binding: Readonly<{
-        acceptedRevision: CustomConnectorRevision;
-        definitionDigest: string;
-      }>;
-    }>,
-    unknown
-  >
->;
-
 type ExplanationInput = Readonly<{
-  /** The read of a custom connector account, from the integrations area. */
-  customConnectorAccount: CustomConnectorAccountRead;
   scope: OrganisationExecutionScope;
   env: Env;
   organisationId: OrganisationId;
@@ -427,7 +396,6 @@ async function explainToolEffect(
     }
   }
   const credential = await credentialIsAdmissible(
-    input.customConnectorAccount,
     input.scope.database,
     input.organisationId,
     gate.value.target,
@@ -516,7 +484,6 @@ async function capabilityGate(
     };
   }
   const available = await targetIsAvailable(
-    input.customConnectorAccount,
     input.scope.database,
     input.organisationId,
     target.value,
@@ -1147,7 +1114,6 @@ async function currentPolicyMode(
 }
 
 async function targetIsAvailable(
-  resolveActiveCustomConnectorAccount: CustomConnectorAccountRead,
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   target: AccessGrantTarget,
@@ -1170,23 +1136,6 @@ async function targetIsAvailable(
         ? { ok: true, value: true }
         : invalidTargetAvailability();
     }
-    case "custom_connector_operation": {
-      const integrationAccountId = parseIntegrationAccountId(
-        target.integrationAccountId,
-      );
-      if (!integrationAccountId.ok) return invalidTargetAvailability();
-      const account = await resolveActiveCustomConnectorAccount({
-        db,
-        organisationId,
-        integrationAccountId: integrationAccountId.value,
-      });
-      return account.ok &&
-        account.value.source.connectorId === target.connectorId &&
-        account.value.binding.acceptedRevision === target.definitionRevision &&
-        account.value.binding.definitionDigest === target.definitionDigest
-        ? { ok: true, value: true }
-        : invalidTargetAvailability();
-    }
     case "commerce_read":
     case "commerce_command": {
       const commerce = await resolveOrganisationCommerceSystemAuthority({
@@ -1203,7 +1152,6 @@ async function targetIsAvailable(
 }
 
 async function credentialIsAdmissible(
-  resolveActiveCustomConnectorAccount: CustomConnectorAccountRead,
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   target: AccessGrantTarget,
@@ -1241,23 +1189,6 @@ async function credentialIsAdmissible(
         .bind(organisationId, integrationAccountId.value)
         .first<{ present: unknown }>();
       return row?.present === 1
-        ? { ok: true, value: true }
-        : credentialUnavailable();
-    }
-    case "custom_connector_operation": {
-      const integrationAccountId = parseIntegrationAccountId(
-        target.integrationAccountId,
-      );
-      if (!integrationAccountId.ok) return credentialUnavailable();
-      const account = await resolveActiveCustomConnectorAccount({
-        db,
-        organisationId,
-        integrationAccountId: integrationAccountId.value,
-      });
-      return account.ok &&
-        account.value.source.connectorId === target.connectorId &&
-        account.value.binding.acceptedRevision === target.definitionRevision &&
-        account.value.binding.definitionDigest === target.definitionDigest
         ? { ok: true, value: true }
         : credentialUnavailable();
     }
@@ -1504,18 +1435,7 @@ function toolEffectTarget(target: AccessGrantTarget): Readonly<{
     case "file_resource":
       return {
         integrationAccountId: target.integrationAccountId,
-        resourceScope: fileResourceScope(target.scope),
-      };
-    case "custom_connector_operation":
-      return {
-        integrationAccountId: target.integrationAccountId,
-        resourceScope: [
-          "custom_connector",
-          target.connectorId,
-          String(target.definitionRevision),
-          target.definitionDigest,
-          target.operationId,
-        ].join(":"),
+        resourceScope: `gdrive_file:${target.scope.providerFileId}`,
       };
     case "commerce_command":
       return {
@@ -1528,21 +1448,6 @@ function toolEffectTarget(target: AccessGrantTarget): Readonly<{
       return null;
     default:
       return assertNever(target);
-  }
-}
-
-function fileResourceScope(
-  scope: FileResourceAccessGrantTarget["scope"],
-): string {
-  switch (scope.kind) {
-    case "dropbox_folder":
-      return `dropbox_folder:${scope.providerFolderId}`;
-    case "dropbox_file":
-      return `dropbox_file:${scope.providerFileId}`;
-    case "gdrive_file":
-      return `gdrive_file:${scope.providerFileId}`;
-    default:
-      return assertNever(scope);
   }
 }
 
@@ -1649,12 +1554,6 @@ function sourceIntegrationAccountId(
   switch (grant.target.kind) {
     case "provider_resource":
     case "file_resource": {
-      const parsed = parseIntegrationAccountId(
-        grant.target.integrationAccountId,
-      );
-      return parsed.ok ? parsed.value : null;
-    }
-    case "custom_connector_operation": {
       const parsed = parseIntegrationAccountId(
         grant.target.integrationAccountId,
       );

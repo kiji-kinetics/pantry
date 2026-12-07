@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import {
   resolveAccountRemovalCredential,
   resolveActiveProviderConnectionCredential,
-  resolveDiscordInteractionVerificationCredential,
   resolveProviderManifestCredential,
   resolveProviderWebhookCredential,
   resolveSurfaceInstallationCredential,
@@ -15,13 +14,6 @@ import {
   type VaultSecret,
 } from "@kiji-kinetics/authority/credential-vault/index";
 import type { CredentialVaultBindings } from "@kiji-kinetics/authority/credential-vault/keyring";
-import {
-  parseDiscordApplicationId,
-  parseDiscordGuildId,
-  type DiscordApplicationId,
-  type DiscordGuildId,
-  type DiscordInteractionInstall,
-} from "@kiji-kinetics/area-integrations/server/data/discord-install";
 import {
   resolveActiveProviderAccountContext,
   type ActiveProviderAccountContext,
@@ -49,9 +41,7 @@ const NOW = 10_000;
 const PROVIDERS: readonly IntegrationProvider[] = [
   "slack",
   "square",
-  "discord",
   "google_drive",
-  "dropbox",
 ];
 
 describe(
@@ -63,10 +53,6 @@ function credentialResolutionSuite(): void {
   it(
     "resolves a live provider webhook and rejects forged account scope",
     providerWebhookScope,
-  );
-  it(
-    "resolves a live Discord verification key and rejects forged install scope",
-    discordWebhookScope,
   );
   it(
     "resolves an active provider connection and rejects a stale generation",
@@ -114,45 +100,6 @@ async function providerWebhookScope(): Promise<void> {
       organisationId: fixture.organisationId,
       provider: "square",
       context: forged,
-    }),
-  ).resolves.toEqual({
-    ok: false,
-    error: { code: "webhook_binding_inactive" },
-  });
-}
-
-async function discordWebhookScope(): Promise<void> {
-  const fixture = await createFixture();
-  const install = discordInstall(fixture, "123456789012345678");
-  await fixture.db
-    .prepare(
-      `INSERT INTO discord_interaction_install (
-         organisation_id, application_id, guild_id, public_key_ref, status, installed_at
-       ) VALUES (?, ?, ?, ?, 'active', ?)`,
-    )
-    .bind(
-      fixture.organisationId,
-      install.applicationId,
-      install.guildId,
-      install.publicKeyRef,
-      NOW,
-    )
-    .run();
-
-  await expect(
-    resolveDiscordInteractionVerificationCredential({
-      db: fixture.db,
-      keys: fixture.keys,
-      install,
-    }),
-  ).resolves.toEqual(secretResult("discord-public-key"));
-
-  const forged = discordInstall(fixture, "999999999999999999");
-  await expect(
-    resolveDiscordInteractionVerificationCredential({
-      db: fixture.db,
-      keys: fixture.keys,
-      install: forged,
     }),
   ).resolves.toEqual({
     ok: false,
@@ -515,14 +462,11 @@ type ProviderScope = {
 type ProviderScopes = {
   readonly slack: ProviderScope;
   readonly square: ProviderScope;
-  readonly discord: ProviderScope;
   readonly google_drive: ProviderScope;
-  readonly dropbox: ProviderScope;
 };
 
 type PurposeHandles = {
   readonly webhook: VaultHandle;
-  readonly discordPublicKey: VaultHandle;
   readonly unrelated: VaultHandle;
 };
 
@@ -559,9 +503,6 @@ async function createFixture(): Promise<PurposeResolutionFixture> {
 
   const handles = {
     webhook: requireVaultHandle("vault:test:purpose:webhook"),
-    discordPublicKey: requireVaultHandle(
-      "vault:test:purpose:discord-public-key",
-    ),
     unrelated: requireVaultHandle("vault:test:purpose:unrelated"),
   };
   await storePurposeSecret(
@@ -570,13 +511,6 @@ async function createFixture(): Promise<PurposeResolutionFixture> {
     organisationId,
     handles.webhook,
     "webhook-secret",
-  );
-  await storePurposeSecret(
-    db,
-    keys,
-    organisationId,
-    handles.discordPublicKey,
-    "discord-public-key",
   );
   await storePurposeSecret(
     db,
@@ -781,19 +715,6 @@ function providerWebhookContext(
   };
 }
 
-function discordInstall(
-  fixture: PurposeResolutionFixture,
-  guildIdRaw: string,
-): DiscordInteractionInstall {
-  return {
-    organisationId: fixture.organisationId,
-    applicationId: requireDiscordApplicationId("111111111111111111"),
-    guildId: requireDiscordGuildId(guildIdRaw),
-    publicKeyRef: fixture.handles.discordPublicKey,
-    status: "active",
-  };
-}
-
 function surfaceInstall(
   fixture: PurposeResolutionFixture,
   workspaceId: WorkspaceId,
@@ -832,9 +753,7 @@ function requireProviderScopes(
   if (
     scopes.slack === undefined ||
     scopes.square === undefined ||
-    scopes.discord === undefined ||
-    scopes.google_drive === undefined ||
-    scopes.dropbox === undefined
+    scopes.google_drive === undefined
   ) {
     throw new Error("provider fixture incomplete");
   }
@@ -842,9 +761,7 @@ function requireProviderScopes(
   return {
     slack: scopes.slack,
     square: scopes.square,
-    discord: scopes.discord,
     google_drive: scopes.google_drive,
-    dropbox: scopes.dropbox,
   };
 }
 
@@ -865,18 +782,6 @@ function requirePlacement(): OrganisationInstallRecord["placement"] {
 
 function requireProviderConnectionId(raw: string): ProviderConnectionId {
   const parsed = parseProviderConnectionId(raw);
-  if (!parsed.ok) throw new Error(parsed.error.code);
-  return parsed.value;
-}
-
-function requireDiscordApplicationId(raw: string): DiscordApplicationId {
-  const parsed = parseDiscordApplicationId(raw);
-  if (!parsed.ok) throw new Error(parsed.error.code);
-  return parsed.value;
-}
-
-function requireDiscordGuildId(raw: string): DiscordGuildId {
-  const parsed = parseDiscordGuildId(raw);
   if (!parsed.ok) throw new Error(parsed.error.code);
   return parsed.value;
 }

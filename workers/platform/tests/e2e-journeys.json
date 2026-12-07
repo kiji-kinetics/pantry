@@ -11,7 +11,6 @@
     "portal-chat-finalization": 95,
     "kitchen-order-signal": 92,
     "costs-and-margins": 59,
-    "remote-mcp": 47,
     "pi-sdk-actor": 42,
     "order-queue": 34,
     "session-quarantine-end": 36,
@@ -50,7 +49,7 @@
       "chat-permission-request",
       "slack-permission-request",
       "project-ifc",
-      "outside-written-effect",
+      "outside-written-link",
       "slack-actor-journey",
       "new-organisation-first-chat",
       "chat-execution",
@@ -242,17 +241,12 @@
     "integrations": {
       "paths": [
         "areas/integrations/",
-        "services/custom-connector-fetch/",
         "services/message-link-fetch/",
-        "crates/custom-connector-fetch/",
         "crates/message-link-fetch/"
       ],
       "journeys": [
-        "airtable-*",
-        "custom-connector-*",
         "providers-*",
         "provider-*",
-        "remote-mcp",
         "claude-oauth",
         "message-link-*",
         "chat-agent-message-link",

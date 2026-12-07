@@ -63,7 +63,6 @@ apart from the Slack resolvers.
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Provider action            | `authorizeProviderActionResolution`, then `resolveProviderActionCredential`                                                                                                                                                                            | An `executing` action ledger entry with a valid flow binding. The Organisation and its onboarding are active. The account, the provider, the environment and the active generation agree. The second function checks the generation again                                                                                                                                                                                                  |
 | Provider webhook           | `resolveProviderWebhookCredential`                                                                                                                                                                                                                     | A `live` webhook with the same signing secret handle and generation, on an active account, connection and generation                                                                                                                                                                                                                                                                                                                       |
-| Discord interaction        | `resolveDiscordInteractionVerificationCredential`                                                                                                                                                                                                      | An active installation that holds the same public key handle                                                                                                                                                                                                                                                                                                                                                                               |
 | Provider connection        | `resolveActiveProviderConnectionCredential`, `resolveProviderManifestCredential`                                                                                                                                                                       | An active connection and generation that hold the handle. The manifest read also accepts a `degraded` account and an Organisation in `configuring` or `activating`                                                                                                                                                                                                                                                                         |
 | Surface installation       | `resolveSurfaceInstallationCredential`                                                                                                                                                                                                                 | An active installation of an active Organisation. Its bot token handle is the credential of an active account, connection and generation                                                                                                                                                                                                                                                                                                   |
 | Slack bot token            | `resolveActiveSlackThreadCredential`; `readSlackThreadCredentialRoute`, then `resolveRoutedSlackThreadCredential`; `resolveActiveSlackOrganisationCredential`; `resolveSlackHealthCheckCredential`; `resolveActiveSlackPhysicalInstallationCredential` | An active `slack_installation` in the global database. The thread resolvers and the Organisation resolvers also need an active `slack_organisation_connection` there, and an active `integration_account` of an active Organisation in the regional database. A thread also needs its `slack_thread_case_pin` row. The health check also accepts a `degraded` account. These resolvers read no `provider_connection` row and no generation |
@@ -95,9 +94,9 @@ apart from the Slack resolvers.
   `credential_revocation_operation` receipt, as a key replacement writes none: the
   receipt of the control mutation records the change.
 - Other modules call `resolveVaultHandle` or `resolveVaultSecretRow` in `service.ts`
-  directly: custom connectors, the Jev key, the ChatGPT and Claude sign-ins, and Slack
-  ingress. Each one takes the handle from its own current record first: a connector
-  credential binding, a connection row, a sign-in attempt row or a Slack thread route.
+  directly: the Google profile link, the Jev key, the ChatGPT and Claude sign-ins, and
+  Slack ingress. Each one takes the handle from its own current record first: a profile
+  link row, a connection row, a sign-in attempt row or a Slack thread route.
 - A refused provider action or provider webhook writes a `credential_access_denial` row
   (purpose, reason code) and the trace `vault.resolution_denied`. The other resolvers
   return the error and write no row.
@@ -119,10 +118,10 @@ apart from the Slack resolvers.
   batch, so that its change and the revocation commit together.
 - An admin has three credential commands. The inventory gives metadata: accounts,
   generations, the state and the key version of each Vault row, rotations and
-  revocations. A rotation takes a replacement secret for `airtable` or `notion`,
-  validates it and activates a new generation. A revoke of an `active`
-  default account of a provider needs a replacement account
-  (`default_account_replacement_required`), apart from a mailbox account. For each
+  revocations. No provider takes a supplied replacement secret for a rotation now
+  (Refactor 19). A revoke of an `active` default account of a provider needs a
+  replacement account (`default_account_replacement_required`), apart from a
+  mailbox account. For each
   other account, a replacement in the request gets
   `default_account_replacement_invalid`.
 
@@ -246,9 +245,9 @@ no trace for this count.
   links to Integrations, where a person adds, replaces or revokes the key. The model
   key is the key of the selected inference source, and Pantry stores no other model
   key. A person removes it with a change of the AI account to another source.
-- The link opens the page of the integration for the model key and for the 10 providers
-  in `ROUTED_PROVIDERS` (`keys.ts`). For another provider, for example a custom
-  connector, it opens Integrations with no integration selected.
+- The link opens the page of the integration for the model key and for the six
+  providers in `ROUTED_PROVIDERS` (`keys.ts`). For a provider that is not in that list,
+  it opens Integrations with no integration selected.
 - A store line opens the **Connect 1Password** drawer or the store drawer, with the move
   and disconnect actions. The 1Password card on Integrations shows the same connect
   form and the same store details.
@@ -394,9 +393,8 @@ A refused role on an Organisation route gets 404. A root rotation needs the
   model routes and sign-ins that store their secrets here. FND-06 owns the policy
   snapshot that reads `credential_ref`, and the Session pin
   (`organisation_policy_superseded`). FND-07 owns source labels. FND-09 owns agent
-  tools. INT-01 owns provider connections, `provider_credential_generation`,
-  `credential_rotation` and custom connectors. ORG-01 owns archive and purge. ORG-02
-  owns the Jev key. The commerce engine (COM-02) keeps its own keys.
+  tools. INT-01 owns provider connections, `provider_credential_generation` and
+  `credential_rotation`. ORG-01 owns archive and purge. ORG-02 owns the Jev key. The commerce engine (COM-02) keeps its own keys.
 
 ## Open work
 

@@ -143,19 +143,12 @@ export function reconnectableProvider(
   switch (value) {
     case "slack":
     case "square":
-    case "airtable":
-    case "notion":
-    case "dropbox":
     case "google_drive":
     case "gmail":
       return value;
     default:
       return null;
   }
-}
-
-export function isAirtableAccount(account: IntegrationAccount): boolean {
-  return account.provider === "airtable";
 }
 
 export function isGmailAccount(account: IntegrationAccount): boolean {
@@ -178,16 +171,8 @@ export function isSendOnlyGmailAccount(account: IntegrationAccount): boolean {
   );
 }
 
-export function isDropboxAccount(account: IntegrationAccount): boolean {
-  return account.provider === "dropbox";
-}
-
 export function isGoogleDriveAccount(account: IntegrationAccount): boolean {
   return account.provider === "google_drive";
-}
-
-export function isNotionAccount(account: IntegrationAccount): boolean {
-  return account.provider === "notion";
 }
 
 export function isWhatsAppAccount(account: IntegrationAccount): boolean {

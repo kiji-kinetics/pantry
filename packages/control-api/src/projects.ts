@@ -41,7 +41,7 @@ export type ProjectReference =
   | Readonly<{
       kind: "file";
       integrationAccountId: string;
-      provider: "google_drive" | "dropbox";
+      provider: "google_drive";
       providerFileId: string;
       label: string;
     }>;
@@ -293,7 +293,7 @@ export function parseProjectReference(raw: unknown): ProjectReference | null {
   if (
     raw.kind === "file" &&
     isProjectIdentifier(raw.integrationAccountId) &&
-    (raw.provider === "google_drive" || raw.provider === "dropbox") &&
+    raw.provider === "google_drive" &&
     boundedProjectText(raw.providerFileId, 512) &&
     hasExactKeys(raw, [
       "kind",

@@ -18,8 +18,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - The order of the list is the order of the model definitions. A Session pins the
   SHA-256 of the definitions of its turn. So a new tool goes at the end of its group.
-- The mailbox agent and the WhatsApp agent have their own registries (INB-01). A turn
-  can also add tools from data: the operations of a custom connector (INT-01).
+- The mailbox agent and the WhatsApp agent have their own registries (INB-01).
 
 | Selection    | A turn offers the tool when                                                    | Tools in the list                                                                     |
 | ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |

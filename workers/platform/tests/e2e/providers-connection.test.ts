@@ -18,10 +18,6 @@ import { controlReadHeaders } from "./hibernatable-socket-support";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
 
 const PUBLIC_ORIGIN = "https://localhost";
-const AIRTABLE_BASE_ID = "appE2EBASE01";
-const AIRTABLE_TABLE_ID = "tblE2ETABLE1";
-const AIRTABLE_REFRESHED_CREDENTIAL = "airtable-provider-e2e-refreshed";
-const AIRTABLE_REPLACEMENT_REFRESH_TOKEN = "airtable-refresh-e2e-replacement";
 const GMAIL_SUBJECT = "google-subject-e2e";
 const GMAIL_SCOPES = [
   "openid",
@@ -53,24 +49,6 @@ type ProviderCase =
       readonly accountKind: "workspace";
       readonly expectedWebhookCount: 0;
       readonly expectedResourceCount: 1;
-      readonly expectedGenerationCount: 1;
-      readonly storesOrganisationCredential: true;
-    }
-  | {
-      readonly provider: "airtable";
-      readonly providerAccountId: "usrAirtableE2E";
-      readonly accountKind: "user_grant";
-      readonly expectedWebhookCount: 0;
-      readonly expectedResourceCount: 0;
-      readonly expectedGenerationCount: 1;
-      readonly storesOrganisationCredential: true;
-    }
-  | {
-      readonly provider: "notion";
-      readonly providerAccountId: "notion-user-e2e";
-      readonly accountKind: "workspace";
-      readonly expectedWebhookCount: 0;
-      readonly expectedResourceCount: 0;
       readonly expectedGenerationCount: 1;
       readonly storesOrganisationCredential: true;
     }
@@ -125,24 +103,6 @@ const PROVIDERS: readonly ProviderCase[] = [
     accountKind: "workspace",
     expectedWebhookCount: 0,
     expectedResourceCount: 1,
-    expectedGenerationCount: 1,
-    storesOrganisationCredential: true,
-  },
-  {
-    provider: "airtable",
-    providerAccountId: "usrAirtableE2E",
-    accountKind: "user_grant",
-    expectedWebhookCount: 0,
-    expectedResourceCount: 0,
-    expectedGenerationCount: 1,
-    storesOrganisationCredential: true,
-  },
-  {
-    provider: "notion",
-    providerAccountId: "notion-user-e2e",
-    accountKind: "workspace",
-    expectedWebhookCount: 0,
-    expectedResourceCount: 0,
     expectedGenerationCount: 1,
     storesOrganisationCredential: true,
   },
@@ -275,8 +235,6 @@ function providerStartBody(
 ): Readonly<Record<string, string>> {
   switch (row.provider) {
     case "slack":
-    case "airtable":
-    case "notion":
     case "gmail":
     case "whatsapp":
       return { returnPath: `/portal/${organisationId}` };
@@ -309,17 +267,6 @@ function assertAuthorizationRequest(row: ProviderCase, url: URL): void {
     case "slack":
       expect(url.origin).toBe("https://slack.com");
       expect(url.searchParams.get("scope")?.split(",")).toEqual(SLACK_SCOPES);
-      return;
-    case "airtable":
-      expect(url.origin).toBe("https://airtable.com");
-      expect(url.searchParams.get("code_challenge_method")).toBe("S256");
-      expect(url.searchParams.get("code_challenge")).toMatch(
-        /^[A-Za-z0-9_-]{40,}$/u,
-      );
-      return;
-    case "notion":
-      expect(url.origin).toBe("https://api.notion.com");
-      expect(url.searchParams.get("owner")).toBe("user");
       return;
     case "gmail":
       expect(url.origin).toBe("https://accounts.google.com");
@@ -448,64 +395,6 @@ async function assertUsableCapability(
       });
       return;
     }
-    case "airtable": {
-      await activateOrganisationForAirtableRead(scenario.organisationId);
-      const response = await exports.default.fetch(
-        `${PUBLIC_ORIGIN}/v1/admin/external-records-read`,
-        {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${env.ORGANISATION_ADMIN_TOKEN}`,
-            "content-type": "application/json",
-          },
-          body: JSON.stringify({
-            organisationId: scenario.organisationId,
-            integrationAccountId,
-            request: {
-              baseId: AIRTABLE_BASE_ID,
-              tableId: AIRTABLE_TABLE_ID,
-              viewId: null,
-              query: null,
-              limit: 1,
-            },
-          }),
-        },
-      );
-      const body = await response.text();
-      expect(response.status, body).toBe(200);
-      expect(JSON.parse(body)).toMatchObject({
-        ok: true,
-        result: {
-          kind: "external_records",
-          provider: "airtable",
-          items: [{ id: "recE2E0001", title: "E2E record" }],
-        },
-      });
-      expect(operationsForProvider("airtable")).toEqual([
-        "oauth.exchange",
-        "identity.discover",
-        "oauth.refresh",
-        "records.list",
-      ]);
-      const rotated = await fixtureDatabase()
-        .prepare(
-          `SELECT rotated_at AS rotatedAt
-         FROM vault_secret
-         WHERE organisation_id = ?`,
-        )
-        .bind(scenario.organisationId)
-        .first<{ rotatedAt: number | null }>();
-      expect(rotated?.rotatedAt).not.toBeNull();
-      return;
-    }
-    case "notion":
-      expect(
-        JSON.parse(
-          (await readConnectedAccount(row, scenario.organisationId))
-            .capabilitySet,
-        ),
-      ).toEqual(["notion.search"]);
-      return;
     case "gmail":
       expect(
         JSON.parse(
@@ -555,26 +444,6 @@ async function assertWhatsAppSupportResource(
     accessState: "accessible",
     resourceKind: "active_support_cases",
   });
-}
-
-async function activateOrganisationForAirtableRead(
-  organisationId: OrganisationId,
-): Promise<void> {
-  const now = Date.now();
-  const activation = await fixtureDatabase()
-    .prepare(
-      `UPDATE organisation_onboarding
-     SET lifecycle = 'active', activation_receipt_id = ?, activated_at = ?, updated_at = ?
-     WHERE organisation_id = ? AND lifecycle = 'configuring'`,
-    )
-    .bind(
-      `activation_receipt_airtable_e2e_${crypto.randomUUID()}`,
-      now,
-      now,
-      organisationId,
-    )
-    .run();
-  expect(activation.meta.changes).toBe(1);
 }
 
 async function assertConnectionCardinality(
@@ -652,12 +521,6 @@ async function assertCredentialIsEncrypted(
   expect(secrets.results.length).toBeGreaterThan(0);
   for (const secret of secrets.results) {
     expect(secret.ciphertext).not.toContain(credential);
-    if (row.provider === "airtable") {
-      expect(secret.ciphertext).not.toContain(AIRTABLE_REFRESHED_CREDENTIAL);
-      expect(secret.ciphertext).not.toContain(
-        AIRTABLE_REPLACEMENT_REFRESH_TOKEN,
-      );
-    }
   }
 }
 
@@ -665,10 +528,6 @@ function providerCredential(provider: ProviderCase["provider"]): string {
   switch (provider) {
     case "slack":
       return "xoxb-provider-e2e";
-    case "airtable":
-      return "airtable-provider-e2e";
-    case "notion":
-      return "notion-provider-e2e";
     case "gmail":
       return "gmail-provider-e2e";
     case "whatsapp":
@@ -698,16 +557,6 @@ function callsForProvider(
     if (call.provider === provider) calls.push(call);
   }
   return calls;
-}
-
-function operationsForProvider(
-  provider: ProviderCase["provider"],
-): readonly string[] {
-  const operations: string[] = [];
-  for (const call of providerCalls) {
-    if (call.provider === provider) operations.push(call.operation);
-  }
-  return operations;
 }
 
 function recordProviderCall(
@@ -759,92 +608,6 @@ const slackChannelsResolver: HttpResponseResolver = ({ request }) => {
     ],
     response_metadata: { next_cursor: "" },
   });
-};
-
-const airtableOAuthResolver: HttpResponseResolver = async ({ request }) => {
-  expect(request.headers.get("authorization")).toBe(
-    `Basic ${btoa("airtable-e2e-client:airtable-e2e-secret")}`,
-  );
-  const form = await request.formData();
-  const grantType = form.get("grant_type");
-  if (grantType === "authorization_code") {
-    recordProviderCall("airtable", "oauth.exchange", request);
-    expect(form.get("code_verifier")).toMatch(/^[A-Za-z0-9_-]{40,}$/u);
-    return HttpResponse.json({
-      access_token: providerCredential("airtable"),
-      refresh_token: "airtable-refresh-e2e",
-      expires_in: 1,
-    });
-  }
-  if (grantType === "refresh_token") {
-    recordProviderCall("airtable", "oauth.refresh", request);
-    expect(form.get("refresh_token")).toBe("airtable-refresh-e2e");
-    return HttpResponse.json({
-      access_token: AIRTABLE_REFRESHED_CREDENTIAL,
-      refresh_token: AIRTABLE_REPLACEMENT_REFRESH_TOKEN,
-      expires_in: 3_600,
-    });
-  }
-  throw new Error("unexpected Airtable OAuth grant");
-};
-
-const airtableWhoamiResolver: HttpResponseResolver = ({ request }) => {
-  recordProviderCall("airtable", "identity.discover", request);
-  expect(request.headers.get("authorization")).toBe(
-    `Bearer ${providerCredential("airtable")}`,
-  );
-  return HttpResponse.json({
-    id: "usrAirtableE2E",
-    scopes: [
-      "data.records:read",
-      "data.records:write",
-      "schema.bases:read",
-      "schema.bases:write",
-      "data.recordComments:read",
-      "data.recordComments:write",
-      "webhook:manage",
-    ],
-  });
-};
-
-const airtableRecordsResolver: HttpResponseResolver = ({ request }) => {
-  recordProviderCall("airtable", "records.list", request);
-  expect(request.headers.get("authorization")).toBe(
-    `Bearer ${AIRTABLE_REFRESHED_CREDENTIAL}`,
-  );
-  return HttpResponse.json({
-    records: [
-      {
-        id: "recE2E0001",
-        createdTime: "2026-08-24T00:00:00.000Z",
-        fields: { fldName: "E2E record" },
-      },
-    ],
-  });
-};
-
-const notionOAuthResolver: HttpResponseResolver = async ({ request }) => {
-  recordProviderCall("notion", "oauth.exchange", request);
-  expect(request.headers.get("authorization")).toBe(
-    `Basic ${btoa("notion-e2e-client:notion-e2e-secret")}`,
-  );
-  expect(await request.json()).toMatchObject({
-    grant_type: "authorization_code",
-    code: "provider-code-notion",
-    redirect_uri: `${PUBLIC_ORIGIN}/v1/control/providers/notion/callback`,
-  });
-  return HttpResponse.json({
-    access_token: providerCredential("notion"),
-    refresh_token: "notion-refresh-e2e",
-  });
-};
-
-const notionIdentityResolver: HttpResponseResolver = ({ request }) => {
-  recordProviderCall("notion", "identity.discover", request);
-  expect(request.headers.get("authorization")).toBe(
-    `Bearer ${providerCredential("notion")}`,
-  );
-  return HttpResponse.json({ id: "notion-user-e2e", name: "Notion E2E" });
 };
 
 const gmailOAuthResolver: HttpResponseResolver = async ({ request }) => {
@@ -924,14 +687,6 @@ const whatsappSubscribedAppsResolver: HttpResponseResolver = ({ request }) => {
 const PROVIDER_HANDLERS = [
   http.post("https://slack.com/api/oauth.v2.access", slackOAuthResolver),
   http.get("https://slack.com/api/conversations.list", slackChannelsResolver),
-  http.post("https://airtable.com/oauth2/v1/token", airtableOAuthResolver),
-  http.get("https://api.airtable.com/v0/meta/whoami", airtableWhoamiResolver),
-  http.get(
-    `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${AIRTABLE_TABLE_ID}`,
-    airtableRecordsResolver,
-  ),
-  http.post("https://api.notion.com/v1/oauth/token", notionOAuthResolver),
-  http.get("https://api.notion.com/v1/users/me", notionIdentityResolver),
   http.post("https://oauth2.googleapis.com/token", gmailOAuthResolver),
   http.get(
     "https://graph.facebook.com/v23.0/oauth/access_token",

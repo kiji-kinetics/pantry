@@ -1,9 +1,7 @@
 import { env, exports } from "cloudflare:workers";
-import { http, HttpResponse } from "msw";
 import { expect, it, vi, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 
-import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   parseVaultHandle,
   storeVaultSecret,
@@ -14,13 +12,13 @@ import { requireOrganisationExecutionScope } from "../organisation-execution-fix
 import { runScheduledOnboardingReconciliation } from "../../src/onboarding-reconciliation-runner";
 import { commerceHeaders } from "./commerce-support";
 import { installMemoryFixture, type Member } from "./memory-support";
-import { network } from "./network";
 
 /**
  * The operator's alert for a failed credential rotation.
  *
- * An owner replaces the key of a connected Airtable account, and Airtable
- * refuses the new key. The owner sees the rotation fail. The next scheduled
+ * An owner tries to replace the key of a connected Square account. No
+ * provider takes a supplied key since Refactor 19, so Pantry refuses it and
+ * keeps the failed rotation. The owner sees the refusal. The next scheduled
  * run of the Vault alert sweep sends the operator one
  * `vault.alert.failed_credential_rotations` trace, as the Vault runbook says.
  * A day later the failure is old, and the sweep sends no such alert again.
@@ -32,33 +30,25 @@ it(
   failedRotationAlertJourney,
 );
 
-const ACCOUNT_ID = "usrRotationAlert";
+const ACCOUNT_ID = "MLROTATIONALERT";
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
 async function failedRotationAlertJourney({
   onTestFinished,
 }: TestContext): Promise<void> {
   const { organisationId, author: owner } = await installMemoryFixture();
-  const integrationAccountId = await connectAirtable(owner);
-  network.use(
-    http.get("https://api.airtable.com/v0/meta/whoami", () =>
-      HttpResponse.json(
-        { error: { type: "AUTHENTICATION_REQUIRED" } },
-        { status: 401 },
-      ),
-    ),
-  );
+  const integrationAccountId = await connectSquare(owner);
 
   // The owner's new key is refused, and the owner sees the failure.
   const rotation = await rotateKey(
     owner,
     organisationId,
     integrationAccountId,
-    "patRefusedReplacementKey.0123456789",
+    "EAAAlRefusedReplacementKey0123456789",
   );
   expect(rotation).toMatchObject({
     status: 422,
-    body: { ok: false, error: "replacement_validation_failed" },
+    body: { ok: false, error: "credential_rotation_provider_unsupported" },
   });
 
   const warnings = vi.spyOn(console, "warn");
@@ -101,13 +91,13 @@ function failedRotationAlerts(
   return alerts;
 }
 
-/** A connected Airtable account whose key the Vault holds. */
-async function connectAirtable(owner: Member): Promise<string> {
+/** A connected Square account whose key the Vault holds. */
+async function connectSquare(owner: Member): Promise<string> {
   const scope = await requireOrganisationExecutionScope(
     env,
     owner.organisationId,
   );
-  const handle = parseVaultHandle("vault:airtable:rotation-alert");
+  const handle = parseVaultHandle("vault:square:rotation-alert");
   if (!handle.ok) throw new Error(handle.error.code);
   const now = Date.now();
   const stored = await storeVaultSecret({
@@ -115,23 +105,23 @@ async function connectAirtable(owner: Member): Promise<string> {
     keys: env,
     organisationId: owner.organisationId,
     handle: handle.value,
-    secret: { kind: "bearer", value: "patCurrentKey.0123456789" },
+    secret: { kind: "bearer", value: "EAAAlCurrentKey0123456789" },
     now,
   });
   if (!stored.ok) throw new Error(stored.error.code);
   const connected = await createActiveConnectedIntegration(scope.database, {
     organisationId: owner.organisationId,
-    provider: "airtable",
+    provider: "square",
     providerSubjectId: ACCOUNT_ID,
     environment: "development",
     authMode: "api_key",
     authority: { kind: "connection_credential", credentialRef: handle.value },
-    grantedScopes: ["data.records:read"],
+    grantedScopes: ["PAYMENTS_READ"],
     createdByUserId: owner.userId,
     providerAccountId: ACCOUNT_ID,
-    accountKind: "user_grant",
-    displayName: "Order base",
-    capabilities: [CAPABILITY_KEYS.airtableApiRead],
+    accountKind: "merchant_account",
+    displayName: "Rotation alert café",
+    capabilities: [],
     audiencePolicy: { kind: "operator" },
     retentionPolicy: { kind: "organisation_default" },
     now,

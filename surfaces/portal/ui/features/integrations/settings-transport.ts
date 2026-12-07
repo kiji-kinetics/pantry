@@ -53,7 +53,11 @@ import {
   parseOrganisationSnapshot,
 } from "@kiji-kinetics/control-api/portal/portal-reads";
 import { MAILBOX_SETUP_TRANSPORT } from "../../portal-support";
-import type { CommerceSystemView, OrganisationSnapshot } from "@kiji-kinetics/control-api/portal/portal-types";
+import type {
+  CommerceSystemView,
+  OrganisationSnapshot,
+} from "@kiji-kinetics/control-api/portal/portal-types";
+import type { Provider } from "../../portal-types";
 
 export async function readIntegrationsOverview(
   organisationId: string,
@@ -186,10 +190,7 @@ export async function readIntegrationDetail(
         whatsapp,
       };
     }
-    case "airtable":
-    case "dropbox":
     case "google_drive":
-    case "notion":
     case "square": {
       const [credentials, support] = await common;
       return emptyIntegrationDetailRouteData(credentials, support);
@@ -283,6 +284,22 @@ export async function executeIntegrationsRoute(
   configurationVersion: number,
   command: IntegrationsCommand,
 ): Promise<IntegrationsCommandResult> {
+  const connect = async (
+    provider: Provider,
+    context: Record<string, string>,
+  ): Promise<IntegrationsCommandResult> => ({
+    kind: "authorization",
+    authorizationUrl: (
+      await beginProviderConnection(
+        organisationId,
+        organisationHandle,
+        workspaceHandle,
+        provider,
+        context,
+        configurationVersion,
+      )
+    ).authorizationUrl,
+  });
   switch (command.kind) {
     case "sync_commerce":
       await queueCommerceSystemSync(organisationId);
@@ -294,131 +311,17 @@ export async function executeIntegrationsRoute(
       await publishExportCoordination(organisationId, configurationVersion);
       return { kind: "completed" };
     case "connect_slack":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "slack",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
+      return connect("slack", {});
     case "connect_square":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "square",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
-    case "connect_airtable":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "airtable",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
-    case "connect_dropbox":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "dropbox",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
+      return connect("square", {});
     case "connect_gmail":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "gmail",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
+      return connect("gmail", {});
     case "connect_gmail_send_only":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "gmail",
-            { authorizationProduct: "send_only" },
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
+      return connect("gmail", { authorizationProduct: "send_only" });
     case "connect_google_drive":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "google_drive",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
+      return connect("google_drive", {});
     case "connect_whatsapp":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "whatsapp",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
-    case "connect_notion":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "notion",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
+      return connect("whatsapp", {});
     case "connect_codex":
       return codexAuthorizationResult(
         await controlMutation(

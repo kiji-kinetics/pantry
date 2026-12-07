@@ -1927,12 +1927,8 @@ export async function upsertProviderWebhook(input: {
 }
 
 const INTEGRATION_PROVIDERS: Readonly<Record<IntegrationProvider, true>> = {
-  airtable: true,
-  discord: true,
-  dropbox: true,
   gmail: true,
   google_drive: true,
-  notion: true,
   slack: true,
   square: true,
   whatsapp: true,
@@ -2445,8 +2441,6 @@ export function prepareSurfaceInstallConnectionRows(
 function surfaceProvider(surfaceKind: SurfaceKind): IntegrationProvider {
   switch (surfaceKind) {
     case "slack":
-    case "discord":
-    case "dropbox":
       return surfaceKind;
     case "gdrive":
       return "google_drive";
@@ -2463,16 +2457,11 @@ function surfaceProvider(surfaceKind: SurfaceKind): IntegrationProvider {
 function surfaceAuthMode(provider: IntegrationProvider): ProviderAuthMode {
   switch (provider) {
     case "slack":
-    case "discord":
-      return "shared_pantry_app";
     case "gmail":
     case "whatsapp":
     case "google_drive":
-    case "dropbox":
       return "shared_pantry_app";
     case "square":
-    case "airtable":
-    case "notion":
     // Both payout rails authenticate with a purpose-bound secret rather than
     // an OAuth grant: there is no end user to send to a consent screen.
     case "gmo_aozora":
@@ -2487,12 +2476,7 @@ function surfaceAccountKind(provider: IntegrationProvider): string {
   switch (provider) {
     case "slack":
       return "workspace";
-    case "discord":
-      return "guild";
     case "google_drive":
-    case "dropbox":
-    case "airtable":
-    case "notion":
       return "resource";
     case "square":
     // A payout rail is bound to one funding account — a GMO source account or

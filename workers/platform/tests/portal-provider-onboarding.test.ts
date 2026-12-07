@@ -20,17 +20,17 @@ import {
 const nothing = (): void => {};
 const PORTAL_ORIGIN = "https://portal.example";
 
-const DROPBOX_ACCOUNT = {
-  integrationAccountId: "intacc_dropbox",
-  provider: "dropbox",
+const DRIVE_ACCOUNT = {
+  integrationAccountId: "intacc_drive",
+  provider: "google_drive",
   environment: "development",
-  providerAccountId: "dbid:nuki",
+  providerAccountId: "drive:nuki",
   accountKind: "account",
   displayName: "Nuki Cafe",
   lifecycle: { kind: "reauth_required", reasonCode: "oauth_scope_revoked" },
   isDefaultForProvider: true,
   capabilities: [],
-  scopes: ["files.metadata.read", "files.content.read"],
+  scopes: ["https://www.googleapis.com/auth/drive.file"],
   selectedResources: [],
   credentialHealth: { kind: "degraded" },
   webhookHealth: { kind: "missing" },
@@ -69,7 +69,7 @@ describe("file storage onboarding", () => {
   it("keeps the account overview when one provider detail fails", () => {
     const failedDetail = renderIntegrationsPage({
       initialIntegrationId: "gmail",
-      accounts: [DROPBOX_ACCOUNT],
+      accounts: [DRIVE_ACCOUNT],
       detailContent: {
         kind: "failed",
         integrationId: "gmail",
@@ -77,7 +77,7 @@ describe("file storage onboarding", () => {
       },
       retryDetail: nothing,
     });
-    const overview = renderIntegrationsPage({ accounts: [DROPBOX_ACCOUNT] });
+    const overview = renderIntegrationsPage({ accounts: [DRIVE_ACCOUNT] });
 
     expect(failedDetail).toContain(
       "Gmail details are temporarily unavailable.",
@@ -92,18 +92,18 @@ describe("file storage onboarding", () => {
   it("shows every saved account once and keeps one provider tile", () => {
     const markup = renderIntegrationsPage({
       accounts: [
-        DROPBOX_ACCOUNT,
+        DRIVE_ACCOUNT,
         {
-          integrationAccountId: "intacc_dropbox_archive",
-          provider: "dropbox",
+          integrationAccountId: "intacc_drive_archive",
+          provider: "google_drive",
           environment: "development",
-          providerAccountId: "dbid:archive",
+          providerAccountId: "drive:archive",
           accountKind: "account",
           displayName: "Archive files",
           lifecycle: { kind: "active" },
           isDefaultForProvider: false,
           capabilities: [],
-          scopes: ["files.metadata.read", "files.content.read"],
+          scopes: ["https://www.googleapis.com/auth/drive.file"],
           selectedResources: [],
           credentialHealth: { kind: "healthy" },
           webhookHealth: { kind: "missing" },
@@ -115,9 +115,11 @@ describe("file storage onboarding", () => {
     expect(markup).toContain("Connected");
     expect(markup).toContain("Nuki Cafe");
     expect(markup).toContain("Archive files");
-    expect(markup).toContain("integration=dropbox&amp;account=intacc_dropbox");
     expect(markup).toContain(
-      "integration=dropbox&amp;account=intacc_dropbox_archive",
+      "integration=google_drive&amp;account=intacc_drive",
+    );
+    expect(markup).toContain(
+      "integration=google_drive&amp;account=intacc_drive_archive",
     );
     expect(markup.indexOf("Reconnect")).toBeLessThan(
       markup.indexOf("Archive files"),
@@ -125,21 +127,22 @@ describe("file storage onboarding", () => {
   });
 
   it("opens separate provider tiles with their own connection actions", () => {
-    const dropbox = renderIntegrationsPage({ initialIntegrationId: "dropbox" });
-    expect(dropbox).toContain("Close dropbox");
-    expect(dropbox).toContain('id="integration-panel-dropbox"');
-    expect(dropbox).toContain(">Continue with Dropbox</button>");
-    expect(dropbox).not.toContain("Continue with Google Drive");
     const drive = renderIntegrationsPage({
       initialIntegrationId: "google_drive",
-      accounts: [DROPBOX_ACCOUNT],
     });
+    expect(drive).toContain("Close google drive");
     expect(drive).toContain('id="integration-panel-google_drive"');
     expect(drive).toContain(">Continue with Google Drive</button>");
-    expect(drive).toContain("Reconnect Dropbox");
+    const mail = renderIntegrationsPage({
+      initialIntegrationId: "gmail",
+      accounts: [DRIVE_ACCOUNT],
+    });
+    expect(mail).toContain('id="integration-panel-gmail"');
+    expect(mail).not.toContain("Continue with Google Drive");
+    expect(mail).toContain("Reconnect Google Drive");
     expect(
-      drive.slice(drive.indexOf('id="integration-panel-google_drive"')),
-    ).not.toContain("Reconnect Dropbox");
+      mail.slice(mail.indexOf('id="integration-panel-gmail"')),
+    ).not.toContain("Reconnect Google Drive");
   });
 
   it("narrates a sign-in in progress and blocks a second one", () => {
@@ -152,33 +155,33 @@ describe("file storage onboarding", () => {
       "Finish signing in to Google Drive in the window that opened.",
     );
     expect(markup).toContain(">Cancel</button>");
-    expect(markup).not.toContain("Continue with Dropbox");
+    expect(markup).not.toContain(">Continue with Google Drive</button>");
   });
 
   it("derives one connection state from the route's pieces", () => {
     const opening = MutationLedger.empty().add({
       kind: "connect_provider",
-      provider: "dropbox",
+      provider: "google_drive",
     });
     expect(opening.kind).toBe("added");
     if (opening.kind !== "added") return;
     expect(
-      providerConnectionState(opening.ledger, null, null, "dropbox"),
+      providerConnectionState(opening.ledger, null, null, "google_drive"),
     ).toEqual({ kind: "opening" });
     expect(
       providerConnectionState(
         MutationLedger.empty(),
-        { kind: "connect", provider: "dropbox" },
+        { kind: "connect", provider: "google_drive" },
         null,
-        "dropbox",
+        "google_drive",
       ),
     ).toEqual({ kind: "waiting" });
     expect(
       providerConnectionState(
         MutationLedger.empty(),
-        { kind: "connect", provider: "dropbox" },
+        { kind: "connect", provider: "google_drive" },
         null,
-        "google_drive",
+        "gmail",
       ),
     ).toEqual({ kind: "idle" });
     expect(
@@ -186,19 +189,19 @@ describe("file storage onboarding", () => {
         MutationLedger.empty(),
         null,
         {
-          mutation: { kind: "connect_provider", provider: "dropbox" },
+          mutation: { kind: "connect_provider", provider: "google_drive" },
           message: "Nope.",
         },
-        "dropbox",
+        "google_drive",
       ),
     ).toEqual({ kind: "failed", message: "Nope." });
   });
 
   it("explains a failed sign-in beside the action", () => {
     const markup = renderIntegrationsPage({
-      initialIntegrationId: "dropbox",
+      initialIntegrationId: "google_drive",
       feedback: {
-        mutation: { kind: "connect_provider", provider: "dropbox" },
+        mutation: { kind: "connect_provider", provider: "google_drive" },
         message:
           "This integration is unavailable. Ask your Pantry administrator to configure it, then try again.",
       },
@@ -211,29 +214,17 @@ describe("file storage onboarding", () => {
 
   it("leads a broken storage connection with its reconnect and hides raw scopes", () => {
     const markup = renderIntegrationsPage({
-      initialIntegrationId: "dropbox",
-      accounts: [DROPBOX_ACCOUNT],
+      initialIntegrationId: "google_drive",
+      accounts: [DRIVE_ACCOUNT],
     });
-    expect(markup).toContain("Reconnect Dropbox");
-    expect(markup).toContain("Dropbox removed a permission Kiji Pantry was given.");
+    expect(markup).toContain("Reconnect Google Drive");
+    expect(markup).toContain(
+      "Google Drive removed a permission Kiji Pantry was given.",
+    );
     expect(markup).not.toContain("oauth_scope_revoked");
-    expect(markup).not.toContain("files.metadata.read");
-    expect(markup).toContain("Read the folders and files you share.");
-    expect(markup).toContain("Connect another Dropbox account");
-    // The rotation copy points every provider-authorized connection at Reconnect,
-    // so the records providers get the same repair action.
-    const airtable = renderIntegrationsPage({
-      initialIntegrationId: "airtable",
-      accounts: [
-        {
-          ...DROPBOX_ACCOUNT,
-          integrationAccountId: "intacc_airtable",
-          provider: "airtable",
-          displayName: "Nuki base",
-        },
-      ],
-    });
-    expect(airtable).toContain("Reconnect Airtable");
+    expect(markup).not.toContain("auth/drive.file");
+    expect(markup).toContain("Read only the files you pick.");
+    expect(markup).toContain("Connect another Google Drive account");
   });
 
   it("reads the consent popup without the provider's help", () => {
@@ -261,7 +252,7 @@ describe("file storage onboarding", () => {
     expect(
       providerAuthorizationOutcome(
         location(
-          `${PORTAL_ORIGIN}/v1/control/providers/dropbox/callback?code=x`,
+          `${PORTAL_ORIGIN}/v1/control/providers/google_drive/callback?code=x`,
         ),
         PORTAL_ORIGIN,
       ),
@@ -274,10 +265,10 @@ describe("file storage onboarding", () => {
     ).toBe("returned");
     expect(
       providerAuthorizationInterruptedMessage(
-        { kind: "connect", provider: "dropbox" },
+        { kind: "connect", provider: "google_drive" },
         "closed",
       ),
-    ).toContain("The Dropbox window closed before sign-in finished.");
+    ).toContain("The Google window closed before sign-in finished.");
     expect(
       providerAuthorizationInterruptedMessage(
         { kind: "connect", provider: "whatsapp" },
@@ -361,7 +352,7 @@ describe("WhatsApp onboarding", () => {
       whatsappAttemptFailureCopy("authorization_cancelled").summary,
     ).toContain("closed or declined");
     expect(
-      providerAttemptFailureCopy("Dropbox", "authorization_expired", "en")
+      providerAttemptFailureCopy("Google Drive", "authorization_expired", "en")
         .summary,
     ).toContain("expired");
   });
@@ -434,7 +425,7 @@ describe("consent window watch", () => {
     const setFeedback = vi.fn();
     const read = vi.fn(async () => ROUTE_DATA);
     const cleanup = beginProviderAuthorizationWatch(
-      { pending: { kind: "connect", provider: "dropbox" }, popup },
+      { pending: { kind: "connect", provider: "google_drive" }, popup },
       setAuthorization,
       setFeedback,
       routeProps(read),
@@ -450,9 +441,9 @@ describe("consent window watch", () => {
     await vi.advanceTimersByTimeAsync(750);
     expect(setAuthorization).toHaveBeenCalledWith(null);
     expect(setFeedback).toHaveBeenCalledWith({
-      mutation: { kind: "connect_provider", provider: "dropbox" },
+      mutation: { kind: "connect_provider", provider: "google_drive" },
       message: expect.stringContaining(
-        "The Dropbox window closed before sign-in finished.",
+        "The Google window closed before sign-in finished.",
       ),
     });
     expect(read).toHaveBeenCalledTimes(1);
@@ -542,7 +533,10 @@ describe("completion handshake", () => {
     const assign = vi.fn();
     stubWindow({ location: { origin: PORTAL_ORIGIN, assign } });
     const authorization = {
-      current: { pending: { kind: "connect", provider: "dropbox" }, popup: {} },
+      current: {
+        pending: { kind: "connect", provider: "google_drive" },
+        popup: {},
+      },
     };
     const setAuthorization = vi.fn();
     const read = vi.fn(async () => ROUTE_DATA);
@@ -560,11 +554,11 @@ describe("completion handshake", () => {
       attempt_id: "attempt_1",
       terminal_state: "connected",
       failure_reason_code: null,
-      provider: "dropbox",
+      provider: "google_drive",
     });
     expect(setAuthorization).toHaveBeenCalledWith(null);
     expect(assign).toHaveBeenCalledWith(
-      "/portal/cafe/central/access?setup=files&provider=dropbox",
+      "/portal/cafe/central/access?setup=files&provider=google_drive",
     );
     expect(read).not.toHaveBeenCalled();
     cleanup();
@@ -577,8 +571,8 @@ describe("completion handshake", () => {
       current: {
         pending: {
           kind: "existing_account",
-          integrationAccountId: "intacc_dropbox",
-          provider: "dropbox",
+          integrationAccountId: "intacc_drive",
+          provider: "google_drive",
         },
         popup: {},
       },
@@ -599,7 +593,7 @@ describe("completion handshake", () => {
       attempt_id: "attempt_2",
       terminal_state: "connected",
       failure_reason_code: null,
-      provider: "dropbox",
+      provider: "google_drive",
     });
     expect(setAuthorization).toHaveBeenCalledWith(null);
     expect(assign).not.toHaveBeenCalled();

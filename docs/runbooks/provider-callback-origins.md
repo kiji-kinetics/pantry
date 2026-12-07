@@ -49,11 +49,8 @@ For `PANTRY_OAUTH_CALLBACK_ORIGIN=https://example.com`, register these exact
 integration callbacks:
 
 ```text
-https://example.com/v1/control/providers/airtable/callback
-https://example.com/v1/control/providers/dropbox/callback
 https://example.com/v1/control/providers/gmail/callback
 https://example.com/v1/control/providers/google_drive/callback
-https://example.com/v1/control/providers/notion/callback
 https://example.com/v1/control/providers/slack/callback
 https://example.com/v1/control/providers/square/callback
 https://example.com/v1/control/providers/whatsapp/callback
@@ -82,10 +79,7 @@ and verification status.
 
 | Service         | Configuration surface                                                                                                      | Values to register                                                      |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Airtable        | Builder Hub → OAuth integration → OAuth redirect URLs                                                                      | Exact Airtable callback for each environment served by that integration |
-| Dropbox         | App Console → OAuth 2 → Redirect URIs                                                                                      | Exact Dropbox callback for each environment served by that app          |
 | Google Drive    | Google Cloud OAuth client → Authorized redirect URIs                                                                       | Exact Google Drive callback for each environment served by that project |
-| Notion          | Developer tools → Connection → OAuth → Redirect URIs                                                                       | Notion callback for every enabled environment                           |
 | Slack           | Selected `workers/platform/wrangler.jsonc` profile; `pnpm slack:app:update` for production or `pnpm slack:ingress` locally | Slack provider callback and standalone install callback                 |
 | WhatsApp        | Meta App Dashboard → WhatsApp → Embedded signup configuration → OAuth redirect URIs                                        | WhatsApp callback for every enabled environment                         |
 | Google sign-in  | Google Cloud OAuth client → Authorized redirect URIs                                                                       | Google sign-in callback based on `PANTRY_PUBLIC_ORIGIN`                 |
@@ -100,8 +94,7 @@ Cloud Pub/Sub push endpoint, which every environment sets to
 `${PANTRY_PROVIDER_INGRESS_ORIGIN}/hook/email/google` on its own subscription. That
 endpoint authenticates by OIDC rather than by path secrecy, so an origin change
 also requires updating `GMAIL_PUBSUB_AUDIENCE` whenever the audience is derived
-from the endpoint URL. See [Gmail mailboxes](gmail-mailboxes.md). Dropbox uses
-the shared `${PANTRY_PROVIDER_INGRESS_ORIGIN}/hook/dropbox` endpoint.
+from the endpoint URL. See [Gmail mailboxes](gmail-mailboxes.md).
 
 ## Adding an environment or changing a hostname
 

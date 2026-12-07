@@ -113,3 +113,11 @@ export async function readJsonObject(
 
   return { ok: true, value: parsed };
 }
+
+/** A request to the Worker on this machine: localhost, 127.0.0.1 or [::1]. */
+export function isLocalDebugRequest(request: Request): boolean {
+  const hostname = new URL(request.url).hostname;
+  return (
+    hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]"
+  );
+}

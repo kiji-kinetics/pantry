@@ -17,8 +17,8 @@ export type PendingDecision =
 
 /**
  * An action of the action ledger that waits for an approval: a commerce
- * action or a write of a custom connector. A Case that waits for it is the
- * same decision, so the Case approval wait gives no second entry.
+ * action. A Case that waits for it is the same decision, so the Case
+ * approval wait gives no second entry.
  */
 export type PendingGovernedAction = Readonly<{
   kind: "governed_action";

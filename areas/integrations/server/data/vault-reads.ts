@@ -62,32 +62,4 @@ export const INTEGRATION_CREDENTIAL_READS: IntegrationCredentialReads = {
       .first<{ readonly failedCount: number }>();
     return failedRotations?.failedCount ?? 0;
   },
-
-  async discordInstallHoldsPublicKey(db, install) {
-    const active = await db
-      .prepare(
-        `SELECT installation.public_key_ref AS publicKeyRef
-       FROM discord_interaction_install AS installation
-       JOIN organisation
-         ON organisation.organisation_id = installation.organisation_id
-        AND organisation.status = 'active'
-       JOIN organisation_onboarding AS onboarding
-         ON onboarding.organisation_id = installation.organisation_id
-        AND onboarding.lifecycle = 'active'
-       WHERE installation.organisation_id = ?
-         AND installation.application_id = ?
-         AND installation.guild_id = ?
-         AND installation.public_key_ref = ?
-         AND installation.status = 'active'
-       LIMIT 1`,
-      )
-      .bind(
-        install.organisationId,
-        install.applicationId,
-        install.guildId,
-        install.publicKeyRef,
-      )
-      .first<{ readonly publicKeyRef: unknown }>();
-    return active?.publicKeyRef === install.publicKeyRef;
-  },
 };

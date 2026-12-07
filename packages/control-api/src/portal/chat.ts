@@ -39,10 +39,6 @@ import type {
   ChatSideCaseView,
   ProjectDirectory,
 } from "../index.ts";
-import {
-  parseAuthoredConnector,
-  type ConnectorAuthoringResult,
-} from "./custom-connectors.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import {
@@ -60,33 +56,11 @@ import {
   parseChatTurnUsage,
 } from "../index.ts";
 
-type ConnectorCardTarget =
-  | {
-      readonly kind: "new";
-      readonly connectorId?: never;
-      readonly expectedHeadRevision?: never;
-    }
-  | {
-      readonly kind: "revision";
-      readonly connectorId: string;
-      readonly expectedHeadRevision: number;
-    };
-
-export type ChatMessage =
-  | {
-      readonly kind: "user" | "assistant" | "activity";
-      readonly id: string;
-      readonly text: string;
-      readonly connector?: never;
-      readonly target?: never;
-    }
-  | {
-      readonly kind: "connector";
-      readonly id: string;
-      readonly text: string;
-      readonly connector: Variant<ConnectorAuthoringResult, "ready">;
-      readonly target: ConnectorCardTarget;
-    };
+export type ChatMessage = {
+  readonly kind: "user" | "assistant" | "activity";
+  readonly id: string;
+  readonly text: string;
+};
 
 type ChatTimelineBase = {
   readonly eventId: string;
@@ -140,12 +114,6 @@ export type ChatTimelineView =
       readonly rating?: "good" | "bad" | null;
       readonly sources?: readonly ChatSource[];
       readonly usage?: ChatTurnUsage | null;
-    })
-  | (ChatTimelineBase & {
-      readonly kind: "connector";
-      readonly text: string;
-      readonly connector: Variant<ConnectorAuthoringResult, "ready">;
-      readonly target: ConnectorCardTarget;
     })
   | (ChatTimelineBase & {
       readonly kind: "tool_started";
@@ -356,17 +324,6 @@ export function parseChat(raw: unknown): Chat {
           text: message.text,
         });
         break;
-      case "connector":
-        if (!isRecord(message.document))
-          throw new Error("Invalid connector card.");
-        messages.push({
-          kind: "connector",
-          id: message.id,
-          text: message.text,
-          connector: parseAuthoredConnector(message.document),
-          target: parseTarget(message.target),
-        });
-        break;
       default:
         throw new Error("Invalid message type.");
     }
@@ -529,18 +486,6 @@ function parseChatTimelineEvent(raw: unknown): ChatTimelineView | null {
       ...(contextDetails === undefined ? {} : { contextDetails }),
     };
   }
-  if (
-    raw.kind === "connector" &&
-    typeof raw.text === "string" &&
-    isRecord(raw.document)
-  )
-    return {
-      ...base,
-      kind: "connector",
-      text: raw.text,
-      connector: parseAuthoredConnector(raw.document),
-      target: parseTarget(raw.target),
-    };
   if (raw.kind === "tool_started" && isRecord(raw.tool)) {
     const tool = parseChatTool(raw.tool);
     return tool === null ? null : { ...base, kind: "tool_started", tool };
@@ -834,24 +779,6 @@ function parseChatEfforts(raw: unknown): ChatEffort[] {
     efforts.push(value);
   }
   return efforts;
-}
-
-function parseTarget(raw: unknown): ConnectorCardTarget {
-  if (!isRecord(raw)) throw new Error("Invalid connector target.");
-  if (raw.kind === "new") return { kind: "new" };
-  if (
-    raw.kind === "revision" &&
-    typeof raw.connectorId === "string" &&
-    typeof raw.expectedHeadRevision === "number" &&
-    Number.isSafeInteger(raw.expectedHeadRevision) &&
-    raw.expectedHeadRevision > 0
-  )
-    return {
-      kind: "revision",
-      connectorId: raw.connectorId,
-      expectedHeadRevision: raw.expectedHeadRevision,
-    };
-  throw new Error("Invalid connector revision target.");
 }
 
 export function parseChatWork(raw: unknown): ChatWork {

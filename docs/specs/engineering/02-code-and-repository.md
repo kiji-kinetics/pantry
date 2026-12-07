@@ -20,16 +20,16 @@ no agent tool.
 - `scripts/plan-92-port.sh` moves open work from an old checkout as one patch. It needs
   a clean tree, follows the moved files and lists changes to paths outside the import.
 
-| Folder                 | What it holds                                                                                                                                                                                |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/`                | `portal`, `storefront` and `docs`                                                                                                                                                            |
-| `services/`            | `platform` and `commerce`, the two services in the pnpm workspace, and `chatgpt-exit`, `custom-connector-fetch`, `message-link-fetch`, `shop-gateway`, `shop-voice` and `workspace-executor` |
-| `packages/`            | The shared TypeScript packages, in the scope `@kiji-kinetics/*`                                                                                                                              |
-| `foundation/`          | The foundation modules in their final folder. It holds only `kernel` (`@kiji-kinetics/kernel`)                                                                                               |
-| `crates/`              | The Rust crates. `bakery-native` is outside the Cargo workspace, so `cargo test --workspace` does not run it                                                                                 |
-| `scripts/`             | The lints, the deploy scripts, the journeys and the builders                                                                                                                                 |
-| `recipes/`, `patches/` | The Kitchen recipe files and the pnpm dependency patches                                                                                                                                     |
-| `docs/`                | Specs, plans, runbooks and `docs/history/`                                                                                                                                                   |
+| Folder                 | What it holds                                                                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/`                | `portal`, `storefront` and `docs`                                                                                                                                  |
+| `services/`            | `platform` and `commerce`, the two services in the pnpm workspace, and `chatgpt-exit`, `message-link-fetch`, `shop-gateway`, `shop-voice` and `workspace-executor` |
+| `packages/`            | The shared TypeScript packages, in the scope `@kiji-kinetics/*`                                                                                                    |
+| `foundation/`          | The foundation modules in their final folder. It holds only `kernel` (`@kiji-kinetics/kernel`)                                                                     |
+| `crates/`              | The Rust crates. `bakery-native` is outside the Cargo workspace, so `cargo test --workspace` does not run it                                                       |
+| `scripts/`             | The lints, the deploy scripts, the journeys and the builders                                                                                                       |
+| `recipes/`, `patches/` | The Kitchen recipe files and the pnpm dependency patches                                                                                                           |
+| `docs/`                | Specs, plans, runbooks and `docs/history/`                                                                                                                         |
 
 ### Large files in R2
 

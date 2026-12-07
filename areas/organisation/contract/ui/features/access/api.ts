@@ -18,8 +18,11 @@ import {
   parseAccessExplanationResponse,
   parseAccessOptionsResponse,
 } from "@kiji-kinetics/control-api/portal/access-boundary";
-import { parseDropboxResourcePage, parseGoogleDrivePickerConfig } from "@kiji-kinetics/control-api/portal/file-resources";
-import type { GoogleDrivePickedFile, GoogleDrivePickerConfig } from "@kiji-kinetics/control-api/portal/access-models";
+import { parseGoogleDrivePickerConfig } from "@kiji-kinetics/control-api/portal/file-resources";
+import type {
+  GoogleDrivePickedFile,
+  GoogleDrivePickerConfig,
+} from "@kiji-kinetics/control-api/portal/access-models";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import {
@@ -91,7 +94,6 @@ export function createAccessRouteTransport(
     readOptions: readAccessOptions.bind(null, read),
     mutate: mutateAccessControl.bind(null, mutate),
     explain: explainAccessDecision.bind(null, mutate),
-    discoverDropbox: discoverDropboxResources.bind(null, read),
     pickGoogleDrive: pickGoogleDriveResource.bind(null, read, pickGoogleDrive),
   };
 }
@@ -312,20 +314,6 @@ function transportFailure(error: unknown): AccessResult<never> {
       message: ACCESS_TRANSPORT_MESSAGES.en.unexpected,
     },
   };
-}
-
-async function discoverDropboxResources(
-  read: ControlRead,
-  organisationId: string,
-  input: Parameters<AccessRouteTransport["discoverDropbox"]>[1],
-) {
-  const query = new URLSearchParams({ path: input.path, query: input.query });
-  if (input.cursor !== null) query.set("cursor", input.cursor);
-  return parseDropboxResourcePage(
-    await read(
-      `${accountPath(organisationId, input.integrationAccountId)}/file-resources?${query.toString()}`,
-    ),
-  );
 }
 
 async function pickGoogleDriveResource(

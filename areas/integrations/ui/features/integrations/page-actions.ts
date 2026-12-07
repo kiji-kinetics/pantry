@@ -20,7 +20,6 @@ import {
   approveEmailOperational,
   approveEmailReply,
   attestEmailOperational,
-  connectDropbox,
   connectGmail,
   connectGmailSendOnly,
   connectGoogleDrive,
@@ -116,13 +115,10 @@ export function createIntegrationsPageActions(
       { kind: "provision_commerce" },
       messages.exportToolsReady,
     ),
-    connectAirtable: connectAirtable.bind(null, context),
-    connectDropbox: connectDropbox.bind(null, context),
     connectGmail: connectGmail.bind(null, context),
     connectGmailSendOnly: connectGmailSendOnly.bind(null, context),
     connectGoogleDrive: connectGoogleDrive.bind(null, context),
     connectWhatsApp: connectWhatsApp.bind(null, context),
-    connectNotion: connectNotion.bind(null, context),
     connectSquare: connectSquare.bind(null, context),
     connectSlack: connectSlack.bind(null, context),
     cancelProviderAuthorization: cancelProviderAuthorization.bind(
@@ -388,26 +384,6 @@ async function selectSlackDmOrganisation(
     },
     { kind: "integration_account", integrationAccountId },
     integrationsRouteMessages().slackDmOrganisation,
-  );
-}
-
-async function connectAirtable(
-  context: IntegrationsRouteMutationContext,
-): Promise<void> {
-  await runProviderConnection(
-    context,
-    { kind: "connect_airtable" },
-    { kind: "connect_provider", provider: "airtable" },
-  );
-}
-
-async function connectNotion(
-  context: IntegrationsRouteMutationContext,
-): Promise<void> {
-  await runProviderConnection(
-    context,
-    { kind: "connect_notion" },
-    { kind: "connect_provider", provider: "notion" },
   );
 }
 

@@ -21,7 +21,6 @@ import type {
   AgentPermissionListRead,
   CaseContextCollectionMetadataView,
   CaseContextCollectionRelationshipDecision,
-  FileResourceDiscoveryEntry,
 } from "../index.ts";
 
 export type AccessSubview = "access" | "capabilities" | "data_flow";
@@ -233,15 +232,6 @@ export type AccessMutationCommand =
 export type AccessExplainRequest = AccessDecisionQuestion;
 export type AccessExplainResult = AccessDecisionExplanation;
 export type AccessGrantTargetSelection = StrictUnion<
-  | Readonly<{
-      kind: "custom_connector_operation";
-      capabilityRef: CapabilityRef;
-      integrationRef: string;
-      connectorId: string;
-      definitionRevision: number;
-      definitionDigest: string;
-      operationId: string;
-    }>
   | Readonly<{ kind: "platform"; capabilityRef: CapabilityRef }>
   | Readonly<{
       kind: "commerce_entity_type";
@@ -286,12 +276,6 @@ export type FileResourceAccount = Readonly<{
   integrationAccountId: string;
   provider: FileContextProvider;
   displayName: string;
-}>;
-
-export type DropboxResourcePage = Readonly<{
-  provider: "dropbox";
-  entries: readonly FileResourceDiscoveryEntry[];
-  nextCursor: string | null;
 }>;
 
 export type GoogleDrivePickerConfig = Readonly<{
@@ -360,15 +344,6 @@ export type AccessRouteTransport = Readonly<{
     organisationId: string,
     question: AccessExplainRequest,
   ) => Promise<AccessResult<AccessExplainResult>>;
-  discoverDropbox: (
-    organisationId: string,
-    input: Readonly<{
-      integrationAccountId: string;
-      path: string;
-      query: string;
-      cursor: string | null;
-    }>,
-  ) => Promise<DropboxResourcePage>;
   pickGoogleDrive: (
     organisationId: string,
     integrationAccountId: string,

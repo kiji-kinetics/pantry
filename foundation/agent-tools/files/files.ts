@@ -57,7 +57,7 @@ export const fileRead = defineFileTool({
         type: "object",
         properties: {
           integrationAccountId: { type: "string", minLength: 1 },
-          provider: { type: "string", enum: ["dropbox", "google_drive"] },
+          provider: { type: "string", enum: ["google_drive"] },
           providerFileId: { type: "string", minLength: 1 },
         },
         required: ["integrationAccountId", "provider", "providerFileId"],
@@ -143,8 +143,7 @@ function parseFileReadArgs(args: readonly unknown[]): HarnessFileRead {
       "providerFileId",
     ]) ||
     typeof args[0].reference.integrationAccountId !== "string" ||
-    (args[0].reference.provider !== "dropbox" &&
-      args[0].reference.provider !== "google_drive") ||
+    args[0].reference.provider !== "google_drive" ||
     typeof args[0].reference.providerFileId !== "string" ||
     args[0].reference.providerFileId.trim().length === 0 ||
     typeof args[0].startSegment !== "number" ||

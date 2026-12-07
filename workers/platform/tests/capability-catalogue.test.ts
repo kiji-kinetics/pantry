@@ -15,7 +15,6 @@ import {
   compileCapabilityCatalogue,
 } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { PROVIDER_ADAPTERS } from "@kiji-kinetics/area-integrations/server/provider-adapters/catalogue";
-import { CUSTOM_CONNECTOR_CAPABILITY_IDS } from "@kiji-kinetics/area-integrations/server/custom-connectors/index";
 
 describe("capability catalogue", capabilityCatalogueSuite);
 
@@ -80,7 +79,6 @@ function coversExecutableDefinitions(): void {
     CONTEXT_CASE_READ_CAPABILITY,
     CASE_CONTEXT_COLLECTION_METADATA_READ_CAPABILITY,
     ...COMMERCE_NATIVE_CAPABILITIES,
-    ...CUSTOM_CONNECTOR_CAPABILITY_IDS,
     // The voice routes check this one; no agent tool runs it.
     CAPABILITY_KEYS.voiceTranscription,
     // Payment setup and the spending limit are for the owner, on the page.

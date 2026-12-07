@@ -19,19 +19,14 @@ export type GatewayAdminRoute =
   | Readonly<{ kind: "administerActorRelocation" }>
   | Readonly<{ kind: "administerActorRestore" }>
   | Readonly<{ kind: "cueStatus" }>
-  | Readonly<{ kind: "configureExternalRecordsCredential" }>
-  | Readonly<{ kind: "readExternalRecords" }>
-  | Readonly<{ kind: "listIntegrationAccounts" }>
-  | Readonly<{ kind: "configureDiscordInteraction" }>;
+  | Readonly<{ kind: "listIntegrationAccounts" }>;
 
 export type GatewayWebhookRoute =
   /** The webhook of Pantry's own Stripe account (Plan 95 step 6). */
   | Readonly<{ kind: "stripeBillingWebhook" }>
   | Readonly<{ kind: "emailGoogleWebhook" }>
   | Readonly<{ kind: "whatsappWebhook" }>
-  | Readonly<{ kind: "commerceWebhook"; organisationIdRaw: string }>
-  | Readonly<{ kind: "dropboxWebhook" }>
-  | Readonly<{ kind: "discordInteraction"; organisationIdRaw: string }>;
+  | Readonly<{ kind: "commerceWebhook"; organisationIdRaw: string }>;
 
 export type GatewayIdentityRoute =
   | Readonly<{ kind: "identityLinkChallenge"; tokenRaw: string }>

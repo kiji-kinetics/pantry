@@ -25,9 +25,9 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
  * The request helpers of a gateway route (Refactor 17): the path segments, the
- * admin bearer, the body fields and the error answers. They name no area, so
- * a route file of an area reads them without an import of the gateway support
- * file, which holds the queue handlers of several areas.
+ * admin bearer, the body fields and the error answers. Only the routes of the
+ * webhook surface read them since Refactor 19, so they live here; the Slack
+ * ingress keeps its own secret and origin reads.
  */
 
 export type SegmentDecodeError = { code: "bad_path_encoding"; value: string };
@@ -41,30 +41,6 @@ export type RouteParamError =
   | { code: "invalid_session_id" }
   | { code: "invalid_sandbox_id" }
   | { code: "invalid_region_bucket" };
-
-export type RuntimeSecret =
-  { ok: true; value: string } | { ok: false; code: "missing_secret" };
-
-export function parsePublicServiceUrl(raw: string | undefined): string | null {
-  if (raw === undefined) {
-    return null;
-  }
-
-  try {
-    const url = new URL(raw);
-    const localHttp =
-      url.protocol === "http:" &&
-      (url.hostname === "localhost" || url.hostname === "127.0.0.1");
-
-    if (url.protocol !== "https:" && !localHttp) {
-      return null;
-    }
-
-    return url.origin;
-  } catch {
-    return null;
-  }
-}
 
 export function readPositiveSafeIntegerField(
   body: JsonObject,
@@ -165,26 +141,6 @@ export function decodePathSegment(
   } catch {
     return { ok: false, error: { code: "bad_path_encoding", value: raw } };
   }
-}
-
-export function readRuntimeSecret(value: string | undefined): RuntimeSecret {
-  if (value === undefined || value.trim().length === 0) {
-    return { ok: false, code: "missing_secret" };
-  }
-
-  return { ok: true, value };
-}
-
-export function isLocalDebugRequest(request: Request): boolean {
-  const url = new URL(request.url);
-
-  return isLocalHostname(url.hostname);
-}
-
-function isLocalHostname(hostname: string): boolean {
-  return (
-    hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]"
-  );
 }
 
 export function jsonBodyErrorResponse(error: JsonBodyError): Response {

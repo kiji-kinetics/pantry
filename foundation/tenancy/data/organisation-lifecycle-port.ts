@@ -294,19 +294,6 @@ export function purgeGuardedStatement(
     .bind(organisationId, ...guard.bindings);
 }
 
-/** The same statement under the guard of the purge batch. */
-export function purgeGuarded(
-  context: OrganisationPurgeContext,
-  sql: string,
-): D1PreparedStatement {
-  return purgeGuardedStatement(
-    context.session,
-    context.purged,
-    context.organisationId,
-    sql,
-  );
-}
-
 let provided: OrganisationLifecycleParts | null = null;
 
 /** Gives the parts to tenancy. The Worker calls it when it loads. */

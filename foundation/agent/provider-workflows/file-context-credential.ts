@@ -14,16 +14,11 @@ import type {
 } from "@kiji-kinetics/kernel/ids";
 import { configuredValue } from "@kiji-kinetics/connections/provider-adapters/authorization";
 import {
-  readDropboxAccount,
-  refreshDropboxAccessToken,
-} from "../provider-adapters/dropbox";
-import {
   GOOGLE_DRIVE_REQUIRED_SCOPES,
   readGoogleDriveIdentity,
   refreshGoogleDriveAccessToken,
 } from "../provider-adapters/google-drive";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { FileContextProvider } from "@kiji-kinetics/contracts";
 
 type FileProvider = FileContextProvider;
@@ -42,21 +37,13 @@ type ActiveFileConnectionBase = Readonly<{
   readonly credentialRef: VaultHandle;
 }>;
 
-type ActiveFileConnection =
-  | (ActiveFileConnectionBase & Readonly<{ readonly provider: "dropbox" }>)
-  | (ActiveFileConnectionBase &
-      Readonly<{ readonly provider: "google_drive" }>);
+type ActiveFileConnection = ActiveFileConnectionBase &
+  Readonly<{ readonly provider: "google_drive" }>;
 
-export type FileProviderAccess =
-  | Readonly<{
-      readonly kind: "dropbox";
-      readonly accessToken: string;
-      readonly homeNamespaceId: string;
-    }>
-  | Readonly<{
-      readonly kind: "google_drive";
-      readonly accessToken: string;
-    }>;
+export type FileProviderAccess = Readonly<{
+  readonly kind: "google_drive";
+  readonly accessToken: string;
+}>;
 
 export type FileProviderAccessError = Readonly<{
   readonly code: string;
@@ -92,20 +79,11 @@ export async function resolveFileProviderAccess(
   if (!credential.ok || credential.value.kind !== "oauth_tokens") {
     return unavailable("file_provider_credential_unavailable", false);
   }
-  switch (connection.value.provider) {
-    case "dropbox":
-      return refreshDropboxConnection(
-        input,
-        connection.value,
-        credential.value,
-      );
-    case "google_drive":
-      return refreshGoogleDriveConnection(
-        input,
-        connection.value,
-        credential.value,
-      );
-  }
+  return refreshGoogleDriveConnection(
+    input,
+    connection.value,
+    credential.value,
+  );
 }
 
 async function readActiveFileConnection(
@@ -145,7 +123,7 @@ async function readActiveFileConnection(
     }>();
   if (
     row === null ||
-    (row.provider !== "dropbox" && row.provider !== "google_drive") ||
+    row.provider !== "google_drive" ||
     typeof row.providerAccountId !== "string" ||
     row.providerAccountId.length === 0 ||
     (row.environment !== "development" && row.environment !== "production") ||
@@ -168,67 +146,6 @@ async function readActiveFileConnection(
   };
 }
 
-async function refreshDropboxConnection(
-  input: Readonly<{
-    readonly env: Env;
-    readonly organisationId: OrganisationId;
-    readonly fetcher: typeof fetch;
-    readonly storeCredential: FileProviderCredentialStore;
-    readonly now: number;
-  }>,
-  connection: VariantBy<ActiveFileConnection, "provider", "dropbox">,
-  tokens: VaultOAuthTokens,
-): Promise<Result<FileProviderAccess, FileProviderAccessError>> {
-  const clientId = configuredValue(input.env.DROPBOX_OAUTH_CLIENT_ID);
-  const clientSecret = configuredValue(input.env.DROPBOX_OAUTH_CLIENT_SECRET);
-  if (clientId === null || clientSecret === null) {
-    return unavailable("file_provider_configuration_missing", false);
-  }
-  const refreshed = await refreshDropboxAccessToken({
-    configuration: { clientId, clientSecret },
-    refreshToken: tokens.refreshToken,
-    accountId: connection.providerAccountId,
-    fetcher: input.fetcher,
-  });
-  if (!refreshed.ok) {
-    return unavailable(refreshed.error.code, refreshed.error.retryable);
-  }
-  const identity = await readDropboxAccount({
-    accessToken: refreshed.value.accessToken,
-    fetcher: input.fetcher,
-  });
-  if (!identity.ok) {
-    return unavailable(identity.error.code, identity.error.retryable);
-  }
-  if (identity.value.accountId !== connection.providerAccountId) {
-    return unavailable("file_provider_identity_mismatch", false);
-  }
-  const stored = await input.storeCredential({
-    credentialRef: connection.credentialRef,
-    tokens: {
-      kind: "oauth_tokens",
-      accessToken: refreshed.value.accessToken,
-      refreshToken: refreshed.value.refreshToken,
-      expiry: {
-        kind: "expires",
-        expiresAt: input.now + refreshed.value.expiresInSeconds * 1_000,
-      },
-    },
-    now: input.now,
-  });
-  if (!stored) {
-    return unavailable("file_provider_credential_store_failed", true);
-  }
-  return {
-    ok: true,
-    value: {
-      kind: "dropbox",
-      accessToken: refreshed.value.accessToken,
-      homeNamespaceId: identity.value.homeNamespaceId,
-    },
-  };
-}
-
 async function refreshGoogleDriveConnection(
   input: Readonly<{
     readonly env: Env;
@@ -237,7 +154,7 @@ async function refreshGoogleDriveConnection(
     readonly storeCredential: FileProviderCredentialStore;
     readonly now: number;
   }>,
-  connection: VariantBy<ActiveFileConnection, "provider", "google_drive">,
+  connection: ActiveFileConnection,
   tokens: VaultOAuthTokens,
 ): Promise<Result<FileProviderAccess, FileProviderAccessError>> {
   const clientId = configuredValue(input.env.GDRIVE_OAUTH_CLIENT_ID);

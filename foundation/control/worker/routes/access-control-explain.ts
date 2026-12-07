@@ -9,10 +9,7 @@ import type {
   InformationSourceRef,
 } from "@kiji-kinetics/contracts";
 
-import {
-  explainAccessDecision,
-  type CustomConnectorAccountRead,
-} from "@kiji-kinetics/authority/access-control/decision-explanation";
+import { explainAccessDecision } from "@kiji-kinetics/authority/access-control/decision-explanation";
 
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -25,55 +22,6 @@ import {
   type JsonRecord,
 } from "../http";
 import { hasExactKeys, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
-import type {
-  CustomConnectorId,
-  CustomConnectorRevision,
-} from "@kiji-kinetics/connections/custom-connectors/identity";
-import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
-import type {
-  IntegrationAccountId,
-  OrganisationId,
-} from "@kiji-kinetics/kernel/ids";
-
-/**
- * The parts of the product areas that the access control routes read. The
- * Worker router gives them.
- */
-export type AccessControlParts = Readonly<{
-  customConnectorAccount: CustomConnectorAccountRead;
-  /** One revision of a custom connector, with its review state. */
-  customConnectorRevision(
-    input: Readonly<{
-      db: OrganisationDatabase;
-      organisationId: OrganisationId;
-      connectorId: CustomConnectorId;
-      revision: CustomConnectorRevision;
-    }>,
-  ): Promise<
-    Result<
-      | Readonly<{
-          reviewState: "approved";
-          definition: Readonly<{
-            operations: readonly Readonly<{
-              id: string;
-              effect: Readonly<{ kind: string }>;
-            }>[];
-          }>;
-        }>
-      | Readonly<{
-          reviewState: "draft" | "validated" | "rejected" | "retired";
-        }>,
-      unknown
-    >
-  >;
-  /** The Airtable token of an integration account, for one operation. */
-  airtableAccountToken(
-    env: Env,
-    organisationId: OrganisationId,
-    integrationAccountId: IntegrationAccountId,
-    operation: "read" | "write",
-  ): Promise<string>;
-}>;
 
 const MAX_SOURCE_REFERENCES = 20;
 
@@ -88,7 +36,6 @@ export async function handleAccessControlExplainRoute(
   request: Request,
   env: Env,
   route: AccessControlExplainRoute,
-  parts: AccessControlParts,
 ): Promise<Response> {
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
@@ -104,7 +51,6 @@ export async function handleAccessControlExplainRoute(
   const question = parseAccessDecisionQuestion(raw.value);
   if (!question.ok) return controlError(question.error, 422);
   const explanation = await explainAccessDecision({
-    customConnectorAccount: parts.customConnectorAccount,
     env,
     scope: authorized.executionScope,
     organisationId: authorized.organisationId,

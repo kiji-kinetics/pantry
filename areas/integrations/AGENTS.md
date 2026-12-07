@@ -1,6 +1,6 @@
 # Integrations — area guide
 
-Provider connections, custom connectors, the Jev feature switches and the Vault pages. Read [the root guide](../../AGENTS.md) first; this file adds only what is
+Provider connections, the Jev feature switches and the Vault pages. Read [the root guide](../../AGENTS.md) first; this file adds only what is
 particular to this area.
 
 - **Specs:** [INT-01](../../docs/specs/areas/integrations/01-integrations-and-connectors.md)

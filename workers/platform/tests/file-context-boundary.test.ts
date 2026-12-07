@@ -19,16 +19,16 @@ describe("file context boundaries", () => {
     expect(normalized.endsWith("é")).toBe(true);
   });
 
-  it("round-trips a typed Dropbox folder capability", () => {
+  it("round-trips a typed Drive file capability", () => {
     const target = {
       kind: "file_resource" as const,
       capabilityId: "file.read",
       capabilityVersion: 1,
       integrationAccountId: "ia_files",
       scope: {
-        kind: "dropbox_folder" as const,
-        providerFolderId: "id:recipes:v1",
-        pathDisplay: "/Recipes",
+        kind: "gdrive_file" as const,
+        providerFileId: "drive:recipes:v1",
+        name: "Recipes",
       },
     };
 
@@ -45,10 +45,10 @@ describe("file context boundaries", () => {
         capabilityVersion: 1,
         integrationAccountId: "ia_files",
         scope: {
-          kind: "dropbox_folder",
-          providerFolderId: "id:recipes",
+          kind: "gdrive_file",
+          providerFileId: "drive-file-1",
+          name: "Recipe",
           pathDisplay: "/Recipes",
-          name: "Drive field",
         },
       }),
     ).toEqual({

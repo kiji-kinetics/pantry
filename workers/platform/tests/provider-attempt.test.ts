@@ -44,11 +44,8 @@ const NOW = 1_784_190_000_000;
 describe("provider connection attempts", () => {
   it("round-trips every connection provider the union declares", () => {
     const declared: Readonly<Record<ConnectionProvider, true>> = {
-      airtable: true,
-      dropbox: true,
       gmail: true,
       google_drive: true,
-      notion: true,
       slack: true,
       square: true,
       whatsapp: true,
@@ -56,7 +53,7 @@ describe("provider connection attempts", () => {
     for (const provider of Object.keys(declared) as ConnectionProvider[]) {
       expect(parseConnectionProvider(provider), provider).toBe(provider);
     }
-    expect(parseConnectionProvider("discord")).toBeNull();
+    expect(parseConnectionProvider("dropbox")).toBeNull();
   });
 
   it("binds and consumes callback state once, then preserves one immutable terminal attempt", async () => {
@@ -454,7 +451,7 @@ async function resumeAuthorizationTest(): Promise<void> {
     }),
   ).resolves.toEqual({ kind: "absent" });
 
-  const airtableAuthorizationUrl = new URL(
+  const gmailAuthorizationUrl = new URL(
     await providerAuthorizationUrlForMutation({
       env: {
         PANTRY_ORGANISATION_PLACEMENT_PROFILE:
@@ -462,25 +459,24 @@ async function resumeAuthorizationTest(): Promise<void> {
         DB: db,
         PANTRY_OAUTH_CALLBACK_ORIGIN: "https://oauth.pantry.example.test",
         PANTRY_PUBLIC_ORIGIN: "https://pantry.example.test",
-        AIRTABLE_OAUTH_CLIENT_ID: "airtable-client-id",
-        AIRTABLE_OAUTH_CLIENT_SECRET: "airtable-client-secret",
+        GMAIL_OAUTH_CLIENT_ID: "gmail-client-id",
+        GMAIL_OAUTH_CLIENT_SECRET: "gmail-client-secret",
       },
-      context: { provider: "airtable" },
+      context: {
+        provider: "gmail",
+        authorizationProduct: "full_mailbox_pilot",
+      },
       mutation: firstMutation,
     }),
   );
-  expect(airtableAuthorizationUrl.origin).toBe("https://airtable.com");
-  expect(airtableAuthorizationUrl.pathname).toBe("/oauth2/v1/authorize");
-  expect(airtableAuthorizationUrl.searchParams.get("redirect_uri")).toBe(
-    "https://oauth.pantry.example.test/v1/control/providers/airtable/callback",
+  expect(gmailAuthorizationUrl.origin).toBe("https://accounts.google.com");
+  expect(gmailAuthorizationUrl.searchParams.get("redirect_uri")).toBe(
+    "https://oauth.pantry.example.test/v1/control/providers/gmail/callback",
   );
-  expect(airtableAuthorizationUrl.searchParams.get("scope")).toBe(
-    "data.records:read data.records:write schema.bases:read schema.bases:write data.recordComments:read data.recordComments:write webhook:manage",
+  expect(gmailAuthorizationUrl.searchParams.get("code_challenge_method")).toBe(
+    "S256",
   );
-  expect(
-    airtableAuthorizationUrl.searchParams.get("code_challenge_method"),
-  ).toBe("S256");
-  expect(airtableAuthorizationUrl.searchParams.get("code_challenge")).toMatch(
+  expect(gmailAuthorizationUrl.searchParams.get("code_challenge")).toMatch(
     /^[A-Za-z0-9_-]{43}$/u,
   );
 

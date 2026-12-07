@@ -5,13 +5,6 @@ const ADMIN_ROUTES: Readonly<Record<string, GatewayAdminRoute>> = {
     kind: "administerCodeModePlatformCutover",
   },
   "/v1/admin/cue-status": { kind: "cueStatus" },
-  "/v1/admin/discord-interactions": {
-    kind: "configureDiscordInteraction",
-  },
-  "/v1/admin/external-records-credential": {
-    kind: "configureExternalRecordsCredential",
-  },
-  "/v1/admin/external-records-read": { kind: "readExternalRecords" },
   "/v1/admin/identity-links": { kind: "issueIdentityLink" },
   "/v1/admin/integration-accounts": { kind: "listIntegrationAccounts" },
   "/v1/admin/machine-census": { kind: "machineCensus" },

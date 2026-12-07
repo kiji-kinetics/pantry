@@ -1,9 +1,7 @@
-// Fetches that leave through the Organisation's fetch Actors (link reads and
-// custom connectors): the public address that the fake resolver gives, the
-// link-fetch binding of an Actor, and the operator's erase of a fetch Actor.
+// Fetches that leave through the Organisation's link-fetch Actor: the public
+// address that the fake resolver gives and the link-fetch binding of an Actor.
 import { HttpResponse, type HttpResponseResolver } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
-import { stateObjectRegistryCommand } from "./state-object-registry-support";
 
 /** The resolver's answer: one public address for an A query, none for others. */
 export function resolvePublicAddress({
@@ -56,19 +54,4 @@ export function bindLinkFetch(linkFetch: object, actor: object): void {
     configurable: true,
     value: linkFetch,
   });
-}
-
-/** The status of an erase, and the code of its refusal. */
-export async function erase(
-  objectKind: string,
-  objectId: string,
-): Promise<{ status: number; code: unknown }> {
-  const answered = await stateObjectRegistryCommand({
-    command: "erase_unregistered_actor",
-    objectKind,
-    objectId,
-  });
-  const body: unknown = await answered.json().catch(() => null);
-  const error = isRecord(body) && isRecord(body.error) ? body.error : null;
-  return { status: answered.status, code: error?.code ?? null };
 }

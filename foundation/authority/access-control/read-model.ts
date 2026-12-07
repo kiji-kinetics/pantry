@@ -24,7 +24,6 @@ import {
 } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import {
-  parseIntegrationAccountId,
   type IntegrationAccountId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
@@ -108,11 +107,6 @@ export async function readAccessControlView(
       organisationId: input.organisationId,
     });
     const externalIntegrations = integrationProjections(accounts);
-    const customIntegrations = await readCustomIntegrationProjections(
-      input.db,
-      input.organisationId,
-    );
-    if (!customIntegrations.ok) return customIntegrations;
     const availableCommerceSystems = await readAvailableCommerceSystems(
       input.db,
       input.organisationId,
@@ -127,7 +121,7 @@ export async function readAccessControlView(
     const integrations = await includeCommerceIntegration({
       db: input.db,
       organisationId: input.organisationId,
-      integrations: [...externalIntegrations, ...customIntegrations.value],
+      integrations: externalIntegrations,
       commerceIntegrationAccountId: commerceAccount.value,
       availableCommerceSystems: availableCommerceSystems.value,
     });
@@ -172,77 +166,6 @@ export async function readAccessControlView(
       : unavailable(`view.${assembled.error.field}`);
   } catch {
     return unavailable("database");
-  }
-}
-
-type CustomIntegrationProjectionRow = Readonly<{
-  integrationAccountId: unknown;
-  displayName: unknown;
-  lifecycle: unknown;
-  updatedAt: unknown;
-}>;
-
-async function readCustomIntegrationProjections(
-  db: OrganisationDatabase,
-  organisationId: OrganisationId,
-): Promise<
-  Result<readonly AccessControlIntegrationProjection[], AccessControlReadError>
-> {
-  const rows = await db
-    .prepare(
-      `SELECT integration_account_id AS integrationAccountId,
-              display_name AS displayName, lifecycle, updated_at AS updatedAt
-       FROM integration_account
-       WHERE organisation_id = ? AND source_kind = 'custom_api'
-       ORDER BY lower(display_name), integration_account_id`,
-    )
-    .bind(organisationId)
-    .all<CustomIntegrationProjectionRow>();
-  const projections: AccessControlIntegrationProjection[] = [];
-  for (const row of rows.results) {
-    if (typeof row.integrationAccountId !== "string") {
-      return unavailable("integrations.custom");
-    }
-    const integrationAccountId = parseIntegrationAccountId(
-      row.integrationAccountId,
-    );
-    const availability = customIntegrationAvailability(row.lifecycle);
-    if (
-      !integrationAccountId.ok ||
-      typeof row.displayName !== "string" ||
-      availability === null ||
-      !isPositiveInteger(row.updatedAt)
-    ) {
-      return unavailable("integrations.custom");
-    }
-    projections.push({
-      organisationId,
-      integrationAccountId: integrationAccountId.value,
-      provider: "custom_api",
-      displayName: row.displayName,
-      availability,
-      updatedAt: row.updatedAt,
-    });
-  }
-  return { ok: true, value: projections };
-}
-
-function customIntegrationAvailability(
-  lifecycle: unknown,
-): AccessControlIntegrationProjection["availability"] | null {
-  switch (lifecycle) {
-    case "active":
-      return "available";
-    case "connecting":
-    case "pending_activation":
-    case "degraded":
-    case "reauth_required":
-      return "needs_attention";
-    case "disabled":
-    case "revoked":
-      return "unavailable";
-    default:
-      return null;
   }
 }
 
@@ -562,23 +485,6 @@ async function resourceProjections(
         });
         break;
       }
-      case "custom_connector_operation": {
-        const integration = findIntegration(
-          integrations,
-          grant.target.integrationAccountId,
-        );
-        if (integration === null)
-          return unavailable(`grant.${grant.grantId}.integration`);
-        projections.push({
-          kind: "integration_resource",
-          grantId: grant.grantId,
-          targetRefId,
-          revision: grant.lifecycle.revision,
-          label: `${integration.displayName} · ${definition.label}`,
-          integrationAccountId: integration.integrationAccountId,
-        });
-        break;
-      }
       case "commerce_read":
       case "commerce_command": {
         if (commerceIntegrationAccountId === null)
@@ -730,7 +636,6 @@ function sourceIntegrationAccountId(
   switch (grant.target.kind) {
     case "provider_resource":
     case "file_resource":
-    case "custom_connector_operation":
       return grant.target.integrationAccountId;
     case "commerce_read":
       return commerceIntegrationAccountId;

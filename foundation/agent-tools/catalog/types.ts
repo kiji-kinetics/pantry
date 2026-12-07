@@ -114,7 +114,7 @@ export type HarnessCodeModeAuthority = {
 
 export type HarnessCatalogSelection = {
   readonly allowedCapabilities: readonly HarnessCapabilityName[];
-  /** The tools that this turn adds, for example custom connector operations. */
+  /** The tools that this turn adds from data; none since Refactor 19. */
   readonly turnTools?: readonly TurnTool[];
   /**
    * The page commands that the turn offers (Plan 87). A surface tool is
@@ -211,8 +211,6 @@ export type HarnessSideCaseProposal = (
 ) => Promise<HarnessSideCaseProposalResult>;
 
 export type HarnessCapabilityName =
-  | typeof CAPABILITY_KEYS.airtableApiRead
-  | typeof CAPABILITY_KEYS.airtableApiWrite
   | typeof CAPABILITY_KEYS.integrationDiscoveryRead
   | typeof CAPABILITY_KEYS.emailMailboxRead
   | typeof CAPABILITY_KEYS.emailReplyPropose
@@ -259,8 +257,6 @@ export type HarnessCapabilityName =
   | typeof CAPABILITY_KEYS.fileRead
   | typeof CAPABILITY_KEYS.messageAttachmentInspect
   | typeof CAPABILITY_KEYS.messageLinkRead
-  | typeof CAPABILITY_KEYS.customConnectorRead
-  | typeof CAPABILITY_KEYS.customConnectorWrite
   | typeof CAPABILITY_KEYS.workspaceQuery;
 
 /** The tool call a proposal comes from, as the accepted history names it. */

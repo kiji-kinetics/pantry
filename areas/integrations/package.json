@@ -13,7 +13,6 @@
       "types": "./ui/*.ts",
       "default": "./ui/*.ts"
     },
-    "./ui/features/integrations/custom-connectors": "./ui/features/integrations/custom-connectors.tsx",
     "./ui/features/integrations/integrations-page": "./ui/features/integrations/integrations-page.tsx",
     "./ui/features/integrations/settings-routes": "./ui/features/integrations/settings-routes.tsx",
     "./ui/features/jev-features/route": "./ui/features/jev-features/route.tsx",
@@ -23,8 +22,6 @@
   },
   "dependencies": {
     "@kiji-kinetics/contract-schema": "workspace:*",
-    "@cloudflare/containers": "^0.3.7",
-    "@earendil-works/pi-mcp": "1.6.0",
     "@kiji-kinetics/actor-runtime": "workspace:*",
     "@kiji-kinetics/agent": "workspace:*",
     "@kiji-kinetics/agent-tools": "workspace:*",

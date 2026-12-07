@@ -310,7 +310,6 @@ async function applyProviderCleanupResult(
         settlement: { kind: "completed" },
         now: input.now,
       });
-    case "manual_action_required":
     case "permanent_failure":
       return settleProviderCleanup({
         scope: input.scope,

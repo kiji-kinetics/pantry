@@ -72,7 +72,7 @@ function mailboxActionMessages(): (typeof MESSAGES)["en"] {
 }
 
 /**
- * The Gmail, Dropbox and Google Drive cards state what the sign-in allows, as
+ * The Gmail and Google Drive cards state what the sign-in allows, as
  * the consent sheet does, so their buttons open the provider without the
  * consent sheet in between.
  */
@@ -95,17 +95,6 @@ export async function connectGmailSendOnly(
     context,
     { kind: "connect_gmail_send_only" },
     { kind: "connect_provider", provider: "gmail" },
-  );
-}
-
-export async function connectDropbox(
-  context: IntegrationsRouteMutationContext,
-): Promise<void> {
-  context.setFeedback(null);
-  await startProviderConnection(
-    context,
-    { kind: "connect_dropbox" },
-    { kind: "connect_provider", provider: "dropbox" },
   );
 }
 

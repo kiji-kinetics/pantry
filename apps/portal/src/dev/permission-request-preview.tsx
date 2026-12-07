@@ -23,12 +23,6 @@ const items: readonly PermissionRequestItem[] = [
     required: true,
   },
   {
-    id: "draft-connectors",
-    label: "Draft custom connectors",
-    description: "Prepare a connector for review. Nothing is installed.",
-    required: false,
-  },
-  {
     id: "read-menu",
     label: "Read the published menu",
     description: null,

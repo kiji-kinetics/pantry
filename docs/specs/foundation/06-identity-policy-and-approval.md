@@ -5,8 +5,7 @@ session proves that person on each Portal request. Each Organisation has members
 one of four roles, and an admin invites a member with a link. One access check answers
 if a person or an automation may act now. A capability catalogue, a policy snapshot and
 access grants decide what a Sous Chef turn may do. The action ledger holds the governed
-commerce actions and the custom connector writes, and each one waits for an owner or an
-admin. An approval in the Portal needs a new Google sign-in, and a Slack card approves
+commerce actions, and each one waits for an owner or an admin. An approval in the Portal needs a new Google sign-in, and a Slack card approves
 six kinds of action. One read lists the decisions that wait for a person, and one call
 records each answer.
 
@@ -130,8 +129,7 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
 - **Access grants.** An `access_grant` row gives one subject one target, and is
   `active` or `revoked`. A subject is a role, a person, a conversation, a workflow, a
   mailbox agent or a WhatsApp support binding. A target is a `platform_capability`, a
-  `provider_resource`, a `file_resource`, a `custom_connector_operation`, a
-  `commerce_read` or a `commerce_command`. A `provider_resource` grant with the scope
+  `provider_resource`, a `file_resource`, a `commerce_read` or a `commerce_command`. A `provider_resource` grant with the scope
   `*` admits each resource of its integration account, in a capability claim and in a
   ledger proposal.
 - **AI budget.** `workspace_ai_budget` limits one run: 64,000 tokens, 180 s of active
@@ -173,21 +171,20 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
 The catalogue gives each capability one risk. The code has no other list of action
 classes.
 
-| Risk              | Capabilities | Policy modes that the catalogue accepts                                                            |
-| ----------------- | -----------: | -------------------------------------------------------------------------------------------------- |
-| `read`            |           21 | `enabled` or `disabled`                                                                            |
-| `propose`         |            9 | `enabled` or `disabled`                                                                            |
-| `external_effect` |           41 | 16 accept `enabled` or `disabled`. 18 accept `approval_required` or `disabled`. 7 accept each mode |
+| Risk              | Capabilities | Policy modes that the catalogue accepts                                                           |
+| ----------------- | -----------: | ------------------------------------------------------------------------------------------------- |
+| `read`            |           25 | `enabled` or `disabled`                                                                           |
+| `propose`         |            9 | `enabled` or `disabled`                                                                           |
+| `external_effect` |           38 | 22 accept `enabled` or `disabled`. 9 accept `approval_required` or `disabled`. 7 accept each mode |
 
-The action ledger holds only commerce actions and custom connector writes. With the
-mode `enabled`, an `external_effect` capability such as `airtable.api.write` or
-`whatsapp.support.reply.send` runs with no ledger entry.
+The action ledger holds only commerce actions. With the mode `enabled`, an
+`external_effect` capability such as `whatsapp.support.reply.send` runs with no ledger
+entry.
 
 ### The action ledger
 
 `OrganisationActor` keeps the ledger in its SQLite storage. An entry is a commerce
-action (host `pantry.commerce`) or a custom connector write. It binds the Case, the
-Session, the proposal, the `RequestAuthority`, the `AuthorityPartition`, the flow
+action (host `pantry.commerce`). It binds the Case, the Session, the proposal, the `RequestAuthority`, the `AuthorityPartition`, the flow
 binding, the `ActionAuthority`, the resource key and the idempotency key.
 
 ```text
@@ -211,8 +208,7 @@ proposed -> approval_requested -> signed -> executing
 - The same receipt settles an entry again with no change. A different receipt fails
   with `action_receipt_conflict`.
 - A retry from `indeterminate` needs evidence: `provider_idempotency_absent`,
-  `provider_idempotent_replay` or `local_effect_absent`. A custom connector write
-  retries only on a replay, if its definition declares provider idempotency.
+  `provider_idempotent_replay` or `local_effect_absent`.
 - An ended entry stays in the ledger. It is the approval evidence of its action.
 
 ### Approval and the step-up sign-in
@@ -270,12 +266,11 @@ decision.
 - **The one read.** `GET …/decisions` gives the reader a `PendingDecisionList`, newest
   first. `listPendingDecisions` reads each store one time and copies no record. The
   ledger read first ends the entries that are due, as each ledger call does. The other
-  three reads write nothing. Each store applies the check of its own page. A custom
-  connector write shows only to an owner or an admin. A Case approval wait is the same
+  three reads write nothing. Each store applies the check of its own page. A Case approval wait is the same
   decision as its ledger entry, so it gives no second item. If the ledger does not
   answer, the read answers 503 `pending_decisions_unavailable`.
 - **The one decide call.** `decidePendingDecision` takes a `PendingDecisionCall`: the
-  kind, the id of the entry and the answer `allow` or `refuse`. Ten decide routes call
+  kind, the id of the entry and the answer `allow` or `refuse`. Eight decide routes call
   it. The request is the proof of the person. Each store keeps its role check, its
   step-up grant, its mutation boundary, its receipt and its effect.
 - **One look.** The Portal shows a decision with `DecisionButtons` or with
@@ -330,7 +325,6 @@ The control routes are under `/v1/control`. `…` is `/v1/control/organisations/
 | `POST …/access-control/permission-requests/:id/decision`                                        | Admin                                 | Allow or deny a permission request                  |
 | `GET …/decisions`                                                                               | Viewer                                | The one read of the decisions                       |
 | `POST …/commerce/actions/:nonce/approval`, `/rejection`, `/execute`                             | Admin                                 | Decide and run a commerce action                    |
-| `POST …/custom-connectors/:c/actions/:nonce/approval`, `/rejection`                             | Admin                                 | Decide a custom connector write                     |
 | `GET`, `POST /v1/admin/person-roles`                                                            | The bearer `ORGANISATION_ADMIN_TOKEN` | Give or remove the `approve` role of a person       |
 
 The main files, under `workers/platform/src/`:
@@ -340,7 +334,7 @@ The main files, under `workers/platform/src/`:
 | Sign-in, sessions            | `control/oidc.ts`, `control/routes/sessions.ts`, `control/authorization.ts`, `data/control-plane.ts`                                                                                                                                                                                                                                                                                     |
 | Accounts                     | `organisation-access/access.ts`, `organisation-access/creation.ts`, `organisation-access/invitations.ts`, `control/routes/onboarding.ts`                                                                                                                                                                                                                                                 |
 | Capabilities, grants, policy | `authorization/capability-catalogue.ts`, `authorization/requestable-capabilities.ts`, `authorization/access-grants/compiler.ts`, `authorization/access-grants/turn-authority.ts`, `request-authority/index.ts`, `policy-snapshot.ts`, `actors/organisation/organisation-policy.ts`, `data/capability-policy.ts`, `access-control/capability-mutations.ts`, `data/workspace-ai-budget.ts` |
-| Ledger, approval             | `actors/action-ledger.ts`, `approval-authentication.ts`, `control/routes/commerce/actions.ts`, `control/routes/custom-connectors/write-actions.ts`, `slack/commerce-approval.ts`                                                                                                                                                                                                         |
+| Ledger, approval             | `actors/action-ledger.ts`, `approval-authentication.ts`, `control/routes/commerce/actions.ts`, `slack/commerce-approval.ts`                                                                                                                                                                                                                                                              |
 | Decisions                    | `control/pending-decisions.ts`, `control/decide-pending-decision.ts`, `control/pending-decision-parts.ts`, `control/routes/pending-decisions.ts`, `control/routes/agent-permission-requests.ts`, `control/routes/held-output-requests.ts`, `slack/decision-card.ts`, `slack/permission-request-deny.ts`                                                                                  |
 
 The Portal files are `areas/organisation/ui/features/access/` (the Access page and the
@@ -349,17 +343,17 @@ prompts), `features/integrations/workspace.tsx` (members and invitations),
 
 `scripts/layers.json` gives the module of each file:
 
-| Module                                 | Files                                                                                                                                                                                    |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `foundation/tenancy`                   | `organisation-access/`, `data/control-plane.ts`, `data/workspace-ai-budget.ts`                                                                                                           |
-| `foundation/authority`                 | `authorization/`, `access-control/`, `request-authority/`, `policy-snapshot.ts`, `data/capability-policy.ts`, `actors/action-ledger.ts`, `approval-authentication.ts`                    |
-| `foundation/control`                   | `control/oidc.ts`, `control/routes/sessions.ts`, `control/authorization.ts`, `control/pending-decisions.ts`, `control/decide-pending-decision.ts`, `control/routes/pending-decisions.ts` |
-| `foundation/agent`                     | `actors/organisation/organisation-policy.ts`                                                                                                                                             |
-| `foundation/conversation`              | `control/routes/agent-permission-requests.ts`, `control/routes/held-output-requests.ts`                                                                                                  |
-| `areas/organisation`                   | `control/routes/onboarding.ts`                                                                                                                                                           |
-| `areas/commerce`, `areas/integrations` | `control/routes/commerce/actions.ts`, `control/routes/custom-connectors/write-actions.ts`                                                                                                |
-| `surfaces/slack`                       | `slack/commerce-approval.ts`, `slack/decision-card.ts`, `slack/permission-request-deny.ts`                                                                                               |
-| `workers/platform`                     | `control/pending-decision-parts.ts`                                                                                                                                                      |
+| Module                    | Files                                                                                                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `foundation/tenancy`      | `organisation-access/`, `data/control-plane.ts`, `data/workspace-ai-budget.ts`                                                                                                           |
+| `foundation/authority`    | `authorization/`, `access-control/`, `request-authority/`, `policy-snapshot.ts`, `data/capability-policy.ts`, `actors/action-ledger.ts`, `approval-authentication.ts`                    |
+| `foundation/control`      | `control/oidc.ts`, `control/routes/sessions.ts`, `control/authorization.ts`, `control/pending-decisions.ts`, `control/decide-pending-decision.ts`, `control/routes/pending-decisions.ts` |
+| `foundation/agent`        | `actors/organisation/organisation-policy.ts`                                                                                                                                             |
+| `foundation/conversation` | `control/routes/agent-permission-requests.ts`, `control/routes/held-output-requests.ts`                                                                                                  |
+| `areas/organisation`      | `control/routes/onboarding.ts`                                                                                                                                                           |
+| `areas/commerce`          | `control/routes/commerce/actions.ts`                                                                                                                                                     |
+| `surfaces/slack`          | `slack/commerce-approval.ts`, `slack/decision-card.ts`, `slack/permission-request-deny.ts`                                                                                               |
+| `workers/platform`        | `control/pending-decision-parts.ts`                                                                                                                                                      |
 
 ## Rules and limits
 
@@ -426,8 +420,8 @@ The boundaries:
   revocation. FND-09 owns the tool catalogue and its effects.
 - ORG-01 owns the setup, the activation, the archive, the restore and the purge of an
   Organisation, and the support roles. ORG-02 owns Jev from Kiji and its paid use.
-- The commerce specs (COM-01, COM-05) own the commerce actions of the ledger. INT-01
-  owns the custom connector writes. INB-01 owns the email proposals.
+- The commerce specs (COM-01, COM-05) own the commerce actions of the ledger. INB-01
+  owns the email proposals.
 - [Plan 95](../../plan-95-pantry-own-accounts.md) stays a plan for its step 6.
 
 ## Open work
@@ -474,7 +468,7 @@ The boundaries:
   `slack-proposal-permission.test.ts`. Approval and decisions:
   `slack-commerce-approval.test.ts`, `pi-commerce-actions.test.ts`,
   `portal-chat-approval-wait.test.ts`, `slack-offer-price-change.test.ts`,
-  `remote-mcp.test.ts`, `mail-reply-shared-draft.test.ts`, `slack-held-output.test.ts`
-  and `slack-held-effect.test.ts`.
+  `mail-reply-shared-draft.test.ts`, `slack-held-output.test.ts` and
+  `slack-held-effect.test.ts`.
 - Browser journeys: `scripts/frontend-foundation/portal-account-setup-journey.mjs` and
   `scripts/frontend-foundation/portal-journey.js`.

@@ -169,13 +169,10 @@ export type IntegrationsPageActions = EmailReviewActions & {
   readonly syncCommerceSystemQuietly: () => Promise<void>;
   readonly setupBuiltInCommerce: () => Promise<void>;
   readonly publishExportCoordination: () => Promise<void>;
-  readonly connectAirtable: () => Promise<void>;
-  readonly connectDropbox: () => Promise<void>;
   readonly connectGmail: () => Promise<void>;
   readonly connectGmailSendOnly: () => Promise<void>;
   readonly connectGoogleDrive: () => Promise<void>;
   readonly connectWhatsApp: () => Promise<void>;
-  readonly connectNotion: () => Promise<void>;
   readonly connectSquare: () => Promise<void>;
   readonly connectSlack: () => Promise<void>;
   /** Closes the provider window the route is waiting on and returns to idle. */
@@ -243,13 +240,10 @@ export type IntegrationsCommand =
   | { readonly kind: "publish_export_coordination" }
   | { readonly kind: "connect_slack" }
   | { readonly kind: "connect_square" }
-  | { readonly kind: "connect_airtable" }
-  | { readonly kind: "connect_dropbox" }
   | { readonly kind: "connect_gmail" }
   | { readonly kind: "connect_gmail_send_only" }
   | { readonly kind: "connect_google_drive" }
   | { readonly kind: "connect_whatsapp" }
-  | { readonly kind: "connect_notion" }
   | { readonly kind: "connect_codex" }
   | { readonly kind: "reconnect_codex" }
   | { readonly kind: "cancel_codex_authorization"; readonly attemptId: string }
@@ -676,13 +670,10 @@ export type ProviderConnectionCommand = Variant<
   IntegrationsCommand,
   | "connect_slack"
   | "connect_square"
-  | "connect_airtable"
-  | "connect_dropbox"
   | "connect_gmail"
   | "connect_gmail_send_only"
   | "connect_google_drive"
   | "connect_whatsapp"
-  | "connect_notion"
 >;
 
 /** A provider sign-in that waits for the operator to read what it does. */

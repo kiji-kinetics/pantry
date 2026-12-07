@@ -1,5 +1,4 @@
 import type { OrganisationDatabaseSession } from "@kiji-kinetics/kernel/database-handles";
-import { airtableCleanupAdapter, airtableOnboardingAdapter } from "./airtable";
 import {
   gmailAuthorizationClientId,
   gmailAuthorizationSecretForProduct,
@@ -7,7 +6,6 @@ import {
   gmailConfigurationIsValidForProduct,
   gmailOnboardingAdapter,
 } from "./gmail";
-import { notionCleanupAdapter, notionOnboardingAdapter } from "./notion";
 import { slackCleanupAdapter, slackOnboardingAdapter } from "./slack";
 import {
   readSquareConfiguration,
@@ -30,14 +28,7 @@ import {
 import type { ProviderManifestEvidence } from "@kiji-kinetics/connections/data/provider-attempt";
 import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import type { VaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
-import { connectExternalRecordsOAuth } from "../provider-workflows/external-records-connection";
 import { connectGmail } from "../provider-workflows/gmail-connection";
-import {
-  connectDropbox,
-  dropboxCleanupAdapter,
-  dropboxOnboardingAdapter,
-  observeDropboxConnection,
-} from "../provider-workflows/dropbox-connection";
 import {
   connectGoogleDrive,
   googleDriveCleanupAdapter,
@@ -79,31 +70,6 @@ import {
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 export const PROVIDER_ADAPTERS = {
-  airtable: {
-    provider: "airtable",
-    dataClasses: PROVIDER_DATA_CLASSES.airtable,
-    capabilityIds: [
-      CAPABILITY_KEYS.airtableApiRead,
-      CAPABILITY_KEYS.airtableApiWrite,
-    ],
-    connectionFamily: { kind: "oauth_connection", pkce: "required" },
-    onboarding: airtableOnboardingAdapter,
-    completeConnection: connectExternalRecordsOAuth,
-    observe: observeUnsupportedConnection,
-    remove: airtableCleanupAdapter.remove,
-    manualActionInstruction: airtableCleanupAdapter.manualActionInstruction,
-  },
-  dropbox: {
-    provider: "dropbox",
-    dataClasses: PROVIDER_DATA_CLASSES.dropbox,
-    capabilityIds: [CAPABILITY_KEYS.fileRead],
-    connectionFamily: { kind: "oauth_connection", pkce: "required" },
-    onboarding: dropboxOnboardingAdapter,
-    completeConnection: connectDropbox,
-    observe: observeDropboxConnection,
-    remove: dropboxCleanupAdapter.remove,
-    manualActionInstruction: dropboxCleanupAdapter.manualActionInstruction,
-  },
   gmail: {
     provider: "gmail",
     dataClasses: PROVIDER_DATA_CLASSES.gmail,
@@ -129,17 +95,6 @@ export const PROVIDER_ADAPTERS = {
     observe: observeGoogleDriveConnection,
     remove: googleDriveCleanupAdapter.remove,
     manualActionInstruction: googleDriveCleanupAdapter.manualActionInstruction,
-  },
-  notion: {
-    provider: "notion",
-    dataClasses: PROVIDER_DATA_CLASSES.notion,
-    capabilityIds: [],
-    connectionFamily: { kind: "oauth_connection", pkce: "none" },
-    onboarding: notionOnboardingAdapter,
-    completeConnection: connectExternalRecordsOAuth,
-    observe: observeUnsupportedConnection,
-    remove: notionCleanupAdapter.remove,
-    manualActionInstruction: notionCleanupAdapter.manualActionInstruction,
   },
   slack: {
     provider: "slack",
@@ -226,16 +181,10 @@ export function parseProviderStartContext(
   raw: unknown,
 ): ProviderStartContext | null {
   switch (provider) {
-    case "airtable":
-      return PROVIDER_ADAPTERS.airtable.onboarding.parseStartContext(raw);
-    case "dropbox":
-      return PROVIDER_ADAPTERS.dropbox.onboarding.parseStartContext(raw);
     case "gmail":
       return PROVIDER_ADAPTERS.gmail.onboarding.parseStartContext(raw);
     case "google_drive":
       return PROVIDER_ADAPTERS.google_drive.onboarding.parseStartContext(raw);
-    case "notion":
-      return PROVIDER_ADAPTERS.notion.onboarding.parseStartContext(raw);
     case "slack":
       return PROVIDER_ADAPTERS.slack.onboarding.parseStartContext(raw);
     case "square":
@@ -255,22 +204,6 @@ export function providerAuthorizationUrl(
   }>,
 ): Promise<string> {
   switch (input.context.provider) {
-    case "airtable":
-      return PROVIDER_ADAPTERS.airtable.onboarding.authorizationUrl(
-        providerAuthorizationInput(input, input.context, {
-          clientId: requiredProviderConfiguration(
-            input.env.AIRTABLE_OAUTH_CLIENT_ID,
-          ),
-        }),
-      );
-    case "dropbox":
-      return PROVIDER_ADAPTERS.dropbox.onboarding.authorizationUrl(
-        providerAuthorizationInput(input, input.context, {
-          clientId: requiredProviderConfiguration(
-            input.env.DROPBOX_OAUTH_CLIENT_ID,
-          ),
-        }),
-      );
     case "gmail":
       return PROVIDER_ADAPTERS.gmail.onboarding.authorizationUrl(
         providerAuthorizationInput(input, input.context, {
@@ -287,14 +220,6 @@ export function providerAuthorizationUrl(
         providerAuthorizationInput(input, input.context, {
           clientId: requiredProviderConfiguration(
             input.env.GDRIVE_OAUTH_CLIENT_ID,
-          ),
-        }),
-      );
-    case "notion":
-      return PROVIDER_ADAPTERS.notion.onboarding.authorizationUrl(
-        providerAuthorizationInput(input, input.context, {
-          clientId: requiredProviderConfiguration(
-            input.env.NOTION_OAUTH_CLIENT_ID,
           ),
         }),
       );
@@ -333,22 +258,10 @@ export async function removeProviderConnection(
   }>,
 ): Promise<ProviderCleanupResult> {
   switch (input.cleanup.provider) {
-    case "airtable":
-      return PROVIDER_ADAPTERS.airtable.remove(
-        adapterInput(input, input.cleanup),
-      );
-    case "dropbox":
-      return PROVIDER_ADAPTERS.dropbox.remove(
-        adapterInput(input, input.cleanup),
-      );
     case "gmail":
       return PROVIDER_ADAPTERS.gmail.remove(adapterInput(input, input.cleanup));
     case "google_drive":
       return PROVIDER_ADAPTERS.google_drive.remove(
-        adapterInput(input, input.cleanup),
-      );
-    case "notion":
-      return PROVIDER_ADAPTERS.notion.remove(
         adapterInput(input, input.cleanup),
       );
     case "slack":
@@ -386,11 +299,8 @@ export function readProviderCleanupContext(
   }>,
 ): Promise<string | null> {
   switch (input.provider) {
-    case "airtable":
-    case "dropbox":
     case "gmail":
     case "google_drive":
-    case "notion":
     case "slack":
     case "square":
       return readProviderOnlyCleanupContext(input.provider);
@@ -417,18 +327,6 @@ export function parseProviderCleanup(
   }>,
 ): ProviderCleanup | null {
   switch (input.provider) {
-    case "airtable":
-      return parseProviderOnlyCleanup(
-        "airtable",
-        cleanupBase("airtable", input),
-        input.rawContext,
-      );
-    case "dropbox":
-      return parseProviderOnlyCleanup(
-        "dropbox",
-        cleanupBase("dropbox", input),
-        input.rawContext,
-      );
     case "gmail":
       return parseProviderOnlyCleanup(
         "gmail",
@@ -439,12 +337,6 @@ export function parseProviderCleanup(
       return parseProviderOnlyCleanup(
         "google_drive",
         cleanupBase("google_drive", input),
-        input.rawContext,
-      );
-    case "notion":
-      return parseProviderOnlyCleanup(
-        "notion",
-        cleanupBase("notion", input),
         input.rawContext,
       );
     case "slack":
@@ -474,20 +366,8 @@ export function completeProviderConnection(
   code: string,
 ): Promise<Result<ProviderCompletion, ProviderOnboardingError>> {
   switch (authorization.context.provider) {
-    case "airtable":
-    case "notion":
-      return PROVIDER_ADAPTERS[
-        authorization.context.provider
-      ].completeConnection(input, authorization, provisioning, code);
     case "gmail":
       return PROVIDER_ADAPTERS.gmail.completeConnection(
-        input,
-        authorization,
-        provisioning,
-        code,
-      );
-    case "dropbox":
-      return PROVIDER_ADAPTERS.dropbox.completeConnection(
         input,
         authorization,
         provisioning,

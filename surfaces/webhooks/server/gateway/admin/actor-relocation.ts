@@ -50,7 +50,10 @@ import {
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { assertNever } from "@kiji-kinetics/std";
-import { isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse } from "@kiji-kinetics/control/worker/gateway/request-helpers";
+import {
+  isAuthorizedOrganisationAdminRequest,
+  jsonBodyErrorResponse,
+} from "../request-helpers";
 
 type ActorRelocationAdminRequest =
   | {

@@ -41,10 +41,6 @@ export type ControlErrorKind =
   | "replacement_validation_failed"
   | "credential_rotation_provider_unsupported"
   | "credential_rotation_conflict"
-  | "external_records_credential_invalid"
-  | "external_records_access_denied"
-  | "external_records_rate_limited"
-  | "external_records_unavailable"
   | "provider_configuration_missing"
   | "provider_attempt_open"
   | "codex_device_authorization_unavailable"
@@ -189,19 +185,6 @@ function controlErrorKind(code: string | null): ControlErrorKind {
       return "credential_rotation_provider_unsupported";
     case "credential_rotation_conflict":
       return "credential_rotation_conflict";
-    case "external_records_connection_invalid":
-    case "external_records_input_invalid":
-    case "external_records_base_required":
-    case "external_records_credential_invalid":
-      return "external_records_credential_invalid";
-    case "external_records_access_denied":
-      return "external_records_access_denied";
-    case "external_records_rate_limited":
-      return "external_records_rate_limited";
-    case "external_records_unavailable":
-    case "external_records_response_invalid":
-    case "external_records_secret_store_failed":
-      return "external_records_unavailable";
     case "provider_configuration_missing":
       return "provider_configuration_missing";
     case "provider_attempt_open":
@@ -349,14 +332,6 @@ function controlErrorMessage(kind: ControlErrorKind): string {
       return "This connection does not accept a pasted key. Use Reconnect to refresh its access.";
     case "credential_rotation_conflict":
       return "Another key rotation for this account is still in progress. Wait for it to finish, then try again.";
-    case "external_records_credential_invalid":
-      return "The provider rejected these connection details. Check the token and resource ID, then try again.";
-    case "external_records_access_denied":
-      return "This token does not have access to the requested resource. Update its permissions and try again.";
-    case "external_records_rate_limited":
-      return "The provider is receiving too many requests. Wait a moment, then try again.";
-    case "external_records_unavailable":
-      return "The provider could not verify this connection. Try again shortly.";
     case "provider_attempt_open":
       return "An earlier connection to this service is still open. Finish it in its window, or wait 10 minutes and try again.";
     case "provider_configuration_missing":

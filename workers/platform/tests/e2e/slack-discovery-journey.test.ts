@@ -145,7 +145,9 @@ it("carries governed integration discovery and granted file context only to the 
   const narrowedRequest = JSON.stringify(model.requests[4]);
   expect(narrowedRequest).not.toContain("integration_list");
   expect(narrowedRequest).not.toContain(DISCOVERY_ANSWER);
-  expect(narrowedRequest).not.toContain("Dropbox, Gmail, Slack, and Square");
+  expect(narrowedRequest).not.toContain(
+    "Gmail, Google Drive, Slack, and Square",
+  );
   expect(
     slack.messages.filter(isSelectedThread).map(readSlackMessageText),
   ).toEqual([

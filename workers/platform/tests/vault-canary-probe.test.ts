@@ -11,7 +11,6 @@ import {
   parseVaultHandle,
   resolveAccountRemovalCredential,
   resolveActiveProviderConnectionCredential,
-  resolveDiscordInteractionVerificationCredential,
   resolveProviderActionCredential,
   resolveProviderManifestCredential,
   resolveProviderWebhookCredential,
@@ -28,11 +27,6 @@ import {
   parseApprovalProofDigest,
   type ApprovalEvidence,
 } from "@kiji-kinetics/authority/approval-authentication";
-import {
-  parseDiscordApplicationId,
-  parseDiscordGuildId,
-  type DiscordInteractionInstall,
-} from "@kiji-kinetics/area-integrations/server/data/discord-install";
 import {
   resolveActiveProviderAccountContext,
   type ActiveProviderAccountContext,
@@ -105,7 +99,7 @@ async function canarySeedingProbe(): Promise<void> {
   const fixture = await createFixture();
   const signatures = probeSignatures();
 
-  expect(fixture.receipts).toHaveLength(6);
+  expect(fixture.receipts).toHaveLength(5);
   for (const receipt of fixture.receipts) {
     assertCarriesNoCanary(JSON.stringify(receipt), signatures);
   }
@@ -168,17 +162,6 @@ async function deniedSurfacesProbe(): Promise<void> {
         organisationId: fixture.alpha.organisationId,
         provider: "square",
         context: providerWebhookContext(fixture, "acct_canary_forged"),
-      }),
-      "webhook_binding_inactive",
-    ),
-  );
-
-  denials.push(
-    expectDenied(
-      await resolveDiscordInteractionVerificationCredential({
-        db: fixture.db,
-        keys: fixture.keys,
-        install: discordInstall(fixture, "999999999999999999"),
       }),
       "webhook_binding_inactive",
     ),
@@ -293,7 +276,7 @@ async function deniedSurfacesProbe(): Promise<void> {
     ),
   );
 
-  expect(denials).toHaveLength(10);
+  expect(denials).toHaveLength(9);
   const ciphertexts = await readVaultCiphertexts(fixture.db);
   expect(ciphertexts.length).toBeGreaterThan(0);
   for (const denial of denials) {
@@ -359,21 +342,6 @@ async function logSurfaceProbe(): Promise<void> {
       }),
       "vault_ciphertext_invalid",
     );
-
-    await revokeVaultSecret({
-      db: fixture.db,
-      organisationId: fixture.alpha.organisationId,
-      handle: fixture.alpha.discordHandle,
-      now: NOW + 2,
-    });
-    expectDenied(
-      await resolveDiscordInteractionVerificationCredential({
-        db: fixture.db,
-        keys: fixture.keys,
-        install: discordInstall(fixture, "123456789012345678"),
-      }),
-      "vault_secret_revoked",
-    );
   } finally {
     console.log = original.log;
     console.warn = original.warn;
@@ -425,7 +393,7 @@ async function durableRowProbe(): Promise<void> {
   const ciphertextCells = cells.filter(
     (cell) => cell.table === "vault_secret" && cell.column === "ciphertext_b64",
   );
-  expect(ciphertextCells.length).toBeGreaterThanOrEqual(6);
+  expect(ciphertextCells.length).toBeGreaterThanOrEqual(5);
   const alphaPayloadB64 = bearerPayloadB64(CANARY_ALPHA);
   const betaPayloadB64 = bearerPayloadB64(CANARY_BETA);
   for (const cell of ciphertextCells) {
@@ -671,7 +639,6 @@ type CanaryOrganisationAlpha = CanaryOrganisation & {
   readonly workspaceId: WorkspaceId;
   readonly sessionId: SessionId;
   readonly webhookHandle: VaultHandle;
-  readonly discordHandle: VaultHandle;
   readonly unrelatedHandle: VaultHandle;
 };
 
@@ -736,9 +703,6 @@ async function createFixture(): Promise<CanaryProbeFixture> {
   const webhookHandle = requireOk(
     parseVaultHandle("vault:test:canary:alpha:webhook"),
   );
-  const discordHandle = requireOk(
-    parseVaultHandle("vault:test:canary:alpha:discord"),
-  );
   const unrelatedHandle = requireOk(
     parseVaultHandle("vault:test:canary:alpha:unrelated"),
   );
@@ -747,13 +711,6 @@ async function createFixture(): Promise<CanaryProbeFixture> {
     keys,
     alphaOrganisationId,
     webhookHandle,
-    CANARY_ALPHA,
-  );
-  const discordReceipt = await storeProbeSecret(
-    db,
-    keys,
-    alphaOrganisationId,
-    discordHandle,
     CANARY_ALPHA,
   );
   const unrelatedReceipt = await storeProbeSecret(
@@ -771,11 +728,9 @@ async function createFixture(): Promise<CanaryProbeFixture> {
     workspaceId: requireOk(parseWorkspaceId("workspace_canary_alpha")),
     sessionId: requireOk(parseSessionId("session_canary_probe")),
     webhookHandle,
-    discordHandle,
     unrelatedHandle,
   };
   await insertProviderWebhook(db, alpha);
-  await insertDiscordInstall(db, alpha);
   await insertAccountCleanup(db, alpha);
   await insertSurfaceInstallation(db, alpha);
 
@@ -790,7 +745,6 @@ async function createFixture(): Promise<CanaryProbeFixture> {
       alphaSlack.receipt,
       betaSquare.receipt,
       webhookReceipt,
-      discordReceipt,
       unrelatedReceipt,
     ],
   };
@@ -962,20 +916,6 @@ async function insertProviderWebhook(
       NOW,
       NOW,
     )
-    .run();
-}
-
-async function insertDiscordInstall(
-  db: SingleDatabase,
-  alpha: CanaryOrganisationAlpha,
-): Promise<void> {
-  await db
-    .prepare(
-      `INSERT INTO discord_interaction_install (
-         organisation_id, application_id, guild_id, public_key_ref, status, installed_at
-       ) VALUES (?, '111111111111111111', '123456789012345678', ?, 'active', ?)`,
-    )
-    .bind(alpha.organisationId, alpha.discordHandle, NOW)
     .run();
 }
 
@@ -1156,19 +1096,6 @@ function providerWebhookContext(
     environment: "development",
     signingSecretRef: fixture.alpha.webhookHandle,
     credentialGeneration: 1,
-  };
-}
-
-function discordInstall(
-  fixture: CanaryProbeFixture,
-  guildIdRaw: string,
-): DiscordInteractionInstall {
-  return {
-    organisationId: fixture.alpha.organisationId,
-    applicationId: requireOk(parseDiscordApplicationId("111111111111111111")),
-    guildId: requireOk(parseDiscordGuildId(guildIdRaw)),
-    publicKeyRef: fixture.alpha.discordHandle,
-    status: "active",
   };
 }
 

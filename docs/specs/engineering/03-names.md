@@ -191,18 +191,18 @@ store also refuse a Platform profile that binds the Worker by another name.
 
 ### Production resources
 
-| Kind                   | Name                                                                                      | Binding or owner                                     |
-| ---------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| D1                     | `pantry-global-apac`, `pantry-organisation-apac`                                          | `DB`, `ORGANISATION_DB_APAC`                         |
-| R2                     | `pantry-archive-apac`, `pantry-commerce-apac`                                             | `ARCHIVE`, `BUCKET` of `pantry-commerce`             |
-| R2                     | `pantry-repo-binaries-apac`                                                               | `scripts/repo-binaries.mjs`                          |
-| Worker for CI          | `pantry-repo-files` at `files.pantry.kiji.sh`                                             | `scripts/repo-files/wrangler.jsonc`                  |
-| KV                     | `pantry-policy`                                                                           | `POLICY_KV`                                          |
-| Queues                 | `pantry-events`, `pantry-cues`, with `pantry-event-dlq`, `pantry-cue-dlq`                 | `EVENT_Q`, `CUE_Q`                                   |
-| Containers of `pantry` | `pantry-workspace-executor`, `pantry-message-link-fetch`, `pantry-custom-connector-fetch` | One class for each                                   |
-| Container              | `pantry-chatgpt-exit`                                                                     | `pantry-chatgpt-exit`                                |
-| Secrets Store          | `pantry-data-encryption-root`, `pantry-vault-root`                                        | `DATA_ENCRYPTION_ROOT`, `VAULT_ROOT_V1`              |
-| Google Cloud           | Project `purin-pantry`, topic `pantry-gmail-push`, service account `pantry-gmail-push`    | `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUBSUB_SERVICE_ACCOUNT` |
+| Kind                   | Name                                                                                   | Binding or owner                                     |
+| ---------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| D1                     | `pantry-global-apac`, `pantry-organisation-apac`                                       | `DB`, `ORGANISATION_DB_APAC`                         |
+| R2                     | `pantry-archive-apac`, `pantry-commerce-apac`                                          | `ARCHIVE`, `BUCKET` of `pantry-commerce`             |
+| R2                     | `pantry-repo-binaries-apac`                                                            | `scripts/repo-binaries.mjs`                          |
+| Worker for CI          | `pantry-repo-files` at `files.pantry.kiji.sh`                                          | `scripts/repo-files/wrangler.jsonc`                  |
+| KV                     | `pantry-policy`                                                                        | `POLICY_KV`                                          |
+| Queues                 | `pantry-events`, `pantry-cues`, with `pantry-event-dlq`, `pantry-cue-dlq`              | `EVENT_Q`, `CUE_Q`                                   |
+| Containers of `pantry` | `pantry-workspace-executor`, `pantry-message-link-fetch`                               | One class for each                                   |
+| Container              | `pantry-chatgpt-exit`                                                                  | `pantry-chatgpt-exit`                                |
+| Secrets Store          | `pantry-data-encryption-root`, `pantry-vault-root`                                     | `DATA_ENCRYPTION_ROOT`, `VAULT_ROOT_V1`              |
+| Google Cloud           | Project `purin-pantry`, topic `pantry-gmail-push`, service account `pantry-gmail-push` | `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUBSUB_SERVICE_ACCOUNT` |
 
 The Durable Object classes of the commerce engine are `CommerceMerchantDO` and
 `CommerceShopNameDO`. The Platform class names hold no Kiji, Pantry, Seams or old word.
@@ -217,7 +217,6 @@ The Durable Object classes of the commerce engine are `CommerceMerchantDO` and
 | Gateway identity                   | `x-pantry-device-gateway`, `-organisation`, `-location`                                                                               | `areas/devices/server/gateway-routes.ts`                                                  |
 | Voice device                       | `x-pantry-voice-device`                                                                                                               | `VOICE_DEVICE_HEADER`, `packages/control-api/src/voice.ts`                                |
 | Exit Workers                       | `x-pantry-upstream-url`, `x-pantry-exit-colo`                                                                                         | `chatgpt-exit/forward.ts`, `model-exit/protocol.ts` in `foundation/agent/`                |
-| Connector probe                    | `x-pantry-probe-key`                                                                                                                  | `crates/custom-connector-fetch/src/lib.rs`                                                |
 | Commerce webhook                   | `x-commerce-event-id`, `-event-kind`, `-timestamp`, `-signature`                                                                      | `services/commerce/src/webhooks.ts`                                                       |
 | Catalog snapshot                   | `x-commerce-public-origin`, `x-commerce-snapshot-fetched-at`                                                                          | `services/commerce/src/catalog-snapshots.ts`                                              |
 | Payment frame, the page around it  | `x-kiji-checkout-parent`                                                                                                              | `CHECKOUT_PARENT_HEADER`, `packages/checkout/src/shared/parent-header.ts`                 |
@@ -262,15 +261,12 @@ repository: `pantry-dev-manifest.json` holds the Slack request URLs, and
 other values at a provider, Plans 91 and 99 are the only record, except where Open work
 differs.
 
-| Provider         | Addresses on `pantry.kiji.sh`, unless a host is given                                                                                                             |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Slack            | `/slack/install`, `/v1/control/providers/slack/callback`; on `slack.pantry.kiji.sh`: `/slack/events`, `/slack/interactions`                                       |
-| Google           | `/v1/control/auth/google/callback`, `/v1/control/providers/gmail/callback`, `/v1/control/providers/google_drive/callback`, the push endpoint `/hook/email/google` |
-| Square           | `/v1/control/providers/square/callback`, the Point of Sale callback `/portal/square-pos-return`                                                                   |
-| Discord          | `/hook/discord/<organisation id>`                                                                                                                                 |
-| WhatsApp (Meta)  | `/v1/control/providers/whatsapp/callback`, `/hook/whatsapp`                                                                                                       |
-| Dropbox          | `/v1/control/providers/dropbox/callback`, `/hook/dropbox`                                                                                                         |
-| Notion, Airtable | `/v1/control/providers/notion/callback`, `/v1/control/providers/airtable/callback`                                                                                |
+| Provider        | Addresses on `pantry.kiji.sh`, unless a host is given                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Slack           | `/slack/install`, `/v1/control/providers/slack/callback`; on `slack.pantry.kiji.sh`: `/slack/events`, `/slack/interactions`                                       |
+| Google          | `/v1/control/auth/google/callback`, `/v1/control/providers/gmail/callback`, `/v1/control/providers/google_drive/callback`, the push endpoint `/hook/email/google` |
+| Square          | `/v1/control/providers/square/callback`, the Point of Sale callback `/portal/square-pos-return`                                                                   |
+| WhatsApp (Meta) | `/v1/control/providers/whatsapp/callback`, `/hook/whatsapp`                                                                                                       |
 
 The commerce engine posts its events to `/hook/commerce/<organisation id>`. The Platform
 sets this address in its webhook subscription, so no provider console holds it.
@@ -339,18 +335,13 @@ to "Kiji Pantry Dev" and its bot to `sous-chef-dev`. These names differ from
 these states. The code cannot prove them.
 
 - Each console shows the Purin name until a person changes it: the Google consent screen,
-  Slack, Dropbox, Notion, Airtable, Square and Meta.
+  Slack, Square and Meta.
 - Meta keeps its old name and addresses until its business verification passes.
-- The sources record no change to the Discord application.
-- The Dropbox app has no icons of the mark. The owner must select `mark-64.png` and
-  `mark-256.png` from `docs/brand/purin-logo/icon-pack/`, or the icons of a new mark, on
-  its Branding tab.
 - Google has not verified the brand or the restricted Gmail scopes. The name and the
   domain changed, so the brand goes to verification again. Until it passes, the consent
   screen shows an unverified name and no logo, and the Gmail and Drive scopes show the
   "unverified app" page.
 - The Slack workspace keeps the name "CafeOS". The owner renames it.
-- The local profile still uses the old Airtable integration.
 
 **The old stack (Plan 99, step 7):** the old Cloudflare resources and the Worker
 `purin-shop` stay until the owner says yes to each deletion.

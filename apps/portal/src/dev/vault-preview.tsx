@@ -98,14 +98,14 @@ const SAMPLE_KEYS: readonly VaultKeyView[] = [
     accountId: null,
   },
   {
-    keyId: "account:integration_account_airtable",
-    name: "Production base",
-    service: "Airtable",
-    kindLabel: "API key",
+    keyId: "account:integration_account_square",
+    name: "Nini Pâtisserie",
+    service: "Square",
+    kindLabel: "Provider sign-in",
     status: "attention",
     changedAt: NOW - 60 * DAY,
-    integrationId: "airtable",
-    accountId: "integration_account_airtable",
+    integrationId: "square",
+    accountId: "integration_account_square",
   },
 ];
 

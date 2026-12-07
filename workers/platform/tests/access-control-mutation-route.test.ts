@@ -126,12 +126,12 @@ async function testExactCreateParser(): Promise<void> {
       target: {
         kind: "file_resource",
         capabilityRef: { capabilityId: "file.read", capabilityVersion: 1 },
-        integrationRef: "integration:ia_dropbox",
+        integrationRef: "integration:ia_drive",
         scope: {
-          kind: "dropbox_folder",
-          providerFolderId: "id:recipes",
+          kind: "gdrive_file",
+          providerFileId: "drive-file-1",
+          name: "Recipes",
           pathDisplay: "/Recipes",
-          providerFileId: "mixed-branch",
         },
       },
     }),

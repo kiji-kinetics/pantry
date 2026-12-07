@@ -73,8 +73,6 @@ const MESSAGES = defineMessages({
     connectedTo: (resources: string) => `Connected to ${resources}`,
     /** What the account lets Kiji Pantry do, by provider. */
     access: {
-      dropbox:
-        "Read the folders and files you share. Nothing is changed, moved or shared.",
       google_drive:
         "Read only the files you pick. The rest of the Drive stays private.",
       gmailMailbox:
@@ -83,8 +81,6 @@ const MESSAGES = defineMessages({
         "Send email only after you approve it. It cannot read your mail.",
       slack: "Post and answer in the channels you add.",
       square: "Take Square Terminal payments and refunds through this account.",
-      notion: "Search the pages you share. Nothing is changed.",
-      airtable: "Read and update the tables you share.",
       whatsapp: "Receive customer messages and send replies.",
     },
     noScopes: "None reported",
@@ -107,8 +103,6 @@ const MESSAGES = defineMessages({
     newSecret: (label: string) => `New ${label}`,
     saveNewKey: "Save new key",
     secretLabels: {
-      airtable: "Airtable personal access token",
-      notion: "Notion integration token",
       other: "provider key",
     },
     policyLive: "The updated access policy is live.",
@@ -160,8 +154,6 @@ const MESSAGES = defineMessages({
     },
     connectedTo: (resources) => `接続先: ${resources}`,
     access: {
-      dropbox:
-        "共有したフォルダとファイルを読みます。変更、移動、共有はしません。",
       google_drive:
         "選んだファイルだけを読みます。ドライブのほかのファイルは非公開のままです。",
       gmailMailbox:
@@ -170,8 +162,6 @@ const MESSAGES = defineMessages({
         "承認したメールだけを送ります。メールを読むことはできません。",
       slack: "追加したチャンネルで投稿し、返信します。",
       square: "このアカウントで Square Terminal の決済と返金を処理します。",
-      notion: "共有したページを検索します。変更はしません。",
-      airtable: "共有したテーブルを読み、更新します。",
       whatsapp: "お客様のメッセージを受け取り、返信を送ります。",
     },
     noScopes: "報告なし",
@@ -197,8 +187,6 @@ const MESSAGES = defineMessages({
       `新しい${/^[A-Za-z]/u.test(label) ? " " : ""}${label}`,
     saveNewKey: "新しいキーを保存",
     secretLabels: {
-      airtable: "Airtable の個人アクセストークン",
-      notion: "Notion のインテグレーショントークン",
       other: "連携先のキー",
     },
     policyLive: "更新したアクセスポリシーが有効です。",
@@ -528,12 +516,9 @@ function describeAccountAccess(
 ): string {
   const access = messages.access;
   switch (account.provider) {
-    case "dropbox":
     case "google_drive":
     case "slack":
     case "square":
-    case "notion":
-    case "airtable":
     case "whatsapp":
       return access[account.provider];
     case "gmail":
@@ -781,11 +766,7 @@ function CredentialRotateAction(props: {
       onSubmit={submitCredentialRotation.bind(null, props, setState, state)}
     >
       <label htmlFor={fieldId}>
-        <span>
-          {messages.newSecret(
-            credentialSecretLabel(messages, props.record.provider),
-          )}
-        </span>
+        <span>{messages.newSecret(messages.secretLabels.other)}</span>
         <input
           id={fieldId}
           type="password"
@@ -812,19 +793,6 @@ function CredentialRotateAction(props: {
       {renderCredentialRotateOutcome(state.outcome)}
     </form>
   );
-}
-
-function credentialSecretLabel(
-  messages: AccountMessages,
-  provider: string,
-): string {
-  switch (provider) {
-    case "airtable":
-    case "notion":
-      return messages.secretLabels[provider];
-    default:
-      return messages.secretLabels.other;
-  }
 }
 
 function openCredentialRotateForm(

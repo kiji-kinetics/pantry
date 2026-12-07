@@ -5,12 +5,10 @@ import type {
   SystemCommerceEntityKind,
 } from "@kiji-kinetics/commerce-contracts";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
-import { parseEntityTypeId, SYSTEM_KINDS } from "@kiji-kinetics/commerce-client";
 import {
-  CustomOperationPicker,
-  type CustomConnectorAccessHandoff,
-  type CustomOperationSelection,
-} from "./custom-operation-picker";
+  parseEntityTypeId,
+  SYSTEM_KINDS,
+} from "@kiji-kinetics/commerce-client";
 import { CircleAlert } from "lucide-react";
 import "./grant-form.css";
 import { Link } from "react-router";
@@ -51,12 +49,6 @@ type Words = AccessMessages["grant"];
 
 export type GrantDraft = StrictUnion<
   | Readonly<{
-      kind: "custom_connector_operation";
-      subject: AccessControlOption;
-      capability: AccessControlCapabilityView;
-      selection: CustomOperationSelection;
-    }>
-  | Readonly<{
       kind: "commerce_entity_type";
       subject: AccessControlOption;
       capability: AccessControlCapabilityView;
@@ -96,7 +88,6 @@ export type GrantDraft = StrictUnion<
 
 type GrantFormProps = Readonly<{
   organisationId: string;
-  initialCustomConnector: CustomConnectorAccessHandoff | null;
   /** The form starts again each time this turns true. */
   active: boolean;
   busy: boolean;
@@ -199,15 +190,13 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
   const common = useMessages(COMMON_MESSAGES);
   const [subjectRef, setSubjectRef] = React.useState(props.initialSubjectRef);
   const [capabilityId, setCapabilityId] = React.useState(
-    initialCapabilityId(props.initialCustomConnector, props.initialFileProvider),
+    initialCapabilityId(props.initialFileProvider),
   );
   const [integrationRef, setIntegrationRef] = React.useState("");
   const [resourceRef, setResourceRef] = React.useState("");
   const [customEntityType, setCustomEntityType] = React.useState("");
   const [fileSelection, setFileSelection] =
     React.useState<FileResourceSelection | null>(null);
-  const [customSelection, setCustomSelection] =
-    React.useState<CustomOperationSelection | null>(null);
   const [formProblem, setFormProblem] = React.useState("");
   React.useEffect(
     syncGrantDefaults.bind(
@@ -215,8 +204,6 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
       props.active,
       props.initialFileProvider,
       props.initialSubjectRef,
-      props.initialCustomConnector,
-      setCustomSelection,
       setSubjectRef,
       setCapabilityId,
       setIntegrationRef,
@@ -224,12 +211,7 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
       setFileSelection,
       setFormProblem,
     ),
-    [
-      props.active,
-      props.initialFileProvider,
-      props.initialSubjectRef,
-      props.initialCustomConnector,
-    ],
+    [props.active, props.initialFileProvider, props.initialSubjectRef],
   );
   const fileFlow = props.initialFileProvider !== null;
   const capability = findCapability(props.capabilities, capabilityId);
@@ -237,8 +219,7 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
   const needsResource =
     capability !== null &&
     capability.definition.target !== "platform" &&
-    capability.definition.target !== "file_resource" &&
-    capability.definition.target !== "custom_connector_operation";
+    capability.definition.target !== "file_resource";
   const needsPublishedCommerceTarget =
     capability !== null &&
     (isPublishedCommerceListEntryPatch(capability) ||
@@ -296,7 +277,6 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
               chosenResourceRef,
               customEntityType,
               fileSelection,
-              customSelection,
               setFormProblem,
             )
           : submitLevel.bind(null, props.levels, levelPlan.drafts)
@@ -306,7 +286,7 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
         {fileFlow ? (
           <>
             <div>
-              <span>{words.filesOrFolders}</span>
+              <span>{words.files}</span>
               <FileResourcePicker
                 accounts={props.fileAccounts}
                 selection={fileSelection}
@@ -401,13 +381,11 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
               {capability?.definition.risk === "external_effect" ? (
                 <p className="access35-inline-alert">
                   <CircleAlert aria-hidden="true" size={18} />
-                  {capability.definition.target === "custom_connector_operation"
-                    ? words.apiChanges
-                    : words.realChanges(
-                        providerDependencyLabel(
-                          capability.definition.providerDependency,
-                        ),
-                      )}
+                  {words.realChanges(
+                    providerDependencyLabel(
+                      capability.definition.providerDependency,
+                    ),
+                  )}
                 </p>
               ) : null}
             </div>
@@ -420,20 +398,6 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
                 resourceRef,
                 setResourceRef,
               )
-            ) : props.active &&
-              capability?.definition.target === "custom_connector_operation" &&
-            (capabilityId === "custom_connector.read" ||
-              capabilityId === "custom_connector.write") ? (
-              <div>
-                <CustomOperationPicker
-                  key={capabilityId}
-                  organisationId={props.organisationId}
-                  capabilityId={capabilityId}
-                  initial={props.initialCustomConnector}
-                  selection={customSelection}
-                  change={setCustomSelection}
-                />
-              </div>
             ) : accountMissing ? (
               <p className="access35-inline-alert" role="status">
                 <CircleAlert aria-hidden="true" size={18} />
@@ -493,7 +457,7 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
               </>
             ) : needsFile ? (
               <div>
-                <span>{words.fileOrFolder}</span>
+                <span>{words.file}</span>
                 <FileResourcePicker
                   accounts={props.fileAccounts}
                   selection={fileSelection}
@@ -611,10 +575,7 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
             accountMissing ||
             (levelPlan !== null && levelPlan.drafts.length === 0) ||
             ((fileFlow || capability?.definition.target === "file_resource") &&
-              fileSelection === null) ||
-            (capability?.definition.target === "custom_connector_operation" &&
-              (customSelection === null ||
-                customSelection.capabilityId !== capabilityId))
+              fileSelection === null)
           }
         >
           {props.busy
@@ -880,24 +841,15 @@ function renderResourceField(
 }
 
 function initialCapabilityId(
-  customHandoff: CustomConnectorAccessHandoff | null,
   provider: FileResourceAccount["provider"] | null,
 ): string {
-  return customHandoff !== null
-    ? "custom_connector.read"
-    : provider === null
-      ? ""
-      : "file.read";
+  return provider === null ? "" : "file.read";
 }
 
 function syncGrantDefaults(
   active: boolean,
   provider: FileResourceAccount["provider"] | null,
   subjectRef: string,
-  customHandoff: CustomConnectorAccessHandoff | null,
-  setCustomSelection: React.Dispatch<
-    React.SetStateAction<CustomOperationSelection | null>
-  >,
   setSubjectRef: React.Dispatch<React.SetStateAction<string>>,
   setCapabilityId: React.Dispatch<React.SetStateAction<string>>,
   setIntegrationRef: React.Dispatch<React.SetStateAction<string>>,
@@ -909,8 +861,7 @@ function syncGrantDefaults(
 ): void {
   if (!active) return;
   setSubjectRef(subjectRef);
-  setCustomSelection(null);
-  setCapabilityId(initialCapabilityId(customHandoff, provider));
+  setCapabilityId(initialCapabilityId(provider));
   setIntegrationRef("");
   setResourceRef("");
   setFileSelection(null);
@@ -925,7 +876,6 @@ function submitGrant(
   resourceRef: string,
   customEntityType: string,
   fileSelection: FileResourceSelection | null,
-  customSelection: CustomOperationSelection | null,
   setFormProblem: React.Dispatch<React.SetStateAction<string>>,
   event: React.FormEvent<HTMLFormElement>,
 ): void {
@@ -942,21 +892,6 @@ function submitGrant(
     resourceRef.length === 0 ? null : findOption(props.resources, resourceRef);
   if (subject === null || capability === null) return;
   switch (capability.definition.target) {
-    case "custom_connector_operation":
-      if (
-        customSelection !== null &&
-        customSelection.capabilityId === capability.definition.capabilityId
-      ) {
-        props.submit({
-          kind: "custom_connector_operation",
-          subject,
-          capability,
-          selection: customSelection,
-        });
-      } else {
-        setFormProblem(words.chooseOperation);
-      }
-      return;
     case "platform":
       props.submit({ kind: "platform", subject, capability });
       return;

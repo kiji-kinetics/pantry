@@ -37,14 +37,11 @@ function parseIntegrationRouteId(
   value: string | null,
 ): IntegrationRouteId | null {
   switch (value) {
-    case "airtable":
     case "codex":
     case "commerce":
-    case "dropbox":
     case "gmail":
     case "typesafe":
     case "google_drive":
-    case "notion":
     case "onepassword":
     case "slack":
     case "square":

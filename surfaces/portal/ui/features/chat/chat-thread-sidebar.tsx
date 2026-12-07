@@ -172,8 +172,6 @@ export const chatThreadSidebar = {
         steering: false,
         steeringQueuedId: null,
         error: null,
-        setupOpen: false,
-        savingCard: null,
         stream: { kind: "idle" },
         metadataUpdate: { kind: "idle" },
         threadQuery: "",
