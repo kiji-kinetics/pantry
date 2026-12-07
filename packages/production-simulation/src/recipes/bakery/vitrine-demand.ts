@@ -61,13 +61,6 @@ export const CAFE_BEVERAGE_ROTATION: readonly CafeBeverageSpec[] = [
     equipment: "Bar Induction Hob & Pre-warmed Cup",
     brewSecondsPerCup: 110,
   },
-  {
-    recipe: "siphon-coffee",
-    shortName: "Hario Siphon Coffee (61E)",
-    label: (c) => `${c}× Hario Siphon Coffee (${c * 240} mL · 61E)`,
-    equipment: "Hario ECA-3-B Vacuum Siphon",
-    brewSecondsPerCup: 105,
-  },
 ];
 
 export const VITRINE_ORDER_TEMPLATES_BY_PRESET: Readonly<

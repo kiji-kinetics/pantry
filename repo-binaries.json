@@ -8205,14 +8205,6 @@
           "sha256": "9d89b47d7136b9ef2c5bf158b702aa995bf878fa8c144c43fce03be24b931303",
           "bytes": 247
         },
-        "siphon-station/README.md": {
-          "sha256": "5afdb16cb839e711af64fab860a0caf316b19932d2eb4dc9dd0d1506fb4581b3",
-          "bytes": 2627
-        },
-        "siphon-station/station.xml": {
-          "sha256": "9bd14a742aaf3ff5cdfe2f90640699f4911b78eea804631ba876a17b2fde47a1",
-          "bytes": 5141
-        },
         "square-register-2g/README.md": {
           "sha256": "e17081fa2c608cc3b9c8ca54381c53b800ffcce7c741c9936b04fabd9ac1692d",
           "bytes": 2596

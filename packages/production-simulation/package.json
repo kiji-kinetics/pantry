@@ -25,7 +25,6 @@
     "./recipes/bakery/latte": "./src/recipes/bakery/latte.ts",
     "./recipes/bakery/tea-latte": "./src/recipes/bakery/tea-latte.ts",
     "./recipes/bakery/fruit-pastry": "./src/recipes/bakery/fruit-pastry.ts",
-    "./recipes/bakery/siphon": "./src/recipes/bakery/siphon.ts",
     "./recipes/bakery/pour-over": "./src/recipes/bakery/pour-over.ts",
     "./recipes/bakery/gantry-bake": "./src/recipes/bakery/gantry-bake.ts",
     "./recipes/gantry/sample": "./src/recipes/gantry/sample.ts",

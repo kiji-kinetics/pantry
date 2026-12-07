@@ -62,7 +62,7 @@ const ANY_WORKFLOW: ApplianceWorkflowMatcher = {};
 
 /**
  * Canonical task-kind rows used for recipes authored or renamed on the
- * Plan 84 workflow canvas (and recipes without bespoke rows such as latte/siphon).
+ * Plan 84 workflow canvas (and recipes without bespoke rows such as latte).
  */
 const CANONICAL_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
   {

@@ -491,7 +491,7 @@ selection and no capability.
   import; food safety, shelf life or doneness from simulation output.
 - **KIT-02** owns the physics: MuJoCo cells, the native runner, recordings, checkpoints
   and the equipment models. This spec owns how the run uses their evidence.
-- **KIT-03** owns the recipe workflows in `features/production-run/` (siphon, latte,
+- **KIT-03** owns the recipe workflows in `features/production-run/` (latte,
   black sesame, ginger tea, the three financier stages and the café shift) and the
   `workflow_draft` room. They run on the kernel engine of `production-simulation`, not
   on `schedule.ts`, and share only the browser engine worker.

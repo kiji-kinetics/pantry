@@ -1,17 +1,17 @@
 /* The 3D station of a recipe: the scene, and the camera control at the
    bottom centre. A recipe workspace shows the progress, the readings and a
    note in the Live tab of its Details panel; an appliance cell shows them on
-   one card at the top start. The pour-over, siphon and pastry bench stations
+   one card at the top start. The pour-over and pastry bench stations
    share these rules. */
-:is(.pour-over-station, .siphon-station, .pastry-bench-station) {
+:is(.pour-over-station, .pastry-bench-station) {
   position: relative;
   height: 100%;
 }
-:is(.pour-over-canvas, .siphon-canvas, .pastry-bench-canvas) {
+:is(.pour-over-canvas, .pastry-bench-canvas) {
   height: 100%;
   min-height: 360px;
 }
-:is(.pour-over-camera-bar, .siphon-camera-bar, .pastry-bench-camera-bar) {
+:is(.pour-over-camera-bar, .pastry-bench-camera-bar) {
   position: absolute;
   /* An open drawer covers the end of the scene: the control keeps to the
      free part, or to the whole scene when the drawer leaves no room. */
@@ -42,13 +42,13 @@
   margin: 0;
 }
 /* The stages of the station: a bar above each name, as in the run bar. */
-:is(.pour-over-steps, .siphon-steps, .pastry-bench-steps) {
+:is(.pour-over-steps, .pastry-bench-steps) {
   display: grid;
   grid-template-columns: repeat(var(--station-steps, 4), minmax(0, 1fr));
   gap: 8px 4px;
   margin-bottom: 12px;
 }
-:is(.pour-over-step-pill, .siphon-step-pill, .pastry-bench-step-pill) {
+:is(.pour-over-step-pill, .pastry-bench-step-pill) {
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -60,71 +60,55 @@
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
-:is(.pour-over-step-pill, .siphon-step-pill, .pastry-bench-step-pill) strong {
+:is(.pour-over-step-pill, .pastry-bench-step-pill) strong {
   color: var(--ink-2);
   font-weight: 600;
 }
-:is(
-  .pour-over-step-pill,
-  .siphon-step-pill,
-  .pastry-bench-step-pill
-)[data-step-state="done"] {
+:is(.pour-over-step-pill, .pastry-bench-step-pill)[data-step-state="done"] {
   border-top-color: var(--ink-3);
 }
-:is(
-    .pour-over-step-pill,
-    .siphon-step-pill,
-    .pastry-bench-step-pill
-  )[data-step-state="done"]
+:is(.pour-over-step-pill, .pastry-bench-step-pill)[data-step-state="done"]
   span:first-child::after {
   content: " ✓";
 }
-:is(
-  .pour-over-step-pill,
-  .siphon-step-pill,
-  .pastry-bench-step-pill
-)[data-step-state="active"] {
+:is(.pour-over-step-pill, .pastry-bench-step-pill)[data-step-state="active"] {
   border-top-color: var(--pantry-primary);
   color: var(--ink);
 }
-:is(
-    .pour-over-step-pill,
-    .siphon-step-pill,
-    .pastry-bench-step-pill
-  )[data-step-state="active"]
+:is(.pour-over-step-pill, .pastry-bench-step-pill)[data-step-state="active"]
   strong {
   color: var(--ink);
 }
-:is(.pour-over-status, .siphon-status, .pastry-bench-status) dl {
+:is(.pour-over-status, .pastry-bench-status) dl {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 4px 12px;
   margin: 0;
 }
-:is(.pour-over-status, .siphon-status, .pastry-bench-status) dt {
+:is(.pour-over-status, .pastry-bench-status) dt {
   color: var(--muted);
 }
-:is(.pour-over-status, .siphon-status, .pastry-bench-status) dd {
+:is(.pour-over-status, .pastry-bench-status) dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
-:is(.pour-over-status, .siphon-status, .pastry-bench-status) h4 {
+:is(.pour-over-status, .pastry-bench-status) h4 {
   margin: 12px 0 4px;
   font-size: 0.8rem;
 }
-:is(.pour-over-status, .siphon-status, .pastry-bench-status) ul {
+:is(.pour-over-status, .pastry-bench-status) ul {
   margin: 0;
   padding-left: 16px;
 }
-:is(.pour-over-status, .siphon-status, .pastry-bench-status) details {
+:is(.pour-over-status, .pastry-bench-status) details {
   margin-top: 8px;
 }
-:is(.pour-over-status, .siphon-status, .pastry-bench-status) [role="alert"] {
+:is(.pour-over-status, .pastry-bench-status) [role="alert"] {
   margin: 0 0 8px;
   font-weight: 600;
 }
 /* One line on what the scene shows, at the end of the card. */
-.station-card > :is(.pour-over-note, .siphon-note, .pastry-bench-note) {
+.station-card > :is(.pour-over-note, .pastry-bench-note) {
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid var(--hairline);
@@ -142,15 +126,13 @@
 .factory-details-readings {
   font-size: 0.8125rem;
 }
-.factory-details-readings
-  :is(.pour-over-steps, .siphon-steps, .pastry-bench-steps) {
+.factory-details-readings :is(.pour-over-steps, .pastry-bench-steps) {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
   margin-bottom: 4px;
   border-block-start: 1px solid var(--hairline);
 }
-.factory-details-readings
-  :is(.pour-over-step-pill, .siphon-step-pill, .pastry-bench-step-pill) {
+.factory-details-readings :is(.pour-over-step-pill, .pastry-bench-step-pill) {
   flex-direction: row;
   justify-content: space-between;
   align-items: baseline;
@@ -161,35 +143,25 @@
   font-size: 0.78rem;
 }
 .factory-details-readings
-  :is(.pour-over-step-pill, .siphon-step-pill, .pastry-bench-step-pill)
+  :is(.pour-over-step-pill, .pastry-bench-step-pill)
   strong {
   flex: none;
   font-weight: 500;
   text-align: end;
 }
 .factory-details-readings
-  :is(
-    .pour-over-step-pill,
-    .siphon-step-pill,
-    .pastry-bench-step-pill
-  )[data-step-state="active"] {
+  :is(.pour-over-step-pill, .pastry-bench-step-pill)[data-step-state="active"] {
   font-weight: 600;
 }
-.factory-details-readings
-  :is(.pour-over-status, .siphon-status, .pastry-bench-status)
-  dl {
+.factory-details-readings :is(.pour-over-status, .pastry-bench-status) dl {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
 }
-.factory-details-readings
-  :is(.pour-over-status, .siphon-status, .pastry-bench-status)
-  dt {
+.factory-details-readings :is(.pour-over-status, .pastry-bench-status) dt {
   padding-top: 10px;
   font-size: 0.72rem;
 }
-.factory-details-readings
-  :is(.pour-over-status, .siphon-status, .pastry-bench-status)
-  dd {
+.factory-details-readings :is(.pour-over-status, .pastry-bench-status) dd {
   padding-bottom: 10px;
   border-bottom: 1px solid var(--hairline);
   color: var(--ink);
@@ -220,8 +192,7 @@
   border-radius: inherit;
   background: var(--ink);
 }
-.factory-details-readings
-  :is(.pour-over-note, .siphon-note, .pastry-bench-note) {
+.factory-details-readings :is(.pour-over-note, .pastry-bench-note) {
   margin: 12px 0 0;
   color: var(--muted);
   font-size: 0.72rem;

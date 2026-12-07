@@ -40,7 +40,6 @@ import {
   compilePieRecipe,
   pieRecipeInput,
 } from "../../packages/production-simulation/src/recipes/bakery/pie.ts";
-import { compileSiphon } from "../../packages/production-simulation/src/recipes/bakery/siphon.ts";
 import { parseNativeCell } from "../../packages/production-simulation/src/native/cell-adapter.ts";
 import { PRODUCTION_EXECUTION_MANIFEST as manifest } from "../../packages/production-simulation/src/execution-manifest.generated.ts";
 import { collectingExecutionHost } from "./collecting-execution-host.mjs";
@@ -159,18 +158,6 @@ const recipes = [
     id: "latte",
     title: "Latte",
     compile: () => compileLatte({ revision: 1, milkG: 180 }),
-    run: true,
-  },
-  {
-    id: "siphon",
-    title: "Siphon coffee",
-    compile: () =>
-      compileSiphon({
-        revision: 1,
-        waterG: 300,
-        coffeeG: 20,
-        steepSeconds: 60,
-      }),
     run: true,
   },
   {
