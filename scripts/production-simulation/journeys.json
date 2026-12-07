@@ -1,7 +1,20 @@
 {
-  "about": "Every Kitchen physics journey of scripts/production-simulation and scripts/bakery-robots (Refactor 16, step 14). run-journeys.mjs runs them, and its --check (pnpm lint:journey-index) refuses a journey file with no row. Tiers: fast runs in less than 300 s, slow takes 300 s or more or a large heap, browser needs a Portal page. lastRun is the last measured time on one Mac; a journey that does not pass gives failure.reason and failure.proof. A set member @name stands for the members of the set name. CI runs the sets ci-1 to ci-3 in parallel jobs. It runs the sets kitchen-long-1 to kitchen-long-4, the five long browser journeys and the two checks of one of them, when scripts/kitchen-journeys-scope.mjs finds a Kitchen change. Run the set kitchen-long before a Kitchen release.",
+  "about": "Every Kitchen physics journey of scripts/production-simulation and scripts/bakery-robots (Refactor 16, step 14). run-journeys.mjs runs them, and its --check (pnpm lint:journey-index) refuses a journey file with no row. Tiers: fast runs in less than 300 s, slow takes 300 s or more or a large heap, browser needs a Portal page. lastRun is the last measured time on one Mac; a journey that does not pass gives failure.reason and failure.proof. A set member @name stands for the members of the set name. Each journey is in a numbered set (Refactor 19, step 11). CI runs each set ci-N in a parallel job. It runs the sets kitchen-long-1 to kitchen-long-4, the five long browser journeys and the two checks of one of them, when scripts/kitchen-journeys-scope.mjs finds a Kitchen change. Run the set kitchen-long before a Kitchen release.",
   "sets": {
-    "ci": ["@ci-1", "@ci-2", "@ci-3", "@ci-4"],
+    "ci": [
+      "@ci-1",
+      "@ci-2",
+      "@ci-3",
+      "@ci-4",
+      "@ci-5",
+      "@ci-6",
+      "@ci-7",
+      "@ci-8",
+      "@ci-9",
+      "@ci-10",
+      "@ci-11",
+      "@ci-12"
+    ],
     "ci-1": [
       "two-cell",
       "pause-after-start",
@@ -34,7 +47,8 @@
       "robot-selection-artifacts",
       "recovery-browser",
       "recovery-browser-artifact",
-      "pastry-bench-browser"
+      "pastry-bench-browser",
+      "stale-release-browser"
     ],
     "ci-3": [
       "oven-native",
@@ -63,6 +77,76 @@
       "server-mujoco-job-browser",
       "runtime-mjspec-workcell",
       "runtime-mjspec-workcell-browser"
+    ],
+    "ci-5": [
+      "six-hour-shift",
+      "six-hour-shift-browser",
+      "bakery-shift",
+      "financier-cold-handling",
+      "comparison-matches-run",
+      "recorded-schedule-execution",
+      "recipe-model-ends",
+      "costs-undo-redo-browser",
+      "shift-scene-context-loss-browser",
+      "station-scenes-browser",
+      "session-activity-browser",
+      "page-undo-browser",
+      "run-job-browser",
+      "tray-layout-drag-browser",
+      "tray-layout-drag-fallback-browser",
+      "tray-layout-drag-artifacts",
+      "recording-rehearsal-browser"
+    ],
+    "ci-6": [
+      "recipe-appliance-wasm",
+      "canvas-appliance-report",
+      "workflow-branch",
+      "workflow-findings",
+      "workflow-branch-browser",
+      "run-open-limit-browser",
+      "cafe-shift-grinders-browser",
+      "workflow-engine-edit-browser"
+    ],
+    "ci-7": ["workflow-document", "morning-shift", "morning-shift-browser"],
+    "ci-8": [
+      "native-cli",
+      "two-arm-oven-cell",
+      "loose-tin-tray-limits",
+      "gantry-cell",
+      "browser-linkage",
+      "cell-robot-bindings",
+      "one-shot-results",
+      "ur5e-rack",
+      "timeout-recovery",
+      "authored-continuation",
+      "ur5e-rack-browser",
+      "ur5e-rack-artifacts",
+      "appliance-hand",
+      "test-oven-access",
+      "test-workcell",
+      "arm-glb",
+      "workflow-edit-browser"
+    ],
+    "ci-9": [
+      "physics-result-cache",
+      "pour-over",
+      "host-programs",
+      "engine-jobs-browser",
+      "engine-visits-browser",
+      "scene-host-browser"
+    ],
+    "ci-10": [
+      "chat-production-browser",
+      "automatic-context-browser",
+      "operating-defaults-browser",
+      "rehearsal-faults-browser",
+      "rehearsal-faults-artifacts"
+    ],
+    "ci-11": ["recipe-workflow-browser", "recipe-split-browser"],
+    "ci-12": [
+      "workflow-graph-browser",
+      "playback-render-browser",
+      "store-layout-browser"
     ],
     "kitchen-long": [
       "@kitchen-long-1",
@@ -575,58 +659,6 @@
       }
     },
     {
-      "id": "phase-1-targets",
-      "file": "scripts/production-simulation/measure-phase-1-targets.mjs",
-      "tier": "fast",
-      "backend": "both",
-      "owner": "Refactor 16",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"],
-        "nodeOptions": ["--expose-gc"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 106.6,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
-      }
-    },
-    {
-      "id": "physics-baseline",
-      "file": "scripts/production-simulation/measure-physics-baseline.mjs",
-      "tier": "fast",
-      "backend": "both",
-      "owner": "Plan 70E",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 6.6,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
-      }
-    },
-    {
-      "id": "step-profile",
-      "file": "scripts/production-simulation/measure-step-profile.mjs",
-      "tier": "fast",
-      "backend": "both",
-      "owner": "Refactor 16",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 153.4,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
-      }
-    },
-    {
       "id": "bakery-shift",
       "file": "scripts/production-simulation/verify-bakery-shift-journey.mjs",
       "tier": "fast",
@@ -644,40 +676,6 @@
       }
     },
     {
-      "id": "black-sesame-cold-handling",
-      "file": "scripts/production-simulation/verify-black-sesame-cold-handling.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 61B",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 10.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
-      }
-    },
-    {
-      "id": "black-sesame",
-      "file": "scripts/production-simulation/verify-black-sesame-journey.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 61B",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 0.7,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
       "id": "comparison-matches-run",
       "file": "scripts/production-simulation/verify-comparison-matches-run.mjs",
       "tier": "fast",
@@ -690,23 +688,6 @@
       "status": "passes",
       "lastRun": {
         "seconds": 4.3,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
-      }
-    },
-    {
-      "id": "engine-cell",
-      "file": "scripts/production-simulation/verify-engine-cell-journey.mjs",
-      "tier": "fast",
-      "backend": "both",
-      "owner": "Plan 70",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 11.5,
         "date": "2026-12-04",
         "commit": "792c7edc2"
       }
@@ -746,23 +727,6 @@
       }
     },
     {
-      "id": "ginger-milk-tea",
-      "file": "scripts/production-simulation/verify-ginger-milk-tea-journey.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 61D",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 21.7,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
       "id": "host-programs",
       "file": "scripts/production-simulation/verify-host-programs.mjs",
       "tier": "fast",
@@ -775,40 +739,6 @@
       "status": "passes",
       "lastRun": {
         "seconds": 29.2,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
-      }
-    },
-    {
-      "id": "idle-contacts",
-      "file": "scripts/production-simulation/verify-idle-contacts.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 70E",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 1,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
-      }
-    },
-    {
-      "id": "live-appliance-move",
-      "file": "scripts/production-simulation/verify-live-appliance-move-journey.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 81",
-      "run": {
-        "tool": "node",
-        "args": []
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 7.9,
         "date": "2026-12-04",
         "commit": "792c7edc2"
       }
@@ -831,40 +761,6 @@
       }
     },
     {
-      "id": "pan-staging-cell",
-      "file": "scripts/production-simulation/verify-pan-staging-cell.mjs",
-      "tier": "fast",
-      "backend": "native",
-      "owner": "Plan 70B",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 116.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
-      }
-    },
-    {
-      "id": "persistent-cell",
-      "file": "scripts/production-simulation/verify-persistent-cell.mjs",
-      "tier": "fast",
-      "backend": "native",
-      "owner": "Plan 70B",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 238.1,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
-      }
-    },
-    {
       "id": "physics-result-cache",
       "file": "scripts/production-simulation/verify-physics-result-cache.mjs",
       "tier": "fast",
@@ -880,41 +776,6 @@
         "seconds": 134.7,
         "date": "2026-11-19",
         "commit": "2e48dac6e"
-      }
-    },
-    {
-      "id": "physics-result-cache-24",
-      "file": "scripts/production-simulation/verify-physics-result-cache.mjs",
-      "tier": "slow",
-      "backend": "both",
-      "owner": "Refactor 16",
-      "run": {
-        "tool": "node",
-        "args": ["{out}", "--scenario", "orders-24"],
-        "nodeOptions": ["--expose-gc", "--max-old-space-size=12000"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 983.3,
-        "date": "2026-11-19",
-        "commit": "95f5514c8"
-      }
-    },
-    {
-      "id": "playback-fidelity",
-      "file": "scripts/production-simulation/verify-playback-fidelity.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 70E",
-      "run": {
-        "tool": "tsx",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 11.7,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
       }
     },
     {
@@ -949,144 +810,6 @@
         "seconds": 220.1,
         "date": "2026-11-19",
         "commit": "2e48dac6e"
-      }
-    },
-    {
-      "id": "recurring-logistics",
-      "file": "scripts/production-simulation/verify-recurring-logistics.mjs",
-      "tier": "slow",
-      "backend": "wasm",
-      "owner": "Plan 70C",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"],
-        "nodeOptions": ["--expose-gc"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 552.4,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "artifact-handoff",
-      "file": "scripts/production-simulation/verify-artifact-handoff.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 70C",
-      "run": {
-        "tool": "node",
-        "args": [
-          "{out:recurring-logistics}/stress-one-slot",
-          "{runtime}",
-          "{out}"
-        ]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 0.9,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "recurring-recovery",
-      "file": "scripts/production-simulation/verify-recurring-recovery.mjs",
-      "tier": "fast",
-      "backend": "both",
-      "owner": "Plan 70C",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"],
-        "nodeOptions": ["--expose-gc"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 94,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
-      }
-    },
-    {
-      "id": "recurring-recovery-reference",
-      "file": "scripts/production-simulation/verify-recurring-recovery.mjs",
-      "tier": "fast",
-      "backend": "both",
-      "owner": "Plan 70C",
-      "run": {
-        "tool": "node",
-        "args": ["{out}", "--reference"],
-        "nodeOptions": ["--expose-gc"]
-      },
-      "sharesOutputOf": "recurring-recovery",
-      "status": "passes",
-      "lastRun": {
-        "seconds": 72.9,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
-      }
-    },
-    {
-      "id": "recurring-recovery-verify",
-      "file": "scripts/production-simulation/verify-recurring-recovery.mjs",
-      "tier": "fast",
-      "backend": "both",
-      "owner": "Plan 70C",
-      "run": {
-        "tool": "node",
-        "args": ["{out}", "--verify", "{out}/reference.json"]
-      },
-      "sharesOutputOf": "recurring-recovery",
-      "status": "passes",
-      "lastRun": {
-        "seconds": 0.2,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
-      }
-    },
-    {
-      "id": "retained-case",
-      "file": "scripts/production-simulation/write-retained-case.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 70C",
-      "run": {
-        "tool": "node",
-        "args": [
-          "apps/portal/public/bakery-physics/bundles/853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea",
-          "{out}"
-        ]
-      },
-      "status": "passes",
-      "notes": "The previous-release runtime prepares the two cells, so that file-execution saves under the previous-release execution bundle (Refactor 16, step 8B / D7). Release B of that journey defines the cells again on the pinned runtime.",
-      "lastRun": {
-        "seconds": 0.3,
-        "date": "2026-12-07",
-        "commit": "81e9824aa"
-      }
-    },
-    {
-      "id": "file-execution",
-      "file": "scripts/production-simulation/verify-file-execution.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 70C",
-      "run": {
-        "tool": "node",
-        "args": [
-          "{out:retained-case}",
-          "ecb6c16b529948b7d28478321858a27a7215d1b1ac3422550df005157e92eac2",
-          "{execution}",
-          "{out}"
-        ]
-      },
-      "status": "passes",
-      "notes": "Release A is the retained previous-release execution bundle (in R2: node scripts/repo-binaries.mjs fetch apps/portal/public/bakery-physics). Release B is the pinned execution bundle, and it holds no file of release A. Release A saves the run; release B runs the inputs of that save again and completes the run (Refactor 16, step 8 / step 8B). The journey needs a different engine file and controller in A.",
-      "lastRun": {
-        "seconds": 218.9,
-        "date": "2026-12-07",
-        "commit": "81e9824aa"
       }
     },
     {
@@ -1158,23 +881,6 @@
       }
     },
     {
-      "id": "test-models",
-      "file": "scripts/bakery-robots/test_models.py",
-      "tier": "fast",
-      "backend": "none",
-      "owner": "Plan 42B",
-      "run": {
-        "tool": "python",
-        "args": []
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 3.2,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
-      }
-    },
-    {
       "id": "test-oven-access",
       "file": "scripts/bakery-robots/test_oven_access.py",
       "tier": "fast",
@@ -1224,24 +930,6 @@
         "date": "2026-11-19",
         "commit": "2e48dac6e"
       }
-    },
-    {
-      "id": "arm-python",
-      "file": "scripts/bakery-robots/verify_arm.py",
-      "tier": "fast",
-      "backend": "native",
-      "owner": "Plan 42B",
-      "run": {
-        "tool": "python",
-        "args": ["dobot-cr10"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 4.5,
-        "date": "2026-11-17",
-        "commit": "7cf65aa77"
-      },
-      "notes": "Needs MUJOCO_DIR (it builds the arm_asset_acceptance example). It rewrites the committed files in assets/bakery-robots/<robot>/acceptance; on 2026-11-17 they differed only near 1e-14, and the run restored them."
     },
     {
       "id": "authored-continuation",
@@ -1397,23 +1085,6 @@
       "dir": "chat",
       "lastRun": {
         "seconds": 164.1,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "floor-plan-geometry-browser",
-      "file": "scripts/bakery-robots/verify-floor-plan-geometry.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 42D",
-      "run": {
-        "tool": "browser",
-        "url": "/workflow-preview.html"
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 13.2,
         "date": "2026-12-05",
         "commit": "dfa8d4f13"
       }
@@ -1594,23 +1265,6 @@
       }
     },
     {
-      "id": "scene-lighting-browser",
-      "file": "scripts/bakery-robots/verify-scene-lighting-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 42D",
-      "run": {
-        "tool": "browser",
-        "url": "/workflow-preview.html"
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 15.4,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
       "id": "shift-scene-context-loss-browser",
       "file": "scripts/bakery-robots/verify-shift-scene-context-loss-browser.js",
       "tier": "browser",
@@ -1623,26 +1277,6 @@
       "status": "passes",
       "lastRun": {
         "seconds": 8.9,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "spatial-events-browser",
-      "file": "scripts/bakery-robots/verify-spatial-events.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 42D",
-      "run": {
-        "tool": "browser",
-        "url": "/workflow-preview.html?evidence=/@fs/{abs:browser-linkage}",
-        "prerequisites": [
-          "{out:browser-linkage}/4-table-to-rack-blocked-0.002/native-recording.json"
-        ]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 15.7,
         "date": "2026-12-05",
         "commit": "dfa8d4f13"
       }
@@ -1719,23 +1353,6 @@
       }
     },
     {
-      "id": "simulator-undo-redo-browser",
-      "file": "scripts/bakery-robots/verify-simulator-undo-redo-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 42D",
-      "run": {
-        "tool": "browser",
-        "url": "/workflow-preview.html"
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 13.3,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
       "id": "costs-undo-redo-browser",
       "file": "scripts/bakery-robots/verify-costs-undo-redo-browser.js",
       "tier": "browser",
@@ -1757,7 +1374,7 @@
       "file": "scripts/bakery-robots/verify-store-layout-browser.js",
       "tier": "browser",
       "backend": "browser",
-      "owner": "Plan 42D",
+      "owner": "KIT-01",
       "run": {
         "tool": "browser",
         "url": "/workflow-preview.html"
@@ -2144,57 +1761,6 @@
       }
     },
     {
-      "id": "artifact-storage-browser",
-      "file": "scripts/production-simulation/verify-artifact-storage-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 70C",
-      "run": {
-        "tool": "browser",
-        "url": "/workflow-preview.html?evidence=/@fs/{abs:artifact-handoff}"
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 81.4,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "artifact-import-browser",
-      "file": "scripts/production-simulation/verify-artifact-import-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 70C",
-      "run": {
-        "tool": "browser",
-        "url": "/workflow-preview.html?evidence=/@fs/{abs:artifact-storage-browser}"
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 25.9,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "black-sesame-browser",
-      "file": "scripts/production-simulation/verify-black-sesame-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 61B",
-      "run": {
-        "tool": "browser",
-        "url": "/workflow-preview.html?evidence=/@fs/{abs:black-sesame}"
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 13.3,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
       "id": "cafe-shift-grinders-browser",
       "file": "scripts/production-simulation/verify-cafe-shift-grinders-browser.js",
       "tier": "browser",
@@ -2207,23 +1773,6 @@
       "status": "passes",
       "lastRun": {
         "seconds": 13.8,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "contact-inspection-browser",
-      "file": "scripts/production-simulation/verify-contact-inspection-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 70E",
-      "run": {
-        "tool": "browser",
-        "url": "/workflow-preview.html?evidence"
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 14.4,
         "date": "2026-12-05",
         "commit": "dfa8d4f13"
       }
@@ -2297,100 +1846,6 @@
         "seconds": 24.1,
         "date": "2026-12-07",
         "commit": "71a2a319b"
-      }
-    },
-    {
-      "id": "factory-canvas-browser",
-      "file": "scripts/production-simulation/verify-factory-canvas-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 70D",
-      "run": {
-        "tool": "browser",
-        "url": "/factory-acceptance.html"
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 33.6,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "factory-controls-browser",
-      "file": "scripts/production-simulation/verify-factory-controls-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 70D",
-      "run": {
-        "tool": "browser",
-        "url": "/factory-acceptance.html"
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 21.7,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "ginger-milk-tea-browser",
-      "file": "scripts/production-simulation/verify-ginger-milk-tea-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 61D",
-      "run": {
-        "tool": "browser",
-        "url": "/workflow-preview.html?evidence=/@fs/{abs:ginger-milk-tea}"
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 29.1,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "large-shared-archive-browser",
-      "file": "scripts/production-simulation/verify-large-shared-archive-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 70C",
-      "run": {
-        "tool": "browser",
-        "url": "/workflow-preview.html?archive=/@fs/{abs:artifact-storage-browser}/recurring-run.json",
-        "server": {
-          "args": [
-            "scripts/production-simulation/serve-archive-acceptance.mjs",
-            "{out}/archive-runtime",
-            "{base}"
-          ],
-          "ready": "http://127.0.0.1:8840/test/health"
-        }
-      },
-      "status": "passes",
-      "notes": "The runner starts serve-archive-acceptance.mjs on port 8840.",
-      "lastRun": {
-        "seconds": 54.1,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "live-appliance-move-browser",
-      "file": "scripts/production-simulation/verify-live-appliance-move-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 81",
-      "run": {
-        "tool": "browser",
-        "url": "/workflow-preview.html"
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 30.9,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2495,32 +1950,6 @@
       "status": "passes",
       "lastRun": {
         "seconds": 69,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "shared-artifacts-browser",
-      "file": "scripts/production-simulation/verify-shared-artifacts-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 70C",
-      "run": {
-        "tool": "browser",
-        "url": "/workflow-preview.html",
-        "server": {
-          "args": [
-            "scripts/production-simulation/serve-archive-acceptance.mjs",
-            "{out}/archive-runtime",
-            "{base}"
-          ],
-          "ready": "http://127.0.0.1:8840/test/health"
-        }
-      },
-      "status": "passes",
-      "notes": "The runner starts serve-archive-acceptance.mjs on port 8840.",
-      "lastRun": {
-        "seconds": 19.5,
         "date": "2026-12-05",
         "commit": "dfa8d4f13"
       }

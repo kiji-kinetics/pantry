@@ -784,7 +784,6 @@ impl Sim {
             physics_evidence: PhysicsEvidence {
                 physics_case,
                 physics_digest,
-                gauntlet_tier: None,
                 controller_mode: Some("cobot-controller".to_owned()),
                 safety_violations,
                 safe_pass,

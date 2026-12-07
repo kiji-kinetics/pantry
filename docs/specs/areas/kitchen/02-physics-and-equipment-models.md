@@ -492,7 +492,9 @@ needs new native requests and recordings; an old recording is never reinterprete
   `install-native-sdk.mjs`, `package-native.mjs`, `build_native_assets.py`,
   `appliance-registry.mjs`, `retain-appliance-builds.mjs`, `requirements-physics.txt`),
   `scripts/production-simulation/build-execution-bundle.mjs`, `scripts/bakery-mujoco/`
-  (asset builders and appliance labs) and `scripts/repo-binaries.mjs`.
+  (the visual builders `build_*_visuals.py`, `appliance_spec_builder.py` with one JSON
+  file for each appliance in `specs/`, and the appliance labs) and
+  `scripts/repo-binaries.mjs`.
 - **Static paths:** `/bakery-physics/bundles/<sha>/`, `/bakery-physics/executions/<sha>/`
   and `/bakery-physics/visuals/<sha>.glb` in the Portal assets, with no sign-in.
 - **Server jobs:** `areas/kitchen/server/simulation/` (`jobs.ts`, the one writer of
@@ -660,10 +662,10 @@ needs new native requests and recordings; an old recording is never reinterprete
   the composed workcells: `verify-runtime-mjspec-workcell-journey.mjs` (native
   and Wasm) and `verify-runtime-mjspec-workcell-browser.js` (the Portal scene
   against the poses of MuJoCo). Also `bakery-robots/verify-timeout-recovery.mjs`
-  and `production-simulation/verify-persistent-cell.mjs`. The appliance labs are in
+  and `production-simulation/verify-persistent-oven-cell.mjs`. The appliance labs are in
   `scripts/bakery-mujoco/` (`verify_rust_appliances.py` and the other `verify_rust_*`
   files). The CI job `bakery-physics` in `.github/workflows/pantry.yml` runs the
-  sets `ci-1` to `ci-4`. For a Kitchen change it also runs the sets `kitchen-long-1` to
+  sets `ci-1` to `ci-12`. For a Kitchen change it also runs the sets `kitchen-long-1` to
   `kitchen-long-4`. Run the set `kitchen-long` on a Mac before a Kitchen release.
 - E2E journeys in `workers/platform/tests/e2e/`: `bakery-runs.test.ts` reads a native
   recording through the shared parser, and `server-mujoco-container-job.test.ts`

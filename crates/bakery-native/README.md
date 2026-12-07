@@ -126,8 +126,9 @@ An operation starts from wherever the arm is. After a transfer the arm stays
 at its retracted pose, so the next plan begins with `return_lift` and
 `return_traverse` before the usual approach. A reference block rests on the
 table throughout and no operation touches it. A cell steps at 2 ms only.
-[`verify-persistent-cell.mjs`](../../scripts/production-simulation/verify-persistent-cell.mjs)
-is the repeatable campaign, including the settled-hold comparison.
+[`verify-persistent-oven-cell.mjs`](../../scripts/production-simulation/verify-persistent-oven-cell.mjs)
+(the rows `oven-native` and `oven-wasm` of the CI set `ci-3`) moves two carriers
+through one cell, and restores each interrupted segment in a fresh process.
 
 ### Serve a factory host
 

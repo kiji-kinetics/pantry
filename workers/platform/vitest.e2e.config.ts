@@ -5,15 +5,17 @@ import { fileURLToPath, URL as NodeUrl } from "node:url";
 import { builtinModules } from "node:module";
 
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { unstable_readConfig } from "wrangler";
 
 import { commerceFixtureWorkerArtifact } from "./tests/commerce-fixture-worker";
 import { shopGatewayAdapters } from "./tests/shop-gateway-adapters";
 import { simulationContainerAdapters } from "./tests/simulation-container-adapters";
-import { ShardByTime } from "./tests/e2e-shards";
+import { ShardByTime, laneFiles } from "./tests/e2e-shards";
 import { writeJourneyArtifact } from "./tests/journey-artifacts";
 import { modulePackPlugin, moduleRequest } from "./tests/module-pack";
+
+const lane = laneFiles(process.env.PANTRY_E2E_LANE);
 
 const TEST_SECRET_BINDINGS = {
   AIRTABLE_OAUTH_CLIENT_SECRET: "airtable-e2e-secret",
@@ -147,7 +149,9 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["tests/e2e/**/*.test.ts"],
+    // A CI lane runs the robot journeys or the others (tests/e2e-shards.ts).
+    include: lane.include,
+    exclude: [...configDefaults.exclude, ...lane.exclude],
     // In this order: the module pack serves the imports of the second file.
     setupFiles: ["./tests/e2e/module-pack-client.ts", "./tests/e2e/setup.ts"],
     sequence: { setupFiles: "list", sequencer: ShardByTime },

@@ -16,6 +16,11 @@
 // production runs. With no base that git can read, the run is full.
 // workers/platform/tests/e2e-journeys.json holds the smoke set and the groups.
 //
+// The chosen Platform journeys run in two lanes. The robot lane runs the
+// journeys that start MuJoCo (the controller simulator or the native runner,
+// the list "robots" of the index); only its jobs install the MuJoCo SDK and
+// build the cobot controller. The edge lane runs every other journey.
+//
 //   node scripts/ci-scope.mjs --tier quick --base <commit>   decide and report
 //   node scripts/ci-scope.mjs --check                        check the index
 //   node scripts/ci-scope.mjs --explain <path>               classify one path
@@ -41,9 +46,16 @@ const noJourney = index.noJourney.expressions.map(
 /** A change of only these needs no build, no type check and no journey. */
 const DOCUMENT = /^(?:docs|recipes|output|\.agents|\.codex|\.claude)\/|\.md$/u;
 const TIERS = ["quick", "affected", "full"];
-/** One shard gets about this many seconds of journeys. */
+/** One shard gets about this many seconds of journeys, or its longest file. */
 const SHARD_SECONDS = 100;
 const MAX_SHARDS = 8;
+/** Each robot shard builds the controller; the longest robot file sets the time. */
+const MAX_ROBOT_SHARDS = 3;
+/**
+ * A file of tests/e2e that starts a MuJoCo program: the cobot session of the
+ * shop gateway adapters, or the simulation container adapters.
+ */
+const MUJOCO_MARKER = /SIMULATION_CONTAINER_ADAPTERS|adapters\/cobot\//u;
 /** As in tests/e2e-shards.ts: the start of a file, and a file with no time. */
 const FILE_START_SECONDS = 5;
 const OTHER_FILE_SECONDS = 4;
@@ -52,6 +64,7 @@ const journeys = readdirSync(join(root, E2E))
   .filter((name) => name.endsWith(".test.ts"))
   .map((name) => name.slice(0, -".test.ts".length))
   .sort();
+const robots = new Set(index.robots.journeys);
 
 function matches(pattern, name) {
   return pattern.endsWith("*")
@@ -93,26 +106,56 @@ function indexFaults() {
         faults.push(`group ${name}: the path ${path} does not exist.`);
   if (!index.smoke.journeys.includes("idle-tenant-cost"))
     faults.push("smoke: idle-tenant-cost must run before every release.");
+  const mujoco = journeysThatStartMujoco();
+  for (const name of robots)
+    if (!journeys.includes(name))
+      faults.push(`robots: "${name}" matches no journey file.`);
+    else if (!mujoco.has(name))
+      faults.push(
+        `robots: ${name} starts no MuJoCo program; take it out of the list.`,
+      );
+  for (const name of mujoco)
+    if (!robots.has(name))
+      faults.push(
+        `${E2E}${name}.test.ts starts a MuJoCo program; add it to robots in tests/e2e-journeys.json.`,
+      );
   return faults;
+}
+
+let sources = null;
+/** The text of each .ts file of tests/e2e, read once. */
+function e2eSources() {
+  sources ??= new Map(
+    readdirSync(join(root, E2E))
+      .filter((name) => name.endsWith(".ts"))
+      .map((name) => [name, readFileSync(join(root, E2E, name), "utf8")]),
+  );
+  return sources;
 }
 
 /** The journeys that load a support file of tests/e2e, directly or not. */
 function journeysThatLoad(file) {
   const loaders = new Map();
-  for (const name of readdirSync(join(root, E2E))) {
-    if (!name.endsWith(".ts")) continue;
-    const text = readFileSync(join(root, E2E, name), "utf8");
+  for (const [name, text] of e2eSources())
     for (const [, loaded] of text.matchAll(/from\s+"\.\/([\w.-]+)"/gu)) {
       const target = loaded.endsWith(".ts") ? loaded : `${loaded}.ts`;
       loaders.set(target, [...(loaders.get(target) ?? []), name]);
     }
-  }
   const seen = new Set([file]);
   for (const current of seen)
     for (const loader of loaders.get(current) ?? []) seen.add(loader);
   return [...seen]
     .filter((name) => name.endsWith(".test.ts"))
     .map((name) => name.slice(0, -".test.ts".length));
+}
+
+/** The journeys that need the MuJoCo SDK: they load a file with the marker. */
+function journeysThatStartMujoco() {
+  const found = new Set();
+  for (const [name, text] of e2eSources())
+    if (MUJOCO_MARKER.test(text))
+      for (const journey of journeysThatLoad(name)) found.add(journey);
+  return found;
 }
 
 /**
@@ -162,12 +205,26 @@ function seconds(names) {
   return total;
 }
 
-function shardsFor(names) {
-  const count = Math.min(
-    MAX_SHARDS,
-    Math.max(1, Math.ceil(seconds(names) / SHARD_SECONDS)),
-  );
+/** A shard is never shorter than its longest file, so that size sets the count. */
+function shardsFor(names, max) {
+  const size = Math.max(SHARD_SECONDS, ...names.map((name) => seconds([name])));
+  const count = Math.min(max, Math.max(1, Math.ceil(seconds(names) / size)));
   return Array.from({ length: count }, (_, at) => at + 1);
+}
+
+/**
+ * The files and the shards of one lane. With every journey of the lane the
+ * shard takes no file names, and the lane of the Vitest config chooses them.
+ */
+function lane(names, all, max) {
+  return {
+    count: names.length,
+    files:
+      names.length === all.length
+        ? ""
+        : names.map((name) => `tests/e2e/${name}.test.ts`).join(" "),
+    shards: names.length === 0 ? [] : shardsFor(names, max),
+  };
 }
 
 function recentCommit() {
@@ -280,7 +337,16 @@ async function decide(options) {
 
 function report(options, { tier, code, names, sets, long, notes }) {
   const every = names.length === journeys.length;
-  const shards = names.length === 0 ? [] : shardsFor(names);
+  const edge = lane(
+    names.filter((name) => !robots.has(name)),
+    journeys.filter((name) => !robots.has(name)),
+    MAX_SHARDS,
+  );
+  const robot = lane(
+    names.filter((name) => robots.has(name)),
+    journeys.filter((name) => robots.has(name)),
+    MAX_ROBOT_SHARDS,
+  );
   const head = execFileSync("git", ["rev-parse", "HEAD"], {
     cwd: root,
     encoding: "utf8",
@@ -290,8 +356,10 @@ function report(options, { tier, code, names, sets, long, notes }) {
     (options.base && tier !== "full"
       ? `, since ${options.base.slice(0, 8)}`
       : "") +
-    `: ${names.length} of ${journeys.length} Platform journeys in ` +
-    `${shards.length} shards, Kitchen sets: ${sets.join(", ") || "none"}.`;
+    `: ${names.length} of ${journeys.length} Platform journeys, ` +
+    `${edge.count} in ${edge.shards.length} edge shards and ` +
+    `${robot.count} in ${robot.shards.length} robot shards, ` +
+    `Kitchen sets: ${sets.join(", ") || "none"}.`;
   console.log(title);
   for (const note of notes) console.log(note);
   if (!every && names.length > 0) console.log(`Journeys: ${names.join(" ")}`);
@@ -301,10 +369,12 @@ function report(options, { tier, code, names, sets, long, notes }) {
       [
         `tier=${tier}`,
         `code=${code}`,
-        // With every journey the shard takes no file names.
-        `journey_files=${every ? "" : names.map((name) => `tests/e2e/${name}.test.ts`).join(" ")}`,
-        `journey_shards=${JSON.stringify(shards)}`,
-        `journey_shard_count=${shards.length}`,
+        `journey_files=${edge.files}`,
+        `journey_shards=${JSON.stringify(edge.shards)}`,
+        `journey_shard_count=${edge.shards.length}`,
+        `robot_files=${robot.files}`,
+        `robot_shards=${JSON.stringify(robot.shards)}`,
+        `robot_shard_count=${robot.shards.length}`,
         `kitchen_sets=${JSON.stringify(sets)}`,
         `kitchen_long=${long}`,
         `title=${title}`,

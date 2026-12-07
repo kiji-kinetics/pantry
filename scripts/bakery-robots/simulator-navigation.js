@@ -366,17 +366,6 @@ async function previewStyles(route) {
   });
 }
 
-// Page code: physics diagnostics show only after showPhysicsEvidence(), which
-// the workflow preview calls for ?evidence. A journey that replaces the
-// preview entry (previewStyles) calls this before it mounts the simulator,
-// with portalSimulationSource().
-async function showPortalPhysicsEvidence(simulationSource) {
-  const { showPhysicsEvidence } = await import(
-    `${simulationSource}/runs/physics-evidence.ts`
-  );
-  showPhysicsEvidence();
-}
-
 // Page code: mounts the Portal's workflow simulator route with `connection`
 // ({ kind: "preview" }, { kind: "standalone" } or a "workspace"). A workspace
 // saves through window.saveRecipeCopy, which installRecipeMutation sets.
@@ -424,55 +413,6 @@ async function saveRecipeCopy(path, body) {
     throw new Error("The shared run save did not return a receipt.");
   }
   return response.json();
-}
-
-// The shared archive journeys (Plan 70 J3) send every control request to
-// serve-archive-acceptance.mjs, not to the dev server's /v1 proxy.
-const ARCHIVE_ORIGIN = "http://127.0.0.1:8840";
-function isControlRequest(url) {
-  return url.pathname.startsWith("/v1/");
-}
-async function forwardToArchive(route) {
-  const url = new URL(route.request().url());
-  await route.fulfill({
-    response: await route.fetch({
-      url: `${ARCHIVE_ORIGIN}${url.pathname}${url.search}`,
-    }),
-  });
-}
-
-// Page code: signs in one person of the archive fixture.
-function signInToArchive(session) {
-  document.cookie = `pantry_session=${session.token}; Path=/; SameSite=Lax`;
-  document.cookie = `pantry_csrf=${session.csrfToken}; Path=/; SameSite=Lax`;
-  window.archiveCsrf = session.csrfToken;
-}
-
-// Page code: the workspace's control write and read, with the CSRF token of
-// the person whom signInToArchive signed in.
-async function archiveMutation(path, body) {
-  const { sourceUrl } = await import("/source-url.js");
-  const { responseJson } = await import(
-    sourceUrl("foundation/control/portal/control-client.ts")
-  );
-  return responseJson(
-    await fetch(path, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: {
-        "content-type": "application/json",
-        "x-pantry-csrf": window.archiveCsrf,
-      },
-      body: JSON.stringify(body),
-    }),
-  );
-}
-async function archiveRead(path) {
-  const { sourceUrl } = await import("/source-url.js");
-  const { responseJson } = await import(
-    sourceUrl("foundation/control/portal/control-client.ts")
-  );
-  return responseJson(await fetch(path, { credentials: "same-origin" }));
 }
 
 /**

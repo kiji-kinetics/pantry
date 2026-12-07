@@ -86,6 +86,9 @@ jobs:
       journey_files: ${{ steps.scope.outputs.journey_files }}
       journey_shards: ${{ steps.scope.outputs.journey_shards }}
       journey_shard_count: ${{ steps.scope.outputs.journey_shard_count }}
+      robot_files: ${{ steps.scope.outputs.robot_files }}
+      robot_shards: ${{ steps.scope.outputs.robot_shards }}
+      robot_shard_count: ${{ steps.scope.outputs.robot_shard_count }}
       kitchen_sets: ${{ steps.scope.outputs.kitchen_sets }}
       kitchen_long: ${{ steps.scope.outputs.kitchen_long }}
       title: ${{ steps.scope.outputs.title }}
@@ -227,7 +230,8 @@ jobs:
     needs: scope
     # The tier gives the journeys and the number of shards
     # (scripts/ci-scope.mjs). The full suite was four shards in one step until
-    # 29 November 2026: they ran one after the other, for 94 minutes.
+    # 29 November 2026: they ran one after the other, for 94 minutes. The
+    # journeys that start MuJoCo run in the job robot-journeys.
     if: ${{ !cancelled() && needs.scope.result != 'skipped' && needs.scope.outputs.journey_shard_count != '0' }}
     runs-on: ubuntu-latest
     strategy:
@@ -247,15 +251,58 @@ jobs:
           # contracts:media checks the generated executor wire file with
           # rustfmt, as the type checks do.
           rust-components: rustfmt
-          rust-cache: journeys
+          rust-cache: edge
+
+      - name: Build what the journeys load
+        # The device journeys run the real shop gateway. A build inside a test
+        # blocks the Vitest process past the test's waits (counter-receipt-printer
+        # failed so), and each shard is the first on its runner, so the gateway
+        # is built here.
+        run: |
+          pnpm --filter @kiji-kinetics/async-control build
+          pnpm --filter @kiji-kinetics/platform contracts:media
+          cargo build -p shop-gateway
+
+      - name: Edge end-to-end journeys
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+          # Every journey that starts no MuJoCo program (tests/e2e-shards.ts).
+          PANTRY_E2E_LANE: edge
+          SHARD: ${{ matrix.shard }}/${{ needs.scope.outputs.journey_shard_count || 8 }}
+          # No file name runs every journey of the lane.
+          JOURNEY_FILES: ${{ needs.scope.outputs.journey_files }}
+        # The script stops a shard that prints nothing for 4 minutes, and runs
+        # it one more time.
+        run: bash scripts/ci-e2e-shard.sh
+
+  robot-journeys:
+    name: Robot journeys (shard ${{ matrix.shard }} of ${{ needs.scope.outputs.robot_shard_count || 3 }})
+    needs: scope
+    # The Plan 24 cobot journeys run the controller simulator, and the Plan 107
+    # simulation job runs the native runner. Both link the MuJoCo SDK, so only
+    # this lane installs it and builds them. The list is robots in
+    # workers/platform/tests/e2e-journeys.json; ci-scope.mjs gives the shards.
+    if: ${{ !cancelled() && needs.scope.result != 'skipped' && needs.scope.outputs.robot_shard_count != '0' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.scope.outputs.robot_shards || '[1,2,3]') }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-pantry
+        with:
+          rust-components: rustfmt
+          rust-cache: robots
           rust-cache-sources: ${{ hashFiles('crates/bakery-native/**', 'crates/cobot-protocol/**', '!crates/bakery-native/target/**') }}
 
       - name: Build what the journeys load
-        # The device journeys run the real shop gateway, and the Plan 24 cobot
-        # journeys also run the controller simulator, which needs the MuJoCo
-        # SDK. A build inside a test blocks the Vitest process past the test's
-        # waits (counter-receipt-printer failed so), and each shard is the first
-        # on its runner, so both programs are built here.
+        # The cobot journeys run the real shop gateway beside the controller
+        # simulator.
         env:
           MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
           CONTROLLER_SOURCES: ${{ hashFiles('crates/bakery-native/**', 'crates/cobot-protocol/**', '!crates/bakery-native/target/**') }}
@@ -281,30 +328,16 @@ jobs:
           echo "PANTRY_COBOT_CONTROLLER_BINARY=$controller" >> "$GITHUB_ENV"
           echo "PANTRY_BAKERY_NATIVE_BINARY=$runner" >> "$GITHUB_ENV"
 
-      - name: Edge end-to-end journeys
+      - name: Robot end-to-end journeys
         env:
           NODE_OPTIONS: --max-old-space-size=4096
           MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
-          SHARD: ${{ matrix.shard }}/${{ needs.scope.outputs.journey_shard_count || 8 }}
-          # No file name runs every journey.
-          JOURNEY_FILES: ${{ needs.scope.outputs.journey_files }}
-        # A shard that prints nothing for 4 minutes is stopped, with a list of
-        # the runner's processes (scripts/ci-stall-guard.sh). A shard prints a
-        # line each few seconds; the longest silence of a good shard was 63 s.
-        # A stopped shard runs one more time: a shard stalled with no failed
-        # journey in runs 45107749694 and 46384319062, and passed after that.
-        run: |
-          attempt() {
-            # shellcheck disable=SC2086
-            bash scripts/ci-stall-guard.sh 240 \
-              pnpm --filter @kiji-kinetics/platform exec \
-              vitest run --config vitest.e2e.config.ts --shard="$SHARD" $JOURNEY_FILES
-          }
-          attempt && exit 0
-          status=$?
-          [ "$status" -eq 124 ] || exit "$status"
-          echo "::warning title=Stalled shard::The shard printed nothing for 240 seconds. It runs one more time."
-          attempt
+          # Only the journeys that start MuJoCo (tests/e2e-shards.ts).
+          PANTRY_E2E_LANE: robots
+          SHARD: ${{ matrix.shard }}/${{ needs.scope.outputs.robot_shard_count || 3 }}
+          # No file name runs every journey of the lane.
+          JOURNEY_FILES: ${{ needs.scope.outputs.robot_files }}
+        run: bash scripts/ci-e2e-shard.sh
 
   kitchen-long-not-run:
     # A visible line of the run. It proves nothing about the journeys.
@@ -330,7 +363,7 @@ jobs:
       matrix:
         # The sets of scripts/production-simulation/journeys.json. Each one takes
         # 9 to 23 minutes on a 4-vCPU runner, beside about 5 minutes of setup.
-        set: ${{ fromJSON(needs.scope.outputs.kitchen_sets || '["ci-1","ci-2","ci-3","ci-4","kitchen-long-1","kitchen-long-2","kitchen-long-3","kitchen-long-4"]') }}
+        set: ${{ fromJSON(needs.scope.outputs.kitchen_sets || '["ci-1","ci-2","ci-3","ci-4","ci-5","ci-6","ci-7","ci-8","ci-9","ci-10","ci-11","ci-12","kitchen-long-1","kitchen-long-2","kitchen-long-3","kitchen-long-4"]') }}
     timeout-minutes: 120
     env:
       MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk
@@ -481,7 +514,8 @@ jobs:
     # One line that a release reads. The run is a success only when each job
     # that the tier chose passed. A job that the tier did not choose is skipped.
     name: Release gate
-    needs: [scope, lint, types, units, edge-journeys, bakery-physics]
+    needs:
+      [scope, lint, types, units, edge-journeys, robot-journeys, bakery-physics]
     if: ${{ always() && needs.scope.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
@@ -490,7 +524,7 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "$TITLE"
-          echo "Results of scope, lint, types, units, edge-journeys, bakery-physics: $RESULTS"
+          echo "Results of scope, lint, types, units, edge-journeys, robot-journeys, bakery-physics: $RESULTS"
           case " $RESULTS " in
             *" failure "*|*" cancelled "*)
               echo "::error title=Release gate::A job failed or was cancelled. $TITLE"

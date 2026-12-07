@@ -83,7 +83,7 @@ GROUP_X = 0.0000
 GROUP_Y = -0.1560
 GROUP_HOOD_Z = 0.2360
 
-# Articulated joint origins (shared 1:1 with build_e1_prima_physics.py and Portal catalog):
+# Articulated joint origins (shared 1:1 with specs/victoria-arduino-e1-prima.json and Portal catalog):
 # - Right (+X): Cool-Touch steam wand & Steam-by-Wire electronic paddle lever
 # - Left (-X): Two-dose hot-water electronic paddle lever
 # - Top-rear: Hinged 1.5 L internal water-reservoir access cover

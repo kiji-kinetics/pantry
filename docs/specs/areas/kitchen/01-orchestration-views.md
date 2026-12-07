@@ -549,8 +549,8 @@ selection and no capability.
 - Journeys in `scripts/`, indexed in `scripts/production-simulation/journeys.json`. In
   `production-simulation/`: `verify-two-cell-journey.mjs`,
   `verify-two-cell-workspace-browser.js`, `verify-batch-journey.mjs`,
-  `verify-recovery-journey.mjs`, `verify-comparison-matches-run.mjs` and
-  `verify-playback-fidelity.mjs`. In `bakery-robots/`: the journeys whose owner in the
+  `verify-recovery-journey.mjs` and `verify-comparison-matches-run.mjs`. In
+  `bakery-robots/`: the journeys whose owner in the
   index is Plan 42E or Plan 42F, for example `verify-production-authoring.mjs`,
   `verify-cell-robot-bindings.mjs`, `verify-chat-production-browser.js` and
   `verify-rehearsal-faults-browser.js`.

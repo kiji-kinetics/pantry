@@ -67,6 +67,19 @@
       "inbox-whatsapp"
     ]
   },
+  "robots": {
+    "about": "The robot lane of CI: the journeys that start MuJoCo, the cobot controller simulator of Plan 24 or the native runner of Plan 107. Only the jobs of this lane install the MuJoCo SDK and build the controller. vitest.e2e.config.ts runs only these journeys with PANTRY_E2E_LANE=robots and every other journey with PANTRY_E2E_LANE=edge. `node scripts/ci-scope.mjs --check` fails when a journey that loads the cobot or simulation container adapters is not in the list.",
+    "journeys": [
+      "bake-approval-gate",
+      "bake-cafe-day",
+      "bake-faults",
+      "bake-pause",
+      "bake-run",
+      "bake-shadow",
+      "cobot-gateway",
+      "server-mujoco-container-job"
+    ]
+  },
   "everyJourney": {
     "about": "A change under one of these paths runs every journey, in every tier.",
     "paths": [

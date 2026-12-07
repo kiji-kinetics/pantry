@@ -238,14 +238,14 @@ result and the time of each journey.
 
 | Field      | Values                                                                                              |
 | ---------- | --------------------------------------------------------------------------------------------------- |
-| `tier`     | `fast` (62 rows, under 300 s), `slow` (2 rows, 300 s or more, or a large heap), `browser` (65 rows) |
+| `tier`     | `fast` (59 rows, under 300 s), `slow` (2 rows, 300 s or more, or a large heap), `browser` (61 rows) |
 | `backend`  | `native`, `wasm`, `both`, `browser`, `none`                                                         |
-| `run.tool` | `node` (47), `tsx` (22), `python` (6), `browser` (54)                                               |
+| `run.tool` | `node` (43), `tsx` (22), `python` (6), `browser` (51)                                               |
 | `status`   | `passes`, `fails`, `not run`                                                                        |
 | `lastRun`  | The seconds, the date and the commit of the last recorded run                                       |
 | `failure`  | The reason, for a row that does not pass                                                            |
 
-In the `browser` tier, 54 rows drive a Portal page. The other 11 rows use `tsx` to read
+In the `browser` tier, 51 rows drive a Portal page. The other 10 rows use `tsx` to read
 the output of a browser journey. The `status` field is a recorded result, and a run
 changes it only with `--record`.
 
@@ -268,8 +268,10 @@ node scripts/production-simulation/run-journeys.mjs --list --tier slow
 - A row with `run.portal: "built"` runs on the built Portal. A row with `run.server`
   starts its own fixture server. Three rows have a server, and one row uses the built
   Portal.
-- `pnpm lint:journey-index` refuses a journey file with no row and a row in a set that
-  does not pass. It refuses a passing row with no recorded time, and a browser limit
+- Each row is in a numbered set (`ci-1` to `ci-12`, or `kitchen-long-1` to
+  `kitchen-long-4`), or a row of a set reads its output.
+- `pnpm lint:journey-index` refuses a journey file with no row, a row that no numbered set
+  runs, and a row in a set that does not pass. It refuses a passing row with no recorded time, and a browser limit
   under four times the recorded time. It refuses a row that does not pass and has no
   `failure.reason`, or has the reason `not measured yet`. It refuses a row that reads an
   unknown row or a row later in the index. It also refuses a workflow that calls the
@@ -313,11 +315,11 @@ run.
 A release does not need every journey (owner's decision, 30 November 2026). Each run has
 a tier, and `scripts/ci-scope.mjs` chooses what the tier tests:
 
-| Tier       | Platform journeys                                   | Kitchen sets                                                                         | Use                                                                 |
-| ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| `quick`    | The smoke set and the journeys of each changed area | `ci-1` to `ci-3`, only for a change of the Kitchen physics                           | A development release                                               |
-| `affected` | As `quick`, but a core change runs every journey    | `ci-1` to `ci-3` and `kitchen-long-1` to `kitchen-long-4`, only for a Kitchen change | A release with a large change of the foundation or the Worker       |
-| `full`     | Every journey, in eight shards                      | `ci-1` to `ci-3` always. The long sets for a Kitchen change, or with no base commit  | The nightly run, a pull request to `main`, the merge queue, by hand |
+| Tier       | Platform journeys                                   | Kitchen sets                                                                          | Use                                                                 |
+| ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `quick`    | The smoke set and the journeys of each changed area | `ci-1` to `ci-12`, only for a change of the Kitchen physics                           | A development release                                               |
+| `affected` | As `quick`, but a core change runs every journey    | `ci-1` to `ci-12` and `kitchen-long-1` to `kitchen-long-4`, only for a Kitchen change | A release with a large change of the foundation or the Worker       |
+| `full`     | Every journey, in eight edge and three robot shards | `ci-1` to `ci-12` always. The long sets for a Kitchen change, or with no base commit  | The nightly run, a pull request to `main`, the merge queue, by hand |
 
 - `quick` and `affected` compare the commit with a base commit: the commit that
   production runs. With no base that git can read, the run is `full`.
@@ -332,8 +334,16 @@ a tier, and `scripts/ci-scope.mjs` chooses what the tier tests:
 - A change of the lock file, of a D1 baseline, of the Worker profile or of the E2E
   runtime runs every journey in every tier. A changed journey file runs. A changed support
   file of `tests/e2e` runs each journey that loads it.
+- The chosen journeys run in two lanes. The robot lane has the 8 journeys that start
+  MuJoCo: the cobot controller simulator of Plan 24 or the native runner of Plan 107
+  (the list `robots` of the index). Only its jobs install the MuJoCo SDK and build the
+  controller. The edge lane has every other journey. `PANTRY_E2E_LANE=robots` or `edge`
+  chooses the lane of a run (`tests/e2e-shards.ts`); with no value, a run has every
+  journey.
 - `node scripts/ci-scope.mjs --check` fails when a journey is in no group. So add a new
-  journey file to a group, or give it a name that a group pattern matches.
+  journey file to a group, or give it a name that a group pattern matches. It also fails
+  when a journey that loads the cobot or the simulation container adapters is not in the
+  list `robots`, or when the list names another journey.
   `node scripts/ci-scope.mjs --explain <path>` shows what one path selects.
 - The nightly run starts at 18:23 UTC and tests `dev`. It tests nothing when `dev` has no
   commit in the last 25 hours. GitHub reads the schedule only from the file on `main`.
@@ -352,7 +362,8 @@ gh workflow run pantry.yml -R kiji-kinetics/pantry --ref dev -f tier=full
 | `lint`                 | Fetch the R2 files. `pnpm lint:static`, the check of the journey index. On a pull request, the D1 patch check                                                                                                                                               |
 | `types`                | `pnpm async-control:check`, `commerce-data:check`, `pnpm check:packages`, Platform `check:types` and `check:test-types`                                                                                                                                     |
 | `units`                | Three parallel jobs. Build async-control and the media contracts. Two jobs run a half of the Platform unit suite each, and one runs `pnpm test:units:packages`                                                                                              |
-| `edge-journeys`        | One parallel job for each shard. Build async-control, the media contracts, the shop gateway and the controller simulator, and run the journeys of the shard. A failed shard does not stop the other shards                                                  |
+| `edge-journeys`        | One parallel job for each shard of the edge lane. Build async-control, the media contracts and the shop gateway, and run the journeys of the shard. A failed shard does not stop the other shards                                                           |
+| `robot-journeys`       | One parallel job for each shard of the robot lane. Install the MuJoCo SDK. Build async-control, the media contracts, the shop gateway, the controller simulator and the native runner, and run the journeys of the shard                                    |
 | `kitchen-long-not-run` | One visible line when the long journeys do not run. It proves nothing about them                                                                                                                                                                            |
 | `bakery-physics`       | One parallel job for each Kitchen set. Install the tools, and build `bakery-native`. Check the execution bundle, then build the Portal. Start the Portal dev server on port 5194 and run the set. Upload the reports. A failed upload does not fail the job |
 | `gate`                 | The job `Release gate`. It passes only when each job that the tier chose passed. It prints the tier, the commit, the base and the number of journeys                                                                                                        |
@@ -363,14 +374,16 @@ The title of a run names its tier and its base, for example
 [The deploy runbook](../../runbooks/platform-production-deploy.md) gives the rule.
 
 The jobs keep two caches: the program `wasm-pack`, and the cargo builds with the MuJoCo
-SDK. A journey shard takes the controller simulator from the cache when its sources did
-not change. A branch reads the caches of its own runs and of `main`.
+SDK. A robot shard takes the controller simulator and the native runner from the cache
+when their sources did not change. A branch reads the caches of its own runs and of `main`.
 
 `tests/e2e-shards.ts` splits the journeys of a run. It gives each file to the shard with
 the least work, and it reads the seconds of each long file from the journey index.
-`scripts/ci-scope.mjs` gives a shard about 100 seconds of journeys, with a maximum of
-eight shards. `scripts/ci-stall-guard.sh` stops a shard that prints nothing for 240
-seconds, and the shard then runs one more time.
+`scripts/ci-scope.mjs` gives a shard about 100 seconds of journeys, or the time of its
+longest file if that is longer. A lane has at most eight edge shards or three robot
+shards. `scripts/ci-e2e-shard.sh` runs one shard of either lane. Through
+`scripts/ci-stall-guard.sh` it stops a shard that prints nothing for 240 seconds, and
+the shard then runs one more time.
 
 The five long browser journeys take about 57 minutes with no graphics card. They are
 `oven-workspace-browser`, `two-cell-workspace-browser`, `chat-scheduled-browser`,
@@ -461,9 +474,8 @@ The boundaries to the neighbours:
 - **The `foundation/testing` module has no file.** Of the 251 Platform journeys, 185
   import product source directly. Refactor 17 plans a `testing` entry for each module
   and a ratchet on those imports.
-- **CI does not run some suites.** It does not run `cargo test --workspace` or 89 of the
-  128 Kitchen journeys. It also does not run the browser scripts outside the index, the
-  journeys on real services.
+- **CI does not run some suites.** It does not run `cargo test --workspace`, the browser
+  scripts outside the Kitchen index or the journeys on real services.
 - **The large cuts in money-path test files are not done** (Batch E of Plan 92).
 - **Some product code has no test.** A search by name finds no test for
   `connectionAttentionMessage`, `renderOperatorNotice`, `readOrganisationHomeRegions` or
