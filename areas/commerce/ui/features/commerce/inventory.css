@@ -60,7 +60,7 @@
   gap: 10px;
   align-items: center;
   flex: 1;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: 10px;
   background: var(--paper);
   padding-inline: 12px;
@@ -81,7 +81,7 @@
 }
 .stock-tools button:where(.pantry-select-trigger) {
   padding: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: 10px;
   background: var(--paper);
   color: var(--ink);

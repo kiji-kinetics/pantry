@@ -518,7 +518,7 @@
   min-height: 42px;
   padding: 8px 12px;
   border-radius: 9px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pantry-control-border);
   background: var(--paper);
   color: var(--ink);
   font: inherit;

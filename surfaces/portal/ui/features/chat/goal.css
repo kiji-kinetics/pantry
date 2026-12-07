@@ -214,7 +214,7 @@
   min-inline-size: 0;
   min-block-size: 44px;
   padding: 9px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: 10px;
   background: var(--paper);
   color: var(--ink);

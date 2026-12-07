@@ -804,7 +804,7 @@ label.mailbox-model-consent input[type="checkbox"] {
 .connector-chat-start textarea {
   width: 100%;
   padding: 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: 9px;
   background: var(--paper);
   color: var(--ink);
@@ -843,7 +843,7 @@ label.mailbox-model-consent input[type="checkbox"] {
 .custom-connector-editor:has(.connector-method-tabs) input[type="file"] {
   width: 100%;
   padding: 20px 14px;
-  border: 1px dashed var(--border);
+  border: 1px dashed var(--pantry-control-border);
   border-radius: 9px;
 }
 .custom-connector-editor:has(.connector-method-tabs)
