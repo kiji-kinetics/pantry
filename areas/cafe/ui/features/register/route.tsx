@@ -48,13 +48,25 @@ const JPY_QUICK_BILLS = [1_000, 5_000, 10_000] as const;
 /** The most of one line, when the counter's policy gives no limit. */
 const LINE_QUANTITY_LIMIT = 20;
 
-export function RegisterRoute(
-  props: Readonly<{
-    organisationId: string;
-    /** Counters & payments, where a person turns on cash or adds a terminal. */
-    countersHref?: string;
-  }>,
-): React.ReactNode {
+type RegisterRouteProps = Readonly<{
+  organisationId: string;
+  /** Counters & payments, where a person turns on cash or adds a terminal. */
+  countersHref?: string;
+}>;
+
+/**
+ * The Register in its pane. The layout measures this pane and not the
+ * window, because the sidebar and the chat take width from the page.
+ */
+export function RegisterRoute(props: RegisterRouteProps): React.ReactNode {
+  return (
+    <div className="register-page">
+      <RegisterCounter {...props} />
+    </div>
+  );
+}
+
+function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
   const loadRegister = React.useCallback(
     () => readCounterRegister(props.organisationId),
     [props.organisationId],
@@ -233,6 +245,7 @@ export function RegisterRoute(
     [addEntryToBasket, setLineQuantity],
   );
 
+  const ticketRef = React.useRef<HTMLElement | null>(null);
   const surfaceRef = React.useRef<RegisterPageViewSource | null>(null);
   React.useEffect(() => {
     const source = new RegisterPageViewSource(
@@ -616,7 +629,31 @@ export function RegisterRoute(
         </div>
       </section>
 
+      {/* In a narrow pane the ticket is below the keys. This bar keeps the
+          count and the total in view, and a tap goes to the ticket. */}
+      {basket.length === 0 || activeSale !== null ? null : (
+        <button
+          type="button"
+          className="register-basket-bar"
+          onClick={() =>
+            ticketRef.current?.scrollIntoView({
+              behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+                .matches
+                ? "auto"
+                : "smooth",
+              block: "start",
+            })
+          }
+        >
+          <span>{messages.viewBasket(itemCount)}</span>
+          <span className="register-basket-bar-total">
+            {formatMoney(basketTotalMinor, snapshot.currency)}
+          </span>
+        </button>
+      )}
+
       <aside
+        ref={ticketRef}
         className="register-ticket"
         aria-label={messages.basketAndPayment}
         data-surface-target="register:basket"

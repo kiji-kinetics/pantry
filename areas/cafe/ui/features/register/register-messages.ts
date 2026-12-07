@@ -55,6 +55,8 @@ export const REGISTER_MESSAGES = defineMessages({
       `Take one ${title} out, ${count} in the basket`,
     basketAndPayment: "Counter basket and payment",
     basket: "Basket",
+    viewBasket: (count: number) =>
+      `Basket · ${count} ${count === 1 ? "item" : "items"}`,
     clear: "Clear",
     noItems: "No items yet.",
     each: (price: string) => `${price} each`,
@@ -168,6 +170,7 @@ export const REGISTER_MESSAGES = defineMessages({
     takeOne: (title, count) => `${title}を1個減らす（カートに${count}個）`,
     basketAndPayment: "店頭のカートと支払い",
     basket: "カート",
+    viewBasket: (count) => `カート · ${count}個`,
     clear: "クリア",
     noItems: "まだ商品がありません。",
     each: (price) => `単価 ${price}`,
