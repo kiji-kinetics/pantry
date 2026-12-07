@@ -18,7 +18,7 @@ use crate::{
     station_grinder::{self, Station as GrinderStation},
     station_reply::{
         self, DenseAdvance, DenseIdentity, DenseSegment, Digested, Event, IdleRecording,
-        StationHost, StationWorld, finish_dense_advance, reference,
+        StationHost, StationWorld, StepFault, finish_dense_advance, reference,
     },
 };
 use anyhow::{Result, bail, ensure};
@@ -927,21 +927,40 @@ impl World {
         }
     }
 
-    fn advance(&mut self, allowance: usize) -> Result<Reply> {
+    /// The servo targets that hold the arm where the brew left it.
+    fn held_servo(&self) -> Servo {
+        match &self.operation {
+            Operation::Running { controller, .. } => Servo {
+                angles: controller.angles,
+                fingers: controller.fingers,
+            },
+            Operation::Idle => self.servo.clone(),
+        }
+    }
+
+    fn advance(&mut self, allowance: usize, fault: Option<usize>) -> Result<Reply> {
         ensure!((1..=32).contains(&allowance), "Use 1–32 pour-over steps");
         let before = self.predecessor.clone();
-        let (attempt, sequence, start) = match self.executing() {
-            None => (None, 0, self.steps),
-            Some(op) => (Some(op.attempt_id), op.sequence, op.step),
-        };
+        let (attempt, sequence, start) = station_reply::advance_start(self.executing(), self.steps);
         let mut samples = vec![self.sample(start)?];
         let mut contacts = Vec::new();
         let mut events = Vec::new();
         let mut ended = None;
         for index in 0..allowance {
             let step = start + index + 1;
-            if attempt.is_some() {
-                ended = self.operation_step(&mut events)?;
+            if attempt.is_some() && fault == Some(index) {
+                // The step that the controller could not complete: the arm
+                // holds where it is instead, and the brew ends.
+                self.servo = self.held_servo();
+                self.idle_step()?;
+                if let Operation::Running { elapsed, .. } = &mut self.operation {
+                    *elapsed += 1;
+                }
+                ended = Some(Ended::Failed(Failure::ExecutionError));
+            } else if attempt.is_some() {
+                ended = self
+                    .operation_step(&mut events)
+                    .map_err(StepFault::at(index))?;
             } else {
                 self.idle_step()?;
             }
@@ -996,14 +1015,7 @@ impl World {
             ));
         }
         if let Some(result) = &ended {
-            let held = match &self.operation {
-                Operation::Running { controller, .. } => Servo {
-                    angles: controller.angles,
-                    fingers: controller.fingers,
-                },
-                Operation::Idle => self.servo.clone(),
-            };
-            self.servo = held;
+            self.servo = self.held_servo();
             self.status = match result {
                 Ended::Completed => Status::Brewed,
                 Ended::Failed(_) => Status::Held,
@@ -1278,10 +1290,10 @@ impl StationWorld for World {
         Ok(recipe.plan_labels())
     }
 
-    fn advance(&mut self, assets: &Assets, steps: usize) -> Result<Reply> {
+    fn advance(&mut self, assets: &Assets, steps: usize, fault: Option<usize>) -> Result<Reply> {
         let before = self.saved();
         let predecessor = self.predecessor.clone();
-        match World::advance(self, steps) {
+        match World::advance(self, steps, fault) {
             Ok(reply) => Ok(reply),
             Err(error) => {
                 // A refused advance keeps the accepted state.

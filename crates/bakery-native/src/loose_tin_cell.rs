@@ -16,8 +16,8 @@ use crate::native::{LooseTinControl, LooseTinEngine, LooseTinMeasurement, TIN_CO
 use crate::robot::Robot;
 use crate::station_reply::{
     self, DenseActive, DenseReply, DenseStationCore, DenseStationSpec, DenseStepResult,
-    DualGlbDefinition, Event, MeasuredOutcome, MeasuredReport, StationStatus, quintic_point,
-    round_n,
+    DualGlbDefinition, Event, ExecutionFailure, MeasuredOutcome, MeasuredReport, StationStatus,
+    quintic_point, round_n,
 };
 
 const TIMESTEP: f64 = 0.002;
@@ -129,6 +129,14 @@ pub struct Measurements {
 pub enum Failure {
     TinSlipOrTip,
     TrayMisplaced,
+    /// The controller could not complete a step.
+    ExecutionError,
+}
+
+impl ExecutionFailure for Failure {
+    fn execution_error() -> Self {
+        Self::ExecutionError
+    }
 }
 
 pub type Outcome = MeasuredOutcome<Measurements, Failure>;
@@ -214,6 +222,14 @@ pub struct Running {
 pub struct HoldTarget {
     q: [f64; 6],
     jaw: f64,
+}
+
+/// Holds the arm where it is.
+fn hold_at(m: &LooseTinMeasurement) -> HoldTarget {
+    HoldTarget {
+        q: m.joints,
+        jaw: m.clamp_m,
+    }
 }
 
 fn tin_leg(
@@ -601,40 +617,26 @@ impl DenseStationCore for LooseTinCore {
         let meas = finished.then(|| self.measurements_from(r));
         let m = engine.measure();
 
-        let (outcome, report) = match meas {
-            Some(meas) => {
-                let out = if meas.safe_carry {
-                    Outcome::Completed {
-                        measurements: meas.clone(),
-                    }
-                } else if meas.tray_placed_err_mm >= 25.0 {
-                    Outcome::Failed {
-                        reason: Failure::TrayMisplaced,
-                        disposition: "unknown",
-                    }
-                } else {
-                    Outcome::Failed {
-                        reason: Failure::TinSlipOrTip,
-                        disposition: "destination",
-                    }
-                };
-                if matches!(out, Outcome::Failed { .. }) {
-                    events.push(Event::Failure { step: next_step });
+        let terminal = meas.map(|meas| {
+            let out = if meas.safe_carry {
+                Outcome::Completed {
+                    measurements: meas.clone(),
                 }
-                *hold = HoldTarget {
-                    q: m.joints,
-                    jaw: m.clamp_m,
-                };
-                (
-                    Some(out.clone()),
-                    Some(Report {
-                        outcome: out,
-                        measurements: meas,
-                    }),
-                )
-            }
-            None => (None, None),
-        };
+            } else if meas.tray_placed_err_mm >= 25.0 {
+                Outcome::Failed {
+                    reason: Failure::TrayMisplaced,
+                    disposition: "unknown",
+                }
+            } else {
+                Outcome::Failed {
+                    reason: Failure::TinSlipOrTip,
+                    disposition: "destination",
+                }
+            };
+            (out, meas)
+        });
+        let (outcome, report) =
+            station_reply::end_measured(terminal, next_step, events, hold, hold_at(&m));
         let sample = self.sample_from(Some(active), StationStatus::Prepared, next_step, &m, report);
         Ok((sample, outcome, Some(engine.contact_pairs()?)))
     }
@@ -650,6 +652,31 @@ impl DenseStationCore for LooseTinCore {
             &zero,
         )?;
         Ok(())
+    }
+
+    fn hold_here(&self, engine: &LooseTinEngine) -> HoldTarget {
+        hold_at(&engine.measure())
+    }
+
+    fn ended_sample(
+        &self,
+        engine: &LooseTinEngine,
+        active: &DenseActive<Running>,
+        step: usize,
+        outcome: Outcome,
+    ) -> Sample {
+        let report = Report {
+            outcome,
+            measurements: self.measurements_from(&active.state),
+        };
+        let m = engine.measure();
+        self.sample_from(
+            Some(active),
+            StationStatus::Prepared,
+            step,
+            &m,
+            Some(report),
+        )
     }
 
     fn observe_sample(

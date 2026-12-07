@@ -27,6 +27,8 @@
       "recovery-wasm",
       "two-arm-cell",
       "loose-tin-cell",
+      "station-step-fault",
+      "station-step-fault-wasm",
       "parametric-mujoco-cells",
       "robot-selection-browser",
       "robot-selection-artifacts",
@@ -2716,6 +2718,44 @@
         "seconds": 29.3,
         "date": "2026-12-06",
         "commit": "907a4a122"
+      }
+    },
+    {
+      "id": "station-step-fault",
+      "file": "scripts/production-simulation/verify-station-step-fault.mjs",
+      "tier": "fast",
+      "backend": "native",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"]
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 1.5,
+        "date": "2026-12-07",
+        "commit": "beff9e29d"
+      }
+    },
+    {
+      "id": "station-step-fault-wasm",
+      "file": "scripts/production-simulation/verify-station-step-fault.mjs",
+      "tier": "fast",
+      "backend": "wasm",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"],
+        "env": {
+          "PLAN_70_BROWSER_BUNDLE": "{runtime}"
+        }
+      },
+      "dir": "station-step-fault-wasm",
+      "status": "passes",
+      "lastRun": {
+        "seconds": 2.3,
+        "date": "2026-12-07",
+        "commit": "beff9e29d"
       }
     },
     {

@@ -677,6 +677,8 @@ pub enum Failure {
     Unreachable,
     PlacementFailed,
     DrainageTimeout,
+    /// The controller could not complete a step.
+    ExecutionError,
 }
 
 /// The controller's decision for the next solver step.

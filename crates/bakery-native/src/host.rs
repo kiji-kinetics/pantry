@@ -345,6 +345,8 @@ pub enum Reply {
 struct Prepared {
     boundary: String,
     before: CellCheckpoint,
+    /// The segment number of the operation in progress before the change.
+    sequence: usize,
 }
 
 struct Live {
@@ -477,28 +479,37 @@ impl Host {
             observation,
             recording: live.cell.recording(before.digest.clone(), motion)?,
         };
-        live.prepared = Some(Prepared { boundary, before });
+        live.prepared = Some(Prepared {
+            boundary,
+            before,
+            sequence,
+        });
         Ok(reply)
     }
 
     /// Ends a prepared change: `keep` makes it the cell's state, otherwise
-    /// the state before it returns.
+    /// the state before it returns. The change stays prepared until its end
+    /// succeeds: after a failed restore the cell still refuses every other
+    /// command, and the discard can be sent again.
     fn conclude(&mut self, id: &str, boundary: &str, keep: bool) -> Result<Reply> {
         let live = self.cells.get_mut(id).context("Unknown cell")?;
-        let prepared = live.prepared.take().context("No boundary is prepared")?;
-        if prepared.boundary != boundary {
-            live.prepared = Some(prepared);
-            bail!("Another boundary is prepared");
-        }
-        if keep {
-            return Ok(Reply::Committed {
+        let prepared = live.prepared.as_ref().context("No boundary is prepared")?;
+        ensure!(
+            prepared.boundary == boundary,
+            "Another boundary is prepared"
+        );
+        let reply = if keep {
+            Reply::Committed {
                 checkpoint: reference(&mut live.cell)?,
-            });
-        }
-        live.cell = Cell::restore(&self.assets, prepared.before, 0)?;
-        Ok(Reply::Discarded {
-            checkpoint: reference(&mut live.cell)?,
-        })
+            }
+        } else {
+            let mut cell = Cell::restore(&self.assets, prepared.before.clone(), prepared.sequence)?;
+            let checkpoint = reference(&mut cell)?;
+            live.cell = cell;
+            Reply::Discarded { checkpoint }
+        };
+        live.prepared = None;
+        Ok(reply)
     }
 
     /// Answers one JSON command with one JSON reply. A refused command

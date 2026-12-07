@@ -162,12 +162,14 @@ function denseSegment(kind: string, sample: TSchema) {
   });
 }
 
+/** Every station names where the carrier is, as `station-registry.ts` reads it. */
 const StationFailedOutcome = Type.Object({
   kind: Type.Literal("failed"),
   reason: Type.String(),
   disposition: Type.Union([
     Type.Literal("source"),
     Type.Literal("gripped"),
+    Type.Literal("destination"),
     Type.Literal("unknown"),
   ]),
 });
@@ -181,7 +183,10 @@ const PourOverSegment = denseSegment(
   PourOverSample,
 );
 
-const EspressoOutcome = Type.Object({ kind: Type.Literal("completed") });
+const EspressoOutcome = Type.Union([
+  Type.Object({ kind: Type.Literal("completed") }),
+  StationFailedOutcome,
+]);
 const PourOverOutcome = Type.Union([
   Type.Object({
     kind: Type.Literal("completed"),

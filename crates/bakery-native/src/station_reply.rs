@@ -216,6 +216,63 @@ pub enum Event {
     Failure { step: usize },
 }
 
+/// A step of an operation that its controller could not complete, such as a
+/// grinder dose that did not finish or an actuator past its force range.
+/// `index` counts the steps of the advance that failed. The station host
+/// then runs that advance again and ends the operation at that step, as a
+/// robot cell ends one with `execution-error`.
+#[derive(Debug)]
+pub struct StepFault {
+    pub index: usize,
+    pub message: String,
+}
+
+impl std::fmt::Display for StepFault {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "Step {} of the advance failed: {}",
+            self.index + 1,
+            self.message
+        )
+    }
+}
+
+impl std::error::Error for StepFault {}
+
+impl StepFault {
+    /// Marks the error of the operation's step at `index` of an advance.
+    pub fn at(index: usize) -> impl FnOnce(anyhow::Error) -> anyhow::Error {
+        move |error| {
+            anyhow::Error::new(Self {
+                index,
+                message: format!("{error:#}"),
+            })
+        }
+    }
+}
+
+/// The failure of a station whose controller could not complete a step.
+pub trait ExecutionFailure {
+    fn execution_error() -> Self;
+}
+
+/// Where an advance starts: the attempt that it records, its segment number
+/// and its step, or the cell's own step when no operation runs.
+pub fn advance_start(
+    executing: Option<Executing>,
+    cell_step: usize,
+) -> (Option<String>, usize, usize) {
+    match executing {
+        None => (None, 0, cell_step),
+        Some(operation) => (
+            Some(operation.attempt_id),
+            operation.sequence,
+            operation.step,
+        ),
+    }
+}
+
 /// The motion of an idle dense-recorded interval.
 #[derive(Serialize)]
 #[serde(
@@ -361,10 +418,15 @@ pub trait StationWorld: Sized {
     fn executing(&self) -> Option<Executing>;
     fn start(&mut self, assets: &Assets, attempt_id: &str, task: Self::Task)
     -> Result<Vec<String>>;
+    /// Advances by `steps`. An error puts back the state before the call.
+    /// With `fault`, the operation's step at that index is not applied: the
+    /// station holds where it is for that step, and the operation ends as
+    /// failed with `execution-error`.
     fn advance(
         &mut self,
         assets: &Assets,
         steps: usize,
+        fault: Option<usize>,
     ) -> Result<Reply<Self::Segment, Self::Recording, Self::Outcome, Self::Sample>>;
     fn observe(&self) -> Result<(String, Self::Sample, Option<crate::appliance_run::Sample>)>;
 }
@@ -431,7 +493,20 @@ impl<W: StationWorld> StationHost<W> {
                     .worlds
                     .get_mut(&cell)
                     .with_context(|| format!("Unknown {} cell", W::LABEL))?;
-                world.advance(assets, steps)
+                // A failed advance put back the state before it, so the
+                // second run reaches the same step and ends the operation
+                // there. Without this, each retry failed at the same step.
+                match world.advance(assets, steps, None) {
+                    Err(error) if world.executing().is_some() => {
+                        match error.downcast::<StepFault>() {
+                            Ok(fault) => world
+                                .advance(assets, steps, Some(fault.index))
+                                .with_context(|| fault.to_string()),
+                            Err(error) => Err(error),
+                        }
+                    }
+                    reply => reply,
+                }
             }
             Command::Export { cell } => {
                 let world = self
@@ -545,6 +620,35 @@ pub enum MeasuredOutcome<M, F> {
     },
 }
 
+/// The end of a measured operation at `step`, if it ended: a failure records
+/// its event, and the station holds `here`. Returns the outcome and the report
+/// of the last sample.
+pub fn end_measured<M, F: Clone, H>(
+    ended: Option<(MeasuredOutcome<M, F>, Box<M>)>,
+    step: usize,
+    events: &mut Vec<Event>,
+    hold: &mut H,
+    here: H,
+) -> (Option<MeasuredOutcome<M, F>>, Option<MeasuredReport<M, F>>)
+where
+    M: Clone,
+{
+    let Some((outcome, measurements)) = ended else {
+        return (None, None);
+    };
+    if matches!(outcome, MeasuredOutcome::Failed { .. }) {
+        events.push(Event::Failure { step });
+    }
+    *hold = here;
+    (
+        Some(outcome.clone()),
+        Some(MeasuredReport {
+            outcome,
+            measurements,
+        }),
+    )
+}
+
 /// Shared terminal report attached to the final sample of a measured station.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -642,11 +746,21 @@ pub type DenseStepResult<S, O> = Result<(S, Option<O>, Option<Vec<crate::artifac
 /// Distinguishes completed vs failed outcomes for station status transitions.
 pub trait DenseOutcome: Serialize {
     fn is_completed(&self) -> bool;
+    /// The outcome of an operation whose controller could not complete a
+    /// step: where the carrier is, is unknown.
+    fn execution_error() -> Self;
 }
 
-impl<M: Serialize, F: Serialize> DenseOutcome for MeasuredOutcome<M, F> {
+impl<M: Serialize, F: Serialize + ExecutionFailure> DenseOutcome for MeasuredOutcome<M, F> {
     fn is_completed(&self) -> bool {
         matches!(self, Self::Completed { .. })
+    }
+
+    fn execution_error() -> Self {
+        Self::Failed {
+            reason: F::execution_error(),
+            disposition: "unknown",
+        }
     }
 }
 
@@ -778,6 +892,17 @@ pub trait DenseStationCore: Sized {
         events: &mut Vec<Event>,
     ) -> DenseStepResult<Self::Sample, Self::Outcome>;
     fn step_hold(&mut self, engine: &mut Self::Engine, hold: &Self::Hold) -> Result<()>;
+    /// The hold that keeps the station where it is now.
+    fn hold_here(&self, engine: &Self::Engine) -> Self::Hold;
+    /// The last sample of an operation that ended with `outcome`, with its
+    /// report.
+    fn ended_sample(
+        &self,
+        engine: &Self::Engine,
+        active: &DenseActive<Self::Running>,
+        step: usize,
+        outcome: Self::Outcome,
+    ) -> Self::Sample;
     fn observe_sample(
         &self,
         engine: &Self::Engine,
@@ -916,6 +1041,7 @@ impl<T: DenseStationCore> StationWorld for DenseStation<T> {
         &mut self,
         _assets: &Assets,
         steps: usize,
+        fault: Option<usize>,
     ) -> Result<Reply<Self::Segment, Self::Recording, Self::Outcome, Self::Sample>> {
         let before = self.snapshot();
         let before_predecessor = self.predecessor.clone();
@@ -946,14 +1072,33 @@ impl<T: DenseStationCore> StationWorld for DenseStation<T> {
                 let step = start_step + idx + 1;
                 let (sample, step_outcome, pairs, is_running) =
                     if let Some(active) = &mut self.running {
-                        let (s, out, p) = self.core.step_active(
-                            &mut self.engine,
-                            active,
-                            &mut self.hold,
-                            step,
-                            &mut events,
-                        )?;
-                        (s, out, p, true)
+                        if fault == Some(idx) {
+                            self.hold = self.core.hold_here(&self.engine);
+                            self.core.step_hold(&mut self.engine, &self.hold)?;
+                            active.elapsed += 1;
+                            events.push(Event::Failure { step });
+                            let outcome = T::Outcome::execution_error();
+                            let s = self.core.ended_sample(
+                                &self.engine,
+                                active,
+                                step,
+                                T::Outcome::execution_error(),
+                            );
+                            let p = Some(self.engine.world_core().contact_pairs()?);
+                            (s, Some(outcome), p, true)
+                        } else {
+                            let (s, out, p) = self
+                                .core
+                                .step_active(
+                                    &mut self.engine,
+                                    active,
+                                    &mut self.hold,
+                                    step,
+                                    &mut events,
+                                )
+                                .map_err(StepFault::at(idx))?;
+                            (s, out, p, true)
+                        }
                     } else {
                         self.core.step_hold(&mut self.engine, &self.hold)?;
                         let s = self

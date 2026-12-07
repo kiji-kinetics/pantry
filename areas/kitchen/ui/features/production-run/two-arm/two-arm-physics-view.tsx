@@ -56,6 +56,7 @@ const MESSAGES = defineMessages({
         "Inter-arm or tray-to-tray collision detected in shared MuJoCo space",
       doorCollision: "Arm or tray contacted the open oven door",
       placementError: "Final tray placement exceeded tolerance",
+      executionError: "A station could not complete a step",
     },
   },
   ja: {
@@ -94,9 +95,11 @@ const MESSAGES = defineMessages({
     failed: (reason: string) => `停止: ${reason}`,
     prepared: "準備完了",
     reasons: {
-      interArmCollision: "共有衝突空間でアーム間または天板間の衝突を検知しました",
+      interArmCollision:
+        "共有衝突空間でアーム間または天板間の衝突を検知しました",
       doorCollision: "アームまたは天板がオーブン扉に接触しました",
       placementError: "天板の最終位置誤差が許容範囲を超えました",
+      executionError: "ステーションが 1 ステップを完了できませんでした",
     },
   },
 });
@@ -119,6 +122,7 @@ export function TwoArmPhysicsView({
     if (reason === "inter-arm-collision") return m.reasons.interArmCollision;
     if (reason === "door-collision") return m.reasons.doorCollision;
     if (reason === "placement-error") return m.reasons.placementError;
+    if (reason === "execution-error") return m.reasons.executionError;
     return reason;
   };
   const totalContacts =

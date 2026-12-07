@@ -1193,6 +1193,14 @@ not:
 - **Step 19:** as D4 decides.
 - **Step 22:** the floor run comes from a job, so the page shows it when the job
   ends (about 6 ms for the sample shift). The run itself does not change.
+- **Review of 2026-12-06:** a station step that its controller cannot complete
+  ends the operation at that step as failed with `execution-error`, as a robot
+  cell does; the station holds where it is for that step. Before, each advance
+  failed at the same step and the page called the engine unresponsive (journey
+  `station-step-fault`). A discard whose restore fails keeps the change
+  prepared, and the run stops on that failure. A damaged Kitchen effect of a
+  turn no longer stops the turn's recovery (journey in
+  `durable-codemode-recovery.test.ts`).
 
 Every other change is a move.
 
