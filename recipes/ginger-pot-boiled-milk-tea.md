@@ -49,4 +49,4 @@ A tea-forward Assam milk tea with fresh ginger, moderate sweetness, and a smooth
 
 ## Source
 
-Adapted from [Han-Yi's ginger pot-boiled milk tea recipe](https://www.hanyitea.tw/en/single-post/milk-tea-recipe-of-ginger/), updated March 7, 2022. This version simplifies the method, separates ginger and tea extraction, and finishes the milk below the source's 88°C target. The dairy-free variation is documented in [Ginger Black Tea](./ginger-black-tea.md).
+Adapted from [Han-Yi's ginger pot-boiled milk tea recipe](https://www.hanyitea.tw/en/single-post/milk-tea-recipe-of-ginger/), updated March 7, 2022. This version simplifies the method, separates ginger and tea extraction, and finishes the milk below the source's 88°C target.

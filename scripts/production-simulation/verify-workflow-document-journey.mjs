@@ -28,10 +28,6 @@ import {
   financierRecipeInput,
 } from "../../packages/production-simulation/src/recipes/bakery/financier.ts";
 import {
-  compileGingerBlackTeaRecipe,
-  gingerBlackTeaRecipeInput,
-} from "../../packages/production-simulation/src/recipes/bakery/ginger-black-tea.ts";
-import {
   compileGingerMilkTeaRecipe,
   gingerMilkTeaRecipeInput,
 } from "../../packages/production-simulation/src/recipes/bakery/ginger-milk-tea.ts";
@@ -40,7 +36,6 @@ import {
   compilePieRecipe,
   pieRecipeInput,
 } from "../../packages/production-simulation/src/recipes/bakery/pie.ts";
-import { compileSiphon } from "../../packages/production-simulation/src/recipes/bakery/siphon.ts";
 import { parseNativeCell } from "../../packages/production-simulation/src/native/cell-adapter.ts";
 import { PRODUCTION_EXECUTION_MANIFEST as manifest } from "../../packages/production-simulation/src/execution-manifest.generated.ts";
 import { collectingExecutionHost } from "./collecting-execution-host.mjs";
@@ -162,18 +157,6 @@ const recipes = [
     run: true,
   },
   {
-    id: "siphon",
-    title: "Siphon coffee",
-    compile: () =>
-      compileSiphon({
-        revision: 1,
-        waterG: 300,
-        coffeeG: 20,
-        steepSeconds: 60,
-      }),
-    run: true,
-  },
-  {
     id: "pie",
     title: "Pie",
     compile: async () => value(await compilePieRecipe(pieRecipeInput())),
@@ -194,16 +177,6 @@ const recipes = [
     compile: async (cell) =>
       value(
         await compileFinancierRecipe(financierRecipeInput(1, 2, 900), cell),
-      ),
-    run: true,
-  },
-  {
-    id: "ginger-black-tea",
-    title: "Ginger black tea",
-    cell: panCell(),
-    compile: async (cell) =>
-      value(
-        await compileGingerBlackTeaRecipe(gingerBlackTeaRecipeInput(), cell),
       ),
     run: true,
   },

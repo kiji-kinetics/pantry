@@ -257,7 +257,6 @@ function drinkWaits(
     const key = task.subject.key;
     if (
       (workflow === "sesame-drink" && key === "pour-and-serve") ||
-      (workflow === "ginger-tea-batch" && key === "serve-or-discard") ||
       (workflow === "ginger-milk-tea-batch" && key === "serve-milk-tea") ||
       (workflow === "espresso-orders" && key === "extract-espresso") ||
       (workflow === "pour-over-brew" && key === "serve-pour-over-and-rinse")
@@ -571,7 +570,9 @@ function parseMeasurementEntry(
   reference: Reference,
 ): Result<Measurement, string> {
   if (!isRecord(raw) || typeof raw.kind !== "string")
-    return err(`Metric ${reference.id} must be an observed or unavailable record.`);
+    return err(
+      `Metric ${reference.id} must be an observed or unavailable record.`,
+    );
   if (raw.kind === "unavailable") {
     if (typeof raw.reason !== "string" || raw.reason.trim().length === 0)
       return err(`Metric ${reference.id} requires an unavailable reason.`);

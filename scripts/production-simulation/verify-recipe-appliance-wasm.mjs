@@ -12,12 +12,11 @@ import {
   compileBlackSesameRecipe,
 } from "../../packages/production-simulation/src/recipes/bakery/black-sesame-milk.ts";
 import {
-  compileGingerBlackTeaRecipe,
   compileGingerMilkTeaRecipe,
-  gingerBlackTeaRecipeInput,
   gingerMilkTeaRecipeInput,
   teaStrainTiming,
 } from "../../packages/production-simulation/src/recipes/bakery/tea.ts";
+import { PIE_TYPES } from "../../packages/production-simulation/src/recipes/bakery/pie-products.ts";
 import {
   compileBakeryShift,
   morningShiftRecipeInput,
@@ -641,34 +640,7 @@ console.log(
   `Plan 61B Black Sesame Milk: ${sesameSummary.taskCount} tasks across ${sesameSummary.applianceCount} appliances verified.`,
 );
 
-// 3. Plan 61C Ginger Black Tea
-const blackTeaScenario = unwrap(
-  await compileGingerBlackTeaRecipe(gingerBlackTeaRecipeInput(), panCell),
-);
-const blackTeaRun = await runScenarioToCompletion(
-  "plan-61c-ginger-black-tea",
-  blackTeaScenario,
-  [panCell],
-);
-const blackTeaReport = await executeRecipeApplianceTasks(
-  recipeApplianceTasks(blackTeaRun),
-  wasmApplianceModule,
-  { runId: "plan-61c-ginger-black-tea" },
-);
-const blackTeaSummary = verifyApplianceReport(
-  "61C-ginger-black-tea",
-  blackTeaReport,
-  ["weigh", "hob", "dishwasher"],
-);
-writeFileSync(
-  join(output, "ginger-black-tea-appliances.json"),
-  `${canonicalJson(blackTeaSummary)}\n`,
-);
-console.log(
-  `Plan 61C Ginger Black Tea: ${blackTeaSummary.taskCount} tasks across ${blackTeaSummary.applianceCount} appliances verified.`,
-);
-
-// 4. Plan 61D Ginger Milk Tea
+// 3. Plan 61D Ginger Milk Tea
 const milkTeaScenario = unwrap(
   await compileGingerMilkTeaRecipe(gingerMilkTeaRecipeInput(), panCell),
 );
@@ -758,7 +730,7 @@ assert.ok(
   gridPool && gridPool.returns >= 6 && gridPool.reuseRatio >= 3.0,
   `Expected at least 6 cooling-grid returns (3.0x reuse across 2 waves), got ${JSON.stringify(gridPool)}`,
 );
-for (const pie of ["steak-and-pepper", "beef-bourguignon"]) {
+for (const pie of PIE_TYPES) {
   for (const key of [
     "sear-beef",
     "braise-filling",
@@ -1021,13 +993,6 @@ const overallReport = {
       appliances: sesameSummary.appliances,
       categories: sesameSummary.categories,
       finalCheckpointDigests: sesameSummary.finalCheckpointDigests,
-    },
-    "61C": {
-      taskCount: blackTeaSummary.taskCount,
-      applianceCount: blackTeaSummary.applianceCount,
-      appliances: blackTeaSummary.appliances,
-      categories: blackTeaSummary.categories,
-      finalCheckpointDigests: blackTeaSummary.finalCheckpointDigests,
     },
     "61D": {
       taskCount: milkTeaSummary.taskCount,

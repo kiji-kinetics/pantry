@@ -5,6 +5,7 @@ import {
   type PortalPageViewV1,
   type SurfacePageCommandV1,
 } from "@kiji-kinetics/control-api";
+import { isPieType } from "@kiji-kinetics/production-simulation/recipes/bakery/pie-products";
 import { errorMessage } from "@kiji-kinetics/std";
 import {
   registerSurfaceView,
@@ -1251,7 +1252,7 @@ function PastryBenchScenarioForm(props: {
         items={items.pieTypes}
         value={pieType}
         choose={(v) => {
-          if (v === "steak-and-pepper" || v === "beef-bourguignon") {
+          if (isPieType(v)) {
             setPieType(v);
           }
         }}

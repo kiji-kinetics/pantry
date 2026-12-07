@@ -749,40 +749,6 @@
       }
     },
     {
-      "id": "ginger-tea",
-      "file": "scripts/production-simulation/verify-ginger-tea-journey.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 61C",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 0.5,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
-      }
-    },
-    {
-      "id": "ginger-tea-native-staging",
-      "file": "scripts/production-simulation/verify-ginger-tea-native-staging.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 61C",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 14.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
-      }
-    },
-    {
       "id": "host-programs",
       "file": "scripts/production-simulation/verify-host-programs.mjs",
       "tier": "fast",

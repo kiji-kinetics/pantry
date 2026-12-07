@@ -80,34 +80,39 @@ const costsViewCommandSchema = Type.Union([
   }),
 ]);
 
+export const PASTRY_BENCH_CONFIGURE_FIELDS = {
+  pieType: Type.Optional(
+    Type.Union([
+      Type.Literal("steak-and-pepper"),
+      Type.Literal("beef-and-carotte"),
+      Type.Literal("curry-chicken"),
+    ]),
+  ),
+  targetThicknessMm: Type.Optional(
+    Type.Union([Type.Literal(2.5), Type.Literal(3.0), Type.Literal(3.5)]),
+  ),
+  crimpForceN: Type.Optional(
+    Type.Union([Type.Literal(36), Type.Literal(42), Type.Literal(52)]),
+  ),
+  faultCheck: Type.Optional(
+    Type.Union([Type.Literal("none"), Type.Literal("unfloured-bench")]),
+  ),
+  cameraPreset: Type.Optional(
+    Type.Union([
+      Type.Literal("bench"),
+      Type.Literal("dough-block"),
+      Type.Literal("tin-cavity"),
+      Type.Literal("roller"),
+      Type.Literal("overhead"),
+      Type.Literal("oven"),
+    ]),
+  ),
+};
+
 const pastryBenchViewCommandSchema = Type.Union([
   Type.Object({
     name: Type.Literal("configure_pastry_bench"),
-    pieType: Type.Optional(
-      Type.Union([
-        Type.Literal("steak-and-pepper"),
-        Type.Literal("beef-bourguignon"),
-      ]),
-    ),
-    targetThicknessMm: Type.Optional(
-      Type.Union([Type.Literal(2.5), Type.Literal(3.0), Type.Literal(3.5)]),
-    ),
-    crimpForceN: Type.Optional(
-      Type.Union([Type.Literal(36), Type.Literal(42), Type.Literal(52)]),
-    ),
-    faultCheck: Type.Optional(
-      Type.Union([Type.Literal("none"), Type.Literal("unfloured-bench")]),
-    ),
-    cameraPreset: Type.Optional(
-      Type.Union([
-        Type.Literal("bench"),
-        Type.Literal("dough-block"),
-        Type.Literal("tin-cavity"),
-        Type.Literal("roller"),
-        Type.Literal("overhead"),
-        Type.Literal("oven"),
-      ]),
-    ),
+    ...PASTRY_BENCH_CONFIGURE_FIELDS,
   }),
   Type.Object({
     name: Type.Literal("prepare_pastry_bench"),

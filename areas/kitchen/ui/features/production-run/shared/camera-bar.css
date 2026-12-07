@@ -2,12 +2,7 @@
    the scene. The pressed button is the view that the scene shows. The
    stations of the recipes and the floor of the Simulator share this look;
    each places its own bar. */
-:is(
-  .pour-over-camera-bar,
-  .siphon-camera-bar,
-  .pastry-bench-camera-bar,
-  .workflow-camera-bar
-) {
+:is(.pour-over-camera-bar, .pastry-bench-camera-bar, .workflow-camera-bar) {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -19,12 +14,7 @@
   border-radius: var(--pantry-radius-card, 12px);
   box-shadow: var(--shadow-card);
 }
-:is(
-    .pour-over-camera-bar,
-    .siphon-camera-bar,
-    .pastry-bench-camera-bar,
-    .workflow-camera-bar
-  )
+:is(.pour-over-camera-bar, .pastry-bench-camera-bar, .workflow-camera-bar)
   button:not(:where(.pantry-select-trigger)) {
   min-height: 30px;
   padding: 4px 10px;
@@ -37,12 +27,7 @@
   font-weight: 500;
   cursor: pointer;
 }
-:is(
-    .pour-over-camera-bar,
-    .siphon-camera-bar,
-    .pastry-bench-camera-bar,
-    .workflow-camera-bar
-  )
+:is(.pour-over-camera-bar, .pastry-bench-camera-bar, .workflow-camera-bar)
   button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--border);

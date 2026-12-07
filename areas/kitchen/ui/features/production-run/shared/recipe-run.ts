@@ -1,5 +1,5 @@
 // The run status of a recipe view (Refactor 18, step 8). One reducer moves
-// it. The shared playback, the siphon, the café shift and the pastry bench
+// it. The shared playback, the café shift and the pastry bench
 // send it events, and the workspace layout takes the typed status.
 
 import { assertNever } from "@kiji-kinetics/std";

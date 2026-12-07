@@ -13,7 +13,6 @@ import {
   type GingerTeaCobotSample,
   type GingerTeaHobModel,
   type GingerTeaLeaf,
-  type GingerTeaWorkflowMode,
 } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
 import { GingerTeaScene, type GingerTeaCameraPreset } from "./ginger-tea-scene";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
@@ -56,19 +55,8 @@ const PHASE_INDEX: Readonly<Record<GingerTeaCobotPhase, number>> = {
 const MESSAGES = defineMessages({
   en: {
     name: "Ginger Tea",
-    titles: {
-      milkTea:
-        "Two-Pan Ginger Milk Tea · FR10 Pan-B Staging & 78 °C Milk Finishing",
-      blackTea:
-        "Ginger Black Tea · FR10 Clean-Pan Staging & Heat-Off Extraction",
-    },
-    blackSteps: {
-      stage: { label: "1 · FR10 Pan Stage", detail: "Clean pan & pot" },
-      simmer: { label: "2 · Ginger Simmer", detail: "450 g + 15 g" },
-      steep: { label: "3 · Heat-Off Steep", detail: "8 g off-hob rest" },
-      strain: { label: "4 · Strain & Review", detail: "415 g extract" },
-      serve: { label: "5 · Sugar & Serve", detail: "435 g · 2 cups" },
-    },
+    title:
+      "Two-Pan Ginger Milk Tea · FR10 Pan-B Staging & 78 °C Milk Finishing",
     milkSteps: {
       stage: { label: "1 · Wash & FR10 Stage", detail: "Pan-b in insert" },
       simmer: { label: "2 · Ginger Simmer", detail: "400 g + 15 g" },
@@ -128,23 +116,12 @@ const MESSAGES = defineMessages({
       preheatG: number,
     ) =>
       `${servedG} g (${servings} cups) at ${tempC} °C · ${preheatG} g cup preheat water`,
-    modeLabel: "Tea workflow mode",
     normalRun: "Normal run (FR10 pan-b staging + on-time straining + service)",
   },
   ja: {
     name: "ジンジャーティー",
-    titles: {
-      milkTea:
-        "2つの鍋のジンジャーミルクティー · FR10 で鍋B を受け渡し、78 °C でミルク仕上げ",
-      blackTea: "ジンジャー紅茶 · FR10 できれいな鍋を受け渡し、火を止めて抽出",
-    },
-    blackSteps: {
-      stage: { label: "1 · FR10 で鍋を置く", detail: "きれいな鍋とポット" },
-      simmer: { label: "2 · しょうがを煮る", detail: "450 g + 15 g" },
-      steep: { label: "3 · 火を止めて蒸らす", detail: "8 g · コンロの外" },
-      strain: { label: "4 · こして確認", detail: "抽出液 415 g" },
-      serve: { label: "5 · 砂糖を入れて提供", detail: "435 g · 2杯" },
-    },
+    title:
+      "2つの鍋のジンジャーミルクティー · FR10 で鍋B を受け渡し、78 °C でミルク仕上げ",
     milkSteps: {
       stage: { label: "1 · 洗って FR10 で置く", detail: "鍋B をインサートに" },
       simmer: { label: "2 · しょうがを煮る", detail: "400 g + 15 g" },
@@ -195,41 +172,21 @@ const MESSAGES = defineMessages({
     finishing: "仕上げと提供",
     finishingText: (servedG, servings, tempC, preheatG) =>
       `${servedG} g（${servings}杯）· ${tempC} °C · カップを温めるお湯 ${preheatG} g`,
-    modeLabel: "紅茶のワークフロー",
     normalRun: "通常の実行（FR10 で鍋B の受け渡し + 時間どおりにこす + 提供）",
   },
 });
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The Japanese names of the stages of the run bar, by mode and stage id. */
-const STAGE_NAMES: Readonly<Record<GingerTeaWorkflowMode, StageNames>> = {
-  "black-tea": {
-    "stage-clean-pans": "FR10 MuJoCo できれいな鍋と受け取り台を置く",
-    "weigh-and-simmer-ginger": "しょうが 15 g と水 450 g をコンロで煮る",
-    "extract-tea": "火を止めてアッサム/CTC を蒸らし、コンロの外で置く",
-    "strain-and-inspect": "すぐに目の細かいこし器でこし、期限を確認",
-    "finish-and-serve": "黒糖 20 g を溶かし、435 g を提供して洗う",
-  },
-  "two-pan-milk-tea": {
-    "stage-clean-pans": "汚れた鍋を洗い、FR10 で硬いインサートに鍋B を置く",
-    "weigh-and-simmer-ginger": "しょうが 15 g と水 400 g を鍋A で煮る",
-    "extract-tea": "アッサム 9 g を鍋A で3分弱火で煮出す",
-    "strain-and-inspect": "鍋A からきれいな鍋B にこし、期限を確認",
-    "finish-and-serve":
-      "ミルク 180 g と砂糖 25 g で 78 °C にし、カップを 300 g のお湯で温める",
-  },
+/** The Japanese names of the stages of the run bar, by stage id. */
+const STAGE_NAMES: StageNames = {
+  "stage-clean-pans": "汚れた鍋を洗い、FR10 で硬いインサートに鍋B を置く",
+  "weigh-and-simmer-ginger": "しょうが 15 g と水 400 g を鍋A で煮る",
+  "extract-tea": "アッサム 9 g を鍋A で3分弱火で煮出す",
+  "strain-and-inspect": "鍋A からきれいな鍋B にこし、期限を確認",
+  "finish-and-serve":
+    "ミルク 180 g と砂糖 25 g で 78 °C にし、カップを 300 g のお湯で温める",
 };
-
-function blackTeaSteps(m: Messages): readonly RecipeStep[] {
-  return [
-    { id: "stage", ...m.blackSteps.stage },
-    { id: "simmer", ...m.blackSteps.simmer },
-    { id: "steep", ...m.blackSteps.steep },
-    { id: "strain", ...m.blackSteps.strain },
-    { id: "serve", ...m.blackSteps.serve },
-  ];
-}
 
 function milkTeaSteps(m: Messages): readonly RecipeStep[] {
   return [
@@ -278,9 +235,7 @@ function GingerTeaPhysicsView(
       <RecipeStepPills
         frames={frames}
         label={m.progress}
-        steps={(sample) =>
-          sample.mode === "black-tea" ? blackTeaSteps(m) : milkTeaSteps(m)
-        }
+        steps={() => milkTeaSteps(m)}
         index={(sample) => PHASE_INDEX[sample.phase]}
       />
       <dl className="pour-over-kpi-strip">
@@ -364,7 +319,7 @@ const GINGER_TEA_RUN: RecipeRun<
 > = {
   model: (recipe) => new GingerTeaSimulationEngine(recipe),
   stages: (recipe) =>
-    namedStages(gingerTeaTimelineStages(recipe.mode), STAGE_NAMES[recipe.mode]),
+    namedStages(gingerTeaTimelineStages(recipe.mode), STAGE_NAMES),
   outcomeNotice: (outcome) =>
     outcome.kind === "failed"
       ? outcome.reason
@@ -402,8 +357,7 @@ function gingerTeaContent(
   const m = MESSAGES[portalLanguage()];
   const words = RECIPE_VIEW_WORDS[portalLanguage()];
   return {
-    title:
-      recipe.mode === "two-pan-milk-tea" ? m.titles.milkTea : m.titles.blackTea,
+    title: m.title,
     scene: <GingerTeaPhysicsView hob={recipe.hob} frames={frames} />,
     summary:
       outcome?.kind === "completed" ? (
@@ -426,11 +380,7 @@ function gingerTeaContent(
         <h4>{m.balance}</h4>
         <dl>
           <dt>{m.procedure}</dt>
-          <dd>
-            {recipe.mode === "two-pan-milk-tea"
-              ? m.milkProcedure
-              : words.blackTeaMode}
-          </dd>
+          <dd>{m.milkProcedure}</dd>
           <dt>{m.staging}</dt>
           <LiveText
             as="dd"
@@ -482,9 +432,6 @@ function GingerTeaScenarioForm(props: {
 }): React.ReactNode {
   const m = useMessages(MESSAGES);
   const words = useMessages(RECIPE_VIEW_WORDS);
-  const [mode, setMode] = React.useState<GingerTeaWorkflowMode>(
-    props.recipe.mode,
-  );
   const [hob, setHob] = React.useState<GingerTeaHobModel>(props.recipe.hob);
   const [tea, setTea] = React.useState<GingerTeaLeaf>(props.recipe.tea);
   const [check, setCheck] = React.useState<GingerTeaCheck>(props.recipe.check);
@@ -492,19 +439,8 @@ function GingerTeaScenarioForm(props: {
   return (
     <RecipeScenarioForm
       notice={props.notice}
-      apply={() => props.apply({ ...props.recipe, mode, hob, tea, check })}
+      apply={() => props.apply({ ...props.recipe, hob, tea, check })}
     >
-      <RecipeChoice
-        label={m.modeLabel}
-        items={[
-          { value: "two-pan-milk-tea", label: words.milkTeaMode },
-          { value: "black-tea", label: words.blackTeaMode },
-        ]}
-        value={mode}
-        choose={(value) =>
-          setMode(value === "black-tea" ? "black-tea" : "two-pan-milk-tea")
-        }
-      />
       <RecipeChoice
         label={words.inductionHobModel}
         items={inductionHobItems()}

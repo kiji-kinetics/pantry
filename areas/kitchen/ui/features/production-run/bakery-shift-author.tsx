@@ -32,7 +32,6 @@ type State = Readonly<{
   walkSpeedPreset: "standard" | "brisk" | "congested-aisle";
   walkRouteSource: WalkRouteSource;
   tea: string;
-  blackTea: string;
   sesameBatches: string;
   sesameRoast: "skip" | "refresh";
   sesamePreparation: "baseline" | "early";
@@ -58,7 +57,6 @@ function shiftFields(
     mouldCount: String(input.mouldCount),
     coolingGridSlots: String(input.coolingGridSlots),
     tea: String(input.milkTeaBatches),
-    blackTea: String(input.blackTeaBatches),
     sesameBatches: String(input.sesameBatches),
     espressoOrders: String(input.espressoOrders),
     pourOverOrders: String(input.pourOverOrders),
@@ -95,12 +93,12 @@ const MESSAGES = defineMessages({
       { value: "bounded", label: "Financiers and milk tea" },
       {
         value: "morning-shift",
-        label: "Full morning shift: four financiers, two pies and drinks",
+        label: "Full morning shift: four financiers, three pies and drinks",
       },
       {
         value: "six-hour-shift",
         label:
-          "6-hour shift: multi-wave financiers, two pies, three tea waves and relief breaks",
+          "6-hour shift: multi-wave financiers, three pies, three tea waves and relief breaks",
       },
     ] as readonly Item[],
     demandItems: [
@@ -220,7 +218,6 @@ const MESSAGES = defineMessages({
     grids: "Cooling rack grids",
     beverages: "Café beverage bar & appliances",
     milkTea: "Milk tea (batches)",
-    blackTea: "Black tea (batches)",
     sesameBatches: "Sesame concentrate (batches)",
     sesamePreparation: "Sesame preparation timing",
     sesameRoast: "Sesame oven roast",
@@ -243,12 +240,12 @@ const MESSAGES = defineMessages({
       { value: "bounded", label: "フィナンシェとミルクティー" },
       {
         value: "morning-shift",
-        label: "朝のシフト全体: フィナンシェ4種、パイ2種、ドリンク",
+        label: "朝のシフト全体: フィナンシェ4種、パイ3種、ドリンク",
       },
       {
         value: "six-hour-shift",
         label:
-          "6時間のシフト: フィナンシェを複数回、パイ2種、紅茶を3回、交代休憩",
+          "6時間のシフト: フィナンシェを複数回、パイ3種、ミルクティーを3回、交代休憩",
       },
     ],
     demandItems: [
@@ -360,7 +357,6 @@ const MESSAGES = defineMessages({
     grids: "冷却ラックの網",
     beverages: "カフェのドリンクバーと機器",
     milkTea: "ミルクティー (バッチ)",
-    blackTea: "紅茶 (バッチ)",
     sesameBatches: "ごまペースト (バッチ)",
     sesamePreparation: "ごまの準備のタイミング",
     sesameRoast: "ごまのオーブン焙煎",
@@ -394,7 +390,6 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
     walkSpeedPreset: "standard",
     walkRouteSource: "auto",
     tea: "2",
-    blackTea: "2",
     sesameBatches: "2",
     sesameRoast: "refresh",
     sesamePreparation: "baseline",
@@ -438,9 +433,6 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
   }
   private tea(event: React.ChangeEvent<HTMLInputElement>): void {
     this.setState({ tea: event.currentTarget.value });
-  }
-  private blackTea(event: React.ChangeEvent<HTMLInputElement>): void {
-    this.setState({ blackTea: event.currentTarget.value });
   }
   private sesameBatches(event: React.ChangeEvent<HTMLInputElement>): void {
     this.setState({ sesameBatches: event.currentTarget.value });
@@ -611,7 +603,6 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
         sesameBatches: Number(this.state.sesameBatches),
         sesameRoast: this.state.sesameRoast,
         sesamePreparation: this.state.sesamePreparation,
-        blackTeaBatches: Number(this.state.blackTea),
         milkTeaBatches: Number(this.state.tea),
         espressoOrders: Number(this.state.espressoOrders),
         espressoAppliance: this.state.espressoAppliance,
@@ -896,14 +887,6 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
               />
               {isExtended ? (
                 <>
-                  <RecipeNumber
-                    label={messages.blackTea}
-                    min={1}
-                    max={this.state.scope === "six-hour-shift" ? 3 : 2}
-                    step={1}
-                    value={this.state.blackTea}
-                    onChange={this.blackTea.bind(this)}
-                  />
                   <RecipeNumber
                     label={messages.sesameBatches}
                     min={1}

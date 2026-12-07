@@ -39,8 +39,9 @@ const PLACES = defineMessages({
     "shortcrust-fridge": "Shortcrust in the refrigerator",
     "steak-and-pepper-filling-fridge":
       "Steak and pepper filling in the refrigerator",
-    "beef-bourguignon-filling-fridge":
-      "Beef bourguignon filling in the refrigerator",
+    "beef-and-carotte-filling-fridge":
+      "Beef and carotte filling in the refrigerator",
+    "curry-chicken-filling-fridge": "Curry chicken filling in the refrigerator",
     "clean-braise-pans": "Clean braising pans",
     "braise-prep": "Braising pan on the bench",
     "braise-hob-positions": "Braising hob",
@@ -54,8 +55,6 @@ const PLACES = defineMessages({
     "pie-tray-wash": "Pie tray wash",
     "braise-hob": "Braising hob zones",
     "concentrate-fridge": "Sesame concentrate in the refrigerator",
-    "black-tea-ginger-decoction-fridge":
-      "Black tea ginger decoction in the refrigerator",
     "milk-tea-ginger-decoction-fridge":
       "Milk tea ginger decoction in the refrigerator",
     "bar-hob": "Bar induction hob",
@@ -64,11 +63,9 @@ const PLACES = defineMessages({
     baker: "Baker",
     barista: "Barista",
     "prep-bench": "Preparation bench",
-    "heatproof-rest": "Heatproof rest",
     "wash-pans": "Pan wash",
     "wash-area": "Wash area",
     "receiving-position": "Beverage receiving bar",
-    "wash-receivers": "Receiver wash",
     "pan-staging-table": "Cobot pan staging table",
     "pan-staging-rack": "Cobot pan & carrier rack",
     "grinder-bowl": "Grinder bowl",
@@ -132,8 +129,8 @@ const PLACES = defineMessages({
     "black-sesame-batter-holding": "黒ごま生地の容器",
     "shortcrust-fridge": "冷蔵庫のショートクラスト",
     "steak-and-pepper-filling-fridge": "冷蔵庫のステーキ&ペッパーのフィリング",
-    "beef-bourguignon-filling-fridge":
-      "冷蔵庫のブッフ・ブルギニョンのフィリング",
+    "beef-and-carotte-filling-fridge": "冷蔵庫のビーフ＆キャロットのフィリング",
+    "curry-chicken-filling-fridge": "冷蔵庫のカレーチキンのフィリング",
     "clean-braise-pans": "きれいな煮込み鍋",
     "braise-prep": "作業台の煮込み鍋",
     "braise-hob-positions": "煮込み用コンロ",
@@ -147,7 +144,6 @@ const PLACES = defineMessages({
     "pie-tray-wash": "パイ皿の洗い場",
     "braise-hob": "煮込み用コンロの口",
     "concentrate-fridge": "冷蔵庫の黒ごまの濃縮液",
-    "black-tea-ginger-decoction-fridge": "冷蔵庫の紅茶用ジンジャー煮出し液",
     "milk-tea-ginger-decoction-fridge":
       "冷蔵庫のミルクティー用ジンジャー煮出し液",
     "bar-hob": "バーの IH コンロ",
@@ -156,11 +152,9 @@ const PLACES = defineMessages({
     baker: "ベーカー",
     barista: "バリスタ",
     "prep-bench": "仕込み台",
-    "heatproof-rest": "耐熱置き台",
     "wash-pans": "鍋の洗い場",
     "wash-area": "洗い場",
     "receiving-position": "ドリンクの受け取り台",
-    "wash-receivers": "受け容器の洗い場",
     "pan-staging-table": "協働ロボットの鍋置き台",
     "pan-staging-rack": "協働ロボットの鍋・容器ラック",
     "grinder-bowl": "グラインダーのボウル",
@@ -261,7 +255,6 @@ const INSTANCES = defineMessages({
     pies: (title: string) => `${title}s`,
     sesameBatch: (number: number) => `Sesame batch ${number}`,
     sesameRoast: (number: number) => `Sesame roast ${number}`,
-    blackTea: (number: number) => `Black tea ${number}`,
     milkTea: (number: number) => `Milk tea ${number}`,
     espresso: (number: number) => `Espresso ${number}`,
     pourOver: (number: number) => `Pour-over ${number}`,
@@ -278,7 +271,6 @@ const INSTANCES = defineMessages({
     pies: (title) => title,
     sesameBatch: (number) => `ごまバッチ${number}`,
     sesameRoast: (number) => `ごまの焙煎${number}`,
-    blackTea: (number) => `紅茶${number}`,
     milkTea: (number) => `ミルクティー${number}`,
     espresso: (number) => `エスプレッソ${number}`,
     pourOver: (number) => `ハンドドリップ${number}`,
@@ -296,8 +288,7 @@ export function carrierKind(store: string): "grid" | "vessel" | "tray" {
         store.includes("bowl") ||
         store.includes("jug") ||
         store.includes("concentrate") ||
-        store === "receiving-position" ||
-        store === "wash-receivers"
+        store === "receiving-position"
       ? "vessel"
       : "tray";
 }
@@ -330,7 +321,6 @@ export function instanceLabel(instance: string): string {
       : words.pies(PIE_PRODUCTS[pie].title);
   if (source === "sesame-batches") return words.sesameBatch(sequence + 1);
   if (source === "sesame-roast") return words.sesameRoast(sequence + 1);
-  if (source === "black-tea-batches") return words.blackTea(sequence + 1);
   if (source === "milk-tea-batches") return words.milkTea(sequence + 1);
   if (source === "espresso-orders") return words.espresso(sequence + 1);
   if (source === "pour-over-order") return words.pourOver(sequence + 1);
@@ -500,7 +490,8 @@ export const PIE_STATIONS: readonly FactoryStationSource[] = [
       "pie-cooling-rack",
       "shortcrust-fridge",
       "steak-and-pepper-filling-fridge",
-      "beef-bourguignon-filling-fridge",
+      "beef-and-carotte-filling-fridge",
+      "curry-chicken-filling-fridge",
     ],
     primary: "pie-cooling-rack",
     resources: ["cooling-bath"],

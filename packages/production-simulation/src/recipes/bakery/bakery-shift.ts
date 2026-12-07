@@ -35,10 +35,6 @@ import {
   financierRecipeInput,
 } from "./financier-production.ts";
 import {
-  compileGingerBlackTeaRecipe,
-  gingerBlackTeaRecipeInput,
-} from "./ginger-black-tea.ts";
-import {
   compileGingerMilkTeaRecipe,
   gingerMilkTeaRecipeInput,
 } from "./ginger-milk-tea.ts";
@@ -363,17 +359,33 @@ type WorkerPool = readonly [ResourceId, ...ResourceId[]];
 /** The step that hands each drink to the customer. */
 const SERVICE_STEP: Readonly<Record<string, string>> = {
   "sesame-drink": "pour-and-serve",
-  "ginger-tea-batch": "serve-or-discard",
   "ginger-milk-tea-batch": "serve-milk-tea",
   "espresso-orders": "extract-espresso",
   "pour-over-brew": "serve-pour-over-and-rinse",
 };
 
 /**
+ * Dispatch priority of a production step (strictly below customer orders -3..-1).
+ * Examining and unloading baked trays from the hot oven goes first (0), loading
+ * the oven next (1), and bench/prep/packing work after (2).
+ */
+function productionPriorityOf(key: string): number {
+  if (
+    key === "examine-bake" ||
+    key === "examine-pies" ||
+    key === "unload-oven" ||
+    key === "unload-pie-oven"
+  )
+    return 0;
+  if (key === "load-oven" || key === "load-pie-oven") return 1;
+  return 2;
+}
+
+/**
  * Dispatch priority of a customer-order step. Straining ends a timed
  * extraction, so it goes first (-3); then the steps that bring the drink to
  * the customer (-2); then clearing and washing after service (-1).
- * Production stays at 0.
+ * Production stays at 0..2.
  */
 function orderPriorityOf(
   key: string,
@@ -455,6 +467,8 @@ function rewriteMorningWorkflow(
   // steps that bring a drink to the customer go first (-2), then clearing and
   // washing the bar equipment after service (-1), then production (0).
   const ordered = input.orderPriority !== false && workflow.demand === "order";
+  const prioritizeOven =
+    input.orderPriority !== false && workflow.demand === "production";
   const service = serviceSteps(workflow);
   return {
     id: workflow.id,
@@ -466,7 +480,11 @@ function rewriteMorningWorkflow(
         pool,
         bar,
         ovenConfig,
-        ordered ? orderPriorityOf(step.key, service) : null,
+        ordered
+          ? orderPriorityOf(step.key, service)
+          : prioritizeOven
+            ? productionPriorityOf(step.key)
+            : null,
       ),
     ),
   };
@@ -574,7 +592,6 @@ function ovenChangeovers(
 function composeMorningShift(
   financier: CompiledScenario,
   sesame: CompiledScenario,
-  blackTea: CompiledScenario,
   milkTea: CompiledScenario,
   espresso: CompiledScenario | null,
   pourOver: CompiledScenario | null,
@@ -587,7 +604,6 @@ function composeMorningShift(
   const allScenarios = [
     financier,
     sesame,
-    blackTea,
     milkTea,
     ...extraScenarios,
     ...(pies === null ? [] : [pies]),
@@ -646,8 +662,13 @@ function composeMorningShift(
         continue;
       }
       if (resource.id === "oven" && resource.kind === "capacity") {
+        // The 5-deck Maruzen MBCO-5E holds up to two simultaneous loads at the
+        // same temperature programme (2 financier moulds at 170 °C, or 2 pie
+        // batches = 4 trays at 200 °C), while still requiring full-chamber
+        // changeovers between programmes.
         resources.set(resource.id, {
           ...resource,
+          capacity: 2,
           configuration: {
             initial: authoredId("configuration", "financier-bake"),
             changeovers: ovenChangeovers(input.sesameRoast),
@@ -706,6 +727,8 @@ function composeMorningShift(
       cell: null,
     });
   for (const [id, slots] of [
+    ["oven-mould", 2],
+    ["oven-pie-trays", 4],
     ["clean-pans", input.panCount],
     ["prep-bench", input.panCount],
     ["hob", input.hobZones],
@@ -731,7 +754,6 @@ function composeMorningShift(
     if (entry.id !== "pan-1") carriers.set(entry.id, entry);
   for (const entry of sesame.carriers)
     if (entry.id !== "pan") carriers.set(entry.id, entry);
-  for (const entry of blackTea.carriers) carriers.set(entry.id, entry);
   for (const entry of milkTea.carriers) carriers.set(entry.id, entry);
   for (const extra of extraScenarios)
     for (const entry of extra.carriers) carriers.set(entry.id, entry);
@@ -749,7 +771,6 @@ function composeMorningShift(
     });
 
   let products = sharedRecipeRecords(financier.products, sesame.products);
-  products = sharedRecipeRecords(products, blackTea.products);
   products = sharedRecipeRecords(products, milkTea.products);
   for (const extra of extraScenarios)
     products = sharedRecipeRecords(products, extra.products);
@@ -759,7 +780,6 @@ function composeMorningShift(
     financier.destinations,
     sesame.destinations,
   );
-  destinations = sharedRecipeRecords(destinations, blackTea.destinations);
   destinations = sharedRecipeRecords(destinations, milkTea.destinations);
   for (const extra of extraScenarios)
     destinations = sharedRecipeRecords(destinations, extra.destinations);
@@ -780,7 +800,7 @@ function composeMorningShift(
     workflows.push(rewrite(workflow, ovenConfigForFinancier));
   for (const workflow of sesame.workflows)
     workflows.push(rewrite(workflow, ovenConfigForSesame));
-  for (const workflow of [...blackTea.workflows, ...milkTea.workflows])
+  for (const workflow of milkTea.workflows)
     workflows.push(rewrite(workflow, null));
   for (const extra of extraScenarios)
     for (const workflow of extra.workflows)
@@ -810,7 +830,6 @@ function composeMorningShift(
     sources: [
       ...financier.sources,
       ...sesame.sources,
-      ...blackTea.sources,
       ...milkTea.sources,
       ...extraScenarios.flatMap((s) => s.sources),
       ...(pies === null ? [] : pies.sources),
@@ -830,7 +849,6 @@ function composeMorningShift(
     arrivals: [
       ...financierArrivals,
       ...sesame.arrivals,
-      ...blackTea.arrivals,
       ...milkTea.arrivals,
       ...extraScenarios.flatMap((s) => s.arrivals),
       ...(pies === null ? [] : pies.arrivals),
@@ -921,7 +939,6 @@ function parseBakeryServiceShiftInput(raw: unknown): BakeryServiceShiftInput {
     "sesameRoast",
     "sesameCoolingSeconds",
     "sesamePreparation",
-    "blackTeaBatches",
     "milkTeaBatches",
     "workers",
     "hobZones",
@@ -982,7 +999,6 @@ function parseBakeryServiceShiftInput(raw: unknown): BakeryServiceShiftInput {
   const sesameRoast = d.choice(r.sesameRoast, "skip", "refresh");
   const sesameCoolingSeconds = d.positive(r.sesameCoolingSeconds);
   const sesamePreparation = d.choice(r.sesamePreparation, "baseline", "early");
-  const blackTeaBatches = d.positive(r.blackTeaBatches);
   const milkTeaBatches = d.positive(r.milkTeaBatches);
   const espressoOrders =
     r.espressoOrders === undefined ? 2 : d.natural(r.espressoOrders);
@@ -1026,7 +1042,6 @@ function parseBakeryServiceShiftInput(raw: unknown): BakeryServiceShiftInput {
       waveIntervalMinutes <= 90 &&
       (reorderThresholdUnits === undefined || reorderThresholdUnits <= 24) &&
       sesameBatches <= 3 &&
-      blackTeaBatches <= 3 &&
       milkTeaBatches <= 3 &&
       espressoOrders <= 4 &&
       pourOverOrders <= 2,
@@ -1052,7 +1067,6 @@ function parseBakeryServiceShiftInput(raw: unknown): BakeryServiceShiftInput {
     sesameRoast,
     sesameCoolingSeconds,
     sesamePreparation,
-    blackTeaBatches,
     milkTeaBatches,
     espressoOrders,
     espressoAppliance,
@@ -1160,8 +1174,8 @@ function sesameServiceFromStock(
 
 /**
  * The previous afternoon's production: two black sesame concentrate batches,
- * the shortcrust dough and both pie fillings, braised and chilled. One baker
- * runs it from 13:00. Its outputs are the morning's mise en place.
+ * the shortcrust dough and the three pie fillings, braised and chilled. One
+ * baker runs it from 13:00. Its outputs are the morning's mise en place.
  */
 export async function compileAfternoonPrep(
   raw: unknown,
@@ -1205,7 +1219,7 @@ export async function compileAfternoonPrep(
           piesPerType,
           stage: "prep",
           shortcrustArrivalSeconds: 0,
-          fillingArrivalsSeconds: [0, 120],
+          fillingArrivalsSeconds: [0, 120, 240],
         }),
       );
       if (!pies.ok) return err({ code: "invalid_afternoon_prep" });
@@ -1306,7 +1320,7 @@ function sharedRackCellFromPanCell(rawCell: unknown): unknown {
 /**
  * Compiles either the bounded two-recipe MVP (`{ financierLoads, milkTeaBatches }`)
  * or the full Plan 61E morning shift (`BakeryServiceShiftInput`): the shop's four
- * financiers and two pies with the café drinks.
+ * financiers and three pies with the café drinks.
  */
 export async function compileBakeryShift(
   raw: unknown,
@@ -1345,7 +1359,6 @@ export async function compileBakeryShift(
       // made it at the start of its run.
       const decoctions = gingerDecoctions();
       const teaBatches = {
-        "ginger-tea-batch": input.blackTeaBatches,
         "ginger-milk-tea-batch": input.milkTeaBatches,
       } as const;
       const expectedOnHand = dayBefore
@@ -1404,13 +1417,13 @@ export async function compileBakeryShift(
                     piesPerType,
                     stage: "assembly",
                     assemblyArrivalsSeconds: sixHour
-                      ? [600, Math.max(1_800, 5_400)]
-                      : [600, 600],
+                      ? [600, 4_800, 9_000]
+                      : [600, 600, 600],
                   })
                 : pieRecipeInput({
                     piesPerType,
                     shortcrustArrivalSeconds: 0,
-                    fillingArrivalsSeconds: [0, 120],
+                    fillingArrivalsSeconds: [0, 120, 240],
                   }),
             )
           : null;
@@ -1442,24 +1455,11 @@ export async function compileBakeryShift(
           ? ok(sesameServiceFromStock(brewed.value, concentrate))
           : brewed;
 
-      const blackInput = gingerBlackTeaRecipeInput();
-      blackInput.batchArrivalsSeconds = (
-        sixHour ? [600, 6_600, 14_500] : [600, 1_800, 3_000]
-      ).slice(0, input.blackTeaBatches);
-      const blackBrewed = await compileGingerBlackTeaRecipe(
-        blackInput,
-        rawCell,
-      );
-
       const milkInput = gingerMilkTeaRecipeInput();
       milkInput.batchArrivalsSeconds = (
-        sixHour ? [1_200, 7_300, 15_200] : [660, 1_860, 3_060]
+        sixHour ? [1_200, 7_300, 15_200] : [60, 1_860, 3_060]
       ).slice(0, input.milkTeaBatches);
       const milkBrewed = await compileGingerMilkTeaRecipe(milkInput, rawCell);
-      const blackTea =
-        blackBrewed.ok && dayBefore
-          ? ok(teaFromStock(blackBrewed.value, onHand))
-          : blackBrewed;
       const milkStocked =
         milkBrewed.ok && dayBefore
           ? ok(teaFromStock(milkBrewed.value, onHand))
@@ -1497,13 +1497,12 @@ export async function compileBakeryShift(
             })
           : null;
 
-      if (!financier.ok || !sesame.ok || !blackTea.ok || !milkTea.ok)
+      if (!financier.ok || !sesame.ok || !milkTea.ok)
         return err({ code: "invalid_bakery_shift" });
       return ok(
         composeMorningShift(
           financier.value,
           sesame.value,
-          blackTea.value,
           milkTea.value,
           espresso,
           pourOver,
