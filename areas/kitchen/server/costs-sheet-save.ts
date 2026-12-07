@@ -385,7 +385,7 @@ async function checkCostsSheet(
         dailyLaborMinor: sheet.planWrite.dailyLaborMinor,
         dailyRentMinor: sheet.planWrite.dailyRentMinor,
         hasForecast: sheet.planWrite.forecast !== undefined,
-        productIds: sheet.planWrite.products.map((entry) => entry.productId),
+        products: sheet.planWrite.products,
       }),
     );
   }

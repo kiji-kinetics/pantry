@@ -20,6 +20,7 @@ import {
   productDayCellKey,
   productFormulaCellKey,
   productPriceCellKey,
+  productSensitivityCellKey,
   productSpoilCellKey,
   productWasteCellKey,
   recipeInputCellKey,
@@ -1401,9 +1402,12 @@ it(
       const lessButter = { ...butterQuantity, amount: Math.round(butterQuantity.amount * 0.9) };
       const lessButterText = String(lessButter.amount / 10 ** lessButter.scale);
       const plainButterKey = recipeInputCellKey(plainRecipe.recipeId, butterId);
+      // The agent also says that sales of this product fall a lot with the price.
+      const plainSensitivityKey = productSensitivityCellKey(plainProduct.productId);
       journey.editSheetArgs = {
         changes: [
           { cellKey: plainButterKey, value: lessButterText },
+          { cellKey: plainSensitivityKey, value: "a_lot" },
           { cellKey: OVERHEAD_RENT_CELL_KEY, value: "12500" },
           { cellKey: plainSpoilKey, value: "500" },
           { cellKey: plainCogsKey, value: "98" },
@@ -1426,6 +1430,7 @@ it(
       const expectedAfterAgentCells = {
         ...expectedConcurrentCells,
         [plainButterKey]: lessButterText,
+        [plainSensitivityKey]: "a_lot",
         [OVERHEAD_RENT_CELL_KEY]: "12500",
         [plainSpoilKey]: "500",
         [plainCogsKey]: "98",
@@ -1496,6 +1501,7 @@ it(
                 spoilBps: 500,
                 cogsOverrideMinor: 98,
                 wasteOverrideMinor: 14,
+                priceSensitivity: "a_lot",
                 formulas: {
                   cogs: "= ROUND(BOM * 0.9, 0)",
                 },
@@ -1546,6 +1552,7 @@ it(
         spoilBps: 500,
         cogsOverrideMinor: 98,
         wasteOverrideMinor: 14,
+        priceSensitivity: "a_lot",
         formulas: {
           cogs: "= ROUND(BOM * 0.9, 0)",
         },

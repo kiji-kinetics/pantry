@@ -58,8 +58,9 @@ its one number and opens its stage:
 
 ## Agent access
 
-- `costs_read` gives the price test of each product: the best price, its units and its profit,
-  with the sensitivity used.
+- `costs_read` gives the price test of each product when the call asks for it (`priceTest:
+true`): the best price, its units and its profit, with the sensitivity used. Each product
+  runs the cost model about 40 times, so the read does not always include it.
 - `costs_sheet_edit` accepts the new cells: the recipe quantity and the price sensitivity.
 - `costs_view_open_tab` accepts the new tabs `recipes` and `pricing`.
 - The agent saves a recipe revision only through the existing recipe tools, with the person's
@@ -73,10 +74,15 @@ its one number and opens its stage:
 
 ## Phases
 
-1. The chain strip, the stage routing and the Ingredients stage.
-2. One recipe and all recipes, with the recipe quantity cells and their save.
-3. The price test, the sensitivity cell, the engine function and `costs_read`.
-4. KIT-04, the Japanese text, a Portal journey and an E2E journey of the save.
+1. The chain strip, the stage routing and the Ingredients stage. Done.
+2. One recipe and all recipes, with the recipe quantity cells and their save. Done.
+3. The price test, the sensitivity cell, the engine function and `costs_read`. Done.
+4. KIT-04, the Japanese text and the E2E journey of the save (`costs-and-margins.test.ts`:
+   the agent edits a recipe quantity and a sales fall level, and Save changes saves both).
+   Done. Open: a browser journey of the page, and a check of the Japanese text on screen.
+
+A release applies `workers/platform/scripts/plan-109-price-sensitivity-d1-patch.sql` to each
+regional database before the Platform upload.
 
 ## Not in this plan
 

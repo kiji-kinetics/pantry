@@ -1048,9 +1048,7 @@ async function saveCostsPlanForSession(
             dailyLaborMinor: request.dailyLaborMinor,
             dailyRentMinor: request.dailyRentMinor,
             hasForecast: request.forecast !== undefined,
-            productIds: (request.products ?? []).map(
-              (entry) => entry.productId,
-            ),
+            products: request.products ?? [],
           }),
           nowMs,
         );
