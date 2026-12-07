@@ -23,9 +23,9 @@ type Props = Readonly<{
 
 const MESSAGES = defineMessages({
   en: {
-    form: "Ginger tea 3D MuJoCo pan-staging recipe",
+    form: "Ginger tea 3D kinematic preview recipe",
     heading:
-      "Ginger Tea & Two-Pan Milk Tea · FR10 MuJoCo Pan Staging & Service",
+      "Ginger Tea & Two-Pan Milk Tea · FR10 3D Kinematic Preview & Service",
     intro:
       "Makes ginger tea, or ginger milk tea finished at 78 °C in a second pan.",
     modeLabel: "Workflow mode",
@@ -43,9 +43,9 @@ const MESSAGES = defineMessages({
     prepare: "Prepare Ginger Tea 3D station",
   },
   ja: {
-    form: "ジンジャーティーの3D MuJoCo 鍋受け渡しのレシピ",
+    form: "ジンジャーティーの3D キネマティック予測のレシピ",
     heading:
-      "ジンジャーティーと2つの鍋のミルクティー · FR10 MuJoCo の鍋受け渡しと提供",
+      "ジンジャーティーと2つの鍋のミルクティー · FR10 3D キネマティック予測と提供",
     intro:
       "ジンジャーティー、または2つ目の鍋で 78 °C に仕上げるジンジャーミルクティーを作ります。",
     modeLabel: "ワークフロー",

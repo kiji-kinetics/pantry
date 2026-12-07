@@ -74,6 +74,8 @@ type LayoutProps = Readonly<{
   animation?: AnimationPlan;
   scene: React.ReactNode;
   title: React.ReactNode;
+  /** Distinguishes real MuJoCo physics from scripted 3D kinematic previews. */
+  simulationMode?: "mujoco" | "kinematic-preview";
   /** More buttons after the Details button. */
   pills?: React.ReactNode;
   /** The agent's name for the Scenario tab (`data-surface-target`). */
@@ -168,6 +170,7 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
       <FactoryToolbar
         close={props.close}
         title={props.title}
+        simulationMode={props.simulationMode}
         surface={surface}
         select={(next) => change({ ...view, surface: next })}
         panels={[
@@ -337,6 +340,7 @@ export function FactoryToolbar<Panel extends string>(
   props: Readonly<{
     close(): void;
     title: React.ReactNode;
+    simulationMode?: "mujoco" | "kinematic-preview";
     surface: RecipeSurface;
     allowSplit?: boolean;
     select(surface: RecipeSurface): void;
@@ -357,6 +361,15 @@ export function FactoryToolbar<Panel extends string>(
         <RecipeBackButton close={props.close} />
         <div className="factory-title">
           <h2>{props.title}</h2>
+          {props.simulationMode === "kinematic-preview" && (
+            <span
+              className="factory-mode-badge"
+              data-simulation-mode="kinematic-preview"
+              title={messages.kinematicPreviewTitle}
+            >
+              {messages.kinematicPreview}
+            </span>
+          )}
         </div>
       </div>
       <nav aria-label={messages.toolbar}>
@@ -591,6 +604,7 @@ export class RecipePlaybackWorkspace<
         animation={animation}
         scene={content.scene}
         title={content.title}
+        simulationMode="kinematic-preview"
         summary={content.summary}
         scenario={content.scenario}
         results={content.results}

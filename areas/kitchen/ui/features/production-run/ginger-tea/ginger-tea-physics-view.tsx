@@ -105,7 +105,7 @@ const MESSAGES = defineMessages({
       `${strainedG} g strained (${disposition}) · ${servedG} g served (${servings} cups at ${tempC} °C)`,
     completed: (servings: number, servedG: number, tempC: string) =>
       `Served ${servings} cups (${servedG} g at ${tempC} °C).`,
-    prepared: "Ginger Tea MuJoCo pan-staging workcell prepared at t = 0.00 s.",
+    prepared: "Ginger Tea 3D kinematic preview prepared at t = 0.00 s.",
     cups: (servings: number) => `${servings} cups`,
     open: " (",
     servedAt: (tempC: string) => `) served at ${tempC} °C`,
@@ -113,7 +113,7 @@ const MESSAGES = defineMessages({
     procedure: "Workflow procedure",
     milkProcedure:
       "Two-Pan Ginger Milk Tea (pan-a simmer → pan-b strain & 75–80 °C milk finish)",
-    staging: "FR10 MuJoCo pan staging (`persistent-pan-staging/1`)",
+    staging: "FR10 kinematic pan staging (preview, no MuJoCo physics)",
     stagedPan: "200 mm clean pan staged in rigid 600 × 400 mm tray insert",
     inFlightStaging: "In-flight staging",
     recovered: " (recovered after displaced-pan fault)",
@@ -176,7 +176,7 @@ const MESSAGES = defineMessages({
     completed: (servings, servedG, tempC) =>
       `${servings}杯を提供しました（${servedG} g、${tempC} °C）。`,
     prepared:
-      "ジンジャーティーの MuJoCo 鍋受け渡しワークセルを t = 0.00 秒で準備しました。",
+      "ジンジャーティーの 3D キネマティック予測を t = 0.00 秒で準備しました。",
     cups: (servings) => `${servings}杯`,
     open: "（",
     servedAt: (tempC) => `）を ${tempC} °C で提供`,
@@ -184,7 +184,7 @@ const MESSAGES = defineMessages({
     procedure: "ワークフローの手順",
     milkProcedure:
       "2つの鍋のジンジャーミルクティー（鍋A で煮出し → 鍋B にこして 75〜80 °C でミルク仕上げ）",
-    staging: "FR10 の MuJoCo 鍋受け渡し（`persistent-pan-staging/1`）",
+    staging: "FR10 のキネマティック鍋受け渡し（予測・MuJoCo 物理なし）",
     stagedPan:
       "200 mm のきれいな鍋を硬い 600 × 400 mm の天板インサートに置きました",
     inFlightStaging: "受け渡し中",
@@ -205,7 +205,7 @@ type Messages = (typeof MESSAGES)["en"];
 /** The Japanese names of the stages of the run bar, by mode and stage id. */
 const STAGE_NAMES: Readonly<Record<GingerTeaWorkflowMode, StageNames>> = {
   "black-tea": {
-    "stage-clean-pans": "FR10 MuJoCo できれいな鍋と受け取り台を置く",
+    "stage-clean-pans": "FR10 できれいな鍋と受け取り台を置く（予測）",
     "weigh-and-simmer-ginger": "しょうが 15 g と水 450 g をコンロで煮る",
     "extract-tea": "火を止めてアッサム/CTC を蒸らし、コンロの外で置く",
     "strain-and-inspect": "すぐに目の細かいこし器でこし、期限を確認",
