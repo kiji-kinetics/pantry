@@ -4242,6 +4242,7 @@ CREATE TABLE bakery_cost_product_plan (
   waste_override_minor INTEGER CHECK (waste_override_minor IS NULL OR waste_override_minor >= 0),
   formulas_json TEXT,
   updated_at INTEGER NOT NULL CHECK (updated_at >= 0),
+  price_sensitivity TEXT CHECK (price_sensitivity IS NULL OR price_sensitivity IN ('little', 'normal', 'a_lot')),
   PRIMARY KEY (organisation_id, product_id)
 );
 

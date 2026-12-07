@@ -8,7 +8,9 @@ import {
   calculateBakery12WeekForecast,
   calculateBakeryCostsAndMargins,
   calculateBakeryPlanVsActuals,
+  calculateProductPriceTest,
   defaultCostAssumptions,
+  priceSensitivityOrDefault,
   type CostForecastPlan,
 } from "@kiji-kinetics/kitchen-control-api";
 import { assertNever } from "@kiji-kinetics/std";
@@ -30,6 +32,7 @@ import type {
   CostsSheetEditRequest,
   CostsSheetEditResult,
   CostsSheetEditTool,
+  CostsToolPriceTest,
   CostsToolRead,
   LotCostSaveRequest,
   LotCostSaveTool,
@@ -557,7 +560,7 @@ async function readCostsForSession(
     }
   }
   const hasExplicitDailyTargets = request.dailyTargets !== null;
-  const calculation = calculateBakeryCostsAndMargins({
+  const engineInput = {
     overview: overview.value,
     ...(hasExplicitDailyTargets ? { dailyTargets } : {}),
     assumptions: {
@@ -569,7 +572,36 @@ async function readCostsForSession(
       applyBulkTiers: request.applyBulkTiers ?? defaults.applyBulkTiers,
       lotCostBasis: request.lotCostBasis ?? defaults.lotCostBasis,
     },
-  });
+  };
+  const calculation = calculateBakeryCostsAndMargins(engineInput);
+  const savedSensitivity = new Map(
+    overview.value.costPlan.products.map((entry) => [
+      entry.productId,
+      priceSensitivityOrDefault(entry.priceSensitivity),
+    ]),
+  );
+  const priceTestOf = (productId: string): CostsToolPriceTest | undefined => {
+    if (request.priceTest !== true) return undefined;
+    const test = calculateProductPriceTest({
+      engine: engineInput,
+      base: calculation,
+      productId,
+      sensitivity: savedSensitivity.get(productId) ?? "normal",
+      detail: "best",
+    });
+    return test === null
+      ? undefined
+      : {
+          sensitivity: test.sensitivity,
+          bestPriceMinor: test.best.priceMinor,
+          bestUnits: test.best.dailyUnits,
+          bestDailyProfitMinor: Math.round(test.best.profitMinor),
+          currentDailyProfitMinor: Math.round(test.current.profitMinor),
+          profitChangeMinor: Math.round(test.profitChangeMinor),
+          goodLowMinor: test.goodLowMinor,
+          goodHighMinor: test.goodHighMinor,
+        };
+  };
 
   const round2 = (n: number): number => Math.round(n * 100) / 100;
   const usageByItemId = new Map(
@@ -862,6 +894,7 @@ async function readCostsForSession(
         ? { missingCosts: product.missingCostItemIds }
         : {}),
       ...costReadOptions(overview.value.options, product.productId, calculation),
+      ...withPriceTest(priceTestOf(product.productId)),
     })),
     unlinkedRecipes: calculation.recipes
       .filter((recipe) => !linkedRecipeIds.has(recipe.recipeId))
@@ -1230,4 +1263,10 @@ function lotCostSaveRefusal(saved: LotCostSaveResult): string | null {
     default:
       return assertNever(saved);
   }
+}
+
+function withPriceTest(
+  priceTest: CostsToolPriceTest | undefined,
+): Readonly<{ priceTest?: CostsToolPriceTest }> {
+  return priceTest === undefined ? {} : { priceTest };
 }

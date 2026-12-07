@@ -165,6 +165,7 @@ import {
   recipeWritesOf,
 } from "./costs-recipe-cells";
 import { CostsRecipesStage } from "./costs-recipes-stage";
+import { CostsPriceTest } from "./costs-price-test";
 import "./styles.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
@@ -1002,8 +1003,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       state.sheetView.cells,
       state.tab === "weekly" ? "weekly" : "daily",
     );
-    const { projected, effectiveOverview, spoilPctOverrides, calculation } =
-      sheet;
+    const { projected, effectiveOverview, calculation } = sheet;
     const presence = buildPresenceIndex(
       state.sheetView.participants,
       state.sheetView.agents,
@@ -1015,31 +1015,13 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
 
     const actualsWindowDays: ActualsWindowDays = state.actualsWindowDays ?? 7;
     const actualsCalculation = calculateBakeryPlanVsActuals({
-      overview: effectiveOverview,
+      ...sheet.engine,
       windowDays: actualsWindowDays,
-      weeklyTargets: projected.weeklyTargets,
-      productSpoilagePctOverrides: spoilPctOverrides,
-      priceOverridesMinor: projected.priceOverridesMinor,
-      cogsOverridesMinor: projected.cogsOverridesMinor,
-      wasteOverridesMinor: projected.wasteOverridesMinor,
-      productFormulas: projected.productFormulas,
-      dailyLaborMinor: projected.dailyLaborMinor,
-      dailyRentMinor: projected.dailyRentMinor,
-      assumptions: projected.assumptions,
     });
 
     const forecastCalculation = calculateBakery12WeekForecast({
-      overview: effectiveOverview,
+      ...sheet.engine,
       forecastPlan: projected.forecast,
-      weeklyTargets: projected.weeklyTargets,
-      productSpoilagePctOverrides: spoilPctOverrides,
-      priceOverridesMinor: projected.priceOverridesMinor,
-      cogsOverridesMinor: projected.cogsOverridesMinor,
-      wasteOverridesMinor: projected.wasteOverridesMinor,
-      productFormulas: projected.productFormulas,
-      dailyLaborMinor: projected.dailyLaborMinor,
-      dailyRentMinor: projected.dailyRentMinor,
-      assumptions: projected.assumptions,
     });
 
     const dirtyInfo = inspectDirtyCells(state.overview, projected);
@@ -1149,6 +1131,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       state,
       projected,
       calculation,
+      engine: sheet.engine,
       selectedProduct,
       unsaved: dirtyInfo.totalDirtyCount + dirtyInfo.whatIfPriceCount > 0,
       products: filteredProducts,
@@ -1679,6 +1662,23 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                 )}
               {state.tab === "margins" && this.renderMarginsSheet(menuSheet)}
               {state.tab === "weekly" && this.renderWeeklySheet(menuSheet)}
+              {state.tab === "pricing" && (
+                <CostsPriceTest
+                  overview={state.overview}
+                  engine={sheet.engine}
+                  calculation={calculation}
+                  cells={state.sheetView.cells}
+                  rows={filteredProducts}
+                  sensitivities={projected.priceSensitivities}
+                  selectedProductId={state.selectedProductId}
+                  canEdit={canEdit}
+                  presence={presence}
+                  onSelectProduct={(productId) =>
+                    this.setState({ ...state, selectedProductId: productId })
+                  }
+                  onApplyChanges={(changes) => this.applyCellChanges(changes)}
+                />
+              )}
               {state.tab === "actuals" && (
                 <CostsActualsSheet
                   actuals={actualsCalculation}

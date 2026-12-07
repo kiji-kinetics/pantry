@@ -341,6 +341,11 @@ export function handleCellBoxMouseDown(
   ) {
     return;
   }
+  // A select's popup renders in a portal, but its React events still reach
+  // the cell: a press on an option must not take the focus back.
+  if (!(clicked instanceof Node) || !event.currentTarget.contains(clicked)) {
+    return;
+  }
   const inner = event.currentTarget.querySelector<
     HTMLInputElement | HTMLButtonElement
   >("input, button");
@@ -357,6 +362,7 @@ export type DirtyInspection = Readonly<{
   dirtyForecastCount: number;
   dirtyUnitProducts: ReadonlySet<string>;
   dirtySpoilProducts: ReadonlySet<string>;
+  dirtySensitivityProducts: ReadonlySet<string>;
   dirtyPriceProducts: ReadonlySet<string>;
   dirtyCogsProducts: ReadonlySet<string>;
   dirtyWasteProducts: ReadonlySet<string>;
@@ -385,6 +391,7 @@ export function inspectDirtyCells(
   );
   const dirtyUnitProducts = new Set<string>();
   const dirtySpoilProducts = new Set<string>();
+  const dirtySensitivityProducts = new Set<string>();
   const dirtyPriceProducts = new Set<string>();
   const dirtyCogsProducts = new Set<string>();
   const dirtyWasteProducts = new Set<string>();
@@ -407,6 +414,12 @@ export function inspectDirtyCells(
     const baseSpoil = baseline.spoilBpsOverrides[product.productId] ?? null;
     if (curSpoil !== baseSpoil) {
       dirtySpoilProducts.add(product.productId);
+    }
+    if (
+      (projected.priceSensitivities[product.productId] ?? null) !==
+      (baseline.priceSensitivities[product.productId] ?? null)
+    ) {
+      dirtySensitivityProducts.add(product.productId);
     }
     const priceOverride = projected.priceOverridesMinor[product.productId];
     if (priceOverride !== undefined && priceOverride !== product.priceMinor) {
@@ -448,6 +461,7 @@ export function inspectDirtyCells(
     dirtyForecastCount +
     dirtyUnitProducts.size +
     dirtySpoilProducts.size +
+    dirtySensitivityProducts.size +
     dirtyCogsProducts.size +
     dirtyWasteProducts.size +
     dirtyFormulaCellKeys.size;
@@ -466,6 +480,7 @@ export function inspectDirtyCells(
     dirtyForecastCount,
     dirtyUnitProducts,
     dirtySpoilProducts,
+    dirtySensitivityProducts,
     dirtyPriceProducts,
     dirtyCogsProducts,
     dirtyWasteProducts,
@@ -550,6 +565,7 @@ export function buildSheetWritePayload(
     dirty.forecastDirty ||
     dirty.dirtyUnitProducts.size > 0 ||
     dirty.dirtySpoilProducts.size > 0 ||
+    dirty.dirtySensitivityProducts.size > 0 ||
     dirty.dirtyCogsProducts.size > 0 ||
     dirty.dirtyWasteProducts.size > 0 ||
     dirty.dirtyFormulaCellKeys.size > 0
@@ -569,6 +585,8 @@ export function buildSheetWritePayload(
         ...(fx !== undefined && Object.keys(fx).length > 0
           ? { formulas: fx }
           : {}),
+        priceSensitivity:
+          projected.priceSensitivities[product.productId] ?? null,
       };
     });
     const includeForecast =

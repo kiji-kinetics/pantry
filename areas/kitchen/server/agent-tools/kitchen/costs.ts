@@ -9,6 +9,7 @@ import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import {
   COST_SCENARIO_LIMITS,
+  isPriceSensitivity,
   LOT_INVOICE_LIMITS,
   lotCostLineProblem,
   normalizeCostForecastPlan,
@@ -53,7 +54,8 @@ export const costsRead = defineKitchenTool({
   description:
     "Read and model the shop's recipe sourcing costs, supply stock coverage (daysOfSupply, reorderSuggested) and SKU reach (usedInProductCount), Mon-Sun and daily batch budgets, fixed daily labor and rent, break-even volume, waste, included consumption tax, product margins, 7-day or 30-day Plan vs Actuals variance, and the 12-Week P&L & Cash Runway forecast (seasonal demand curves, bulk tier unlocks, step-shift labor, Net-30 payables + monthly rent cash troughs, and equipment capex payback), as staff see them on the Kitchen Costs & margins spreadsheet. " +
     "Set optional what-if fields to null to use the shop's saved plan and defaults, pass actualsWindowDays (7 or 30) to read Plan vs Actuals margin leaks against live POS and online orders, pass forecast ({} for saved/default 12-week cash runway, or scenario overrides such as openingCashMinor, demandCurve, supplierTerms, extraShiftThresholdPct, extraShiftWeeklyMinor, capexMinor), or pass dailyTargets (1-8 targets focuses products with per-ingredient bomLines and enriches supplies with daysOfSupply, reorderSuggested and usedInProductCount), bakeShelfWastePct, prepRejectPct, channelFeeBps, includedTaxBps or applyBulkTiers to model a scenario without changing live stock or prices. " +
-    "A product that the live café menu sells with options has options: for each option, priceDeltaMinor (the price change), netPriceDeltaMinor (without the included tax and the channel fee), lines (the stock that the option uses more of, kind add, or less of, kind reduce, with qty in the item's unit and costMinor, null without a pack price), costDeltaMinor (add lines minus reduce lines) and contributionDeltaMinor (the change of the product's net contribution per unit).",
+    "A product that the live café menu sells with options has options: for each option, priceDeltaMinor (the price change), netPriceDeltaMinor (without the included tax and the channel fee), lines (the stock that the option uses more of, kind add, or less of, kind reduce, with qty in the item's unit and costMinor, null without a pack price), costDeltaMinor (add lines minus reduce lines) and contributionDeltaMinor (the change of the product's net contribution per unit). " +
+    "Pass priceTest: true for the price test of the Prices stage: each product gets priceTest with its saved sensitivity (little, normal or a_lot: how much sales fall when the price rises; the units follow a line through the planned price and units), the best price for the daily profit, the units and the daily profit at that price, the change from the current price, and the prices within 2% of the best (goodLowMinor to goodHighMinor). It is an estimate; propose a price change with menu_board_propose_price.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -107,6 +109,9 @@ export const costsRead = defineKitchenTool({
       actualsWindowDays: {
         type: ["integer", "null"],
         enum: [7, 30, null],
+      },
+      priceTest: {
+        type: ["boolean", "null"],
       },
       forecast: {
         type: ["object", "null"],
@@ -350,7 +355,7 @@ export const costsPlanSave = defineKitchenTool({
   description:
     "Save the shop's fixed daily labor cost, fixed daily rent cost, and per-product Mon-Sun unit plans or spoilage overrides on the Kitchen Costs & margins spreadsheet. " +
     "Pass expectedPlanRevision from costs_read.costPlan.revision (null when no plan has been saved yet). Set dailyLaborMinor, dailyRentMinor, or products to null to keep the saved values for those fields. " +
-    "Each entry in products sets weekUnits as [Mon, Tue, Wed, Thu, Fri, Sat, Sun] and optional spoilBps (basis points, e.g. 800 for 8%, or null to use the shop default). To change a buyer-facing menu or offer price, propose it with menu_board_propose_price or commerce_propose_action instead.",
+    "Each entry in products sets weekUnits as [Mon, Tue, Wed, Thu, Fri, Sat, Sun] and optional spoilBps (basis points, e.g. 800 for 8%, or null to use the shop default), and may set priceSensitivity (little, normal or a_lot; null is normal; leave it out to keep the saved one). To change a buyer-facing menu or offer price, propose it with menu_board_propose_price or commerce_propose_action instead.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -392,6 +397,10 @@ export const costsPlanSave = defineKitchenTool({
               type: ["integer", "null"],
               minimum: 0,
               maximum: 9500,
+            },
+            priceSensitivity: {
+              type: ["string", "null"],
+              enum: ["little", "normal", "a_lot", null],
             },
           },
           required: ["productId", "weekUnits", "spoilBps"],
@@ -492,6 +501,7 @@ export const costsSheetEdit = defineKitchenTool({
     "Pass changes as [{ cellKey, value }], where value is a string or null to clear the draft override back to the saved baseline. " +
     `Valid cellKey values: 'overhead:dailyLabor' (minor integer), 'overhead:dailyRent' (minor integer), 'scenario:bakeShelfWastePct' (0-${COST_SCENARIO_LIMITS.bakeShelfWastePct}), 'scenario:prepRejectPct' (0-${COST_SCENARIO_LIMITS.prepRejectPct}), 'scenario:channelFeeBps' (0-${COST_SCENARIO_LIMITS.channelFeeBps}), 'scenario:includedTaxBps' (0-${COST_SCENARIO_LIMITS.includedTaxBps}), 'scenario:applyBulkTiers' ('true'|'false'), ` +
     "'product:<productId>:daily' (0-100000), 'product:<productId>:day:<0..6>' (Mon=0..Sun=6), 'product:<productId>:spoil' ('default' or 0-9500 bps), 'product:<productId>:price' (minor integer), " +
+    "'product:<productId>:sensitivity' (how much sales fall when the price rises, for the price test: 'little'|'normal'|'a_lot', or 'default' for the saved level), " +
     "'product:<productId>:cogs' ('default' or minor integer override), 'product:<productId>:waste' ('default' or minor integer override), 'product:<productId>:fx:<units|spoil|price|cogs|waste|unitNet|margin|netDay>' ('default' or '=...' formula), " +
     "'forecast:<opening_cash|demand_curve|supplier_terms|extra_shift_pct|extra_shift_minor|capex_minor>', 'forecast:week_idx:<0..11>' (10-500%), or " +
     "'supply:<inventoryItemId>:<packQuantity|packUnit|packPriceMajor|bulkMin7dQuantity|bulkPackQuantity|bulkPackPriceMajor>', or " +
@@ -620,6 +630,7 @@ const ALLOWED_COSTS_READ_KEYS: ReadonlySet<string> = new Set([
   "lotCostBasis",
   "actualsWindowDays",
   "forecast",
+  "priceTest",
 ]);
 
 const FORECAST_DEMAND_CURVES: ReadonlySet<string> = new Set([
@@ -736,6 +747,13 @@ function parseCostsReadArgs(input: unknown): CostsReadRequest {
   if (actualsWindowDays === undefined) {
     throw new TypeError("costs_read actualsWindowDays is invalid");
   }
+  if (
+    input.priceTest !== undefined &&
+    input.priceTest !== null &&
+    typeof input.priceTest !== "boolean"
+  ) {
+    throw new TypeError("costs_read priceTest is invalid");
+  }
   let forecast: CostsReadForecastScenario | null = null;
   if (input.forecast !== undefined && input.forecast !== null) {
     if (
@@ -831,6 +849,7 @@ function parseCostsReadArgs(input: unknown): CostsReadRequest {
     ...(lotCostBasis !== null ? { lotCostBasis } : {}),
     ...(actualsWindowDays !== null ? { actualsWindowDays } : {}),
     ...(forecast !== null ? { forecast } : {}),
+    ...(input.priceTest === true ? { priceTest: true } : {}),
   };
 }
 
@@ -1017,7 +1036,18 @@ function parseCostsPlanSaveArgs(input: unknown): CostsPlanSaveRequest {
     products = input.products.map((rawEntry: unknown) => {
       if (
         !isRecord(rawEntry) ||
-        !hasExactKeys(rawEntry, ["productId", "weekUnits", "spoilBps"]) ||
+        !(
+          hasExactKeys(rawEntry, ["productId", "weekUnits", "spoilBps"]) ||
+          hasExactKeys(rawEntry, [
+            "productId",
+            "weekUnits",
+            "spoilBps",
+            "priceSensitivity",
+          ])
+        ) ||
+        (rawEntry.priceSensitivity !== undefined &&
+          rawEntry.priceSensitivity !== null &&
+          !isPriceSensitivity(rawEntry.priceSensitivity)) ||
         typeof rawEntry.productId !== "string" ||
         rawEntry.productId.trim().length === 0 ||
         rawEntry.productId.trim().length > 160 ||
@@ -1062,6 +1092,13 @@ function parseCostsPlanSaveArgs(input: unknown): CostsPlanSaveRequest {
         productId,
         weekUnits,
         spoilBps: rawEntry.spoilBps === null ? null : Number(rawEntry.spoilBps),
+        ...(rawEntry.priceSensitivity === undefined
+          ? {}
+          : {
+              priceSensitivity: isPriceSensitivity(rawEntry.priceSensitivity)
+                ? rawEntry.priceSensitivity
+                : null,
+            }),
       };
     });
   }

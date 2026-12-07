@@ -4,6 +4,7 @@ import {
   type CostsOverview,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { CostsSheetCellChange } from "@kiji-kinetics/costs-sheet-crdt";
+import { costsEngineInput, type CostsEngineInput } from "./costs-engine-input";
 import { applyPreviewLotEdits } from "./costs-lots-drawer";
 import {
   applyPreviewRecipeEdits,
@@ -26,7 +27,8 @@ export type SheetModel = Readonly<{
   projected: ProjectedCostsSheet;
   recipeEdits: RecipeEdits;
   effectiveOverview: CostsOverview;
-  spoilPctOverrides: Readonly<Record<string, number>>;
+  /** The input of the cost model, without the demand mode. */
+  engine: CostsEngineInput;
   calculation: BakeryCostCalculation;
 }>;
 
@@ -44,34 +46,9 @@ export function calculateSheet(
     ),
     recipeEdits,
   );
-  const spoilPctOverrides: Record<string, number> = {};
-  for (const product of overview.products) {
-    const spoilBps = projected.spoilBpsOverrides[product.productId];
-    if (spoilBps !== undefined && spoilBps !== null) {
-      spoilPctOverrides[product.productId] = spoilBps / 100;
-    }
-  }
-  const calculation = calculateBakeryCostsAndMargins({
-    overview: effectiveOverview,
-    dailyTargets: projected.dailyTargets,
-    weeklyTargets: projected.weeklyTargets,
-    demandMode,
-    productSpoilagePctOverrides: spoilPctOverrides,
-    priceOverridesMinor: projected.priceOverridesMinor,
-    cogsOverridesMinor: projected.cogsOverridesMinor,
-    wasteOverridesMinor: projected.wasteOverridesMinor,
-    productFormulas: projected.productFormulas,
-    dailyLaborMinor: projected.dailyLaborMinor,
-    dailyRentMinor: projected.dailyRentMinor,
-    assumptions: projected.assumptions,
-  });
-  return {
-    projected,
-    recipeEdits,
-    effectiveOverview,
-    spoilPctOverrides,
-    calculation,
-  };
+  const engine = costsEngineInput(effectiveOverview, projected);
+  const calculation = calculateBakeryCostsAndMargins({ ...engine, demandMode });
+  return { projected, recipeEdits, effectiveOverview, engine, calculation };
 }
 
 /** The cells with some changes on top, as the draft would hold them. */

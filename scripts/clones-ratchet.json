@@ -1,5 +1,5 @@
 {
-  "total": {"copies":516,"lines":8337},
+  "total": {"copies":514,"lines":8322},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -97,7 +97,7 @@
     "areas/kitchen/server/control/routes/inventory-production.ts = areas/kitchen/server/control/routes/recipes.ts": {"copies":1,"lines":8},
     "areas/kitchen/server/control/routes/inventory-receipts.ts = areas/kitchen/server/control/routes/inventory-receipts.ts": {"copies":1,"lines":13},
     "areas/kitchen/server/control/routes/purchasing.ts = areas/kitchen/server/control/routes/purchasing.ts": {"copies":1,"lines":13},
-    "areas/kitchen/ui/features/costs/costs-sheet-draft.ts = areas/kitchen/ui/features/costs/costs-sheet-draft.ts": {"copies":3,"lines":27},
+    "areas/kitchen/ui/features/costs/costs-sheet-draft.ts = areas/kitchen/ui/features/costs/costs-sheet-draft.ts": {"copies":1,"lines":12},
     "areas/kitchen/ui/features/costs/route.tsx = areas/kitchen/ui/features/costs/route.tsx": {"copies":5,"lines":39},
     "areas/kitchen/ui/features/production-run/black-sesame/black-sesame-physics-view.tsx = areas/kitchen/ui/features/production-run/financier-batter/financier-batter-physics-view.tsx": {"copies":1,"lines":25},
     "areas/kitchen/ui/features/production-run/black-sesame/black-sesame-physics-view.tsx = areas/kitchen/ui/features/production-run/ginger-tea/ginger-tea-physics-view.tsx": {"copies":1,"lines":25},

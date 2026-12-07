@@ -1,5 +1,7 @@
 import {
+  PRICE_SENSITIVITY_ELASTICITY,
   calculateProductOptions,
+  calculateProductPriceTest,
   type Bakery12WeekForecastCalculation,
   type BakeryCostCalculation,
   type BakeryPlanVsActualsCalculation,
@@ -29,6 +31,7 @@ import {
 import type { CostsViewCommand } from "@kiji-kinetics/control-api";
 import { COSTS_COMMANDS } from "./costs-view-commands";
 import { formatCostQuantity } from "./api";
+import type { CostsEngineInput } from "./costs-engine-input";
 import type { PresetId, ProjectedCostsSheet } from "./costs-sheet-draft";
 
 /** The values that the Costs & margins page computes for one render. */
@@ -46,6 +49,8 @@ type CostsPageSnapshot = Readonly<{
   }>;
   projected: ProjectedCostsSheet;
   calculation: BakeryCostCalculation;
+  /** The input of `calculation`: the price test runs the model again. */
+  engine: CostsEngineInput;
   selectedProduct: CalculatedProductMargin | null;
   /** True when the sheet holds edits that are not saved. */
   unsaved: boolean;
@@ -404,8 +409,9 @@ function tableSection(snapshot: CostsPageSnapshot): PortalPageViewSection {
         ? allRecipesTable(snapshot)
         : recipeLinesTable(snapshot);
     case "margins":
-    case "pricing":
       return marginsTable(snapshot);
+    case "pricing":
+      return pricingTable(snapshot);
     case "weekly":
       return weeklyTable(snapshot);
     case "actuals":
@@ -793,6 +799,70 @@ function rateOfLine(
   if (baseUnit === "milliliter")
     return `${formatMoneyMinor(Math.round(rate * 1000), currency)} / L`;
   return `${formatMoneyMinor(Math.round(rate), currency)} / ${baseUnit}`;
+}
+
+/** The price test (Plan 109): the best price of each product in view. */
+function pricingTable(snapshot: CostsPageSnapshot): PortalPageViewSection {
+  const rows = snapshot.products.flatMap(function priceTestRow(product) {
+    const sensitivity =
+      snapshot.projected.priceSensitivities[product.productId] ?? "normal";
+    const test = calculateProductPriceTest({
+      engine: snapshot.engine,
+      base: snapshot.calculation,
+      productId: product.productId,
+      sensitivity,
+      detail: "best",
+    });
+    if (test === null) return [];
+    const money = (minor: number): string =>
+      formatMoneyMinor(Math.round(minor), product.currency);
+    return [
+      [
+        product.productId,
+        product.productTitle,
+        money(test.current.priceMinor),
+        money(test.best.priceMinor),
+        `${money(test.goodLowMinor)} to ${money(test.goodHighMinor)}`,
+        String(test.current.dailyUnits),
+        String(test.best.dailyUnits),
+        sensitivity,
+        money(test.current.profitMinor),
+        money(test.best.profitMinor),
+        money(test.profitChangeMinor),
+      ],
+    ];
+  });
+  return {
+    title: "Price test table (rows in view)",
+    facts: [
+      {
+        label: "Based on",
+        value: `Estimate: units follow a line through the planned price and units. Sales fall levels: little ${PRICE_SENSITIVITY_ELASTICITY.little}, normal ${PRICE_SENSITIVITY_ELASTICITY.normal}, a_lot ${PRICE_SENSITIVITY_ELASTICITY.a_lot}. The profit includes the change to the other products (bulk tiers).`,
+      },
+      {
+        label: "Change a level",
+        value:
+          "costs_sheet_edit the cell product:<productId>:sensitivity to little, normal, a_lot or default",
+      },
+    ],
+    table: {
+      columns: [
+        "Product id",
+        "Product",
+        "Price now",
+        "Best price",
+        "Within 2% of the best profit",
+        "Units per day now",
+        "Units per day at the best price",
+        "Sales fall",
+        "Daily profit now",
+        "Daily profit at the best price",
+        "Daily profit change",
+      ],
+      rows,
+      totalRows: rows.length,
+    },
+  };
 }
 
 function weeklyTable(snapshot: CostsPageSnapshot): PortalPageViewSection {
