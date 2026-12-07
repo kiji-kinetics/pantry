@@ -268,11 +268,12 @@ node scripts/production-simulation/run-journeys.mjs --list --tier slow
 - A row with `run.portal: "built"` runs on the built Portal. A row with `run.server`
   starts its own fixture server. Three rows have a server, and one row uses the built
   Portal.
-- Each row is in a numbered set (`ci-1` to `ci-9`, or `kitchen-long-1` to
+- Each row is in a numbered set (`ci-1` to `ci-11`, or `kitchen-long-1` to
   `kitchen-long-7`), or a row of a set reads its output.
 - `pnpm lint:journey-index` refuses a journey file with no row, a row that no numbered set
   runs, and a row in a set that does not pass. It refuses a passing row with no recorded time, and a browser limit
-  under four times the recorded time. It refuses a row that does not pass and has no
+  under four times the recorded time. It refuses a browser journey that lowers the harness's 120 s wait
+  (`page.setDefaultTimeout`): on a CI runner one frame of a Kitchen scene takes 1 to 25 s. It refuses a row that does not pass and has no
   `failure.reason`, or has the reason `not measured yet`. It refuses a row that reads an
   unknown row or a row later in the index. It also refuses a workflow that calls the
   browser runner directly.
@@ -310,11 +311,11 @@ run.
 A release does not need every journey (owner's decision, 30 November 2026). Each run has
 a tier, and `scripts/ci-scope.mjs` chooses what the tier tests:
 
-| Tier       | Platform journeys                                   | Kitchen sets                                                                         | Use                                                                 |
-| ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| `quick`    | The smoke set and the journeys of each changed area | `ci-1` to `ci-9`, only for a change of the Kitchen physics                           | A development release                                               |
-| `affected` | As `quick`, but a core change runs every journey    | `ci-1` to `ci-9` and `kitchen-long-1` to `kitchen-long-7`, only for a Kitchen change | A release with a large change of the foundation or the Worker       |
-| `full`     | Every journey, in eight edge and three robot shards | `ci-1` to `ci-9` always. The long sets for a Kitchen change, or with no base commit  | The nightly run, a pull request to `main`, the merge queue, by hand |
+| Tier       | Platform journeys                                   | Kitchen sets                                                                          | Use                                                                 |
+| ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `quick`    | The smoke set and the journeys of each changed area | `ci-1` to `ci-11`, only for a change of the Kitchen physics                           | A development release                                               |
+| `affected` | As `quick`, but a core change runs every journey    | `ci-1` to `ci-11` and `kitchen-long-1` to `kitchen-long-7`, only for a Kitchen change | A release with a large change of the foundation or the Worker       |
+| `full`     | Every journey, in eight edge and three robot shards | `ci-1` to `ci-11` always. The long sets for a Kitchen change, or with no base commit  | The nightly run, a pull request to `main`, the merge queue, by hand |
 
 - `quick` and `affected` compare the commit with a base commit: the commit that
   production runs. With no base that git can read, the run is `full`.

@@ -48,11 +48,15 @@ async function verifyPlaybackRenderBrowser(page) {
       failures.push(
         `${name}: Next event went from ${row.nextEvent.from} s to ${row.nextEvent.to} s after the pause`,
       );
-    // Without a GPU a frame takes about one second, so one commit for each
-    // frame is also about one commit each second. The gate compares the
-    // commits with the frames: a commit at a run event or a stage change is
-    // a coarse change, one commit for each frame is not.
-    const allowed = Math.max(2, row.playing.frames / 2);
+    // The gate compares the commits with the frames: a commit at a run event
+    // or a stage change is a coarse change, one commit for each frame is not.
+    // About one commit each second is the coarse rate. Without a GPU a frame
+    // takes one to several seconds, so only a GPU separates the two rates.
+    const allowed = Math.max(
+      2,
+      row.playing.frames / 2,
+      Math.ceil(row.playing.seconds),
+    );
     if (row.playing.commits > allowed)
       failures.push(
         `${name}: ${row.playing.commits} React commits for ${row.playing.frames} frames of playback`,
@@ -127,15 +131,56 @@ async function progress(page, step) {
   }, step);
 }
 
+/** The time of one frame while the run played, in milliseconds. */
+function framePeriod(playing) {
+  return playing.frames > 0 ? (playing.seconds * 1000) / playing.frames : 25000;
+}
+
+/**
+ * After a pause, waits until no frame came for two frame periods (at least
+ * one second), for one minute at most. A frame that began before the pause
+ * then has ended; a scene that keeps drawing never goes quiet.
+ */
+async function settleAfterPause(page, playing) {
+  const quiet = Math.max(1000, 2 * framePeriod(playing));
+  const started = Date.now();
+  let frames = (await page.evaluate(readCounters)).frames;
+  let changed = Date.now();
+  while (Date.now() - changed < quiet && Date.now() - started < 60000) {
+    await page.waitForTimeout(250);
+    const now = (await page.evaluate(readCounters)).frames;
+    if (now !== frames) {
+      frames = now;
+      changed = Date.now();
+    }
+  }
+}
+
+/** The paused window: 10 s, or two frame periods where a frame is slower. */
+function pausedWindow(page, clock, playing) {
+  return sampleWindow(page, clock, {
+    milliseconds: Math.max(10000, 2 * framePeriod(playing)),
+  });
+}
+
 function readCounters() {
   return { ...window.__renderCounters, now: performance.now() };
 }
 
-async function sampleWindow(page, milliseconds, clock) {
+/**
+ * Counts for `milliseconds`, and longer while the window has fewer than
+ * `frames` frames, up to `cap` milliseconds. Under SwiftShader on a CI runner
+ * one frame takes 1 to 25 s, so a short window can hold no frame.
+ */
+async function sampleWindow(page, clock, { milliseconds, frames = 0, cap }) {
   const startTime = await clock();
   const start = await page.evaluate(readCounters);
   await page.waitForTimeout(milliseconds);
-  const end = await page.evaluate(readCounters);
+  let end = await page.evaluate(readCounters);
+  while (end.frames - start.frames < frames && end.now - start.now < cap) {
+    await page.waitForTimeout(250);
+    end = await page.evaluate(readCounters);
+  }
   const endTime = await clock();
   const seconds = (end.now - start.now) / 1000;
   return {
@@ -186,12 +231,18 @@ async function measureLatte(page, url) {
     return Number(await clockText.textContent());
   }
   // The latte run ends after about 56 simulated seconds, about 10 s of
-  // playback, so the window is short.
+  // playback, so the window is short: it ends at the first frame after 3 s,
+  // or at 6 s. A CI runner draws one latte frame in about 3 s, and the pause
+  // click then waits for two more frames.
   await workspace
     .getByRole("button", { name: "Start production", exact: true })
     .click();
   await page.waitForTimeout(500);
-  const playing = await sampleWindow(page, 3000, clock);
+  const playing = await sampleWindow(page, clock, {
+    milliseconds: 3000,
+    frames: 1,
+    cap: 6000,
+  });
   const status = await workspace
     .getByLabel("Execution status", { exact: true })
     .textContent();
@@ -200,8 +251,8 @@ async function measureLatte(page, url) {
   await workspace
     .getByRole("button", { name: "Pause production run", exact: true })
     .click();
-  await page.waitForTimeout(1000);
-  const paused = await sampleWindow(page, 10000, clock);
+  await settleAfterPause(page, playing);
+  const paused = await pausedWindow(page, clock, playing);
   await page.screenshot({ path: "playback-render-latte.png" });
   return { name: "Caffe Latte recipe production", playing, paused };
 }
@@ -226,10 +277,14 @@ async function measureShiftReplay(page, url) {
     .getByRole("button", { name: "Play shift", exact: true })
     .click();
   await page.waitForTimeout(500);
-  const playing = await sampleWindow(page, 5000, clock);
+  const playing = await sampleWindow(page, clock, {
+    milliseconds: 5000,
+    frames: 2,
+    cap: 20000,
+  });
   await controls.getByRole("button", { name: "Pause", exact: true }).click();
-  await page.waitForTimeout(1000);
-  const paused = await sampleWindow(page, 10000, clock);
+  await settleAfterPause(page, playing);
+  const paused = await pausedWindow(page, clock, playing);
   return { name: "Workflow simulator shift replay", playing, paused };
 }
 
@@ -269,10 +324,14 @@ async function measureRecordingViewer(page, url) {
     .getByRole("button", { name: "Play recording", exact: true })
     .click();
   await page.waitForTimeout(500);
-  const playing = await sampleWindow(page, 5000, clock);
+  const playing = await sampleWindow(page, clock, {
+    milliseconds: 5000,
+    frames: 2,
+    cap: 20000,
+  });
   await controls.getByRole("button", { name: "Pause", exact: true }).click();
-  await page.waitForTimeout(1000);
-  const paused = await sampleWindow(page, 10000, clock);
+  await settleAfterPause(page, playing);
+  const paused = await pausedWindow(page, clock, playing);
   await page.screenshot({ path: "playback-render-recording.png" });
   // React state holds no frame time, but a pause keeps the time that the
   // person sees: Next event goes forward from it.

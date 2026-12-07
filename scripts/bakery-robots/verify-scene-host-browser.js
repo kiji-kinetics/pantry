@@ -1,5 +1,4 @@
 async function verifySceneHost(page) {
-  page.setDefaultTimeout(15000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
   await page.evaluate(async function observeSceneHost() {

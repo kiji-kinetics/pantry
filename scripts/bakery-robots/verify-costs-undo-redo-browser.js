@@ -39,7 +39,6 @@ async function selectAllAndType(page, locator, text) {
 }
 
 async function verifyCostsUndoRedoBrowser(page) {
-  page.setDefaultTimeout(20000);
   const base =
     globalThis.bakeryBase ?? (await page.evaluate("location.origin"));
   await page.setViewportSize({ width: 1440, height: 900 });

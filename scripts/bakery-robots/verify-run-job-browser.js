@@ -12,7 +12,7 @@ function jobNotice(page, text) {
   return page
     .locator(".production-panel .production-notice")
     .filter({ hasText: text })
-    .waitFor({ timeout: 30000 });
+    .waitFor();
 }
 function jobStatus(page, text, timeout = 240000) {
   return page
@@ -28,6 +28,34 @@ function waitForJob(page, kind) {
     (expected) =>
       document.querySelector(".production-browser-run")?.dataset.runJob ===
       expected,
+    kind,
+    { timeout: 240000 },
+  );
+}
+/**
+ * Records each job kind that the page shows from now on. On a CI runner one
+ * frame of the scene takes seconds, so a poll can miss a short "running".
+ */
+function recordJobs(page) {
+  return page.evaluate(() => {
+    const kindNow = () =>
+      document.querySelector(".production-browser-run")?.dataset.runJob;
+    const seen = [kindNow()];
+    window.runJobSeen = seen;
+    new MutationObserver(() => {
+      const kind = kindNow();
+      if (seen.at(-1) !== kind) seen.push(kind);
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-run-job"],
+    });
+  });
+}
+function jobShown(page, kind) {
+  return page.waitForFunction(
+    (expected) => window.runJobSeen.includes(expected),
     kind,
     { timeout: 240000 },
   );
@@ -110,7 +138,7 @@ async function verifyRunJobBrowser(page) {
     .getByRole("button", { name: "Apply rehearsal change", exact: true })
     .click();
   await jobNotice(page, "Table to rack opened from its recorded result.");
-  await jobStatus(page, "Every native operation has a result", 10000);
+  await jobStatus(page, "Every native operation has a result");
   const before = await saveJobRun(page, "before");
   const idle = {
     job: await jobKind(page),
@@ -177,8 +205,9 @@ async function verifyRunJobBrowser(page) {
     throw new Error("A run stopped in its reset must not change the run.");
 
   // 4. A second Run reaches the engine: it shows its steps, then completes.
+  await recordJobs(page);
   await runButton(page).click();
-  await waitForJob(page, "running");
+  await jobShown(page, "running");
   const running = await page.locator(".production-browser-run p").innerText();
   await page.screenshot({ path: `${jobEvidence}/running.png` });
   await jobStatus(page, "Browser run complete.");

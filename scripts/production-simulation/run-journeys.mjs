@@ -63,6 +63,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import { JOURNEY_WAIT_MS } from "../lib/browser-journey.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const INDEX = "scripts/production-simulation/journeys.json";
@@ -598,6 +599,18 @@ function checkIndex(strict) {
       );
     if (!STATUSES.includes(journey.status))
       found.push(`${where}: status is one of ${STATUSES.join(", ")}`);
+    if (
+      journey.run?.tool === "browser" &&
+      existsSync(join(root, journey.file ?? ""))
+    )
+      for (const [, wait] of readFileSync(
+        join(root, journey.file),
+        "utf8",
+      ).matchAll(/setDefaultTimeout\(([\d_]+)\)/gu))
+        if (Number(wait.replaceAll("_", "")) < JOURNEY_WAIT_MS)
+          found.push(
+            `${where}: setDefaultTimeout(${wait}) is under the ${JOURNEY_WAIT_MS} ms of the browser harness, which a slow runner needs`,
+          );
     if (!strict) continue;
     if (
       journey.status === "passes" &&

@@ -2,9 +2,6 @@
 // the real mounted route, effect bridge and browser MuJoCo, over a controlled
 // HTTP transport. A signed-in run repeats this with a real agent (Plan 42C).
 async function verifyScheduledChatParity(page) {
-  // Each bakery scene (production, rack preview) blocks the page for about
-  // 50 seconds while it loads under SwiftShader in CI.
-  page.setDefaultTimeout(90000);
   // This journey mounts its own connected workspace. Do not leave a second
   // React root and its WebGL resources alive behind the fixture.
   await page.route("**/src/dev/workflow-preview.tsx", serveWorkspaceStyles, {

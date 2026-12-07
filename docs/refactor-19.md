@@ -496,6 +496,24 @@ A sweep of `dev` after the release removed three dead paths:
 - The applied D1 patch scripts. Production matches both baselines, so they
   are history; two of them would have added Shopify rows back if run again.
 
+The Kitchen sets of step 11 failed on the CI runners, while each journey
+passed on a Mac. A runner draws with SwiftShader, and a step that takes 15 s
+on a Mac took 100 to 600 s there. The follow-up fixed the journeys:
+
+- No journey lowers the 120 s wait of the browser harness now, and
+  `pnpm lint:journey-index` refuses a journey that does.
+- The short waits of positive checks went. A journey records a short state
+  (a running job), compares a 3D view only after it settles, and counts the
+  frames of a paused scene only after the last frame of the run ends.
+- The sets `ci-5` and `ci-6` took 28 and 35 minutes on a runner. They are now
+  four sets, `ci-5`, `ci-6`, `ci-10` and `ci-11`.
+
+Open: with SwiftShader on a Mac, `chat-production-browser` showed a frame of
+the recording scene without its equipment after the door step, and no newer
+frame came. A preview from chat then drew the full scene. The Kitchen scene
+can miss a redraw after its models load on a slow device; this needs its own
+investigation.
+
 The commerce provider port and the action ledger's `custom_connector` kind
 wait for the step 5 gate. The empty `custom_connector` table and the old
 CHECK values stay: their removal needs a rebuild of about 30 tables.

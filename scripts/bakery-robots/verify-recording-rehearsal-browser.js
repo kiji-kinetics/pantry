@@ -5,7 +5,6 @@ const recordingEvidence =
   globalThis.bakeryEvidence ?? "output/playwright/plan42f-f1d-recording-viewer";
 
 async function verifyRecordingRehearsalBrowser(page) {
-  page.setDefaultTimeout(15000);
   // The row opens the page with ?evidence=/@fs/<tray-layout-drag-browser>.
   const dragEvidence = new URL(page.url()).searchParams
     .get("evidence")
