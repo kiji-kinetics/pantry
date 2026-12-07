@@ -1,11 +1,8 @@
 // The staff and buyer helpers that the state machine conformance journeys
 // share (Plan 77 step 1): orders placed at the storefront, and the staff
-// commands that move them and draft orders.
+// commands that move them.
 import type {
   CommerceAdminClient,
-  CommerceDraftOrderLineV1,
-  CommerceManualTenderV1,
-  CommerceMutationResultV1,
   CommerceStorefrontClient,
 } from "@kiji-kinetics/commerce-client";
 
@@ -20,7 +17,6 @@ import {
 
 export const SMALL_SENCHA = "variant_tea_small_sencha";
 export const LARGE_SENCHA = "variant_tea_large_sencha";
-const WEEK_LATER = "2026-08-21T10:00:00.000Z";
 
 export type PlacedOrder = Readonly<{
   orderId: string;
@@ -96,96 +92,6 @@ export class OrderDesk extends StaffDesk {
     );
     if (payment === undefined) throw new Error(`${orderId} has no payment`);
     return payment;
-  }
-
-  createDraft(
-    draftOrderId: string,
-    lines: readonly CommerceDraftOrderLineV1[],
-  ) {
-    return this.edit(
-      this.admin.createDraftOrder({
-        ...this.editBase(`create_${draftOrderId}`),
-        draftOrderId,
-        storefrontId: "storefront_cafe",
-        ...draftContents(draftOrderId, lines),
-      }),
-    );
-  }
-
-  updateDraft(
-    draftOrderId: string,
-    expectedDraftOrderRevision: number,
-    lines: readonly CommerceDraftOrderLineV1[],
-  ) {
-    return this.edit(
-      this.admin.updateDraftOrder({
-        ...this.editBase(`update_${draftOrderId}_${this.step}`),
-        draftOrderId,
-        expectedDraftOrderRevision,
-        ...draftContents(draftOrderId, lines),
-      }),
-    );
-  }
-
-  /** Sends the invoice and returns the mutation with the buyer's link. */
-  async sendDraftInvoiceLink(
-    draftOrderId: string,
-    expectedDraftOrderRevision: number,
-  ) {
-    const sent = await required(
-      this.admin.sendDraftInvoice({
-        ...this.editBase(`invoice_${draftOrderId}_${this.step}`),
-        draftOrderId,
-        expectedDraftOrderRevision,
-        expiresAt: WEEK_LATER,
-      }),
-    );
-    return {
-      mutation: await this.edit(
-        Promise.resolve({ ok: true, value: sent.mutation }),
-      ),
-      token: sent.invoice?.token,
-    };
-  }
-
-  async sendDraftInvoice(
-    draftOrderId: string,
-    expectedDraftOrderRevision: number,
-  ): Promise<CommerceMutationResultV1> {
-    return (
-      await this.sendDraftInvoiceLink(draftOrderId, expectedDraftOrderRevision)
-    ).mutation;
-  }
-
-  cancelDraft(draftOrderId: string, expectedDraftOrderRevision: number) {
-    return this.edit(
-      this.admin.cancelDraftOrder({
-        ...this.editBase(`cancel_${draftOrderId}_${this.step}`),
-        draftOrderId,
-        expectedDraftOrderRevision,
-      }),
-    );
-  }
-
-  /** Staff record cash or a bank transfer; the draft becomes an order. */
-  markDraftPaid(
-    draftOrderId: string,
-    expectedDraftOrderRevision: number,
-    tender: CommerceManualTenderV1,
-    key = `${draftOrderId}_${this.step + 1}`,
-  ) {
-    const name = draftOrderId.replace("draft_", "");
-    return this.edit(
-      this.admin.markDraftOrderPaid({
-        ...this.editBase(`paid_${key}`),
-        draftOrderId,
-        expectedDraftOrderRevision,
-        tender,
-        orderId: `order_${name}`,
-        paymentId: `payment_${name}`,
-        fulfillmentId: `fulfillment_${name}`,
-      }),
-    );
   }
 
   async editOrder(orderId: string, variantId: string) {
@@ -361,16 +267,4 @@ export class OrderDesk extends StaffDesk {
       }),
     );
   }
-}
-
-function draftContents(
-  draftOrderId: string,
-  lines: readonly CommerceDraftOrderLineV1[],
-) {
-  return {
-    lines,
-    buyer: { email: `${draftOrderId.replace("draft_", "")}@example.test` },
-    note: "Collect at the counter.",
-    tags: [],
-  };
 }

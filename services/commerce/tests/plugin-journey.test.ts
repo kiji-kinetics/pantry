@@ -2,9 +2,8 @@
 // gift cards and store credit, and pauses it. The preview names the value
 // that stays owed and the checkouts that hold some of it. While the plugin is
 // paused its routes answer 404 and checkout ignores gift card codes; another
-// merchant still issues gift cards. A key that may only read cannot pause, a
-// plugin that another active plugin needs cannot pause, and after the resume
-// the balances are as before. Set PLUGIN_ARTIFACT_DIR to keep the run's
+// merchant still issues gift cards. A key that may only read cannot pause,
+// and after the resume the balances are as before. Set PLUGIN_ARTIFACT_DIR to keep the run's
 // evidence; the file repeats byte for byte for the same commit.
 import { clientInput } from "./command-input.ts";
 import {
@@ -67,13 +66,11 @@ async function pauseAndResume(): Promise<void> {
         "markets",
         "discounts",
         "customers",
-        "draft_orders",
         "returns",
         "stored_value",
         "food_service",
         "purchasing",
         "production_demand",
-        "companies",
         "japan_export",
       ].map((pluginId) => [pluginId, "active", 1]),
     );
@@ -189,9 +186,8 @@ async function pauseAndResume(): Promise<void> {
       ),
     ).toMatchObject({ outcome: "applied" });
 
-    // A paused plugin cannot pause again; a stale revision is refused; draft
-    // orders need customers, so customers cannot pause; an active plugin
-    // cannot resume.
+    // A paused plugin cannot pause again; a stale revision is refused; an
+    // active plugin cannot resume.
     matrix.check(
       "plugin",
       "paused",
@@ -201,19 +197,6 @@ async function pauseAndResume(): Promise<void> {
     expect(await staff.pause("discounts", 5)).toMatchObject(
       rejectedWith({ code: "stale_resource_revision" }),
     );
-    expect(await staff.pause("customers", 1)).toMatchObject(
-      rejectedWith({ field: "plugin.dependents" }),
-    );
-    expect(
-      (
-        await required(
-          admin.previewPluginChange(merchantId, "customers", "pause"),
-        )
-      ).refusal,
-    ).toEqual({
-      code: "resource_relationship_invalid",
-      field: "plugin.dependents",
-    });
     matrix.check(
       "plugin",
       "active",

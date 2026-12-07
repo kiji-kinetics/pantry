@@ -74,7 +74,6 @@ type BuyerSessionAuthorityOptions = Readonly<{
 
 const TOKEN_PREFIX = "commerce_buyer_v3";
 const ORDER_RECOVERY_TOKEN_PREFIX = "commerce_order_v3";
-const DRAFT_INVOICE_TOKEN_PREFIX = "commerce_invoice_v1";
 const CUSTOMER_ACCESS_TOKEN_PREFIX = "commerce_customer_v1";
 const CUSTOMER_ACCESS_LIFETIME_MS = 30 * 24 * 60 * 60 * 1_000;
 
@@ -90,16 +89,6 @@ type CustomerAccessClaims = Readonly<{
   expiresAt: string;
 }>;
 
-type DraftInvoiceClaims = Readonly<{
-  version: 2;
-  audience: "commerce_draft_invoice";
-  merchantId: string;
-  storefrontId: string;
-  draftOrderId: string;
-  draftRevision: number;
-  issuedAt: string;
-  expiresAt: string;
-}>;
 const SESSION_LIFETIME_MS = 30 * 60 * 1_000;
 const ORDER_RECOVERY_LIFETIME_MS = 90 * 24 * 60 * 60 * 1_000;
 
@@ -128,7 +117,7 @@ export class BuyerSessionAuthority {
             protectedCustomerSessionReference: string;
             contact: CommerceBuyerContactV1;
           }>;
-      /** A fixed session, so one invoice always reaches the same checkout. */
+      /** A fixed session, so one link always reaches the same checkout. */
       sessionId?: string;
     }>,
   ): Readonly<{ token: string; claims: BuyerSessionClaims }> {
@@ -190,81 +179,6 @@ export class BuyerSessionAuthority {
       claims.storefrontRevision !== expected.storefrontRevision ||
       Date.parse(claims.issuedAt) > now ||
       Date.parse(claims.expiresAt) <= Date.parse(claims.issuedAt) ||
-      Date.parse(claims.expiresAt) <= now
-    ) {
-      return { ok: false };
-    }
-    return { ok: true, claims };
-  }
-
-  /** The buyer's link to a draft order invoice, valid until the invoice ends. */
-  issueDraftInvoice(
-    input: Readonly<{
-      merchantId: string;
-      storefrontId: string;
-      draftOrderId: string;
-      draftRevision: number;
-      expiresAt: string;
-    }>,
-  ): Readonly<{ token: string; claims: DraftInvoiceClaims }> {
-    const claims: DraftInvoiceClaims = {
-      version: 2,
-      audience: "commerce_draft_invoice",
-      merchantId: requireText(input.merchantId),
-      storefrontId: requireText(input.storefrontId),
-      draftOrderId: requireText(input.draftOrderId),
-      draftRevision: requirePositiveInteger(input.draftRevision),
-      issuedAt: requireTimestamp(this.#now()),
-      expiresAt: requireTimestamp(input.expiresAt),
-    };
-    const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
-    const signature = signWithPrefix(
-      this.#secret,
-      DRAFT_INVOICE_TOKEN_PREFIX,
-      payload,
-    );
-    return {
-      token: `${DRAFT_INVOICE_TOKEN_PREFIX}.${payload}.${signature}`,
-      claims,
-    };
-  }
-
-  verifyDraftInvoice(
-    token: string,
-    expected: Readonly<{
-      merchantId: string;
-      storefrontId: string;
-      draftOrderId: string;
-    }>,
-  ): Readonly<{ ok: true; claims: DraftInvoiceClaims }> | Readonly<{ ok: false }> {
-    const parts = token.split(".");
-    if (
-      parts.length !== 3 ||
-      parts[0] !== DRAFT_INVOICE_TOKEN_PREFIX ||
-      parts[1] === undefined ||
-      parts[2] === undefined
-    ) {
-      return { ok: false };
-    }
-    const expectedSignature = Buffer.from(
-      signWithPrefix(this.#secret, DRAFT_INVOICE_TOKEN_PREFIX, parts[1]),
-      "base64url",
-    );
-    const actualSignature = Buffer.from(parts[2], "base64url");
-    if (
-      actualSignature.length !== expectedSignature.length ||
-      !timingSafeEqual(actualSignature, expectedSignature)
-    ) {
-      return { ok: false };
-    }
-    const claims = parseDraftInvoiceClaims(parts[1]);
-    const now = Date.parse(this.#now());
-    if (
-      claims === undefined ||
-      claims.merchantId !== expected.merchantId ||
-      claims.storefrontId !== expected.storefrontId ||
-      claims.draftOrderId !== expected.draftOrderId ||
-      Date.parse(claims.issuedAt) > now ||
       Date.parse(claims.expiresAt) <= now
     ) {
       return { ok: false };
@@ -431,35 +345,6 @@ export class BuyerSessionAuthority {
       return { ok: false };
     }
     return { ok: true, claims };
-  }
-}
-
-function parseDraftInvoiceClaims(
-  payload: string,
-): DraftInvoiceClaims | undefined {
-  try {
-    const value: unknown = JSON.parse(
-      Buffer.from(payload, "base64url").toString("utf8"),
-    );
-    if (
-      !isRecord(value) ||
-      value.version !== 2 ||
-      value.audience !== "commerce_draft_invoice"
-    ) {
-      return undefined;
-    }
-    return {
-      version: 2,
-      audience: "commerce_draft_invoice",
-      merchantId: requireText(value.merchantId),
-      storefrontId: requireText(value.storefrontId),
-      draftOrderId: requireText(value.draftOrderId),
-      draftRevision: requirePositiveInteger(value.draftRevision),
-      issuedAt: requireTimestamp(value.issuedAt),
-      expiresAt: requireTimestamp(value.expiresAt),
-    };
-  } catch {
-    return undefined;
   }
 }
 

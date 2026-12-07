@@ -161,17 +161,6 @@ import type {
   UpdateCommerceVariantV1,
 } from "./catalog-edits.ts";
 import {
-  parseDraftInvoice,
-  parseDraftOrderView,
-  type CancelCommerceDraftOrderV1,
-  type CreateCommerceDraftOrderV1,
-  type MarkCommerceDraftOrderPaidV1,
-  type SendCommerceDraftInvoiceV1,
-  type CommerceDraftInvoiceV1,
-  type CommerceDraftOrderViewV1,
-  type UpdateCommerceDraftOrderV1,
-} from "./draft-orders.ts";
-import {
   parsePluginList,
   parsePluginPreview,
   type PauseCommercePluginV1,
@@ -208,16 +197,6 @@ import {
   type CommerceMarketV1,
   type UpdateCommerceMarketV1,
 } from "./markets.ts";
-import {
-  parseCompanies,
-  parseCompanyInvoices,
-  type CreateCommerceCompanyV1,
-  type PlaceCommerceDraftOrderOnTermsV1,
-  type RecordCommerceInvoicePaymentV1,
-  type CommerceCompanyInvoiceV1,
-  type CommerceCompanyV1,
-  type UpdateCommerceCompanyV1,
-} from "./companies.ts";
 import {
   parseDiscounts,
   type CreateCommerceDiscountV1,
@@ -975,74 +954,6 @@ export class CommerceAdminClient {
     );
   }
 
-  async createDraftOrder(
-    command: CommerceCommandInput<CreateCommerceDraftOrderV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/draft-orders`,
-      "POST",
-      command,
-      [],
-    );
-  }
-
-  async updateDraftOrder(
-    command: CommerceCommandInput<UpdateCommerceDraftOrderV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/draft-orders/${encodeURIComponent(command.draftOrderId)}`,
-      "PUT",
-      command,
-      ["draftOrderId"],
-    );
-  }
-
-  async cancelDraftOrder(
-    command: CommerceCommandInput<CancelCommerceDraftOrderV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/draft-orders/${encodeURIComponent(command.draftOrderId)}/cancellation`,
-      "POST",
-      command,
-      ["draftOrderId"],
-    );
-  }
-
-  /** Records cash or a bank transfer for a draft; the draft becomes an order. */
-  async markDraftOrderPaid(
-    command: CommerceCommandInput<MarkCommerceDraftOrderPaidV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/draft-orders/${encodeURIComponent(command.draftOrderId)}/manual-payment`,
-      "POST",
-      command,
-      ["draftOrderId"],
-    );
-  }
-
-  /** Sends the invoice; once applied, the result carries the buyer's link token. */
-  async sendDraftInvoice(
-    command: CommerceCommandInput<SendCommerceDraftInvoiceV1>,
-  ): Promise<CommerceClientResult<CommerceDraftInvoiceV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/draft-orders/${encodeURIComponent(command.draftOrderId)}/invoice`,
-      "POST",
-      command,
-      ["draftOrderId"],
-      parseDraftInvoice,
-    );
-  }
-
-  async readDraftOrder(
-    merchantId: string,
-    draftOrderId: string,
-  ): Promise<CommerceClientResult<CommerceDraftOrderViewV1>> {
-    return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/draft-orders/${encodeURIComponent(draftOrderId)}`,
-      parseDraftOrderView,
-    );
-  }
-
   async requestReturn(
     command: CommerceCommandInput<RequestCommerceReturnV1>,
   ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
@@ -1234,69 +1145,6 @@ export class CommerceAdminClient {
     return this.#read(
       `/v1/admin/merchants/${encodeURIComponent(merchantId)}/markets`,
       parseMarkets,
-    );
-  }
-
-  async createCompany(
-    command: CommerceCommandInput<CreateCommerceCompanyV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/companies`,
-      "POST",
-      command,
-      [],
-    );
-  }
-
-  async updateCompany(
-    command: CommerceCommandInput<UpdateCommerceCompanyV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/companies/${encodeURIComponent(command.companyId)}`,
-      "PUT",
-      command,
-      ["companyId"],
-    );
-  }
-
-  /** Places a draft order on its buyer's company invoice terms. */
-  async placeDraftOrderOnTerms(
-    command: CommerceCommandInput<PlaceCommerceDraftOrderOnTermsV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/draft-orders/${encodeURIComponent(command.draftOrderId)}/terms-placement`,
-      "POST",
-      command,
-      ["draftOrderId"],
-    );
-  }
-
-  async recordInvoicePayment(
-    command: CommerceCommandInput<RecordCommerceInvoicePaymentV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/invoices/${encodeURIComponent(command.invoiceId)}/payments`,
-      "POST",
-      command,
-      ["invoiceId"],
-    );
-  }
-
-  async listInvoices(
-    merchantId: string,
-  ): Promise<CommerceClientResult<readonly CommerceCompanyInvoiceV1[]>> {
-    return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/invoices`,
-      parseCompanyInvoices,
-    );
-  }
-
-  async listCompanies(
-    merchantId: string,
-  ): Promise<CommerceClientResult<readonly CommerceCompanyV1[]>> {
-    return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/companies`,
-      parseCompanies,
     );
   }
 

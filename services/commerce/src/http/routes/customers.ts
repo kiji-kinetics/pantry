@@ -58,30 +58,6 @@ export async function exportCustomerRoute(
     : jsonResponse(200, exported);
 }
 
-export async function companyCommandRoute(
-  ctx: HttpRouteContext,
-  request: Request,
-  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "create_company" | "update_company">,
-): Promise<Response> {
-  const body = await readJsonBody(request);
-  if (!body.ok) return body.response;
-  if (
-    !hasMerchantId(body.value, route.merchantId) ||
-    !isRecord(body.value) ||
-    (route.kind === "update_company" &&
-      body.value.companyId !== route.companyId)
-  )
-    return jsonResponse(400, {
-      message: "Merchant path and command must match",
-    });
-  return jsonResponse(
-    200,
-    route.kind === "create_company"
-      ? ctx.authority.createCompany(body.value)
-      : ctx.authority.updateCompany(body.value),
-  );
-}
-
 export async function marketCommandRoute(
   ctx: HttpRouteContext,
   request: Request,
@@ -113,16 +89,6 @@ export async function listMarketsRoute(
   return jsonResponse(200, {
     schemaVersion: "commerce.markets.v1",
     markets: ctx.authority.listMarkets(route.merchantId),
-  });
-}
-
-export async function listCompaniesRoute(
-  ctx: HttpRouteContext,
-  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "list_companies">,
-): Promise<Response> {
-  return jsonResponse(200, {
-    schemaVersion: "commerce.companies.v1",
-    companies: ctx.authority.listCompanies(route.merchantId),
   });
 }
 

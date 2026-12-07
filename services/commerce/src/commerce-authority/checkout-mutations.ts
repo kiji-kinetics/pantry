@@ -24,7 +24,6 @@ import {
   type PaidPlacementCommand,
 } from "./checkout-payment-planning.ts";
 import { writeManualTender } from "../payments/manual-tender.ts";
-import { writeInvoice } from "../plugins/companies/index.ts";
 import {
   type BuyerPickupCheckoutCommand,
   type BuyerShippingCheckoutCommand,
@@ -335,12 +334,7 @@ export function paidCheckoutPlacementMutation(
         ? "place_stored_value_checkout"
         : command.schemaVersion === "commerce.record-counter-cash-payment.v1"
           ? "record_counter_cash_payment"
-          : command.schemaVersion === "commerce.mark-draft-order-paid.v1"
-            ? "mark_draft_order_paid"
-            : command.schemaVersion ===
-                "commerce.place-draft-order-on-terms.v1"
-              ? "place_draft_order_on_terms"
-              : "place_paid_checkout",
+          : "place_paid_checkout",
     resource: {
       kind: "commerce_order",
       id: plan.order.id,
@@ -381,8 +375,6 @@ export function paidCheckoutPlacementMutation(
           writePayment(database, command.merchantId, payment);
         if (plan.manualTender !== undefined)
           writeManualTender(database, command.merchantId, plan.manualTender);
-        if (plan.invoice !== undefined)
-          writeInvoice(database, command.merchantId, plan.invoice, undefined);
         const quote = plan.checkout.lifecycle.quote;
         if (quote.storedValue !== undefined) {
           const refusal = redeemStoredValue(

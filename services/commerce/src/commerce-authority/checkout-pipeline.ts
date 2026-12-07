@@ -9,9 +9,9 @@ import type {
   CheckoutQuoteSnapshot,
   CheckoutStoredValueTender,
 } from "@kiji-kinetics/commerce-contracts";
+import { storefrontPercentageTax } from "@kiji-kinetics/commerce-contracts/percentage-tax";
 
 import type { CommerceDatabase } from "../database.ts";
-import { activeCompanyOf } from "../plugins/companies/index.ts";
 import { pluginActive } from "../plugins/plugin-state.ts";
 import {
   evaluateCheckoutDiscounts,
@@ -25,48 +25,6 @@ import {
 
 type Money = Readonly<{ amountMinor: number; currency: string }>;
 type QuoteLine = CheckoutQuoteSnapshot["lines"][number];
-
-/**
- * B2B company prices (Plan 76 phase 8 slice 2): a signed-in member of an
- * active company pays the company's unit price of each listed catalog line,
- * when the checkout is in the company's currency. It runs on shop prices,
- * before the discounts.
- */
-export function companyPriceStage(
-  database: CommerceDatabase,
-  merchantId: string,
-  input: Readonly<{
-    customerId: string | null;
-    currency: string;
-    lines: readonly QuoteLine[];
-  }>,
-): readonly QuoteLine[] {
-  if (!pluginActive(database, merchantId, "companies")) return input.lines;
-  const company = activeCompanyOf(database, merchantId, input.customerId);
-  if (company === undefined || company.prices.currency !== input.currency)
-    return input.lines;
-  return input.lines.map((line) => {
-    const source = line.source;
-    if (source.kind !== "catalog" || line.priceOverride !== undefined)
-      return line;
-    const item = company.prices.items.find(
-      (candidate) => candidate.variantId === source.variantId,
-    );
-    return item === undefined
-      ? line
-      : {
-          ...line,
-          unitPrice: {
-            amountMinor: item.amountMinor,
-            currency: input.currency,
-          },
-          lineTotal: {
-            amountMinor: item.amountMinor * line.quantity.amount,
-            currency: input.currency,
-          },
-        };
-  });
-}
 
 type StageResult<T> =
   | Readonly<{ kind: "applied"; value: T }>
@@ -143,6 +101,44 @@ export function discountStage(
       discountTotal,
       holds: evaluation.holds,
       customerId: request.customerId,
+    },
+  };
+}
+
+type DiscountAndTaxStage = DiscountStage &
+  Readonly<{
+    /** The line totals after the discounts. */
+    subtotal: number;
+    tax: number;
+    total: number;
+  }>;
+
+/**
+ * The discount stage, then tax on what is left. The counter and the online
+ * pickup run them in this order.
+ */
+export function discountAndTaxStage(
+  database: CommerceDatabase,
+  merchantId: string,
+  input: Parameters<typeof discountStage>[2] &
+    Readonly<{
+      /** The line totals before the discounts. */
+      subtotal: number;
+      tax: Parameters<typeof storefrontPercentageTax>[1];
+    }>,
+): StageResult<DiscountAndTaxStage> {
+  const discounted = discountStage(database, merchantId, input);
+  if (discounted.kind === "rejected") return discounted;
+  const subtotal = input.subtotal - discounted.value.discountTotal;
+  const taxed = storefrontPercentageTax(subtotal, input.tax);
+  if (taxed === undefined) return { kind: "rejected", field: "checkout.tax" };
+  return {
+    kind: "applied",
+    value: {
+      ...discounted.value,
+      subtotal,
+      tax: taxed.tax,
+      total: taxed.total,
     },
   };
 }

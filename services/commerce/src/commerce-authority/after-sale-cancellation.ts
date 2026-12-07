@@ -1,4 +1,3 @@
-import { paymentAwaitsInvoice } from "../plugins/companies/index.ts";
 import {
   checkoutProfileOf,
   parseCancelOrderCommand,
@@ -996,9 +995,6 @@ function planCancellationReservation(
   ) {
     return cancellationRejected("cancellation.lifecycle");
   }
-  // An order on a company's terms is cancelled after the company paid.
-  if (paymentAwaitsInvoice(database, command.merchantId, payment.id))
-    return cancellationRejected("invoice.unpaid");
   const accepted = readAcceptedOrder(database, command.merchantId, order);
   if (
     !paymentIsRefundable(database, command.merchantId, order, payment) ||
@@ -1149,8 +1145,6 @@ function planRefundReservation(
   ) {
     return cancellationRejected("refund.relationships");
   }
-  if (paymentAwaitsInvoice(database, command.merchantId, payment.id))
-    return cancellationRejected("invoice.unpaid");
   if (
     !paymentIsRefundable(database, command.merchantId, order, payment) ||
     !orderIsAccepted(database, command.merchantId, order) ||

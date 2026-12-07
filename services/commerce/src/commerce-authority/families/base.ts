@@ -76,7 +76,6 @@ import {
   shippingTrackingMutation,
 } from "../fulfillment-mutations.ts";
 import {
-  draftOrderMutation,
   orderEditMutation,
   orderExchangeMutation,
   returnMutation,
@@ -145,10 +144,6 @@ import type {
 } from "../fulfillment-planning.ts";
 import type { CatalogEditPlan } from "../catalog-edits.ts";
 import {
-  DraftOrderCommandAuthority,
-  type DraftOrderCommitRequest,
-} from "../../plugins/draft-orders/index.ts";
-import {
   ReturnCommandAuthority,
   type ReturnCommitRequest,
 } from "../../plugins/returns/index.ts";
@@ -170,10 +165,6 @@ import {
   MarketAuthority,
   type MarketCommitRequest,
 } from "../../plugins/markets/index.ts";
-import {
-  CompanyAuthority,
-  InvoiceAuthority,
-} from "../../plugins/companies/index.ts";
 import {
   DiscountAuthority,
   type DiscountCommitRequest,
@@ -227,8 +218,6 @@ export abstract class CommerceAuthorityBase {
 
   protected abstract readonly catalogCommands: CatalogCommandAuthority;
 
-  protected abstract readonly draftOrders: DraftOrderCommandAuthority;
-
   protected abstract readonly returns: ReturnCommandAuthority;
 
   protected abstract readonly orderEdits: OrderEditCommandAuthority;
@@ -248,10 +237,6 @@ export abstract class CommerceAuthorityBase {
   protected abstract readonly plugins: PluginAuthority;
 
   protected abstract readonly markets: MarketAuthority;
-
-  protected abstract readonly companies: CompanyAuthority;
-
-  protected abstract readonly invoices: InvoiceAuthority;
 
   protected abstract readonly media: MediaAuthority;
 
@@ -516,18 +501,6 @@ export abstract class CommerceAuthorityBase {
         product,
         this.now(),
         this.collections,
-      ),
-    );
-  }
-
-  // Draft orders carry no aggregate observation yet: Pantry's projection has no
-  // draft kind. The delivery keeps the merchant revision sequence whole.
-  protected commitDraftOrder(
-    request: DraftOrderCommitRequest,
-  ): CommerceMutationResultV1 {
-    return this.ledger.commit(
-      draftOrderMutation(request, this.now(), (merchantId, email, at) =>
-        this.customers.sealBuyerEmail(merchantId, email, at),
       ),
     );
   }

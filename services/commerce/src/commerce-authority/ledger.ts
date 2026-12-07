@@ -509,9 +509,6 @@ export function commandDigest(command: MutationCommand): string {
         cartRevision: command.cartRevision,
         checkoutId: command.checkoutId,
         lines: command.lines,
-        ...(command.priceOverrides === undefined
-          ? {}
-          : { priceOverrides: command.priceOverrides }),
         ...(command.discount === undefined
           ? {}
           : { discount: command.discount }),

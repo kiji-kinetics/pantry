@@ -16,10 +16,8 @@ import { MEDIA_COMMAND_EVENTS } from "./plugins/media/index.ts";
 import { MARKETS_COMMAND_EVENTS } from "./plugins/markets/index.ts";
 import { DISCOUNTS_COMMAND_EVENTS } from "./plugins/discounts/index.ts";
 import { CUSTOMERS_COMMAND_EVENTS } from "./plugins/customers/index.ts";
-import { DRAFT_ORDERS_COMMAND_EVENTS } from "./plugins/draft-orders/index.ts";
 import { RETURNS_COMMAND_EVENTS } from "./plugins/returns/index.ts";
 import { STORED_VALUE_COMMAND_EVENTS } from "./plugins/stored-value/index.ts";
-import { COMPANIES_COMMAND_EVENTS } from "./plugins/companies/index.ts";
 
 const MAXIMUM_PAGE = 200;
 
@@ -46,7 +44,6 @@ const COMMAND_EVENTS: Readonly<Partial<Record<CommandKind, string>>> = {
   restart_webhook_subscription: "webhook_subscription.restarted",
   rotate_webhook_secret: "webhook_subscription.secret_rotated",
   delete_webhook_subscription: "webhook_subscription.deleted",
-  mark_invoice_overdue: "invoice.overdue",
   create_pickup_checkout: "checkout.created",
   create_shipping_checkout: "checkout.created",
   create_in_person_checkout: "checkout.created",
@@ -73,10 +70,8 @@ const COMMAND_EVENTS: Readonly<Partial<Record<CommandKind, string>>> = {
   ...MARKETS_COMMAND_EVENTS,
   ...DISCOUNTS_COMMAND_EVENTS,
   ...CUSTOMERS_COMMAND_EVENTS,
-  ...DRAFT_ORDERS_COMMAND_EVENTS,
   ...RETURNS_COMMAND_EVENTS,
   ...STORED_VALUE_COMMAND_EVENTS,
-  ...COMPANIES_COMMAND_EVENTS,
 };
 
 type OutboxRow = Readonly<{
@@ -128,8 +123,8 @@ export function readEventPage(
     const delivery = storedDelivery(row.deliveryJson);
     const receipt = receipts.get(row.deliveryId);
     const observed = deliveryResources(delivery.observations);
-    // A command with no aggregate observation (a payment step, a draft order,
-    // media) names the resource of its receipt.
+    // A command with no aggregate observation (a payment step, media) names
+    // the resource of its receipt.
     const resources =
       observed.length === 0 && receipt !== undefined
         ? [

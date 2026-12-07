@@ -3,18 +3,16 @@ import {
   ENTITY_PLANE_CHANGE_SCHEMA,
   initializeEntityPlaneSchema,
 } from "./entity-plane/schema.ts";
-import { DRAFT_ORDER_SCHEMA } from "./plugins/draft-orders/index.ts";
 import { ORDER_RETURN_SCHEMA } from "./plugins/returns/index.ts";
 import { CUSTOMER_SCHEMA } from "./plugins/customers/index.ts";
 import { COLLECTION_SCHEMA } from "./plugins/collections/index.ts";
 import { DISCOUNT_SCHEMA } from "./plugins/discounts/index.ts";
 import { MARKET_SCHEMA } from "./plugins/markets/index.ts";
-import { COMPANY_SCHEMA } from "./plugins/companies/index.ts";
 import { MEDIA_SCHEMA } from "./plugins/media/index.ts";
 import { STORED_VALUE_SCHEMA } from "./plugins/stored-value/index.ts";
 import { FOOD_SERVICE_SCHEMA } from "./plugins/food-service/index.ts";
 
-const SCHEMA_VERSION = 99;
+const SCHEMA_VERSION = 100;
 
 // Schema 93: every refund waits for a merchant approval. A checkout profile
 // revision or a counter policy that let refunds up to a threshold run without
@@ -1842,7 +1840,8 @@ export function initializeCommerceSchema(
       if (from < 96) applySchemaV96(database, appliedAt);
       if (from < 97) applySchemaV97(database, appliedAt);
       if (from < 98) applySchemaV98(database, appliedAt);
-      applySchemaV99(database, appliedAt);
+      if (from < 99) applySchemaV99(database, appliedAt);
+      applySchemaV100(database, appliedAt);
     });
   } else if (row.version !== SCHEMA_VERSION) {
     throw new Error(`Unsupported Commerce schema version: ${row.version}`);
@@ -1873,7 +1872,7 @@ function applySchemaBaseline(
   appliedAt: string,
 ): void {
   database.exec(
-    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${DRAFT_ORDER_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${COMPANY_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}\n${SITE_ORIGIN_SCHEMA_V95}\n${PICKUP_AHEAD_SCHEMA_V96}`,
+    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}\n${SITE_ORIGIN_SCHEMA_V95}\n${PICKUP_AHEAD_SCHEMA_V96}`,
   );
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
@@ -2321,6 +2320,25 @@ function applySchemaV99(database: CommerceDatabase, appliedAt: string): void {
     .run(99, appliedAt);
 }
 
+// Schema 100 (Refactor 19 step 7) drops the draft orders and the B2B
+// companies with their members and invoices, and the plugin state rows of
+// both plugins. A manual tender of a draft that staff marked as paid stays
+// with its payment. Frozen DDL.
+const DRAFT_ORDER_AND_COMPANY_REMOVAL_V100 = `
+DROP TABLE draft_order;
+DROP INDEX IF EXISTS company_invoice_due;
+DROP TABLE company_invoice;
+DROP TABLE company_member;
+DROP TABLE company;
+DELETE FROM plugin_state WHERE plugin_id IN ('draft_orders', 'companies');`;
+
+function applySchemaV100(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(DRAFT_ORDER_AND_COMPANY_REMOVAL_V100);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(100, appliedAt);
+}
+
 // Schema 92 (Plan 90 Phase 3B) only adds a table and its indexes, so no
 // existing row moves.
 function applySchemaV93(database: CommerceDatabase, appliedAt: string): void {
@@ -2480,8 +2498,43 @@ DROP TABLE entity_plane_change_v75;`);
 }
 
 // Schema 77: the B2B companies plugin's tables (Plan 76 phase 8 slice 2).
+// Schema 100 drops them. Frozen DDL.
+const COMPANY_SCHEMA_V77 = `
+CREATE TABLE IF NOT EXISTS company (
+  merchant_id TEXT NOT NULL,
+  company_id TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  status TEXT NOT NULL CHECK (status IN ('active', 'inactive')),
+  company_json TEXT NOT NULL CHECK (json_valid(company_json)),
+  occurred_at TEXT NOT NULL,
+  PRIMARY KEY (merchant_id, company_id)
+) STRICT;
+CREATE TABLE IF NOT EXISTS company_member (
+  merchant_id TEXT NOT NULL,
+  customer_id TEXT NOT NULL,
+  company_id TEXT NOT NULL,
+  PRIMARY KEY (merchant_id, customer_id),
+  FOREIGN KEY (merchant_id, company_id)
+    REFERENCES company (merchant_id, company_id) ON DELETE CASCADE
+) STRICT;
+CREATE TABLE IF NOT EXISTS company_invoice (
+  merchant_id TEXT NOT NULL,
+  invoice_id TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  company_id TEXT NOT NULL,
+  order_id TEXT NOT NULL,
+  payment_id TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('open', 'overdue', 'paid')),
+  due_at TEXT NOT NULL,
+  invoice_json TEXT NOT NULL CHECK (json_valid(invoice_json)),
+  PRIMARY KEY (merchant_id, invoice_id),
+  UNIQUE (merchant_id, payment_id)
+) STRICT;
+CREATE INDEX IF NOT EXISTS company_invoice_due
+  ON company_invoice (merchant_id, due_at) WHERE state = 'open';`;
+
 function applySchemaV77(database: CommerceDatabase, appliedAt: string): void {
-  database.exec(COMPANY_SCHEMA);
+  database.exec(COMPANY_SCHEMA_V77);
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
     .run(77, appliedAt);

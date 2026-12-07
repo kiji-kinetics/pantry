@@ -151,7 +151,6 @@ const productDeleteRefusalSchema = Type.Union([
   Type.Literal("on_menu"),
   Type.Literal("open_checkout"),
   Type.Literal("reserved_stock"),
-  Type.Literal("draft_order"),
   Type.Literal("price_list"),
   Type.Literal("discount"),
   Type.Literal("linked_record"),

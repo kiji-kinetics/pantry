@@ -196,10 +196,6 @@ export class CommerceHttpApi {
         name: "lot_expiry",
         run: async () => this.#authority.expireLapsedLots(),
       },
-      {
-        name: "overdue_invoices",
-        run: async () => this.#authority.markOverdueInvoices(),
-      },
     ];
     const next: string[] = [];
     for (const pass of passes) {

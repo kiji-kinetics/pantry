@@ -76,21 +76,6 @@ export function readManualTender(
   return row === undefined ? undefined : manualTender(row);
 }
 
-export function listManualTendersForOrder(
-  database: CommerceDatabase,
-  merchantId: string,
-  orderId: string,
-): readonly ManualTender[] {
-  return database
-    .prepare(
-      `SELECT ${COLUMNS} FROM manual_tender
-       WHERE merchant_id = ? AND order_id = ?
-       ORDER BY recorded_at, payment_id`,
-    )
-    .all<ManualTenderRow>(merchantId, orderId)
-    .map(manualTender);
-}
-
 function manualTender(row: ManualTenderRow): ManualTender {
   const common = {
     paymentId: row.paymentId,

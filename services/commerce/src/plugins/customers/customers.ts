@@ -314,32 +314,6 @@ export class CustomerAuthority {
     });
   }
 
-  /** Whether this merchant can seal buyer data in customer records. */
-  get sealsBuyers(): boolean {
-    return this.#options.vault !== undefined;
-  }
-
-  /**
-   * Inside a commit: the customer that seals this buyer email, made when
-   * none exists. A draft order keeps the customer instead of the email.
-   */
-  sealBuyerEmail(merchantId: string, email: string, at: string): string {
-    return this.#findOrCreate(
-      merchantId,
-      this.#requireVault(),
-      email,
-      "none",
-      at,
-    );
-  }
-
-  /** The email of an active customer; null once the customer is erased. */
-  customerEmail(merchantId: string, customerId: string): string | null {
-    const row = this.#row(merchantId, customerId);
-    if (row === undefined || row.state !== "active") return null;
-    return this.#open(merchantId, row).profile.email;
-  }
-
   /** The customer of an email, without making one. */
   findCustomerId(merchantId: string, email: string): string | null {
     const vault = this.#options.vault;

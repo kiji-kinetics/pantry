@@ -25,9 +25,7 @@ import {
   removeProductFromCollections,
   type CollectionAuthority,
 } from "../plugins/collections/index.ts";
-import { companyCitesVariant } from "../plugins/companies/index.ts";
 import { discountCitesProduct } from "../plugins/discounts/index.ts";
-import { draftOrderCitesVariant } from "../plugins/draft-orders/index.ts";
 import { deleteVariantSoldOutMarks } from "../plugins/food-service/index.ts";
 import { marketCitesVariant } from "../plugins/markets/index.ts";
 import { removeProductMedia } from "../plugins/media/index.ts";
@@ -186,12 +184,7 @@ function openRecordRefusal(
       )
     )
       return "open_checkout";
-    if (draftOrderCitesVariant(database, merchantId, variantId))
-      return "draft_order";
-    if (
-      marketCitesVariant(database, merchantId, variantId) ||
-      companyCitesVariant(database, merchantId, variantId)
-    )
+    if (marketCitesVariant(database, merchantId, variantId))
       return "price_list";
   }
   for (const item of retiredItems)

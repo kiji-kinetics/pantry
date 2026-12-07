@@ -392,12 +392,6 @@ const checkoutSession = ReadonlyOpenObject({
   expiresAt: utcTimestampSchema,
 });
 
-const commerceDraftInvoiceCheckoutV1Schema = ReadonlyStrictObject({
-  schemaVersion: Type.Literal("commerce.draft-invoice-checkout.v1"),
-  session: checkoutSession,
-  checkout: commerceBuyerQuotedCheckoutV1Schema,
-});
-
 /** The buyer checkout of an order balance (`parseOrderBalanceCheckout`). */
 const commerceOrderBalanceCheckoutV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.order-balance-checkout.v1"),
@@ -903,9 +897,6 @@ export const parseCommerceBuyerQuotedCheckoutV1 = wireRecordParser(
 );
 export const parseCommerceBuyerQuotedShippingCheckoutV1 = wireRecordParser(
   commerceBuyerQuotedShippingCheckoutV1Schema,
-);
-export const parseCommerceDraftInvoiceCheckoutV1 = wireRecordParser(
-  commerceDraftInvoiceCheckoutV1Schema,
 );
 export const parseCommerceOrderBalanceCheckoutV1 = wireRecordParser(
   commerceOrderBalanceCheckoutV1Schema,

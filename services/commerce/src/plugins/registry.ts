@@ -18,10 +18,8 @@ import type { MediaCommand } from "./media/index.ts";
 import type { MarketsCommand } from "./markets/index.ts";
 import type { DiscountsCommand } from "./discounts/index.ts";
 import type { CustomersCommand } from "./customers/index.ts";
-import type { DraftOrdersCommand } from "./draft-orders/index.ts";
 import type { ReturnsCommand } from "./returns/index.ts";
 import type { StoredValueCommand } from "./stored-value/index.ts";
-import type { CompaniesCommand } from "./companies/index.ts";
 import type { FoodServiceCommand } from "./food-service/index.ts";
 
 export type BuiltInPlugin = PluginDefinition & { pluginId: BuiltInPluginId };
@@ -108,10 +106,8 @@ export type BuiltInPluginCommand =
   | MarketsCommand
   | DiscountsCommand
   | CustomersCommand
-  | DraftOrdersCommand
   | ReturnsCommand
   | StoredValueCommand
-  | CompaniesCommand
   | FoodServiceCommand;
 
 /** Whether a value has a setting's kind. */

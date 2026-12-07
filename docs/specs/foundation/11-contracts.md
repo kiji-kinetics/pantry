@@ -295,10 +295,10 @@ Neighbours:
 - **Types with no schema.** 240 types in `packages/contracts/src/types/` are written by
   hand and do not come from a schema. In `control-api`, 16 of the 68 top-level source
   files hold a TypeBox schema, and no file of `src/portal/` does. `commerce-client`
-  keeps a second type beside most record schemas, and 24 `*.schema.type-fixtures.ts`
-  files compare the two types. It takes the types of seven record files from the
-  contract package: companies, shop names, the pickup queue, failed payments,
-  payments, order times and bank payouts.
+  keeps a second type beside most record schemas, and 23 `*.schema.type-fixtures.ts`
+  files compare the two types. It takes the types of six record files from the
+  contract package: shop names, the pickup queue, failed payments, payments, order
+  times and bank payouts.
 - **Parsers with no schema, or with two.** `goal.ts` checks a goal by hand, and no
   parser uses the goal schemas in `record-schemas.ts`. `page-browser-context.ts` has
   no schema. `attachment-preparation.ts` holds two schema sets for one value: the

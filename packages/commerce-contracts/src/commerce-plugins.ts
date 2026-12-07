@@ -8,13 +8,11 @@ const BUILT_IN_PLUGIN_IDS = [
   "markets",
   "discounts",
   "customers",
-  "draft_orders",
   "returns",
   "stored_value",
   "food_service",
   "purchasing",
   "production_demand",
-  "companies",
   "japan_export",
 ] as const;
 
@@ -114,28 +112,6 @@ export const BUILT_IN_PLUGINS: readonly (PluginDefinition & {
         "verify_customer_sign_in",
         "read_buyer_customer",
         "save_customer_address",
-      ],
-      pipelineSteps: [],
-      settings: [],
-    },
-  },
-  {
-    pluginId: "draft_orders",
-    version: 1,
-    title: "Draft orders",
-    purpose:
-      "Lets staff build an order for a buyer, send an invoice link or mark it as paid.",
-    specSection: 13,
-    requirements: { dependsOn: ["customers"] },
-    contributions: {
-      routes: [
-        "create_draft_order",
-        "read_draft_order",
-        "update_draft_order",
-        "send_draft_invoice",
-        "cancel_draft_order",
-        "mark_draft_order_paid",
-        "open_draft_invoice",
       ],
       pipelineSteps: [],
       settings: [],
@@ -254,27 +230,6 @@ export const BUILT_IN_PLUGINS: readonly (PluginDefinition & {
     },
   },
   {
-    pluginId: "companies",
-    version: 1,
-    title: "B2B companies",
-    purpose:
-      "Gives the customers of a business their company's prices and invoice terms.",
-    specSection: 16,
-    requirements: { dependsOn: ["customers"] },
-    contributions: {
-      routes: [
-        "create_company",
-        "list_companies",
-        "update_company",
-        "place_draft_order_on_terms",
-        "record_invoice_payment",
-        "list_invoices",
-      ],
-      pipelineSteps: ["lines"],
-      settings: [],
-    },
-  },
-  {
     pluginId: "japan_export",
     version: 1,
     title: "Japan export shipping",
@@ -319,16 +274,6 @@ export const BUILT_IN_PLUGIN_RECEIPT_KINDS = {
   customers: {
     commands: ["create_customer", "update_customer", "erase_customer"],
     resources: ["customer"],
-  },
-  draft_orders: {
-    commands: [
-      "create_draft_order",
-      "update_draft_order",
-      "send_draft_invoice",
-      "cancel_draft_order",
-      "mark_draft_order_paid",
-    ],
-    resources: ["draft_order"],
   },
   returns: {
     commands: [
@@ -379,16 +324,6 @@ export const BUILT_IN_PLUGIN_RECEIPT_KINDS = {
   production_demand: {
     commands: [],
     resources: [],
-  },
-  companies: {
-    commands: [
-      "create_company",
-      "update_company",
-      "place_draft_order_on_terms",
-      "record_invoice_payment",
-      "mark_invoice_overdue",
-    ],
-    resources: ["company", "company_invoice"],
   },
   japan_export: {
     commands: [],

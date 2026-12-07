@@ -43,13 +43,11 @@ import { MEDIA_ROUTE_ACCESS } from "./plugins/media/index.ts";
 import { MARKETS_ROUTE_ACCESS } from "./plugins/markets/index.ts";
 import { DISCOUNTS_ROUTE_ACCESS } from "./plugins/discounts/index.ts";
 import { CUSTOMERS_ROUTE_ACCESS } from "./plugins/customers/index.ts";
-import { DRAFT_ORDERS_ROUTE_ACCESS } from "./plugins/draft-orders/index.ts";
 import { RETURNS_ROUTE_ACCESS } from "./plugins/returns/index.ts";
 import { STORED_VALUE_ROUTE_ACCESS } from "./plugins/stored-value/index.ts";
 import { FOOD_SERVICE_ROUTE_ACCESS } from "./plugins/food-service/index.ts";
 import { PURCHASING_ROUTE_ACCESS } from "./plugins/purchasing/index.ts";
 import { PRODUCTION_DEMAND_ROUTE_ACCESS } from "./plugins/production-demand/index.ts";
-import { COMPANIES_ROUTE_ACCESS } from "./plugins/companies/index.ts";
 
 type AdminRouteKind = Exclude<CommerceRoute, BuyerRoute>["kind"];
 
@@ -211,13 +209,11 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   ...MARKETS_ROUTE_ACCESS,
   ...DISCOUNTS_ROUTE_ACCESS,
   ...CUSTOMERS_ROUTE_ACCESS,
-  ...DRAFT_ORDERS_ROUTE_ACCESS,
   ...RETURNS_ROUTE_ACCESS,
   ...STORED_VALUE_ROUTE_ACCESS,
   ...FOOD_SERVICE_ROUTE_ACCESS,
   ...PURCHASING_ROUTE_ACCESS,
   ...PRODUCTION_DEMAND_ROUTE_ACCESS,
-  ...COMPANIES_ROUTE_ACCESS,
 };
 
 export function adminRouteAccess(

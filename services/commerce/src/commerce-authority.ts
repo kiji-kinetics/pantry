@@ -1,10 +1,6 @@
 import type { CommerceDatabase } from "./database.ts";
 import { CheckoutProfileService } from "./checkout-profile-service.ts";
 import { PointOfSaleConfigurationService } from "./point-of-sale-configuration-service.ts";
-import {
-  companyMutation,
-  invoiceMutation,
-} from "./commerce-authority/merchant-mutations.ts";
 import { CommerceLedger, commandDigest } from "./commerce-authority/ledger.ts";
 import type { CommerceSigner } from "./commerce-authority/contracts.ts";
 import { assertCommerceSchemaReady } from "./schema.ts";
@@ -21,19 +17,11 @@ import { InventoryCommandAuthority } from "./commerce-authority/inventory-comman
 import { CheckoutCommandAuthority } from "./commerce-authority/checkout-commands.ts";
 import { BuyerCheckoutAuthority } from "./commerce-authority/buyer-checkout.ts";
 import { FulfillmentCommandAuthority } from "./commerce-authority/fulfillment-commands.ts";
-import { DraftOrderCommandAuthority } from "./plugins/draft-orders/index.ts";
 import { ReturnCommandAuthority } from "./plugins/returns/index.ts";
 import { OrderEditCommandAuthority } from "./commerce-authority/order-edits.ts";
 import { CustomerAuthority, CustomerVault } from "./plugins/customers/index.ts";
 import { MediaAuthority } from "./plugins/media/index.ts";
 import { MarketAuthority } from "./plugins/markets/index.ts";
-import {
-  CompanyAuthority,
-  InvoiceAuthority,
-  termsOfCustomer,
-  type CompanyCommitRequest,
-  type InvoiceCommitRequest,
-} from "./plugins/companies/index.ts";
 import {
   DiscountAuthority,
   discountActivity,
@@ -74,7 +62,6 @@ export class CommerceAuthority extends BuyerFamily {
   protected readonly now: () => string;
   protected readonly shippingGateway: ShippingGateway;
   protected readonly catalogCommands: CatalogCommandAuthority;
-  protected readonly draftOrders: DraftOrderCommandAuthority;
   protected readonly returns: ReturnCommandAuthority;
   protected readonly orderEdits: OrderEditCommandAuthority;
   protected readonly customers: CustomerAuthority;
@@ -85,8 +72,6 @@ export class CommerceAuthority extends BuyerFamily {
   protected readonly storedValue: StoredValueAuthority;
   protected readonly plugins: PluginAuthority;
   protected readonly markets: MarketAuthority;
-  protected readonly companies: CompanyAuthority;
-  protected readonly invoices: InvoiceAuthority;
   protected readonly media: MediaAuthority;
   protected readonly inventoryCommands: InventoryCommandAuthority;
   protected readonly checkoutCommands: CheckoutCommandAuthority;
@@ -125,19 +110,6 @@ export class CommerceAuthority extends BuyerFamily {
       database: this.database,
       ...this.ledger.commandPorts,
       commit: this.commitMarket.bind(this),
-    });
-    this.companies = new CompanyAuthority({
-      database: this.database,
-      ...this.ledger.commandPorts,
-      commit: (request: CompanyCommitRequest) =>
-        this.ledger.commit(companyMutation(request, this.now())),
-    });
-    this.invoices = new InvoiceAuthority({
-      database: this.database,
-      now: this.now,
-      ...this.ledger.commandPorts,
-      commit: (request: InvoiceCommitRequest) =>
-        this.ledger.commit(invoiceMutation(request, this.now())),
     });
     this.media = new MediaAuthority({
       database: this.database,
@@ -270,51 +242,6 @@ export class CommerceAuthority extends BuyerFamily {
       ),
       findCustomerId: this.customers.findCustomerId.bind(this.customers),
     });
-    const buyerCheckout = this.buyerCheckout;
-    this.draftOrders = new DraftOrderCommandAuthority({
-      database: this.database,
-      ...this.ledger.commandPorts,
-      now: this.now,
-      readSnapshot: this.readCommandSnapshot.bind(this),
-      commit: this.commitDraftOrder.bind(this),
-      buyers: {
-        sealsBuyers: this.customers.sealsBuyers,
-        customerEmail: (merchantId, customerId) =>
-          this.customers.customerEmail(merchantId, customerId),
-      },
-      createDraftCheckout:
-        buyerCheckout.createDraftPickupCheckout.bind(buyerCheckout),
-      readBuyerQuotedCheckout:
-        buyerCheckout.readBuyerQuotedCheckout.bind(buyerCheckout),
-      draftCheckoutClaims: (merchantId, storefrontId, sessionId) => {
-        const context = this.readBuyerStorefrontContext(
-          merchantId,
-          storefrontId,
-        );
-        const active = this.readActiveCheckoutProfile(merchantId, storefrontId);
-        return context === undefined || active === undefined
-          ? undefined
-          : {
-              sessionId,
-              organisationId: context.organisationId,
-              merchantId,
-              storefrontId,
-              storefrontRevision: context.storefront.revision,
-              checkoutProfile: {
-                checkoutProfileId: active.profile.checkoutProfileId,
-                revision: active.profile.revision,
-              },
-              buyer: { kind: "guest" },
-            };
-      },
-      placeManually: this.checkoutCommands.placeManuallyPaidCheckout.bind(
-        this.checkoutCommands,
-      ),
-      termsOf: (merchantId, customerId) =>
-        pluginActive(this.database, merchantId, "companies")
-          ? termsOfCustomer(this.database, merchantId, customerId)
-          : undefined,
-    });
     this.orderEdits = new OrderEditCommandAuthority({
       database: this.database,
       ...this.ledger.commandPorts,
@@ -327,8 +254,9 @@ export class CommerceAuthority extends BuyerFamily {
       commit: this.commitOrderEdit.bind(this),
       commitExchange: this.commitOrderExchange.bind(this),
       commitBalanceCheckout: this.commitBalanceCheckout.bind(this),
-      readBuyerQuotedCheckout:
-        buyerCheckout.readBuyerQuotedCheckout.bind(buyerCheckout),
+      readBuyerQuotedCheckout: this.buyerCheckout.readBuyerQuotedCheckout.bind(
+        this.buyerCheckout,
+      ),
     });
     this.returns = new ReturnCommandAuthority({
       database: this.database,

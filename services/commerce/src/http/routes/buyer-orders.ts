@@ -5,69 +5,11 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import type { BuyerRoute } from "../../http-routes.ts";
 import { errorMessage } from "@kiji-kinetics/std";
-import {
-  verifyDraftInvoiceAccess,
-  verifyOrderRecoveryAccess,
-} from "../buyer-access.ts";
+import { verifyOrderRecoveryAccess } from "../buyer-access.ts";
 import type { HttpRouteContext } from "../context.ts";
 import { bearerToken, readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
-
-export async function openDraftInvoiceRoute(
-  ctx: HttpRouteContext,
-  request: Request,
-  route: Variant<BuyerRoute, "open_draft_invoice">,
-): Promise<Response> {
-  const invoice = verifyDraftInvoiceAccess(ctx, request, route);
-  if (!invoice.ok) return invoice.response;
-  const { context } = invoice;
-  const draft = ctx.authority.readInvoicedDraft(
-    route.merchantId,
-    route.storefrontId,
-    route.draftOrderId,
-    invoice.claims.draftRevision,
-  );
-  if (draft === undefined)
-    return jsonResponse(410, { message: "Invoice is no longer open" });
-  const activeCheckoutProfile = ctx.authority.readActiveCheckoutProfile(
-    route.merchantId,
-    route.storefrontId,
-  );
-  if (activeCheckoutProfile === undefined)
-    return jsonResponse(409, {
-      message: "Storefront checkout profile is not active",
-    });
-  // One invoice revision is one buyer session, so every opening of the
-  // link reaches the same checkout.
-  const session = ctx.buyerSessions.issue({
-    merchantId: route.merchantId,
-    storefrontId: route.storefrontId,
-    storefrontRevision: context.storefront.revision,
-    checkoutProfile: {
-      checkoutProfileId: activeCheckoutProfile.profile.checkoutProfileId,
-      revision: activeCheckoutProfile.profile.revision,
-    },
-    buyer: { kind: "guest" },
-    sessionId: `draft_invoice_${createHash("sha256")
-      .update(JSON.stringify([route.merchantId, draft.id, draft.revision]))
-      .digest("hex")}`,
-  });
-  const opened = ctx.authority.openDraftInvoice({
-    claims: session.claims,
-    draft,
-  });
-  return opened.kind === "rejected"
-    ? jsonResponse(409, { outcome: "rejected", error: opened.error })
-    : jsonResponse(200, {
-        schemaVersion: "commerce.draft-invoice-checkout.v1",
-        session: {
-          token: session.token,
-          expiresAt: session.claims.expiresAt,
-        },
-        checkout: opened.checkout,
-      });
-}
 
 export async function requestBuyerReturnRoute(
   ctx: HttpRouteContext,

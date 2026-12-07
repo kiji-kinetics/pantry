@@ -25,9 +25,7 @@ import {
   type CommerceFirstPartyShipmentV1,
   type CommerceOrderPaymentChangeV1,
   type CommerceBuyerV1,
-  type MarkCommerceDraftOrderPaidV1,
-  type PlaceCommerceDraftOrderOnTermsV1,
-  type CommerceCompanyInvoiceV1,
+  type CommerceManualTenderV1,
   type CommercePaymentCaptureResultV1,
 } from "@kiji-kinetics/commerce-client";
 import {
@@ -72,7 +70,6 @@ import { orderWithAddedPayment } from "./order-changes.ts";
 import { storedValuePaymentId } from "../plugins/stored-value/index.ts";
 import { dueTimes } from "../payments/due-payments.ts";
 import type { ManualTender } from "../payments/manual-tender.ts";
-import { termsInvoice } from "../plugins/companies/index.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 
@@ -101,16 +98,7 @@ export type PlaceCommerceStoredValueCheckoutV1 = Readonly<{
 export type PaidPlacementCommand =
   | PlaceCommercePaidCheckoutV1
   | PlaceCommerceStoredValueCheckoutV1
-  | RecordCommerceCounterCashPaymentV1
-  | MarkCommerceDraftOrderPaidV1
-  | PlaceCommerceDraftOrderOnTermsV1;
-
-/** A draft that staff place without a provider: paid, or on terms. */
-export type OfflinePlacementCommand =
-  MarkCommerceDraftOrderPaidV1 | PlaceCommerceDraftOrderOnTermsV1;
-
-/** The company terms of an order that staff place on terms. */
-export type PlacementTerms = Readonly<{ companyId: string; netDays: number }>;
+  | RecordCommerceCounterCashPaymentV1;
 
 type PlacementCommand = Pick<
   PlaceCommercePaidCheckoutV1,
@@ -155,8 +143,6 @@ type CheckoutPlacementCommon = Readonly<{
   storedValuePayments: readonly CommercePaymentV1[];
   /** The cash or bank transfer behind `payment`, when staff took it. */
   manualTender: ManualTender | undefined;
-  /** The invoice behind `payment`, when staff placed the order on terms. */
-  invoice?: CommerceCompanyInvoiceV1;
   allocations: readonly InventoryAllocation[];
 }>;
 
@@ -166,11 +152,10 @@ type PlacementTender =
   | Readonly<{ kind: "stored_value" }>
   | Readonly<{
       kind: "manual";
-      tender: MarkCommerceDraftOrderPaidV1["tender"];
+      tender: CommerceManualTenderV1;
       cashReceivedMinor?: number;
       changeDueMinor?: number;
-    }>
-  | Readonly<{ kind: "invoice"; invoiceId: string; terms: PlacementTerms }>;
+    }>;
 
 export type CheckoutPlacementPlan = CheckoutPlacementCommon &
   (
@@ -643,92 +628,6 @@ export function planStoredValueCheckoutPlacement(
 }
 
 /**
- * Places a draft's quoted checkout that staff were paid for in cash or by
- * bank transfer, or that they place on its company's terms: one captured
- * payment of the amount due.
- */
-export function planManualCheckoutPlacement(
-  database: CommerceDatabase,
-  command: OfflinePlacementCommand,
-  terms: PlacementTerms | undefined,
-  checkout: Checkout | undefined,
-  currentOfferRevision: (offerId: string) => number | undefined,
-): CheckoutPlacementPlanResult {
-  if (checkout === undefined) return placementRejected("draftOrder.checkout");
-  const onTerms = terms ?? { companyId: "", netDays: 0 };
-  if (
-    command.schemaVersion === "commerce.place-draft-order-on-terms.v1" &&
-    terms === undefined
-  )
-    return placementRejected("company.paymentTerms");
-  const place = commerceTransition(
-    "checkout",
-    checkout.lifecycle,
-    "place_manually",
-  );
-  if (!place.allowed) return { kind: "rejected", error: place.refusal };
-  const quote = place.from.quote;
-  if (
-    checkout.source.kind !== "online" ||
-    quote.quoteDigest !== checkoutQuoteDigest(quote)
-  )
-    return {
-      kind: "rejected",
-      error: {
-        code: "checkout_quote_mismatch",
-        checkoutId: checkout.checkoutId,
-      },
-    };
-  if (Date.parse(command.requestedAt) >= Date.parse(quote.expiresAt))
-    return {
-      kind: "rejected",
-      error: {
-        code: "checkout_quote_expired",
-        checkoutId: checkout.checkoutId,
-        expiresAt: quote.expiresAt,
-      },
-    };
-  if (quote.storedValue !== undefined)
-    return placementRejected("checkout.storedValue");
-  if (
-    quote.lines.some(
-      (line) =>
-        line.title === undefined ||
-        (line.priceOverride === undefined &&
-          line.source.kind !== "order_balance" &&
-          currentOfferRevision(line.source.offerId) !==
-            line.source.offerRevision),
-    )
-  )
-    return {
-      kind: "rejected",
-      error: {
-        code: "checkout_refresh_required",
-        checkoutId: checkout.checkoutId,
-      },
-    };
-  if (quote.fulfillment.kind !== "pickup")
-    return placementRejected("checkout.fulfillment");
-  return planOrderPlacement(
-    database,
-    {
-      merchantId: command.merchantId,
-      checkoutId: checkout.checkoutId,
-      requestedAt: command.requestedAt,
-      orderId: command.orderId,
-      paymentId: command.paymentId,
-      fulfillmentId: command.fulfillmentId,
-      buyer: { kind: "guest" },
-      placement: { kind: "pickup" },
-    },
-    checkout,
-    command.schemaVersion === "commerce.place-draft-order-on-terms.v1"
-      ? { kind: "invoice", invoiceId: command.invoiceId, terms: onTerms }
-      : { kind: "manual", tender: command.tender },
-  );
-}
-
-/**
  * Places a quoted `point_of_sale` counter checkout paid in cash, recording the
  * tendered cash and exact change due as one idempotent transaction.
  */
@@ -934,9 +833,7 @@ function planOrderPlacement(
       ...(paymentAttempt === undefined
         ? {}
         : { paymentAttemptId: paymentAttempt.paymentAttemptId }),
-      ...(paid.kind === "manual" || paid.kind === "invoice"
-        ? { manualPaymentId: command.paymentId }
-        : {}),
+      ...(paid.kind === "manual" ? { manualPaymentId: command.paymentId } : {}),
       orderId: command.orderId,
       acceptedAt: command.requestedAt,
     },
@@ -971,7 +868,6 @@ function planOrderPlacement(
   );
   let payment: CommercePaymentV1;
   let manualTender: ManualTender | undefined;
-  let invoice: CommerceCompanyInvoiceV1 | undefined;
   switch (paid.kind) {
     case "stored_value": {
       const first = storedValuePayments.shift();
@@ -1023,28 +919,6 @@ function planOrderPlacement(
       };
       break;
     }
-    case "invoice": {
-      const due = amountDue(quote);
-      if (due.amountMinor <= 0) return placementRejected("checkout.payment");
-      payment = parsePayment({
-        id: command.paymentId,
-        revision: 1,
-        orderId: command.orderId,
-        amount: due,
-        lifecycle: { state: "captured", capturedAt: command.requestedAt },
-        occurredAt: command.requestedAt,
-      });
-      invoice = termsInvoice({
-        invoiceId: paid.invoiceId,
-        companyId: paid.terms.companyId,
-        netDays: paid.terms.netDays,
-        orderId: command.orderId,
-        paymentId: payment.id,
-        amount: due,
-        issuedAt: command.requestedAt,
-      });
-      break;
-    }
     default:
       return assertNever(paid, "Unexpected placement tender");
   }
@@ -1055,7 +929,6 @@ function planOrderPlacement(
     payment,
     storedValuePayments,
     manualTender,
-    ...(invoice === undefined ? {} : { invoice }),
     allocations,
   };
   if (quote.fulfillment.kind === "pickup") {

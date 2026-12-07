@@ -7,7 +7,6 @@ import {
   type CommerceCustomerV1,
   type CommerceNotificationV1,
   type CommerceMarketV1,
-  type CommerceCompanyV1,
 } from "@kiji-kinetics/commerce-client";
 import {
   CustomerAuthority,
@@ -17,7 +16,7 @@ import type { NotificationGateway } from "../../notification-gateway.ts";
 import { CatalogFamily } from "./catalog.ts";
 
 /**
- * Customer commands and reads, notifications, markets and companies.
+ * Customer commands and reads, notifications and markets.
  */
 export abstract class CustomerFamily extends CatalogFamily {
   createMarket(rawCommand: unknown): CommerceMutationResultV1 {
@@ -30,18 +29,6 @@ export abstract class CustomerFamily extends CatalogFamily {
 
   listMarkets(merchantId: string): readonly CommerceMarketV1[] {
     return this.markets.listMarkets(merchantId);
-  }
-
-  createCompany(rawCommand: unknown): CommerceMutationResultV1 {
-    return this.companies.createCompany(rawCommand);
-  }
-
-  updateCompany(rawCommand: unknown): CommerceMutationResultV1 {
-    return this.companies.updateCompany(rawCommand);
-  }
-
-  listCompanies(merchantId: string): readonly CommerceCompanyV1[] {
-    return this.companies.listCompanies(merchantId);
   }
 
   createCustomer(rawCommand: unknown): CommerceMutationResultV1 {

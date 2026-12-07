@@ -75,7 +75,7 @@ const NOT_REACHED: Readonly<Record<string, string>> = {
   "checkout * place_with_stored_value":
     "The route takes only a checkout that gift cards pay; gift-card-journey.test.ts drives it",
   "checkout * place_manually":
-    "Only a draft's own checkout takes a manual payment; manual-tender-journey.test.ts drives it",
+    "Only a counter checkout takes cash; counter-register-cash-journey.test.ts drives it",
   "payment_attempt declined *":
     "A decline expires the checkout, so the checkout machine answers first",
   "order partially_fulfilled *":

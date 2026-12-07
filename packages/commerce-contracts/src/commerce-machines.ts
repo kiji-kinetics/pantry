@@ -5,7 +5,6 @@ import type { CheckoutPaymentAttemptLifecycle } from "./records/commerce-records
 import type { CheckoutProfileLifecycle } from "./records/checkout-profile.ts";
 import type { CustomerState } from "./records/lifecycle-states.ts";
 import type { DiscountStatus } from "./records/lifecycle-states.ts";
-import type { DraftOrderState } from "./records/lifecycle-states.ts";
 import type { FirstPartyShipmentLifecycle } from "./records/commerce-records.ts";
 import type { OrderLifecycle } from "./records/commerce-records.ts";
 import type { PaymentDisputeLifecycle } from "./records/after-sale.ts";
@@ -590,58 +589,6 @@ const ORDER_MACHINE = {
     },
   ],
 } as const satisfies CommerceMachineDefinition<OrderLifecycle["state"]>;
-
-const DRAFT_ORDER_MACHINE = {
-  name: "draft_order",
-  lifecycle: "DraftOrderState",
-  stateType: "plain",
-  specSection: 13,
-  states: {
-    open: { kind: "initial", meaning: "Staff can change it." },
-    invoiced: {
-      kind: "intermediate",
-      meaning: "Its invoice link opens this revision until the link expires.",
-    },
-    cancelled: { kind: "terminal", meaning: "No invoice opens it again." },
-  },
-  transitions: [
-    {
-      event: "update",
-      from: ["open", "invoiced"],
-      to: "open",
-      by: ["staff"],
-      guards: ["not_completed"],
-    },
-    {
-      event: "send_invoice",
-      from: ["open", "invoiced"],
-      to: "invoiced",
-      by: ["staff"],
-      guards: ["not_completed"],
-    },
-    {
-      event: "cancel",
-      from: ["open", "invoiced"],
-      to: "cancelled",
-      by: ["staff"],
-      guards: ["not_completed"],
-    },
-    {
-      event: "mark_paid",
-      from: ["open"],
-      to: "open",
-      by: ["staff"],
-      guards: ["not_completed"],
-    },
-    {
-      event: "mark_paid",
-      from: ["invoiced"],
-      to: "invoiced",
-      by: ["staff"],
-      guards: ["not_completed"],
-    },
-  ],
-} as const satisfies CommerceMachineDefinition<DraftOrderState>;
 
 const PICKUP_FULFILLMENT_MACHINE = {
   name: "pickup_fulfillment",
@@ -1440,7 +1387,6 @@ export const COMMERCE_MACHINES = {
   payment: PAYMENT_MACHINE,
   payment_dispute: PAYMENT_DISPUTE_MACHINE,
   order: ORDER_MACHINE,
-  draft_order: DRAFT_ORDER_MACHINE,
   pickup_fulfillment: PICKUP_FULFILLMENT_MACHINE,
   shipping_fulfillment: SHIPPING_FULFILLMENT_MACHINE,
   shipment: SHIPMENT_MACHINE,

@@ -44,21 +44,6 @@ export function verifyOrderRecoveryAccess(
   );
 }
 
-/** The invoice token of the route's draft order. */
-export function verifyDraftInvoiceAccess(
-  ctx: HttpRouteContext,
-  request: Request,
-  route: BuyerStorefrontRoute & Readonly<{ draftOrderId: string }>,
-) {
-  return storefrontAccess(ctx, request, route, (token) =>
-    ctx.buyerSessions.verifyDraftInvoice(token, {
-      merchantId: route.merchantId,
-      storefrontId: route.storefrontId,
-      draftOrderId: route.draftOrderId,
-    }),
-  );
-}
-
 /** The claims of the request's buyer session, or undefined without one. */
 export function buyerSessionClaims(
   ctx: HttpRouteContext,

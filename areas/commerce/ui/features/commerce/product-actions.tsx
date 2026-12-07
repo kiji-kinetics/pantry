@@ -78,9 +78,7 @@ const MESSAGES = defineMessages({
         "A customer is paying for it now. Try again when the checkout has closed.",
       reserved_stock:
         "Some of its stock is reserved. Try again when the reservation has ended.",
-      draft_order: "A draft order includes it. Remove it from the draft first.",
-      price_list:
-        "A market or company price list includes it. Remove it there first.",
+      price_list: "A market price list includes it. Remove it there first.",
       discount: "A discount names it. Remove it from the discount first.",
       linked_record:
         "Another record links to it. Remove the link first, or archive the product.",
@@ -134,10 +132,8 @@ const MESSAGES = defineMessages({
         "お客様が今この商品の支払いをしています。チェックアウトが終わってから、もう一度お試しください。",
       reserved_stock:
         "在庫の一部が取り置きされています。取り置きが終わってから、もう一度お試しください。",
-      draft_order:
-        "下書きの注文に含まれています。先に下書きから外してください。",
       price_list:
-        "マーケットまたは法人の価格表に含まれています。先にそちらから外してください。",
+        "マーケットの価格表に含まれています。先にそちらから外してください。",
       discount: "割引の対象になっています。先に割引から外してください。",
       linked_record:
         "ほかの記録がこの商品にリンクしています。先にリンクを外すか、商品をアーカイブしてください。",

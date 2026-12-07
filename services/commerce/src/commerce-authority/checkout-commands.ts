@@ -17,8 +17,6 @@ import {
   type CreateCommerceInPersonCheckoutV1,
   type CreateCommercePickupCheckoutV1,
   type ExpireCommerceCheckoutV1,
-  type MarkCommerceDraftOrderPaidV1,
-  type PlaceCommerceDraftOrderOnTermsV1,
   type PlaceCommercePaidCheckoutV1,
   type RecordCommerceCheckoutPaymentCaptureV1,
   type RecordCommerceCounterCashPaymentV1,
@@ -65,10 +63,7 @@ import {
   planCheckoutPaymentStart,
   planCheckoutExpiration,
   planCounterCashPlacement,
-  planManualCheckoutPlacement,
   planPaidCheckoutPlacement,
-  type OfflinePlacementCommand,
-  type PlacementTerms,
   planStoredValueCheckoutPlacement,
   type CheckoutExpirationPlan,
   type CheckoutPaymentCapturePlan,
@@ -90,8 +85,6 @@ export type CheckoutCommand =
   | PlaceCommercePaidCheckoutV1
   | PlaceCommerceStoredValueCheckoutV1
   | RecordCommerceCounterCashPaymentV1
-  | MarkCommerceDraftOrderPaidV1
-  | PlaceCommerceDraftOrderOnTermsV1
   | ResolveCommerceCheckoutPaymentV1
   | ExpireCommerceCheckoutV1;
 
@@ -611,51 +604,6 @@ export class CheckoutCommandAuthority {
         command.merchantId,
         command.checkoutId,
       ),
-      (offerId) =>
-        readOfferRevision(this.#options.database, command.merchantId, offerId),
-    );
-    if (plan.kind === "rejected") return this.#options.rejected(plan.error);
-    return this.#options.commit({
-      kind: "paid_checkout_placement",
-      command,
-      merchant,
-      plan: plan.value,
-    });
-  }
-
-  /**
-   * Places a draft's quoted checkout that staff were paid for in cash or by
-   * bank transfer. The draft authority checks the draft and its replay, and
-   * the receipt is the staff command's own.
-   */
-  placeManuallyPaidCheckout(
-    command: OfflinePlacementCommand,
-    checkoutId: string,
-    terms?: PlacementTerms,
-  ): CommerceMutationResultV1 {
-    const merchant = this.#options.readMerchant(command.merchantId);
-    const snapshot = this.#options.readSnapshot(command.merchantId);
-    if (merchant === undefined || snapshot === undefined)
-      return this.#options.rejected({
-        code: "merchant_not_found",
-        merchantId: command.merchantId,
-      });
-    const existing = existingPlacementResource(
-      {
-        ...command,
-        checkoutId,
-        buyer: { kind: "guest" },
-        placement: { kind: "pickup" },
-      },
-      snapshot.resources,
-      false,
-    );
-    if (existing !== undefined) return this.#options.rejected(existing);
-    const plan = planManualCheckoutPlacement(
-      this.#options.database,
-      command,
-      terms,
-      readCheckout(this.#options.database, command.merchantId, checkoutId),
       (offerId) =>
         readOfferRevision(this.#options.database, command.merchantId, offerId),
     );

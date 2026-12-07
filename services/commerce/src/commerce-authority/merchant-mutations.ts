@@ -11,12 +11,6 @@ import {
   writeMarket,
 } from "../plugins/markets/index.ts";
 import { type MediaCommitRequest } from "../plugins/media/index.ts";
-import {
-  type CompanyCommitRequest,
-  type InvoiceCommitRequest,
-  writeCompany,
-  writeInvoice,
-} from "../plugins/companies/index.ts";
 import { type PluginCommitRequest } from "../plugins/plugin-authority.ts";
 import type { CommerceMutation } from "./ledger.ts";
 
@@ -102,66 +96,6 @@ export function marketMutation(
         database,
         command.merchantId,
         request.market,
-        request.previousRevision,
-      );
-    },
-  };
-}
-
-export function companyMutation(
-  request: CompanyCommitRequest,
-  committedAt: string,
-): CommerceMutation {
-  const { command, merchant } = request;
-  return {
-    command,
-    merchant,
-    committedAt,
-    commandKind:
-      command.schemaVersion === "commerce.create-company.v1"
-        ? "create_company"
-        : "update_company",
-    resource: {
-      kind: "company",
-      id: request.company.id,
-      revision: request.company.revision,
-    },
-    observations: [],
-    write: (database) => {
-      writeCompany(
-        database,
-        command.merchantId,
-        request.company,
-        request.previousRevision,
-      );
-    },
-  };
-}
-
-export function invoiceMutation(
-  request: InvoiceCommitRequest,
-  committedAt: string,
-): CommerceMutation {
-  const { command, merchant } = request;
-  return {
-    command,
-    merchant,
-    committedAt,
-    commandKind:
-      command.schemaVersion === "commerce.record-invoice-payment.v1"
-        ? "record_invoice_payment"
-        : "mark_invoice_overdue",
-    resource: {
-      kind: "company_invoice",
-      id: request.invoice.id,
-      revision: request.invoice.revision,
-    },
-    observations: [],
-    write: (database) => {
-      writeInvoice(
-        database,
-        command.merchantId,
-        request.invoice,
         request.previousRevision,
       );
     },

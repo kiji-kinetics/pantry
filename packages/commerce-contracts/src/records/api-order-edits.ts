@@ -8,7 +8,6 @@ import {
   utcTimestampSchema,
 } from "./fields.ts";
 import { wireMoneySchema } from "./client-wire-fields.ts";
-import { commerceManualTenderV1Schema } from "./api-draft-orders.ts";
 import {
   ImmutableArray,
   ReadonlyOpenObject,
@@ -17,6 +16,18 @@ import {
 } from "./wire-objects.ts";
 
 const text = normalizedTextSchema;
+
+/** `parseManualTender`: a bank transfer names its reference. */
+const commerceManualTenderV1Schema = Type.Union([
+  ReadonlyStrictObject({ method: Type.Literal("cash") }),
+  ReadonlyStrictObject({
+    method: Type.Literal("bank_transfer"),
+    reference: boundedTextSchema(255),
+  }),
+]);
+export type CommerceManualTenderV1 = Static<
+  typeof commerceManualTenderV1Schema
+>;
 
 const commandBase = {
   merchantId: text,

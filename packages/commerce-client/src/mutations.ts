@@ -50,7 +50,6 @@ export type ProductDeleteRefusal =
   | "on_menu"
   | "open_checkout"
   | "reserved_stock"
-  | "draft_order"
   | "price_list"
   | "discount"
   | "linked_record";

@@ -50,22 +50,21 @@ A built-in plugin keeps its code, routes, event kinds and tables in `src/plugins
 behind an `index.ts`. `BUILT_IN_PLUGINS` (`commerce-contracts/src/commerce-plugins.ts`)
 holds the definitions. The route table adds the plugin routes to the core routes.
 
-| Plugin id                                      | Adds                                                                    | Needs       |
-| ---------------------------------------------- | ----------------------------------------------------------------------- | ----------- |
-| `collections`, `media`, `markets`, `discounts` | Collections, product images in R2, market prices, discounts             | —           |
-| `customers`                                    | Sealed profiles, sign-in with a six-digit email code, export, erasure   | —           |
-| `draft_orders`                                 | Staff orders, invoice links, mark as paid                               | `customers` |
-| `returns`                                      | Returns and exchanges; `returnWindowDays` (0 to 365, default 30)        | —           |
-| `stored_value`                                 | Gift cards and store credit                                             | —           |
-| `food_service`                                 | Stations, modifiers, recipes, menus, tickets, batches, the pickup queue | —           |
-| `purchasing`, `production_demand`              | Entity-plane presets and the replenishment reconciler                   | —           |
-| `companies`                                    | B2B prices (the `lines` step) and invoice terms                         | `customers` |
-| `japan_export`                                 | The `shipping` step: routes from Japan, rates, tax, duty, labels        | —           |
+| Plugin id                                      | Adds                                                                    | Needs |
+| ---------------------------------------------- | ----------------------------------------------------------------------- | ----- |
+| `collections`, `media`, `markets`, `discounts` | Collections, product images in R2, market prices, discounts             | —     |
+| `customers`                                    | Sealed profiles, sign-in with a six-digit email code, export, erasure   | —     |
+| `returns`                                      | Returns and exchanges; `returnWindowDays` (0 to 365, default 30)        | —     |
+| `stored_value`                                 | Gift cards and store credit                                             | —     |
+| `food_service`                                 | Stations, modifiers, recipes, menus, tickets, batches, the pickup queue | —     |
+| `purchasing`, `production_demand`              | Entity-plane presets and the replenishment reconciler                   | —     |
+| `japan_export`                                 | The `shipping` step: routes from Japan, rates, tax, duty, labels        | —     |
 
 - Each built-in plugin is active until the merchant pauses it. A pause closes its routes
   with 404 `plugin_paused` and skips its steps. Its data stays, and a resume restores it.
   A plugin that an active plugin needs cannot pause. A resume needs each plugin that it
-  depends on to be active. A built-in plugin cannot be removed, only paused.
+  depends on to be active; no built-in plugin depends on another now. A built-in plugin
+  cannot be removed, only paused.
 - The core reaches three plugins through `src/plugins/built-in-ports.ts`. The Worker
   passes `japan_export` in with its carrier key.
 
@@ -74,6 +73,16 @@ holds the definitions. The route table adds the plugin routes to the core routes
 Refactor 19 step 6 removed the merchant plugins that an agent wrote at run time and
 that ran in QuickJS. Engine schema 99 drops their tables. A quote from before it can
 still name its plugin runs (`pluginRuns`), and the quote digest covers them.
+
+### Removed draft orders and B2B companies
+
+Refactor 19 step 7 removed the `draft_orders` and `companies` plugins: staff orders
+with invoice links, staff prices, company prices and invoice terms. Engine schema 100
+drops their tables and plugin state rows. The manual tender of a draft that staff
+marked as paid stays with its payment. A quote from before it can still name a staff
+price (`priceOverride`), and a refresh of such a quote is refused
+(`checkout.draftOrder`). Cash and bank transfers stay for order balances and the
+counter.
 
 ### Tenancy
 
@@ -122,7 +131,7 @@ still name its plugin runs (`pluginRuns`), and the quote digest covers them.
 - Durable Objects `CommerceMerchantDO` and `CommerceShopNameDO` (CAFE-01). R2 `BUCKET`
   (`pantry-commerce-apac`) holds archive files and media.
 - `src/schema.ts` builds the merchant SQLite from the core and each plugin, in a fixed
-  order. `SCHEMA_VERSION` is 99, and a database at 66 or later upgrades in steps. The
+  order. `SCHEMA_VERSION` is 100, and a database at 66 or later upgrades in steps. The
   core keeps `plugin_state`.
 - Main files: `src/worker.ts`, `src/http-routes.ts`, `src/http/admission.ts`,
   `src/api-access.ts`, and `registry.ts` and `plugin-authority.ts` in `src/plugins/`.
@@ -180,9 +189,7 @@ still name its plugin runs (`pluginRuns`), and the quote digest covers them.
   [app access](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-76-phase-2/e2e-app-access.json),
   [schema baseline](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-76-phase-5/schema-baseline.json),
   [flash sale](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-76-phase-7/flash-sale.json),
-  [gift cards](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-76-phase-8/gift-card.json),
-  [company prices](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-76-phase-8/company-prices.json),
-  [invoice terms](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-76-phase-8/invoice-terms.json).
+  [gift cards](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-76-phase-8/gift-card.json).
 - Journeys in `services/commerce/tests/` (`.test.ts`): `plugin-journey`,
   `plugin-settings-journey`, `state-machine-journey`, `request-shape-journey`,
   `merchant-keys-journey`, `credential-lifecycle-journey` and `flash-sale-journey`.

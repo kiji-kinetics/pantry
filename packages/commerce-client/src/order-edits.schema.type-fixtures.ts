@@ -18,7 +18,11 @@ import type {
   CommerceOrderPaymentChangeV1,
   CommerceOrderChangeV1,
   CommerceOrderChangesV1,
+  CommerceManualTenderV1,
 } from "./order-edits.ts";
+export type CommerceManualTenderV1Parity = Assert<
+  Equal<CommerceManualTenderV1, apiOrderEdits.CommerceManualTenderV1>
+>;
 export type EditCommerceOrderV1Parity = Assert<
   Equal<EditCommerceOrderV1, apiOrderEdits.EditCommerceOrderV1>
 >;

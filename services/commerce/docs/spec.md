@@ -106,7 +106,7 @@ refusal to `invalid_date`.
     `src/plugins/<plugin>/`, and other code reaches it only through its
     `index.ts` (section 21).
 13. **State machines.** Every lifecycle (checkout profiles, discounts,
-    checkouts, payment attempts, payments, disputes, orders, draft orders,
+    checkouts, payment attempts, payments, disputes, orders,
     fulfillments, shipments, refund attempts, returns, customers, stored
     value accounts and webhook subscriptions) is data in the contracts
     (Appendix D). Every planner asks `commerceTransition` before it moves a
@@ -397,8 +397,8 @@ Rules:
    moves to the archive; `on_menu` for an active entry of a published menu;
    `open_checkout` for a payment that is pending or a quote that has not
    expired; `reserved_stock` for a held or allocated quantity of a finished good
-   that it retires; `draft_order` for an open or invoiced draft; `price_list` for
-   a market or a company price list; `discount` for a discount rule;
+   that it retires; `price_list` for a market price list; `discount` for a
+   discount rule;
    `linked_record` for an active list entry or relationship. Archive is the end
    for a product with a refusal.
 
@@ -508,7 +508,7 @@ Rules:
    releases the others. Each lot moves through the `stock_lot` machine.
 
 Gaps (Planned): transfers between locations; a return disposition stock
-movement; stock holds for draft orders.
+movement.
 
 Proof: `lapsed-hold-journey.test.ts`, `purchasing-replenishment.test.ts`,
 `expired-lot-journey.test.ts` (a lapsed lot written off as waste; a paid
@@ -541,7 +541,7 @@ Rules:
    convert each quote and match it with its total. The stored market keeps
    the rounding increment. The shipping quote sees shop amounts.
 
-Gaps (Planned): draft orders, edits and balances in a market; prices that include tax in a market currency; a market from the buyer's country; reports
+Gaps (Planned): edits and balances in a market; prices that include tax in a market currency; a market from the buyer's country; reports
 in the shop currency; fixed-amount discounts in a market currency.
 
 Proof: `market-journey.test.ts`, `market-shipping-journey.test.ts`.
@@ -573,8 +573,8 @@ Rules:
 5. An order line keeps its discount, so a refund of the line is capped at
    the discounted amount.
 
-Gaps (Planned): buy X get Y; free shipping; draft orders and edits through
-the evaluator; collection and customer scopes; combination classes. A
+Gaps (Planned): buy X get Y; free shipping; order edits through the
+evaluator; collection and customer scopes; combination classes. A
 counter sale takes discount codes (`discountCodes`) and holds their uses
 like an online checkout.
 
@@ -582,7 +582,7 @@ Proof: `discount-journey.test.ts`, `shipping-tenders-journey.test.ts`.
 
 ## 11. Carts and checkout
 
-Shopify: carts, checkout, draft order invoices and POS checkout. Status:
+Shopify: carts, checkout and POS checkout. Status:
 **Partial**.
 
 Records: `cart` (lines, `active` or `submitted`), `checkout` (lifecycle
@@ -598,8 +598,6 @@ Checkout kinds:
 - Online shipping: the buyer validates an address (or names a saved one);
   Commerce quotes the carrier rate, tax and duty and keeps each quote
   attempt.
-- Draft invoice: a draft order's invoice link opens a checkout at staff
-  prices (section 13).
 - Balance: a checkout with one `order_balance` line pays the outstanding
   balance of an order (section 13).
 - In person: a counter checkout paid on a Square Terminal.
@@ -617,12 +615,12 @@ Rules:
    (`amountDue` in `src/commerce-authority/checkout-shared.ts`).
 4. A buyer route accepts only the buyer session that made the cart or the
    checkout.
-5. Pickup, shipping, draft and counter checkouts run the same stages in
+5. Pickup, shipping and counter checkouts run the same stages in
    the same order (`src/commerce-authority/checkout-pipeline.ts`): the
    lines and their prices, discounts, tax (and for shipping the carrier
    rate and duty), the total, and stored value against the total. Each
    stage returns its part of the quote and the holds that it takes. A
-   draft runs them at its staff prices. A counter sale runs the lines,
+   counter sale runs the lines,
    discount and tax stages, so discount codes apply at the counter; it
    takes no stored value.
 6. A pickup is ready after the storefront's lead time, or at the time that
@@ -662,8 +660,8 @@ Rules:
    clock after the chosen pickup time (rule 7), or after now for a pickup as
    soon as possible, or null when the shop opens in none of the next 60 days (section
    21). A repeat of a checkout that the shop took while it was open answers
-   as before. A staff pickup checkout, a draft invoice and a shipping
-   checkout are not refused, and a shop with no hours takes every pickup.
+   as before. A staff pickup checkout and a shipping checkout are not
+   refused, and a shop with no hours takes every pickup.
 
 Gaps (Planned): stored value at the counter; a buy-now checkout with its lines inline (one request
 instead of two), when a production sale keeps the merchant's object busy
@@ -982,7 +980,7 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   null before that read. It names no buyer and no session.
 - A payment (`CommercePaymentV1`) that an online checkout placed has the
   `method` of its attempt (`card` for an attempt from before methods). Cash,
-  an invoice, stored value and a card reader have none.
+  a bank transfer, stored value and a card reader have none.
 - Bank payouts: `GET …/reports/bank-payouts?start=&end=` lists the money that
   Stripe and Square send to the merchant's bank, with an arrival day in a window
   of calendar days, the latest first and at most 200. Each read asks each
@@ -1027,7 +1025,7 @@ maxQuantityPerLine }`) and whether `cashEnabled` is active. When
   `cashReceivedMinor`, `changeDueMinor`), places the `point_of_sale` order
   with `terminalId: null`, opens pickup fulfillment and emits `order.created`.
 - Manual tender: staff record cash, or a bank transfer with its reference,
-  when they mark a draft order as paid (section 13) or settle a counter cash
+  when they record an order's balance (section 13) or settle a counter cash
   sale. The payment is captured at once, and its `manual_tender` row names
   the method. A refund of a manual payment asks no provider: Commerce
   resolves it in the same request, and staff return the money in the same way.
@@ -1080,14 +1078,14 @@ deduction and idempotent cash refund), `square-japan-tenders-journey.test.ts`
 (Square Terminal `CARD_PRESENT`, `FELICA_ALL`, `QR_CODE`, FeliCa manual cash
 refund and cancel-to-cash switch).
 
-## 13. Orders, draft orders and order edits
+## 13. Orders and order edits
 
-Shopify: orders, order editing and draft orders. Status: **Partial**.
+Shopify: orders and order editing. Status: **Partial**.
 
 Records: `commerce_order` (origin, buyer, lines with their tax and discount,
 totals, adjustments, lifecycle and `placedAt`), `payment` (one or more for each order),
 `order_change` (each edit, exchange and later payment; no two changes start
-from the same order revision) and `draft_order`.
+from the same order revision).
 
 - Placement: a captured payment for the amount due, stored value that pays
   everything, or a manual tender that staff record, turns an accepted
@@ -1113,29 +1111,16 @@ from the same order revision) and `draft_order`.
   balance checkout from an earlier order revision cannot start a payment
   (`checkout_refresh_required`). A lower total shows as `refundDue`, and
   staff refund it.
-- Draft orders: create, update, send the invoice and cancel. A staff price
-  keeps its reason. An invoice link is bound to one draft revision and opens
-  a checkout. A drafted quote cannot be refreshed. The draft keeps its
-  buyer as a customer record whose profile is sealed (section 16); staff
-  read the email from it, and an erased buyer leaves the draft with no email
-  and an invoice that cannot open. Draft orders need customer accounts.
-- Mark as paid: staff record cash or a bank transfer for an open or invoiced
-  draft. The draft's open checkout, or a new one at the draft's prices,
-  becomes the order with one captured payment of the total, and the draft
-  view names the tender. A checkout that the buyer is paying by card is
-  refused (`invalid_transition`), so a draft is never paid twice.
 - Reads: the order (live or archived), its changes and its balance
   (`outstanding` and `refundDue`), and the buyer's order view through the
   buyer session or an order recovery token (90 days).
 
 Gaps (Planned): edits of shipping orders and food-service lines; custom
-lines; balance collection in person; stock holds and completion in person
-for draft orders; partial pickups and split shipments (the
+lines; balance collection in person; partial pickups and split shipments (the
 order machine has `partially_fulfilled`, which no flow reaches yet); the
 buyer's view of an order with a balance payment (it answers 404).
 
-Proof: `order-edit-journey.test.ts`, `draft-order-journey.test.ts`,
-`manual-tender-journey.test.ts`.
+Proof: `order-edit-journey.test.ts`, `order-manual-balance-journey.test.ts`.
 
 ## 14. Fulfillment and shipping
 
@@ -1273,44 +1258,10 @@ order notifications. Status: **Partial**.
   refunded, sign-in code) go from an outbox after the commit, through a
   `NotificationGateway`. A failed email never rolls back a command.
 
-- B2B companies (the `companies` built-in plugin, which needs `customers`;
-  Shopify: B2B companies and catalogs). A company has a name, the customers
-  who buy for it and a price list in one currency: a unit price for some
-  variants. A customer is in at most one company. Staff create and update a
-  company at its revision (`create_company`, `update_company`, events
-  `company.created` and `company.updated`) and list them
-  (`list_companies`). Each member must be an active customer and each price
-  a known variant.
-- At a pickup or shipping checkout in the company's currency, a signed-in
-  member of an active company pays the company's unit price of each listed
-  catalog line, in place of the shop price. It comes before discounts, so
-  a code comes off the company price. A market checkout, a draft price, a counter
-  sale and a guest pay as before. A paused plugin closes the routes and the
-  checkouts use shop prices.
-- A company can have invoice terms (`paymentTerms`: net days, 0 to 120).
-  Staff place a draft order for its buyer on those terms
-  (`place_draft_order_on_terms`, pickup drafts only): the order holds a
-  captured payment of the amount due, as a paid draft does, so it is
-  prepared and handed over before the company pays, and an invoice
-  (`list_invoices`) is due after the net days. A buyer without terms is
-  refused (`company.paymentTerms`).
-- Staff record the company's bank transfer with its reference at the
-  invoice's revision (`record_invoice_payment`, event `invoice.paid`); the
-  payment then has a bank-transfer tender, so a later refund goes back the
-  same way. A second payment is refused (`invoice.paid`). Until then a
-  cancellation or a refund of the order is refused (`invoice.unpaid`).
-- The alarm marks an open invoice whose due date has come as overdue, in a
-  system commit (`mark_invoice_overdue`, event `invoice.overdue`); it can
-  still be paid.
-
 Gaps (Planned): merge of two customers; session refresh; order recovery
-tokens that survive storefront changes; draft orders that keep the buyer
-email in clear text; the production email binding. For companies: terms
-on a buyer's own checkout, partial invoice payments, reminders to the
-company, company locations, and the company on the order record.
+tokens that survive storefront changes; the production email binding.
 
-Proof: `customer-account-journey.test.ts`, `saved-address-journey.test.ts`,
-`company-price-journey.test.ts`, `invoice-terms-journey.test.ts`.
+Proof: `customer-account-journey.test.ts`, `saved-address-journey.test.ts`.
 
 ## 17. Gift cards and store credit
 
@@ -1642,9 +1593,8 @@ Plugins ([Plan 77](../../../docs/history/plan-77-underclerk-modular-core.md) ste
   `pnpm --filter @kiji-kinetics/commerce-contracts commerce-data:check`; a
   plugin route that the route table does not have stops Commerce at start.
 - Built-in plugins: collections, media, markets, discounts, customers,
-  draft orders, returns and exchanges, gift cards and store credit, food
-  service, purchasing, production demand, B2B companies and Japan export
-  shipping. Each is active for every
+  returns and exchanges, gift cards and store credit, food service,
+  purchasing, production demand and Japan export shipping. Each is active for every
   merchant until the merchant pauses it.
 - `GET …/plugins` lists them with each merchant's state and revision. A
   preview of a pause or a resume names the routes that close or open, the
@@ -1655,8 +1605,8 @@ Plugins ([Plan 77](../../../docs/history/plan-77-underclerk-modular-core.md) ste
   404 `plugin_paused` and skips its checkout steps: discount codes and gift
   card codes are ignored, and a market is refused. Its data stays, and a
   resume restores it as it was. A plugin that an active plugin depends on
-  cannot pause (`plugin.dependents`; draft orders need customers), and a
-  plugin cannot resume while one that it needs is paused.
+  cannot pause (`plugin.dependents`), and a plugin cannot resume while one
+  that it needs is paused. No built-in plugin depends on another now.
 - A built-in plugin's settings: `PUT …/plugins/:pluginId/settings`
   (`configure_plugin`, `plugin.configured`) sets all of them with the
   plugin's revision; a setting that the command leaves out goes back to
@@ -1883,12 +1833,6 @@ route table.
 | `POST`   | `/v1/admin/merchants/:merchantId/collections/:collectionId/deletion`                                         | `delete_collection`                        | catalog:write      | `commerce.delete-collection.v1`                  | §6      |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/collections`                                     | `list_buyer_collections`                   | buyer              |                                                  | §6      |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/collections/:handle`                             | `read_buyer_collection`                    | buyer              |                                                  | §6      |
-| `POST`   | `/v1/admin/merchants/:merchantId/companies`                                                                  | `create_company`                           | customers:write    | `commerce.create-company.v1`                     | §16     |
-| `GET`    | `/v1/admin/merchants/:merchantId/companies`                                                                  | `list_companies`                           | customers:read     |                                                  | §16     |
-| `PUT`    | `/v1/admin/merchants/:merchantId/companies/:companyId`                                                       | `update_company`                           | customers:write    | `commerce.update-company.v1`                     | §16     |
-| `POST`   | `/v1/admin/merchants/:merchantId/draft-orders/:draftOrderId/terms-placement`                                 | `place_draft_order_on_terms`               | orders:write       | `commerce.place-draft-order-on-terms.v1`         | §16     |
-| `POST`   | `/v1/admin/merchants/:merchantId/invoices/:invoiceId/payments`                                               | `record_invoice_payment`                   | orders:write       | `commerce.record-invoice-payment.v1`             | §16     |
-| `GET`    | `/v1/admin/merchants/:merchantId/invoices`                                                                   | `list_invoices`                            | orders:read        |                                                  | §16     |
 | `POST`   | `/v1/admin/merchants/:merchantId/customers`                                                                  | `create_customer`                          | customers:write    | `commerce.create-customer.v1`                    | §16     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/customers/:customerId`                                                      | `update_customer`                          | customers:write    | `commerce.update-customer.v1`                    | §16     |
 | `POST`   | `/v1/admin/merchants/:merchantId/customers/:customerId/erasure`                                              | `erase_customer`                           | customers:write    | `commerce.erase-customer.v1`                     | §16     |
@@ -1901,13 +1845,6 @@ route table.
 | `POST`   | `/v1/admin/merchants/:merchantId/discounts`                                                                  | `create_discount`                          | discounts:write    | `commerce.create-discount.v1`                    | §10     |
 | `GET`    | `/v1/admin/merchants/:merchantId/discounts`                                                                  | `list_discounts`                           | discounts:read     |                                                  | §10     |
 | `POST`   | `/v1/admin/merchants/:merchantId/discounts/:discountId/deactivation`                                         | `deactivate_discount`                      | discounts:write    | `commerce.deactivate-discount.v1`                | §10     |
-| `POST`   | `/v1/admin/merchants/:merchantId/draft-orders`                                                               | `create_draft_order`                       | orders:write       | `commerce.create-draft-order.v1`                 | §13     |
-| `GET`    | `/v1/admin/merchants/:merchantId/draft-orders/:draftOrderId`                                                 | `read_draft_order`                         | orders:read        |                                                  | §13     |
-| `PUT`    | `/v1/admin/merchants/:merchantId/draft-orders/:draftOrderId`                                                 | `update_draft_order`                       | orders:write       | `commerce.update-draft-order.v1`                 | §13     |
-| `POST`   | `/v1/admin/merchants/:merchantId/draft-orders/:draftOrderId/invoice`                                         | `send_draft_invoice`                       | orders:write       | `commerce.send-draft-invoice.v1`                 | §13     |
-| `POST`   | `/v1/admin/merchants/:merchantId/draft-orders/:draftOrderId/cancellation`                                    | `cancel_draft_order`                       | orders:write       | `commerce.cancel-draft-order.v1`                 | §13     |
-| `POST`   | `/v1/admin/merchants/:merchantId/draft-orders/:draftOrderId/manual-payment`                                  | `mark_draft_order_paid`                    | orders:write       | `commerce.mark-draft-order-paid.v1`              | §13     |
-| `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/draft-orders/:draftOrderId/checkouts`            | `open_draft_invoice`                       | buyer              |                                                  | §13     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/preparation-stations`                                          | `create_preparation_station`               | orders:write       | `commerce.create-preparation-station.v1`         | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/modifier-groups`                                               | `create_modifier_group_revision`           | catalog:write      | `commerce.create-modifier-group-revision.v1`     | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/recipes`                                                       | `create_recipe_revision`                   | inventory:write    | `commerce.create-recipe-revision.v1`             | §21     |
@@ -1965,7 +1902,7 @@ route table.
 | `catalog:write`      | Change the catalog: listings, products, variants, offers, prices, media, collections, menus and modifier groups.                |
 | `inventory:read`     | Read the stock snapshot.                                                                                                        |
 | `inventory:write`    | Change stock: items, positions, receipts, counts, recipes, stock policies and production batches.                               |
-| `orders:read`        | Read orders, their changes and returns, draft orders, counter sales, the snapshot and the product sales report.                 |
+| `orders:read`        | Read orders, their changes and returns, counter sales, the snapshot and the product sales report.                               |
 | `orders:write`       | Make checkouts for staff, place, edit, exchange, cancel and refund orders, and run fulfillment and returns.                     |
 | `customers:read`     | Read and export customers, and read the notification outbox.                                                                    |
 | `customers:write`    | Create, update and erase customers.                                                                                             |
@@ -2002,18 +1939,12 @@ The kind of each event comes from the command that made it.
 | `collection.created`                  | `create_collection`                 | §6      |
 | `collection.deleted`                  | `delete_collection`                 | §6      |
 | `collection.updated`                  | `update_collection`                 | §6      |
-| `company.created`                     | `create_company`                    | §16     |
-| `company.updated`                     | `update_company`                    | §16     |
 | `customer.created`                    | `create_customer`                   | §16     |
 | `customer.erased`                     | `erase_customer`                    | §16     |
 | `customer.updated`                    | `update_customer`                   | §16     |
 | `discount.created`                    | `create_discount`                   | §10     |
 | `discount.updated`                    | `deactivate_discount`               | §10     |
 | `dispute.updated`                     | `observe_payment_dispute`           | §12     |
-| `draft_order.cancelled`               | `cancel_draft_order`                | §13     |
-| `draft_order.created`                 | `create_draft_order`                | §13     |
-| `draft_order.invoiced`                | `send_draft_invoice`                | §13     |
-| `draft_order.updated`                 | `update_draft_order`                | §13     |
 | `fulfillment.completed`               | `complete_pickup`                   | §14     |
 | `fulfillment.label_purchased`         | `purchase_shipping_label`           | §14     |
 | `fulfillment.ready`                   | `mark_pickup_ready`                 | §14     |
@@ -2022,8 +1953,6 @@ The kind of each event comes from the command that made it.
 | `inventory.updated`                   | `open_inventory_position`           | §8      |
 | `inventory.updated`                   | `receive_inventory`                 | §8      |
 | `inventory.updated`                   | `reconcile_inventory`               | §8      |
-| `invoice.overdue`                     | `mark_invoice_overdue`              | §16     |
-| `invoice.paid`                        | `record_invoice_payment`            | §16     |
 | `location.created`                    | `create_location`                   | §4      |
 | `market.created`                      | `create_market`                     | §9      |
 | `market.updated`                      | `update_market`                     | §9      |
@@ -2033,8 +1962,6 @@ The kind of each event comes from the command that made it.
 | `offer.updated`                       | `adjust_offer_price`                | §5      |
 | `offer.updated`                       | `update_offer`                      | §5      |
 | `order.cancelled`                     | `cancel_order`                      | §15     |
-| `order.created`                       | `mark_draft_order_paid`             | §13     |
-| `order.created`                       | `place_draft_order_on_terms`        | §16     |
 | `order.created`                       | `place_paid_checkout`               | §13     |
 | `order.created`                       | `place_stored_value_checkout`       | §17     |
 | `order.created`                       | `record_counter_cash_payment`       | §12     |
@@ -2092,8 +2019,8 @@ equals the generated tables.
 
 Proof: `state-machine-journey.test.ts` (checkouts, payment attempts,
 payments, disputes, orders, pickup fulfillments and refund attempts) and
-`lifecycle-machine-journey.test.ts` (draft orders, returns, customers,
-discounts and stored value accounts) ask for every move that a buyer or staff
+`lifecycle-machine-journey.test.ts` (returns, customers, discounts and
+stored value accounts) ask for every move that a buyer or staff
 can ask for in each state that they reach, and list the cells that they do
 not reach with the journey that drives them; `plugin-journey.test.ts` does
 the same for plugins, and `online-payment-due-journey.test.ts` resolves an
@@ -2339,35 +2266,7 @@ stateDiagram-v2
   cancelled --> [*]
 ```
 
-### D.8 `draft_order` (§13)
-
-States of `DraftOrderState`:
-
-| State       | Kind         | Meaning                                                      |
-| ----------- | ------------ | ------------------------------------------------------------ |
-| `open`      | initial      | Staff can change it.                                         |
-| `invoiced`  | intermediate | Its invoice link opens this revision until the link expires. |
-| `cancelled` | terminal     | No invoice opens it again.                                   |
-
-| Event          | From               | To          | By    | Guards          |
-| -------------- | ------------------ | ----------- | ----- | --------------- |
-| `update`       | `open`, `invoiced` | `open`      | staff | `not_completed` |
-| `send_invoice` | `open`, `invoiced` | `invoiced`  | staff | `not_completed` |
-| `cancel`       | `open`, `invoiced` | `cancelled` | staff | `not_completed` |
-| `mark_paid`    | `open`             | `open`      | staff | `not_completed` |
-| `mark_paid`    | `invoiced`         | `invoiced`  | staff | `not_completed` |
-
-```mermaid
-stateDiagram-v2
-  [*] --> open
-  invoiced --> open: update
-  open --> invoiced: send_invoice
-  open --> cancelled: cancel
-  invoiced --> cancelled: cancel
-  cancelled --> [*]
-```
-
-### D.9 `pickup_fulfillment` (§14)
+### D.8 `pickup_fulfillment` (§14)
 
 States of `PickupFulfillmentLifecycle`:
 
@@ -2398,7 +2297,7 @@ stateDiagram-v2
   cancelled --> [*]
 ```
 
-### D.10 `shipping_fulfillment` (§14)
+### D.9 `shipping_fulfillment` (§14)
 
 States of `ShippingFulfillmentLifecycle`:
 
@@ -2425,7 +2324,7 @@ stateDiagram-v2
   cancelled --> [*]
 ```
 
-### D.11 `shipment` (§14)
+### D.10 `shipment` (§14)
 
 States of `FirstPartyShipmentLifecycle`:
 
@@ -2452,7 +2351,7 @@ stateDiagram-v2
   delivered --> [*]
 ```
 
-### D.12 `refund_attempt` (§15)
+### D.11 `refund_attempt` (§15)
 
 States of `RefundAttemptLifecycle`:
 
@@ -2491,7 +2390,7 @@ stateDiagram-v2
   failed --> [*]
 ```
 
-### D.13 `return` (§15)
+### D.12 `return` (§15)
 
 States of `ReturnState`:
 
@@ -2523,7 +2422,7 @@ stateDiagram-v2
   closed --> [*]
 ```
 
-### D.14 `customer` (§16)
+### D.13 `customer` (§16)
 
 States of `CustomerState`:
 
@@ -2544,7 +2443,7 @@ stateDiagram-v2
   erased --> [*]
 ```
 
-### D.15 `stored_value_account` (§17)
+### D.14 `stored_value_account` (§17)
 
 States of `StoredValueAccountStatus`:
 
@@ -2567,7 +2466,7 @@ stateDiagram-v2
   disabled --> [*]
 ```
 
-### D.16 `webhook_subscription` (§18)
+### D.15 `webhook_subscription` (§18)
 
 States of `WebhookSubscriptionState`:
 
@@ -2590,7 +2489,7 @@ stateDiagram-v2
   failing --> active: restart
 ```
 
-### D.17 `plugin` (§21)
+### D.16 `plugin` (§21)
 
 States of `PluginState`:
 
@@ -2611,7 +2510,7 @@ stateDiagram-v2
   paused --> active: resume
 ```
 
-### D.18 `unplaced_capture` (§12)
+### D.17 `unplaced_capture` (§12)
 
 States of `UnplacedCaptureLifecycle`:
 
@@ -2631,7 +2530,7 @@ stateDiagram-v2
   resolved --> [*]
 ```
 
-### D.19 `credential` (§3)
+### D.18 `credential` (§3)
 
 States of `CredentialState`:
 
@@ -2655,7 +2554,7 @@ stateDiagram-v2
   expired --> [*]
 ```
 
-### D.20 `preparation_ticket` (§21)
+### D.19 `preparation_ticket` (§21)
 
 States of `PreparationTicketLifecycle`:
 
@@ -2683,7 +2582,7 @@ stateDiagram-v2
   cancelled --> [*]
 ```
 
-### D.21 `inventory_allocation` (§8)
+### D.20 `inventory_allocation` (§8)
 
 States of `InventoryAllocationLifecycle`:
 
@@ -2714,7 +2613,7 @@ stateDiagram-v2
   released --> [*]
 ```
 
-### D.22 `stock_lot` (§8)
+### D.21 `stock_lot` (§8)
 
 States of `InventoryLotLifecycle`:
 
@@ -2742,7 +2641,7 @@ stateDiagram-v2
   expired --> [*]
 ```
 
-### D.23 `purchase_request` (§21)
+### D.22 `purchase_request` (§21)
 
 States of `PurchaseRequestStatus`:
 

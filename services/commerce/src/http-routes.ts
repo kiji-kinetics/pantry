@@ -36,11 +36,6 @@ import {
   type CustomersRoute,
 } from "./plugins/customers/index.ts";
 import {
-  DRAFT_ORDERS_BUYER_ROUTE_KINDS,
-  DRAFT_ORDERS_ROUTES,
-  type DraftOrdersRoute,
-} from "./plugins/draft-orders/index.ts";
-import {
   RETURNS_BUYER_ROUTE_KINDS,
   RETURNS_ROUTES,
   type ReturnsRoute,
@@ -65,11 +60,6 @@ import {
   PRODUCTION_DEMAND_ROUTES,
   type ProductionDemandRoute,
 } from "./plugins/production-demand/index.ts";
-import {
-  COMPANIES_BUYER_ROUTE_KINDS,
-  COMPANIES_ROUTES,
-  type CompaniesRoute,
-} from "./plugins/companies/index.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type CheckoutProfileRoute =
@@ -592,13 +582,11 @@ export type CommerceRoute =
   | MarketsRoute
   | DiscountsRoute
   | CustomersRoute
-  | DraftOrdersRoute
   | ReturnsRoute
   | StoredValueRoute
   | FoodServiceRoute
   | PurchasingRoute
-  | ProductionDemandRoute
-  | CompaniesRoute;
+  | ProductionDemandRoute;
 
 const BUYER_ROUTE_KINDS = [
   "create_buyer_session",
@@ -624,13 +612,11 @@ const BUYER_ROUTE_KINDS = [
   ...MARKETS_BUYER_ROUTE_KINDS,
   ...DISCOUNTS_BUYER_ROUTE_KINDS,
   ...CUSTOMERS_BUYER_ROUTE_KINDS,
-  ...DRAFT_ORDERS_BUYER_ROUTE_KINDS,
   ...RETURNS_BUYER_ROUTE_KINDS,
   ...STORED_VALUE_BUYER_ROUTE_KINDS,
   ...FOOD_SERVICE_BUYER_ROUTE_KINDS,
   ...PURCHASING_BUYER_ROUTE_KINDS,
   ...PRODUCTION_DEMAND_BUYER_ROUTE_KINDS,
-  ...COMPANIES_BUYER_ROUTE_KINDS,
 ] as const satisfies readonly CommerceRoute["kind"][];
 
 /** Routes a storefront buyer calls without the service token. */
@@ -1479,13 +1465,11 @@ export const PLUGIN_ROUTES: Readonly<
   markets: MARKETS_ROUTES,
   discounts: DISCOUNTS_ROUTES,
   customers: CUSTOMERS_ROUTES,
-  draft_orders: DRAFT_ORDERS_ROUTES,
   returns: RETURNS_ROUTES,
   stored_value: STORED_VALUE_ROUTES,
   food_service: FOOD_SERVICE_ROUTES,
   purchasing: PURCHASING_ROUTES,
   production_demand: PRODUCTION_DEMAND_ROUTES,
-  companies: COMPANIES_ROUTES,
 };
 
 /**

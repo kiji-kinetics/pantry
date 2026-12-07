@@ -33,7 +33,6 @@ import {
 } from "./buyer-checkout.ts";
 import {
   openBuyerOrderBalanceRoute,
-  openDraftInvoiceRoute,
   readBuyerOrderRoute,
   requestBuyerReturnRoute,
 } from "./buyer-orders.ts";
@@ -149,8 +148,6 @@ export async function handleBuyerRoute(
       return reconcileBuyerPaymentRoute(ctx, request, route);
     case "refresh_buyer_checkout":
       return refreshBuyerCheckoutRoute(ctx, request, route);
-    case "open_draft_invoice":
-      return openDraftInvoiceRoute(ctx, request, route);
     case "request_buyer_return":
       return requestBuyerReturnRoute(ctx, request, route);
     case "list_buyer_collections":

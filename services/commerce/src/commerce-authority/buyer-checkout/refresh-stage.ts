@@ -83,8 +83,8 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
     if (replay !== undefined) return replay;
     const prepared = this.prepareBuyerCheckoutRefresh(input, "pickup");
     if (prepared.kind === "rejected") return prepared;
-    // A refresh prices lines from the catalog, which would drop staff prices.
-    // The buyer opens the draft invoice again instead.
+    // A refresh prices lines from the catalog, which would drop the staff
+    // prices of a draft order quote from before schema 100.
     if (
       prepared.checkout.lifecycle.state === "quoted" &&
       prepared.checkout.lifecycle.quote.lines.some(
