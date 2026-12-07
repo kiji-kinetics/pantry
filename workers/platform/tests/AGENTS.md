@@ -212,7 +212,8 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   count below the point posts nothing (COM-01, Refactor 19 step 4).
 - `e2e/description-draft-publish.test.ts` sends a reviewed description for
   approval and runs it: the draft page and the product's history read the new
-  revision from Commerce at once, with no feed run (Refactor 19 step 4).
+  revision from Commerce at once, with no feed run, and the history shows the
+  proposal and its approval (Refactor 19 step 4).
 - `e2e/placement-move.test.ts` follows the operator's placement moves
   through the admin routes (Refactor 15): a restore that stops after the
   freeze is abandoned, a recovery relocation makes the Organisation active

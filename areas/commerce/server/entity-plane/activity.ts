@@ -395,28 +395,25 @@ function approvalActivities(
   );
 }
 
+/** The record that each governed action names in its resource key. */
+const ACTION_RECORD_TYPES = [
+  ["commerce:cancel_order:", "order"],
+  ["commerce:publish_catalog_listing:", "offer"],
+  ["commerce:adjust_offer_price:", "offer"],
+  ["commerce:attach_tracking:", "fulfillment"],
+  ["commerce:update_product_description:", "product"],
+] as const;
+
 function resourceForAction(
   action: OrganisationActionLedgerActivity,
 ): CommerceActivityResource | null {
   if (action.commerceEffect !== null)
     return resourceForEntityPlaneEffect(action.commerceEffect);
-  const resource = actionResource(
-    action.action.resourceKey,
-    "commerce:cancel_order:",
-    "order",
-  );
-  if (resource !== null) return resource;
-  const offer = actionResource(
-    action.action.resourceKey,
-    "commerce:publish_catalog_listing:",
-    "offer",
-  );
-  if (offer !== null) return offer;
-  return actionResource(
-    action.action.resourceKey,
-    "commerce:attach_tracking:",
-    "fulfillment",
-  );
+  for (const [prefix, typeId] of ACTION_RECORD_TYPES) {
+    const resource = actionResource(action.action.resourceKey, prefix, typeId);
+    if (resource !== null) return resource;
+  }
+  return null;
 }
 
 function resourceForEntityPlaneEffect(
@@ -451,10 +448,13 @@ function resourceForEntityPlaneEffect(
 function actionResource(
   resourceKey: string,
   prefix: string,
-  typeId: "order" | "offer" | "fulfillment",
+  typeId: (typeof ACTION_RECORD_TYPES)[number][1],
 ): CommerceActivityResource | null {
   if (!resourceKey.startsWith(prefix)) return null;
-  const entityId = resourceKey.slice(prefix.length);
+  const named = resourceKey.slice(prefix.length);
+  // A proposal names the canonical id `commerce:<merchant>:<id>`; the record
+  // page names the engine's own id.
+  const entityId = /^commerce:[^:]+:([^:]+)$/u.exec(named)?.[1] ?? named;
   if (entityId.length === 0 || entityId.includes(":")) return null;
   try {
     const query: unknown = {

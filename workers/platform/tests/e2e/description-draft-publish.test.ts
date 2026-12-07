@@ -29,7 +29,8 @@ const REVIEWED = "Six cookies, baked each morning with sesame from Kagoshima.";
  * box, sends the reviewed text for approval, approves it and runs it. The
  * draft page reads the product from Commerce, so it shows the new revision
  * and the new text at once, with no run of Pantry's feed reader between. The
- * product's history reads the same change from Commerce's own events.
+ * product's history, as the record page asks for it by the engine's id,
+ * shows the proposal, its approval and the change in Commerce's own events.
  */
 it(
   "shows the published description on the draft page and in the product's history at once, from Commerce",
@@ -73,17 +74,26 @@ async function draftPublishJourney({ task }: TestContext): Promise<void> {
   const after = await draftSource(session);
   expect(after).toEqual({ ...before, description: REVIEWED, revision: 2 });
 
-  // 4. The product's history holds Commerce's event of the change.
-  const history = await productHistory(session, productId);
+  // 4. The product's history holds the proposal, its approval and
+  //    Commerce's event of the change.
+  const history = await productHistory(session, PRODUCT);
   const change = history.find(
     (event) => event.kind === "commerce_event" && event.revision === 2,
   );
   expect(change, JSON.stringify(history)).toBeDefined();
+  const kinds = history.map((event) => event.kind);
+  expect(kinds, JSON.stringify(history)).toEqual(
+    expect.arrayContaining(["proposal", "approval", "action_ledger"]),
+  );
+  expect(
+    history.filter((event) => event.kind === "proposal"),
+    JSON.stringify(history),
+  ).toHaveLength(1);
 
   task.meta.descriptionDraftPublish = {
     before,
     after,
-    historyKinds: history.map((event) => event.kind),
+    historyKinds: kinds,
     commerceEvent: change,
   };
   await env.JOURNEY_ARTIFACTS.fetch(
