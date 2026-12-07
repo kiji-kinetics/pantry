@@ -338,7 +338,8 @@ const INITIAL_MENU_VIEW: MenuDraftView = {
  * The address names the open sheet as `?tab=items` or `?tab=screens`, as
  * the Menus tabs of before did, and the gallery of every board as
  * `?tab=all-menus`. `?tab=google-maps` is the shop's Google profile beside
- * what Pantry has (Plan 105).
+ * what Pantry has (Plan 105). `?menu=<board id>` names the board that the
+ * editor shows; with no board, the page shows the home with every design.
  */
 type MenuSheet = "items" | "screens" | "google-maps";
 
@@ -355,12 +356,27 @@ export function MenuDraftRoute(
   // With the chat open, the address of the page beside it names the sheet,
   // so the canvas and an open sheet stay while the chat opens and closes.
   const page = pageAddress(location);
-  const requested = new URLSearchParams(page.search).get("tab");
+  const search = new URLSearchParams(page.search);
+  const requested = search.get("tab");
+  const boardId = search.get("menu");
   const sheet: MenuSheet | null = MENU_SHEETS.find((id) => id === requested) ?? null;
-  const open = (next: MenuSheet | "all-menus" | null): void => {
-    const link = pageLink(location, next === null ? page.pathname : `${page.pathname}?tab=${next}`);
+  // A move keeps the other part of the address: a sheet keeps the open
+  // board, and a board closes the sheet or the gallery over it.
+  const go = (change: (next: URLSearchParams) => void): void => {
+    const next = new URLSearchParams(page.search);
+    change(next);
+    const query = next.toString();
+    const link = pageLink(location, query === "" ? page.pathname : `${page.pathname}?${query}`);
     void navigate(link.to, { state: link.state });
   };
+  const open = (next: MenuSheet | "all-menus" | null): void =>
+    go((params) => (next === null ? params.delete("tab") : params.set("tab", next)));
+  const openBoard = (next: string | null): void =>
+    go((params) => {
+      params.delete("tab");
+      if (next === null) params.delete("menu");
+      else params.set("menu", next);
+    });
   // The canvas is the Menu Designer page; these open the sheets over it.
   const links = <nav className="menu-tabs menu-tabs-segmented menu-board-menu-links" aria-label={messages.menuViews}>
     {MENU_SHEETS.map((id) => <button
@@ -399,6 +415,8 @@ export function MenuDraftRoute(
         organisationId={props.organisationId}
         menuLinks={links}
         sheet={sheetView}
+        boardId={boardId}
+        onBoard={openBoard}
         gallery={requested === "all-menus"}
         onGallery={(shown) => open(shown ? "all-menus" : null)}
         onScreens={() => open("screens")}

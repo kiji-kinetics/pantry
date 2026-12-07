@@ -20,7 +20,7 @@ import "./shop-floor.css";
 export type ShopPlace = "kiosk" | "tv" | "table" | "qr";
 
 /** The places in the order of a visit: the door, the counter, the table, the phone. */
-const SHOP_PLACES: readonly ShopPlace[] = ["kiosk", "tv", "table", "qr"];
+export const SHOP_PLACES: readonly ShopPlace[] = ["kiosk", "tv", "table", "qr"];
 
 type PlaceText = Readonly<{
   name: string;
@@ -138,24 +138,26 @@ export function ShopFloor(props: Readonly<{
 /**
  * One device alone on the wall and the floor, for the step of its place.
  * `screen` replaces what the place's screen draws: the menu screen step
- * draws the board of the chosen style there.
+ * draws the board of the chosen style there. As a `thumb`, the device is a
+ * small picture of its place, for a card or a tile of the home.
  */
 export function ShopPlaceStage(props: Readonly<{
   place: ShopPlace;
   menu: MenuDraftSnapshot;
   facts: MenuScreenFacts | null;
   screen?: React.ReactNode;
+  thumb?: boolean;
 }>): React.ReactNode {
-  return <div className="shop-floor shop-floor-single" aria-hidden="true">
-    <div className="shop-floor-row">
+  return <span className={`shop-floor ${props.thumb === true ? "shop-floor-thumb" : "shop-floor-single"}`} aria-hidden="true">
+    <span className="shop-floor-row">
       <span className="shop-floor-place" data-place={props.place}>
         <Device>
           {props.screen ?? <PlaceScreen place={props.place} menu={props.menu} facts={props.facts} />}
         </Device>
-        <span className="shop-floor-where" />
+        {props.thumb === true ? null : <span className="shop-floor-where" />}
       </span>
-    </div>
-  </div>;
+    </span>
+  </span>;
 }
 
 /** A device and its stand; the screen is a picture, so it takes no focus. */

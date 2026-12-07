@@ -165,6 +165,8 @@ function placeStatus(
 
 export function StartBoard(props: Readonly<{
   organisationId: string;
+  /** The place whose step opens at once, from a place of the home; null opens the shop floor. */
+  initialPlace?: ShopPlace | null;
   /** The buttons that open the Menu Designer sheets: the layer covers the board list. */
   menuLinks?: React.ReactNode;
   /** Opens the Menu items sheet. */
@@ -183,8 +185,8 @@ export function StartBoard(props: Readonly<{
   const messages = useMessages(MESSAGES);
   const places = useMessages(SHOP_PLACE_MESSAGES);
   const common = useMessages(COMMON_MESSAGES);
-  const [place, setPlace] = React.useState<ShopPlace>("tv");
-  const [open, setOpen] = React.useState(false);
+  const [place, setPlace] = React.useState<ShopPlace>(props.initialPlace ?? "tv");
+  const [open, setOpen] = React.useState(props.initialPlace !== undefined && props.initialPlace !== null);
   const text = places.places[place];
   const status = placeStatus(place, props.facts, props.screens, messages);
   const orderUrl = props.facts?.orderUrl ?? null;

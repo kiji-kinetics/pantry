@@ -476,35 +476,36 @@ fieldset.shop-floor > legend {
 
 /* On a narrow page the devices stand two by two, with no floor line. */
 @container shop-floor (max-width: 620px) {
-  .shop-floor:not(.shop-floor-single) .shop-floor-row {
+  .shop-floor:not(.shop-floor-single, .shop-floor-thumb) .shop-floor-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 20px;
     padding-bottom: 16px;
   }
 
-  .shop-floor:not(.shop-floor-single) .shop-device-stand {
+  .shop-floor:not(.shop-floor-single, .shop-floor-thumb) .shop-device-stand {
     display: none;
   }
 
-  .shop-floor:not(.shop-floor-single)
+  .shop-floor:not(.shop-floor-single, .shop-floor-thumb)
     .shop-floor-place[data-place="kiosk"]
     .shop-device {
     width: 72%;
   }
 
-  .shop-floor:not(.shop-floor-single)
+  .shop-floor:not(.shop-floor-single, .shop-floor-thumb)
     .shop-floor-place[data-place="qr"]
     .shop-device {
     width: 46%;
   }
 
-  .shop-floor:not(.shop-floor-single) .shop-floor-where {
+  .shop-floor:not(.shop-floor-single, .shop-floor-thumb) .shop-floor-where {
     height: auto;
     margin-top: 8px;
     white-space: normal;
   }
 
-  .shop-floor:not(.shop-floor-single) .shop-floor-row::before {
+  .shop-floor:not(.shop-floor-single, .shop-floor-thumb)
+    .shop-floor-row::before {
     display: none;
   }
 }
@@ -655,4 +656,52 @@ fieldset.shop-floor > legend {
 /* On a dark wall, a light edge keeps the dark device apart from it. */
 :root[data-portal-theme="dark"] .shop-floor {
   --shop-bezel-edge: rgba(255, 255, 255, 0.2);
+}
+
+/* A small picture of a place, for a card or a tile of the home: the device
+   on the floor, with no stand and no caption. */
+.shop-floor-thumb {
+  aspect-ratio: 16 / 10;
+  border-radius: 0;
+}
+
+.shop-floor-thumb .shop-floor-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 0 5cqi;
+}
+
+.shop-floor-thumb .shop-floor-row::before {
+  height: 9cqi;
+}
+
+.shop-floor-thumb .shop-floor-place {
+  cursor: inherit;
+}
+
+.shop-floor-thumb .shop-device-stand {
+  display: none;
+}
+
+.shop-floor-thumb .shop-floor-place[data-place="kiosk"] {
+  width: 30%;
+}
+
+.shop-floor-thumb .shop-floor-place[data-place="tv"] {
+  width: 76%;
+}
+
+.shop-floor-thumb .shop-floor-place[data-place="table"] {
+  width: 56%;
+}
+
+.shop-floor-thumb .shop-floor-place[data-place="qr"] {
+  width: 25%;
+}
+
+.shop-floor-thumb .shop-floor-place .shop-device {
+  --bezel: 1.3cqi;
 }

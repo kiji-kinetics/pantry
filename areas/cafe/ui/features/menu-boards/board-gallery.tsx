@@ -1,6 +1,7 @@
 import React from "react";
 import { LayoutGrid, Plus } from "lucide-react";
 import type { MenuBoardSummary, MenuScreenFacts } from "@kiji-kinetics/cafe-control-api";
+import { MENU_BOARD_LAYOUTS } from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { isRecord } from "@kiji-kinetics/std";
 import { Button, ConfirmInPlace, EmptyState, useLatestRead, useMutation } from "@kiji-kinetics/ui/index";
@@ -12,14 +13,19 @@ import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
+import { SHOP_PLACES, SHOP_PLACE_MESSAGES, ShopPlaceStage, type ShopPlace } from "./shop-floor";
 import "./start-board.css";
 import "./board-gallery.css";
 
 /**
- * The board gallery (Plan 40B, board removal): every board of the shop on
- * one sheet, each with a small picture, its name and its screens. A press
- * opens a board in the editor. An owner or admin deletes a board that no
- * screen shows, and restores it from "Deleted menus" on the same sheet.
+ * The home of Menu Designer (Plan 40B, board removal): every design of the
+ * shop on one sheet. It shows when no board is open, and over an open board
+ * when the address names the gallery. Each board has a picture, its name,
+ * its screens and its publication, and a press opens it in the editor. The
+ * QR order page is a design too: its card opens its step of the start. Below
+ * the designs, each place of the shop starts a new design. An owner or admin
+ * deletes a board that no screen shows, and restores it from "Deleted menus"
+ * on the same sheet.
  *
  * "Delete" here is the archive of the server: the board leaves the list, the
  * editor and the screen picker, and nothing is destroyed, so Restore brings
@@ -42,13 +48,24 @@ const BOARD_LIMIT = 12;
 
 const MESSAGES = defineMessages({
   en: {
+    yourDesigns: "Your designs",
+    lead: "Open a design to change it. Each one shows your live menu and prices.",
+    newDesign: "New design",
+    startNew: "Start a new design",
+    startNewLead: "Choose the place where customers see it.",
+    filters: "Kinds of design",
+    all: "All",
+    kinds: { menu: "Menu screens", pickup: "Pickup screens", order: "Order page" },
+    kind: { menu: "Menu screen", pickup: "Pickup screen" },
+    orderPageOn: "On",
+    orderPageOff: "No order page yet",
     onScreenRule:
       "A menu that a screen shows cannot be deleted. Show another menu on that screen first.",
     limit: (limit: number) =>
       `The shop has ${limit} menus. Delete one before you restore another.`,
     role: "Only owners and admins can delete or restore a menu.",
     failed: "The menu could not be changed. Try again.",
-    count: (count: number, limit: number) => `${count} of ${limit}`,
+    count: (count: number, limit: number) => `${count} of ${limit} menus`,
     noMenus: "No menus",
     noMenusHint: "Make a menu, or restore one below.",
     open: (title: string) => `Open ${title}`,
@@ -65,13 +82,24 @@ const MESSAGES = defineMessages({
     changedAfter: (day: string) => `Changed after ${day}`,
   },
   ja: {
+    yourDesigns: "デザイン一覧",
+    lead: "デザインを開いて変更します。どのデザインにも現在のメニューと価格が表示されます。",
+    newDesign: "新しいデザイン",
+    startNew: "新しいデザインを始める",
+    startNewLead: "お客様が見る場所を選びます。",
+    filters: "デザインの種類",
+    all: "すべて",
+    kinds: { menu: "メニュー画面", pickup: "受け取り画面", order: "注文ページ" },
+    kind: { menu: "メニュー画面", pickup: "受け取り画面" },
+    orderPageOn: "公開中",
+    orderPageOff: "注文ページはまだありません",
     onScreenRule:
       "画面に表示中のメニューは削除できません。先にその画面で別のメニューを表示してください。",
     limit: (limit) =>
       `ショップのメニューは${limit}件です。別のメニューを復元する前に、1件削除してください。`,
     role: "メニューを削除・復元できるのはオーナーと管理者だけです。",
     failed: "メニューを変更できませんでした。もう一度お試しください。",
-    count: (count, limit) => `${count} / ${limit}`,
+    count: (count, limit) => `メニュー ${count} / ${limit}`,
     noMenus: "メニューはありません",
     noMenusHint: "メニューを作るか、下の一覧から復元してください。",
     open: (title) => `${title}を開く`,
@@ -104,6 +132,13 @@ function refusalMessage(error: unknown, messages: Messages): string {
   }
 }
 
+/** A kind of design, for the filter: a board for a menu or for pickup codes, or the order page. */
+type DesignKind = "menu" | "pickup" | "order";
+
+function boardKind(board: MenuBoardSummary): "menu" | "pickup" {
+  return board.layout === "pickup_board" || board.layout === "portrait_pickup" ? "pickup" : "menu";
+}
+
 export function BoardGallery(props: Readonly<{
   organisationId: string;
   boards: readonly MenuBoardSummary[];
@@ -112,16 +147,26 @@ export function BoardGallery(props: Readonly<{
   openBoardId: string | null;
   menu: MenuDraftSnapshot;
   facts: MenuScreenFacts | null;
+  /** The buttons that open the Menu Designer sheets: the sheet covers the board list. */
+  menuLinks?: React.ReactNode;
   onOpen: (boardId: string) => void;
-  onNewBoard: () => void;
-  /** Back to the open board, or to the start screen with no board. */
-  onClose: () => void;
+  /** Starts a new design: at the shop floor, or at the step of a place. */
+  onNewDesign: (place: ShopPlace | null) => void;
+  /** Back to the open board, or to the start with no board; null when the home is the page. */
+  onClose: (() => void) | null;
   /** Reads the boards again after a delete or a restore. */
   onChanged: () => Promise<void>;
 }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const shared = useMessages(MENU_BOARD_MESSAGES);
   const common = useMessages(COMMON_MESSAGES);
+  const places = useMessages(SHOP_PLACE_MESSAGES);
+  const [filter, setFilter] = React.useState<DesignKind | null>(null);
+  const kinds = new Set(props.boards.map(boardKind));
+  // The filter helps only a shop with both kinds of board.
+  const filters: readonly DesignKind[] = kinds.size > 1 ? ["menu", "pickup", "order"] : [];
+  const shown = props.boards.filter((board) => filter === null || boardKind(board) === filter);
+  const orderUrl = props.facts?.orderUrl ?? null;
   // One write for each board at a time; the boards are read again after it.
   const change = useMutation(
     (archived: boolean, idempotencyKey: string, boardId: string) =>
@@ -145,27 +190,38 @@ export function BoardGallery(props: Readonly<{
       : null;
   };
   return <div className="menu-board-start-layer">
-    <section className="menu-board-gallery" aria-label={shared.allMenus}>
+    <section className="menu-board-gallery" aria-label={messages.yourDesigns}>
       <header>
         <div>
-          <h2>{shared.menus}</h2>
-          <p>{messages.count(props.boards.length, BOARD_LIMIT)}</p>
+          <h2>{messages.yourDesigns}</h2>
+          <p>{messages.lead}</p>
         </div>
-        <Button variant="primary" onClick={props.onNewBoard}>
+        {props.menuLinks === undefined ? null : <div className="menu-board-start-tabs">{props.menuLinks}</div>}
+        <Button variant="primary" onClick={() => props.onNewDesign(null)}>
           <Plus size={16} aria-hidden="true" />
-          {shared.newMenu}
+          {messages.newDesign}
         </Button>
-        <Button onClick={props.onClose}>{common.close}</Button>
+        {props.onClose === null ? null : <Button onClick={props.onClose}>{common.close}</Button>}
       </header>
+      <div className="menu-board-gallery-bar">
+        <span>{messages.count(props.boards.length, BOARD_LIMIT)}</span>
+        {filters.length === 0 ? null : <div className="menu-board-gallery-filters" role="group" aria-label={messages.filters}>
+          <button type="button" aria-pressed={filter === null} onClick={() => setFilter(null)}>{messages.all}</button>
+          {filters.map((kind) => <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => setFilter(kind)}>
+            {messages.kinds[kind]}
+          </button>)}
+        </div>}
+      </div>
       {props.boards.length === 0 ? <EmptyState
         title={messages.noMenus}
         description={messages.noMenusHint}
         icon={<LayoutGrid size={20} />}
       /> : <ul className="menu-board-gallery-grid" aria-label={shared.menus}>
-        {props.boards.map((board) => <li key={board.boardId} data-open={board.boardId === props.openBoardId ? "" : undefined}>
+        {shown.map((board) => <li key={board.boardId} data-board="" data-open={board.boardId === props.openBoardId ? "" : undefined}>
           <button
             type="button"
             className="menu-board-gallery-open"
+            data-shape={MENU_BOARD_LAYOUTS[board.layout].shape}
             aria-label={messages.open(board.title)}
             onClick={props.onOpen.bind(null, board.boardId)}
           >
@@ -175,7 +231,9 @@ export function BoardGallery(props: Readonly<{
             <strong title={board.title}>{board.title}</strong>
             <span data-on-screen={board.screens > 0 ? "" : undefined}>{screenLabel(board.screens, messages)}</span>
           </div>
-          <span className="menu-board-gallery-detail">{publicationLabel(board, messages)}</span>
+          <span className="menu-board-gallery-detail" data-state={publicationState(board)}>
+            {messages.kind[boardKind(board)]} · {publicationLabel(board, messages)}
+          </span>
           {board.screens > 0
             ? <Button disabled title={messages.onScreenRule} aria-label={messages.deleteNamed(board.title)}>{shared.delete}</Button>
             : <ConfirmInPlace
@@ -191,12 +249,29 @@ export function BoardGallery(props: Readonly<{
             />}
           {alert(board.boardId)}
         </li>)}
+        {filter === null || filter === "order" ? <li>
+          <button
+            type="button"
+            className="menu-board-gallery-open"
+            aria-label={messages.open(places.places.qr.name)}
+            onClick={() => props.onNewDesign("qr")}
+          >
+            <ShopPlaceStage place="qr" menu={props.menu} facts={props.facts} thumb />
+          </button>
+          <div className="menu-board-gallery-name">
+            <strong>{places.places.qr.name}</strong>
+            <span>{places.places.qr.where}</span>
+          </div>
+          <span className="menu-board-gallery-detail" data-state={orderUrl === null ? "draft" : "published"}>
+            {messages.kinds.order} · {orderUrl === null ? messages.orderPageOff : messages.orderPageOn}
+          </span>
+        </li> : null}
       </ul>}
       {props.boards.some((board) => board.screens > 0) ? <p className="menu-board-gallery-note">{messages.onScreenRule}</p> : null}
       {props.archived.length === 0 ? null : <>
         <h3>{messages.deletedMenus}</h3>
         <ul className="menu-board-gallery-grid" aria-label={messages.deletedMenus} data-deleted="">
-          {props.archived.map((board) => <li key={board.boardId}>
+          {props.archived.map((board) => <li key={board.boardId} data-board="">
             <div className="menu-board-gallery-open">{picture(board.boardId, null)}</div>
             <div className="menu-board-gallery-name">
               <strong title={board.title}>{board.title}</strong>
@@ -213,8 +288,29 @@ export function BoardGallery(props: Readonly<{
           </li>)}
         </ul>
       </>}
+      <section className="menu-board-gallery-new" aria-label={messages.startNew}>
+        <div>
+          <h3>{messages.startNew}</h3>
+          <p>{messages.startNewLead}</p>
+        </div>
+        <div className="menu-board-gallery-places">
+          {SHOP_PLACES.map((place) => <button key={place} type="button" onClick={() => props.onNewDesign(place)}>
+            <ShopPlaceStage place={place} menu={props.menu} facts={props.facts} thumb />
+            <span>
+              <strong>{places.places[place].name}</strong>
+              <span>{places.places[place].where}</span>
+            </span>
+          </button>)}
+        </div>
+      </section>
     </section>
   </div>;
+}
+
+/** Whether the screens show the board's newest draft, an older one, or none. */
+function publicationState(board: MenuBoardSummary): "published" | "changed" | "draft" {
+  if (board.release === null) return "draft";
+  return board.release.documentRevision === board.documentRevision ? "published" : "changed";
 }
 
 function screenLabel(screens: number, messages: Messages): string {

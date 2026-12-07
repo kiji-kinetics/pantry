@@ -87,11 +87,12 @@ async (page) => {
 
   // 1. The gallery lists every board with a picture and its screens.
   await page.getByRole("button", { name: "All menus", exact: true }).click();
-  const gallery = page.getByRole("region", { name: "All menus" });
+  const gallery = page.getByRole("region", { name: "Your designs", exact: true });
   await gallery.waitFor({ timeout: 15_000 });
   const active = gallery.getByRole("list", { name: "Menus", exact: true });
   const card = (list, name) => list.getByRole("listitem").filter({ has: page.locator(".menu-board-gallery-name strong", { hasText: name }) });
-  const names = async (list) => (await list.getByRole("listitem").locator(".menu-board-gallery-name strong").allTextContents()).sort();
+  // A card of a board; the QR order page is a card of the same list.
+  const names = async (list) => (await list.locator("li[data-board]").locator(".menu-board-gallery-name strong").allTextContents()).sort();
   await until("the gallery lists both boards", () => names(active), (list) => list.join() === "Counter,Window");
   for (const name of ["Counter", "Window"])
     await card(active, name).locator('.menu-board-gallery-picture[data-state="ready"]').waitFor({ timeout: 15_000 });

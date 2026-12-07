@@ -279,6 +279,38 @@ async function demoJourney(page) {
       await tab.screenshot({ path: `${artifacts}/bakes-plan.png` });
     }
     if (name === "menus") {
+      // The page opens on the home with every design: the first board opens
+      // in the editor.
+      const home = tab.getByRole("region", {
+        name: "Your designs",
+        exact: true,
+      });
+      await home
+        .getByRole("button", { name: /^Open /u })
+        .first()
+        .click();
+      await home.waitFor({ state: "detached", timeout: 15_000 });
+      // The editor draws the board after its room connects, and the photos
+      // load after that.
+      await tab
+        .waitForFunction(
+          () => {
+            const items = [
+              ...document.querySelectorAll(
+                ".menu-board-item:not([data-filler])",
+              ),
+            ];
+            return (
+              items.length > 0 &&
+              items.every(
+                (item) => (item.querySelector("img")?.naturalWidth ?? 0) > 0,
+              )
+            );
+          },
+          undefined,
+          { timeout: 15_000 },
+        )
+        .catch(() => undefined);
       // The board draws each product from the facts of the shop. The build
       // must give each photo an http address, or the facts fail their check.
       const board = await tab

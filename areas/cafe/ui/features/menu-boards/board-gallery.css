@@ -1,9 +1,10 @@
-/* The board gallery (Plan 40B): one sheet on the canvas ground with every
-   board of the shop, and the deleted boards below. */
+/* The home of Menu Designer (Plan 40B): one sheet on the canvas ground with
+   every design of the shop, the deleted boards below them, and the places
+   that start a new design. */
 
 .menu-board-gallery {
   width: 100%;
-  max-width: 1080px;
+  max-width: 1180px;
   margin: 0 auto;
   box-sizing: border-box;
   display: flex;
@@ -19,16 +20,14 @@
 
 .menu-board-gallery > header {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 10px;
 }
 
-.menu-board-gallery > header > div {
-  flex: 1;
+.menu-board-gallery > header > div:first-child {
+  flex: 1 1 320px;
   min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
 }
 
 .menu-board-gallery h2 {
@@ -39,10 +38,49 @@
 }
 
 .menu-board-gallery > header p {
-  margin: 0;
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* The count of the boards, and the filter of a shop with two kinds. */
+.menu-board-gallery-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
   color: var(--ink-2);
   font-size: 13px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.menu-board-gallery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.menu-board-gallery-filters button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.menu-board-gallery-filters button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
 }
 
 .menu-board-gallery h3 {
@@ -54,8 +92,8 @@
 
 .menu-board-gallery-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 22px 18px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -83,7 +121,9 @@
 
 .menu-board-gallery button.menu-board-gallery-open {
   cursor: pointer;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .menu-board-gallery button.menu-board-gallery-open:is(:hover, :focus-visible) {
@@ -145,12 +185,32 @@
   font-size: 12px;
 }
 
-.menu-board-gallery-note {
-  margin-top: -8px;
+/* The state of a design as a dot: on the screens, changed since, or a draft. */
+.menu-board-gallery-detail[data-state] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.menu-board-gallery-grid > li > .pantry-button {
-  margin-top: 4px;
+.menu-board-gallery-detail[data-state]::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--hairline);
+}
+
+.menu-board-gallery-detail[data-state="published"]::before {
+  background: var(--pantry-state-ok-line);
+}
+
+.menu-board-gallery-detail[data-state="changed"]::before {
+  background: var(--pantry-chart-accent-line);
+}
+
+.menu-board-gallery-note {
+  margin-top: -8px;
 }
 
 .menu-board-gallery-grid .pantry-confirm {
@@ -165,4 +225,101 @@
   .menu-board-gallery > header {
     flex-wrap: wrap;
   }
+}
+
+/* The places that start a new design, under the designs. */
+.menu-board-gallery-new {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 6px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+}
+
+.menu-board-gallery .menu-board-gallery-new h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.menu-board-gallery-new p {
+  margin: 3px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.menu-board-gallery-places {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.menu-board-gallery-places > button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+  transition: border-color 120ms ease;
+}
+
+.menu-board-gallery-places > button:is(:hover, :focus-visible) {
+  border-color: var(--ink-2);
+}
+
+.menu-board-gallery-places > button:focus-visible {
+  outline: 2px solid var(--accent, var(--ink));
+  outline-offset: 2px;
+}
+
+.menu-board-gallery-places .shop-floor-thumb {
+  flex: none;
+  width: 128px;
+  border-radius: 8px;
+}
+
+.menu-board-gallery-places > button > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.menu-board-gallery-places strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.menu-board-gallery-places strong + span {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+/* Delete and Restore are quiet under a card, so the pictures lead. */
+.menu-board-gallery-grid > li > .pantry-button {
+  min-height: 26px;
+  margin-top: 0;
+  margin-left: -8px;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.menu-board-gallery-grid
+  > li
+  > .pantry-button:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--surface);
+  color: var(--ink);
 }

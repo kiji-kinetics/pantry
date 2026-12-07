@@ -14,6 +14,8 @@ async (page) => {
   // and the choice stays after a reload. The screen switch shows the board as
   // a tablet shows it. The Pickup codes style makes a pickup board. A blank
   // canvas has no element, and the Close button leaves the boards as they were.
+  // With no board open, the page is the home: every board and the QR order
+  // page as cards, and the four places, each of which opens its step.
   //
   // Run: python3 scripts/plan-74/run-browser.py --journey scripts/plan-40b/browser-start-board.js \
   //   --entry /menus-preview.html --artifacts output/playwright/plan-40b-start
@@ -178,7 +180,12 @@ async (page) => {
   await tools.click();
   await until("the design tools show the rulers", rulers, 2);
   await until("the board is a free canvas", layout, "canvas_landscape");
+  // The preview keeps no address, so a reload shows the home: the board
+  // opens from its card.
   await page.reload();
+  const home = page.getByRole("region", { name: "Your designs", exact: true });
+  await home.getByRole("button", { name: "Open Window", exact: true }).click();
+  await home.waitFor({ state: "detached", timeout: 15_000 });
   await page.locator(".menu-canvas-hit").first().waitFor({ timeout: 15_000 });
   await until("the design tools stay on after a reload", rulers, 2);
   await capture("07-design-tools");
@@ -225,5 +232,29 @@ async (page) => {
   const boards = await page.locator(".menu-boards-chips button").count();
   check("three boards, and no fourth", boards === 3, boards);
   await capture("10-blank");
+
+  // 11. The home: every board and the QR order page, and the four places.
+  await page.getByRole("button", { name: "All menus", exact: true }).click();
+  await home.waitFor({ timeout: 15_000 });
+  const cards = home.getByRole("list", { name: "Menus", exact: true }).getByRole("listitem");
+  await until("the home has the three boards and the QR order page", () => cards.count(), 4);
+  check("the pickup board is a pickup screen", (await cards.filter({ hasText: "Pickup screen" }).count()) === 1);
+  check("the shop with two kinds of board has the filter", await home.getByRole("group", { name: "Kinds of design", exact: true }).isVisible());
+  await home.getByRole("button", { name: "Pickup screens", exact: true }).click();
+  await until("the filter leaves the pickup board", () => cards.count(), 1);
+  await home.getByRole("button", { name: "All", exact: true }).click();
+  const tiles = home.getByRole("region", { name: "Start a new design", exact: true }).getByRole("button");
+  check("the home has the four places", (await tiles.count()) === 4, await tiles.count());
+  await capture("11-home");
+  await tiles.filter({ hasText: "Order kiosk" }).click();
+  await until("the kiosk tile opens the kiosk step", address, `${ORDER_PAGE}?kiosk=1`);
+  await start.getByRole("button", { name: "Close", exact: true }).click();
+  await home.getByRole("button", { name: "Open QR order page", exact: true }).click();
+  await until("the QR order page card opens its step", address, ORDER_PAGE);
+  await start.getByRole("button", { name: "Done", exact: true }).click();
+  await home.getByRole("button", { name: "New design", exact: true }).click();
+  await until("New design opens the shop floor", async () => (await places()).join(), "kiosk,tv,table,qr");
+  await start.getByRole("button", { name: "Close", exact: true }).click();
+  await home.waitFor({ timeout: 15_000 });
   return { result: "passed", checks, captures };
 }

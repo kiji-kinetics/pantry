@@ -260,9 +260,15 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   `menu_board_limit` when 12 boards are already active. An archived board leaves the
   list, the editor and the screen picker, and its images stop being public. Nothing is
   deleted.
-- The board gallery (**All menus** in the Menu Designer menu and under the board list,
-  `?tab=all-menus`) shows every active board with a picture of its draft, its name, its
-  screens and its publication. A press on a picture opens the board in the editor. The
+- The address names the open board as `?menu=<board id>`. With no open board, a shop
+  with a board sees the home, **Your designs**: every active board as a card with a
+  picture of its draft, its name, its screens, its kind (menu screen or pickup screen)
+  and its publication, then the QR order page as a card, which opens its step of the
+  start. A shop with both kinds of board has a filter. Under the cards, **Start a new
+  design** has the four places of the shop floor, and each opens its step; **New design**
+  opens the shop floor. A press on a picture opens the board in the editor. **All
+  menus** in the Menu Designer menu and under the board list (`?tab=all-menus`) shows
+  the home over the open board, with **Close**. The
   Portal names an archive **Delete** and an archived board a deleted board: **Delete**
   asks a second time in place, the board moves to **Deleted menus** on the same sheet,
   and **Restore** brings it back. A board that a screen shows has a disabled **Delete**.
