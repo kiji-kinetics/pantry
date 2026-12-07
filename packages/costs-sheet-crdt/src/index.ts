@@ -46,12 +46,22 @@ export const FORECAST_EXTRA_SHIFT_WEEKLY_MINOR_CELL_KEY =
   "forecast:extra_shift_minor";
 export const FORECAST_CAPEX_MINOR_CELL_KEY = "forecast:capex_minor";
 
-export type CostsSheetTab =
-  | "margins"
-  | "weekly"
-  | "actuals"
-  | "forecast"
-  | "supplies";
+/**
+ * The sheets of the workbook (Plan 109): `supplies` is the Ingredients stage,
+ * `recipes` the Recipes stage, `margins`, `weekly` and `pricing` the Prices
+ * stage, and `actuals` and `forecast` the Profit stage.
+ */
+export const COSTS_SHEET_TABS = [
+  "margins",
+  "weekly",
+  "pricing",
+  "recipes",
+  "actuals",
+  "forecast",
+  "supplies",
+] as const;
+
+export type CostsSheetTab = (typeof COSTS_SHEET_TABS)[number];
 
 export type CostsSheetSupplyField =
   | "packQuantity"
@@ -356,13 +366,7 @@ const PRODUCT_FORMULA_COLUMNS: ReadonlySet<string> = new Set([
 ]);
 
 export function isCostsSheetTab(value: unknown): value is CostsSheetTab {
-  return (
-    value === "margins" ||
-    value === "weekly" ||
-    value === "actuals" ||
-    value === "forecast" ||
-    value === "supplies"
-  );
+  return (COSTS_SHEET_TABS as readonly unknown[]).includes(value);
 }
 
 function isIntegerStringInRange(
@@ -414,7 +418,9 @@ export function isCostsSheetCellKey(value: unknown): value is string {
   }
   if (value.startsWith("product:")) {
     const rest = value.slice("product:".length);
-    const fxMatch = /^([A-Za-z0-9_:.-]{1,160}):fx:([a-zA-Z]{2,16})$/u.exec(rest);
+    const fxMatch = /^([A-Za-z0-9_:.-]{1,160}):fx:([a-zA-Z]{2,16})$/u.exec(
+      rest,
+    );
     if (fxMatch !== null) {
       return (
         !fxMatch[1]!.includes(":fx:") &&
@@ -428,9 +434,7 @@ export function isCostsSheetCellKey(value: unknown): value is string {
     for (const suffix of [":daily", ":spoil", ":price", ":cogs", ":waste"]) {
       if (rest.endsWith(suffix)) {
         const productId = rest.slice(0, -suffix.length);
-        return (
-          !productId.includes(":fx:") && ENTITY_ID_PATTERN.test(productId)
-        );
+        return !productId.includes(":fx:") && ENTITY_ID_PATTERN.test(productId);
       }
     }
     return false;
@@ -571,9 +575,7 @@ export function isCostsSheetCellEntry(
       );
     }
     if (field === "invoiceTotalMajor") {
-      return (
-        value.length <= 24 && /^[0-9]{0,12}(\.[0-9]{0,4})?$/u.test(value)
-      );
+      return value.length <= 24 && /^[0-9]{0,12}(\.[0-9]{0,4})?$/u.test(value);
     }
     return false;
   }

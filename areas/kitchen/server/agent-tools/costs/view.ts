@@ -33,7 +33,7 @@ const SCREEN_RULE =
 
 const costsViewOpenTab = defineKitchenTool({
   name: "costs_view_open_tab",
-  description: `Open a tab of Costs & margins on the person's screen: margins, weekly, actuals, forecast or supplies. ${SCREEN_RULE} It saves nothing.`,
+  description: `Open a tab of Costs & margins on the person's screen: supplies (stage 1, Ingredients), recipes (stage 2), margins, weekly or pricing (stage 3, Prices; pricing is the price test), actuals or forecast (Profit). ${SCREEN_RULE} It saves nothing.`,
   input: Type.Object(
     { tab: Type.Union(COSTS_TABS.map((tab) => Type.Literal(tab))) },
     { additionalProperties: false },

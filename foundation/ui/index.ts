@@ -9,7 +9,9 @@ export { CrmTable, type CrmColumn, type CrmRowAction } from "./crm-table";
 export {
   CrmIdentity,
   CrmTag,
+  CrmBar,
   CrmProgress,
+  crmHeatBackground,
   CrmSparkline,
 } from "./crm-table-cells";
 export { StreamingText } from "./streaming-text";

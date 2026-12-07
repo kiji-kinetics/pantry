@@ -5,8 +5,12 @@ import type {
   SupplyCostItem,
 } from "@kiji-kinetics/kitchen-control-api";
 import { supplyFieldCellKey } from "@kiji-kinetics/costs-sheet-crdt";
-import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
+  formatMoneyMinor,
+  formatSignedMoneyRounded,
+} from "@kiji-kinetics/ui/formatting";
+import {
+  CrmBar,
   CrmTable,
   CrmTag,
   Select,
@@ -94,6 +98,12 @@ export function CostsSuppliesSheet(
   const usageByItemId = new Map(
     usages.map((usage) => [usage.inventoryItemId, usage]),
   );
+  const spendOf = (item: SupplyCostItem): number =>
+    usageByItemId.get(item.id)?.dailySpendMinor ?? 0;
+  // The largest spend first (Plan 109): the rows that move the cost most.
+  const rows = [...items].sort((a, b) => spendOf(b) - spendOf(a));
+  const totalSpend = rows.reduce((sum, item) => sum + spendOf(item), 0);
+  const largestSpend = rows.length > 0 ? spendOf(rows[0]!) : 0;
 
   const draftFor = (item: SupplyCostItem): SupplyRowDraft =>
     projected.supplyEdits[item.id] ?? supplyDraftFromItem(item, currency);
@@ -158,7 +168,6 @@ export function CostsSuppliesSheet(
       minWidth: 184,
       value: (item) => item.name,
       render: (item) => {
-        const skuCount = usageByItemId.get(item.id)?.usedInProductCount ?? 0;
         return (
           <div className="costs-product-cell">
             <SupplyBadge category={item.category} />
@@ -169,7 +178,6 @@ export function CostsSuppliesSheet(
                 {item.merchantCode.length > 0
                   ? ` · ${item.merchantCode}`
                   : ` · ${unitNames[item.baseUnit]}`}
-                {skuCount > 0 ? words.skus(skuCount) : ""}
               </span>
             </div>
           </div>
@@ -287,6 +295,85 @@ export function CostsSuppliesSheet(
         }),
     },
     {
+      id: "usedIn",
+      label: words.usedIn,
+      kind: "number",
+      align: "end",
+      width: 96,
+      minWidth: 80,
+      value: (item) => usageByItemId.get(item.id)?.usedInProductCount ?? 0,
+      cellProps: (item) => ({ cellKey: `supply:${item.id}:usedIn` }),
+      render: (item, rowIndex) =>
+        readonlyCell(
+          rowIndex,
+          "usedIn",
+          words.usedInCell(item.name),
+          words.products(usageByItemId.get(item.id)?.usedInProductCount ?? 0),
+          "end",
+        ),
+    },
+    {
+      id: "dailySpend",
+      label: words.dailySpend,
+      kind: "number",
+      align: "start",
+      width: 210,
+      minWidth: 150,
+      value: (item) => Math.round(spendOf(item)),
+      format: fmtMoney,
+      cellProps: (item) => ({
+        cellKey: `supply:${item.id}:dailySpend`,
+      }),
+      render: (item, rowIndex) =>
+        readonlyCell(
+          rowIndex,
+          "dailySpend",
+          words.dailySpendCell(item.name),
+          <CrmBar
+            fraction={largestSpend > 0 ? spendOf(item) / largestSpend : 0}
+          >
+            {fmtMoney(spendOf(item))}{" "}
+            <span className="costs-cell-muted">
+              {words.share(
+                totalSpend > 0
+                  ? ((spendOf(item) / totalSpend) * 100).toFixed(0)
+                  : "0",
+              )}
+            </span>
+          </CrmBar>,
+        ),
+    },
+    {
+      id: "priceRise",
+      label: words.priceRise,
+      kind: "number",
+      align: "end",
+      width: 118,
+      minWidth: 96,
+      // The engine gives the profit change of a week, as a loss.
+      value: (item) =>
+        Math.round(
+          (usageByItemId.get(item.id)?.tenPctHikeWeeklyImpactMinor ?? 0) / 7,
+        ),
+      cellProps: (item) => ({ cellKey: `supply:${item.id}:priceRise` }),
+      render: (item, rowIndex) => {
+        const daily = Math.round(
+          (usageByItemId.get(item.id)?.tenPctHikeWeeklyImpactMinor ?? 0) / 7,
+        );
+        return readonlyCell(
+          rowIndex,
+          "priceRise",
+          words.priceRiseCell(item.name),
+          <span
+            className={daily < 0 ? "costs-cell-negative" : "costs-cell-muted"}
+          >
+            {words.priceRiseValue(formatSignedMoneyRounded(daily, currency))}
+          </span>,
+          "end",
+        );
+      },
+    },
+    {
       id: "usage7d",
       label: words.usage,
       kind: "number",
@@ -299,23 +386,16 @@ export function CostsSuppliesSheet(
       }),
       render: (item, rowIndex) => {
         const usage = usageByItemId.get(item.id);
-        return (
-          <div
-            className="costs-cell-box is-readonly"
-            tabIndex={0}
-            data-sheet-row={rowIndex}
-            data-sheet-col="usage7d"
-            aria-label={words.usageCell(item.name)}
-            onKeyDown={(event) =>
-              handleSheetKeyDown(event, rowIndex, "usage7d")
-            }
-          >
-            <span className="costs-cell-muted">
-              {usage !== undefined
-                ? formatCostQuantity(usage.sevenDayBaseUsage, item.baseUnit)
-                : "0"}
-            </span>
-          </div>
+        return readonlyCell(
+          rowIndex,
+          "usage7d",
+          words.usageCell(item.name),
+          <span className="costs-cell-muted">
+            {usage !== undefined
+              ? formatCostQuantity(usage.sevenDayBaseUsage, item.baseUnit)
+              : "0"}
+          </span>,
+          "end",
         );
       },
     },
@@ -418,38 +498,6 @@ export function CostsSuppliesSheet(
         );
       },
     },
-    {
-      id: "dailySpend",
-      label: words.dailySpend,
-      kind: "number",
-      width: 96,
-      minWidth: 82,
-      value: (item) =>
-        Math.round(usageByItemId.get(item.id)?.dailySpendMinor ?? 0),
-      format: fmtMoney,
-      cellProps: (item) => ({
-        cellKey: `supply:${item.id}:dailySpend`,
-      }),
-      render: (item, rowIndex) => (
-        <div
-          className="costs-cell-box is-readonly"
-          tabIndex={0}
-          data-sheet-row={rowIndex}
-          data-sheet-col="dailySpend"
-          aria-label={words.dailySpendCell(item.name)}
-          onKeyDown={(event) =>
-            handleSheetKeyDown(event, rowIndex, "dailySpend")
-          }
-        >
-          <span>
-            {formatMoneyMinor(
-              Math.round(usageByItemId.get(item.id)?.dailySpendMinor ?? 0),
-              currency,
-            )}
-          </span>
-        </div>
-      ),
-    },
   ];
 
   return (
@@ -457,7 +505,7 @@ export function CostsSuppliesSheet(
       key="supplies"
       className="costs-crm-sheet"
       label={words.sheet}
-      rows={items}
+      rows={rows}
       columns={columns}
       rowId={(item) => item.id}
       rowLabel={(item) => item.name}
@@ -469,6 +517,28 @@ export function CostsSuppliesSheet(
       emptyTitle={words.none}
       emptyDescription={words.noneHint}
     />
+  );
+}
+
+/** A cell that the grid reaches with the arrow keys, and that nobody types in. */
+function readonlyCell(
+  rowIndex: number,
+  column: string,
+  label: string,
+  content: React.ReactNode,
+  align: "start" | "end" = "start",
+): React.ReactNode {
+  return (
+    <div
+      className={`costs-cell-box is-readonly${align === "start" ? " is-align-start" : ""}`}
+      tabIndex={0}
+      data-sheet-row={rowIndex}
+      data-sheet-col={column}
+      aria-label={label}
+      onKeyDown={(event) => handleSheetKeyDown(event, rowIndex, column)}
+    >
+      {content}
+    </div>
   );
 }
 

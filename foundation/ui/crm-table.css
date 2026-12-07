@@ -428,6 +428,41 @@
   block-size: 5px;
   accent-color: var(--pantry-link);
 }
+.crm-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}
+.crm-bar-track {
+  flex: 1 1 48px;
+  min-inline-size: 24px;
+  block-size: 8px;
+  border-radius: 4px;
+  background: var(--pantry-surface);
+  overflow: hidden;
+}
+.crm-bar-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: 4px;
+  background: var(--pantry-chart-accent);
+}
+.crm-bar[data-tone="positive"] .crm-bar-fill {
+  background: var(--pantry-state-ok);
+}
+.crm-bar[data-tone="warning"] .crm-bar-fill {
+  background: var(--pantry-state-warn);
+}
+.crm-bar[data-tone="negative"] .crm-bar-fill {
+  background: var(--pantry-state-bad);
+}
+.crm-bar-value {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .crm-trend {
   display: block;
   inline-size: 90px;

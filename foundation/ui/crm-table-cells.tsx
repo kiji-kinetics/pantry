@@ -45,6 +45,42 @@ export function CrmProgress(props: {
     </span>
   );
 }
+/**
+ * A bar for a share of a column: the fill is `fraction` of the cell (0 to 1)
+ * and the text beside it is the value. A heat cell of a grid uses
+ * `crmHeatBackground` instead.
+ */
+export function CrmBar(props: {
+  readonly fraction: number;
+  readonly children: React.ReactNode;
+  readonly tone?: "accent" | "positive" | "warning" | "negative";
+}): React.ReactNode {
+  const fraction = Number.isFinite(props.fraction)
+    ? Math.min(1, Math.max(0, props.fraction))
+    : 0;
+  return (
+    <span className="crm-bar" data-tone={props.tone ?? "accent"}>
+      <span className="crm-bar-track" aria-hidden="true">
+        <span
+          className="crm-bar-fill"
+          style={{ inlineSize: `${(fraction * 100).toFixed(1)}%` }}
+        />
+      </span>
+      <span className="crm-bar-value">{props.children}</span>
+    </span>
+  );
+}
+
+/**
+ * The fill of a heat cell: the chart accent at a strength from `fraction`
+ * (0 to 1), so that a larger value reads darker. Zero gives no fill.
+ */
+export function crmHeatBackground(fraction: number): string | undefined {
+  if (!Number.isFinite(fraction) || fraction <= 0) return undefined;
+  const strength = Math.round(18 + 82 * Math.min(1, fraction));
+  return `color-mix(in oklab, var(--pantry-chart-accent) ${strength}%, transparent)`;
+}
+
 export function CrmSparkline(props: {
   readonly values: readonly number[];
   readonly label: string;

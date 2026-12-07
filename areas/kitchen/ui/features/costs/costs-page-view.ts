@@ -103,11 +103,13 @@ export class CostsPageViewSource implements SurfaceViewSource {
 }
 
 const TAB_TITLES: Readonly<Record<CostsSheetTab, string>> = {
-  margins: "1. Product Margins",
-  weekly: "2. Mon–Sun Plan (7d)",
-  actuals: "3. Plan vs Actuals",
-  forecast: "4. 12-Week P&L & Cash",
-  supplies: "5. Supplier Pack Prices",
+  supplies: "1. Ingredients: Supplier Pack Prices",
+  recipes: "2. Recipes: Cost of Each Recipe Line",
+  margins: "3. Prices: Product Margins",
+  weekly: "3. Prices: Mon–Sun Plan (7d)",
+  pricing: "3. Prices: Price Test",
+  actuals: "4. Profit: Plan vs Actuals",
+  forecast: "4. Profit: 12-Week P&L & Cash",
 };
 
 const PRESET_TITLES: Readonly<Record<PresetId, string>> = {
@@ -396,6 +398,8 @@ function summarySection(
 function tableSection(snapshot: CostsPageSnapshot): PortalPageViewSection {
   switch (snapshot.state.tab) {
     case "margins":
+    case "recipes":
+    case "pricing":
       return marginsTable(snapshot);
     case "weekly":
       return weeklyTable(snapshot);

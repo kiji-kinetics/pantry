@@ -2018,7 +2018,8 @@ button.costs-lot-cell-btn {
 
 .costs-supply-sku-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 14px;
+  /* The product photo, the name with its spend bar, the margin, the arrow. */
+  grid-template-columns: auto minmax(0, 1fr) auto 14px;
   align-items: center;
   gap: 8px;
   width: 100%;

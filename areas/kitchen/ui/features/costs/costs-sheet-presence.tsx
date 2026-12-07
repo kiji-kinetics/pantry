@@ -10,6 +10,7 @@ import type { CostsSheetTab } from "@kiji-kinetics/costs-sheet-crdt";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import type { CostsSheetPresence, CostsSheetView } from "./costs-sheet-client";
 import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
+import { COSTS_CHAIN_MESSAGES } from "./costs-chain-messages";
 
 const FIGMA_PRESENCE_PALETTE = [
   "#0d9488",
@@ -53,6 +54,8 @@ export function buildPresenceIndex(
   const peersByTab: Record<CostsSheetTab, CellPeerBadge[]> = {
     margins: [],
     weekly: [],
+    pricing: [],
+    recipes: [],
     actuals: [],
     forecast: [],
     supplies: [],
@@ -113,6 +116,7 @@ export function CostsPresenceBar(
 ): React.ReactNode {
   const { view, presence, unsavedCount = 0 } = props;
   const text = useMessages(COSTS_MESSAGES);
+  const chain = useMessages(COSTS_CHAIN_MESSAGES);
   const words = text.presence;
   const statusLabel = syncStatusLabel(view, words);
   const liveCount = view.participants.length + view.agents.length;
@@ -154,7 +158,7 @@ export function CostsPresenceBar(
               const initials = avatarInitials(participant.displayName);
               const tabBadge =
                 !participant.isSelf && participant.selection !== null
-                  ? shortTabLabel(participant.selection.sheet, text)
+                  ? shortTabLabel(participant.selection.sheet, text, chain)
                   : null;
               const tooltip = participant.isSelf
                 ? words.you(participant.displayName)
@@ -420,23 +424,32 @@ function syncStatusLabel(
   }
 }
 
-function shortTabLabel(sheet: CostsSheetTab, text: CostsText): string {
+/** Where a person is: the stage, and the view when the stage has more than one. */
+function shortTabLabel(
+  sheet: CostsSheetTab,
+  text: CostsText,
+  chain: (typeof COSTS_CHAIN_MESSAGES)["en"],
+): string {
   switch (sheet) {
-    case "margins":
-      return text.withView(text.tab.menu, text.page.margins);
-    case "weekly":
-      return text.withView(text.tab.menu, text.page.sevenDays);
-    case "actuals":
-      return text.tab.actuals;
-    case "forecast":
-      return text.tab.forecast;
     case "supplies":
-      return text.tab.supplies;
+      return chain.stages.ingredients;
+    case "recipes":
+      return chain.stages.recipes;
+    case "margins":
+    case "weekly":
+    case "pricing":
+      return text.withView(chain.stages.prices, chain.view[sheet]);
+    case "actuals":
+    case "forecast":
+      return text.withView(chain.stages.profit, chain.view[sheet]);
   }
 }
 
 function inferSheetFromCellKey(cellKey: string): CostsSheetTab | null {
   if (cellKey.startsWith("supply:")) return "supplies";
+  if (cellKey.startsWith("recipe:")) return "recipes";
+  if (cellKey.startsWith("product:") && cellKey.endsWith(":sensitivity"))
+    return "pricing";
   if (cellKey.startsWith("actuals:")) return "actuals";
   if (cellKey.startsWith("forecast:")) return "forecast";
   if (cellKey.startsWith("product:") && /:day:[0-6]$/u.test(cellKey))

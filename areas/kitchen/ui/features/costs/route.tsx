@@ -1,14 +1,10 @@
 import React from "react";
 import {
-  Activity,
   ArrowUpRight,
   ChevronRight,
-  LineChart,
-  Package,
   PanelRight,
   Redo2,
   Search,
-  TrendingUp,
   Undo2,
   Zap,
 } from "lucide-react";
@@ -148,7 +144,6 @@ import {
   CellPeerOutline,
   CostsMousePointerLayer,
   CostsPresenceBar,
-  CostsTabPresenceDots,
   buildPresenceIndex,
   peerCellStyle,
   type PresenceIndex,
@@ -156,6 +151,13 @@ import {
 import { CostsAssumptionsPopover, CostsKpiStrip } from "./costs-ui";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 import { CostsGoogleSheetsPopover } from "./costs-google-sheets-popover";
+import {
+  CostsChainStrip,
+  CostsStageViews,
+  stageOfTab,
+  stageTabs,
+} from "./costs-chain";
+import { COSTS_CHAIN_MESSAGES } from "./costs-chain-messages";
 import "./styles.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
@@ -196,6 +198,8 @@ type State =
       sheetView: CostsSheetView;
       focusedCell: FocusedCell | null;
       tab: CostsSheetTab;
+      /** The view of the Recipes stage: one recipe or all recipes. */
+      recipesView?: RecipesView;
       sectionFilter: string;
       search: string;
       selectedProductId: string | null;
@@ -212,6 +216,9 @@ type State =
     };
 
 const PRESETS: readonly PresetId[] = ["saved", "weekend", "rainy", "custom"];
+
+type RecipesView = "one" | "all";
+const RECIPE_VIEWS: readonly RecipesView[] = ["one", "all"];
 
 const ASSUMPTION_INPUT_CELL_KEYS: ReadonlySet<string> = new Set([
   SCENARIO_BAKE_WASTE_CELL_KEY,
@@ -428,7 +435,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         overview,
         sheetView: prev?.sheetView ?? INITIAL_COSTS_SHEET_VIEW,
         focusedCell: prev?.focusedCell ?? null,
-        tab: prev?.tab ?? "margins",
+        tab: prev?.tab ?? "supplies",
         sectionFilter: prev?.sectionFilter ?? "all",
         search: prev?.search ?? "",
         selectedProductId:
@@ -949,6 +956,13 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     }
 
     const canEdit = this.canEditSheet(state);
+    const stage = stageOfTab(state.tab);
+    const chain = COSTS_CHAIN_MESSAGES[this.props.language];
+    const sheetViewLabels: Readonly<Record<CostsSheetTab, string>> = {
+      ...chain.view,
+      supplies: "",
+      recipes: "",
+    };
     const projected = projectCostsSheetDraft(
       state.overview,
       state.sheetView.cells,
@@ -1094,6 +1108,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       state.bomOpen &&
       selectedProduct !== null &&
       state.tab !== "supplies" &&
+      state.tab !== "recipes" &&
       state.tab !== "forecast";
     const selectedSupplyItem =
       allSupplies.find((item) => item.id === state.selectedSupplyItemId) ??
@@ -1265,99 +1280,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               </div>
             )}
 
-            <div className="costs-tabs-header-bar">
-              <div
-                className="costs-underline-tabs"
-                role="tablist"
-                aria-label={words.tabs}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  className="costs-underline-tab"
-                  aria-selected={
-                    state.tab === "margins" || state.tab === "weekly"
-                  }
-                  data-surface-target={
-                    state.tab === "weekly" ? "tab:weekly" : "tab:margins"
-                  }
-                  onClick={() =>
-                    this.selectTab(
-                      state.tab === "weekly" ? "weekly" : "margins",
-                    )
-                  }
-                >
-                  <TrendingUp size={15} aria-hidden="true" />
-                  <span>{text.tab.menu}</span>
-                  <span className="costs-tab-count">
-                    {state.overview.products.length}
-                  </span>
-                  <CostsTabPresenceDots
-                    peers={[
-                      ...presence.peersByTab.margins,
-                      ...presence.peersByTab.weekly.filter(
-                        (peer) =>
-                          !presence.peersByTab.margins.some(
-                            (m) => m.id === peer.id,
-                          ),
-                      ),
-                    ]}
-                  />
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  className="costs-underline-tab"
-                  aria-selected={state.tab === "supplies"}
-                  data-surface-target="tab:supplies"
-                  onClick={() => this.selectTab("supplies")}
-                >
-                  <Package size={15} aria-hidden="true" />
-                  <span>{text.tab.supplies}</span>
-                  <span className="costs-tab-count">{allSupplies.length}</span>
-                  <CostsTabPresenceDots peers={presence.peersByTab.supplies} />
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  className="costs-underline-tab"
-                  aria-selected={state.tab === "actuals"}
-                  data-surface-target="tab:actuals"
-                  onClick={() => this.selectTab("actuals")}
-                >
-                  <Activity size={15} aria-hidden="true" />
-                  <span>{text.tab.actuals}</span>
-                  <span
-                    className={`costs-tab-count${leakCount > 0 ? " is-alert" : ""}`}
-                  >
-                    {leakCount > 0
-                      ? words.leaks(leakCount)
-                      : text.days(actualsWindowDays)}
-                  </span>
-                  <CostsTabPresenceDots peers={presence.peersByTab.actuals} />
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  className="costs-underline-tab"
-                  aria-selected={state.tab === "forecast"}
-                  data-surface-target="tab:forecast"
-                  onClick={() => this.selectTab("forecast")}
-                >
-                  <LineChart size={15} aria-hidden="true" />
-                  <span>{text.tab.forecast}</span>
-                  {forecastCalculation.summary.hasCashShortfall ? (
-                    <span className="costs-tab-count is-alert">
-                      {words.shortfall}
-                    </span>
-                  ) : null}
-                  <CostsTabPresenceDots peers={presence.peersByTab.forecast} />
-                </button>
-              </div>
-
+            <div className="costs-tabs-header-bar is-chain">
               <CostsPresenceBar
                 view={state.sheetView}
                 presence={presence}
@@ -1368,14 +1291,41 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               />
             </div>
 
-            {state.tab === "actuals" ? (
-              <CostsActualsKpiStrip actuals={actualsCalculation} />
-            ) : state.tab === "forecast" ? (
-              <CostsForecastKpiStrip
-                forecast={forecastCalculation}
-                organisationId={this.props.organisationId}
+            <CostsChainStrip
+              tab={state.tab}
+              calculation={calculation}
+              supplyCount={allSupplies.length}
+              recipeCount={state.overview.recipes.length}
+              presence={presence}
+              profitAlert={
+                forecastCalculation.summary.hasCashShortfall
+                  ? words.shortfall
+                  : leakCount > 0
+                    ? words.leaks(leakCount)
+                    : null
+              }
+              onSelectTab={(tab) => this.selectTab(tab)}
+            />
+
+            {stage === "recipes" ? (
+              <CostsStageViews
+                views={RECIPE_VIEWS}
+                value={state.recipesView ?? "one"}
+                labels={chain.view}
+                onChange={(recipesView) =>
+                  this.setState({ ...state, recipesView })
+                }
               />
             ) : (
+              <CostsStageViews
+                views={stageTabs(stage)}
+                value={state.tab}
+                labels={sheetViewLabels}
+                onChange={(tab) => this.selectTab(tab)}
+              />
+            )}
+
+            {stage === "profit" && (
               <CostsKpiStrip
                 calculation={calculation}
                 productCount={state.overview.products.length}
@@ -1418,6 +1368,15 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                     { mergeKey: this.activeFocusMergeKey, live: true },
                   );
                 }}
+              />
+            )}
+            {state.tab === "actuals" && (
+              <CostsActualsKpiStrip actuals={actualsCalculation} />
+            )}
+            {state.tab === "forecast" && (
+              <CostsForecastKpiStrip
+                forecast={forecastCalculation}
+                organisationId={this.props.organisationId}
               />
             )}
 
@@ -1512,33 +1471,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               </>
             ) : (
               <div className="costs-toolbar-row">
-                {(state.tab === "margins" || state.tab === "weekly") && (
-                  <div
-                    className="costs-view-segmented"
-                    role="group"
-                    aria-label={words.sheetView}
-                  >
-                    <button
-                      type="button"
-                      className="costs-view-seg-btn"
-                      aria-pressed={state.tab === "margins"}
-                      data-surface-target="tab:margins"
-                      onClick={() => this.selectTab("margins")}
-                    >
-                      {words.margins}
-                    </button>
-                    <button
-                      type="button"
-                      className="costs-view-seg-btn"
-                      aria-pressed={state.tab === "weekly"}
-                      data-surface-target="tab:weekly"
-                      onClick={() => this.selectTab("weekly")}
-                    >
-                      {words.sevenDays}
-                    </button>
-                  </div>
-                )}
-
                 <label className="costs-search-box">
                   <Search size={14} aria-hidden="true" />
                   <input
@@ -1873,6 +1805,14 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
 
           <CostsLotsDrawer
             products={state.overview.products}
+            dailyUnitsByProduct={
+              new Map(
+                calculation.products.map((product) => [
+                  product.productId,
+                  product.dailyTargetUnits,
+                ]),
+              )
+            }
             open={showLotsDrawer}
             item={selectedSupplyItem}
             usage={selectedSupplyUsage}
