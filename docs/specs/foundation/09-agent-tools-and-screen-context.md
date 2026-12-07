@@ -176,7 +176,7 @@ approval and the receipt of the person's own action on that page.
 - Each Portal page sends a default observation with no page code: the page name, its
   area, its title, its path and the open record. The full chat page sends none.
 - A page that registers a view source adds `view`: titled sections, each with facts
-  and at most one table. Costs & margins, Menus, the Register and the Pastry Bench
+  and at most one table. Costs & margins, Menu Designer, the Register and the Pastry Bench
   register one. The view holds what the person sees, unsaved edits included.
 - The Kitchen page sends its current view as `state`. The server checks the state and
   makes `view` and `commands` from it, so a browser cannot send a view that differs.

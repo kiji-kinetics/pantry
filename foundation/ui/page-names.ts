@@ -60,8 +60,8 @@ const JAPANESE_PAGES: Readonly<Record<PortalPage, JapanesePage>> = {
     },
   },
   menus: {
-    navigationLabel: "メニュー",
-    title: "メニュー",
+    navigationLabel: "メニューデザイナー",
+    title: "メニューデザイナー",
     description: "店内で提供するメニューを作り、確認します。",
   },
   "order-queue": {
@@ -222,7 +222,7 @@ const JAPANESE_ENTRIES: Readonly<Record<NavigationEntryId, string>> = {
   register: "レジ",
   hours: "営業時間とシフト",
   bakes: "焼成",
-  menus: "メニュー",
+  menus: "メニューデザイナー",
   products: "商品",
   stock: "在庫",
   simulator: "シミュレーター",

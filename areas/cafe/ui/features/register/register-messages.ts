@@ -19,7 +19,7 @@ export const REGISTER_MESSAGES = defineMessages({
       "Kiji Pantry could not load the published café menu and counter policy.",
     noMenu: "No published café menu",
     noMenuDetail:
-      "Publish the café menu in Café › Menus before ringing up counter sales.",
+      "Publish the café menu in Menu Designer before ringing up counter sales.",
     cafeMenu: "Café menu",
     /** The line above the menu: cash, the terminal and the queue. */
     facts: (cash: boolean, terminal: string, queue: number) =>
@@ -137,7 +137,7 @@ export const REGISTER_MESSAGES = defineMessages({
       "Kiji Pantry で公開中のカフェメニューとカウンターのポリシーを読み込めませんでした。",
     noMenu: "公開中のカフェメニューがありません",
     noMenuDetail:
-      "店頭で会計する前に、カフェ › メニューでカフェメニューを公開してください。",
+      "店頭で会計する前に、メニューデザイナーでカフェメニューを公開してください。",
     cafeMenu: "カフェメニュー",
     facts: (cash, terminal, queue) =>
       `${cash ? "現金 準備完了" : "現金 オフ"} · ${terminal} · 注文キュー ${queue}件`,

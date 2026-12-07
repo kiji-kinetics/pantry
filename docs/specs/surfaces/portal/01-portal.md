@@ -61,7 +61,7 @@ puts 28 of them in the thirteen entries of the sidebar, in four groups:
 | Pantry    | Register       | Register `register`                                                                                                                                                                          |
 | Pantry    | Hours & roster | Hours & roster `shop-hours`                                                                                                                                                                  |
 | Pantry    | Bakes          | Bakes `bakes`                                                                                                                                                                                |
-| Pantry    | Menus          | Menus `menus`                                                                                                                                                                                |
+| Pantry    | Menu Designer  | Menu Designer `menus`                                                                                                                                                                        |
 | Pantry    | Products       | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                              |
 | Pantry    | Stock          | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                        |
 | Gantry    | Simulator      | Simulator `workflow-simulator`                                                                                                                                                               |
@@ -71,7 +71,7 @@ puts 28 of them in the thirteen entries of the sidebar, in four groups:
 | Workspace | Settings       | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
 
 "Pantry" holds its entries in three sets, one for each job, with a gap between two
-sets: Orders, Register, Hours & roster and Bakes (what people order, when the shop is open and who works, and what the shop still makes), Menus
+sets: Orders, Register, Hours & roster and Bakes (what people order, when the shop is open and who works, and what the shop still makes), Menu Designer
 (the design of the menu), and Products and Stock (products, recipes, margins, supplies and
 the requests that fill the stock). A production request asks for a batch of a product
 for stock, so it is a tab of Stock beside Purchasing.
@@ -176,7 +176,7 @@ The search button in the sidebar head, `⌘K` and `Ctrl+K` open one modal dialog
 (`surfaces/portal/ui/workspace-search.tsx`). It searches the 30 pages of the navigation
 by label, title, segment, description and entry. Each entry with several pages shows one
 time, as a heading over its pages; the entries with one page (Today, Register, Hours & roster,
-Menus, Simulator, Devices and Inbox) share the heading "Pages".
+Menu Designer, Simulator, Devices and Inbox) share the heading "Pages".
 An exact label comes first, then a label that starts with the query; the heading of the
 best match leads. It searches no records and no provider data.
 Arrow keys, Home and End move the active option, and Enter opens it. Escape or the Esc

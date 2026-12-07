@@ -181,7 +181,7 @@ export const menuDraftRead = defineMenuTool({
 export const menuDraftEdit = defineMenuTool({
   name: "menu_draft_edit",
   description:
-    "Make one change to the organisation's shared menu draft, in the room that people edit, and get the menu back. Open Menus pages show the change at once. " +
+    "Make one change to the organisation's shared menu draft, in the room that people edit, and get the menu back. Open Menu Designer pages show the change at once. " +
     "kind rename_menu: give title. add_section: give title. add_item: give productId, title (the display name), description and sectionId. " +
     "rename_item: give itemId and title. describe_item: give itemId and description. move_item: give itemId, sectionId and order. remove_item: give itemId. " +
     MENU_OPTION_EDIT_DESCRIPTION +
@@ -256,7 +256,7 @@ export const menuBoardRead = defineMenuTool({
     "Give boardId null for every board; then archivedBoards lists the archived boards (boardId, title, archivedAt), which menu_board_archive can restore. The result lists the shop's images (mediaId and altText) for menu_board_edit add_image. It also lists the menu items: the items of the menu draft and every item on the published menu, also when the shop has no board, with each item's live price, wasPrice (the earlier price of a deal, or null) and availability, as the screens show them now. Use an item's itemId for menu_board_propose_price. " +
     "A board holds no price. Prices come from the shop's offers. " +
     "When the menu has translation languages, each board's texts lists each text of its elements (elementId, prop, source) with its translation in each language: text, state (current, outdated or missing) and by (person or agent). To translate them, call menu_translation_write with the boardId. " +
-    "The Portal names a board a menu: its page is Menus, with New menu, All menus and Deleted menus. When you write to a person, say menu for a board, and say menu items for the items of the café menu.",
+    "The Portal names a board a menu: its page is Menu Designer, with New menu, All menus and Deleted menus. When you write to a person, say menu for a board, and say menu items for the items of the café menu.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -546,7 +546,7 @@ function parseMenuBoardArchiveArgs(raw: unknown): MenuBoardArchiveRequest {
 export const menuBoardCreate = defineMenuTool({
   name: "menu_board_create",
   description:
-    "Make a new menu board for the shop's screens, as a person does with New menu on the Menus page. Give title (the board's name), layout and start. " +
+    "Make a new menu board for the shop's screens, as a person does with New menu on the Menu Designer page. Give title (the board's name), layout and start. " +
     "layout: three_columns, two_columns or pickup_board for a landscape TV; portrait_list or portrait_pickup for a portrait TV; tablet_two_columns for a tablet; canvas_landscape, canvas_portrait or canvas_tablet for a free canvas in that shape. " +
     "start: template fills the layout from the shop's menu (sections, a featured item, the order QR code). blank is an empty free canvas. A designed menu is a free canvas with a style and an item row, filled from the menu with one band of product photos for each section: poster (each photo on a white card with the name and price), catalogue (each photo over a thin rule, with a number, the name and the description) or gallery (the section's name at the left, each photo on a grey ground with its name and description). price_list sets the sections in columns, each item with a small round photo, as a printed café menu. leaflet shows the first half of the sections in bands of round photos and the others as short lists. night_market shows the order codes and the QR code. Every start except template needs a canvas_* layout. " +
     "The board starts as a draft: screens show it only when a person publishes it. Returns the board's summary with its boardId; read it with menu_board_read.",

@@ -44,7 +44,7 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   takes the adjustments of the same option in the latest Commerce revision of its group
   (none when Commerce has no such option), and the flag is set, in one update. A draft
   with the flag never reads for this again.
-- The Menus page opens on the board canvas. **Menu items** and **Screens** open sheets in
+- The Menu Designer page (`menus`) opens on the board canvas. **Menu items** and **Screens** open sheets in
   the `SideDrawer`. The Menu items sheet edits the draft, publishes it, sets the serving
   hours and the shop name, and shows the order page address.
 - An owner or an admin publishes the draft revision that they saw. Pantry checks each
@@ -240,7 +240,7 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   `menu_board_limit` when 12 boards are already active. An archived board leaves the
   list, the editor and the screen picker, and its images stop being public. Nothing is
   deleted.
-- The board gallery (**All menus** in the Menus menu and under the board list,
+- The board gallery (**All menus** in the Menu Designer menu and under the board list,
   `?tab=all-menus`) shows every active board with a picture of its draft, its name, its
   screens and its publication. A press on a picture opens the board in the editor. The
   Portal names an archive **Delete** and an archived board a deleted board: **Delete**
@@ -706,7 +706,7 @@ comments and the releases, and no person asked for that.
 - **No code on a screen.** A board has no code component. The image route answers with
   `default-src 'none'; sandbox` and `nosniff`.
 - **Product photos.** A product has one first photo, and each place shows that photo: a
-  Menus item row, a Register key, a line of the order queue and of the kitchen screen, and
+  Menu Designer item row, a Register key, a line of the order queue and of the kitchen screen, and
   a row of "Sold out today". The Platform adds the photo to each answer
   (`cafeProductPhotos`, `cafeVariantPhotos`); a failed photo read leaves the rows without
   photos. Other Portal lists (bakes, production requests, the Products table) read the
@@ -727,7 +727,7 @@ comments and the releases, and no person asked for that.
 
 - `purin-shop` serves `menu.purin.io` since 2026-11-25. The Platform sets
   `SHOP_ORDER_PAGE_ORIGIN` (`https://menu.kiji.sh/{name}`) from its next release; until
-  then the Menus page shows no shop name form. The owner chose this path form over
+  then the Menu Designer page shows no shop name form. The owner chose this path form over
   `<shop name>.menu.purin.io` on 2026-11-24: one custom domain needs no wildcard
   certificate (Advanced Certificate Manager).
 - With no order page origin, `hostedShopUrl` names `<COMMERCE_BASE_URL>/shops/<merchant>`

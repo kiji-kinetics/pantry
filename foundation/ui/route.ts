@@ -143,7 +143,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     page: "menus",
     segment: "menus",
     navigationLabel: PORTAL_PAGE_LABELS.menus,
-    title: "Menus",
+    title: PORTAL_PAGE_LABELS.menus,
     description: "Build and review the menu for in-store service.",
     titleOnly: true,
     group: "cafe",
@@ -500,7 +500,12 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
         { id: "bakes", label: "Bakes", icon: "bakes", pages: ["bakes"] },
       ],
       [
-        { id: "menus", label: "Menus", icon: "menus", pages: ["menus"] },
+        {
+          id: "menus",
+          label: PORTAL_PAGE_LABELS.menus,
+          icon: "menus",
+          pages: ["menus"],
+        },
         {
           id: "products",
           label: "Products",

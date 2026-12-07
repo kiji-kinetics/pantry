@@ -85,8 +85,8 @@ export function TvPlayer(): React.ReactNode {
           <div className="tv-message">
             <h1>{state.feed?.screen.name ?? "Paired"}</h1>
             <p>
-              This screen is paired. Publish its menu in Kiji Pantry, under
-              Menus.
+              This screen is paired. Publish its menu in Kiji Pantry, in Menu
+              Designer.
             </p>
           </div>
         );
@@ -132,7 +132,7 @@ function PairingScreen(
       ) : (
         <>
           <p>
-            In Kiji Pantry, open Menus › Screens, choose “Add a screen”, and
+            In Kiji Pantry, open Menu Designer › Screens, choose “Add a screen”, and
             enter this code:
           </p>
           <p
