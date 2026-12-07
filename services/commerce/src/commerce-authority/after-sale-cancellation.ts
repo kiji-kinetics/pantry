@@ -815,12 +815,18 @@ export class AfterSaleCommandAuthority {
       : this.#options.resolveRefund(command, currentMerchant, resolution.value);
   }
 
+  // A new cancellation checks the revisions of the records that it changes:
+  // the order, the payment and the fulfillment. It does not compare the
+  // merchant revision of its command, so another change in the shop since
+  // the proposal does not refuse it. The money and the stock that it returns
+  // come from the records as they are now, and the ledger moves the merchant
+  // revision only from the revision that this command read.
   #reserveNewCancellation(
     command: CancelCommerceOrderV1,
     merchant: MerchantRow,
     digest: string,
   ): RefundAttempt | CommerceMutationResultV1 {
-    const resources = this.#reservationResources(command, merchant);
+    const resources = this.#currentResources(command.merchantId);
     if ("code" in resources) {
       return this.#options.rejected(resources);
     }
@@ -864,7 +870,9 @@ export class AfterSaleCommandAuthority {
     merchant: MerchantRow,
     digest: string,
   ): RefundAttempt | CommerceMutationResultV1 {
-    const resources = this.#reservationResources(command, merchant);
+    const resources =
+      staleMerchantRevision(merchant, command) ??
+      this.#currentResources(command.merchantId);
     if ("code" in resources) {
       return this.#options.rejected(resources);
     }
@@ -879,19 +887,13 @@ export class AfterSaleCommandAuthority {
     return reservation.value.refundAttempt;
   }
 
-  // A new reservation plans against the merchant revision that its command
-  // expects.
-  #reservationResources(
-    command: AfterSaleMutationCommand,
-    merchant: MerchantRow,
+  // The records that a new reservation plans against.
+  #currentResources(
+    merchantId: string,
   ): CommerceMerchantSnapshotV1["resources"] | CommerceMutationErrorV1 {
-    const stale = staleMerchantRevision(merchant, command);
-    if (stale !== undefined) {
-      return stale;
-    }
     return (
-      this.#options.readSnapshot(command.merchantId)?.resources ??
-      merchantNotFound(command.merchantId)
+      this.#options.readSnapshot(merchantId)?.resources ??
+      merchantNotFound(merchantId)
     );
   }
 

@@ -5,7 +5,8 @@
 // an owner approved before either ran, the first approved runs first. A
 // cancellation reads the order from the engine (Refactor 19, step 3): an
 // operator cannot approve it, the owner's approval cancels and refunds it,
-// and an approval of an order that staff moved since is refused. A price
+// another change in the shop since the proposal does not stop it, and an
+// approval of an order that staff handed over since is refused. A price
 // allowance staged in a Portal chat changes nothing until the person who
 // asked confirms it on the card.
 import { env, exports } from "cloudflare:workers";
@@ -60,6 +61,7 @@ import { fixtureDatabase } from "./organisation-database";
 
 const BASE = `https://localhost/v1/control/organisations/${ORGANISATION_ID}`;
 const LATER_THREAD = "1710000200.000100";
+const THIRD_THREAD = "1710000300.000100";
 const TOOLS =
   "commerce_entity_context commerce_propose_refund commerce_propose_action";
 
@@ -304,11 +306,11 @@ it("runs two approved refunds of one order in the order of their approvals", asy
   });
 }, 120_000);
 
-it("cancels an engine order only after an owner approves it, and refuses an operator and an old revision", async () => {
+it("cancels an engine order only after an owner approves it, despite other shop changes, and refuses an operator and an old order revision", async () => {
   await installSlackActorFixture().then(async (fixture) => {
     const slack = slackSimulator();
     const requests: Record<string, unknown>[] = [];
-    const orders: CancelScript = { first: null, later: null };
+    const orders: CancelScript = { first: null, later: null, third: null };
     network.use(
       slack.handler,
       http.post(
@@ -364,16 +366,8 @@ it("cancels an engine order only after an owner approves it, and refuses an oper
 
     // The card reads what the approval signs: the order at the revision that
     // the agent read, and its whole money back.
-    const card = parseCommerceActionRecordResponse(
-      await (
-        await exports.default.fetch(`${BASE}/commerce/actions/${nonce}`, {
-          headers: mutationHeaders(session),
-        })
-      ).json(),
-    );
-    if (card.details.kind !== "cancel_order")
-      throw new Error(`Unexpected card ${card.details.kind}`);
-    expect(card.details).toMatchObject({
+    const card = await cancellationCard(session, nonce);
+    expect(card).toMatchObject({
       resourceId: commerceCanonicalResourceId(MERCHANT, first.id),
       expectedRevision: first.revision,
       execution: {
@@ -435,31 +429,89 @@ it("cancels an engine order only after an owner approves it, and refuses an oper
     );
     expect(await replayed.json()).toEqual(result);
 
-    // 4. Staff hand the second order to its pickup shelf after the proposal.
-    //    The owner's approval of the old revision is refused by the engine,
-    //    and that order keeps its money.
-    const shelved = await advanceOrderQueueEntry(
-      { client: providerClient(), merchantId: MERCHANT },
-      await pickupFulfillmentId(later.id),
-      "ready",
-      "pi-cancel-later-ready",
+    // 4. The shop moves on after the second proposal: the first order is
+    //    cancelled and a new order comes in. The second order is as it was,
+    //    so the owner's approval still cancels and refunds it.
+    const third = await readOrder(
+      await placeCafeOrder(MERCHANT, ["item_cookie"]),
     );
-    expect(shelved).toEqual({ ok: true });
-    await approve(session, laterNonce, "cancel-later");
+    const laterCard = await cancellationCard(session, laterNonce);
+    const proposedAt =
+      laterCard.execution.kind === "commerce_full_refund"
+        ? laterCard.execution.merchantRevision
+        : null;
+    const runAt = (await required(providerClient().readSnapshot(MERCHANT)))
+      .merchantRevision;
+    expect(proposedAt).not.toBeNull();
+    expect(runAt).toBeGreaterThan(proposedAt ?? runAt);
+    const laterResult = await approveAndExecute(
+      session,
+      laterNonce,
+      "cancel-later",
+    );
+    expect(laterResult).toMatchObject({
+      ok: true,
+      action: { state: "confirmed" },
+      receipt: {
+        resourceId: commerceCanonicalResourceId(MERCHANT, later.id),
+        revision: later.revision,
+      },
+    });
+    expect((await readOrder(later.id)).lifecycle.state).toBe("cancelled");
+    expect((await readPayment(later.id)).lifecycle.state).toBe("refunded");
+
+    // 5. Sous Chef proposes to cancel the new order, and then staff hand it
+    //    to the customer. The order is at a new revision, so the engine
+    //    refuses the owner's approval of the old one, and the order keeps
+    //    its money.
+    Object.assign(orders, {
+      third: { id: third.id, revision: third.revision },
+    });
+    await sendListingMessage(
+      "app_mention",
+      "EvPiCancelThird",
+      THIRD_THREAD,
+      "<@U0PANTRY> Cancel the new cookie order as well.",
+      THIRD_THREAD,
+    );
+    await expect
+      .poll(delivered.bind(null, slack), { timeout: 20_000 })
+      .toContain("PI_THIRD_CANCEL_WAITING");
+    const thirdNonce = listingNonce(requests);
+    const fulfillmentId = await pickupFulfillmentId(third.id);
+    for (const step of ["ready", "hand_over"] as const) {
+      expect(
+        await advanceOrderQueueEntry(
+          { client: providerClient(), merchantId: MERCHANT },
+          fulfillmentId,
+          step,
+          `pi-cancel-third-${step}`,
+        ),
+      ).toEqual({ ok: true });
+    }
+    const handedOver = await readOrder(third.id);
+    expect(handedOver.revision).toBeGreaterThan(third.revision);
+    await approve(session, thirdNonce, "cancel-third");
     const stale = await postControl(
       session,
-      `/${laterNonce}/execute`,
+      `/${thirdNonce}/execute`,
       {},
-      "pi-cancel-later-execute",
+      "pi-cancel-third-execute",
     );
-    expect(stale.status).toBe(409);
     const staleBody: unknown = await stale.json();
-    expect(staleBody).toMatchObject({
-      ok: false,
-      error: "commerce_action_revision_stale",
+    expect({ status: stale.status, body: staleBody }).toEqual({
+      status: 409,
+      body: {
+        ok: false,
+        error: "commerce_action_revision_stale",
+        expected: third.revision,
+        actual: handedOver.revision,
+      },
     });
-    expect((await readPayment(later.id)).lifecycle.state).toBe("captured");
-    expect((await readOrder(later.id)).lifecycle.state).not.toBe("cancelled");
+    expect((await readPayment(third.id)).lifecycle.state).toBe("captured");
+    expect((await readOrder(third.id)).lifecycle.state).toBe(
+      handedOver.lifecycle.state,
+    );
 
     const artifact = await env.JOURNEY_ARTIFACTS.fetch(
       "http://artifacts/refactor-19/chat-order-cancel.json",
@@ -473,17 +525,23 @@ it("cancels an engine order only after an owner approves it, and refuses an oper
             payment: refunded.lifecycle.state,
             receipt: isRecord(result) ? result.receipt : null,
           },
-          oldRevision: {
+          otherShopChange: {
+            merchantRevision: { proposal: proposedAt, run: runAt },
+            order: (await readOrder(later.id)).lifecycle.state,
+            payment: (await readPayment(later.id)).lifecycle.state,
+          },
+          oldOrderRevision: {
             status: stale.status,
             answer: staleBody,
-            payment: (await readPayment(later.id)).lifecycle.state,
+            order: handedOver.lifecycle.state,
+            payment: (await readPayment(third.id)).lifecycle.state,
           },
         }),
       },
     );
     expect(artifact.status).toBe(200);
   });
-}, 180_000);
+}, 240_000);
 
 it("stages a price allowance in a Portal chat and applies it only from the asker's card", async () => {
   const offer: { id: string } = { id: "" };
@@ -920,10 +978,16 @@ async function respondTwoRefunds(
   }
 }
 
-type CancelScript = {
-  first: Readonly<{ id: string; revision: number }> | null;
-  later: Readonly<{ id: string; revision: number }> | null;
-};
+type CancelScript = Record<
+  "first" | "later" | "third",
+  Readonly<{ id: string; revision: number }> | null
+>;
+
+const CANCEL_WAITING = {
+  first: "PI_CANCEL_WAITING",
+  later: "PI_LATER_CANCEL_WAITING",
+  third: "PI_THIRD_CANCEL_WAITING",
+} as const;
 
 /** The model of the cancellation journey: one order in each thread. */
 async function respondCancels(
@@ -935,7 +999,8 @@ async function respondCancels(
   if (!isRecord(body)) throw new Error("Invalid cancellation model request");
   requests.push(body);
   const last = toolOutput(body);
-  const thread = requests.length <= 5 ? "first" : "later";
+  const thread =
+    requests.length <= 5 ? "first" : requests.length <= 10 ? "later" : "third";
   const order = orders[thread];
   if (order === null) throw new Error("No order for the model");
   switch ((requests.length - 1) % 5) {
@@ -963,7 +1028,7 @@ async function respondCancels(
     case 4:
       expect(last).toContain("commerce_action_proposed");
       return openRouterText(
-        thread === "first" ? "PI_CANCEL_WAITING" : "PI_LATER_CANCEL_WAITING",
+        CANCEL_WAITING[thread],
         `pi_cancel_${thread}_waiting`,
       );
     default:
@@ -1001,6 +1066,23 @@ function cancelRequest(orderId: string, expectedRevision: number) {
     shipmentRevision: null,
     trackingNumber: null,
   };
+}
+
+/** The cancellation that the card of an action shows. */
+async function cancellationCard(
+  session: Parameters<typeof postControl>[0],
+  nonce: string,
+) {
+  const card = parseCommerceActionRecordResponse(
+    await (
+      await exports.default.fetch(`${BASE}/commerce/actions/${nonce}`, {
+        headers: mutationHeaders(session),
+      })
+    ).json(),
+  );
+  if (card.details.kind !== "cancel_order")
+    throw new Error(`Unexpected card ${card.details.kind}`);
+  return card.details;
 }
 
 async function pickupFulfillmentId(orderId: string): Promise<string> {

@@ -76,8 +76,8 @@ the same approval and `execute` routes.
    `commerce_action_authority_rebase_required`, and the person proposes again. For an
    engine action, the engine checks the signed revisions at commit and refuses a
    changed record with `stale_resource_revision` or `stale_merchant_revision`. A
-   cancellation also names the merchant revision of its proposal, so any change in
-   the shop between the proposal and the run refuses it.
+   cancellation checks only its order, payment and fulfillment, so another change in
+   the shop between the proposal and the run does not refuse it.
 5. **Settle.** A receipt makes the entry `confirmed`, `failed` or `indeterminate`. A
    payout run records only `confirmed` or `failed`. The receipt of an engine action
    comes from the answer of the engine: the command receipt, or at a reconcile the

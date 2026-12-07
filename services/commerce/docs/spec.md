@@ -1154,6 +1154,11 @@ Shopify: order cancellation, refunds, returns and exchanges. Status:
   `cancelled` in the same commit, and the stock that they held comes back.
   An order with a completed ticket is refused with `invalid_transition`
   (`preparation_ticket`, `completed`, `cancel`): its stock was used.
+- A cancellation names the revisions of the order, its payment and its
+  fulfillment, and a stale one is refused with `stale_resource_revision`. It
+  does not compare its `expectedMerchantRevision`, so another change in the
+  shop after the proposal does not refuse it. The refund and the stock come
+  from the records as they are at the cancellation.
 - Refund: money spread over lines, tax, duty and shipping, through one
   payment. A refund first reserves its attempt, then the provider answers,
   then the resolution records the receipt. A refund to store credit, or of a
