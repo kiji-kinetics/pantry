@@ -9,8 +9,14 @@ the deadline card (D11), the oven check (D10), the price at the limit (D12), she
 with Keep (D9) and the paid-off line of each product (D7). The same day the owner
 cancelled wholesale between shops; this plan is the only feature of that request. On
 6 December 2026 the owner asked to build the remaining steps: phases 2 and 3 are built
-on the branch `plan-106-bake-plan` with the defaults of D6–D12, not released ("As built
-(phases 2 and 3)").
+with the defaults of D6–D12 ("As built (phases 2 and 3)"). They are live since
+6 December 2026 01:06 UTC (Platform `39e7a7f8`), and their regional D1 patch is applied.
+The engine release `pantry-commerce` `5a24b222` (6 December 2026, 09:58 UTC) came after
+the engine change of phase 2; no record names its source commit. On 7 December 2026 a
+read-only request proved that this engine answers the product curve read
+(`productCurves=1`). The same day the owner closed the plan (D13): phase 4 ("Later, not
+built") stays not built, and [KIT-05](../specs/areas/kitchen/05-sell-outs-and-the-bake-plan.md)
+is the spec of what is built.
 
 Owner: Kitchen (the Bakes page, the levels and the report), Café (the ask on the
 Register) and Commerce (the records in the engine).
@@ -373,8 +379,8 @@ suggestion's reason in the receipt.
 
 ### As built (phases 2 and 3)
 
-Built on 6 December 2026 on the branch `plan-106-bake-plan`, with the defaults of
-D6–D12, before 4 weeks of real data. The rule meets real data only in a pilot.
+Built on 6 December 2026 with the defaults of D6–D12, before 4 weeks of real data, and
+live since the same day. The rule meets real data only in a pilot.
 
 - **Records.** The regional patch `plan-106-bake-plan-d1-patch.sql` adds
   `decide_by_minute` and `limit_pieces` to `bake_stock_level`, and the tables
@@ -462,13 +468,14 @@ no queue message. The weekly report is a read, not a message.
    (D11, 1 to 1.5 days); the limit and the price step (D12, about 1 day); shop hours
    (Plan 102) as the close of a sell-out period. Rough cost: 6.5 to 8 days. Start it
    after phase 1 has run in a shop for 4 weeks, so that the rule meets real data.
-   Built on 6 December 2026 on the owner's word, before that data; not released.
+   Built on 6 December 2026 on the owner's word, before that data; live since
+   6 December 2026.
 3. **The oven check (D10).** The oven minutes of the levels of a day for the products
    with a workflow binding, and the move of oven time from a product with leftovers to
    one that sells out. Rough cost: 2 to 3 days. Start it when the main products of a
    pilot shop have workflow bindings; until then the check has nothing to read.
-   Built on 6 December 2026 with phase 2; not released.
-4. **Later, not built.**
+   Built on 6 December 2026 with phase 2; live since 6 December 2026.
+4. **Later, not built.** Closed without them on 7 December 2026 (D13).
    - The customer alert. It needs the engine's email binding and a customer sign-in
      (Plan 104 decision D1), or a LINE channel. A bakery alert must arrive within the
      hour of the batch. The 5–15% figure comes from online shops.
@@ -556,18 +563,35 @@ no queue message. The weekly report is a read, not a message.
   card of the price proposal. Cost: about 1 day. Without the limit, Pantry cannot tell a
   product that cannot grow from one that can.
 
+- **D13. Close the plan (owner, 7 December 2026).** Phases 1 to 3 are live, and the
+  owner closed the plan. The five items of phase 4 are not built: the customer alert,
+  "I wanted this" on the order page, the refused order-ahead slots, the Monday summary in
+  Slack and the oven check for hand bakes. A later plan takes one of them only after a
+  shop has sold for some weeks. Reason: the one production shop had 0 orders and 0
+  levels on 7 December 2026, so none of the five would show anything yet, and the
+  customer alert would send messages to customers.
+
 ## What a pilot still needs
 
-- Counted stock for the fresh products. A level, and so a suggestion, needs it.
-- Lots with an expiry date for the fresh products, for the shelf life (D9).
+- Sales on at least 3 of the last 4 same weekdays, through the Register or the order
+  page. On 7 December 2026 the engine of the production shop had 0 orders.
+- A counter stock level for each fresh product (Bakes page, or the agent's
+  `bake_stock_level_propose`). On 7 December 2026 production had 0 levels.
+- Counted stock for the fresh products. The 21 finished goods of the production shop are
+  lot-tracked with a required expiry.
+- Lots with their true expiry date, for the shelf life (D9). The production lots of the
+  last 8 weeks expire 14 days after receipt, so the rule would read every product as a
+  product that keeps 14 days.
+- Shop hours (Plan 102), for the on-target rule, the oven window and the deadline card.
+  On 7 December 2026 the production shop had none.
 - A decide-by time for each product that is made the day before (D8), and a Slack
   connection for the deadline card (D11).
 - A limit for each product that cannot grow, such as the moulds of the canelé (D12).
 - Workflow bindings for the main products, for the oven check (D10, phase 3).
 - Recipe costs in Costs & margins for the main products.
-- The release order: the engine (`pantry-commerce`), then the Platform. Phase 2 also
-  needs its regional D1 patch applied to each regional database before the Platform
-  release.
+- No release: phases 1 to 3 are live. The regional D1 patch
+  `plan-106-bake-plan-d1-patch.sql` is applied to `pantry-organisation-apac`. Do not run
+  it again: a second run fails at its two `ALTER TABLE` lines.
 - Numbers to read: sell-outs a week, asks a week, accepted and dismissed suggestions, and
   lost profit and waste in yen for each week, before and after the first accepted
   suggestion.

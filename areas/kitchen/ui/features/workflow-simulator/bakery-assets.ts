@@ -4,14 +4,16 @@ import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 import tableUrl from "../production-run/models/prep-table-steel.glb?url";
 import mapleUrl from "../production-run/models/prep-table-maple.glb?url";
 import ovenUrl from "../../../../../assets/bakery-mujoco/maruzen-mbco-4me/maruzen-mbco-4me.glb?url";
-import hobUrl from "../../../../../assets/bakery-mujoco/maruzen-mih-02c/maruzen-mih-02c.glb?url";
-import rinnaiStoveUrl from "../../../../../assets/bakery-mujoco/rinnai-rsb-150pj/rinnai-rsb-150pj.glb?url";
 import mixerUrl from "../../../../../assets/bakery-mujoco/aicohsha-kpl9000s/aicohsha-kpl9000s.glb?url";
+import hobartBeaterUrl from "../../../../../assets/bakery-mujoco/hobart-hl200/hobart-hl200-beater.glb?url";
 import scaleUrl from "../../../../../assets/bakery-mujoco/ohaus-ranger-3000/ohaus-r31pe6.glb?url";
 import rackUrl from "../production-run/models/cooling-rack-16.glb?url";
 import squareRegisterUrl from "../../../../../assets/bakery-mujoco/square-register-2g/square-register-2g.glb?url";
 import starPrinterUrl from "../../../../../assets/bakery-mujoco/star-mcp31lb/star-mcp31lb.glb?url";
 import starDrawerUrl from "../../../../../assets/bakery-mujoco/star-mjd36m/star-mjd36m.glb?url";
+import { inductionHobUrl } from "../production-run/appliance-sample-three";
+import type { InductionHob } from "../production-run/shared/induction-hob";
+import type { FinancierMixerTool } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import { disposeObject } from "../scene/dispose";
 import { ensureLivingAssetsLoaded } from "./spatial/living-asset-loader";
 import type { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
@@ -25,6 +27,121 @@ const urls: Record<StationId, string> = {
 };
 
 const COUNTER_Y = 0.85;
+const STAGE_HOB_SCALE = 0.82;
+const STAGE_HOB_SLOT = "stage_hob_slot";
+const STAGE_MIXER_BEATER = "stage_mixer_beater";
+
+/** Live equipment choices shown on the Batter staging bench. */
+export type StageEquipmentPreview = Readonly<{
+  hob?: InductionHob;
+  tool?: FinancierMixerTool;
+}>;
+
+function stageHobTopY(hob: InductionHob): number {
+  const unscaled =
+    hob === "maruzen" || hob === "rinnai-rsb-150pj"
+      ? 0.1065
+      : hob === "vollrath"
+        ? 0.084
+        : 0.0545;
+  return unscaled * STAGE_HOB_SCALE;
+}
+
+function enableStationShadows(object: THREE.Object3D): void {
+  for (const node of object.getObjectsByProperty("isObject3D", true)) {
+    if (!(node instanceof THREE.Mesh)) continue;
+    if (node.userData.excludeFromAo !== true) node.castShadow = true;
+    node.receiveShadow = true;
+  }
+}
+
+/** Swaps the visible 3D hob GLB on the Batter staging bench, caching loaded models. */
+export async function applyStageHobModel(
+  stageRoot: THREE.Group,
+  hob: InductionHob,
+): Promise<boolean> {
+  const slot = stageRoot.getObjectByName(STAGE_HOB_SLOT);
+  if (slot === undefined) return false;
+  const childName = `stage_hob_model:${hob}`;
+  let model = slot.getObjectByName(childName);
+  if (model === undefined) {
+    const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+    const gltf = await new GLTFLoader().loadAsync(inductionHobUrl(hob));
+    model = gltf.scene;
+    model.name = childName;
+    enableStationShadows(model);
+    slot.add(model);
+  }
+  for (const child of slot.children) {
+    child.visible = child.name === childName;
+  }
+  const topY = COUNTER_Y + stageHobTopY(hob);
+  const pan = stageRoot.getObjectByName("stage_butter_pan");
+  if (pan !== undefined && Math.abs(pan.position.x - -0.02) < 0.05) {
+    pan.position.y = topY;
+  }
+  const light = stageRoot.getObjectByName("stage-hob-light");
+  if (light !== undefined) light.position.y = topY + 0.14;
+  const steam = stageRoot.getObjectByName("stage-butter-steam");
+  if (steam !== undefined) steam.position.y = topY + 0.12;
+  stageRoot.updateMatrixWorld(true);
+  return true;
+}
+
+/** Positions the butter pan beside the hob during equipment inspection so the hob top stays visible. */
+export function setStageEquipmentInspectionPose(
+  stageRoot: THREE.Group,
+  inspecting: boolean,
+  hob: InductionHob,
+): void {
+  const pan = stageRoot.getObjectByName("stage_butter_pan");
+  if (pan !== undefined) {
+    if (inspecting) {
+      pan.position.set(-0.24, COUNTER_Y, -0.17);
+    } else {
+      pan.position.set(-0.02, COUNTER_Y + stageHobTopY(hob), 0.06);
+    }
+  }
+  const batter = stageRoot.getObjectByName("stage_mixer_batter");
+  if (batter !== undefined) {
+    batter.visible = !inspecting;
+  }
+  const bowl = stageRoot.getObjectByName("kpl_bowl");
+  if (bowl !== undefined) {
+    for (const node of bowl.getObjectsByProperty("isObject3D", true)) {
+      if (!(node instanceof THREE.Mesh)) continue;
+      const mats = Array.isArray(node.material)
+        ? node.material
+        : [node.material];
+      for (const mat of mats) {
+        if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+        if (mat.userData.baseOpacity === undefined) {
+          mat.userData.baseOpacity = mat.opacity;
+          mat.userData.baseTransparent = mat.transparent;
+        }
+        mat.transparent = inspecting
+          ? true
+          : Boolean(mat.userData.baseTransparent);
+        mat.opacity = inspecting ? 0.25 : Number(mat.userData.baseOpacity);
+        mat.depthWrite = !inspecting;
+        mat.needsUpdate = true;
+      }
+    }
+  }
+}
+
+/** Switches the visible 3D agitator on the Batter staging mixer. */
+export function applyStageMixerTool(
+  stageRoot: THREE.Group,
+  tool: FinancierMixerTool,
+): void {
+  const beater = stageRoot.getObjectByName(STAGE_MIXER_BEATER);
+  const whip =
+    stageRoot.getObjectByName("kpl_whip") ??
+    stageRoot.getObjectByName("hl_whip");
+  if (beater !== undefined) beater.visible = tool === "beater";
+  if (whip !== undefined) whip.visible = tool === "whip";
+}
 
 function buildBeurreNoisettePan(): THREE.Group {
   const panGroup = new THREE.Group();
@@ -254,11 +371,11 @@ export async function loadBakeryStation(
     root.add(footprintGroup);
 
     if (item.id === "stage") {
-      const [scaleGltf, hobGltf, rinnaiGltf, mixerGltf] = await Promise.all([
+      const [scaleGltf, hobGltf, mixerGltf, beaterGltf] = await Promise.all([
         loader.loadAsync(scaleUrl),
-        loader.loadAsync(hobUrl),
-        loader.loadAsync(rinnaiStoveUrl),
+        loader.loadAsync(inductionHobUrl("maruzen")),
         loader.loadAsync(mixerUrl),
+        loader.loadAsync(hobartBeaterUrl),
       ]);
       scaleGltf.scene.position.set(-0.38, COUNTER_Y, 0.12);
       const dryBowl = new THREE.Mesh(
@@ -283,14 +400,33 @@ export async function loadBakeryStation(
       dryIngredients.position.set(0, 0.186, 0);
       scaleGltf.scene.add(dryBowl, dryIngredients);
 
-      rinnaiGltf.scene.position.set(-0.38, COUNTER_Y, -0.15);
-
-      hobGltf.scene.scale.setScalar(0.82);
-      hobGltf.scene.position.set(-0.02, COUNTER_Y, 0.06);
+      const hobSlot = new THREE.Group();
+      hobSlot.name = STAGE_HOB_SLOT;
+      hobSlot.scale.setScalar(STAGE_HOB_SCALE);
+      hobSlot.position.set(-0.02, COUNTER_Y, 0.06);
+      hobGltf.scene.name = "stage_hob_model:maruzen";
+      hobSlot.add(hobGltf.scene);
       const pan = buildBeurreNoisettePan();
-      pan.position.set(-0.02, COUNTER_Y + 0.088, 0.06);
+      pan.position.set(-0.02, COUNTER_Y + stageHobTopY("maruzen"), 0.06);
 
       mixerGltf.scene.position.set(0.36, COUNTER_Y, 0.02);
+      const planetary =
+        mixerGltf.scene.getObjectByName("kpl_planetary") ??
+        mixerGltf.scene.getObjectByName("hl_planetary");
+      const whip =
+        mixerGltf.scene.getObjectByName("kpl_whip") ??
+        mixerGltf.scene.getObjectByName("hl_whip");
+      beaterGltf.scene.name = STAGE_MIXER_BEATER;
+      beaterGltf.scene.scale.setScalar(0.425);
+      if (whip !== undefined) {
+        beaterGltf.scene.position.copy(whip.position);
+        whip.visible = false;
+      } else {
+        beaterGltf.scene.position.set(0, -0.008, 0.026);
+      }
+      if (planetary !== undefined) {
+        planetary.add(beaterGltf.scene);
+      }
       const mixerBatter = new THREE.Mesh(
         new THREE.CylinderGeometry(0.092, 0.052, 0.076, 32),
         new THREE.MeshStandardMaterial({
@@ -304,8 +440,7 @@ export async function loadBakeryStation(
 
       root.add(
         scaleGltf.scene,
-        rinnaiGltf.scene,
-        hobGltf.scene,
+        hobSlot,
         pan,
         mixerGltf.scene,
         mixerBatter,

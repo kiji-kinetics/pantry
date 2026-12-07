@@ -3,7 +3,8 @@
 Status: phase 1 (shop hours) is live in production since 5 December 2026, with the
 page changes of that day (the week as time lines, the open-now line, links from the
 special days, copy to other days, a closed period). Phase 2 (the roster) is built on
-6 December 2026, and it is not released. Phase 3 waits for the access of Google (D7).
+6 December 2026, and it is live since 6 December 2026 00:44 UTC (Platform `dcff1e81`,
+with its regional D1 patch). Phase 3 waits for the access of Google (D7).
 The file paths of the design are those of the plan's start, `origin/dev`
 `794db858e`; the phase paragraphs give the built paths. The first version of this
 plan was a "staff hours" view: the people that each half hour needs. The owner

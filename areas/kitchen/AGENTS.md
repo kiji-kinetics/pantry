@@ -9,7 +9,8 @@ particular to this area.
   views), [KIT-02](../../docs/specs/areas/kitchen/02-physics-and-equipment-models.md) (Physics
   and equipment models), [KIT-03](../../docs/specs/areas/kitchen/03-recipe-workflows.md)
   (Recipe workflows), [KIT-04](../../docs/specs/areas/kitchen/04-costs-and-margins.md) (Costs
-  and margins). A spec says what is built; change it in the same commit as the behavior.
+  and margins), [KIT-05](../../docs/specs/areas/kitchen/05-sell-outs-and-the-bake-plan.md)
+  (Sell-outs and the bake plan). A spec says what is built; change it in the same commit as the behavior.
 - **Packages:** `@kiji-kinetics/area-kitchen` (`server/` for the Worker, `ui/` for the Portal) and
   `@kiji-kinetics/area-kitchen-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): `bakery`, `costs`, `kitchen`.

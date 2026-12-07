@@ -22,27 +22,33 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   min-height: 48px;
   margin: 0;
-  padding: 8px 12px 8px 14px;
+  padding: 10px 12px 10px 14px;
   border-radius: 12px;
   background: var(--pantry-paper);
   box-shadow: inset 0 0 0 1px var(--pantry-border);
   color: var(--pantry-ink);
   font-size: 13px;
-  line-height: 1.3;
+  line-height: 1.35;
   cursor: pointer;
+  transition:
+    box-shadow 140ms ease,
+    background-color 140ms ease;
 }
 .pantry-choice-card:hover {
-  box-shadow: inset 0 0 0 1px var(--pantry-ink-muted);
+  background: color-mix(in srgb, var(--pantry-ink) 2.5%, var(--pantry-paper));
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--pantry-ink-muted) 65%, var(--pantry-border));
 }
 .pantry-choice-card:has(input:checked) {
+  background: color-mix(in srgb, var(--pantry-primary) 2.5%, var(--pantry-paper));
   box-shadow: inset 0 0 0 1.5px var(--pantry-primary);
 }
 .pantry-choice-card:has(input:focus-visible) {
-  outline: 2px solid var(--pantry-ink-muted);
+  outline: 2px solid color-mix(in srgb, var(--pantry-primary) 42%, transparent);
   outline-offset: 2px;
 }
 .pantry-choice-card:has(input:disabled) {
@@ -51,7 +57,7 @@
 }
 .pantry-choice-card-text {
   display: grid;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -63,28 +69,37 @@
   font-size: 12.5px;
 }
 .pantry-choice-card-mark {
-  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
+  color: var(--pantry-on-primary);
   box-shadow: inset 0 0 0 1.5px
     color-mix(in srgb, var(--pantry-ink-muted) 45%, var(--pantry-border));
+  transition:
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.pantry-choice-card-mark svg {
+  display: block;
+  width: 11px;
+  height: 11px;
+  opacity: 0;
+  transform: scale(0.75);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
 }
 .pantry-choice-card:has(input:checked) .pantry-choice-card-mark {
   background: var(--pantry-primary);
   box-shadow: none;
 }
-.pantry-choice-card:has(input:checked) .pantry-choice-card-mark::after {
-  position: absolute;
-  top: 4.5px;
-  left: 6.5px;
-  width: 5px;
-  height: 8px;
-  border: solid var(--pantry-on-primary);
-  border-width: 0 1.75px 1.75px 0;
-  transform: rotate(45deg);
-  content: "";
+.pantry-choice-card:has(input:checked) .pantry-choice-card-mark svg {
+  opacity: 1;
+  transform: scale(1);
 }
 /* The radio covers its card, unseen, so the keyboard and a screen reader get
    the native control. */
@@ -99,6 +114,13 @@
   border: 0;
   opacity: 0;
   cursor: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pantry-choice-card,
+  .pantry-choice-card-mark,
+  .pantry-choice-card-mark svg {
+    transition: none;
+  }
 }
 @media (forced-colors: active) {
   .pantry-choice-card:has(input:checked) {

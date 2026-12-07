@@ -310,8 +310,9 @@ function dialogStatus(
   }
 }
 
-function VoiceDialog(
-  props: Props &
+/** The voice dialog: the state on this device, the microphone, the host and the switch. */
+export function VoiceDialog(
+  props: Pick<Props, "session" | "organisationId"> &
     Readonly<{ open: boolean; status: VoiceStatus; close: () => void }>,
 ): React.ReactNode {
   const { session, status, open, organisationId } = props;

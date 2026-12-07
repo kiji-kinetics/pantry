@@ -18,9 +18,9 @@ export function voiceWaveState(status: VoiceStatus): VoiceWaveState | null {
 }
 
 /**
- * Five bars: a slow ripple while voice control waits for the wake phrase, the
- * microphone's loudness while it hears a command, and a pulse from left to
- * right while the command is transcribed. Without a `level`, the bars of a
+ * Five bars in a lens shape, the glyph of a voice: a slow ripple while voice
+ * control waits for the wake phrase, the microphone's loudness while it hears
+ * a command, and a pulse from left to right while the command is transcribed. Without a `level`, the bars of a
  * heard command bounce at their own pace. Decorative: the status line says
  * the same in words.
  */
@@ -55,15 +55,30 @@ export function VoiceWave(
   );
 }
 
-/** A bar's resting height, as a share of the wave's height (styles.css). */
-const REST = 0.25;
-/** Each frame keeps this share of the last loudness, so the bars fall slowly. */
+/** Each frame keeps this share of the last loudness, so a level falls slowly. */
 const RELEASE = 0.9;
 
 /**
- * Each frame, each bar takes the loudness times its own peak, and sways at its
- * own pace so that the bars do not move as one. The style goes straight to the
- * element: no React render per frame.
+ * Calls `draw` on each frame with the microphone's loudness (0 to 1), which
+ * rises at once and falls slowly, and the frame time. The caller writes the
+ * style straight to its elements: no React render per frame. Returns the stop.
+ */
+export function followVoiceLevel(
+  level: () => number,
+  draw: (loudness: number, time: number) => void,
+): () => void {
+  let loudness = 0;
+  let frame = requestAnimationFrame(function next(time: number) {
+    loudness = Math.max(level(), loudness * RELEASE);
+    draw(loudness, time);
+    frame = requestAnimationFrame(next);
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
+/**
+ * Each frame, each bar moves between a low point and its own peak with the
+ * loudness, and sways at its own pace so that the bars do not move as one.
  */
 function followLevel(element: HTMLElement, level: () => number): () => void {
   const bars = [...element.children].filter(
@@ -72,24 +87,23 @@ function followLevel(element: HTMLElement, level: () => number): () => void {
   const shapes = bars.map((bar) => {
     const style = getComputedStyle(bar);
     return {
+      rest: Number(style.getPropertyValue("--voice-wave-rest")) || 0.5,
       peak: Number(style.getPropertyValue("--voice-wave-peak")) || 1,
       pace:
         Number.parseFloat(style.getPropertyValue("--voice-wave-pace")) || 500,
     };
   });
-  let loudness = 0;
-  let frame = requestAnimationFrame(function draw(time: number) {
-    loudness = Math.max(level(), loudness * RELEASE);
+  const stop = followVoiceLevel(level, (loudness, time) => {
     bars.forEach((bar, index) => {
-      const { peak, pace } = shapes[index]!;
+      const { rest, peak, pace } = shapes[index]!;
       const sway = 0.7 + 0.3 * Math.sin((time / pace) * 3 + index * 1.7);
-      const scale = REST + (1 - REST) * loudness * peak * sway;
+      // A quiet bar sinks under its resting height, so speech shows at once.
+      const scale = rest * 0.6 + (peak - rest * 0.6) * loudness * sway;
       bar.style.scale = `1 ${scale.toFixed(3)}`;
     });
-    frame = requestAnimationFrame(draw);
   });
   return () => {
-    cancelAnimationFrame(frame);
+    stop();
     for (const bar of bars) bar.style.removeProperty("scale");
   };
 }

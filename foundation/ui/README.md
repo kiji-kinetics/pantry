@@ -607,7 +607,10 @@ accent. A ring breathes while voice control listens for the wake phrase. A halo
 glows while it hears a command. A light crosses the edge while a command is
 transcribed or the agent works, and it ends after completion, failure, pause,
 cancellation, approval or expiry. It animates only opacity and translate, and
-with reduced motion the states only fade.
+with reduced motion the states only fade. The composer's voice button shows a
+microphone while voice control is off, and five bars in a lens shape while it
+is on (`wave.tsx`): they ripple while it waits, follow the voice while it
+hears a command, and pulse while the command is transcribed.
 
 ### Permission requests
 

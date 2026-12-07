@@ -1090,7 +1090,7 @@ async function closedChat(browser, input, chatUrl) {
   });
   const composer = page.locator("#chat-message");
   const mark = page.getByRole("button", {
-    name: "Voice control is listening. Open the chat",
+    name: "Voice control is listening. Open voice control",
   });
   const spokenAfter = async (before, sentence) =>
     waitFor(

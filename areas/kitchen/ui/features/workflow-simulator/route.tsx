@@ -1939,6 +1939,9 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
         focusStation: this.sceneController.focusStation.bind(
           this.sceneController,
         ),
+        previewStageEquipment: this.sceneController.previewStageEquipment.bind(
+          this.sceneController,
+        ),
         setLabels: this.setLabels.bind(this),
         toggleMinimap: this.toggleMinimap,
       },

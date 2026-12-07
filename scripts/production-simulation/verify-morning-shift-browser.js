@@ -481,6 +481,17 @@ async function verifyMorningShiftBrowser(page) {
     throw new Error(
       `Expected 12 synchronized Morning Shift appliances, got ${appliances.length}`,
     );
+  const preFaultMixerStatus = appliances.find(
+    (a) => a.appliance === "hobart-hl200",
+  )?.status;
+  if (
+    preFaultMixerStatus !== "idle" &&
+    preFaultMixerStatus !== "active" &&
+    preFaultMixerStatus !== "completed"
+  )
+    throw new Error(
+      `Expected non-fault pre-fault status on hobart-hl200, got ${preFaultMixerStatus}`,
+    );
   await page
     .getByLabel("Live accepted physics", { exact: true })
     .screenshot({ path: "morning-shift-native-transfer.png" });
@@ -1055,7 +1066,7 @@ async function verifyMorningShiftBrowser(page) {
 
   await page
     .locator(
-      '[data-appliance="hobart-hl200"][data-sync-status="completed"][data-appliance-door-open="0"]',
+      `[data-appliance="hobart-hl200"][data-sync-status="${preFaultMixerStatus}"][data-appliance-door-open="0"]`,
     )
     .waitFor();
   for (const cellId of expectedCells) {

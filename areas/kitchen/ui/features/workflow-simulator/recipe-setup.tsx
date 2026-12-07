@@ -27,6 +27,7 @@ import { TeaLatteRecipeAuthor } from "../production-run/tea-latte-recipe-author"
 import { RecipeSetupForms } from "../production-run/shared/recipe-form";
 import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import { SpannerOvenCobotAuthor } from "../production-run/spanner-oven-cobot-author";
+import type { StageEquipmentPreview } from "./bakery-assets";
 import type {
   SimulatorConnection,
   WorkspaceRunSaveStatus,
@@ -95,6 +96,7 @@ type SetupProps = Readonly<{
   prepared(recipe: PreparedRecipe): void;
   runSpanner(launch: SpannerLaunchRequest): void;
   openSharedRun(id: string): Promise<void>;
+  previewStageEquipment?: (preview: StageEquipmentPreview) => void;
 }>;
 
 /**
@@ -196,6 +198,7 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
       return (
         <FinancierBatterRecipeAuthor
           prepared={(value) => prepared({ kind: "financierBatter", value })}
+          previewChanged={props.previewStageEquipment}
         />
       );
     case "financier-bake":
