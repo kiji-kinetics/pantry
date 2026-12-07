@@ -18,6 +18,12 @@ import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 
 type Props = Readonly<{
   prepared(recipe: FinancierBatterRecipeConfig): void;
+  previewChanged?: (
+    preview: Readonly<{
+      hob?: FinancierHobModel;
+      tool?: FinancierMixerTool;
+    }>,
+  ) => void;
 }>;
 
 type State = Readonly<{
@@ -36,8 +42,8 @@ const MESSAGES = defineMessages({
       `Browns ${butterG} g butter to ${butterC} °C and mixes 726 g batter.`,
     agitator: "Hobart HL200 20 qt agitator",
     tools: {
-      beater: "Hobart BBEATER-HL20 Cast Aluminium Flat Beater",
-      whip: "Hobart DWHIP-HL20 Stainless Wire Whip",
+      beater: "Hobart BBEATER-HL20 (Cast aluminium flat beater)",
+      whip: "Hobart DWHIP-HL20 (Stainless wire whip)",
     },
     butter: "Raw dairy butter charge (g)",
     peak: "Target beurre noisette Maillard peak (°C)",
@@ -57,8 +63,8 @@ const MESSAGES = defineMessages({
       `バター ${butterG} g を ${butterC} °C まで焦がし、生地 726 g を混ぜます。`,
     agitator: "Hobart HL200 20 qt のアタッチメント",
     tools: {
-      beater: "Hobart BBEATER-HL20 アルミ鋳造の平面ビーター",
-      whip: "Hobart DWHIP-HL20 ステンレスのワイヤーホイップ",
+      beater: "Hobart BBEATER-HL20（アルミ鋳造の平面ビーター）",
+      whip: "Hobart DWHIP-HL20（ステンレスのワイヤーホイップ）",
     },
     butter: "生のバターの量（g）",
     peak: "焦がしバターの目標温度（°C）",
@@ -125,7 +131,10 @@ export class FinancierBatterRecipeAuthor extends React.Component<Props, State> {
       >
         <AuthorHobChoice
           value={this.state.hob}
-          choose={(hob) => this.setState({ hob })}
+          choose={(hob) => {
+            this.setState({ hob });
+            this.props.previewChanged?.({ hob });
+          }}
         />
         <RecipeChoice
           label={m.agitator}
@@ -135,9 +144,10 @@ export class FinancierBatterRecipeAuthor extends React.Component<Props, State> {
           ]}
           value={this.state.tool}
           choose={(value) => {
-            this.setState({
-              tool: value === "whip" ? "whip" : "beater",
-            });
+            const tool: FinancierMixerTool =
+              value === "whip" ? "whip" : "beater";
+            this.setState({ tool });
+            this.props.previewChanged?.({ tool });
           }}
         />
         <RecipeNumber

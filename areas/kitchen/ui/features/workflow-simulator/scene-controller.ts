@@ -1,4 +1,5 @@
 import type { SceneFrame, SceneViewListener } from "./scene";
+import type { StageEquipmentPreview } from "./bakery-assets";
 import { stepSceneLife, type SceneLife } from "../scene/scene-life";
 import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
@@ -8,6 +9,7 @@ type ScenePort = Readonly<{
   update(frame: SceneFrame): void;
   resetView(): void;
   focusStation(station: StationId): void;
+  previewStageEquipment(preview: StageEquipmentPreview): void;
   dispose(): void;
 }>;
 
@@ -85,6 +87,10 @@ export class SceneController {
 
   focusStation(station: StationId): void {
     this.scene?.focusStation(station);
+  }
+
+  previewStageEquipment(preview: StageEquipmentPreview): void {
+    this.scene?.previewStageEquipment(preview);
   }
 
   dispose(): void {
