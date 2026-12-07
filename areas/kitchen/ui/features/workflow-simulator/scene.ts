@@ -35,7 +35,16 @@ import {
   setLabelContent,
   type LabelSwatch,
 } from "./scene-labels";
-import { loadBakeryStation, stationFootprintModel } from "./bakery-assets";
+import {
+  applyStageHobModel,
+  applyStageMixerTool,
+  loadBakeryStation,
+  setStageEquipmentInspectionPose,
+  stationFootprintModel,
+  type StageEquipmentPreview,
+} from "./bakery-assets";
+import type { InductionHob } from "../production-run/shared/induction-hob";
+import type { FinancierMixerTool } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import {
   setupBakeryLightingAndPost,
   type BakeryLightingRig,
@@ -252,6 +261,13 @@ export class BakeryScene {
     null;
   private coolRackSteam: ReturnType<typeof buildSteamPlumeGroup> | null = null;
   private stageMixerBatter: THREE.Mesh | null = null;
+  private stagePreview: { hob: InductionHob; tool: FinancierMixerTool } = {
+    hob: "maruzen",
+    tool: "beater",
+  };
+  private stageEquipmentInspecting = false;
+  private stagePreviewGeneration = 0;
+  private pendingFocusStation: StationId | null = null;
   private portionDepositor: THREE.Object3D | null = null;
   private readonly picks = new WeakMap<THREE.Object3D, Selection>();
   private readonly markers: BatchTrayVisual[] = [];
@@ -606,8 +622,15 @@ export class BakeryScene {
     this.stationContactShadows.set(item.id, shadowPad);
     if (item.id === "bake") this.oven = bindOvenVisual(root);
     if (item.id === "stage") {
-      this.stagePlanetary = root.getObjectByName("hl_planetary") ?? null;
-      this.stageToolAxis = root.getObjectByName("hl_tool_axis") ?? null;
+      this.stagePlanetary =
+        root.getObjectByName("kpl_planetary") ??
+        root.getObjectByName("hl_planetary") ??
+        null;
+      this.stageToolAxis =
+        root.getObjectByName("stage_mixer_beater") ??
+        root.getObjectByName("kpl_whip") ??
+        root.getObjectByName("hl_tool_axis") ??
+        null;
       this.stageScaleIngredients =
         (root.getObjectByName("stage_scale_ingredients") as
           THREE.Mesh | undefined) ?? null;
@@ -631,6 +654,15 @@ export class BakeryScene {
       butterSteam.group.position.set(hobPos.x, hobPos.y + 0.12, hobPos.z);
       root.add(butterSteam.group);
       this.stageButterSteam = butterSteam;
+      applyStageMixerTool(root, this.stagePreview.tool);
+      setStageEquipmentInspectionPose(
+        root,
+        this.stageEquipmentInspecting,
+        this.stagePreview.hob,
+      );
+      if (this.stagePreview.hob !== "maruzen") {
+        void this.syncStageHobModel(root, this.stagePreview.hob);
+      }
     }
     if (item.id === "cool") {
       const coolSteam = buildSteamPlumeGroup("cool-rack-steam", 3);
@@ -642,6 +674,10 @@ export class BakeryScene {
       this.portionDepositor = root.getObjectByName("portion_depositor") ?? null;
     }
     this.update(this.frame);
+    if (this.pendingFocusStation === item.id) {
+      this.pendingFocusStation = null;
+      this.focusStation(item.id);
+    }
   }
   update(frame: SceneFrame): void {
     if (this.life === "disposed") return;
@@ -755,6 +791,7 @@ export class BakeryScene {
       this.stageToolAxis.rotation.y = mixing ? -frame.time * 2.75 : 0;
     }
     if (this.stageMixerBatter) {
+      this.stageMixerBatter.visible = !this.stageEquipmentInspecting;
       const batterScale =
         stageSubstep === null
           ? 1
@@ -776,10 +813,24 @@ export class BakeryScene {
     }
     for (const [i, marker] of this.markers.entries()) {
       const batch = frame.run.batches[i];
-      marker.root.visible = batch !== undefined;
       const label = this.batchLabels[i];
-      if (!batch || !label) continue;
+      if (!batch || !label) {
+        marker.root.visible = false;
+        continue;
+      }
       const snapshot = batchAt(frame.run, batch, frame.time);
+      const hideStageTray =
+        this.stageEquipmentInspecting &&
+        frame.time <= 0 &&
+        (snapshot.kind === "unreleased" ||
+          snapshot.kind === "unfinished" ||
+          (snapshot.kind === "wait" &&
+            (snapshot.location === null || snapshot.location === "stage")) ||
+          ((snapshot.kind === "process" ||
+            snapshot.kind === "handoff" ||
+            snapshot.kind === "native") &&
+            snapshot.station === "stage"));
+      marker.root.visible = !hideStageTray;
       marker.root.position.set(
         ...batchPosition(snapshot, i, frame.time, this.reduced.matches),
       );
@@ -852,6 +903,7 @@ export class BakeryScene {
       0.28,
     );
     const actors: FloorPlanActor[] = [];
+    const stageModel = this.stationModels.get("stage");
     for (const [k, i] of visibleWorkerIndices.entries()) {
       const worker = this.workers[i];
       const resource = frame.run.resources[i];
@@ -859,6 +911,19 @@ export class BakeryScene {
       const state = workerStates[k];
       const point = resolvedPoints[k];
       if (!worker || !resource || !label || !state || !point) continue;
+      if (
+        this.stageEquipmentInspecting &&
+        frame.time <= 0 &&
+        stageModel !== undefined &&
+        Math.hypot(
+          point[0] - stageModel.position.x,
+          point[1] - stageModel.position.z,
+        ) < 1.35
+      ) {
+        worker.root.visible = false;
+        label.visible = false;
+        continue;
+      }
       worker.root.position.set(point[0], 0, point[1]);
       worker.root.scale.setScalar(1);
       const resourceSelection: Selection = {
@@ -1047,7 +1112,7 @@ export class BakeryScene {
     }
     for (const [i, label] of this.workerLabels.entries()) {
       const resource = run.resources[i];
-      if (resource === undefined) {
+      if (resource === undefined || !this.workers[i]?.root.visible) {
         label.visible = false;
         continue;
       }
@@ -1207,19 +1272,71 @@ export class BakeryScene {
     }
     this.floorPlan.update(items, selected, []);
   }
-  private focusBounds(bounds: THREE.Box3): void {
-    const center = bounds.getCenter(new THREE.Vector3());
-    const offset = this.camera.position
-      .clone()
-      .sub(this.controls.target)
-      .setLength(angledCamera.distanceTo(cameraTarget) * 0.5);
-    this.controls.target.copy(center);
-    this.camera.position.copy(center).add(offset);
+  private leftDockOverlapPx(): number {
+    const canvasRect = this.renderer.domElement.getBoundingClientRect();
+    if (canvasRect.width <= 0) return 0;
+    let overlap = 0;
+    for (const dock of document.querySelectorAll<HTMLElement>(
+      ".workflow-dock-left:not([hidden])",
+    )) {
+      const rect = dock.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      overlap = Math.max(overlap, rect.right - canvasRect.left);
+    }
+    return Math.min(overlap, canvasRect.width * 0.68);
+  }
+  private moveFramedCamera(target: THREE.Vector3, position: THREE.Vector3): void {
+    const canvasRect = this.renderer.domElement.getBoundingClientRect();
+    const leftOverlap = this.leftDockOverlapPx();
+    if (leftOverlap > 0 && canvasRect.width > 0 && canvasRect.height > 0) {
+      const forward = target.clone().sub(position).normalize();
+      const right = new THREE.Vector3()
+        .crossVectors(forward, new THREE.Vector3(0, 1, 0))
+        .normalize();
+      const distance = position.distanceTo(target);
+      const visibleHeight =
+        2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+      const visibleWidth = visibleHeight * (canvasRect.width / canvasRect.height);
+      const shiftWorld = visibleWidth * (leftOverlap / (2 * canvasRect.width));
+      target.addScaledVector(right, -shiftWorld);
+      position.addScaledVector(right, -shiftWorld);
+    }
+    this.controls.target.copy(target);
+    this.camera.position.copy(position);
     this.camera.zoom = 1;
     this.camera.updateProjectionMatrix();
     this.controls.update();
     this.host.requestFrame();
     this.cameraSettled();
+  }
+  private focusBounds(bounds: THREE.Box3, closeUp = false): void {
+    const center = bounds.getCenter(new THREE.Vector3());
+    const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+    const offset =
+      closeUp && !this.frame.top
+        ? new THREE.Vector3(0.32, 0.56, 0.76)
+            .normalize()
+            .multiplyScalar(Math.min(4.0, Math.max(2.2, sphere.radius * 3.0)))
+        : this.camera.position
+            .clone()
+            .sub(this.controls.target)
+            .setLength(angledCamera.distanceTo(cameraTarget) * 0.5);
+    this.moveFramedCamera(center.clone(), center.clone().add(offset));
+  }
+  private focusStationFront(model: THREE.Group, id: StationId): void {
+    model.updateMatrixWorld(true);
+    const localTarget =
+      id === "stage"
+        ? new THREE.Vector3(0.08, 0.96, 0.04)
+        : new THREE.Vector3(0, 0.92, 0);
+    const localPosition =
+      id === "stage"
+        ? new THREE.Vector3(-0.34, 1.3, 0.72)
+        : new THREE.Vector3(0.45, 1.95, 2.25);
+    this.moveFramedCamera(
+      model.localToWorld(localTarget),
+      model.localToWorld(localPosition),
+    );
   }
   /** Tells the shell whether the camera still sits at its home view. */
   private cameraSettled(): void {
@@ -1274,13 +1391,84 @@ export class BakeryScene {
     }
     return false;
   }
-  /** Moves the camera to a station; the view direction stays as it is. */
+  private setStageInspection(active: boolean): void {
+    if (this.stageEquipmentInspecting === active) return;
+    this.stageEquipmentInspecting = active;
+    const stage = this.stationModels.get("stage");
+    if (stage !== undefined) {
+      setStageEquipmentInspectionPose(stage, active, this.stagePreview.hob);
+    }
+    this.update(this.frame);
+  }
+  /** Moves the camera to a station inside the visible canvas area. */
   focusStation(id: StationId): void {
+    this.setStageInspection(id === "stage");
     const model = this.stationModels.get(id);
-    if (model !== undefined)
-      this.focusBounds(new THREE.Box3().setFromObject(model));
+    if (model === undefined) {
+      this.pendingFocusStation = id;
+      return;
+    }
+    this.pendingFocusStation = null;
+    if (!this.frame.top) {
+      this.focusStationFront(model, id);
+    } else {
+      this.focusBounds(new THREE.Box3().setFromObject(model), true);
+    }
+  }
+  /** Swaps the previewed hob or mixer agitator on the Batter staging bench. */
+  previewStageEquipment(preview: StageEquipmentPreview): void {
+    const nextHob = preview.hob ?? this.stagePreview.hob;
+    const nextTool = preview.tool ?? this.stagePreview.tool;
+    const hobChanged = nextHob !== this.stagePreview.hob;
+    this.stagePreview = { hob: nextHob, tool: nextTool };
+    this.setStageInspection(true);
+    const stage = this.stationModels.get("stage");
+    if (stage === undefined) {
+      this.pendingFocusStation = "stage";
+      return;
+    }
+    applyStageMixerTool(stage, nextTool);
+    this.stageToolAxis =
+      (nextTool === "beater"
+        ? stage.getObjectByName("stage_mixer_beater")
+        : (stage.getObjectByName("kpl_whip") ??
+          stage.getObjectByName("hl_whip"))) ?? this.stageToolAxis;
+    this.focusStation("stage");
+    if (hobChanged) {
+      void this.syncStageHobModel(stage, nextHob);
+    } else {
+      this.host.requestFrame();
+    }
+  }
+  private async syncStageHobModel(
+    stage: THREE.Group,
+    hob: InductionHob,
+  ): Promise<void> {
+    const generation = ++this.stagePreviewGeneration;
+    try {
+      const updated = await applyStageHobModel(stage, hob);
+      if (
+        !updated ||
+        this.life === "disposed" ||
+        generation !== this.stagePreviewGeneration
+      ) {
+        return;
+      }
+      setStageEquipmentInspectionPose(
+        stage,
+        this.stageEquipmentInspecting,
+        hob,
+      );
+      for (const node of stage.getObjectsByProperty("isObject3D", true)) {
+        this.picks.set(node, { kind: "station", id: "stage" });
+      }
+      this.host.requestFrame();
+    } catch {
+      // Keep the current floor bench model if a preview GLB fails to load.
+    }
   }
   resetView(): void {
+    this.setStageInspection(false);
     this.camera.zoom = 1;
     this.camera.position.copy(angledCamera);
     this.controls.target.copy(cameraTarget);

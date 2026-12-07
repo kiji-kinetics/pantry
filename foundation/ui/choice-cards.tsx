@@ -27,6 +27,11 @@ export function ChoiceCards<Value extends string>(props: {
   readonly onChange: (value: Value) => void;
 }): React.ReactNode {
   const id = React.useId();
+  const compactTwoColumn =
+    props.options.length === 2 &&
+    props.options.every(
+      (option) => option.detail === undefined && option.label.length <= 24,
+    );
   return (
     <div
       className="pantry-choice-cards"
@@ -39,7 +44,7 @@ export function ChoiceCards<Value extends string>(props: {
       </span>
       <div
         className="pantry-choice-cards-list"
-        data-columns={props.options.length === 2 ? 2 : 1}
+        data-columns={compactTwoColumn ? 2 : 1}
       >
         {props.options.map((option) => (
           <label
@@ -60,7 +65,17 @@ export function ChoiceCards<Value extends string>(props: {
               <b>{option.label}</b>
               {option.detail !== undefined && <span>{option.detail}</span>}
             </span>
-            <span className="pantry-choice-card-mark" aria-hidden="true" />
+            <span className="pantry-choice-card-mark" aria-hidden="true">
+              <svg viewBox="0 0 12 12" fill="none">
+                <path
+                  d="M2.5 6.2L4.8 8.5L9.5 3.5"
+                  stroke="currentColor"
+                  strokeWidth="1.85"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
           </label>
         ))}
       </div>

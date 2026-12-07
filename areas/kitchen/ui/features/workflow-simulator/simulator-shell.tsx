@@ -463,6 +463,8 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                 prepared: this.prepareRecipe.bind(this),
                 runSpanner: this.runSpanner.bind(this),
                 openSharedRun: this.openSharedRun.bind(this),
+                previewStageEquipment:
+                  this.props.actions.sceneView.previewStageEquipment,
               }}
               floor={floor}
               fileNotice={this.state.fileNotice}

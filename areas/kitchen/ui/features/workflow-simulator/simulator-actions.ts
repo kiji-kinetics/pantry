@@ -15,6 +15,7 @@ import type {
   ScheduleVariant,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
+import type { StageEquipmentPreview } from "./bakery-assets";
 import type { SceneLabelMode } from "./simulator-state";
 import type { SimulatorDock as Dock } from "./simulator-state";
 import type { SimulatorPageAction } from "./page-view";
@@ -73,6 +74,7 @@ export type WorkflowSimulatorActions = Readonly<{
   toggleCamera(): void;
   resetCamera(): void;
   focusStation(station: StationId): void;
+  previewStageEquipment(preview: StageEquipmentPreview): void;
   setLabels(labels: SceneLabelMode): void;
   toggleMinimap(): void;
   toggleChrome(): void;
@@ -98,6 +100,7 @@ export type WorkflowSimulatorActionGroups = Readonly<{
     | "toggleCamera"
     | "resetCamera"
     | "focusStation"
+    | "previewStageEquipment"
     | "setLabels"
     | "toggleMinimap"
   >;
