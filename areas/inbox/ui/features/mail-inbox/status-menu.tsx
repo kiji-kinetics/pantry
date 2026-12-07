@@ -5,10 +5,9 @@ import type { MailInboxAccount } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import type { MailAgentState } from "@kiji-kinetics/control-api/portal/mail-agent";
-import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
-import "@kiji-kinetics/ui/action-menu.css";
+import { ActionMenuContent } from "@kiji-kinetics/ui/action-menu";
 import { INBOX_TEXT, type InboxText } from "./inbox-messages";
 
 const STATUS_TEXT = defineMessages({
@@ -79,14 +78,11 @@ export function MailStatusMenu(props: Props): React.ReactNode {
           </button>
         </Menu.Trigger>
         <Menu.Portal>
-          <Menu.Content
-            className="action-menu mail-status-menu"
+          <ActionMenuContent
+            className="mail-status-menu"
             aria-label={text.mailbox}
             align="end"
-            sideOffset={6}
-            collisionPadding={12}
           >
-            <GlideHighlight target="[data-highlighted]" />
             {props.accounts.length > 1 ? (
               <Menu.Group className="action-menu-section">
                 <Menu.Label className="action-menu-heading">
@@ -124,7 +120,7 @@ export function MailStatusMenu(props: Props): React.ReactNode {
                 </Menu.Item>
               )}
             </Menu.Group>
-          </Menu.Content>
+          </ActionMenuContent>
         </Menu.Portal>
       </Menu.Root>
       {/* The region stays, so that a later check is read out. */}

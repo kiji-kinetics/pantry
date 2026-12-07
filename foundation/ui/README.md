@@ -958,6 +958,10 @@ menu does not bind the key), `tone: "danger"`, and `disabled`. `side` and `align
 place the menu against its trigger, and `onOpenChange` runs when it opens or
 closes.
 
+A menu that needs its own Radix items, such as a menu with links or a focus
+step after it closes, puts `ActionMenuContent` in its `Menu.Portal`. It gives
+the same popup: the `action-menu` style and the gliding highlight.
+
 A section with `choice` is a set of choices, such as a playback speed: each
 item's `id` is a value, the item whose `id` equals `choice` has a check, and a
 screen reader hears radio items. A section's `note` is a quiet line under its

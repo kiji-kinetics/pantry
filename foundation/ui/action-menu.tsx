@@ -58,19 +58,43 @@ export function ActionMenu(props: ActionMenuProps): React.ReactNode {
         {props.trigger}
       </Menu.Trigger>
       <Menu.Portal container={container}>
-        <Menu.Content
-          className={`action-menu ${props.className ?? ""}`}
+        <ActionMenuContent
+          className={props.className}
           aria-label={props.label}
           side={props.side ?? "bottom"}
           align={props.align ?? "start"}
           sideOffset={props.side === "top" ? 8 : 6}
-          collisionPadding={12}
         >
-          <GlideHighlight target="[data-highlighted]" />
           {props.sections.map(renderSection)}
-        </Menu.Content>
+        </ActionMenuContent>
       </Menu.Portal>
     </Menu.Root>
+  );
+}
+
+/**
+ * The popup of an action menu: the menu style and the gliding highlight. A
+ * menu that renders its own Radix items puts it in its `Menu.Portal`.
+ */
+export function ActionMenuContent({
+  className,
+  children,
+  sideOffset = 6,
+  collisionPadding = 12,
+  ...props
+}: Menu.DropdownMenuContentProps): React.ReactNode {
+  return (
+    <Menu.Content
+      {...props}
+      className={
+        className === undefined ? "action-menu" : `action-menu ${className}`
+      }
+      sideOffset={sideOffset}
+      collisionPadding={collisionPadding}
+    >
+      <GlideHighlight target="[data-highlighted]" />
+      {children}
+    </Menu.Content>
   );
 }
 

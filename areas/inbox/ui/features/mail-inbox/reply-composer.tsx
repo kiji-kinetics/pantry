@@ -40,9 +40,8 @@ import {
   type MailReplyColor,
   type MailReplyDocument,
 } from "@kiji-kinetics/control-api";
-import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
 import { HoverLabel } from "@kiji-kinetics/ui/hover-label";
-import "@kiji-kinetics/ui/action-menu.css";
+import { ActionMenuContent } from "@kiji-kinetics/ui/action-menu";
 import { readReplyDocument } from "./reply-document";
 import { INBOX_TEXT } from "./inbox-messages";
 
@@ -416,17 +415,14 @@ export function MailReplyComposer(props: Props): React.ReactNode {
         </Menu.Trigger>
       </HoverLabel>
       <Menu.Portal>
-        <Menu.Content
-          className="action-menu mail-reply-menu"
+        <ActionMenuContent
+          className="mail-reply-menu"
           aria-label={label}
           align="start"
-          sideOffset={6}
-          collisionPadding={12}
           onCloseAutoFocus={returnFocus}
         >
-          <GlideHighlight target="[data-highlighted]" />
           {items}
-        </Menu.Content>
+        </ActionMenuContent>
       </Menu.Portal>
     </Menu.Root>
   );
