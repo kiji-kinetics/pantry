@@ -15,7 +15,6 @@ import {
 import { err, ok, type Result } from "@kiji-kinetics/production-simulation";
 import { blackSesameRecipeInput } from "@kiji-kinetics/production-simulation/recipes/bakery/black-sesame";
 import { financierRecipeInput } from "@kiji-kinetics/production-simulation/recipes/bakery/financier";
-import { gingerBlackTeaRecipeInput } from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-black-tea";
 import { gingerMilkTeaRecipeInput } from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-milk-tea";
 import { compileLatte } from "@kiji-kinetics/production-simulation/recipes/bakery/latte";
 import {
@@ -32,7 +31,7 @@ import { prepareNativeRecipe } from "./oven-recipe-file";
 export type RecipeGraphSource = StrictUnion<
   | Readonly<{ kind: "latte"; milkG: number }>
   | Readonly<{ kind: "black-sesame" }>
-  | Readonly<{ kind: "ginger-tea"; mode: "black-tea" | "two-pan-milk-tea" }>
+  | Readonly<{ kind: "ginger-tea"; mode: "two-pan-milk-tea" }>
   | Readonly<{ kind: "financier"; part: "batter" | "bake" | "pack" }>
   | Readonly<{ kind: "savoury-pies"; pie: PieType }>
   | Readonly<{
@@ -146,32 +145,6 @@ const BLACK_SESAME: StageBinding = {
     "pour-and-serve",
     "wash-jug",
     "return-jug",
-  ],
-};
-const GINGER_BLACK_TEA: StageBinding = {
-  "stage-clean-pans": [
-    "stage-clean-equipment",
-    "stage-pan",
-    "handoff-staged-pan",
-  ],
-  "weigh-and-simmer-ginger": [
-    "prepare-ginger-and-water",
-    "place-pan-on-hob",
-    "heat-to-simmer",
-    "simmer-ginger",
-  ],
-  "extract-tea": [
-    "turn-off-heat",
-    "add-tea-and-cover",
-    "steep",
-    "move-pan-off-hob",
-  ],
-  "strain-and-inspect": ["strain-and-sweeten", "inspect-strained-tea"],
-  "finish-and-serve": [
-    "serve-or-discard",
-    "clear-used-equipment",
-    "wash-equipment",
-    "return-clean-equipment",
   ],
 };
 const GINGER_MILK_TEA: StageBinding = {
@@ -294,7 +267,7 @@ function bindingOf(source: RecipeGraphSource): StageBinding | null {
     case "black-sesame":
       return BLACK_SESAME;
     case "ginger-tea":
-      return source.mode === "black-tea" ? GINGER_BLACK_TEA : GINGER_MILK_TEA;
+      return GINGER_MILK_TEA;
     case "financier":
       return FINANCIER_PARTS[source.part];
     case "savoury-pies":
@@ -340,15 +313,10 @@ async function readDocument(source: RecipeGraphSource): Promise<
         input: blackSesameRecipeInput(),
       });
     case "ginger-tea":
-      return source.mode === "black-tea"
-        ? nativeDocument("Ginger black tea", {
-            kind: "ginger-black-tea",
-            input: gingerBlackTeaRecipeInput(),
-          })
-        : nativeDocument("Ginger milk tea", {
-            kind: "ginger-milk-tea",
-            input: gingerMilkTeaRecipeInput(),
-          });
+      return nativeDocument("Ginger milk tea", {
+        kind: "ginger-milk-tea",
+        input: gingerMilkTeaRecipeInput(),
+      });
     case "financier":
       return nativeDocument("Hazelnut financier", {
         kind: "financier",

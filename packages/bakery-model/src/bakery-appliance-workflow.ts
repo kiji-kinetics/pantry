@@ -13,8 +13,7 @@ import {
   type ApplianceResult,
 } from "./bakery-appliance-protocol.ts";
 
-type ApplianceRecipe =
-  "financier" | "sesame-milk" | "ginger-milk-tea" | "ginger-black-tea";
+type ApplianceRecipe = "financier" | "sesame-milk" | "ginger-milk-tea";
 export type ApplianceOperation = Readonly<{
   id: string;
   label: string;
@@ -213,8 +212,6 @@ function recipeSteps(recipe: ApplianceRecipe): readonly RecipeStep[] {
           ],
         },
       ];
-    case "ginger-black-tea":
-      return [WEIGH, teaStep("maruzen-mih-02c")];
     default:
       return assertNever(recipe);
   }
@@ -574,7 +571,6 @@ function parseApplianceRecipe(raw: unknown): ApplianceRecipe {
     case "financier":
     case "sesame-milk":
     case "ginger-milk-tea":
-    case "ginger-black-tea":
       return raw;
     default:
       throw new Error("Unknown appliance recipe.");

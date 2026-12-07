@@ -5,7 +5,6 @@ import {
   type GingerTeaCobotRecipeConfig,
   type GingerTeaHobModel,
   type GingerTeaLeaf,
-  type GingerTeaWorkflowMode,
 } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
 import {
   RecipeChoice,
@@ -24,11 +23,8 @@ type Props = Readonly<{
 const MESSAGES = defineMessages({
   en: {
     form: "Ginger tea 3D kinematic preview recipe",
-    heading:
-      "Ginger Tea & Two-Pan Milk Tea · FR10 3D Kinematic Preview & Service",
-    intro:
-      "Makes ginger tea, or ginger milk tea finished at 78 °C in a second pan.",
-    modeLabel: "Workflow mode",
+    heading: "Two-Pan Ginger Milk Tea · FR10 3D Kinematic Preview & Service",
+    intro: "Makes ginger milk tea finished at 78 °C in a second pan.",
     teas: {
       assam: "Assam leaf (180–240 s)",
       ctc: "Fine CTC tea (120–180 s)",
@@ -44,11 +40,8 @@ const MESSAGES = defineMessages({
   },
   ja: {
     form: "ジンジャーティーの3D キネマティック予測のレシピ",
-    heading:
-      "ジンジャーティーと2つの鍋のミルクティー · FR10 3D キネマティック予測と提供",
-    intro:
-      "ジンジャーティー、または2つ目の鍋で 78 °C に仕上げるジンジャーミルクティーを作ります。",
-    modeLabel: "ワークフロー",
+    heading: "2つの鍋のジンジャーミルクティー · FR10 3D キネマティック予測と提供",
+    intro: "2つ目の鍋で 78 °C に仕上げるジンジャーミルクティーを作ります。",
     teas: {
       assam: "アッサムの茶葉（180〜240 秒）",
       ctc: "細かい CTC 茶葉（120〜180 秒）",
@@ -65,7 +58,6 @@ const MESSAGES = defineMessages({
 });
 
 type State = Readonly<{
-  mode: GingerTeaWorkflowMode;
   hob: GingerTeaHobModel;
   tea: GingerTeaLeaf;
   simmerSeconds: string;
@@ -77,7 +69,6 @@ type State = Readonly<{
 
 export class GingerTeaCobotRecipeAuthor extends React.Component<Props, State> {
   state: State = {
-    mode: DEFAULT_GINGER_TEA_COBOT_RECIPE.mode,
     hob: DEFAULT_GINGER_TEA_COBOT_RECIPE.hob,
     tea: DEFAULT_GINGER_TEA_COBOT_RECIPE.tea,
     simmerSeconds: String(DEFAULT_GINGER_TEA_COBOT_RECIPE.simmerSeconds),
@@ -103,7 +94,7 @@ export class GingerTeaCobotRecipeAuthor extends React.Component<Props, State> {
       return;
     }
     this.props.prepared({
-      mode: this.state.mode,
+      mode: "two-pan-milk-tea",
       hob: this.state.hob,
       tea: this.state.tea,
       simmerSeconds,
@@ -127,19 +118,6 @@ export class GingerTeaCobotRecipeAuthor extends React.Component<Props, State> {
         notice={this.state.notice}
         submit={this.submit.bind(this)}
       >
-        <RecipeChoice
-          label={m.modeLabel}
-          items={[
-            { value: "two-pan-milk-tea", label: words.milkTeaMode },
-            { value: "black-tea", label: words.blackTeaMode },
-          ]}
-          value={this.state.mode}
-          choose={(value) => {
-            this.setState({
-              mode: value === "black-tea" ? "black-tea" : "two-pan-milk-tea",
-            });
-          }}
-        />
         <AuthorHobChoice
           value={this.state.hob}
           choose={(hob) => this.setState({ hob })}

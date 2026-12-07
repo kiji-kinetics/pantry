@@ -12,7 +12,7 @@ export type BakeryShiftInput = Readonly<{
 export type BakeryShiftOptions = Readonly<{
   /** 8-cavity loads of each of the four financier flavours. */
   financierLoads: number;
-  /** Pies of each type (steak and pepper, beef bourguignon), trays of three. */
+  /** Pies of each type (steak and pepper, beef and carotte, curry chicken), trays of three. */
   piesPerType: 0 | 3 | 6;
   financierWaves: 1 | 2 | 3;
   waveIntervalMinutes: number;
@@ -40,7 +40,6 @@ export type BakeryShiftOptions = Readonly<{
   sesameRoast: "skip" | "refresh";
   sesameCoolingSeconds: number;
   sesamePreparation: "baseline" | "early";
-  blackTeaBatches: number;
   milkTeaBatches: number;
   espressoOrders: number;
   espressoAppliance: "linea" | "eagle-one";
@@ -67,7 +66,7 @@ export type BakeryShiftOptions = Readonly<{
   orderPriority: boolean;
   /** Milk jugs for the sesame drinks. */
   milkJugs: 1 | 2 | 3;
-  /** Tea strainers shared by the two ginger teas. */
+  /** Tea strainers for ginger milk tea. */
   strainers: 1 | 2;
   /**
    * The bar weighs on its own scale and heats on its own two-zone induction
@@ -115,7 +114,6 @@ export function morningShiftRecipeInput(
     sesameRoast: "refresh",
     sesameCoolingSeconds: 1_500,
     sesamePreparation: "baseline",
-    blackTeaBatches: 2,
     milkTeaBatches: 2,
     espressoOrders: 2,
     espressoAppliance: "linea",
@@ -140,7 +138,7 @@ export function morningShiftRecipeInput(
 
 /**
  * Full 6-hour (21,600 s) multi-wave bakery and café shift preset: two
- * financier waves across all four flavours, two pie varieties, customer drinks
+ * financier waves across all four flavours, three pie varieties, customer drinks
  * across all six hours, scheduled batch replenishment, and staggered
  * worker relief breaks.
  */
@@ -161,7 +159,6 @@ export function sixHourShiftRecipeInput(
     sesameRoast: "refresh",
     sesameCoolingSeconds: 1_500,
     sesamePreparation: "baseline",
-    blackTeaBatches: 3,
     milkTeaBatches: 3,
     espressoOrders: 4,
     espressoAppliance: "linea",

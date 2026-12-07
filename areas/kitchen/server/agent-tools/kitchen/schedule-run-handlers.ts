@@ -11,10 +11,6 @@ import {
   financierRecipeInput,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/financier-production";
 import {
-  compileGingerBlackTeaRecipe,
-  gingerBlackTeaRecipeInput,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-black-tea";
-import {
   compileGingerMilkTeaRecipe,
   gingerMilkTeaRecipeInput,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-milk-tea";
@@ -135,20 +131,6 @@ async function compilePreset(
       if (!compiled.ok) {
         throw new KitchenScheduleRequestError(
           `Could not compile pie preset: ${compiled.error.code}.`,
-        );
-      }
-      return {
-        scenario: compiled.value,
-        source: { kind: "preset", preset },
-      };
-    }
-    case "ginger-black-tea": {
-      const compiled = await compileGingerBlackTeaRecipe(
-        gingerBlackTeaRecipeInput(),
-      );
-      if (!compiled.ok) {
-        throw new KitchenScheduleRequestError(
-          `Could not compile ginger-black-tea preset: ${compiled.error.code}.`,
         );
       }
       return {

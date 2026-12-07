@@ -6,37 +6,21 @@ async function verifyGingerMilkTeaBrowser(page) {
   await page.reload();
   await page.evaluate(mountWorkflowSimulator, { kind: "preview" });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  // The tea card holds the ginger tea, black tea and mixed tea forms.
+  // The tea card holds the ginger milk tea and 3D workcell forms.
   await openWorkflowCard(page, /^Ginger tea and milk tea/);
   await page
     .getByLabel("Milk tea ginger simmer time (s)", { exact: true })
     .fill("360");
-  await chooseOption(
-    page,
-    page.getByRole("radiogroup", { name: "Tea orders", exact: true }),
-    { value: "mixed-tea" },
-  );
   await page
-    .getByRole("button", { name: "Prepare mixed tea", exact: true })
+    .getByRole("button", { name: "Prepare ginger milk tea", exact: true })
     .scrollIntoViewIfNeeded();
   await page.screenshot({ path: "milk-tea-recipe-inputs.png", fullPage: true });
   await page
-    .getByRole("button", { name: "Prepare mixed tea", exact: true })
+    .getByRole("button", { name: "Prepare ginger milk tea", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Start production", exact: true })
     .click();
-  // Inspections show in the Inspector detail panel.
-  await openFactoryPanel(page, "Inspector");
-  await page
-    .locator(
-      '[data-inspection-task="tea-batches#0/inspect-strained-tea"][data-inspection-state="pending"]',
-    )
-    .waitFor({ timeout: 120000 });
-  await page
-    .getByLabel("Inspection observation", { exact: true })
-    .fill("Release black tea before cleaning and native milk tea staging.");
-  await page.getByRole("button", { name: "Accept", exact: true }).click();
   await page
     .locator(
       '[data-task="milk-tea-batches#0/stage-pan-b"][data-kind="executing"]',
@@ -87,7 +71,7 @@ async function verifyGingerMilkTeaBrowser(page) {
   await backToRecipes(page);
 
   const partial = await page.request.get(
-    new URL(`${evidence}/mixed-late-held.json`, page.url()).href,
+    new URL(`${evidence}/late-held.json`, page.url()).href,
   );
   if (!partial.ok()) throw new Error("The held tea save is missing.");
   await page
@@ -117,7 +101,7 @@ async function verifyGingerMilkTeaBrowser(page) {
   await page.screenshot({ path: "milk-tea-late-restored.png", fullPage: true });
   await page
     .locator('[data-inspection-task="milk-tea-batches#0/inspect-strained-tea"]')
-    .screenshot({ path: "mixed-tea-late-decision.png" });
+    .screenshot({ path: "milk-tea-late-decision.png" });
   await page
     .getByLabel("Inspection observation", { exact: true })
     .fill("Discard this late batch. Synthetic acceptance decision.");
@@ -182,12 +166,10 @@ async function readDownloadedRun(filePath) {
 }
 async function compareRecipeRuns({ authored, continued, evidence }) {
   const { canonicalJson } = await import("/@id/@kiji-kinetics/std");
-  const expected = (
-    await (await fetch(`${evidence}/mixed-restored.json`)).json()
-  ).run;
-  const original = (
-    await (await fetch(`${evidence}/mixed-late-held.json`)).json()
-  ).document.state;
+  const expected = (await (await fetch(`${evidence}/completed.json`)).json())
+    .document.state;
+  const original = (await (await fetch(`${evidence}/late-held.json`)).json())
+    .document.state;
   const first = authored.document.state;
   const next = continued.document.state;
   for (const state of [first, next]) {
@@ -203,7 +185,7 @@ async function compareRecipeRuns({ authored, continued, evidence }) {
         event.quantity.unit === "milligram"
       )
         mass += event.quantity.amount;
-    if (mass !== 2_351_000) throw new Error("Tea material balance differs.");
+    if (mass !== 1_858_000) throw new Error("Tea material balance differs.");
   }
   let simmer = null;
   for (const workflow of first.definition.scenario.workflows)
@@ -220,7 +202,7 @@ async function compareRecipeRuns({ authored, continued, evidence }) {
     if (event.destination === "rejected-servings")
       rejected += event.quantity.amount;
   }
-  if (served !== 4 || rejected !== 2)
+  if (served !== 2 || rejected !== 2)
     throw new Error(
       "The recorded decisions did not control service and discard.",
     );
@@ -251,8 +233,7 @@ async function compareRecipeRuns({ authored, continued, evidence }) {
   return {
     served,
     rejected,
-    massMg: 2_351_000,
-    mixedTea: true,
+    massMg: 1_858_000,
     selectedSimmerSeconds: 360,
     exactContinuation: true,
     lateReviewVisible: true,

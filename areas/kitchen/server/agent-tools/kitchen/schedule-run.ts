@@ -11,7 +11,6 @@ import {
 const PRESETS = [
   "financier",
   "pie",
-  "ginger-black-tea",
   "ginger-milk-tea",
   "latte",
   "bakery-shift",
@@ -28,7 +27,7 @@ export const kitchenScheduleRun = defineKitchenTool({
   name: "kitchen_schedule_run",
   description:
     "Run a Kitchen recipe or applied workflow schedule on the server with no open browser page. " +
-    "Pass either workflowId (from recipe_workflow_read) or preset (financier, pie, ginger-black-tea, ginger-milk-tea, latte, bakery-shift) and set the other to null. " +
+    "Pass either workflowId (from recipe_workflow_read) or preset (financier, pie, ginger-milk-tea, latte, bakery-shift) and set the other to null. " +
     "Use pieces for target quantity (for example 60 financiers) and deadlineSeconds for time from shift start (for example 10800 for 3 hours to 9:00 from 6:00). " +
     "Native robot/cell tasks take their duration and events from stored Step 4 physics summaries when present; with no stored summary, each native task uses its declared duration and is marked not_verified. Always report any not_verified tasks clearly to the person.",
   input: jsonSchema({

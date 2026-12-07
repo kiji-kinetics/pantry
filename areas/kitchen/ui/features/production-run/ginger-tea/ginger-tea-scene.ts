@@ -593,8 +593,7 @@ export class GingerTeaScene extends StationScene<
     );
     this.panBLiquidMesh.visible = panBFillRatio > 0.02;
     this.panBLiquidMesh.scale.y = Math.max(0.08, panBFillRatio);
-    const isMilkColor =
-      sample.mode === "two-pan-milk-tea" && sample.finishing.milkAddedG > 10;
+    const isMilkColor = sample.finishing.milkAddedG > 10;
     this.panBLiquidMesh.material.color.setHex(
       isMilkColor ? 0xc88d55 : 0x8e3b14,
     );
@@ -614,21 +613,16 @@ export class GingerTeaScene extends StationScene<
     this.servicePourStream.visible =
       sample.phase === "finish-and-serve" &&
       sample.hobStation.pouringRateGS > 0;
-    this.servicePourStream.material.color.setHex(
-      sample.mode === "two-pan-milk-tea" ? 0xc88d55 : 0x8e3b14,
-    );
+    this.servicePourStream.material.color.setHex(0xc88d55);
     const cupFill = THREE.MathUtils.clamp(
-      sample.finishing.servedMassG /
-        (sample.mode === "two-pan-milk-tea" ? 570 : 435),
+      sample.finishing.servedMassG / 570,
       0,
       1,
     );
     for (const cupMesh of [this.cupALiquidMesh, this.cupBLiquidMesh]) {
       cupMesh.visible = cupFill > 0.02;
       cupMesh.scale.y = Math.max(0.08, cupFill);
-      cupMesh.material.color.setHex(
-        sample.mode === "two-pan-milk-tea" ? 0xc88d55 : 0x8e3b14,
-      );
+      cupMesh.material.color.setHex(0xc88d55);
     }
   }
 }

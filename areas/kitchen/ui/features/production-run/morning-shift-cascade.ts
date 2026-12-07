@@ -47,11 +47,6 @@ const CASCADE_BATCH_TEMPLATE: readonly Readonly<{
     cellId: "tea-pan-cell",
   },
   {
-    batchId: "tea-batches#0",
-    workflowLabel: "Ginger Black Tea #1",
-    cellId: "tea-pan-cell",
-  },
-  {
     batchId: "milk-tea-batches#0",
     workflowLabel: "Ginger Milk Tea #1",
     cellId: "tea-pan-cell",
@@ -89,11 +84,7 @@ export function summarizeMorningShiftMassAccounting(
       }
     }
   }
-  // The tea has one step after its inspection, for an accepted or a rejected
-  // batch. The milk tea's finishing steps run only after an accepted batch.
-  const tea0Accepted = executedOrCompletedTasks.has(
-    "tea-batches#0/serve-or-discard",
-  );
+  // The milk tea's finishing steps run only after an accepted batch.
   const milkTea0Accepted = executedOrCompletedTasks.has(
     "milk-tea-batches#0/add-milk-and-sugar-at-55c",
   );
@@ -140,24 +131,6 @@ export function summarizeMorningShiftMassAccounting(
       qcSampleGrams: 0,
       byproductOrLossGrams: 12.0,
       reworkAction: "8 pieces packed (188.0 g)",
-    },
-    {
-      batchId: "tea-batches#0",
-      workflowLabel: "Ginger Black Tea #1",
-      gateTaskId: "tea-batches#0/inspect-strained-tea",
-      gateKind: "tea-extraction-gate",
-      measuredMetric: tea0Accepted
-        ? "18.6% EY"
-        : "22.4% EY (> 21.0% late strain)",
-      outcome: tea0Accepted ? "accepted" : "rejected-rework",
-      inputMassGrams: 506.0,
-      acceptedYieldGrams: tea0Accepted ? 435.0 : 0,
-      rejectedScrapGrams: tea0Accepted ? 0 : 435.0,
-      qcSampleGrams: 0,
-      byproductOrLossGrams: 71.0,
-      reworkAction: tea0Accepted
-        ? "2 tea servings accepted (435.0 g)"
-        : "Scrap 435 g astringent extract → wash pan & re-brew",
     },
     {
       batchId: "milk-tea-batches#0",

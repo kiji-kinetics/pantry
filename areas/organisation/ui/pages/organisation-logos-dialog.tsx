@@ -52,8 +52,6 @@ const LOGO_MAX_BYTES = 1024 * 1024;
 export type LogoSubjectItem = Readonly<{
   /** Null for the organisation itself. */
   workspaceId: string | null;
-  /** The tile's gradient comes from this id when there is no logo. */
-  seed: string;
   name: string;
   logo: string | null;
 }>;
@@ -65,8 +63,8 @@ type RowState =
 
 /**
  * The logos of one organisation and of each of its workspaces. A subject
- * with no logo shows its gradient tile; "Choose image…" uploads a logo and
- * "Remove" brings the gradient back.
+ * with no logo shows its colour tile; "Choose image…" uploads a logo and
+ * "Remove" brings the colour tile back.
  */
 export function OrganisationLogosDialog(props: {
   readonly organisationId: string;
@@ -148,11 +146,11 @@ function LogoRow(props: {
       props.actions.set(props.organisationId, props.subject.workspaceId, file),
     );
   };
-  const errorId = `logo-error-${props.subject.seed}`;
+  const errorId = `logo-error-${props.subject.workspaceId ?? props.organisationId}`;
   return (
     <li className="organisation-logo-row">
       <IdentityTile
-        seed={props.subject.seed}
+        organisationId={props.organisationId}
         name={props.subject.name}
         logoUrl={
           props.subject.logo === null

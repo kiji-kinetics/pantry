@@ -15,7 +15,7 @@ export const organisationLogoChange = defineOrganisationTool({
   name: "organisation_logo_change",
   description:
     "Set or remove the logo of this organisation, or of one of its workspaces, as the owner does with ··· › Change logo on the Organisations page. " +
-    "logo attached_image sets the one image that the person attached to the current message: a PNG, JPEG or WebP image of 1 MB or less. logo remove takes the logo away, so that the gradient tile shows again. " +
+    "logo attached_image sets the one image that the person attached to the current message: a PNG, JPEG or WebP image of 1 MB or less. logo remove takes the logo away, so that the colour tile with the initials shows again. " +
     "subject is organisation (workspaceId null) or workspace (a workspaceId of this organisation). Only when the person asks. Only the owner can change a logo.",
   input: jsonSchema({
     type: "object",

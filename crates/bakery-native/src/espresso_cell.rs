@@ -9,7 +9,7 @@ use crate::{
     assets::Assets,
     host::{CheckpointRef, Executing, Stopped},
     station_grinder::{self, Station},
-    station_reply::{self, Digested, Header, StationHost, StationWorld, reference},
+    station_reply::{self, Digested, Header, StationHost, StationWorld, StepFault, reference},
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -325,6 +325,19 @@ pub struct Segment {
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Outcome {
     Completed,
+    Failed {
+        reason: Failure,
+        disposition: &'static str,
+    },
+}
+
+/// Why an espresso operation failed.
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Failure {
+    /// The station could not complete a step, such as a grinder dose that
+    /// did not finish. Where the cup is, is unknown.
+    ExecutionError,
 }
 
 pub type Reply =
@@ -366,13 +379,19 @@ impl World {
             grinder: self.grinder.as_ref().map(Lab::sample).transpose()?,
         })
     }
-    fn advance(&mut self, allowance: usize) -> Result<Reply> {
-        ensure!((1..=32).contains(&allowance), "Use 1–32 espresso steps");
-        let before = self.predecessor.clone();
-        let (attempt, sequence, start) = match self.executing() {
-            None => (None, 0, self.steps),
-            Some(op) => (Some(op.attempt_id), op.sequence, op.step),
-        };
+    /// One solver step of the machine and the grinder.
+    fn machine_step(&mut self) -> Result<()> {
+        self.lab.step()?;
+        if let Some(grinder) = &mut self.grinder {
+            station_grinder::step_station_tick(grinder)?;
+        }
+        self.steps += 1;
+        Ok(())
+    }
+
+    /// One step of the cell and of its operation, if one runs. Returns
+    /// whether the operation completed at this step.
+    fn step(&mut self) -> Result<bool> {
         let recipe = self.definition.recipe();
         let outlet = recipe.group.outlet();
         let place_steps = recipe.phase_steps(Phase::PlaceCup);
@@ -380,93 +399,112 @@ impl World {
         let remove_steps = recipe.phase_steps(Phase::RemoveCup);
         let purge_start = place_steps.saturating_sub(200);
         let purge_end = place_steps.saturating_sub(50);
+        let mut completed = false;
+        self.machine_step()?;
+        if let Operation::Running {
+            elapsed,
+            phase,
+            phase_steps,
+            ..
+        } = &mut self.operation
+        {
+            *elapsed += 1;
+            *phase_steps += 1;
+            match phase {
+                Phase::PlaceCup if *phase_steps == purge_start => {
+                    if let Some(grinder) = &mut self.grinder {
+                        grinder.command(&Action::Purge { active: true })?;
+                    }
+                }
+                Phase::PlaceCup if *phase_steps == purge_end => {
+                    if let Some(grinder) = &mut self.grinder {
+                        grinder.command(&Action::Purge { active: false })?;
+                    }
+                }
+                Phase::PlaceCup if *phase_steps == place_steps => {
+                    if let Some(grinder) = &mut self.grinder {
+                        station_grinder::finish_dose(grinder, Station::Espresso)?;
+                    }
+                    self.lab.command(&Action::Start {
+                        program: Program::EspressoShot {
+                            group: recipe.group,
+                            duration_s: recipe.shot_duration_s,
+                            flow_rate_g_s: self.definition.recipe.as_ref().map(|r| r.flow_rate_g_s),
+                        },
+                    })?;
+                    *phase = Phase::Brew;
+                    *phase_steps = 0;
+                }
+                Phase::Brew if *phase_steps == brew_steps => {
+                    self.lab.command(&Action::MoveCup {
+                        outlet,
+                        position: CupPosition::Removed,
+                    })?;
+                    *phase = Phase::RemoveCup;
+                    *phase_steps = 0;
+                }
+                Phase::RemoveCup if *phase_steps == remove_steps => {
+                    completed = true;
+                }
+                _ => {}
+            }
+        }
+        if completed {
+            let snapshot = self.lab.snapshot();
+            let Controller::Espresso { espresso } = snapshot.controller else {
+                bail!("Missing espresso state")
+            };
+            let expected_mass_g = recipe.shot_duration_s * recipe.flow_rate_g_s;
+            ensure!(
+                espresso.complete()
+                    && (espresso.cups[outlet.index()].mass_g - expected_mass_g).abs() < 1e-4
+                    && espresso.cups[outlet.index()].travel_m >= 0.179,
+                "Espresso output is not ready for service"
+            );
+            self.lab.command(&Action::ServeCup { outlet })?;
+            self.lab.command(&Action::RemoveContents)?;
+        }
+        Ok(completed)
+    }
+
+    fn advance(&mut self, allowance: usize, fault: Option<usize>) -> Result<Reply> {
+        ensure!((1..=32).contains(&allowance), "Use 1–32 espresso steps");
+        let before = self.predecessor.clone();
+        let (attempt, sequence, start) = station_reply::advance_start(self.executing(), self.steps);
         let mut samples = vec![self.sample(start)?];
         let first_step = self.steps;
-        let mut completed = false;
+        let mut outcome = None;
         for index in 0..allowance {
-            self.lab.step()?;
-            if let Some(grinder) = &mut self.grinder {
-                station_grinder::step_station_tick(grinder)?;
-            }
-            self.steps += 1;
-            if let Operation::Running {
-                elapsed,
-                phase,
-                phase_steps,
-                ..
-            } = &mut self.operation
-            {
-                *elapsed += 1;
-                *phase_steps += 1;
-                match phase {
-                    Phase::PlaceCup if *phase_steps == purge_start => {
-                        if let Some(grinder) = &mut self.grinder {
-                            grinder.command(&Action::Purge { active: true })?;
-                        }
-                    }
-                    Phase::PlaceCup if *phase_steps == purge_end => {
-                        if let Some(grinder) = &mut self.grinder {
-                            grinder.command(&Action::Purge { active: false })?;
-                        }
-                    }
-                    Phase::PlaceCup if *phase_steps == place_steps => {
-                        if let Some(grinder) = &mut self.grinder {
-                            station_grinder::finish_dose(grinder, Station::Espresso)?;
-                        }
-                        self.lab.command(&Action::Start {
-                            program: Program::EspressoShot {
-                                group: recipe.group,
-                                duration_s: recipe.shot_duration_s,
-                                flow_rate_g_s: self
-                                    .definition
-                                    .recipe
-                                    .as_ref()
-                                    .map(|r| r.flow_rate_g_s),
-                            },
-                        })?;
-                        *phase = Phase::Brew;
-                        *phase_steps = 0;
-                    }
-                    Phase::Brew if *phase_steps == brew_steps => {
-                        self.lab.command(&Action::MoveCup {
-                            outlet,
-                            position: CupPosition::Removed,
-                        })?;
-                        *phase = Phase::RemoveCup;
-                        *phase_steps = 0;
-                    }
-                    Phase::RemoveCup if *phase_steps == remove_steps => {
-                        completed = true;
-                    }
-                    _ => {}
+            if attempt.is_some() && fault == Some(index) {
+                // The step that the operation could not complete: the
+                // machine and the grinder run one step with no change of
+                // phase, and the operation ends.
+                self.machine_step()?;
+                if let Operation::Running { elapsed, .. } = &mut self.operation {
+                    *elapsed += 1;
                 }
-            }
-            if completed {
-                let snapshot = self.lab.snapshot();
-                let Controller::Espresso { espresso } = snapshot.controller else {
-                    bail!("Missing espresso state")
-                };
-                let expected_mass_g = recipe.shot_duration_s * recipe.flow_rate_g_s;
-                ensure!(
-                    espresso.complete()
-                        && (espresso.cups[outlet.index()].mass_g - expected_mass_g).abs() < 1e-4
-                        && espresso.cups[outlet.index()].travel_m >= 0.179,
-                    "Espresso output is not ready for service"
-                );
-                self.lab.command(&Action::ServeCup { outlet })?;
-                self.lab.command(&Action::RemoveContents)?;
+                outcome = Some(Outcome::Failed {
+                    reason: Failure::ExecutionError,
+                    disposition: "unknown",
+                });
+            } else if attempt.is_some() {
+                if self.step().map_err(StepFault::at(index))? {
+                    outcome = Some(Outcome::Completed);
+                }
+            } else {
+                self.step()?;
             }
             // Idle periods retain their endpoints. Physics still advances every
             // timestep; active cup and extraction motion retains every sample.
-            if attempt.is_some() || index + 1 == allowance || completed {
+            if attempt.is_some() || index + 1 == allowance {
                 samples.push(self.sample(start + index + 1)?);
             }
-            if completed {
+            if outcome.is_some() {
                 break;
             }
         }
         let end = start + self.steps - first_step;
-        if completed {
+        if outcome.is_some() {
             self.operation = Operation::Idle;
         } else if let Operation::Running { sequence, .. } = &mut self.operation {
             *sequence += 1;
@@ -488,7 +526,7 @@ impl World {
         };
         Ok(match attempt {
             Some(attempt_id) => Reply::Advanced {
-                stop: if completed {
+                stop: if outcome.is_some() {
                     Stopped::Terminal
                 } else {
                     Stopped::Allowance
@@ -500,7 +538,7 @@ impl World {
                     events: [],
                 })?,
                 checkpoint,
-                outcome: completed.then_some(Outcome::Completed),
+                outcome,
                 hold: (),
             },
             None => Reply::Rested {
@@ -740,10 +778,10 @@ impl StationWorld for World {
         Ok(PLAN.iter().map(|s| (*s).to_owned()).collect())
     }
 
-    fn advance(&mut self, assets: &Assets, steps: usize) -> Result<Reply> {
+    fn advance(&mut self, assets: &Assets, steps: usize, fault: Option<usize>) -> Result<Reply> {
         let before = self.saved();
         let predecessor = self.predecessor.clone();
-        match World::advance(self, steps) {
+        match World::advance(self, steps, fault) {
             Ok(reply) => Ok(reply),
             Err(error) => {
                 self.lab = Lab::open(

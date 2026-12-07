@@ -16,10 +16,6 @@ import {
   compileGingerMilkTeaRecipe,
 } from "../../packages/production-simulation/src/recipes/bakery/ginger-milk-tea.ts";
 import { teaStrainTiming } from "../../packages/production-simulation/src/recipes/bakery/tea-process.ts";
-import {
-  compileMixedTeaRecipe,
-  mixedTeaRecipeInput,
-} from "../../packages/production-simulation/src/recipes/bakery/mixed-tea.ts";
 import { PRODUCTION_EXECUTION_MANIFEST as manifest } from "../../packages/production-simulation/src/execution-manifest.generated.ts";
 import { prepareCell } from "./build-execution-bundle.mjs";
 
@@ -354,140 +350,6 @@ const discard = doubleConsumption.workflows[0].tasks.find(
 discard.executor.outcome = "accept";
 assert.equal((await E.admitScenario(doubleConsumption)).ok, false);
 
-// Overlapping black and milk orders share exactly two pans and one worker.
-const mixedInput = mixedTeaRecipeInput();
-const mixed = value(await compileMixedTeaRecipe(mixedInput, cell));
-value(await E.admitScenario(mixed));
-save("mixed-recipe.json", { kind: "mixed-tea-recipe", recipe: mixedInput });
-save("mixed-scenario.json", mixed);
-const mixedHost = await open(mixed, null, "mixed-control");
-const mixedNormal = await finish(mixedHost, await drive(mixedHost), false);
-assert.equal(reported(mixedNormal.run, "servings"), 6);
-assert.equal(mixedNormal.run.carriers.length, 5);
-const blackClean = mixedNormal.run.tasks.find(blackCleanTask);
-assert.equal(blackClean.kind, "completed");
-assert.ok(
-  task(mixedNormal.run, 0, "stage-both-pans").startedAt >=
-    blackClean.completedAt,
-);
-assert.ok(
-  task(mixedNormal.run, 1, "stage-both-pans").startedAt >=
-    task(mixedNormal.run, 0, "return-clean-pan-b-and-strainer").completedAt,
-);
-assertClean(mixedNormal.run);
-massBalance(mixedNormal.run, 2_351_000);
-save("mixed-on-time.json", await mixedHost.handle({ kind: "save" }));
-await mixedHost.handle({ kind: "dispose" });
-
-const milkTiming = mixedNormal.timings.find(firstMilkTiming);
-assert.equal(milkTiming.kind, "on-time");
-const mixedLate = structuredClone(mixed);
-mixedLate.availability = [
-  {
-    id: "shared-worker-at-other-station",
-    resource: "tea-worker",
-    interval: {
-      start: milkTiming.dueAt - 1_000_000,
-      end: milkTiming.dueAt + 90_000_000,
-    },
-  },
-];
-save("mixed-late-scenario.json", mixedLate);
-const mixedMovingHost = await open(mixedLate, null, "mixed-moving");
-const blackReview = await drive(mixedMovingHost);
-assert.equal(
-  blackReview.view.inspections.find(pendingInspection).task,
-  "tea-batches#0/inspect-strained-tea",
-);
-await inspect(mixedMovingHost, blackReview.view, "accept", false);
-const mixedMoving = await drive(
-  mixedMovingHost,
-  task(mixedNormal.run, 0, "stage-pan-b").startedAt + 10_000_000,
-);
-assert.equal(task(mixedMoving.run, 0, "stage-pan-b").kind, "executing");
-assert.equal(
-  task(mixedMoving.run, 0, "prepare-ginger-and-water").kind,
-  "waiting",
-);
-assert.equal(remaining(mixedMoving.run, "ginger"), 30_000);
-assert.equal(
-  (
-    await mixedMovingHost.handle({
-      kind: "pause",
-      commandId: "pause-mixed-pan",
-    })
-  ).receipt.status,
-  "accepted",
-);
-const mixedMovingSave = await mixedMovingHost.handle({ kind: "save" });
-assert.equal(mixedMovingSave.kind, "saved");
-save("mixed-pan-in-motion.json", mixedMovingSave);
-await mixedMovingHost.handle({ kind: "dispose" });
-
-const mixedRestoredHost = await open(
-  mixedLate,
-  mixedMovingSave,
-  "mixed-motion-restored",
-);
-const mixedHeld = await drive(mixedRestoredHost);
-assertNoMilkBeforeReview(mixedHeld.run);
-const mixedHeldTiming = teaStrainTiming(
-  mixedLate,
-  mixedHeld.view.resourceHistory,
-  mixedHeld.view.inspections.find(pendingInspection).task,
-);
-assert.equal(mixedHeldTiming.kind, "late");
-assert.equal(mixedHeldTiming.lateSeconds, 90);
-const mixedHeldSave = await mixedRestoredHost.handle({ kind: "save" });
-assert.equal(mixedHeldSave.kind, "saved");
-// The portable artifact includes the earlier native recording after worker replacement.
-mixedHeldSave.artifacts = [
-  ...mixedMovingSave.artifacts,
-  ...mixedHeldSave.artifacts,
-];
-save("mixed-late-held.json", mixedHeldSave);
-await mixedRestoredHost.handle({ kind: "dispose" });
-const mixedHeldHost = await open(
-  mixedLate,
-  mixedHeldSave,
-  "mixed-held-restored",
-);
-const mixedFinished = await finish(
-  mixedHeldHost,
-  await drive(mixedHeldHost),
-  true,
-);
-assert.equal(reported(mixedFinished.run, "servings"), 4);
-assert.equal(reported(mixedFinished.run, "rejected-servings"), 2);
-assert.equal(reported(mixedFinished.run, "rejected-extract"), 365_000);
-assert.equal(remaining(mixedFinished.run, "milk"), 180_000);
-assert.equal(remaining(mixedFinished.run, "sugar"), 25_000);
-assert.equal(remaining(mixedFinished.run, "water"), 300_000);
-assertClean(mixedFinished.run);
-massBalance(mixedFinished.run, 2_351_000);
-save("mixed-restored.json", mixedFinished);
-await mixedHeldHost.handle({ kind: "dispose" });
-const mixedControlHost = await open(mixedLate, null, "mixed-uninterrupted");
-const mixedControl = await finish(
-  mixedControlHost,
-  await drive(mixedControlHost),
-  true,
-);
-assert.deepEqual(mixedFinished.run.lots, mixedControl.run.lots);
-assert.deepEqual(mixedFinished.run.carriers, mixedControl.run.carriers);
-assert.deepEqual(
-  processEvents(mixedFinished.run),
-  processEvents(mixedControl.run),
-);
-await mixedControlHost.handle({ kind: "dispose" });
-
-function blackCleanTask(step) {
-  return step.id === "tea-batches#0/return-clean-equipment";
-}
-function firstMilkTiming(timing) {
-  return timing.task === "milk-tea-batches#0/inspect-strained-tea";
-}
-
 save("report.json", {
   result: "passed",
   scope:
@@ -495,14 +357,6 @@ save("report.json", {
   executionBundle: manifest.bundle.id,
   runtime: manifest.runtime.id,
   nativeStagingBeforeExtraction: true,
-  mixedTea: {
-    normalServings: 6,
-    lateRunServings: 4,
-    rejectedServings: 2,
-    lateSeconds: 90,
-    massMg: 2_351_000,
-    exactContinuation: true,
-  },
   interruptedTransferRestoredExactly: true,
   occupiedReceivingPositionBlocksExtraction: true,
   normalServings: 4,

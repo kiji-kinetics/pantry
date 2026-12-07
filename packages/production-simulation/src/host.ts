@@ -137,7 +137,10 @@ async function perform(
       // adapters install their candidates. A failed prepare changes no world.
       const supplied = supplyBoundary(run, candidate);
       if (!supplied.ok) {
-        await adapter.discardBoundary(candidate);
+        // A discard that fails leaves the cell's world unknown, so the run
+        // stops on that failure and not on the refusal.
+        const discarded = await adapter.discardBoundary(candidate);
+        if (!discarded.ok) return failed(need.kind, discarded.error);
         return rejected(need.kind, supplied.error);
       }
       const candidates = [candidate];

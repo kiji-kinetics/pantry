@@ -97,7 +97,6 @@ const OVEN_MESSAGES = defineMessages({
     outcome: { accept: "accept", reject: "reject" },
     milkDisposition:
       "Accept permits milk addition and finishing. Reject discards the extract and preserves milk and sugar.",
-    teaDisposition: "Accept releases it for service. Reject discards it.",
     strainUnavailable:
       "Strain timing is unavailable. Keep the batch held until you can review its extraction history.",
     strainOnTime: (disposition: string) =>
@@ -166,8 +165,7 @@ const OVEN_MESSAGES = defineMessages({
         "One shared MBCO-4ME spanner oven cell performs loading, retrieval, and racking. Workers stage 400 × 300 mm trays and clear the cooling rack.",
       rack: "The cell transfers trays from its table to its rack.",
     },
-    teaReview: (milk: boolean, batch: number) =>
-      `${milk ? "Milk tea" : "Tea"} batch ${batch} · Extraction review`,
+    teaReview: (batch: number) => `Milk tea batch ${batch} · Extraction review`,
     bakeInspection: (title: string) => `${title} · Bake inspection`,
     packingRelease: (title: string) => `${title} · Packing release`,
   },
@@ -260,7 +258,6 @@ const OVEN_MESSAGES = defineMessages({
     outcome: { accept: "合格", reject: "不合格" },
     milkDisposition:
       "合格にすると、ミルクを加えて仕上げられます。不合格にすると、抽出液を廃棄し、ミルクと砂糖は残します。",
-    teaDisposition: "合格にすると提供できます。不合格にすると廃棄します。",
     strainUnavailable:
       "こすタイミングが分かりません。抽出の履歴を確認できるまで、バッチを保留してください。",
     strainOnTime: (disposition) =>
@@ -329,8 +326,7 @@ const OVEN_MESSAGES = defineMessages({
         "共有の MBCO-4ME スパナーオーブンのセル1つが、投入、取り出し、ラックへの格納をします。作業者が 400 × 300 mm の天板を用意し、冷却ラックを空けます。",
       rack: "セルが台からラックへ天板を移します。",
     },
-    teaReview: (milk, batch) =>
-      `${milk ? "ミルクティー" : "紅茶"} バッチ${batch} · 抽出の確認`,
+    teaReview: (batch) => `ミルクティー バッチ${batch} · 抽出の確認`,
     bakeInspection: (title) => `${title} · 焼成の検査`,
     packingRelease: (title) => `${title} · 包装への引き渡し`,
   },

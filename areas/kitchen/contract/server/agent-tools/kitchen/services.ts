@@ -365,12 +365,7 @@ export class BakeRequestError extends ToolRequestError {}
 
 /** Built-in Kitchen recipe presets available for headless schedule runs. */
 export type KitchenSchedulePreset =
-  | "financier"
-  | "pie"
-  | "ginger-black-tea"
-  | "ginger-milk-tea"
-  | "latte"
-  | "bakery-shift";
+  "financier" | "pie" | "ginger-milk-tea" | "latte" | "bakery-shift";
 
 /** Refactor 16 Step 10: a headless schedule run request (no open browser). */
 export type KitchenScheduleRunRequest = Readonly<{

@@ -12,7 +12,7 @@ export type VitrineOrderChannel =
 export type VitrineOrderStatus = "upcoming" | "waiting-refill" | "fulfilled";
 
 export type CafeBeverageRecipeId =
-  "espresso" | "black-sesame-milk" | "ginger-black-tea" | "ginger-milk-tea";
+  "espresso" | "black-sesame-milk" | "ginger-milk-tea";
 
 export type CafeBeverageStatus =
   "upcoming" | "queued-bar" | "brewing" | "served";

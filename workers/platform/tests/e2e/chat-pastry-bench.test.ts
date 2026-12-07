@@ -81,7 +81,7 @@ it(
       conversationId,
       requestId: `request_${conversationId}_configure`,
       model: route.model,
-      text: "Switch the pastry bench to beef bourguignon with a 3.5 mm shell, 52 N crimp, and the unfloured bench check.",
+      text: "Switch the pastry bench to beef and carotte with a 3.5 mm shell, 52 N crimp, and the unfloured bench check.",
       browserContext: {
         kind: "available",
         binding: { browserInstanceId: BROWSER, conversationId },
@@ -102,7 +102,7 @@ it(
       target: { surfaceSessionId: SESSION_ID, epoch: 0 },
       command: {
         name: "configure_pastry_bench",
-        pieType: "beef-bourguignon",
+        pieType: "beef-and-carotte",
         targetThicknessMm: 3.5,
         crimpForceN: 52,
         faultCheck: "unfloured-bench",
@@ -114,7 +114,7 @@ it(
     // The page answers, so the turn ends.
     const receipt = await createBakerySurfaceReceipt(effect, {
       kind: "page_completed",
-      observation: observation("beef-bourguignon"),
+      observation: observation("beef-and-carotte"),
     });
     const settled = await post(
       author,
@@ -157,7 +157,7 @@ async function configureBench({
     ? openRouterToolCall(
         "pastry_bench_configure",
         {
-          pieType: "beef-bourguignon",
+          pieType: "beef-and-carotte",
           targetThicknessMm: 3.5,
           crimpForceN: 52,
           faultCheck: "unfloured-bench",

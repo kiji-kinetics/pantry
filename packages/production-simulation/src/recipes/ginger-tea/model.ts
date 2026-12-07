@@ -18,7 +18,7 @@ const GINGER_TEA_STAGES = recipeStages([
   ["finish-and-serve", 12],
 ]);
 
-export type GingerTeaWorkflowMode = "black-tea" | "two-pan-milk-tea";
+export type GingerTeaWorkflowMode = "two-pan-milk-tea";
 export type GingerTeaHobModel =
   "maruzen" | "vollrath" | "panasonic-kz-ck1402" | "rinnai-rsb-150pj";
 export type GingerTeaLeaf = "assam" | "ctc";
@@ -152,45 +152,8 @@ export type GingerTeaTimelineStage = Readonly<{
 }>;
 
 export function gingerTeaTimelineStages(
-  mode: GingerTeaWorkflowMode,
+  _mode: GingerTeaWorkflowMode = "two-pan-milk-tea",
 ): readonly GingerTeaTimelineStage[] {
-  if (mode === "black-tea") {
-    return [
-      {
-        id: "stage-clean-pans",
-        label: "1 · FR10 kinematic clean-pan & receiver staging",
-        ...stageSpan(GINGER_TEA_STAGES, "stage-clean-pans", "stage-clean-pans"),
-      },
-      {
-        id: "weigh-and-simmer-ginger",
-        label: "2 · 15 g ginger + 450 g water simmer on hob",
-        ...stageSpan(
-          GINGER_TEA_STAGES,
-          "weigh-and-simmer-ginger",
-          "weigh-and-simmer-ginger",
-        ),
-      },
-      {
-        id: "extract-tea",
-        label: "3 · Heat-off Assam/CTC steeping & off-hob rest",
-        ...stageSpan(GINGER_TEA_STAGES, "extract-tea", "extract-tea"),
-      },
-      {
-        id: "strain-and-inspect",
-        label: "4 · Immediate fine-mesh strain & deadline review",
-        ...stageSpan(
-          GINGER_TEA_STAGES,
-          "strain-and-inspect",
-          "strain-and-inspect",
-        ),
-      },
-      {
-        id: "finish-and-serve",
-        label: "5 · Dissolve 20 g brown sugar, serve 435 g & wash",
-        ...stageSpan(GINGER_TEA_STAGES, "finish-and-serve", "finish-and-serve"),
-      },
-    ];
-  }
   return [
     {
       id: "stage-clean-pans",
@@ -230,7 +193,7 @@ export function gingerTeaTimelineStages(
 
 /**
  * Deterministic mass-balance, deadline, and kinematic simulation engine for
- * Plan 61C (Ginger Black Tea) and Plan 61D (Two-Pan Ginger Milk Tea):
+ * Plan 61D (Two-Pan Ginger Milk Tea / Ginger Latte):
  * - Wash sink for initial dirty-pan cleaning and post-extraction pan-a wash
  * - FAIRINO FR10 kinematic pan-staging preview moving
  *   the 200 mm saucepan in its rigid 600 × 400 mm tray insert from staging rack
@@ -281,9 +244,6 @@ export class GingerTeaSimulationEngine {
     const hobCenterZUp: readonly [number, number, number] = [
       0.22, -0.18, 0.106,
     ];
-    const heatproofRestZUp: readonly [number, number, number] = [
-      0.22, -0.38, 0.015,
-    ];
     const receiverStationZUp: readonly [number, number, number] = [
       0.5, -0.2, 0.015,
     ];
@@ -293,30 +253,26 @@ export class GingerTeaSimulationEngine {
     ];
     const homeParkZUp: readonly [number, number, number] = [-0.14, 0.08, 0.38];
 
-    const isMilkTea = this.recipe.mode === "two-pan-milk-tea";
-    const waterG = isMilkTea ? 400 : 450;
+    const waterG = 400;
     const gingerGTarget = 15;
-    const teaGTarget = isMilkTea ? 9 : 8;
-    const sugarGTarget = isMilkTea ? 25 : 20;
-    const milkGTarget = isMilkTea ? 180 : 0;
+    const teaGTarget = 9;
+    const sugarGTarget = 25;
+    const milkGTarget = 180;
     const evapTargetG = 20;
-    const retainedSolidsTargetG = isMilkTea ? 36 : 35;
+    const retainedSolidsTargetG = 36;
     const spillTargetG = 3;
 
-    const simmeredExtractG = waterG + gingerGTarget - evapTargetG; // 395 g (61D) or 445 g (61C)
-    const infusionG = simmeredExtractG + teaGTarget; // 404 g (61D) or 453 g (61C)
-    const strainedYieldG = infusionG - retainedSolidsTargetG - spillTargetG; // 365 g (61D) or 415 g (61C)
-    const finishedDrinkG = isMilkTea
-      ? strainedYieldG + milkGTarget + sugarGTarget // 570 g
-      : strainedYieldG + sugarGTarget; // 435 g
+    const simmeredExtractG = waterG + gingerGTarget - evapTargetG; // 395 g
+    const infusionG = simmeredExtractG + teaGTarget; // 404 g
+    const strainedYieldG = infusionG - retainedSolidsTargetG - spillTargetG; // 365 g
+    const finishedDrinkG = strainedYieldG + milkGTarget + sugarGTarget; // 570 g
 
     let phase: GingerTeaCobotPhase = "stage-clean-pans";
-    let stage = isMilkTea
-      ? "Prepared Two-Pan Ginger Milk Tea station · wash sink, FR10 pan-staging insert, Ohaus scale, Maruzen hob & strainer"
-      : "Prepared Ginger Black Tea station · FR10 clean-pan staging, Ohaus scale, Maruzen hob, heatproof rest & serving pot";
+    let stage =
+      "Prepared Two-Pan Ginger Milk Tea station · wash sink, FR10 pan-staging insert, Ohaus scale, Maruzen hob & strainer";
 
     let tapActive = false;
-    let dirtyPanInSink = isMilkTea && this.recipe.initialDirtyPan;
+    let dirtyPanInSink = this.recipe.initialDirtyPan;
     let panCleaned = !dirtyPanInSink;
     let cupPreheatWaterG = 0;
 
@@ -378,7 +334,7 @@ export class GingerTeaSimulationEngine {
       phase = "stage-clean-pans";
       const u = clamp(at.progress, 0, 1);
 
-      if (isMilkTea && this.recipe.initialDirtyPan && u < 0.35) {
+      if (this.recipe.initialDirtyPan && u < 0.35) {
         const sub = u / 0.35;
         tapActive = true;
         dirtyPanInSink = sub < 0.85;
@@ -387,7 +343,7 @@ export class GingerTeaSimulationEngine {
         holding = "pan-b";
         stage = `Washing initially dirty saucepan at wash-sink before two-pan reservation (${Math.round(sub * 100)}% clean)`;
       } else {
-        const startU = isMilkTea && this.recipe.initialDirtyPan ? 0.35 : 0.0;
+        const startU = this.recipe.initialDirtyPan ? 0.35 : 0.0;
         const sub = clamp((u - startU) / (1 - startU), 0, 1);
         tapActive = false;
         dirtyPanInSink = false;
@@ -446,9 +402,7 @@ export class GingerTeaSimulationEngine {
           panBPosZUp = trayPosZUp;
           stagedAtReceiver = sub >= 0.9;
           toolZUp = trayPosZUp;
-          stage = isMilkTea
-            ? `FR10 kinematic preview transferring clean receiving pan-b in rigid tray insert (${Math.round(sub * 100)}%)`
-            : `FR10 kinematic preview staging clean saucepan & serving pot to preparation position (${Math.round(sub * 100)}%)`;
+          stage = `FR10 kinematic preview transferring clean receiving pan-b in rigid tray insert (${Math.round(sub * 100)}%)`;
         }
       }
     } else if (at.id === "weigh-and-simmer-ginger") {
@@ -503,7 +457,7 @@ export class GingerTeaSimulationEngine {
         stage = `Simmering ${waterG} g water + 15 g ginger in pan-a on ${hobLabel} (${panATempC.toFixed(0)} °C · ${evaporatedG.toFixed(1)} g steam loss)`;
       }
     } else if (at.id === "extract-tea") {
-      // STAGE 3: Tea extraction — Plan 61C heat-off steeping on heatproof rest vs Plan 61D 3-min gentle tea simmer on hob (24..36 s)
+      // STAGE 3: Plan 61D 3-min gentle tea simmer on hob (24..36 s)
       phase = "extract-tea";
       panCleaned = true;
       dirtyPanInSink = false;
@@ -521,38 +475,21 @@ export class GingerTeaSimulationEngine {
       panAMassG = simmeredExtractG + teaG;
       panALidSeated = true;
 
-      if (isMilkTea) {
-        // Plan 61D: Gentle simmer of 9 g Assam leaf on the hob for 180 s while pan-b waits at receiving station
-        coilActive = true;
-        powerKw =
-          this.recipe.hob === "maruzen"
-            ? 1.1
-            : this.recipe.hob === "vollrath"
-              ? 1.0
-              : this.recipe.hob === "rinnai-rsb-150pj"
-                ? 1.8
-                : 0.9;
-        panAPosZUp = hobCenterZUp;
-        panATempC = lerp(98.0, 95.0, u);
-        toolZUp = hobCenterZUp;
-        holding = "pan-a";
-        stage = `Plan 61D gentle tea simmer: +${teaG.toFixed(1)} g Assam in pan-a on hob (${panATempC.toFixed(0)} °C) · clean pan-b reserved at receiver`;
-      } else {
-        // Plan 61C: Turn off heat, add 8 g Assam/CTC tea, cover and move pan-a off hob to heatproof resting position
-        coilActive = false;
-        powerKw = 0;
-        panAPosZUp = lerpVec3(
-          hobCenterZUp,
-          heatproofRestZUp,
-          smoothstep(Math.min(1, Math.max(0, (u - 0.2) / 0.5))),
-        );
-        panATempC = lerp(96.0, 88.0, u);
-        toolZUp = panAPosZUp;
-        holding = "pan-a";
-        const teaLabel =
-          this.recipe.tea === "assam" ? "8 g Assam leaf" : "8 g fine CTC tea";
-        stage = `Plan 61C heat-off steeping (${this.recipe.steepSeconds} s): ${teaLabel} covered in pan-a on heatproof rest · hob freed for Batch 2`;
-      }
+      // Plan 61D: Gentle simmer of 9 g Assam leaf on the hob for 180 s while pan-b waits at receiving station
+      coilActive = true;
+      powerKw =
+        this.recipe.hob === "maruzen"
+          ? 1.1
+          : this.recipe.hob === "vollrath"
+            ? 1.0
+            : this.recipe.hob === "rinnai-rsb-150pj"
+              ? 1.8
+              : 0.9;
+      panAPosZUp = hobCenterZUp;
+      panATempC = lerp(98.0, 95.0, u);
+      toolZUp = hobCenterZUp;
+      holding = "pan-a";
+      stage = `Plan 61D gentle tea simmer: +${teaG.toFixed(1)} g Assam in pan-a on hob (${panATempC.toFixed(0)} °C) · clean pan-b reserved at receiver`;
     } else if (at.id === "strain-and-inspect") {
       // STAGE 4: Immediate straining through fine mesh strainer & extraction deadline inspection (36..48 s)
       phase = "strain-and-inspect";
@@ -567,7 +504,7 @@ export class GingerTeaSimulationEngine {
       if (this.recipe.check === "dropped-pan-recovery") recoveryAttempt = 1;
 
       const u = clamp(at.progress, 0, 1);
-      const fromPos = isMilkTea ? hobCenterZUp : heatproofRestZUp;
+      const fromPos = hobCenterZUp;
 
       if (this.recipe.check === "late-straining-hold") {
         lateSeconds = 90;
@@ -609,12 +546,10 @@ export class GingerTeaSimulationEngine {
         stage = reason;
         outcome = { kind: "failed", reason };
       } else {
-        stage = isMilkTea
-          ? `Straining pan-a through fine mesh strainer into clean pan-b (${strainedMassG.toFixed(0)} g extract · ${retainedSolidsG.toFixed(0)} g wet solids)`
-          : `Straining pan-a through fine mesh strainer into serving pot (${strainedMassG.toFixed(0)} g tea · ${retainedSolidsG.toFixed(0)} g wet solids)`;
+        stage = `Straining pan-a through fine mesh strainer into clean pan-b (${strainedMassG.toFixed(0)} g extract · ${retainedSolidsG.toFixed(0)} g wet solids)`;
       }
     } else {
-      // STAGE 5: Finish & serve — Plan 61C sugar + 2 cups (435 g) vs Plan 61D pan-a wash + 300 g cup preheat + pan-b 180 g milk + 25 g sugar to 78 °C (48..60 s)
+      // STAGE 5: Finish & serve — Plan 61D pan-a wash + 300 g cup preheat + pan-b 180 g milk + 25 g sugar to 78 °C (48..60 s)
       const u = clamp(at.progress, 0, 1);
       phase = u >= 1.0 ? "completed" : "finish-and-serve";
       panCleaned = true;
@@ -630,93 +565,66 @@ export class GingerTeaSimulationEngine {
       const addU = smoothstep(Math.min(1, u / 0.35));
       sugarG = Number((sugarGTarget * addU).toFixed(1));
       sugarAddedG = sugarG;
-      displayedG = sugarG + (isMilkTea ? milkGTarget * addU : 0);
+      displayedG = sugarG + milkGTarget * addU;
       panDeflectionM = 0.0002 + (displayedG / 500) * 0.0015;
 
-      if (isMilkTea) {
-        // Wash pan-a at sink, heat 300 g cup-preheat water, move pan-b to hob and heat with 180 g milk + 25 g sugar along 55 -> 68 -> 78 °C
-        tapActive = u < 0.35;
-        dirtyPanInSink = u < 0.3;
-        cupPreheatWaterG = Number(
-          (300 * smoothstep(Math.min(1, u / 0.5))).toFixed(0),
-        );
-        cupsPreheated = u >= 0.55;
-        panAPosZUp = sinkBasinZUp;
+      // Wash pan-a at sink, heat 300 g cup-preheat water, move pan-b to hob and heat with 180 g milk + 25 g sugar along 55 -> 68 -> 78 °C
+      tapActive = u < 0.35;
+      dirtyPanInSink = u < 0.3;
+      cupPreheatWaterG = Number(
+        (300 * smoothstep(Math.min(1, u / 0.5))).toFixed(0),
+      );
+      cupsPreheated = u >= 0.55;
+      panAPosZUp = sinkBasinZUp;
 
-        milkAddedG = Number((milkGTarget * addU).toFixed(1));
-        const heatU = clamp((u - 0.2) / 0.55, 0, 1);
-        const pourU = clamp((u - 0.75) / 0.25, 0, 1);
+      milkAddedG = Number((milkGTarget * addU).toFixed(1));
+      const heatU = clamp((u - 0.2) / 0.55, 0, 1);
+      const pourU = clamp((u - 0.75) / 0.25, 0, 1);
 
-        coilActive = u >= 0.15 && u < 0.78;
-        powerKw = coilActive
-          ? this.recipe.hob === "maruzen"
-            ? 1.4
-            : this.recipe.hob === "vollrath"
-              ? 1.3
-              : this.recipe.hob === "rinnai-rsb-150pj"
-                ? 2.1
-                : 1.1
-          : 0;
-        // Declared finishing trace: 55 °C -> 68 °C -> 78 °C (within 75–80 °C)
-        panBTempC =
-          heatU < 0.5
-            ? lerp(55.0, 68.0, heatU * 2)
-            : lerp(68.0, 78.0, (heatU - 0.5) * 2);
+      coilActive = u >= 0.15 && u < 0.78;
+      powerKw = coilActive
+        ? this.recipe.hob === "maruzen"
+          ? 1.4
+          : this.recipe.hob === "vollrath"
+            ? 1.3
+            : this.recipe.hob === "rinnai-rsb-150pj"
+              ? 2.1
+              : 1.1
+        : 0;
+      // Declared finishing trace: 55 °C -> 68 °C -> 78 °C (within 75–80 °C)
+      panBTempC =
+        heatU < 0.5
+          ? lerp(55.0, 68.0, heatU * 2)
+          : lerp(68.0, 78.0, (heatU - 0.5) * 2);
 
-        if (u < 0.75) {
-          panBPosZUp = lerpVec3(
-            receiverStationZUp,
-            hobCenterZUp,
-            smoothstep(Math.min(1, u * 3)),
-          );
-          panBMassG = strainedYieldG + milkAddedG + sugarAddedG;
-          toolZUp = panBPosZUp;
-          holding = "pan-b";
-          stage = `Pan-b milk finishing on hob: +180 g milk + 25 g sugar → ${panBTempC.toFixed(1)} °C (75–80 °C range) · pan-a washed & 300 g cup preheat`;
-        } else {
-          panBPosZUp = lerpVec3(
-            hobCenterZUp,
-            serviceCupsPourZUp,
-            smoothstep(Math.min(1, pourU * 1.4)),
-          );
-          panBTiltRad = lerp(0, 0.86, smoothstep(pourU));
-          servedMassG = Number((finishedDrinkG * smoothstep(pourU)).toFixed(1));
-          panBMassG = Math.max(0, finishedDrinkG - servedMassG);
-          pouringRateGS = pourU > 0.05 && pourU < 0.95 ? 95 : 0;
-          servings = u >= 0.95 ? 2 : 1;
-          toolZUp = panBPosZUp;
-          wristPitchRad = Math.PI * 0.45 + panBTiltRad * 0.4;
-          holding = "pan-b";
-          stage =
-            u >= 1.0
-              ? `Served 2 preheated cups (${finishedDrinkG} g Ginger Milk Tea at 78.0 °C) · both pans & strainer washed and returned`
-              : `Pouring ${servedMassG.toFixed(0)} / ${finishedDrinkG} g Ginger Milk Tea (78.0 °C) into 2 preheated cups`;
-        }
-      } else {
-        // Plan 61C: Dissolve 20 g brown sugar in strained black tea, pour 435 g (2 servings), wash pan-a at sink
-        tapActive = u > 0.3 && u < 0.85;
-        dirtyPanInSink = u > 0.25 && u < 0.8;
-        panAPosZUp = sinkBasinZUp;
-        panBTempC = 82.0;
-
-        const pourU = clamp((u - 0.35) / 0.65, 0, 1);
+      if (u < 0.75) {
         panBPosZUp = lerpVec3(
           receiverStationZUp,
+          hobCenterZUp,
+          smoothstep(Math.min(1, u * 3)),
+        );
+        panBMassG = strainedYieldG + milkAddedG + sugarAddedG;
+        toolZUp = panBPosZUp;
+        holding = "pan-b";
+        stage = `Pan-b milk finishing on hob: +180 g milk + 25 g sugar → ${panBTempC.toFixed(1)} °C (75–80 °C range) · pan-a washed & 300 g cup preheat`;
+      } else {
+        panBPosZUp = lerpVec3(
+          hobCenterZUp,
           serviceCupsPourZUp,
           smoothstep(Math.min(1, pourU * 1.4)),
         );
-        panBTiltRad = lerp(0, 0.84, smoothstep(pourU));
+        panBTiltRad = lerp(0, 0.86, smoothstep(pourU));
         servedMassG = Number((finishedDrinkG * smoothstep(pourU)).toFixed(1));
         panBMassG = Math.max(0, finishedDrinkG - servedMassG);
-        pouringRateGS = pourU > 0.05 && pourU < 0.95 ? 80 : 0;
+        pouringRateGS = pourU > 0.05 && pourU < 0.95 ? 95 : 0;
         servings = u >= 0.95 ? 2 : 1;
         toolZUp = panBPosZUp;
         wristPitchRad = Math.PI * 0.45 + panBTiltRad * 0.4;
         holding = "pan-b";
         stage =
           u >= 1.0
-            ? `Served 2 cups (${finishedDrinkG} g Ginger Black Tea at 82.0 °C) · saucepan, receiver & strainer washed and returned`
-            : `Dissolving ${sugarAddedG.toFixed(0)} g brown sugar & serving ${servedMassG.toFixed(0)} / ${finishedDrinkG} g Ginger Black Tea`;
+            ? `Served 2 preheated cups (${finishedDrinkG} g Ginger Milk Tea at 78.0 °C) · both pans & strainer washed and returned`
+            : `Pouring ${servedMassG.toFixed(0)} / ${finishedDrinkG} g Ginger Milk Tea (78.0 °C) into 2 preheated cups`;
       }
 
       if (u >= 1.0) {
@@ -728,8 +636,8 @@ export class GingerTeaSimulationEngine {
           evaporatedG: evapTargetG,
           retainedSolidsG: retainedSolidsTargetG,
           spillG: spillTargetG,
-          finalTempC: isMilkTea ? 78.0 : 82.0,
-          cupPreheatWaterG: isMilkTea ? 300 : 0,
+          finalTempC: 78.0,
+          cupPreheatWaterG: 300,
           panStagingRecovered: this.recipe.check === "dropped-pan-recovery",
         };
       }

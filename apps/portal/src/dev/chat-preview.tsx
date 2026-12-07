@@ -36,13 +36,13 @@ const PREVIEW_WORKSPACES = [
     organisationHandle: "nuki",
     workspaceHandle: "cafe",
     name: "Cafe operations",
-    tile: { seed: "workspace_preview_cafe", logoUrl: null },
+    tile: { organisationId: "organisation_preview_nuki", logoUrl: null },
   },
   {
     organisationHandle: "nuki",
     workspaceHandle: "central",
     name: "Central kitchen",
-    tile: { seed: "workspace_preview_central", logoUrl: null },
+    tile: { organisationId: "organisation_preview_nuki", logoUrl: null },
   },
 ];
 const PREVIEW_ORGANISATIONS = [
@@ -59,7 +59,7 @@ const PREVIEW_ORGANISATIONS = [
         organisationHandle: "noix",
         workspaceHandle: "shop",
         name: "Shop",
-        tile: { seed: "workspace_preview_shop", logoUrl: null },
+        tile: { organisationId: "organisation_preview_noix", logoUrl: null },
       },
     ],
   },

@@ -20,7 +20,7 @@ use crate::{
     robot::Robot,
     station_reply::{
         self, DenseAdvance, DenseIdentity, DenseSegment, Digested, Event, IdleRecording,
-        StationHost, StationWorld, finish_dense_advance, reference,
+        StationHost, StationWorld, StepFault, finish_dense_advance, reference,
     },
 };
 
@@ -202,6 +202,21 @@ struct HoldTarget {
     door_rad: f64,
     fan_rad_s: f64,
     damper_rad: f64,
+}
+
+impl HoldTarget {
+    /// Holds the rail, the arm, the door and the damper where they are, with
+    /// the clamp open and the fan stopped.
+    fn at(m: &GantryMeasurement) -> Self {
+        Self {
+            rail_x: m.rail_x,
+            joints: m.joints,
+            clamp_m: CLAMP_OPEN_M,
+            door_rad: m.door_rad,
+            fan_rad_s: 0.0,
+            damper_rad: m.damper_rad,
+        }
+    }
 }
 
 /// A running bake. `phase` is the index of the plan phase of the last step
@@ -598,14 +613,14 @@ impl World {
 
     /// Advances the cell. A failed advance puts back the state before it, so
     /// that the cell stays at its last checkpoint (Refactor 18, step 13; F8).
-    fn advance(&mut self, allowance: usize) -> Result<Reply> {
+    fn advance(&mut self, allowance: usize, fault: Option<usize>) -> Result<Reply> {
         let state = self.engine.state();
         let steps = self.steps;
         let status = self.status;
         let hold = self.hold.clone();
         let running = self.running.clone();
         let predecessor = self.predecessor.clone();
-        match self.advance_steps(allowance) {
+        match self.advance_steps(allowance, fault) {
             Ok(reply) => Ok(reply),
             Err(error) => {
                 self.engine.restore(&state)?;
@@ -619,7 +634,7 @@ impl World {
         }
     }
 
-    fn advance_steps(&mut self, allowance: usize) -> Result<Reply> {
+    fn advance_steps(&mut self, allowance: usize, fault: Option<usize>) -> Result<Reply> {
         ensure!((1..=32).contains(&allowance), "Use 1–32 gantry steps");
         let before = self.predecessor.clone();
         let (attempt, sequence, start) = match &self.running {
@@ -635,8 +650,20 @@ impl World {
 
         for index in 0..allowance {
             let step = start + index + 1;
-            let m = if attempt.is_some() {
-                let (measured, done) = self.operation_step(&mut events)?;
+            let m = if attempt.is_some() && fault == Some(index) {
+                // The step that the controller could not complete: the cell
+                // holds where it is instead, and the bake ends.
+                self.hold = HoldTarget::at(&self.engine.measure(self.active_tray()));
+                let held = self.idle_step()?;
+                if let Some(r) = &mut self.running {
+                    r.elapsed += 1;
+                }
+                ended = Some(Ended::Failed(Failure::ExecutionError));
+                held
+            } else if attempt.is_some() {
+                let (measured, done) = self
+                    .operation_step(&mut events)
+                    .map_err(StepFault::at(index))?;
                 ended = done;
                 measured
             } else {
@@ -686,14 +713,7 @@ impl World {
         }
 
         if let Some(result) = &ended {
-            self.hold = HoldTarget {
-                rail_x: last_m.rail_x,
-                joints: last_m.joints,
-                clamp_m: CLAMP_OPEN_M,
-                door_rad: last_m.door_rad,
-                fan_rad_s: 0.0,
-                damper_rad: last_m.damper_rad,
-            };
+            self.hold = HoldTarget::at(&last_m);
             self.status = match result {
                 Ended::Completed => Status::Completed,
                 Ended::Failed(_) => Status::Held,
@@ -811,8 +831,8 @@ impl StationWorld for World {
         Ok(labels.iter().map(|label| (*label).to_owned()).collect())
     }
 
-    fn advance(&mut self, _assets: &Assets, steps: usize) -> Result<Reply> {
-        World::advance(self, steps)
+    fn advance(&mut self, _assets: &Assets, steps: usize, fault: Option<usize>) -> Result<Reply> {
+        World::advance(self, steps, fault)
     }
 
     fn observe(&self) -> Result<(String, Sample, Option<crate::appliance_run::Sample>)> {

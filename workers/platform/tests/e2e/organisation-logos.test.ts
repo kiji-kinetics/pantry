@@ -20,7 +20,7 @@ declare module "vitest" {
 // workspace; every member's session names the logo, and a member reads the
 // image. A viewer cannot change a logo, an SVG or a large image is refused,
 // a replaced logo leaves one stored image, and a removed logo brings the
-// gradient tile back.
+// colour tile back.
 it(
   "keeps an owner's logos for the organisation and its workspace",
   logoJourney,
@@ -37,7 +37,7 @@ async function logoJourney(context: TestContext): Promise<void> {
   await addOrganisationMember(organisationId, viewer, "viewer");
   const base = `/v1/control/organisations/${organisationId}`;
 
-  // Before any upload, both tiles are gradients.
+  // Before any upload, both tiles are colour tiles.
   const before = await sessionLogos(viewer.session, organisationId);
   expect(before).toEqual({ organisation: null, workspaces: [null] });
   const workspaceId = before.workspaceIds[0];
@@ -168,7 +168,7 @@ async function logoJourney(context: TestContext): Promise<void> {
   expect(secondImage.cacheControl).toBe("private, no-cache");
   expect(await sha256Hex(secondImage.bytes)).toBe(secondDigest);
 
-  // The owner removes the organisation logo: the gradient tile comes back,
+  // The owner removes the organisation logo: the colour tile comes back,
   // and the workspace keeps its own logo.
   const removed = await remove(owner.session, `${base}/logo`, "remove");
   expect(removed.status, removed.text).toBe(200);

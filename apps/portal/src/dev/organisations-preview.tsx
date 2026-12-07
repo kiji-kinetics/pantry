@@ -137,7 +137,7 @@ const SCENARIOS: Record<string, readonly OrganisationListItem[]> = {
       ],
     },
   ],
-  // An organisation with its own logo next to one with the gradient tile.
+  // An organisation with its own logo next to one with the colour tile.
   // A capture answers the logo address with an image of its own.
   logos: [
     {

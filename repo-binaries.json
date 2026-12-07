@@ -111,7 +111,7 @@
     }
   },
   "folders": {
-    "apps/portal/public/bakery-physics/bundles/33aa0e518e6ed175092e5d86e58635e1cde950caef6e5232930363fc72073efc/": {
+    "apps/portal/public/bakery-physics/bundles/853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea/": {
       "files": {
         "LICENSE": {
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -126,11 +126,11 @@
           "bytes": 65863
         },
         "bakery_native.wasm": {
-          "sha256": "b4743a953b607afa312938f2587de27e341d8d77ef193613e64d965f9bd7c194",
-          "bytes": 7173872
+          "sha256": "e0e7d6df856db760077ffb1e478724b17db72c8812383b69d3f32859a89389bc",
+          "bytes": 7194081
         },
         "bundle.json": {
-          "sha256": "8e2a480a59a6f181bc466904986dd4f31982388e0f02083ddd2f6f58980c8c50",
+          "sha256": "9c10c192586aaffe8e5ed43acd617a8d18109c14d65381c884ca13e4486c2686",
           "bytes": 2893
         },
         "models-aicoh-ms-30.pack": {
@@ -271,27 +271,27 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/executions/94830b081e1d47c16994e95243f6a7d61cdba97c8a6eb6da58f7b869b85d2598/": {
+    "apps/portal/public/bakery-physics/executions/6c7aaa217342c8bed6e17d240bc8a7e80f8532d5171ad03e116f38d67f07336d/": {
       "files": {
         "execution.json": {
-          "sha256": "feaa6c0dce57ac52fda1634c067aed99562af8b7fccbe5117197ee1a6283754e",
+          "sha256": "5957eb50179504da5087419e169078031005555069d6adb2c743315e634eb722",
           "bytes": 3479
         },
         "production-engine.mjs": {
-          "sha256": "65949b68380aca5d0c092051502e720a75a928792a82ca2c5d7351c7927ef032",
-          "bytes": 862480
+          "sha256": "749e76d83d4145ea9f43c6dd30c2452f9a87b28a38d26eff2be0efee1ad8d7e7",
+          "bytes": 862600
         }
       }
     },
-    "apps/portal/public/bakery-physics/executions/d21b32311b9305e57b79f25408526d7a4e9991fca9fbcbf41a2ac086b60b0bb3/": {
+    "apps/portal/public/bakery-physics/executions/e1f1edd29154f84e560200e0a42a90156f44d1d44f734d4b766f658bb6295dfe/": {
       "files": {
         "execution.json": {
-          "sha256": "fa99c3e756deabae0739379444abc7074ea4a9f78ed5250a3960756050dc7c8d",
-          "bytes": 3479
+          "sha256": "d98081f3c74489c7d30f91a90c46e83c717fcc996b10329bb109f8757044b5a0",
+          "bytes": 3478
         },
         "production-engine.mjs": {
-          "sha256": "030cec517465056b0a35817a98e9d0b463ec4784f19f921d2ce9e6a39509cbfc",
-          "bytes": 862441
+          "sha256": "df37584a495e1175d970673fe70b1f8f147eed38ed75f51250d494cb707e6562",
+          "bytes": 861152
         }
       }
     },
@@ -3640,42 +3640,6 @@
         "gantry-workcell/setup.json": {
           "sha256": "663d8200377abe75cfed3d0922d08d913de4b1e719cba6556dfe3ff987fc8509",
           "bytes": 5294
-        },
-        "hario-tca-3/README.md": {
-          "sha256": "53a5f8778d0cda994fa03e6f6927be13f63f37f7a4f1e8736043f55f31f70f1f",
-          "bytes": 1496
-        },
-        "hario-tca-3/build-report.json": {
-          "sha256": "d3ab86e1dfdf961d95684a085877e7bed337c3f06e02894a475f01aefdd808c8",
-          "bytes": 592
-        },
-        "hario-tca-3/hario-tca-3-paddle.glb": {
-          "sha256": "5b8f68f7657055f7c809b82b61f857db82715fc6e59c3aa4a5093accaaa7ae71",
-          "bytes": 18172
-        },
-        "hario-tca-3/hario-tca-3-upper-bowl.glb": {
-          "sha256": "a7365a5cfaa84ae149fd9c51d772fde88bf21ffe27f2ba8d3abae051e27676b4",
-          "bytes": 88380
-        },
-        "hario-tca-3/hario-tca-3.blend": {
-          "sha256": "dd43b61fc0678cc2a3f72252919eba11b54b83a85d915a861527bdcb6e23e1af",
-          "bytes": 203751
-        },
-        "hario-tca-3/hario-tca-3.glb": {
-          "sha256": "0d3a4d1c264c9b1296151f0ef79775a1c6394776f3245a5045f77df88458ab5a",
-          "bytes": 314772
-        },
-        "hario-tca-3/studio-disassembled.png": {
-          "sha256": "69f444766ed922db1ff5ece8f0f42288d9afb3afdbe1d015452aad822204ea4b",
-          "bytes": 1447776
-        },
-        "hario-tca-3/studio-front.png": {
-          "sha256": "d597bac7c0cef8874fe47be5ca41dc5d24bfe504025bbdd0d7026ef336403ccc",
-          "bytes": 1406978
-        },
-        "hario-tca-3/studio-main.png": {
-          "sha256": "01722087fce5ba2e36529e8ac0f93bd18cf61371254ba294e70c1248aa9e0b44",
-          "bytes": 1470610
         },
         "hitachi-r-hws47xl/README.md": {
           "sha256": "0c909379c11aa58b11411a035ec69dc65f2daa8f4b5e4b9e430b4fe55e36e9a5",
@@ -12580,10 +12544,6 @@
         "fellow-opus-2/specifications/sources.json": {
           "sha256": "d774fe8d45b7da302560f5f3aeadbb4343ff5135f740f7c7b26ed190208ab439",
           "bytes": 4691
-        },
-        "hario-tca-3/README.md": {
-          "sha256": "3895ebeb33f1c94acc9aafc4f8b7cfbc9dc9a5b67b8bc7e6bb7434e5e19c141f",
-          "bytes": 5159
         },
         "hitachi-r-hws47xl/README.md": {
           "sha256": "92e41ccb333fc76d7c8f590a21b679d1cb6a172be0978537590d87f6a93b9ec5",

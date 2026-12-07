@@ -114,13 +114,15 @@ export async function runAccountSetupJourney(page, options) {
   await page.screenshot({ path: `${options.artifactDir}/setup-done.png` });
 
   // A repeat with the same stored operation id: a reload continues it, and
-  // Pantry answers the same organisation.
+  // Pantry answers the same organisation. The list shows an organisation
+  // now, so the dialog is "Add an organisation".
   await page.evaluate(storeSavedSetup, { key: storageKey, request: saved });
   await page.reload();
-  await skipJevStep(dialog, SETUP_NAME);
+  const resumed = page.getByRole("dialog", { name: "Add an organisation" });
+  await skipJevStep(resumed, SETUP_NAME);
   await page.waitForFunction(setupRequestCleared, storageKey);
   await organisation.waitFor();
-  const open = dialog.getByRole("link", {
+  const open = resumed.getByRole("link", {
     name: "Open organisation",
     exact: true,
   });
@@ -140,6 +142,7 @@ export async function runAccountSetupJourney(page, options) {
   await page.screenshot({
     path: `${options.artifactDir}/setup-workspace.png`,
   });
+  const logo = await verifyLogoRefresh(page, fixture, options);
   const unlisted = await verifyUnlistedOrganisation(
     page,
     fixture,
@@ -164,6 +167,7 @@ export async function runAccountSetupJourney(page, options) {
     },
     created,
     replayed,
+    logo,
     unlisted,
     refusals,
     appearance,
@@ -172,6 +176,7 @@ export async function runAccountSetupJourney(page, options) {
     checks: [
       "Setup names the organisation in one step, then prepares it",
       "An empty name sends no request",
+      "A saved logo shows on the organisation tile with no reload",
       "A lost answer shows the reason and the server error code",
       "The tab keeps the operation id and the name of the setup",
       "Try again sends the same operation id and makes no second organisation",
@@ -191,6 +196,63 @@ export async function runAccountSetupJourney(page, options) {
       "An accepted invitation clears the link and confirms the role",
     ],
   };
+}
+
+/** An 8 by 8 apricot PNG, and the digest that Pantry would give it. */
+const LOGO_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGP4dHgRVsQwtCQAly6Vwb5nLa8AAAAASUVORK5CYII=";
+const LOGO_DIGEST = "a1".repeat(32);
+
+/**
+ * A saved logo shows at once. The logo comes with the session's membership,
+ * so after the upload the page reads the session again: the tile of the
+ * organisation, on the page and in the dialog, shows the image with no
+ * reload of the document.
+ */
+async function verifyLogoRefresh(page, fixture, options) {
+  await page.goto(`${options.portalUrl}/portal?p21_auth=1`);
+  await page.evaluate(setFixtureCsrf);
+  const row = page.locator(
+    '.organisation-row[data-organisation="cafe-browser-lab"]',
+  );
+  const tile = row.locator(".organisation-row-identity > .identity-tile");
+  await tile.waitFor();
+  assertEqual(await tile.getAttribute("data-kind"), "colour");
+  const before = fixture.snapshot();
+  await row.locator(".organisation-menu summary").click();
+  await row.getByRole("button", { name: "Change logo", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Logos" });
+  await dialog
+    .locator(".organisation-logo-row")
+    .first()
+    .locator('input[type="file"]')
+    .setInputFiles({
+      name: "logo.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(LOGO_PNG, "base64"),
+    });
+  await row
+    .locator('.organisation-row-identity > .identity-tile[data-kind="logo"]')
+    .waitFor();
+  const source = await tile.locator("img").getAttribute("src");
+  assertCheck(
+    source?.endsWith(`?v=${LOGO_DIGEST}`) === true,
+    "The page tile shows the saved logo",
+  );
+  await dialog
+    .locator('.organisation-logo-row .identity-tile[data-kind="logo"]')
+    .first()
+    .waitFor();
+  const after = fixture.snapshot();
+  assertEqual(fixture.logoUploads, 1, "One choice uploads one logo");
+  assertEqual(after.documents, before.documents, "The page does not reload");
+  assertCheck(
+    after.sessionReads > before.sessionReads,
+    "The page reads the session again for the logo",
+  );
+  await page.screenshot({ path: `${options.artifactDir}/logo-saved.png` });
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  return { source, sessionReads: after.sessionReads - before.sessionReads };
 }
 
 async function waitForDone(dialog, name) {
@@ -213,9 +275,9 @@ async function verifyUnlistedOrganisation(page, fixture, storageKey, options) {
   await page.evaluate(setFixtureCsrf);
   await page.locator(CAFE_WORKSPACE_LINK).waitFor();
   await page
-    .getByRole("button", { name: "Set up Kiji Pantry", exact: true })
+    .getByRole("button", { name: "Add an organisation", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Set up Kiji Pantry" });
+  const dialog = page.getByRole("dialog", { name: "Add an organisation" });
   await dialog.getByLabel("Organisation name").fill("Riverside cafe");
   await dialog
     .getByRole("button", { name: "Create organisation", exact: true })
@@ -290,14 +352,14 @@ async function verifyCreateRefusals(page, fixture, storageKey, options) {
   await page.goto(`${options.portalUrl}/portal?p21_auth=1`);
   await page.evaluate(setFixtureCsrf);
   await page.locator(CAFE_WORKSPACE_LINK).waitFor();
-  const dialog = page.getByRole("dialog", { name: "Set up Kiji Pantry" });
+  const dialog = page.getByRole("dialog", { name: "Add an organisation" });
   const footer = dialog.locator(".agent-modal-footer");
   const made = fixture.made;
   const outcomes = [];
   for (const refusal of CREATE_REFUSALS) {
     fixture.refusal = refusal;
     await page
-      .getByRole("button", { name: "Set up Kiji Pantry", exact: true })
+      .getByRole("button", { name: "Add an organisation", exact: true })
       .click();
     await dialog.getByLabel("Organisation name").fill("Sixth shop");
     await dialog
@@ -717,6 +779,9 @@ class AccountSetupFixture {
   loseNextAnswer = false;
   /** A refusal for each request, or null. */
   refusal = null;
+  /** The digest of the made organisation's logo, after an upload. */
+  organisationLogo = null;
+  logoUploads = 0;
 
   constructor(page, session) {
     this.page = page;
@@ -769,7 +834,7 @@ class AccountSetupFixture {
     if (path === "/v1/control/session") {
       this.sessionReads += 1;
       const listed = this.madeOrganisation(this.membership.organisationId)
-        ? [this.membership]
+        ? [{ ...this.membership, organisationLogo: this.organisationLogo }]
         : [];
       if (this.lateListed) listed.push(this.lateMembership);
       return json(route, sessionWithMemberships(this.session, listed));
@@ -778,6 +843,20 @@ class AccountSetupFixture {
       path === `/v1/control/organisations/${this.membership.organisationId}`
     ) {
       this.organisationReads += 1;
+    }
+    if (
+      path ===
+      `/v1/control/organisations/${this.membership.organisationId}/logo`
+    ) {
+      if (request.method() === "GET")
+        return route.fulfill({
+          status: 200,
+          contentType: "image/png",
+          body: Buffer.from(LOGO_PNG, "base64"),
+        });
+      this.logoUploads += 1;
+      this.organisationLogo = LOGO_DIGEST;
+      return json(route, { ok: true });
     }
     if (path.endsWith("/jev-features") && request.method() === "POST") {
       // A new organisation has no Gmail mailbox, as the Platform answers.

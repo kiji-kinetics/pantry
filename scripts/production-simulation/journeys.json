@@ -27,6 +27,8 @@
       "recovery-wasm",
       "two-arm-cell",
       "loose-tin-cell",
+      "station-step-fault",
+      "station-step-fault-wasm",
       "parametric-mujoco-cells",
       "robot-selection-browser",
       "robot-selection-artifacts",
@@ -754,40 +756,6 @@
         "seconds": 21.7,
         "date": "2026-12-05",
         "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "ginger-tea",
-      "file": "scripts/production-simulation/verify-ginger-tea-journey.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 61C",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 0.5,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
-      }
-    },
-    {
-      "id": "ginger-tea-native-staging",
-      "file": "scripts/production-simulation/verify-ginger-tea-native-staging.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 61C",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 14.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
       }
     },
     {
@@ -2726,6 +2694,44 @@
         "seconds": 29.3,
         "date": "2026-12-06",
         "commit": "907a4a122"
+      }
+    },
+    {
+      "id": "station-step-fault",
+      "file": "scripts/production-simulation/verify-station-step-fault.mjs",
+      "tier": "fast",
+      "backend": "native",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"]
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 1.5,
+        "date": "2026-12-07",
+        "commit": "beff9e29d"
+      }
+    },
+    {
+      "id": "station-step-fault-wasm",
+      "file": "scripts/production-simulation/verify-station-step-fault.mjs",
+      "tier": "fast",
+      "backend": "wasm",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"],
+        "env": {
+          "PLAN_70_BROWSER_BUNDLE": "{runtime}"
+        }
+      },
+      "dir": "station-step-fault-wasm",
+      "status": "passes",
+      "lastRun": {
+        "seconds": 2.3,
+        "date": "2026-12-07",
+        "commit": "beff9e29d"
       }
     },
     {

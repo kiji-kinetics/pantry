@@ -28,10 +28,6 @@ import {
   financierRecipeInput,
 } from "../../packages/production-simulation/src/recipes/bakery/financier.ts";
 import {
-  compileGingerBlackTeaRecipe,
-  gingerBlackTeaRecipeInput,
-} from "../../packages/production-simulation/src/recipes/bakery/ginger-black-tea.ts";
-import {
   compileGingerMilkTeaRecipe,
   gingerMilkTeaRecipeInput,
 } from "../../packages/production-simulation/src/recipes/bakery/ginger-milk-tea.ts";
@@ -181,16 +177,6 @@ const recipes = [
     compile: async (cell) =>
       value(
         await compileFinancierRecipe(financierRecipeInput(1, 2, 900), cell),
-      ),
-    run: true,
-  },
-  {
-    id: "ginger-black-tea",
-    title: "Ginger black tea",
-    cell: panCell(),
-    compile: async (cell) =>
-      value(
-        await compileGingerBlackTeaRecipe(gingerBlackTeaRecipeInput(), cell),
       ),
     run: true,
   },

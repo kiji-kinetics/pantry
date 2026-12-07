@@ -71,7 +71,6 @@ const JAPANESE = {
   beverage: {
     espresso: "ダブルエスプレッソ（61E）",
     "black-sesame-milk": "黒ごまミルク（61B）",
-    "ginger-black-tea": "ジンジャー紅茶（61C）",
     "ginger-milk-tea": "ジンジャーミルクティー（61D）",
   } satisfies Record<CafeBeverageRecipeId, string>,
   preset: {

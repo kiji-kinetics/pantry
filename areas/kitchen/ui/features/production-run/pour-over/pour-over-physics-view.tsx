@@ -74,6 +74,7 @@ const MESSAGES = defineMessages({
       unreachable: "the arm could not reach a target",
       "placement-failed": "the kettle did not rest on its stand",
       "drainage-timeout": "drainage did not finish before the timeout",
+      "execution-error": "the station could not complete a step",
     },
     pourStart: (pour: number, offsetS: string) =>
       `Pour ${pour} started ${offsetS} s from its scheduled time.`,
@@ -137,6 +138,7 @@ const MESSAGES = defineMessages({
       unreachable: "アームが目標に届きませんでした",
       "placement-failed": "ケトルが台に戻りませんでした",
       "drainage-timeout": "時間内に落ちきりませんでした",
+      "execution-error": "ステーションが 1 ステップを完了できませんでした",
     },
     pourStart: (pour, offsetS) =>
       `${pour}投目は予定より ${offsetS} 秒ずれて始まりました。`,
@@ -379,6 +381,7 @@ function failureText(m: Messages, reason: string): string {
     case "unreachable":
     case "placement-failed":
     case "drainage-timeout":
+    case "execution-error":
       return m.failures[reason];
     default:
       return reason;

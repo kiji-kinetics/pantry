@@ -84,7 +84,7 @@ it(
     );
     expect(await organisationLogo(owner, organisationId)).toBe(digest);
 
-    // 3. The owner asks to remove it: no new prompt, and the gradient tile
+    // 3. The owner asks to remove it: no new prompt, and the colour tile
     //    comes back.
     const removal = await startChat(fixture, owner, "REMOVELOGO", null);
     await finished(owner, removal);

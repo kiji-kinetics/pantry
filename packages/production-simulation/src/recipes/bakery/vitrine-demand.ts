@@ -48,13 +48,6 @@ export const CAFE_BEVERAGE_ROTATION: readonly CafeBeverageSpec[] = [
     brewSecondsPerCup: 90,
   },
   {
-    recipe: "ginger-black-tea",
-    shortName: "Ginger Black Tea (61C)",
-    label: (c) => `${c}× Ginger Black Tea (${c * 250} mL · 61C)`,
-    equipment: "Bar Induction Hob & Strainer",
-    brewSecondsPerCup: 95,
-  },
-  {
     recipe: "ginger-milk-tea",
     shortName: "Ginger Milk Tea (61D)",
     label: (c) => `${c}× Ginger Milk Tea (${c * 250} mL · 61D)`,

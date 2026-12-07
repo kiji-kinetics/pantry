@@ -105,11 +105,6 @@ const FILES = {
     sha256: "b33228a6d8524b442b5c155fdf6d1d9b1e903377d0294f964c20711d36a1cfbf",
     byteLength: 27394,
   },
-  f_b4743a953b60: {
-    file: "bakery_native.wasm",
-    sha256: "b4743a953b607afa312938f2587de27e341d8d77ef193613e64d965f9bd7c194",
-    byteLength: 7173872,
-  },
   f_b539654c6aec: {
     file: "models-fanuc-crx10ial.pack",
     sha256: "b539654c6aece1d3ce06d5ed193131cb431baf5073582a60631439a3f7b03143",
@@ -119,6 +114,11 @@ const FILES = {
     file: "models-core.pack",
     sha256: "e08078ae647dfe20f522d36af34061a2cdab98daaebb42a547711c182e461b5c",
     byteLength: 1126823,
+  },
+  f_e0e7d6df856d: {
+    file: "bakery_native.wasm",
+    sha256: "e0e7d6df856db760077ffb1e478724b17db72c8812383b69d3f32859a89389bc",
+    byteLength: 7194081,
   },
   f_e4069b597952: {
     file: "bakery_native.wasm",
@@ -137,14 +137,14 @@ const FILES = {
   },
 } as const;
 const EXECUTIONS = {
-  e_0e67df113f6e: {
+  e_192912afe4f4: {
     backend: "browser",
     controllerSourceHash:
-      "24ee0e35e8342ab1672cea9b8d9e239603eac16389791a3e6db29212a42c5691",
+      "fa302b588bd3eaaa57066e1b5936bf55fa99c0cb20e538447d9ca46454342715",
     controllerHash:
-      "1abce381131a1e61cb51e530d74447edd87fdc8cb6b66f6105a208f38542879a",
+      "cefd6569fa369ec89906c80d668a4fed175323dd2b360d6ce4b19aafff49dc46",
     runtimeHash:
-      "0e67df113f6e2858d737dba7126e1e288411504f3e0701b2ea50de80b69da4cb",
+      "192912afe4f409c6b1872b56c22bde4e6428c41c7810d0a66a340e3bac7db0bf",
   },
   e_6c15b939aaec: {
     backend: "browser",
@@ -189,12 +189,12 @@ const PACK_SETS = {
   },
 } as const;
 const BUNDLES = {
-  "33aa0e518e6ed175092e5d86e58635e1cde950caef6e5232930363fc72073efc": {
-    id: "33aa0e518e6ed175092e5d86e58635e1cde950caef6e5232930363fc72073efc",
+  "853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea": {
+    id: "853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea",
     schemaVersion: 2,
     files: {
       module: FILES.f_1a1d72dc9996,
-      wasm: FILES.f_b4743a953b60,
+      wasm: FILES.f_e0e7d6df856d,
       ...PACK_SETS.p_b72af3396dd5,
     },
   },
@@ -209,50 +209,50 @@ const BUNDLES = {
   },
 } as const;
 export const BAKERY_BROWSER_BUNDLE =
-  BUNDLES["33aa0e518e6ed175092e5d86e58635e1cde950caef6e5232930363fc72073efc"];
+  BUNDLES["853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea"];
 export const BAKERY_APPLIANCE_BUILDS = [
   {
     appliance: "la-marzocco-linea-classic-s-2g",
     modelHash:
       "e7d518fcc222667d95334783f61cf3812ece6a36f0652a2c05005438f86efde7",
-    execution: EXECUTIONS.e_0e67df113f6e,
+    execution: EXECUTIONS.e_192912afe4f4,
     visual: FILES.f_142fac26dd1f,
     bundle:
       BUNDLES[
-        "33aa0e518e6ed175092e5d86e58635e1cde950caef6e5232930363fc72073efc"
+        "853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea"
       ],
   },
   {
     appliance: "victoria-arduino-eagle-one-2g",
     modelHash:
       "d5fd10178284c2926342455d562c21bbee3d295ead7c09115c72297fcea0a40c",
-    execution: EXECUTIONS.e_0e67df113f6e,
+    execution: EXECUTIONS.e_192912afe4f4,
     visual: FILES.f_a2e90975a743,
     bundle:
       BUNDLES[
-        "33aa0e518e6ed175092e5d86e58635e1cde950caef6e5232930363fc72073efc"
+        "853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea"
       ],
   },
   {
     appliance: "victoria-arduino-e1-prima",
     modelHash:
       "b161658694ea70885fe423194107c7ae3077571d36e2e8d12c57cdd0b9c00244",
-    execution: EXECUTIONS.e_0e67df113f6e,
+    execution: EXECUTIONS.e_192912afe4f4,
     visual: FILES.f_0bed3ac84f7f,
     bundle:
       BUNDLES[
-        "33aa0e518e6ed175092e5d86e58635e1cde950caef6e5232930363fc72073efc"
+        "853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea"
       ],
   },
   {
     appliance: "wpm-kd-330x",
     modelHash:
       "67651316a3fb61d8d4893e9f8150c8539d1ee182494254e6e11862ec2a0f7bff",
-    execution: EXECUTIONS.e_0e67df113f6e,
+    execution: EXECUTIONS.e_192912afe4f4,
     visual: FILES.f_1a5567c5d6e2,
     bundle:
       BUNDLES[
-        "33aa0e518e6ed175092e5d86e58635e1cde950caef6e5232930363fc72073efc"
+        "853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea"
       ],
   },
   {

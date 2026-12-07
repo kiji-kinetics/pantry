@@ -22,7 +22,8 @@ export const FINANCIER_RETAIL_SKUS = [
 
 export const PIE_RETAIL_SKUS = [
   "steak-and-pepper-pie",
-  "beef-bourguignon-pie",
+  "beef-and-carotte-pie",
+  "curry-chicken-pie",
 ] as const satisfies readonly `${PieType}-pie`[];
 
 export const ALL_RETAIL_SKUS = [

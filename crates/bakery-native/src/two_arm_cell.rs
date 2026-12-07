@@ -14,8 +14,8 @@ use crate::native::{TwoArmControl, TwoArmEngine, TwoArmMeasurement};
 use crate::robot::Robot;
 use crate::station_reply::{
     self, DenseActive, DenseReply, DenseStationCore, DenseStationSpec, DenseStepResult,
-    DualGlbDefinition, Event, MeasuredOutcome, MeasuredReport, StationStatus, quintic_point,
-    round_n,
+    DualGlbDefinition, Event, ExecutionFailure, MeasuredOutcome, MeasuredReport, StationStatus,
+    quintic_point, round_n,
 };
 
 const TIMESTEP: f64 = 0.002;
@@ -143,6 +143,14 @@ pub enum Failure {
     InterArmCollision,
     DoorCollision,
     PlacementError,
+    /// A controller could not complete a step.
+    ExecutionError,
+}
+
+impl ExecutionFailure for Failure {
+    fn execution_error() -> Self {
+        Self::ExecutionError
+    }
 }
 
 pub type Outcome = MeasuredOutcome<Measurements, Failure>;
@@ -262,6 +270,16 @@ pub struct HoldTarget {
     q2: [f64; 6],
     jaw1: f64,
     jaw2: f64,
+}
+
+/// Holds both arms where they are.
+fn hold_at(m: &TwoArmMeasurement) -> HoldTarget {
+    HoldTarget {
+        q1: m.cobot1_joints,
+        q2: m.cobot2_joints,
+        jaw1: m.cobot1_clamp_m,
+        jaw2: m.cobot2_clamp_m,
+    }
 }
 
 fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -748,27 +766,8 @@ impl DenseStationCore for TwoArmCore {
             None
         };
 
-        let (outcome, report) = match terminal_outcome {
-            Some((out, meas)) => {
-                if matches!(out, Outcome::Failed { .. }) {
-                    events.push(Event::Failure { step: next_step });
-                }
-                *hold = HoldTarget {
-                    q1: m.cobot1_joints,
-                    q2: m.cobot2_joints,
-                    jaw1: m.cobot1_clamp_m,
-                    jaw2: m.cobot2_clamp_m,
-                };
-                (
-                    Some(out.clone()),
-                    Some(Report {
-                        outcome: out,
-                        measurements: meas,
-                    }),
-                )
-            }
-            None => (None, None),
-        };
+        let (outcome, report) =
+            station_reply::end_measured(terminal_outcome, next_step, events, hold, hold_at(&m));
         let sample = self.sample_from(Some(active), StationStatus::Prepared, next_step, &m, report);
         let pairs = Some(engine.contact_pairs()?);
         Ok((sample, outcome, pairs))
@@ -787,6 +786,31 @@ impl DenseStationCore for TwoArmCore {
             false,
         )?;
         Ok(())
+    }
+
+    fn hold_here(&self, engine: &TwoArmEngine) -> HoldTarget {
+        hold_at(&engine.measure())
+    }
+
+    fn ended_sample(
+        &self,
+        engine: &TwoArmEngine,
+        active: &DenseActive<Running>,
+        step: usize,
+        outcome: Outcome,
+    ) -> Sample {
+        let m = engine.measure();
+        let report = Report {
+            outcome,
+            measurements: self.build_measurements(active, &m),
+        };
+        self.sample_from(
+            Some(active),
+            StationStatus::Prepared,
+            step,
+            &m,
+            Some(report),
+        )
     }
 
     fn observe_sample(

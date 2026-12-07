@@ -46,6 +46,7 @@ import { OrganisationLogosDialog } from "./organisation-logos-dialog";
 import type {
   AccountSetupListing,
   ExampleShop,
+  OrganisationsLoad,
   OrganisationActions,
   OrganisationListItem,
   OrganisationWorkspaceListItem,
@@ -78,7 +79,6 @@ const MESSAGES = defineMessages({
     organisationsUnavailable: "Organisations are unavailable",
     loading: "Loading organisations",
     organisations: "Organisations",
-    setUpPantry: "Set up Kiji Pantry",
     manage: (name: string) => `Manage ${name}`,
     rename: "Rename",
     changeLogo: "Change logo",
@@ -132,7 +132,6 @@ const MESSAGES = defineMessages({
     organisationsUnavailable: "組織を表示できません",
     loading: "組織を読み込んでいます",
     organisations: "組織",
-    setUpPantry: "Kiji Pantry を設定",
     manage: (name) => `${name} を管理`,
     rename: "名前を変更",
     changeLogo: "ロゴを変更",
@@ -208,7 +207,13 @@ type OrganisationsRouteProps = {
   readonly membershipAvailability: ControlMembershipAvailability;
   readonly retryMemberships: () => void;
   readonly logout: () => Promise<void>;
-  readonly loadOrganisations: () => Promise<readonly OrganisationListItem[]>;
+  /**
+   * Reads the rows of the page. A refresh, after a change on the page such as
+   * a new logo, reads the memberships again: the logos come with them.
+   */
+  readonly loadOrganisations: (
+    load: OrganisationsLoad,
+  ) => Promise<readonly OrganisationListItem[]>;
   readonly userId: string;
   /** Reads the session again and reports if it lists the new organisation. */
   readonly onSetupComplete: (
@@ -283,6 +288,7 @@ export function OrganisationsRoute(
         userId={props.userId}
         finish={props.onSetupComplete}
         resume={content.kind !== "loading"}
+        adding={content.kind === "ready" && content.data.length > 0}
       />
     </props.Frame>
   );
@@ -317,7 +323,7 @@ async function loadOrganisations(
   read: OrganisationsRouteProps["loadOrganisations"],
   setContent: OrganisationsContentSetter,
   requestRevision: React.MutableRefObject<number>,
-  mode: "initial" | "refresh",
+  mode: OrganisationsLoad,
 ): Promise<void> {
   const revision = requestRevision.current + 1;
   requestRevision.current = revision;
@@ -325,7 +331,7 @@ async function loadOrganisations(
     mode === "initial" ? { kind: "loading" } : refreshingOrganisationsContent,
   );
   try {
-    const organisations = await read();
+    const organisations = await read(mode);
     if (requestRevision.current !== revision) return;
     setContent({
       kind: "ready",
@@ -499,13 +505,18 @@ export function OrganisationListPage(props: {
   readonly resume: ResumeLink | null;
 }): React.ReactNode {
   const messages = useMessages(MESSAGES);
+  const account = ACCOUNT_MESSAGES[useLanguage()];
+  // The greeting holds it when the person has an organisation, and the
+  // empty list holds it when they have none.
   const createButton = (
     <button
       type="button"
       className="organisation-create-button"
       onClick={props.openSetup}
     >
-      {messages.setUpPantry}
+      {props.organisations.length === 0
+        ? account.setUpPantry
+        : account.addOrganisation}
     </button>
   );
   return (
@@ -650,7 +661,7 @@ function OrganisationListRow(props: {
       <div className="organisation-row-head">
         <div className="organisation-row-identity">
           <IdentityTile
-            seed={props.item.organisationId}
+            organisationId={props.item.organisationId}
             name={props.item.name}
             logoUrl={
               props.item.organisationLogo === null
@@ -665,9 +676,6 @@ function OrganisationListRow(props: {
           <span className="organisation-row-copy">
             <strong>{props.item.name}</strong>
             <small>{facts.join(" · ")}</small>
-            {props.glance === null || props.item.lifecycle !== "active"
-              ? null
-              : props.glance(props.item)}
           </span>
         </div>
         {canManage ? (
@@ -729,6 +737,11 @@ function OrganisationListRow(props: {
           </details>
         ) : null}
       </div>
+      {props.glance === null || props.item.lifecycle !== "active" ? null : (
+        <div className="organisation-row-status">
+          {props.glance(props.item)}
+        </div>
+      )}
       {renderOrganisationWorkspaces(messages, props.item)}
       {renderOrganisationActionDialog(props, state, setState)}
       {state.kind === "busy" ? (
@@ -773,13 +786,11 @@ function renderOrganisationActionDialog(
           subjects={[
             {
               workspaceId: null,
-              seed: props.item.organisationId,
               name: props.item.name,
               logo: props.item.organisationLogo,
             },
             ...props.item.workspaces.map((workspace) => ({
               workspaceId: workspace.workspaceId,
-              seed: workspace.workspaceId,
               name: workspace.name,
               logo: workspace.logo,
             })),
@@ -1097,20 +1108,6 @@ function renderOrganisationWorkspace(
           "overview",
         )}
       >
-        <IdentityTile
-          size="sm"
-          seed={workspace.workspaceId}
-          name={workspace.name}
-          logoUrl={
-            workspace.logo === null
-              ? null
-              : logoPath(
-                  organisation.organisationId,
-                  workspace.workspaceId,
-                  workspace.logo,
-                )
-          }
-        />
         <span className="organisation-row-workspace-name">
           {workspace.name}
         </span>
