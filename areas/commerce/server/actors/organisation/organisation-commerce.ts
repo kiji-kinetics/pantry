@@ -5,7 +5,6 @@ import {
 } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
-import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 import {
   parseRequestId,
   type RequestId,
@@ -48,24 +47,16 @@ import {
   type CueDeliveryError,
 } from "@kiji-kinetics/agent/actors/cue-delivery";
 import {
-  applyCommerceDelivery,
+  insertCueFacts,
   markCommerceCuesEnqueued,
-  readCurrentCommerceProjection,
   readRecoverableCommerceCues,
   settleCommerceCues,
-  type CommerceCueFactForProjection,
-  type ReadCurrentCommerceProjectionInput,
-} from "../commerce-projection";
-import {
-  insertCueFacts,
+  type CommerceCueError,
   type CommerceCueFactSource,
-} from "../commerce-projection/cues";
-import type {
-  AppliedCommerceDeliveryResult,
-  CommerceProjectionError,
-  InventoryStockChange,
-  PendingCommerceCue,
-} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
+  type CommerceLowStockCueFact,
+  type PendingCommerceCue,
+} from "../commerce-cues";
+import type { InventoryPositionStock } from "@kiji-kinetics/area-commerce-contract/server/stock-positions";
 import {
   abandonCodeModeCapabilityCalls,
   claimCodeModeCapabilityCall,
@@ -102,7 +93,6 @@ import {
   reconcileCommerceProviderReceipt,
   type CommerceProviderReceiptReconciliationError,
 } from "../../action-model";
-import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import {
   digestFlowBinding,
   flowBindingMatchesIdentity,
@@ -111,10 +101,7 @@ import {
 import { isNonNegativeInteger } from "@kiji-kinetics/std";
 import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 import { settleExpiredOrganisationCutoverCue } from "@kiji-kinetics/agent/actors/cue-delivery";
-import type {
-  CafeCommerceAcceptanceFaultConsumption,
-  OrganisationApplyCommerceDeliveryInput,
-} from "./commerce-types";
+import type { CafeCommerceAcceptanceFaultConsumption } from "./commerce-types";
 import type { CafeCommerceAcceptanceFaultRecord } from "@kiji-kinetics/area-commerce-contract/server/types";
 import type { CodeModeOrganisationActorError } from "@kiji-kinetics/agent/actors/organisation/code-mode-types";
 import type {
@@ -131,11 +118,11 @@ import { validateCodeModeOrganisation } from "@kiji-kinetics/agent/actors/organi
 
 const CAFE_COMMERCE_ACCEPTANCE_FAULT_KEY = "acceptance:cafe-commerce-fault:v1";
 
-/** What follows a change of the counter stock, outside Commerce. */
-type StockChangeFollower = Readonly<{
-  afterStockChanges(
+/** What follows the counter stock, outside Commerce. */
+type StockFollower = Readonly<{
+  afterStockPositions(
     scope: OrganisationExecutionScope,
-    changes: readonly InventoryStockChange[],
+    positions: readonly InventoryPositionStock[],
   ): Promise<void>;
 }>;
 
@@ -147,10 +134,10 @@ export class OrganisationCommerce {
     private readonly host: OrganisationModuleHost,
     /**
      * The areas that follow the counter stock (Plan 24 S1: the bake stock
-     * levels). It runs after a delivery changed the available stock of a
-     * position, and it never fails the delivery.
+     * levels). It runs for each feed delivery with inventory positions, and
+     * it never fails the delivery.
      */
-    private readonly stock: StockChangeFollower,
+    private readonly stock: StockFollower,
   ) {}
 
   async proposeAction(
@@ -762,64 +749,46 @@ export class OrganisationCommerce {
     return completed;
   }
 
-  async applyCommerceDelivery(input: OrganisationApplyCommerceDeliveryInput) {
+  /**
+   * Gives the counter stock of one feed delivery to the areas that follow it
+   * (Plan 24 S1). The positions come from the engine delivery.
+   */
+  async followStockPositions(
+    input: Readonly<{
+      organisationId: OrganisationId;
+      positions: readonly InventoryPositionStock[];
+    }>,
+  ) {
     return this.host.command(
       input.organisationId,
-      this.admittedApplyCommerceDelivery.bind(this, input),
+      this.admittedFollowStockPositions.bind(this, input),
     );
   }
 
-  private async admittedApplyCommerceDelivery(
-    input: OrganisationApplyCommerceDeliveryInput,
+  private async admittedFollowStockPositions(
+    input: Readonly<{
+      organisationId: OrganisationId;
+      positions: readonly InventoryPositionStock[];
+    }>,
     scope: OrganisationExecutionScope,
   ): Promise<
     Result<
-      AppliedCommerceDeliveryResult,
+      null,
       | OrganisationStateError
       | { readonly code: "organisation_placement_conflict" }
-      | CommerceProjectionError
     >
   > {
     const organisation = validateActionOrganisation(
       this.host.ctx.storage.sql,
       input.organisationId,
     );
-    if (!organisation.ok) {
-      return organisation;
-    }
-    const selected = await resolveOrganisationCommerceSystemAuthority({
-      db: scope.database,
-      organisationId: input.organisationId,
-    });
-    if (
-      !selected.ok ||
-      selected.value.commerceSystem.kind !== input.commerceSystem.kind ||
-      selected.value.commerceSystem.revision !==
-        input.commerceSystem.revision ||
-      selected.value.integrationAccountId !== input.integrationAccountId
-    ) {
-      return {
-        ok: false,
-        error: { code: "commerce_system_authority_mismatch" },
-      };
-    }
+    if (!organisation.ok) return organisation;
     if (
       !(await isOrganisationExecutionActive(this.host.ctx.storage.sql, scope))
     )
       return organisationPlacementConflict();
-    const stockChanges: InventoryStockChange[] = [];
-    const applied = this.host.ctx.storage.transactionSync(
-      applyCommerceDelivery.bind(
-        null,
-        this.host.ctx.storage.sql,
-        input,
-        input.commerceSystem,
-        stockChanges,
-      ),
-    );
-    if (applied.ok && stockChanges.length > 0)
-      await this.stock.afterStockChanges(scope, stockChanges);
-    return applied;
+    await this.stock.afterStockPositions(scope, input.positions);
+    return { ok: true, value: null };
   }
 
   async readRecoverableCommerceCues(input: {
@@ -845,7 +814,7 @@ export class OrganisationCommerce {
       readonly PendingCommerceCue[],
       | OrganisationStateError
       | { readonly code: "organisation_placement_conflict" }
-      | CommerceProjectionError
+      | CommerceCueError
     >
   > {
     const organisation = validateActionOrganisation(
@@ -858,36 +827,6 @@ export class OrganisationCommerce {
     return readRecoverableCommerceCues(this.host.ctx.storage.sql, input);
   }
 
-  async readCurrentCommerceProjection(
-    input: ReadCurrentCommerceProjectionInput,
-  ) {
-    return this.host.command(
-      input.organisationId,
-      this.admittedReadCurrentCommerceProjection.bind(this, input),
-    );
-  }
-
-  private async admittedReadCurrentCommerceProjection(
-    input: ReadCurrentCommerceProjectionInput,
-    _scope: OrganisationExecutionScope,
-  ): Promise<
-    Result<
-      CommerceProjection | null,
-      | OrganisationStateError
-      | { readonly code: "organisation_placement_conflict" }
-      | CommerceProjectionError
-    >
-  > {
-    const organisation = validateActionOrganisation(
-      this.host.ctx.storage.sql,
-      input.organisationId,
-    );
-    if (!organisation.ok) {
-      return organisation;
-    }
-    return readCurrentCommerceProjection(this.host.ctx.storage.sql, input);
-  }
-
   /**
    * Records the cue facts that the feed drain read from the engine
    * (Refactor 19 step 4), one time for each native id, and answers them as
@@ -896,7 +835,7 @@ export class OrganisationCommerce {
   async recordCommerceCues(
     input: Readonly<{
       source: CommerceCueFactSource;
-      facts: readonly CommerceCueFactForProjection[];
+      facts: readonly CommerceLowStockCueFact[];
     }>,
   ) {
     return this.host.command(
@@ -908,7 +847,7 @@ export class OrganisationCommerce {
   private async admittedRecordCommerceCues(
     input: Readonly<{
       source: CommerceCueFactSource;
-      facts: readonly CommerceCueFactForProjection[];
+      facts: readonly CommerceLowStockCueFact[];
     }>,
     _scope: OrganisationExecutionScope,
   ): Promise<
@@ -959,7 +898,7 @@ export class OrganisationCommerce {
       null,
       | OrganisationStateError
       | { readonly code: "organisation_placement_conflict" }
-      | CommerceProjectionError
+      | CommerceCueError
     >
   > {
     const organisation = validateActionOrganisation(
@@ -997,7 +936,7 @@ export class OrganisationCommerce {
       null,
       | OrganisationStateError
       | { readonly code: "organisation_placement_conflict" }
-      | CommerceProjectionError
+      | CommerceCueError
     >
   > {
     const organisation = validateActionOrganisation(
@@ -1397,9 +1336,8 @@ export type OrganisationCommerceRpc = Pick<
   | "reconcileCommerceProviderReceipt"
   | "claimCueDelivery"
   | "completeClaimedCueDelivery"
-  | "applyCommerceDelivery"
+  | "followStockPositions"
   | "readRecoverableCommerceCues"
-  | "readCurrentCommerceProjection"
   | "recordCommerceCues"
   | "markCommerceCuesEnqueued"
   | "settleCommerceCues"

@@ -52,7 +52,7 @@ type CommerceCaseProposalBody =
       action: Variant<CommerceActionRequest, EngineActionKind>;
       authority: CommerceCaseAuthority;
       // A Case that accepted a governed action before Refactor 19 step 3
-      // stored the record of the read copy that it named.
+      // stored the provenance of the record that it named.
       provenance: SourceProvenance | null;
     }>
   | Readonly<{

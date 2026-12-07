@@ -1,11 +1,9 @@
 import { env } from "cloudflare:workers";
-import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
   commerceClient,
-  commerceOrganisationActor,
   commerceSyncStatus,
   commerceWorkspace,
   drainCommerceFeed,
@@ -40,7 +38,9 @@ it(
  * sync state follows Pantry's place in the feed: "Syncing" before the first
  * read, up to date and then behind while events wait, and up to date after
  * the drain; the drain that finds nothing writes no row of the Organisation
- * (Refactor 19 step 4).
+ * (Refactor 19 step 4). Pantry keeps no copy of the shop's records, so a
+ * change that it does not follow writes no row of the Organisation either
+ * (Refactor 19 step 5).
  */
 async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   const owner = await commerceClient(`feed-owner-${crypto.randomUUID()}`);
@@ -136,10 +136,8 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   expect(caughtUp.cursor).toBe(backlog.at(-1));
 
   // 5. A third run finds nothing, and Commerce counts every delivery as
-  //    delivered. Pantry knows a product from the setup before the loss.
-  //    The run rewrites no projection row, and the shop still reads as in
-  //    sync at the time of that run.
-  const rowsBeforeIdle = await projectionStamps(organisationId);
+  //    delivered. The run writes no row, and the shop still reads as in sync
+  //    at the time of that run.
   const idleAt = Date.now();
   let idle: unknown;
   const idleWrites = await new WriteMeter({
@@ -156,8 +154,6 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
     replayed: 0,
     rejected: 0,
   });
-  expect(rowsBeforeIdle.length).toBeGreaterThan(0);
-  expect(await projectionStamps(organisationId)).toEqual(rowsBeforeIdle);
   const sync = await commerceSyncStatus(organisationId);
   expect(sync).toMatchObject({ ok: true, value: { kind: "ready" } });
   expect(lastSyncedAt(sync)).toBeGreaterThanOrEqual(idleAt);
@@ -165,25 +161,19 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   expect(outbox).toEqual([
     { status: "delivered", reason: null, count: expect.any(Number) },
   ]);
-  const productKnown = rowsBeforeIdle.some((row) =>
-    row.includes(`:commerce:${merchantId}:product_ginger_cookie@`),
-  );
-  expect(productKnown).toBe(true);
-
-  // 6. One more description change: Pantry writes the rows of that event, and
-  //    not the rows that it derives from each other record of the shop again.
+  // 6. One more description change: Pantry reads the event and writes no row
+  //    of the Organisation, because it keeps no copy of the product.
   const meter = new WriteMeter({ commerceMerchantId: merchantId });
   await shop.describeProduct("ginger_cookie");
   const oneChange = await meter.during(() => drainOne(organisationId));
   expect(
-    oneChange["rows ORGANISATION"],
+    oneChange["rows ORGANISATION"] ?? 0,
     JSON.stringify(oneChange),
-  ).toBeLessThan(rowsBeforeIdle.length / 4);
+  ).toBe(0);
 
   // 7. Staff count the oat milk below its reorder point, and then above it.
   //    The policy's own record stays the same, but the Portal's answer follows
-  //    the stock at once, with no stop of the merchant's object between. The
-  //    Organisation's own rows follow too.
+  //    the stock at once, with no stop of the merchant's object between.
   const enough = await lowStockPolicies(shop);
   const counted = await meter.during(async () => {
     await shop.countOatMilk(7_000);
@@ -194,9 +184,9 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   await drained(organisationId);
   const refilled = await lowStockPolicies(shop);
   expect({ enough, low, refilled }).toEqual({
-    enough: { portal: 0, known: 1, low: 0 },
-    low: { portal: 1, known: 1, low: 1 },
-    refilled: { portal: 0, known: 1, low: 0 },
+    enough: 0,
+    low: 1,
+    refilled: 0,
   });
 
   task.meta.commerceFeedCatchUp = {
@@ -206,8 +196,6 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
     resumed,
     idle,
     idleRun: {
-      projectionRows: rowsBeforeIdle.length,
-      rowsRewritten: 0,
       organisationRowsWritten: idleWrites["rows ORGANISATION"] ?? 0,
       sync: sync.ok ? sync.value.kind : sync,
     },
@@ -217,8 +205,7 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
       behindAfter20Minutes: behind.ok ? behind.value.kind : null,
     },
     outbox,
-    productKnown,
-    writes: { projectionRows: rowsBeforeIdle.length, oneChange, counted },
+    writes: { oneChange, counted },
     lowStockPolicies: { enough, low, refilled },
   };
   await env.JOURNEY_ARTIFACTS.fetch(
@@ -245,13 +232,8 @@ async function drainOne(organisationId: string): Promise<void> {
   });
 }
 
-/**
- * How many stock policies the Portal answers as low, and what the Organisation
- * keeps: how many policies, and how many are low.
- */
-async function lowStockPolicies(
-  shop: PlanJourney,
-): Promise<Readonly<Record<string, unknown>>> {
+/** How many stock policies the Portal answers as low. */
+async function lowStockPolicies(shop: PlanJourney): Promise<unknown> {
   const answer = await shop.write("/graph", {
     query: {
       kind: "aggregation",
@@ -273,36 +255,7 @@ async function lowStockPolicies(
   const result =
     isRecord(answer) && isRecord(answer.result) ? answer.result : {};
   const [count] = Array.isArray(result.aggregations) ? result.aggregations : [];
-  const kept = await runInDurableObject(
-    await commerceOrganisationActor(shop.organisationId),
-    (_actor: unknown, state: DurableObjectState) =>
-      state.storage.sql
-        .exec<{ known: number; low: number }>(
-          `SELECT COUNT(*) AS known, SUM(comparable_boolean) AS low
-           FROM commerce_entity_attribute_relation
-           WHERE entity_type = 'stock_policy' AND attribute_id = 'low_stock'`,
-        )
-        .one(),
-  );
-  return { portal: isRecord(count) ? Number(count.value) : answer, ...kept };
-}
-
-/** Each projection row with the time its own row was last validated. */
-async function projectionStamps(
-  organisationId: string,
-): Promise<readonly string[]> {
-  return runInDurableObject(
-    await commerceOrganisationActor(organisationId),
-    (_actor: unknown, state: DurableObjectState) =>
-      state.storage.sql
-        .exec<{ id: string; validatedAt: number | null }>(
-          `SELECT projection_kind || ':' || canonical_id AS id,
-                  validated_at AS validatedAt
-           FROM commerce_projection ORDER BY id`,
-        )
-        .toArray()
-        .map((row) => `${row.id}@${String(row.validatedAt)}`),
-  );
+  return isRecord(count) ? Number(count.value) : answer;
 }
 
 /** A staff market, straight to Commerce; its event has no observation. */

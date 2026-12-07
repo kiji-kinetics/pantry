@@ -1,26 +1,6 @@
-import type {
-  CanonicalCommerceDelivery,
-  CommerceCueFact,
-} from "@kiji-kinetics/commerce-contracts";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type { Result } from "@kiji-kinetics/kernel/result";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { CommerceOutboxReconcileQueueMessage } from "./queue-messages";
-import type {
-  AppliedCommerceDeliveryResult,
-  ApplyCommerceDeliveryInput,
-  CommerceProjectionError,
-  CommerceSystemStorageAuthority,
-  InventoryStockChange,
-} from "./commerce-projection";
-
-export type CommerceWasmError =
-  | { readonly code: "commerce_wasm_input_invalid" }
-  | { readonly code: "commerce_wasm_response_invalid" }
-  | {
-      readonly code: "commerce_wasm_rejected";
-      readonly reason: string;
-    };
 
 /** What one pass over the Commerce outbox of a merchant did. */
 export type CommerceOutboxReconcileResult =
@@ -43,35 +23,12 @@ export type CommerceOutboxReconcileResult =
     }>;
 
 /**
- * Applies one canonical delivery to the commerce projection
- * (`applyCommerceDelivery` of `actors/commerce-projection.ts`). Each change of
- * the available stock of a position is added to `stockChanges`.
- */
-type ApplyCommerceDelivery = (
-  sql: SqlStorage,
-  input: ApplyCommerceDeliveryInput,
-  commerceSystem: CommerceSystemStorageAuthority,
-  stockChanges?: InventoryStockChange[],
-) => Result<AppliedCommerceDeliveryResult, CommerceProjectionError>;
-
-/**
- * The intake of a commerce delivery, as a service interface of the commerce
- * contract: commerce checks a canonical delivery and applies it to the
- * commerce projection. The queue consumers of the webhook surface parse a
- * queued delivery and drain the Commerce outbox here. The Worker registers the implementation
+ * The intake of the engine feed, as a service interface of the commerce
+ * contract. The queue consumer of the webhook surface drains the Commerce
+ * outbox of a merchant here. The Worker registers the implementation
  * (`worker-ports.ts`).
  */
 export type CommerceDeliveryIntake = Readonly<{
-  /** Applies one canonical delivery to the commerce projection. */
-  applyCommerceDelivery: ApplyCommerceDelivery;
-  /** Checks a queued canonical delivery. */
-  parseCanonicalCommerceDelivery(
-    raw: unknown,
-  ): Result<CanonicalCommerceDelivery, CommerceProjectionError>;
-  /** Checks the cue facts of a queued delivery. */
-  parseCommerceCueFacts(
-    raw: unknown,
-  ): Result<readonly CommerceCueFact[], CommerceProjectionError>;
   /** Drains the Commerce outbox of the merchant that a message names. */
   reconcileCommerceOutbox(
     input: Readonly<{

@@ -326,8 +326,7 @@ it("cancels an engine order only after an owner approves it, despite other shop 
     await discoverSlackChannel("public_channel", Date.now() - 60_000);
     await provisionShop();
     await publishCafeMenu(MERCHANT);
-    // Pantry's read copy never receives these orders: the proposals and the
-    // approvals read the engine.
+    // The proposals and the approvals read these orders from the engine.
     const first = await readOrder(
       await placeCafeOrder(MERCHANT, ["item_cookie"]),
     );

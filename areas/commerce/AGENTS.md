@@ -38,5 +38,7 @@ particular to this area.
   (`pnpm lint:commerce-spec`).
 - Code reaches the engine through the `CommerceProvider` port. The built-in engine is its only
   implementation since Refactor 19 removed Shopify.
+- Pantry keeps no copy of the shop's records since Refactor 19 step 5. A reader asks the
+  engine. The feed drain keeps only the facts that Pantry acts on (COM-03).
 - After a change to a commerce lifecycle, run `pnpm --filter @kiji-kinetics/commerce-worker
 test` and the commerce journeys that ENG-04 names.

@@ -126,22 +126,6 @@ export function readAccountQueueEnvelope(
   };
 }
 
-export function isJsonObjectString(value: string): boolean {
-  try {
-    return isRecord(JSON.parse(value));
-  } catch {
-    return false;
-  }
-}
-
-export function isJsonArrayString(value: string): boolean {
-  try {
-    return Array.isArray(JSON.parse(value));
-  } catch {
-    return false;
-  }
-}
-
 export function readRequiredObject(
   body: JsonObject,
   field: string,

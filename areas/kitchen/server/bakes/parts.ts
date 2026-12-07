@@ -1,5 +1,4 @@
 import type { DeviceReadiness } from "@kiji-kinetics/control-api";
-import type { InventoryQuantity } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -80,30 +79,6 @@ type BakeDevices = Readonly<{
   ): Promise<boolean>;
 }>;
 
-/**
- * The counter stock of the commerce projection in the Organisation Actor's
- * storage (`commerce-projection/stock-changes.ts` of commerce).
- */
-type BakeCounterStock = Readonly<{
-  /** The available stock of an item at each of its positions. */
-  readInventoryItemStock(
-    sql: SqlStorage,
-    organisationId: OrganisationId,
-    inventoryItemId: string,
-  ): readonly Readonly<{ locationId: string; available: InventoryQuantity }>[];
-  /** The finished goods that Commerce counts in pieces, with their stock. */
-  listCountedProducts(
-    sql: SqlStorage,
-    organisationId: OrganisationId,
-  ): readonly Readonly<{
-    inventoryItemId: string;
-    name: string;
-    counterPieces: number | null;
-  }>[];
-  /** Pieces of a quantity counted in `each`; null for any other unit. */
-  pieceCount(quantity: InventoryQuantity): number | null;
-}>;
-
 /** The Slack cards of a proposal and of its run, in the proposal's thread. */
 type BakeNotices = Readonly<{
   announceProposal(
@@ -130,12 +105,11 @@ type BakeNotices = Readonly<{
 
 /**
  * What a bake (Plan 24) needs from the owners that Kitchen does not import:
- * the Devices records, the counter stock of the commerce projection and the
- * Slack cards. The Worker registers the implementations (`worker-ports.ts`).
+ * the Devices records and the Slack cards. The Worker registers the
+ * implementations (`worker-ports.ts`).
  */
 export type BakeParts = Readonly<{
   devices: BakeDevices;
-  counterStock: BakeCounterStock;
   notices: BakeNotices;
 }>;
 

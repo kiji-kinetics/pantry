@@ -254,7 +254,7 @@ In Slack:
 ### Cues and schedules
 
 ```text
-OrganisationDO.applyCommerceDelivery
+commerce feed drain -> OrganisationDO.recordCommerceCues (low stock)
   -> CUE_Q "cue.event.v1" -> compiled snapshot (POLICY_KV) -> match
   -> OrganisationDO.claimCueDelivery
   -> processDirectCaseCommand (trigger source "cue")

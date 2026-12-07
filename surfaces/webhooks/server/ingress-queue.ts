@@ -6,9 +6,7 @@
 import { isRecord } from "@kiji-kinetics/std";
 
 import {
-  parseCommerceEventQueuePayload,
   parseCommerceOutboxReconcileQueuePayload,
-  type CommerceDeliveryQueueMessage,
   type CommerceOutboxReconcileQueueMessage,
 } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
@@ -35,7 +33,6 @@ import {
 } from "@kiji-kinetics/agent/schedules/queue-messages";
 
 export type IngressQueueMessage =
-  | CommerceDeliveryQueueMessage
   | CommerceOutboxReconcileQueueMessage
   | AgentScheduleDispatchQueueMessage
   | EmailChangeQueueMessage
@@ -56,8 +53,6 @@ export function parseIngressQueueMessage(
   }
 
   switch (messageType.value) {
-    case "commerce.delivery.v1":
-      return parseCommerceEventQueuePayload(body);
     case "commerce.outbox_reconcile.v1":
       return parseCommerceOutboxReconcileQueuePayload(body);
     case "agent_schedule.dispatch.v1":

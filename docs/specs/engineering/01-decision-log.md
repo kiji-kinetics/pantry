@@ -18,8 +18,8 @@ reason. A later note in the same entry describes the code today.
 | State         | Meaning                                                                      | Decisions |
 | ------------- | ---------------------------------------------------------------------------- | --------: |
 | Holds         | The code follows the decision                                                |        13 |
-| Holds in part | The code follows the named part. The entry says what changed or is not built |        20 |
-| Superseded    | The code does not follow the decision. The entry names the replacement       |        13 |
+| Holds in part | The code follows the named part. The entry says what changed or is not built |        19 |
+| Superseded    | The code does not follow the decision. The entry names the replacement       |        14 |
 | Not built     | The decision stands, and no code implements it                               |         2 |
 | Closed        | The decision was a one-time action, and the action is complete               |         1 |
 
@@ -249,10 +249,12 @@ reason. A later note in the same entry describes the code today.
 - **AD-042, 2026-08-03, Holds in part: cloud application, optional desktop.** The cloud
   records need no local filesystem, and a desktop layer stays optional and deferred.
   AD-043 and AD-044 replaced the kernel model of this decision.
-- **AD-043, 2026-08-08, Holds in part: commerce deliveries.** A provider delivery is one
-  `CanonicalCommerceDelivery`. `OrganisationActor` applies it in one SQLite transaction.
-  An exact repeat is a `duplicate`, and other content under the same id fails with
-  `commerce_delivery_conflict`. AD-044 replaced the Shopify-derived domain model.
+- **AD-043, 2026-08-08, Superseded: commerce deliveries.** A provider delivery was one
+  `CanonicalCommerceDelivery`, and `OrganisationActor` applied it to a read copy in one
+  SQLite transaction. AD-044 replaced the Shopify-derived domain model. Refactor 19 step
+  5 removed the read copy and the canonical delivery: the Platform reads the signed feed
+  of the engine and keeps only the facts that it acts on, each by its identity or its
+  revision (COM-03).
 - **AD-044, 2026-08-11, Holds: merchant-native commerce and a stock ledger.** Product,
   offer, inventory, checkout, order, payment, preparation and fulfillment are separate
   aggregates. Movements, allocations and lots are the stock facts, and positions are
@@ -325,7 +327,7 @@ these records and files, under `workers/platform/src/` unless a path has another
 | Vault         | `vault_secret`                                                                                                           | `credential-vault/`                                                                                   |
 | Connections   | `provider_connection`, `integration_account`, `provider_authorization_state`                                             | `provider-adapters/catalogue.ts`, `provider-workflows/`, `provider-lifecycle/`                        |
 | WhatsApp      | `whatsapp_ingress_policy`, `whatsapp_ingress_policy_revision`                                                            | `whatsapp/`, `actors/connector-whatsapp.ts`                                                           |
-| Commerce      | `CanonicalCommerceDelivery`; engine stock tables                                                                         | `actors/commerce-projection.ts`, `services/commerce/src/`, `packages/commerce-contracts/`             |
+| Commerce      | The engine feed (`CommerceReceivedDeliveryV1`); engine stock tables                                                      | `commerce/outbox-worker.ts`, `services/commerce/src/`, `packages/commerce-contracts/`                 |
 | Drafts        | Yjs documents in the `*-crdt` packages                                                                                   | `packages/collaboration/`, `actors/workflow-draft.ts`                                                 |
 | Names, hosts  | `WORKER_NAMES`, `WORKER_DOMAINS`, `PRODUCTION_ACCOUNT_ID`                                                                | `scripts/worker-environment.mjs`                                                                      |
 
@@ -360,7 +362,7 @@ it records that person as the approver.
 | Limit                                         | Value    | Constant or place                                                                                  |
 | --------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
 | Session schema version                        | 33       | `CANONICAL_SESSION_SCHEMA_VERSION`                                                                 |
-| Organisation, Case, Connector schema versions | 10, 2, 2 | `ORGANISATION_ACTOR_SCHEMA_VERSION`, `CASE_ACTOR_SCHEMA_VERSION`, `CONNECTOR_ACTOR_SCHEMA_VERSION` |
+| Organisation, Case, Connector schema versions | 11, 2, 2 | `ORGANISATION_ACTOR_SCHEMA_VERSION`, `CASE_ACTOR_SCHEMA_VERSION`, `CONNECTOR_ACTOR_SCHEMA_VERSION` |
 | Checkpoint plaintext                          | 16 MiB   | `MAX_CHECKPOINT_PLAINTEXT_BYTES`                                                                   |
 | WhatsApp service window                       | 24 hours | `WHATSAPP_SERVICE_WINDOW_MS`                                                                       |
 | Workspace executor instances                  | 4        | `max_instances`, `workers/platform/wrangler.jsonc`                                                 |

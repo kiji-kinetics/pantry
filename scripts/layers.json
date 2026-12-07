@@ -383,7 +383,6 @@
     "supplier_payout_event": "areas/commerce",
     "surface_installation": "foundation/tenancy",
     "thread_binding": "workers/platform",
-    "thread_file_watch": "workers/platform",
     "tool_call": "workers/platform",
     "commerce_merchant_binding": "foundation/connections",
     "commerce_webhook_subscription": "areas/commerce",

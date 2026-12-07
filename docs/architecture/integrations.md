@@ -82,8 +82,7 @@ in `commerce/`, `schedules/` and `mail/`, and
 `slack/case-command-message.ts`).
 [`ingress-queue.ts`](../../surfaces/webhooks/server/ingress-queue.ts) holds the
 union of the `EVENT_Q` messages and picks the parser. The types are
-`slack.case_command.v1`, `commerce.delivery.v1`,
-`commerce.outbox_reconcile.v1`,
+`slack.case_command.v1`, `commerce.outbox_reconcile.v1`,
 `email.change.v1` and `agent_schedule.dispatch.v1`. Consumers parse each body
 again. Retries reuse deterministic delivery and observation identities, so
 at-least-once delivery has one effect.

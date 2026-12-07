@@ -103,18 +103,6 @@ export async function connectCommerceFixture(
   ]);
 }
 
-/** The Organisation's own Actor, by its registered name. */
-export async function commerceOrganisationActor(organisationId: string) {
-  const registry = await organisationDatabase(organisationId)
-    .prepare(
-      "SELECT physical_object_name AS name FROM durable_object_registry WHERE organisation_id = ? AND object_kind = 'organisation' AND lifecycle_status = 'active'",
-    )
-    .bind(organisationId)
-    .first<{ name: string }>();
-  if (registry === null) throw new Error("Organisation Actor missing");
-  return env.ORGANISATION.getByName(registry.name);
-}
-
 /**
  * One run of Pantry's reader of the shop's event feed, as the reconcile queue
  * starts it. `fetcher` stands between Pantry and Commerce when a journey

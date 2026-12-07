@@ -18,7 +18,6 @@ import type {
   SavedCommerceViewRevision,
   SystemCommerceEntityKind,
 } from "@kiji-kinetics/commerce-contracts";
-import { commerceBlotterSystemAttributeIds } from "../actors/commerce-query-schema";
 import { sameRelationshipDefinitionRef } from "@kiji-kinetics/commerce-contracts/commerce-relationship-references";
 import {
   parseCommerceCommandId,
@@ -272,6 +271,15 @@ function aggregationNeedsRestrictedCeiling(
  * values a predicate at a time. Only the platform's own attributes — whose
  * sensitivity is fixed and no higher than internal — are safe to count by.
  */
+/** The only system attributes that a graph read of Pantry filters or sorts on. */
+export function commerceBlotterSystemAttributeIds(
+  entityType: SystemCommerceEntityKind,
+): readonly string[] {
+  return entityType === "stock_policy"
+    ? ["lifecycle", "low_stock"]
+    : ["lifecycle"];
+}
+
 function filterUsesDeclaredSystemAttributesOnly(
   filter: CommerceFilter,
   entityType: SystemCommerceEntityKind,

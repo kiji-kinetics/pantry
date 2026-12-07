@@ -29,9 +29,14 @@ import {
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
-import type { CommerceWasmError } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
 
-export type { CommerceWasmError } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
+export type CommerceWasmError =
+  | { readonly code: "commerce_wasm_input_invalid" }
+  | { readonly code: "commerce_wasm_response_invalid" }
+  | {
+      readonly code: "commerce_wasm_rejected";
+      readonly reason: string;
+    };
 
 /** Proves a shared query at the Platform boundary. */
 export function assertCommerceGraphQueryWithLexicon(

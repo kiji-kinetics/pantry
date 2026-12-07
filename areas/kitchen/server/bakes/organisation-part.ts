@@ -1,4 +1,3 @@
-import type { InventoryStockChange } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
@@ -11,7 +10,8 @@ import {
   readAppliedWorkflowHead,
 } from "../bakery/workflow-revisions";
 import { listBakeAuthority } from "./authority";
-import type { BakeKitchenPorts, CounterStockChange } from "./commands";
+import type { BakeKitchenPorts } from "./commands";
+import { readCounterStock, type CounterStockReadEnv } from "./counter-stock";
 import { bakeParts } from "./parts";
 import { handRecordView, listHandRecords } from "./hand-records";
 import {
@@ -29,15 +29,14 @@ import { BAKE_CAPABILITY } from "./run-start";
 
 /**
  * The Organisation Actor's side of the bake proposals (Plan 24 S1). Kitchen
- * owns the proposals; the owners give their parts through `bakeParts`: the
- * oven from the Devices records, the counter stock from the commerce
- * projection in the Actor's storage, and the Case with its Slack card.
+ * owns the proposals and reads the counter stock from the engine; the owners
+ * give their parts through `bakeParts`: the oven from the Devices records and
+ * the Case with its Slack card.
  */
 
 export function bakeKitchenPorts(
   env: Env,
   scope: OrganisationExecutionScope,
-  sql: SqlStorage,
 ): BakeKitchenPorts {
   const parts = bakeParts.use();
   return {
@@ -51,18 +50,8 @@ export function bakeKitchenPorts(
         ? null
         : { deviceId: device.deviceId, name: device.name };
     },
-    counterStock: (inventoryItemId) => {
-      for (const position of parts.counterStock.readInventoryItemStock(
-        sql,
-        scope.organisationId,
-        inventoryItemId,
-      )) {
-        const pieces = parts.counterStock.pieceCount(position.available);
-        if (pieces !== null)
-          return Promise.resolve({ locationId: position.locationId, pieces });
-      }
-      return Promise.resolve(null);
-    },
+    counterStock: async (inventoryItemId) =>
+      (await readCounterStock(env, scope))?.positionOf(inventoryItemId) ?? null,
     announce: (proposal) =>
       parts.notices.announceProposal(env, scope, proposal, Date.now()),
     ...bakeRunKitchenPorts(env, scope),
@@ -136,25 +125,6 @@ function approvalOf(
   };
 }
 
-/** The changes of stock counted in pieces; other units have no bake level. */
-export function counterStockChanges(
-  changes: readonly InventoryStockChange[],
-): readonly CounterStockChange[] {
-  const { pieceCount } = bakeParts.use().counterStock;
-  const counted: CounterStockChange[] = [];
-  for (const change of changes) {
-    const afterPieces = pieceCount(change.after);
-    if (afterPieces === null) continue;
-    counted.push({
-      inventoryItemId: change.inventoryItemId,
-      locationId: change.locationId,
-      beforePieces: change.before === null ? null : pieceCount(change.before),
-      afterPieces,
-    });
-  }
-  return counted;
-}
-
 /** How far back the board shows the hand bakes: a whole day. */
 const HAND_RECORDS_MS = 24 * 60 * 60 * 1000;
 
@@ -214,15 +184,14 @@ async function recipeOf(
 
 /** What the Bakes page and the agent's read show. */
 export async function readBakeBoard(
-  env: Pick<Env, "ARCHIVE">,
+  env: Pick<Env, "ARCHIVE"> & CounterStockReadEnv,
   scope: OrganisationExecutionScope,
-  sql: SqlStorage,
   now: number,
 ): Promise<BakeBoardRecords> {
   const db = scope.database;
   const organisationId = scope.organisationId;
   const parts = bakeParts.use();
-  const [levels, proposals, workflows, gateways, runs, handRecords] =
+  const [levels, proposals, workflows, gateways, runs, handRecords, stock] =
     await Promise.all([
       listBakeStockLevels(db, organisationId, now),
       listBakeProposals(db, organisationId),
@@ -230,8 +199,10 @@ export async function readBakeBoard(
       parts.devices.listGateways(db, organisationId),
       listBakeRuns(db, organisationId),
       listHandRecords(db, organisationId, now - HAND_RECORDS_MS),
+      readCounterStock(env, scope),
     ]);
-  const products = parts.counterStock.listCountedProducts(sql, organisationId);
+  // Without an answer of Commerce the board shows no counter stock.
+  const products = stock?.products ?? [];
   const kitchenLocations = [
     ...new Set(
       gateways

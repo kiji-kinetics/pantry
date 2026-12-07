@@ -241,7 +241,7 @@ export async function saveRecipeForEmbeddedHarness(
             key,
           ),
         ),
-      settled: context.commerce.refreshRecipeProjection.bind(
+      settled: context.commerce.queueCommerceFeedRead.bind(
         null,
         env,
         execution,

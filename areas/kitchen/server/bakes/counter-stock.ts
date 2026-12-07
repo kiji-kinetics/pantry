@@ -3,7 +3,10 @@ import {
   createCommerceEntityPlaneClient,
 } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
-import { commerceProviderResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+import {
+  commerceCanonicalResourceId,
+  commerceProviderResourceId,
+} from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import {
   executeStockOperation,
   readStockMutation,
@@ -11,6 +14,7 @@ import {
 import type {
   CommerceAdminClient,
   CommerceEntityPlaneClient,
+  CommerceMerchantCatalogV1,
   CommerceMutationErrorV1,
   CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
@@ -24,14 +28,105 @@ import {
 import { scaledQuantityAmount } from "@kiji-kinetics/kitchen-control-api";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { BakeKitchenPorts, CounterStockWrite } from "./commands";
+import { pieceCount } from "./counter-memory";
 import { refuseBake } from "./rules";
 
 /**
- * The counter stock changes of the Bakes page: a hand bake raises the count,
- * a run's check raises it, and Close the day takes the leftovers away as
- * waste (Plan 106). Each goes through the same commerce command as the Stock
- * page's count, under the member who asked.
+ * The counter stock of the Bakes page, read from the engine and changed
+ * through it. A hand bake raises the count, a run's check raises it, and
+ * Close the day takes the leftovers away as waste (Plan 106). Each change
+ * goes through the same commerce command as the Stock page's count, under
+ * the member who asked.
  */
+
+/** A finished good that Commerce counts in pieces: what a level may name. */
+type CountedProduct = Readonly<{
+  inventoryItemId: string;
+  name: string;
+  /** The pieces at the item's first position, or null when none is counted. */
+  counterPieces: number | null;
+}>;
+
+type CounterPosition = Readonly<{ locationId: string; pieces: number }>;
+
+/** The counter stock of the shop as the engine has it now. */
+export type CounterStockRead = Readonly<{
+  products: readonly CountedProduct[];
+  /** The first position of an item (Pantry's id) that is counted in pieces. */
+  positionOf(inventoryItemId: string): CounterPosition | null;
+}>;
+
+/** The bindings that a read of the engine catalog needs. */
+export type CounterStockReadEnv = Parameters<typeof createCommerceClient>[0];
+
+/** The most products that the Bakes page lists. */
+const COUNTED_PRODUCTS_LIMIT = 200;
+
+/**
+ * Reads the counter stock of the shop from the engine catalog. Null when the
+ * shop has no commerce connection or Commerce does not answer.
+ */
+export async function readCounterStock(
+  env: CounterStockReadEnv,
+  scope: OrganisationExecutionScope,
+): Promise<CounterStockRead | null> {
+  const binding = await resolveCurrentOrganisationCommerceMerchantBinding({
+    db: scope.database,
+    organisationId: scope.organisationId,
+  });
+  if (!binding.ok) return null;
+  const admin = createCommerceClient(env, undefined, {
+    kind: "organisation",
+    organisationId: scope.organisationId,
+  });
+  if (admin === null) return null;
+  const catalog = await admin.readMerchantCatalog(binding.value.merchantId);
+  return catalog.ok
+    ? counterStockOf(binding.value.merchantId, catalog.value)
+    : null;
+}
+
+function counterStockOf(
+  merchantId: string,
+  catalog: CommerceMerchantCatalogV1,
+): CounterStockRead {
+  const canonical = commerceCanonicalResourceId.bind(null, merchantId);
+  const positions = catalog.resources.inventoryPositions
+    .map((position) => ({
+      id: canonical(position.id),
+      inventoryItemId: canonical(position.inventoryItemId),
+      locationId: canonical(position.locationId),
+      pieces: pieceCount(position.balance.available),
+    }))
+    .toSorted((left, right) => left.id.localeCompare(right.id));
+  const positionOf = (inventoryItemId: string): CounterPosition | null => {
+    for (const position of positions)
+      if (position.inventoryItemId === inventoryItemId && position.pieces !== null)
+        return { locationId: position.locationId, pieces: position.pieces };
+    return null;
+  };
+  const products = catalog.resources.inventoryItems
+    .filter(
+      (item) =>
+        item.lifecycle === "active" &&
+        item.category === "finished_good" &&
+        item.baseUnit === "each",
+    )
+    .map((item) => ({ id: canonical(item.id), name: item.name }))
+    .toSorted((left, right) => left.id.localeCompare(right.id))
+    .slice(0, COUNTED_PRODUCTS_LIMIT)
+    .map((item) => {
+      const first = positions.find(
+        (position) => position.inventoryItemId === item.id,
+      );
+      return {
+        inventoryItemId: item.id,
+        name: item.name,
+        counterPieces: first?.pieces ?? null,
+      };
+    });
+  return { products, positionOf };
+}
 
 type CounterStockResult = Awaited<
   ReturnType<BakeKitchenPorts["changeCounterStock"]>

@@ -1,5 +1,3 @@
-export type { CanonicalCommerceDelivery } from "./records/commerce-records.ts";
-export type { CanonicalCommerceObservation } from "./records/commerce-records.ts";
 export type {
   ProtectedBuyerContact,
   Cart,
@@ -26,13 +24,9 @@ export type {
 } from "./commerce-domain";
 export type {
   CheckoutLineSource,
-  CommerceProjection,
   InventoryRequirementAdjustment,
   MenuScope,
   MenuValidity,
-  OrderLineInventory,
-  OrderLineSource,
-  PreparationTicketLifecycle,
   RecipeOutput,
 } from "./commerce-domain";
 export type { PaymentEnvironment } from "./records/commerce-records.ts";
@@ -87,16 +81,12 @@ export type { TerminalAssignment } from "./records/terminal.ts";
 export type { TerminalPairingAttemptState } from "./records/terminal.ts";
 export type { TerminalPaymentObservation } from "./records/terminal.ts";
 export type { TerminalRetirementReason } from "./records/terminal.ts";
-export type { Product } from "./records/commerce-records.ts";
 export type { Quantity } from "./records/commerce-records.ts";
 export type { QuantityUnit } from "./records/commerce-records.ts";
-export type { CommerceCueFact } from "./records/transitions.ts";
 export type { CommerceResourceType } from "./records/provenance.ts";
 export type { CommerceSource } from "./records/provenance.ts";
 export type { CommerceTimestamp } from "./records/provenance.ts";
 export type { CurrencyCode } from "./records/money.ts";
-export type { Fulfillment } from "./records/commerce-records.ts";
-export type { ShippingFulfillmentBinding } from "./records/commerce-records.ts";
 export type { FoodServicePreparation } from "./records/commerce-records.ts";
 export type { InventoryAllocation } from "./commerce-domain";
 export type { InventoryAllocationCommitPoint } from "./records/commerce-records.ts";
@@ -109,7 +99,6 @@ export type { InventoryRequirement } from "./records/commerce-records.ts";
 export type { InventoryTrackingPolicy } from "./records/commerce-records.ts";
 export type { StockPolicy } from "./records/commerce-records.ts";
 export type { Money } from "./records/money.ts";
-export type { Buyer } from "./records/commerce-records.ts";
 export type { CarrierRateSnapshot } from "./records/commerce-records.ts";
 export type { CheckoutLineChargeAllocation } from "./records/commerce-records.ts";
 export type { CountryCode } from "./records/commerce-records.ts";
@@ -119,14 +108,9 @@ export type { EstimatedDeliverySnapshot } from "./records/commerce-records.ts";
 export type { InternationalDutyIncoterm } from "./records/commerce-records.ts";
 export type { PickupFulfillmentLifecycle } from "./records/commerce-records.ts";
 export type { ShippingFulfillmentLifecycle } from "./records/commerce-records.ts";
-export type { OrderLifecycle } from "./records/commerce-records.ts";
-export type { Payment } from "./records/commerce-records.ts";
 export type { PaymentLifecycle } from "./records/commerce-records.ts";
-export type { Shipment } from "./records/commerce-records.ts";
-export type { FirstPartyShipmentLifecycle } from "./records/commerce-records.ts";
 export type { ShipmentLabelAttempt } from "./records/commerce-records.ts";
 export type { ShipmentLabelRateSnapshot } from "./records/commerce-records.ts";
-export type { ShipmentPackage } from "./records/commerce-records.ts";
 export type { ShippingProfile } from "./records/commerce-records.ts";
 export type { ShippingRouteBinding } from "./records/commerce-records.ts";
 export type { ShippingQuoteSnapshot } from "./records/commerce-records.ts";
@@ -135,10 +119,7 @@ export type { VariantShippingSpecification } from "./records/commerce-records.ts
 export type { SourceProvenance } from "./records/provenance.ts";
 export type { OrganisationId } from "./records/identifiers.ts";
 export type { Menu } from "./records/commerce-records.ts";
-export type { MenuEntry } from "./records/commerce-records.ts";
-export type { MenuSection } from "./records/commerce-records.ts";
 export type { ModifierGroupRevision } from "./records/commerce-records.ts";
-export type { ModifierOption } from "./records/commerce-records.ts";
 export type { ModifierSelectionSnapshot } from "./records/commerce-records.ts";
 export type { PreparationStation } from "./records/commerce-records.ts";
 export type { RecipeRevision } from "./records/commerce-records.ts";

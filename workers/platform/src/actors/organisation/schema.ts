@@ -1,7 +1,8 @@
 import { createMailEvaluationSchema } from "@kiji-kinetics/area-inbox/server/mail-inbox/evaluation";
 import { createActionLedgerSchema } from "@kiji-kinetics/authority/actors/action-ledger";
 import { createCueDeliverySchema } from "@kiji-kinetics/agent/actors/cue-delivery";
-import { createCommerceProjectionSchema } from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
+import { createCommerceCueSchema } from "@kiji-kinetics/area-commerce/server/actors/commerce-cues";
+import { createBakeCounterMemorySchema } from "@kiji-kinetics/area-kitchen/server/bakes/counter-memory";
 import { schemaTransaction } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import { createCaseContextDiscoveryEvaluationSchema } from "@kiji-kinetics/agent/case-context-discovery/evaluation-store";
 import { createEvalSchema } from "@kiji-kinetics/area-brain/server/evals/store";
@@ -50,5 +51,8 @@ export function createOrganisationSchema(storage: DurableObjectStorage): void {
   transaction(createCaseContextCollectionEvidenceSchema.bind(null, sql));
   transaction(createMemorySchema.bind(null, sql));
   transaction(createEvalSchema.bind(null, sql));
-  createCommerceProjectionSchema(sql, transaction);
+  // Kitchen's memory first: it keeps the counter pieces of the read copy that
+  // the commerce schema drops (Refactor 19 step 5).
+  transaction(createBakeCounterMemorySchema.bind(null, sql));
+  createCommerceCueSchema(sql, transaction);
 }

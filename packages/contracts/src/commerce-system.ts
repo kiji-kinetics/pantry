@@ -27,9 +27,3 @@ export function isCommerceSystemKind(
 ): value is CommerceSystemKind {
   return COMMERCE_SYSTEM_KINDS.some((kind) => kind === value);
 }
-
-export function commerceSystemSource(
-  kind: CommerceSystemKind,
-): CommerceSystemSource {
-  return COMMERCE_SYSTEM_SOURCES[kind];
-}

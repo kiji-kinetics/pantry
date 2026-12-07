@@ -1,14 +1,11 @@
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { fixtureDatabase } from "./organisation-database";
 import { env, exports } from "cloudflare:workers";
-import { runInDurableObject } from "cloudflare:test";
 import { expect } from "vitest";
 import type { HttpResponseResolver } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
 import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
-import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import type { OrganisationDO } from "../../src/actors/organisation";
 import { APPROVAL_GRANT_COOKIE } from "@kiji-kinetics/control/worker/authorization";
 import {
   issueControlSession,
@@ -200,8 +197,6 @@ export async function installEffectAuthority(
     organisationId: ORGANISATION_ID,
     now,
   });
-  if (scenario === "listing" || scenario === "price")
-    await runInDurableObject(organisation, seedProductProjection);
   const published = await compilePublishAndActivateOrganisationPolicy({
     bindings: { db: fixtureDatabase(), kv: env.POLICY_KV },
     organisationId: ORGANISATION_ID,
@@ -311,106 +306,6 @@ async function armLostPublish(): Promise<void> {
     },
   );
   if (!armed.ok) throw new Error(await armed.text());
-}
-
-function seedProductProjection(
-  _actor: OrganisationDO,
-  state: DurableObjectState,
-): void {
-  const now = Date.now();
-  const occurredAt = new Date(now).toISOString();
-  const product: CommerceProjection = {
-    kind: "product",
-    projection: {
-      provenance: {
-        organisationId: ORGANISATION_ID,
-        integrationAccountId: ACCOUNT,
-        source: "commerce",
-        resourceType: "product",
-        resourceId: commerceCanonicalResourceId(MERCHANT, PRODUCT),
-        revision: 1,
-        occurredAt,
-        observedAt: occurredAt,
-      },
-      title: "Cookie box",
-      description: "Six assorted cookies.",
-    },
-  };
-  const variant: CommerceProjection = {
-    kind: "sellable_variant",
-    projection: {
-      provenance: listingProvenance("sellable_variant", VARIANT, occurredAt),
-      productId: commerceCanonicalResourceId(MERCHANT, PRODUCT),
-      variantId: commerceCanonicalResourceId(MERCHANT, VARIANT),
-      sku: "PI-COOKIES",
-      title: "Six cookies",
-      options: [],
-      media: [],
-    },
-  };
-  const offer: CommerceProjection = {
-    kind: "offer",
-    projection: {
-      provenance: listingProvenance("offer", OFFER, occurredAt),
-      variantId: commerceCanonicalResourceId(MERCHANT, VARIANT),
-      salesChannelId: commerceCanonicalResourceId(MERCHANT, SALES_CHANNEL),
-      price: { amountMinor: 2400, currency: "JPY" },
-      availability: { state: "available" },
-      lifecycle: { state: "prepared", preparedAt: occurredAt },
-    },
-  };
-  const channel: CommerceProjection = {
-    kind: "sales_channel",
-    projection: {
-      provenance: listingProvenance("sales_channel", SALES_CHANNEL, occurredAt),
-      name: "Online",
-      kind: "online",
-      lifecycle: { state: "active", activeAt: occurredAt },
-    },
-  };
-  for (const projection of [product, variant, offer, channel]) {
-    const canonicalId = projection.projection.provenance.resourceId;
-    state.storage.sql.exec(
-      `INSERT INTO commerce_projection (
-    organisation_id, projection_kind, canonical_id, integration_account_id,
-    revision, lifecycle, projection_json, updated_at, validated_at, lab_run_id
-  ) VALUES (?, ?, ?, ?, 1, 'active', ?, ?, ?, NULL)`,
-      ORGANISATION_ID,
-      projection.kind,
-      canonicalId,
-      ACCOUNT,
-      JSON.stringify(projection),
-      now,
-      now,
-    );
-    state.storage.sql.exec(
-      `INSERT INTO commerce_projection_relation_text (
-     organisation_id, projection_kind, canonical_id, integration_account_id,
-     display_name_folded, search_text_folded
-   ) VALUES (?, ?, ?, ?, 'cookie box', 'cookie box')`,
-      ORGANISATION_ID,
-      projection.kind,
-      canonicalId,
-      ACCOUNT,
-    );
-  }
-}
-
-export function listingProvenance(
-  resourceType: CommerceProjection["kind"],
-  resourceId: string,
-  occurredAt: string,
-): CommerceProjection["projection"]["provenance"] {
-  return {
-    organisationId: ORGANISATION_ID,
-    integrationAccountId: ACCOUNT,
-    source: "commerce",
-    resourceType,
-    resourceId: commerceCanonicalResourceId(MERCHANT, resourceId),
-    revision: 1,
-    occurredAt,
-    observedAt: occurredAt,
-  };
 }
 
 export class ListingProvider {

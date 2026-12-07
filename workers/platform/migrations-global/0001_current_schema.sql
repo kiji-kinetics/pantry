@@ -424,10 +424,7 @@ CREATE INDEX idx_control_mutation_receipt_expiry
   ON control_mutation_receipt (expires_at);
 CREATE TABLE provider_manifest (
   provider TEXT NOT NULL CHECK (
-    provider IN (
-      'slack', 'shopify', 'stripe', 'airtable', 'notion', 'gmail', 'whatsapp',
-      'dropbox', 'google_drive', 'square'
-    )
+    provider IN ('slack', 'gmail', 'whatsapp', 'google_drive', 'square')
   ),
   manifest_version INTEGER NOT NULL CHECK (manifest_version > 0),
   environment TEXT NOT NULL CHECK (environment IN ('development', 'production')),

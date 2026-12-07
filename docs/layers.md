@@ -242,10 +242,9 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/commerce
 
-- Folders: 26
+- Folders: 25
   - `areas/commerce/server/`
   - `areas/commerce/server/actors/`
-  - `areas/commerce/server/actors/commerce-projection/`
   - `areas/commerce/server/actors/organisation/`
   - `areas/commerce/server/agent-tools/commerce/`
   - `areas/commerce/server/contract/`
@@ -546,4 +545,4 @@ import each of its files. A module with no line for one of these has none.
   - `workers/platform/src/slack-ingress/`
   - `workers/platform/src/vault-onepassword/`
 - Packages: `workers/platform`
-- Tables (3): `thread_binding`, `thread_file_watch`, `tool_call`
+- Tables (2): `thread_binding`, `tool_call`

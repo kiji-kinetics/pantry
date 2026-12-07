@@ -1,55 +1,63 @@
 # COM-03 — Providers and the read layer
 
 This spec covers how commerce facts come into Kiji Pantry and how people and Sous Chef
-agents read them. A provider adapter turns the facts of one source into canonical
-deliveries. The source is the commerce engine of Kiji Checkout.
-`OrganisationActor` keeps the read copy (the projections) in its SQLite,
-with receipts, tombstones and commerce cues. The graph reader answers queries from the
-engine. The Products page and the Stock levels page of Ingredients show one stock snapshot of the
-engine in two views. Refactor 19 removed the commerce lab and Shopify.
+agents read them. The one source is the commerce engine of Kiji Checkout. Pantry keeps
+no copy of the shop's records: the graph reader and the other readers ask the engine.
+The feed drain follows the signed feed of the engine and keeps only the facts that
+Pantry acts on, in the SQLite of `OrganisationActor`. The Products page and the Stock
+levels page of Ingredients show one stock snapshot of the engine in two views.
+Refactor 19 removed the commerce lab, Shopify, Stripe Connect and the read copy.
 
 ## What it does
 
 ### The sources
 
-| Source                              | `source` value | Path into the read copy                                                                                |
-| ----------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------ |
-| The commerce engine (Kiji Checkout) | `commerce`     | The Platform reads the signed feed of the engine (COM-01) and applies each delivery                    |
-| Stripe                              | `stripe`       | None. The gateway refuses it (`commerce_delivery_provider_unsupported`). No code makes a Stripe record |
+| Source                              | `source` value | What Pantry does with it                                                            |
+| ----------------------------------- | -------------- | ----------------------------------------------------------------------------------- |
+| The commerce engine (Kiji Checkout) | `commerce`     | The Platform reads the signed feed of the engine (COM-01) and acts on each delivery |
 
-### The read copy
+### The feed drain
 
-- COM-01 gives the delivery rules (`duplicate`, `out_of_order` and the conflicts).
-- Each current record is one row in `commerce_projection`, with its kind, canonical id,
-  revision, lifecycle and JSON. The 20 kinds are in `PROJECTION_KINDS`
-  (`actors/commerce-projection/projection-kinds.ts`).
-- The current revision of a record is the higher of its row and its tombstone. A
-  `delete` removes the row and writes a tombstone at that revision. An older upsert is
-  then `out_of_order`. A newer upsert removes the tombstone and makes the record again.
-  "Same content" compares canonical JSON without `provenance.observedAt`.
-- If a delivery applies a change, the actor calculates the relation indexes of that
-  integration account again, and writes only the rows that differ
-  (`syncDerivedRelationRows` in `packages/commerce-query-sqlite`, which the engine
-  also uses). It also adds 1 to `accepted_projection_sequence` in
-  `commerce_projection_watermark`. A query plan names this sequence.
-- The `validatedAt` of a record is the time of its own write. A feed drain writes no
-  sync row: a drain that finds no event writes nothing. No reader uses the
-  `commerce_projection_sync` table since Refactor 19 step 4.
-- The governed actions of COM-05 and their proposals read the engine, not the read
-  copy. Since Refactor 19 step 4, the Activity of a record, the product description
-  draft, the product name on a price allowance card, the low-stock cue, the paid receipt
-  and the sync state read the engine too.
+- COM-01 gives the feed, the signature check and the cursor of the consumer `pantry`.
+- The drain keeps no copy of a record and no receipt of a delivery. For each delivery it
+  does these steps, and then it moves the cursor past the delivery:
+  1. An entity-plane delivery makes `entity_plane_changed` cues, which go to `CUE_Q`.
+  2. An aggregate delivery with a stock decrease gives the low-stock facts (see
+     Commerce cues).
+  3. An aggregate delivery gives the available stock of each position in it to the
+     Organisation Actor, for the counter stock of Kitchen.
+  4. An aggregate delivery with a paid order makes the Slack receipt (COM-04).
+  5. An aggregate delivery with a movement, a position or a stock policy starts the
+     replenishment check of Purchasing (see The inventory views).
+- Each fact is kept by its identity or its revision, so a replayed delivery changes
+  nothing. A change that Pantry does not follow, for example a product description,
+  writes no row of the Organisation.
+- The governed actions of COM-05 and their proposals read the engine. The Activity of a
+  record, the product description draft, the product name on a price allowance card, the
+  low-stock cue, the paid receipt and the sync state read the engine too.
 - Sync state: the engine keeps Pantry's place in the feed (COM-01 gives the states and
-  shows them on the Integrations page).
+  shows them on the Integrations page). A drain that finds no event writes nothing.
+
+### The counter stock of Kitchen
+
+- The bake stock levels of Plan 24 need the counter stock of a product before and after
+  a change. The feed gives the available stock of a position after the change, with the
+  revision of the position.
+- The Organisation Actor keeps the pieces of each position that is counted in `each`
+  (`bake_counter_memory`, `areas/kitchen/server/bakes/counter-memory.ts`). A position
+  that it holds at the same or a later revision changes nothing. Each change goes to the
+  bake rule with the pieces before and after it.
+- The first change of a position that the memory does not hold has no pieces before it,
+  so it starts no bake proposal. At the upgrade of Refactor 19 step 5, the Actor first
+  carries the pieces of its read copy into the memory. The Bakes board reads the counter
+  stock from the engine catalog (`bakes/counter-stock.ts`).
 
 ### Commerce cues
 
-- A delivery can carry cue facts: `payment_failed`, `inventory_shortage`,
-  `order_unshipped`, `tracking_stalled`, `delivery_exception` and
-  `cancellation_refund_proposed`. A delete delivery cannot carry them. The feed drain
-  makes `inventory_low_stock` from the engine's records of the delivery, before the
-  copy applies it (COM-01 gives the rule). It reads the stock policies and the items
-  of the shop once in a run, and only for a delivery with a decrease.
+- The feed drain makes `inventory_low_stock` from the engine's records of the delivery
+  (COM-01 gives the rule). It reads the stock policies and the items of the shop once in
+  a run, and only for a delivery with a decrease. No other code makes a commerce cue
+  fact.
 - The actor writes each fact to `commerce_cue_outbox` as `pending`, one time for each
   native id (`recordCommerceCues` for the low-stock facts). The caller sends it to
   `CUE_Q` and marks it `enqueued`.
@@ -58,21 +66,18 @@ engine in two views. Refactor 19 removed the commerce lab and Shopify.
   of the Organisation that are `pending`, or `enqueued` for more than 20 minutes
   (`COMMERCE_CUE_RESEND_AFTER_MS`). It sends again only the cues of the integration
   account of its feed message. A cue in `commerce_cue_settlement` does not go again.
-- An engine feed delivery carries no cue facts. For Kiji Checkout, only the low-stock
-  rule of the drain makes cues. No delivery carries cue facts since the commerce lab
-  went (Refactor 19): the cue-fact path of a delivery has no producer.
 
 ### Graph reads and queries
 
 - The graph reader reads the engine only (`createCommerceGraphReader`). The engine
   gives the entity-plane records, for example lists and saved views. The read watermark
   is the merchant revision of the engine (`commerce_native`). Refactor 19 removed the
-  second source over the read copy, which only Shopify used.
+  second source, which only Shopify used.
 - The reader plans each query with the TypeScript planner
   (`@kiji-kinetics/commerce-contracts/query-planner`). The engine checks the plan and
   its watermark; a plan with an older merchant revision is `cursor_stale`.
-- `@kiji-kinetics/commerce-query-sqlite` compiles a plan to SQLite with bound values, over
-  the views `commerce_entity`, `commerce_relationship_relation` and
+- In the engine, `@kiji-kinetics/commerce-query-sqlite` compiles a plan to SQLite with
+  bound values, over the views `commerce_entity`, `commerce_relationship_relation` and
   `commerce_entity_attribute_relation`.
 - The compiler supports these predicates: all, entity, search, any, not, attribute
   (`is_empty`, `is_not_empty`, `equals`, `not_equals`) and relationship. It supports
@@ -177,29 +182,23 @@ and the description draft).
 
 ## Contracts
 
-- `OrganisationActor` SQLite (`actors/commerce-schema-baseline.ts`, frozen at projection
-  version 16 and query version 5; `actors/commerce-projection.ts` adds version 17):
-  - `commerce_projection`, `commerce_projection_tombstone`, `commerce_event_receipt`,
-    `commerce_delivery_receipt`, `commerce_projection_watermark` and
-    `commerce_projection_relation_text`;
-  - `commerce_projection_sync`, which nothing writes or reads since Refactor 19
-    step 4, and `commerce_cue_settlement` (version 17);
-  - `commerce_cue_outbox`, and `commerce_lab_state` and
-    `shopify_location_observation`, which no code reads since Refactor 19;
-  - `commerce_relationship_relation_index` and `commerce_entity_attribute_relation_index`,
-    with the views `commerce_entity`, `commerce_relationship_relation` and
-    `commerce_entity_attribute_relation` (`actors/commerce-query-schema.ts`);
-- Queue messages on `EVENT_Q`: `commerce.delivery.v1` and
-  `commerce.outbox_reconcile.v1`.
+- `OrganisationActor` SQLite: `commerce_cue_outbox` and `commerce_cue_settlement`
+  (schema plan `commerce_cue`, version 1, `actors/commerce-cues.ts`), and
+  `bake_counter_memory` of Kitchen. On an Actor from before Refactor 19 step 5, the
+  plan drops the read copy: the projection tables and views, the receipts, the lab
+  state and `shopify_location_observation` (FND-02).
+- Queue messages on `EVENT_Q`: `commerce.outbox_reconcile.v1`.
 - Ports: `CommerceProvider` (`commerce/contract/commerce-provider.ts`) with `kind`,
   `wire`, `resolveActionCredential`, `executeAction` and `reconcileAction`; the one
   provider is the built-in engine (`commerce-providers.ts`); `commerceDeliveryIntake`
-  (`commerce/contract/delivery-intake.ts`).
+  (`commerce/contract/delivery-intake.ts`), which drains the feed of a merchant.
+- The counter stock that the drain gives Kitchen: `InventoryPositionStock`
+  (`commerce/contract/stock-positions.ts`).
 - Packages: `@kiji-kinetics/commerce-contracts` (`inventory-overview.ts`, the query
   plan, cursor and result schemas), `@kiji-kinetics/commerce-query-sqlite` and
   `@kiji-kinetics/commerce-client`.
-- Main files: `actors/commerce-projection.ts` and its folder,
-  `actors/organisation/organisation-commerce.ts`,
+- Main files: `actors/commerce-cues.ts`, `actors/organisation/organisation-commerce.ts`,
+  `commerce/provider.ts` (the signature check of a delivery),
   `commerce/entity-plane/graph-reader.ts`,
   `commerce/outbox-worker.ts` and `areas/commerce/ui/features/commerce/inventory*.tsx`.
 
@@ -241,14 +240,14 @@ production request `setup` from an operator: it gives 403 `forbidden`.
 | Control read authority             | 60 s                 | A literal in `control/commerce-graph.ts`                                    |
 | Expiring soon                      | 7 days               | A literal in `inventory.tsx`                                                |
 
-The read copy has no retention limit. A newer delivery changes or deletes a record.
+The cue outbox and the counter memory have no retention limit.
 
-- **Provider facts stay provider facts.** An adapter makes a record only from facts
-  that the source gives. The read copy does not make Pantry the system of record.
+- **Provider facts stay provider facts.** Pantry keeps no copy of a record of the
+  engine, so it is not the system of record.
 - **Information flow.** An agent read enters the turn through
   `admitCommerceReadObservation` as an `integration_resource` observation (FND-07).
-- **Out of scope:** a desktop or file workspace; a rebuild of the read copy from the
-  receipts; a connected store (Refactor 19 removed Shopify).
+- **Out of scope:** a desktop or file workspace; a copy of the shop's records in Pantry;
+  a connected store (Refactor 19 removed Shopify).
 
 Neighbours:
 
@@ -261,8 +260,7 @@ Neighbours:
 
 ## Open work
 
-- No code builds the read copy again from the receipts. No Stripe delivery reaches the
-  read copy. The provider-neutral actions
+- The provider-neutral actions
   `publish_offer`, `receive_inventory`, `purchase_shipping_label` and
   `advance_fulfillment` of Plan 9, and the `ProductView`, `InventoryView` and
   `OrderView` reads, are not built in the Platform.
@@ -287,6 +285,7 @@ Neighbours:
   [production recovery](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-47-production-recovery-2026-10-02.md),
   [schema 49 upgrade](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-47-schema-49-upgrade-2026-10-10.json).
 - E2E journeys in `workers/platform/tests/e2e/`: `commerce-feed-catch-up.test.ts`, `commerce-webhook-catch-up.test.ts`,
+  `commerce-read-copy-upgrade.test.ts` (an Actor from before step 5),
   `inventory-operations.test.ts`, `chat-agent-stock-report.test.ts`,
   `pi-stock-actions.test.ts`, `chat-agent-order-read.test.ts`,
   `chat-agent-order-lifecycle.test.ts`, `paid-receipt-outbox.test.ts`,

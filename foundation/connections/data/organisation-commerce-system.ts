@@ -28,8 +28,7 @@ export type CommerceSystemRevision = number & {
 
 /**
  * The commerce system of an Organisation: the built-in commerce engine, one
- * merchant binding. The table keeps the column of the removed Shopify choice
- * until the schema step of Refactor 19; no code writes it.
+ * merchant binding.
  */
 export type CommerceSystem = Readonly<{
   kind: "builtin_commerce";

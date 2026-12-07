@@ -7,15 +7,11 @@ import {
   type InventoryAllocation,
   type InventoryConsumptionPlan,
   type Menu,
-  type ModifierGroupRevision,
   type PointOfSaleCatalogScope,
   type PointOfSaleConfiguration,
-  type PreparationStation,
   type PreparationTicket,
-  type ProductionBatch,
   type ProtectedBuyerContact,
   type QuantityUnit,
-  type RecipeRevision,
   type ShippingProfile,
   type ShippingQuoteSnapshot,
   type StockPolicy,
@@ -204,15 +200,7 @@ export function parseStockSnapshot(value: unknown): CommerceStockSnapshot {
 
 export type CommerceMenuV1 = Menu;
 
-export type CommerceModifierGroupRevisionV1 = ModifierGroupRevision;
-
-export type CommerceRecipeRevisionV1 = RecipeRevision;
-
-export type CommercePreparationStationV1 = PreparationStation;
-
 export type CommercePreparationTicketV1 = PreparationTicket;
-
-export type CommerceProductionBatchV1 = ProductionBatch;
 
 export type CommerceStockPolicyV1 = StockPolicy;
 

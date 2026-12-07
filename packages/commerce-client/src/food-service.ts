@@ -18,7 +18,6 @@ import type {
   RecipeRevision,
   RecipeOutput,
   RecipeStep,
-  ShipmentEntityId,
   StockPolicy,
   QuantityUnit,
 } from "@kiji-kinetics/commerce-contracts";
@@ -39,7 +38,6 @@ import {
   type RecordSellOutAskCommand as apiRecordSellOutAskCommand,
   parseRecordSellOutAskCommand as parseRecordSellOutAskCommandRecord,
   parseCommerceSoldOutMarksV1 as parseCommerceSoldOutMarksV1Record,
-  parseShipmentEntityId as parseShipmentEntityIdRecord,
   parseCommerceFoodServiceObservationV1 as parseCommerceFoodServiceObservationV1Record,
   parseCommerceFoodServiceSnapshotV1 as parseCommerceFoodServiceSnapshotV1Record,
 } from "@kiji-kinetics/commerce-contracts/records/api-food-service";
@@ -285,13 +283,6 @@ export function parseCompleteProductionBatchCommand(
   value: unknown,
 ): CompleteProductionBatchCommand {
   return decodeRecord(parseCompleteProductionBatchCommandRecord, value);
-}
-
-export function parseShipmentEntityId(
-  value: unknown,
-  field = "shipmentId",
-): ShipmentEntityId {
-  return decodeRecord(parseShipmentEntityIdRecord, value);
 }
 
 export type CommerceFoodServiceObservationV1 =

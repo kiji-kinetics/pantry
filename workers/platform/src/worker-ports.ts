@@ -71,11 +71,6 @@ import {
   openControlCommerceGraph,
 } from "@kiji-kinetics/area-commerce/server/control/commerce-graph";
 import { commerceDeliveryIntake } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
-import {
-  applyCommerceDelivery,
-  parseCanonicalCommerceDelivery,
-  parseCommerceCueFacts,
-} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
 import { buildSavedSelectorCommerceReadAuthority } from "@kiji-kinetics/area-commerce/server/entity-plane/authority";
 import { connectionParts } from "@kiji-kinetics/area-integrations/server/contract/connection-parts";
 import { providerServices } from "@kiji-kinetics/area-integrations-contract/server/provider-services";
@@ -178,11 +173,6 @@ import {
   changeDeviceWork,
   reserveDeviceWork,
 } from "@kiji-kinetics/area-devices/server/work";
-import {
-  listCountedProducts,
-  pieceCount,
-  readInventoryItemStock,
-} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection/stock-changes";
 import { announceBakeProposal } from "@kiji-kinetics/surface-slack/server/bake-proposal-announce";
 import {
   announceBakeRun,
@@ -314,9 +304,6 @@ slackDmSelection.register({
 });
 
 commerceDeliveryIntake.register({
-  applyCommerceDelivery: (...input) => applyCommerceDelivery(...input),
-  parseCanonicalCommerceDelivery: (raw) => parseCanonicalCommerceDelivery(raw),
-  parseCommerceCueFacts: (raw) => parseCommerceCueFacts(raw),
   reconcileCommerceOutbox: (input) => reconcileCommerceOutbox(input),
 });
 
@@ -512,8 +499,8 @@ shopHours.register({
   readAt: (...input) => readShopHoursAt(...input),
 });
 
-// A bake (Plan 24) reads the Devices records, the counter stock of the
-// commerce projection, and posts its Slack cards.
+// A bake (Plan 24) reads the Devices records and posts its Slack cards. The
+// counter stock comes from the engine (bakes/counter-stock.ts).
 bakeParts.register({
   devices: {
     listGateways: (...input) => listGateways(...input),
@@ -523,11 +510,6 @@ bakeParts.register({
       findActiveDeviceWithCapability(...input),
     reserveDeviceWork: (...input) => reserveDeviceWork(...input),
     changeDeviceWork: (...input) => changeDeviceWork(...input),
-  },
-  counterStock: {
-    readInventoryItemStock: (...input) => readInventoryItemStock(...input),
-    listCountedProducts: (...input) => listCountedProducts(...input),
-    pieceCount: (quantity) => pieceCount(quantity),
   },
   notices: {
     announceProposal: (...input) => announceBakeProposal(...input),

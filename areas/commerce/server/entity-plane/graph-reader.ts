@@ -8,13 +8,12 @@ import type {
   CommerceRelationship,
 } from "@kiji-kinetics/commerce-contracts";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { CommerceWasmError } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
-import { commerceBlotterSystemAttributeIds } from "../actors/commerce-query-schema";
 import { buildCommerceGraphQueryPlanRequest } from "./planner";
-import { planCommerceGraphQuery } from "../commerce-wasm";
+import { planCommerceGraphQuery, type CommerceWasmError } from "../commerce-wasm";
 import {
   enforceCommerceGraphReadAuthority,
   filterCommerceGraphSensitivity,
+  commerceBlotterSystemAttributeIds,
 } from "./authority";
 import type {
   CommerceGraphCapabilityMetadata,

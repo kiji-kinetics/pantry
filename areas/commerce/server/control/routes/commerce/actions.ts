@@ -1004,8 +1004,8 @@ export async function handleCommerceActionExecution(
           "cache-control": "no-store",
         },
       });
-    // Money leaving the merchant is not a change to a commerce projection, so
-    // none of the projection-shaped preflight applies. The payout's own store
+    // Money leaving the merchant is not a change to a commerce record, so
+    // none of the record-shaped preflight applies. The payout's own store
     // is the authority: the revision the approval bound, the digest it was
     // approved against, and whether the rail is certified for this amount.
     const begun = await organisation.beginActionExecution({

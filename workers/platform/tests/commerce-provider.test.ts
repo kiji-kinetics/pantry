@@ -19,7 +19,7 @@ import { expect, it } from "vitest";
 
 import { startCommerceWorker } from "./commerce-fixture-worker.ts";
 import {
-  normalizeCommerceEngineDelivery,
+  verifyCommerceEngineDelivery,
   resolveCommerceCancellationAuthority,
   createCommerceEd25519Verifier,
   type CommerceDeliveryVerifier,
@@ -27,48 +27,8 @@ import {
 
 const NOW = "2026-08-09T09:00:00Z";
 
-it("normalizes one verified Commerce delivery onto the canonical resource spine", async () => {
-  const result = await normalizeCommerceEngineDelivery({
-    delivery: DELIVERY,
-    organisationId: "organisation_demo",
-    merchantId: "merchant_demo",
-    integrationAccountId: "commerce_merchant_demo",
-    verifier: new ExactVerifier(),
-  });
-
-  expect(result).toMatchObject({
-    ok: true,
-    delivery: {
-      schemaVersion: 1,
-      providerDeliveryId: "delivery_1",
-      observations: [
-        {
-          kind: "upsert",
-          projection: {
-            kind: "inventory_position",
-            projection: {
-              provenance: {
-                source: "commerce",
-                resourceType: "inventory_position",
-                resourceId: "commerce:merchant_demo:position_1",
-                revision: 3,
-              },
-              inventoryItemId: "commerce:merchant_demo:inventory_1",
-              locationId: "commerce:merchant_demo:location_1",
-              balance: {
-                kind: "available_only",
-                available: { amount: 8, scale: 0, unit: "each" },
-              },
-            },
-          },
-        },
-      ],
-    },
-  });
-});
-
-it("routes entity-plane observations to typed admission without provider projection normalization", async () => {
-  const result = await normalizeCommerceEngineDelivery({
+it("routes entity-plane observations to typed admission", async () => {
+  const result = await verifyCommerceEngineDelivery({
     delivery: {
       ...DELIVERY,
       deliveryId: "entity_plane_delivery_1",
@@ -89,7 +49,6 @@ it("routes entity-plane observations to typed admission without provider project
     },
     organisationId: "organisation_demo",
     merchantId: "merchant_demo",
-    integrationAccountId: "commerce_merchant_demo",
     verifier: new ExactVerifier(),
   });
 
@@ -120,20 +79,15 @@ it("routes entity-plane observations to typed admission without provider project
 });
 
 it("preserves empty aggregate deliveries and rejects mixed-category deliveries", async () => {
-  const empty = await normalizeCommerceEngineDelivery({
+  const empty = await verifyCommerceEngineDelivery({
     delivery: { ...DELIVERY, observations: [] },
     organisationId: "organisation_demo",
     merchantId: "merchant_demo",
-    integrationAccountId: "commerce_merchant_demo",
     verifier: new ExactVerifier(),
   });
-  expect(empty).toMatchObject({
-    ok: true,
-    kind: "aggregate",
-    delivery: { observations: [] },
-  });
+  expect(empty).toEqual({ ok: true, kind: "aggregate", observations: [] });
 
-  const mixed = await normalizeCommerceEngineDelivery({
+  const mixed = await verifyCommerceEngineDelivery({
     delivery: {
       ...DELIVERY,
       observations: [
@@ -153,7 +107,6 @@ it("preserves empty aggregate deliveries and rejects mixed-category deliveries",
     },
     organisationId: "organisation_demo",
     merchantId: "merchant_demo",
-    integrationAccountId: "commerce_merchant_demo",
     verifier: new ExactVerifier(),
   });
   expect(mixed).toEqual({
@@ -162,428 +115,15 @@ it("preserves empty aggregate deliveries and rejects mixed-category deliveries",
   });
 });
 
-it("normalizes provider clock skew without producing an impossible observation order", async () => {
-  const result = await normalizeCommerceEngineDelivery({
-    delivery: {
-      ...DELIVERY,
-      observedAt: "2026-08-09T08:59:00Z",
-    },
-    organisationId: "organisation_demo",
-    merchantId: "merchant_demo",
-    integrationAccountId: "commerce_merchant_demo",
-    verifier: new ExactVerifier(),
-  });
-
-  expect(result).toMatchObject({
-    ok: true,
-    delivery: {
-      observations: [
-        {
-          projection: {
-            projection: {
-              provenance: {
-                occurredAt: NOW,
-                observedAt: NOW,
-              },
-            },
-          },
-        },
-      ],
-    },
-  });
-});
-
-it("rejects an unverified Commerce delivery before canonical projection", async () => {
+it("rejects an unverified Commerce delivery before Pantry reads it", async () => {
   expect(
-    await normalizeCommerceEngineDelivery({
+    await verifyCommerceEngineDelivery({
       delivery: DELIVERY,
       organisationId: "organisation_demo",
       merchantId: "merchant_demo",
-      integrationAccountId: "commerce_merchant_demo",
-      verifier: new RejectVerifier(),
+        verifier: new RejectVerifier(),
     }),
   ).toEqual({ ok: false, error: "commerce_delivery_signature_invalid" });
-});
-
-it("normalizes Commerce order and operational resource states", async () => {
-  const normalized = await normalizeCommerceEngineDelivery({
-    delivery: {
-      ...DELIVERY,
-      deliveryId: "delivery_order_1",
-      observations: [
-        {
-          kind: "commerce_order",
-          resource: {
-            id: "order_cafe_001",
-            revision: 1,
-            origin: {
-              kind: "online",
-              salesChannelId: "channel_online",
-              storefrontId: "nuki-cafe.example",
-              checkoutId: "checkout_cafe_001",
-              configuration: {
-                kind: "checkout_profile",
-                checkoutProfile: {
-                  checkoutProfileId: "checkout_profile_cafe",
-                  revision: 2,
-                },
-              },
-            },
-            buyer: { kind: "identified", customerReference: "customer_hana" },
-            lineItems: [
-              {
-                id: "line_cafe_001",
-                source: {
-                  kind: "catalog",
-                  variantId: "variant_espresso",
-                  variantRevision: 1,
-                  merchantCode: "CAFE-ESPRESSO",
-                  optionValues: [],
-                  offerId: "offer_espresso",
-                  offerRevision: 1,
-                  consumptionPlanId: "plan_espresso",
-                  consumptionPlanRevision: 1,
-                  inventory: { kind: "untracked" },
-                },
-                sku: "CAFE-ESPRESSO",
-                title: "Espresso",
-                quantity: { amount: 2, scale: 0, unit: "each" },
-                fulfilledQuantity: { amount: 0, scale: 0, unit: "each" },
-                unitPrice: { amountMinor: 450, currency: "JPY" },
-                tax: { amountMinor: 0, currency: "JPY" },
-                discount: { amountMinor: 0, currency: "JPY" },
-                lineTotal: { amountMinor: 900, currency: "JPY" },
-              },
-            ],
-            totals: {
-              subtotal: { amountMinor: 900, currency: "JPY" },
-              discount: { amountMinor: 0, currency: "JPY" },
-              tax: { amountMinor: 0, currency: "JPY" },
-              duty: { amountMinor: 0, currency: "JPY" },
-              shipping: { amountMinor: 0, currency: "JPY" },
-              serviceFee: { amountMinor: 0, currency: "JPY" },
-              tip: { amountMinor: 0, currency: "JPY" },
-              rounding: { amountMinor: 0, currency: "JPY" },
-              total: { amountMinor: 900, currency: "JPY" },
-            },
-            adjustments: [],
-            lifecycle: { state: "confirmed", confirmedAt: NOW },
-            occurredAt: NOW,
-          },
-        },
-        {
-          kind: "payment",
-          resource: {
-            id: "payment_cafe_001",
-            revision: 1,
-            orderId: "order_cafe_001",
-            amount: { amountMinor: 900, currency: "JPY" },
-            lifecycle: {
-              state: "failed",
-              failedAt: NOW,
-              reason: "card_declined",
-            },
-            occurredAt: NOW,
-          },
-        },
-        {
-          kind: "fulfillment",
-          resource: {
-            id: "fulfillment_cafe_001",
-            revision: 1,
-            kind: "pickup",
-            orderId: "order_cafe_001",
-            lineItems: [{ lineItemId: "line_cafe_001", quantity: 2 }],
-            locationId: "location_nuki_cafe",
-            expectedBy: NOW,
-            lifecycle: {
-              state: "blocked",
-              blockedAt: NOW,
-              reason: "payment_failed",
-            },
-            occurredAt: NOW,
-          },
-        },
-      ],
-    },
-    organisationId: "organisation_demo",
-    merchantId: "merchant_demo",
-    integrationAccountId: "commerce_merchant_demo",
-    verifier: new ExactVerifier(),
-  });
-  expect(normalized).toMatchObject({
-    ok: true,
-    delivery: {
-      observations: [
-        {
-          projection: {
-            kind: "commerce_order",
-            projection: {
-              provenance: {
-                resourceId: "commerce:merchant_demo:order_cafe_001",
-              },
-              origin: {
-                kind: "online",
-                checkoutId: "commerce:merchant_demo:checkout_cafe_001",
-                configuration: {
-                  kind: "checkout_profile",
-                  checkoutProfile: {
-                    checkoutProfileId: "checkout_profile_cafe",
-                    revision: 2,
-                  },
-                },
-              },
-            },
-          },
-        },
-        {
-          projection: {
-            kind: "payment",
-            projection: {
-              orderId: "commerce:merchant_demo:order_cafe_001",
-              lifecycle: { state: "failed" },
-            },
-          },
-        },
-        {
-          projection: {
-            kind: "fulfillment",
-            projection: {
-              lifecycle: { state: "blocked" },
-              locationId: "commerce:merchant_demo:location_nuki_cafe",
-            },
-          },
-        },
-      ],
-    },
-  });
-});
-
-it("preserves the accepted first-party shipping quote while canonicalizing its identities", async () => {
-  const normalized = await normalizeCommerceEngineDelivery({
-    delivery: {
-      ...DELIVERY,
-      deliveryId: "delivery_shipping_fulfillment_1",
-      observations: [
-        { kind: "fulfillment", resource: createShippingFulfillment() },
-      ],
-    },
-    organisationId: "organisation_demo",
-    merchantId: "merchant_demo",
-    integrationAccountId: "commerce_merchant_demo",
-    verifier: new ExactVerifier(),
-  });
-
-  expect(normalized).toMatchObject({
-    ok: true,
-    delivery: {
-      observations: [
-        {
-          projection: {
-            kind: "fulfillment",
-            projection: {
-              kind: "shipping",
-              binding: {
-                kind: "first_party_checkout",
-                protectedAddressReference:
-                  "commerce:merchant_demo:protected_address_sg_1",
-                acceptedShippingQuote: {
-                  shippingQuoteId: "commerce:merchant_demo:shipping_quote_1",
-                  routeBinding: {
-                    routeId: "commerce:merchant_demo:route_jp_sg_ems",
-                    zoneId: "commerce:merchant_demo:zone_singapore",
-                  },
-                  address: {
-                    protectedAddressReference:
-                      "commerce:merchant_demo:protected_address_sg_1",
-                  },
-                  packagePlan: {
-                    package: {
-                      packageId: "commerce:merchant_demo:package_1",
-                      lineQuantities: [
-                        {
-                          checkoutLineId:
-                            "commerce:merchant_demo:checkout_line_1",
-                        },
-                      ],
-                      customsLines: [
-                        {
-                          checkoutLineId:
-                            "commerce:merchant_demo:checkout_line_1",
-                        },
-                      ],
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      ],
-    },
-  });
-});
-
-it("canonicalizes food-service menu and preparation identities", async () => {
-  const normalized = await normalizeCommerceEngineDelivery({
-    delivery: {
-      ...DELIVERY,
-      deliveryId: "delivery_food_service_1",
-      observations: [
-        {
-          kind: "commerce_order",
-          resource: createFoodServiceOrder({
-            kind: "immediate_recipe",
-            recipeId: "recipe_oat_latte",
-            recipeRevision: 7,
-          }),
-        },
-      ],
-    },
-    organisationId: "organisation_demo",
-    merchantId: "merchant_demo",
-    integrationAccountId: "commerce_merchant_demo",
-    verifier: new ExactVerifier(),
-  });
-
-  expect(normalized).toMatchObject({
-    ok: true,
-    delivery: {
-      observations: [
-        {
-          projection: {
-            kind: "commerce_order",
-            projection: {
-              lineItems: [
-                {
-                  source: {
-                    kind: "food_service",
-                    menuId: "commerce:merchant_demo:menu_cafe",
-                    menuRevision: 3,
-                    menuEntryId:
-                      "commerce:merchant_demo:menu_entry_oat_latte",
-                    menuEntryRevision: 4,
-                    preparation: {
-                      kind: "immediate_recipe",
-                      recipeId: "commerce:merchant_demo:recipe_oat_latte",
-                      recipeRevision: 7,
-                    },
-                  },
-                },
-              ],
-            },
-          },
-        },
-      ],
-    },
-  });
-});
-
-it("preserves stocked-inventory food-service preparation", async () => {
-  const normalized = await normalizeCommerceEngineDelivery({
-    delivery: {
-      ...DELIVERY,
-      deliveryId: "delivery_food_service_stocked_1",
-      observations: [
-        {
-          kind: "commerce_order",
-          resource: createFoodServiceOrder({ kind: "stocked_inventory" }),
-        },
-      ],
-    },
-    organisationId: "organisation_demo",
-    merchantId: "merchant_demo",
-    integrationAccountId: "commerce_merchant_demo",
-    verifier: new ExactVerifier(),
-  });
-
-  expect(normalized).toMatchObject({
-    ok: true,
-    delivery: {
-      observations: [
-        {
-          projection: {
-            kind: "commerce_order",
-            projection: {
-              lineItems: [
-                {
-                  source: {
-                    kind: "food_service",
-                    menuId: "commerce:merchant_demo:menu_cafe",
-                    menuRevision: 3,
-                    preparation: { kind: "stocked_inventory" },
-                  },
-                },
-              ],
-            },
-          },
-        },
-      ],
-    },
-  });
-});
-
-it("canonicalizes production-batch inventory decrease reasons", async () => {
-  const normalized = await normalizeCommerceEngineDelivery({
-    delivery: {
-      ...DELIVERY,
-      deliveryId: "delivery_production_decrease_1",
-      observations: [
-        {
-          kind: "inventory_movement",
-          resource: {
-            id: "movement_production_input_1",
-            inventoryItemId: "inventory_espresso",
-            locationId: "location_cafe",
-            change: {
-              kind: "decrease",
-              quantity: { amount: 18, scale: 0, unit: "gram" },
-              reason: {
-                kind: "production",
-                productionBatchId: "batch_oat_latte_1",
-                recipeRevision: 2,
-              },
-              lotAllocation: { kind: "not_tracked" },
-            },
-            occurredAt: NOW,
-            idempotencyKey: "production:batch_oat_latte_1:input:1",
-          },
-        },
-      ],
-    },
-    organisationId: "organisation_demo",
-    merchantId: "merchant_demo",
-    integrationAccountId: "commerce_merchant_demo",
-    verifier: new ExactVerifier(),
-  });
-
-  expect(normalized).toMatchObject({
-    ok: true,
-    delivery: {
-      observations: [
-        {
-          projection: {
-            kind: "inventory_movement",
-            projection: {
-              provenance: {
-                resourceId:
-                  "commerce:merchant_demo:movement_production_input_1",
-              },
-              change: {
-                kind: "decrease",
-                reason: {
-                  kind: "production",
-                  productionBatchId:
-                    "commerce:merchant_demo:batch_oat_latte_1",
-                  recipeRevision: 2,
-                },
-              },
-            },
-          },
-        },
-      ],
-    },
-  });
 });
 
 it("resolves cancellation authority from exact provider resources", async () => {
@@ -1145,11 +685,10 @@ async function runCommerceWalkingPath(): Promise<void> {
     if (publishedEvent === undefined)
       throw new Error("Expected published Offer delivery");
     const publishedDelivery = publishedEvent.delivery;
-    const normalized = await normalizeCommerceEngineDelivery({
+    const verified = await verifyCommerceEngineDelivery({
       delivery: publishedDelivery,
       organisationId: "organisation_demo",
       merchantId: "merchant_demo",
-      integrationAccountId: "integration_commerce_demo",
       verifier: createCommerceEd25519Verifier({
         expectedKeyId: commerceEngine.signingKeyId,
         publicKey: new Uint8Array(
@@ -1157,27 +696,15 @@ async function runCommerceWalkingPath(): Promise<void> {
         ),
       }),
     });
-    expect(normalized).toMatchObject({
+    expect(verified).toMatchObject({
       ok: true,
-      delivery: {
-        providerDeliveryId: publishedDelivery.deliveryId,
-        observations: [
-          {
-            kind: "upsert",
-            projection: {
-              kind: "offer",
-              projection: {
-                lifecycle: { state: "listed" },
-                provenance: {
-                  source: "commerce",
-                  integrationAccountId: "integration_commerce_demo",
-                  revision: 2,
-                },
-              },
-            },
-          },
-        ],
-      },
+      kind: "aggregate",
+      observations: [
+        {
+          kind: "offer",
+          resource: { lifecycle: { state: "listed" }, revision: 2 },
+        },
+      ],
     });
     const applied = await fixture.client.advanceFeedConsumer(
       "merchant_demo",
@@ -1389,114 +916,6 @@ const DELIVERY: CommerceDeliveryV1 = {
     signature: "delivery_signature",
   },
 };
-
-function createShippingFulfillment(): CommerceFulfillmentV1 {
-  const digest = "ab".repeat(32);
-  return {
-    id: "fulfillment_shipping_1",
-    revision: 1,
-    kind: "shipping",
-    binding: {
-      kind: "first_party_checkout",
-      protectedAddressReference: "protected_address_sg_1",
-      acceptedShippingQuote: {
-        shippingQuoteId: "shipping_quote_1",
-        routeBinding: {
-          kind: "japan_to_singapore",
-          routeId: "route_jp_sg_ems",
-          zoneId: "zone_singapore",
-          carrierRateCapabilityId: "carrier_rate_japan_post_ems_test",
-          serviceCodes: ["EMS"],
-          dutyCapabilityId: "duty_singapore_test",
-          incoterm: "ddp",
-        },
-        carrierRate: {
-          providerAccountReference: "carrier_test",
-          rateReference: "rate_1",
-          service: { code: "EMS", name: "EMS" },
-          shippingAmount: { amountMinor: 2_200, currency: "JPY" },
-          lineAllocations: [
-            {
-              checkoutLineId: "checkout_line_1",
-              amount: { amountMinor: 2_200, currency: "JPY" },
-            },
-          ],
-        },
-        taxQuote: {
-          providerAccountReference: "tax_test",
-          registrationPolicyReference: "tax_registration_test",
-          quoteReference: "tax_quote_1",
-          taxAmount: { amountMinor: 522, currency: "JPY" },
-          lineAllocations: [
-            {
-              checkoutLineId: "checkout_line_1",
-              amount: { amountMinor: 522, currency: "JPY" },
-            },
-          ],
-        },
-        dutyQuote: {
-          providerAccountReference: "duty_test",
-          quoteReference: "duty_quote_1",
-          incoterm: "ddp",
-          dutyAmount: { amountMinor: 180, currency: "JPY" },
-          lineAllocations: [
-            {
-              checkoutLineId: "checkout_line_1",
-              amount: { amountMinor: 180, currency: "JPY" },
-            },
-          ],
-        },
-        itemSubtotal: { amountMinor: 3_600, currency: "JPY" },
-        total: { amountMinor: 6_502, currency: "JPY" },
-        estimatedDelivery: { kind: "window", earliest: NOW, latest: NOW },
-        address: {
-          protectedAddressReference: "protected_address_sg_1",
-          destinationCountry: "SG",
-          addressValidationReference: "address_validation_1",
-          addressDigest: digest,
-        },
-        packagePlan: {
-          packagePlanDigest: digest,
-          package: {
-            packageId: "package_1",
-            weight: { grams: 780 },
-            dimensions: {
-              lengthMillimeters: 240,
-              widthMillimeters: 180,
-              heightMillimeters: 90,
-            },
-            lineQuantities: [
-              {
-                checkoutLineId: "checkout_line_1",
-                quantity: { amount: 1, scale: 0, unit: "each" },
-              },
-            ],
-            customsLines: [
-              {
-                checkoutLineId: "checkout_line_1",
-                description: "Six-cookie box",
-                quantity: { amount: 1, scale: 0, unit: "each" },
-                weight: { grams: 600 },
-                declaredValue: { amountMinor: 3_600, currency: "JPY" },
-                countryOfOrigin: "JP",
-                hsCode: "190531",
-              },
-            ],
-          },
-        },
-        inputDigest: digest,
-        quotedAt: NOW,
-        expiresAt: "2026-08-09T09:15:00Z",
-      },
-    },
-    orderId: "order_shipping_1",
-    lineItems: [{ lineItemId: "order_line_1", quantity: 1 }],
-    locationId: "location_cafe",
-    expectedBy: NOW,
-    lifecycle: { state: "requested", requestedAt: NOW },
-    occurredAt: NOW,
-  };
-}
 
 const PUBLISH_COMMAND: PublishCommerceCatalogListingV1 = {
   schemaVersion: "commerce.publish-catalog-listing.v1",

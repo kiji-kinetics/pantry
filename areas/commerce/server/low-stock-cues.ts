@@ -16,7 +16,7 @@ import type {
   CommerceStockPolicyV1,
 } from "@kiji-kinetics/commerce-client";
 import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
-import type { CommerceLowStockCueFact } from "./actors/commerce-projection";
+import type { CommerceLowStockCueFact } from "./actors/commerce-cues";
 
 type Quantity = Readonly<{ amount: number; scale: number; unit: string }>;
 

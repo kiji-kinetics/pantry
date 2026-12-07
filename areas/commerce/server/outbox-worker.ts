@@ -7,17 +7,19 @@ import {
   configuredOrganisationDatabases,
   OrganisationExecutionScope,
 } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import type { CanonicalCommerceDelivery } from "@kiji-kinetics/commerce-contracts";
 import { PANTRY_FEED_CONSUMER_ID } from "@kiji-kinetics/commerce-contracts/records/pantry-app";
 import type {
   CommerceAdminClient,
+  CommerceAggregateObservationV1,
   CommerceClientResult,
   CommerceEventResourceV1,
   CommerceReceivedDeliveryV1,
 } from "@kiji-kinetics/commerce-client";
 
 import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import type { PendingCommerceCue } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
+import type { PendingCommerceCue } from "./actors/commerce-cues";
+import type { InventoryPositionStock } from "@kiji-kinetics/area-commerce-contract/server/stock-positions";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import type { CommerceOutboxReconcileResult } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
 import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import {
@@ -52,7 +54,7 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import {
   createCommerceEd25519Verifier,
-  normalizeCommerceEngineDelivery,
+  verifyCommerceEngineDelivery,
 } from "./provider";
 import { touchesOrderQueue } from "./order-queue-events";
 import { recordPaidReceipts } from "./paid-receipt";
@@ -200,21 +202,6 @@ async function subscribeToCommerceWebhooks(
   }
 }
 
-/** Apply errors decided by the delivery's own content — no retry can change them. */
-function deterministicCommerceApplyError(code: string): boolean {
-  switch (code) {
-    case "commerce_event_invalid":
-    case "commerce_event_organisation_mismatch":
-    case "commerce_event_integration_account_mismatch":
-    case "commerce_delivery_conflict":
-    case "commerce_revision_conflict":
-    case "commerce_terminal_state_regression":
-      return true;
-    default:
-      return false;
-  }
-}
-
 export async function reconcileCommerceOutbox(
   input: Readonly<{
     env: Env;
@@ -304,23 +291,22 @@ export async function reconcileCommerceOutbox(
   if (!recovered.ok) {
     return { kind: "retry", deliveryId: null, code: recovered.code };
   }
-  if (pending.value.length === 0) {
-    if (
-      !commerceAuthority.ok ||
-      commerceAuthority.value.provider !== "commerce" ||
-      commerceAuthority.value.integrationAccountId !==
-        input.message.integrationAccountId
-    ) {
-      return {
-        kind: "rejected",
-        deliveryId: null,
-        code: "commerce_system_mismatch",
-      };
-    }
-    // A drain that finds no event writes nothing; the engine keeps
-    // Pantry's place in the feed (COM-03).
-    return { kind: "drained", acknowledged: 0, replayed: 0, rejected: 0 };
+  if (
+    !commerceAuthority.ok ||
+    commerceAuthority.value.provider !== "commerce" ||
+    commerceAuthority.value.integrationAccountId !==
+      input.message.integrationAccountId
+  ) {
+    return {
+      kind: "rejected",
+      deliveryId: null,
+      code: "commerce_system_mismatch",
+    };
   }
+  // A drain that finds no event writes nothing; the engine keeps Pantry's
+  // place in the feed (COM-03).
+  if (pending.value.length === 0)
+    return { kind: "drained", acknowledged: 0, replayed: 0, rejected: 0 };
   const verifier = createCommerceEd25519Verifier({
     expectedKeyId: binding.value.deliverySigningKeyId,
     publicKey: binding.value.deliverySigningPublicKey,
@@ -336,39 +322,25 @@ export async function reconcileCommerceOutbox(
   // one reconcile, before the first inventory delivery is acknowledged,
   // covers them all.
   let purchasingReconciled = false;
-  /* A delivery that can never apply — malformed, or deterministically refused
-     by the projection — is quarantined: skipped without acknowledgement so it
-     stays visible at Commerce, while the deliveries behind it keep
-     draining. Aborting the batch here wedged every later delivery behind one
-     poisoned one, and retrying the queue message spun forever on an error
-     retries cannot change. Per-entity revisions make skipping safe: later
-     revisions supersede, replays land as duplicates. */
+  /* A delivery that can never be read — malformed, or signed by another key
+     — is quarantined: skipped without acknowledgement so it stays visible
+     at Commerce, while the deliveries behind it keep draining. Aborting the
+     batch here wedged every later delivery behind one poisoned one, and
+     retrying the queue message spun forever on an error retries cannot
+     change. */
   for (const { delivery, cursor } of pending.value) {
-    const normalized = await normalizeCommerceEngineDelivery({
+    const verified = await verifyCommerceEngineDelivery({
       delivery,
       organisationId: input.message.organisationId,
       merchantId: binding.value.merchantId,
-      integrationAccountId: input.message.integrationAccountId,
       verifier,
     });
-    if (!normalized.ok) {
-      if (
-        !commerceAuthority.ok ||
-        commerceAuthority.value.provider !== "commerce" ||
-        commerceAuthority.value.integrationAccountId !==
-          input.message.integrationAccountId
-      ) {
-        return {
-          kind: "rejected",
-          deliveryId: delivery.deliveryId,
-          code: "commerce_system_mismatch",
-        };
-      }
+    if (!verified.ok) {
       traceWarn("commerce_outbox.delivery_rejected", {
         requestId: input.message.requestId,
         organisation_id: input.message.organisationId,
         delivery_id: delivery.deliveryId,
-        code: normalized.error,
+        code: verified.error,
       });
       const retired = await retireCommerceDelivery({
         client,
@@ -376,33 +348,24 @@ export async function reconcileCommerceOutbox(
         organisationId: input.message.organisationId,
         merchantId: binding.value.merchantId,
         deliveryId: delivery.deliveryId,
-        reason: normalized.error,
+        reason: verified.error,
         acknowledgedAt: new Date(now).toISOString(),
       });
       if (retired.kind === "retry") return retired;
       rejected += 1;
       continue;
     }
-    // A delivery with no observation carries nothing to project: Commerce
-    // records one for each commit, also for payment steps, drafts and media.
-    // It is acknowledged like any applied delivery, not refused as invalid.
-    const nothingToProject =
-      normalized.kind === "aggregate" &&
-      normalized.delivery.observations.length === 0;
-    if (normalized.kind !== "aggregate" || nothingToProject) {
-      const events =
-        normalized.kind === "aggregate"
-          ? []
-          : createCommerceEntityPlaneCueEvents({
-              organisationId: input.message.organisationId,
-              integrationAccountId: input.message.integrationAccountId,
-              deliveryId: normalized.admission.deliveryId,
-              merchantId: normalized.admission.merchantId,
-              merchantRevision: normalized.admission.merchantRevision,
-              observedAt: normalized.admission.observedAt,
-              observations: normalized.admission.observations,
-              at: now,
-            });
+    if (verified.kind === "entity_plane") {
+      const events = createCommerceEntityPlaneCueEvents({
+        organisationId: input.message.organisationId,
+        integrationAccountId: input.message.integrationAccountId,
+        deliveryId: verified.admission.deliveryId,
+        merchantId: verified.admission.merchantId,
+        merchantRevision: verified.admission.merchantRevision,
+        observedAt: verified.admission.observedAt,
+        observations: verified.admission.observations,
+        at: now,
+      });
       for (const event of events) {
         try {
           await input.env.CUE_Q.send(
@@ -420,152 +383,44 @@ export async function reconcileCommerceOutbox(
           };
         }
       }
-      const acknowledgement = await acknowledgeCommerceDelivery({
-        client,
-        cursor,
-        organisationId: input.message.organisationId,
-        merchantId: binding.value.merchantId,
-        deliveryId: delivery.deliveryId,
-        acknowledgedAt: new Date(now).toISOString(),
-      });
-      switch (acknowledgement.kind) {
-        case "acknowledged":
-          acknowledged += 1;
-          break;
-        case "already_acknowledged":
-          replayed += 1;
-          break;
-        case "rejected":
-        case "already_rejected":
-          rejected += 1;
-          break;
-        case "retry":
-          return acknowledgement;
-        default:
-          return assertNever(
-            acknowledgement,
-            "Unexpected Commerce outbox result",
-          );
-      }
-      continue;
-    }
-    if (
-      !commerceAuthority.ok ||
-      commerceAuthority.value.provider !== "commerce" ||
-      commerceAuthority.value.integrationAccountId !==
-        input.message.integrationAccountId
-    ) {
-      return {
-        kind: "rejected",
-        deliveryId: delivery.deliveryId,
-        code: "commerce_system_mismatch",
-      };
-    }
-    // The low-stock cues and the paid receipts come from the engine's own
-    // records in the delivery, not from the read copy (Refactor 19 step 4).
-    const engineFacts = await recordEngineFacts({
-      env: input.env,
-      scope,
-      organisation,
-      message: input.message,
-      delivery,
-      merchantId: binding.value.merchantId,
-      stockRules,
-      now,
-    });
-    if (!engineFacts.ok)
-      return {
-        kind: "retry",
-        deliveryId: delivery.deliveryId,
-        code: engineFacts.code,
-      };
-    const applied = await organisation.applyCommerceDelivery({
-      organisationId: input.message.organisationId,
-      integrationAccountId: input.message.integrationAccountId,
-      delivery: normalized.delivery,
-      cueFacts: [],
-      processedAt: now,
-      commerceSystem: {
-        kind: commerceAuthority.value.commerceSystem.kind,
-        revision: commerceAuthority.value.commerceSystem.revision,
-      },
-    });
-    if (!applied.ok) {
-      if (applied.error.code === "commerce_revision_conflict") {
-        traceWarn("commerce_outbox.commerce_revision_conflict", {
-          requestId: input.message.requestId,
-          organisation_id: input.message.organisationId,
-          delivery_id: delivery.deliveryId,
-          projection_kind: applied.error.projectionKind,
-          canonical_id: applied.error.canonicalId,
-          current_integration_account_id:
-            applied.error.currentIntegrationAccountId,
-          received_integration_account_id:
-            applied.error.receivedIntegrationAccountId,
-          current_revision: applied.error.currentRevision,
-          received_revision: applied.error.receivedRevision,
-        });
-      }
-      if (applied.error.code === "commerce_event_invalid") {
-        traceWarn("commerce_outbox.commerce_event_invalid", {
-          requestId: input.message.requestId,
-          organisation_id: input.message.organisationId,
-          delivery_id: delivery.deliveryId,
-          field: applied.error.field,
-        });
-      }
-      if (deterministicCommerceApplyError(applied.error.code)) {
-        const retired = await retireCommerceDelivery({
-          client,
-          cursor,
-          organisationId: input.message.organisationId,
-          merchantId: binding.value.merchantId,
-          deliveryId: delivery.deliveryId,
-          reason: applied.error.code,
-          acknowledgedAt: new Date(now).toISOString(),
-        });
-        if (retired.kind === "retry") return retired;
-        rejected += 1;
-        continue;
-      }
-      return {
-        kind: "retry",
-        deliveryId: delivery.deliveryId,
-        code: applied.error.code,
-      };
-    }
-    if (
-      !purchasingReconciled &&
-      deliveryAffectsPurchasing(normalized.delivery)
-    ) {
-      const reconciled = await reconcilePurchasingAfterCommerceDelivery({
+    } else {
+      // The low-stock cues, the paid receipts and the counter stock come
+      // from the engine's own records in the delivery (Refactor 19).
+      const engineFacts = await recordEngineFacts({
         env: input.env,
-        fetcher: input.fetcher,
-        organisationId: input.message.organisationId,
+        scope,
+        organisation,
+        message: input.message,
+        delivery,
         merchantId: binding.value.merchantId,
+        stockRules,
+        now,
       });
-      if (!reconciled.ok) {
+      if (!engineFacts.ok)
         return {
           kind: "retry",
           deliveryId: delivery.deliveryId,
-          code: reconciled.code,
+          code: engineFacts.code,
         };
+      if (
+        !purchasingReconciled &&
+        verified.observations.some(affectsPurchasing)
+      ) {
+        const reconciled = await reconcilePurchasingAfterCommerceDelivery({
+          env: input.env,
+          fetcher: input.fetcher,
+          organisationId: input.message.organisationId,
+          merchantId: binding.value.merchantId,
+        });
+        if (!reconciled.ok) {
+          return {
+            kind: "retry",
+            deliveryId: delivery.deliveryId,
+            code: reconciled.code,
+          };
+        }
+        purchasingReconciled = true;
       }
-      purchasingReconciled = true;
-    }
-    const cues = await enqueueRecoverableCues({
-      env: input.env,
-      message: input.message,
-      organisation,
-      recoverableCues: applied.value.pendingCues,
-      enqueuedAt: now,
-    });
-    if (!cues.ok) {
-      return {
-        kind: "retry",
-        deliveryId: delivery.deliveryId,
-        code: cues.code,
-      };
     }
     const acknowledgement = await acknowledgeCommerceDelivery({
       client,
@@ -577,10 +432,7 @@ export async function reconcileCommerceOutbox(
     });
     switch (acknowledgement.kind) {
       case "acknowledged":
-        // A delivery read again after a lost cursor move is a replay: the
-        // projection keeps one receipt for each delivery.
-        if (applied.value.disposition === "duplicate") replayed += 1;
-        else acknowledged += 1;
+        acknowledged += 1;
         break;
       case "already_acknowledged":
         replayed += 1;
@@ -620,21 +472,16 @@ function ignoreScreenSignalFailure(): number {
   return 0;
 }
 
-function deliveryAffectsPurchasing(
-  delivery: CanonicalCommerceDelivery,
-): boolean {
-  for (const observation of delivery.observations) {
-    if (observation.kind !== "upsert") continue;
-    switch (observation.projection.kind) {
-      case "inventory_movement":
-      case "inventory_position":
-      case "stock_policy":
-        return true;
-      default:
-        continue;
-    }
+/** Whether an engine record of a delivery changes what purchasing reads. */
+function affectsPurchasing(observation: CommerceAggregateObservationV1): boolean {
+  switch (observation.kind) {
+    case "inventory_movement":
+    case "inventory_position":
+    case "stock_policy":
+      return true;
+    default:
+      return false;
   }
-  return false;
 }
 
 async function reconcilePurchasingAfterCommerceDelivery(
@@ -684,8 +531,9 @@ function lazyLowStockRules(
 
 /**
  * Records what one verified feed delivery tells Pantry from the engine's own
- * records: the low-stock cues of its decreases (COM-01) and the Slack receipt
- * of a paid online order. Both are kept by their identity, so a replayed
+ * records: the low-stock cues of its decreases (COM-01), the counter stock
+ * of its positions (Plan 24 S1) and the Slack receipt of a paid online
+ * order. Each is kept by its identity or its revision, so a replayed
  * delivery adds nothing.
  */
 async function recordEngineFacts(
@@ -731,6 +579,14 @@ async function recordEngineFacts(
       if (!sent.ok) return sent;
     }
   }
+  const positions = stockPositions(input.delivery, input.merchantId);
+  if (positions.length > 0) {
+    const followed = await input.organisation.followStockPositions({
+      organisationId: input.message.organisationId,
+      positions,
+    });
+    if (!followed.ok) return { ok: false, code: followed.error.code };
+  }
   // The Slack receipt of a paid order waits in its own outbox: a Slack
   // connection that is missing, disabled or refused never holds the
   // shop's later events (Refactor 15).
@@ -743,6 +599,24 @@ async function recordEngineFacts(
     now: input.now,
   });
   return receipts.ok ? { ok: true } : { ok: false, code: receipts.error.code };
+}
+
+/** The available stock of each position of a delivery, with Pantry's ids. */
+function stockPositions(
+  delivery: CommerceReceivedDeliveryV1,
+  merchantId: string,
+): readonly InventoryPositionStock[] {
+  const canonical = commerceCanonicalResourceId.bind(null, merchantId);
+  const positions: InventoryPositionStock[] = [];
+  for (const observation of delivery.observations)
+    if (observation.kind === "inventory_position")
+      positions.push({
+        inventoryItemId: canonical(observation.resource.inventoryItemId),
+        locationId: canonical(observation.resource.locationId),
+        revision: observation.resource.revision,
+        available: observation.resource.balance.available,
+      });
+  return positions;
 }
 
 async function enqueueRecoverableCues(

@@ -16,19 +16,15 @@ import type {
   OnlineOrderConfiguration,
   InventoryAllocation,
   InventoryAllocationLifecycle,
-  InventoryBalance,
-  InventoryPosition,
   StorefrontFulfillmentConfiguration,
 } from "./commerce-domain";
 import type {
-  Fulfillment,
   CheckoutLineSource,
   CheckoutSource,
   FoodServicePreparation,
   ProductionBatch,
   ShippingQuoteSnapshot,
   ShipmentLabelAttempt,
-  Shipment,
   OrderEntityId,
   ShipmentEntityId,
   CommerceEntityRevision,
@@ -121,8 +117,6 @@ const foodServiceLine: CheckoutLineSource = {
 const each = { amount: 1, scale: 0, unit: "each" } as const;
 const at = "2026-08-12T00:00:00Z";
 declare const checkoutQuote: CheckoutQuoteSnapshot;
-declare const fulfillmentProvenance: Fulfillment["provenance"];
-declare const fulfillmentLines: Fulfillment["lineItems"];
 
 const activeCart: CartLifecycle = { state: "active", updatedAt: at };
 
@@ -315,19 +309,6 @@ const invalidRequestedRefund: RefundAttemptLifecycle = {
   providerRefundReference: "refund_1",
 };
 
-const accountedBalance: InventoryBalance = {
-  kind: "accounted",
-  onHand: each,
-  allocated: { ...each, amount: 0 },
-  available: each,
-};
-
-// @ts-expect-error Provider-only availability cannot carry accounted stock facts.
-const invalidProviderBalance: InventoryBalance = {
-  ...accountedBalance,
-  kind: "available_only",
-};
-
 const heldLifecycle: InventoryAllocationLifecycle = {
   state: "held",
   demand: {
@@ -387,68 +368,6 @@ const invalidAllocation: InventoryAllocation = {
   locationId: allocation.locationId,
   quantity: allocation.quantity,
   revision: allocation.revision,
-};
-
-// @ts-expect-error Shipping fulfillment cannot enter a pickup-only lifecycle.
-const invalidShippingFulfillment: Fulfillment = {
-  kind: "shipping",
-  binding: {
-    kind: "external",
-    sourceReference: "fixture.fulfillment",
-  },
-  provenance: fulfillmentProvenance,
-  orderId: "order_1",
-  lineItems: fulfillmentLines,
-  locationId: "location_1",
-  expectedBy: at,
-  lifecycle: { state: "ready_for_pickup", readyAt: at },
-};
-
-// @ts-expect-error Pickup fulfillment cannot be handed to a carrier.
-const invalidPickupFulfillment: Fulfillment = {
-  kind: "pickup",
-  provenance: fulfillmentProvenance,
-  orderId: "order_1",
-  lineItems: fulfillmentLines,
-  locationId: "location_1",
-  expectedBy: at,
-  lifecycle: {
-    state: "handed_to_carrier",
-    handedOverAt: at,
-    shipmentId: "shipment_1",
-  },
-};
-
-const pickupFulfillment: Fulfillment = {
-  kind: "pickup",
-  provenance: fulfillmentProvenance,
-  orderId: "order_1",
-  lineItems: fulfillmentLines,
-  locationId: "location_1",
-  expectedBy: at,
-  lifecycle: { state: "ready_for_pickup", readyAt: at },
-};
-
-// @ts-expect-error Changing only the kind cannot retain a pickup lifecycle.
-const invalidFulfillmentSpread: Fulfillment = {
-  ...pickupFulfillment,
-  kind: "shipping",
-};
-
-const position: InventoryPosition = {
-  provenance: {
-    organisationId: "organisation_1",
-    integrationAccountId: "integration_1",
-    source: "commerce",
-    resourceType: "inventory_position",
-    resourceId: "position_1",
-    revision: 1,
-    occurredAt: at,
-    observedAt: at,
-  },
-  inventoryItemId: "inventory_1",
-  locationId: "location_1",
-  balance: accountedBalance,
 };
 
 const productionBatch: ProductionBatch = {
@@ -523,72 +442,6 @@ const invalidRequestedLabelAttempt: ShipmentLabelAttempt = {
   },
 };
 
-const shipmentPackage = {
-  packageId: "package_cookie_box",
-  weight: { grams: 120 },
-  dimensions: {
-    lengthMillimeters: 200,
-    widthMillimeters: 150,
-    heightMillimeters: 80,
-  },
-  lineQuantities: [{ orderLineId: "order_line_cookie", quantity: each }],
-  customsLines: [
-    {
-      orderLineId: "order_line_cookie",
-      description: "Cookie box",
-      quantity: each,
-      weight: { grams: 120 },
-      declaredValue: { amountMinor: 1000, currency: "JPY" },
-      countryOfOrigin: "JP",
-      hsCode: "190531",
-    },
-  ],
-};
-
-const firstPartyReadyShipment: Shipment = {
-  kind: "first_party",
-  provenance: {
-    organisationId: "organisation_1",
-    integrationAccountId: "integration_1",
-    source: "commerce",
-    resourceType: "shipment",
-    resourceId: "shipment_1",
-    revision: 1,
-    occurredAt: at,
-    observedAt: at,
-  },
-  orderId: "order_1",
-  fulfillmentId: "fulfillment_1",
-  package: shipmentPackage,
-  lifecycle: { state: "ready", readyAt: at },
-  events: [],
-};
-
-const invalidFirstPartyReadyShipment: Shipment = {
-  ...firstPartyReadyShipment,
-  lifecycle: {
-    state: "ready",
-    readyAt: at,
-    // @ts-expect-error Ready shipments cannot carry a label identity.
-    labelAttemptId: "label_attempt_1",
-  },
-};
-
-const invalidExternalShipment: Shipment = {
-  kind: "external",
-  provenance: firstPartyReadyShipment.provenance,
-  orderId: "order_1",
-  fulfillmentId: "fulfillment_1",
-  carrier: "Example Carrier",
-  trackingNumber: "TRACK-1",
-  estimatedDeliveryAt: at,
-  lifecycle: { state: "label_created", createdAt: at },
-  events: [],
-  // @ts-expect-error External shipments do not assert first-party package facts.
-  package: shipmentPackage,
-};
-
-void invalidProviderBalance;
 void checkoutProfile;
 void invalidGuestBuyerPolicy;
 void invalidPublishedProfileLifecycle;
@@ -599,20 +452,12 @@ void invalidPickupStorefront;
 void invalidPickupQuote;
 void shippingFulfillmentQuote;
 void invalidShippingPickupPromise;
-void invalidFulfillmentSpread;
-void invalidPickupFulfillment;
-void invalidShippingFulfillment;
-void pickupFulfillment;
 void invalidQuotedCheckout;
-void firstPartyReadyShipment;
-void invalidFirstPartyReadyShipment;
-void invalidExternalShipment;
 void invalidPendingPayment;
 void invalidHeldSpread;
 void invalidOrderAllocation;
 void invalidOrderPlacementAllocation;
 void invalidAllocation;
-void position;
 void stockedFoodServicePreparation;
 void immediateFoodServicePreparation;
 void invalidStockedPreparation;

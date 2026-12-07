@@ -303,9 +303,9 @@ import {
 import {
   bakeKitchenPorts,
   readBakeRunOf,
-  counterStockChanges,
   readBakeBoard,
 } from "@kiji-kinetics/area-kitchen/server/bakes/organisation-part";
+import { rememberCounterPieces } from "@kiji-kinetics/area-kitchen/server/bakes/counter-memory";
 import {
   readApprovedBakeProposal,
   runBakeCommand,
@@ -313,7 +313,7 @@ import {
 } from "@kiji-kinetics/area-kitchen/server/bakes/commands";
 import { setBakeStockLevel } from "@kiji-kinetics/area-kitchen/server/bakes/levels";
 import type { BakeStockLevelInput } from "@kiji-kinetics/kitchen-control-api";
-import type { InventoryStockChange } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
+import type { InventoryPositionStock } from "@kiji-kinetics/area-commerce-contract/server/stock-positions";
 
 /** The Portal pages that keep a signal socket in this Actor. */
 const SIGNAL_SOCKETS = [CHAT_SIGNAL_SOCKETS, ORDER_QUEUE_SOCKETS] as const;
@@ -341,15 +341,15 @@ export class OrganisationDO
     OrganisationScreenRelevanceRpc
 {
   // Commerce (`actors/organisation/organisation-commerce.ts`): the actions,
-  // the cues, the commerce lab, the Code Mode leases and the workspace
+  // the cues, the counter stock, the Code Mode leases and the workspace
   // executor allocation.
 
   protected readonly commerce = new OrganisationCommerce(
     this.moduleHost,
     // Plan 24 S1: a fall of the counter stock can open a bake proposal.
     {
-      afterStockChanges: (scope, changes) =>
-        this.afterCommerceStockChanges(scope, changes),
+      afterStockPositions: (scope, positions) =>
+        this.afterCommerceStockPositions(scope, positions),
     },
   );
 
@@ -443,22 +443,16 @@ export class OrganisationDO
     return this.commerce.completeClaimedCueDelivery(...input);
   }
 
-  applyCommerceDelivery(
-    ...input: Parameters<OrganisationCommerce["applyCommerceDelivery"]>
+  followStockPositions(
+    ...input: Parameters<OrganisationCommerce["followStockPositions"]>
   ) {
-    return this.commerce.applyCommerceDelivery(...input);
+    return this.commerce.followStockPositions(...input);
   }
 
   readRecoverableCommerceCues(
     ...input: Parameters<OrganisationCommerce["readRecoverableCommerceCues"]>
   ) {
     return this.commerce.readRecoverableCommerceCues(...input);
-  }
-
-  readCurrentCommerceProjection(
-    ...input: Parameters<OrganisationCommerce["readCurrentCommerceProjection"]>
-  ) {
-    return this.commerce.readCurrentCommerceProjection(...input);
   }
 
   recordCommerceCues(
@@ -2115,7 +2109,7 @@ export class OrganisationDO
         scope.database,
         scope.organisationId,
         input.command,
-        bakeKitchenPorts(this.env, scope, this.ctx.storage.sql),
+        bakeKitchenPorts(this.env, scope),
         Date.now(),
       ),
     );
@@ -2177,27 +2171,24 @@ export class OrganisationDO
   async readBakeBoard(input: Readonly<{ organisationId: OrganisationId }>) {
     return this.command(input.organisationId, async (scope) => ({
       ok: true as const,
-      value: await readBakeBoard(
-        this.env,
-        scope,
-        this.ctx.storage.sql,
-        Date.now(),
-      ),
+      value: await readBakeBoard(this.env, scope, Date.now()),
     }));
   }
 
-  private async afterCommerceStockChanges(
+  private async afterCommerceStockPositions(
     scope: OrganisationExecutionScope,
-    changes: readonly InventoryStockChange[],
+    positions: readonly InventoryPositionStock[],
   ): Promise<void> {
-    const counted = counterStockChanges(changes);
+    const counted = this.ctx.storage.transactionSync(
+      rememberCounterPieces.bind(null, this.ctx.storage.sql, positions),
+    );
     if (counted.length === 0) return;
     try {
       await runBakeCommand(
         scope.database,
         scope.organisationId,
         { kind: "stock_changes", changes: counted },
-        bakeKitchenPorts(this.env, scope, this.ctx.storage.sql),
+        bakeKitchenPorts(this.env, scope),
         Date.now(),
       );
     } catch (error) {

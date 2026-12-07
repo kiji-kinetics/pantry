@@ -3,8 +3,9 @@
 The commerce domain is the common language for commerce in Kiji Pantry. It also says
 who owns each commerce fact. Each Organisation has one commerce system: Kiji
 Checkout, which runs on the built-in commerce engine. The engine is the only writer of
-products, stock, orders, payments and fulfillment. Pantry keeps a read copy, and the
-deliveries of the engine update it. Refactor 19 removed Shopify, the other system.
+products, stock, orders, payments and fulfillment. Pantry keeps no copy of these records:
+it reads the engine, and it follows the signed feed of the engine for the facts that it
+acts on. Refactor 19 removed Shopify, the other system, and the read copy.
 People and Sous Chef agents change commerce through governed actions, with approvals and
 receipts. Two storefront configurations prove the model through the public API.
 
@@ -13,8 +14,7 @@ receipts. Two storefront configurations prove the model through the public API.
 ### One commerce system for each Organisation
 
 - The one kind is `builtin_commerce` (Kiji Checkout). Its records have the source
-  `commerce`. The regional D1 table keeps an unused Shopify column and CHECK value
-  until the read copy goes (Refactor 19, step 5).
+  `commerce`. The regional D1 tables allow no other kind.
 - The Integrations page of the Portal shows the system: "Products, stock and orders"
   for Kiji Checkout. With no system, an admin can set up Kiji Checkout.
 - An admin selects the system. The request gives the revision that the admin read. If
@@ -49,12 +49,12 @@ receipts. Two storefront configurations prove the model through the public API.
 | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The catalog, the stock ledger, carts, checkouts, orders, payments, preparation, fulfillment and shipments of Kiji Checkout | The commerce engine (`services/commerce`). One `CommerceMerchantDO` holds each merchant                                                                                                                                                            |
 | Payment, address, tax, duty, carrier rate, label and tracking effects of Kiji Checkout                                     | The provider that the engine calls. The engine keeps an attempt record for a payment, an address check, a shipping quote with its carrier rate, tax and duty parts, a label rate and a label purchase. It checks the signature of a tracking event |
-| The read copy (projections) and its queries                                                                                | `OrganisationActor` in the Platform (COM-03)                                                                                                                                                                                                       |
+| The low-stock cues of the engine feed and the counter pieces of Kitchen                                                    | `OrganisationActor` in the Platform (COM-03)                                                                                                                                                                                                       |
 | Cases, proposals, approvals, actions and their receipts                                                                    | `CaseActor` and the action ledger in the Platform                                                                                                                                                                                                  |
 | The selected system, the merchant binding and the capability activations                                                   | Regional D1                                                                                                                                                                                                                                        |
 | Buyer contact and address data of Kiji Checkout                                                                            | The engine only                                                                                                                                                                                                                                    |
 
-Pantry does not become the system of record when it copies provider state. The engine
+Pantry keeps no copy of provider state, so it is not the system of record. The engine
 imports no Platform package. The Platform reaches the engine only through the packages
 `commerce-contracts`, `commerce-client` and `commerce-query-sqlite`, and through the
 Worker `pantry-commerce`. `pnpm lint:runtime-boundary` refuses another path.
@@ -68,41 +68,41 @@ Worker `pantry-commerce`. `pnpm lint:runtime-boundary` refuses another path.
   `available_only` since Refactor 19 removed the Shopify normalizer.
 - `Money` has an integer `amountMinor` and a currency of three capital letters. A quote
   in a market currency keeps the rate that it used.
-- A record of the read copy has a provenance. It names the Organisation, the integration
+- A record of the engine has a provenance. It names the Organisation, the integration
   account, the source, the resource type, the resource id and the revision. The source
-  is `stripe` or `commerce`.
+  is `commerce`.
 - A provenance also has `occurredAt` and `observedAt`. The revision is not 0, and
   `observedAt` is not before `occurredAt`.
 
-| Group        | Record                                              | States and branches                                                                                                                                                                                                                                 |
-| ------------ | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Catalog      | `Location`                                          | Kind `store`, `warehouse`, `fulfillment_center`, `pickup_point`. `active`, `inactive`                                                                                                                                                               |
-| Catalog      | `Product`, `SellableVariant`                        | A product has a title and a description. A variant has a `sku`, options and media (`image`, `video`, `model3d`)                                                                                                                                     |
-| Sales        | `SalesChannel`                                      | Kind `online`, `point_of_sale`, `marketplace`, `agent`. `active`, `inactive`                                                                                                                                                                        |
-| Sales        | `Storefront`                                        | Fulfillment `pickup` (location, lead time) or `shipping` (origin, shipping profile). Tax `percentage` (`added` or `included`) or `provider_quoted`. `active`, `inactive`                                                                            |
-| Sales        | `Offer`                                             | One variant, one sales channel and one price. Availability `available`, `unavailable`, `backordered`. `prepared`, `listed`, `archived`                                                                                                              |
-| Sales        | `Market`                                            | Countries, one currency and storefronts. Pricing `price_list` (a price for each variant) or `converted` (a rate and a rounding increment). `active`, `inactive`. A record of the engine (`src/records/api-markets.ts`); it is not a projection kind |
-| Inventory    | `InventoryItem`                                     | Category `ingredient`, `packaging`, `finished_good`, `operating_supply`. `tracking` is `aggregate` or `lot_tracked` (expiry `required`, `optional`). `active`, `inactive`                                                                           |
-| Inventory    | `InventoryConsumptionPlan`                          | Scope `organisation` or `location`. Mode `untracked`, `direct` (components, `commitOn`) or `prepared` (recipe revision). `active`, `inactive`                                                                                                       |
-| Inventory    | `InventoryPosition`                                 | Balance `accounted` (`onHand`, `allocated`, `available`) or `available_only`                                                                                                                                                                        |
-| Inventory    | `InventoryMovement`                                 | `increase`: `receipt`, `production`, `stock_count`, `correction`. `decrease`: `sale`, `preparation`, `production`, `stock_count`, `correction`, `waste`, `damage`                                                                                   |
-| Inventory    | `InventoryAllocation`                               | `held`, `allocated_to_order`, `committed`, `released`, `expired`                                                                                                                                                                                    |
-| Inventory    | `InventoryLot`                                      | Expiry `not_tracked` or `expires`. `available`, `depleted`, `quarantined`, `expired`                                                                                                                                                                |
-| Inventory    | `StockPolicy`                                       | Replenishment `none` or `threshold` (reorder point, target quantity). `active`, `inactive`                                                                                                                                                          |
-| Food service | `Menu`                                              | Scope `location` or `location_group`. Validity `always`, `window`, `schedule`. `draft`, `published`, `archived`. An entry names an Offer revision and a plan revision                                                                               |
-| Food service | `ModifierGroupRevision`                             | Options with a price change and requirement changes (`add`, `reduce`). `draft`, `active`, `retired`                                                                                                                                                 |
-| Food service | `RecipeRevision`                                    | Output `immediate` or `stocked` (item, yield). `draft`, `active`, `retired`                                                                                                                                                                         |
-| Food service | `PreparationStation`, `PreparationTicket`           | Ticket: `queued`, `preparing`, `completed` (movement ids), `cancelled`                                                                                                                                                                              |
-| Food service | `ProductionBatch`                                   | Planned and actual yield, input movements, one output movement, one output lot. Demand `stock`, `request`, `shipment`                                                                                                                               |
-| Checkout     | `Cart`                                              | Lines `catalog` or `food_service`. `active`, `submitted`                                                                                                                                                                                            |
-| Checkout     | `Checkout`                                          | Source `online` or `point_of_sale`. `quoted`, `payment_pending`, `accepted`, `expired`. Each state holds the quote                                                                                                                                  |
-| Checkout     | `CheckoutPaymentAttempt`                            | `pending`, `processing`, `captured`, `declined`, `indeterminate`                                                                                                                                                                                    |
-| Orders       | `CommerceOrder`                                     | Origin `online`, `point_of_sale`, `marketplace`, `agent`. Buyer `guest` or `identified`. `pending_confirmation`, `confirmed`, `fulfillment_pending`, `partially_fulfilled`, `fulfilled`, `cancelled`                                                |
-| Orders       | `Payment`                                           | `pending`, `authorized`, `captured`, `failed`, `partially_refunded`, `refunded`                                                                                                                                                                     |
-| Fulfillment  | `Fulfillment`                                       | `shipping`: `requested`, `preparing`, `blocked`, `handed_to_carrier`, `cancelled`. `pickup`: `requested`, `preparing`, `blocked`, `ready_for_pickup`, `completed`, `cancelled`. Also `local_delivery`, `immediate_handoff`, `on_premise`            |
-| Fulfillment  | `Shipment`                                          | `first_party`: `ready`, `label_purchased`, `in_transit`, `delivered`. `external`: `label_created`, `in_transit`, `delivery_exception`, `delivered`, `returned`                                                                                      |
-| Shipping     | `ShippingProfile`, `VariantShippingSpecification`   | Routes `domestic_japan`, `japan_to_singapore`, `international`. Eligibility `prohibited` or `physical`                                                                                                                                              |
-| Shipping     | `ShipmentLabelRateSnapshot`, `ShipmentLabelAttempt` | Attempt: `requested`, `purchased`, `rejected`, `indeterminate`                                                                                                                                                                                      |
+| Group        | Record                                              | States and branches                                                                                                                                                                                                                      |
+| ------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Catalog      | `Location`                                          | Kind `store`, `warehouse`, `fulfillment_center`, `pickup_point`. `active`, `inactive`                                                                                                                                                    |
+| Catalog      | `Product`, `SellableVariant`                        | A product has a title and a description. A variant has a `sku`, options and media (`image`, `video`, `model3d`)                                                                                                                          |
+| Sales        | `SalesChannel`                                      | Kind `online`, `point_of_sale`, `marketplace`, `agent`. `active`, `inactive`                                                                                                                                                             |
+| Sales        | `Storefront`                                        | Fulfillment `pickup` (location, lead time) or `shipping` (origin, shipping profile). Tax `percentage` (`added` or `included`) or `provider_quoted`. `active`, `inactive`                                                                 |
+| Sales        | `Offer`                                             | One variant, one sales channel and one price. Availability `available`, `unavailable`, `backordered`. `prepared`, `listed`, `archived`                                                                                                   |
+| Sales        | `Market`                                            | Countries, one currency and storefronts. Pricing `price_list` (a price for each variant) or `converted` (a rate and a rounding increment). `active`, `inactive`. A record of the engine (`src/records/api-markets.ts`)                   |
+| Inventory    | `InventoryItem`                                     | Category `ingredient`, `packaging`, `finished_good`, `operating_supply`. `tracking` is `aggregate` or `lot_tracked` (expiry `required`, `optional`). `active`, `inactive`                                                                |
+| Inventory    | `InventoryConsumptionPlan`                          | Scope `organisation` or `location`. Mode `untracked`, `direct` (components, `commitOn`) or `prepared` (recipe revision). `active`, `inactive`                                                                                            |
+| Inventory    | `InventoryPosition`                                 | Balance `accounted` (`onHand`, `allocated`, `available`) or `available_only`                                                                                                                                                             |
+| Inventory    | `InventoryMovement`                                 | `increase`: `receipt`, `production`, `stock_count`, `correction`. `decrease`: `sale`, `preparation`, `production`, `stock_count`, `correction`, `waste`, `damage`                                                                        |
+| Inventory    | `InventoryAllocation`                               | `held`, `allocated_to_order`, `committed`, `released`, `expired`                                                                                                                                                                         |
+| Inventory    | `InventoryLot`                                      | Expiry `not_tracked` or `expires`. `available`, `depleted`, `quarantined`, `expired`                                                                                                                                                     |
+| Inventory    | `StockPolicy`                                       | Replenishment `none` or `threshold` (reorder point, target quantity). `active`, `inactive`                                                                                                                                               |
+| Food service | `Menu`                                              | Scope `location` or `location_group`. Validity `always`, `window`, `schedule`. `draft`, `published`, `archived`. An entry names an Offer revision and a plan revision                                                                    |
+| Food service | `ModifierGroupRevision`                             | Options with a price change and requirement changes (`add`, `reduce`). `draft`, `active`, `retired`                                                                                                                                      |
+| Food service | `RecipeRevision`                                    | Output `immediate` or `stocked` (item, yield). `draft`, `active`, `retired`                                                                                                                                                              |
+| Food service | `PreparationStation`, `PreparationTicket`           | Ticket: `queued`, `preparing`, `completed` (movement ids), `cancelled`                                                                                                                                                                   |
+| Food service | `ProductionBatch`                                   | Planned and actual yield, input movements, one output movement, one output lot. Demand `stock`, `request`, `shipment`                                                                                                                    |
+| Checkout     | `Cart`                                              | Lines `catalog` or `food_service`. `active`, `submitted`                                                                                                                                                                                 |
+| Checkout     | `Checkout`                                          | Source `online` or `point_of_sale`. `quoted`, `payment_pending`, `accepted`, `expired`. Each state holds the quote                                                                                                                       |
+| Checkout     | `CheckoutPaymentAttempt`                            | `pending`, `processing`, `captured`, `declined`, `indeterminate`                                                                                                                                                                         |
+| Orders       | `CommerceOrder`                                     | Origin `online`, `point_of_sale`, `marketplace`, `agent`. Buyer `guest` or `identified`. `pending_confirmation`, `confirmed`, `fulfillment_pending`, `partially_fulfilled`, `fulfilled`, `cancelled`                                     |
+| Orders       | `Payment`                                           | `pending`, `authorized`, `captured`, `failed`, `partially_refunded`, `refunded`                                                                                                                                                          |
+| Fulfillment  | `Fulfillment`                                       | `shipping`: `requested`, `preparing`, `blocked`, `handed_to_carrier`, `cancelled`. `pickup`: `requested`, `preparing`, `blocked`, `ready_for_pickup`, `completed`, `cancelled`. Also `local_delivery`, `immediate_handoff`, `on_premise` |
+| Fulfillment  | `Shipment`                                          | `first_party`: `ready`, `label_purchased`, `in_transit`, `delivered`. `external`: `label_created`, `in_transit`, `delivery_exception`, `delivered`, `returned`                                                                           |
+| Shipping     | `ShippingProfile`, `VariantShippingSpecification`   | Routes `domestic_japan`, `japan_to_singapore`, `international`. Eligibility `prohibited` or `physical`                                                                                                                                   |
+| Shipping     | `ShipmentLabelRateSnapshot`, `ShipmentLabelAttempt` | Attempt: `requested`, `purchased`, `rejected`, `indeterminate`                                                                                                                                                                           |
 
 The contracts and the engine keep these rules:
 
@@ -131,18 +131,16 @@ The contracts and the engine keep these rules:
 - The engine has one Offer for each variant and sales channel.
 - Only `shipping` has `handed_to_carrier`. Only `pickup` has `ready_for_pickup`.
 
-### Deliveries and the read copy
+### The engine feed
 
-- A canonical delivery has `schemaVersion: 1`, a provider delivery id and one or more
-  observations. An observation id occurs one time in a delivery.
-- An observation is `upsert` (one projection) or `delete` (the provenance of the
-  record). The 20 projection kinds are the kinds of `CommerceProjectionKind`.
 - For Kiji Checkout, the engine signs each delivery with its Ed25519 key. The Platform
-  checks the signature with the public key of the merchant binding.
-- An engine delivery has entity-plane observations or canonical observations. The
-  Platform refuses a delivery that has the two
-  (`commerce_delivery_mixed_observation_categories`). Only a canonical delivery goes to
-  the read copy.
+  checks the signature with the public key of the merchant binding, and the merchant of
+  the delivery must be the merchant of the binding.
+- An engine delivery has entity-plane observations or aggregate observations (the
+  engine's records after a change). The Platform refuses a delivery that has the two
+  (`commerce_delivery_mixed_observation_categories`). An entity-plane delivery makes
+  `entity_plane_changed` cues. An aggregate delivery gives the low-stock facts, the
+  counter stock of Kitchen, the paid receipts and the Purchasing check (COM-03).
 - The engine posts each event to `POST /hook/commerce/:organisationId`. A post with a
   correct signature queues one read of the engine feed. A post carries no change. A post
   that names an order, a fulfillment or a preparation ticket also signals the open order
@@ -160,13 +158,12 @@ The contracts and the engine keep these rules:
   pages of 100 events. The Platform settles each delivery: it moves the cursor past
   the delivery. It first marks a delivery that can never apply as rejected at the
   engine, with the reason. The deliveries after it continue.
-- `OrganisationActor` applies one delivery in one SQLite transaction. The system kind,
-  the system revision and the integration account must be those of the selected system.
-- A repeated delivery with the same content is a `duplicate`. The same delivery id with
-  other content is refused (`commerce_delivery_conflict`).
-- An observation with a lower revision is `out_of_order`. The same revision with other
-  content is refused (`commerce_revision_conflict`). A shipment that is `delivered` or
-  `returned` does not change to another state.
+- The Platform keeps no record of a delivery. It keeps each fact that it acts on by its
+  identity or its revision: a low-stock cue by its native id, the counter pieces by the
+  revision of the position, a paid receipt by its order. So a repeated delivery changes
+  nothing, and a change that Pantry does not follow writes no row of the Organisation.
+- The engine refuses a change of a shipment that is `delivered` or `returned` to another
+  state.
 - A decrease can take the available stock from above the reorder point to the point or
   below. An active `threshold` stock policy then makes one `inventory_low_stock` cue
   fact. The fact names the policy revision and the movement. No second fact follows
@@ -228,14 +225,14 @@ kind. The action kinds are:
 
 ## Contracts
 
-| Package or folder                                                   | Content                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/commerce-contracts` (`@kiji-kinetics/commerce-contracts`) | TypeBox schemas and parsers. `src/records/commerce-records.ts` has the records of this spec. `src/commerce-domain.ts` has their strict types. `src/commerce-canonical.ts` has the constructors with their checks. `src/records/api-markets.ts` has the Market. `src/shopify-normalizer.ts` and `src/lab-normalizer.ts` make canonical deliveries |
-| `packages/contracts/src/commerce-system.ts`                         | `CommerceSystemKind` and the source of each kind                                                                                                                                                                                                                                                                                                 |
-| `packages/commerce-client` (`@kiji-kinetics/commerce-client`)       | `CommerceAdminClient`, `CommerceStorefrontClient` and `CommerceEntityPlaneClient`                                                                                                                                                                                                                                                                |
-| `services/commerce`                                                 | The engine Worker `pantry-commerce`. `docs/spec.md` is the contract of its API                                                                                                                                                                                                                                                                   |
-| `apps/storefront`                                                   | The buyer application                                                                                                                                                                                                                                                                                                                            |
-| `areas/commerce/server/contract/`                                   | The public files of the area in the Platform: the provider port, the delivery intake, the engine client, the queue messages                                                                                                                                                                                                                      |
+| Package or folder                                                   | Content                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/commerce-contracts` (`@kiji-kinetics/commerce-contracts`) | TypeBox schemas and parsers. `src/records/commerce-records.ts` has the records of this spec. `src/commerce-domain.ts` has their strict types. `src/records/api-markets.ts` has the Market. `src/supplier-payouts.ts` has the money and time checks of the supplier payouts |
+| `packages/contracts/src/commerce-system.ts`                         | `CommerceSystemKind` and the source of each kind                                                                                                                                                                                                                           |
+| `packages/commerce-client` (`@kiji-kinetics/commerce-client`)       | `CommerceAdminClient`, `CommerceStorefrontClient` and `CommerceEntityPlaneClient`                                                                                                                                                                                          |
+| `services/commerce`                                                 | The engine Worker `pantry-commerce`. `docs/spec.md` is the contract of its API                                                                                                                                                                                             |
+| `apps/storefront`                                                   | The buyer application                                                                                                                                                                                                                                                      |
+| `areas/commerce/server/contract/`                                   | The public files of the area in the Platform: the provider port, the delivery intake, the engine client, the queue messages                                                                                                                                                |
 
 - Regional D1 (`workers/platform/migrations-regional/0001_current_schema.sql`):
   `organisation_commerce_system` has one row for each Organisation, with `system_kind`
@@ -243,13 +240,12 @@ kind. The action kinds are:
   the id and the public key of the delivery key. `commerce_capability_activation` has
   the activations. `commerce_webhook_subscription` has the sealed secret of the webhook.
   In `scripts/layers.json`, the first two tables belong to `foundation/connections`.
-- `OrganisationActor` SQLite (`actors/commerce-schema-baseline.ts` in the Platform):
-  `commerce_projection`, `commerce_projection_tombstone`, `commerce_delivery_receipt`,
-  `commerce_event_receipt` and `commerce_cue_outbox`. This spec gives the delivery
-  rules. COM-03 gives the tables and the queries.
+- `OrganisationActor` SQLite (`actors/commerce-cues.ts` in the Platform):
+  `commerce_cue_outbox` and `commerce_cue_settlement`. Kitchen keeps
+  `bake_counter_memory` there. COM-03 gives the tables.
 - Queue messages on `EVENT_Q` (`commerce/contract/queue-messages.ts`):
-  `commerce.delivery.v1` and `commerce.outbox_reconcile.v1`. Appendix C of the engine
-  API contract lists the event kinds of the engine (COM-02).
+  `commerce.outbox_reconcile.v1`. Appendix C of the engine API contract lists the event
+  kinds of the engine (COM-02).
 - The provider port (`commerce/contract/commerce-provider.ts`): each system kind gives
   one `CommerceProvider`. `commerce/commerce-providers.ts` holds the one list. The port
   has five methods: `wire`, `graphSource`, `resolveActionCredential`, `executeAction`
@@ -266,8 +262,7 @@ kind. The action kinds are:
 - The main Platform files: `data/organisation-commerce-system.ts`,
   `data/commerce-merchant-binding.ts`, `data/commerce-capability-activation.ts`,
   `commerce/action-model.ts`, `commerce/provider-execution.ts`,
-  `commerce/outbox-worker.ts`, `commerce/webhooks.ts` and
-  `actors/commerce-projection.ts`.
+  `commerce/outbox-worker.ts`, `commerce/webhooks.ts` and `actors/commerce-cues.ts`.
 
 The control routes (`areas/commerce/server/control/routes/commerce/system.ts`) are under
 `/v1/control/organisations/:id`:
@@ -316,7 +311,6 @@ The control routes (`areas/commerce/server/control/routes/commerce/system.ts`) a
 
 | Limit                                | Value                                       | Constant                                                                                                                                               |
 | ------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Quantity scale and amount            | 6 places, 9,007,199,254,740,991             | A literal and `MAX_QUANTITY` in `quantity` (`commerce-canonical.ts`)                                                                                   |
 | The shop is `delayed`                | An event waits 15 minutes for the feed read | `COMMERCE_SYNC_DELAYED_AFTER_MS` (`system-readiness.ts`)                                                                                               |
 | Scheduled feed read                  | Every 5 minutes                             | The cron `*/5 * * * *`, `runScheduledCommerceOutboxReconciliation`                                                                                     |
 | Age of a webhook signature           | 5 minutes                                   | `SIGNATURE_TOLERANCE_MS`                                                                                                                               |
@@ -329,12 +323,12 @@ The control routes (`areas/commerce/server/control/routes/commerce/system.ts`) a
 The records of this spec have no retention limit. The selection, the binding and the
 activations stay until the purge of the Organisation erases them.
 
-- **Buyer data stays in the engine.** An order of the read copy has the buyer as `guest`
-  or as a customer reference. A checkout has the contact only as SHA-256 digests. A
+- **Buyer data stays in the engine.** An order record has the buyer as `guest` or as a
+  customer reference. A checkout has the contact only as SHA-256 digests. A
   shipping quote has the address as a protected reference, the destination country and
   a digest.
 - **Private records.** A cart, a checkout, a payment attempt, a label attempt and an
-  allocation are not projection kinds. They do not go to the read copy.
+  allocation stay in the engine.
 - **Information flow.** An agent read enters the turn through
   `admitCommerceReadObservation`, as an `integration_resource` observation. Its resource
   scope is `commerce_read:` and the scope of the grant. The canonical records of this
@@ -363,8 +357,8 @@ Neighbours:
 - **COM-02** owns the engine: its API, its 22 state machines
   (`commerce-machines.ts`), its plugins, its tenants and
   [its API contract](../../../../services/commerce/docs/spec.md).
-- **COM-03** owns the provider adapters, the read copy, its queries, the facts that
-  make commerce cues. **COM-04** owns checkout
+- **COM-03** owns the engine feed drain, the graph reads, the facts that make commerce
+  cues and the inventory views. **COM-04** owns checkout
   profiles and payments.
 - **COM-05** owns the merchant operations: the governed action flows, the export
   catalog, suppliers and purchase requests, and the merchant brief.
@@ -385,8 +379,6 @@ Neighbours:
 - An Offer has no location scope and no validity time, and it names no Market. A Market
   gives the country prices. The source documents give an Offer for each country and
   location, with one rule that selects it.
-- The source documents say that Pantry can build the read copy again. No code does
-  this: a feed read starts after the cursor of the consumer `pantry`.
 - Code outside the provider modules still branches on the system kind or its source.
   Step A2.5 of [Refactor 17](../../../refactor-17.md) owns these branches.
 - The contracts have no unit conversion (`QuantityConversion`). Backorders in Kiji

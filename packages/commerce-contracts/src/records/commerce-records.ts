@@ -42,7 +42,6 @@ import {
   preparationStationIdSchema,
   preparationTicketIdSchema,
   productionBatchIdSchema,
-  providerDeliveryIdSchema,
   recipeIdSchema,
   resourceIdSchema,
   shipmentEntityIdSchema,
@@ -89,54 +88,11 @@ export const quantityUnitSchema = Type.Union([
 ]);
 export type QuantityUnit = Static<typeof quantityUnitSchema>;
 
-const availableQuantitySchema = OpenObject({
-  amount: SafeInteger,
-  scale: SafeInteger,
-  unit: quantityUnitSchema,
-});
-
-const buyerSchema = Type.Union([
-  OpenObject({
-    kind: Type.Literal("identified"),
-    customerReference: Type.String(),
-  }),
-  OpenObject({ kind: Type.Literal("guest") }),
-]);
-export type Buyer = Static<typeof buyerSchema>;
-
-const productSchema = OpenObject({
-  provenance: sourceProvenanceSchema,
-  title: Type.String(),
-  description: Type.String(),
-});
-export type Product = Static<typeof productSchema>;
-
-const productOptionSchema = OpenObject({
-  name: Type.String(),
-  value: Type.String(),
-});
-
 export const productMediaKindSchema = Type.Union([
   Type.Literal("image"),
   Type.Literal("video"),
   Type.Literal("model3d"),
 ]);
-
-const productMediaSchema = OpenObject({
-  kind: productMediaKindSchema,
-  url: Type.String(),
-  altText: Type.String(),
-});
-
-const sellableVariantSchema = OpenObject({
-  provenance: sourceProvenanceSchema,
-  productId: resourceIdSchema,
-  variantId: resourceIdSchema,
-  sku: Type.String(),
-  title: Type.String(),
-  options: Type.Array(productOptionSchema),
-  media: Type.Array(productMediaSchema),
-});
 
 export const inventoryItemCategorySchema = Type.Union([
   Type.Literal("ingredient"),
@@ -166,40 +122,12 @@ export const inventoryItemLifecycleSchema = Type.Union([
   Type.Literal("inactive"),
 ]);
 
-const inventoryItemSchema = OpenObject({
-  provenance: sourceProvenanceSchema,
-  merchantCode: Type.String(),
-  name: Type.String(),
-  baseUnit: quantityUnitSchema,
-  category: inventoryItemCategorySchema,
-  tracking: inventoryTrackingPolicySchema,
-  lifecycle: inventoryItemLifecycleSchema,
-});
-
 export const locationKindSchema = Type.Union([
   Type.Literal("store"),
   Type.Literal("warehouse"),
   Type.Literal("fulfillment_center"),
   Type.Literal("pickup_point"),
 ]);
-
-const locationLifecycleSchema = Type.Union([
-  OpenObject({
-    state: Type.Literal("active"),
-    activeAt: commerceTimestampSchema,
-  }),
-  OpenObject({
-    state: Type.Literal("inactive"),
-    inactiveAt: commerceTimestampSchema,
-  }),
-]);
-
-const locationSchema = OpenObject({
-  provenance: sourceProvenanceSchema,
-  name: Type.String(),
-  kind: locationKindSchema,
-  lifecycle: locationLifecycleSchema,
-});
 
 export const salesChannelKindSchema = Type.Union([
   Type.Literal("online"),
@@ -208,185 +136,12 @@ export const salesChannelKindSchema = Type.Union([
   Type.Literal("agent"),
 ]);
 
-const salesChannelLifecycleSchema = Type.Union([
-  OpenObject({
-    state: Type.Literal("active"),
-    activeAt: commerceTimestampSchema,
-  }),
-  OpenObject({
-    state: Type.Literal("inactive"),
-    inactiveAt: commerceTimestampSchema,
-  }),
-]);
-
-const salesChannelSchema = OpenObject({
-  provenance: sourceProvenanceSchema,
-  name: Type.String(),
-  kind: salesChannelKindSchema,
-  lifecycle: salesChannelLifecycleSchema,
-});
-
-const sellableVariantAvailabilitySchema = Type.Union([
-  OpenObject({ state: Type.Literal("available") }),
-  OpenObject({ state: Type.Literal("unavailable") }),
-  OpenObject({
-    state: Type.Literal("backordered"),
-    expectedAt: commerceTimestampSchema,
-  }),
-]);
-
-const offerLifecycleSchema = Type.Union([
-  OpenObject({
-    state: Type.Literal("prepared"),
-    preparedAt: commerceTimestampSchema,
-  }),
-  OpenObject({
-    state: Type.Literal("listed"),
-    listedAt: commerceTimestampSchema,
-  }),
-  OpenObject({
-    state: Type.Literal("archived"),
-    archivedAt: commerceTimestampSchema,
-  }),
-]);
-
-const offerSchema = OpenObject({
-  provenance: sourceProvenanceSchema,
-  variantId: resourceIdSchema,
-  salesChannelId: resourceIdSchema,
-  price: moneySchema,
-  availability: sellableVariantAvailabilitySchema,
-  lifecycle: offerLifecycleSchema,
-});
-
 export const quantitySchema = OpenObject({
   amount: SafeInteger,
   scale: SafeInteger,
   unit: quantityUnitSchema,
 });
 export type Quantity = Static<typeof quantitySchema>;
-
-const inventoryBalanceSchema = Type.Union([
-  OpenObject({
-    kind: Type.Literal("accounted"),
-    onHand: quantitySchema,
-    allocated: quantitySchema,
-    available: quantitySchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("available_only"),
-    available: availableQuantitySchema,
-  }),
-]);
-export type InventoryBalance = Static<typeof inventoryBalanceSchema>;
-
-const inventoryPositionSchema = OpenObject({
-  provenance: sourceProvenanceSchema,
-  inventoryItemId: resourceIdSchema,
-  locationId: resourceIdSchema,
-  balance: inventoryBalanceSchema,
-});
-export type InventoryPosition = Static<typeof inventoryPositionSchema>;
-
-const inventoryReceiptPurchaseSchema = Type.Union([
-  OpenObject({ kind: Type.Literal("unlinked") }),
-  OpenObject({
-    kind: Type.Literal("replenishment"),
-    entryId: Type.String(),
-    entryRevision: SafeInteger,
-  }),
-]);
-
-const inventoryIncreaseReasonSchema = Type.Union([
-  OpenObject({
-    kind: Type.Literal("stock_count"),
-    countId: resourceIdSchema,
-    explanation: Type.String(),
-    observedQuantity: quantitySchema,
-  }),
-  OpenObject({ kind: Type.Literal("correction"), explanation: Type.String() }),
-  OpenObject({
-    kind: Type.Literal("receipt"),
-    receiptId: resourceIdSchema,
-    receiptLineId: resourceIdSchema,
-    purchase: inventoryReceiptPurchaseSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("production"),
-    productionBatchId: resourceIdSchema,
-    recipeRevision: SafeInteger,
-  }),
-]);
-
-const inventoryDecreaseReasonSchema = Type.Union([
-  OpenObject({
-    kind: Type.Literal("stock_count"),
-    countId: resourceIdSchema,
-    explanation: Type.String(),
-    observedQuantity: quantitySchema,
-  }),
-  OpenObject({ kind: Type.Literal("correction"), explanation: Type.String() }),
-  OpenObject({ kind: Type.Literal("waste"), explanation: Type.String() }),
-  OpenObject({ kind: Type.Literal("damage"), explanation: Type.String() }),
-  OpenObject({
-    kind: Type.Literal("sale"),
-    orderId: resourceIdSchema,
-    orderLineId: resourceIdSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("preparation"),
-    ticketId: resourceIdSchema,
-    recipeRevision: SafeInteger,
-  }),
-  OpenObject({
-    kind: Type.Literal("production"),
-    productionBatchId: resourceIdSchema,
-    recipeRevision: SafeInteger,
-  }),
-]);
-
-const lotAllocationSchema = OpenObject({
-  lotId: resourceIdSchema,
-  quantity: quantitySchema,
-});
-
-const inventoryLotAllocationSchema = Type.Union([
-  OpenObject({ kind: Type.Literal("not_tracked") }),
-  OpenObject({
-    kind: Type.Literal("allocated"),
-    lots: Type.Array(lotAllocationSchema),
-  }),
-]);
-
-const inventoryMovementChangeSchema = Type.Union([
-  OpenObject({
-    kind: Type.Literal("increase"),
-    quantity: quantitySchema,
-    reason: inventoryIncreaseReasonSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("decrease"),
-    quantity: quantitySchema,
-    reason: inventoryDecreaseReasonSchema,
-    lotAllocation: inventoryLotAllocationSchema,
-  }),
-]);
-
-const inventoryMovementProjectionSchema = OpenObject({
-  provenance: sourceProvenanceSchema,
-  inventoryItemId: resourceIdSchema,
-  locationId: resourceIdSchema,
-  change: inventoryMovementChangeSchema,
-  idempotencyKey: Type.String(),
-});
-
-const inventoryLotExpirySchema = Type.Union([
-  OpenObject({ kind: Type.Literal("not_tracked") }),
-  OpenObject({
-    kind: Type.Literal("expires"),
-    expiresAt: commerceTimestampSchema,
-  }),
-]);
 
 const inventoryLotLifecycleSchema = Type.Union([
   OpenObject({ state: Type.Literal("available") }),
@@ -395,18 +150,6 @@ const inventoryLotLifecycleSchema = Type.Union([
   OpenObject({ state: Type.Literal("expired") }),
 ]);
 export type InventoryLotLifecycle = Static<typeof inventoryLotLifecycleSchema>;
-
-const inventoryLotProjectionSchema = OpenObject({
-  provenance: sourceProvenanceSchema,
-  lotCode: Type.String(),
-  inventoryItemId: resourceIdSchema,
-  locationId: resourceIdSchema,
-  sourceMovementId: resourceIdSchema,
-  receivedQuantity: quantitySchema,
-  remainingQuantity: quantitySchema,
-  expiry: inventoryLotExpirySchema,
-  lifecycle: inventoryLotLifecycleSchema,
-});
 
 const onlineOrderConfigurationSchema = Type.Union([
   OpenObject({
@@ -418,36 +161,6 @@ const onlineOrderConfigurationSchema = Type.Union([
 export type OnlineOrderConfiguration = Static<
   typeof onlineOrderConfigurationSchema
 >;
-
-const orderOriginSchema = Type.Union([
-  OpenObject({
-    kind: Type.Literal("online"),
-    salesChannelId: resourceIdSchema,
-    storefrontId: Type.String(),
-    checkoutId: resourceIdSchema,
-    configuration: onlineOrderConfigurationSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("point_of_sale"),
-    salesChannelId: resourceIdSchema,
-    locationId: resourceIdSchema,
-    checkoutId: resourceIdSchema,
-    terminalId: Type.Union([Type.String(), Type.Null()]),
-    receiptNumber: Type.String(),
-  }),
-  OpenObject({
-    kind: Type.Literal("marketplace"),
-    salesChannelId: resourceIdSchema,
-    marketplaceOrderId: Type.String(),
-  }),
-  OpenObject({
-    kind: Type.Literal("agent"),
-    salesChannelId: resourceIdSchema,
-    caseId: Type.String(),
-    externalReference: Type.String(),
-  }),
-]);
-export type OrderOrigin = Static<typeof orderOriginSchema>;
 
 const inventoryRequirementSchema = OpenObject({
   inventoryItemId: resourceIdSchema,
@@ -504,71 +217,6 @@ export type ModifierSelectionSnapshot = Static<
   typeof modifierSelectionSnapshotSchema
 >;
 
-const orderLineSourceSchema = Type.Union([
-  OpenObject({
-    kind: Type.Literal("catalog"),
-    variantId: resourceIdSchema,
-    variantRevision: SafeInteger,
-    merchantCode: Type.String(),
-    optionValues: Type.Array(productOptionSchema),
-    offerId: resourceIdSchema,
-    offerRevision: SafeInteger,
-    consumptionPlanId: resourceIdSchema,
-    consumptionPlanRevision: SafeInteger,
-    inventory: orderLineInventorySchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("food_service"),
-    variantId: resourceIdSchema,
-    variantRevision: SafeInteger,
-    merchantCode: Type.String(),
-    optionValues: Type.Array(productOptionSchema),
-    menuId: menuIdSchema,
-    menuRevision: SafeInteger,
-    menuEntryId: menuEntryIdSchema,
-    menuEntryRevision: SafeInteger,
-    offerId: resourceIdSchema,
-    offerRevision: SafeInteger,
-    consumptionPlanId: resourceIdSchema,
-    consumptionPlanRevision: SafeInteger,
-    preparation: foodServicePreparationSchema,
-    modifiers: Type.Array(modifierSelectionSnapshotSchema),
-    inventory: orderLineInventorySchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("source_only"),
-    sourceItemReference: Type.String(),
-  }),
-]);
-export type OrderLineSource = Static<typeof orderLineSourceSchema>;
-
-const orderLineItemSchema = OpenObject({
-  lineItemId: resourceIdSchema,
-  source: orderLineSourceSchema,
-  sku: Type.String(),
-  title: Type.String(),
-  quantity: quantitySchema,
-  fulfilledQuantity: quantitySchema,
-  unitPrice: moneySchema,
-  tax: moneySchema,
-  discount: moneySchema,
-  lineTotal: moneySchema,
-});
-
-const orderTotalsSchema = OpenObject({
-  subtotal: moneySchema,
-  discount: moneySchema,
-  tax: moneySchema,
-  duty: moneySchema,
-  shipping: moneySchema,
-  serviceFee: moneySchema,
-  tip: moneySchema,
-  rounding: moneySchema,
-  total: moneySchema,
-  /** The listed prices include the tax, so the total does not add it. */
-  taxIncluded: Type.Optional(Type.Literal(true)),
-});
-
 export const orderAdjustmentKindSchema = Type.Union([
   Type.Literal("refund"),
   Type.Literal("credit"),
@@ -582,15 +230,6 @@ export const orderAdjustmentStatusSchema = Type.Union([
   Type.Literal("completed"),
   Type.Literal("failed"),
 ]);
-
-const orderAdjustmentSchema = OpenObject({
-  adjustmentId: resourceIdSchema,
-  kind: orderAdjustmentKindSchema,
-  status: orderAdjustmentStatusSchema,
-  occurredAt: commerceTimestampSchema,
-  amount: moneySchema,
-  reason: Type.String(),
-});
 
 const orderLifecycleSchema = Type.Union([
   OpenObject({
@@ -622,17 +261,6 @@ const orderLifecycleSchema = Type.Union([
 ]);
 export type OrderLifecycle = Static<typeof orderLifecycleSchema>;
 
-const commerceOrderSchema = OpenObject({
-  provenance: sourceProvenanceSchema,
-  origin: orderOriginSchema,
-  buyer: buyerSchema,
-  lineItems: Type.Array(orderLineItemSchema),
-  totals: orderTotalsSchema,
-  adjustments: Type.Array(orderAdjustmentSchema),
-  lifecycle: orderLifecycleSchema,
-});
-export type CommerceOrder = Static<typeof commerceOrderSchema>;
-
 const paymentLifecycleSchema = Type.Union([
   OpenObject({
     state: Type.Literal("pending"),
@@ -663,19 +291,6 @@ const paymentLifecycleSchema = Type.Union([
   }),
 ]);
 export type PaymentLifecycle = Static<typeof paymentLifecycleSchema>;
-
-const paymentSchema = OpenObject({
-  provenance: sourceProvenanceSchema,
-  orderId: resourceIdSchema,
-  amount: moneySchema,
-  lifecycle: paymentLifecycleSchema,
-});
-export type Payment = Static<typeof paymentSchema>;
-
-const fulfillmentLineItemSchema = OpenObject({
-  lineItemId: resourceIdSchema,
-  quantity: SafeInteger,
-});
 
 const internationalDutyIncotermSchema = Type.Union([
   Type.Literal("ddp"),
@@ -999,9 +614,6 @@ export const shippingFulfillmentBindingSchema = Type.Union([
     sourceReference: recordTextSchema,
   }),
 ]);
-export type ShippingFulfillmentBinding = Static<
-  typeof shippingFulfillmentBindingSchema
->;
 
 // The states that the fulfillment lifecycles share.
 const fulfillmentRequestedState = OpenObject({
@@ -1057,62 +669,6 @@ export type PickupFulfillmentLifecycle = Static<
   typeof pickupFulfillmentLifecycleSchema
 >;
 
-const localDeliveryFulfillmentLifecycleSchema = Type.Union([
-  fulfillmentRequestedState,
-  fulfillmentPreparingState,
-  fulfillmentBlockedState,
-  fulfillmentCompletedState,
-  fulfillmentCancelledState,
-]);
-
-const immediateHandoffFulfillmentLifecycleSchema = Type.Union([
-  fulfillmentRequestedState,
-  fulfillmentCompletedState,
-  fulfillmentCancelledState,
-]);
-
-const onPremiseFulfillmentLifecycleSchema = Type.Union([
-  fulfillmentRequestedState,
-  fulfillmentPreparingState,
-  fulfillmentBlockedState,
-  fulfillmentCompletedState,
-  fulfillmentCancelledState,
-]);
-
-const fulfillmentSchema = Type.Intersect([
-  OpenObject({
-    provenance: sourceProvenanceSchema,
-    orderId: resourceIdSchema,
-    lineItems: Type.Array(fulfillmentLineItemSchema),
-    locationId: resourceIdSchema,
-    expectedBy: commerceTimestampSchema,
-  }),
-  Type.Union([
-    OpenObject({
-      kind: Type.Literal("shipping"),
-      binding: shippingFulfillmentBindingSchema,
-      lifecycle: shippingFulfillmentLifecycleSchema,
-    }),
-    OpenObject({
-      kind: Type.Literal("pickup"),
-      lifecycle: pickupFulfillmentLifecycleSchema,
-    }),
-    OpenObject({
-      kind: Type.Literal("local_delivery"),
-      lifecycle: localDeliveryFulfillmentLifecycleSchema,
-    }),
-    OpenObject({
-      kind: Type.Literal("immediate_handoff"),
-      lifecycle: immediateHandoffFulfillmentLifecycleSchema,
-    }),
-    OpenObject({
-      kind: Type.Literal("on_premise"),
-      lifecycle: onPremiseFulfillmentLifecycleSchema,
-    }),
-  ]),
-]);
-export type Fulfillment = Static<typeof fulfillmentSchema>;
-
 const orderLineQuantitySchema = OpenObject({
   orderLineId: recordTextSchema,
   quantity: recordQuantitySchema,
@@ -1135,8 +691,6 @@ export const shipmentPackageSchema = OpenObject({
   lineQuantities: Type.Array(orderLineQuantitySchema),
   customsLines: Type.Array(shipmentCustomsLineSnapshotSchema),
 });
-export type ShipmentPackage = Static<typeof shipmentPackageSchema>;
-
 export const firstPartyShipmentLifecycleSchema = Type.Union([
   OpenObject({
     state: Type.Literal("ready"),
@@ -1166,24 +720,6 @@ export type FirstPartyShipmentLifecycle = Static<
   typeof firstPartyShipmentLifecycleSchema
 >;
 
-const trackingEventKindSchema = Type.Union([
-  OpenObject({ kind: Type.Literal("label_created") }),
-  OpenObject({ kind: Type.Literal("in_transit") }),
-  OpenObject({
-    kind: Type.Literal("delivery_exception"),
-    reason: Type.String(),
-  }),
-  OpenObject({ kind: Type.Literal("delivered") }),
-  OpenObject({ kind: Type.Literal("returned") }),
-]);
-
-const trackingEventSchema = OpenObject({
-  eventId: resourceIdSchema,
-  occurredAt: commerceTimestampSchema,
-  kind: trackingEventKindSchema,
-  location: Type.String(),
-});
-
 export const externalShipmentLifecycleSchema = Type.Union([
   OpenObject({
     state: Type.Literal("label_created"),
@@ -1208,30 +744,6 @@ export const externalShipmentLifecycleSchema = Type.Union([
     reason: recordTextSchema,
   }),
 ]);
-
-const shipmentSchema = Type.Union([
-  OpenObject({
-    kind: Type.Literal("first_party"),
-    provenance: sourceProvenanceSchema,
-    orderId: resourceIdSchema,
-    fulfillmentId: resourceIdSchema,
-    package: shipmentPackageSchema,
-    lifecycle: firstPartyShipmentLifecycleSchema,
-    events: Type.Array(trackingEventSchema),
-  }),
-  OpenObject({
-    kind: Type.Literal("external"),
-    provenance: sourceProvenanceSchema,
-    orderId: resourceIdSchema,
-    fulfillmentId: resourceIdSchema,
-    carrier: Type.String(),
-    trackingNumber: Type.String(),
-    estimatedDeliveryAt: commerceTimestampSchema,
-    lifecycle: externalShipmentLifecycleSchema,
-    events: Type.Array(trackingEventSchema),
-  }),
-]);
-export type Shipment = Static<typeof shipmentSchema>;
 
 const menuScopeSchema = Type.Union([
   OpenObject({ kind: Type.Literal("location"), locationId: resourceIdSchema }),
@@ -1281,8 +793,6 @@ const menuSectionSchema = OpenObject({
   position: SafeInteger,
   translations: Type.Optional(menuNameTranslationsSchema),
 });
-export type MenuSection = Static<typeof menuSectionSchema>;
-
 const modifierGroupRevisionReferenceSchema = OpenObject({
   modifierGroupId: modifierGroupIdSchema,
   revision: SafeInteger,
@@ -1308,8 +818,6 @@ const menuEntrySchema = OpenObject({
   description: Type.Optional(Type.String()),
   translations: Type.Optional(menuEntryTranslationsSchema),
 });
-export type MenuEntry = Static<typeof menuEntrySchema>;
-
 const menuLifecycleSchema = Type.Union([
   OpenObject({ state: Type.Literal("draft") }),
   OpenObject({
@@ -1348,8 +856,6 @@ const modifierOptionSchema = OpenObject({
   /** Plan 103: the option's name in other languages. */
   translations: Type.Optional(menuNameTranslationsSchema),
 });
-export type ModifierOption = Static<typeof modifierOptionSchema>;
-
 const modifierGroupRevisionLifecycleSchema = Type.Union([
   OpenObject({ state: Type.Literal("draft") }),
   OpenObject({
@@ -1508,97 +1014,6 @@ const stockPolicySchema = OpenObject({
   lifecycle: stockPolicyLifecycleSchema,
 });
 export type StockPolicy = Static<typeof stockPolicySchema>;
-
-const commerceProjectionSchema = Type.Union([
-  OpenObject({ kind: Type.Literal("product"), projection: productSchema }),
-  OpenObject({
-    kind: Type.Literal("sellable_variant"),
-    projection: sellableVariantSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("inventory_item"),
-    projection: inventoryItemSchema,
-  }),
-  OpenObject({ kind: Type.Literal("location"), projection: locationSchema }),
-  OpenObject({
-    kind: Type.Literal("sales_channel"),
-    projection: salesChannelSchema,
-  }),
-  OpenObject({ kind: Type.Literal("offer"), projection: offerSchema }),
-  OpenObject({
-    kind: Type.Literal("inventory_position"),
-    projection: inventoryPositionSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("inventory_movement"),
-    projection: inventoryMovementProjectionSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("inventory_lot"),
-    projection: inventoryLotProjectionSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("commerce_order"),
-    projection: commerceOrderSchema,
-  }),
-  OpenObject({ kind: Type.Literal("payment"), projection: paymentSchema }),
-  OpenObject({
-    kind: Type.Literal("fulfillment"),
-    projection: fulfillmentSchema,
-  }),
-  OpenObject({ kind: Type.Literal("shipment"), projection: shipmentSchema }),
-  OpenObject({ kind: Type.Literal("menu"), projection: menuSchema }),
-  OpenObject({
-    kind: Type.Literal("modifier_group_revision"),
-    projection: modifierGroupRevisionSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("recipe_revision"),
-    projection: recipeRevisionSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("preparation_station"),
-    projection: preparationStationSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("preparation_ticket"),
-    projection: preparationTicketSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("production_batch"),
-    projection: productionBatchSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("stock_policy"),
-    projection: stockPolicySchema,
-  }),
-]);
-export type CommerceProjection = Static<typeof commerceProjectionSchema>;
-
-const canonicalCommerceObservationSchema = Type.Union([
-  OpenObject({
-    kind: Type.Literal("upsert"),
-    observationId: resourceIdSchema,
-    projection: commerceProjectionSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("delete"),
-    observationId: resourceIdSchema,
-    provenance: sourceProvenanceSchema,
-  }),
-]);
-export type CanonicalCommerceObservation = Static<
-  typeof canonicalCommerceObservationSchema
->;
-
-const canonicalCommerceDeliverySchema = OpenObject({
-  schemaVersion: Type.Literal(1),
-  providerDeliveryId: providerDeliveryIdSchema,
-  observations: Type.Array(canonicalCommerceObservationSchema),
-});
-export type CanonicalCommerceDelivery = Static<
-  typeof canonicalCommerceDeliverySchema
->;
 
 /** A cart or checkout line quantity: a positive count of `each`. */
 const eachLineQuantitySchema = Type.Refine(

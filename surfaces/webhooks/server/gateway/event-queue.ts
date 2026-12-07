@@ -39,7 +39,6 @@ import {
 import { assertNever } from "@kiji-kinetics/std";
 import {
   EVENT_QUEUE_RETRY_DELAY_SECONDS,
-  handleCommerceDeliveryQueueMessage,
   handleEmailChangeQueueMessage,
   handleCommerceOutboxReconcileQueueMessage,
   pinnedAgentForAutomation,
@@ -195,9 +194,6 @@ export async function handleEventQueueMessage(
   }
 
   switch (parsed.value.type) {
-    case "commerce.delivery.v1":
-      await handleCommerceDeliveryQueueMessage(message, env, parsed.value);
-      return;
     case "commerce.outbox_reconcile.v1":
       await handleCommerceOutboxReconcileQueueMessage(
         message,

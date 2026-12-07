@@ -44,9 +44,6 @@ export type CommerceActionFollowUp =
   | Readonly<{ kind: "pending"; retryAt: number; code?: never }>
   | Readonly<{ kind: "unavailable"; code: string; retryAt?: never }>;
 
-export type CommerceObservationDisposition =
-  "applied" | "duplicate" | "out_of_order";
-
 export type SupplierCreation = Readonly<{
   supplierId: string;
   displayName: string;

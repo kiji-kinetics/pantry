@@ -204,26 +204,24 @@ immutable parent Case and never changes a sibling or shared Case state
 directly. Every Case has one `case_project` row; work with no named Project
 is filed in the default Project ([Refactor 9](../history/refactor-9.md)).
 
-### Commerce projections
+### Commerce facts
 
-`OrganisationActor` stores merchant-safe projections of the records in
-[the commerce domain spec](../specs/areas/commerce/01-commerce-domain.md). The
-engine stays authoritative. Each Organisation has one system in
-`organisation_commerce_system`: `builtin_commerce` (a Commerce binding),
-with a revision. Only that system updates projections; a mismatch fails with
-`commerce_system_authority_mismatch` before the reducer runs.
+The commerce engine is the only store of the records in
+[the commerce domain spec](../specs/areas/commerce/01-commerce-domain.md).
+`OrganisationActor` keeps no copy of them (Refactor 19 step 5). Each
+Organisation has one system in `organisation_commerce_system`:
+`builtin_commerce` (a Commerce binding), with a revision.
 
-`OrganisationActor.applyCommerceDelivery`
-([`commerce-projection.ts`](../../areas/commerce/server/actors/commerce-projection.ts))
-is the only acceptance point for a `CanonicalCommerceDelivery`. One
-transaction records the receipt, all child observations, all projection
-transitions and the pending cues. An exact replay is a `duplicate`. A
-changed digest is `commerce_delivery_conflict`. Source revisions classify
-each child as accepted, duplicate or out of order. An invalid child rejects
-the whole delivery. A delete writes a tombstone, which a later complete
-upsert clears in the same transaction. Merchant reads use the
-Commerce Read Layer
-([`entity-plane/`](../../areas/commerce/server/entity-plane/)).
+The feed drain
+([`outbox-worker.ts`](../../areas/commerce/server/outbox-worker.ts)) checks
+the signature of each engine delivery and keeps only the facts that Pantry
+acts on, each by its identity or its revision: the low-stock cues in
+`commerce_cue_outbox`
+([`commerce-cues.ts`](../../areas/commerce/server/actors/commerce-cues.ts)),
+the counter pieces of Kitchen in `bake_counter_memory`, and the paid
+receipts. A replayed delivery changes nothing, and a change that Pantry does
+not follow writes no row. Merchant reads ask the engine through the Commerce
+Read Layer ([`entity-plane/`](../../areas/commerce/server/entity-plane/)).
 
 ### Objects, reachability and erasure
 
@@ -646,15 +644,15 @@ ledger govern effects. The D1 `cue_log` is an audit projection only.
 ### Event path
 
 ```text
-OrganisationActor.applyCommerceDelivery
+commerce feed drain -> OrganisationActor.recordCommerceCues (low stock)
   -> CUE_Q "cue.event.v1" -> compiled snapshot (POLICY_KV) -> match
   -> OrganisationActor.claimCueDelivery
   -> processDirectCaseCommand (trigger source "cue")
   -> assignment and proposal -> Case outbox -> Slack channel
 ```
 
-A commerce delivery writes its cues into `commerce_cue_outbox` with the
-projection. The Worker sends each to `CUE_Q` and marks it enqueued. The
+The feed drain writes each low-stock cue into `commerce_cue_outbox` one
+time. The Worker sends each to `CUE_Q` and marks it enqueued. The
 Commerce outbox reconciliation sends recoverable cues again
 ([`outbox-worker.ts`](../../areas/commerce/server/outbox-worker.ts)).
 A `CueEvent` carries the Organisation, integration account, source, native

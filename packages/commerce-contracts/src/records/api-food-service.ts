@@ -24,7 +24,6 @@ import type {
   RecipeRevision,
   StockPolicy,
 } from "./commerce-records.ts";
-import type { ShipmentEntityId } from "./identifiers.ts";
 import { normalizedTextSchema } from "./fields.ts";
 import {
   RECIPE_METHOD_LIMITS,
@@ -181,9 +180,6 @@ const productionBatchDemandSchema = As<ProductionBatchDemand>(
     ReadonlyOpenObject({ kind: Type.Literal("shipment"), shipmentId: text }),
   ]),
 );
-
-/** `parseShipmentEntityId`: normalized text. */
-const shipmentEntityIdSchema = As<ShipmentEntityId>(text);
 
 const commandBase = {
   merchantId: text,
@@ -798,4 +794,3 @@ export const parseFoodServiceRecipeRevision = wireRecordParser(
 export const parseFoodServicePreparationTicket = wireRecordParser(
   preparationTicketResourceSchema,
 );
-export const parseShipmentEntityId = wireRecordParser(shipmentEntityIdSchema);

@@ -222,12 +222,20 @@ from a replaced runtime fails this check.
   version, and `do_schema_migration` holds an `applying` or `failed` step.
 - Plans: `case` (version 2), `session_hot_schema` (baseline 33, no step),
   `session_actor_outbox` (3), `session_turn_continuation` (1), `cue_delivery` (2),
-  `commerce_projection` (17), `commerce_query` (5), `connector_whatsapp_proposal` (2),
-  `device_fleet` (5) and `bake_run` (1).
+  `commerce_cue` (1), `connector_whatsapp_proposal` (2), `device_fleet` (5) and
+  `bake_run` (1).
+- `commerce_cue` replaced the plans `commerce_projection` (17) and `commerce_query` (5)
+  in Refactor 19 step 5. On an Organisation from before, its baseline drops the read
+  copy of the shop: the views and tables of the projections and their relations, the
+  receipts, the lab state and the Shopify locations. It deletes the versions of the two
+  old plans and the lab's column of `commerce_cue_outbox`. The cue outbox and its
+  settlements keep their rows.
 - The other tables of the Connector and the Organisation use `CREATE TABLE IF NOT
 EXISTS` in the constructor, with no plan.
 - The registry and the activation row hold one schema version for each Actor kind
-  (`actors/actor-schema-versions.ts`): Organisation 10, Case 2, Connector 2, Session 33.
+  (`actors/actor-schema-versions.ts`): Organisation 11, Case 2, Connector 2, Session 33.
+  Organisation 11 is the schema without the read copy: a Platform from before cannot
+  start an Organisation that the new one opened, so that release goes forward only.
   In the four-step path, a `reserved` row must have the current version. An `active`
   row may be older, because the Actor upgrades its own tables when it starts.
 - The operator command `advance_actor_schema` moves an Organisation or a Connector one

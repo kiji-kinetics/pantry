@@ -4,10 +4,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationCommandFailure } from "@kiji-kinetics/tenancy/actors/organisation/types";
 import type { CafeCommerceAcceptanceFaultRecord } from "@kiji-kinetics/area-commerce-contract/server/types";
 import type {
-  ApplyCommerceDeliveryInput,
-  CommerceSystemStorageAuthority,
-} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
-import type {
   CommerceBoardDragPreview,
   CommerceBoardPresenceEntry,
   CommerceBoardPresenceSelection,
@@ -19,11 +15,6 @@ export type CafeCommerceAcceptanceFaultConsumption =
       kind: "consumed";
       fault: CafeCommerceAcceptanceFaultRecord;
     }>;
-
-export type OrganisationApplyCommerceDeliveryInput =
-  ApplyCommerceDeliveryInput & {
-    readonly commerceSystem: CommerceSystemStorageAuthority;
-  };
 
 export type CommerceBoardPresenceUpdate = Readonly<{
   organisationId: OrganisationId;

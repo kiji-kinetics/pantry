@@ -16,5 +16,6 @@ local copies of either contract.
 
 Private commerce authority and persistence remain in `services/commerce`.
 Pantry admits verified Commerce deliveries to its Actor, Cue, Case, policy,
-approval, and ActionLedger lifecycles. Provider projections remain Commerce
-Read Layer state; merchant extensions remain Commerce state.
+approval, and ActionLedger lifecycles. Pantry keeps no copy of Commerce
+records; it reads them from Commerce. Merchant extensions remain Commerce
+state.

@@ -1,33 +1,21 @@
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Track } from "@kiji-kinetics/contracts";
-import type {
-  CanonicalCommerceDelivery,
-  CommerceSource,
-} from "@kiji-kinetics/commerce-contracts";
-import {
-  createCueQueueMessage,
-  type NormalizedCueEvent,
-} from "@kiji-kinetics/agent/cues/engine";
+import type { NormalizedCueEvent } from "@kiji-kinetics/agent/cues/engine";
 import {
   resolvePinnedAgentProfile,
   type PinnedAgentProfile,
 } from "@kiji-kinetics/agent/data/pinned-agent-profile";
-import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import type {
   ActorIdentity,
   ActorRegistryEntry,
 } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
-  requireActiveOrganisationActorAtPlacement,
   resolveActiveConnectorActorAtPlacement,
   type ActorResolutionError,
 } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { errorResponse } from "@kiji-kinetics/kernel/http";
-import type {
-  CommerceDeliveryQueueMessage,
-  CommerceOutboxReconcileQueueMessage,
-} from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import type { CommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import type { EmailChangeQueueMessage } from "@kiji-kinetics/surface-email/server/mail/queue-messages";
 import type { IngressQueueMessageError } from "@kiji-kinetics/kernel/queue-fields";
 import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
@@ -39,13 +27,10 @@ import {
   traceLog,
   traceWarn,
 } from "@kiji-kinetics/kernel/observability";
-import type { Result } from "@kiji-kinetics/kernel/result";
-import type { CommerceSystemStorageAuthority } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 import { commerceDeliveryIntake } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
-  parseJsonOrNull,
 } from "@kiji-kinetics/std";
 
 export type QuarantinedCaseActorRegistryEntry = VariantBy<
@@ -173,218 +158,6 @@ export async function handleCommerceOutboxReconcileQueueMessage(
     default:
       return assertNever(result);
   }
-}
-
-export async function handleCommerceDeliveryQueueMessage(
-  message: Message<unknown>,
-  env: Env,
-  body: CommerceDeliveryQueueMessage,
-): Promise<void> {
-  const execution = await OrganisationExecutionScope.resolve(
-    env,
-    body.organisationId,
-  );
-  if (!execution.ok) {
-    retryCommerceQueueMessage(message, body, execution.error.code);
-    return;
-  }
-  const scope = execution.value;
-  const rawDelivery = parseJsonOrNull(body.canonicalDeliveryJson);
-  const delivery = commerceDeliveryIntake
-    .use()
-    .parseCanonicalCommerceDelivery(rawDelivery);
-
-  if (!delivery.ok) {
-    await rejectCommerceQueueMessage({
-      message,
-      body,
-      failureCode: delivery.error.code,
-    });
-    return;
-  }
-
-  const cueFacts = commerceDeliveryIntake
-    .use()
-    .parseCommerceCueFacts(parseJsonOrNull(body.canonicalCueFactsJson));
-
-  if (!cueFacts.ok) {
-    await rejectCommerceQueueMessage({
-      message,
-      body,
-      failureCode: cueFacts.error.code,
-    });
-    return;
-  }
-
-  const deliveryAuthority = commerceDeliveryAuthority(delivery.value);
-  if (!deliveryAuthority.ok) {
-    await rejectCommerceQueueMessage({
-      message,
-      body,
-      failureCode: deliveryAuthority.error.code,
-    });
-    return;
-  }
-  const selected = await resolveOrganisationCommerceSystemAuthority({
-    db: scope.database,
-    organisationId: body.organisationId,
-  });
-  if (
-    !selected.ok ||
-    selected.value.provider !== deliveryAuthority.value.provider ||
-    selected.value.integrationAccountId !== body.integrationAccountId
-  ) {
-    await rejectCommerceQueueMessage({
-      message,
-      body,
-      failureCode: "commerce_system_authority_mismatch",
-    });
-    return;
-  }
-  const commerceSystem: CommerceSystemStorageAuthority = {
-    kind: selected.value.commerceSystem.kind,
-    revision: selected.value.commerceSystem.revision,
-  };
-
-  const organisation = await requireActiveOrganisationActorAtPlacement({
-    env,
-    organisationId: body.organisationId,
-    placement: scope.placement,
-    now: body.receivedAt,
-  });
-  const applied = await organisation.applyCommerceDelivery({
-    organisationId: body.organisationId,
-    integrationAccountId: body.integrationAccountId,
-    delivery: delivery.value,
-    cueFacts: cueFacts.value,
-    processedAt: body.receivedAt,
-    commerceSystem,
-  });
-
-  if (!applied.ok) {
-    retryCommerceQueueMessage(message, body, applied.error.code);
-    return;
-  }
-
-  for (const cue of applied.value.pendingCues) {
-    if (cue.state !== "pending") {
-      continue;
-    }
-    const enqueuedAt = Date.now();
-    await env.CUE_Q.send(
-      createCueQueueMessage({
-        requestId: body.requestId,
-        receivedAt: body.receivedAt,
-        event: cue.event,
-      }),
-    );
-    const marked = await organisation.markCommerceCuesEnqueued({
-      organisationId: body.organisationId,
-      nativeIds: [cue.nativeId],
-      enqueuedAt,
-    });
-    if (!marked.ok) {
-      retryCommerceQueueMessage(message, body, marked.error.code);
-      return;
-    }
-  }
-
-  traceLog("event_queue.commerce_applied", {
-    requestId: body.requestId,
-    message_id: message.id,
-    attempts: message.attempts,
-    provider_delivery_id: delivery.value.providerDeliveryId,
-    disposition: applied.value.disposition,
-    observation_count: applied.value.observations.length,
-  });
-  message.ack();
-}
-
-function retryCommerceQueueMessage(
-  message: Message<unknown>,
-  body: CommerceDeliveryQueueMessage,
-  errorCode: string,
-): void {
-  traceWarn("event_queue.commerce_retry", {
-    requestId: body.requestId,
-    message_id: message.id,
-    attempts: message.attempts,
-    error_code: errorCode,
-  });
-  message.retry({ delaySeconds: EVENT_QUEUE_RETRY_DELAY_SECONDS });
-}
-
-async function rejectCommerceQueueMessage(input: {
-  readonly message: Message<unknown>;
-  readonly body: CommerceDeliveryQueueMessage;
-  readonly failureCode: string;
-}): Promise<void> {
-  traceWarn("event_queue.commerce_rejected", {
-    requestId: input.body.requestId,
-    message_id: input.message.id,
-    attempts: input.message.attempts,
-    error_code: input.failureCode,
-  });
-  input.message.ack();
-}
-
-function commerceDeliveryAuthority(delivery: CanonicalCommerceDelivery): Result<
-  Readonly<{
-    provider: "commerce";
-    integrationAccountId: string;
-  }>,
-  Readonly<{
-    code:
-      | "commerce_delivery_provider_mixed"
-      | "commerce_delivery_provider_unsupported";
-  }>
-> {
-  const first = delivery.observations[0];
-  if (first === undefined) {
-    return {
-      ok: false,
-      error: { code: "commerce_delivery_provider_unsupported" },
-    };
-  }
-  const identity = commerceObservationProviderIdentity(first);
-  if (identity.provider === "stripe") {
-    return {
-      ok: false,
-      error: { code: "commerce_delivery_provider_unsupported" },
-    };
-  }
-  for (const observation of delivery.observations.slice(1)) {
-    const candidate = commerceObservationProviderIdentity(observation);
-    if (
-      candidate.provider !== identity.provider ||
-      candidate.integrationAccountId !== identity.integrationAccountId
-    ) {
-      return { ok: false, error: { code: "commerce_delivery_provider_mixed" } };
-    }
-  }
-  return {
-    ok: true,
-    value: {
-      provider: identity.provider,
-      integrationAccountId: identity.integrationAccountId,
-    },
-  };
-}
-
-function commerceObservationProviderIdentity(
-  observation: CanonicalCommerceDelivery["observations"][number],
-): Readonly<{
-  provider: CommerceSource;
-  integrationAccountId: string;
-}> {
-  const provenance =
-    observation.kind === "delete"
-      ? observation.provenance
-      : observation.projection.projection.provenance;
-  return {
-    provider: provenance.source,
-    integrationAccountId: provenance.integrationAccountId,
-  };
 }
 
 export function queueErrorField(error: IngressQueueMessageError): string {

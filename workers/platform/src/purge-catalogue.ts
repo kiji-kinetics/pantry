@@ -34,12 +34,6 @@ const WORKER_PURGE_ENTRIES = [
     statement: "DELETE FROM thread_binding",
   },
   {
-    order: 910,
-    table: "thread_file_watch",
-    action: "erase",
-    statement: "DELETE FROM thread_file_watch",
-  },
-  {
     order: 920,
     table: "tool_call",
     action: "erase",

@@ -180,7 +180,7 @@ type SessionCostsHost = Readonly<{
       body: unknown;
       operationId: string;
       result: string;
-      refreshProjection: boolean;
+      readFeedAfter: boolean;
       run: (
         work: SessionCostsStaffWork,
         idempotencyKey: string,
@@ -471,8 +471,8 @@ export function embeddedHarnessCostsTools(
               },
               key,
             ),
-          settled: effect.refreshProjection
-            ? commerce.refreshRecipeProjection.bind(null, env, execution, work)
+          settled: effect.readFeedAfter
+            ? commerce.queueCommerceFeedRead.bind(null, env, execution, work)
             : () => Promise.resolve(),
         },
         content: {
@@ -958,7 +958,7 @@ async function saveSupplyCostForSession(
     operationId,
     result:
       "The supplier pack price is saved. Stock counts and live menu prices did not change. Call costs_read to see the updated costs and margins.",
-    refreshProjection: true,
+    readFeedAfter: true,
     run: async (work, key) => {
       const entityPlaneClient = host.commerce.entityPlaneClient(work.personId);
       if (entityPlaneClient === null) {
@@ -1013,7 +1013,7 @@ async function saveCostsPlanForSession(
     operationId,
     result:
       "The bakery cost plan is saved. Live stock and buyer-facing menu prices did not change. Call costs_read to see the updated daily profit and break-even units.",
-    refreshProjection: false,
+    readFeedAfter: false,
     run: async (work) => {
       const snapshot = await work.client.readStockSnapshot(work.merchantId);
       if (!snapshot.ok) {
@@ -1075,7 +1075,7 @@ async function pushGoogleSheetForSession(
     operationId,
     result:
       "The saved Costs & margins model is in the linked Google Sheet. The draft, stock and live menu prices did not change.",
-    refreshProjection: false,
+    readFeedAfter: false,
     run: async (work) => {
       const entityPlaneClient = host.commerce.entityPlaneClient(work.personId);
       if (entityPlaneClient === null) {
@@ -1221,7 +1221,7 @@ async function saveLotCostForSession(
     operationId,
     result:
       "The received lot's purchase invoice cost is saved. Stock counts and live menu prices did not change. Call costs_read with lotCostBasis 'fifo_lot' or 'weighted_lot' to see the updated costs and margins.",
-    refreshProjection: false,
+    readFeedAfter: false,
     run: async (work) => {
       const snapshot = await work.client.readStockSnapshot(work.merchantId);
       if (!snapshot.ok) {

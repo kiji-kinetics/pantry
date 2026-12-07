@@ -343,8 +343,8 @@ Neighbours:
   `slack-attachment-journey.test.ts` and `slack-attachment-restore.test.ts` (messages
   and attachments), and the `durable-codemode-*.test.ts` journeys (tool calls).
 - Other tests in `workers/platform/tests/`: `workspace-executor-inspection.test.ts`,
-  `workspace-executor-envelope.test.ts`, `commerce-query-schema.test.ts` (the Unicode
-  fold) and `commerce-wasm-query.test.ts` (the planner and the cursor).
+  `workspace-executor-envelope.test.ts` and `commerce-wasm-query.test.ts` (the planner
+  and the cursor).
 - Journeys in `services/commerce/tests/`: `entity-plane.test.ts`,
   `entity-plane-planned-query.test.ts` and `plugin-journey.test.ts`.
 - Scripts: the Plan 50 evaluator `scripts/plan-50/evaluate-pi-durable.mjs` was

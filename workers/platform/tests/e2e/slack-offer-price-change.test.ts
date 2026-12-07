@@ -1,12 +1,8 @@
-import { env, exports } from "cloudflare:workers";
-import { runInDurableObject } from "cloudflare:test";
+import { exports } from "cloudflare:workers";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
-import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import type { OrganisationDO } from "../../src/actors/organisation";
 import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { mutationHeaders } from "./access-route-support";
 import { network } from "./network";
@@ -20,7 +16,6 @@ import {
   installEffectAuthority,
   lastListingToolText,
   listingNonce,
-  listingProvenance,
   providerClient,
   sendListingMessage,
 } from "./pi-sdk-effect-support";
@@ -366,10 +361,7 @@ function priceProposal(read: PriceRead): Record<string, unknown> {
   };
 }
 
-/**
- * Lists the prepared cookie box in Commerce, and records the listed offer
- * in Pantry's projection as Commerce's delivery would.
- */
+/** Lists the prepared cookie box in Commerce, and answers its offer revision. */
 async function listTheOffer(): Promise<number> {
   const published = await providerClient().publishCatalogListing({
     merchantId: MERCHANT,
@@ -385,46 +377,7 @@ async function listTheOffer(): Promise<number> {
   });
   expect(published).toMatchObject({ ok: true, value: { outcome: "applied" } });
   const { offerRevision } = await shopPrice();
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: ORGANISATION_ID,
-    now: Date.now(),
-  });
-  await runInDurableObject(
-    organisation,
-    recordListedOffer.bind(undefined, offerRevision),
-  );
   return offerRevision;
-}
-
-function recordListedOffer(
-  revision: number,
-  _actor: OrganisationDO,
-  state: DurableObjectState,
-): void {
-  const occurredAt = new Date().toISOString();
-  const offer: CommerceProjection = {
-    kind: "offer",
-    projection: {
-      provenance: {
-        ...listingProvenance("offer", OFFER, occurredAt),
-        revision,
-      },
-      variantId: commerceCanonicalResourceId(MERCHANT, VARIANT),
-      salesChannelId: commerceCanonicalResourceId(MERCHANT, SALES_CHANNEL),
-      price: { amountMinor: 2400, currency: "JPY" },
-      availability: { state: "available" },
-      lifecycle: { state: "listed", listedAt: occurredAt },
-    },
-  };
-  state.storage.sql.exec(
-    `UPDATE commerce_projection SET revision = ?, projection_json = ?
-      WHERE organisation_id = ? AND projection_kind = 'offer' AND canonical_id = ?`,
-    revision,
-    JSON.stringify(offer),
-    ORGANISATION_ID,
-    CANONICAL_OFFER,
-  );
 }
 
 /** The price and offer revision that Commerce holds now. */

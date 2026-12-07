@@ -193,28 +193,6 @@ CREATE TABLE cue_log (
 CREATE INDEX idx_cue_dedup ON cue_log (organisation_id, source, native_id);
 CREATE INDEX idx_binding_ext
 ON thread_binding (organisation_id, surface_kind, external_ref);
-CREATE TABLE thread_file_watch (
-  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
-  thread_id TEXT NOT NULL,
-  owner_person_id TEXT NOT NULL,
-  provider TEXT NOT NULL CHECK (provider IN ('gdrive', 'dropbox')),
-  watch_id TEXT NOT NULL,
-  binding_external_ref TEXT NOT NULL,
-  secret_ref TEXT NOT NULL,
-  external_account_id TEXT,
-  cursor TEXT,
-  resource_id TEXT,
-  expires_at INTEGER,
-  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'expired', 'disabled')),
-  created_at INTEGER NOT NULL, integration_account_id TEXT REFERENCES integration_account (integration_account_id),
-  PRIMARY KEY (organisation_id, provider, watch_id)
-);
-CREATE UNIQUE INDEX idx_thread_file_watch_id
-ON thread_file_watch (provider, watch_id);
-CREATE INDEX idx_thread_file_watch_account
-ON thread_file_watch (provider, external_account_id, status);
-CREATE INDEX idx_thread_file_watch_thread
-ON thread_file_watch (organisation_id, thread_id, provider, status);
 CREATE INDEX idx_cue_proposal_surface_thread
   ON cue_log (organisation_id, decision, surface_kind, surface_thread_id, at);
 CREATE TABLE person_authz_audit (
@@ -1391,28 +1369,14 @@ CREATE TABLE commerce_webhook_subscription (
 ) STRICT;
 CREATE TABLE organisation_commerce_system (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
-  system_kind TEXT NOT NULL CHECK (system_kind IN ('builtin_commerce', 'shopify')),
-  commerce_binding_id TEXT REFERENCES commerce_merchant_binding (binding_id),
-  shopify_integration_account_id TEXT REFERENCES integration_account (integration_account_id),
+  system_kind TEXT NOT NULL CHECK (system_kind = 'builtin_commerce'),
+  commerce_binding_id TEXT NOT NULL REFERENCES commerce_merchant_binding (binding_id),
   revision INTEGER NOT NULL CHECK (revision > 0),
   selected_at INTEGER NOT NULL,
-  selected_by_user_id TEXT NOT NULL,
-  CHECK (
-    (system_kind = 'builtin_commerce'
-      AND commerce_binding_id IS NOT NULL
-      AND shopify_integration_account_id IS NULL)
-    OR
-    (system_kind = 'shopify'
-      AND commerce_binding_id IS NULL
-      AND shopify_integration_account_id IS NOT NULL)
-  )
+  selected_by_user_id TEXT NOT NULL
 ) STRICT;
 CREATE UNIQUE INDEX organisation_commerce_system_commerce_binding
-ON organisation_commerce_system (commerce_binding_id)
-WHERE commerce_binding_id IS NOT NULL;
-CREATE UNIQUE INDEX organisation_commerce_system_shopify_account
-ON organisation_commerce_system (shopify_integration_account_id)
-WHERE shopify_integration_account_id IS NOT NULL;
+ON organisation_commerce_system (commerce_binding_id);
 CREATE TABLE organisation_communication_destination (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
   integration_account_id TEXT NOT NULL
@@ -1568,9 +1532,7 @@ CREATE TABLE commerce_capability_activation (
   capability TEXT NOT NULL CHECK (capability IN ('core', 'online_commerce')),
   scope_kind TEXT NOT NULL CHECK (scope_kind = 'organisation'),
   location_id TEXT CHECK (location_id IS NULL),
-  authority_kind TEXT NOT NULL CHECK (
-    authority_kind IN ('builtin_commerce', 'shopify')
-  ),
+  authority_kind TEXT NOT NULL CHECK (authority_kind = 'builtin_commerce'),
   integration_account_id TEXT NOT NULL,
   commerce_system_revision INTEGER NOT NULL CHECK (commerce_system_revision > 0),
   contract_revision TEXT NOT NULL,
@@ -1630,25 +1592,12 @@ BEGIN
   SELECT (CASE WHEN NOT EXISTS (
     SELECT 1
     FROM organisation_commerce_system AS selected
-    LEFT JOIN commerce_merchant_binding AS binding
+    JOIN commerce_merchant_binding AS binding
       ON binding.binding_id = selected.commerce_binding_id
      AND binding.organisation_id = selected.organisation_id
-    LEFT JOIN integration_account AS shopify
-      ON shopify.integration_account_id = selected.shopify_integration_account_id
-     AND shopify.organisation_id = selected.organisation_id
-     AND shopify.provider = 'shopify'
-     AND shopify.lifecycle = 'active'
     WHERE selected.organisation_id = NEW.organisation_id
       AND selected.revision = NEW.commerce_system_revision
-      AND (
-        (NEW.authority_kind = 'builtin_commerce'
-          AND selected.system_kind = 'builtin_commerce'
-          AND binding.integration_account_id = NEW.integration_account_id)
-        OR
-        (NEW.authority_kind = 'shopify'
-          AND selected.system_kind = 'shopify'
-          AND shopify.integration_account_id = NEW.integration_account_id)
-      )
+      AND binding.integration_account_id = NEW.integration_account_id
   ) THEN RAISE(ABORT, 'commerce_capability_activation_authority_mismatch') END);
 END;
 CREATE TRIGGER commerce_capability_activation_actor_insert
@@ -1676,25 +1625,12 @@ BEGIN
   SELECT (CASE WHEN NOT EXISTS (
     SELECT 1
     FROM organisation_commerce_system AS selected
-    LEFT JOIN commerce_merchant_binding AS binding
+    JOIN commerce_merchant_binding AS binding
       ON binding.binding_id = selected.commerce_binding_id
      AND binding.organisation_id = selected.organisation_id
-    LEFT JOIN integration_account AS shopify
-      ON shopify.integration_account_id = selected.shopify_integration_account_id
-     AND shopify.organisation_id = selected.organisation_id
-     AND shopify.provider = 'shopify'
-     AND shopify.lifecycle = 'active'
     WHERE selected.organisation_id = NEW.organisation_id
       AND selected.revision = NEW.commerce_system_revision
-      AND (
-        (NEW.authority_kind = 'builtin_commerce'
-          AND selected.system_kind = 'builtin_commerce'
-          AND binding.integration_account_id = NEW.integration_account_id)
-        OR
-        (NEW.authority_kind = 'shopify'
-          AND selected.system_kind = 'shopify'
-          AND shopify.integration_account_id = NEW.integration_account_id)
-      )
+      AND binding.integration_account_id = NEW.integration_account_id
   ) THEN RAISE(ABORT, 'commerce_capability_activation_authority_mismatch') END);
 END;
 CREATE TRIGGER commerce_capability_activation_authority_lifecycle_update
@@ -1705,25 +1641,12 @@ BEGIN
   SELECT (CASE WHEN NOT EXISTS (
     SELECT 1
     FROM organisation_commerce_system AS selected
-    LEFT JOIN commerce_merchant_binding AS binding
+    JOIN commerce_merchant_binding AS binding
       ON binding.binding_id = selected.commerce_binding_id
      AND binding.organisation_id = selected.organisation_id
-    LEFT JOIN integration_account AS shopify
-      ON shopify.integration_account_id = selected.shopify_integration_account_id
-     AND shopify.organisation_id = selected.organisation_id
-     AND shopify.provider = 'shopify'
-     AND shopify.lifecycle = 'active'
     WHERE selected.organisation_id = NEW.organisation_id
       AND selected.revision = NEW.commerce_system_revision
-      AND (
-        (NEW.authority_kind = 'builtin_commerce'
-          AND selected.system_kind = 'builtin_commerce'
-          AND binding.integration_account_id = NEW.integration_account_id)
-        OR
-        (NEW.authority_kind = 'shopify'
-          AND selected.system_kind = 'shopify'
-          AND shopify.integration_account_id = NEW.integration_account_id)
-      )
+      AND binding.integration_account_id = NEW.integration_account_id
   ) THEN RAISE(ABORT, 'commerce_capability_activation_authority_mismatch') END);
 END;
 CREATE TRIGGER commerce_capability_activation_actor_lifecycle_update
@@ -1956,59 +1879,15 @@ CREATE TABLE access_grant (
         json_type(target_json, '$.integrationAccountId') = 'text' AND
         length(trim(json_extract(target_json, '$.integrationAccountId'))) > 0 AND
         json_type(target_json, '$.scope') = 'object' AND
-        json_extract(target_json, '$.scope.kind') IN (
-          'dropbox_folder', 'dropbox_file', 'gdrive_file'
-        ) AND
+        json_extract(target_json, '$.scope.kind') = 'gdrive_file' AND
+        json_type(target_json, '$.scope.providerFileId') = 'text' AND
+        length(trim(json_extract(target_json, '$.scope.providerFileId'))) > 0 AND
+        json_type(target_json, '$.scope.name') = 'text' AND
+        length(trim(json_extract(target_json, '$.scope.name'))) > 0 AND
+        json_type(target_json, '$.scope.providerFolderId') IS NULL AND
+        json_type(target_json, '$.scope.pathDisplay') IS NULL AND
         json_type(target_json, '$.resourceScope') IS NULL AND
-        json_type(target_json, '$.target') IS NULL AND
-        (
-          (
-            json_extract(target_json, '$.scope.kind') = 'dropbox_folder' AND
-            json_type(target_json, '$.scope.providerFolderId') = 'text' AND
-            length(trim(json_extract(target_json, '$.scope.providerFolderId'))) > 0 AND
-            json_type(target_json, '$.scope.pathDisplay') = 'text' AND
-            length(trim(json_extract(target_json, '$.scope.pathDisplay'))) > 0 AND
-            json_type(target_json, '$.scope.providerFileId') IS NULL AND
-            json_type(target_json, '$.scope.name') IS NULL
-          ) OR
-          (
-            json_extract(target_json, '$.scope.kind') = 'dropbox_file' AND
-            json_type(target_json, '$.scope.providerFileId') = 'text' AND
-            length(trim(json_extract(target_json, '$.scope.providerFileId'))) > 0 AND
-            json_type(target_json, '$.scope.pathDisplay') = 'text' AND
-            length(trim(json_extract(target_json, '$.scope.pathDisplay'))) > 0 AND
-            json_type(target_json, '$.scope.providerFolderId') IS NULL AND
-            json_type(target_json, '$.scope.name') IS NULL
-          ) OR
-          (
-            json_extract(target_json, '$.scope.kind') = 'gdrive_file' AND
-            json_type(target_json, '$.scope.providerFileId') = 'text' AND
-            length(trim(json_extract(target_json, '$.scope.providerFileId'))) > 0 AND
-            json_type(target_json, '$.scope.name') = 'text' AND
-            length(trim(json_extract(target_json, '$.scope.name'))) > 0 AND
-            json_type(target_json, '$.scope.providerFolderId') IS NULL AND
-            json_type(target_json, '$.scope.pathDisplay') IS NULL
-          )
-        )
-      ) OR
-      (
-        json_extract(target_json, '$.kind') = 'custom_connector_operation' AND
-        json_extract(target_json, '$.capabilityId') IN ('custom_connector.read', 'custom_connector.write') AND
-        json_extract(target_json, '$.capabilityVersion') = 1 AND
-        json_type(target_json, '$.integrationAccountId') = 'text' AND
-        length(trim(json_extract(target_json, '$.integrationAccountId'))) > 0 AND
-        json_type(target_json, '$.connectorId') = 'text' AND
-        length(trim(json_extract(target_json, '$.connectorId'))) > 0 AND
-        json_type(target_json, '$.definitionRevision') = 'integer' AND
-        json_extract(target_json, '$.definitionRevision') > 0 AND
-        json_type(target_json, '$.definitionDigest') = 'text' AND
-        length(json_extract(target_json, '$.definitionDigest')) = 64 AND
-        json_extract(target_json, '$.definitionDigest') NOT GLOB '*[^0-9a-f]*' AND
-        json_type(target_json, '$.operationId') = 'text' AND
-        length(json_extract(target_json, '$.operationId')) BETWEEN 1 AND 48 AND
-        json_type(target_json, '$.scope') IS NULL AND
-        json_type(target_json, '$.target') IS NULL AND
-        json_type(target_json, '$.resourceScope') IS NULL
+        json_type(target_json, '$.target') IS NULL
       ) OR
       (
         json_extract(target_json, '$.kind') = 'commerce_read' AND
@@ -2049,7 +1928,7 @@ CREATE INDEX idx_access_grant_organisation_changed
 CREATE TABLE file_resource_source (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   integration_account_id TEXT NOT NULL REFERENCES integration_account (integration_account_id),
-  provider TEXT NOT NULL CHECK (provider IN ('dropbox', 'google_drive')),
+  provider TEXT NOT NULL CHECK (provider = 'google_drive'),
   provider_file_id TEXT NOT NULL CHECK (length(trim(provider_file_id)) > 0),
   source_sequence INTEGER NOT NULL CHECK (source_sequence > 0),
   provider_revision_json TEXT NOT NULL CHECK (json_valid(provider_revision_json)),
@@ -2124,7 +2003,7 @@ CREATE TABLE file_grant_admission (
   grant_id TEXT NOT NULL,
   grant_revision INTEGER NOT NULL CHECK (grant_revision > 0),
   integration_account_id TEXT NOT NULL REFERENCES integration_account (integration_account_id),
-  provider TEXT NOT NULL CHECK (provider IN ('dropbox', 'google_drive')),
+  provider TEXT NOT NULL CHECK (provider = 'google_drive'),
   provider_file_id TEXT NOT NULL CHECK (length(trim(provider_file_id)) > 0),
   containing_scope_key TEXT NOT NULL CHECK (length(trim(containing_scope_key)) > 0),
   provider_revision_json TEXT NOT NULL CHECK (json_valid(provider_revision_json)),
@@ -2293,7 +2172,7 @@ CREATE TABLE IF NOT EXISTS "onboarding_support_reference" (
   latest_occurred_at INTEGER NOT NULL,
   occurrence_count INTEGER NOT NULL CHECK (occurrence_count > 0),
   resolved_at INTEGER, provider TEXT CHECK (
-    provider IS NULL OR provider IN ('airtable', 'notion', 'slack', 'shopify', 'stripe', 'gmail', 'whatsapp', 'dropbox', 'google_drive', 'square')
+    provider IS NULL OR provider IN ('slack', 'gmail', 'whatsapp', 'google_drive', 'square')
   ), adapter_operation TEXT, lifecycle_before TEXT, lifecycle_after TEXT, redacted_provider_status TEXT, redacted_provider_request_id TEXT, durable_receipts TEXT CHECK (
     durable_receipts IS NULL OR json_valid(durable_receipts)
   ), last_successful_phase TEXT,
@@ -2303,7 +2182,7 @@ CREATE TABLE IF NOT EXISTS "onboarding_support_reference" (
 CREATE TABLE IF NOT EXISTS "provider_connection_attempt" (
   attempt_id TEXT PRIMARY KEY,
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
-  provider TEXT NOT NULL CHECK (provider IN ('airtable', 'notion', 'slack', 'shopify', 'stripe', 'gmail', 'whatsapp', 'dropbox', 'google_drive', 'square')),
+  provider TEXT NOT NULL CHECK (provider IN ('slack', 'gmail', 'whatsapp', 'google_drive', 'square')),
   environment TEXT NOT NULL CHECK (environment IN ('development', 'production')),
   user_id TEXT NOT NULL,
   existing_integration_account_id TEXT REFERENCES integration_account (integration_account_id),
@@ -2401,7 +2280,7 @@ CREATE TABLE IF NOT EXISTS "provider_authorization_state" (
   state_hash TEXT NOT NULL UNIQUE,
   attempt_id TEXT NOT NULL UNIQUE REFERENCES provider_connection_attempt (attempt_id),
   organisation_id TEXT NOT NULL,
-  provider TEXT NOT NULL CHECK (provider IN ('airtable', 'notion', 'slack', 'shopify', 'stripe', 'gmail', 'whatsapp', 'dropbox', 'google_drive', 'square')),
+  provider TEXT NOT NULL CHECK (provider IN ('slack', 'gmail', 'whatsapp', 'google_drive', 'square')),
   environment TEXT NOT NULL CHECK (environment IN ('development', 'production')),
   user_id TEXT NOT NULL,
   portal_subject_hash TEXT NOT NULL,
@@ -2431,7 +2310,7 @@ CREATE TABLE IF NOT EXISTS "provider_provisioning_attempt" (
   provisioning_attempt_id TEXT PRIMARY KEY,
   attempt_id TEXT NOT NULL UNIQUE REFERENCES provider_connection_attempt (attempt_id),
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
-  provider TEXT NOT NULL CHECK (provider IN ('airtable', 'notion', 'slack', 'shopify', 'stripe', 'gmail', 'whatsapp', 'dropbox', 'google_drive', 'square')),
+  provider TEXT NOT NULL CHECK (provider IN ('slack', 'gmail', 'whatsapp', 'google_drive', 'square')),
   environment TEXT NOT NULL CHECK (environment IN ('development', 'production')),
   lifecycle TEXT NOT NULL CHECK (
     lifecycle IN ('running', 'succeeded', 'failed_retryable', 'failed_terminal')
