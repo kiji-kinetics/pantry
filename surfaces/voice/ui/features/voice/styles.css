@@ -583,6 +583,12 @@
   border-radius: var(--pantry-radius-pill);
   translate: -50% 0;
 }
+/* The phone drawer covers the page, and its foot holds the account menu
+   where the dock stands: the dock waits until the drawer closes. */
+:root:has(.console-sidebar[data-mode="drawer"][data-state="open"])
+  .voice-page-dock {
+  display: none;
+}
 button:not(:where(.pantry-select-trigger)).voice-page-mark {
   position: relative;
   display: inline-flex;

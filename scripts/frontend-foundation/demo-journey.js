@@ -210,9 +210,8 @@ async function demoJourney(page) {
     knowledge: "Waiting for review",
     "knowledge?view=evals&eval=eval_delivery_change":
       "Proposed memory: passed all 2 scenarios.",
-    checkout: "https://demo-patisserie.example",
+    checkout: "Live on 1 storefront",
     vault: "Hinata Dairy orders",
-    webhooks: "Failing",
     access: "Connected systems",
   };
   const pages = [];

@@ -853,13 +853,6 @@ async function browserAcceptanceFixture(page) {
     ) {
       return json(route, { ok: true, selection: { kind: "pantry_platform" } });
     }
-    if (
-      pathname ===
-        `/v1/control/organisations/${organisationId}/custom-connectors` &&
-      isAuthenticated()
-    ) {
-      return json(route, { kind: "custom_connector_catalog", items: [] });
-    }
     if (pathname === "/v1/control/session") {
       if (!isAuthenticated()) {
         return json(
