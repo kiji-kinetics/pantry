@@ -256,7 +256,8 @@ const cells = [rackCell("cold-rack-cell")];
 // 1. One chunk to the end.
 let server = await serve();
 const whole = await runJob(server, "job-whole", scenario, cells, 60_000);
-assert.equal(whole.chunks, 1);
+// A server on a slow host (an emulated CPU) can need a second chunk.
+if (remote === null) assert.equal(whole.chunks, 1);
 assert.equal(whole.result.status, "completed");
 assert.equal(whole.result.summaries.length, 1);
 const scene = whole.scenes[0];

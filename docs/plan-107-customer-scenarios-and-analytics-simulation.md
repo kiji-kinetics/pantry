@@ -559,6 +559,19 @@ journey's two-cell schedule in 10.1 s. The job server used 350 MiB. The
 defaults of D6 stay. The speed on the `standard-2` instance of Cloudflare is
 measured with the first job after the release.
 
+**The image that Cloudflare runs (Linux amd64), checked on the same day.**
+Wrangler built the amd64 image and started the real `BakerySimulationContainer`
+class with Docker: the health check and a chunk request passed through the
+class, and `destroy` removed the container. On this Mac the engine itself
+stopped there with "Illegal instruction": MuJoCo's x86-64 release needs AVX,
+and the Rosetta emulation of the Mac has none. With QEMU the cause is plain:
+the same binary stops on a CPU model with no AVX (`Nehalem`) and runs on one
+with AVX (`SandyBridge`, `Haswell`, `max`). The journey `server-mujoco-job`
+passed against the amd64 engine of that image under QEMU (`-cpu max`), with
+the same end (14,279.5 s) and the same summary key as the arm64 run. A
+container host must have AVX; each server CPU since 2011 has it, and the CI
+runner (x86-64) runs the same engine in the Platform journey.
+
 **Dependencies:** Phase 2 and Phase 3.
 
 **Deliverable:** Heavy multi-cell MuJoCo verifications (up to 12 hours of
