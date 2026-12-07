@@ -39,9 +39,7 @@ import {
   type PersistentPanCell,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { parseProductionScenario } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
-import { compileGingerBlackTeaRecipe } from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-black-tea";
 import { compileGingerMilkTeaRecipe } from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-milk-tea";
-import { compileMixedTeaRecipe } from "@kiji-kinetics/production-simulation/recipes/bakery/mixed-tea";
 import { compileBakeryShift } from "@kiji-kinetics/production-simulation/recipes/bakery/bakery-shift";
 import { compileFinancierRecipe } from "@kiji-kinetics/production-simulation/recipes/bakery/financier";
 import { compileBlackSesameRecipe } from "@kiji-kinetics/production-simulation/recipes/bakery/black-sesame";
@@ -52,7 +50,6 @@ import {
   prepareOvenDefinition,
   prepareFinancierRecipe,
   prepareBlackSesameRecipe,
-  prepareGingerBlackTeaRecipe,
   type OvenRunSource,
 } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -80,8 +77,6 @@ const MESSAGES = defineMessages({
     morningShift:
       "Morning shift: financiers, sesame milk, tea, espresso and pour-over",
     bakeryShift: "Bakery shift: financiers and milk tea",
-    mixedTea: "Black tea and milk tea: shared station",
-    gingerBlackTea: "Ginger black tea: pan staging to service",
     gingerMilkTea: "Ginger milk tea: pan staging to service",
   },
   ja: {
@@ -102,8 +97,6 @@ const MESSAGES = defineMessages({
     morningShift:
       "朝のシフト: フィナンシェ、ごまミルク、紅茶、エスプレッソ、ハンドドリップ",
     bakeryShift: "ベーカリーのシフト: フィナンシェとミルクティー",
-    mixedTea: "紅茶とミルクティー: 共有のステーション",
-    gingerBlackTea: "ジンジャー紅茶: 鍋の用意から提供まで",
     gingerMilkTea: "ジンジャーミルクティー: 鍋の用意から提供まで",
   },
 });
@@ -151,19 +144,11 @@ export async function readOvenRunFile(
     return raw.coldHandling === "fairino-fr10"
       ? prepareNativeRecipe({ kind: "black-sesame", input: raw.recipe })
       : prepareBlackSesameRecipe(raw.recipe);
-  if (isRecord(raw) && raw.kind === "ginger-black-tea-native-recipe")
-    return prepareNativeRecipe({ kind: "ginger-black-tea", input: raw.recipe });
-  if (isRecord(raw) && raw.kind === "ginger-black-tea-recipe")
-    return raw.panStaging === "fairino-fr10"
-      ? prepareNativeRecipe({ kind: "ginger-black-tea", input: raw.recipe })
-      : prepareGingerBlackTeaRecipe(raw.recipe);
   if (isRecord(raw) && raw.kind === "ginger-milk-tea-recipe")
     return prepareNativeRecipe({
       kind: "ginger-milk-tea",
       input: raw.recipe,
     });
-  if (isRecord(raw) && raw.kind === "mixed-tea-recipe")
-    return prepareNativeRecipe({ kind: "mixed-tea", input: raw.recipe });
   if (isRecord(raw) && raw.kind === "bakery-shift-recipe")
     return prepareNativeRecipe({ kind: "bakery-shift", input: raw.recipe });
   const definition = parseProductionScenario(raw);
@@ -491,8 +476,7 @@ type NativeRecipeInput =
   | Readonly<{ kind: "espresso"; input: unknown }>
   | Readonly<{ kind: "cafe-shift"; input: unknown }>
   | Readonly<{
-      kind:
-        "ginger-black-tea" | "ginger-milk-tea" | "mixed-tea" | "bakery-shift";
+      kind: "ginger-milk-tea" | "bakery-shift";
       input: unknown;
     }>;
 async function compileNativeRecipe(
@@ -515,14 +499,6 @@ async function compileNativeRecipe(
             ? text().morningShift
             : text().bakeryShift;
       compiled = await compileBakeryShift(recipe.input, cell);
-      break;
-    case "mixed-tea":
-      name = text().mixedTea;
-      compiled = await compileMixedTeaRecipe(recipe.input, cell);
-      break;
-    case "ginger-black-tea":
-      name = text().gingerBlackTea;
-      compiled = await compileGingerBlackTeaRecipe(recipe.input, cell);
       break;
     case "ginger-milk-tea":
       name = text().gingerMilkTea;

@@ -361,7 +361,7 @@ const report = reportOf(done);
 save("shift-report.json", report);
 const inventory = reportShiftInventory(done.run, demand.retailOrders);
 verifyInventory(inventory);
-assert.equal(inventory.producedUnits, 66);
+assert.equal(inventory.producedUnits, 72);
 assert.ok(inventory.receipts.some((receipt) => receipt.stockedOutUnits > 0));
 assert.ok(inventory.receipts.some((receipt) => receipt.fulfilledUnits > 0));
 assert.equal(inventory.pendingOrders.length, 0);
@@ -377,7 +377,7 @@ assert.equal(reported(done.run, "sample-pieces"), 2);
 for (const pie of PIE_TYPES)
   assert.equal(reported(done.run, `packed-${pie}-pies`), 6);
 assert.equal(reported(done.run, "drinks-served"), 12);
-assert.equal(reported(done.run, "servings"), 12);
+assert.equal(reported(done.run, "servings"), 6);
 assert.equal(reported(done.run, "rejected-servings"), 0);
 assert.equal(reported(done.run, "espresso-servings"), 4);
 assert.equal(reported(done.run, "pour-over-servings"), 2);
@@ -596,11 +596,12 @@ await afternoonHost.handle({ kind: "dispose" });
 const carriedRetailStock = carryoverRetailStock(inventory);
 assert.deepEqual(carriedRetailStock, {
   "hazelnut-financier": 5,
-  "coffee-financier": 2,
+  "coffee-financier": 5,
   "matcha-financier": 10,
-  "black-sesame-financier": 10,
+  "black-sesame-financier": 7,
   "steak-and-pepper-pie": 4,
-  "beef-bourguignon-pie": 6,
+  "beef-and-carotte-pie": 4,
+  "curry-chicken-pie": 6,
 });
 const nextShiftInventory = reportShiftInventory(
   done.run,
@@ -608,7 +609,7 @@ const nextShiftInventory = reportShiftInventory(
   carriedRetailStock,
 );
 verifyInventory(nextShiftInventory);
-assert.equal(nextShiftInventory.openingUnits, 37);
+assert.equal(nextShiftInventory.openingUnits, 41);
 assert.ok(nextShiftInventory.soldUnits > inventory.soldUnits);
 assert.ok(nextShiftInventory.stockedOutUnits < inventory.stockedOutUnits);
 save("cross-shift-carryover.json", {
@@ -693,7 +694,7 @@ const suppressedInventory = reportShiftInventory(
 );
 verifyInventory(suppressedInventory);
 assert.equal(suppressedInventory.openingUnits, 32);
-assert.equal(suppressedInventory.producedUnits, 35);
+assert.equal(suppressedInventory.producedUnits, 41);
 assert.ok(suppressedInventory.producedUnits < inventory.producedUnits);
 save("stock-driven-replenishment.json", {
   dispatchDecision,
@@ -806,7 +807,7 @@ assert.equal(
 const spanComparison = measuredComparison.metrics.find(
   (m) => m.id === "shift-span-seconds",
 );
-assert.equal(spanComparison?.signedError, 19956.5 - 20100);
+assert.equal(spanComparison?.signedError, 20000 - 20100);
 save("measured-six-hour-comparison.json", measuredComparison);
 
 console.log("Executing actual Wasm appliance runs and checkpoint recovery...");

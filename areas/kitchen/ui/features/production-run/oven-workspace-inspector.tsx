@@ -53,9 +53,8 @@ function inspectionTitle(task: string): string {
   const instance = task.slice(0, separator);
   const step = task.slice(separator + 1);
   if (step === "inspect-strained-tea") {
-    const milk = instance.startsWith("milk-tea-batches#");
     const sequence = Number(instance.slice(instance.lastIndexOf("#") + 1));
-    return ovenText().teaReview(milk, sequence + 1);
+    return ovenText().teaReview(sequence + 1);
   }
   const title = instance
     .replace("#0", "")
@@ -119,19 +118,12 @@ function TeaTimingNotice(
     return null;
   }
   const scenario = sourceScenario(source);
-  if (
-    scenario.id !== "ginger-black-tea" &&
-    scenario.id !== "ginger-milk-tea" &&
-    scenario.id !== "mixed-tea" &&
-    scenario.id !== "bakery-shift"
-  ) {
+  if (scenario.id !== "ginger-milk-tea" && scenario.id !== "bakery-shift") {
     return null;
   }
   const timing = teaStrainTiming(scenario, session.view.resourceHistory, task);
   const text = ovenText();
-  const disposition = task.startsWith("milk-tea-batches#")
-    ? text.milkDisposition
-    : text.teaDisposition;
+  const disposition = text.milkDisposition;
   switch (timing.kind) {
     case "unavailable":
       return <p>{text.strainUnavailable}</p>;

@@ -1,9 +1,17 @@
 /**
- * The two savoury pies that the shop sells. Each pie is 12 cm and about 450 g:
- * a shortcrust base, a braised beef filling and a bought-in puff pastry lid.
+ * The three savoury pies that the shop sells. Each pie is 12 cm and about
+ * 450 g: a shortcrust base, a braised filling and a bought-in puff pastry lid.
  */
-export const PIE_TYPES = ["steak-and-pepper", "beef-bourguignon"] as const;
+export const PIE_TYPES = [
+  "steak-and-pepper",
+  "beef-and-carotte",
+  "curry-chicken",
+] as const;
 export type PieType = (typeof PIE_TYPES)[number];
+
+export function isPieType(value: string): value is PieType {
+  return (PIE_TYPES as readonly string[]).includes(value);
+}
 
 type PieProduct = Readonly<{
   pie: PieType;
@@ -22,11 +30,17 @@ export const PIE_PRODUCTS: Readonly<Record<PieType, PieProduct>> = {
     description: "Beef, cracked black pepper and gravy",
     unitPriceJpy: 1_600,
   },
-  "beef-bourguignon": {
-    pie: "beef-bourguignon",
-    title: "Beef bourguignon pie",
-    description: "Beef, red wine, mushroom and pearl onion",
-    unitPriceJpy: 1_600,
+  "beef-and-carotte": {
+    pie: "beef-and-carotte",
+    title: "Beef and carotte pie",
+    description: "Beef, carrot and thyme",
+    unitPriceJpy: 1_500,
+  },
+  "curry-chicken": {
+    pie: "curry-chicken",
+    title: "Curry chicken pie",
+    description: "Chicken, curry and potato",
+    unitPriceJpy: 1_400,
   },
 };
 

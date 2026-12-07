@@ -125,7 +125,6 @@ async function main() {
         piesPerType: 0,
         miseEnPlace: "same-morning",
         sesameBatches: 1,
-        blackTeaBatches: 1,
         milkTeaBatches: 1,
         espressoOrders: 1,
         pourOverOrders: 0,

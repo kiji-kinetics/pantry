@@ -3,7 +3,7 @@
  *
  * The recipe scenes had 8 copies of these functions. Two quaternion formulas
  * remain: the scene arms use the plain product and the cross-product rotation;
- * the espresso and siphon arms use the normalized product and the expanded
+ * the espresso arm uses the normalized product and the expanded
  * rotation, which match MuJoCo 3.13.0 to under 1 nm. Each recipe keeps the
  * formula that it used, so no recorded pose moves by a bit.
  */
@@ -209,7 +209,7 @@ export function fr10PlanarIk(
   };
 }
 
-/** The normalized product of the espresso and siphon arms. */
+/** The normalized product of the espresso arm. */
 function quatMultiplyNormalized(a: Quat, b: Quat): Quat {
   const [w1, x1, y1, z1] = a;
   const [w2, x2, y2, z2] = b;
@@ -221,8 +221,8 @@ function quatMultiplyNormalized(a: Quat, b: Quat): Quat {
   return [w / norm, x / norm, y / norm, z / norm];
 }
 
-/** The expanded rotation of the espresso and siphon arms. */
-export function quatRotateExpanded(q: Quat, v: Vec3): Vec3 {
+/** The expanded rotation of the espresso arm. */
+function quatRotateExpanded(q: Quat, v: Vec3): Vec3 {
   const [w, x, y, z] = q;
   const [vx, vy, vz] = v;
   const uvx = y * vz - z * vy;

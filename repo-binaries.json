@@ -3641,42 +3641,6 @@
           "sha256": "663d8200377abe75cfed3d0922d08d913de4b1e719cba6556dfe3ff987fc8509",
           "bytes": 5294
         },
-        "hario-tca-3/README.md": {
-          "sha256": "53a5f8778d0cda994fa03e6f6927be13f63f37f7a4f1e8736043f55f31f70f1f",
-          "bytes": 1496
-        },
-        "hario-tca-3/build-report.json": {
-          "sha256": "d3ab86e1dfdf961d95684a085877e7bed337c3f06e02894a475f01aefdd808c8",
-          "bytes": 592
-        },
-        "hario-tca-3/hario-tca-3-paddle.glb": {
-          "sha256": "5b8f68f7657055f7c809b82b61f857db82715fc6e59c3aa4a5093accaaa7ae71",
-          "bytes": 18172
-        },
-        "hario-tca-3/hario-tca-3-upper-bowl.glb": {
-          "sha256": "a7365a5cfaa84ae149fd9c51d772fde88bf21ffe27f2ba8d3abae051e27676b4",
-          "bytes": 88380
-        },
-        "hario-tca-3/hario-tca-3.blend": {
-          "sha256": "dd43b61fc0678cc2a3f72252919eba11b54b83a85d915a861527bdcb6e23e1af",
-          "bytes": 203751
-        },
-        "hario-tca-3/hario-tca-3.glb": {
-          "sha256": "0d3a4d1c264c9b1296151f0ef79775a1c6394776f3245a5045f77df88458ab5a",
-          "bytes": 314772
-        },
-        "hario-tca-3/studio-disassembled.png": {
-          "sha256": "69f444766ed922db1ff5ece8f0f42288d9afb3afdbe1d015452aad822204ea4b",
-          "bytes": 1447776
-        },
-        "hario-tca-3/studio-front.png": {
-          "sha256": "d597bac7c0cef8874fe47be5ca41dc5d24bfe504025bbdd0d7026ef336403ccc",
-          "bytes": 1406978
-        },
-        "hario-tca-3/studio-main.png": {
-          "sha256": "01722087fce5ba2e36529e8ac0f93bd18cf61371254ba294e70c1248aa9e0b44",
-          "bytes": 1470610
-        },
         "hitachi-r-hws47xl/README.md": {
           "sha256": "0c909379c11aa58b11411a035ec69dc65f2daa8f4b5e4b9e430b4fe55e36e9a5",
           "bytes": 3630
@@ -8205,14 +8169,6 @@
           "sha256": "9d89b47d7136b9ef2c5bf158b702aa995bf878fa8c144c43fce03be24b931303",
           "bytes": 247
         },
-        "siphon-station/README.md": {
-          "sha256": "5afdb16cb839e711af64fab860a0caf316b19932d2eb4dc9dd0d1506fb4581b3",
-          "bytes": 2627
-        },
-        "siphon-station/station.xml": {
-          "sha256": "9bd14a742aaf3ff5cdfe2f90640699f4911b78eea804631ba876a17b2fde47a1",
-          "bytes": 5141
-        },
         "square-register-2g/README.md": {
           "sha256": "e17081fa2c608cc3b9c8ca54381c53b800ffcce7c741c9936b04fabd9ac1692d",
           "bytes": 2596
@@ -12588,10 +12544,6 @@
         "fellow-opus-2/specifications/sources.json": {
           "sha256": "d774fe8d45b7da302560f5f3aeadbb4343ff5135f740f7c7b26ed190208ab439",
           "bytes": 4691
-        },
-        "hario-tca-3/README.md": {
-          "sha256": "3895ebeb33f1c94acc9aafc4f8b7cfbc9dc9a5b67b8bc7e6bb7434e5e19c141f",
-          "bytes": 5159
         },
         "hitachi-r-hws47xl/README.md": {
           "sha256": "92e41ccb333fc76d7c8f590a21b679d1cb6a172be0978537590d87f6a93b9ec5",

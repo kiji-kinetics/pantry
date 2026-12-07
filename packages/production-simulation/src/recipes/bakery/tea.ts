@@ -1,22 +1,17 @@
 import type { ApplianceTaskRow } from "./appliance-execution.ts";
 export {
-  compileGingerBlackTeaRecipe,
-  gingerBlackTeaRecipeInput,
-} from "./ginger-black-tea.ts";
-export {
   compileGingerMilkTeaRecipe,
   gingerMilkTeaRecipeInput,
 } from "./ginger-milk-tea.ts";
 export { teaStrainTiming } from "./tea-process.ts";
 
-const BLACK_TEA_WORKFLOWS = { exact: ["ginger-tea-batch"] } as const;
 const MILK_TEA_WORKFLOWS = {
   exact: ["ginger-milk-tea-batch", "clean-initial-pan"],
 } as const;
 
 function teaWeighRow(
-  recipe: "ginger-black-tea" | "ginger-milk-tea",
-  workflows: typeof BLACK_TEA_WORKFLOWS | typeof MILK_TEA_WORKFLOWS,
+  recipe: "ginger-milk-tea",
+  workflows: typeof MILK_TEA_WORKFLOWS,
   keys: ApplianceTaskRow["keys"],
   massKg: number,
   temperatureC: number,
@@ -41,9 +36,9 @@ function teaWeighRow(
 }
 
 function teaHobRows(
-  recipe: "ginger-black-tea" | "ginger-milk-tea",
-  workflows: typeof BLACK_TEA_WORKFLOWS | typeof MILK_TEA_WORKFLOWS,
-  appliance: "maruzen-mih-02c" | "vollrath-59500p",
+  recipe: "ginger-milk-tea",
+  workflows: typeof MILK_TEA_WORKFLOWS,
+  appliance: "vollrath-59500p",
   massKg: number,
 ): readonly ApplianceTaskRow[] {
   return [
@@ -112,8 +107,8 @@ function teaHobRows(
 }
 
 function teaWashRow(
-  recipe: "ginger-black-tea" | "ginger-milk-tea",
-  workflows: typeof BLACK_TEA_WORKFLOWS | typeof MILK_TEA_WORKFLOWS,
+  recipe: "ginger-milk-tea",
+  workflows: typeof MILK_TEA_WORKFLOWS,
   exact: readonly string[],
   massKg: number,
 ): ApplianceTaskRow {
@@ -136,45 +131,6 @@ function teaWashRow(
     action: { kind: "dishwasher", durationSeconds: 6 },
   };
 }
-
-/** Declarative MuJoCo appliance task rows for ginger black tea (Plan 61C). */
-const GINGER_BLACK_TEA_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
-  teaWeighRow(
-    "ginger-black-tea",
-    BLACK_TEA_WORKFLOWS,
-    { exact: ["prepare-ginger-and-water"] },
-    0.465,
-    20,
-  ),
-  teaWeighRow(
-    "ginger-black-tea",
-    BLACK_TEA_WORKFLOWS,
-    { exact: ["add-tea-and-cover"] },
-    0.453,
-    35,
-  ),
-  teaWeighRow(
-    "ginger-black-tea",
-    BLACK_TEA_WORKFLOWS,
-    { exact: ["strain-and-sweeten"] },
-    0.435,
-    35,
-  ),
-  teaWeighRow(
-    "ginger-black-tea",
-    BLACK_TEA_WORKFLOWS,
-    { exact: ["add-tea"] },
-    0.404,
-    35,
-  ),
-  ...teaHobRows(
-    "ginger-black-tea",
-    BLACK_TEA_WORKFLOWS,
-    "maruzen-mih-02c",
-    0.465,
-  ),
-  teaWashRow("ginger-black-tea", BLACK_TEA_WORKFLOWS, ["wash-equipment"], 0.4),
-];
 
 /** Declarative MuJoCo appliance task rows for ginger milk tea (Plan 61D). */
 const GINGER_MILK_TEA_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
@@ -277,6 +233,5 @@ const GINGER_MILK_TEA_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
 ];
 
 export const TEA_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
-  ...GINGER_BLACK_TEA_APPLIANCE_ROWS,
   ...GINGER_MILK_TEA_APPLIANCE_ROWS,
 ];

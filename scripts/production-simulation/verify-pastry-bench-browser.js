@@ -111,7 +111,7 @@ async function verifyPastryBenchBrowser(page) {
   // Switch to Scenario drawer and run the unfloured bench fault + flour recovery check
   await page.getByRole("button", { name: "Scenario", exact: true }).click();
   await chooseOption(page, details.getByLabel("Savoury pie variety"), {
-    value: "beef-bourguignon",
+    value: "beef-and-carotte",
   });
   await chooseOption(page, details.getByLabel("Shortcrust target thickness"), {
     value: "3.5",
@@ -190,12 +190,12 @@ async function agentReadsOneRun(page) {
   await page.evaluate(armEngineBootFault);
   const refused = await page.evaluate(agentPastryCommand, {
     name: "configure_pastry_bench",
-    pieType: "beef-bourguignon",
+    pieType: "beef-and-carotte",
   });
   const failed = await page.evaluate(observePastryBench);
   if (
     refused.kind !== "rejected" ||
-    failed.pie !== "beef-bourguignon" ||
+    failed.pie !== "beef-and-carotte" ||
     failed.status !== "failed" ||
     failed.error === null ||
     failed.sections.length !== 1
@@ -209,7 +209,7 @@ async function agentReadsOneRun(page) {
   const second = await page.evaluate(observePastryBench);
   if (
     rerun.kind !== "completed" ||
-    second.pie !== "beef-bourguignon" ||
+    second.pie !== "beef-and-carotte" ||
     second.status !== "completed" ||
     second.sections.length !== 3
   )

@@ -59,7 +59,10 @@ async function verifyMorningShiftBrowser(page) {
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: "Recipes", exact: true }).click();
-  const shiftForm = page.getByRole("form", { name: "Bakery shift", exact: true });
+  const shiftForm = page.getByRole("form", {
+    name: "Bakery shift",
+    exact: true,
+  });
   await chooseOption(
     page,
     shiftForm.getByLabel("Shift scope", { exact: true }),
@@ -104,11 +107,12 @@ async function verifyMorningShiftBrowser(page) {
   );
   await chooseOption(
     page,
-    shiftForm.getByLabel("Operator walk speed and aisle congestion", { exact: true }),
+    shiftForm.getByLabel("Operator walk speed and aisle congestion", {
+      exact: true,
+    }),
     { value: "standard" },
   );
   await shiftForm.getByLabel("Milk tea (batches)", { exact: true }).fill("2");
-  await shiftForm.getByLabel("Black tea (batches)", { exact: true }).fill("2");
   await shiftForm
     .getByLabel("Sesame concentrate (batches)", { exact: true })
     .fill("2");
@@ -172,12 +176,11 @@ async function verifyMorningShiftBrowser(page) {
       const row = page.locator('[data-inspection-state="pending"]').first();
       if (await row.isVisible()) {
         const task = await row.getAttribute("data-inspection-task");
-        const decision = task === "load-coffee-a#0/inspect-bake" ? "Reject" : "Accept";
+        const decision =
+          task === "load-coffee-a#0/inspect-bake" ? "Reject" : "Accept";
         await page
           .getByLabel("Inspection observation", { exact: true })
-          .fill(
-            `${decision}: Morning shift acceptance review for ${task}.`,
-          );
+          .fill(`${decision}: Morning shift acceptance review for ${task}.`);
         await row.getByRole("button", { name: decision, exact: true }).click();
       }
     }
@@ -217,24 +220,16 @@ async function verifyMorningShiftBrowser(page) {
         node.getAttribute("data-utility-water-flow-lpm") ?? "0",
       ),
       hvacStatus: node.getAttribute("data-hvac-status"),
-      hvacDryBulbC: Number(
-        node.getAttribute("data-hvac-dry-bulb-c") ?? "0",
-      ),
+      hvacDryBulbC: Number(node.getAttribute("data-hvac-dry-bulb-c") ?? "0"),
       hvacRelativeHumidityPct: Number(
         node.getAttribute("data-hvac-rh-pct") ?? "0",
       ),
-      hvacWetBulbC: Number(
-        node.getAttribute("data-hvac-wet-bulb-c") ?? "0",
-      ),
-      hvacDewPointC: Number(
-        node.getAttribute("data-hvac-dew-point-c") ?? "0",
-      ),
+      hvacWetBulbC: Number(node.getAttribute("data-hvac-wet-bulb-c") ?? "0"),
+      hvacDewPointC: Number(node.getAttribute("data-hvac-dew-point-c") ?? "0"),
       hvacEnthalpyKjKg: Number(
         node.getAttribute("data-hvac-enthalpy-kj-kg") ?? "0",
       ),
-      hvacHoodCfm: Number(
-        node.getAttribute("data-hvac-hood-cfm") ?? "0",
-      ),
+      hvacHoodCfm: Number(node.getAttribute("data-hvac-hood-cfm") ?? "0"),
       acousticsRoomDba: Number(
         node.getAttribute("data-acoustics-room-dba") ?? "0",
       ),
@@ -280,30 +275,22 @@ async function verifyMorningShiftBrowser(page) {
       ovenHotspotFluxKwM2: Number(
         node.getAttribute("data-oven-hotspot-flux-kw-m2") ?? "0",
       ),
-      ovenVentingGps: Number(
-        node.getAttribute("data-oven-venting-gps") ?? "0",
-      ),
+      ovenVentingGps: Number(node.getAttribute("data-oven-venting-gps") ?? "0"),
       hobCouplingEfficiencyPct: Number(
         node.getAttribute("data-hob-coupling-efficiency-pct") ?? "0",
       ),
       hobRadialGradientC: Number(
         node.getAttribute("data-hob-radial-gradient-c") ?? "0",
       ),
-      hobBoilOffGps: Number(
-        node.getAttribute("data-hob-boil-off-gps") ?? "0",
-      ),
-      scaleSettlingS: Number(
-        node.getAttribute("data-scale-settling-s") ?? "0",
-      ),
+      hobBoilOffGps: Number(node.getAttribute("data-hob-boil-off-gps") ?? "0"),
+      scaleSettlingS: Number(node.getAttribute("data-scale-settling-s") ?? "0"),
       scaleTareDriftMg: Number(
         node.getAttribute("data-scale-tare-drift-mg") ?? "0",
       ),
       scaleDraftRejectionDb: Number(
         node.getAttribute("data-scale-draft-rejection-db") ?? "0",
       ),
-      mixerWorkWhKg: Number(
-        node.getAttribute("data-mixer-work-wh-kg") ?? "0",
-      ),
+      mixerWorkWhKg: Number(node.getAttribute("data-mixer-work-wh-kg") ?? "0"),
       mixerTorqueRippleNm: Number(
         node.getAttribute("data-mixer-torque-ripple-nm") ?? "0",
       ),
@@ -436,10 +423,16 @@ async function verifyMorningShiftBrowser(page) {
       nodes.map((node) => ({
         appliance: node.getAttribute("data-appliance"),
         status: node.getAttribute("data-sync-status"),
-        powerWatts: Number(node.getAttribute("data-appliance-power-watts") ?? "0"),
-        pressureBar: Number(node.getAttribute("data-appliance-pressure-bar") ?? "0"),
+        powerWatts: Number(
+          node.getAttribute("data-appliance-power-watts") ?? "0",
+        ),
+        pressureBar: Number(
+          node.getAttribute("data-appliance-pressure-bar") ?? "0",
+        ),
         torqueNm: Number(node.getAttribute("data-appliance-torque-nm") ?? "0"),
-        viscosityPas: Number(node.getAttribute("data-appliance-viscosity-pas") ?? "0"),
+        viscosityPas: Number(
+          node.getAttribute("data-appliance-viscosity-pas") ?? "0",
+        ),
         noiseDba: Number(node.getAttribute("data-appliance-noise-dba") ?? "0"),
         vibrationMms: Number(
           node.getAttribute("data-appliance-vibration-mms") ?? "0",
@@ -450,12 +443,14 @@ async function verifyMorningShiftBrowser(page) {
         peakVibrationMms: Number(
           node.getAttribute("data-appliance-peak-vibration-mms") ?? "0",
         ),
-        doorOpenRatio: Number(node.getAttribute("data-appliance-door-open") ?? "0"),
+        doorOpenRatio: Number(
+          node.getAttribute("data-appliance-door-open") ?? "0",
+        ),
         text: node.textContent?.trim() ?? "",
       })),
     );
   const sceneCells = await page
-    .locator('button.factory-station-label[data-cell]')
+    .locator("button.factory-station-label[data-cell]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         cell: node.getAttribute("data-cell"),
@@ -480,7 +475,7 @@ async function verifyMorningShiftBrowser(page) {
     throw new Error(
       `Expected 3 cobot scene labels (${expectedCells.join(", ")}), got ${JSON.stringify(sceneCells)}`,
     );
-  // The full morning shift also makes two pies, so the Marble Pie Pastry
+  // The full morning shift also makes three pies, so the Marble Pie Pastry
   // Bench is the twelfth synchronized appliance.
   if (appliances.length !== 12)
     throw new Error(
@@ -496,24 +491,26 @@ async function verifyMorningShiftBrowser(page) {
     .locator('section[aria-label="Rotary acoustic and vibration telemetry"]')
     .waitFor();
   const inspectorRotaryTelemetry = await page
-    .locator('tr[data-rotary-appliance]')
+    .locator("tr[data-rotary-appliance]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         appliance: node.getAttribute("data-rotary-appliance"),
         rpm: Number(node.getAttribute("data-rotary-rpm") ?? "0"),
         liveDba: Number(node.getAttribute("data-rotary-live-dba") ?? "0"),
-        liveVibMms: Number(node.getAttribute("data-rotary-live-vib-mms") ?? "0"),
+        liveVibMms: Number(
+          node.getAttribute("data-rotary-live-vib-mms") ?? "0",
+        ),
         peakDba: Number(node.getAttribute("data-rotary-peak-dba") ?? "0"),
-        peakVibMms: Number(node.getAttribute("data-rotary-peak-vib-mms") ?? "0"),
+        peakVibMms: Number(
+          node.getAttribute("data-rotary-peak-vib-mms") ?? "0",
+        ),
         text: node.textContent?.trim() ?? "",
       })),
     );
   const activeRotaryItems = inspectorRotaryTelemetry.filter((r) =>
-    [
-      "hobart-hl200",
-      "waring-wsg60",
-      "la-marzocco-linea-classic-s-2g",
-    ].includes(r.appliance ?? ""),
+    ["hobart-hl200", "waring-wsg60", "la-marzocco-linea-classic-s-2g"].includes(
+      r.appliance ?? "",
+    ),
   );
   // The sesame concentrate is blended the day before, so the blender stays
   // idle during the morning.
@@ -535,7 +532,7 @@ async function verifyMorningShiftBrowser(page) {
     .locator('section[aria-label="Batch rework and scrap mass accounting"]')
     .waitFor();
   const inspectorMassAccounting = await page
-    .locator('tr[data-mass-lot]')
+    .locator("tr[data-mass-lot]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         batchId: node.getAttribute("data-mass-lot"),
@@ -569,7 +566,7 @@ async function verifyMorningShiftBrowser(page) {
     )
     .waitFor();
   const inspectorChillerColdCell = await page
-    .locator('tr[data-chiller-event]')
+    .locator("tr[data-chiller-event]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         taskId: node.getAttribute("data-chiller-event"),
@@ -592,9 +589,7 @@ async function verifyMorningShiftBrowser(page) {
   if (
     inspectorChillerColdCell.length !== 4 ||
     defrostEvents.length !== 2 ||
-    inspectorChillerColdCell.some(
-      (e) => e.infiltrationKj <= 0 || e.peakC < 6.0,
-    )
+    inspectorChillerColdCell.some((e) => e.infiltrationKj <= 0 || e.peakC < 6.0)
   ) {
     throw new Error(
       `Expected Hoshizaki cold-cell defrost & door infiltration events in Inspector, got ${JSON.stringify(inspectorChillerColdCell)}`,
@@ -606,7 +601,7 @@ async function verifyMorningShiftBrowser(page) {
     )
     .waitFor();
   const inspectorDishwasherWarewash = await page
-    .locator('tr[data-dishwasher-cycle]')
+    .locator("tr[data-dishwasher-cycle]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         taskId: node.getAttribute("data-dishwasher-cycle"),
@@ -636,7 +631,7 @@ async function verifyMorningShiftBrowser(page) {
     )
     .waitFor();
   const inspectorEspressoBoiler = await page
-    .locator('tr[data-espresso-shot]')
+    .locator("tr[data-espresso-shot]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         taskId: node.getAttribute("data-espresso-shot"),
@@ -672,7 +667,7 @@ async function verifyMorningShiftBrowser(page) {
     )
     .waitFor();
   const inspectorOvenVentingRadiant = await page
-    .locator('tr[data-oven-deck]')
+    .locator("tr[data-oven-deck]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         taskId: node.getAttribute("data-oven-deck"),
@@ -708,7 +703,7 @@ async function verifyMorningShiftBrowser(page) {
     )
     .waitFor();
   const inspectorHobCoilThermal = await page
-    .locator('tr[data-hob-cycle]')
+    .locator("tr[data-hob-cycle]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         taskId: node.getAttribute("data-hob-cycle"),
@@ -719,9 +714,7 @@ async function verifyMorningShiftBrowser(page) {
         radialGradientC: Number(
           node.getAttribute("data-hob-radial-gradient-c") ?? "0",
         ),
-        boilOffGps: Number(
-          node.getAttribute("data-hob-boil-off-gps") ?? "0",
-        ),
+        boilOffGps: Number(node.getAttribute("data-hob-boil-off-gps") ?? "0"),
         text: node.textContent?.trim() ?? "",
       })),
     );
@@ -744,7 +737,7 @@ async function verifyMorningShiftBrowser(page) {
     )
     .waitFor();
   const inspectorPrecisionScale = await page
-    .locator('tr[data-scale-weigh]')
+    .locator("tr[data-scale-weigh]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         taskId: node.getAttribute("data-scale-weigh"),
@@ -780,7 +773,7 @@ async function verifyMorningShiftBrowser(page) {
     )
     .waitFor();
   const inspectorPlanetaryMixer = await page
-    .locator('tr[data-mixer-cycle]')
+    .locator("tr[data-mixer-cycle]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         taskId: node.getAttribute("data-mixer-cycle"),
@@ -816,7 +809,7 @@ async function verifyMorningShiftBrowser(page) {
     )
     .waitFor();
   const inspectorMilkFrother = await page
-    .locator('tr[data-frother-cycle]')
+    .locator("tr[data-frother-cycle]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         taskId: node.getAttribute("data-frother-cycle"),
@@ -852,7 +845,7 @@ async function verifyMorningShiftBrowser(page) {
     )
     .waitFor();
   const inspectorContinuousWaveCarrierReturn = await page
-    .locator('tr[data-carrier-pool]')
+    .locator("tr[data-carrier-pool]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         poolId: node.getAttribute("data-carrier-pool"),
@@ -893,7 +886,7 @@ async function verifyMorningShiftBrowser(page) {
     )
     .waitFor();
   const inspectorShiftBreakHandoff = await page
-    .locator('tr[data-shift-handoff]')
+    .locator("tr[data-shift-handoff]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         handoffId: node.getAttribute("data-shift-handoff"),
@@ -919,7 +912,7 @@ async function verifyMorningShiftBrowser(page) {
     )
     .waitFor();
   const inspectorAisleWalkCongestion = await page
-    .locator('tr[data-aisle-transit]')
+    .locator("tr[data-aisle-transit]")
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
         transitId: node.getAttribute("data-aisle-transit"),
@@ -989,7 +982,9 @@ async function verifyMorningShiftBrowser(page) {
     );
   }
   const faultCheckpointDigest = await page
-    .locator('tr[data-station-appliance="hobart-hl200"] [data-checkpoint-digest]')
+    .locator(
+      'tr[data-station-appliance="hobart-hl200"] [data-checkpoint-digest]',
+    )
     .getAttribute("data-checkpoint-digest");
   if (!faultCheckpointDigest)
     throw new Error("Expected fault checkpoint digest on hobart-hl200 row");
@@ -1015,7 +1010,10 @@ async function verifyMorningShiftBrowser(page) {
   const discardedProposalDigest = await chatProposalSection.getAttribute(
     "data-chat-proposal-digest",
   );
-  if (!discardedProposalDigest || !/^[0-9a-f]{64}$/.test(discardedProposalDigest))
+  if (
+    !discardedProposalDigest ||
+    !/^[0-9a-f]{64}$/.test(discardedProposalDigest)
+  )
     throw new Error(
       `Expected 64-char SHA-256 chat proposal digest, got ${discardedProposalDigest}`,
     );
@@ -1041,7 +1039,10 @@ async function verifyMorningShiftBrowser(page) {
   const confirmedProposalDigest = await chatProposalSection.getAttribute(
     "data-chat-proposal-digest",
   );
-  if (!confirmedProposalDigest || !/^[0-9a-f]{64}$/.test(confirmedProposalDigest))
+  if (
+    !confirmedProposalDigest ||
+    !/^[0-9a-f]{64}$/.test(confirmedProposalDigest)
+  )
     throw new Error(
       `Expected 64-char SHA-256 confirmed chat proposal digest, got ${confirmedProposalDigest}`,
     );
@@ -1195,7 +1196,9 @@ async function portalControlRequest(route) {
   const url = new URL(route.request().url());
   const { pathname } = url;
   if (
-    pathname.startsWith("/v1/control/organisations/oven-ui-acceptance/bakery/runs")
+    pathname.startsWith(
+      "/v1/control/organisations/oven-ui-acceptance/bakery/runs",
+    )
   ) {
     await recipeArchiveRequest(route);
     return;
