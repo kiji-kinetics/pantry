@@ -319,7 +319,7 @@ async function verifyPortalInterface(page) {
   if (await handRow.getByRole("button").count())
     throw new Error("Today records a bake by itself.");
 
-  // The Bake tab: a person records a bake with one press, by keyboard.
+  // The Today tab: a person records a bake with one press, by keyboard.
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto(`${origin}/kitchen-preview.html?page=bakes&scenario=hand`);
   const productRow = (name) =>
@@ -582,8 +582,18 @@ async function verifyPortalInterface(page) {
     `${origin}/kitchen-preview.html?page=bakes&scenario=hand&role=viewer`,
   );
   await page.getByText(/Your role reads the bakes/).waitFor();
-  if (await productRow(butterName).getByRole("button").count())
-    throw new Error("A viewer has a control on the Bake tab.");
+  if (await productRow(butterName).locator(".bake-row-controls button").count())
+    throw new Error("A viewer has a control on the Today tab.");
+  // The name opens the level for every member; a viewer reads it there.
+  await productRow(butterName)
+    .getByRole("button", { name: `Level of ${butterName}`, exact: true })
+    .click();
+  await page.getByText("Most pieces a day", { exact: true }).waitFor();
+  if (
+    await page.getByRole("button", { name: "Save level", exact: true }).count()
+  )
+    throw new Error("A viewer can save a level.");
+  await page.keyboard.press("Escape");
 
   // A shop with a robot kitchen keeps its proposals and its authority.
   await page.setViewportSize({ width: 1180, height: 820 });
@@ -600,7 +610,7 @@ async function verifyPortalInterface(page) {
     .getByRole("combobox", { name: "Authority of Main kitchen", exact: true })
     .waitFor();
   checks.push(
-    "The Bake tab records a bake by keyboard, corrects it once after the last press or when the page hides, undoes it, overwrites no count of another person, counts again later in the list of today, keeps a failed save in its row and sends the same bake again, says nothing is saved before the answer and how old its numbers are when Pantry does not answer, and fits 390 pixels; a viewer has no control, and a robot shop keeps its proposals and its authority.",
+    "The Today tab records a bake by keyboard, corrects it once after the last press or when the page hides, undoes it, overwrites no count of another person, counts again later in the list of today, keeps a failed save in its row and sends the same bake again, says nothing is saved before the answer and how old its numbers are when Pantry does not answer, and fits 390 pixels; a viewer has no control, and a robot shop keeps its proposals and its authority.",
   );
 
   // The sidebar: each entry opens its page, and the pages of an entry are tabs

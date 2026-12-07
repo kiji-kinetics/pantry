@@ -1,4 +1,4 @@
-/* The Bake tab: read from two metres and pressed with a floury hand. The row
+/* The Today tab: read from two metres and pressed with a floury hand. The row
    is the design of the accepted mock: name 32px, number 44px, detail 22px. No
    number is larger than 44px, and no weight is above 500. The sizes follow the
    width of the list, because the chat beside the page makes it narrow. */
@@ -8,6 +8,15 @@
   gap: 16px;
   min-width: 0;
   font-variant-numeric: tabular-nums;
+}
+
+/* The day, and Add product for an admin. */
+.bake-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
 }
 
 .bake-day,
@@ -52,11 +61,35 @@
   min-width: 0;
 }
 
+/* The name opens the level of its product. It reads as the name, not as a
+   button: the controls on the right are the buttons of the row. */
 .bake-row-name {
+  justify-self: start;
+  min-width: 0;
+  padding: 0;
+  border-radius: var(--pantry-radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
   font-size: 32px;
   font-weight: 500;
   line-height: 1.2;
+  text-align: start;
+  white-space: normal;
   overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.bake-row-name:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+
+.bake-row-name:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .bake-row-detail {

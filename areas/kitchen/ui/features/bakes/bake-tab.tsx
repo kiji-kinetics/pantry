@@ -28,11 +28,12 @@ import { useHandBakes, type HandBakes } from "./use-hand-bakes";
 import "./bake-tab.css";
 
 /**
- * The Bake tab (Plan 24): a person bakes with no robot. One row for each
+ * The Today tab (Plan 24): a person bakes with no robot. One row for each
  * product with a stock level says how many pieces to bake. `Baked` records the
  * bake at once; the row then shows the count with − and +, and Undo. The
  * Platform computes the number and keeps the records: a row reads as baked
- * only from a record that the Platform gave.
+ * only from a record that the Platform gave. The name of a product opens its
+ * level, and an admin adds a product here.
  */
 
 /** Undo takes no press this soon after the row turned to baked. */
@@ -49,11 +50,13 @@ export function BakeTab(
     /** The last read failed, so the board is an old one. */
     stale: boolean;
     reload: () => Promise<void>;
-    openLevels: () => void;
+    /** Opens the level of a product in a side drawer, or a new one. */
+    openLevel: (level: BakeStockLevelView | "new") => void;
     openProposal: (proposalId: string) => void;
   }>,
 ): React.ReactNode {
   const { board } = props;
+  const mayAdd = board.access.mayEditLevels;
   const text = useMessages(BAKES_MESSAGES);
   const hand = useHandBakes(
     props.organisationId,
@@ -138,14 +141,12 @@ export function BakeTab(
       <EmptyState
         title={text.levels.none}
         description={
-          board.access.mayEditLevels
-            ? text.levels.setThenBake
-            : text.levels.adminSetsThenBake
+          mayAdd ? text.levels.addThenBake : text.levels.adminAddsThenBake
         }
         actions={
-          board.access.mayEditLevels ? (
-            <Button variant="primary" onClick={props.openLevels}>
-              {text.levels.set}
+          mayAdd ? (
+            <Button variant="primary" onClick={() => props.openLevel("new")}>
+              {text.levels.add}
             </Button>
           ) : undefined
         }
@@ -153,7 +154,14 @@ export function BakeTab(
     );
   return (
     <div className="bake-tab">
-      <p className="bake-day">{dayText(now)}</p>
+      <div className="bake-head">
+        <p className="bake-day">{dayText(now)}</p>
+        {mayAdd ? (
+          <Button onClick={() => props.openLevel("new")}>
+            {text.levels.add}
+          </Button>
+        ) : null}
+      </div>
       {props.stale ? (
         <p className="bake-note" role="status">
           {text.tab.stale(timeText(board.readAt))}
@@ -176,6 +184,7 @@ export function BakeTab(
             )}
             bake={(pieces) => bake(level, pieces)}
             chooseTray={() => chooseTray(level.inventoryItemId, true)}
+            openLevel={() => props.openLevel(level)}
             openProposal={props.openProposal}
           />
         ))}
@@ -270,13 +279,17 @@ type RowProps = Readonly<{
   problem: string | null;
   bake: (pieces: number) => void;
   chooseTray: () => void;
+  openLevel: () => void;
   openProposal: (proposalId: string) => void;
 }>;
 
 function BakeRow(props: RowProps): React.ReactNode {
   const { level, view, problem } = props;
   const text = useMessages(BAKES_MESSAGES);
-  const focus = useKeptFocus<HTMLLIElement>(view.kind, "button");
+  const focus = useKeptFocus<HTMLLIElement>(
+    view.kind,
+    ".bake-row-controls button",
+  );
   const photo = usePagePhotos().byInventoryItem.get(level.inventoryItemId);
   return (
     <li className="bake-row" data-kind={view.kind} {...focus}>
@@ -284,7 +297,15 @@ function BakeRow(props: RowProps): React.ReactNode {
         <ProductThumb title={level.productName} imageUrl={photo} size="row" />
       )}
       <div className="bake-row-main">
-        <span className="bake-row-name">{level.productName}</span>
+        <button
+          type="button"
+          className="bake-row-name"
+          aria-label={text.levels.open(level.productName)}
+          aria-haspopup="dialog"
+          onClick={props.openLevel}
+        >
+          {level.productName}
+        </button>
         {problem === null ? null : (
           <span className="bake-row-problem" role="alert">
             {problem}
@@ -303,12 +324,12 @@ function BakeRow(props: RowProps): React.ReactNode {
 
 /**
  * Keeps the focus in a row or a list after a press: when the button that a
- * person pressed goes away with a change of `shown`, the first `target` inside
- * takes the focus.
+ * person pressed goes away with a change of `shown`, the first element inside
+ * that matches the selector `target` takes the focus.
  */
 function useKeptFocus<Element extends HTMLElement>(
   shown: string,
-  target: "button" | "h3",
+  target: string,
 ) {
   const row = React.useRef<Element>(null);
   const inside = React.useRef(false);
@@ -316,7 +337,7 @@ function useKeptFocus<Element extends HTMLElement>(
     const element = row.current;
     if (element === null || !inside.current) return;
     if (element.contains(document.activeElement)) return;
-    element.querySelector(target)?.focus();
+    element.querySelector<HTMLElement>(target)?.focus();
   }, [shown, target]);
   return {
     ref: row,
@@ -356,11 +377,12 @@ function detailText({ level, view, hand }: RowProps, text: BakesText): string {
         words.trays(view.pieces / level.piecesPerGroup, level.piecesPerGroup),
         level.recipe?.bakeMinutes ?? null,
         counter,
+        level.levelPieces,
       );
     case "enough":
       return words.enough(counter, level.levelPieces);
     case "uncounted":
-      return words.uncounted;
+      return words.uncounted(level.levelPieces);
   }
 }
 

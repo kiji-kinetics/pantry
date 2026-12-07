@@ -537,6 +537,20 @@ function bakeId(index: number): string {
   return `bake_${String(index).padStart(24, "0")}`;
 }
 
+/**
+ * The level fields of a preview level: one level on every weekday, with no
+ * deadline and no limit (Plan 106). The demo has its own, with weekday levels.
+ */
+export function oneLevel(levelPieces: number) {
+  return {
+    levelPieces,
+    baseLevelPieces: levelPieces,
+    dayLevels: [],
+    decideByMinute: null,
+    limitPieces: null,
+  };
+}
+
 export function bakeBoard(): unknown {
   const level = (
     product: Product,
@@ -545,7 +559,7 @@ export function bakeBoard(): unknown {
   ) => ({
     inventoryItemId: `${product.id}_stock`,
     productName: product.title,
-    levelPieces,
+    ...oneLevel(levelPieces),
     piecesPerGroup: 6,
     workflowId: product.recipeId.replace("recipe_", "").replace("_", "-"),
     kitchenLocation: "Main kitchen",

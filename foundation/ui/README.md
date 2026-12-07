@@ -66,7 +66,7 @@ so that the two levels look different.
 ### ViewTabs
 
 `ViewTabs` shows the views inside one page as underlined text tabs, such as
-Bake, Stock levels and Robot bakes on the Bakes page, or the views of
+Today, Tomorrow and Last 7 days on the Bakes page, or the views of
 Purchasing. The open view is state of the page and has no address, so each tab
 is a button with `aria-pressed`. `attention` gives the number of things that
 wait in a view.
@@ -75,12 +75,12 @@ wait in a view.
 <ViewTabs
   label="Bakes views"
   tabs={[
-    { id: "bake", label: "Bake", selected: true, select: openBake },
+    { id: "today", label: "Today", selected: true, select: openToday },
     {
-      id: "levels",
-      label: "Stock levels",
+      id: "tomorrow",
+      label: "Tomorrow",
       selected: false,
-      select: openLevels,
+      select: openTomorrow,
     },
   ]}
 />

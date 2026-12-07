@@ -30,7 +30,7 @@ type SellOutText = BakesText["sellOuts"];
 const DAYS = 7;
 
 /**
- * Plan 106: the Sell-outs view of the Bakes page. One line gives what the
+ * Plan 106: the Last 7 days view of the Bakes page. One line gives what the
  * sell-outs of the last 7 days cost and what the waste cost; the table gives
  * each product. An operator or a higher role closes the day in a drawer.
  */

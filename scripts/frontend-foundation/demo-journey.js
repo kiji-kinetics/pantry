@@ -269,13 +269,13 @@ async function demoJourney(page) {
     if (name === "bakes") {
       // Plan 106: the bake plan of tomorrow, with a deadline, a step to
       // accept and the result of an accepted step.
-      await tab.getByRole("button", { name: "Plan", exact: true }).click();
+      await tab.getByRole("button", { name: "Tomorrow", exact: true }).click();
       await tab.waitForTimeout(1_000);
       expect(
         (await shows(/Decide by \d{2}:\d{2}/u)) &&
           (await shows("Pear pastry")) &&
           (await tab.getByRole("button", { name: "Accept" }).count()) > 0,
-        "Bakes › Plan shows no deadline, product or Accept.",
+        "Bakes › Tomorrow shows no deadline, product or Accept.",
       );
       await tab.screenshot({ path: `${artifacts}/bakes-plan.png` });
     }

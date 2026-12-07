@@ -20,7 +20,7 @@ import {
 } from "@kiji-kinetics/surface-portal/ui/page-code";
 import { HOUR, startOfLocalDay } from "../demo/clock";
 import { salesTimeline } from "../demo/sales";
-import { costsOverview } from "./kitchen-preview-data";
+import { costsOverview, oneLevel } from "./kitchen-preview-data";
 import { shopPhoto } from "../demo/shop-photo";
 
 /*
@@ -417,7 +417,7 @@ function bakeLevel(
   return {
     inventoryItemId,
     productName,
-    levelPieces,
+    ...oneLevel(levelPieces),
     piecesPerGroup: 12,
     workflowId: byHand ? null : "financier-bake",
     kitchenLocation: byHand ? null : "Shop kitchen",
