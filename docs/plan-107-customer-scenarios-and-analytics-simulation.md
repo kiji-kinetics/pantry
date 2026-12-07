@@ -6,14 +6,16 @@ against `origin/dev` `9c68b733b` (Plan 106 phase 1 live since 5 December 2026;
 Refactor 18 Steps 1–4, 5A, 7, 8, 9, 15, 17 and 22 done). All of Track A (Phase 1A
 `sku-demand-timeline`, Refactor 18 Step 17 `scenario-builder.ts`, Phase 1B
 analytics replay and product-workflow links, and Phase 2 custom floor layouts,
-scenario sweeps and Costs simulation overlay) is on `dev` since 5 December 2026.
+scenario sweeps and Costs simulation overlay) is live since 5 December 2026 (Platform
+`c9420e71`, with its regional D1 patch and capability backfill).
 Track B Phase 3 (parametric & data-driven MuJoCo in `crates/bakery-native`, host
 protocol v7, externalized F36 recipe/thermal/motor parameters, data-driven
 `robots.json` & `appliances.json` covering all 35 appliances including the 13
 newly wired `native.xml` models, plus the two deferred Track A execution-bundle
 items: `MAX_EVENT_CAP = 50_000` in `scenario.ts` and org-partitioned OPFS
 `satyr-physics-results/<organisationId>` in `opfs-result-files.ts`) implemented
-on 6 December 2026 with one Rust/WASM/execution bundle release. Track B Phases 4
+on 6 December 2026 with one Rust/WASM/execution bundle release, and live since
+7 December 2026 03:41 UTC (Platform `331f1ab6`, no D1 change). Track B Phases 4
 and 5 remain proposed.
 
 Owner: Kitchen (Simulator, Scenarios, Bakes, Costs & margins), Commerce
@@ -22,13 +24,13 @@ execution).
 
 Follows and coordinates with:
 [Refactor 16](refactor-16.md) (Steps 8A, 10 and 15C are on `origin/dev`),
-[Refactor 18](refactor-18.md) (Steps 1–4, 5A, 7, 8, 15, 17 and 22 are done on
-`origin/dev`; Steps 5B, 6, 9–14, 16 and 18–21 are proposed),
+[Refactor 18](refactor-18.md) (every step is in production since 6 December 2026),
 [Plan 84](history/plan-84-general-workflow-canvas.md) (editable workflow DAGs),
 [Plan 86](history/plan-86-bakery-costs-and-margins.md) (Costs & margins),
-Plan 102 (Hours & roster, proposed on branch `plan-102`) and
-[Plan 106](plan-106-sellout-demand.md) (Sell-outs and censored demand, phase 1
-live since 5 December 2026; phase 2 proposed).
+[Plan 102](plan-102-hours-and-roster.md) (Hours & roster, phases 1 and 2 live
+since 6 December 2026) and
+[Plan 106](plan-106-sellout-demand.md) (Sell-outs and censored demand, phases 1
+to 3 live since 6 December 2026).
 
 ## Goal
 
@@ -480,7 +482,7 @@ Costs & margins.
 
 ### Track B — Robot kitchens only (Phases 3–5, gated by D1)
 
-#### Phase 3 — Parametric & data-driven MuJoCo (`crates/bakery-native`, protocol v7) — *Implemented 6 December 2026*
+#### Phase 3 — Parametric & data-driven MuJoCo (`crates/bakery-native`, protocol v7) — *Live since 7 December 2026*
 
 **Status:** Implemented in one Rust/WASM/execution bundle release (host protocol
 **v7**), together with the two deferred Track A execution-bundle items
