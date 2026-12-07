@@ -402,6 +402,7 @@ export function MenuDraftRoute(
         gallery={requested === "all-menus"}
         onGallery={(shown) => open(shown ? "all-menus" : null)}
         onScreens={() => open("screens")}
+        onMenuItems={() => open("items")}
       />
       {blocker.state === "blocked" ? (
         <DraftLeaveDialog blocker={blocker} title={messages.leaveMenuDraft} />

@@ -86,18 +86,6 @@
   font-weight: 400;
 }
 
-.menu-boards-new {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  margin-bottom: 20px;
-  padding: 16px;
-  border-radius: 16px;
-  background: var(--surface);
-}
-
-.menu-boards-new label,
 .menu-boards-toolbar label,
 .menu-boards-drawer label,
 .menu-screens-dialog label {
@@ -108,7 +96,6 @@
   color: var(--ink-2);
 }
 
-.menu-boards-new input,
 .menu-boards-drawer input,
 .menu-screens-dialog input {
   min-height: 40px;
@@ -118,10 +105,6 @@
   background: var(--paper);
   color: var(--ink);
   font: inherit;
-}
-
-.menu-boards-new .description-draft-error {
-  flex-basis: 100%;
 }
 
 .menu-boards-editor {

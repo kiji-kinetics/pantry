@@ -360,6 +360,8 @@ export function MenuBoardsPanel(props: Readonly<{
   onGallery: (shown: boolean) => void;
   /** Opens the Screens sheet, for a board that no screen shows yet. */
   onScreens?: () => void;
+  /** Opens the Menu items sheet, from a place of the start that opens the order page. */
+  onMenuItems?: () => void;
 }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const shared = useMessages(MENU_BOARD_MESSAGES);
@@ -455,9 +457,11 @@ export function MenuBoardsPanel(props: Readonly<{
     {starting ? <StartBoard
       organisationId={props.organisationId}
       menuLinks={props.menuLinks}
+      {...(props.onMenuItems === undefined ? {} : { onMenuItems: props.onMenuItems })}
       onCancel={list.length === 0 ? null : () => setCreating(false)}
       menu={menu}
       facts={facts}
+      screens={list.reduce((total, summary) => total + summary.screens, 0)}
       deleted={list.length === 0 && archived.length > 0 ? { count: archived.length, open: openGallery } : null}
       onCreated={async (boardId) => {
         setCreating(false);

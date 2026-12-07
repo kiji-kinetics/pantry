@@ -1,0 +1,102 @@
+/* The setup of a place that opens the order page: its code, the steps and
+   the address, then the way back. */
+
+.order-page-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.order-page-setup-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 28px;
+  padding: 22px;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.order-page-setup-code .menu-board-qr {
+  width: 176px;
+  height: 176px;
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.order-page-setup-text {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.order-page-setup-text ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.order-page-setup-address {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.order-page-setup-address input {
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--pantry-control-border, var(--hairline));
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.order-page-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+}
+
+.order-page-setup-actions a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+.order-page-setup-actions [role="status"] {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.order-page-setup-missing {
+  margin: 0;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--border);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.order-page-setup-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}

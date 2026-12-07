@@ -1,0 +1,484 @@
+/* The shop floor of the Menu Designer start: four devices on one floor
+   line. The stage is a size container, so the devices keep their sizes to
+   one another at every width. Each screen is a container too: its content
+   is drawn in the units of one base width (--k) and scales with the screen.
+   A device stays a dark device with a lit screen in both themes; the wall
+   and the floor follow the theme. */
+
+fieldset.shop-floor {
+  --shop-wall: color-mix(in oklab, var(--surface) 80%, #e9dcc0);
+  --shop-ground: color-mix(in oklab, var(--surface) 58%, #d6c4a0);
+  --shop-bezel: linear-gradient(160deg, #36322f, #141211);
+  --shop-screen: #fbf8f1;
+  --shop-screen-ink: #1f1c19;
+  --shop-screen-sub: #5e574e;
+  --shop-screen-card: #ffffff;
+  --shop-screen-line: #ece7dc;
+  --shop-screen-empty: #efe8d9;
+  --shop-floor-height: 46px;
+  --shop-ring: color-mix(
+    in oklab,
+    var(--pantry-chart-accent-line) 45%,
+    var(--pantry-chart-accent)
+  );
+  container: shop-floor / inline-size;
+  position: relative;
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--shop-wall) 60%, var(--paper)),
+    var(--shop-wall)
+  );
+}
+
+fieldset.shop-floor > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The floor: the captions stand on it, and every stand ends at its top. */
+.shop-floor-row::before {
+  content: "";
+  position: absolute;
+  inset: auto -3.5cqi 0;
+  z-index: -1;
+  height: var(--shop-floor-height);
+  background: linear-gradient(
+    180deg,
+    var(--shop-ground),
+    color-mix(in oklab, var(--shop-ground) 70%, var(--shop-wall))
+  );
+}
+
+.shop-floor-row {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 19fr 44fr 23fr 10fr;
+  column-gap: 3cqi;
+  align-items: end;
+  padding: 26px 3.5cqi 0;
+}
+
+.shop-floor-place {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.shop-floor-name {
+  margin-bottom: 12px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 6px 14px -10px color-mix(in oklab, var(--ink) 60%, transparent);
+}
+
+.shop-floor-place:has(input:checked) .shop-floor-name {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.shop-device {
+  --bezel: 0.8cqi;
+  --screen-radius: 3px;
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--bezel);
+  border-radius: calc(var(--screen-radius) + var(--bezel));
+  background: var(--shop-bezel);
+  box-shadow:
+    0 0 0 1px #0e0d0c,
+    0 26px 40px -24px rgba(31, 28, 25, 0.6);
+  transition: box-shadow 160ms ease-out;
+}
+
+.shop-floor-place:has(input:checked) .shop-device {
+  box-shadow:
+    0 0 0 1px #0e0d0c,
+    0 0 0 4px var(--shop-ring),
+    0 0 0 8px color-mix(in oklab, var(--shop-ring) 35%, transparent),
+    0 26px 40px -24px rgba(31, 28, 25, 0.6);
+}
+
+.shop-floor-place:has(input:focus-visible) .shop-device {
+  outline: 2px solid var(--focus-ring, var(--ink));
+  outline-offset: 10px;
+}
+
+.shop-device-screen {
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--screen-radius);
+  background: var(--shop-screen);
+  color: var(--shop-screen-ink);
+}
+
+.shop-device-board {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The stand: a neck down to the floor and a foot on it. */
+.shop-device-stand {
+  position: relative;
+  display: block;
+  width: var(--neck-width, 0);
+  height: var(--neck-height, 0);
+  background: linear-gradient(90deg, #24211f, #3a3633 50%, #24211f);
+}
+
+.shop-device-stand::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--foot-width, 0);
+  height: 0.7cqi;
+  transform: translateX(-50%);
+  border-radius: 4px 4px 1px 1px;
+  background: #24211f;
+  box-shadow: 0 6px 10px -4px rgba(31, 28, 25, 0.45);
+}
+
+.shop-floor-where {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--shop-floor-height);
+  color: var(--ink-2);
+  font-size: 12px;
+  text-align: center;
+}
+
+.shop-floor-place[data-place="kiosk"] {
+  --neck-width: 3.7cqi;
+  --neck-height: 7cqi;
+  --foot-width: 13cqi;
+}
+
+.shop-floor-place[data-place="kiosk"] .shop-device {
+  --bezel: 0.85cqi;
+  --screen-radius: 6px;
+}
+.shop-floor-place[data-place="kiosk"] .shop-device-screen {
+  aspect-ratio: 190 / 330;
+}
+
+.shop-floor-place[data-place="tv"] {
+  --neck-width: 5cqi;
+  --neck-height: 3.2cqi;
+  --foot-width: 18cqi;
+}
+
+.shop-floor-place[data-place="tv"] .shop-device {
+  --bezel: 0.7cqi;
+}
+.shop-floor-place[data-place="tv"] .shop-device-screen {
+  aspect-ratio: 16 / 9;
+}
+
+.shop-floor-place[data-place="table"] {
+  --neck-width: 2.2cqi;
+  --neck-height: 2.4cqi;
+  --foot-width: 8cqi;
+}
+
+.shop-floor-place[data-place="table"] .shop-device {
+  --bezel: 0.75cqi;
+  --screen-radius: 5px;
+}
+.shop-floor-place[data-place="table"] .shop-device-screen {
+  aspect-ratio: 230 / 165;
+}
+
+.shop-floor-place[data-place="qr"] {
+  --neck-height: 1.2cqi;
+}
+.shop-floor-place[data-place="qr"] .shop-device {
+  --bezel: 0.55cqi;
+  --screen-radius: 10px;
+}
+.shop-floor-place[data-place="qr"] .shop-device-screen {
+  aspect-ratio: 96 / 205;
+}
+
+/* The content of a screen, in the units of its base width. */
+.shop-screen {
+  --k: calc(100cqi / 300);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  font-size: calc(var(--k) * 11);
+  line-height: 1.25;
+}
+
+/* The parts are spans, as a label holds them: each part sets its own layout. */
+:where(
+  .shop-screen > span,
+  .shop-screen-name,
+  .shop-screen-price,
+  .shop-screen-kicker,
+  .shop-screen-title
+) {
+  display: block;
+}
+
+.shop-screen-photo {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  background: var(--shop-screen-empty);
+}
+
+.shop-screen-name {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.shop-screen-price {
+  min-height: 1.25em;
+  color: var(--shop-screen-sub);
+}
+
+.shop-screen-tile {
+  display: block;
+  min-width: 0;
+  padding: calc(var(--k) * 6);
+  border-radius: calc(var(--k) * 12);
+  background: var(--shop-screen-card);
+  box-shadow: 0 0 0 1px var(--shop-screen-line);
+}
+
+.shop-screen-tile .shop-screen-name {
+  margin-top: calc(var(--k) * 6);
+}
+
+.shop-screen-button {
+  margin-top: auto;
+  padding: calc(var(--k) * 10) 0;
+  border-radius: 999px;
+  background: var(--shop-screen-ink);
+  color: var(--shop-screen);
+  font-size: calc(var(--k) * 13);
+  font-weight: 600;
+  text-align: center;
+}
+
+.shop-screen-kiosk {
+  padding: calc(var(--k) * 20) calc(var(--k) * 16) calc(var(--k) * 16);
+}
+
+.shop-screen-kiosk .shop-screen-kicker {
+  color: var(--shop-screen-sub);
+}
+
+.shop-screen-kiosk .shop-screen-title {
+  font-size: calc(var(--k) * 24);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.shop-screen-chips {
+  display: flex;
+  gap: calc(var(--k) * 6);
+  margin-top: calc(var(--k) * 10);
+  overflow: hidden;
+}
+
+.shop-screen-chips > span {
+  padding: calc(var(--k) * 5) calc(var(--k) * 11);
+  border-radius: 999px;
+  background: var(--shop-screen-card);
+  box-shadow: 0 0 0 1px var(--shop-screen-line);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.shop-screen-chips > span[data-on="true"] {
+  background: var(--shop-screen-ink);
+  color: var(--shop-screen);
+  box-shadow: none;
+}
+
+.shop-screen-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--k) * 8);
+  margin: calc(var(--k) * 12) 0;
+}
+
+.shop-screen-kiosk .shop-screen-photo {
+  height: calc(var(--k) * 58);
+  border-radius: calc(var(--k) * 8);
+}
+
+.shop-screen-table {
+  --k: calc(100cqi / 480);
+  flex-direction: row;
+  gap: calc(var(--k) * 12);
+  padding: calc(var(--k) * 14);
+  font-size: calc(var(--k) * 10);
+}
+
+.shop-screen-table .shop-screen-grid {
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  margin: 0;
+}
+
+.shop-screen-table .shop-screen-photo {
+  height: calc(var(--k) * 52);
+  border-radius: calc(var(--k) * 8);
+}
+
+.shop-screen-basket {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--k) * 6);
+  width: calc(var(--k) * 122);
+  box-sizing: border-box;
+  padding: calc(var(--k) * 12);
+  border-radius: calc(var(--k) * 12);
+  background: #f3eddf;
+}
+
+.shop-screen-basket-title {
+  font-size: calc(var(--k) * 13);
+  font-weight: 700;
+}
+
+.shop-screen-line {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--k) * 6);
+}
+
+.shop-screen-line > span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.shop-screen-table .shop-screen-button {
+  padding: calc(var(--k) * 8) 0;
+  font-size: calc(var(--k) * 11);
+}
+
+.shop-screen-phone {
+  --k: calc(100cqi / 220);
+  padding: calc(var(--k) * 26) calc(var(--k) * 14) calc(var(--k) * 16);
+}
+
+.shop-screen-phone .shop-screen-title {
+  font-size: calc(var(--k) * 16);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.shop-screen-rows {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--k) * 10);
+  margin: calc(var(--k) * 14) 0;
+}
+
+.shop-screen-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--k) * 9);
+}
+
+.shop-screen-row .shop-screen-photo {
+  flex: none;
+  width: calc(var(--k) * 46);
+  height: calc(var(--k) * 46);
+  border-radius: calc(var(--k) * 9);
+}
+
+.shop-screen-row-text {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-screen-add {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--k) * 22);
+  height: calc(var(--k) * 22);
+  border-radius: 999px;
+  background: var(--shop-screen-ink);
+  color: var(--shop-screen);
+  font-size: calc(var(--k) * 14);
+  line-height: 1;
+}
+
+.shop-screen-phone .shop-screen-button {
+  font-size: calc(var(--k) * 12);
+}
+
+/* On a narrow page the devices stand two by two, with no floor line. */
+@container shop-floor (max-width: 620px) {
+  .shop-floor-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 20px;
+    padding-bottom: 16px;
+  }
+
+  .shop-device-stand {
+    display: none;
+  }
+
+  .shop-floor-place[data-place="kiosk"] .shop-device {
+    width: 72%;
+  }
+
+  .shop-floor-place[data-place="qr"] .shop-device {
+    width: 46%;
+  }
+
+  .shop-floor-where {
+    height: auto;
+    margin-top: 8px;
+  }
+
+  .shop-floor-row::before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-device {
+    transition: none;
+  }
+}

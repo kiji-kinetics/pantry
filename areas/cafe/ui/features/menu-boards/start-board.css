@@ -1,5 +1,6 @@
-/* The start screen of a new board (Plan 40B): one sheet on the canvas
-   ground, over the workspace. */
+/* The start of Menu Designer (Plan 40B): one sheet on the canvas ground,
+   over the workspace. First the shop floor and the chosen place, then the
+   place's own step: the styles of a menu screen or the setup of a device. */
 
 .menu-board-start-layer {
   position: absolute;
@@ -10,19 +11,22 @@
   padding: calc(var(--float-top, 0px) + 16px) 20px 40px;
   box-sizing: border-box;
   background-color: var(--menu-canvas-bg, var(--surface));
-  background-image: radial-gradient(var(--menu-canvas-dot, transparent) 1px, transparent 1.4px);
+  background-image: radial-gradient(
+    var(--menu-canvas-dot, transparent) 1px,
+    transparent 1.4px
+  );
   background-size: 20px 20px;
 }
 
 .menu-board-start {
   width: 100%;
-  max-width: 1080px;
+  max-width: 1180px;
   margin: 0 auto;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 22px;
-  padding: 28px 32px 24px;
+  padding: 28px 32px 26px;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--paper);
@@ -30,16 +34,10 @@
   box-shadow: var(--float-shadow, var(--shadow-card));
 }
 
-/* The sheet keeps its own look; the old form rules do not apply. */
-.menu-board-start.menu-boards-new {
-  flex-wrap: nowrap;
-  align-items: stretch;
-  margin-bottom: 0;
-}
-
 .menu-board-start > header {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
 }
@@ -52,35 +50,123 @@
 }
 
 .menu-board-start header p {
-  margin: 4px 0 0;
+  max-width: 68ch;
+  margin: 6px 0 0;
   color: var(--ink-2);
   font-size: 14px;
+  line-height: 1.5;
 }
 
-.menu-board-start-tabs .menu-tabs.menu-tabs-segmented {
-  width: 260px;
+.menu-board-start-back {
+  margin: 0 0 8px -8px;
+}
+
+.menu-board-start-aside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+/* The sheet has room for every sheet button in one row. */
+.menu-board-start-tabs .menu-tabs.menu-tabs-segmented.menu-board-menu-links {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(96px, 1fr);
   margin: 0;
 }
 
-.menu-board-start fieldset {
+.menu-board-start-tabs
+  .menu-tabs.menu-tabs-segmented.menu-board-menu-links
+  > :last-child:nth-child(odd) {
+  grid-column: auto;
+}
+
+/* The chosen place: what it does, whether it is on, and the way in. */
+.menu-board-start-place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.menu-board-start-place > div:first-child {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.menu-board-start-place-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.menu-board-start-place h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.menu-board-start-place p {
+  max-width: 72ch;
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.menu-board-start-status {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.menu-board-start-status[data-on="true"] {
+  background: color-mix(in oklab, var(--pantry-state-ok) 45%, var(--paper));
+  color: var(--pantry-state-ok-text);
+  box-shadow: none;
+}
+
+.menu-board-start-place-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.menu-board-start-form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.menu-board-start-grid {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
   display: grid;
   gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
 }
 
-.menu-board-start legend {
+.menu-board-start-grid > legend {
   margin-bottom: 10px;
   padding: 0;
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 600;
-}
-
-.menu-board-start-grid {
-  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
 }
 
 .menu-board-start-card {
@@ -96,7 +182,7 @@
   color: var(--ink);
 }
 
-/* The radio stays for the keyboard and the journeys; the card shows it. */
+/* A radio stays for the keyboard and the journeys; its card or device shows it. */
 .menu-board-start input[type="radio"] {
   position: absolute;
   inset: 0;
@@ -123,16 +209,6 @@
   outline-offset: 2px;
 }
 
-.menu-board-start-icon {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  margin-bottom: 8px;
-  border-radius: 10px;
-  background: var(--surface);
-}
-
 .menu-board-start-name {
   font-size: 15px;
   font-weight: 600;
@@ -143,7 +219,7 @@
   font-size: 13px;
 }
 
-/* The board that the style makes, at the shape of a landscape TV. */
+/* The board that the style makes, at the shape of its screen. */
 .menu-board-start-picture {
   display: block;
   aspect-ratio: 16 / 10;
@@ -158,10 +234,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 12px;
 }
 
-.menu-board-start.menu-boards-new footer .menu-board-start-title {
+.menu-board-start footer .menu-board-start-title {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -176,7 +253,7 @@
   min-height: 38px;
   box-sizing: border-box;
   padding: 0 12px;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--pantry-control-border, var(--hairline));
   border-radius: 10px;
   background: var(--paper);
   color: var(--ink);
@@ -208,8 +285,8 @@
     padding: 20px 16px;
   }
 
-  .menu-board-start > header {
-    flex-direction: column;
+  .menu-board-start-aside {
+    align-items: flex-start;
   }
 }
 
@@ -219,7 +296,7 @@
   align-items: center;
   gap: 6px;
   width: 100%;
-  max-width: 1080px;
+  max-width: 1180px;
   margin: 12px auto 0;
   color: var(--ink-2);
   font-size: 13px;

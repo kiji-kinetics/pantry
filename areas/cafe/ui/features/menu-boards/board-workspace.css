@@ -309,23 +309,6 @@
   font-size: 11px;
 }
 
-.menu-boards-list .menu-boards-new {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  margin: 0;
-  padding: 10px;
-  border-radius: 8px;
-}
-
-.menu-boards-list .menu-boards-new input {
-  min-height: 32px;
-}
-
-.menu-boards-list .menu-boards-new .menu-boards-primary {
-  min-height: 32px;
-}
-
 .menu-board-layers-host {
   flex: 1;
   min-height: 0;

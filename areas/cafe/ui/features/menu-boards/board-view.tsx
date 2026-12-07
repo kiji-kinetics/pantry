@@ -637,7 +637,7 @@ function renderPrice(context: RenderContext, entry: MenuScreenEntry): React.Reac
 }
 
 /** The order page's QR code, drawn as SVG cells. */
-function OrderQr(props: Readonly<{ url: string }>): React.ReactNode {
+export function OrderQr(props: Readonly<{ url: string }>): React.ReactNode {
   const cells = React.useMemo(qrCells.bind(null, props.url), [props.url]);
   return <svg
     className="menu-board-qr"
