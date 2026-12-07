@@ -147,6 +147,12 @@ export default defineConfig({
     // In this order: the module pack serves the imports of the second file.
     setupFiles: ["./tests/e2e/module-pack-client.ts", "./tests/e2e/setup.ts"],
     sequence: { setupFiles: "list", sequencer: ShardByTime },
+    // CI names the start of each file and test, so a stalled shard shows
+    // what waits (tests/e2e-start-reporter.ts).
+    reporters:
+      process.env.CI === undefined
+        ? ["default"]
+        : ["default", "./tests/e2e-start-reporter.ts"],
     fileParallelism: false,
     retry: 0,
     onUnhandledError: isNotLateModuleLoad,
