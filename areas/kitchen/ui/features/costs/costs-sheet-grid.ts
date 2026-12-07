@@ -341,6 +341,11 @@ export function handleCellBoxMouseDown(
   ) {
     return;
   }
+  // A select's popup renders in a portal, but its React events still reach
+  // the cell: a press on an option must not take the focus back.
+  if (!(clicked instanceof Node) || !event.currentTarget.contains(clicked)) {
+    return;
+  }
   const inner = event.currentTarget.querySelector<
     HTMLInputElement | HTMLButtonElement
   >("input, button");
