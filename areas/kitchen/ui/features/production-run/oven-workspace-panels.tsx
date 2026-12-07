@@ -8,6 +8,7 @@ import type {
   ReplayReport,
 } from "@kiji-kinetics/production-simulation";
 import type { ApplianceTaskRisk } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-execution";
+import type { ApplianceScheduleFeedbackResult } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-schedule-feedback";
 import { reportBakeryShift } from "@kiji-kinetics/production-simulation/recipes/bakery/shift-report";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
@@ -276,6 +277,8 @@ export function OvenResultsPanel(
     onClearComparisons(): void;
     onSelectTask(task: string): void;
     onRerunApplianceReport(): void;
+    applianceFeedback?: ApplianceScheduleFeedbackResult | null;
+    onApplyApplianceFeedback?: () => void;
   }>,
 ): React.ReactNode {
   const {
@@ -323,6 +326,8 @@ export function OvenResultsPanel(
           selectedTask={selectedTask}
           selectTask={props.onSelectTask}
           rerunApplianceReport={props.onRerunApplianceReport}
+          applianceFeedback={props.applianceFeedback}
+          applyApplianceFeedback={props.onApplyApplianceFeedback}
         />
       )}
     </div>

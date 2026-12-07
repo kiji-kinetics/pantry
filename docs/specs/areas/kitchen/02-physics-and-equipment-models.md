@@ -32,11 +32,11 @@ grants no hardware authority, and its coefficients are uncalibrated.
 - Three tasks (`BakeryTask` in `artifact.rs`) move one 600 × 400 mm cold tray with a
   hypothetical parallel-jaw clamp:
 
-| Task            | Source support | Destination site                                                       |
-| --------------- | -------------- | ---------------------------------------------------------------------- |
-| `table-to-rack` | `table_top`    | `rack_tray_center` on two rack rails                                   |
-| `table-to-oven` | `table_top`    | `mbco_slot_<1..5>` (default shelf 3 of MBCO-5E; 1–3 of MBCO-4ME)       |
-| `oven-to-table` | Selected shelf | `source_tray_center` on `table_top`                                    |
+| Task            | Source support | Destination site                                                 |
+| --------------- | -------------- | ---------------------------------------------------------------- |
+| `table-to-rack` | `table_top`    | `rack_tray_center` on two rack rails                             |
+| `table-to-oven` | `table_top`    | `mbco_slot_<1..5>` (default shelf 3 of MBCO-5E; 1–3 of MBCO-4ME) |
+| `oven-to-table` | Selected shelf | `source_tray_center` on `table_top`                              |
 
 - A request selects the case: `nominal`, `blocked`, `unreachable`, `slip` or
   `closed-door`. `closed-door` is valid only for oven loading, and `oven-to-table`
@@ -170,16 +170,16 @@ plus `joints.json`) at runtime from the verified model pack; `scripts/bakery-rob
 generates the TypeScript `ApplianceName` union and updates the appliance entries of
 `assets.json`. It has 35 models:
 
-| Kind                          | Model names                                                                                                            |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Espresso machines             | `la-marzocco-linea-classic-s-2g`, `victoria-arduino-eagle-one-2g`, `victoria-arduino-e1-prima`, `wpm-kd-330x`          |
-| Hobs and stove                | `maruzen-mih-02c`, `vollrath-59500p`, `panasonic-kz-ck1402`, `rinnai-rsb-150pj`                                        |
-| Cold storage, ice             | `hoshizaki-rt-120snj`, `hitachi-r-hws47xl`, `hoshizaki-im-35p`, `hoshizaki-im-25p`                                     |
-| Ovens                         | `maruzen-mbco-5e`, `maruzen-mbco-4me`                                                                                  |
-| Mixers, blender, grinder      | `aicoh-ms-30`, `aicohsha-kpl9000s`, `hobart-hl200`, `vitamix-quiet-one`, `waring-wsg60`                                |
-| Milk mixer, scale, dishwasher | `severin-sm-3587`, `ohaus-ranger-3000`, `winterhalter-uc-l`                                                            |
-| Coffee grinders               | `option-o-lagom-casa`, `timemore-bricks-01s`, `fellow-opus-2`, `miicoffee-df64-gen2`, `wpm-zd-17od`                    |
-| Pastry                        | `pastry-bench`                                                                                                         |
+| Kind                          | Model names                                                                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Espresso machines             | `la-marzocco-linea-classic-s-2g`, `victoria-arduino-eagle-one-2g`, `victoria-arduino-e1-prima`, `wpm-kd-330x`                      |
+| Hobs and stove                | `maruzen-mih-02c`, `vollrath-59500p`, `panasonic-kz-ck1402`, `rinnai-rsb-150pj`                                                    |
+| Cold storage, ice             | `hoshizaki-rt-120snj`, `hitachi-r-hws47xl`, `hoshizaki-im-35p`, `hoshizaki-im-25p`                                                 |
+| Ovens                         | `maruzen-mbco-5e`, `maruzen-mbco-4me`                                                                                              |
+| Mixers, blender, grinder      | `aicoh-ms-30`, `aicohsha-kpl9000s`, `hobart-hl200`, `vitamix-quiet-one`, `waring-wsg60`                                            |
+| Milk mixer, scale, dishwasher | `severin-sm-3587`, `ohaus-ranger-3000`, `winterhalter-uc-l`                                                                        |
+| Coffee grinders               | `option-o-lagom-casa`, `timemore-bricks-01s`, `fellow-opus-2`, `miicoffee-df64-gen2`, `wpm-zd-17od`                                |
+| Pastry                        | `pastry-bench`                                                                                                                     |
 | Fixtures and POS              | `maruzen-bps30-12b`, `maruzen-bs2-126n`, `maruzen-hmhs-054`, `sugico-to-600n`, `square-register-2g`, `star-mcp31lb`, `star-mjd36m` |
 
 - An appliance request runs one `Program` (`appliances.rs`), for example `bake`,
@@ -419,9 +419,11 @@ needs new native requests and recordings; an old recording is never reinterprete
   schedule on the server uses only stored summaries. Depth recordings with observed
   frames are not built.
 - **Refactor 16:** all 16 steps (including step 8B bundle retirement and step 16
-  builders as data) are complete. Recipe appliance results do not reach the schedule.
-  The `bakery-physics` CI job tests the pinned bundle; it does not build the Emscripten
-  bundle again.
+  builders as data) are complete. `OvenWorkspace` can apply MuJoCo appliance
+  physics outcomes (simulated minimums, fault recovery delays, and rework
+  allowances) back into `CompiledScenario` schedules via
+  `appliance-schedule-feedback.ts`. The `bakery-physics` CI job tests the pinned
+  bundle; it does not build the Emscripten bundle again.
 
 ## Sources
 
