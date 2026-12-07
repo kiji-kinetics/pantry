@@ -594,11 +594,13 @@ export function parseCostsSheetWrite(value: unknown): CostsSheetWrite {
     throw new Error("The cost sheet save time is invalid.");
   }
   const lotWrites = sheet.lotWrites ?? [];
+  const recipeWrites = sheet.recipeWrites ?? [];
   if (
     sheet.planWrite === null &&
     sheet.priceWrites.length === 0 &&
     sheet.supplyWrites.length === 0 &&
-    lotWrites.length === 0
+    lotWrites.length === 0 &&
+    recipeWrites.length === 0
   ) {
     throw new Error("There are no changes to save.");
   }
@@ -627,6 +629,19 @@ export function parseCostsSheetWrite(value: unknown): CostsSheetWrite {
       throw new Error("Each inventory lot may appear only once in a save.");
     }
     seenLots.add(lotWrite.lotId);
+  }
+  const seenRecipes = new Set<string>();
+  for (const recipeWrite of recipeWrites) {
+    const items = new Set(
+      recipeWrite.inputs.map((input) => input.inventoryItemId),
+    );
+    if (
+      seenRecipes.has(recipeWrite.recipeId) ||
+      items.size !== recipeWrite.inputs.length
+    ) {
+      throw new Error("Each recipe line may appear only once in a save.");
+    }
+    seenRecipes.add(recipeWrite.recipeId);
   }
   if (sheet.planWrite !== null) {
     const seenProducts = new Set<string>();
@@ -659,7 +674,8 @@ export function parseCostsSheetSaved(value: unknown): CostsSheetSaved | null {
   if (
     !result.ok ||
     (result.value.saved.offerIds.length === 0 &&
-      result.value.saved.inventoryItemIds.length === 0)
+      result.value.saved.inventoryItemIds.length === 0 &&
+      (result.value.saved.recipeIds ?? []).length === 0)
   ) {
     return null;
   }

@@ -194,7 +194,7 @@ export async function saveCostsSheet(
     return refused(failure, {
       offerIds: savedOfferIds,
       inventoryItemIds: savedItemIds,
-      recipeIds: [...savedRecipeIds],
+      ...(savedRecipeIds.length > 0 ? { recipeIds: [...savedRecipeIds] } : {}),
     });
   }
   const planRevision =
