@@ -890,19 +890,40 @@ applies to every component. `spring.ts` holds the same springs as closed-form
 step responses; `SpringValue` sums one response per retarget, so an interrupted
 motion keeps its position and velocity.
 
-Modal sheets (`ConnectionDialog`, the permission and sign-in screens) enter
-over 300ms with an opacity fade, a 4px blur and a 12px rise, and leave over
-150ms with a 12px lift (`--sheet-enter`, `--sheet-exit`). The rise and lift
-stop at the edge of the window. Reduced motion keeps only a 150ms fade
-(`--sheet-fade`); these sheets are the one exception to the Portal rule that
-stops every transition under reduced motion. `closeDialog` in `dialog.tsx`
-sets `data-closing` and closes the dialog when its opacity transition ends;
-a dialog with no exit transition closes at once. `useDialogPresent` and
-`useHeldWhileClosed` keep a closing dialog's content on screen until then.
-A `ConnectionDialog` follows its content height through a ResizeObserver
-on the `--motion-smooth` spring, so a change inside any child resizes it.
-A sheet that opens inside another sheet takes its place and grows from its
-size; the outer sheet grows back when the inner one closes.
+Every modal moves the same way (`dialog.css`, `dialog-size.ts`). Open it
+with `syncDialog` or `showDialog` and close it with `syncDialog` or
+`closeDialog`; then it gets the standard with no CSS of its own:
+
+- It enters over 300ms with an opacity fade, a 4px blur and a 12px rise, and
+  leaves over 150ms with a 12px lift (`--sheet-enter`, `--sheet-exit`). The
+  rise and lift stop at the edge of the window. The backdrop fades with it.
+- When its content changes, it grows or shrinks from the size on screen to
+  the new size on the `--motion-smooth` spring, and a new direct child, such
+  as the next view, fades in while it resizes. A ResizeObserver follows the
+  modal, so a change inside any child resizes it. A new window size moves it
+  at once.
+- Reduced motion keeps only a 150ms fade (`--sheet-fade`), and the size
+  changes at once. Modals are the one exception to the Portal rule that stops
+  every transition under reduced motion.
+
+`closeDialog` sets `data-closing` and closes the dialog when its opacity
+transition ends. Keep the dialog mounted and its content on screen until
+then: `useDialogPresent` and `useHeldWhileClosed` hold a closing dialog's
+content, and the `onClosed` callback of `syncDialog` runs after the exit, for
+a reset such as the first view. A modal that the caller removes when it
+closes, such as `AgentModal`, closes through `closeDialogThen`: it plays the
+exit and then calls `close`. `useSyncedDialog` opens and closes a modal from
+React state and says when to render its content. An Escape during an exit
+belongs to the modal below: the closing modal closes at once, and the modal
+below gets the Escape.
+
+Two attributes opt out. `data-own-motion` is for a dialog that moves its own
+way: `SideDrawer` slides in from its edge, and the workspace search opens
+many times a day, so it only fades in over 150ms. `data-own-resize` is for a
+dialog that sizes itself: a `ConnectionDialog` waits until its size holds
+still before it enters, and a sheet that opens inside another sheet takes its
+place and grows from its size; the permission and sign-in screens grow their
+card from one layout to the other.
 
 `changeView(direction, change)` in `view-change.ts` changes one view for
 another with a cross-fade of the browser (a view transition): the old view

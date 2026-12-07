@@ -18,16 +18,8 @@
       var(--pantry-exit-duration) * var(--agent-motion-factor, 1)
     )
     var(--pantry-exit-ease);
-  /* Modal sheets enter over 300ms and leave over 150ms. Reduced motion keeps
-     only the fade, which stays at 150ms instead of going to zero. */
-  --sheet-enter: calc(300ms * var(--agent-motion-factor, 1)) ease-out;
-  --sheet-exit: calc(150ms * var(--agent-motion-factor, 1)) ease-out;
-  --sheet-fade-duration: calc(150ms * var(--agent-motion-factor, 1));
-  --sheet-fade: var(--sheet-fade-duration) ease-out;
-  /* A sheet moves 12px as it enters and leaves, but never past the edge of
-     the window: a sheet as tall as the window moves only into its margin. */
-  --sheet-rise: min(12px, calc((100dvh - 100%) / 2));
-  --sheet-lift: max(-12px, calc((100% - 100dvh) / 2));
+  /* The motion of modal sheets (--sheet-*) is in dialog.css of the shared
+     UI, with the rules that every modal follows. */
 }
 
 :root {

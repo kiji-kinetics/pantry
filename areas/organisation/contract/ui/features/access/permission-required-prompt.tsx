@@ -115,6 +115,9 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
   const [authority, setAuthority] = React.useState<Authority>("loading");
   const [pending, setPending] = React.useState<"allow" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  // The caller removes the prompt when it closes: it fades out first.
+  const [open, setOpen] = React.useState(true);
+  const leave = setOpen.bind(null, false);
 
   React.useEffect(() => {
     let current = true;
@@ -171,7 +174,7 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
           message: messages.askOwner(label),
           pending: null,
           error: null,
-          primary: { label: messages.close, onSelect: props.onClose },
+          primary: { label: messages.close, onSelect: leave },
           secondary: null,
         }
       : {
@@ -179,13 +182,14 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
           pending: authority === "loading" ? "allow" : pending,
           error,
           onAllow: allow,
-          onDeny: props.onClose,
+          onDeny: leave,
           denyLabel: messages.cancel,
         };
   return (
     <PermissionRequestDialog
-      open={true}
-      onClose={props.onClose}
+      open={open}
+      onClose={leave}
+      onClosed={props.onClose}
       requester={{ name: messages.you, icon: <UserRound aria-hidden="true" /> }}
       target={{ name: "Kiji Pantry", icon: <PantryMark /> }}
       title={messages.title(props.action, label)}

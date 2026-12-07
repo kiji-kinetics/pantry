@@ -12,6 +12,7 @@ import { errorMessage, isRecord } from "@kiji-kinetics/std";
 import { readReceiptContext, receiptPath } from "./requests";
 import {
   cancelDialog,
+  closeDialogThen,
   DialogHeading,
   syncDialog,
 } from "@kiji-kinetics/ui/dialog";
@@ -81,7 +82,11 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
       });
       return;
     }
-    this.props.close();
+    this.leave();
+  }
+  /** Plays the exit, then the caller removes the dialog. */
+  leave() {
+    closeDialogThen(this.dialog, this.props.close)();
   }
   componentDidMount() {
     syncDialog(this.dialog, true);
@@ -356,7 +361,7 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
             <footer className="stock-dialog-actions">
               <StockDialogCancel
                 discard={this.discard}
-                discardChanges={this.props.close}
+                discardChanges={this.leave.bind(this)}
                 close={this.close.bind(this)}
               />
               <button

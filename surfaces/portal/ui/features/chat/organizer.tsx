@@ -356,6 +356,12 @@ export class ChatOrganizer extends React.Component<Props, State> {
   private pointerPosition: PointerPosition | null = null;
   private pointerFrame: number | null = null;
   private pointerFrameAt: number | null = null;
+  /** What the editor dialog shows, kept while the dialog fades out. */
+  private shownEditor: Pick<State, "editor" | "busy" | "error"> | null = null;
+  private readonly editorClosed = (): void => {
+    this.shownEditor = null;
+    this.forceUpdate();
+  };
   componentDidUpdate(previous: Props, previousState: State): void {
     if (
       this.state.drag.kind !== "dragging" ||
@@ -374,7 +380,11 @@ export class ChatOrganizer extends React.Component<Props, State> {
         activePagination: { kind: "initial" },
         archivedPagination: { kind: "initial" },
       });
-    syncDialog(this.dialog, this.state.editor.kind !== "closed");
+    syncDialog(
+      this.dialog,
+      this.state.editor.kind !== "closed",
+      this.editorClosed,
+    );
     if (
       previousState.editor.kind !== "delete" &&
       this.state.editor.kind === "delete"
@@ -1385,9 +1395,9 @@ export class ChatOrganizer extends React.Component<Props, State> {
     );
   }
   private renderReferenceResult(
+    editor: Editor,
     reference: ProjectReference,
   ): React.ReactNode {
-    const editor = this.state.editor;
     const added =
       editor.kind === "project" &&
       editor.references.some(sameReference.bind(null, reference));
@@ -1413,7 +1423,8 @@ export class ChatOrganizer extends React.Component<Props, State> {
     );
   }
   private renderEditor(): React.ReactNode {
-    const editor = this.state.editor;
+    if (this.state.editor.kind !== "closed") this.shownEditor = this.state;
+    const { editor, busy, error } = this.shownEditor ?? this.state;
     const chat = chatText();
     const text = organizerText();
     const title =
@@ -1484,7 +1495,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
               {!editor.loading &&
               editor.query.trim().length > 0 &&
               editor.results.length === 0 &&
-              this.state.error === null ? (
+              error === null ? (
                 <p className="project-hint" role="status">
                   {text.noMatches}
                 </p>
@@ -1493,7 +1504,9 @@ export class ChatOrganizer extends React.Component<Props, State> {
                 className="chat-reference-results"
                 aria-busy={editor.loading}
               >
-                {editor.results.map(this.renderReferenceResult.bind(this))}
+                {editor.results.map(
+                  this.renderReferenceResult.bind(this, editor),
+                )}
               </div>
               <ul
                 className="project-references"
@@ -1525,14 +1538,12 @@ export class ChatOrganizer extends React.Component<Props, State> {
               <p>{text.cannotUndo}</p>
             </div>
           ) : null}
-          {this.state.error === null ? null : (
-            <p role="alert">{this.state.error}</p>
-          )}
+          {error === null ? null : <p role="alert">{error}</p>}
           <div className="project-dialog-actions">
             <button
               type="button"
               ref={this.cancelButton}
-              disabled={this.state.busy !== null}
+              disabled={busy !== null}
               onClick={this.closeEditor.bind(this)}
             >
               {chat.cancel}
@@ -1540,9 +1551,9 @@ export class ChatOrganizer extends React.Component<Props, State> {
             <button
               className={editor.kind === "delete" || editor.kind === "delete_project" ? "danger" : "primary-button"}
               type="submit"
-              disabled={this.state.busy !== null}
+              disabled={busy !== null}
             >
-              {this.state.busy !== null
+              {busy !== null
                 ? editor.kind === "delete" || editor.kind === "delete_project"
                   ? text.deleting
                   : chat.saving

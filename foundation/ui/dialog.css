@@ -1,0 +1,112 @@
+/* The motion of every modal dialog (dialog.tsx). One standard for the whole
+   Portal:
+
+   - A modal fades in and out over its dimmed page. With motion allowed it
+     also rises 12px from a 4px blur as it enters, and lifts 12px into a blur
+     as it leaves. It enters over 300ms and leaves over 150ms.
+   - When its content changes, the modal grows or shrinks to the new size
+     (dialog-size.ts), and a new direct child, such as the next view, fades
+     in while the modal resizes around it.
+   - With reduced motion only the fades stay, at 150ms; the size changes at
+     once.
+
+   A dialog that moves on its own, such as a drawer that slides in, has
+   `data-own-motion` and gets none of this. The rules have no specificity
+   (`:where`), so a dialog's own rules win where it adds to them. */
+
+:root {
+  --sheet-enter: calc(300ms * var(--agent-motion-factor, 1)) ease-out;
+  --sheet-exit: calc(150ms * var(--agent-motion-factor, 1)) ease-out;
+  --sheet-fade-duration: calc(150ms * var(--agent-motion-factor, 1));
+  --sheet-fade: var(--sheet-fade-duration) ease-out;
+  /* A modal moves 12px as it enters and leaves, but never past the edge of
+     the window: a modal as tall as the window moves only into its margin. */
+  --sheet-rise: min(12px, calc((100dvh - 100%) / 2));
+  --sheet-lift: max(-12px, calc((100% - 100dvh) / 2));
+}
+
+:where(dialog:modal:not([data-own-motion])),
+:where(dialog:modal:not([data-own-motion]))::backdrop {
+  transition: opacity var(--sheet-fade);
+}
+
+@starting-style {
+  :where(dialog:modal:not([data-own-motion])),
+  :where(dialog:modal:not([data-own-motion]))::backdrop {
+    opacity: 0;
+  }
+}
+
+:where(dialog[data-closing]:not([data-own-motion])),
+:where(dialog[data-closing]:not([data-own-motion]))::backdrop {
+  opacity: 0;
+}
+
+:where(dialog[data-closing]) {
+  pointer-events: none;
+}
+
+/* A new view or a new message inside an open modal fades in, in the same
+   timing as the resize. The children that the modal opens with enter with
+   it, so `data-settled` comes after the first frame. */
+:where(dialog:modal[data-settled]:not([data-own-motion]))
+  > :where(:not(dialog)) {
+  transition: opacity var(--motion-smooth, 250ms ease-out);
+}
+
+@starting-style {
+  :where(dialog:modal[data-settled]:not([data-own-motion]))
+    > :where(:not(dialog)) {
+    opacity: 0;
+  }
+}
+
+/* No scroll bar flashes while the modal grows to its new content. This rule
+   must win over the dialog's own overflow, so it has specificity. */
+dialog[data-resizing]:not([data-own-motion]) {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(dialog:modal:not([data-own-motion])) {
+    transition:
+      opacity var(--sheet-enter),
+      translate var(--sheet-enter),
+      filter var(--sheet-enter);
+  }
+
+  :where(dialog:modal:not([data-own-motion]))::backdrop {
+    transition: opacity var(--sheet-enter);
+  }
+
+  @starting-style {
+    :where(dialog:modal:not([data-own-motion])) {
+      translate: 0 var(--sheet-rise);
+      filter: blur(4px);
+    }
+  }
+
+  :where(dialog[data-closing]:not([data-own-motion])) {
+    translate: 0 var(--sheet-lift);
+    filter: blur(4px);
+    transition:
+      opacity var(--sheet-exit),
+      translate var(--sheet-exit),
+      filter var(--sheet-exit);
+  }
+
+  :where(dialog[data-closing]:not([data-own-motion]))::backdrop {
+    transition: opacity var(--sheet-exit);
+  }
+}
+
+/* The Portal stops every transition under reduced motion. Modals keep their
+   fades, so they cross-fade instead of cutting. These rules must win over
+   that rule, so they have specificity. */
+@media (prefers-reduced-motion: reduce) {
+  dialog:modal:not([data-own-motion]),
+  dialog:modal:not([data-own-motion])::backdrop,
+  dialog:modal[data-settled]:not([data-own-motion]) > :not(dialog) {
+    transition-duration: var(--sheet-fade-duration) !important;
+  }
+}

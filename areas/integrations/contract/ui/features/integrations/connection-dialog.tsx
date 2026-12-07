@@ -75,6 +75,8 @@ export function ConnectionDialog(
           ? "connection-dialog"
           : `connection-dialog ${shown.className}`
       }
+      // SheetMotion sizes the sheet, also when it takes another's place.
+      data-own-resize=""
       aria-labelledby={titleId}
       aria-describedby={description === null ? undefined : summaryId}
       onCancel={cancelDialog.bind(null, props.close)}

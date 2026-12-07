@@ -21,7 +21,6 @@ import {
   findOption,
   optionItem,
   renderOption,
-  syncDialog,
 } from "./dialog-elements";
 import {
   FileResourcePicker,
@@ -40,6 +39,7 @@ import {
   providerDependencyLabel,
 } from "./presentation";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useHeldWhileClosed, useSyncedDialog } from "@kiji-kinetics/ui/dialog";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import {
   ACCESS_MESSAGES,
@@ -153,8 +153,19 @@ export function GrantAccessDialog(
 ): React.ReactNode {
   const words = useMessages(ACCESS_MESSAGES).grant;
   const dialog = React.useRef<HTMLDialogElement>(null);
-  React.useEffect(syncDialog.bind(null, dialog, props.open), [props.open]);
-  const fileFlow = props.initialFileProvider !== null;
+  // The form stays active until the dialog has faded out.
+  const present = useSyncedDialog(dialog, props.open);
+  // The caller clears the flow when the dialog closes; the dialog keeps the
+  // flow that it opened with while it fades out.
+  const flow = useHeldWhileClosed(
+    {
+      initialFileProvider: props.initialFileProvider,
+      initialCustomConnector: props.initialCustomConnector,
+      fileAccounts: props.fileAccounts,
+    },
+    props.open,
+  );
+  const fileFlow = flow.initialFileProvider !== null;
   return (
     <dialog
       className="access35-dialog"
@@ -171,7 +182,8 @@ export function GrantAccessDialog(
         {fileFlow ? <p>{words.filesIntro}</p> : null}
         <GrantForm
           {...props}
-          active={props.open}
+          {...flow}
+          active={present}
           cancel={props.close}
           fixedIntegration={null}
           levels={null}

@@ -12,6 +12,7 @@ import { isRecord } from "@kiji-kinetics/std";
 import { readReconciliationContext, reconciliationPath } from "./requests";
 import {
   cancelDialog,
+  closeDialogThen,
   DialogHeading,
   syncDialog,
 } from "@kiji-kinetics/ui/dialog";
@@ -194,7 +195,11 @@ export class InventoryReconciliationDialog extends React.Component<
       });
       return;
     }
-    this.props.close();
+    this.leave();
+  }
+  /** Plays the exit, then the caller removes the dialog. */
+  leave() {
+    closeDialogThen(this.dialog, this.props.close)();
   }
   private scope(): ReconciliationScope {
     return {
@@ -496,7 +501,7 @@ export class InventoryReconciliationDialog extends React.Component<
             <footer className="stock-dialog-actions">
               <StockDialogCancel
                 discard={this.discard}
-                discardChanges={this.props.close}
+                discardChanges={this.leave.bind(this)}
                 close={this.close.bind(this)}
                 label={
                   state.kind === "uncertain" ? common.close : common.cancel

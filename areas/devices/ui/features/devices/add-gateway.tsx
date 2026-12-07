@@ -6,10 +6,10 @@ import {
   type KitchenDeviceView,
 } from "@kiji-kinetics/control-api";
 
-import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import { Button, useMutation } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { Select } from "@kiji-kinetics/ui/select";
+import { DevicesDialog } from "./devices-dialog";
 import { DEVICES_MESSAGES } from "./devices-messages";
 import {
   sendDeviceCommand,
@@ -62,18 +62,15 @@ export function AddGatewayDialog(
     waiting: (on: boolean) => void;
   }>,
 ): React.ReactNode {
-  const { open, close } = props;
-  const dialog = React.useRef<HTMLDialogElement>(null);
-  React.useEffect(() => syncDialog(dialog, open), [open]);
   return (
-    <dialog
-      ref={dialog}
+    <DevicesDialog
+      open={props.open}
+      close={props.close}
       className="devices-add"
-      aria-labelledby="add-gateway-title"
-      onCancel={cancelDialog.bind(null, close)}
+      labelledBy="add-gateway-title"
     >
-      {open ? <AddGatewaySteps {...props} /> : null}
-    </dialog>
+      <AddGatewaySteps {...props} />
+    </DevicesDialog>
   );
 }
 

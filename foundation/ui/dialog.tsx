@@ -6,13 +6,18 @@
  * What it does not give us is focus restoration, so the trigger is remembered
  * on open and refocused on close.
  *
- * A dialog whose CSS fades `[data-closing]` out plays that exit before it
- * closes; any other dialog closes at once.
+ * Every modal moves the same way (dialog.css): it fades in and out, and it
+ * grows or shrinks when its content changes (dialog-size.ts). A dialog that
+ * moves on its own, such as a drawer, has `data-own-motion`; a dialog that
+ * resizes itself has `data-own-resize`. A dialog whose CSS has no fade on
+ * `[data-closing]` closes at once.
  */
 import React from "react";
 import { X } from "lucide-react";
 import { defineMessages } from "@kiji-kinetics/std/language";
+import { DialogSize } from "./dialog-size";
 import { useMessages } from "./language";
+import "./dialog.css";
 
 const MESSAGES = defineMessages({
   en: { close: (title: string) => `Close ${title.toLowerCase()}` },
@@ -24,6 +29,10 @@ const DIALOG_TRIGGERS = new WeakMap<HTMLDialogElement, HTMLElement>();
 const DIALOG_EXITS = new WeakMap<HTMLDialogElement, () => void>();
 /** A hidden tab can hold a transition; the dialog closes after this anyway. */
 const EXIT_LIMIT_MS = 400;
+/** The size of each open modal, which follows its content. */
+const DIALOG_SIZES = new WeakMap<HTMLDialogElement, DialogSize>();
+/** The modals that these helpers opened, the last one on top. */
+const OPEN_MODALS: HTMLDialogElement[] = [];
 
 export function DialogHeading(
   props: Readonly<{ id: string; title: string; close: () => void }>,
@@ -72,6 +81,23 @@ export function useDialogPresent(
   return [open || present, setPresent];
 }
 
+/**
+ * Opens and closes the dialog from React state, with its exit. Returns true
+ * from the render that opens it until its exit ends: render the dialog's
+ * content while it is true, so the content stays while the dialog fades out
+ * and starts again on the next open.
+ */
+export function useSyncedDialog(
+  ref: React.RefObject<HTMLDialogElement | null>,
+  open: boolean,
+): boolean {
+  const [present, setPresent] = useDialogPresent(open);
+  React.useEffect(() => {
+    syncDialog(ref, open, () => setPresent(false));
+  }, [ref, open]);
+  return present;
+}
+
 /** The value from the last render while `open`: what a closing dialog shows. */
 export function useHeldWhileClosed<T>(value: T, open: boolean): T {
   const held = React.useRef(value);
@@ -97,6 +123,10 @@ export function showDialog(
   const focused = trigger ?? document.activeElement;
   if (focused instanceof HTMLElement) DIALOG_TRIGGERS.set(dialog, focused);
   dialog.showModal();
+  // A modal that its caller removed while it was open is gone.
+  for (const shown of OPEN_MODALS.filter(isGone)) forgetModal(shown);
+  OPEN_MODALS.push(dialog);
+  dialog.addEventListener("close", forgetClosedModal, { once: true });
   // showModal focuses the first control, usually the close button, and
   // browsers draw its focus ring. Start on the dialog itself unless a child
   // asks for focus; Tab still reaches the first control.
@@ -104,6 +134,36 @@ export function showDialog(
     dialog.tabIndex = -1;
     dialog.focus({ preventScroll: true });
   }
+  followDialogSize(dialog);
+}
+
+/** The open modal grows or shrinks with its content, unless it sizes itself. */
+function followDialogSize(dialog: HTMLDialogElement): void {
+  if (
+    DIALOG_SIZES.has(dialog) ||
+    dialog.hasAttribute("data-own-motion") ||
+    dialog.hasAttribute("data-own-resize")
+  )
+    return;
+  DIALOG_SIZES.set(dialog, new DialogSize(dialog));
+  // A form with method="dialog" closes the dialog without these helpers.
+  dialog.addEventListener("close", stopClosedDialogSize, { once: true });
+}
+
+function stopDialogSize(dialog: HTMLDialogElement): void {
+  DIALOG_SIZES.get(dialog)?.stop();
+  DIALOG_SIZES.delete(dialog);
+}
+
+function forgetClosedModal(event: Event): void {
+  const dialog = event.currentTarget;
+  if (dialog instanceof HTMLDialogElement && !dialog.open) forgetModal(dialog);
+}
+
+function stopClosedDialogSize(event: Event): void {
+  const dialog = event.currentTarget;
+  if (dialog instanceof HTMLDialogElement && !dialog.open)
+    stopDialogSize(dialog);
 }
 
 /**
@@ -127,18 +187,71 @@ export function closeDialog(
     if (settled) return;
     settled = true;
     window.clearTimeout(limit);
+    dialog.removeEventListener("cancel", passEscape);
     DIALOG_EXITS.delete(dialog);
     closeDialogNow(dialog, onClosed);
   };
+  // The browser gives Escape to the top modal, which is this one until its
+  // exit ends. Escape during the exit belongs to the modal below: this
+  // dialog closes at once, and the modal below gets the Escape.
+  const passEscape = (event: Event): void => {
+    event.preventDefault();
+    finish();
+    cancelTopModal();
+  };
+  dialog.addEventListener("cancel", passEscape);
   const limit = window.setTimeout(finish, EXIT_LIMIT_MS);
   DIALOG_EXITS.set(dialog, () => {
     settled = true;
     window.clearTimeout(limit);
+    dialog.removeEventListener("cancel", passEscape);
     DIALOG_EXITS.delete(dialog);
     delete dialog.dataset.closing;
   });
-  // A dialog that opens again cancels the transition; that is not a close.
-  void Promise.all(exits.map(finishedAnimation)).then(finish, noop);
+  // A dialog that opens again cancels the transition and settles first, so
+  // that is not a close. A dialog that its caller removes as it closes, such
+  // as one that closes in an unmount cleanup, gets no exit: it closes and
+  // gives focus back at once.
+  void Promise.all(exits.map(finishedAnimation)).then(finish, finish);
+  void Promise.resolve().then(() => {
+    if (!dialog.isConnected) finish();
+  });
+}
+
+/**
+ * For a dialog that its caller removes when it closes: a handler for its
+ * close button, Escape and backdrop that plays the exit and then calls
+ * `close`. A dialog that is not open calls `close` at once.
+ */
+export function closeDialogThen(
+  ref: React.RefObject<HTMLDialogElement | null>,
+  close: () => void,
+): () => void {
+  return (): void => {
+    const dialog = ref.current;
+    if (dialog === null || !dialog.open) close();
+    else closeDialog(dialog, close);
+  };
+}
+
+/** Sends Escape to the top open modal, as the browser does. */
+function cancelTopModal(): void {
+  for (let index = OPEN_MODALS.length - 1; index >= 0; index -= 1) {
+    const dialog = OPEN_MODALS[index];
+    if (dialog === undefined || isGone(dialog)) continue;
+    if (dialog.dispatchEvent(new Event("cancel", { cancelable: true })))
+      dialog.close();
+    return;
+  }
+}
+
+function isGone(dialog: HTMLDialogElement): boolean {
+  return !dialog.open || !dialog.isConnected;
+}
+
+function forgetModal(dialog: HTMLDialogElement): void {
+  const index = OPEN_MODALS.lastIndexOf(dialog);
+  if (index >= 0) OPEN_MODALS.splice(index, 1);
 }
 
 /** Closes the dialog without its exit and returns focus to its trigger. */
@@ -148,6 +261,8 @@ export function closeDialogNow(
 ): void {
   DIALOG_EXITS.get(dialog)?.();
   delete dialog.dataset.closing;
+  stopDialogSize(dialog);
+  forgetModal(dialog);
   if (dialog.open) dialog.close();
   const trigger = DIALOG_TRIGGERS.get(dialog);
   DIALOG_TRIGGERS.delete(dialog);
@@ -163,6 +278,8 @@ export function closeDialogNow(
 export function hideDialog(dialog: HTMLDialogElement): HTMLElement | null {
   DIALOG_EXITS.get(dialog)?.();
   delete dialog.dataset.closing;
+  stopDialogSize(dialog);
+  forgetModal(dialog);
   if (dialog.open) dialog.close();
   const trigger = DIALOG_TRIGGERS.get(dialog) ?? null;
   DIALOG_TRIGGERS.delete(dialog);
@@ -179,8 +296,6 @@ function isFadeTransition(animation: Animation): boolean {
 function finishedAnimation(animation: Animation): Promise<Animation> {
   return animation.finished;
 }
-
-function noop(): void {}
 
 /**
  * Sheets that a sign-in screen can stand in for. A screen that opens over a

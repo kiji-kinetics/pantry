@@ -333,13 +333,11 @@ export function VoiceDialog(
   const [host, setHost] = React.useState(() => session.hostChoice);
   const on = status.kind !== "off" && voiceControlIsOn(organisationId);
   const talkKey = talkKeyName(messages);
-  const close = () => {
-    setView("main");
-    props.close();
-  };
+  const close = props.close;
 
   React.useEffect(() => {
-    syncDialog(dialog, open);
+    // The dialog fades out with the view it shows, then opens on the main one.
+    syncDialog(dialog, open, () => setView("main"));
     if (!open) return;
     void navigator.mediaDevices
       ?.enumerateDevices()

@@ -5,8 +5,10 @@ import { refusalMessage } from "@kiji-kinetics/control/portal/control-client";
 
 import {
   cancelDialog,
+  closeDialogThen,
   DialogHeading,
   syncDialog,
+  useHeldWhileClosed,
 } from "@kiji-kinetics/ui/dialog";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
@@ -51,6 +53,8 @@ export function CaptureResolutionDialog(
       proposeCaptureResolution(organisationId, request, idempotencyKey),
   );
   const capture = props.capture;
+  // The payment stays in view while the dialog fades out.
+  const shown = useHeldWhileClosed(capture, open);
   const state = send.state("resolution");
   const submit = (event: React.FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -85,21 +89,21 @@ export function CaptureResolutionDialog(
           close={props.onClose}
         />
         <p>{text.resolution.intro}</p>
-        {capture === null ? null : (
+        {shown === null ? null : (
           <dl className="access35-dialog-review">
             <div>
               <dt>{text.payment}</dt>
               <dd>
                 {formatMoneyMinor(
-                  capture.amount.amountMinor,
-                  capture.amount.currency,
+                  shown.amount.amountMinor,
+                  shown.amount.currency,
                 )}
               </dd>
             </div>
             <div>
               <dt>{text.review.providerPayment}</dt>
               <dd>
-                <bdi>{capture.providerPaymentReference}</bdi>
+                <bdi>{shown.providerPaymentReference}</bdi>
               </dd>
             </div>
           </dl>
@@ -137,6 +141,9 @@ export function ProviderRefundDialog(
   const text = useMessages(ORDERS_MESSAGES);
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(syncDialog.bind(null, dialog, props.open), [props.open]);
+  // The caller removes this dialog when it closes, so a close by the person
+  // plays the fade-out first.
+  const close = closeDialogThen(dialog, props.onClose);
   const { organisationId } = props;
   const send = useMutation(
     (request: ProviderRefundRecordRequest, idempotencyKey: string) =>
@@ -163,13 +170,13 @@ export function ProviderRefundDialog(
       className="access35-dialog"
       ref={dialog}
       aria-labelledby="orders-provider-refund-title"
-      onCancel={cancelDialog.bind(null, props.onClose)}
+      onCancel={cancelDialog.bind(null, close)}
     >
       <form aria-busy={state.kind === "running"} onSubmit={submit}>
         <DialogHeading
           id="orders-provider-refund-title"
           title={text.recordKomojuRefund}
-          close={props.onClose}
+          close={close}
         />
         <p>{text.providerRefund.intro}</p>
         <label>
@@ -209,7 +216,7 @@ export function ProviderRefundDialog(
             defaultValue={text.providerRefund.defaultReason}
           />
         </label>
-        <ProposalFooter state={state} onClose={props.onClose} />
+        <ProposalFooter state={state} onClose={close} />
       </form>
     </dialog>
   );

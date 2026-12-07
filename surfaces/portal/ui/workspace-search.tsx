@@ -225,6 +225,7 @@ export function WorkspaceSearchDialog(props: {
   return (
     <dialog
       className="workspace-command-dialog"
+      data-own-motion=""
       aria-label={messages.searchWorkspacePages}
       onCancel={handleCommandDialogCancel.bind(null, props.close)}
       onClick={closeCommandDialogFromBackdrop.bind(null, props.close)}

@@ -1,5 +1,5 @@
 {
-  "total": {"copies":619,"lines":10309},
+  "total": {"copies":618,"lines":10299},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -163,7 +163,6 @@
     "areas/kitchen/ui/features/workflow-simulator/spatial/floor-plan-materials.ts = areas/kitchen/ui/features/workflow-simulator/spatial/floor-plan-materials.ts": {"copies":25,"lines":266},
     "areas/kitchen/ui/features/workflow-simulator/spatial/morning-shift-cobots.ts = areas/kitchen/ui/features/workflow-simulator/spatial/morning-shift-cobots.ts": {"copies":1,"lines":21},
     "areas/kitchen/ui/features/workflow-simulator/spatial/physics-factory-scene.ts = areas/kitchen/ui/features/workflow-simulator/spatial/physics-factory-scene.ts": {"copies":4,"lines":44},
-    "areas/organisation/contract/ui/features/access/permission-required-prompt.tsx = surfaces/voice/ui/features/voice/control.tsx": {"copies":1,"lines":10},
     "areas/organisation/server/control/routes/onboarding.ts = areas/organisation/server/control/routes/onboarding.ts": {"copies":3,"lines":57},
     "areas/organisation/server/control/routes/operators.ts = areas/organisation/server/control/routes/operators.ts": {"copies":3,"lines":50},
     "areas/organisation/server/data/activation.ts = areas/organisation/server/data/activation.ts": {"copies":1,"lines":19},

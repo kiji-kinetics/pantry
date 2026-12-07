@@ -15,6 +15,7 @@ import {
   accessMessages,
   type AccessMessages,
 } from "./access-messages";
+import { hideDialog, showDialog } from "@kiji-kinetics/ui/dialog";
 
 type Words = AccessMessages["files"];
 export type FileResourcePickerTransport = Readonly<{
@@ -334,8 +335,10 @@ async function startGoogleDrivePicker(
   container: React.RefObject<HTMLDivElement | null>,
   event: React.MouseEvent<HTMLButtonElement>,
 ): Promise<void> {
+  // Google's picker cannot show over a modal: the dialog hides while it is
+  // open and shows again after, with focus back on its opener.
   const dialog = event.currentTarget.closest("dialog");
-  dialog?.close();
+  const trigger = dialog === null ? null : hideDialog(dialog);
   setBusy(true);
   setProblem(null);
   try {
@@ -356,7 +359,8 @@ async function startGoogleDrivePicker(
   } finally {
     if (container.current?.isConnected === true) {
       setBusy(false);
-      if (dialog?.isConnected === true && !dialog.open) dialog.showModal();
+      if (dialog?.isConnected === true && !dialog.open)
+        showDialog(dialog, trigger);
     }
   }
 }

@@ -357,64 +357,20 @@
 .connection-dialog::backdrop {
   background: rgb(0 0 0 / 35%);
 }
-/* Sheet motion. Every sheet fades in and out. With motion allowed it also
-   rises 12px from a 4px blur as it enters, and lifts 12px into a blur as it
-   leaves. ConnectionDialog keeps a new sheet unseen while its size still
-   changes (data-phase="settling"), so the sheet and its backdrop enter once,
-   at the sheet's size. After that, the sheet follows its content height
-   (data-resizing). */
-.connection-dialog,
-.connection-dialog::backdrop {
-  transition: opacity var(--sheet-fade);
-}
-@starting-style {
-  .connection-dialog[open],
-  .connection-dialog[open]::backdrop {
-    opacity: 0;
-  }
-}
+/* Sheet motion. A sheet enters and leaves like every modal (dialog.css in
+   the shared UI). ConnectionDialog keeps a new sheet unseen while its size
+   still changes (data-phase="settling"), so the sheet and its backdrop enter
+   once, at the sheet's size. After that, the sheet follows its content
+   height (data-resizing). */
 .connection-dialog[data-phase="settling"],
 .connection-dialog[data-phase="settling"]::backdrop {
   opacity: 0;
   transition: none;
 }
-.connection-dialog[data-closing],
-.connection-dialog[data-closing]::backdrop {
-  opacity: 0;
-}
-.connection-dialog[data-closing] {
-  pointer-events: none;
-}
 @media (prefers-reduced-motion: no-preference) {
-  .connection-dialog {
-    transition:
-      opacity var(--sheet-enter),
-      translate var(--sheet-enter),
-      filter var(--sheet-enter);
-  }
-  .connection-dialog::backdrop {
-    transition: opacity var(--sheet-enter);
-  }
-  @starting-style {
-    .connection-dialog[open] {
-      translate: 0 var(--sheet-rise);
-      filter: blur(4px);
-    }
-  }
   .connection-dialog[data-phase="settling"] {
     translate: 0 var(--sheet-rise);
     filter: blur(4px);
-  }
-  .connection-dialog[data-closing] {
-    translate: 0 var(--sheet-lift);
-    filter: blur(4px);
-    transition:
-      opacity var(--sheet-exit),
-      translate var(--sheet-exit),
-      filter var(--sheet-exit);
-  }
-  .connection-dialog[data-closing]::backdrop {
-    transition: opacity var(--sheet-exit);
   }
 }
 /* A sheet that opens inside another sheet takes its place (data-handoff):
@@ -454,10 +410,8 @@
       opacity var(--sheet-fade),
       visibility var(--sheet-fade);
   }
-  /* The Portal stops every transition under reduced motion. Sheets keep
-     their opacity fade, so they cross-fade instead of cutting. */
-  .connection-dialog,
-  .connection-dialog::backdrop,
+  /* The Portal stops every transition under reduced motion. The content of
+     a sheet keeps its opacity fade, as the sheet does (dialog.css). */
   .connection-dialog-body,
   .connection-dialog-body > :not(dialog),
   .connection-dialog .integration-detail > :not(dialog) {

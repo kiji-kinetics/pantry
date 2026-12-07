@@ -1,6 +1,7 @@
 import React from "react";
 import {
   cancelDialog,
+  closeDialogThen,
   DialogHeading,
   syncDialog,
 } from "@kiji-kinetics/ui/dialog";
@@ -224,6 +225,8 @@ export function ProductActionDialog(props: Props): React.ReactNode {
   const text = MESSAGES[language];
   const common = COMMON_MESSAGES[language];
   const dialog = React.useRef<HTMLDialogElement>(null);
+  // The caller removes the dialog when it closes: play the exit first.
+  const close = closeDialogThen(dialog, props.close);
   const attempt = React.useRef<Attempt | null>(null);
   const sale = product.sale;
   const digits = sale === null ? 0 : currencyDigits(sale.price.currency);
@@ -259,7 +262,7 @@ export function ProductActionDialog(props: Props): React.ReactNode {
         idempotencyKey: attempt.current.key,
       });
       props.changed();
-      props.close();
+      close();
     } catch (error) {
       setMessage(failureMessage(text, error));
       setSaving(false);
@@ -282,7 +285,7 @@ export function ProductActionDialog(props: Props): React.ReactNode {
     const redescribed = description !== sale.description;
     const repriced = minor !== sale.price.amountMinor;
     if (!renamed && !redescribed && !repriced) {
-      props.close();
+      close();
       return;
     }
     void send("edit", {
@@ -330,7 +333,7 @@ export function ProductActionDialog(props: Props): React.ReactNode {
       </p>
     );
   const cancel = (
-    <button type="button" onClick={props.close} disabled={saving}>
+    <button type="button" onClick={close} disabled={saving}>
       {common.cancel}
     </button>
   );
@@ -339,12 +342,12 @@ export function ProductActionDialog(props: Props): React.ReactNode {
       ref={dialog}
       className="stock-dialog"
       aria-labelledby="product-action-heading"
-      onCancel={cancelDialog.bind(null, props.close)}
+      onCancel={cancelDialog.bind(null, close)}
     >
       <DialogHeading
         id="product-action-heading"
         title={text.titles[action]}
-        close={props.close}
+        close={close}
       />
       {action === "edit" && sale !== null ? (
         <form className="stock-dialog-form" onSubmit={submitEdit}>
@@ -460,7 +463,7 @@ export function ProductActionDialog(props: Props): React.ReactNode {
               </>
             ) : (
               <>
-                <button type="button" onClick={props.close}>
+                <button type="button" onClick={close}>
                   {common.close}
                 </button>
                 {product.status === "active" ? (

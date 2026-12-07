@@ -321,6 +321,12 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   private voice = voiceSessionFor(this.props.organisationId);
   private detachVoice: (() => void) | null = null;
   private voiceAnswer: VoiceAnswerWait | null = null;
+  /** True from the setup dialog's open until its fade-out ends. */
+  private setupPresent = false;
+  private readonly setupClosed = (): void => {
+    this.setupPresent = false;
+    this.forceUpdate();
+  };
 
   /** The chat text in the Portal's language. */
   get text(): ChatText {
@@ -381,7 +387,8 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     ) {
       this.cancelThreadsResize();
     }
-    syncDialog(this.dialog, this.state.setupOpen);
+    if (this.state.setupOpen) this.setupPresent = true;
+    syncDialog(this.dialog, this.state.setupOpen, this.setupClosed);
     syncDialog(this.historyDialog, this.state.history !== "closed");
     syncDialog(this.forkDialog, this.state.forkConfirmation !== null);
     this.syncStream();
@@ -1722,6 +1729,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
         <dialog
           id="chat-history"
           className="chat-history-dialog"
+          data-own-motion=""
           data-state={this.state.history}
           onClick={this.dismissHistoryBackdrop.bind(this)}
           onTransitionEnd={this.finishHistoryClose.bind(this)}
@@ -2344,7 +2352,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
             title={text.page.connectYourApp}
             close={this.closeSetup.bind(this)}
           />
-          {this.state.setupOpen ? (
+          {this.state.setupOpen || this.setupPresent ? (
             <CustomConnectorsWorkspace
               organisationId={this.props.organisationId}
               configurationVersion={data.configurationVersion}
