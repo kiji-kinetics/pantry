@@ -59,7 +59,7 @@ import "./menu-boards.css";
 import "./board-workspace.css";
 
 /**
- * Menus › Boards (Plan 40B phase 1). A board starts from a fixed layout and
+ * Menu Designer › Boards (Plan 40B phase 1). A board starts from a fixed layout and
  * the shop's menu. People edit it together in its shared draft; the preview
  * shows the live prices and sold-out marks. Publishing sends the board to
  * every screen that plays it. A board holds no price: a new price keeps its
@@ -349,7 +349,7 @@ const EMPTY_MENU: MenuDraftSnapshot = { title: "Café menu", sections: [], items
 export function MenuBoardsPanel(props: Readonly<{
   organisationId: string;
   /**
-   * The buttons that open the Menus sheets, once on the page: at the top of
+   * The buttons that open the Menu Designer sheets, once on the page: at the top of
    * the left panel, or on the start layer while it covers that panel.
    */
   menuLinks?: React.ReactNode;
@@ -360,6 +360,8 @@ export function MenuBoardsPanel(props: Readonly<{
   onGallery: (shown: boolean) => void;
   /** Opens the Screens sheet, for a board that no screen shows yet. */
   onScreens?: () => void;
+  /** Opens the Menu items sheet, from a place of the start that opens the order page. */
+  onMenuItems?: () => void;
 }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const shared = useMessages(MENU_BOARD_MESSAGES);
@@ -455,9 +457,11 @@ export function MenuBoardsPanel(props: Readonly<{
     {starting ? <StartBoard
       organisationId={props.organisationId}
       menuLinks={props.menuLinks}
+      {...(props.onMenuItems === undefined ? {} : { onMenuItems: props.onMenuItems })}
       onCancel={list.length === 0 ? null : () => setCreating(false)}
       menu={menu}
       facts={facts}
+      screens={list.reduce((total, summary) => total + summary.screens, 0)}
       deleted={list.length === 0 && archived.length > 0 ? { count: archived.length, open: openGallery } : null}
       onCreated={async (boardId) => {
         setCreating(false);

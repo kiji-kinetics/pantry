@@ -4,15 +4,23 @@ import {
   type OrganisationModelRoute,
 } from "@kiji-kinetics/agent/models/route";
 import type { Conversation } from "../conversation";
-import type { ChatEffort } from "@kiji-kinetics/control-api";
+import { chooseChatEffort, type ChatEffort } from "@kiji-kinetics/control-api";
 
-// The same default as the Portal composer: medium, "Balanced", when offered.
-export function defaultChatEffort(route: OrganisationModelRoute): ChatEffort {
-  const options =
+/**
+ * The tier of a turn on the route's model, by the same rule as the Portal
+ * composer (`chooseChatEffort`). `stored` is the chat's own tier: a chat
+ * that began on a model with a higher tier steps down on this one.
+ */
+export function turnChatEffort(
+  route: OrganisationModelRoute,
+  stored: ChatEffort | null,
+): ChatEffort {
+  return chooseChatEffort(
+    stored,
     organisationChatModelOptions(route).find(
       modelOptionHasId.bind(null, route.model),
-    )?.capabilities.effortOptions ?? [];
-  return options.includes("medium") ? "medium" : (options[0] ?? "medium");
+    )?.capabilities.effortOptions ?? [],
+  );
 }
 
 export function modelOptionHasId(

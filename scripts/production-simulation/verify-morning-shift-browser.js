@@ -165,7 +165,9 @@ async function verifyMorningShiftBrowser(page) {
       '[data-task="load-hazelnut-a#0/transfer-cold-carrier"][data-kind="executing"]',
     )
     .first();
-  const deadline = Date.now() + 180000;
+  // The shift reaches the transfer in about 60 s on a Mac. A CI runner draws
+  // with SwiftShader and took more than 180 s (CI runs of 2026-12-07).
+  const deadline = Date.now() + 600000;
   while (Date.now() < deadline) {
     if (await transferExecuting.isVisible()) break;
     const statusText =

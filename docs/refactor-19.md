@@ -424,7 +424,8 @@ the first step that needs it adds it.
 
 The owner ordered the whole plan on 2026-12-07, with D1 and D2 answered
 "yes". All steps are on `dev` except step 5, which waits on its own branch
-`refactor-19-step-5` for the production gate. Nothing is released.
+`refactor-19-step-5` for the production gate. Steps 1 to 4 and 6 to 12 are
+live since 2026-12-07 14:56 UTC (see "Release").
 
 | Step | State on `dev`                                                                                                                                                                                                     | Deviations from the plan                                                                                                                                                                                |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -445,30 +446,77 @@ The engine upgrades from schema 98 through 99 to 103 in order. The schema
 rehearsal from 98 to 103 passes: the 15 tables that steps 6 to 9 drop were
 empty in its fixture.
 
-### Release steps
+### Release
 
-1. Before the release, read production (read only) for active merchant API
-   keys, for webhook subscriptions other than `pantry` and for Stripe payment
-   accounts: engine schemas 101 and 102 delete them. Run
-   `node scripts/refactor-19-production-read.mjs` from the main clone (it
-   needs `.env.local.production`). It sends GET requests only and exits with 1
-   when the release would delete something. On 2026-12-07 it found nothing to
-   delete for the one shop merchant
-   (`merchant_pantry_c5dc4158_053a_4653_9dc5_244cebc8d728`): no payment
-   account, only the `pantry` app installation and the `pantry` webhook
-   subscription. Wrangler had no sign-in to the production account, so that
-   run did not read the merchant list from D1; run it again without
-   `--merchant` when Wrangler can read production.
-2. Apply each D1 patch of the steps to each bound database, just before the
-   upload of the Platform, in the same script as the upload. Apply
-   `refactor-19-integrations-regional-drop-d1-patch.sql` after the upload:
-   the old Platform reads those tables.
-3. Deploy the engine Worker `pantry-commerce` (schemas 99 to 103), then the
-   Platform.
-4. The owner removes the Shopify app `kiji-pantry-16` (callbacks and
-   webhooks) and the OAuth apps of Dropbox, Airtable and Notion. Delete the
-   Wrangler secrets `SHOPIFY_*`, `AIRTABLE_*`, `NOTION_*`, `DROPBOX_*` and
-   `STRIPE_CONNECT_*`.
-5. The gate of step 5: one real order, one approved governed action and one
+On 2026-12-07 the release ran in this order:
+
+1. The production read found nothing to delete.
+2. The engine `pantry-commerce` went live first. Its one shop merchant then
+   opened at schema 103. The engine cannot go back below 103.
+3. One guarded script applied the seven D1 data patches (19 rows), the
+   capability backfill and the schema check, then uploaded the Platform.
+4. After the upload, the script applied `commerce-lab-d1-patch.sql` and
+   `refactor-19-integrations-regional-drop-d1-patch.sql`. The schema check
+   then matched both databases with no extra object.
+
+The release source was `dev` `20b676eae` plus three commits that other
+sessions had released while this one waited for CI. A Platform rollback is
+not clean, because the drop patches removed tables that the old Platform
+reads. Fix forward instead.
+
+### Release steps that remain
+
+1. The owner removes the Shopify app `kiji-pantry-16` (callbacks and
+   webhooks) and the OAuth apps of Dropbox, Airtable and Notion.
+2. Delete the Wrangler secrets that no code reads now. On `pantry`:
+   `AIRTABLE_OAUTH_CLIENT_SECRET`, `DROPBOX_OAUTH_CLIENT_SECRET`,
+   `NOTION_OAUTH_CLIENT_SECRET`, `SHOPIFY_CLIENT_ID`,
+   `SHOPIFY_CLIENT_SECRET` and the four `STRIPE_CONNECT_*` secrets. On
+   `pantry-commerce`: `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY` and
+   `STRIPE_WEBHOOK_SECRET`.
+3. The gate of step 5: one real order, one approved governed action and one
    low-stock cue pass in production on the new path. Then rebase, check and
-   release `refactor-19-step-5`.
+   release `refactor-19-step-5`. Its two D1 patches run after the Platform
+   upload.
+
+### Follow-up after the release
+
+A sweep of `dev` after the release removed three dead paths:
+
+- The turn-tools hook: no area adds a tool to a turn from data since step 10.
+  The catalog digest keeps its empty `customConnectorPins` key, so pinned
+  Sessions keep their digest.
+- The supplied-secret rotation command, its table `credential_rotation`, its
+  two Vault alerts and the hidden Portal form. Every request was refused since
+  the last providers that took a supplied secret went. The integration detail
+  page no longer reads the credential inventory; the Vault page still does.
+- The applied D1 patch scripts. Production matches both baselines, so they
+  are history; two of them would have added Shopify rows back if run again.
+
+The Kitchen sets of step 11 failed on the CI runners, while each journey
+passed on a Mac. A runner draws with SwiftShader, and a step that takes 15 s
+on a Mac took 100 to 600 s there. The follow-up fixed the journeys:
+
+- No journey lowers the 120 s wait of the browser harness now, and
+  `pnpm lint:journey-index` refuses a journey that does.
+- The short waits of positive checks went. A journey records a short state
+  (a running job), compares a 3D view only after it settles, and counts the
+  frames of a paused scene only after the last frame of the run ends.
+- The sets `ci-5` and `ci-6` took 28 and 35 minutes on a runner. They are now
+  four sets, `ci-5`, `ci-6`, `ci-10` and `ci-11`.
+
+Open: with SwiftShader on a Mac, `chat-production-browser` showed a frame of
+the recording scene without its equipment after the door step, and no newer
+frame came. A preview from chat then drew the full scene. The Kitchen scene
+can miss a redraw after its models load on a slow device; this needs its own
+investigation.
+
+The follow-up went live on 2026-12-08 (Platform only, without the Menu
+Designer commits of `dev`). After the upload,
+`refactor-19-credential-rotation-drop-d1-patch.sql` dropped the empty table
+`credential_rotation`; both databases match their baselines. CI run
+47875064219 passed every Kitchen set with the fixed journeys.
+
+The commerce provider port and the action ledger's `custom_connector` kind
+wait for the step 5 gate. The empty `custom_connector` table and the old
+CHECK values stay: their removal needs a rebuild of about 30 tables.

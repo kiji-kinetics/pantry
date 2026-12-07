@@ -12,7 +12,10 @@ import {
   prepareOtherModelCredentialsRevocation,
   type ModelKeyProvider,
 } from "@kiji-kinetics/authority/credential-vault/index";
-import { isChatEffort, type ChatEffort } from "@kiji-kinetics/control-api";
+import {
+  isSlackReasoningEffort,
+  type SlackReasoningEffort,
+} from "@kiji-kinetics/control-api";
 
 export type OrganisationInferenceSelection =
   | { readonly kind: "claude_oauth" }
@@ -49,7 +52,7 @@ type OrganisationInferenceSelectionSnapshot = {
   readonly organisationId: OrganisationId;
   readonly selection: OrganisationInferenceSelection;
   /** The level that an owner or admin chose for Slack answers, if any. */
-  readonly slackReasoningEffort: ChatEffort | null;
+  readonly slackReasoningEffort: SlackReasoningEffort | null;
   readonly configurationVersion: number;
 };
 
@@ -145,7 +148,7 @@ export function prepareOrganisationSlackReasoningEffortWrite(
   db: OrganisationQuerySource,
   input: {
     readonly organisationId: OrganisationId;
-    readonly effort: ChatEffort | null;
+    readonly effort: SlackReasoningEffort | null;
     readonly selectedByUserId: UserId;
     readonly now: number;
   },
@@ -306,9 +309,11 @@ function requirePersistedOrganisationInferenceSelection(
   return parsed.value;
 }
 
-function requirePersistedSlackReasoningEffort(raw: unknown): ChatEffort | null {
+function requirePersistedSlackReasoningEffort(
+  raw: unknown,
+): SlackReasoningEffort | null {
   if (raw === null) return null;
-  if (!isChatEffort(raw))
+  if (!isSlackReasoningEffort(raw))
     throw new Error("organisation Slack reasoning effort is invalid");
   return raw;
 }

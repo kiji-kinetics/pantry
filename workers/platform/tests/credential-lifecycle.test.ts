@@ -6,11 +6,7 @@ import { describe, expect, it } from "vitest";
 import { revokeCredential } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   authorizeCredentialRevocation,
-  beginCredentialRotation,
-  commitCredentialRotation,
   listCredentialInventory,
-  markCredentialRotationFailed,
-  markCredentialRotationVerified,
   recordCredentialRevocationMutation,
 } from "@kiji-kinetics/area-integrations-contract/server/credential-lifecycle";
 import type { IntegrationProvider } from "@kiji-kinetics/connections/data/integration-account";
@@ -24,8 +20,6 @@ import {
 
 const ORGANISATION = "organisation_credential_lifecycle";
 const HANDLE = "vault:square:lifecycle-test";
-const REPLACEMENT_HANDLE =
-  "vault:organisation_credential_lifecycle:rotation:rotate-1";
 
 describe("Credential lifecycle", credentialLifecycleSuite);
 
@@ -46,14 +40,6 @@ function credentialLifecycleSuite(): void {
   it(
     "records the revocation mutation with receipt and audit evidence",
     recordsRevocation,
-  );
-  it(
-    "walks a supplied-credential rotation to committed exactly once",
-    rotatesOnce,
-  );
-  it(
-    "keeps a failed rotation terminal and conflicts on id reuse",
-    failsRotation,
   );
 }
 
@@ -108,7 +94,6 @@ async function listsInventory(): Promise<void> {
       activeGeneration: 1,
     },
     revocation: null,
-    rotations: [],
   });
   expect(account.generations).toEqual([
     {
@@ -278,160 +263,6 @@ async function recordsRevocation(): Promise<void> {
   expect(revoked?.revocation).toMatchObject({
     state: "committed",
     committedAt: 5_000,
-  });
-}
-
-async function rotatesOnce(): Promise<void> {
-  const sqlite = migratedDatabase();
-  const db = d1Database(sqlite);
-  const organisationId = requireOrganisationId(ORGANISATION);
-  seedCredentialGraph(sqlite, ORGANISATION, HANDLE);
-
-  const rotation = await beginCredentialRotation({
-    db,
-    organisationId,
-    integrationAccountId: requireIntegrationAccountId("account_lifecycle_test"),
-    credentialRotationId: "rotation_lifecycle_1",
-    replacementHandle: requireVaultHandle(REPLACEMENT_HANDLE),
-    createdByUserId: requireUserId(
-      "user_cb0beed4-2b29-52c1-a1f0-92f0a406a3b5",
-    ),
-    expectedConfigurationVersion: 1,
-    now: 9_000,
-  });
-  if (!rotation.ok) {
-    throw new Error(rotation.error.code);
-  }
-  expect(rotation.value.resumedStatus).toBeNull();
-
-  await markCredentialRotationVerified({
-    db,
-    organisationId,
-    credentialRotationId: "rotation_lifecycle_1",
-    now: 9_100,
-  });
-  await commitCredentialRotation({
-    db,
-    organisationId,
-    rotation: rotation.value,
-    mutation: testMutation("provider.credential.rotate_supplied", "rotate-1"),
-    actorUserId: requireUserId("user_cb0beed4-2b29-52c1-a1f0-92f0a406a3b5"),
-    receiptBody: { receipt_id: "rotation_lifecycle_1", organisation_id: ORGANISATION },
-    now: 9_200,
-  });
-
-  const generations = sqlite
-    .prepare(
-      `SELECT credential_generation AS generation, lifecycle, credential_ref AS ref
-     FROM provider_credential_generation
-     WHERE provider_connection_id = 'connection_lifecycle_test'
-     ORDER BY credential_generation`,
-    )
-    .all() as unknown as readonly {
-    generation: number;
-    lifecycle: string;
-    ref: string;
-  }[];
-  expect(generations).toEqual([
-    { generation: 1, lifecycle: "superseded", ref: HANDLE },
-    { generation: 2, lifecycle: "active", ref: REPLACEMENT_HANDLE },
-  ]);
-  const connection = sqlite
-    .prepare(
-      `SELECT credential_generation AS generation, credential_ref AS ref
-     FROM provider_connection
-     WHERE provider_connection_id = 'connection_lifecycle_test'`,
-    )
-    .get() as { generation: number; ref: string };
-  expect(connection).toEqual({ generation: 2, ref: REPLACEMENT_HANDLE });
-  const rotationRow = sqlite
-    .prepare(
-      `SELECT status, committed_at AS committedAt FROM credential_rotation
-     WHERE credential_rotation_id = 'rotation_lifecycle_1'`,
-    )
-    .get() as { status: string; committedAt: number };
-  expect(rotationRow).toEqual({ status: "committed", committedAt: 9_200 });
-
-  const resumed = await beginCredentialRotation({
-    db,
-    organisationId,
-    integrationAccountId: requireIntegrationAccountId("account_lifecycle_test"),
-    credentialRotationId: "rotation_lifecycle_1",
-    replacementHandle: requireVaultHandle(REPLACEMENT_HANDLE),
-    createdByUserId: requireUserId(
-      "user_cb0beed4-2b29-52c1-a1f0-92f0a406a3b5",
-    ),
-    expectedConfigurationVersion: 2,
-    now: 9_300,
-  });
-  if (!resumed.ok) {
-    throw new Error(resumed.error.code);
-  }
-  expect(resumed.value.resumedStatus).toBe("committed");
-}
-
-async function failsRotation(): Promise<void> {
-  const sqlite = migratedDatabase();
-  const db = d1Database(sqlite);
-  const organisationId = requireOrganisationId(ORGANISATION);
-  seedCredentialGraph(sqlite, ORGANISATION, HANDLE);
-
-  const rotation = await beginCredentialRotation({
-    db,
-    organisationId,
-    integrationAccountId: requireIntegrationAccountId("account_lifecycle_test"),
-    credentialRotationId: "rotation_lifecycle_failed",
-    replacementHandle: requireVaultHandle(REPLACEMENT_HANDLE),
-    createdByUserId: requireUserId(
-      "user_cb0beed4-2b29-52c1-a1f0-92f0a406a3b5",
-    ),
-    expectedConfigurationVersion: 1,
-    now: 9_000,
-  });
-  if (!rotation.ok) {
-    throw new Error(rotation.error.code);
-  }
-  await markCredentialRotationFailed({
-    db,
-    organisationId,
-    credentialRotationId: "rotation_lifecycle_failed",
-    failureCode: "replacement_validation_failed",
-  });
-
-  const row = sqlite
-    .prepare(
-      `SELECT status, failure_code AS failureCode FROM credential_rotation
-     WHERE credential_rotation_id = 'rotation_lifecycle_failed'`,
-    )
-    .get() as { status: string; failureCode: string };
-  expect(row).toEqual({
-    status: "failed",
-    failureCode: "replacement_validation_failed",
-  });
-
-  const generations = sqlite
-    .prepare(
-      `SELECT COUNT(*) AS generationCount FROM provider_credential_generation
-     WHERE provider_connection_id = 'connection_lifecycle_test'`,
-    )
-    .get() as { generationCount: number };
-  expect(generations.generationCount).toBe(1);
-
-  const reused = await beginCredentialRotation({
-    db,
-    organisationId,
-    integrationAccountId: requireIntegrationAccountId("account_lifecycle_test"),
-    credentialRotationId: "rotation_lifecycle_failed",
-    replacementHandle: requireVaultHandle(REPLACEMENT_HANDLE),
-    createdByUserId: requireUserId(
-      "user_cb0beed4-2b29-52c1-a1f0-92f0a406a3b5",
-    ),
-    expectedConfigurationVersion: 1,
-    now: 9_400,
-  });
-  expect(reused).toEqual({
-    ok: false,
-    error: { code: "credential_rotation_conflict" },
   });
 }
 

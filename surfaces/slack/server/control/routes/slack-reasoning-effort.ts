@@ -1,5 +1,8 @@
 import { hasExactKeys } from "@kiji-kinetics/std";
-import { isChatEffort, type ChatEffort } from "@kiji-kinetics/control-api";
+import {
+  isSlackReasoningEffort,
+  type SlackReasoningEffort,
+} from "@kiji-kinetics/control-api";
 
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
@@ -124,8 +127,8 @@ export async function handleOrganisationSlackReasoningEffort(
 /** `{ effort: "low" | "medium" | "high" | null }`; undefined when invalid. */
 function parseSlackReasoningEffortMutation(
   body: Readonly<Record<string, unknown>>,
-): ChatEffort | null | undefined {
+): SlackReasoningEffort | null | undefined {
   if (!hasExactKeys(body, ["effort"])) return undefined;
   if (body.effort === null) return null;
-  return isChatEffort(body.effort) ? body.effort : undefined;
+  return isSlackReasoningEffort(body.effort) ? body.effort : undefined;
 }

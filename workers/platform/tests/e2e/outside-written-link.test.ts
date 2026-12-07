@@ -33,6 +33,7 @@ import {
   openRouterText,
   openRouterToolCall,
   ORGANISATION_ID,
+  readSlackMessageText,
   ROOT_TS,
   signedSlackRequest,
   SLACK_ACTOR_USER_ID,
@@ -159,6 +160,14 @@ async function whatsAppReplyAfterLink({ task }: TestContext): Promise<void> {
     "<@U0PANTRY> I have a supplier page for you",
   );
   await expect.poll(() => steps.length, { timeout: 40_000 }).toBe(0);
+  // Wait for the reply, which ends the turn. A message that comes earlier
+  // steers the running turn instead of starting its own, and the agent does
+  // not read the shared page.
+  await expect
+    .poll(() => slack.messages.map(readSlackMessageText).join("\n"), {
+      timeout: 40_000,
+    })
+    .toContain("Send me the supplier page.");
 
   // 3. The member shares the link and the text of a second reply. The agent
   //    reads the page, so the reply waits for the member who asked, and the

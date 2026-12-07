@@ -2,7 +2,7 @@
 
 Use this checklist to execute [Plan 43](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-43-clean-onboarding-integration-baseline.md)
 with one Luna Max worker. [Plan 41](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-41-explicit-environment-configuration.md)
-and the [environment runbook](environment-configuration.md) own startup and
+and the [environment runbook](../runbooks/environment-configuration.md) own startup and
 configuration. Read the current repository instructions before execution.
 
 **Objective:** prove that a clean development environment becomes usable through

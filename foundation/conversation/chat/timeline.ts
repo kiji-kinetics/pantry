@@ -21,6 +21,7 @@ import {
 import type { JsonRecord } from "@kiji-kinetics/control/worker/http";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
+import type { ChatEffort } from "@kiji-kinetics/control-api";
 import {
   type ChatApproval,
   type ChatQuestion,
@@ -95,7 +96,7 @@ export type PendingChatInput = {
   readonly mode: "next" | "steer";
   readonly parts: readonly ChatInputPart[];
   readonly acceptedAt: number;
-  readonly effort?: "low" | "medium" | "high";
+  readonly effort?: ChatEffort;
 };
 
 type TimelineBase = {
@@ -393,7 +394,8 @@ export function parseInputParts(
     if (!isRecord(item)) return { ok: false, error: "timeline_input_invalid" };
     if (item.kind === "project_context") {
       const restored = restoreStoredProjectSnapshot(item.snapshot);
-      if (restored.kind === "evidence_unavailable") return { ok: false, error: "project_evidence_unavailable" };
+      if (restored.kind === "evidence_unavailable")
+        return { ok: false, error: "project_evidence_unavailable" };
       if (restored.kind !== "available" || hasProjectContext)
         return { ok: false, error: "timeline_project_context_invalid" };
       hasProjectContext = true;
@@ -404,7 +406,10 @@ export function parseInputParts(
       parts.push({ kind: "text", text: item.text });
       continue;
     }
-    if (item.kind === "voice" && isChatTranscriptionPath(item.transcriptionPath)) {
+    if (
+      item.kind === "voice" &&
+      isChatTranscriptionPath(item.transcriptionPath)
+    ) {
       parts.push({
         kind: "voice",
         transcriptionPath: item.transcriptionPath,

@@ -102,7 +102,6 @@ export async function createWhatsAppHarnessToolHost(
   const authority: CatalogToolAuthority = {
     registry,
     definitions,
-    turnTools: [],
     services: { whatsapp_agent: services },
     claimCapability: refuseCapabilityClaim,
     profile: {

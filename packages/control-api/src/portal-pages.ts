@@ -9,7 +9,7 @@ export const PORTAL_PAGE_LABELS = {
   inbox: "Inbox",
   checkout: "Checkout",
   products: "Products",
-  menus: "Menus",
+  menus: "Menu Designer",
   "order-queue": "Order queue",
   register: "Register",
   "shop-hours": "Hours & roster",

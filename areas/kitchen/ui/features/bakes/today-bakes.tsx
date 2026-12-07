@@ -64,8 +64,8 @@ const MESSAGES = defineMessages({
     title: "On the counter",
     loading: "Loading…",
     failed: BAKES_MESSAGES.en.failed,
-    noLevel: "No product has a stock level.",
-    setLevels: BAKES_MESSAGES.en.levels.set,
+    noLevel: "No product to bake yet.",
+    setLevels: "Add products",
     /** The pieces baked today, and the products below their level. */
     counter: (pieces: number, below: number) =>
       `${piecesEnglish(pieces)} baked today. ${
@@ -112,8 +112,8 @@ const MESSAGES = defineMessages({
     title: "店頭の商品",
     loading: "読み込み中…",
     failed: BAKES_MESSAGES.ja.failed,
-    noLevel: "店頭在庫の目安がある商品がありません。",
-    setLevels: BAKES_MESSAGES.ja.levels.set,
+    noLevel: "焼く商品がまだありません。",
+    setLevels: "商品を追加",
     counter: (pieces, below) =>
       `今日は${pieces}個を焼成しました。${
         below === 0

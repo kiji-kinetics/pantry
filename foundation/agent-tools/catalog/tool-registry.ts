@@ -24,15 +24,6 @@ export function createToolRegistry(
 }
 
 /**
- * A tool that one turn adds to the catalog from data. The pin enters the
- * catalog digest: it names the revisions that the definition came from.
- */
-export type TurnTool = Readonly<{
-  tool: AnyRegisteredTool;
-  pin: Readonly<Record<string, unknown>>;
-}>;
-
-/**
  * The services that one turn gives to the tools, by family name. Each
  * family's area declares the type of its services; the registry file gives
  * the type of the whole set.

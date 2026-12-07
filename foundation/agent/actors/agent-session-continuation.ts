@@ -1,4 +1,5 @@
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import { isChatEffort, type ChatEffort } from "@kiji-kinetics/control-api";
 import {
   assertTableExists,
   runSchemaMigrations,
@@ -23,7 +24,7 @@ export type HarnessTurnContinuation = Readonly<{
   leaseId: string;
   harnessInstructions: string;
   turnPrompt: string;
-  thinkingLevel: "low" | "medium" | "high" | null;
+  thinkingLevel: ChatEffort | null;
   browserContext: PageBrowserContext;
   completion: Readonly<{ completionId: string; acceptedAt: number }>;
   binding: Readonly<{
@@ -183,10 +184,7 @@ export function parseContinuation(
     typeof raw.leaseId !== "string" ||
     typeof raw.harnessInstructions !== "string" ||
     typeof raw.turnPrompt !== "string" ||
-    (raw.thinkingLevel !== null &&
-      raw.thinkingLevel !== "low" &&
-      raw.thinkingLevel !== "medium" &&
-      raw.thinkingLevel !== "high") ||
+    (raw.thinkingLevel !== null && !isChatEffort(raw.thinkingLevel)) ||
     !isRecord(raw.completion) ||
     !hasExactKeys(raw.completion, ["completionId", "acceptedAt"]) ||
     typeof raw.completion.completionId !== "string" ||

@@ -236,7 +236,6 @@ function storeSceneReady() {
 }
 
 async function verifyStoreLayoutBrowser(page) {
-  page.setDefaultTimeout(20000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.addInitScript(retainStoreModuleTimings);
   await page.evaluate(invalidStorePreference);

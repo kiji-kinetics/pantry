@@ -333,7 +333,7 @@ const INITIAL_MENU_VIEW: MenuDraftView = {
 };
 
 /**
- * The sheets that open over the Menus canvas (Plan 40B): the menu draft's
+ * The sheets that open over the Menu Designer canvas (Plan 40B): the menu draft's
  * items, with the shop's publication and serving hours, and the screens.
  * The address names the open sheet as `?tab=items` or `?tab=screens`, as
  * the Menus tabs of before did, and the gallery of every board as
@@ -361,7 +361,7 @@ export function MenuDraftRoute(
     const link = pageLink(location, next === null ? page.pathname : `${page.pathname}?tab=${next}`);
     void navigate(link.to, { state: link.state });
   };
-  // The canvas is the Menus page; these open the sheets over it.
+  // The canvas is the Menu Designer page; these open the sheets over it.
   const links = <nav className="menu-tabs menu-tabs-segmented menu-board-menu-links" aria-label={messages.menuViews}>
     {MENU_SHEETS.map((id) => <button
       key={id}
@@ -402,6 +402,7 @@ export function MenuDraftRoute(
         gallery={requested === "all-menus"}
         onGallery={(shown) => open(shown ? "all-menus" : null)}
         onScreens={() => open("screens")}
+        onMenuItems={() => open("items")}
       />
       {blocker.state === "blocked" ? (
         <DraftLeaveDialog blocker={blocker} title={messages.leaveMenuDraft} />

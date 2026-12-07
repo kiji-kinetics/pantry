@@ -14,7 +14,6 @@ import {
 import {
   handleCredentialInventory,
   handleRevokeAccountCredential,
-  handleRotateAccountCredentialSupplied,
 } from "./integrations/credentials";
 import { handleProviderCallback } from "./integrations/provider-callback";
 import {
@@ -57,11 +56,6 @@ export type IntegrationControlRoute =
   | Readonly<{ kind: "credentialInventory"; organisationIdRaw: string }>
   | Readonly<{
       kind: "revokeAccountCredential";
-      organisationIdRaw: string;
-      integrationAccountIdRaw: string;
-    }>
-  | Readonly<{
-      kind: "rotateAccountCredentialSupplied";
       organisationIdRaw: string;
       integrationAccountIdRaw: string;
     }>
@@ -215,7 +209,6 @@ export function matchIntegrationControlRoute(
     kind: AccountRouteKind;
   }>[] = [
     { suffix: "revoke-credential", kind: "revokeAccountCredential" },
-    { suffix: "credential-rotations", kind: "rotateAccountCredentialSupplied" },
     { suffix: "disable", kind: "disableAccount" },
     { suffix: "reconnect", kind: "reconnectAccount" },
     { suffix: "rotate", kind: "rotateAccount" },
@@ -246,7 +239,6 @@ export function matchIntegrationControlRoute(
 
 type AccountRouteKind =
   | "revokeAccountCredential"
-  | "rotateAccountCredentialSupplied"
   | "disableAccount"
   | "reconnectAccount"
   | "rotateAccount"
@@ -328,13 +320,6 @@ export function handleIntegrationControlRoute(
       return handleCredentialInventory(request, env, route.organisationIdRaw);
     case "revokeAccountCredential":
       return handleRevokeAccountCredential(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.integrationAccountIdRaw,
-      );
-    case "rotateAccountCredentialSupplied":
-      return handleRotateAccountCredentialSupplied(
         request,
         env,
         route.organisationIdRaw,

@@ -1,6 +1,4 @@
 import React from "react";
-import { credentialRotationSupported, findCredentialAccountRecord } from "../../credential-inventory";
-import type { CredentialAccountRecord, CredentialInventory, CredentialRotationReceipt } from "@kiji-kinetics/control-api/portal/credential-inventory";
 import { StatusChip } from "@kiji-kinetics/ui/page-components";
 import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
 import {
@@ -18,7 +16,11 @@ import {
   reconnectableProvider,
   renderMutationFeedback,
 } from "./settings-support";
-import type { CredentialActionOutcome, IntegrationsPageActions, PendingProviderAuthorization, SettingsMutationFeedback } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import type {
+  IntegrationsPageActions,
+  PendingProviderAuthorization,
+  SettingsMutationFeedback,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type { IntegrationAccount } from "@kiji-kinetics/control-api/portal/settings";
 import { ConfirmButton } from "./workspace";
 import { Button, ConfirmInPlace } from "@kiji-kinetics/ui/index";
@@ -29,7 +31,6 @@ import {
   nameBeforeParticle,
   type IntegrationsMessages,
 } from "./integrations-messages";
-import { integrationsRouteMessages } from "./settings-messages";
 import { PROVIDER_ONBOARDING_MESSAGES } from "../../provider-onboarding";
 
 const MESSAGES = defineMessages({
@@ -99,22 +100,6 @@ const MESSAGES = defineMessages({
     makeDefault: "Make default",
     thisSlackWorkspace: "this Slack workspace",
     thisAccount: (service: string) => `this ${service} account`,
-    replaceKey: "Replace key…",
-    newSecret: (label: string) => `New ${label}`,
-    saveNewKey: "Save new key",
-    secretLabels: {
-      other: "provider key",
-    },
-    policyLive: "The updated access policy is live.",
-    policyFinishing: "The access policy update is finishing in the background.",
-    rotationReceipt: (
-      newKeyActive: string,
-      active: number,
-      previous: number,
-      policy: string,
-      receipt: string,
-    ) =>
-      `${newKeyActive} Generation ${active} replaced generation ${previous}. ${policy} Receipt ${receipt}.`,
   },
   ja: {
     serviceTurnedOff: (service) => `${service} はオフです。`,
@@ -182,18 +167,6 @@ const MESSAGES = defineMessages({
     makeDefault: "既定にする",
     thisSlackWorkspace: "この Slack ワークスペース",
     thisAccount: (service) => `この ${service} アカウント`,
-    replaceKey: "キーを置き換える…",
-    newSecret: (label) =>
-      `新しい${/^[A-Za-z]/u.test(label) ? " " : ""}${label}`,
-    saveNewKey: "新しいキーを保存",
-    secretLabels: {
-      other: "連携先のキー",
-    },
-    policyLive: "更新したアクセスポリシーが有効です。",
-    policyFinishing:
-      "アクセスポリシーの更新をバックグラウンドで完了しています。",
-    rotationReceipt: (newKeyActive, active, previous, policy, receipt) =>
-      `${newKeyActive}第${active}世代のキーが第${previous}世代を置き換えました。${policy}受付番号: ${receipt}`,
   },
 });
 
@@ -215,7 +188,6 @@ type IntegrationAccountControls = {
 
 export function renderIntegrationAccounts(
   accounts: readonly IntegrationAccount[],
-  credentialInventory: CredentialInventory | null,
   actions: IntegrationsPageActions,
   mutations: MutationLedger,
   pendingAuthorization: PendingProviderAuthorization | null,
@@ -236,13 +208,7 @@ export function renderIntegrationAccounts(
     feedback,
   };
   return ordered.map(
-    renderIntegrationAccountRow.bind(
-      null,
-      actions,
-      controls,
-      credentialInventory,
-      ordered,
-    ),
+    renderIntegrationAccountRow.bind(null, actions, controls, ordered),
   );
 }
 
@@ -307,14 +273,9 @@ function renderReadonlyIntegrationAccountRow(
 function renderIntegrationAccountRow(
   actions: IntegrationsPageActions,
   controls: IntegrationAccountControls,
-  credentialInventory: CredentialInventory | null,
   groupAccounts: readonly IntegrationAccount[],
   account: IntegrationAccount,
 ): React.ReactNode {
-  const record = findCredentialAccountRecord(
-    credentialInventory,
-    account.integrationAccountId,
-  );
   const commands = integrationAccountCommands(actions, controls, account, null);
   return (
     <div
@@ -335,18 +296,6 @@ function renderIntegrationAccountRow(
           {commands.primary}
           {commands.cancel}
           {commands.secondary}
-          {record === null ? null : (
-            <CredentialRotateAction
-              account={account}
-              record={record}
-              busy={integrationAccountBusy(
-                controls.mutations,
-                controls.pendingAuthorization,
-                account.integrationAccountId,
-              )}
-              rotate={actions.rotateCredential}
-            />
-          )}
           {commands.danger}
         </div>
       </div>
@@ -712,210 +661,4 @@ function accountNoun(
   return account.provider === "slack"
     ? messages.thisSlackWorkspace
     : messages.thisAccount(providerLabel(account.provider));
-}
-
-/**
- * Replace key, for an account that Kiji Pantry reaches with a pasted key. The
- * field is password-typed, never echoed back, and cleared before the request
- * leaves the component. An account with a provider sign-in has no key to
- * paste: Reconnect refreshes it.
- */
-type CredentialRotateFormState = {
-  readonly open: boolean;
-  readonly pending: boolean;
-  readonly secret: string;
-  readonly outcome: CredentialActionOutcome | null;
-};
-
-function CredentialRotateAction(props: {
-  readonly account: IntegrationAccount;
-  readonly record: CredentialAccountRecord;
-  readonly busy: boolean;
-  readonly rotate: (
-    integrationAccountId: string,
-    replacementSecret: string,
-  ) => Promise<CredentialActionOutcome>;
-}): React.ReactNode {
-  const [state, setState] = React.useState<CredentialRotateFormState>({
-    open: false,
-    pending: false,
-    secret: "",
-    outcome: null,
-  });
-  const fieldId = React.useId();
-  const messages = accountMessages();
-  // A connection through a provider sign-in has no key to paste: Reconnect
-  // refreshes it.
-  if (!credentialRotationSupported(props.record)) return null;
-  if (!state.open) {
-    return (
-      <div className="credential-action">
-        <Button
-          onClick={openCredentialRotateForm.bind(null, setState)}
-          disabled={props.busy}
-        >
-          {messages.replaceKey}
-        </Button>
-        {renderCredentialRotateOutcome(state.outcome)}
-      </div>
-    );
-  }
-  return (
-    <form
-      className="inline-form credential-rotate-form"
-      onSubmit={submitCredentialRotation.bind(null, props, setState, state)}
-    >
-      <label htmlFor={fieldId}>
-        <span>{messages.newSecret(messages.secretLabels.other)}</span>
-        <input
-          id={fieldId}
-          type="password"
-          autoComplete="off"
-          value={state.secret}
-          onChange={changeCredentialRotateSecret.bind(null, setState)}
-          required
-        />
-      </label>
-      <Button
-        type="submit"
-        disabled={
-          props.busy || state.pending || state.secret.trim().length === 0
-        }
-      >
-        {messages.saveNewKey}
-      </Button>
-      <Button
-        onClick={closeCredentialRotateForm.bind(null, setState)}
-        disabled={state.pending}
-      >
-        {messages.cancel}
-      </Button>
-      {renderCredentialRotateOutcome(state.outcome)}
-    </form>
-  );
-}
-
-function openCredentialRotateForm(
-  setState: React.Dispatch<React.SetStateAction<CredentialRotateFormState>>,
-): void {
-  setState(toOpenCredentialRotateForm);
-}
-
-function toOpenCredentialRotateForm(
-  state: CredentialRotateFormState,
-): CredentialRotateFormState {
-  return { open: true, pending: false, secret: "", outcome: state.outcome };
-}
-
-function closeCredentialRotateForm(
-  setState: React.Dispatch<React.SetStateAction<CredentialRotateFormState>>,
-): void {
-  setState(toClosedCredentialRotateForm);
-}
-
-function toClosedCredentialRotateForm(
-  state: CredentialRotateFormState,
-): CredentialRotateFormState {
-  return { open: false, pending: false, secret: "", outcome: state.outcome };
-}
-
-function changeCredentialRotateSecret(
-  setState: React.Dispatch<React.SetStateAction<CredentialRotateFormState>>,
-  event: React.ChangeEvent<HTMLInputElement>,
-): void {
-  const secret = event.currentTarget.value;
-  setState(withCredentialRotateSecret.bind(null, secret));
-}
-
-function withCredentialRotateSecret(
-  secret: string,
-  state: CredentialRotateFormState,
-): CredentialRotateFormState {
-  return { ...state, secret };
-}
-
-async function submitCredentialRotation(
-  props: {
-    readonly account: IntegrationAccount;
-    readonly rotate: (
-      integrationAccountId: string,
-      replacementSecret: string,
-    ) => Promise<CredentialActionOutcome>;
-  },
-  setState: React.Dispatch<React.SetStateAction<CredentialRotateFormState>>,
-  state: CredentialRotateFormState,
-  event: React.FormEvent<HTMLFormElement>,
-): Promise<void> {
-  event.preventDefault();
-  if (state.pending) return;
-  const secret = state.secret.trim();
-  if (secret.length === 0) {
-    setState(withCredentialRotateSecret.bind(null, ""));
-    return;
-  }
-  setState(beginCredentialRotateSubmit);
-  const outcome = await props.rotate(
-    props.account.integrationAccountId,
-    secret,
-  );
-  setState(finishCredentialRotateSubmit.bind(null, outcome));
-}
-
-/** Clears the secret field before the request leaves, regardless of outcome. */
-function beginCredentialRotateSubmit(
-  state: CredentialRotateFormState,
-): CredentialRotateFormState {
-  return { ...state, pending: true, secret: "" };
-}
-
-function finishCredentialRotateSubmit(
-  outcome: CredentialActionOutcome,
-): CredentialRotateFormState {
-  return {
-    open: outcome.kind === "failed",
-    pending: false,
-    secret: "",
-    outcome,
-  };
-}
-
-function renderCredentialRotateOutcome(
-  outcome: CredentialActionOutcome | null,
-): React.ReactNode {
-  if (outcome === null) return null;
-  switch (outcome.kind) {
-    case "rotated":
-      return (
-        <p className="notice-text" role="status">
-          {formatCredentialRotationReceipt(outcome.receipt)}
-        </p>
-      );
-    case "failed":
-      return (
-        <p className="error-text" role="alert">
-          {outcome.message}
-        </p>
-      );
-    default:
-      return assertNever(outcome, "Unexpected settings state");
-  }
-}
-
-function formatCredentialRotationReceipt(
-  receipt: CredentialRotationReceipt | null,
-): string {
-  const newKeyActive = integrationsRouteMessages().newKeyActive;
-  if (receipt === null) return newKeyActive;
-  const messages = accountMessages();
-  const activation =
-    receipt.policyActivation === "completed"
-      ? messages.policyLive
-      : messages.policyFinishing;
-  return messages.rotationReceipt(
-    newKeyActive,
-    receipt.activeGeneration,
-    receipt.previousGeneration,
-    activation,
-    receipt.credentialRotationId,
-  );
 }

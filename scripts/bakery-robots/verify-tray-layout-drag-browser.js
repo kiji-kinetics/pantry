@@ -50,7 +50,6 @@ function near(value, expected, tolerance) {
 }
 
 async function verifyTrayLayoutDragBrowser(page) {
-  page.setDefaultTimeout(15000);
   // The acceptance runner opens the preview itself and sets no base.
   const base =
     globalThis.bakeryBase ?? (await page.evaluate("location.origin"));

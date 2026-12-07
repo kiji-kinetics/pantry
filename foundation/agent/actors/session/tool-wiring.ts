@@ -6,7 +6,6 @@ import type { EffectiveGrantSet } from "@kiji-kinetics/authority/authorization/a
 import type {
   ToolRegistry,
   ToolServiceSet,
-  TurnTool,
 } from "@kiji-kinetics/agent-tools/catalog/tool-registry";
 import type { SessionToolContext } from "../../agent-tools/context";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
@@ -173,16 +172,6 @@ export type OwnToolServicesSession = Readonly<{
 export interface SessionToolWiring {
   /** The tools, in the order of the model definitions. */
   readonly registry: ToolRegistry;
-  /**
-   * The tools that a turn adds to the list from data. No area adds one since
-   * Refactor 19 removed the custom connectors.
-   */
-  turnTools(
-    input: Readonly<{
-      database: Pick<OrganisationDatabase, "prepare">;
-      effectiveGrants: EffectiveGrantSet;
-    }>,
-  ): Promise<Result<readonly TurnTool[], Readonly<{ code: string }>>>;
   /** The services of each tool family that an area owns, by family name. */
   areaServices(turn: ToolTurnContext): ToolServiceSet;
   /** The proposal of a side Case in a Slack thread. Slack gives it. */

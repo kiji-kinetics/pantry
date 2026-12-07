@@ -17,13 +17,12 @@ import {
 } from "@kiji-kinetics/control/portal/control-paths";
 import { parseWhatsAppSurface, type WhatsAppSurface } from "@kiji-kinetics/control-api/portal/whatsapp";
 import { whatsappAccountActionPath, whatsappAccountsPath } from "@kiji-kinetics/area-inbox-contract/ui/whatsapp";
-import { parseCredentialRotationReceiptResponse } from "@kiji-kinetics/control-api/portal/credential-inventory";
 import {
   assertNever,
   isNonEmptyString,
   isRecord,
 } from "@kiji-kinetics/std";
-import { codexAuthorizationResult, fetchCredentialInventory, fetchOrganisationCodexConnection, fetchOrganisationInferenceSelection, isOrganisationApiKeyInferenceCommand } from "./codex-transport";
+import { codexAuthorizationResult, fetchOrganisationCodexConnection, fetchOrganisationInferenceSelection, isOrganisationApiKeyInferenceCommand } from "./codex-transport";
 import { parseOrganisationCodexConnectionResponse, parseOrganisationInferenceSelectionResponse } from "@kiji-kinetics/control-api/portal/codex";
 import {
   agentMailboxPath,
@@ -139,33 +138,26 @@ export async function readIntegrationDetail(
   organisationId: string,
   context: IntegrationDetailReadContext,
 ): Promise<IntegrationDetailRouteData> {
-  const credentialInventory = integrationUsesCredentialInventory(
-    context.integrationId,
-  )
-    ? readOptionalCredentialInventory(organisationId)
-    : Promise.resolve(null);
   const supportDiagnostics = readOptionalSupportDiagnostics(
     organisationId,
     context.supportReference,
   );
-  const common = Promise.all([credentialInventory, supportDiagnostics]);
   switch (context.integrationId) {
     case "slack": {
-      const [[credentials, support], destinations, slackRouting] =
-        await Promise.all([
-          common,
-          fetchSlackDestinations(organisationId, context.accounts),
-          fetchSlackRouting(organisationId),
-        ]);
+      const [support, destinations, slackRouting] = await Promise.all([
+        supportDiagnostics,
+        fetchSlackDestinations(organisationId, context.accounts),
+        fetchSlackRouting(organisationId),
+      ]);
       return {
-        ...emptyIntegrationDetailRouteData(credentials, support),
+        ...emptyIntegrationDetailRouteData(support),
         destinations,
         slackRouting,
       };
     }
     case "gmail": {
-      const [[credentials, support], mailboxSurface] = await Promise.all([
-        common,
+      const [support, mailboxSurface] = await Promise.all([
+        supportDiagnostics,
         fetchAgentMailboxSurface(
           organisationId,
           context.accounts,
@@ -173,7 +165,7 @@ export async function readIntegrationDetail(
         ),
       ]);
       return {
-        ...emptyIntegrationDetailRouteData(credentials, support),
+        ...emptyIntegrationDetailRouteData(support),
         agentMailboxes: mailboxSurface.agentMailboxes,
         emailReplies: mailboxSurface.emailReplies,
         emailOperational: mailboxSurface.emailOperational,
@@ -181,39 +173,24 @@ export async function readIntegrationDetail(
       };
     }
     case "whatsapp": {
-      const [[credentials, support], whatsapp] = await Promise.all([
-        common,
+      const [support, whatsapp] = await Promise.all([
+        supportDiagnostics,
         fetchWhatsAppSurface(organisationId),
       ]);
       return {
-        ...emptyIntegrationDetailRouteData(credentials, support),
+        ...emptyIntegrationDetailRouteData(support),
         whatsapp,
       };
     }
     case "google_drive":
-    case "square": {
-      const [credentials, support] = await common;
-      return emptyIntegrationDetailRouteData(credentials, support);
-    }
+    case "square":
     case "codex":
     case "typesafe":
     case "onepassword":
-    case "commerce": {
-      const [, support] = await common;
-      return emptyIntegrationDetailRouteData(null, support);
-    }
+    case "commerce":
+      return emptyIntegrationDetailRouteData(await supportDiagnostics);
     default:
       return assertNever(context.integrationId, "Unexpected portal state");
-  }
-}
-
-async function readOptionalCredentialInventory(
-  organisationId: string,
-): Promise<IntegrationDetailRouteData["credentialInventory"]> {
-  try {
-    return await fetchCredentialInventory(organisationId);
-  } catch {
-    return null;
   }
 }
 
@@ -229,26 +206,13 @@ async function readOptionalSupportDiagnostics(
   }
 }
 
-function integrationUsesCredentialInventory(
-  integrationId: IntegrationDetailReadContext["integrationId"],
-): boolean {
-  return (
-    integrationId !== "codex" &&
-    integrationId !== "commerce" &&
-    integrationId !== "typesafe" &&
-    integrationId !== "onepassword"
-  );
-}
-
 function emptyIntegrationDetailRouteData(
-  credentialInventory: IntegrationDetailRouteData["credentialInventory"],
   supportDiagnostics: IntegrationDetailRouteData["supportDiagnostics"],
 ): IntegrationDetailRouteData {
   return {
     destinations: [],
     slackRouting: [],
     supportDiagnostics,
-    credentialInventory,
     agentMailboxes: [],
     emailReplies: [],
     emailOperational: [],
@@ -488,18 +452,6 @@ export async function executeIntegrationsRoute(
       );
       return { kind: "completed" };
     }
-    case "rotate_credential":
-      return {
-        kind: "credential_rotation",
-        receipt: parseCredentialRotationReceiptResponse(
-          await controlSecretMutation(
-            `/v1/control/organisations/${encodeURIComponent(organisationId)}/accounts/${encodeURIComponent(command.integrationAccountId)}/credential-rotations`,
-            "POST",
-            { replacementSecret: command.replacementSecret },
-            configurationVersion,
-          ),
-        ),
-      };
     /* Mailbox and reply routes use the unversioned mutation boundary, so no
      * configuration version accompanies them. */
     case "set_up_mailbox": {

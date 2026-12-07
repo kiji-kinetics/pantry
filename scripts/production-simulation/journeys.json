@@ -10,7 +10,9 @@
       "@ci-6",
       "@ci-7",
       "@ci-8",
-      "@ci-9"
+      "@ci-9",
+      "@ci-10",
+      "@ci-11"
     ],
     "ci-1": [
       "two-cell",
@@ -87,22 +89,14 @@
       "shift-scene-context-loss-browser",
       "station-scenes-browser",
       "session-activity-browser",
-      "page-undo-browser",
-      "run-job-browser",
-      "tray-layout-drag-browser",
-      "tray-layout-drag-fallback-browser",
-      "tray-layout-drag-artifacts",
-      "recording-rehearsal-browser"
+      "page-undo-browser"
     ],
     "ci-6": [
       "recipe-appliance-wasm",
       "canvas-appliance-report",
       "workflow-branch",
       "workflow-findings",
-      "workflow-branch-browser",
-      "run-open-limit-browser",
-      "cafe-shift-grinders-browser",
-      "workflow-engine-edit-browser"
+      "workflow-branch-browser"
     ],
     "ci-7": ["workflow-document", "morning-shift", "morning-shift-browser"],
     "ci-8": [
@@ -131,6 +125,18 @@
       "engine-jobs-browser",
       "engine-visits-browser",
       "scene-host-browser"
+    ],
+    "ci-10": [
+      "run-job-browser",
+      "tray-layout-drag-browser",
+      "tray-layout-drag-fallback-browser",
+      "tray-layout-drag-artifacts",
+      "recording-rehearsal-browser"
+    ],
+    "ci-11": [
+      "run-open-limit-browser",
+      "cafe-shift-grinders-browser",
+      "workflow-engine-edit-browser"
     ],
     "kitchen-long": [
       "@kitchen-long-1",
@@ -1768,7 +1774,8 @@
       "owner": "Plan 60A",
       "run": {
         "tool": "browser",
-        "url": "/factory-acceptance.html"
+        "url": "/factory-acceptance.html",
+        "timeoutMs": 1200000
       },
       "status": "passes",
       "lastRun": {
@@ -1909,7 +1916,8 @@
       "owner": "Plan 84",
       "run": {
         "tool": "browser",
-        "url": "/factory-acceptance.html"
+        "url": "/factory-acceptance.html",
+        "timeoutMs": 1200000
       },
       "status": "passes",
       "lastRun": {

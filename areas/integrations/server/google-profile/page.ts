@@ -1,5 +1,5 @@
 // The shop's Google Business Profile beside what Pantry has (Plan 105,
-// phases 0 and 1). The Menus page and the chat agent read through
+// phases 0 and 1). The Menu Designer page and the chat agent read through
 // `readGoogleProfilePage`, so both see the same differences.
 //
 // Cost rule: nothing here runs on a timer. A read of the page asks Google

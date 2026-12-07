@@ -40,26 +40,4 @@ export const INTEGRATION_CREDENTIAL_READS: IntegrationCredentialReads = {
       .first<{ readonly cleanupId: unknown }>();
     return active?.cleanupId === cleanup.cleanupId;
   },
-
-  async countStuckCredentialRotations(db, createdBefore) {
-    const stuckRotations = await db
-      .prepare(
-        `SELECT COUNT(*) AS stuckCount FROM credential_rotation
-       WHERE status IN ('pending_verification', 'verified') AND created_at < ?`,
-      )
-      .bind(createdBefore)
-      .first<{ readonly stuckCount: number }>();
-    return stuckRotations?.stuckCount ?? 0;
-  },
-
-  async countFailedCredentialRotations(db, createdSince) {
-    const failedRotations = await db
-      .prepare(
-        `SELECT COUNT(*) AS failedCount FROM credential_rotation
-       WHERE status = 'failed' AND created_at >= ?`,
-      )
-      .bind(createdSince)
-      .first<{ readonly failedCount: number }>();
-    return failedRotations?.failedCount ?? 0;
-  },
 };

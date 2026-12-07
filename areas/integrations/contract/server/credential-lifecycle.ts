@@ -2,10 +2,7 @@ import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
 } from "@kiji-kinetics/kernel/database-handles";
-import {
-  parseVaultHandle,
-  type VaultHandle,
-} from "@kiji-kinetics/authority/credential-vault/index";
+import type { VaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   parseIntegrationAccountId,
   parseProviderConnectionId,
@@ -22,37 +19,17 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   connectionCredentialAuthority,
-  integrationAccountAllowsCredentialMutation,
   parseIntegrationProvider,
-  providerConnectionAllowsCredentialMutation,
   readAccountMutationState,
   resolveDisableReplacement,
   resolveIntegrationAccount,
   resolveProviderConnection,
-  type ConnectionCredentialAuthority,
   type IntegrationAccount,
   type IntegrationAccountMutation,
   type ProviderConnection,
 } from "@kiji-kinetics/connections/data/integration-account";
 import { prepareConfigurationVersionBump } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
-import {
-  prepareActiveCredentialGeneration,
-  prepareCredentialGenerationSupersession,
-} from "@kiji-kinetics/connections/data/provider-credential-generation";
 import { prepareDefaultAccountReplacement } from "@kiji-kinetics/connections/data/integration-account-writes";
-import { prepareConnectionCredentialRotation } from "@kiji-kinetics/connections/data/provider-connection-writes";
-import { prepareCredentialRefRotation } from "@kiji-kinetics/authority/credential-vault/secret-revocation";
-
-const CREDENTIAL_ROTATION_FAILURE_CODES = [
-  "replacement_environment_mismatch",
-  "replacement_identity_mismatch",
-  "replacement_validation_failed",
-  "replacement_store_failed",
-  "policy_activation_failed",
-] as const;
-
-export type CredentialRotationFailureCode =
-  (typeof CREDENTIAL_ROTATION_FAILURE_CODES)[number];
 
 type CredentialGenerationInventory = {
   readonly credentialGeneration: number;
@@ -78,16 +55,6 @@ type CredentialWebhookInventory = {
   readonly eventType: string;
   readonly credentialGeneration: number;
   readonly lastVerifiedAt: number | null;
-};
-
-type CredentialRotationInventory = {
-  readonly credentialRotationId: string;
-  readonly status: "pending_verification" | "verified" | "committed" | "failed";
-  readonly expectedGeneration: number;
-  readonly failureCode: string | null;
-  readonly createdAt: number;
-  readonly verifiedAt: number | null;
-  readonly committedAt: number | null;
 };
 
 type CredentialRevocationInventory = {
@@ -116,7 +83,6 @@ type CredentialAccountInventory = {
   };
   readonly generations: readonly CredentialGenerationInventory[];
   readonly webhooks: readonly CredentialWebhookInventory[];
-  readonly rotations: readonly CredentialRotationInventory[];
   readonly revocation: CredentialRevocationInventory | null;
   /** When the current result of the provider health check was first seen. */
   readonly lastManifestObservationAt: number | null;
@@ -191,19 +157,6 @@ export async function listCredentialInventory(input: {
     .bind(input.organisationId)
     .all<Record<string, unknown>>();
 
-  const rotationRows = await input.db
-    .prepare(
-      `SELECT credential_rotation_id AS credentialRotationId,
-              provider_connection_id AS providerConnectionId,
-              status, expected_generation AS expectedGeneration,
-              failure_code AS failureCode, created_at AS createdAt,
-              verified_at AS verifiedAt, committed_at AS committedAt
-       FROM credential_rotation WHERE organisation_id = ?
-       ORDER BY created_at DESC`,
-    )
-    .bind(input.organisationId)
-    .all<Record<string, unknown>>();
-
   const revocationRows = await input.db
     .prepare(
       `SELECT vault_handle AS vaultHandle, state,
@@ -229,7 +182,6 @@ export async function listCredentialInventory(input: {
     organisationId: input.organisationId,
     rows: rows.results ?? [],
     webhookRows: webhookRows.results ?? [],
-    rotationRows: rotationRows.results ?? [],
     revocationRows: revocationRows.results ?? [],
     observationRows: observationRows.results ?? [],
   });
@@ -239,7 +191,6 @@ function assembleCredentialInventory(input: {
   readonly organisationId: OrganisationId;
   readonly rows: readonly Record<string, unknown>[];
   readonly webhookRows: readonly Record<string, unknown>[];
-  readonly rotationRows: readonly Record<string, unknown>[];
   readonly revocationRows: readonly Record<string, unknown>[];
   readonly observationRows: readonly Record<string, unknown>[];
 }): Result<CredentialInventory, InventoryRowError> {
@@ -252,15 +203,10 @@ function assembleCredentialInventory(input: {
     {
       entry: Omit<
         CredentialAccountInventory,
-        | "generations"
-        | "webhooks"
-        | "rotations"
-        | "revocation"
-        | "lastManifestObservationAt"
+        "generations" | "webhooks" | "revocation" | "lastManifestObservationAt"
       >;
       generations: CredentialGenerationInventory[];
       connectionHandles: Set<string>;
-      connectionId: string;
     }
   >();
 
@@ -342,7 +288,6 @@ function assembleCredentialInventory(input: {
       },
       generations: [],
       connectionHandles: new Set<string>(),
-      connectionId: providerConnectionId.value,
     };
     existing.generations.push({
       credentialGeneration: row.generationNumber,
@@ -407,46 +352,6 @@ function assembleCredentialInventory(input: {
     webhooksByAccount.set(integrationAccountId.value, list);
   }
 
-  const rotationsByConnection = new Map<
-    string,
-    CredentialRotationInventory[]
-  >();
-  for (const row of input.rotationRows) {
-    if (
-      typeof row.credentialRotationId !== "string" ||
-      typeof row.providerConnectionId !== "string" ||
-      typeof row.status !== "string" ||
-      typeof row.expectedGeneration !== "number" ||
-      typeof row.createdAt !== "number"
-    ) {
-      return invalid;
-    }
-    const providerConnectionId = parseProviderConnectionId(
-      row.providerConnectionId,
-    );
-    if (
-      !providerConnectionId.ok ||
-      providerConnectionId.value !== row.providerConnectionId
-    ) {
-      return invalid;
-    }
-    const status = parseRotationStatus(row.status);
-    if (status === null) {
-      return invalid;
-    }
-    const list = rotationsByConnection.get(providerConnectionId.value) ?? [];
-    list.push({
-      credentialRotationId: row.credentialRotationId,
-      status,
-      expectedGeneration: row.expectedGeneration,
-      failureCode: typeof row.failureCode === "string" ? row.failureCode : null,
-      createdAt: row.createdAt,
-      verifiedAt: numberOrNull(row.verifiedAt),
-      committedAt: numberOrNull(row.committedAt),
-    });
-    rotationsByConnection.set(providerConnectionId.value, list);
-  }
-
   const revocationsByHandle = new Map<string, CredentialRevocationInventory>();
   for (const row of input.revocationRows) {
     if (
@@ -492,7 +397,6 @@ function assembleCredentialInventory(input: {
       ...value.entry,
       generations: value.generations,
       webhooks: webhooksByAccount.get(value.entry.integrationAccountId) ?? [],
-      rotations: rotationsByConnection.get(value.connectionId) ?? [],
       revocation: findAccountRevocation(
         input.rows,
         value.entry.integrationAccountId,
@@ -743,17 +647,6 @@ function parseWebhookLifecycle(
     : null;
 }
 
-function parseRotationStatus(
-  value: string,
-): CredentialRotationInventory["status"] | null {
-  return value === "pending_verification" ||
-    value === "verified" ||
-    value === "committed" ||
-    value === "failed"
-    ? value
-    : null;
-}
-
 function parseAccountLifecycle(
   value: string,
 ): IntegrationAccount["lifecycle"]["kind"] | null {
@@ -812,289 +705,4 @@ function parseScopeList(value: string): readonly string[] | null {
   } catch {
     return null;
   }
-}
-
-type CredentialRotationBeginError =
-  | { readonly code: "integration_account_not_found" }
-  | { readonly code: "integration_account_corrupt"; readonly field: string }
-  | {
-      readonly code: "integration_account_inactive";
-      readonly lifecycle: IntegrationAccount["lifecycle"]["kind"];
-    }
-  | { readonly code: "provider_connection_not_found" }
-  | { readonly code: "credential_mutation_not_allowed" }
-  | { readonly code: "provider_connection_credential_absent" }
-  | { readonly code: "configuration_version_conflict" }
-  | { readonly code: "credential_rotation_conflict" };
-
-export type BegunCredentialRotation = {
-  readonly credentialRotationId: string;
-  readonly account: IntegrationAccount;
-  readonly connection: ProviderConnection;
-  /** Rotation replaces one organisation credential; shared-application grants never rotate here. */
-  readonly authority: ConnectionCredentialAuthority;
-  readonly replacementHandle: VaultHandle;
-  readonly resumedStatus:
-    "pending_verification" | "verified" | "committed" | null;
-  readonly configurationVersion: number;
-  readonly projectionRevision: number;
-};
-
-export async function beginCredentialRotation(input: {
-  readonly db: OrganisationDatabase;
-  readonly organisationId: OrganisationId;
-  readonly integrationAccountId: IntegrationAccountId;
-  readonly credentialRotationId: string;
-  readonly replacementHandle: VaultHandle;
-  readonly createdByUserId: UserId;
-  readonly expectedConfigurationVersion: number;
-  readonly now: number;
-}): Promise<Result<BegunCredentialRotation, CredentialRotationBeginError>> {
-  const account = await resolveIntegrationAccount({
-    db: input.db,
-    organisationId: input.organisationId,
-    integrationAccountId: input.integrationAccountId,
-  });
-  if (!account.ok) {
-    return account;
-  }
-  if (
-    !integrationAccountAllowsCredentialMutation(
-      account.value.lifecycle,
-      "rotate",
-    )
-  ) {
-    return { ok: false, error: { code: "credential_mutation_not_allowed" } };
-  }
-  const connection = await resolveProviderConnection({
-    db: input.db,
-    organisationId: input.organisationId,
-    providerConnectionId: account.value.providerConnectionId,
-  });
-  if (!connection.ok) {
-    return connection;
-  }
-  if (
-    !providerConnectionAllowsCredentialMutation(
-      connection.value.lifecycle,
-      "rotate",
-    )
-  ) {
-    return { ok: false, error: { code: "credential_mutation_not_allowed" } };
-  }
-  const authority = connectionCredentialAuthority(connection.value.authority);
-  if (authority === null) {
-    return {
-      ok: false,
-      error: { code: "provider_connection_credential_absent" },
-    };
-  }
-  const state = await readAccountMutationState(input.db, input.organisationId);
-  if (state === null) {
-    return { ok: false, error: { code: "integration_account_not_found" } };
-  }
-  if (state.configurationVersion !== input.expectedConfigurationVersion) {
-    return { ok: false, error: { code: "configuration_version_conflict" } };
-  }
-  const existing = await input.db
-    .prepare(
-      `SELECT credential_rotation_id AS credentialRotationId, status,
-              replacement_credential_ref AS replacementCredentialRef
-       FROM credential_rotation
-       WHERE organisation_id = ? AND credential_rotation_id = ?`,
-    )
-    .bind(input.organisationId, input.credentialRotationId)
-    .first<Record<string, unknown>>();
-  if (existing !== null) {
-    const status =
-      typeof existing.status === "string"
-        ? parseRotationStatus(existing.status)
-        : null;
-    const storedHandle =
-      typeof existing.replacementCredentialRef === "string"
-        ? parseVaultHandle(existing.replacementCredentialRef)
-        : {
-            ok: false as const,
-            error: { code: "vault_handle_invalid" as const },
-          };
-    if (status === null || status === "failed" || !storedHandle.ok) {
-      return { ok: false, error: { code: "credential_rotation_conflict" } };
-    }
-    return {
-      ok: true,
-      value: {
-        credentialRotationId: input.credentialRotationId,
-        account: account.value,
-        connection: connection.value,
-        authority,
-        replacementHandle: storedHandle.value,
-        resumedStatus: status,
-        configurationVersion: state.configurationVersion + 1,
-        projectionRevision: state.projectionRevision + 1,
-      },
-    };
-  }
-  const open = await input.db
-    .prepare(
-      `SELECT COUNT(*) AS openCount
-       FROM credential_rotation
-       WHERE organisation_id = ? AND provider_connection_id = ?
-         AND status IN ('pending_verification', 'verified')`,
-    )
-    .bind(input.organisationId, connection.value.providerConnectionId)
-    .first<{ readonly openCount: unknown }>();
-  if (
-    open !== null &&
-    typeof open.openCount === "number" &&
-    open.openCount > 0
-  ) {
-    return { ok: false, error: { code: "credential_rotation_conflict" } };
-  }
-  await input.db
-    .prepare(
-      `INSERT INTO credential_rotation (
-         credential_rotation_id, organisation_id, provider_connection_id,
-         expected_generation, replacement_credential_ref, status,
-         failure_code, created_by_user_id, created_at,
-         verified_at, committed_at
-       ) VALUES (?, ?, ?, ?, ?, 'pending_verification', NULL, ?, ?, NULL, NULL)`,
-    )
-    .bind(
-      input.credentialRotationId,
-      input.organisationId,
-      connection.value.providerConnectionId,
-      authority.credentialGeneration,
-      input.replacementHandle,
-      input.createdByUserId,
-      input.now,
-    )
-    .run();
-  return {
-    ok: true,
-    value: {
-      credentialRotationId: input.credentialRotationId,
-      account: account.value,
-      connection: connection.value,
-      authority,
-      replacementHandle: input.replacementHandle,
-      resumedStatus: null,
-      configurationVersion: state.configurationVersion + 1,
-      projectionRevision: state.projectionRevision + 1,
-    },
-  };
-}
-
-export async function markCredentialRotationVerified(input: {
-  readonly db: OrganisationDatabase;
-  readonly organisationId: OrganisationId;
-  readonly credentialRotationId: string;
-  readonly now: number;
-}): Promise<void> {
-  await input.db
-    .prepare(
-      `UPDATE credential_rotation
-       SET status = 'verified', verified_at = ?
-       WHERE organisation_id = ? AND credential_rotation_id = ?
-         AND status = 'pending_verification'`,
-    )
-    .bind(input.now, input.organisationId, input.credentialRotationId)
-    .run();
-}
-
-export async function markCredentialRotationFailed(input: {
-  readonly db: OrganisationDatabase;
-  readonly organisationId: OrganisationId;
-  readonly credentialRotationId: string;
-  readonly failureCode: CredentialRotationFailureCode;
-}): Promise<void> {
-  await input.db
-    .prepare(
-      `UPDATE credential_rotation
-       SET status = 'failed', failure_code = ?
-       WHERE organisation_id = ? AND credential_rotation_id = ?
-         AND status IN ('pending_verification', 'verified')`,
-    )
-    .bind(input.failureCode, input.organisationId, input.credentialRotationId)
-    .run();
-}
-
-export async function commitCredentialRotation(input: {
-  readonly db: OrganisationDatabase;
-  readonly organisationId: OrganisationId;
-  readonly rotation: BegunCredentialRotation;
-  readonly mutation: IntegrationAccountMutation;
-  readonly actorUserId: UserId;
-  readonly receiptBody: Record<string, unknown>;
-  readonly now: number;
-}): Promise<void> {
-  const session = input.db.withSession("first-primary");
-  await session.batch([
-    prepareCredentialGenerationSupersession(session, {
-      now: input.now,
-      organisationId: input.organisationId,
-      providerConnectionId: input.rotation.connection.providerConnectionId,
-      credentialGeneration: input.rotation.authority.credentialGeneration,
-    }),
-    prepareActiveCredentialGeneration(session, {
-      providerConnectionId: input.rotation.connection.providerConnectionId,
-      credentialGeneration: input.rotation.authority.credentialGeneration + 1,
-      organisationId: input.organisationId,
-      provider: input.rotation.connection.provider,
-      environment: input.rotation.connection.environment,
-      credentialRef: input.rotation.replacementHandle,
-      createdAt: input.now,
-      activatedAt: input.now,
-      ifAbsent: true,
-    }),
-    prepareConnectionCredentialRotation(session, {
-      replacementHandle: input.rotation.replacementHandle,
-      now: input.now,
-      organisationId: input.organisationId,
-      providerConnectionId: input.rotation.connection.providerConnectionId,
-      credentialGeneration: input.rotation.authority.credentialGeneration,
-    }),
-    prepareCredentialRefRotation(session, {
-      replacementHandle: input.rotation.replacementHandle,
-      organisationId: input.organisationId,
-      provider: input.rotation.connection.provider,
-      handle: input.rotation.authority.credentialRef,
-    }),
-    session
-      .prepare(
-        `UPDATE credential_rotation
-         SET status = 'committed', committed_at = ?
-         WHERE organisation_id = ? AND credential_rotation_id = ?
-           AND status = 'verified'`,
-      )
-      .bind(
-        input.now,
-        input.organisationId,
-        input.rotation.credentialRotationId,
-      ),
-    ...settledMutationStatements(session, input),
-    prepareOnboardingAuditEvent(session, input.mutation.identity, {
-      organisationId: input.organisationId,
-      environment: input.rotation.account.environment,
-      actorUserId: input.actorUserId,
-      operation: "provider.credential.rotate",
-      targetKind: "provider_connection",
-      targetId: input.rotation.connection.providerConnectionId,
-      oldLifecycle: `generation_${input.rotation.authority.credentialGeneration}`,
-      newLifecycle: `generation_${input.rotation.authority.credentialGeneration + 1}`,
-      configurationVersion: input.rotation.configurationVersion,
-      projectionRevision: input.rotation.projectionRevision,
-      reasonCode: "credential_rotated",
-    }),
-    prepareOnboardingEvent(session, input.mutation.identity, {
-      eventId: `event_${crypto.randomUUID()}`,
-      eventType: "readiness_invalidated",
-      organisationId: input.organisationId,
-      environment: input.rotation.account.environment,
-      projectionRevision: input.rotation.projectionRevision,
-      attributes: {
-        reason_code: "provider_credential_rotated",
-        integration_account_id: input.rotation.account.integrationAccountId,
-      },
-    }),
-  ]);
 }

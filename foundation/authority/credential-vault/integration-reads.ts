@@ -34,16 +34,6 @@ export type IntegrationCredentialReads = Readonly<{
       handle: VaultHandle;
     }>,
   ): Promise<boolean>;
-  /** The rotations that wait for a verification or a commit since before a time. */
-  countStuckCredentialRotations(
-    db: OrganisationDatabase,
-    createdBefore: number,
-  ): Promise<number>;
-  /** The rotations that failed since a time. */
-  countFailedCredentialRotations(
-    db: OrganisationDatabase,
-    createdSince: number,
-  ): Promise<number>;
 }>;
 
 export const integrationCredentialReads =

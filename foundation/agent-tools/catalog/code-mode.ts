@@ -142,25 +142,15 @@ export async function createCatalogHarnessCodeMode(input: {
       error: { code: "embedded_harness_tool_catalog_digest_mismatch" },
     };
   }
-  // A catalog that offers a tool with no handler would fail at each call, so
-  // the host refuses it here: the read turn tools, then the surface tools,
-  // then the other turn tools, as the checks were before Refactor 17.
-  const turnTools = (catalogSelection.turnTools ?? []).map(({ tool }) => tool);
-  const unavailable = (tool: (typeof turnTools)[number]): boolean =>
-    !toolAvailable(tool, input.services);
-  if (turnTools.some((tool) => tool.effect === "read" && unavailable(tool))) {
-    return {
-      ok: false,
-      error: { code: "embedded_harness_custom_connector_unavailable" },
-    };
-  }
+  // A catalog that offers a surface tool with no handler would fail at each
+  // call, so the host refuses it here.
   const surfaceCommands = new Set(catalogSelection.bakerySurfaceCommands ?? []);
   if (
     input.registry.tools.some(
       (tool) =>
         tool.selection.kind === "surface" &&
         surfaceCommands.has(tool.selection.command) &&
-        unavailable(tool),
+        !toolAvailable(tool, input.services),
     )
   ) {
     return {
@@ -168,17 +158,10 @@ export async function createCatalogHarnessCodeMode(input: {
       error: { code: "embedded_harness_surface_unavailable" },
     };
   }
-  if (turnTools.some(unavailable)) {
-    return {
-      ok: false,
-      error: { code: "embedded_harness_custom_connector_unavailable" },
-    };
-  }
   const claimedCapabilities: ClaimedCapabilities = new Map();
   const authority: CatalogToolAuthority = {
     registry: input.registry,
     definitions,
-    turnTools,
     services: input.services,
     requestPermission: input.requestPermission,
     ...(input.settleEffect === undefined

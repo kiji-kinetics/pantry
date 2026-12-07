@@ -5,8 +5,10 @@ import {
   codexConnectionPath,
   inferencePath,
 } from "@kiji-kinetics/control/portal/control-paths";
-import { parseCredentialInventoryResponse, type CredentialInventory } from "@kiji-kinetics/control-api/portal/credential-inventory";
-import { parseOrganisationCodexConnectionResponse, parseOrganisationInferenceSelectionResponse } from "@kiji-kinetics/control-api/portal/codex";
+import {
+  parseOrganisationCodexConnectionResponse,
+  parseOrganisationInferenceSelectionResponse,
+} from "@kiji-kinetics/control-api/portal/codex";
 
 export function codexAuthorizationResult(raw: unknown): IntegrationsCommandResult {
   const connection = parseOrganisationCodexConnectionResponse(raw);
@@ -27,25 +29,6 @@ export function isOrganisationApiKeyInferenceCommand(
     command.selection.kind === "organisation_anthropic_api_key" ||
     command.selection.kind === "organisation_google_api_key"
   );
-}
-
-/**
- * Credential inventory is admin-scoped and additive to the integrations page:
- * a forbidden or failed read must not take down connection management, so it
- * degrades to null and the page omits credential lifecycle detail.
- */
-export async function fetchCredentialInventory(
-  organisationId: string,
-): Promise<CredentialInventory | null> {
-  try {
-    return parseCredentialInventoryResponse(
-      await controlRead(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/credentials`,
-      ),
-    );
-  } catch {
-    return null;
-  }
 }
 
 export async function fetchOrganisationCodexConnection(

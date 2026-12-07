@@ -73,7 +73,7 @@ type PlanRowWrites = Readonly<{
 }>;
 
 /**
- * Plan 106 phase 2: the Plan view of the Bakes page. One list for the sale
+ * Plan 106 phase 2: the Tomorrow view of the Bakes page. One list for the sale
  * day of the plan (tomorrow), one row for each product with a level: the
  * last same weekdays as one short line, the level, and the suggested level
  * or price. An admin or the owner accepts or keeps each suggestion; Accept
@@ -132,7 +132,7 @@ export function PlanView(
       <div className="bakes-heading">
         <h2 id="bakes-plan">
           {plan === null
-            ? text.view.plan
+            ? text.view.tomorrow
             : text.plan.title(dateWords(plan.date, "long"))}
         </h2>
         {props.mayEdit && levelSteps.length > 1 ? (
@@ -197,7 +197,7 @@ export function PlanView(
   );
 }
 
-/** The writes of the Plan view, one at a time for each row. */
+/** The writes of the Tomorrow view, one at a time for each row. */
 function usePlanWrites(organisationId: string, settled: () => Promise<void>) {
   // The idempotency key of each price action, so that a retry of a step
   // opens the same Commerce action again and not a second one.

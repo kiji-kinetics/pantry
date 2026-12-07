@@ -44,7 +44,7 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   takes the adjustments of the same option in the latest Commerce revision of its group
   (none when Commerce has no such option), and the flag is set, in one update. A draft
   with the flag never reads for this again.
-- The Menus page opens on the board canvas. **Menu items** and **Screens** open sheets in
+- The Menu Designer page (`menus`) opens on the board canvas. **Menu items** and **Screens** open sheets in
   the `SideDrawer`. The Menu items sheet edits the draft, publishes it, sets the serving
   hours and the shop name, and shows the order page address.
 - An owner or an admin publishes the draft revision that they saw. Pantry checks each
@@ -150,14 +150,34 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 
   The Portal start screen makes only landscape boards.
 
-- The Portal start screen is **Design a menu**. The person chooses where people see the
-  menu: **Above the counter** (Poster, Catalogue, Gallery, Price list, Leaflet) or
-  **Pickup codes** (Night market, and the plain `pickup_board` layout). Each style card
-  draws the board
-  that the choice makes, with the typed name, the menu draft and the live prices, from
-  the same template as the server. **Start from a blank canvas** stays as one choice. The
-  screen does not offer the `template` start or the other fixed layouts; the API and
-  `menu_board_create` keep them, and the design tools change a layout later.
+- The Portal start screen asks **How do customers order in your shop?** A shop floor
+  draws the four places where a customer meets the menu, each device with the menu
+  draft, the first photos and the live prices: the **Order kiosk** at the door, the
+  **Menu screen** at the counter (the first three sections as columns), the **Table
+  tablet** and the **QR order page** on the customer's phone. The chosen place shows
+  what it does and a status: the menu screen counts the paired screens that play a
+  board; the QR order page is on when the shop has an order page address; the kiosk
+  and the table tablet need that address. With an address, **See it as a customer**
+  opens the address of the place. A shop with a board closes the start with the button
+  at its corner. A press on the place's action opens its step, which shows the device
+  of the place alone beside what the person does:
+  - **Menu screen**: the styles of a new board, Poster, Catalogue, Gallery, Price list,
+    Leaflet, Night market and the plain `pickup_board` layout (**Pickup codes**). The
+    device and each style row draw the board that the choice makes, with the typed name,
+    the menu draft and the live prices, from the same template as the server. **Start from a
+    blank canvas** stays as one choice. The screen does not offer the `template` start
+    of the other fixed layouts; the API and `menu_board_create` keep them, and the
+    design tools change a layout later.
+  - **Order kiosk** and **Table tablet**: no board. The step shows the order page
+    address in kiosk mode (`?kiosk=1`), its QR code to open it with the tablet's
+    camera, and the steps to lock the tablet to its browser.
+  - **QR order page**: no board. The step shows the order page address and its QR code
+    for table cards and the window. **Download the code** saves the code as a PNG
+    picture of 1,200 pixels with a quiet edge, which the browser makes.
+
+  A step with no order page address sends the person to Menu items. The agent needs no
+  new tool for a step that makes no board: `google_profile_read` gives the order page
+  address (`orderPageUrl`), and its description names kiosk mode.
 
 ### The board editor
 
@@ -240,7 +260,7 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   `menu_board_limit` when 12 boards are already active. An archived board leaves the
   list, the editor and the screen picker, and its images stop being public. Nothing is
   deleted.
-- The board gallery (**All menus** in the Menus menu and under the board list,
+- The board gallery (**All menus** in the Menu Designer menu and under the board list,
   `?tab=all-menus`) shows every active board with a picture of its draft, its name, its
   screens and its publication. A press on a picture opens the board in the editor. The
   Portal names an archive **Delete** and an archived board a deleted board: **Delete**
@@ -498,6 +518,12 @@ and the page keys its browser storage by merchant and storefront. An owner or an
 sets the shop name through `PUT …/commerce/shop-name`. The commerce engine keeps the
 names (COM-02).
 
+A shop tablet opens the order page in **kiosk mode** with `?kiosk=1`: the order kiosk
+at the door and the table tablet of the Menu Designer start. The device keeps the mode
+in its browser storage until it opens the page with `?kiosk=0`. A kiosk serves many
+buyers, so it keeps no "usual" order, and after an order it asks the buyer to scan the
+order's QR code or save its link, then clear the screen for the next buyer.
+
 The page shows the shop hours of Plan 102. Under the shop's name it says "Open today
 08:00–18:00" while the shop is open, and "Closed now. Opens Monday at 08:00." outside
 the hours, with "today", "tomorrow", a weekday of the next week, or a date after it. The
@@ -706,7 +732,7 @@ comments and the releases, and no person asked for that.
 - **No code on a screen.** A board has no code component. The image route answers with
   `default-src 'none'; sandbox` and `nosniff`.
 - **Product photos.** A product has one first photo, and each place shows that photo: a
-  Menus item row, a Register key, a line of the order queue and of the kitchen screen, and
+  Menu Designer item row, a Register key, a line of the order queue and of the kitchen screen, and
   a row of "Sold out today". The Platform adds the photo to each answer
   (`cafeProductPhotos`, `cafeVariantPhotos`); a failed photo read leaves the rows without
   photos. Other Portal lists (bakes, production requests, the Products table) read the
@@ -727,7 +753,7 @@ comments and the releases, and no person asked for that.
 
 - `purin-shop` serves `menu.purin.io` since 2026-11-25. The Platform sets
   `SHOP_ORDER_PAGE_ORIGIN` (`https://menu.kiji.sh/{name}`) from its next release; until
-  then the Menus page shows no shop name form. The owner chose this path form over
+  then the Menu Designer page shows no shop name form. The owner chose this path form over
   `<shop name>.menu.purin.io` on 2026-11-24: one custom domain needs no wildcard
   certificate (Advanced Certificate Manager).
 - With no order page origin, `hostedShopUrl` names `<COMMERCE_BASE_URL>/shops/<merchant>`

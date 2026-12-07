@@ -59,6 +59,7 @@ async (page) => {
   const make = async (name) => {
     const start = page.locator(".menu-board-start");
     await start.waitFor({ timeout: 15_000 });
+    await start.getByRole("button", { name: "Design a menu screen", exact: true }).click();
     await start.locator('input[value="canvas_landscape:blank"]').check();
     await start.getByLabel("Name", { exact: true }).fill(name);
     await start.getByRole("button", { name: "Create menu", exact: true }).click();

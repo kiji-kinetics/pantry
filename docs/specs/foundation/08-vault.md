@@ -167,8 +167,6 @@ It sends a `traceWarn` for each signal that is not zero.
 | ------------------------------------------ | ------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
 | `vault.alert.unknown_key_version_rows`     | A live row has a key version that the keyring cannot read                            | —                                                               |
 | `vault.alert.stale_superseded_generations` | A superseded generation is older than 1 hour                                         | `STALE_GENERATION_ALERT_MS`                                     |
-| `vault.alert.stuck_credential_rotations`   | A rotation is `pending_verification` or `verified` for more than 15 minutes          | `STUCK_ROTATION_ALERT_MS`                                       |
-| `vault.alert.failed_credential_rotations`  | A rotation that started within the last 24 hours failed                              | `FAILED_ROTATION_WINDOW_MS`                                     |
 | `vault.alert.delayed_restrictions`         | A revocation is `committed`, with no policy activation, for more than 5 s            | `RESTRICTION_LATENCY_ALERT_MS`                                  |
 | `vault.alert.restriction_latency_breaches` | An activated revocation took more than 5 s. The trace also carries the target of 3 s | `RESTRICTION_LATENCY_ALERT_MS`, `RESTRICTION_LATENCY_TARGET_MS` |
 
@@ -282,17 +280,16 @@ The Vault has no table in Actor SQLite. The baselines are
 Routes under `/v1/control/organisations/:id` (`control/routes/vault.ts`,
 `control/routes/integrations/credentials.ts`):
 
-| Route                                          | Role   | Purpose                                                       |
-| ---------------------------------------------- | ------ | ------------------------------------------------------------- |
-| `GET /vault/items`                             | Viewer | The items of both stores and the store view                   |
-| `POST /vault/items`                            | Admin  | Add a login or a contact profile                              |
-| `POST /vault/items/:item/commands`             | Admin  | `edit_login`, `replace_sign_in`, `edit_contact`, `remove`     |
-| `GET /vault/store`                             | Viewer | Where the items are, with no 1Password call                   |
-| `POST /vault/store`                            | Admin  | `connect_onepassword`, `disconnect_onepassword`, `move_items` |
-| `GET /vault/events`                            | Viewer | The newest 50 events, for one item with `?itemId=`            |
-| `GET /credentials`                             | Admin  | The credential inventory (`pantry.credential-inventory.v1`)   |
-| `POST /accounts/:account/credential-rotations` | Admin  | Rotate with a replacement secret                              |
-| `POST /accounts/:account/revoke-credential`    | Admin  | Revoke the credential of an account                           |
+| Route                                       | Role   | Purpose                                                       |
+| ------------------------------------------- | ------ | ------------------------------------------------------------- |
+| `GET /vault/items`                          | Viewer | The items of both stores and the store view                   |
+| `POST /vault/items`                         | Admin  | Add a login or a contact profile                              |
+| `POST /vault/items/:item/commands`          | Admin  | `edit_login`, `replace_sign_in`, `edit_contact`, `remove`     |
+| `GET /vault/store`                          | Viewer | Where the items are, with no 1Password call                   |
+| `POST /vault/store`                         | Admin  | `connect_onepassword`, `disconnect_onepassword`, `move_items` |
+| `GET /vault/events`                         | Viewer | The newest 50 events, for one item with `?itemId=`            |
+| `GET /credentials`                          | Admin  | The credential inventory (`pantry.credential-inventory.v1`)   |
+| `POST /accounts/:account/revoke-credential` | Admin  | Revoke the credential of an account                           |
 
 The `/vault` routes refuse a request with these codes:
 
@@ -393,8 +390,8 @@ A refused role on an Organisation route gets 404. A root rotation needs the
   model routes and sign-ins that store their secrets here. FND-06 owns the policy
   snapshot that reads `credential_ref`, and the Session pin
   (`organisation_policy_superseded`). FND-07 owns source labels. FND-09 owns agent
-  tools. INT-01 owns provider connections, `provider_credential_generation` and
-  `credential_rotation`. ORG-01 owns archive and purge. ORG-02 owns the Jev key. The commerce engine (COM-02) keeps its own keys.
+  tools. INT-01 owns provider connections and `provider_credential_generation`.
+  ORG-01 owns archive and purge. ORG-02 owns the Jev key. The commerce engine (COM-02) keeps its own keys.
 
 ## Open work
 
@@ -439,8 +436,7 @@ A refused role on an Organisation route gets 404. A root rotation needs the
   - Items and stores: `vault-items.test.ts` and `vault-onepassword.test.ts`, with
     `vault-support.ts` and the fake 1Password client in `onepassword-network.ts`.
   - The retained-root check over more than 1,000 rows in two regional databases:
-    `vault-root-closure.test.ts`. The alert for a failed rotation:
-    `vault-alerts.test.ts`.
+    `vault-root-closure.test.ts`.
   - Root rotation in two regional databases: `regional-onboarding.test.ts`
     (`regional-execution-support.ts`).
   - Vault rows in provider journeys: `providers-connection.test.ts`.

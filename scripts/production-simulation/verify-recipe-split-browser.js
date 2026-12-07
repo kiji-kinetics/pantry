@@ -23,7 +23,7 @@ async function verifyRecipeSplitBrowser(page) {
     if (await back.isVisible()) await back.click();
     await page.getByRole("button", { name: cardPattern }).click();
     const form = page.getByRole("form", { name: formName, exact: true });
-    await form.waitFor({ timeout: 30000 });
+    await form.waitFor();
     await form.getByRole("button", { name: prepareName, exact: true }).click();
     return page.getByRole("region", {
       name: "Persistent production",
@@ -138,7 +138,7 @@ async function verifyRecipeSplitBrowser(page) {
     const stepDrawer = workflowPane.getByRole("complementary", {
       name: "Step details",
     });
-    await stepDrawer.waitFor({ timeout: 10000 });
+    await stepDrawer.waitFor();
     const drawerBoxes = await page.evaluate(() => {
       const rect = (selector) =>
         document.querySelector(selector)?.getBoundingClientRect() ?? null;
@@ -198,8 +198,8 @@ async function verifyRecipeSplitBrowser(page) {
     name: "Resize workflow pane",
   });
   const graph = workflowPane.locator('.recipe-graph[data-graph="ready"]');
-  await graph.waitFor({ timeout: 30000 });
-  await mainPane.locator("canvas").first().waitFor({ timeout: 30000 });
+  await graph.waitFor();
+  await mainPane.locator("canvas").first().waitFor();
 
   assertSplitGeometry("latte", await measureSplitBoxes());
 
@@ -404,8 +404,8 @@ async function verifyRecipeSplitBrowser(page) {
     const wfPane = rw.locator(".factory-workflow-canvas");
     const threePane = rw.locator(".factory-main-canvas");
     const wfGraph = wfPane.locator('.recipe-graph[data-graph="ready"]');
-    await wfGraph.waitFor({ timeout: 30000 });
-    await threePane.locator("canvas").first().waitFor({ timeout: 30000 });
+    await wfGraph.waitFor();
+    await threePane.locator("canvas").first().waitFor();
 
     // Start production with both panes mounted and advance to Stage 3.
     await rw
@@ -425,7 +425,7 @@ async function verifyRecipeSplitBrowser(page) {
     await secondStageButton.click();
     await wfPane
       .locator('.recipe-workflow li:nth-child(2)[data-state="current"]')
-      .waitFor({ timeout: 5000 });
+      .waitFor();
 
     const afterClock = Number(
       await rw.getByLabel("Simulation seconds", { exact: true }).textContent(),
@@ -480,11 +480,8 @@ async function verifyRecipeSplitBrowser(page) {
 
   const pourWf = pourWorkspace.locator(".factory-workflow-canvas");
   const pourGraph = pourWf.locator('.recipe-graph[data-graph="ready"]');
-  await pourGraph.waitFor({ timeout: 30000 });
-  await pourWorkspace
-    .locator(".factory-main-canvas canvas")
-    .first()
-    .waitFor({ timeout: 30000 });
+  await pourGraph.waitFor();
+  await pourWorkspace.locator(".factory-main-canvas canvas").first().waitFor();
 
   await pourWorkspace
     .getByRole("button", { name: "Start production", exact: true })
@@ -492,7 +489,7 @@ async function verifyRecipeSplitBrowser(page) {
   await pourWorkspace
     .getByLabel("Simulation seconds", { exact: true })
     .filter({ hasNotText: /^0\.000$/ })
-    .waitFor({ timeout: 30000 });
+    .waitFor();
   await pourWorkspace
     .getByRole("button", { name: "Pause production run", exact: true })
     .click();
@@ -529,7 +526,7 @@ async function verifyRecipeSplitBrowser(page) {
     name: "Persistent production",
     exact: true,
   });
-  await multiCellWorkspace.waitFor({ timeout: 30000 });
+  await multiCellWorkspace.waitFor();
   const multiSurfaceSplitCount = await multiCellWorkspace
     .getByRole("group", { name: "Surface view" })
     .getByRole("button", { name: "Split", exact: true })
@@ -630,7 +627,7 @@ async function verifyRecipeSplitBrowser(page) {
     name: "Caffe latte recipe",
     exact: true,
   });
-  await portalForm.waitFor({ timeout: 30000 });
+  await portalForm.waitFor();
   await portalForm
     .getByRole("button", { name: "Prepare caffe latte", exact: true })
     .click();
@@ -639,7 +636,7 @@ async function verifyRecipeSplitBrowser(page) {
     name: "Persistent production",
     exact: true,
   });
-  await portalWorkspace.waitFor({ timeout: 30000 });
+  await portalWorkspace.waitFor();
   const portalSplit = portalWorkspace
     .getByRole("group", { name: "Surface view" })
     .getByRole("button", { name: "Split", exact: true });
@@ -648,11 +645,11 @@ async function verifyRecipeSplitBrowser(page) {
 
   await portalWorkspace
     .locator('.factory-workflow-canvas .recipe-graph[data-graph="ready"]')
-    .waitFor({ timeout: 30000 });
+    .waitFor();
   await portalWorkspace
     .locator(".factory-main-canvas canvas")
     .first()
-    .waitFor({ timeout: 30000 });
+    .waitFor();
 
   const portalBoxes = await page.evaluate(() => {
     const rect = (selector) =>
@@ -732,7 +729,7 @@ async function verifyRecipeSplitBrowser(page) {
 
   // Shrink window to 1280px while sidebar + chat rail stay open -> workspace <= 840px -> Split collapses to Factory!
   await page.setViewportSize({ width: 1280, height: 960 });
-  await portalSplit.waitFor({ state: "hidden", timeout: 10000 });
+  await portalSplit.waitFor({ state: "hidden" });
   if ((await portalWorkspace.getAttribute("data-surface")) !== "factory") {
     throw new Error(
       "PortalFrame narrow workspace with open chat rail did not collapse Split to Factory.",

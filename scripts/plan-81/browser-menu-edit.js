@@ -2,7 +2,7 @@ async (page) => {
   // The agent edits the shared menu in a browser, against a local Worker with
   // its own D1 (Plan 81 slice 4).
   //
-  // The owner opens the Menus page with the chat beside it and asks the chat
+  // The owner opens the Menu Designer page with the chat beside it and asks the chat
   // to add a section. This is a private chat, so the edit first asks the
   // owner (Plan 27C): the menu stays as it is, and the chat opens the
   // permission prompt in place. The owner allows it there and asks again. A

@@ -39,7 +39,12 @@ import {
   type SqliteExecutor,
 } from "@earendil-works/pi-durable/storage/sqlite";
 import { createCancellableTask } from "@kiji-kinetics/async-control/cancellable-task";
-import { canonicalJson, errorMessage, sha256Hex, isRecord } from "@kiji-kinetics/std";
+import {
+  canonicalJson,
+  errorMessage,
+  sha256Hex,
+  isRecord,
+} from "@kiji-kinetics/std";
 import type {
   AgentEvent,
   AcceptedHarnessEventCursor,
@@ -1127,17 +1132,20 @@ const UNANSWERED_STEERING_NOTICE =
 const PROVIDER_FAILURE_NOTE =
   "The model provider failed, so Sous Chef could not complete this request.";
 
-/** The subscription route keeps its own effort; Portal offers only `high`. */
+/**
+ * The tier of the turn, which the route's model offers (the Portal and the
+ * Slack setting check it). With none, Kiji AI runs at `minimal` and the
+ * other routes at `high`.
+ */
 function piThinkingLevel(
   route: PiInferenceRoute,
   requested: EmbeddedHarnessConstructionInput["thinkingLevel"],
-): "minimal" | "low" | "medium" | "high" | "xhigh" {
+): "minimal" | "low" | "medium" | "high" | "xhigh" | "max" {
   switch (route.kind) {
-    case "openai-codex":
-    case "openai-chatgpt":
-      return route.thinkingLevel;
     case "openrouter":
       return requested ?? "minimal";
+    case "openai-codex":
+    case "openai-chatgpt":
     case "openai":
     case "anthropic":
     case "google":
@@ -1287,7 +1295,10 @@ async function importMessages(
   tx: Tx,
 ): Promise<void> {
   for (const message of messages)
-    await tx.appendEntry(root.id, { kind: "pantry.imported", model: [message] });
+    await tx.appendEntry(root.id, {
+      kind: "pantry.imported",
+      model: [message],
+    });
 }
 
 class TransientStorage extends MemoryStorage {

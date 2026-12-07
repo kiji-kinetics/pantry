@@ -6,6 +6,7 @@ import { preparePortalChatJourney } from "./chat-journey-support";
 import { connectAnthropicApiKey } from "./chatgpt-subscription-support";
 import { MODEL_EXIT_EGRESS_HEADER } from "./model-exit-network";
 import {
+  effortOptionsByModel,
   modelIds,
   readChat,
   readWork,
@@ -16,10 +17,12 @@ import { network } from "./network";
 /**
  * An owner chats in Portal on the organisation's own Anthropic API key. The
  * model menu offers Claude Opus 5.5, Sonnet 5.5 and Sonnet 4.6, and a new
- * chat starts on Sonnet 5.5. A message that names no effort runs at medium,
- * which Portal shows as "Balanced". A chat on Opus 5.5 at high effort reaches
- * Anthropic with that model and effort, and keeps Opus 5.5 in its menu. A
- * model that the menu does not offer is refused before any request leaves.
+ * chat starts on Sonnet 5.5. Each model offers Anthropic's own effort tiers:
+ * Opus 5.5 and Sonnet 5.5 go from low to max, and Sonnet 4.6 has no xhigh. A
+ * message that names no effort runs at medium. A chat on Opus 5.5 at max
+ * effort reaches Anthropic with that model and effort, and keeps Opus 5.5 in
+ * its menu. A tier that the chosen model does not offer, and a model that
+ * the menu does not offer, are refused before any request leaves.
  */
 it(
   "offers Claude Opus 5.5 and Sonnet 5.5 in Portal chat and sends the chosen model and effort to Anthropic",
@@ -31,6 +34,7 @@ const ANTHROPIC_KEY = "sk-ant-api03-e2e-claude-model-choice-0001";
 const DEFAULT_CHAT = "conv_4f0c2d8e-2b7a-4c55-9a51-0d6c1c7e5a01";
 const OPUS_CHAT = "conv_9b3e61f2-7c4d-4e8a-b0f5-3a2d9e1c6b02";
 const UNOFFERED_CHAT = "conv_1d7a5c3b-8e2f-4a69-b4c0-6f5e2d9a8c03";
+const UNOFFERED_TIER_CHAT = "conv_6a2e9f41-3d5b-4c7e-8a10-9b4f7c2e1d04";
 const REPLY = "Today's pastry orders are summarised.";
 
 async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
@@ -52,6 +56,11 @@ async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
     "claude-sonnet-5-5",
     "claude-sonnet-4-6",
   ]);
+  expect(effortOptionsByModel(menu)).toEqual({
+    "claude-opus-5-5": ["low", "medium", "high", "xhigh", "max"],
+    "claude-sonnet-5-5": ["low", "medium", "high", "xhigh", "max"],
+    "claude-sonnet-4-6": ["low", "medium", "high", "max"],
+  });
 
   // A new chat on the model that the menu selects. The message names no
   // effort, so the chat takes the default.
@@ -73,13 +82,13 @@ async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
   expect(anthropic.requests[0]?.model).toBe("claude-sonnet-5-5");
   expect(turnEffort(anthropic.requests[0])).toBe("medium");
 
-  // The owner picks Opus 5.5 and "Deep reasoning" for a new chat.
+  // The owner picks Opus 5.5 and its deepest tier for a new chat.
   expect(
     await sendMessage(session, {
       conversationId: OPUS_CHAT,
       requestId: "request_claude_opus",
       model: "claude-opus-5-5",
-      effort: "high",
+      effort: "max",
       text: "Plan next week's croissant production.",
     }),
   ).toMatchObject({ status: 200 });
@@ -94,7 +103,22 @@ async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
   });
   expect(anthropic.requests).toHaveLength(2);
   expect(anthropic.requests[1]?.model).toBe("claude-opus-5-5");
-  expect(turnEffort(anthropic.requests[1])).toBe("high");
+  expect(turnEffort(anthropic.requests[1])).toBe("max");
+  expect(opusChat.conversation).toMatchObject({ effort: "max" });
+
+  // Sonnet 4.6 has no xhigh tier.
+  const unofferedTier = await sendMessage(session, {
+    conversationId: UNOFFERED_TIER_CHAT,
+    requestId: "request_claude_unoffered_tier",
+    model: "claude-sonnet-4-6",
+    effort: "xhigh",
+    text: "Check the bakery stock.",
+  });
+  expect(unofferedTier).toMatchObject({
+    status: 422,
+    body: { error: "chat_effort_invalid" },
+  });
+  expect(anthropic.requests).toHaveLength(2);
 
   // A Claude model that the menu does not offer.
   const unoffered = await sendMessage(session, {
@@ -114,7 +138,9 @@ async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
       menu,
       providerRequests: anthropic.requests.map(requestSummary),
       defaultChatEffort: defaultChat.conversation.effort,
+      effortOptions: effortOptionsByModel(menu),
       opusChatMenu: opusChat.model.selected,
+      unofferedTier,
       unofferedModel: unoffered,
     },
   });

@@ -151,13 +151,12 @@ and account removal: `organisation-model-resolution.ts`,
 `provider-connection-resolution.ts`, `surface-installation-resolution.ts` and
 `account-removal-resolution.ts`.
 
-### Credential rotation and revocation
+### Credential replacement and revocation
 
-A rotation (`integrations/contract/credential-lifecycle.ts`) moves `credential_rotation`
-through `pending_verification`, `verified` and `committed`, or to `failed`. A
-non-mutating provider call verifies the replacement. The commit supersedes the
-old generation and activates a new one. `provider-credential-cutover.ts` then
-activates the new policy and repairs an interrupted cutover.
+A reconnect stages a new credential generation and supersedes the old one.
+`credential-cutover.ts` then activates the new policy and repairs an
+interrupted cutover. No provider takes a supplied replacement secret since
+Refactor 19.
 
 `revokeCredential` (`credential-vault/service.ts`) closes the `vault_secret`
 row and every dependent generation, connection, integration account, webhook

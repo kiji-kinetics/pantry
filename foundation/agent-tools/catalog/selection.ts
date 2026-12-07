@@ -22,9 +22,10 @@ export function catalogHarnessToolCatalogDigest(
   return sha256Hex(
     JSON.stringify({
       definitions: selectCatalogDefinitions(registry, selection),
-      // The key keeps its name: it is part of the pinned digest. The first
-      // turn tools were the operations of custom connectors.
-      customConnectorPins: (selection.turnTools ?? []).map(({ pin }) => pin),
+      // The key stays, always empty, because it is part of each pinned
+      // digest. It held the operations of the custom connectors, which
+      // Refactor 19 removed.
+      customConnectorPins: [],
     }),
   );
 }
@@ -93,9 +94,6 @@ export function selectCatalogDefinitions(
     if (missing.length > 0) {
       definitions.push(permissionRequestDefinition(missing));
     }
-  }
-  for (const { tool } of selection.turnTools ?? []) {
-    definitions.push(modelToolDefinition(tool));
   }
   return Object.freeze(definitions);
 }

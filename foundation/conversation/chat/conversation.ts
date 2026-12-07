@@ -46,6 +46,7 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import {
   type ChatEffort,
+  isChatEffort,
   type ChatQuestion,
   parseChatQuestion,
 } from "@kiji-kinetics/control-api";
@@ -493,7 +494,7 @@ function isChatModelId(raw: unknown): raw is string {
 
 function parseChatEffort(raw: unknown): ChatEffort | null {
   if (raw === undefined) return null;
-  return raw === "low" || raw === "medium" || raw === "high" ? raw : null;
+  return isChatEffort(raw) ? raw : null;
 }
 
 export function isChatId(raw: unknown): raw is string {

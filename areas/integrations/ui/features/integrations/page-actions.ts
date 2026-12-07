@@ -63,7 +63,6 @@ import {
   settingsMessages,
 } from "./settings-messages";
 import type {
-  CredentialActionOutcome,
   IntegrationsCommand,
   IntegrationsPageActions,
   IntegrationsRouteData,
@@ -157,7 +156,6 @@ export function createIntegrationsPageActions(
     refreshAccountResources: refreshAccountResources.bind(null, context),
     selectSlackDmOrganisation: selectSlackDmOrganisation.bind(null, context),
     saveSetup: saveIntegrationsSetup.bind(null, context),
-    rotateCredential: rotateAccountCredential.bind(null, context),
     readMailboxSetup: context.props.transport.readMailboxSetup.bind(
       null,
       context.props.organisationId,
@@ -573,71 +571,6 @@ async function runExistingAccountFlow(
     closeProviderAuthorizationSurface(authorizationSurface);
     completeSettingsMutation(context.setMutations, mutation);
     context.setFeedback({ mutation, message: settingsMutationProblem(error) });
-  }
-}
-
-async function rotateAccountCredential(
-  context: IntegrationsRouteMutationContext,
-  integrationAccountId: string,
-  replacementSecret: string,
-): Promise<CredentialActionOutcome> {
-  const outcome = await runCredentialCommand(
-    context,
-    integrationAccountId,
-    { kind: "rotate_credential", integrationAccountId, replacementSecret },
-    integrationsRouteMessages().newKeyActive,
-  );
-  return outcome;
-}
-
-async function runCredentialCommand(
-  context: IntegrationsRouteMutationContext,
-  integrationAccountId: string,
-  command: Variant<IntegrationsCommand, "rotate_credential">,
-  successMessage: string,
-): Promise<CredentialActionOutcome> {
-  const data = readyIntegrationsData(context.content);
-  const mutation: OrganisationMutation = {
-    kind: "integration_account",
-    integrationAccountId,
-  };
-  if (
-    data === null ||
-    !beginSettingsMutation(context.mutations, context.setMutations, mutation)
-  ) {
-    return {
-      kind: "failed",
-      errorKind: "unknown",
-      message: integrationsRouteMessages().connectionBusy,
-    };
-  }
-  try {
-    const result = await context.props.transport.execute(
-      context.props.organisationId,
-      context.props.organisationHandle,
-      context.props.workspaceHandle,
-      data.configurationVersion,
-      command,
-    );
-    if (result.kind !== "credential_rotation") {
-      throw new Error("Credential command did not complete.");
-    }
-    await loadIntegrationsRoute(
-      context.props,
-      context.requestRevision,
-      context.setContent,
-    );
-    completeSettingsMutation(context.setMutations, mutation);
-    context.setFeedback(null);
-    toast.success(successMessage);
-    return { kind: "rotated", receipt: result.receipt };
-  } catch (error) {
-    completeSettingsMutation(context.setMutations, mutation);
-    return {
-      kind: "failed",
-      errorKind: error instanceof ControlApiError ? error.kind : "unknown",
-      message: settingsMutationProblem(error),
-    };
   }
 }
 

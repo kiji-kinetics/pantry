@@ -39,7 +39,7 @@ async (page) => {
     window.menusPreviewRouter.navigate(path, routeState === null ? undefined : { state: routeState }), [to, state]);
   const frameWidth = () => page.locator(".menu-board-stage .menu-board-frame").evaluate((node) => Math.round(node.getBoundingClientRect().width));
   const sameCanvas = () => page.evaluate(() => document.querySelector(".menu-board-viewport")?.dataset.journeyMark === "first");
-  // The canvas is the Menus page: no sheet over it means the canvas shows.
+  // The canvas is the Menu Designer page: no sheet over it means the canvas shows.
   // A sheet is the Portal's side drawer, a modal dialog named by its title.
   const sheetDrawer = page.locator("dialog.menu-board-sheet-drawer[open]");
   const openSheet = () => sheetDrawer.locator(".side-drawer-header h2").textContent().catch(() => null);
@@ -52,6 +52,7 @@ async (page) => {
   await page.goto(`${PORTAL}/menus-preview.html?organisation=${fixtures.organisationId}&tab=boards`);
   const start = page.locator(".menu-board-start");
   await start.waitFor({ timeout: 15_000 });
+  await start.getByRole("button", { name: "Design a menu screen", exact: true }).click();
   await start.locator('input[value="canvas_landscape:poster"]').check();
   await start.getByRole("button", { name: "Create menu", exact: true }).click();
   await start.waitFor({ state: "detached", timeout: 15_000 });

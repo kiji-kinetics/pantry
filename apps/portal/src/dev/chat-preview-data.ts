@@ -603,7 +603,7 @@ const previewModelCapabilities: ChatModelCapabilities = {
   tools: true,
   progressSummaries: true,
   citations: true,
-  effortOptions: ["low", "medium", "high"],
+  effortOptions: ["low", "medium", "high", "xhigh", "max"],
   contextWindowTokens: 256_000,
 };
 

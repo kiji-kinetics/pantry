@@ -73,8 +73,6 @@ export type CatalogToolAuthority = {
   readonly registry: ToolRegistry;
   /** The definitions that this turn's catalog selected. */
   readonly definitions: readonly HarnessToolDefinition[];
-  /** The tools that this turn adds to the registry's tools. */
-  readonly turnTools: readonly AnyRegisteredTool[];
   /** The services of each tool family, by family name. */
   readonly services: ToolServiceSet;
   readonly requestPermission?: HarnessPermissionRequestTool;
@@ -111,13 +109,10 @@ export async function executeCatalogTool(
   inputJson: string,
   callId: string,
 ): Promise<AuthorizedHarnessToolResult> {
-  // A turn tool goes before a registered tool of the same name.
-  const tool =
-    authority.turnTools.find((turnTool) => turnTool.name === name) ??
-    authority.registry.find(name);
+  const tool = authority.registry.find(name);
   // A tool with its own envelope keeps it for each result, also for a call
   // that this turn's catalog did not select. The tool that runs gives the
-  // envelope and the effect: a turn tool goes before a registered tool.
+  // envelope and the effect.
   const { profile } = authority;
   const envelope = profile?.envelope ?? tool?.result;
   const failed = (detail: string): Promise<AuthorizedHarnessToolResult> =>

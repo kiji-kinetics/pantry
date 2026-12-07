@@ -38,7 +38,6 @@ async function waitForDrop(page, count) {
   await page.waitForFunction(
     (dropped) => globalThis.engineWorkerWatch.dropped === dropped,
     count,
-    { timeout: 60000 },
   );
 }
 
@@ -61,12 +60,12 @@ async function passOpenLimit(page) {
     name: "Opening factory…",
     exact: true,
   });
-  await opening.waitFor({ timeout: 10000 });
+  await opening.waitFor();
   await page.clock.runFor(60000);
   if (!(await opening.isVisible()))
     throw new Error("The open ended before its limit.");
   await page.clock.fastForward(66000);
-  await openFailure(page).waitFor({ timeout: 10000 });
+  await openFailure(page).waitFor();
   const again = page.getByRole("button", { name: "Run again", exact: true });
   if (!(await again.isEnabled()))
     throw new Error("A run that did not open offers no enabled Run again.");
@@ -90,8 +89,6 @@ async function leaveRun(page) {
     () =>
       globalThis.engineWorkerWatch.ended ===
       globalThis.engineWorkerWatch.started,
-    null,
-    { timeout: 10000 },
   );
   return engineWorkers(page);
 }

@@ -228,7 +228,6 @@
     "credential_access_denial": "foundation/authority",
     "credential_ref": "foundation/authority",
     "credential_revocation_operation": "foundation/authority",
-    "credential_rotation": "areas/integrations",
     "cue_binding": "foundation/agent",
     "cue_log": "foundation/agent",
     "cue_subscription": "foundation/agent",

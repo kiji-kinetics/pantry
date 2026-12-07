@@ -3,6 +3,7 @@ import {
   type BakeHandRecordView,
   type HandBakeInput,
 } from "@kiji-kinetics/kitchen-control-api";
+import { oneLevel } from "./kitchen-preview-data";
 
 /*
  * The Bakes page of a shop with no robots, for the Kitchen preview:
@@ -197,7 +198,7 @@ function board(): unknown {
       return {
         inventoryItemId: product.id,
         productName: product.name,
-        levelPieces: product.level,
+        ...oneLevel(product.level),
         piecesPerGroup: TRAY,
         workflowId: null,
         kitchenLocation: null,

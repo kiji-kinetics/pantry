@@ -172,7 +172,6 @@ function integrationEntries(
       <div className="account-list">
         {accountList(
           accounts,
-          props.credentialInventory,
           props.actions,
           props.mutations,
           props.pendingAuthorization,

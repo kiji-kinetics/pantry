@@ -46,6 +46,7 @@ import {
   type ArchivedConversationMetadata,
   type ChatApproval,
   type ChatEffort,
+  isChatEffort,
   type ChatModelCapabilities,
   type ChatQuestion,
   type ChatReceiptReference,
@@ -681,8 +682,7 @@ function readTextPart(value: {
 }
 
 function parseChatEffort(raw: unknown): ChatEffort | null {
-  if (raw === "low" || raw === "medium" || raw === "high") return raw;
-  return null;
+  return isChatEffort(raw) ? raw : null;
 }
 
 function parseChatMetadata(raw: Record<string, unknown>): ChatMetadata {
@@ -773,7 +773,7 @@ function parseChatEfforts(raw: unknown): ChatEffort[] {
   }
   const efforts: ChatEffort[] = [];
   for (const value of raw) {
-    if (value !== "low" && value !== "medium" && value !== "high") {
+    if (!isChatEffort(value)) {
       throw new Error("Could not read the available AI model efforts.");
     }
     efforts.push(value);

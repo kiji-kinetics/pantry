@@ -1,5 +1,4 @@
-import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
-import { ProductThumb, SelectField } from "@kiji-kinetics/ui/index";
+import { SelectField } from "@kiji-kinetics/ui/index";
 import React from "react";
 import {
   HAND_BAKE_FRESH_MS,
@@ -41,29 +40,29 @@ import {
 import "./bakes.css";
 
 /**
- * The Bakes page of Kitchen (Plan 24), with five views. Bake says how many
- * pieces to bake and records the bakes that a person makes by hand. Stock
- * levels holds the level of each fresh product, which an admin sets.
- * Sell-outs (Plan 106) gives what the sell-outs and the waste of the last 7
- * days cost, and an operator closes the day there. Plan (Plan 106 phase 2)
- * suggests the level of each product for tomorrow, and an admin accepts or
- * keeps each suggestion. Robot
- * bakes holds the proposals that a fall of the counter stock opens, and the
- * authority of each kitchen; a shop with no robot kitchen does not see it. An
- * operator, an admin or the owner approves or rejects an open proposal in its
- * side drawer, or on its Slack card; a rejection keeps its reason.
+ * The Bakes page of Kitchen (Plan 24), with one view for each time. Today
+ * says how many pieces to bake and records the bakes that a person makes by
+ * hand. Each of its rows opens the level of its product in a side drawer, and
+ * an admin adds a product there. Tomorrow (Plan 106 phase 2) suggests the
+ * level of each product for the next sale day, and an admin accepts or keeps
+ * each suggestion. Last 7 days (Plan 106) gives what the sell-outs and the
+ * waste cost, and an operator closes the day there. Robot bakes holds the
+ * proposals that a fall of the counter stock opens, and the authority of each
+ * kitchen; a shop with no robot kitchen does not see it. An operator, an
+ * admin or the owner approves or rejects an open proposal in its side drawer,
+ * or on its Slack card; a rejection keeps its reason.
  */
 
 /** A robot bake runs while a person looks at it. */
 const ROBOTS_REFRESH_MS = 15_000;
 /**
- * A tablet on the counter stays on Bake all day, and each read starts the
+ * A tablet on the counter stays on Today all day, and each read starts the
  * Organisation Actor. It is half of `HAND_BAKE_FRESH_MS`, so each screen sees
  * a bake of another one before the Platform takes a second bake.
  */
 const REFRESH_MS = HAND_BAKE_FRESH_MS / 2;
 
-type BakesView = "bake" | "levels" | "sellOuts" | "plan" | "robots";
+type BakesView = "today" | "tomorrow" | "week" | "robots";
 
 export function BakesRoute(
   props: Readonly<{ organisationId: string }>,
@@ -71,7 +70,7 @@ export function BakesRoute(
   const { organisationId } = props;
   const text = useMessages(BAKES_MESSAGES);
   const common = useMessages(COMMON_MESSAGES);
-  const [chosen, setChosen] = React.useState<BakesView>("bake");
+  const [chosen, setChosen] = React.useState<BakesView>("today");
   const [levelOpen, setLevelOpen] = React.useState<
     BakeStockLevelView | "new" | null
   >(null);
@@ -104,14 +103,13 @@ export function BakesRoute(
   const proposal =
     board.proposals.find((item) => item.proposalId === proposalId) ?? null;
   const robots = hasRobotKitchen(board);
-  const view = chosen === "robots" && !robots ? "bake" : chosen;
+  const view = chosen === "robots" && !robots ? "today" : chosen;
   const tab = (id: BakesView) => ({
     id,
     label: text.view[id],
     selected: view === id,
     select: () => setChosen(id),
   });
-  const levelColumns = levelColumnsOf(text);
 
   return (
     <div className="bakes">
@@ -119,64 +117,39 @@ export function BakesRoute(
         <ViewTabs
           label={text.views}
           tabs={[
-            tab("bake"),
-            tab("levels"),
-            tab("sellOuts"),
-            tab("plan"),
+            tab("today"),
+            tab("tomorrow"),
+            tab("week"),
             ...(robots ? [tab("robots")] : []),
           ]}
         />
       </div>
-      {view === "bake" ? (
+      {view === "today" ? (
         <BakeTab
           organisationId={organisationId}
           board={board}
           arrivedAt={loaded.readAt}
           stale={loaded.stale}
           reload={reload}
-          openLevels={() => setChosen("levels")}
+          openLevel={setLevelOpen}
           openProposal={(id) => {
             setChosen("robots");
             setProposalId(id);
           }}
         />
       ) : null}
-      {view === "levels" ? (
-        <section className="bakes-section" aria-labelledby="bakes-levels">
-          <div className="bakes-heading">
-            <h2 id="bakes-levels">{text.levels.title}</h2>
-            {mayEditLevels ? (
-              <Button variant="primary" onClick={() => setLevelOpen("new")}>
-                {text.levels.add}
-              </Button>
-            ) : null}
-          </div>
-          <CrmTable
-            label={text.levels.title}
-            rows={board.levels}
-            columns={robots ? levelColumns : handLevelColumns(levelColumns)}
-            rowId={(level) => level.inventoryItemId}
-            rowLabel={(level) => level.productName}
-            onRowClick={(level) => setLevelOpen(level)}
-            emptyTitle={text.levels.none}
-            emptyDescription={
-              mayEditLevels ? text.levels.addEach : text.levels.adminSets
-            }
-          />
-        </section>
+      {view === "tomorrow" ? (
+        <PlanView
+          organisationId={organisationId}
+          mayEdit={mayEditLevels}
+          reloadBoard={() => void reload()}
+        />
       ) : null}
-      {view === "sellOuts" ? (
+      {view === "week" ? (
         <SellOutsView
           organisationId={organisationId}
           board={board}
           mayCloseDay={mayDecide}
-          reloadBoard={() => void reload()}
-        />
-      ) : null}
-      {view === "plan" ? (
-        <PlanView
-          organisationId={organisationId}
-          mayEdit={mayEditLevels}
           reloadBoard={() => void reload()}
         />
       ) : null}
@@ -246,86 +219,6 @@ function hasRobotKitchen(board: BakeBoard): boolean {
     board.kitchenLocations.length > 0 ||
     board.authority.length > 0 ||
     board.proposals.length > 0
-  );
-}
-
-/** The product of a level, with the photo that Products shows. */
-function LevelProduct(
-  props: Readonly<{ level: BakeStockLevelView }>,
-): React.ReactNode {
-  const photo = usePagePhotos().byInventoryItem.get(
-    props.level.inventoryItemId,
-  );
-  return (
-    <span className="bakes-level-product">
-      {photo === undefined ? null : (
-        <ProductThumb title={props.level.productName} imageUrl={photo} />
-      )}
-      {props.level.productName}
-    </span>
-  );
-}
-
-function levelColumnsOf(
-  text: BakesText,
-): readonly CrmColumn<BakeStockLevelView>[] {
-  const recipe = (level: BakeStockLevelView) => recipeText(level, text);
-  const baker = (level: BakeStockLevelView) => bakerText(level, text);
-  return [
-    {
-      id: "product",
-      label: text.column.product,
-      kind: "text",
-      value: (level) => level.productName,
-      render: (level) => <LevelProduct level={level} />,
-    },
-    {
-      id: "level",
-      label: text.column.level,
-      kind: "number",
-      align: "end",
-      value: (level) => level.levelPieces,
-      render: (level) => level.levelPieces,
-    },
-    {
-      id: "counter",
-      label: text.column.counter,
-      kind: "number",
-      align: "end",
-      value: (level) => level.counterPieces,
-      render: (level) => level.counterPieces ?? text.notCounted,
-    },
-    {
-      id: "group",
-      label: text.column.perTray,
-      kind: "number",
-      align: "end",
-      value: (level) => level.piecesPerGroup,
-      render: (level) => level.piecesPerGroup,
-    },
-    {
-      id: "recipe",
-      label: text.column.recipe,
-      kind: "text",
-      value: recipe,
-      render: recipe,
-    },
-    {
-      id: "kitchen",
-      label: text.column.bakedBy,
-      kind: "text",
-      value: baker,
-      render: baker,
-    },
-  ];
-}
-
-/** A shop with no robot kitchen has no recipe workflow and one baker. */
-function handLevelColumns(
-  columns: readonly CrmColumn<BakeStockLevelView>[],
-): readonly CrmColumn<BakeStockLevelView>[] {
-  return columns.filter(
-    (column) => column.id !== "recipe" && column.id !== "kitchen",
   );
 }
 

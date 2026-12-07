@@ -45,6 +45,11 @@ async function release(page, to) {
 /** A tab on the demo's first page, with the count of its page loads. */
 async function demoTab(page) {
   const context = await page.context().browser().newContext();
+  // A new context starts at Playwright's 30 s. Give it the wait of the
+  // harness's own page (JOURNEY_WAIT_MS of scripts/lib/browser-journey.mjs):
+  // on a CI runner the demo page rendered again for more than 30 s, and a
+  // click on the sidebar waited for it (CI run 47851233972).
+  context.setDefaultTimeout(120_000);
   const tab = await context.newPage();
   const state = { loads: 0 };
   tab.on("load", () => {

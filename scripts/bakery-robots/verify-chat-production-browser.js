@@ -3,7 +3,6 @@
 // draft, previews and applies it; Edit scenario shows each change, and the
 // operator's own edits share the same draft.
 async function verifyProductionChatParity(page) {
-  page.setDefaultTimeout(15000);
   // This journey mounts its own connected workspace, so the preview entry
   // only loads the styles: no second React root and its WebGL resources. The
   // effect bridge polls only for the conversation that the URL names.
@@ -1042,7 +1041,7 @@ async function verifyRecordingCameraFocus(
       throw new Error(
         `${view.camera} click did not reach the attached context`,
       );
-    const clickImage = await canvas.screenshot({
+    const clickImage = await settledShot(page, canvas, {
       mask: [mask],
       path: `${evidence}/recording-${view.camera}-click.png`,
     });
@@ -1050,12 +1049,12 @@ async function verifyRecordingCameraFocus(
       kind: "control_workspace_view",
       action: { kind: "resetCamera" },
     });
-    const wholeScene = await canvas.screenshot({ mask: [mask] });
+    const wholeScene = await settledShot(page, canvas, { mask: [mask] });
     await run({
       kind: "control_workspace_view",
       action: { kind: "setCamera", camera: view.camera },
     });
-    const chatImage = await canvas.screenshot({
+    const chatImage = await settledShot(page, canvas, {
       mask: [mask],
       path: `${evidence}/recording-${view.camera}.png`,
     });
@@ -1079,7 +1078,7 @@ async function verifyRecordingCameraFocus(
     .click();
   if ((await capture()).active.view.camera !== "selection")
     throw new Error("Selection focus click did not reach chat context");
-  const selectedClick = await canvas.screenshot({ mask: [mask] });
+  const selectedClick = await settledShot(page, canvas, { mask: [mask] });
   await run({
     kind: "control_workspace_view",
     action: { kind: "resetCamera" },
@@ -1088,7 +1087,7 @@ async function verifyRecordingCameraFocus(
     kind: "control_workspace_view",
     action: { kind: "setCamera", camera: "selection" },
   });
-  const selectedChat = await canvas.screenshot({
+  const selectedChat = await settledShot(page, canvas, {
     mask: [mask],
     path: `${evidence}/recording-selection.png`,
   });
@@ -1550,8 +1549,8 @@ async function verifyDoorInspection(page, capture, run, refused, evidence) {
   const mask = workspace.locator(
     ".physics-header, .physics-controls, .physics-setup, .spatial-floor-plan, .spatial-inspection-panel, .spatial-view-controls",
   );
-  const recorded = await canvas.screenshot({ mask: [mask] });
   const matched = [];
+  const previews = [];
   for (const choice of [
     { key: "Home", degrees: 0 },
     { key: "End", degrees: 110 },
@@ -1564,7 +1563,10 @@ async function verifyDoorInspection(page, capture, run, refused, evidence) {
       clicked.active.playback.playback !== "paused"
     )
       throw new Error("Door slider did not publish its exact paused preview");
-    const clickImage = await canvas.screenshot({ mask: [mask] });
+    const clickImage = await settledShot(page, canvas, {
+      mask: [mask],
+      path: `${evidence}/door-${choice.degrees}-click.png`,
+    });
     await door
       .getByRole("button", {
         name: "Return to recorded door pose",
@@ -1576,20 +1578,18 @@ async function verifyDoorInspection(page, capture, run, refused, evidence) {
       kind: "control_workspace_view",
       action: { kind: "setDoorPreview", degrees: choice.degrees },
     });
-    const chatImage = await canvas.screenshot({
+    const chatImage = await settledShot(page, canvas, {
       mask: [mask],
       path: `${evidence}/door-${choice.degrees}.png`,
     });
-    if (
-      recorded.equals(chatImage) ||
-      !(await sameView(page, clickImage, chatImage))
-    )
+    if (!(await sameView(page, clickImage, chatImage)))
       throw new Error(
-        "Door preview failed to change geometry or click/chat images differ",
+        `Door preview at ${choice.degrees} degrees: click and chat images differ`,
       );
     await page.screenshot({
       path: `${evidence}/door-${choice.degrees}-view.png`,
     });
+    previews.push(chatImage);
     matched.push(choice.degrees);
     await run({
       kind: "control_workspace_view",
@@ -1597,6 +1597,11 @@ async function verifyDoorInspection(page, capture, run, refused, evidence) {
     });
     await waitForRecordedDoor(page);
   }
+  // The recorded door can stand at one of the two angles, and SwiftShader
+  // then draws the same picture. The two previews prove that a preview moves
+  // the door.
+  if (await sameView(page, previews[0], previews[1]))
+    throw new Error("Door preview did not change the door geometry");
   await run({
     kind: "control_workspace_view",
     action: { kind: "setDoorPreview", degrees: 30 },
@@ -1958,6 +1963,22 @@ async function serveParityStyles(route) {
 // Two WebGL renders of one camera can differ by 1/255 in some colour values
 // (shadow and anti-aliasing rounding). A person sees the same picture, so a
 // view is the same when no value differs by more than 2/255.
+/**
+ * A screenshot of the canvas once two shots in a row show the same view. A
+ * camera move or a door preview draws in the next frames, and under
+ * SwiftShader on a CI runner one frame takes seconds, so the first shot can
+ * still show the view before the change (CI run 47851233972).
+ */
+async function settledShot(page, canvas, options) {
+  let previous = await canvas.screenshot(options);
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const next = await canvas.screenshot(options);
+    if (await sameView(page, previous, next)) return next;
+    previous = next;
+  }
+  throw new Error("The scene did not settle on one view in 11 frames");
+}
+
 async function sameView(page, first, second) {
   if (first.equals(second)) return true;
   return page.evaluate(comparePictures, [

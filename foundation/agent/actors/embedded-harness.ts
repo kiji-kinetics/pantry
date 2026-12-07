@@ -1,4 +1,5 @@
 import type { GoalModelCallControl } from "./goal-model-calls";
+import type { ChatEffort } from "@kiji-kinetics/control-api";
 import type {
   AcceptedInputRef,
   AcceptedHarnessEventCursor,
@@ -38,7 +39,8 @@ export type ActiveEmbeddedHarnessBackendId = Exclude<
   "picocodex" | "codex"
 >;
 
-export type EmbeddedHarnessThinkingLevel = "low" | "medium" | "high";
+/** The reasoning tier of a turn: one that the route's model offers. */
+export type EmbeddedHarnessThinkingLevel = ChatEffort;
 
 export type EmbeddedHarnessManifest = {
   readonly backendId: ActiveEmbeddedHarnessBackendId;

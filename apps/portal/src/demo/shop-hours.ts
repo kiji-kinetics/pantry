@@ -25,7 +25,7 @@ import { isRead, ok, refused, type DemoArea } from "./answers";
 
 const TIME_ZONE = "Asia/Tokyo";
 
-/** The demo shop's hours; the Google Maps section of Menus reads them too. */
+/** The demo shop's hours; the Google Maps section of Menu Designer reads them too. */
 export function demoHours(now: number): Readonly<{
   hours: ShopHours;
   specialDaysFrom: string;

@@ -8,11 +8,6 @@ import type {
   CommerceSystemView,
 } from "@kiji-kinetics/control-api/portal/portal-types";
 import React from "react";
-import type { ControlErrorKind } from "@kiji-kinetics/control-api/portal/errors";
-import type {
-  CredentialInventory,
-  CredentialRotationReceipt,
-} from "@kiji-kinetics/control-api/portal/credential-inventory";
 import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
 import type {
   WhatsAppPolicyDraft,
@@ -200,10 +195,6 @@ export type IntegrationsPageActions = EmailReviewActions & {
   readonly refreshAccountResources: SettingsMouseHandler;
   readonly selectSlackDmOrganisation: SettingsMouseHandler;
   readonly saveSetup: SettingsFormHandler;
-  readonly rotateCredential: (
-    integrationAccountId: string,
-    replacementSecret: string,
-  ) => Promise<CredentialActionOutcome>;
   readonly readMailboxSetup: ReadMailboxSetup;
   readonly setUpMailbox: (request: MailboxSetupRequest) => void;
   readonly resumeMailbox: SettingsMouseHandler;
@@ -212,22 +203,6 @@ export type IntegrationsPageActions = EmailReviewActions & {
   readonly disableMailbox: SettingsMouseHandler;
   readonly revokeMailbox: SettingsMouseHandler;
 };
-
-/**
- * Outcome of a credential recovery command, rendered inline beside the
- * account row. The rotate flow never receives the submitted secret back:
- * only receipts and mapped error guidance flow through this type.
- */
-export type CredentialActionOutcome =
-  | {
-      readonly kind: "rotated";
-      readonly receipt: CredentialRotationReceipt | null;
-    }
-  | {
-      readonly kind: "failed";
-      readonly errorKind: ControlErrorKind;
-      readonly message: string;
-    };
 
 export type IntegrationsCommand =
   | {
@@ -283,11 +258,6 @@ export type IntegrationsCommand =
   | {
       readonly kind: "add_slack_channel";
       readonly cueTarget: SetupSelection["cueTarget"];
-    }
-  | {
-      readonly kind: "rotate_credential";
-      readonly integrationAccountId: string;
-      readonly replacementSecret: string;
     }
   | {
       readonly kind: "set_up_mailbox";
@@ -346,11 +316,7 @@ export type IntegrationsCommand =
 
 export type IntegrationsCommandResult =
   | { readonly kind: "completed" }
-  | { readonly kind: "authorization"; readonly authorizationUrl: string }
-  | {
-      readonly kind: "credential_rotation";
-      readonly receipt: CredentialRotationReceipt | null;
-    };
+  | { readonly kind: "authorization"; readonly authorizationUrl: string };
 
 /**
  * The KOMOJU setup part of the payment accounts (Plan 98). The Portal wiring
@@ -370,7 +336,6 @@ export type IntegrationsPageProps = {
   readonly codexConnection: OrganisationCodexConnection;
   readonly inferenceSelection: OrganisationInferenceSelection;
   readonly accounts: readonly IntegrationAccount[];
-  readonly credentialInventory: CredentialInventory | null;
   readonly destinations: readonly SlackWorkspaceCatalog[];
   readonly slackRouting: readonly SlackRoutingConnection[];
   readonly supportDiagnostics: SupportDiagnostics | null;
@@ -430,7 +395,6 @@ export type IntegrationDetailRouteData = {
   readonly destinations: readonly SlackWorkspaceCatalog[];
   readonly slackRouting: readonly SlackRoutingConnection[];
   readonly supportDiagnostics: SupportDiagnostics | null;
-  readonly credentialInventory: CredentialInventory | null;
   readonly agentMailboxes: readonly AgentMailboxView[];
   readonly emailReplies: readonly EmailReplyQueueItem[];
   readonly emailOperational: readonly EmailOperationalQueueItem[];
@@ -519,7 +483,6 @@ export type IntegrationsRouteProps = Omit<
   | "codexConnection"
   | "inferenceSelection"
   | "accounts"
-  | "credentialInventory"
   | "destinations"
   | "slackRouting"
   | "supportDiagnostics"

@@ -74,7 +74,7 @@ async function verifyRecipeWorkflowBrowser(page) {
       .first()
       .click();
     await page.getByRole("button", { name: recipe.card }).click();
-    await form.waitFor({ timeout: 30000 });
+    await form.waitFor();
     if (before !== undefined) await before(form);
     await form
       .getByRole("button", { name: recipe.prepare, exact: true })
@@ -156,11 +156,15 @@ async function verifyRecipeWorkflowBrowser(page) {
       .getByRole("button", { name: "Start production", exact: true })
       .click();
 
-    // Seek back to the second card while the third card runs.
-    await workspace
-      .locator(`.recipe-workflow li[data-state="current"]`)
-      .and(workspace.locator(`.recipe-workflow li:nth-child(3)`))
-      .waitFor({ timeout: 120000 });
+    // Seek back to the second card once the third card runs. On a CI runner
+    // one frame takes seconds, and a poll can miss the third card; the page
+    // log records it.
+    await page.waitForFunction(
+      (third) =>
+        window.__recipeWorkflowLog.some((change) => change.id === third),
+      prepared[2].id,
+      { timeout: 300000 },
+    );
     const stationPhase = () =>
       workspace
         .locator(".factory-main-canvas section")
@@ -183,7 +187,7 @@ async function verifyRecipeWorkflowBrowser(page) {
       .locator(
         `.recipe-workflow li[data-stage="${prepared[1].id}"][data-state="current"]`,
       )
-      .waitFor({ timeout: 5000 });
+      .waitFor();
     const sought = await cards(workspace);
     if (
       sought[0].state !== "done" ||
@@ -209,7 +213,7 @@ async function verifyRecipeWorkflowBrowser(page) {
 
     await surface(workspace, "Factory");
     const canvas = station.locator("canvas").first();
-    await canvas.waitFor({ state: "visible", timeout: 10000 });
+    await canvas.waitFor({ state: "visible" });
     const size = await canvas.boundingBox();
     if (size === null || size.width < 300 || size.height < 200)
       fail(recipe, "the scene returned without a real size", size);

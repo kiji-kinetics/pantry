@@ -1,5 +1,4 @@
 async function verifyOperatingDefaults(page) {
-  page.setDefaultTimeout(8000);
   // Real shift data lives in the Scenarios dock, behind the "More" menu.
   const openRealShiftData = async () => {
     await openScenarios(page);

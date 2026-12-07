@@ -61,7 +61,7 @@ puts 28 of them in the thirteen entries of the sidebar, in four groups:
 | Pantry    | Register       | Register `register`                                                                                                                                                                          |
 | Pantry    | Hours & roster | Hours & roster `shop-hours`                                                                                                                                                                  |
 | Pantry    | Bakes          | Bakes `bakes`                                                                                                                                                                                |
-| Pantry    | Menus          | Menus `menus`                                                                                                                                                                                |
+| Pantry    | Menu Designer  | Menu Designer `menus`                                                                                                                                                                        |
 | Pantry    | Products       | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                              |
 | Pantry    | Stock          | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                        |
 | Gantry    | Simulator      | Simulator `workflow-simulator`                                                                                                                                                               |
@@ -71,7 +71,7 @@ puts 28 of them in the thirteen entries of the sidebar, in four groups:
 | Workspace | Settings       | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
 
 "Pantry" holds its entries in three sets, one for each job, with a gap between two
-sets: Orders, Register, Hours & roster and Bakes (what people order, when the shop is open and who works, and what the shop still makes), Menus
+sets: Orders, Register, Hours & roster and Bakes (what people order, when the shop is open and who works, and what the shop still makes), Menu Designer
 (the design of the menu), and Products and Stock (products, recipes, margins, supplies and
 the requests that fill the stock). A production request asks for a batch of a product
 for stock, so it is a tab of Stock beside Purchasing.
@@ -176,7 +176,7 @@ The search button in the sidebar head, `⌘K` and `Ctrl+K` open one modal dialog
 (`surfaces/portal/ui/workspace-search.tsx`). It searches the 30 pages of the navigation
 by label, title, segment, description and entry. Each entry with several pages shows one
 time, as a heading over its pages; the entries with one page (Today, Register, Hours & roster,
-Menus, Simulator, Devices and Inbox) share the heading "Pages".
+Menu Designer, Simulator, Devices and Inbox) share the heading "Pages".
 An exact label comes first, then a label that starts with the query; the heading of the
 best match leads. It searches no records and no provider data.
 Arrow keys, Home and End move the active option, and Enter opens it. Escape or the Esc
@@ -297,11 +297,18 @@ keeps the last answer and shows an updating notice.
 
 ### Bakes
 
-The Bakes page of Kitchen has three views, as underlined text tabs. The open view is state
-of the page, so the page has one address.
+The Bakes page of Kitchen has one view for each time, as underlined text tabs: **Today**,
+**Tomorrow** and **Last 7 days**, and **Robot bakes** for a shop with robots. The open view
+is state of the page, so the page has one address. A level is the count of pieces that the
+shop wants on the counter; the page has no view of its own for the levels.
 
-1. **Bake** is the first view. It has one row for each product with a stock level, and the
-   Platform gives the number to bake (`toBakePieces`). **Baked** records the planned count
+1. **Today** is the first view. It has one row for each product with a stock level, and the
+   Platform gives the number to bake (`toBakePieces`). The detail of each row names the
+   level. The name of a product opens its level in a side drawer, and **Add product**
+   opens a new one; an admin edits there, and every other member reads. A level names a
+   recipe workflow and a kitchen, or neither: then a person bakes the product by hand. A
+   shop with no robot kitchen sees no such choice. A shop with no level sees one sentence
+   on what a level is, and **Add product** for an admin. **Baked** records the planned count
    at once. The row then shows the count with − and +, and **Undo**. One correction goes
    out 1.5 seconds after the last press, or when the page hides. A row reads as baked only
    from a record that the Platform gave. A save that fails stays in its row as an alert
@@ -315,13 +322,12 @@ of the page, so the page has one address.
    proposal links to it and takes no hand bake. The page sends no count while a write of
    the same record runs. Each press keeps the focus in its row or in the list. When a read
    fails, the view says how old its numbers are. A viewer sees the numbers and no control.
-2. **Stock levels** is the table of the levels. An admin sets a level in a side drawer. A
-   level names a recipe workflow and a kitchen, or neither: then a person bakes the
-   product by hand. A shop with no robot kitchen sees no such choice.
+2. **Tomorrow** is the bake plan of the next sale day, and **Last 7 days** gives what the
+   sell-outs and the waste cost, with **Close the day**. KIT-05 gives both.
 3. **Robot bakes** holds the authority of each kitchen and the bake proposals. A shop with
    no active gateway, no kitchen with an authority and no proposal does not see it.
 
-The sizes of Bake are for a tablet on the counter: the name is 32 px, the number 44 px, the
+The sizes of Today are for a tablet on the counter: the name is 32 px, the number 44 px, the
 detail 22 px and the button 96 px high. No number is larger than 44 px, and no weight is
 above 500. The layout follows the width of the list (a container query), so the page
 fits a landscape tablet, a portrait tablet and a phone of 390 px. The page reads again

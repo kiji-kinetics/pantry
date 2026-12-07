@@ -83,33 +83,18 @@ always creates a new generation and encrypted Vault payload.
 `GET /v1/control/organisations/{organisation_id}/credentials` returns the metadata-only
 inventory: every integration account with its connection lifecycle, every
 credential generation with lifecycle timestamps and failure codes, the Vault
-row status and key version, webhook verification recency, rotation receipts,
-and revocation receipts. No response field ever carries ciphertext, nonces,
+row status and key version, webhook verification recency and revocation
+receipts. No response field ever carries ciphertext, nonces,
 or key material.
 
-### Rotate a credential
+### Replace a credential
 
-No provider takes a supplied replacement secret now: Refactor 19 removed
-Shopify, Airtable and Notion. The typed command stays. For every provider it
-records a `failed` rotation and answers `credential_rotation_provider_unsupported`:
+No provider takes a supplied replacement secret since Refactor 19 removed
+Shopify, Airtable and Notion, so Pantry has no command for one. A connection
+with a provider sign-in gets a new credential through Reconnect, which stages a
+new generation and activates its policy.
 
-```text
-POST /v1/control/organisations/{organisation_id}/accounts/{integration_account_id}/credential-rotations
-{"replacementSecret":"<replacement credential>"}
-```
-
-The command records a durable `credential_rotation` state
-(`pending_verification -> verified -> committed`, or `failed` with a typed
-reason), validates the replacement with a non-mutating provider read
-(provider account discovery) against the connected identity
-and environment, stores it as a new staged generation, supersedes and
-repoints atomically, then activates the replacement policy. An interrupted
-rotation is finished by the scheduled reconciler. A failed rotation is
-terminal evidence; retry with a new idempotency key after correcting the
-replacement. OAuth-mode connections rotate through the existing reconnect
-flow instead.
-
-The equivalent manual procedure, for providers without the typed command:
+The manual procedure, for a provider whose credential Reconnect cannot replace:
 
 1. Create the replacement credential at the provider.
 2. Validate it with a provider read that cannot mutate merchant state.
@@ -143,9 +128,7 @@ provider itself.
 
 The scheduled reconciler sweeps Vault alert signals every run and emits
 `vault.alert.*` traces for: active rows under an unreadable key version,
-superseded generations older than one hour, rotations stuck before commit,
-rotations that failed within the last 24 hours
-(`vault.alert.failed_credential_rotations`), revocations committed but not
+superseded generations older than one hour, revocations committed but not
 policy-activated within the
 5-second alert threshold, and restriction-latency breaches. Denied
 resolutions write metadata-only `credential_access_denial` receipts and

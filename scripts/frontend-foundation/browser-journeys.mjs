@@ -368,7 +368,7 @@ function checkPortal() {
   const ui = runCli("run-code", ["--filename", portalUiJourney]);
   assertCheck(
     ui.status === "passed",
-    "the previews: checkout, access, orders, agents, knowledge, a connector, Today, Bakes and the sidebar",
+    "the previews: checkout, access, orders, agents, knowledge, Today, Bakes and the sidebar",
   );
   for (const check of ui.checks) process.stdout.write(`  - ${check}\n`);
   const demo = checkDemo();

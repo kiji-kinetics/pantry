@@ -1486,13 +1486,6 @@ label.inference-choice-row {
   font-size: 12px;
 }
 
-.connection-card .credential-rotate-form {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-  width: min(100%, 380px);
-}
-
 /* Typeahead resource picker (channels, accounts, catalogs). */
 .combobox {
   position: relative;
