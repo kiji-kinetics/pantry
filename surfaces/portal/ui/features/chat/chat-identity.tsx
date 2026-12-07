@@ -4,9 +4,8 @@ import { Check } from "lucide-react";
 import { DashboardSidebarToggleIcon } from "@kiji-kinetics/ui/dashboard-sidebar-toggle-icon";
 import { ChatContextChip } from "./context";
 import type { ChatModelOption } from "@kiji-kinetics/control-api/portal/chat";
-import type { ChatEffort } from "@kiji-kinetics/control-api";
+import { chooseChatEffort, type ChatEffort } from "@kiji-kinetics/control-api";
 import {
-  chooseSupportedEffort,
   modelOptionHasId,
   selectedModelFromState,
 } from "./model-choice";
@@ -37,7 +36,7 @@ export const chatIdentityViews = {
     this.pending = null;
     this.setState({
       selectedModel: model,
-      selectedEffort: chooseSupportedEffort(
+      selectedEffort: chooseChatEffort(
         this.state.selectedEffort,
         option.capabilities.effortOptions,
       ),

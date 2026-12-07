@@ -84,7 +84,7 @@ import {
   sharedMemberUserId,
 } from "./context";
 import { interruptConversation, settleConversationFailure } from "./failure";
-import { defaultChatEffort } from "@kiji-kinetics/conversation/chat/turn/model";
+import { turnChatEffort } from "@kiji-kinetics/conversation/chat/turn/model";
 import {
   agentChatPermission,
   chatFlowDenialMessage,
@@ -284,7 +284,7 @@ export async function runConversation(
           projectContext: currentProjectSnapshot(conversation),
           delivery: { kind: "none" },
           requiredModelRoute: model,
-          thinkingLevel: conversation.effort ?? defaultChatEffort(model),
+          thinkingLevel: turnChatEffort(model, conversation.effort),
           browserContext: currentUserBrowserContext(conversation),
           surfaceContext: currentUserSurfaceContext(conversation),
           // A turn of a Portal conversation is offered the accepted Memory

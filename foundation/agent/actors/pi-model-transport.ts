@@ -152,14 +152,10 @@ export type PiInferenceRoute =
       resolveModelApiKey(): Promise<string>;
     }
   | {
-      /**
-       * The organisation's ChatGPT subscription through pi-ai's legacy
-       * Codex provider. Its effort is the thinking level `high`.
-       */
+      /** The organisation's ChatGPT subscription through pi-ai's legacy Codex provider. */
       readonly kind: "openai-codex";
       readonly model: Model<"openai-codex-responses">;
       readonly provider: Provider<"openai-codex-responses">;
-      readonly thinkingLevel: "high";
       readonly providerFetch: typeof fetch;
       resolveModelApiKey(): Promise<string>;
       observeResponse: OrganisationChatGptSubscriptionLease["observeResponse"];
@@ -174,7 +170,6 @@ export type PiInferenceRoute =
       readonly kind: "openai-chatgpt";
       readonly model: Model<"openai-responses">;
       readonly provider: Provider<"openai-responses">;
-      readonly thinkingLevel: "high";
       readonly providerFetch: typeof fetch;
       resolveModelApiKey(): Promise<string>;
       observeResponse: OrganisationChatGptSubscriptionLease["observeResponse"];
@@ -333,7 +328,6 @@ function resolvePiChatGptSubscriptionRoute(
         kind: "openai-chatgpt",
         model,
         provider,
-        thinkingLevel: "high",
         providerFetch: lease.providerFetch,
         resolveModelApiKey: lease.resolveModelApiKey,
         observeResponse: lease.observeResponse,
@@ -351,7 +345,6 @@ function resolvePiChatGptSubscriptionRoute(
       kind: "openai-codex",
       model,
       provider,
-      thinkingLevel: "high",
       providerFetch: lease.providerFetch,
       resolveModelApiKey: lease.resolveModelApiKey,
       observeResponse: lease.observeResponse,

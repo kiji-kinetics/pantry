@@ -1,7 +1,10 @@
 import { readClaudeConnection } from "./claude-connection";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { ModelRoute } from "@kiji-kinetics/contracts";
-import type { ChatEffort, ChatModelCapabilities } from "@kiji-kinetics/control-api";
+import type {
+  ChatEffort,
+  ChatModelCapabilities,
+} from "@kiji-kinetics/control-api";
 
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -31,6 +34,7 @@ import {
   ORGANISATION_ANTHROPIC_MODEL_OPTIONS,
   ORGANISATION_CODEX_MODEL_OPTIONS,
   ORGANISATION_GOOGLE_MODEL_OPTIONS,
+  openAiKeyModelEffortOptions,
 } from "./catalog";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
@@ -148,7 +152,12 @@ export function organisationChatModelOptions(
         tools: true,
         progressSummaries: true,
         citations: false,
-        effortOptions: ["low", "medium", "high"],
+        // The OpenAI key route has the tiers of its model. Kiji AI goes
+        // through OpenRouter, whose reasoning levels stop at `high`.
+        effortOptions:
+          route.provider === "openai"
+            ? openAiKeyModelEffortOptions(route.model)
+            : ["low", "medium", "high"],
         contextWindowTokens: 256_000,
       },
     },
@@ -427,14 +436,20 @@ export async function resolveOrganisationModelRouteForSelection(input: {
     case "codex_subscription":
       return resolveOrganisationSubscriptionModelRoute(input);
     case "organisation_openai_api_key":
-      return resolveOrganisationApiKeyModelRoute({ ...input, provider: "openai" });
+      return resolveOrganisationApiKeyModelRoute({
+        ...input,
+        provider: "openai",
+      });
     case "organisation_anthropic_api_key":
       return resolveOrganisationApiKeyModelRoute({
         ...input,
         provider: "anthropic",
       });
     case "organisation_google_api_key":
-      return resolveOrganisationApiKeyModelRoute({ ...input, provider: "google" });
+      return resolveOrganisationApiKeyModelRoute({
+        ...input,
+        provider: "google",
+      });
     case "pantry_platform":
       return resolvePantryPlatformModelRoute(input.env);
     default:

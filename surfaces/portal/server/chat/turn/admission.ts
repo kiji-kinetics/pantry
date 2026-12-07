@@ -24,7 +24,7 @@ import type {
   StoredConversation,
 } from "@kiji-kinetics/conversation/chat/store";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { defaultChatEffort } from "@kiji-kinetics/conversation/chat/turn/model";
+import { turnChatEffort } from "@kiji-kinetics/conversation/chat/turn/model";
 import { conversationStreamIdentity } from "./run";
 import { pendingInputHasRequestId } from "./steering";
 import { appendMessageTimelineEvents } from "./timeline";
@@ -106,7 +106,7 @@ export async function admitTurn(
     surfaceEventCursor: 0,
     draftText: "",
     draftUpdatedAt: null,
-    effort: command.effort ?? defaultChatEffort(model),
+    effort: turnChatEffort(model, command.effort ?? null),
   };
   const prior = timelineVisibleMessages(storedConversation).find(
     messageHasId.bind(null, requestId),
