@@ -601,14 +601,6 @@ The default size is 360 × 340 pixels. `className` and `style` allow a different
 width. Long content increases the height. The `theme` prop controls the card
 and glow together. The preview uses synthetic levels and needs no audio access.
 
-`KijiBeam` (`@kiji-kinetics/ui/kiji-beam`) is the same beam in the Kiji
-colours, apricot with lavender, with no drift through other hues. It wraps one
-child and glows on its bottom edge: it breathes while `level` is 0, rises with
-the level, and one light crosses it while `processing`. `type="pill"` fits a
-small button. The voice button at the foot of a page uses it
-(`surfaces/voice/ui/features/voice/page-button.tsx`); that button opens the
-voice dialog.
-
 The chat composer does not use this engine. Its edge,
 `surfaces/portal/ui/features/chat/composer-glow.tsx`, is plain CSS in the theme
 accent. A ring breathes while voice control listens for the wake phrase. A halo

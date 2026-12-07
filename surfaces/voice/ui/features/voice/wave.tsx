@@ -55,13 +55,30 @@ export function VoiceWave(
   );
 }
 
-/** Each frame keeps this share of the last loudness, so the bars fall slowly. */
+/** Each frame keeps this share of the last loudness, so a level falls slowly. */
 const RELEASE = 0.9;
 
 /**
+ * Calls `draw` on each frame with the microphone's loudness (0 to 1), which
+ * rises at once and falls slowly, and the frame time. The caller writes the
+ * style straight to its elements: no React render per frame. Returns the stop.
+ */
+export function followVoiceLevel(
+  level: () => number,
+  draw: (loudness: number, time: number) => void,
+): () => void {
+  let loudness = 0;
+  let frame = requestAnimationFrame(function next(time: number) {
+    loudness = Math.max(level(), loudness * RELEASE);
+    draw(loudness, time);
+    frame = requestAnimationFrame(next);
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
+/**
  * Each frame, each bar moves between a low point and its own peak with the
- * loudness, and sways at its own pace so that the bars do not move as one. The style goes straight to the
- * element: no React render per frame.
+ * loudness, and sways at its own pace so that the bars do not move as one.
  */
 function followLevel(element: HTMLElement, level: () => number): () => void {
   const bars = [...element.children].filter(
@@ -76,9 +93,7 @@ function followLevel(element: HTMLElement, level: () => number): () => void {
         Number.parseFloat(style.getPropertyValue("--voice-wave-pace")) || 500,
     };
   });
-  let loudness = 0;
-  let frame = requestAnimationFrame(function draw(time: number) {
-    loudness = Math.max(level(), loudness * RELEASE);
+  const stop = followVoiceLevel(level, (loudness, time) => {
     bars.forEach((bar, index) => {
       const { rest, peak, pace } = shapes[index]!;
       const sway = 0.7 + 0.3 * Math.sin((time / pace) * 3 + index * 1.7);
@@ -86,10 +101,9 @@ function followLevel(element: HTMLElement, level: () => number): () => void {
       const scale = rest * 0.6 + (peak - rest * 0.6) * loudness * sway;
       bar.style.scale = `1 ${scale.toFixed(3)}`;
     });
-    frame = requestAnimationFrame(draw);
   });
   return () => {
-    cancelAnimationFrame(frame);
+    stop();
     for (const bar of bars) bar.style.removeProperty("scale");
   };
 }

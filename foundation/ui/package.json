@@ -33,7 +33,6 @@
     "./time-lanes": "./time-lanes.tsx",
     "./toggle-switch": "./toggle-switch.tsx",
     "./trace": "./trace.tsx",
-    "./kiji-beam": "./kiji-beam.tsx",
     "./voice-assistant-card": "./voice-assistant-card.tsx",
     "./workspace-switcher": "./workspace-switcher.tsx"
   },

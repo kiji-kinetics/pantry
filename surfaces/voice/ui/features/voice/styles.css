@@ -572,21 +572,19 @@
   color: var(--ink);
 }
 /* Voice control on every page while the chat is closed (page-button.tsx).
-   The dock holds the place and the shadow; the beam clips its glow to the
-   pill, and the button is the pill. */
+   The dock holds the place; the halo is a ring of light around the button. */
 .voice-page-dock {
+  --voice-halo-apricot: #f0a877;
+  --voice-halo-lavender: var(--pantry-agent-violet-line);
   position: fixed;
   z-index: 40;
   bottom: 16px;
   left: 50%;
   border-radius: var(--pantry-radius-pill);
-  box-shadow: var(--shadow-card);
   translate: -50% 0;
 }
-.voice-page-beam {
-  border-radius: var(--pantry-radius-pill);
-}
 button:not(:where(.pantry-select-trigger)).voice-page-mark {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -597,28 +595,97 @@ button:not(:where(.pantry-select-trigger)).voice-page-mark {
   border: 1px solid var(--border);
   border-radius: var(--pantry-radius-pill);
   background: var(--paper);
-  box-shadow: none;
+  box-shadow: var(--shadow-card);
   color: var(--ink-2);
   font: inherit;
   font-size: 14px;
 }
-/* The icon and the words stay over the glow. */
-.voice-page-mark > * {
-  position: relative;
-  z-index: 5;
-}
 button:not(:where(.pantry-select-trigger)).voice-page-mark:hover {
   color: var(--ink);
 }
-.voice-page-dock:has(.voice-page-mark:focus-visible) {
-  outline: 2px solid var(--pantry-focus);
-  outline-offset: 2px;
-}
 button:not(:where(.pantry-select-trigger)).voice-page-mark:focus-visible {
-  outline: none;
+  outline: 2px solid var(--pantry-focus);
+  outline-offset: 8px;
 }
 button:not(
     :where(.pantry-select-trigger)
   ).voice-page-mark[data-state="capturing"] {
   color: var(--pantry-accent-text);
+}
+/* The halo: a 2px ring 3px outside the button, and a blurred copy of it as
+   the glow. Both carry the brand's apricot and lavender around the circle,
+   and the halo turns, so the colours travel round. It shows only while voice
+   control is on, and the button is then a circle. */
+.voice-page-halo {
+  position: absolute;
+  inset: -5px;
+  border-radius: var(--pantry-radius-pill);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-smooth);
+}
+.voice-page-halo > span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(
+    var(--voice-halo-apricot),
+    var(--voice-halo-lavender),
+    var(--voice-halo-apricot),
+    var(--voice-halo-lavender),
+    var(--voice-halo-apricot)
+  );
+}
+.voice-page-halo-ring {
+  padding: 2px;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.voice-page-halo-glow {
+  filter: blur(8px);
+  opacity: 0.45;
+}
+.voice-page-dock:is(
+    [data-state="listening"],
+    [data-state="capturing"],
+    [data-state="transcribing"]
+  )
+  .voice-page-halo {
+  opacity: 1;
+}
+/* Waiting for the wake phrase: the ring is softer and the glow breathes. */
+.voice-page-dock[data-state="listening"] .voice-page-halo-ring {
+  opacity: 0.7;
+}
+.voice-page-dock[data-state="listening"] .voice-page-halo-glow {
+  opacity: 0.3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* One turn for every state, so a change of state never makes it jump. */
+  .voice-page-halo {
+    animation: voice-halo-turn 4s linear infinite;
+  }
+  .voice-page-dock[data-state="listening"] .voice-page-halo-glow {
+    animation: voice-halo-breathe 3.2s ease-in-out infinite;
+  }
+  .voice-page-dock[data-state="transcribing"] .voice-page-halo-glow {
+    animation: voice-halo-pulse 0.9s ease-in-out infinite;
+  }
+}
+@keyframes voice-halo-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes voice-halo-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes voice-halo-pulse {
+  50% {
+    opacity: 0.9;
+    scale: 1.12;
+  }
 }
