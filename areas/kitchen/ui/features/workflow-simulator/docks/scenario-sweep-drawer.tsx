@@ -24,6 +24,8 @@ import {
   saveFloorLayoutRequest,
 } from "./scenario-requests";
 import { ServerPhysicsVerify } from "./server-physics-verify";
+import { CustomScenarioForm } from "./custom-scenario-form";
+import "./scenario-drawers.css";
 
 const MESSAGES = defineMessages({
   en: {
@@ -48,8 +50,10 @@ const MESSAGES = defineMessages({
       "The server builds the workcell around the robot cell of a saved floor layout. The arm carries a tray from the table to the oven and to the cooling rack, and you can play the recording.",
     reachLayoutLabel: "Floor layout for the reach check",
     scenariosTitle: "Compare scenarios (what-if sweep)",
+    newScenarioButton: "New custom scenario",
+    scenarioSaved: "Custom scenario saved.",
     noScenarios:
-      "No saved customer scenarios yet. Save a scenario via the API or Sous Chef to sweep variants.",
+      "No saved customer scenarios yet. Create one below or via Sous Chef to sweep variants.",
     scenarioLabel: "Scenario",
     demandSpikeLabel: "Peak demand scale (%)",
     runSweepButton: "Run 4-variant sweep",
@@ -97,8 +101,10 @@ const MESSAGES = defineMessages({
       "サーバーが、保存済みの間取りのロボットセルを中心に作業セルを組み立てます。アームが台からオーブンとクーリングラックへトレイを運び、その記録を再生できます。",
     reachLayoutLabel: "到達範囲を確認する間取り",
     scenariosTitle: "シナリオ比較（複数条件スウィープ）",
+    newScenarioButton: "新規カスタムシナリオ",
+    scenarioSaved: "カスタムシナリオを保存しました。",
     noScenarios:
-      "保存済みのカスタムシナリオがありません。APIまたはSous Chefで保存してから比較を実行してください。",
+      "保存済みのカスタムシナリオがありません。下のフォームまたはSous Chefで作成してから比較を実行してください。",
     scenarioLabel: "シナリオ",
     demandSpikeLabel: "ピーク需要倍率 (%)",
     runSweepButton: "4条件スウィープを実行",
@@ -239,36 +245,48 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
   const [savingLayout, setSavingLayout] = React.useState(false);
 
   const [selectedScenarioId, setSelectedScenarioId] = React.useState("");
+  const [creatingScenario, setCreatingScenario] = React.useState(false);
+  const [scenarioNotice, setScenarioNotice] = React.useState<string | null>(
+    null,
+  );
   const [peakDemandPct, setPeakDemandPct] = React.useState(150);
   const [runningSweep, setRunningSweep] = React.useState(false);
   const [sweepError, setSweepError] = React.useState<string | null>(null);
   const [sweepResult, setSweepResult] =
     React.useState<KitchenScenarioSweepResponse | null>(null);
 
-  const loadAll = React.useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const { layouts: parsedLayouts, scenarios: parsedScenarios } =
-        await readFloorLayoutsAndScenarios(props.organisationId);
-      if (parsedLayouts === null || parsedScenarios === null) {
-        setLoadError(text.loadFailed);
-        return;
+  const loadAll = React.useCallback(
+    async (preferredScenarioId?: string) => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const { layouts: parsedLayouts, scenarios: parsedScenarios } =
+          await readFloorLayoutsAndScenarios(props.organisationId);
+        if (parsedLayouts === null || parsedScenarios === null) {
+          setLoadError(text.loadFailed);
+          return;
+        }
+        setLayouts(parsedLayouts.layouts);
+        setScenarios(parsedScenarios.scenarios);
+        if (
+          preferredScenarioId !== undefined &&
+          preferredScenarioId.length > 0
+        ) {
+          setSelectedScenarioId(preferredScenarioId);
+        } else if (
+          selectedScenarioId.length === 0 &&
+          parsedScenarios.scenarios[0] !== undefined
+        ) {
+          setSelectedScenarioId(parsedScenarios.scenarios[0].scenarioId);
+        }
+      } catch (error) {
+        setLoadError(errorText(error, text.loadFailed));
+      } finally {
+        setLoading(false);
       }
-      setLayouts(parsedLayouts.layouts);
-      setScenarios(parsedScenarios.scenarios);
-      if (
-        selectedScenarioId.length === 0 &&
-        parsedScenarios.scenarios[0] !== undefined
-      ) {
-        setSelectedScenarioId(parsedScenarios.scenarios[0].scenarioId);
-      }
-    } catch (error) {
-      setLoadError(errorText(error, text.loadFailed));
-    } finally {
-      setLoading(false);
-    }
-  }, [props.organisationId, selectedScenarioId, text.loadFailed]);
+    },
+    [props.organisationId, selectedScenarioId, text.loadFailed],
+  );
 
   React.useEffect(() => {
     if (!props.open) return;
@@ -381,69 +399,91 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
     withRobotCell,
   ]);
 
-  const handleRunSweep = React.useCallback(async () => {
-    if (selectedScenarioId.length === 0) return;
-    setRunningSweep(true);
-    setSweepError(null);
-    try {
-      const parsed = await runScenarioSweepRequest(
-        props.organisationId,
-        selectedScenarioId,
-        [
-          {
-            variantId: "baseline",
-            label: text.baselineLabel,
-            staffCount: null,
-            equipmentCapacityOverrides: {},
-            demandScalePct: 100,
-            walkSpeedPreset: null,
-          },
-          {
-            variantId: "peak-current",
-            label: text.peakCurrentLabel,
-            staffCount: null,
-            equipmentCapacityOverrides: {},
-            demandScalePct: peakDemandPct,
-            walkSpeedPreset: null,
-          },
-          {
-            variantId: "peak-staff-2",
-            label: text.peakPlusOneLabel,
-            staffCount: 2,
-            equipmentCapacityOverrides: {},
-            demandScalePct: peakDemandPct,
-            walkSpeedPreset: null,
-          },
-          {
-            variantId: "peak-staff-3",
-            label: text.peakPlusTwoLabel,
-            staffCount: 3,
-            equipmentCapacityOverrides: {},
-            demandScalePct: peakDemandPct,
-            walkSpeedPreset: null,
-          },
-        ],
-      );
-      if (parsed === null) {
-        setSweepError(text.sweepFailed);
-        return;
+  const handleRunSweep = React.useCallback(
+    async (scenarioIdOverride?: string) => {
+      const targetScenarioId = scenarioIdOverride ?? selectedScenarioId;
+      if (targetScenarioId.length === 0) return;
+      setRunningSweep(true);
+      setSweepError(null);
+      try {
+        const parsed = await runScenarioSweepRequest(
+          props.organisationId,
+          targetScenarioId,
+          [
+            {
+              variantId: "baseline",
+              label: text.baselineLabel,
+              staffCount: null,
+              equipmentCapacityOverrides: {},
+              demandScalePct: 100,
+              walkSpeedPreset: null,
+            },
+            {
+              variantId: "peak-current",
+              label: text.peakCurrentLabel,
+              staffCount: null,
+              equipmentCapacityOverrides: {},
+              demandScalePct: peakDemandPct,
+              walkSpeedPreset: null,
+            },
+            {
+              variantId: "peak-staff-2",
+              label: text.peakPlusOneLabel,
+              staffCount: 2,
+              equipmentCapacityOverrides: {},
+              demandScalePct: peakDemandPct,
+              walkSpeedPreset: null,
+            },
+            {
+              variantId: "peak-staff-3",
+              label: text.peakPlusTwoLabel,
+              staffCount: 3,
+              equipmentCapacityOverrides: {},
+              demandScalePct: peakDemandPct,
+              walkSpeedPreset: null,
+            },
+          ],
+        );
+        if (parsed === null) {
+          setSweepError(text.sweepFailed);
+          return;
+        }
+        setSweepResult(parsed);
+      } catch (error) {
+        setSweepError(errorText(error, text.sweepFailed));
+      } finally {
+        setRunningSweep(false);
       }
-      setSweepResult(parsed);
-    } catch (error) {
-      setSweepError(errorText(error, text.sweepFailed));
-    } finally {
-      setRunningSweep(false);
-    }
-  }, [
-    peakDemandPct,
-    props.organisationId,
-    selectedScenarioId,
-    text.baselineLabel,
-    text.peakCurrentLabel,
-    text.peakPlusOneLabel,
-    text.peakPlusTwoLabel,
-    text.sweepFailed,
-  ]);
+    },
+    [
+      peakDemandPct,
+      props.organisationId,
+      selectedScenarioId,
+      text.baselineLabel,
+      text.peakCurrentLabel,
+      text.peakPlusOneLabel,
+      text.peakPlusTwoLabel,
+      text.sweepFailed,
+    ],
+  );
+
+  const existingScenarioIds = React.useMemo(
+    () => new Set(scenarios.map((s) => s.scenarioId)),
+    [scenarios],
+  );
+
+  const handleScenarioCreated = React.useCallback(
+    async (scenarioId: string, runSweepImmediately: boolean) => {
+      setCreatingScenario(false);
+      setSelectedScenarioId(scenarioId);
+      setScenarioNotice(text.scenarioSaved);
+      await loadAll(scenarioId);
+      if (runSweepImmediately) {
+        await handleRunSweep(scenarioId);
+      }
+    },
+    [handleRunSweep, loadAll, text.scenarioSaved],
+  );
 
   const scenarioItems = React.useMemo(
     () =>
@@ -715,7 +755,32 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
         )}
 
         <section className="workflow-scenario-panel">
-          <h3>{text.scenariosTitle}</h3>
+          <div className="custom-scenario-header-row">
+            <h3>{text.scenariosTitle}</h3>
+            {props.canManage && !creatingScenario && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setScenarioNotice(null);
+                  setCreatingScenario(true);
+                }}
+              >
+                {text.newScenarioButton}
+              </Button>
+            )}
+          </div>
+          {scenarioNotice !== null && <p role="status">{scenarioNotice}</p>}
+          {creatingScenario && (
+            <CustomScenarioForm
+              organisationId={props.organisationId}
+              canManage={props.canManage}
+              layouts={layouts}
+              existingScenarioIds={existingScenarioIds}
+              onCancel={() => setCreatingScenario(false)}
+              onSaved={handleScenarioCreated}
+            />
+          )}
           {scenarios.length === 0 ? (
             <p>{text.noScenarios}</p>
           ) : (
