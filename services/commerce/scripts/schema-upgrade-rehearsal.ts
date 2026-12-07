@@ -8,7 +8,8 @@
 // in the Node suite can fail here, or delete child rows.
 //
 // The rehearsal passes when the object opens, the snapshot lists the seeded
-// orders, every table keeps its rows, `PRAGMA foreign_key_check` is clean, and
+// orders, every table keeps its rows (a table that a new database also lacks
+// may go when it was empty), `PRAGMA foreign_key_check` is clean, and
 // the upgraded columns, foreign keys, indexes, triggers and views equal those
 // of a new database at the same version.
 //
@@ -210,11 +211,16 @@ try {
     failures.push(
       `the upgraded version is ${after.version}, a new database is ${baseline.version}`,
     );
+  // A table that a new database also lacks is a planned drop. It passes when
+  // it was empty; rows in it need a person to accept their loss.
+  const plannedDrops: string[] = [];
   for (const [table, count] of Object.entries(before.rows)) {
     // Each upgrade step adds its row; the version check covers it.
     if (table === "schema_migration") continue;
     const now = after.rows[table];
-    if (now === undefined)
+    if (now === undefined && !baseline.tableSql.has(table) && count === 0)
+      plannedDrops.push(table);
+    else if (now === undefined)
       failures.push(`table ${table} is gone (${count} rows before)`);
     else if (now !== count)
       failures.push(`table ${table} has ${now} rows, ${count} before`);
@@ -251,6 +257,7 @@ try {
     snapshot: { status: snapshotStatus, orders: snapshotOrders },
     rows: { before: before.rows, after: after.rows },
     foreignKeyViolations: after.foreignKeyViolations,
+    plannedDrops,
     // Text only: a column that an upgrade adds with ALTER TABLE is written
     // differently from the same column in a CREATE TABLE.
     tablesWithOtherSqlText: tableSqlNotes,
