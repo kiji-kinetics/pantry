@@ -10,34 +10,6 @@ import type { RowGuard } from "@kiji-kinetics/tenancy/data/shared-rows/organisat
 
 type Database = OrganisationDatabase | OrganisationDatabaseSession;
 
-/** Moves an active connection to the next generation of a rotated credential. */
-export function prepareConnectionCredentialRotation(
-  db: Database,
-  input: Readonly<{
-    replacementHandle: string;
-    now: number;
-    organisationId: string;
-    providerConnectionId: string;
-    credentialGeneration: number;
-  }>,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE provider_connection
-         SET credential_generation = credential_generation + 1,
-             credential_ref = ?, updated_at = ?
-         WHERE organisation_id = ? AND provider_connection_id = ?
-           AND credential_generation = ? AND lifecycle = 'active'`,
-    )
-    .bind(
-      input.replacementHandle,
-      input.now,
-      input.organisationId,
-      input.providerConnectionId,
-      input.credentialGeneration,
-    );
-}
-
 /** Revokes a connection that a provider cleanup ended. */
 export function prepareCleanedConnectionRevocation(
   db: Database,

@@ -361,7 +361,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/integrations/ui/features/vault/`
   - `areas/integrations/ui/pages/`
 - Packages: `areas/integrations`
-- Tables (5): `credential_rotation`, `custom_connector`, `google_profile_link`, `mail_classification_eligibility`, `provider_account_cleanup`
+- Tables (4): `custom_connector`, `google_profile_link`, `mail_classification_eligibility`, `provider_account_cleanup`
 - Public files: `areas/integrations/server/contract/`, `areas/integrations/ui/features/integrations/connect-consent-dialog.tsx`, `areas/integrations/ui/provider-onboarding.tsx`
 
 ## areas/integrations/contract

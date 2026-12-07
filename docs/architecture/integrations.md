@@ -327,18 +327,18 @@ Routes are in
 under `/v1/control/organisations/:organisationId` unless shown. The patterns
 accept only the six providers.
 
-| Method   | Path                                                       | Purpose                                         |
-| -------- | ---------------------------------------------------------- | ----------------------------------------------- |
-| `POST`   | `/providers/:provider/start`                               | create an attempt; return the authorization URL |
-| `GET`    | `/provider-attempts/:attemptId`, `POST` `.../cancel`       | read or cancel an attempt                       |
-| `GET`    | `/v1/control/providers/:provider/callback`                 | consume the callback; continue provisioning     |
-| `GET`    | `/accounts`                                                | list provider accounts                          |
-| `POST`   | `/accounts/:id/disable`                                    | disable an account at once                      |
-| `POST`   | `/accounts/:id/reconnect`, `/rotate`                       | authorize again for the same account            |
-| `POST`   | `/accounts/:id/credential-rotations`, `/revoke-credential` | rotate to a supplied secret; revoke             |
-| `POST`   | `/accounts/:id/default-for-provider`                       | make the account the provider default           |
-| `GET`    | `/accounts/:id/resources`, `/file-resources`               | discover resources (`POST .../refresh`)         |
-| `DELETE` | `/accounts/:id`                                            | remove a disabled, unused account               |
+| Method   | Path                                                 | Purpose                                         |
+| -------- | ---------------------------------------------------- | ----------------------------------------------- |
+| `POST`   | `/providers/:provider/start`                         | create an attempt; return the authorization URL |
+| `GET`    | `/provider-attempts/:attemptId`, `POST` `.../cancel` | read or cancel an attempt                       |
+| `GET`    | `/v1/control/providers/:provider/callback`           | consume the callback; continue provisioning     |
+| `GET`    | `/accounts`                                          | list provider accounts                          |
+| `POST`   | `/accounts/:id/disable`                              | disable an account at once                      |
+| `POST`   | `/accounts/:id/reconnect`, `/rotate`                 | authorize again for the same account            |
+| `POST`   | `/accounts/:id/revoke-credential`                    | revoke the credential                           |
+| `POST`   | `/accounts/:id/default-for-provider`                 | make the account the provider default           |
+| `GET`    | `/accounts/:id/resources`, `/file-resources`         | discover resources (`POST .../refresh`)         |
+| `DELETE` | `/accounts/:id`                                      | remove a disabled, unused account               |
 
 Slack channel routing has its own routes under `/slack-routing`.
 

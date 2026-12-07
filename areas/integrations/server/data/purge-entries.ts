@@ -9,12 +9,6 @@ import type { PurgeCatalogueEntry } from "@kiji-kinetics/tenancy/data/purge-cata
 
 export const INTEGRATIONS_PURGE_ENTRIES = [
   {
-    order: 520,
-    table: "credential_rotation",
-    action: "erase",
-    statement: "DELETE FROM credential_rotation",
-  },
-  {
     order: 720,
     table: "mail_classification_eligibility",
     action: "erase",

@@ -1,5 +1,5 @@
 {
-  "total": {"copies":516,"lines":8337},
+  "total": {"copies":514,"lines":8302},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -80,7 +80,7 @@
     "areas/inbox/server/mail/gmail-adapter.ts = areas/inbox/server/mail/gmail-adapter.ts": {"copies":2,"lines":24},
     "areas/integrations/contract/server/mail/gmail-oauth.ts = areas/integrations/contract/server/mail/gmail-oauth.ts": {"copies":1,"lines":7},
     "areas/integrations/server/control/routes/integrations/accounts.ts = areas/integrations/server/control/routes/integrations/accounts.ts": {"copies":1,"lines":18},
-    "areas/integrations/server/control/routes/integrations/accounts.ts = areas/integrations/server/control/routes/integrations/credentials.ts": {"copies":3,"lines":53},
+    "areas/integrations/server/control/routes/integrations/accounts.ts = areas/integrations/server/control/routes/integrations/credentials.ts": {"copies":1,"lines":19},
     "areas/integrations/server/control/routes/integrations/accounts.ts = areas/integrations/server/control/routes/integrations/resources.ts": {"copies":2,"lines":35},
     "areas/integrations/server/control/routes/integrations/accounts.ts = areas/organisation/server/control/routes/onboarding.ts": {"copies":2,"lines":38},
     "areas/integrations/server/control/routes/integrations/slack.ts = areas/integrations/server/control/routes/integrations/slack.ts": {"copies":1,"lines":11},
@@ -166,7 +166,7 @@
     "foundation/agent/actors/session/capability-claims.ts = foundation/agent/actors/session/capability-claims.ts": {"copies":3,"lines":43},
     "foundation/agent/actors/session/run-budget.ts = foundation/agent/actors/session/run-budget.ts": {"copies":1,"lines":17},
     "foundation/agent/actors/session/session-actor.ts = foundation/agent/actors/session/session-harness-turns.ts": {"copies":1,"lines":19},
-    "foundation/agent/actors/session/session-harness-turns.ts = foundation/agent/actors/session/session-harness-turns.ts": {"copies":1,"lines":16},
+    "foundation/agent/actors/session/session-harness-turns.ts = foundation/agent/actors/session/session-harness-turns.ts": {"copies":1,"lines":15},
     "foundation/agent/case-context-discovery/evidence.ts = foundation/authority/authorization/access-grants/turn-authority.ts": {"copies":1,"lines":8},
     "foundation/agent/control/routes/agents/codex.ts = foundation/agent/control/routes/agents/codex.ts": {"copies":1,"lines":18},
     "foundation/agent/control/routes/agents/inference.ts = surfaces/slack/server/control/routes/slack-reasoning-effort.ts": {"copies":1,"lines":22},

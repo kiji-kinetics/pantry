@@ -551,25 +551,6 @@ CREATE TABLE organisation_activation_receipt (
   activated_at INTEGER NOT NULL
 , environment TEXT NOT NULL DEFAULT 'development'
 CHECK (environment IN ('development', 'production')));
-CREATE TABLE credential_rotation (
-  credential_rotation_id TEXT PRIMARY KEY,
-  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
-  provider_connection_id TEXT NOT NULL REFERENCES provider_connection (provider_connection_id),
-  expected_generation INTEGER NOT NULL CHECK (expected_generation > 0),
-  replacement_credential_ref TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('pending_verification', 'verified', 'committed', 'failed')),
-  failure_code TEXT,
-  created_by_user_id TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  verified_at INTEGER,
-  committed_at INTEGER,
-  CHECK (
-    (status = 'pending_verification' AND failure_code IS NULL AND verified_at IS NULL AND committed_at IS NULL) OR
-    (status = 'verified' AND failure_code IS NULL AND verified_at IS NOT NULL AND committed_at IS NULL) OR
-    (status = 'committed' AND failure_code IS NULL AND verified_at IS NOT NULL AND committed_at IS NOT NULL) OR
-    (status = 'failed' AND failure_code IS NOT NULL AND committed_at IS NULL)
-  )
-);
 CREATE TABLE organisation_readiness_assessment (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   readiness_version INTEGER NOT NULL CHECK (readiness_version > 0),

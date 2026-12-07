@@ -657,7 +657,6 @@ function emptyIntegrationDetailData(): IntegrationDetailRouteData {
     destinations: [],
     slackRouting: [],
     supportDiagnostics: null,
-    credentialInventory: null,
     agentMailboxes: [],
     emailReplies: [],
     emailOperational: [],
@@ -762,7 +761,6 @@ export function IntegrationsRouteView(props: {
             emailReplies={detailData.emailReplies}
             emailOperational={detailData.emailOperational}
             mailboxInstallations={detailData.mailboxInstallations}
-            credentialInventory={detailData.credentialInventory}
             setupDefaults={props.content.data.setupDefaults}
             setupFeedback={props.setupFeedback}
             readiness={props.content.data.readiness}

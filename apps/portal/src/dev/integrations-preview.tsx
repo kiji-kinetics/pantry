@@ -158,11 +158,6 @@ const ACTIONS: IntegrationsPageActions = {
   selectSlackDmOrganisation: settle,
   saveSetup: settle,
   activate: settle,
-  rotateCredential: async () => ({
-    kind: "failed",
-    errorKind: "unknown",
-    message: "Preview only.",
-  }),
   readMailboxSetup: previewMailboxSetup,
   setUpMailbox: (request) => {
     console.log("[preview] set up mailbox", request);
@@ -923,7 +918,6 @@ function buildProps(
     codexConnection: previewCodexConnection(integration),
     inferenceSelection: previewInferenceSelection(integration),
     accounts: [...scenarioAccounts(scenario), ...previewSlack().accounts],
-    credentialInventory: null,
     destinations: previewSlack().destinations,
     slackRouting: previewSlack().slackRouting,
     supportDiagnostics: scenarioDiagnostics(scenario, provider),
@@ -1093,7 +1087,6 @@ function buildRouteDetailData(
     destinations: page.destinations,
     slackRouting: [],
     supportDiagnostics: page.supportDiagnostics,
-    credentialInventory: page.credentialInventory,
     agentMailboxes: page.agentMailboxes,
     emailReplies: page.emailReplies,
     emailOperational: page.emailOperational,

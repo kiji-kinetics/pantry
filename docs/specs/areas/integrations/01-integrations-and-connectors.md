@@ -96,8 +96,8 @@ any open state -> cancelled | failed | expired
   `integration_account_id`, so its settings and a commerce system selection stay. The
   revoked connection stays as history. Any other `revoked` connection does not
   reconnect. No provider takes a supplied secret since Refactor 19 removed Shopify,
-  Airtable and Notion: a rotation with one is recorded as `failed` and answers
-  `422 credential_rotation_provider_unsupported`.
+  Airtable and Notion, so Pantry has no command for one: a new credential comes
+  through Reconnect.
 - **Disable** sets the account to `disabled` before it answers. Ingress, egress, tools
   and readiness stop at once. Provider cleanup is a separate job.
 - **Removal** needs a disabled account that is not in use and has no open attempt
@@ -116,8 +116,8 @@ any open state -> cancelled | failed | expired
 - Regional D1 (`workers/platform/migrations-regional/0001_current_schema.sql`).
   `foundation/connections` owns `integration_account` and the attempt, state,
   provisioning, connection, generation, default, observation, resource and webhook
-  `provider_*` tables. `areas/integrations` owns `provider_account_cleanup`,
-  `credential_rotation` and `custom_connector`. `areas/organisation` owns
+  `provider_*` tables. `areas/integrations` owns `provider_account_cleanup`
+  and `custom_connector`. `areas/organisation` owns
   `provider_account_tombstone` (`scripts/layers.json`).
 - Global D1 (`workers/platform/migrations-global/0001_current_schema.sql`).
   `areas/organisation` owns `provider_manifest`.
@@ -138,17 +138,17 @@ any open state -> cancelled | failed | expired
 Connection routes (`control/routes/integrations.ts`) are under
 `/v1/control/organisations/:id`, except the callback:
 
-| Route                                                                                         | Role          | Purpose                                           |
-| --------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------- |
-| `POST /providers/:provider/start`                                                             | Admin         | Make an attempt; return the authorization URL     |
-| `GET /provider-attempts/:a`; `POST …/cancel`                                                  | Viewer; admin | Read or cancel an attempt                         |
-| `GET /v1/control/providers/:provider/callback`                                                | The provider  | Consume the state; continue provisioning          |
-| `GET /accounts`; `GET /accounts/:id/resources`                                                | Viewer        | Accounts; discovered resources                    |
-| `POST /accounts/:id/disable`, `/reconnect`, `/rotate`, `/default-for-provider`                | Admin         | Account lifecycle                                 |
-| `POST /accounts/:id/credential-rotations`, `/revoke-credential`; `GET /credentials`           | Admin         | Supplied secret; revoke; the credential inventory |
-| `GET /accounts/:id/file-resources`, `/google-drive-picker-config`; `POST …/resources/refresh` | Admin         | Files, Drive Picker settings, a new discovery     |
-| `DELETE /accounts/:id`                                                                        | Admin         | Remove a disabled, unused account                 |
-| `GET /slack-routing`, `POST …/dm-selection`; `PUT …/channels/:ch`, `POST …/disconnect`        | Viewer; admin | Slack routing                                     |
+| Route                                                                                         | Role          | Purpose                                       |
+| --------------------------------------------------------------------------------------------- | ------------- | --------------------------------------------- |
+| `POST /providers/:provider/start`                                                             | Admin         | Make an attempt; return the authorization URL |
+| `GET /provider-attempts/:a`; `POST …/cancel`                                                  | Viewer; admin | Read or cancel an attempt                     |
+| `GET /v1/control/providers/:provider/callback`                                                | The provider  | Consume the state; continue provisioning      |
+| `GET /accounts`; `GET /accounts/:id/resources`                                                | Viewer        | Accounts; discovered resources                |
+| `POST /accounts/:id/disable`, `/reconnect`, `/rotate`, `/default-for-provider`                | Admin         | Account lifecycle                             |
+| `POST /accounts/:id/revoke-credential`; `GET /credentials`                                    | Admin         | Revoke; the credential inventory              |
+| `GET /accounts/:id/file-resources`, `/google-drive-picker-config`; `POST …/resources/refresh` | Admin         | Files, Drive Picker settings, a new discovery |
+| `DELETE /accounts/:id`                                                                        | Admin         | Remove a disabled, unused account             |
+| `GET /slack-routing`, `POST …/dm-selection`; `PUT …/channels/:ch`, `POST …/disconnect`        | Viewer; admin | Slack routing                                 |
 
 | Capability (`authorization/capability-catalogue.ts`)       | Target          | Policy modes      |
 | ---------------------------------------------------------- | --------------- | ----------------- |

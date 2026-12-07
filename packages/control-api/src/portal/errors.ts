@@ -36,11 +36,6 @@ export type ControlErrorKind =
   | "default_account_replacement_required"
   | "default_account_replacement_invalid"
   | "credential_already_revoked"
-  | "replacement_environment_mismatch"
-  | "replacement_identity_mismatch"
-  | "replacement_validation_failed"
-  | "credential_rotation_provider_unsupported"
-  | "credential_rotation_conflict"
   | "provider_configuration_missing"
   | "provider_attempt_open"
   | "codex_device_authorization_unavailable"
@@ -175,16 +170,6 @@ function controlErrorKind(code: string | null): ControlErrorKind {
       return "default_account_replacement_invalid";
     case "credential_already_revoked":
       return "credential_already_revoked";
-    case "replacement_environment_mismatch":
-      return "replacement_environment_mismatch";
-    case "replacement_identity_mismatch":
-      return "replacement_identity_mismatch";
-    case "replacement_validation_failed":
-      return "replacement_validation_failed";
-    case "credential_rotation_provider_unsupported":
-      return "credential_rotation_provider_unsupported";
-    case "credential_rotation_conflict":
-      return "credential_rotation_conflict";
     case "provider_configuration_missing":
       return "provider_configuration_missing";
     case "provider_attempt_open":
@@ -322,16 +307,6 @@ function controlErrorMessage(kind: ControlErrorKind): string {
       return "That replacement account cannot take over as the default account. Choose an active account for the same provider.";
     case "credential_already_revoked":
       return "This credential has already been revoked.";
-    case "replacement_environment_mismatch":
-      return "The new key belongs to a different environment. Enter a key that matches this account's environment.";
-    case "replacement_identity_mismatch":
-      return "The new key belongs to a different account. Enter a key issued for this connected account.";
-    case "replacement_validation_failed":
-      return "The provider rejected the new key. Check the value and try again.";
-    case "credential_rotation_provider_unsupported":
-      return "This connection does not accept a pasted key. Use Reconnect to refresh its access.";
-    case "credential_rotation_conflict":
-      return "Another key rotation for this account is still in progress. Wait for it to finish, then try again.";
     case "provider_attempt_open":
       return "An earlier connection to this service is still open. Finish it in its window, or wait 10 minutes and try again.";
     case "provider_configuration_missing":

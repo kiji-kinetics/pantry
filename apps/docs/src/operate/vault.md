@@ -41,7 +41,7 @@ flowchart LR
 
 ## Operator actions
 
-Credential rotation, revocation, root-key rotation, recovery, and compromise
+Credential revocation, root-key rotation, recovery, and compromise
 response are resumable and idempotent. Inspect the exact lifecycle receipt
 after every bounded step.
 

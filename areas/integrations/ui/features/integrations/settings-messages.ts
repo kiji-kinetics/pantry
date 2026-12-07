@@ -96,7 +96,6 @@ export const INTEGRATIONS_ROUTE_MESSAGES = defineMessages({
     chatGptConnected: "ChatGPT connected.",
     slackDmOrganisation: "New Slack DM Cases will use this organisation.",
     integrationDisabled: "Integration disabled.",
-    newKeyActive: "The new key is active.",
     connectionBusy:
       "Another change to this connection is in progress. Try again.",
     defaultAccountUpdated: "Default account updated.",
@@ -159,7 +158,6 @@ export const INTEGRATIONS_ROUTE_MESSAGES = defineMessages({
     slackDmOrganisation:
       "Slack の DM から作る新しいケースは、この組織を使います。",
     integrationDisabled: "連携を無効にしました。",
-    newKeyActive: "新しいキーが有効になりました。",
     connectionBusy:
       "この接続では別の変更を処理しています。もう一度お試しください。",
     defaultAccountUpdated: "既定のアカウントを更新しました。",
