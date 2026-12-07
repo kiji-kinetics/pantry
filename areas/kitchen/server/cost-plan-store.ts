@@ -3,6 +3,7 @@ import type { CommerceStockSnapshot } from "@kiji-kinetics/commerce-client";
 import {
   areCostUnitsCompatible,
   isCostFormulaColumn,
+  isPriceSensitivity,
   isValidCostFormulaString,
   normalizeCostForecastPlan,
   type CostForecastPlan,
@@ -33,6 +34,7 @@ type ProductPlanRow = Readonly<{
   cogs_override_minor?: number | null;
   waste_override_minor?: number | null;
   formulas_json?: string | null;
+  price_sensitivity?: string | null;
 }>;
 
 export type CostPlanSaveResult =
@@ -117,6 +119,9 @@ export async function readOrganisationCostPlan(
         ...(cogsOverrideMinor !== null ? { cogsOverrideMinor } : {}),
         ...(wasteOverrideMinor !== null ? { wasteOverrideMinor } : {}),
         ...(Object.keys(formulas).length > 0 ? { formulas } : {}),
+        ...(isPriceSensitivity(row.price_sensitivity)
+          ? { priceSensitivity: row.price_sensitivity }
+          : {}),
       };
     },
   );
@@ -232,7 +237,21 @@ export async function prepareOrganisationCostPlanSave(
     }
   }
   for (const incoming of input.products) {
-    mergedByProductId.set(incoming.productId, normalizeProductEntry(incoming));
+    // A write that does not name the sensitivity keeps the saved one (Plan 109).
+    const keptSensitivity =
+      incoming.priceSensitivity === undefined
+        ? current.products.find(
+            (existing) => existing.productId === incoming.productId,
+          )?.priceSensitivity
+        : undefined;
+    mergedByProductId.set(
+      incoming.productId,
+      normalizeProductEntry(
+        keptSensitivity !== undefined && keptSensitivity !== null
+          ? { ...incoming, priceSensitivity: keptSensitivity }
+          : incoming,
+      ),
+    );
   }
   const nextProducts = [...mergedByProductId.values()].sort((left, right) =>
     left.productId.localeCompare(right.productId),
@@ -396,9 +415,10 @@ function buildGuardedProductStatements(
           `INSERT INTO bakery_cost_product_plan (
              organisation_id, product_id,
              mon_units, tue_units, wed_units, thu_units, fri_units, sat_units, sun_units,
-             spoil_bps, cogs_override_minor, waste_override_minor, formulas_json, updated_at
+             spoil_bps, cogs_override_minor, waste_override_minor, formulas_json, updated_at,
+             price_sensitivity
            )
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?16
            WHERE EXISTS (
              SELECT 1 FROM bakery_cost_plan
               WHERE organisation_id = ?1 AND revision = ?15
@@ -420,6 +440,7 @@ function buildGuardedProductStatements(
           formulasJson,
           nowMs,
           expectedRevisionAfterHeader,
+          entry.priceSensitivity ?? null,
         ),
     );
   }
@@ -457,6 +478,9 @@ function normalizeProductEntry(
     ...(cogsOverrideMinor !== null ? { cogsOverrideMinor } : {}),
     ...(wasteOverrideMinor !== null ? { wasteOverrideMinor } : {}),
     ...(Object.keys(formulas).length > 0 ? { formulas } : {}),
+    ...(isPriceSensitivity(entry.priceSensitivity)
+      ? { priceSensitivity: entry.priceSensitivity }
+      : {}),
   };
 }
 
@@ -553,7 +577,8 @@ function samePlanState(
       (left.wasteOverrideMinor ?? null) !==
         (right.wasteOverrideMinor ?? null) ||
       serializeFormulasJson(left.formulas) !==
-        serializeFormulasJson(right.formulas)
+        serializeFormulasJson(right.formulas) ||
+      (left.priceSensitivity ?? null) !== (right.priceSensitivity ?? null)
     ) {
       return false;
     }

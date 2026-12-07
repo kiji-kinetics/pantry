@@ -152,6 +152,21 @@ export function productPriceCellKey(productId: string): string {
   return `product:${productId}:price`;
 }
 
+/**
+ * Plan 109: how much the sales of a product fall when its price rises:
+ * `little`, `normal`, `a_lot`, or `default` for the saved level.
+ */
+export function productSensitivityCellKey(productId: string): string {
+  return `product:${productId}:sensitivity`;
+}
+
+const PRODUCT_SENSITIVITY_VALUES: ReadonlySet<string> = new Set([
+  "little",
+  "normal",
+  "a_lot",
+  "default",
+]);
+
 export function productCogsCellKey(productId: string): string {
   return `product:${productId}:cogs`;
 }
@@ -431,7 +446,14 @@ export function isCostsSheetCellKey(value: unknown): value is string {
     if (dayMatch !== null) {
       return !dayMatch[1]!.includes(":fx:");
     }
-    for (const suffix of [":daily", ":spoil", ":price", ":cogs", ":waste"]) {
+    for (const suffix of [
+      ":daily",
+      ":spoil",
+      ":price",
+      ":cogs",
+      ":waste",
+      ":sensitivity",
+    ]) {
       if (rest.endsWith(suffix)) {
         const productId = rest.slice(0, -suffix.length);
         return !productId.includes(":fx:") && ENTITY_ID_PATTERN.test(productId);
@@ -544,6 +566,9 @@ export function isCostsSheetCellEntry(
     }
     if (cellKey.endsWith(":spoil")) {
       return value === "default" || isIntegerStringInRange(value, 0, 9_500);
+    }
+    if (cellKey.endsWith(":sensitivity")) {
+      return PRODUCT_SENSITIVITY_VALUES.has(value);
     }
     if (cellKey.endsWith(":price")) {
       return isIntegerStringInRange(value, 0, 1_000_000_000);

@@ -84,6 +84,18 @@ export {
   type WeekUnits,
 } from "./costs.ts";
 export {
+  PRICE_SENSITIVITIES,
+  PRICE_SENSITIVITY_ELASTICITY,
+  isPriceSensitivity,
+  priceSensitivityOrDefault,
+  type PriceSensitivity,
+} from "./costs-sensitivity.ts";
+export {
+  calculateProductPriceTest,
+  unitsAtPrice,
+  type ProductPriceTest,
+} from "./costs-pricing.ts";
+export {
   calculateProductOptions,
   type CalculatedProductOption,
   type CostProductOptions,

@@ -16,6 +16,7 @@ import {
 import { costForecastPlanSchema } from "./costs-forecast.ts";
 import { costProductOptionsSchema } from "./costs-options.ts";
 import { channelFeeOfGrossMinor, includedTaxOfGrossMinor } from "./costs-price.ts";
+import type { PriceSensitivity } from "./costs-sensitivity.ts";
 export * from "./costs-formulas.ts";
 
 const text = Type.String({ minLength: 1 });
@@ -138,9 +139,27 @@ const productCostPlanEntrySchema = Type.Object({
     Type.Union([nonNegativeInt, Type.Null()]),
   ),
   formulas: Type.Optional(productCostFormulasSchema),
+  /** Plan 109: how much sales fall when the price rises; null is `normal`. */
+  priceSensitivity: Type.Optional(
+    Type.Union([
+      Type.Literal("little"),
+      Type.Literal("normal"),
+      Type.Literal("a_lot"),
+      Type.Null(),
+    ]),
+  ),
 });
 
 export type ProductCostPlanEntry = Static<typeof productCostPlanEntrySchema>;
+
+// The schema's levels are the levels of `costs-sensitivity.ts`.
+type SchemaSensitivity = NonNullable<ProductCostPlanEntry["priceSensitivity"]>;
+const SENSITIVITY_LEVELS_MATCH: [SchemaSensitivity] extends [PriceSensitivity]
+  ? [PriceSensitivity] extends [SchemaSensitivity]
+    ? true
+    : never
+  : never = true;
+void SENSITIVITY_LEVELS_MATCH;
 
 const organisationCostPlanSchema = Type.Object({
   revision: Type.Union([revision, Type.Null()]),
