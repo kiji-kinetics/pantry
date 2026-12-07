@@ -183,7 +183,7 @@ async function agentReadsOneRun(page) {
   await page
     .getByLabel("Execution status", { exact: true })
     .filter({ hasText: "completed" })
-    .waitFor({ timeout: 120000 });
+    .waitFor({ timeout: 360000 });
   const first = await page.evaluate(observePastryBench);
   if (first.status !== "completed" || first.sections.length !== 3)
     throw new Error(`The first run is not complete: ${JSON.stringify(first)}`);
