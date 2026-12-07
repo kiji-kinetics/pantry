@@ -17,11 +17,12 @@ items: `MAX_EVENT_CAP = 50_000` in `scenario.ts` and org-partitioned OPFS
 `satyr-physics-results/<organisationId>` in `opfs-result-files.ts`) implemented
 on 6 December 2026 with one Rust/WASM/execution bundle release, and live since
 7 December 2026 03:41 UTC (Platform `331f1ab6`, no D1 change). Track B Phases 4
-and 5 are built on the branch `plan-107-phases-4-5` on 7 December 2026: each
-phase has a "Done when" list below, each condition is met with the proof that
-the list names, and decisions D10 to D22 close the choices that the plan left
-open. They are not released: the release needs the owner's word (see "Release
-of Phases 4 and 5").
+and 5 were built on 7 December 2026: each phase has a "Done when" list below,
+each condition is met with the proof that the list names, and decisions D10 to
+D22 close the choices that the plan left open. They are live since 7 December
+2026 09:38 UTC (Platform `5d2eada7` = `dev` `7d746b27d`, with the regional D1
+patch, the capability backfill and the container application
+`pantry-bakery-simulation`; see "Release of Phases 4 and 5").
 
 Owner: Kitchen (Simulator, Scenarios, Bakes, Costs & margins), Commerce
 (per-SKU demand read in the engine) and Platform (Phase 4 container
@@ -546,9 +547,9 @@ request digests.
 
 ---
 
-#### Phase 4 — Bounded server-side MuJoCo container jobs & quotas — *Built on 7 December 2026, not released*
+#### Phase 4 — Bounded server-side MuJoCo container jobs & quotas — *Live since 7 December 2026*
 
-**Status:** built on the branch `plan-107-phases-4-5`. KIT-02 ("Server jobs")
+**Status:** live since 7 December 2026 09:38 UTC (Platform `5d2eada7`). KIT-02 ("Server jobs")
 describes it as built. The text below is the plan; where the build differs,
 decisions D11 to D17 say how.
 
@@ -672,9 +673,9 @@ Three.js `SceneHost`.
 
 ---
 
-#### Phase 5 — Runtime `mjSpec` composition from curated packs & collision-aware motion — *Built on 7 December 2026, not released*
+#### Phase 5 — Runtime `mjSpec` composition from curated packs & collision-aware motion — *Live since 7 December 2026*
 
-**Status:** built on the branch `plan-107-phases-4-5`. KIT-02 ("Composed
+**Status:** live since 7 December 2026 09:38 UTC (Platform `5d2eada7`). KIT-02 ("Composed
 workcells", and the reach check in "Server jobs") describes it as built. The
 text below is the plan; where the build differs, decisions D18 to D22 say how.
 The release has the runtime bundle `f1b5430e` and the execution bundle
@@ -845,12 +846,37 @@ Required narrow checks before every merge:
 
 ## Release of Phases 4 and 5
 
-Not released. A push, an upload to R2, a production D1 change and a deploy each
-need the owner's word in the Plan 107 session. The live state at the time of
-this text (7 December 2026): `pantry` `3a1a43d9` = `dev` `58d80b033`,
-`pantry-commerce` `5a24b222`, `kiji-shop` `286115f3`. The branch is `dev`
-`58d80b033` plus the commits of Phases 4 and 5, so the release holds nothing
-else.
+**Released on 7 December 2026 at 09:38 UTC**, on the owner's "Yes, release
+now" in the Plan 107 session. `pantry` `3a1a43d9` (= `dev` `58d80b033`) became
+`5d2eada7-01a8-45ab-8b47-4d8d29e3a904` (= `dev` `7d746b27d`). `pantry-commerce`
+`5a24b222` and `kiji-shop` `286115f3` did not change. The release held only the
+commits of Phases 4 and 5.
+
+**Result.**
+
+- R2: the upload sent the 6 new files (9.3 MiB); each object read back from
+  the bucket has its SHA-256.
+- CI: run 47787261240 (tier `affected` since `58d80b033`) passed on
+  `7d746b27d`: 301 Platform journeys in 8 shards and the Kitchen sets `ci-1` to
+  `ci-4` and `kitchen-long-1` to `kitchen-long-4`.
+- The guarded step: the live version matched before each write; the D1 patch
+  and the backfill ran; the schema gate then passed (global 53 objects,
+  regional 398 objects); the upload created the Durable Object classes
+  `SimulationJobActor` and `BakerySimulationContainer` and the container
+  application `pantry-bakery-simulation` (1 vCPU, 6 GiB, at most 2 instances;
+  `ready` 2 minutes later).
+- The R2 lifecycle rule `plan-107-simulation-jobs` expires
+  `bakery-sim-jobs-ephemeral/` after 90 days.
+- Checks after: `/health`, `/portal` and `/demo` answer 200; the 15 files that
+  live `/portal` loads equal the build; the 5 D1 objects exist; the policy row of
+  `kitchen.physics.run` is `disabled` for the one Organisation.
+- Not checked yet: a job in production. The speed of the production instance
+  is therefore not measured.
+
+The text below is the plan of the release, as written before it.
+
+The live state before the release (7 December 2026): `pantry` `3a1a43d9` =
+`dev` `58d80b033`, `pantry-commerce` `5a24b222`, `kiji-shop` `286115f3`.
 
 **Order.**
 
