@@ -17,24 +17,21 @@ Provider callback URLs are derived from `PANTRY_OAUTH_CALLBACK_ORIGIN`. Google
 Picker's browser origin is `PANTRY_PUBLIC_ORIGIN`. Deployed environments normally
 use the same HTTPS origin for both values.
 
-| Environment                     | Public and callback origin                |
-| ------------------------------- | ----------------------------------------- |
-| Staging target                  | `https://staging.console.seams.sh`        |
-| Current production              | `https://pantry.kiji.sh` |
-| Production custom-domain target | `https://console.seams.sh`                |
+| Environment | Public and callback origin |
+| ----------- | -------------------------- |
+| Production  | `https://pantry.kiji.sh`   |
 
-Use an origin only after its DNS, TLS certificate, Worker route, and Portal are
-live. The current production callback remains the `workers.dev` origin until a
-custom-domain cutover is complete.
+Pantry has no staging Worker. Use a new origin only after its DNS, TLS
+certificate, Worker route, and Portal are live.
 
 For each active origin, the provider URLs are:
 
-| Provider                    | Staging                                                                       | Current production                                                                   |
-| --------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Dropbox OAuth callback      | `https://staging.console.seams.sh/v1/control/providers/dropbox/callback`      | `https://pantry.kiji.sh/v1/control/providers/dropbox/callback`      |
-| Dropbox webhook             | `https://staging.console.seams.sh/hook/dropbox`                               | `https://pantry.kiji.sh/hook/dropbox`                               |
-| Google Drive OAuth callback | `https://staging.console.seams.sh/v1/control/providers/google_drive/callback` | `https://pantry.kiji.sh/v1/control/providers/google_drive/callback` |
-| Google JavaScript origin    | `https://staging.console.seams.sh`                                            | `https://pantry.kiji.sh`                                            |
+| Provider                    | Production                                                          |
+| --------------------------- | ------------------------------------------------------------------- |
+| Dropbox OAuth callback      | `https://pantry.kiji.sh/v1/control/providers/dropbox/callback`      |
+| Dropbox webhook             | `https://pantry.kiji.sh/hook/dropbox`                               |
+| Google Drive OAuth callback | `https://pantry.kiji.sh/v1/control/providers/google_drive/callback` |
+| Google JavaScript origin    | `https://pantry.kiji.sh`                                            |
 
 See [Provider callback origins](../runbooks/provider-callback-origins.md) before
 adding an environment or changing a hostname.
@@ -200,14 +197,7 @@ application's secret.
 1. Open [API credentials](https://console.cloud.google.com/apis/credentials).
 2. Select **Create credentials → API key**.
 3. Edit the key and set **Application restrictions** to **Websites**.
-4. Add the matching Portal origin and its path wildcard. For staging:
-
-   ```text
-   https://staging.console.seams.sh
-   https://staging.console.seams.sh/*
-   ```
-
-   For current production:
+4. Add the matching Portal origin and its path wildcard. For production:
 
    ```text
    https://pantry.kiji.sh

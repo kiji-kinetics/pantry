@@ -1,9 +1,9 @@
-# Seams Vault Operations
+# Kiji Vault Operations
 
 Status: Active operator runbook
 Last reviewed: 2026-08-03
 
-Seams Vault stores organisation provider credentials and organisation-owned model keys as
+Kiji Vault stores organisation provider credentials and organisation-owned model keys as
 encrypted D1 records. Cloudflare Secrets Store holds the versioned root keys.
 Trusted platform code resolves a credential only after checking its exact
 organisation, provider account, environment, generation, purpose, and current policy
@@ -20,13 +20,13 @@ They are not routine Vault operations.
 
 ## Key separation
 
-| Binding                          | Authority                | Purpose                                                                      |
-| -------------------------------- | ------------------------ | ---------------------------------------------------------------------------- |
-| `DB`                             | D1                       | Vault ciphertext, credential generations, rotation jobs, and policy metadata |
-| `VAULT_ROOT_V1`                  | Cloudflare Secrets Store | Readable Vault root version `v1`                                             |
-| `VAULT_ROOT_V2`                  | Cloudflare Secrets Store | Readable Vault root version `v2`                                             |
+| Binding                           | Authority                | Purpose                                                                      |
+| --------------------------------- | ------------------------ | ---------------------------------------------------------------------------- |
+| `DB`                              | D1                       | Vault ciphertext, credential generations, rotation jobs, and policy metadata |
+| `VAULT_ROOT_V1`                   | Cloudflare Secrets Store | Readable Vault root version `v1`                                             |
+| `VAULT_ROOT_V2`                   | Cloudflare Secrets Store | Readable Vault root version `v2`                                             |
 | `PANTRY_VAULT_ACTIVE_KEY_VERSION` | Worker variable          | Selects `v1` or `v2` for new Vault writes                                    |
-| `DATA_ENCRYPTION_ROOT`           | Cloudflare Secrets Store | Protects Actor archives, checkpoints, and other encrypted platform state     |
+| `DATA_ENCRYPTION_ROOT`            | Cloudflare Secrets Store | Protects Actor archives, checkpoints, and other encrypted platform state     |
 
 Every root is an independently generated 32-byte value stored as base64.
 Vault roots and `DATA_ENCRYPTION_ROOT` must remain distinct. Secret values must

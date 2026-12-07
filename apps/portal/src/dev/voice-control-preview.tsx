@@ -50,7 +50,7 @@ const STATUSES: Readonly<Record<string, VoiceStatus>> = {
 function mac(fields: Partial<VoiceMacView>): VoiceMacView {
   return {
     macId: "vmac_09040d6b8e664a59943bd001",
-    hostname: "7c3e10ab52d9.voice.seams.sh",
+    hostname: "7c3e10ab52d9.voice.kiji.sh",
     state: "enrolled",
     createdAt: now - 3_600_000,
     lastHeartbeatAt: now - 20_000,
@@ -125,7 +125,7 @@ window.fetch = async (input, init) => {
     ...macs,
     mac({
       macId,
-      hostname: "4f2a91c07de3.voice.seams.sh",
+      hostname: "4f2a91c07de3.voice.kiji.sh",
       state: "pending",
       createdAt: Date.now(),
       lastHeartbeatAt: null,

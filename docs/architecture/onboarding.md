@@ -33,9 +33,9 @@ Diagnostics describe state. They never change it.
 | Invitations                       | `organisation_invitation` in the Organisation's regional D1           |
 | Request eligibility               | `OrganisationAccess` (native reads, Plan 95)                          |
 | Organisation lifecycle            | `organisation_onboarding` in the Organisation's regional D1           |
-| Pantry service role of a member    | `service_role_grant`                                                  |
+| Pantry service role of a member   | `service_role_grant`                                                  |
 | Placement (home region and D1)    | `organisation_placement`, resolved by `OrganisationExecutionScope`    |
-| Selected commerce system          | `organisation_commerce_system` (`builtin_commerce` or `shopify`)        |
+| Selected commerce system          | `organisation_commerce_system` (`builtin_commerce` or `shopify`)      |
 | Provider accounts and credentials | `integration_account`, `provider_connection`, Vault (Spec 12)         |
 | Operating policy and cue preset   | Immutable rows in `organisation_setup_snapshot`                       |
 | Readiness                         | `organisation_readiness_assessment`                                   |
@@ -255,7 +255,7 @@ needs every check:
 | A policy snapshot and a cue snapshot                                     | `policy_snapshot_missing`, `cue_snapshot_missing` |
 | The model route resolves                                                 | `runtime_admission_unavailable`                   |
 
-A ready commerce system is Seams Checkout with a Commerce binding, or
+A ready commerce system is Kiji Checkout with a Commerce binding, or
 Shopify with a live webhook and one Commerce binding. The checked accounts
 are the Slack destination account and the selected Shopify account. Other
 accounts do not block activation. The stored assessment is a cache. While the lifecycle is `configuring`, a read

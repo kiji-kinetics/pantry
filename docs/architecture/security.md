@@ -8,7 +8,7 @@ owners and the modules that enforce them. Module paths are relative to
 | Replaces                                              | Section                                                                      |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Spec 2 — Trusted Egress and Credential Injection      | [Trusted egress](#trusted-egress)                                            |
-| Spec 6 — Seams Vault, Policy, and Revocation          | [Vault, policy and revocation](#vault-policy-and-revocation)                 |
+| Spec 6 — Kiji Vault, Policy, and Revocation           | [Vault, policy and revocation](#vault-policy-and-revocation)                 |
 | Spec 8 — Identity, Approval, and Action Authorization | [Identity, approval and authorization](#identity-approval-and-authorization) |
 
 The [IFC integration guide](../../foundation/authority/policy/information-flow/README.md)
@@ -49,7 +49,7 @@ Every route runs Pi.
 
 | `keySource`                 | `provider`          | Credential                                                      |
 | --------------------------- | ------------------- | --------------------------------------------------------------- |
-| `platform`                  | `openai-compatible` | Pantry's `OPENROUTER_API_KEY` Worker secret                      |
+| `platform`                  | `openai-compatible` | Pantry's `OPENROUTER_API_KEY` Worker secret                     |
 | `organisation_byo`          | `openai`            | Organisation OpenAI API key in the Vault                        |
 | `organisation_byo`          | `anthropic`         | Organisation Anthropic API key in the Vault                     |
 | `organisation_oauth`        | `anthropic`         | Claude account sign-in in the Vault                             |
@@ -88,7 +88,7 @@ operator-visible errors.
 
 ## Vault, policy and revocation
 
-Seams Vault (`credential-vault/`) owns encrypted Organisation credentials and
+Kiji Vault (`credential-vault/`) owns encrypted Organisation credentials and
 their lifecycle. Cloudflare Secrets Store owns the Vault roots. Provider
 systems own the provider-side credential. Policy and grants decide which
 operation may resolve a credential. A Vault handle (`vault:...`) grants no
@@ -170,7 +170,7 @@ retries converge on one receipt. Later resolution fails with
 ### Vault items and stores
 
 `vault_item` holds `website_login` and `contact_profile` items
-(`credential-vault/items.ts`). An Organisation keeps them in Seams Vault or in
+(`credential-vault/items.ts`). An Organisation keeps them in Kiji Vault or in
 1Password (`credential-vault/stores.ts`). The `pantry-vault-onepassword` Worker
 runs 1Password SDK calls behind the `VAULT_ONEPASSWORD` binding. It keeps only
 SDK clients in memory and never logs a request, token or item.

@@ -2,7 +2,7 @@
 
 Last updated: **2026-11-26**
 
-This document tracks candidate Tokyo shop locations for Seams Pantry's first bakery and café unit, cost and site comparisons, live availability checks, and the 3D room modeling pipeline.
+This document tracks candidate Tokyo shop locations for Kiji Pantry's first bakery and café unit, cost and site comparisons, live availability checks, and the 3D room modeling pipeline.
 
 ---
 
@@ -357,8 +357,8 @@ For every active and new shop location, extend the room model to include:
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender --background --python scripts/bakery-mujoco/build_floor_plan_rooms.py -- --plan <room-id>
 node scripts/repo-binaries.mjs upload assets/bakery-rooms && node scripts/repo-binaries.mjs check
-pnpm --filter @seams/platform check:types
-pnpm --filter @seams/portal build
+pnpm --filter @kiji-kinetics/platform check:types
+pnpm --filter @kiji-kinetics/portal build
 node scripts/bakery-robots/browser-acceptance.mjs --journey scripts/bakery-robots/verify-store-layout-browser.js --mode webgl
 ```
 

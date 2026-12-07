@@ -10,7 +10,7 @@ model sections of Plan 9. It preserves the established provider-adapter,
 single-authority, signed-delivery, governed-action, and rebuildable-projection
 boundaries.
 
-Plan 22 owns the replacement sequence and two Seams Checkout configurations: a
+Plan 22 owns the replacement sequence and two Kiji Checkout configurations: a
 Cafe / Patisserie and its online packaged-goods storefront. Existing Shopify
 support receives only the boundary updates required by the contract replacement.
 
@@ -71,15 +71,15 @@ Each active organisation retains exactly one selected commerce system under Plan
 The selected system owns catalog, selling, inventory, customer-order, payment,
 and fulfillment aggregates for that organisation.
 
-| Fact                                                                                                                     | Authority                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| Seams Checkout catalog, stock ledger, checkout, order and payment orchestration, preparation, fulfillment, and shipments | Commerce merchant runtime                                                                |
-| Shopify catalog, inventory, checkout, orders, payments, fulfillment, and shipments                                       | Shopify                                                                                    |
-| External payment, address, tax, duty, carrier-rate, label, and tracking effects used by Seams Checkout                   | The connected supporting provider; Commerce retains the orchestration record and receipt |
-| Provider-neutral observations and merchant-safe operational projections                                                  | OrganisationActor / Commerce Read Layer                                                    |
-| Cases, proposals, approvals, actions, and effect receipts                                                                | Pantry CaseActor and ActionLedger                                                           |
-| Provider connections, selected commerce system, capability activation, and directories                                   | D1 control plane                                                                           |
-| Buyer contact and address data for Seams Checkout                                                                        | Encrypted Commerce customer boundary                                                     |
+| Fact                                                                                                                    | Authority                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Kiji Checkout catalog, stock ledger, checkout, order and payment orchestration, preparation, fulfillment, and shipments | Commerce merchant runtime                                                                |
+| Shopify catalog, inventory, checkout, orders, payments, fulfillment, and shipments                                      | Shopify                                                                                  |
+| External payment, address, tax, duty, carrier-rate, label, and tracking effects used by Kiji Checkout                   | The connected supporting provider; Commerce retains the orchestration record and receipt |
+| Provider-neutral observations and merchant-safe operational projections                                                 | OrganisationActor / Commerce Read Layer                                                  |
+| Cases, proposals, approvals, actions, and effect receipts                                                               | Pantry CaseActor and ActionLedger                                                        |
+| Provider connections, selected commerce system, capability activation, and directories                                  | D1 control plane                                                                         |
+| Buyer contact and address data for Kiji Checkout                                                                        | Encrypted Commerce customer boundary                                                     |
 
 The two demonstrations use one Commerce-backed organisation with two Storefront
 configurations. Concurrent Commerce and Shopify transaction authority inside
@@ -822,7 +822,7 @@ attempt. Only signed carrier events advance `in_transit` and `delivered`.
 Provider adapters declare exact support. They never fabricate facts to satisfy
 the richer merchant model.
 
-| Domain                                | Commerce                  | Existing Shopify adapter                                |
+| Domain                                | Commerce                    | Existing Shopify adapter                                |
 | ------------------------------------- | --------------------------- | ------------------------------------------------------- |
 | Product, variant, offer               | authoritative               | source-backed projection                                |
 | Inventory item and position           | accounted ledger            | available-only or source-backed quantities              |

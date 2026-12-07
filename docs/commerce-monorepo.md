@@ -12,13 +12,13 @@ collaborative authoring. General desktop filesystem synchronization is deferred.
 
 ## Module vocabulary
 
-| Module                  | Human meaning                                                     | Current implementation home                                                                                 | Current runtime                       |
-| ----------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| **Commerce**          | Transactional commerce authority                                  | `services/commerce`                                                                                       | Independent service and database      |
-| **Contracts**           | Shared commerce language and domain contracts                     | `packages/contracts`                                                                                        | Compiled into Pantry and its consumers |
-| **Urk**                 | Merchant-agent behavior and operating judgment                    | `surfaces/slack/server/data/urk-skills.ts` and Pantry agent configuration                                    | Pantry runtime                         |
+| Module                  | Human meaning                                                     | Current implementation home                                                                                | Current runtime                        |
+| ----------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| **Commerce**            | Transactional commerce authority                                  | `services/commerce`                                                                                        | Independent service and database       |
+| **Contracts**           | Shared commerce language and domain contracts                     | `packages/contracts`                                                                                       | Compiled into Pantry and its consumers |
+| **Urk**                 | Merchant-agent behavior and operating judgment                    | `surfaces/slack/server/data/urk-skills.ts` and Pantry agent configuration                                  | Pantry runtime                         |
 | **Commerce Read Layer** | Rebuildable projections, queries, search, and operational history | `workers/platform` OrganisationActor projections, normalized commerce relations, and `CommerceGraphReader` | Pantry runtime                         |
-| **Punter**              | Independent buyer and acceptance scenarios                        | `scripts/punter`                                                                                            | CLI and CI harness                    |
+| **Punter**              | Independent buyer and acceptance scenarios                        | `scripts/punter`                                                                                           | CLI and CI harness                     |
 
 These names make ownership understandable. They do not create a package,
 database, network API, or deployment by themselves.
@@ -30,17 +30,17 @@ providers.
 
 ## Authority
 
-| State                                                                | System of record                                             |
-| -------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Products, inventory, orders, and fulfillment                         | The organisation's selected Seams Checkout or Shopify system |
-| Provider-normalized read projections                                 | Pantry; rebuildable from provider observations                |
-| Shared commerce vocabulary and contract definitions                  | Contracts role in `packages/contracts`                       |
-| Commerce queries and operational history                             | Commerce Read Layer role in Pantry                            |
-| Cases, sessions, proposals, approvals, policies, and action receipts | Pantry                                                        |
-| Payment execution                                                    | Stripe or the selected payment provider                      |
-| Merchant-agent instructions and skills                               | Urk, installed by Platform                                   |
-| Event processing                                                     | Acceptance results                                                   | Punter                                                       |
-| Keys and signing authority                                           | Seams                                                        |
+| State                                                                | System of record                                            |
+| -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Products, inventory, orders, and fulfillment                         | The organisation's selected Kiji Checkout or Shopify system |
+| Provider-normalized read projections                                 | Pantry; rebuildable from provider observations              |
+| Shared commerce vocabulary and contract definitions                  | Contracts role in `packages/contracts`                      |
+| Commerce queries and operational history                             | Commerce Read Layer role in Pantry                          |
+| Cases, sessions, proposals, approvals, policies, and action receipts | Pantry                                                      |
+| Payment execution                                                    | Stripe or the selected payment provider                     |
+| Merchant-agent instructions and skills                               | Urk, installed by Platform                                  |
+| Event processing                                                     | Acceptance results                                          | Punter |
+| Keys and signing authority                                           | Seams                                                       |
 
 Each organisation and environment has one transaction authority for a given resource.
 Pantry never becomes the commerce system of record merely by projecting provider
@@ -66,14 +66,14 @@ payloads terminate inside their adapter.
 
 ## Identity mapping
 
-| Identity                    | Scope                                                                |
-| --------------------------- | -------------------------------------------------------------------- |
-| `organisationId`            | Pantry workspace, membership, provider, policy, and approval boundary |
-| `merchantId`                | Commerce boundary                                         |
-| `integrationAccountId`      | One provider connection inside a Pantry organisation                  |
-| Pantry person and membership | Human authority inside the organisation                              |
-| Verified external identity  | Slack or another surface identity linked to a Pantry person           |
-| Seams key and policy ID     | Authorized signatures for commands, events, and receipts             |
+| Identity                     | Scope                                                                 |
+| ---------------------------- | --------------------------------------------------------------------- |
+| `organisationId`             | Pantry workspace, membership, provider, policy, and approval boundary |
+| `merchantId`                 | Commerce boundary                                                     |
+| `integrationAccountId`       | One provider connection inside a Pantry organisation                  |
+| Pantry person and membership | Human authority inside the organisation                               |
+| Verified external identity   | Slack or another surface identity linked to a Pantry person           |
+| Seams key and policy ID      | Authorized signatures for commands, events, and receipts              |
 
 An organisation has at most one active Commerce merchant binding per environment.
 Private order, checkout, customer, and payment identifiers stay inside

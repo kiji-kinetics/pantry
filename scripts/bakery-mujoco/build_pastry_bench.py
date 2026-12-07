@@ -1,4 +1,4 @@
-"""Build the Seams Pantry Pastry Bench (pastry-bench) GLB visual and MuJoCo 4.0 flexcomp + standalone models.
+"""Build the Kiji Pantry Pastry Bench (pastry-bench) GLB visual and MuJoCo 4.0 flexcomp + standalone models.
 
 Covers Savoury Pies (docs/recipes/pies.md):
 - Pressing & folding 330 g 3D volumetric shortcrust dough blocks (<flexcomp dim="3">)
@@ -1142,7 +1142,7 @@ def build_standalone_models() -> None:
 
 def build_native_scene_xml() -> ET.Element:
     """Build the MuJoCo 4.0 deformable dough-lab scene (native.xml) preserving Rust runner compatibility."""
-    root = ET.Element("mujoco", model="Seams Pantry pastry bench deformable dough lab")
+    root = ET.Element("mujoco", model="Kiji Pantry pastry bench deformable dough lab")
     ET.SubElement(root, "compiler", angle="radian")
     ET.SubElement(
         root,
@@ -1683,7 +1683,7 @@ def write_xmls_and_verify() -> None:
     (ASSET_DIR / "README.md").write_text(readme, encoding="utf-8")
 
     report = {
-        "model": "Seams Pantry Pastry Bench",
+        "model": "Kiji Pantry Pastry Bench",
         "id": "pastry-bench",
         "mujoco_version": mujoco.__version__,
         "flexcomp": {

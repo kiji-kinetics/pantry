@@ -35,15 +35,14 @@ hook, so local Shopify webhook delivery requires a separately verified ingress
 profile and routing configuration.
 Deployed environments normally use the same fixed origin for both values.
 
-| Environment        | `PANTRY_PUBLIC_ORIGIN`                     | `PANTRY_OAUTH_CALLBACK_ORIGIN`             | `PANTRY_PROVIDER_INGRESS_ORIGIN`                               |
-| ------------------ | ----------------------------------------- | ----------------------------------------- | ------------------------------------------------------------- |
-| Local              | `https://localhost:3003`                  | `https://localhost:3003`                  | `https://square-sandbox-webhook.seams.sh` (Square paths only) |
-| Current production | `https://pantry.kiji.sh` | `https://pantry.kiji.sh` | Unset; uses callback origin                                   |
-| Staging target     | `https://staging.console.seams.sh`        | `https://staging.console.seams.sh`        | Unset; uses callback origin                                   |
-| Production target  | `https://console.seams.sh`                | `https://console.seams.sh`                | Unset; uses callback origin                                   |
+| Environment | `PANTRY_PUBLIC_ORIGIN`   | `PANTRY_OAUTH_CALLBACK_ORIGIN` | `PANTRY_PROVIDER_INGRESS_ORIGIN`                              |
+| ----------- | ------------------------ | ------------------------------ | ------------------------------------------------------------- |
+| Local       | `https://localhost:3003` | `https://localhost:3003`       | `https://square-sandbox-webhook.seams.sh` (Square paths only) |
+| Production  | `https://pantry.kiji.sh` | `https://pantry.kiji.sh`       | Unset; uses callback origin                                   |
 
-Use a target value after its hostname, TLS certificate, and Worker routes are
-live. Staging and production should have separate provider applications and
+Pantry has no staging Worker. A new environment gets a row here after its
+hostname, TLS certificate, and Worker routes are live. Staging and production
+should have separate provider applications and
 credentials so their callback allowlists, account modes, and secrets remain
 isolated.
 
@@ -78,7 +77,7 @@ ${PANTRY_PUBLIC_ORIGIN}/v1/control/auth/google/callback
 ```
 
 ChatGPT uses OpenAI's device authorization flow and has no Pantry callback URI.
-Seams Checkout has no external OAuth callback.
+Kiji Checkout has no external OAuth callback.
 
 ## External configuration registry
 
@@ -86,18 +85,18 @@ The [Google OAuth client inventory](../integrations/google-oauth.md) records
 the SSO, Gmail, and Drive client IDs, secret-setting names, callback allowlists,
 and verification status.
 
-| Service         | Configuration surface                                                                                                       | Values to register                                                      |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Airtable        | Builder Hub → OAuth integration → OAuth redirect URLs                                                                       | Exact Airtable callback for each environment served by that integration |
-| Dropbox         | App Console → OAuth 2 → Redirect URIs                                                                                       | Exact Dropbox callback for each environment served by that app          |
-| Google Drive    | Google Cloud OAuth client → Authorized redirect URIs                                                                        | Exact Google Drive callback for each environment served by that project |
-| Notion          | Developer tools → Connection → OAuth → Redirect URIs                                                                        | Notion callback for every enabled environment                           |
-| Shopify         | `integrations/shopify/shopify.app.toml` → `[auth].redirect_urls`, followed by `pnpm shopify:m8:deploy`                      | Shopify callback for the environments served by that app                |
+| Service         | Configuration surface                                                                                                      | Values to register                                                      |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Airtable        | Builder Hub → OAuth integration → OAuth redirect URLs                                                                      | Exact Airtable callback for each environment served by that integration |
+| Dropbox         | App Console → OAuth 2 → Redirect URIs                                                                                      | Exact Dropbox callback for each environment served by that app          |
+| Google Drive    | Google Cloud OAuth client → Authorized redirect URIs                                                                       | Exact Google Drive callback for each environment served by that project |
+| Notion          | Developer tools → Connection → OAuth → Redirect URIs                                                                       | Notion callback for every enabled environment                           |
+| Shopify         | `integrations/shopify/shopify.app.toml` → `[auth].redirect_urls`, followed by `pnpm shopify:m8:deploy`                     | Shopify callback for the environments served by that app                |
 | Slack           | Selected `workers/platform/wrangler.jsonc` profile; `pnpm slack:app:update` for production or `pnpm slack:ingress` locally | Slack provider callback and standalone install callback                 |
-| Stripe          | Dashboard → Connect → Onboarding options → OAuth → Redirects                                                                | Stripe callback in the matching sandbox or live platform account        |
-| WhatsApp        | Meta App Dashboard → WhatsApp → Embedded signup configuration → OAuth redirect URIs                                         | WhatsApp callback for every enabled environment                         |
-| Google sign-in  | Google Cloud OAuth client → Authorized redirect URIs                                                                        | Google sign-in callback based on `PANTRY_PUBLIC_ORIGIN`                  |
-| Gmail mailboxes | Google Cloud OAuth client → Authorized redirect URIs                                                                        | Gmail callback for every enabled environment                            |
+| Stripe          | Dashboard → Connect → Onboarding options → OAuth → Redirects                                                               | Stripe callback in the matching sandbox or live platform account        |
+| WhatsApp        | Meta App Dashboard → WhatsApp → Embedded signup configuration → OAuth redirect URIs                                        | WhatsApp callback for every enabled environment                         |
+| Google sign-in  | Google Cloud OAuth client → Authorized redirect URIs                                                                       | Google sign-in callback based on `PANTRY_PUBLIC_ORIGIN`                 |
+| Gmail mailboxes | Google Cloud OAuth client → Authorized redirect URIs                                                                       | Gmail callback for every enabled environment                            |
 
 Slack's Event Subscriptions request URL is adjacent ingress configuration. Set
 it to `${PANTRY_PROVIDER_INGRESS_ORIGIN}/slack/events` in production. Locally,

@@ -10,7 +10,7 @@ operator assistance.
 
 The active external authorization providers are Airtable, Dropbox, Gmail,
 Google Drive, Notion, Shopify, Slack, Stripe, and WhatsApp. AI inference and
-Seams Checkout also appear in the Portal, but they use Pantry-owned provisioning
+Kiji Checkout also appear in the Portal, but they use Pantry-owned provisioning
 flows and have no external provider OAuth application.
 
 ## Shared configuration
@@ -22,11 +22,11 @@ independent.
 
 Every deployed environment needs these origins:
 
-| Binding                         | Purpose                                                                |
-| ------------------------------- | ---------------------------------------------------------------------- |
+| Binding                          | Purpose                                                                |
+| -------------------------------- | ---------------------------------------------------------------------- |
 | `PANTRY_PUBLIC_ORIGIN`           | Browser-facing Portal and control-session origin                       |
 | `PANTRY_OAUTH_CALLBACK_ORIGIN`   | Provider OAuth callbacks; set explicitly in every deployed environment |
-| `PANTRY_PROVIDER_INGRESS_ORIGIN` | Optional webhook origin; defaults to `PANTRY_OAUTH_CALLBACK_ORIGIN`     |
+| `PANTRY_PROVIDER_INGRESS_ORIGIN` | Optional webhook origin; defaults to `PANTRY_OAUTH_CALLBACK_ORIGIN`    |
 
 The callback and ingress origins must use HTTPS and route `/v1/*`, `/hook/*`,
 and `/slack/*` to the same Platform Worker environment. A callback must match
@@ -59,7 +59,7 @@ Webhook endpoints use `PANTRY_PROVIDER_INGRESS_ORIGIN`:
 | -------- | ------------------------------- | -------------------------------------- |
 | Dropbox  | `/hook/dropbox`                 | Dropbox app dashboard                  |
 | Gmail    | `/hook/email/google`            | Google Cloud Pub/Sub push subscription |
-| Shopify  | `/hook/shopify/:organisationId` | Pantry, after organisation OAuth        |
+| Shopify  | `/hook/shopify/:organisationId` | Pantry, after organisation OAuth       |
 | Slack    | `/slack/events`                 | Slack app dashboard                    |
 | Stripe   | `/hook/stripe/connect`          | Stripe Connect platform                |
 | WhatsApp | `/hook/whatsapp`                | Meta app dashboard                     |
@@ -421,7 +421,7 @@ for the tested setup and remaining production gates.
 credential, or platform-funded model route. It has no provider callback in the
 integration catalogue.
 
-**Seams Checkout** is internal organisation commerce provisioning. It has no external
+**Kiji Checkout** is internal organisation commerce provisioning. It has no external
 OAuth client, consent screen, or provider webhook.
 
 Google sign-in for Portal authentication is also separate from integrations.
