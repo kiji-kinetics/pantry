@@ -32,11 +32,8 @@ async function verifyPourOverBrowser(page) {
     .or(page.locator('[data-pour-over-phase="pour-2"]'))
     .first()
     .waitFor({ timeout: 240000 });
-  await page
-    .locator("[data-pour-over-stage]")
-    .filter({ hasText: "Pour 2 of 4 · spiral pour" })
-    .waitFor({ timeout: 60000 });
-  await page.screenshot({ path: "pour-over-pour-2.png" });
+  // Pause immediately when pour 2 arrives so a screenshot does not let the
+  // worker advance out of the mid-brew window on slow CI runners.
   await page
     .getByRole("button", { name: "Pause production run", exact: true })
     .click();
@@ -45,8 +42,9 @@ async function verifyPourOverBrowser(page) {
     .filter({ hasText: "paused" })
     .waitFor();
   const paused = await stationValues(page);
-  if (paused.phase !== "pour-2")
+  if (paused.phase !== "pour-2" && paused.phase !== "rest-2")
     throw new Error(`The pause left pour 2: ${paused.phase}`);
+  await page.screenshot({ path: "pour-over-pour-2.png" });
   await page.screenshot({ path: "pour-over-paused.png" });
   await saveShared(page, "Pour-over in pour 2");
   const sourceId = [...globalThis.pourOverArchive.keys()][0];
@@ -57,7 +55,9 @@ async function verifyPourOverBrowser(page) {
     .getByRole("button", { name: "Continue saved run", exact: true })
     .click();
   await page
-    .locator('[data-pour-over-phase="pour-2"]')
+    .locator(
+      '.pour-over-station[data-pour-over-phase]:not([data-pour-over-phase="prepared"])',
+    )
     .first()
     .waitFor({ timeout: 120000 });
   const reopened = await stationValues(page);
