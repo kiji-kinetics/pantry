@@ -18,6 +18,7 @@ import {
   readProductWorkflows,
   runAnalyticsScenarioRequest,
 } from "./scenario-requests";
+import "./scenario-drawers.css";
 
 const UNLINKED_VALUE = "__unlinked__";
 
@@ -39,7 +40,15 @@ const MESSAGES = defineMessages({
     modeProductionPlan: "Bake targets",
     localDateLabel: "Local date",
     weekdayLabel: "Target weekday",
-    weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    weekdays: [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ],
     lookbackLabel: "Lookback days",
     demandScaleLabel: "Demand scale (%)",
     uncensoredLabel: "Include Plan 106 estimated demand after sell-outs",
@@ -226,16 +235,15 @@ type DrawerProps = Readonly<{
 
 function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
   const text = useMessages(MESSAGES);
-  const [board, setBoard] = React.useState<KitchenProductWorkflowListResponse | null>(
-    null,
-  );
+  const [board, setBoard] =
+    React.useState<KitchenProductWorkflowListResponse | null>(null);
   const [loadingBoard, setLoadingBoard] = React.useState(false);
   const [boardError, setBoardError] = React.useState<string | null>(null);
   const [locationId, setLocationId] = React.useState<string>("");
-  const [mode, setMode] = React.useState<AnalyticsScenarioDemandMode>(
-    "historical_day",
-  );
-  const [localDate, setLocalDate] = React.useState<string>(defaultYesterdayDate);
+  const [mode, setMode] =
+    React.useState<AnalyticsScenarioDemandMode>("historical_day");
+  const [localDate, setLocalDate] =
+    React.useState<string>(defaultYesterdayDate);
   const [targetWeekday, setTargetWeekday] = React.useState<number>(
     new Date().getDay(),
   );
@@ -284,7 +292,9 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
   }, [props.open, props.organisationId]);
 
   const activeTimeZone = React.useMemo(() => {
-    const loc = board?.locations.find((entry) => entry.locationId === locationId);
+    const loc = board?.locations.find(
+      (entry) => entry.locationId === locationId,
+    );
     return loc?.timeZone ?? browserTimeZone();
   }, [board, locationId]);
 
@@ -442,13 +452,14 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
     >
       <div className="side-drawer-body">
         <p>{text.intro}</p>
-        {loadingBoard && board === null && (
-          <p role="status">{text.loading}</p>
-        )}
+        {loadingBoard && board === null && <p role="status">{text.loading}</p>}
         {boardError !== null && (
           <div role="alert">
             <p>{boardError}</p>
-            <Button type="button" onClick={() => void loadBoard(locationId || undefined)}>
+            <Button
+              type="button"
+              onClick={() => void loadBoard(locationId || undefined)}
+            >
               {text.retry}
             </Button>
           </div>
@@ -469,7 +480,10 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
                   void loadBoard(value);
                 }}
               >
-                <Select.Trigger id="analytics-location" aria-label={text.locationLabel}>
+                <Select.Trigger
+                  id="analytics-location"
+                  aria-label={text.locationLabel}
+                >
                   <Select.Value />
                 </Select.Trigger>
                 <Select.Popup>
@@ -507,12 +521,16 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
 
               {mode === "historical_day" && (
                 <>
-                  <label htmlFor="analytics-local-date">{text.localDateLabel}</label>
+                  <label htmlFor="analytics-local-date">
+                    {text.localDateLabel}
+                  </label>
                   <input
                     id="analytics-local-date"
                     type="date"
                     value={localDate}
-                    onChange={(event) => setLocalDate(event.currentTarget.value)}
+                    onChange={(event) =>
+                      setLocalDate(event.currentTarget.value)
+                    }
                   />
                 </>
               )}
@@ -528,7 +546,10 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
                       setTargetWeekday(Number(value));
                     }}
                   >
-                    <Select.Trigger id="analytics-weekday" aria-label={text.weekdayLabel}>
+                    <Select.Trigger
+                      id="analytics-weekday"
+                      aria-label={text.weekdayLabel}
+                    >
                       <Select.Value />
                     </Select.Trigger>
                     <Select.Popup>
@@ -540,7 +561,9 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
                     </Select.Popup>
                   </Select.Root>
 
-                  <label htmlFor="analytics-lookback">{text.lookbackLabel}</label>
+                  <label htmlFor="analytics-lookback">
+                    {text.lookbackLabel}
+                  </label>
                   <input
                     id="analytics-lookback"
                     type="number"
@@ -550,7 +573,9 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
                     onChange={(event) => {
                       const val = Number(event.currentTarget.value);
                       if (Number.isFinite(val)) {
-                        setLookbackDays(Math.max(7, Math.min(56, Math.round(val))));
+                        setLookbackDays(
+                          Math.max(7, Math.min(56, Math.round(val))),
+                        );
                       }
                     }}
                   />
@@ -568,7 +593,9 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
                 onChange={(event) => {
                   const val = Number(event.currentTarget.value);
                   if (Number.isFinite(val)) {
-                    setDemandScalePct(Math.max(10, Math.min(500, Math.round(val))));
+                    setDemandScalePct(
+                      Math.max(10, Math.min(500, Math.round(val))),
+                    );
                   }
                 }}
               />
@@ -609,60 +636,76 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
               {board.appliedWorkflows.length === 0 && <p>{text.noWorkflows}</p>}
               {linkStatus !== null && <p role="status">{linkStatus}</p>}
               {board.catalogProducts.length > 0 && (
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">{text.productColumn}</th>
-                      <th scope="col">{text.stockColumn}</th>
-                      <th scope="col">{text.yieldColumn}</th>
-                      <th scope="col">{text.workflowColumn}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {board.catalogProducts.map((product) => {
-                      const binding = bindingsByItem.get(product.inventoryItemId);
-                      const currentValue = binding?.workflowId ?? UNLINKED_VALUE;
-                      const disabled =
-                        !props.canManage ||
-                        savingItemId === product.inventoryItemId ||
-                        board.appliedWorkflows.length === 0;
-                      return (
-                        <tr key={product.inventoryItemId}>
-                          <th scope="row">{product.productName}</th>
-                          <td>{product.availablePieces}</td>
-                          <td>{product.batchYieldPieces}</td>
-                          <td>
-                            <Select.Root
-                              items={workflowItems}
-                              value={currentValue}
-                              disabled={disabled}
-                              onValueChange={(value) => {
-                                if (value === null) return;
-                                void handleWorkflowBindingChange(
-                                  product.inventoryItemId,
-                                  value,
-                                );
-                              }}
-                            >
-                              <Select.Trigger
-                                aria-label={`${text.workflowColumn}: ${product.productName}`}
+                <div className="workflow-drawer-table-wrap">
+                  <table className="workflow-drawer-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{text.productColumn}</th>
+                        <th scope="col" className="workflow-drawer-num">
+                          {text.stockColumn}
+                        </th>
+                        <th scope="col" className="workflow-drawer-num">
+                          {text.yieldColumn}
+                        </th>
+                        <th scope="col">{text.workflowColumn}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {board.catalogProducts.map((product) => {
+                        const binding = bindingsByItem.get(
+                          product.inventoryItemId,
+                        );
+                        const currentValue =
+                          binding?.workflowId ?? UNLINKED_VALUE;
+                        const disabled =
+                          !props.canManage ||
+                          savingItemId === product.inventoryItemId ||
+                          board.appliedWorkflows.length === 0;
+                        return (
+                          <tr key={product.inventoryItemId}>
+                            <th scope="row">{product.productName}</th>
+                            <td className="workflow-drawer-num">
+                              {product.availablePieces}
+                            </td>
+                            <td className="workflow-drawer-num">
+                              {product.batchYieldPieces}
+                            </td>
+                            <td>
+                              <Select.Root
+                                items={workflowItems}
+                                value={currentValue}
+                                disabled={disabled}
+                                onValueChange={(value) => {
+                                  if (value === null) return;
+                                  void handleWorkflowBindingChange(
+                                    product.inventoryItemId,
+                                    value,
+                                  );
+                                }}
                               >
-                                <Select.Value />
-                              </Select.Trigger>
-                              <Select.Popup>
-                                {workflowItems.map((item) => (
-                                  <Select.Item key={item.value} value={item.value}>
-                                    {item.label}
-                                  </Select.Item>
-                                ))}
-                              </Select.Popup>
-                            </Select.Root>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                                <Select.Trigger
+                                  aria-label={`${text.workflowColumn}: ${product.productName}`}
+                                >
+                                  <Select.Value />
+                                </Select.Trigger>
+                                <Select.Popup>
+                                  {workflowItems.map((item) => (
+                                    <Select.Item
+                                      key={item.value}
+                                      value={item.value}
+                                    >
+                                      {item.label}
+                                    </Select.Item>
+                                  ))}
+                                </Select.Popup>
+                              </Select.Root>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </section>
 
@@ -697,7 +740,9 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
                   </div>
                 )}
 
-                {runResult.truncated && <p role="status">{text.truncatedNote}</p>}
+                {runResult.truncated && (
+                  <p role="status">{text.truncatedNote}</p>
+                )}
 
                 <h3>{text.calibrationTitle}</h3>
                 <p>
@@ -714,71 +759,83 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
                 {runResult.linkedRuns.length === 0 ? (
                   <p>{text.noLinkedRuns}</p>
                 ) : (
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">{text.productColumn}</th>
-                        <th scope="col">{text.demandColumn}</th>
-                        <th scope="col">{text.batchesColumn}</th>
-                        <th scope="col">{text.finishColumn}</th>
-                        <th scope="col">{text.physicsColumn}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {runResult.linkedRuns.map((entry) => (
-                        <tr key={`${entry.inventoryItemId}:${entry.workflowId}`}>
-                          <th scope="row">
-                            {entry.productName} ({entry.workflowId})
-                          </th>
-                          <td>
-                            {text.unitsLabel(
-                              entry.observedUnits,
-                              entry.uncensoredAddedUnits,
-                            )}
-                          </td>
-                          <td>{entry.scheduledBatches}</td>
-                          <td>
-                            {entry.runStatus === "completed"
-                              ? formatFinishSeconds(entry.completedAtSeconds)
-                              : entry.runStatus}
-                          </td>
-                          <td>
-                            {text.verifiedSummary(
-                              entry.verifiedNativeTasks,
-                              entry.unverifiedNativeTasks,
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-
-                {runResult.unmodelledSkus.length > 0 && (
-                  <>
-                    <h3>{text.unmodelledTitle}</h3>
-                    <p>{text.unmodelledHint}</p>
-                    <table>
+                  <div className="workflow-drawer-table-wrap">
+                    <table className="workflow-drawer-table">
                       <thead>
                         <tr>
                           <th scope="col">{text.productColumn}</th>
                           <th scope="col">{text.demandColumn}</th>
+                          <th scope="col" className="workflow-drawer-num">
+                            {text.batchesColumn}
+                          </th>
+                          <th scope="col" className="workflow-drawer-num">
+                            {text.finishColumn}
+                          </th>
+                          <th scope="col">{text.physicsColumn}</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {runResult.unmodelledSkus.map((sku) => (
-                          <tr key={sku.variantId}>
-                            <th scope="row">{sku.title}</th>
+                        {runResult.linkedRuns.map((entry) => (
+                          <tr
+                            key={`${entry.inventoryItemId}:${entry.workflowId}`}
+                          >
+                            <th scope="row">
+                              {entry.productName} ({entry.workflowId})
+                            </th>
                             <td>
                               {text.unitsLabel(
-                                sku.observedUnits,
-                                sku.uncensoredAddedUnits,
+                                entry.observedUnits,
+                                entry.uncensoredAddedUnits,
+                              )}
+                            </td>
+                            <td className="workflow-drawer-num">
+                              {entry.scheduledBatches}
+                            </td>
+                            <td className="workflow-drawer-num">
+                              {entry.runStatus === "completed"
+                                ? formatFinishSeconds(entry.completedAtSeconds)
+                                : entry.runStatus}
+                            </td>
+                            <td>
+                              {text.verifiedSummary(
+                                entry.verifiedNativeTasks,
+                                entry.unverifiedNativeTasks,
                               )}
                             </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
+                  </div>
+                )}
+
+                {runResult.unmodelledSkus.length > 0 && (
+                  <>
+                    <h3>{text.unmodelledTitle}</h3>
+                    <p>{text.unmodelledHint}</p>
+                    <div className="workflow-drawer-table-wrap">
+                      <table className="workflow-drawer-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">{text.productColumn}</th>
+                            <th scope="col">{text.demandColumn}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {runResult.unmodelledSkus.map((sku) => (
+                            <tr key={sku.variantId}>
+                              <th scope="row">{sku.title}</th>
+                              <td>
+                                {text.unitsLabel(
+                                  sku.observedUnits,
+                                  sku.uncensoredAddedUnits,
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </>
                 )}
               </section>

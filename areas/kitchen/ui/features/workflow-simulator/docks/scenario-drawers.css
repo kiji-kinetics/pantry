@@ -1,0 +1,315 @@
+/* Wide data-oriented drawers in the Workflow Simulator Scenarios dock:
+ * Import from Pantry data (`workflow-analytics-drawer`) and Custom floor
+ * layouts, New custom scenario, & sweeps (`workflow-sweep-drawer`). */
+
+.side-drawer.workflow-analytics-drawer[open] {
+  inline-size: min(760px, 100vw);
+}
+
+.side-drawer.workflow-sweep-drawer[open] {
+  inline-size: min(880px, 100vw);
+}
+
+:is(.workflow-analytics-drawer, .workflow-sweep-drawer)
+  .workflow-scenario-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-inline-size: 0;
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+:is(.workflow-analytics-drawer, .workflow-sweep-drawer)
+  .workflow-scenario-panel:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+:is(.workflow-analytics-drawer, .workflow-sweep-drawer)
+  .workflow-scenario-panel
+  h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+:is(.workflow-analytics-drawer, .workflow-sweep-drawer)
+  .workflow-scenario-panel
+  p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+:is(.workflow-analytics-drawer, .workflow-sweep-drawer)
+  .workflow-operation-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+:is(.workflow-analytics-drawer, .workflow-sweep-drawer)
+  .workflow-operation-editor
+  label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+:is(.workflow-analytics-drawer, .workflow-sweep-drawer)
+  :is(
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    input[type="time"],
+    textarea
+  ) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+:is(.workflow-analytics-drawer, .workflow-sweep-drawer) textarea {
+  min-height: 68px;
+  resize: vertical;
+}
+
+.workflow-drawer-table-wrap {
+  width: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-x: auto;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.workflow-drawer-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.workflow-drawer-table :is(th, td) {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--hairline);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.workflow-drawer-table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+  background: var(--ground);
+}
+
+.workflow-drawer-table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+.workflow-drawer-table tbody th {
+  font-weight: 500;
+  color: var(--ink);
+  min-inline-size: 132px;
+}
+
+.workflow-drawer-table .workflow-drawer-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.workflow-drawer-table .pantry-select-trigger {
+  width: 100%;
+  max-inline-size: 260px;
+  min-inline-size: 0;
+}
+
+.workflow-drawer-table .pantry-select-trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workflow-sweep-drawer .crm-table {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+/* --- New custom scenario form (`custom-scenario-form.tsx`) --- */
+
+.custom-scenario-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.custom-scenario-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-inline-size: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.custom-scenario-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.custom-scenario-tab {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.custom-scenario-tab[aria-selected="true"] {
+  border-color: var(--border);
+  background: var(--ground);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.custom-scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  min-inline-size: 0;
+}
+
+.custom-scenario-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
+  min-inline-size: 0;
+}
+
+.custom-scenario-field {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.custom-scenario-field-span {
+  grid-column: 1 / -1;
+}
+
+.custom-scenario-field label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.custom-scenario-hint {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.custom-scenario-card-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.custom-scenario-row-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--ground);
+  min-inline-size: 0;
+}
+
+.custom-scenario-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.custom-scenario-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.custom-scenario-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ground);
+  border: 1px solid var(--hairline);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-scenario-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+}
+
+.custom-scenario-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .custom-scenario-grid,
+  .custom-scenario-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

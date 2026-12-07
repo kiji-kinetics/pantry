@@ -1,3 +1,8 @@
+import type { CustomerScenarioDocument } from "@kiji-kinetics/bakery-model/bakery-customer-scenario";
+import {
+  parseFloorLayoutDocument,
+  type FloorLayoutDocument,
+} from "@kiji-kinetics/bakery-model/bakery-floor-layout";
 import {
   parseAnalyticsScenarioRunResponse,
   parseKitchenFloorLayoutListResponse,
@@ -17,6 +22,7 @@ import {
   controlSignal,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { isRecord } from "@kiji-kinetics/std";
 
 /**
  * Plan 107 feature request module for Workflow Simulator scenario docks
@@ -135,6 +141,49 @@ export async function saveFloorLayoutRequest(
     undefined,
     { kind: "prepared", idempotencyKey },
   );
+}
+
+export async function readFloorLayoutDetail(
+  organisationId: string,
+  layoutId: string,
+  signal?: AbortSignal,
+): Promise<FloorLayoutDocument | null> {
+  const raw = await controlRead(
+    controlPath(
+      organisationId,
+      `kitchen/floor-layouts/${encodeURIComponent(layoutId)}`,
+    ),
+    signal,
+  );
+  if (!isRecord(raw)) return null;
+  const parsed = parseFloorLayoutDocument(raw.document);
+  return parsed.ok ? parsed.value : null;
+}
+
+export async function saveCustomerScenarioRequest(
+  organisationId: string,
+  body: Readonly<{
+    document: CustomerScenarioDocument;
+    expectedRevision: number | null;
+  }>,
+  idempotencyKey: string,
+): Promise<string> {
+  const raw = await controlMutation(
+    controlPath(organisationId, "kitchen/scenarios"),
+    "POST",
+    body,
+    undefined,
+    { kind: "prepared", idempotencyKey },
+  );
+  if (
+    isRecord(raw) &&
+    isRecord(raw.summary) &&
+    typeof raw.summary.scenarioId === "string" &&
+    raw.summary.scenarioId.length > 0
+  ) {
+    return raw.summary.scenarioId;
+  }
+  return body.document.scenarioId;
 }
 
 export async function runScenarioSweepRequest(
