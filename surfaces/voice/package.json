@@ -15,6 +15,7 @@
     },
     "./ui/features/voice/approvals": "./ui/features/voice/approvals.tsx",
     "./ui/features/voice/control": "./ui/features/voice/control.tsx",
+    "./ui/features/voice/page-button": "./ui/features/voice/page-button.tsx",
     "./ui/features/voice/page-mark": "./ui/features/voice/page-mark.tsx"
   },
   "dependencies": {

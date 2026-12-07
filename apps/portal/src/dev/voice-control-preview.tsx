@@ -7,6 +7,7 @@ import type {
   AccessRouteTransport,
 } from "@kiji-kinetics/control-api/portal/access-models";
 import { VoiceControl } from "@kiji-kinetics/surface-voice/ui/features/voice/control";
+import VoicePageButton from "@kiji-kinetics/surface-voice/ui/features/voice/page-button";
 import type {
   VoiceSession,
   VoiceStatus,
@@ -18,8 +19,8 @@ import "@kiji-kinetics/surface-portal/ui/features/chat/styles.css";
 import "./agent-components-preview.css";
 
 /**
- * The voice dialog, its Shop Mac view, its access prompt and the composer's
- * edge, with no microphone and no Platform. `status` picks the session's
+ * The voice dialog, its Shop Mac view, its access prompt, the composer's
+ * edge and the page's voice button, with no microphone and no Platform. `status` picks the session's
  * state, `work=1` adds agent work, and `cycle=1` steps through a spoken
  * command. `macs` picks the manager's list and `member=1` a refused list.
  * `window.__voiceMacs` changes the list while the dialog is open.
@@ -290,6 +291,7 @@ function VoiceControlPreview(): React.ReactNode {
           </div>
         </div>
       </form>
+      <VoicePageButton session={session} organisationId={organisationId} />
     </main>
   );
 }

@@ -1,7 +1,14 @@
 /* The composer's edge (composer-glow.tsx). Each layer animates only opacity
    and translate, so the compositor runs it while the page is busy. The colours
-   are the theme's accent, in light and dark mode. */
+   come from the theme's accent, in light and dark mode. The line on the edge
+   is the accent at half strength: a medium grey in Paper, where the accent is
+   near black, and a soft tone of the hue in the other themes. */
 .composer-glow {
+  --composer-glow-edge: color-mix(
+    in oklch,
+    var(--pantry-accent) 45%,
+    var(--paper)
+  );
   --composer-glow-in: var(--motion-smooth);
   --composer-glow-out: var(--motion-exit);
   position: absolute;
@@ -26,7 +33,7 @@
     0 0 32px 4px color-mix(in oklch, var(--pantry-accent) 48%, transparent);
 }
 .composer-glow-ring {
-  border: 1.5px solid var(--pantry-accent);
+  border: 1.5px solid var(--composer-glow-edge);
 }
 /* A 2px band of the edge. A light crosses it from left to right, so it runs
    along the top and the bottom at one speed and lights each side in turn. */
@@ -47,7 +54,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    var(--pantry-accent) 75%,
+    var(--composer-glow-edge) 75%,
     transparent
   );
   translate: -100% 0;
@@ -114,7 +121,7 @@
   }
   .composer-glow-sweep::before {
     width: 100%;
-    background: var(--pantry-accent);
+    background: var(--composer-glow-edge);
     translate: none;
   }
 }
