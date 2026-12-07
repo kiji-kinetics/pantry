@@ -52,6 +52,7 @@ async (page) => {
   const make = async (name, start) => {
     const sheet = page.locator(".menu-board-start");
     await sheet.waitFor({ timeout: 15_000 });
+    await sheet.getByRole("button", { name: "Design a menu screen", exact: true }).click();
     await sheet.locator(`input[value="canvas_landscape:${start}"]`).check();
     await sheet.getByLabel("Name", { exact: true }).fill(name);
     await sheet.getByRole("button", { name: "Create menu", exact: true }).click();
