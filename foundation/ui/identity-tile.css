@@ -11,13 +11,6 @@
   container-type: size;
 }
 
-.identity-tile-sm {
-  width: 22px;
-  height: 22px;
-  flex-basis: 22px;
-  border-radius: 6px;
-}
-
 /* A tile with no logo: a flat pastel fill with the initials in the dark ink
    of the same colour (packages/frontend-themes/pastels.css). The family
    comes from the organisation id (identity-tile.tsx). */
@@ -61,8 +54,8 @@
   --identity-ink: var(--pantry-identity-orchid-ink);
 }
 
-/* The initials scale with the tile: 13px on the 32px tile, 9px on the
-   22px tile. */
+/* The initials scale with the tile: 13px on the 32px tile, 18px on the
+   44px tile of the Organisations page. */
 .identity-tile-initials {
   font-size: 40cqi;
   font-weight: 600;

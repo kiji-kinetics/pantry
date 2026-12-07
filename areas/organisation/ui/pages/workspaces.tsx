@@ -676,9 +676,6 @@ function OrganisationListRow(props: {
           <span className="organisation-row-copy">
             <strong>{props.item.name}</strong>
             <small>{facts.join(" · ")}</small>
-            {props.glance === null || props.item.lifecycle !== "active"
-              ? null
-              : props.glance(props.item)}
           </span>
         </div>
         {canManage ? (
@@ -740,6 +737,11 @@ function OrganisationListRow(props: {
           </details>
         ) : null}
       </div>
+      {props.glance === null || props.item.lifecycle !== "active" ? null : (
+        <div className="organisation-row-status">
+          {props.glance(props.item)}
+        </div>
+      )}
       {renderOrganisationWorkspaces(messages, props.item)}
       {renderOrganisationActionDialog(props, state, setState)}
       {state.kind === "busy" ? (
@@ -1106,20 +1108,6 @@ function renderOrganisationWorkspace(
           "overview",
         )}
       >
-        <IdentityTile
-          size="sm"
-          organisationId={organisation.organisationId}
-          name={workspace.name}
-          logoUrl={
-            workspace.logo === null
-              ? null
-              : logoPath(
-                  organisation.organisationId,
-                  workspace.workspaceId,
-                  workspace.logo,
-                )
-          }
-        />
         <span className="organisation-row-workspace-name">
           {workspace.name}
         </span>

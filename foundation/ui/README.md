@@ -820,7 +820,7 @@ them.
   organisationId={organisation.organisationId}
   name={workspace.name}
   logoUrl={null}
-  size="sm"
+  className="console-switcher-avatar"
 />
 ```
 
@@ -828,7 +828,8 @@ them.
   "Nuki Inc." shows NI.
 - `organisationId` is the organisation's id, also on a workspace tile.
 - `logoUrl` is the address of the logo, or null for the colour tile.
-- `size="sm"` is the 22px tile for a workspace under its organisation.
+- The tile is 32px; a caller's class sets another size, as the Organisations
+  page (44px) and the workspace switcher do.
 - The tile is decoration: the name beside it is the accessible name.
 
 ### Motion

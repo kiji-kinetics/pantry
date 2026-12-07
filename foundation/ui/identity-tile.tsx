@@ -16,7 +16,6 @@ export type IdentityTileProps = Readonly<{
   name: string;
   /** The uploaded logo, or null for the colour tile. */
   logoUrl: string | null;
-  size?: "md" | "sm";
   className?: string;
 }>;
 
@@ -27,13 +26,10 @@ export type IdentityTileProps = Readonly<{
  * workspaces have it too.
  */
 export function IdentityTile(props: IdentityTileProps): React.ReactNode {
-  const className = [
-    "identity-tile",
-    props.size === "sm" ? "identity-tile-sm" : null,
-    props.className ?? null,
-  ]
-    .filter((part) => part !== null)
-    .join(" ");
+  const className =
+    props.className === undefined
+      ? "identity-tile"
+      : `identity-tile ${props.className}`;
   if (props.logoUrl !== null)
     return (
       <span className={className} data-kind="logo" aria-hidden="true">
