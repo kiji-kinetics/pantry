@@ -1092,17 +1092,12 @@ const CREDENTIAL_MACHINE = {
   states: {
     active: {
       kind: "initial",
-      meaning:
-        "Opens the routes of its scopes on its merchant until its `expiresAt`.",
+      meaning: "Opens the routes of its scopes on its merchant.",
     },
     revoked: {
       kind: "terminal",
       meaning:
-        "Refused. A person revoked it, the credential that issued it was revoked, or the merchant closed.",
-    },
-    expired: {
-      kind: "terminal",
-      meaning: "Refused. Its `expiresAt` passed.",
+        "Refused. The operator uninstalled the app, or the merchant closed.",
     },
   },
   transitions: [
@@ -1112,13 +1107,6 @@ const CREDENTIAL_MACHINE = {
       to: "revoked",
       by: ["staff", "system"],
       guards: [],
-    },
-    {
-      event: "expire",
-      from: ["active"],
-      to: "expired",
-      by: ["system"],
-      guards: ["expiry_passed"],
     },
   ],
 } as const satisfies CommerceMachineDefinition<CredentialState>;

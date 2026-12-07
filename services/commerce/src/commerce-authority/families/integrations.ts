@@ -13,12 +13,6 @@ import {
 } from "../../merchant-closure.ts";
 import type { SquareConnections } from "../../payments/square/square-connection.ts";
 import type {
-  CommerceStorefrontSiteOriginsChangeV1,
-  CommerceStorefrontSiteOriginsV1,
-  SetCommerceStorefrontSiteOriginsV1,
-} from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
-import { readSiteOrigins, setSiteOrigins } from "../../site-origins.ts";
-import type {
   CommerceStorefrontPickupAheadChangeV1,
   CommerceStorefrontPickupAheadV1,
   SetCommerceStorefrontPickupAheadV1,
@@ -90,45 +84,10 @@ export abstract class IntegrationFamily extends PromotionFamily {
     return this.webhooks.rotateSecret(rawCommand);
   }
 
-  /** Shows a webhook secret that no answer held yet, one time. */
-  showWebhookSecret(
-    merchantId: string,
-    subscriptionId: string,
-    expectedRevision: number,
-  ): ReturnType<WebhookAuthority["showSecret"]> {
-    return this.webhooks.showSecret(
-      merchantId,
-      subscriptionId,
-      expectedRevision,
-    );
-  }
-
   listWebhookSubscriptions(
     merchantId: string,
   ): readonly CommerceWebhookSubscriptionV1[] {
     return this.webhooks.listSubscriptions(merchantId);
-  }
-
-  /** The sites that may embed a storefront's payment frame (Plan 98). */
-  readSiteOrigins(
-    merchantId: string,
-    storefrontId: string,
-  ): CommerceStorefrontSiteOriginsV1 {
-    return readSiteOrigins(this.database, merchantId, storefrontId);
-  }
-
-  setSiteOrigins(
-    merchantId: string,
-    storefrontId: string,
-    input: SetCommerceStorefrontSiteOriginsV1,
-  ): CommerceStorefrontSiteOriginsChangeV1 {
-    return setSiteOrigins(
-      this.database,
-      merchantId,
-      storefrontId,
-      input,
-      this.now(),
-    );
   }
 
   /** The order-ahead policy of a pickup storefront (Plan 104). */

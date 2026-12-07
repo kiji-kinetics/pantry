@@ -405,7 +405,7 @@ type CommerceBuyerTaxQuoteV1 = Readonly<{
   lineAllocations: readonly CommerceBuyerShippingChargeAllocationV1[];
 }>;
 
-export type CommerceBuyerDutyQuoteV1 = Readonly<{
+type CommerceBuyerDutyQuoteV1 = Readonly<{
   quoteReference: string;
   incoterm: DutyIncoterm;
   dutyAmount: Readonly<{ amountMinor: number; currency: string }>;

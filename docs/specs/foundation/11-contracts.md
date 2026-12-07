@@ -138,7 +138,7 @@ The helpers follow the Rust and serde rules that their comments name. For exampl
 - **Commerce.** `commerce-contracts` holds the graph query parser and planner, the query
   plan, cursors, authority checks, observations, cue
   facts and supplier payouts.
-- The 23 commerce state machines (`commerce-machines.ts`) and the 13 built-in plugins
+- The 22 commerce state machines (`commerce-machines.ts`) and the 11 built-in plugins
   (`commerce-plugins.ts`) are TypeScript data. `commerce-data:check` checks them.
 - `commerce-client` declares the TypeScript types of most API records. A
   `*.schema.type-fixtures.ts` file fails the type check when a client type and its

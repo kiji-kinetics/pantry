@@ -6,8 +6,7 @@ Checkout, which runs on the built-in commerce engine. The engine is the only wri
 products, stock, orders, payments and fulfillment. Pantry keeps a read copy, and the
 deliveries of the engine update it. Refactor 19 removed Shopify, the other system.
 People and Sous Chef agents change commerce through governed actions, with approvals and
-receipts. Two storefront configurations and the buyer client Punter prove the model
-through the public API.
+receipts. Two storefront configurations prove the model through the public API.
 
 ## What it does
 
@@ -199,7 +198,7 @@ kind. The action kinds are:
 - Stock: `stock_operation`.
 - Supplier payouts: `submit_supplier_payout`, `resume_supplier_payout_funding`.
 
-### Storefronts and Punter
+### Storefronts
 
 - `apps/storefront` is one buyer application for each storefront configuration. It
   calls the public storefront API of the engine on its own origin.
@@ -220,22 +219,17 @@ kind. The action kinds are:
   The Portal then shows the photo on Products, on Recipes and in Costs & margins.
 - The Worker `kiji-shop` serves the application at `shop.kiji.sh`. It sends `/v1/*`
   and `/health` to the engine through a service binding.
-- Punter (`scripts/punter`) is a buyer with no admin credential. `scenario:pickup` buys
-  a sesame cookie and a sesame latte with oat milk: subtotal JPY 1,250, tax JPY 125,
-  total JPY 1,375. `scenario:shipping` buys cookie boxes from Japan to Singapore with
-  duty paid (`ddp`). It changes the quantity and the address before payment.
-- Each Punter run prints one JSON evidence record. A failure gives exit code 1.
 
 ## Contracts
 
-| Package or folder                                                   | Content                                                                                                                                                                                                                                                        |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/commerce-contracts` (`@kiji-kinetics/commerce-contracts`) | TypeBox schemas and parsers. `src/records/commerce-records.ts` has the records of this spec. `src/commerce-domain.ts` has their strict types. `src/commerce-canonical.ts` has the constructors with their checks. `src/records/api-markets.ts` has the Market. |
-| `packages/contracts/src/commerce-system.ts`                         | `CommerceSystemKind` and the source of each kind                                                                                                                                                                                                               |
-| `packages/commerce-client` (`@kiji-kinetics/commerce-client`)       | `CommerceAdminClient`, `CommerceStorefrontClient` and `CommerceEntityPlaneClient`                                                                                                                                                                              |
-| `services/commerce`                                                 | The engine Worker `pantry-commerce`. `docs/spec.md` is the contract of its API                                                                                                                                                                                 |
-| `apps/storefront`, `scripts/punter`                                 | The buyer application and the buyer acceptance client                                                                                                                                                                                                          |
-| `areas/commerce/server/contract/`                                   | The public files of the area in the Platform: the provider port, the delivery intake, the engine client, the queue messages                                                                                                                                    |
+| Package or folder                                                   | Content                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/commerce-contracts` (`@kiji-kinetics/commerce-contracts`) | TypeBox schemas and parsers. `src/records/commerce-records.ts` has the records of this spec. `src/commerce-domain.ts` has their strict types. `src/commerce-canonical.ts` has the constructors with their checks. `src/records/api-markets.ts` has the Market. `src/shopify-normalizer.ts` and `src/lab-normalizer.ts` make canonical deliveries |
+| `packages/contracts/src/commerce-system.ts`                         | `CommerceSystemKind` and the source of each kind                                                                                                                                                                                                                                                                                                 |
+| `packages/commerce-client` (`@kiji-kinetics/commerce-client`)       | `CommerceAdminClient`, `CommerceStorefrontClient` and `CommerceEntityPlaneClient`                                                                                                                                                                                                                                                                |
+| `services/commerce`                                                 | The engine Worker `pantry-commerce`. `docs/spec.md` is the contract of its API                                                                                                                                                                                                                                                                   |
+| `apps/storefront`                                                   | The buyer application                                                                                                                                                                                                                                                                                                                            |
+| `areas/commerce/server/contract/`                                   | The public files of the area in the Platform: the provider port, the delivery intake, the engine client, the queue messages                                                                                                                                                                                                                      |
 
 - Regional D1 (`workers/platform/migrations-regional/0001_current_schema.sql`):
   `organisation_commerce_system` has one row for each Organisation, with `system_kind`
@@ -314,18 +308,17 @@ The control routes (`areas/commerce/server/control/routes/commerce/system.ts`) a
 | Propose a governed action through the Portal route           | No     | No       | Yes                                   | `commerce_propose_action`, proposal only                                   |
 | Approve, reject or execute a governed action in the Portal   | No     | No       | Yes. An approval also needs a step-up | No                                                                         |
 
-| Limit                                | Value                                              | Constant                                                                                                                                               |
-| ------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Quantity scale and amount            | 6 places, 9,007,199,254,740,991                    | A literal and `MAX_QUANTITY` in `quantity` (`commerce-canonical.ts`)                                                                                   |
-| The read copy is `delayed`           | 15 minutes with no sync                            | `COMMERCE_PROJECTION_STALE_AFTER_MS`                                                                                                                   |
-| Scheduled feed read                  | Every 5 minutes                                    | The cron `*/5 * * * *`, `runScheduledCommerceOutboxReconciliation`                                                                                     |
-| Age of a webhook signature           | 5 minutes                                          | `SIGNATURE_TOLERANCE_MS`                                                                                                                               |
-| Size of a webhook body               | 64 KiB                                             | `MAXIMUM_BODY_BYTES`                                                                                                                                   |
-| One queued read includes later posts | 60 s                                               | `QUEUED_READ_MS`                                                                                                                                       |
-| One feed read                        | 10 pages of 100 events                             | `FEED_PAGES_PER_RUN`, `FEED_PAGE` (`commerce/outbox-worker.ts`)                                                                                        |
-| Age of the session for an approval   | 10 minutes                                         | `APPROVAL_STEP_UP_MAX_AGE_MS`                                                                                                                          |
-| Quote of a demonstration storefront  | 600 s (café), 900 s (shipping)                     | `quoteTtlSeconds` in `services/commerce/src/plugins/food-service/cafe-scenario.ts` and `services/commerce/scripts/configure-plan22-phase4-shipping.ts` |
-| Punter order poll                    | 30 times (pickup) or 60 times (shipping), each 2 s | `orderPolling` in `cli.ts` and `shipping-cli.ts`                                                                                                       |
+| Limit                                | Value                           | Constant                                                                                                                                               |
+| ------------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Quantity scale and amount            | 6 places, 9,007,199,254,740,991 | A literal and `MAX_QUANTITY` in `quantity` (`commerce-canonical.ts`)                                                                                   |
+| The read copy is `delayed`           | 15 minutes with no sync         | `COMMERCE_PROJECTION_STALE_AFTER_MS`                                                                                                                   |
+| Scheduled feed read                  | Every 5 minutes                 | The cron `*/5 * * * *`, `runScheduledCommerceOutboxReconciliation`                                                                                     |
+| Age of a webhook signature           | 5 minutes                       | `SIGNATURE_TOLERANCE_MS`                                                                                                                               |
+| Size of a webhook body               | 64 KiB                          | `MAXIMUM_BODY_BYTES`                                                                                                                                   |
+| One queued read includes later posts | 60 s                            | `QUEUED_READ_MS`                                                                                                                                       |
+| One feed read                        | 10 pages of 100 events          | `FEED_PAGES_PER_RUN`, `FEED_PAGE` (`commerce/outbox-worker.ts`)                                                                                        |
+| Age of the session for an approval   | 10 minutes                      | `APPROVAL_STEP_UP_MAX_AGE_MS`                                                                                                                          |
+| Quote of a demonstration storefront  | 600 s (café), 900 s (shipping)  | `quoteTtlSeconds` in `services/commerce/src/plugins/food-service/cafe-scenario.ts` and `services/commerce/scripts/configure-plan22-phase4-shipping.ts` |
 
 The records of this spec have no retention limit. The selection, the binding and the
 activations stay until the purge of the Organisation erases them.
@@ -361,7 +354,7 @@ activations stay until the purge of the Organisation erases them.
 
 Neighbours:
 
-- **COM-02** owns the engine: its API, its 23 state machines
+- **COM-02** owns the engine: its API, its 22 state machines
   (`commerce-machines.ts`), its plugins, its tenants and
   [its API contract](../../../../services/commerce/docs/spec.md).
 - **COM-03** owns the provider adapters, the read copy, its queries, the facts that
@@ -412,15 +405,13 @@ Neighbours:
   [production acceptance](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-22-production-acceptance-2026-08-12.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `commerce-feed-catch-up.test.ts`,
   `commerce-webhook-catch-up.test.ts`, `inventory-operations.test.ts` and `purged-organisation-commerce.test.ts`.
-- Journeys in `services/commerce/tests/`: `punter-acceptance.test.ts` (the two Punter
-  scenarios on a real engine with test providers), `commerce-authority.test.ts` (the
-  typed commands), `lapsed-hold-journey.test.ts` and `expired-lot-journey.test.ts`. In
+- Journeys in `services/commerce/tests/`: `commerce-authority.test.ts` (the typed
+  commands), `lapsed-hold-journey.test.ts` and `expired-lot-journey.test.ts`. In
   `apps/storefront/tests/`: `storefront-cart-recovery.test.tsx`.
 - Other tests in `workers/platform/tests/`: `organisation-commerce-system.test.ts`,
   `commerce-capability-activation.test.ts` and `pantry-commerce-demo-route.test.ts`.
   No file in `workers/platform/tests/e2e/` calls the selection route or the capability
   routes. The E2E fixtures write the selection row directly.
-- Scripts: `pnpm --filter @kiji-kinetics/punter scenario:pickup` and `scenario:shipping`,
-  `scripts/patisserie/run-storefront-journey.py`, and in `services/commerce/scripts/`
+- Scripts: `scripts/patisserie/run-storefront-journey.py`, and in `services/commerce/scripts/`
   `rebuild-plan22-phase3-cafe.ts`, `configure-plan22-phase4-shipping.ts` and
   `seed-local-commerce.ts`.

@@ -18,27 +18,10 @@ import { parseTheme, type CheckoutTheme } from "../shared/theme.ts";
 import { showDialog } from "./dialog.ts";
 import { createFrame, runSession, type FrameSession } from "./session.ts";
 
-export type {
-  CheckoutMethod,
-  KonbiniStore,
-  MethodOption,
-  NextStep,
-  Payer,
-  PayerField,
-} from "../shared/methods.ts";
-export type {
-  CheckoutLayout,
-  CheckoutLocale,
-  CheckoutSummary,
-  FailReason,
-  PlacedOrder,
-} from "../shared/protocol.ts";
-export type { CheckoutTheme } from "../shared/theme.ts";
-
 /** Where Kiji serves the payment frame. */
 const CHECKOUT_ORIGIN = "https://checkout.kiji.sh";
 
-export type CheckoutConfig = {
+type CheckoutConfig = {
   /** The shop, as the Portal shows it. */
   readonly merchantId: string;
   readonly storefrontId: string;
@@ -76,7 +59,7 @@ export type CheckoutResult =
   | { readonly kind: "cancelled" }
   | { readonly kind: "failed"; readonly reason: FailReason };
 
-export type MountedCheckout = {
+type MountedCheckout = {
   /** Settles when the order is placed, or when the checkout cannot be paid. */
   readonly result: Promise<CheckoutResult>;
   /** Calls `listener` when the payment starts to wait, or is open again. */
@@ -86,7 +69,7 @@ export type MountedCheckout = {
 };
 
 /** What happens in a headless checkout. The page draws each one. */
-export type HeadlessEvent =
+type HeadlessEvent =
   | {
       readonly kind: "next_step";
       readonly method: CheckoutMethod;
@@ -119,7 +102,7 @@ export type HeadlessEvent =
  * A checkout that the page draws. The frame holds only the provider's fields
  * or button, so no script of a provider runs on the page.
  */
-export type HeadlessCheckout = {
+type HeadlessCheckout = {
   /** Puts the provider's fields into an element. Nothing starts before it. */
   mountCardFrame(element: HTMLElement): void;
   /**

@@ -1,24 +1,21 @@
-// Plan 98, the sites of a storefront and the origin of the payment frame, on
-// the Worker's own code. The café's admin lists its site; a stale list and a
-// list that is not origins are refused. A buyer request from the site, from a
-// page of Kiji and from no page at all is answered; one from any other page
-// is refused, also when the frame names the page. The checkout origin serves
-// the frame's document with its policy, the frame's script, the theme of
-// KOMOJU's fields and the buyer routes, and nothing else. A site that the
-// admin removes is refused at once, and a closed shop takes no site.
+// Plan 98, the origin of the payment frame and of the buyer routes, on the
+// Worker's own code. A buyer request from a page of Kiji and from no page at
+// all is answered; one from any other page is refused, also when the frame
+// names the page. The checkout origin serves the frame's document with its
+// policy, the frame's script, the theme of KOMOJU's fields and the buyer
+// routes, and nothing else. Refactor 19 step 8 removed the sites that a
+// storefront listed: only the pages of Kiji may embed the frame.
 //
-// Set CHECKOUT_SITES_ARTIFACT_DIR to keep the evidence; it repeats byte for
+// Set CHECKOUT_ORIGIN_ARTIFACT_DIR to keep the evidence; it repeats byte for
 // byte.
 import { expect, it } from "vitest";
 
 import {
   CHECKOUT_ORIGIN,
   KIJI_PAGE,
-  SITE,
   STRANGER,
   buyerCheckout,
   readPayment,
-  setSites,
   startCheckoutCafe,
 } from "./checkout-desk.ts";
 import {
@@ -34,7 +31,7 @@ const BUYER = `/v1/public/merchants/${merchantId}/storefronts/${STOREFRONT}`;
 const FRAME = `${CHECKOUT_ORIGIN}/frame/${merchantId}/${STOREFRONT}/`;
 
 it(
-  "answers only the sites of the storefront, and serves the frame to them",
+  "answers only the pages of Kiji, and serves the frame to them",
   { timeout: 60_000 },
   async () => {
     const cafe = await startCheckoutCafe({ script: "/* the frame */" });
@@ -47,54 +44,10 @@ it(
           .get("content-security-policy")
           ?.split("; ")
           .at(-1);
-      expect(await ancestors()).toBe(`frame-ancestors ${KIJI_PAGE}`);
-
-      // The admin lists the café's site.
-      for (const wrong of [
-        ["http://bakery.test"],
-        [`${SITE}/`],
-        [`${SITE}/cart`],
-        ["https://*.bakery.test"],
-        ["https://Bakery.test"],
-        ["bakery.test"],
-        ["null"],
-        ["https://user@bakery.test"],
-        ["https://bakery.test; script-src *"],
-        ["https://bakery.test;sandbox"],
-        ["https://bakery.test,other.test"],
-        [SITE, SITE],
-      ])
-        expect((await setSites(cafe, 0, wrong)).status).toBe(400);
-      const listed = await setSites(cafe, 0, [SITE]);
-      expect(listed).toMatchObject({
-        status: 200,
-        body: { outcome: "set", siteOrigins: { revision: 1 } },
-      });
-      expect(await setSites(cafe, 0, [STRANGER])).toEqual({
-        status: 200,
-        body: {
-          schemaVersion: "commerce.storefront-site-origins-change.v1",
-          outcome: "stale",
-          actualRevision: 1,
-        },
-      });
-      // The same list again changes nothing.
-      expect((await setSites(cafe, 0, [SITE])).body).toMatchObject({
-        siteOrigins: { revision: 1 },
-      });
-      expect(
-        (
-          await admin(
-            cafe.backend,
-            "GET",
-            `storefronts/${STOREFRONT}/site-origins`,
-          )
-        ).body,
-      ).toMatchObject({ revision: 1, siteOrigins: [SITE] });
       evidence.ancestors = await ancestors();
-      expect(evidence.ancestors).toBe(`frame-ancestors ${KIJI_PAGE} ${SITE}`);
+      expect(evidence.ancestors).toBe(`frame-ancestors ${KIJI_PAGE}`);
 
-      // Buyer requests. The session of the buyer goes on after the change.
+      // Buyer requests.
       const checkout = await buyerCheckout(cafe, "hana");
       const ask = async (
         origin: string,
@@ -113,25 +66,29 @@ it(
       const asked = [
         ["no page", BASE_URL, {}, 200],
         ["the API's own page", BASE_URL, { origin: BASE_URL }, 200],
-        ["the site", BASE_URL, { origin: SITE }, 200],
         ["a page of Kiji", BASE_URL, { origin: KIJI_PAGE }, 200],
         ["another page", BASE_URL, { origin: STRANGER }, 403],
         ["a sandboxed page", BASE_URL, { origin: "null" }, 403],
-        ["the site on http", BASE_URL, { origin: "http://bakery.test" }, 403],
         [
-          "a page whose name ends alike",
+          "a page of Kiji on http",
           BASE_URL,
-          { origin: "https://evilbakery.test" },
+          { origin: "http://shop.kiji.test" },
           403,
         ],
         [
-          "the frame in the site",
-          CHECKOUT_ORIGIN,
-          { origin: CHECKOUT_ORIGIN, [parent]: SITE },
-          200,
+          "a page whose name ends alike",
+          BASE_URL,
+          { origin: "https://evilshop.kiji.test" },
+          403,
         ],
         [
           "the frame in a page of Kiji",
+          CHECKOUT_ORIGIN,
+          { origin: CHECKOUT_ORIGIN, [parent]: KIJI_PAGE },
+          200,
+        ],
+        [
+          "the frame in a page of Kiji, with no origin",
           CHECKOUT_ORIGIN,
           { [parent]: KIJI_PAGE },
           200,
@@ -154,10 +111,9 @@ it(
         const response = await ask(origin, headers);
         answers[name] = response.status;
         expect([name, response.status]).toEqual([name, status]);
-        // Only the site itself may read the answer in a browser.
+        // Only a page of Kiji may read the answer in a browser.
         expect(response.headers.get("access-control-allow-origin")).toBe(
-          "origin" in headers &&
-            (headers.origin === SITE || headers.origin === KIJI_PAGE)
+          "origin" in headers && headers.origin === KIJI_PAGE
             ? headers.origin
             : null,
         );
@@ -175,7 +131,7 @@ it(
             }),
           }),
         );
-      expect((await session(SITE)).status).toBe(200);
+      expect((await session(KIJI_PAGE)).status).toBe(200);
       expect((await session(STRANGER)).status).toBe(403);
       expect(
         (await ask(BASE_URL, { origin: STRANGER }, `${BUYER}/catalog`)).status,
@@ -188,12 +144,14 @@ it(
             headers: { origin, "access-control-request-method": "POST" },
           }),
         );
-      expect((await preflight(SITE, `${BUYER}/sessions`)).status).toBe(204);
+      expect((await preflight(KIJI_PAGE, `${BUYER}/sessions`)).status).toBe(
+        204,
+      );
       expect((await preflight(STRANGER, `${BUYER}/sessions`)).status).toBe(403);
       expect(
         (
           await preflight(
-            SITE,
+            KIJI_PAGE,
             `/v1/admin/merchants/${merchantId}/webhook-subscriptions`,
           )
         ).status,
@@ -213,7 +171,7 @@ it(
         "font-src 'self'",
         "form-action 'none'",
         "base-uri 'none'",
-        `frame-ancestors ${KIJI_PAGE} ${SITE}`,
+        `frame-ancestors ${KIJI_PAGE}`,
       ]);
       evidence.policy = policy;
       expect(
@@ -255,19 +213,16 @@ it(
       ] as const)
         expect([path, (await on(path, init)).status]).toEqual([path, 404]);
 
-      // The admin removes the site: the frame and the routes refuse it now.
-      await setSites(cafe, 1, []);
-      expect(await ancestors()).toBe(`frame-ancestors ${KIJI_PAGE}`);
-      expect((await ask(BASE_URL, { origin: SITE })).status).toBe(403);
-      expect((await ask(CHECKOUT_ORIGIN, { [parent]: SITE })).status).toBe(403);
       expect((await readPayment(cafe, checkout)).state).toBe("open");
 
-      // A closed shop takes no site.
-      await setSites(cafe, 2, [SITE]);
+      // A closed shop keeps the frame on the pages of Kiji only.
       expect((await admin(cafe.backend, "POST", "closure")).status).toBe(200);
       expect(await ancestors()).toBe(`frame-ancestors ${KIJI_PAGE}`);
-      expect((await setSites(cafe, 0, [SITE])).status).toBe(409);
-      writeEvidence("CHECKOUT_SITES_ARTIFACT_DIR", "checkout-sites", evidence);
+      writeEvidence(
+        "CHECKOUT_ORIGIN_ARTIFACT_DIR",
+        "checkout-origin",
+        evidence,
+      );
     } finally {
       cafe.backend.close();
     }

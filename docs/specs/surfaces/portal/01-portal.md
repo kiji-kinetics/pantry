@@ -51,24 +51,24 @@ them out.
 
 `WORKSPACE_PAGE_DESCRIPTORS` in `foundation/ui/route.ts` is the one list of pages. It
 gives each page its segment, navigation label, title, description, surface area (`group`)
-and optional detail record. It has 33 page values. `WORKSPACE_NAVIGATION` in the same file
-puts 29 of them in the twelve entries of the sidebar, in four groups:
+and optional detail record. It has 32 page values. `WORKSPACE_NAVIGATION` in the same file
+puts 28 of them in the thirteen entries of the sidebar, in four groups:
 
-| Group     | Entry          | Pages, with the segment                                                                                                                                                                                                                |
-| --------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Today     | Today          | Today (none)                                                                                                                                                                                                                           |
-| Pantry    | Orders         | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                                     |
-| Pantry    | Register       | Register `register`                                                                                                                                                                                                                    |
-| Pantry    | Hours & roster | Hours & roster `shop-hours`                                                                                                                                                                                                            |
-| Pantry    | Bakes          | Bakes `bakes`                                                                                                                                                                                                                          |
-| Pantry    | Menus          | Menus `menus`                                                                                                                                                                                                                          |
-| Pantry    | Products       | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                                                        |
-| Pantry    | Stock          | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                                                                  |
-| Gantry    | Simulator      | Simulator `workflow-simulator`                                                                                                                                                                                                         |
-| Gantry    | Devices        | Devices `devices`                                                                                                                                                                                                                      |
-| Workspace | Inbox          | Inbox `inbox`                                                                                                                                                                                                                          |
-| Workspace | Agents         | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                                                 |
-| Workspace | Settings       | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Webhooks `webhooks`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
+| Group     | Entry          | Pages, with the segment                                                                                                                                                                      |
+| --------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Today     | Today          | Today (none)                                                                                                                                                                                 |
+| Pantry    | Orders         | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                           |
+| Pantry    | Register       | Register `register`                                                                                                                                                                          |
+| Pantry    | Hours & roster | Hours & roster `shop-hours`                                                                                                                                                                  |
+| Pantry    | Bakes          | Bakes `bakes`                                                                                                                                                                                |
+| Pantry    | Menus          | Menus `menus`                                                                                                                                                                                |
+| Pantry    | Products       | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                              |
+| Pantry    | Stock          | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                        |
+| Gantry    | Simulator      | Simulator `workflow-simulator`                                                                                                                                                               |
+| Gantry    | Devices        | Devices `devices`                                                                                                                                                                            |
+| Workspace | Inbox          | Inbox `inbox`                                                                                                                                                                                |
+| Workspace | Agents         | Agents `agents`, Knowledge `knowledge`                                                                                                                                                       |
+| Workspace | Settings       | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
 
 "Pantry" holds its entries in three sets, one for each job, with a gap between two
 sets: Orders, Register, Hours & roster and Bakes (what people order, when the shop is open and who works, and what the shop still makes), Menus
@@ -372,39 +372,6 @@ approval with a step-up (COM-04).
   no payment now (`checkout_payment_account_inactive`) or that does not take the method
   (`checkout_payment_route_invalid`), with a `detail` that names the method and the
   account.
-- **Sites on Checkout** (Plan 98, `checkout-profiles/site-origins.tsx`). Under the profile,
-  an owner or admin sees the **Sites** of each storefront: the shop's own sites that may
-  show this checkout. The list is here, and not on another page of Settings, because an
-  admin who asks "where may customers buy with this checkout?" opens Checkout. An add or
-  a remove saves the whole list at the revision that the page read. The field gives the
-  rule of the form before it sends a wrong origin: https and the host, with no path, no
-  final slash and no wildcard. When another person changed the list, the page says
-  "Another person changed the list. Read it again.", takes no change until **Read it
-  again**, and keeps the typed site.
-
-### Webhooks
-
-Settings › Webhooks (`webhooks/route.tsx`) is beside API keys, because both give the
-shop's own systems access. It is for owners and admins; another person sees one sentence.
-
-- The list shows each webhook with its address, its events, the posts that wait or
-  failed, and **Failing** or **Secret not read**. Pantry's own subscription is not in it.
-- A row opens a side drawer with the posts, the state, and how long an old secret still
-  signs. It has **Show the secret** (only while nobody read it), **Restart** (only when
-  it is failing), **New secret…** and **Delete…**, which asks again.
-- **Add webhook** takes an https address and the events. **New secret…** takes how many
-  hours the old secret still signs: 0 to 24, and 24 as the default.
-- After an add or a new secret, the page asks for the secret at once
-  (`…/secret-display` through `controlSecretMutation`) and shows it one time
-  (`ShownOnceSecret` in `foundation/ui`, which API keys also uses): a copy button and
-  "Kiji Pantry cannot show it again." The secret is only in the state of the open
-  drawer. **Done**, Escape, the close button and a page that is left take it out of the
-  page. It is in no store of the browser, no address, no log and no screen observation:
-  the page registers no view source.
-- A failed display leaves the secret unread, and **Show the secret** asks again. When
-  another person read it first, the drawer says so and shows nothing.
-- `drawer-form.tsx` is the form of both pages. Its foot shows a failure above the
-  buttons, in view wherever the fields stand.
 
 ### Appearance and preferences
 

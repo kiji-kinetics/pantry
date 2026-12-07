@@ -405,8 +405,8 @@ prompts), `features/integrations/workspace.tsx` (members and invitations),
 - **Audit records.** `onboarding_audit_event` and `person_authz_audit` have columns for
   identities, operations, versions and reason codes, and no column for a credential.
   `control_mutation_receipt` keeps the answer body of a mutation. A route that answers
-  with a secret gives the receipt a body without it, as
-  `control/routes/commerce-api-keys.ts` does. No general check enforces this. Platform
+  with a secret gives the receipt a body without it. No general check enforces this.
+  Platform
   code logs through `traceLog` and `traceWarn`.
 - **Information flow.** The ledger stores the flow binding of each action. A permission
   request stores capability ids and record types, with no record content. FND-07 owns

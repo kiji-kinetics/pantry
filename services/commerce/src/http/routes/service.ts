@@ -55,7 +55,7 @@ import {
   acknowledgeDeliveryRoute,
   handleShopName,
   handlePickupAhead,
-  handleSiteOrigins,
+  handleFrameAncestors,
   provisionDemoRoute,
   closeMerchantRoute,
   provisionMerchantRoute,
@@ -136,12 +136,8 @@ export async function handleServiceRoute(
   ) {
     return handleShopName(ctx, request, route);
   }
-  if (
-    route.kind === "read_storefront_site_origins" ||
-    route.kind === "set_storefront_site_origins" ||
-    route.kind === "read_frame_ancestors"
-  ) {
-    return handleSiteOrigins(ctx, request, route);
+  if (route.kind === "read_frame_ancestors") {
+    return handleFrameAncestors(ctx, route);
   }
   if (
     route.kind === "read_storefront_pickup_ahead" ||
@@ -390,9 +386,6 @@ export async function handleServiceRoute(
       return readCatalogSnapshotRoute(ctx, request, route);
     case "observe_stripe_dispute":
       return observeStripeDisputeRoute(ctx, request, route);
-    case "issue_api_key":
-    case "list_api_credentials":
-    case "revoke_api_key":
     case "install_app":
     case "read_app_installation":
     case "uninstall_app":
@@ -403,7 +396,6 @@ export async function handleServiceRoute(
     case "restart_webhook_subscription":
     case "rotate_webhook_secret":
     case "delete_webhook_subscription":
-    case "show_webhook_secret":
       return webhookSubscriptionRoute(ctx, request, route);
     case "list_webhook_subscriptions":
       return listWebhookSubscriptionsRoute(ctx, route);

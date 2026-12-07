@@ -42,8 +42,7 @@ acceptance does not establish physical production readiness. See the
   merchant-native commerce domain and versioned provider adapters.
 - **Commerce ownership:** the commerce engine (`services/commerce`) owns
   transactions; Contracts defines shared types; Platform hosts Sous Chef and the
-  Commerce Read Layer. Punter runs independent
-  buyer acceptance journeys from `scripts/punter`.
+  Commerce Read Layer.
 
 ## Live addresses
 
@@ -141,7 +140,6 @@ pantry/
 │   └── workspace-executor/     # Validated workspace execution service
 ├── docs/
 └── scripts/
-    └── punter/                 # External buyer acceptance
 ```
 
 See [COM-01](docs/specs/areas/commerce/01-commerce-domain.md) for commerce

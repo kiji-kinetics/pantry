@@ -14,7 +14,6 @@ independently from package layout and deployment.
 | Contracts           | Defines shared commerce language                       | `packages/contracts`                                                                 | Compiled into Pantry and consumers   |
 | Sous Chef           | Operates the merchant business                         | `areas/commerce/server/data/merchant-agent-skills.ts` and Pantry agent configuration           | Pantry runtime                       |
 | Commerce Read Layer | Records projections, queries, and operational history  | OrganisationActor projections and CommerceGraphReader sources in `workers/platform` | Pantry runtime                       |
-| Punter              | Buys and proves the system through acceptance journeys | `scripts/punter`                                                                     | CLI and CI harness                    |
 
 Pantry hosts the organisation control plane, provider connections, Cases, agent
 sessions, approvals, tools, merchant console, Sous Chef behavior, and the Commerce

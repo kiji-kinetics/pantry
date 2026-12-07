@@ -58,20 +58,18 @@ async function appAccessJourney({ task }: TestContext): Promise<void> {
   expect(provisioned.ok, JSON.stringify(provisioned)).toBe(true);
 
   // 1. No installation exists before Pantry's first command.
-  expect(await credentials(merchantId)).toEqual([]);
+  expect(await pantryInstallation(merchantId, organisationId)).toBeNull();
   await shop.write(PRODUCTION, { kind: "setup" });
   const [firstRequest] = await shop.createRequests(1);
   expect(firstRequest).toBeDefined();
-  const installed = await credentials(merchantId);
-  expect(installed).toEqual([
-    {
-      kind: "app_installation",
-      appId: "pantry",
-      label: "Pantry",
-      scopes: [...COMMERCE_API_SCOPES],
-      revoked: false,
-    },
-  ]);
+  const installed = await pantryInstallation(merchantId, organisationId);
+  expect(installed).toEqual({
+    kind: "app_installation",
+    appId: "pantry",
+    label: "Pantry",
+    scopes: [...COMMERCE_API_SCOPES],
+    state: "active",
+  });
 
   // 2. A second shop of another organisation, on its own merchant.
   const neighbour = await commerceClient(
@@ -104,7 +102,9 @@ async function appAccessJourney({ task }: TestContext): Promise<void> {
   const crossStatus =
     !cross.ok && cross.error.kind === "http" ? cross.error.status : null;
   expect(crossStatus).toBe(401);
-  expect(await credentials(neighbourMerchant)).toEqual([]);
+  expect(
+    await pantryInstallation(neighbourMerchant, neighbourOrganisation),
+  ).toBeNull();
 
   // 3. Uninstalled, Pantry's next command fails and Pantry stays out.
   const uninstall = await env.COMMERCE.fetch(
@@ -114,9 +114,8 @@ async function appAccessJourney({ task }: TestContext): Promise<void> {
   expect(uninstall.status).toBe(200);
   const blocked = await shop.send(PRODUCTION);
   expect(blocked.status).not.toBe(200);
-  expect((await credentials(merchantId)).map((entry) => entry.revoked)).toEqual(
-    [true],
-  );
+  // A revoked installation reads as none.
+  expect(await pantryInstallation(merchantId, organisationId)).toBeNull();
 
   // 4. A new install by the operator lets the same read through again.
   const reinstall = await env.COMMERCE.fetch(
@@ -144,28 +143,27 @@ async function appAccessJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/** The operator's list of a merchant's credentials, without ids or times. */
-async function credentials(merchantId: string): Promise<
-  readonly Readonly<{
-    kind: unknown;
-    appId: unknown;
-    label: unknown;
-    scopes: unknown;
-    revoked: boolean;
-  }>[]
-> {
+/**
+ * Pantry's active installation on a merchant, as the operator reads it,
+ * without its id, token or times; null when Pantry has none.
+ */
+async function pantryInstallation(
+  merchantId: string,
+  organisationId: string,
+): Promise<Readonly<Record<string, unknown>> | null> {
   const response = await env.COMMERCE.fetch(
-    `http://commerce.test/v1/admin/merchants/${merchantId}/api-credentials`,
+    `http://commerce.test/v1/admin/merchants/${merchantId}/app-installations/pantry?externalReference=${encodeURIComponent(organisationId)}`,
     { headers: { authorization: OPERATOR } },
   );
   const body: unknown = await response.json();
-  if (!isRecord(body) || !Array.isArray(body.credentials))
-    throw new Error(`Credential list failed: ${JSON.stringify(body)}`);
-  return body.credentials.filter(isRecord).map((entry) => ({
-    kind: entry.kind,
-    appId: entry.appId,
-    label: entry.label,
-    scopes: entry.scopes,
-    revoked: entry.revokedAt !== null,
-  }));
+  if (response.status === 404) return null;
+  if (response.status !== 200 || !isRecord(body))
+    throw new Error(`Installation read failed: ${JSON.stringify(body)}`);
+  return {
+    kind: body.kind,
+    appId: body.appId,
+    label: body.label,
+    scopes: body.scopes,
+    state: body.state,
+  };
 }

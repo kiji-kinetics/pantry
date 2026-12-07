@@ -23,14 +23,6 @@ import {
   parseMenuPriceDetails,
   type MenuPriceDetails,
 } from "@kiji-kinetics/control-api/portal/menu-price-details";
-import {
-  parseSiteOriginsChangeDetails,
-  type SiteOriginsChangeDetails,
-} from "@kiji-kinetics/control-api/portal/site-origins-change";
-import {
-  parseWebhookChangeDetails,
-  type WebhookChangeDetails,
-} from "@kiji-kinetics/control-api/portal/webhook-change";
 import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
 import { isPaymentMethod } from "./checkout-payment-routes.ts";
 
@@ -180,8 +172,6 @@ export type CommerceActionDetails =
     }
   | StockOperationDetails
   | MenuPriceDetails
-  | WebhookChangeDetails
-  | SiteOriginsChangeDetails
   | {
       readonly kind: "publish_cafe_menu";
       readonly documentRevision: number;
@@ -474,10 +464,6 @@ function parseCommerceActionDetails(raw: unknown): CommerceActionDetails {
     }
     case "stock_operation":
       return parseStockOperationDetails(raw);
-    case "change_webhook_subscription":
-      return parseWebhookChangeDetails(raw);
-    case "change_storefront_site_origins":
-      return parseSiteOriginsChangeDetails(raw);
     default:
       throw new Error("Commerce action details are invalid.");
   }

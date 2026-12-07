@@ -400,13 +400,8 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   stored step, the oven load, one deadline card in Slack, Accept and Keep with
   their refusals, and the agent's level card. The artifact is
   `output/plan-106/bake-plan.json`.
-- `e2e/merchant-webhooks.test.ts`, `e2e/storefront-site-origins.test.ts` and
-  `e2e/pi-webhooks.test.ts` are the journeys of the Webhooks page, the site lists and
-  their agent tools (Plan 98 Slice 4): a secret is in exactly one answer, a receiver
-  checks real posts with it, Pantry's own subscription stays hidden and unchanged, and a
-  stale list is refused. `e2e/merchant-settings-support.ts` holds the shop with a person
-  in each role, the receiver, and the search for a secret in the logs and in the rows of
-  the Organisation, Case, Session and connector objects.
+- `e2e/merchant-settings-support.ts` holds the log capture, the record reader and the
+  evidence writer that `e2e/komoju-account-setup.test.ts` uses.
 - `commerce-fixture-worker.ts` runs Commerce's built fixture Worker in
   Miniflare: the production Worker with a deterministic payment gateway, an
   optional fixed clock and named seed scenarios at `/test-fixture`. The E2E

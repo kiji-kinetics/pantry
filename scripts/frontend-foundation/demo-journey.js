@@ -246,8 +246,6 @@ async function demoJourney(page) {
     "checkout",
     "terminals",
     "vault",
-    "api-keys",
-    "webhooks",
     "jev",
     "billing",
     "access",

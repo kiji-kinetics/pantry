@@ -1,7 +1,6 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ApiAccess, CredentialCommandResult } from "../../api-access.ts";
-import { parseShowCommerceWebhookSecretV1 } from "@kiji-kinetics/commerce-contracts/records/api-events";
 import { isRecord } from "@kiji-kinetics/std";
 import {
   refusePantryWrite,
@@ -16,12 +15,7 @@ export async function credentialRoute(
   request: Request,
   route: Variant<
     CommerceRoute,
-    | "issue_api_key"
-    | "list_api_credentials"
-    | "revoke_api_key"
-    | "install_app"
-    | "read_app_installation"
-    | "uninstall_app"
+    "install_app" | "read_app_installation" | "uninstall_app"
   >,
 ): Promise<Response> {
   const access = ctx.access;
@@ -30,37 +24,24 @@ export async function credentialRoute(
       message: "API credentials are not available",
     });
   let body: unknown;
-  if (route.kind === "issue_api_key" || route.kind === "install_app") {
+  if (route.kind === "install_app") {
     const read = await readJsonBody(request);
     if (!read.ok) return read.response;
     body = read.value;
   }
-  const result = await credentialCommand(ctx, request, route, access, body);
+  const result = await credentialCommand(request, route, access, body);
   return result.kind === "ok"
     ? jsonResponse(result.status, result.value)
     : jsonResponse(result.status, { message: result.message });
 }
 
 async function credentialCommand(
-  ctx: HttpRouteContext,
   request: Request,
   route: Parameters<typeof credentialRoute>[2],
   access: ApiAccess,
   body: unknown,
 ): Promise<CredentialCommandResult<unknown>> {
   switch (route.kind) {
-    case "list_api_credentials":
-      return {
-        kind: "ok",
-        status: 200,
-        value: { credentials: access.list(route.merchantId) },
-      };
-    case "revoke_api_key":
-      return access.revokeApiKey(
-        route.merchantId,
-        route.credentialId,
-        revoker(access, request, route.merchantId),
-      );
     case "uninstall_app":
       return access.uninstallApp(route.merchantId, route.appId);
     case "read_app_installation":
@@ -69,36 +50,9 @@ async function credentialCommand(
         route.appId,
         new URL(request.url).searchParams.get("externalReference"),
       );
-    case "issue_api_key":
-      return issueApiKey(ctx, request, route.merchantId, body, access);
     case "install_app":
       return access.installApp(route.merchantId, route.appId, body);
   }
-}
-
-// Who revokes a key: the operator, or the credential of the caller.
-function revoker(
-  access: ApiAccess,
-  request: Request,
-  merchantId: string,
-): string {
-  const decision = access.identify(request, merchantId);
-  return decision.kind === "allowed" && decision.caller.kind !== "operator"
-    ? `credential:${decision.caller.credentialId}`
-    : "operator";
-}
-
-function issueApiKey(
-  ctx: HttpRouteContext,
-  request: Request,
-  merchantId: string,
-  body: unknown,
-  access: ApiAccess,
-): ReturnType<ApiAccess["issueApiKey"]> {
-  const decision = access.authorize(request, merchantId, "credentials:write");
-  if (decision.kind !== "allowed")
-    throw new Error("An admitted request lost its credential");
-  return access.issueApiKey(merchantId, body, decision.caller);
 }
 
 export async function feedConsumerRoute(
@@ -150,8 +104,6 @@ export async function webhookSubscriptionRoute(
     case "rotate_webhook_secret":
     case "delete_webhook_subscription":
       return changeWebhookSubscription(ctx, route, value);
-    case "show_webhook_secret":
-      return showWebhookSecret(ctx, route, value);
   }
 }
 
@@ -201,26 +153,6 @@ function changeWebhookSubscription(
       ...ctx.authority.rotateWebhookSecret(body),
     });
   return jsonResponse(200, ctx.authority.changeWebhookSubscription(body));
-}
-
-function showWebhookSecret(
-  ctx: HttpRouteContext,
-  route: Variant<WebhookSubscriptionWrite, "show_webhook_secret">,
-  body: unknown,
-): Response {
-  const input = parseShowCommerceWebhookSecretV1(body);
-  if (!input.ok)
-    return jsonResponse(400, { message: "The secret display body is invalid" });
-  const response = jsonResponse(
-    200,
-    ctx.authority.showWebhookSecret(
-      route.merchantId,
-      route.subscriptionId,
-      input.value.expectedRevision,
-    ),
-  );
-  response.headers.set("cache-control", "no-store");
-  return response;
 }
 
 export async function listWebhookSubscriptionsRoute(

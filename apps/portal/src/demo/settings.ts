@@ -1,4 +1,3 @@
-import type { CommerceWebhookSubscriptionV1 } from "@kiji-kinetics/commerce-client";
 import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
 import type { JevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
 import { defineMessages } from "@kiji-kinetics/std/language";
@@ -6,7 +5,7 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { isRead, ok, type DemoArea } from "./answers";
 import { LOCATIONS } from "./catalogue";
 import { checkoutProfiles } from "./checkout";
-import { DAY, HOUR, iso, MINUTE } from "./clock";
+import { iso } from "./clock";
 import { demoText } from "./language";
 import { ORGANISATION_ID, ORGANISATION_NAME } from "./workspace";
 
@@ -15,13 +14,9 @@ import { ORGANISATION_ID, ORGANISATION_NAME } from "./workspace";
 const TEXT = demoText(
   defineMessages({
     en: {
-      onlineShop: "Online shop",
-      accounting: "Accounting",
       testPayment: "Successful payment",
     },
     ja: {
-      onlineShop: "オンラインショップ",
-      accounting: "会計",
       testPayment: "決済の成功",
     },
   }),
@@ -89,77 +84,6 @@ function billing(): BillingView {
       limitReached: false,
     },
   };
-}
-
-function apiKey(id: string, label: string, scopes: string[], days: number) {
-  return {
-    credentialId: id,
-    label,
-    scopes,
-    createdAt: iso(Date.now() - days * DAY),
-    revokedAt: null,
-  };
-}
-
-function webhook(
-  id: string,
-  url: string,
-  topics: readonly string[],
-  days: number,
-  rest: Partial<CommerceWebhookSubscriptionV1>,
-): CommerceWebhookSubscriptionV1 {
-  return {
-    id,
-    revision: 1,
-    url,
-    topics,
-    state: "active",
-    failedEvents: 0,
-    delivered: 0,
-    pending: 0,
-    previousSecretExpiresAt: null,
-    secretUnshown: false,
-    createdAt: iso(Date.now() - days * DAY),
-    occurredAt: iso(Date.now() - 4 * MINUTE),
-    ...rest,
-  };
-}
-
-/** One webhook works, one fails, and one has a secret that changes. */
-function webhooks(): readonly CommerceWebhookSubscriptionV1[] {
-  return [
-    webhook(
-      "webhook_site",
-      "https://demo-patisserie.example/hooks/kiji",
-      ["order.*", "inventory.*"],
-      90,
-      { delivered: 2_184, pending: 2, revision: 3 },
-    ),
-    webhook(
-      "webhook_books",
-      "https://books.accountant.example/webhooks/demo-patisserie",
-      ["order.*", "refund.*"],
-      34,
-      {
-        state: "failing",
-        delivered: 412,
-        failedEvents: 12,
-        revision: 5,
-        occurredAt: iso(Date.now() - 3 * HOUR),
-      },
-    ),
-    webhook(
-      "webhook_loyalty",
-      "https://loyalty.demo-patisserie.example/events",
-      ["order.paid"],
-      6,
-      {
-        delivered: 96,
-        revision: 2,
-        previousSecretExpiresAt: iso(Date.now() + 20 * HOUR),
-      },
-    ),
-  ];
 }
 
 function terminalOperations(): object {
@@ -236,43 +160,10 @@ export const settingsArea: DemoArea = (request) => {
       return ok({ value: jevFeatures() });
     case "/billing":
       return ok({ value: billing() });
-    case "/commerce/api-keys":
-      return ok({
-        apiKeys: [
-          apiKey(
-            "key_site",
-            TEXT.onlineShop,
-            ["catalog:read", "inventory:read", "orders:write"],
-            90,
-          ),
-          apiKey("key_books", TEXT.accounting, ["orders:read"], 34),
-        ],
-      });
-    case "/commerce/webhooks":
-      return ok({
-        webhooks: {
-          schemaVersion: "commerce.webhook-subscriptions.v1",
-          subscriptions: webhooks(),
-        },
-      });
     case "/commerce/terminal-operations":
       return ok(terminalOperations());
     case "/commerce/checkout-profiles":
       return ok(checkoutProfiles());
-    case "/commerce/storefronts/storefront_cafe/site-origins":
-      return ok({
-        siteOrigins: {
-          schemaVersion: "commerce.storefront-site-origins.v1",
-          merchantId: "merchant_demo",
-          storefrontId: "storefront_cafe",
-          revision: 2,
-          siteOrigins: [
-            "https://demo-patisserie.example",
-            "https://gifts.demo-patisserie.example",
-          ],
-          updatedAt: iso(Date.now() - 16 * DAY),
-        },
-      });
     case "/custom-connectors":
       return {
         status: 200,

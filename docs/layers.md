@@ -245,7 +245,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/commerce
 
-- Folders: 29
+- Folders: 27
   - `areas/commerce/server/`
   - `areas/commerce/server/actors/`
   - `areas/commerce/server/actors/commerce-projection/`
@@ -263,7 +263,6 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/server/stripe/`
   - `areas/commerce/ui/`
   - `areas/commerce/ui/features/`
-  - `areas/commerce/ui/features/api-keys/`
   - `areas/commerce/ui/features/bank-payouts/`
   - `areas/commerce/ui/features/checkout-profiles/`
   - `areas/commerce/ui/features/commerce/`
@@ -274,7 +273,6 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/ui/features/payment-accounts/`
   - `areas/commerce/ui/features/payments/`
   - `areas/commerce/ui/features/payouts/`
-  - `areas/commerce/ui/features/webhooks/`
 - Packages: `areas/commerce`, `packages/checkout`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`, `packages/commerce-query-sqlite`, `packages/product-description-crdt`, `services/commerce`
 - Tables (10): `commerce_capability_activation`, `commerce_export_preset_publication`, `commerce_webhook_subscription`, `paid_receipt`, `supplier_destination_revision`, `supplier_payable`, `supplier_payout`, `supplier_payout_attempt`, `supplier_payout_certification`, `supplier_payout_event`
 - Public files: `areas/commerce/server/contract/`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`
@@ -559,7 +557,3 @@ import each of its files. A module with no line for one of these has none.
   - `workers/platform/src/vault-onepassword/`
 - Packages: `workers/platform`
 - Tables (3): `thread_binding`, `thread_file_watch`, `tool_call`
-
-## workers/punter
-
-- Packages: `scripts/punter`

@@ -44,8 +44,6 @@ const ENGINE_RECORD_KINDS = [
   "order_refund",
   "unplaced_capture",
   "checkout_profile",
-  "webhook_subscription",
-  "storefront_site_origins",
   "stock_operation",
 ] as const;
 

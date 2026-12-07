@@ -1,10 +1,8 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import { parseSetCommerceStorefrontShopNameV1 } from "@kiji-kinetics/commerce-contracts/records/api-shop-names";
-import { parseSetCommerceStorefrontSiteOriginsV1 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
 import { parseSetCommerceStorefrontPickupAheadV1 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
 import { errorMessage } from "@kiji-kinetics/std";
 import { refusePantryWrite } from "../admission.ts";
-import { frameAncestors } from "../buyer-origin.ts";
 import type { HttpRouteContext } from "../context.ts";
 import {
   hasDeliveryId,
@@ -50,47 +48,17 @@ export async function handleShopName(
   return jsonResponse(200, change);
 }
 
-/** The sites that may embed a storefront's payment frame: read or set them. */
-export async function handleSiteOrigins(
+/** The pages that may embed a storefront's payment frame: Kiji's own. */
+export async function handleFrameAncestors(
   ctx: HttpRouteContext,
-  request: Request,
-  route: Variant<
-    CommerceRoute,
-    | "read_storefront_site_origins"
-    | "set_storefront_site_origins"
-    | "read_frame_ancestors"
-  >,
+  route: Variant<CommerceRoute, "read_frame_ancestors">,
 ): Promise<Response> {
   if (
     ctx.authority.readStorefront(route.merchantId, route.storefrontId) ===
     undefined
   )
     return jsonResponse(404, { message: "Storefront not found" });
-  if (route.kind === "read_frame_ancestors")
-    return jsonResponse(200, { origins: frameAncestors(ctx, route) });
-  if (route.kind === "read_storefront_site_origins")
-    return jsonResponse(
-      200,
-      ctx.authority.readSiteOrigins(route.merchantId, route.storefrontId),
-    );
-  const body = await readJsonBody(request);
-  if (!body.ok) return body.response;
-  const input = parseSetCommerceStorefrontSiteOriginsV1(body.value);
-  if (!input.ok)
-    return jsonResponse(400, {
-      message:
-        "Each site must be an https origin, such as https://shop.example",
-      code: "site_origins_invalid",
-    });
-  // A stale list is an answer for the caller to show, not an error.
-  return jsonResponse(
-    200,
-    ctx.authority.setSiteOrigins(
-      route.merchantId,
-      route.storefrontId,
-      input.value,
-    ),
-  );
+  return jsonResponse(200, { origins: ctx.firstPartyOrigins });
 }
 
 /** The order-ahead policy of a pickup storefront: read or set it (Plan 104). */

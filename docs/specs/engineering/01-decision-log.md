@@ -244,8 +244,8 @@ reason. A later note in the same entry describes the code today.
 - **AD-037, 2026-07-27, Holds in part: modules and deployments are separate.**
   Repository proximity does not merge authority. Runtimes use versioned APIs and signed
   events, with no shared database and no private imports. The Rust kernel of this
-  decision is gone. The contracts are in `packages/commerce-contracts`, the client is in
-  `packages/commerce-client`, and Punter is in `scripts/punter`.
+  decision is gone. The contracts are in `packages/commerce-contracts` and the client is
+  in `packages/commerce-client`. Refactor 19 step 8 removed Punter.
 - **AD-042, 2026-08-03, Holds in part: cloud application, optional desktop.** The cloud
   records need no local filesystem, and a desktop layer stays optional and deferred.
   AD-043 and AD-044 replaced the kernel model of this decision.

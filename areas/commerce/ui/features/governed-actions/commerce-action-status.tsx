@@ -10,10 +10,6 @@ import {
 } from "./order-refund-details";
 import { StockOperationCard } from "./stock-operation-details";
 import { CheckoutRoutesDetails } from "./checkout-routes-details";
-import {
-  SiteOriginsDetails,
-  WebhookChangeDetails,
-} from "./engine-setting-details";
 import type {
   CommerceActionDetails,
   CommerceActionRecord,
@@ -208,8 +204,6 @@ export function commerceActionDetailSummary(
     case "publish_cafe_menu":
     case "change_menu_price":
     case "change_checkout_payment_routes":
-    case "change_webhook_subscription":
-    case "change_storefront_site_origins":
     case "stock_operation":
       return summary[details.kind];
     default:
@@ -372,10 +366,6 @@ export function renderCommerceActionChange(
       return <CaptureResolutionDetails details={details} />;
     case "change_checkout_payment_routes":
       return <CheckoutRoutesDetails details={details} />;
-    case "change_webhook_subscription":
-      return <WebhookChangeDetails details={details} />;
-    case "change_storefront_site_origins":
-      return <SiteOriginsDetails details={details} />;
     case "stock_operation":
       return <StockOperationCard details={details} />;
     case "adjust_offer_price":

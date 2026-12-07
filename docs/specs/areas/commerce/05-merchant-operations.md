@@ -31,8 +31,6 @@ the change (FND-06). The kinds are in `CommerceActionRequest`
 | `change_menu_price`                                        | `menu_board_propose_price`                           | Engine (CAFE-01)    | Yes            |
 | `refund_order`                                             | `commerce_propose_refund`                            | Engine (COM-04)     | No             |
 | `change_checkout_payment_routes`                           | `commerce_propose_payment_routes`                    | Engine (COM-04)     | No             |
-| `change_webhook_subscription`                              | `commerce_propose_webhook`                           | Engine              | No             |
-| `change_storefront_site_origins`                           | `commerce_propose_site_origins`                      | Engine              | No             |
 | `stock_operation`                                          | `commerce_propose_stock_action`                      | Engine              | No             |
 | `submit_supplier_payout`, `resume_supplier_payout_funding` | The control route                                    | The payout provider | No             |
 
@@ -207,41 +205,15 @@ page. A storefront whose live profile changed after the proposal is refused. A s
 run finds the profile of the first and goes on; the receipt has the kind
 `checkout_profile`.
 
-**Webhooks (Plan 98).** The webhooks of the shop's own systems are subscriptions of the
-engine (engine spec, section 18). `merchant-webhooks.ts` reads and changes them for the
-Webhooks page (PRT-01), for Sous Chef and for an approved proposal.
-
-- The subscription `pantry` is Pantry's own (`webhooks.ts`). The list leaves it out, and
-  each change and each secret display of it is refused, whoever asks.
-- The id of a new subscription comes from its address and its events. So the same
-  webhook is added one time, whoever asks.
-- An add and a new secret run with `showSecret: "later"`. No answer of a change holds a
-  secret. Only `POST …/commerce/webhooks/:id/secret-display` reads it, at the revision of
-  the list, and its first answer is the only one with the secret
-  (`cache-control: no-store`). Its receipt keeps `null`, so a replay of the request
-  shows nothing. A second request and an old revision answer `null`.
-- After a lost first answer the secret cannot be shown again. An admin makes a new one.
-- `commerce_propose_webhook` proposes `change_webhook_subscription`
-  (`webhook-subscription-action.ts`): the operation, the address, the events and the
-  revision. The verb names the operation, for example `commerce.webhook.rotate_secret`.
-  The engine keeps the receipt under the key of the action, so a second run changes
-  nothing. A webhook that changed after the proposal is refused. The receipt has the
-  kind `webhook_subscription` and holds no secret.
-
-**Site lists (Plan 98).** `site-origins.ts` reads and replaces the sites that may show a
-storefront's checkout (engine spec, section 4), for the Checkout page, for Sous Chef and
-for an approved proposal. `GET` and `PUT …/commerce/storefronts/:id/site-origins` need
-an owner or admin. A wrong origin answers 422 `site_origins_invalid`, and a list that was
-read at an older revision answers 409 `site_origins_stale`.
-`commerce_propose_site_origins` proposes `change_storefront_site_origins`
-(`site-origins-action.ts`): the whole list before and after, at the revision that the
-agent read. The same list again changes nothing, so a second run of the approved action
-is safe. The receipt has the kind `storefront_site_origins`.
+**Pantry's webhook.** The engine posts the shop's events to Pantry through the
+subscription `pantry` (`webhooks.ts`, engine spec section 18). Refactor 19 step 8 removed
+the Webhooks page, the site lists of the Checkout page and their actions
+`change_webhook_subscription` and `change_storefront_site_origins`: they served the
+shop's own systems and sites outside Kiji. An old ledger action of these kinds no longer
+renders.
 
 `engine-action.ts` lists the kinds with no commerce projection: their authority is the
-commerce system. `merchant-mutation.ts` is the one path of a setting that an owner or
-admin changes: the API keys, the webhooks and the site lists. Neither kind adds a cron,
-an alarm, a poll, a queue retry or a table, so an idle Organisation costs nothing more.
+commerce system.
 
 **Reports.** `commerce_merchant_report` (COM-03) runs a report that
 `commerce/entity-plane/merchant-reports.ts` defines. `merchant-report-runner.ts` runs
@@ -515,8 +487,7 @@ Neighbours:
   - Purchasing: `inventory-operations`, `pi-stock-actions` and
     `chat-agent-recipes-suppliers`.
 - Engine tests in `services/commerce/tests/`: `purchasing-replenishment.test.ts`,
-  `commerce-authority.test.ts` (the flavored placement and quotes),
-  `punter-acceptance.test.ts`, and the fixture
+  `commerce-authority.test.ts` (the flavored placement and quotes), and the fixture
   `fixture-worker/journeys/order-attention-fixture.ts`.
-- Scripts: `pnpm plan9:16:local`, `pnpm frontend:journeys` (the `/store/shipping`
-  journeys) and Punter `scenario:shipping` with `PUNTER_SHIPPING_SCENARIO=matcha_export`.
+- Scripts: `pnpm plan9:16:local` and `pnpm frontend:journeys` (the `/store/shipping`
+  journeys).

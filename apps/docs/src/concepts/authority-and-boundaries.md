@@ -20,7 +20,6 @@ commerce resource:
 | Cases, sessions, proposals, approvals, policies, and receipts | Pantry                                            |
 | Payment execution                                             | Stripe or the selected payment provider           |
 | Merchant-agent instructions and skills                        | Sous Chef, installed by Platform                  |
-| Acceptance journeys                                           | Punter                                            |
 | Key custody and signing authority                             | Seams SDK                                         |
 
 There is no dual-write mode. A change of authority increments the authority

@@ -39,8 +39,6 @@ scope, event kind and state machine. This spec does not repeat it.
   attribute rows (`src/entity-plane/relation-text.ts`). A stock position also refreshes
   `low_stock` of the policies of its item and location. Only a changed row is written.
   The archive takes an order, its payments, fulfillments and shipments out of the index.
-- The merchant object also serves an MCP server (`src/mcp-server.ts`). Its tools call
-  the same API, and it lists only the tools of the caller's scopes.
 - `pnpm lint:commerce-spec` refuses a route, scope or event kind that the contract does
   not list, so a change updates the contract in the same commit.
 
@@ -84,6 +82,16 @@ price (`priceOverride`), and a refresh of such a quote is refused
 (`checkout.draftOrder`). Cash and bank transfers stay for order balances and the
 counter.
 
+### Removed API for outside operators
+
+Refactor 19 step 8 removed what served operators outside Kiji: the merchant API keys,
+the MCP server, the sites that a storefront listed for the payment frame, the secret
+display of a webhook subscription, the server part of `packages/checkout` and Punter.
+Engine schema 101 deletes the API key rows and each webhook subscription but `pantry`,
+with its deliveries, and drops the site table. App installations, Pantry's webhook
+subscription and the payment frame on Kiji's own pages stay. A receipt from before
+schema 101 can still name an API key as its `actor`.
+
 ### Tenancy
 
 - The merchant is the tenant. A merchant id matches `[a-z0-9][a-z0-9_-]{2,79}`
@@ -93,17 +101,13 @@ counter.
   (`commerce.commerce-snapshot.v2`), receipts, deliveries and buyer tokens name only the
   merchant. The catalog snapshot (`commerce.catalog-snapshot.v1`) carries the
   `externalReference` as `organisationId`.
-- The credentials are the operator token (`COMMERCE_SERVICE_TOKEN`), an API key
-  (`uck_<id>_<secret>`) and an app installation token (`uca_<id>_<secret>`). The
-  operator token is a Worker secret, and it opens the admin routes of every merchant.
-- The merchant object checks each API key and app installation in its own SQLite, so a
-  credential of one merchant never opens another. An API key secret is a SHA-256 hash,
-  compared in constant time. An app token is an HMAC-SHA256 of the operator token, which
-  the object computes again and compares in constant time. So a new operator token
-  stops each earlier app token.
-- A new API key gets only scopes that its creator holds. It never holds
-  `payments:record` or `credentials:write`. It can have an `expiresAt`, after which it
-  is refused.
+- The credentials are the operator token (`COMMERCE_SERVICE_TOKEN`) and an app
+  installation token (`uca_<id>_<secret>`). The operator token is a Worker secret, and
+  it opens the admin routes of every merchant.
+- The merchant object checks each app installation in its own SQLite, so a credential
+  of one merchant never opens another. An app token is an HMAC-SHA256 of the operator
+  token, which the object computes again and compares in constant time. So a new
+  operator token stops each earlier app token.
 - Only Pantry's app installation and the operator token write the webhook subscription
   `pantry`, move the cursor of the feed consumer `pantry` and acknowledge a delivery
   (COM-01). Each other credential gets 403, whatever its scopes are.
@@ -123,7 +127,7 @@ counter.
 | Package or folder                | Content                                                                                                                                     |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `services/commerce`              | The Worker `pantry-commerce` on `commerce.pantry.kiji.sh`, and on `checkout.kiji.sh` for the payment frame (COM-04)                         |
-| `packages/checkout`              | `@kiji-kinetics/checkout`: the payment frame, and the SDK of a shop's own site (COM-04)                                                     |
+| `packages/checkout`              | `@kiji-kinetics/checkout`: the payment frame and its host for the pages of Kiji (COM-04)                                                    |
 | `packages/commerce-contracts`    | TypeBox schemas, `COMMERCE_MACHINES`, `BUILT_IN_PLUGINS`, `COMMERCE_API_SCOPES` (FND-11)                                                    |
 | `packages/commerce-client`       | `CommerceAdminClient`, `CommerceStorefrontClient`, `CommerceEntityPlaneClient`                                                              |
 | `packages/commerce-query-sqlite` | The SQLite compiler of commerce query plans and the conformance corpus (`./normalized-conformance`) that the engine and the read copy share |
@@ -131,23 +135,21 @@ counter.
 - Durable Objects `CommerceMerchantDO` and `CommerceShopNameDO` (CAFE-01). R2 `BUCKET`
   (`pantry-commerce-apac`) holds archive files and media.
 - `src/schema.ts` builds the merchant SQLite from the core and each plugin, in a fixed
-  order. `SCHEMA_VERSION` is 100, and a database at 66 or later upgrades in steps. The
+  order. `SCHEMA_VERSION` is 101, and a database at 66 or later upgrades in steps. The
   core keeps `plugin_state`.
 - Main files: `src/worker.ts`, `src/http-routes.ts`, `src/http/admission.ts`,
   `src/api-access.ts`, and `registry.ts` and `plugin-authority.ts` in `src/plugins/`.
 - Secrets: `COMMERCE_SERVICE_TOKEN`, `COMMERCE_BUYER_SESSION_SECRET`,
   `COMMERCE_SIGNING_PRIVATE_KEY_PKCS8_B64` (one Ed25519 key, `key_commerce_v1`, for all
-  merchants) and `JAPAN_CARRIER_SIGNING_KEY`. Pantry's key routes are in
-  `areas/commerce/server/control/routes/commerce-api-keys.ts`.
+  merchants) and `JAPAN_CARRIER_SIGNING_KEY`.
 
 ## Rules and limits
 
-| Action                                                       | Engine access                       | Pantry role or agent |
-| ------------------------------------------------------------ | ----------------------------------- | -------------------- |
-| Provision, install an app, run the archive, close a merchant | `operator` (`src/api-access.ts`)    | Pantry only          |
-| Issue, list and revoke API keys                              | `credentials:write`                 | Owner or admin       |
-| Record provider results                                      | `payments:record`; never an API key | Pantry only          |
-| Pause, resume or configure a built-in plugin                 | `settings:write`                    | No page, no tool     |
+| Action                                                       | Engine access                    | Pantry role or agent |
+| ------------------------------------------------------------ | -------------------------------- | -------------------- |
+| Provision, install an app, run the archive, close a merchant | `operator` (`src/api-access.ts`) | Pantry only          |
+| Record provider results                                      | `payments:record`                | Pantry only          |
+| Pause, resume or configure a built-in plugin                 | `settings:write`                 | No page, no tool     |
 
 | Limit                             | Value                                                           | Constant                                         |
 | --------------------------------- | --------------------------------------------------------------- | ------------------------------------------------ |
@@ -192,10 +194,9 @@ counter.
   [gift cards](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-76-phase-8/gift-card.json).
 - Journeys in `services/commerce/tests/` (`.test.ts`): `plugin-journey`,
   `plugin-settings-journey`, `state-machine-journey`, `request-shape-journey`,
-  `merchant-keys-journey`, `credential-lifecycle-journey` and `flash-sale-journey`.
+  `api-access-journey`, `credential-lifecycle-journey` and `flash-sale-journey`.
   The contract names the other journeys.
-- E2E journeys in `workers/platform/tests/e2e/`: `commerce-api-keys.test.ts`, `commerce-app-access.test.ts`,
+- E2E journeys in `workers/platform/tests/e2e/`: `commerce-app-access.test.ts`,
   `commerce-feed-catch-up.test.ts`, `commerce-webhook-catch-up.test.ts` and
   `purged-organisation-commerce.test.ts`.
-- Scripts: `pnpm commerce:verify-standalone` and
-  `services/commerce/scripts/schema-upgrade-rehearsal.ts`.
+- Script: `services/commerce/scripts/schema-upgrade-rehearsal.ts`.

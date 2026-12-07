@@ -521,8 +521,9 @@ export type CommerceMigrationInventoryV2 = Static<
 
 /**
  * Who sent the request that committed a command (Plan 80 step 3): the
- * operator, one of the merchant's API keys, or an installed app. An app may
- * name the person it acts for with an opaque reference of its own.
+ * operator or an installed app. An app may name the person it acts for with
+ * an opaque reference of its own. `api_key` stays for the receipts of the API
+ * keys that Refactor 19 step 8 removed.
  */
 const commerceMutationActorV1Schema = Type.Union([
   ReadonlyOpenObject({ kind: Type.Literal("operator") }),

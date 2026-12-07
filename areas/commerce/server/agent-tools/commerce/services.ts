@@ -14,10 +14,6 @@ import type { OrdersNeedingReview } from "@kiji-kinetics/control-api";
 import type { PaymentsToolRead } from "../../payments-read";
 import type { SalesToolRead } from "../../sales-read";
 import type { BankPayoutsToolRead } from "../../bank-payouts-read";
-import type { CommerceWebhookSubscriptionV1 } from "@kiji-kinetics/commerce-client";
-import type { CommerceStorefrontSiteOriginsV1 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
-import type { SiteOriginsChangeRequest } from "../../site-origins-action";
-import type { WebhookChangeRequest } from "../../webhook-subscription-action";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type {
   CheckoutPaymentRoutingRead,
@@ -75,16 +71,6 @@ type PaymentRoutesRead = () => Promise<CheckoutPaymentRoutingRead>;
 
 type PaymentRoutesProposal = (
   request: CheckoutRoutesChangeRequest,
-  origin?: CommerceActionProposalOrigin,
-) => Promise<unknown>;
-
-type WebhookProposal = (
-  request: WebhookChangeRequest,
-  origin?: CommerceActionProposalOrigin,
-) => Promise<unknown>;
-
-type SiteOriginsProposal = (
-  request: SiteOriginsChangeRequest,
   origin?: CommerceActionProposalOrigin,
 ) => Promise<unknown>;
 
@@ -154,14 +140,6 @@ export type CommerceToolServices = {
   readonly proposeStockAction: StockActionProposal;
   readonly proposeCafeMenuPublication: CafeMenuPublicationProposal;
   readonly proposePaymentRoutes: PaymentRoutesProposal;
-  readonly readWebhooks: () => Promise<
-    Readonly<{ subscriptions: readonly CommerceWebhookSubscriptionV1[] }>
-  >;
-  readonly proposeWebhook: WebhookProposal;
-  readonly readStorefrontSites: () => Promise<
-    Readonly<{ storefronts: readonly CommerceStorefrontSiteOriginsV1[] }>
-  >;
-  readonly proposeSiteOrigins: SiteOriginsProposal;
   /**
    * The staging tool. Required on purpose: it shipped advertised to the
    * model but never wired, because an optional field lets a host omit it

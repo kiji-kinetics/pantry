@@ -1,14 +1,12 @@
 // Pantry, installed on the café as an app, reads the event feed with its own
-// consumer `pantry` beside the accounting system, which reads it with an API
-// key of `events:read` and the consumer `books`. Only Pantry's installation
-// and the operator token move Pantry's cursor and settle a delivery: two API
-// keys with every scope that a key may hold, one from the operator and one
-// from Pantry, and another installed app are refused and change nothing. The
-// accounting system moves its own cursor, also before Pantry first moves its
-// own, and Pantry still reads every event once, from the first. Pantry rejects
-// a delivery that can never apply, and the operator settles another one. Set
-// PANTRY_FEED_ARTIFACT_DIR to keep the run's evidence; the file repeats byte
-// for byte for the same commit.
+// consumer `pantry` beside another installed app, which reads it with the
+// consumer `books`. Only Pantry's installation and the operator token move
+// Pantry's cursor and settle a delivery: the other app, with every scope, is
+// refused and changes nothing. The other app moves its own cursor, also before
+// Pantry first moves its own, and Pantry still reads every event once, from
+// the first. Pantry rejects a delivery that can never apply, and the operator
+// settles another one. Set PANTRY_FEED_ARTIFACT_DIR to keep the run's
+// evidence; the file repeats byte for byte for the same commit.
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
@@ -56,12 +54,12 @@ async function pantryFeed(): Promise<void> {
     const before = await attemptAll(others, first);
     expect(before).toEqual(allRefused(others, ATTEMPTS));
 
-    // 2. The accounting system reads everything with its own consumer. Pantry
-    // still starts at the first event.
+    // 2. The other app reads everything with its own consumer. Pantry still
+    // starts at the first event.
     const head = last(first).cursor;
-    expect(await move(others.operatorsKey, BOOKS, head)).toBe(head);
+    expect(await move(others.otherApp, BOOKS, head)).toBe(head);
     expect(await cursorOf(pantry, PANTRY)).toBe(start);
-    expect(await cursorOf(others.operatorsKey, BOOKS)).toBe(head);
+    expect(await cursorOf(others.otherApp, BOOKS)).toBe(head);
 
     // 3. Pantry reads the same events, rejects one that can never apply, and
     // moves its cursor to the last one.
@@ -107,7 +105,7 @@ async function pantryFeed(): Promise<void> {
     await order("lea");
     const third = last(await readAll(admin, end)).cursor;
     expect(await move(admin, PANTRY, third)).toBe(third);
-    expect(await cursorOf(others.operatorsKey, PANTRY)).toBe(third);
+    expect(await cursorOf(others.otherApp, PANTRY)).toBe(third);
     expect(await move(others.otherApp, "partner_reader", third)).toBe(third);
 
     Object.assign(evidence, {

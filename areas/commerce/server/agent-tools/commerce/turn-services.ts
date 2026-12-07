@@ -50,12 +50,6 @@ import {
   proposePaymentRoutesForHarness,
   readPaymentRoutesForEmbeddedHarness,
 } from "./payment-routes-handlers";
-import {
-  proposeSiteOriginsForHarness,
-  proposeWebhookForHarness,
-  readStorefrontSitesForEmbeddedHarness,
-  readWebhooksForEmbeddedHarness,
-} from "./webhooks-handlers";
 import type {
   CommerceToolServices,
   HarnessConfigurationProposalRequest,
@@ -109,10 +103,6 @@ export function commerceToolServices(
     proposeStockAction: tool(proposeStockActionForHarness),
     proposeCafeMenuPublication: tool(proposeCafeMenuPublicationForHarness),
     proposePaymentRoutes: tool(proposePaymentRoutesForHarness),
-    readWebhooks: tool(readWebhooksForEmbeddedHarness),
-    proposeWebhook: tool(proposeWebhookForHarness),
-    readStorefrontSites: tool(readStorefrontSitesForEmbeddedHarness),
-    proposeSiteOrigins: tool(proposeSiteOriginsForHarness),
     proposeConfiguration: proposeConfigurationForEmbeddedHarness.bind(
       null,
       turn,

@@ -1,5 +1,5 @@
 // The governed actions on a record that only the built-in engine keeps: a
-// menu, a refund, a checkout profile, a webhook and the like. Such
+// menu, a refund, a checkout profile, a stock operation and the like. Such
 // an action has no commerce projection: the commerce system is its authority,
 // and the engine checks the revision that the approval signed.
 import type { CommerceActionRequest } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
@@ -10,8 +10,6 @@ const ENGINE_ACTION_KINDS = [
   "refund_order",
   "resolve_unplaced_capture",
   "change_checkout_payment_routes",
-  "change_webhook_subscription",
-  "change_storefront_site_origins",
   "stock_operation",
 ] as const satisfies readonly CommerceActionRequest["kind"][];
 

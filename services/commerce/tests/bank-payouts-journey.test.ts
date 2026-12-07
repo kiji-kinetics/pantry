@@ -8,7 +8,6 @@
 // connection without the permission, and a sales read that fails is read on the
 // next read. Set BANK_PAYOUTS_ARTIFACT_DIR to keep the evidence; it repeats byte
 // for byte.
-import { isRecord } from "@kiji-kinetics/std";
 import { expect, it } from "vitest";
 
 import { FakeStripe } from "./fake-stripe.ts";
@@ -16,6 +15,7 @@ import {
   BASE_URL,
   NOW,
   SERVICE_TOKEN,
+  installApp,
   merchantId,
   startBackend,
   writeEvidence,
@@ -58,9 +58,13 @@ it(
       const read = async (query = window): Promise<Read> =>
         readPayouts(backend, SERVICE_TOKEN, query);
 
-      // 1. A key may read this with orders:read only, and a window is of days.
-      const catalogKey = await issueKey(backend, ["catalog:read"]);
-      const ordersKey = await issueKey(backend, ["orders:read"]);
+      // 1. An app may read this with orders:read only, and a window is of days.
+      const catalogKey = await installApp(backend.admin, "catalog_reader", [
+        "catalog:read",
+      ]);
+      const ordersKey = await installApp(backend.admin, "orders_reader", [
+        "orders:read",
+      ]);
       const refused = await readPayouts(backend, catalogKey, window);
       const notDays = await read(`start=${iso(-20)}&end=${iso(1)}`);
       const backwards = await read(`start=${date(1)}&end=${date(-20)}`);
@@ -263,27 +267,6 @@ async function connect(backend: Backend): Promise<void> {
     paymentProviderBindingId: "payment_binding_square",
     locationId: LOCATION,
   });
-}
-
-async function issueKey(
-  backend: Backend,
-  scopes: readonly string[],
-): Promise<string> {
-  const response = await backend.fetch(
-    `${BASE_URL}/v1/admin/merchants/${merchantId}/api-keys`,
-    {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${SERVICE_TOKEN}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ label: "Partner", scopes }),
-    },
-  );
-  const body: unknown = await response.json();
-  if (!isRecord(body) || typeof body.key !== "string")
-    throw new Error("The key was not issued");
-  return body.key;
 }
 
 type Entry = Readonly<{ type: string; created: number }>;

@@ -40,12 +40,6 @@ import {
   providerRefundProposal,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/order-review";
 import {
-  siteOriginsProposal,
-  siteOriginsRead,
-  webhookProposal,
-  webhooksRead,
-} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/webhooks";
-import {
   paymentRoutesProposal,
   paymentRoutesRead,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/payment-routes";
@@ -187,8 +181,6 @@ export const TOOLS = [
   bankPayoutsRead,
   paymentRoutesRead,
   ordersReviewRead,
-  webhooksRead,
-  siteOriginsRead,
   orderQueueAdvance,
   soldOutRead,
   soldOutMark,
@@ -241,8 +233,6 @@ export const TOOLS = [
   paymentRoutesProposal,
   captureResolutionProposal,
   providerRefundProposal,
-  webhookProposal,
-  siteOriginsProposal,
   fileSearch,
   fileRead,
   workspaceQuery,

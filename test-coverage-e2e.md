@@ -35,7 +35,7 @@ journeys. Avoid fixed test counts or timing claims that lack a dated run artifac
 | Saved Kitchen runs and authority                    | [Bakery runs](workers/platform/tests/e2e/bakery-runs.test.ts)                                                                                                                                                  |
 | Chat completion                                     | [Portal finalization](workers/platform/tests/e2e/portal-chat-finalization.test.ts), Plans 45/45A                                                                                                               |
 | Native bakery execution and recovery                | [Native runner guide](crates/bakery-native/README.md), [release ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-release-readiness.md) |
-| Buyer checkout, pickup, and export                  | [Punter](scripts/punter/README.md), Plans 22/23/33                                                                                                                                                             |
+| Buyer checkout, pickup, and export                  | The engine journeys in `services/commerce/tests`, Plans 22/23/33                                                                                                                                               |
 
 This table locates coverage. A file's existence does not establish a passing run.
 Each plan retains its release, provider, and physical acceptance limits.
@@ -83,8 +83,8 @@ remain attached to derived content and govern its final destination.
 ## Repeatable artifacts
 
 At the end of acceptance, retain the command, commit, environment, scenario
-inputs, exact result identifiers, and observed outcome. Existing bakery and
-Punter runners produce reports described in their guides. For a runner without
+inputs, exact result identifiers, and observed outcome. Existing bakery runners
+produce reports described in their guides. For a runner without
 a report artifact, save its sanitized output and a short reproduction record.
 Do not commit credentials, private customer content, or unbounded provider logs.
 

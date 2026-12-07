@@ -2534,25 +2534,6 @@ importers:
         specifier: 0.18.0-ts7.1.0-dev.20260929
         version: 0.18.0-ts7.1.0-dev.20260929
 
-  scripts/punter:
-    dependencies:
-      '@kiji-kinetics/commerce-client':
-        specifier: workspace:*
-        version: link:../../packages/commerce-client
-      '@kiji-kinetics/std':
-        specifier: workspace:*
-        version: link:../../packages/std
-      '@kiji-kinetics/type-utils':
-        specifier: workspace:*
-        version: link:../../packages/type-utils
-    devDependencies:
-      '@types/node':
-        specifier: ^25.5.0
-        version: 25.9.3
-      tsrs:
-        specifier: 0.18.0-ts7.1.0-dev.20260929
-        version: 0.18.0-ts7.1.0-dev.20260929
-
   services/commerce:
     dependencies:
       '@kiji-kinetics/checkout':

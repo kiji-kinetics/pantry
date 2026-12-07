@@ -17,6 +17,7 @@ import { join } from "node:path";
 import {
   CommerceAdminClient,
   CommerceStorefrontClient,
+  type CommerceApiScope,
   type CommerceBuyerCartLineV1,
   type CommerceClientResult,
   type CommerceMutationErrorV1,
@@ -25,7 +26,6 @@ import {
 } from "@kiji-kinetics/commerce-client";
 
 import { ApiAccess } from "../src/api-access.ts";
-import { handleMcpRequest, mcpMerchantId } from "../src/mcp-server.ts";
 import { FeedConsumers } from "../src/feed-consumers.ts";
 import { BuyerSessionAuthority } from "../src/buyer-session.ts";
 import { CommerceAuthority } from "../src/commerce-authority.ts";
@@ -770,16 +770,7 @@ export async function startBackend(
   // The Worker sends queued email after each response; so does this fetch.
   const databasePath = join(directory, "commerce.sqlite3");
   const fetch: typeof api.fetch = async (input, init) => {
-    // As the merchant object: the MCP server's tools call the same API.
-    const request = new Request(input, init);
-    const mcpMerchant = mcpMerchantId(request);
-    const response =
-      mcpMerchant === undefined
-        ? await api.handle(request)
-        : await handleMcpRequest(request, mcpMerchant, {
-            access,
-            dispatch: (inner) => api.handle(inner),
-          });
+    const response = await api.handle(new Request(input, init));
     await api.deliverNotifications();
     await api.deliverWebhooks();
     return response;
@@ -983,6 +974,21 @@ export async function required<T>(
         : result.error.message,
     );
   return result.value;
+}
+
+/** The token of an app that the operator installs on the café. */
+export async function installApp(
+  admin: CommerceAdminClient,
+  appId: string,
+  scopes: readonly CommerceApiScope[],
+): Promise<string> {
+  const installed = await required(
+    admin.installApp(merchantId, appId, {
+      scopes,
+      externalReference: organisationId,
+    }),
+  );
+  return installed.token;
 }
 
 export function writeEvidence(

@@ -17,9 +17,9 @@ import {
   BASE_URL,
   Buyer,
   NOW,
-  SERVICE_TOKEN,
   STOREFRONT,
   catalogLine,
+  installApp,
   jpy,
   merchantId,
   organisationId,
@@ -89,10 +89,10 @@ async function pauseAndResume(): Promise<void> {
       },
     });
 
-    // A key that may only read settings lists and previews, but cannot pause.
+    // An app that may only read settings lists and previews, but cannot pause.
     const reader = new CommerceAdminClient({
       baseUrl: BASE_URL,
-      serviceToken: await issueKey(fetch, ["settings:read"]),
+      serviceToken: await installApp(admin, "plugin_reader", ["settings:read"]),
       fetch,
     });
     expect((await reader.listPlugins(merchantId)).ok).toBe(true);
@@ -241,27 +241,6 @@ async function pauseAndResume(): Promise<void> {
 function status(result: CommerceClientResult<unknown>): number | "ok" {
   if (result.ok) return "ok";
   return "status" in result.error ? result.error.status : 0;
-}
-
-async function issueKey(
-  fetch: (input: string, init?: RequestInit) => Promise<Response>,
-  scopes: readonly string[],
-): Promise<string> {
-  const response = await fetch(
-    `${BASE_URL}/v1/admin/merchants/${merchantId}/api-keys`,
-    {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${SERVICE_TOKEN}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ label: "Plugin reader", scopes }),
-    },
-  );
-  const body = (await response.json()) as { key?: unknown };
-  if (response.status !== 201 || typeof body.key !== "string")
-    throw new Error("The reading key was not issued");
-  return body.key;
 }
 
 class PluginDesk extends OrderDesk {

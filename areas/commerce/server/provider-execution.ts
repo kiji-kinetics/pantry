@@ -78,8 +78,6 @@ import {
 } from "./order-refund-action";
 import { runCaptureResolution } from "./unplaced-capture-action";
 import { runCheckoutRoutesChange } from "./checkout-routes-action";
-import { runSiteOriginsChange } from "./site-origins-action";
-import { runWebhookChange } from "./webhook-subscription-action";
 import { stockOperationResourceId } from "@kiji-kinetics/area-kitchen-contract/server/stock-action";
 import {
   executeStockOperation,
@@ -278,8 +276,6 @@ function commerceActionPathCapability(
     case "refund_order":
     case "resolve_unplaced_capture":
     case "change_checkout_payment_routes":
-    case "change_webhook_subscription":
-    case "change_storefront_site_origins":
     case "stock_operation":
       return "core";
     case "submit_supplier_payout":
@@ -1882,25 +1878,6 @@ function runApprovedEngineAction(
           now: input.now,
           mode,
         }),
-      );
-    case "change_webhook_subscription":
-      return runApprovedEngineCall(
-        input,
-        "webhook_subscription",
-        (client, id) =>
-          runWebhookChange(client, {
-            merchantId: id,
-            action: path,
-            idempotencyKey: input.action.idempotencyKey,
-            mode,
-          }),
-      );
-    case "change_storefront_site_origins":
-      return runApprovedEngineCall(
-        input,
-        "storefront_site_origins",
-        (client, id) =>
-          runSiteOriginsChange(client, { merchantId: id, action: path, mode }),
       );
     default:
       return assertNever(path);

@@ -1,10 +1,5 @@
 import type React from "react";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import {
-  webhookPreviousSecretText,
-  webhookSecretNotice,
-  webhookTopicsText,
-} from "@kiji-kinetics/control-api/portal/webhook-change";
 
 /*
  * The text of a governed commerce change (Plan 101): the status band, the
@@ -58,9 +53,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
         "Record that staff made the order for this payment by hand.",
       change_checkout_payment_routes:
         "Publish and activate a checkout that sends each payment method to this account.",
-      change_webhook_subscription: "Change where the shop posts its events.",
-      change_storefront_site_origins:
-        "Change the sites that may show this storefront's checkout.",
       stock_operation: "Change this stock or purchasing record.",
     },
     facts: {
@@ -207,23 +199,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       notKnown: "Not known",
       notes: "Notes",
     },
-    webhook: {
-      address: "Address",
-      events: "Events",
-      oldSecret: "Old secret",
-      topics: webhookTopicsText,
-      previousSecret: webhookPreviousSecretText,
-      secretNotice: webhookSecretNotice,
-    },
-    sites: {
-      heading: (storefront: React.ReactNode): React.ReactNode => (
-        <>Sites that may show the checkout of {storefront}</>
-      ),
-      add: "Add",
-      remove: "Remove",
-      after: "Sites after",
-      onlyKiji: "Only Kiji's own pages",
-    },
     menuPrice: {
       was: (price: string) => `Was ${price}`,
       kinds: {
@@ -294,9 +269,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
         "スタッフがこの決済の注文を手作業で作ったことを記録します。",
       change_checkout_payment_routes:
         "各支払い方法をこのアカウントで受け付けるチェックアウトを公開し、有効にします。",
-      change_webhook_subscription: "お店がイベントを送る先を変更します。",
-      change_storefront_site_origins:
-        "このストアフロントのチェックアウトを表示できるサイトを変更します。",
       stock_operation: "この在庫または仕入れの記録を変更します。",
     },
     facts: {
@@ -437,30 +409,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       expectedDelivery: "納品予定",
       notKnown: "未定",
       notes: "メモ",
-    },
-    webhook: {
-      address: "送信先",
-      events: "イベント",
-      oldSecret: "以前のシークレット",
-      topics: (topics) =>
-        topics.includes("*") ? "すべてのイベント" : topics.join(", "),
-      previousSecret: (hours) =>
-        hours === 0
-          ? "以前のシークレットはすぐに使えなくなります"
-          : `以前のシークレットも${hours}時間は署名に使われます`,
-      secretNotice: (change) =>
-        webhookSecretNotice(change) === null
-          ? null
-          : "承認後、オーナーまたは管理者が「Webhook」を開き、新しいシークレットを一度だけ表示します。",
-    },
-    sites: {
-      heading: (storefront) => (
-        <>{storefront} のチェックアウトを表示できるサイト</>
-      ),
-      add: "追加",
-      remove: "削除",
-      after: "変更後のサイト",
-      onlyKiji: "Kiji のページのみ",
     },
     menuPrice: {
       was: (price) => `通常価格 ${price}`,

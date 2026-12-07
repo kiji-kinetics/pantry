@@ -27,6 +27,7 @@ import {
   STOREFRONT,
   StaffDesk,
   catalogLine,
+  installApp,
   jpy,
   merchantId,
   required,
@@ -74,9 +75,9 @@ it.skipIf(
       });
       await new StaffDesk(operator, "stripe").createTea();
 
-      // 1. A partner key with settings:write connects the café's account;
+      // 1. A partner app with settings:write connects the café's account;
       //    Commerce reads it from Stripe.
-      const partnerKey = await issueKey(backend, [
+      const partnerKey = await installApp(backend.admin, "partner", [
         "settings:read",
         "settings:write",
       ]);
@@ -335,19 +336,6 @@ class RefundDesk extends StaffDesk {
       }),
     );
   }
-}
-
-async function issueKey(
-  backend: Backend,
-  scopes: readonly string[],
-): Promise<string> {
-  const issued = await call(backend, SERVICE_TOKEN, "POST", "api-keys", {
-    label: "Payments partner",
-    scopes,
-  });
-  if (issued.status !== 201)
-    throw new Error(`Key issue failed: ${issued.status}`);
-  return String(issued.body.key);
 }
 
 async function call(

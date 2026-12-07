@@ -5,7 +5,6 @@
 import { expect, it } from "vitest";
 
 import {
-  SITE,
   buyerCheckout,
   notifyKomoju,
   notifyStripe,
@@ -459,8 +458,8 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await page.waitForTimeout(500);
       expect(await page.locator("iframe").count()).toBe(0);
 
-      // The site opens one checkout for two presses.
-      await openPage(page, SITE);
+      // The page opens one checkout for two presses.
+      await openPage(page);
       await pay(page, ben);
       await pay(page, ben);
       expect(await page.locator("iframe").count()).toBe(1);

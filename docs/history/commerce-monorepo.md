@@ -18,7 +18,6 @@ collaborative authoring. General desktop filesystem synchronization is deferred.
 | **Contracts**           | Shared commerce language and domain contracts                     | `packages/contracts`                                                                                       | Compiled into Pantry and its consumers |
 | **Urk**                 | Merchant-agent behavior and operating judgment                    | `surfaces/slack/server/data/urk-skills.ts` and Pantry agent configuration                                  | Pantry runtime                         |
 | **Commerce Read Layer** | Rebuildable projections, queries, search, and operational history | `workers/platform` OrganisationActor projections, normalized commerce relations, and `CommerceGraphReader` | Pantry runtime                         |
-| **Punter**              | Independent buyer and acceptance scenarios                        | `scripts/punter`                                                                                           | CLI and CI harness                     |
 
 These names make ownership understandable. They do not create a package,
 database, network API, or deployment by themselves.
@@ -39,7 +38,6 @@ providers.
 | Cases, sessions, proposals, approvals, policies, and action receipts | Pantry                                                      |
 | Payment execution                                                    | Stripe or the selected payment provider                     |
 | Merchant-agent instructions and skills                               | Urk, installed by Platform                                  |
-| Event processing                                                     | Acceptance results                                          | Punter |
 | Keys and signing authority                                           | Seams                                                       |
 
 Each organisation and environment has one transaction authority for a given resource.
@@ -145,7 +143,6 @@ pantry/
 ├── crates/
 │   └── workspace-executor/
 └── scripts/
-    └── punter/                 # External acceptance
 ```
 
 Runtime boundaries communicate through authenticated versioned APIs and signed

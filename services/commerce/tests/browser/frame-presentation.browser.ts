@@ -4,7 +4,7 @@
 // screens and for the fields of both providers.
 import { expect, it } from "vitest";
 
-import { SITE, buyerCheckout } from "../checkout-desk.ts";
+import { buyerCheckout } from "../checkout-desk.ts";
 import { DAY, later } from "../komoju-desk.ts";
 import { expectClean, inEachBrowser, picture } from "./journeys.ts";
 import { CARD } from "./provider-scripts.ts";
@@ -457,7 +457,7 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
       await shop.close();
     }
 
-    const own = await openShop(browser(), { card: "komoju", sites: [SITE] });
+    const own = await openShop(browser(), { card: "komoju" });
     try {
       const emi = await buyerCheckout(own.cafe, "emi");
       await pay(own.page, emi, { theme });

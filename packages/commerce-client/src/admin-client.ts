@@ -10,14 +10,7 @@ import {
   webhookSubscriptionPath,
   type CommerceAppInstallationV1,
 } from "./admin-wire.ts";
-import {
-  parseCommerceApiCredentialV1Record,
-  parseCommerceApiCredentialsV1Record,
-  parseCommerceIssuedApiKeyV1Record,
-  type CommerceApiCredentialsV1,
-  type CommerceIssuedApiKeyV1,
-  type CommerceMerchantClosureV1,
-} from "@kiji-kinetics/commerce-contracts/records/api-access";
+import { type CommerceMerchantClosureV1 } from "@kiji-kinetics/commerce-contracts/records/api-access";
 import { parseCommerceInPersonCheckoutPaymentCollectionV1 as parseCommerceInPersonCheckoutPaymentCollectionV1Record } from "@kiji-kinetics/commerce-contracts/records/api-payment-session";
 import {
   commerceBearerToken,
@@ -56,8 +49,6 @@ import {
 import {
   parseStorefrontShopName,
   parseStorefrontShopNameChange,
-  parseStorefrontSiteOrigins,
-  parseStorefrontSiteOriginsChange,
   parseStorefrontPickupAhead,
   parseStorefrontPickupAheadChange,
   storefrontSettingPath,
@@ -66,9 +57,6 @@ import {
   type SetCommerceStorefrontPickupAheadV1,
   type CommerceStorefrontShopNameChangeV1,
   type CommerceStorefrontShopNameV1,
-  type CommerceStorefrontSiteOriginsChangeV1,
-  type CommerceStorefrontSiteOriginsV1,
-  type SetCommerceStorefrontSiteOriginsV1,
 } from "./storefront-settings.ts";
 import {
   parseBankPayouts,
@@ -229,7 +217,6 @@ import {
   parseEventPage,
   parseFeedConsumer,
   parseWebhookSecretRotated,
-  parseWebhookSecretShown,
   parseWebhookSubscriptionCreated,
   parseWebhookSubscriptions,
   type CreateCommerceWebhookSubscriptionV1,
@@ -239,7 +226,6 @@ import {
   type CommerceFeedConsumerV1,
   type CommerceReceivedEventPageV1,
   type CommerceWebhookSecretRotatedV1,
-  type CommerceWebhookSecretShownV1,
   type CommerceWebhookSubscriptionCreatedV1,
   type CommerceWebhookSubscriptionV1,
 } from "./events.ts";
@@ -543,15 +529,11 @@ export type CommerceBuyerContactAuthorityV1 =
 export type CommerceCheckoutBuyerAuthorityV1 =
   WireAdmin.CommerceCheckoutBuyerAuthorityV1;
 
-export type {
-  CommerceApiCredentialsV1,
-  CommerceIssuedApiKeyV1,
-  CommerceMerchantClosureV1,
-};
+export type { CommerceMerchantClosureV1 };
 
 type CommerceAdminClientConfig = Readonly<{
   baseUrl: string;
-  /** The operator token, an API key, or a token for each merchant. */
+  /** The operator token, or an app installation token for each merchant. */
   serviceToken: CommerceCredential;
   fetch?: CommerceFetch;
   /**
@@ -576,43 +558,6 @@ export class CommerceAdminClient {
         : config.serviceToken;
     this.#fetch = (config.fetch ?? globalThis.fetch).bind(globalThis);
     this.#actor = config.actor;
-  }
-
-  /**
-   * Issues an API key of this merchant (Plan 80 step 3). The caller needs
-   * `credentials:write`, and the key gets only scopes that the caller holds.
-   */
-  async issueApiKey(
-    merchantId: string,
-    key: Readonly<{ label: string; scopes: readonly CommerceApiScope[] }>,
-  ): Promise<CommerceClientResult<CommerceIssuedApiKeyV1>> {
-    return this.#request(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/api-keys`,
-      { method: "POST", body: JSON.stringify(key) },
-      (value) => decodeRecord(parseCommerceIssuedApiKeyV1Record, value),
-    );
-  }
-
-  async listApiCredentials(
-    merchantId: string,
-  ): Promise<CommerceClientResult<CommerceApiCredentialsV1>> {
-    return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/api-credentials`,
-      (value) => decodeRecord(parseCommerceApiCredentialsV1Record, value),
-    );
-  }
-
-  async revokeApiKey(
-    merchantId: string,
-    credentialId: string,
-  ): Promise<
-    CommerceClientResult<CommerceApiCredentialsV1["credentials"][number]>
-  > {
-    return this.#request(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/api-keys/${encodeURIComponent(credentialId)}/revocation`,
-      { method: "POST" },
-      (value) => decodeRecord(parseCommerceApiCredentialV1Record, value),
-    );
   }
 
   async provisionMerchant(
@@ -778,30 +723,6 @@ export class CommerceAdminClient {
     return this.#read(
       storefrontSettingPath(merchantId, storefrontId, "shop-name"),
       parseStorefrontShopName,
-    );
-  }
-
-  /** The sites that may embed a storefront's payment frame (Plan 98). */
-  async readStorefrontSiteOrigins(
-    merchantId: string,
-    storefrontId: string,
-  ): Promise<CommerceClientResult<CommerceStorefrontSiteOriginsV1>> {
-    return this.#read(
-      storefrontSettingPath(merchantId, storefrontId, "site-origins"),
-      parseStorefrontSiteOrigins,
-    );
-  }
-
-  /** Replaces the list; a list read at an older revision answers `stale`. */
-  async setStorefrontSiteOrigins(
-    merchantId: string,
-    storefrontId: string,
-    input: SetCommerceStorefrontSiteOriginsV1,
-  ): Promise<CommerceClientResult<CommerceStorefrontSiteOriginsChangeV1>> {
-    return this.#request(
-      storefrontSettingPath(merchantId, storefrontId, "site-origins"),
-      { method: "PUT", body: JSON.stringify(input) },
-      parseStorefrontSiteOriginsChange,
     );
   }
 
@@ -1468,27 +1389,6 @@ export class CommerceAdminClient {
       command,
       ["subscriptionId"],
       parseWebhookSecretRotated,
-    );
-  }
-
-  /**
-   * Shows a secret that was kept for later, one time (Plan 98): null when it
-   * was shown before, or when the subscription changed.
-   */
-  async showWebhookSecret(
-    input: Readonly<{
-      merchantId: string;
-      subscriptionId: string;
-      expectedRevision: number;
-    }>,
-  ): Promise<CommerceClientResult<CommerceWebhookSecretShownV1>> {
-    return this.#request(
-      `${webhookSubscriptionPath(input)}/secret-display`,
-      {
-        method: "POST",
-        body: JSON.stringify({ expectedRevision: input.expectedRevision }),
-      },
-      parseWebhookSecretShown,
     );
   }
 

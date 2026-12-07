@@ -197,10 +197,6 @@ import {
   matchCounterPolicyControlRoute,
 } from "@kiji-kinetics/area-cafe/server/control/routes/counter-policy";
 import {
-  handleCommerceApiKeyControlRoute,
-  matchCommerceApiKeyControlRoute,
-} from "@kiji-kinetics/area-commerce/server/control/routes/commerce-api-keys";
-import {
   handleCommercePaymentAccountControlRoute,
   matchCommercePaymentAccountControlRoute,
 } from "@kiji-kinetics/area-commerce/server/control/routes/commerce-payment-accounts";
@@ -220,14 +216,6 @@ import {
   handleCommercePaymentsControlRoute,
   matchCommercePaymentsControlRoute,
 } from "@kiji-kinetics/area-commerce/server/control/routes/payments";
-import {
-  handleMerchantWebhookControlRoute,
-  matchMerchantWebhookControlRoute,
-} from "@kiji-kinetics/area-commerce/server/control/routes/merchant-webhooks";
-import {
-  handleSiteOriginsControlRoute,
-  matchSiteOriginsControlRoute,
-} from "@kiji-kinetics/area-commerce/server/control/routes/site-origins";
 import {
   handleOrderReviewControlRoute,
   matchOrderReviewControlRoute,
@@ -472,10 +460,6 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
     handleCounterPolicyControlRoute,
   ),
   controlRouteFamily(
-    matchCommerceApiKeyControlRoute,
-    handleCommerceApiKeyControlRoute,
-  ),
-  controlRouteFamily(
     matchCommercePaymentAccountControlRoute,
     handleCommercePaymentAccountControlRoute,
   ),
@@ -494,14 +478,6 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(
     matchCommercePaymentsControlRoute,
     handleCommercePaymentsControlRoute,
-  ),
-  controlRouteFamily(
-    matchMerchantWebhookControlRoute,
-    handleMerchantWebhookControlRoute,
-  ),
-  controlRouteFamily(
-    matchSiteOriginsControlRoute,
-    handleSiteOriginsControlRoute,
   ),
   controlRouteFamily(
     matchOrderReviewControlRoute,

@@ -1,7 +1,7 @@
 // Who may call a merchant's admin routes (Plan 76 phase 2). The operator
-// token opens every route. An API key or an app installation token opens the
-// routes of its scopes, on its own merchant only: the credential lives in
-// that merchant's database, so another merchant's object never finds it.
+// token opens every route. An app installation token opens the routes of its
+// scopes, on its own merchant only: the credential lives in that merchant's
+// database, so another merchant's object never finds it.
 //
 // An app installation token is checked against the token that the current
 // operator token derives, not against the hash stored at install. When the
@@ -9,13 +9,12 @@
 // app's operator goes on with the token it derives from the new one: no app
 // needs to be installed again.
 //
-// Each credential moves through CREDENTIAL_MACHINE (Refactor 15, refactor
-// 11): `active`, then `revoked` or `expired`. A key that an app installation
-// issued names it as its parent, and a revoke reaches every key below the
-// revoked credential. An app installed again after a revoke gets a random
-// nonce in its token, so the revoked token stays refused. A merchant whose
-// Organisation ended is closed: every credential is revoked, and none is
-// issued again.
+// Each installation moves through CREDENTIAL_MACHINE (Refactor 15, refactor
+// 11): `active`, then `revoked`. An app installed again after a revoke gets a
+// random nonce in its token, so the revoked token stays refused. A merchant
+// whose Organisation ended is closed: every installation is revoked, and none
+// is made again. Refactor 19 step 8 removed the API keys that the operator
+// and the apps issued for outside systems; schema 101 deletes their rows.
 import {
   createHash,
   createHmac,
@@ -24,7 +23,6 @@ import {
 } from "node:crypto";
 
 import {
-  COMMERCE_API_KEY_PREFIX,
   COMMERCE_API_SCOPES,
   COMMERCE_APP_TOKEN_PREFIX,
   isCommerceApiScope,
@@ -36,7 +34,7 @@ import {
 import { commerceTransition } from "@kiji-kinetics/commerce-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 
-import { merchantExists, type CommerceDatabase } from "./database.ts";
+import type { CommerceDatabase } from "./database.ts";
 import type { BuyerRoute, CommerceRoute } from "./http-routes.ts";
 import { COLLECTIONS_ROUTE_ACCESS } from "./plugins/collections/index.ts";
 import { MEDIA_ROUTE_ACCESS } from "./plugins/media/index.ts";
@@ -59,10 +57,7 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   provision_demo: "operator",
   run_archive: "operator",
   read_migration_inventory: "operator",
-  // A merchant manages its own API keys (Plan 80 step 3).
-  issue_api_key: "credentials:write",
-  list_api_credentials: "credentials:write",
-  revoke_api_key: "credentials:write",
+  // Only the operator installs an app and reads its token.
   install_app: "operator",
   read_app_installation: "operator",
   uninstall_app: "operator",
@@ -99,7 +94,6 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   create_webhook_subscription: "webhooks:write",
   restart_webhook_subscription: "webhooks:write",
   rotate_webhook_secret: "webhooks:write",
-  show_webhook_secret: "webhooks:write",
   delete_webhook_subscription: "webhooks:write",
   list_webhook_subscriptions: "events:read",
 
@@ -177,8 +171,6 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   read_storefront: "settings:read",
   read_storefront_shop_name: "settings:read",
   set_storefront_shop_name: "settings:write",
-  read_storefront_site_origins: "settings:read",
-  set_storefront_site_origins: "settings:write",
   read_storefront_pickup_ahead: "settings:read",
   set_storefront_pickup_ahead: "settings:write",
   list_checkout_profiles: "settings:read",
@@ -222,12 +214,11 @@ export function adminRouteAccess(
   return ADMIN_ROUTE_ACCESS[kind];
 }
 
-export type ApiCaller =
+type ApiCaller =
   | Readonly<{ kind: "operator" }>
   | Readonly<{
-      kind: "api_key" | "app_installation";
-      credentialId: string;
-      appId: string | null;
+      kind: "app_installation";
+      appId: string;
       scopes: readonly CommerceApiScope[];
     }>;
 
@@ -241,34 +232,28 @@ type ApiAccessDecision =
 
 type ApiCredentialSummary = Readonly<{
   credentialId: string;
-  kind: "api_key" | "app_installation";
-  appId: string | null;
+  kind: "app_installation";
+  appId: string;
   label: string;
   scopes: readonly CommerceApiScope[];
   createdAt: string;
   revokedAt: string | null;
   state: CredentialState;
   revokedBy: string | null;
-  expiresAt: string | null;
-  parentCredentialId: string | null;
 }>;
 
-type CredentialState = "active" | "revoked" | "expired";
+type CredentialState = "active" | "revoked";
 
 type CredentialRow = Readonly<{
   credentialId: string;
-  kind: "api_key" | "app_installation";
-  appId: string | null;
-  externalReference: string | null;
+  appId: string;
+  externalReference: string;
   label: string;
-  secretSha256: string;
   scopesJson: string;
   createdAt: string;
   revokedAt: string | null;
   state: CredentialState;
   revokedBy: string | null;
-  expiresAt: string | null;
-  parentCredentialId: string | null;
   installNonce: string | null;
 }>;
 
@@ -313,58 +298,38 @@ export class ApiAccess {
       : decision;
   }
 
-  /**
-   * The caller of a request of `merchantId`, before any scope: the MCP
-   * server (Plan 40B phase 6) lists the tools of the caller's scopes.
-   */
+  /** The caller of a request of `merchantId`, before any scope. */
   identify(request: Request, merchantId: string): ApiAccessDecision {
     const token = bearerToken(request);
     if (token === undefined) return refused(401, "unauthorized");
     if (sameSecret(token, this.#operatorToken))
       return { kind: "allowed", caller: { kind: "operator" } };
-    const parsed = parseCredentialToken(token);
+    const parsed = parseAppToken(token);
     if (parsed === undefined) return refused(401, "unauthorized");
     const row = this.#row(merchantId, parsed.credentialId);
-    const expectedKind =
-      parsed.prefix === COMMERCE_APP_TOKEN_PREFIX
-        ? "app_installation"
-        : "api_key";
+    // An app's own token for a merchant that has no installation of it.
+    if (row === undefined) return refused(401, "app_not_installed");
     if (
-      row === undefined ||
-      row.kind !== expectedKind ||
+      row.state !== "active" ||
       !this.#secretMatches(row, merchantId, parsed.secret)
-    ) {
-      // An app's own token for a merchant that has no installation of it.
-      return expectedKind === "app_installation" && row === undefined
-        ? refused(401, "app_not_installed")
-        : refused(401, "unauthorized");
-    }
-    if (row.state !== "active") return refused(401, "unauthorized");
-    if (row.expiresAt !== null && row.expiresAt <= this.#now()) {
-      this.#expire(merchantId, row);
+    )
       return refused(401, "unauthorized");
-    }
-    const scopes = parseScopes(row.scopesJson);
     return {
       kind: "allowed",
       caller: {
-        kind: row.kind,
-        credentialId: row.credentialId,
+        kind: "app_installation",
         appId: row.appId,
-        scopes,
+        scopes: parseScopes(row.scopesJson),
       },
     };
   }
 
+  // The secret of commerceAppInstallationToken, computed synchronously.
   #secretMatches(
     row: CredentialRow,
     merchantId: string,
     secret: string,
   ): boolean {
-    if (row.kind === "api_key")
-      return sameDigest(sha256(secret), row.secretSha256);
-    if (row.appId === null || row.externalReference === null) return false;
-    // The secret of commerceAppInstallationToken, computed synchronously.
     const derived = createHmac("sha256", this.#operatorToken)
       .update(
         commerceAppTokenMessage(
@@ -379,99 +344,9 @@ export class ApiAccess {
   }
 
   /**
-   * Issues a new API key; its secret is returned only here. A caller other
-   * than the operator grants only scopes that it holds (Plan 80 step 3).
-   */
-  issueApiKey(
-    merchantId: string,
-    body: unknown,
-    caller: ApiCaller,
-  ): CredentialCommandResult<ApiCredentialSummary & Readonly<{ key: string }>> {
-    const input = parseCredentialBody(body, ["label", "scopes", "expiresAt"]);
-    if (input === undefined || input.label === undefined)
-      return invalid("An API key needs a label and its scopes");
-    if (input.expiresAt !== undefined && input.expiresAt <= this.#now())
-      return invalid("An API key's expiresAt must be in the future");
-    for (const scope of ["payments:record", "credentials:write"] as const)
-      if (input.scopes.includes(scope))
-        return invalid(`An API key may not hold ${scope}`);
-    if (
-      caller.kind !== "operator" &&
-      input.scopes.some((scope) => !caller.scopes.includes(scope))
-    )
-      return invalid("An API key may only get scopes that its creator holds");
-    if (!merchantExists(this.#database, merchantId))
-      return { kind: "error", status: 404, message: "Merchant not found" };
-    if (this.isClosed(merchantId)) return closed();
-    const credentialId = randomBytes(12).toString("hex");
-    // The key belongs to the credential that issued it, so a revoke of that
-    // app installation revokes the key too.
-    const parentCredentialId =
-      caller.kind === "operator" ? null : caller.credentialId;
-    const secret = randomBytes(32).toString("base64url");
-    const createdAt = this.#now();
-    this.#database
-      .prepare(
-        `INSERT INTO api_credential (
-           merchant_id, credential_id, kind, app_id, external_reference, label,
-           secret_sha256, scopes_json, created_at, revoked_at, state,
-           revoked_by, expires_at, parent_credential_id, install_nonce
-         ) VALUES (?, ?, 'api_key', NULL, NULL, ?, ?, ?, ?, NULL, 'active',
-                   NULL, ?, ?, NULL)`,
-      )
-      .run(
-        merchantId,
-        credentialId,
-        input.label,
-        sha256(secret),
-        JSON.stringify(input.scopes),
-        createdAt,
-        input.expiresAt ?? null,
-        parentCredentialId,
-      );
-    return {
-      kind: "ok",
-      status: 201,
-      value: {
-        credentialId,
-        kind: "api_key",
-        appId: null,
-        label: input.label,
-        scopes: input.scopes,
-        createdAt,
-        revokedAt: null,
-        state: "active",
-        revokedBy: null,
-        expiresAt: input.expiresAt ?? null,
-        parentCredentialId,
-        key: `${COMMERCE_API_KEY_PREFIX}_${credentialId}_${secret}`,
-      },
-    };
-  }
-
-  /** `by` names who revoked it: `operator` or `credential:<id>`. */
-  revokeApiKey(
-    merchantId: string,
-    credentialId: string,
-    by = "operator",
-  ): CredentialCommandResult<ApiCredentialSummary> {
-    const row = this.#row(merchantId, credentialId);
-    if (row === undefined || row.kind !== "api_key")
-      return { kind: "error", status: 404, message: "API key not found" };
-    this.#database.transaction(() =>
-      this.#revoke(merchantId, credentialId, by, this.#now()),
-    );
-    return {
-      kind: "ok",
-      status: 200,
-      value: this.#summary(merchantId, credentialId),
-    };
-  }
-
-  /**
    * Installs an app, or changes the scopes of its installation. The token is
    * derived, so the same installation always has the same token. An app
-   * installed again after a revoke or an expiry is a new credential with a
+   * installed again after a revoke is a new credential with a
    * random nonce, so its token is new and the old one stays refused.
    */
   async installApp(
@@ -481,12 +356,8 @@ export class ApiAccess {
   ): Promise<
     CredentialCommandResult<ApiCredentialSummary & Readonly<{ token: string }>>
   > {
-    const input = parseCredentialBody(body, [
-      "scopes",
-      "externalReference",
-      "label",
-    ]);
-    if (input === undefined || input.externalReference === undefined)
+    const input = parseInstallationBody(body);
+    if (input === undefined)
       return invalid(
         "An app installation needs its scopes and the external reference",
       );
@@ -518,7 +389,7 @@ export class ApiAccess {
       externalReference: input.externalReference,
       ...(nonce === null ? {} : { nonce }),
     });
-    const parsed = parseCredentialToken(token);
+    const parsed = parseAppToken(token);
     if (parsed === undefined) throw new Error("Derived app token is malformed");
     const now = this.#now();
     if (existing === undefined || renewed)
@@ -528,9 +399,9 @@ export class ApiAccess {
           `INSERT INTO api_credential (
              merchant_id, credential_id, kind, app_id, external_reference, label,
              secret_sha256, scopes_json, created_at, revoked_at, state,
-             revoked_by, expires_at, parent_credential_id, install_nonce
+             revoked_by, install_nonce
            ) VALUES (?, ?, 'app_installation', ?, ?, ?, ?, ?, ?, NULL, 'active',
-                     NULL, NULL, NULL, ?)
+                     NULL, ?)
            ON CONFLICT (merchant_id, credential_id) DO UPDATE SET
              external_reference = excluded.external_reference,
              label = excluded.label,
@@ -540,8 +411,6 @@ export class ApiAccess {
              revoked_at = NULL,
              state = 'active',
              revoked_by = NULL,
-             expires_at = NULL,
-             parent_credential_id = NULL,
              install_nonce = excluded.install_nonce
            WHERE api_credential.state != 'active'`,
         )
@@ -596,7 +465,6 @@ export class ApiAccess {
     const row = this.#row(merchantId, credentialId);
     if (
       row === undefined ||
-      row.kind !== "app_installation" ||
       row.state !== "active" ||
       row.externalReference !== externalReference
     )
@@ -673,9 +541,8 @@ export class ApiAccess {
     );
   }
 
-  // Revokes one credential and every active credential that it issued,
-  // through CREDENTIAL_MACHINE. Returns how many it revoked; a credential
-  // that is not active is left as it is.
+  // Revokes one installation through CREDENTIAL_MACHINE. Returns how many it
+  // revoked; an installation that is not active is left as it is.
   #revoke(
     merchantId: string,
     credentialId: string,
@@ -696,86 +563,42 @@ export class ApiAccess {
          WHERE merchant_id = ? AND credential_id = ? AND state = ?`,
       )
       .run(move.to, now, by, merchantId, credentialId, row.state);
-    if (written.changes === 0) return 0;
-    let revoked = 1;
-    const children = this.#database
-      .prepare(
-        `SELECT credential_id AS credentialId FROM api_credential
-         WHERE merchant_id = ? AND parent_credential_id = ? AND state = 'active'`,
-      )
-      .all<Readonly<{ credentialId: string }>>(merchantId, credentialId);
-    for (const child of children)
-      revoked += this.#revoke(
-        merchantId,
-        child.credentialId,
-        `parent:${credentialId}`,
-        now,
-      );
-    return revoked;
-  }
-
-  // A credential whose expiresAt passed ends as expired.
-  #expire(merchantId: string, row: CredentialRow): void {
-    const move = commerceTransition(
-      "credential",
-      { state: row.state },
-      "expire",
-    );
-    if (!move.allowed) return;
-    this.#database
-      .prepare(
-        `UPDATE api_credential SET state = ?
-         WHERE merchant_id = ? AND credential_id = ? AND state = ?
-           AND expires_at IS NOT NULL AND expires_at <= ?`,
-      )
-      .run(move.to, merchantId, row.credentialId, row.state, this.#now());
-  }
-
-  list(merchantId: string): readonly ApiCredentialSummary[] {
-    return this.#database
-      .prepare(
-        `${CREDENTIAL_SELECT} WHERE merchant_id = ? ORDER BY created_at, credential_id`,
-      )
-      .all<CredentialRow>(merchantId)
-      .map(toSummary);
+    return written.changes;
   }
 
   #row(merchantId: string, credentialId: string): CredentialRow | undefined {
     return this.#database
       .prepare(
-        `${CREDENTIAL_SELECT} WHERE merchant_id = ? AND credential_id = ?`,
+        `${CREDENTIAL_SELECT}
+         WHERE merchant_id = ? AND credential_id = ? AND kind = 'app_installation'`,
       )
       .get<CredentialRow>(merchantId, credentialId);
   }
 
   #summary(merchantId: string, credentialId: string): ApiCredentialSummary {
     const row = this.#row(merchantId, credentialId);
-    if (row === undefined) throw new Error("API credential vanished");
+    if (row === undefined) throw new Error("App installation vanished");
     return toSummary(row);
   }
 }
 
 const CREDENTIAL_SELECT = `SELECT
   credential_id AS credentialId,
-  kind,
   app_id AS appId,
   external_reference AS externalReference,
   label,
-  secret_sha256 AS secretSha256,
   scopes_json AS scopesJson,
   created_at AS createdAt,
   revoked_at AS revokedAt,
   state,
   revoked_by AS revokedBy,
-  expires_at AS expiresAt,
-  parent_credential_id AS parentCredentialId,
   install_nonce AS installNonce
 FROM api_credential`;
 
 function toSummary(row: CredentialRow): ApiCredentialSummary {
   return {
     credentialId: row.credentialId,
-    kind: row.kind,
+    kind: "app_installation",
     appId: row.appId,
     label: row.label,
     scopes: parseScopes(row.scopesJson),
@@ -783,35 +606,24 @@ function toSummary(row: CredentialRow): ApiCredentialSummary {
     revokedAt: row.revokedAt,
     state: row.state,
     revokedBy: row.revokedBy,
-    expiresAt: row.expiresAt,
-    parentCredentialId: row.parentCredentialId,
   };
 }
 
-function parseCredentialBody(
-  body: unknown,
-  allowed: readonly ("label" | "scopes" | "externalReference" | "expiresAt")[],
-):
+const INSTALLATION_FIELDS = new Set(["label", "scopes", "externalReference"]);
+
+function parseInstallationBody(body: unknown):
   | Readonly<{
       label?: string;
       scopes: readonly CommerceApiScope[];
-      externalReference?: string;
-      expiresAt?: string;
+      externalReference: string;
     }>
   | undefined {
   if (
     !isRecord(body) ||
-    Object.keys(body).some((key) => !allowed.some((name) => name === key))
+    Object.keys(body).some((key) => !INSTALLATION_FIELDS.has(key))
   )
     return undefined;
-  const { label, scopes, externalReference, expiresAt } = body;
-  if (
-    expiresAt !== undefined &&
-    (typeof expiresAt !== "string" ||
-      Number.isNaN(Date.parse(expiresAt)) ||
-      new Date(Date.parse(expiresAt)).toISOString() !== expiresAt)
-  )
-    return undefined;
+  const { label, scopes, externalReference } = body;
   if (
     !Array.isArray(scopes) ||
     scopes.length === 0 ||
@@ -820,13 +632,11 @@ function parseCredentialBody(
     return undefined;
   if (new Set(scopes).size !== scopes.length) return undefined;
   if (label !== undefined && !isShortText(label)) return undefined;
-  if (externalReference !== undefined && !isShortText(externalReference))
-    return undefined;
+  if (!isShortText(externalReference)) return undefined;
   return {
     scopes: COMMERCE_API_SCOPES.filter((scope) => scopes.includes(scope)),
     ...(label === undefined ? {} : { label }),
-    ...(externalReference === undefined ? {} : { externalReference }),
-    ...(expiresAt === undefined ? {} : { expiresAt }),
+    externalReference,
   };
 }
 
@@ -835,19 +645,15 @@ function parseScopes(json: string): readonly CommerceApiScope[] {
   return Array.isArray(value) ? value.filter(isCommerceApiScope) : [];
 }
 
-function parseCredentialToken(
+function parseAppToken(
   token: string,
-):
-  | Readonly<{ prefix: string; credentialId: string; secret: string }>
-  | undefined {
-  const match = /^(uck|uca)_([a-f0-9]{24})_([A-Za-z0-9_-]{43})$/u.exec(token);
-  if (
-    match?.[1] === undefined ||
-    match[2] === undefined ||
-    match[3] === undefined
-  )
-    return undefined;
-  return { prefix: match[1], credentialId: match[2], secret: match[3] };
+): Readonly<{ credentialId: string; secret: string }> | undefined {
+  const match = new RegExp(
+    `^${COMMERCE_APP_TOKEN_PREFIX}_([a-f0-9]{24})_([A-Za-z0-9_-]{43})$`,
+    "u",
+  ).exec(token);
+  if (match?.[1] === undefined || match[2] === undefined) return undefined;
+  return { credentialId: match[1], secret: match[2] };
 }
 
 function isShortText(value: unknown): value is string {
@@ -878,12 +684,6 @@ export function sameSecret(left: string, right: string): boolean {
     createHash("sha256").update(left).digest(),
     createHash("sha256").update(right).digest(),
   );
-}
-
-function sameDigest(leftHex: string, rightHex: string): boolean {
-  const left = Buffer.from(leftHex, "hex");
-  const right = Buffer.from(rightHex, "hex");
-  return left.length === right.length && timingSafeEqual(left, right);
 }
 
 function refused(

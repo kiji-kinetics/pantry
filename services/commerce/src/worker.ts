@@ -74,7 +74,6 @@ import {
   parseShopNameOwner,
   type ShopNameOwner,
 } from "./shop-names.ts";
-import { handleMcpRequest, mcpMerchantId } from "./mcp-server.ts";
 
 const SHOP_NAME_OWNER_KEY = "owner";
 
@@ -302,15 +301,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
         : jsonResponse(200, inventory);
     }
     const api = await this.#initializedApi();
-    // The MCP server's tools call this same API (Plan 40B phase 6).
-    const mcpMerchant = mcpMerchantId(request);
-    const response =
-      mcpMerchant === undefined
-        ? await api.handle(request)
-        : await handleMcpRequest(request, mcpMerchant, {
-            access: this.#access,
-            dispatch: (inner) => api.handle(inner),
-          });
+    const response = await api.handle(request);
     // Email and webhooks go out after the command committed; a failure
     // leaves them queued for the alarm.
     this.ctx.waitUntil(api.deliverNotifications().catch(() => 0));

@@ -301,10 +301,6 @@ the next 30 seconds.
 | `services/commerce/tests/stripe-journey.test.ts`                                                                                                            | Stripe test mode                               | `COMMERCE_STRIPE_TEST_SECRET_KEY`, `COMMERCE_STRIPE_TEST_PUBLISHABLE_KEY`, `COMMERCE_STRIPE_TEST_ACCOUNT`       |
 | One case of `tests/plan15-connector-delivery.test.ts`                                                                                                       | Slack                                          | `PANTRY_CAFE_LIVE_SLACK=1`, `SLACK_BOT_TOKEN` (`xoxb-`), `SLACK_TEAM_ID` (`T`), `PANTRY_SLACK_CHANNEL_ID` (`C`) |
 
-`services/commerce/tests/punter-acceptance.test.ts` runs the Punter buyer journeys over
-HTTP against a disposable backend. To keep the evidence, set
-`PUNTER_ACCEPTANCE_ARTIFACT_DIR`.
-
 ### What CI runs
 
 `.github/workflows/pantry.yml` runs on a pull request to `main`, on `merge_group`, each
@@ -501,6 +497,5 @@ The boundaries to the neighbours:
 - The sources give no archive evidence link for this subsystem.
 - Journeys of this subsystem: `workers/platform/tests/e2e/idle-tenant-cost.test.ts`,
   `new-organisation-first-chat.test.ts` and `slack-steer-park-loss.test.ts`;
-  `services/commerce/tests/punter-acceptance.test.ts`;
   `workers/platform/scripts/slack-live-reply-journey.ts`; and the journeys of
   `scripts/production-simulation/journeys.json`.

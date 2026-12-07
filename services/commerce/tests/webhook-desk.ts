@@ -128,7 +128,6 @@ export class HookDesk extends StaffDesk {
     subscriptionId: string,
     expectedRevision: number,
     keepPreviousSecretSeconds: number,
-    showSecret?: "later",
   ) {
     const rotated = await required(
       this.admin.rotateWebhookSecret({
@@ -136,25 +135,10 @@ export class HookDesk extends StaffDesk {
         subscriptionId,
         expectedRevision,
         keepPreviousSecretSeconds,
-        ...(showSecret === undefined ? {} : { showSecret }),
       }),
     );
     this.#record(rotated.mutation);
     return rotated;
-  }
-
-  async showSecret(
-    subscriptionId: string,
-    expectedRevision: number,
-  ): Promise<string | null> {
-    const shown = await required(
-      this.admin.showWebhookSecret({
-        merchantId,
-        subscriptionId,
-        expectedRevision,
-      }),
-    );
-    return shown.secret;
   }
 
   async remove(

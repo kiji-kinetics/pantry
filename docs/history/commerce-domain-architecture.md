@@ -1057,9 +1057,7 @@ There is no dual-write mode and no permanent compatibility union in core code.
 The model is proven when:
 
 1. the Cafe / Patisserie scenario receives oat milk, produces a cookie lot,
-   prepares a modified latte, completes pickup, and emits one low-stock Case;
+   prepares a modified latte, completes pickup, and emits one low-stock Case; and
 2. the ecommerce scenario sells a six-cookie box from that lot, authorizes one
    Stripe test payment, purchases one carrier label, and reaches tracked
-   international delivery in Singapore; and
-3. Punter completes both buyer paths through public APIs without Commerce
-   admin or Pantry operator credentials.
+   international delivery in Singapore.

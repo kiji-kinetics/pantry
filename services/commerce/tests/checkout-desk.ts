@@ -8,7 +8,6 @@ import type {
   CommerceBuyerPaymentRefreshV1,
 } from "@kiji-kinetics/commerce-client";
 import type { CommercePaymentMethodV1 } from "@kiji-kinetics/commerce-contracts";
-import type { CommerceStorefrontSiteOriginsChangeV1 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
 import { createHmac } from "node:crypto";
 
 import worker, { stripeWebhook, type Env } from "../src/worker.ts";
@@ -41,11 +40,9 @@ import {
 } from "./komoju-desk.ts";
 
 export const CHECKOUT_ORIGIN = "https://checkout.test";
-/** A site of the café: the merchant's own web page. */
-export const SITE = "https://bakery.test";
 /** A page of Kiji, which every storefront may be on. */
 export const KIJI_PAGE = "https://shop.kiji.test";
-/** A page that no storefront lists. */
+/** A page that is not Kiji's. */
 export const STRANGER = "https://stranger.test";
 
 const SQUARE_BINDING = "payment_binding_square";
@@ -75,7 +72,6 @@ export async function startCheckoutCafe(
   options: Readonly<{
     card?: "stripe" | "komoju" | "square";
     methods?: readonly Exclude<CommercePaymentMethodV1, "card">[];
-    sites?: readonly string[];
     script?: string;
   }> = {},
 ): Promise<CheckoutCafe> {
@@ -170,28 +166,7 @@ export async function startCheckoutCafe(
   ]);
   if (routed.activated?.status !== 200)
     throw new Error(`The routes failed: ${JSON.stringify(routed)}`);
-  if (options.sites !== undefined) await setSites(cafe, 0, options.sites);
   return cafe;
-}
-
-/** An admin sets the sites of the café's storefront. */
-export async function setSites(
-  cafe: CheckoutCafe,
-  expectedRevision: number,
-  siteOrigins: readonly string[],
-): Promise<
-  Readonly<{ status: number; body: CommerceStorefrontSiteOriginsChangeV1 }>
-> {
-  const answer = await admin(
-    cafe.backend,
-    "PUT",
-    `storefronts/${STOREFRONT}/site-origins`,
-    { expectedRevision, siteOrigins },
-  );
-  return {
-    status: answer.status,
-    body: answer.body as CommerceStorefrontSiteOriginsChangeV1,
-  };
 }
 
 /** A buyer's quoted checkout, as a site gives it to the frame. */

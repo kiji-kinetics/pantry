@@ -12,7 +12,7 @@ import { MEDIA_SCHEMA } from "./plugins/media/index.ts";
 import { STORED_VALUE_SCHEMA } from "./plugins/stored-value/index.ts";
 import { FOOD_SERVICE_SCHEMA } from "./plugins/food-service/index.ts";
 
-const SCHEMA_VERSION = 100;
+const SCHEMA_VERSION = 101;
 
 // Schema 93: every refund waits for a merchant approval. A checkout profile
 // revision or a counter policy that let refunds up to a threshold run without
@@ -689,7 +689,7 @@ CREATE TABLE IF NOT EXISTS ${name} (
 // Webhook subscriptions and their deliveries. Each subscription reads the
 // event feed with its own cursor; a delivery row tracks one event's posts.
 // After a secret rotation the previous secret also signs posts until it
-// expires (schema 72).
+// expires (schema 72). No code reads `secret_unshown` since schema 101.
 const WEBHOOK_SCHEMA = `
 CREATE TABLE IF NOT EXISTS webhook_subscription (
   merchant_id TEXT NOT NULL,
@@ -762,9 +762,10 @@ CREATE TABLE IF NOT EXISTS archive_entry (
 CREATE INDEX IF NOT EXISTS archive_entry_events
   ON archive_entry (merchant_id, kind, merchant_revision, record_id);`;
 
-// Admin API credentials (Plan 76 phase 2): API keys that the operator issued
-// and app installations, each for this merchant only. Only a SHA-256 of the
-// secret is kept.
+// Admin API credentials (Plan 76 phase 2): app installations, each for this
+// merchant only. Only a SHA-256 of the secret is kept. Schema 101 deleted the
+// API keys; the `kind`, `expires_at` and `parent_credential_id` columns stay
+// from them.
 const API_CREDENTIAL_SCHEMA = `
 CREATE TABLE IF NOT EXISTS api_credential (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
@@ -787,9 +788,6 @@ CREATE TABLE IF NOT EXISTS api_credential (
   CHECK ((kind = 'app_installation') = (app_id IS NOT NULL)),
   CHECK ((kind = 'app_installation') = (external_reference IS NOT NULL))
 ) STRICT;
-CREATE INDEX IF NOT EXISTS api_credential_children
-ON api_credential (merchant_id, parent_credential_id)
-WHERE parent_credential_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS merchant_closure (
   merchant_id TEXT PRIMARY KEY REFERENCES merchant (merchant_id),
   closed_at TEXT NOT NULL,
@@ -1841,7 +1839,8 @@ export function initializeCommerceSchema(
       if (from < 97) applySchemaV97(database, appliedAt);
       if (from < 98) applySchemaV98(database, appliedAt);
       if (from < 99) applySchemaV99(database, appliedAt);
-      applySchemaV100(database, appliedAt);
+      if (from < 100) applySchemaV100(database, appliedAt);
+      applySchemaV101(database, appliedAt);
     });
   } else if (row.version !== SCHEMA_VERSION) {
     throw new Error(`Unsupported Commerce schema version: ${row.version}`);
@@ -1872,7 +1871,7 @@ function applySchemaBaseline(
   appliedAt: string,
 ): void {
   database.exec(
-    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}\n${SITE_ORIGIN_SCHEMA_V95}\n${PICKUP_AHEAD_SCHEMA_V96}`,
+    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}\n${PICKUP_AHEAD_SCHEMA_V96}`,
   );
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
@@ -2337,6 +2336,24 @@ function applySchemaV100(database: CommerceDatabase, appliedAt: string): void {
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
     .run(100, appliedAt);
+}
+
+// Schema 101 (Refactor 19 step 8) removes the API for outside operators: the
+// API keys with the index of the keys that an app issued, the sites that a
+// storefront listed for the payment frame, and every webhook subscription
+// but Pantry's own, with its deliveries. App installations stay. Frozen DDL.
+const OUTSIDE_OPERATOR_API_REMOVAL_V101 = `
+DELETE FROM api_credential WHERE kind = 'api_key';
+DROP INDEX IF EXISTS api_credential_children;
+DROP TABLE storefront_site_origin;
+DELETE FROM webhook_delivery WHERE subscription_id != 'pantry';
+DELETE FROM webhook_subscription WHERE subscription_id != 'pantry';`;
+
+function applySchemaV101(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(OUTSIDE_OPERATOR_API_REMOVAL_V101);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(101, appliedAt);
 }
 
 // Schema 92 (Plan 90 Phase 3B) only adds a table and its indexes, so no

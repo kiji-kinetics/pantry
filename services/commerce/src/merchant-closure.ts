@@ -16,7 +16,6 @@ import type { SquareConnections } from "./payments/square/square-connection.ts";
 
 /** The admin routes that a closed merchant refuses: each starts a new link. */
 export const CLOSED_MERCHANT_REFUSED_ROUTES: ReadonlySet<string> = new Set([
-  "issue_api_key",
   "install_app",
   "create_webhook_subscription",
   "restart_webhook_subscription",
@@ -25,7 +24,6 @@ export const CLOSED_MERCHANT_REFUSED_ROUTES: ReadonlySet<string> = new Set([
   "link_square_account",
   "connect_square",
   "link_komoju_account",
-  "set_storefront_site_origins",
   "set_storefront_pickup_ahead",
 ]);
 
@@ -85,10 +83,6 @@ export async function closeMerchant(
     // The merchant's own KOMOJU keys go with the account (Plan 98).
     database
       .prepare("DELETE FROM komoju_payment_account WHERE merchant_id = ?")
-      .run(merchantId);
-    // No site may embed the payment frame of a closed shop (Plan 98).
-    database
-      .prepare("DELETE FROM storefront_site_origin WHERE merchant_id = ?")
       .run(merchantId);
     // A closed shop takes no order for a later time (Plan 104).
     database

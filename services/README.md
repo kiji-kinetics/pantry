@@ -12,7 +12,7 @@ source imports.
 
 The Platform Worker is in `workers/platform`: the HTTP control plane, Slack
 ingress, OAuth, onboarding, state, queues, gateways and container
-orchestration. Urk runs inside Platform; Punter lives in `scripts/punter`.
+orchestration. Urk runs inside Platform.
 
 The browser portal lives in `apps/portal`. Shared implementation packages live
 in `packages/`.
@@ -28,7 +28,6 @@ layout:
 | Contracts           | `packages/contracts`                                                                |
 | Urk                 | `areas/commerce/server/data/merchant-agent-skills.ts` and the Pantry agent runtime  |
 | Commerce Read Layer | OrganisationActor projections and CommerceGraphReader sources in `workers/platform` |
-| Punter              | `scripts/punter`                                                                    |
 
 Only a measured runtime requirement creates a new deployment boundary.
 
@@ -39,6 +38,5 @@ Only a measured runtime requirement creates a new deployment boundary.
 - Components never import another component’s database or internal source.
 - Pantry–Commerce private API clients are generated into
   `packages/commerce-client`.
-- Punter uses public APIs and published contract packages only.
 - Every deployable component owns its migrations, secrets, health checks, and
   deployment lifecycle.

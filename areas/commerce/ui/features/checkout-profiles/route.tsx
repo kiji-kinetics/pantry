@@ -32,7 +32,6 @@ import { ProfileList } from "./profile-list";
 import { ProfileLifecycle } from "./profile-lifecycle";
 import { ProfileState } from "./profile-state";
 import { ReviewPanel } from "./review-panel";
-import { SiteOriginsSection } from "./site-origins";
 import "./styles.css";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { CHECKOUT_MESSAGES, type CheckoutText } from "./checkout-messages";
@@ -205,12 +204,6 @@ export function CheckoutProfilesRoute(props: {
           />
         )}
       </div>
-      {props.canManage && state.collection.storefrontIds.length > 0 ? (
-        <SiteOriginsSection
-          organisationId={props.organisationId}
-          storefrontIds={state.collection.storefrontIds}
-        />
-      ) : null}
       <ProfileList
         collection={state.collection}
         selectedProfileId={selected.profile.checkoutProfileId}

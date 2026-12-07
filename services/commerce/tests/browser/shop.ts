@@ -1,5 +1,5 @@
-// A merchant's own site in a real browser, with the packed SDK, the built
-// frame and the engine itself behind the checkout origin. No request leaves the
+// A page of Kiji in a real browser, with the packed SDK, the built frame and
+// the engine itself behind the checkout origin. No request leaves the
 // machine: an address that the journey does not serve fails the journey.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import {
   CHECKOUT_ORIGIN,
   KIJI_PAGE,
-  SITE,
   STRANGER,
   notifyKomoju,
   notifyStripe,
@@ -35,7 +34,7 @@ const dist = fileURLToPath(
   new URL("../../../../packages/checkout/dist/", import.meta.url),
 );
 
-const SITE_PAGE = `<!doctype html>
+const SDK_PAGE = `<!doctype html>
 <html lang="en">
   <head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bakery</title>
   <script type="module">import * as sdk from "/client.js"; window.sdk = sdk;</script></head>
@@ -77,7 +76,6 @@ export async function openShop(
   browser: Browser,
   options: Readonly<{
     card?: "stripe" | "komoju" | "square";
-    sites?: readonly string[];
     width?: number;
     contextOptions?: object;
     cafe?: CheckoutCafe;
@@ -90,7 +88,6 @@ export async function openShop(
     options.cafe ??
     (await startCheckoutCafe({
       ...(options.card === undefined ? {} : { card: options.card }),
-      sites: options.sites ?? [SITE],
       script,
     }));
   const context = await browser.newContext({
@@ -130,7 +127,6 @@ export async function openShop(
     const url = new URL(request.url());
     switch (url.origin) {
       case KIJI_PAGE:
-      case SITE:
       case STRANGER: {
         if (
           url.origin === KIJI_PAGE &&
@@ -143,7 +139,7 @@ export async function openShop(
             readFileSync(`${dist}sdk${url.pathname}`, "utf8"),
             "text/javascript",
           );
-        return answer(route, SITE_PAGE, "text/html");
+        return answer(route, SDK_PAGE, "text/html");
       }
       case CHECKOUT_ORIGIN:
         return engineAnswer(route, url);
@@ -317,8 +313,11 @@ export async function openShop(
   return { ...shop, page };
 }
 
-/** Opens the merchant's page with the packed SDK. */
-export async function openPage(page: Page, site: string = SITE): Promise<void> {
+/** Opens a page with the packed SDK, by default a page of Kiji. */
+export async function openPage(
+  page: Page,
+  site: string = KIJI_PAGE,
+): Promise<void> {
   await page.goto(`${site}/`);
   await page.waitForFunction(() => "sdk" in window);
   await page.evaluate(

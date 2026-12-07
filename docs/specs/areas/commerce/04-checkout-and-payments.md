@@ -164,15 +164,14 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
 ### The payment frame
 
 The payment frame is one document of the checkout origin (`https://checkout.kiji.sh`,
-the Worker `pantry-commerce`). A shop's own site and `apps/storefront` show it through
-`@kiji-kinetics/checkout` (`packages/checkout`). Card numbers stay in the fields of the
-provider, and no script of a provider runs on the shop's page.
+the Worker `pantry-commerce`). `apps/storefront` and the other pages of Kiji show it
+through `@kiji-kinetics/checkout` (`packages/checkout`). Card numbers stay in the fields
+of the provider, and no script of a provider runs on the page.
 
-- **Who may show it.** A storefront lists its sites: exact `https` origins, at most 20.
-  An admin edits the list on Settings › Checkout, and Sous Chef proposes a change
-  (COM-05). The document's `frame-ancestors` is that list with Kiji's own pages
-  (`KIJI_SITE_ORIGINS`), read for each document. The engine also refuses a buyer
+- **Who may show it.** Only Kiji's own pages (`KIJI_SITE_ORIGINS`): the document's
+  `frame-ancestors` names them, read for each document. The engine also refuses a buyer
   request of any other page (`site_origin_refused`, 403), so a wrong policy opens nothing.
+  Refactor 19 step 8 removed the sites that a storefront listed for a shop's own site.
 - **Its policy.** Scripts come only from the checkout origin, Stripe.js and KOMOJU
   Fields. Calls go only to the engine, Stripe and KOMOJU. No analytics, no font file and
   no form target. Permission to pay with the device (`allow="payment"`) goes to the
@@ -405,8 +404,8 @@ assignment. No agent tool starts a collection.
 - Engine routes: [the API contract](../../../../services/commerce/docs/spec.md), sections
   4, 11, 12 and 15. Profiles and accounts need `settings:read` or `settings:write`.
   Payments need `orders:read` or `orders:write`. `payments:record` records results of an
-  app that runs its own provider. An API key may not hold it. An app installation can
-  hold it, and the engine's operator token passes every scope check.
+  app that runs its own provider. An app installation can hold it, and the engine's
+  operator token passes every scope check.
 - Regional D1 (`workers/platform/migrations-regional/0001_current_schema.sql`):
   `cafe_terminal_assignment` (module `areas/cafe` in `scripts/layers.json`) and
   `paid_receipt`.
@@ -561,7 +560,7 @@ Neighbours:
 - E2E journeys in `workers/platform/tests/e2e/`: `square-in-commerce.test.ts`,
   `stripe-in-commerce.test.ts` and `paid-receipt-outbox.test.ts`.
 - Journeys in `services/commerce/tests/`: `plan33-core-acceptance.test.ts`,
-  `punter-acceptance.test.ts`, `checkout-profile-http.test.ts`,
+  `checkout-profile-http.test.ts`,
   `online-payment-due-journey.test.ts`, `stripe-journey.test.ts` (real Stripe test
   mode), `stripe-after-sale-journey.test.ts`, `square-connection-journey.test.ts`,
   `square-connection-state-journey.test.ts`, `square-journey.test.ts` (real Square
@@ -571,5 +570,3 @@ Neighbours:
   `komoju-method-change-journey.test.ts`, `komoju-dispute-journey.test.ts` (fake
   KOMOJU), `tender-refund-journey.test.ts`, `failed-payments-journey.test.ts` and
   `bank-payouts-journey.test.ts`. The two real-provider journeys skip without keys.
-- Punter: `scripts/punter/src/pickup-scenario.ts`, `shipping-scenario.ts` and
-  `payment.ts`.

@@ -23,8 +23,7 @@ Commerce owns commerce transactions. Its contracts live in
 `packages/commerce-contracts` (`@kiji-kinetics/commerce-contracts`) and its typed client
 in `packages/commerce-client` (`@kiji-kinetics/commerce-client`). Commerce
 depends on no Pantry package, and `pnpm lint:runtime-boundary` refuses a new
-crossing. Platform hosts Sous Chef and the Commerce Read Layer, and Punter runs
-independent buyer acceptance journeys from `scripts/punter`.
+crossing. Platform hosts Sous Chef and the Commerce Read Layer.
 
 Status: transactional commerce v1 and the merchant entity plane are implemented
 as a Cloudflare Worker. One SQLite-backed `CommerceMerchantDO` owns each

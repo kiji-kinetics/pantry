@@ -102,8 +102,8 @@ export function pausedPlugin(
       });
 }
 
-// Plan 76 phase 2: the operator token opens every admin route; an API key
-// or an app installation opens the routes of its scopes on this merchant.
+// Plan 76 phase 2: the operator token opens every admin route; an app
+// installation opens the routes of its scopes on this merchant.
 // Plan 80 step 3: the answer is the actor that receipts name; only an app
 // may name the person it acts for, in `Commerce-Actor`.
 export function admitAdminRequest(
@@ -140,20 +140,17 @@ export function admitAdminRequest(
     });
   if (decision.kind === "allowed") {
     const { caller } = decision;
-    if (caller.kind === "app_installation" && caller.appId !== null) {
-      if (person === undefined) return { kind: "app", appId: caller.appId };
-      const trimmed = person.trim();
-      return trimmed.length === 0 || trimmed.length > 200
-        ? actorRefused("Commerce-Actor has 1 to 200 characters")
-        : { kind: "app", appId: caller.appId, person: trimmed };
-    }
-    if (person !== undefined)
-      return actorRefused(
-        "Only an app installation may name the person it acts for",
-      );
-    return caller.kind === "operator"
-      ? { kind: "operator" }
-      : { kind: "api_key", credentialId: caller.credentialId };
+    if (caller.kind === "operator")
+      return person === undefined
+        ? { kind: "operator" }
+        : actorRefused(
+            "Only an app installation may name the person it acts for",
+          );
+    if (person === undefined) return { kind: "app", appId: caller.appId };
+    const trimmed = person.trim();
+    return trimmed.length === 0 || trimmed.length > 200
+      ? actorRefused("Commerce-Actor has 1 to 200 characters")
+      : { kind: "app", appId: caller.appId, person: trimmed };
   }
   return jsonResponse(decision.status, {
     message:
@@ -171,7 +168,6 @@ export type WebhookSubscriptionWrite = Variant<
   | "restart_webhook_subscription"
   | "rotate_webhook_secret"
   | "delete_webhook_subscription"
-  | "show_webhook_secret"
 >;
 
 /** The writes that can be Pantry's own. */
@@ -213,7 +209,6 @@ function isPantryWrite(route: PantryWrite, body: unknown): boolean {
     case "restart_webhook_subscription":
     case "rotate_webhook_secret":
     case "delete_webhook_subscription":
-    case "show_webhook_secret":
       return isPantryWebhookSubscription(route.subscriptionId);
     case "advance_feed_consumer":
       return route.consumerId === PANTRY_FEED_CONSUMER_ID;

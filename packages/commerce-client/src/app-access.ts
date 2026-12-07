@@ -1,9 +1,7 @@
 // Admin API access for Commerce callers (Plan 76 phase 2).
 //
-// Three credentials open the admin routes of a merchant:
+// Two credentials open the admin routes of a merchant:
 // - the operator token of the deployment, for every route of every merchant;
-// - an API key (`uck_<id>_<secret>`) that the operator issued for one
-//   merchant, for the routes of its scopes;
 // - an app installation token (`uca_<id>_<secret>`) for one app on one
 //   merchant, for the routes of its scopes.
 //
@@ -25,7 +23,6 @@ export {
   type CommerceApiScope,
 } from "@kiji-kinetics/commerce-contracts/records/api-access";
 
-export const COMMERCE_API_KEY_PREFIX = "uck";
 export const COMMERCE_APP_TOKEN_PREFIX = "uca";
 
 export function isCommerceApiScope(

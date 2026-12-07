@@ -369,7 +369,7 @@ time that the buyer chooses. The settings are on or off, how far ahead (today to
 days), the length of a time slot, the orders that one slot takes, and the time when the
 orders for the next day close. The serving hours of the café menu are the pickup hours,
 so a menu with no hours offers no later time. The commerce engine keeps the policy and
-decides each time (COM-02): the order page, an agent and an API key get the same answer.
+decides each time (COM-02): the order page and an agent get the same answer.
 
 - An owner or an admin saves the settings. The save names the revision that the sheet
   showed, and a later revision refuses it (`order_ahead_changed`, 409). The engine
@@ -716,8 +716,8 @@ comments and the releases, and no person asked for that.
   Register, the terminals or the counter receipt.
 - **COM-02** owns the commerce engine: the menu, its `validity`, the pickup queue, the
   preparation tickets, the sold-out marks (`checkout.soldOut`), the shop hours of the
-  order page (`shop_closed`), the shop names and the MCP server for operators' own sites
-  (`services/commerce/docs/mcp.md`).
+  order page (`shop_closed`) and the shop names. Refactor 19 step 8 removed its MCP
+  server for operators' own sites.
 - **FND-10** owns the shared draft rooms. **FND-09** owns the page view that prompt to
   edit sends. **FND-07** owns the flow check. **DEV-01** reads the screen list.
 - **Out of scope:** merchant websites, a vector pen, code components, several agents from
@@ -746,8 +746,8 @@ comments and the releases, and no person asked for that.
   engine API.
 - Not built: shop domains through Cloudflare for SaaS, printed table cards, offline
   editing, several products in one drag, a drop into a fixed frame under the pointer, a
-  collapsible left panel, the MCP address on the API keys page, and an undo of an
-  agent's board edit (a person removes the element).
+  collapsible left panel, and an undo of an agent's board edit (a person removes the
+  element).
 - The board stopped two times in production with `invalid_message` during an agent
   edit; the cause is not known. The room writes `collaboration.socket_refused` with the
   cause, and no later case is recorded.
@@ -774,8 +774,8 @@ comments and the releases, and no person asked for that.
   `chat-agent-order-queue-recovery.test.ts`, the `pi-menu-board-*.test.ts` journeys
   (together, price, style, rows, comments, history, stacks, create, products, image,
   archive, one-allow) and `chat-menu-board-permission-live.test.ts` (a real model).
-- In `services/commerce/tests/`: `sold-out-and-slots-journey.test.ts`,
-  `expired-lot-journey.test.ts` and `mcp-server-journey.test.ts`.
+- In `services/commerce/tests/`: `sold-out-and-slots-journey.test.ts` and
+  `expired-lot-journey.test.ts`.
 - Browser journeys in `scripts/plan-40b/` (`run-browser.py`): the `browser-*.js` files
   for the screen, the start screen, products, images, the image delete, the gallery
   (delete and restore), the chat, the price card

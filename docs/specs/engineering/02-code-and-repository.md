@@ -27,7 +27,7 @@ no agent tool.
 | `packages/`            | The shared TypeScript packages, in the scope `@kiji-kinetics/*`                                                                                                                              |
 | `foundation/`          | The foundation modules in their final folder. It holds only `kernel` (`@kiji-kinetics/kernel`)                                                                                               |
 | `crates/`              | The Rust crates. `bakery-native` is outside the Cargo workspace, so `cargo test --workspace` does not run it                                                                                 |
-| `scripts/`             | The lints, the deploy scripts, the journeys, the builders and `punter`                                                                                                                       |
+| `scripts/`             | The lints, the deploy scripts, the journeys and the builders                                                                                                                                 |
 | `recipes/`, `patches/` | The Kitchen recipe files and the pnpm dependency patches                                                                                                                                     |
 | `docs/`                | Specs, plans, runbooks and `docs/history/`                                                                                                                                                   |
 
@@ -71,7 +71,7 @@ worktree on the same machine copies it.
 path gives the module, and a line in `files` wins over a rule.
 
 ```text
-workers     above the layers: Worker entries, class shells, wiring, and Punter
+workers     above the layers: Worker entries, class shells and wiring
 surfaces    portal, slack, email, whatsapp, webhooks, storefront, shop, voice, docs-site
 areas       commerce, cafe, kitchen, inbox, brain, integrations, devices, organisation
 foundation  std, async-control, kernel, contracts, tenancy, actor-runtime, connections,
@@ -80,9 +80,8 @@ foundation  std, async-control, kernel, contracts, tenancy, actor-runtime, conne
 ```
 
 The map stores `workers` as a fourth value of `layers`, but it is the composition root
-and not a fourth layer. `workers/punter` is the private acceptance package in
-`scripts/punter`, and it is not a deployed Worker. The `worker-logic` debt counts the
-logic that stays in `workers/platform`.
+and not a fourth layer. The `worker-logic` debt counts the logic that stays in
+`workers/platform`.
 
 The foundation list is `foundationOrder`, from the bottom up. `pnpm lint:layers` applies
 these rules:

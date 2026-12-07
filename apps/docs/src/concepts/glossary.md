@@ -81,11 +81,6 @@ configuration, credentials, budgets, and placement. `OrganisationActor` holds
 its organisation-wide state. Users, merchants, shops, workspaces, provider
 accounts, and Cases are separate concepts within it.
 
-### Punter
-
-The independent buyer and acceptance harness in `scripts/punter` that exercises
-the system through supported storefront and commerce journeys.
-
 ### Kiji Pantry
 
 The bakery operating system: governed operations for café and bakery

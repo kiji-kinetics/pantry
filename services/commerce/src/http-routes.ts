@@ -330,14 +330,7 @@ export type CommerceRoute =
       merchantId: string;
       paymentAttemptId: string;
     }>
-  | Readonly<{ kind: "issue_api_key"; merchantId: string }>
   | Readonly<{ kind: "close_merchant"; merchantId: string }>
-  | Readonly<{ kind: "list_api_credentials"; merchantId: string }>
-  | Readonly<{
-      kind: "revoke_api_key";
-      merchantId: string;
-      credentialId: string;
-    }>
   | Readonly<{ kind: "install_app"; merchantId: string; appId: string }>
   | Readonly<{
       kind: "read_app_installation";
@@ -349,11 +342,6 @@ export type CommerceRoute =
   | Readonly<{ kind: "list_webhook_subscriptions"; merchantId: string }>
   | Readonly<{
       kind: "restart_webhook_subscription";
-      merchantId: string;
-      subscriptionId: string;
-    }>
-  | Readonly<{
-      kind: "show_webhook_secret";
       merchantId: string;
       subscriptionId: string;
     }>
@@ -393,16 +381,6 @@ export type CommerceRoute =
     }>
   | Readonly<{
       kind: "read_storefront_shop_name";
-      merchantId: string;
-      storefrontId: string;
-    }>
-  | Readonly<{
-      kind: "read_storefront_site_origins";
-      merchantId: string;
-      storefrontId: string;
-    }>
-  | Readonly<{
-      kind: "set_storefront_site_origins";
       merchantId: string;
       storefrontId: string;
     }>
@@ -793,16 +771,6 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
   ),
   route(
     "GET",
-    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins",
-    "read_storefront_site_origins",
-  ),
-  route(
-    "PUT",
-    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins",
-    "set_storefront_site_origins",
-  ),
-  route(
-    "GET",
     "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead",
     "read_storefront_pickup_ahead",
   ),
@@ -1149,18 +1117,7 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "/v1/internal/merchants/:merchantId/storefronts/:storefrontId/frame-ancestors",
     "read_frame_ancestors",
   ),
-  route("POST", "/v1/admin/merchants/:merchantId/api-keys", "issue_api_key"),
   route("POST", "/v1/admin/merchants/:merchantId/closure", "close_merchant"),
-  route(
-    "GET",
-    "/v1/admin/merchants/:merchantId/api-credentials",
-    "list_api_credentials",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/api-keys/:credentialId/revocation",
-    "revoke_api_key",
-  ),
   route(
     "PUT",
     "/v1/admin/merchants/:merchantId/app-installations/:appId",
@@ -1198,11 +1155,6 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/restart",
     "restart_webhook_subscription",
     "commerce.restart-webhook-subscription.v1",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/secret-display",
-    "show_webhook_secret",
   ),
   route(
     "POST",

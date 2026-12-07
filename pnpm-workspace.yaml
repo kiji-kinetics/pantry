@@ -2,7 +2,6 @@ packages:
   - packages/*
   - apps/*
   - workers/platform
-  - scripts/punter
   - services/commerce
   - foundation/*
   - areas/*

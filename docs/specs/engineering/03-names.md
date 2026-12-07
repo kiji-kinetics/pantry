@@ -27,9 +27,9 @@ of old and new names let a reader of a plan or of the evidence find each current
 | Kiji Gantry   | Robot orchestration: the ceiling cobots, the smart ovens and the MuJoCo simulation of Plan 24                    | Reserved. No page uses it: the Devices page stays "Devices". The viewer and the exporter of the MuJoCo workcell show it |
 
 Brain, Inbox and Devices are plain names. Jev and Pi are products of other companies.
-Punter is a test package that no person sees. The commerce engine has no display name:
-people see Kiji Checkout and the Commerce area, and the code name is `commerce`. Two
-Portal messages still show the words "the commerce engine" (see Open work).
+The commerce engine has no display name: people see Kiji Checkout and the Commerce area,
+and the code name is `commerce`. Two Portal messages still show the words "the commerce
+engine" (see Open work).
 
 ### The brand line
 
@@ -405,5 +405,5 @@ The owner also holds `kijikinetics.com`, which forwards to `kiji.sh` (Plan 99, D
 - Checks: `scripts/worker-environment.test.mjs` and
   `workers/platform/tests/environment-configuration.test.ts` cover the Platform profiles
   and the commerce release target. `workers/platform/tests/e2e/voice-control.test.ts`
-  covers the speech terms. `services/commerce/tests/checkout-sites-journey.test.ts` covers
+  covers the speech terms. `services/commerce/tests/checkout-origin-journey.test.ts` covers
   the header of the payment frame. No E2E journey has the names as its subject.

@@ -92,8 +92,7 @@
     "apps/portal": "surfaces/portal",
     "apps/storefront": "surfaces/storefront",
     "apps/docs": "surfaces/docs-site",
-    "workers/platform": "workers/platform",
-    "scripts/punter": "workers/punter"
+    "workers/platform": "workers/platform"
   },
   "contracts": [
     "packages/commerce-contracts",
@@ -164,7 +163,6 @@
     "scripts/plan-42J/": "areas/brain",
     "scripts/plan-53/": "foundation/tenancy",
     "scripts/plan-74/": "foundation/conversation",
-    "scripts/plan-76/": "areas/commerce",
     "scripts/plan-81/": "foundation/agent-tools",
     "scripts/plan-82-g04/": "surfaces/voice",
     "scripts/plan-82-g06/": "surfaces/voice",

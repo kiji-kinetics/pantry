@@ -11,7 +11,6 @@
  *   &resource=<id>                       a product, order or supplier record
  *   &latency=<ms>                        the wait of a period read (250)
  *   &stripeAccount=restricted            checkout: Stripe takes no payment now
- *   &sites=stale                         checkout: another person changes a site list
  */
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -36,7 +35,6 @@ import {
   InventoryPage,
   PaymentsRoute,
 } from "@kiji-kinetics/surface-portal/ui/page-code";
-import { previewSiteOrigins } from "./merchant-settings-preview";
 import {
   previewBankPayouts,
   previewInventory,
@@ -1250,8 +1248,6 @@ async function commercePreviewFetch(
               ],
     });
   }
-  const sites = previewSiteOrigins(url, init);
-  if (sites !== null) return sites;
   if (
     url.includes("/commerce/checkout-profiles") &&
     (init?.method ?? "GET") === "GET"

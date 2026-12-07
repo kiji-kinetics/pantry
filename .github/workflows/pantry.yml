@@ -179,7 +179,7 @@ jobs:
         run: pnpm --filter @kiji-kinetics/commerce-contracts commerce-data:check
 
       - name: Package TypeScript checks
-        # Every shared package, Punter and the storefront, with the contracts.
+        # Every shared package and the storefront, with the contracts.
         run: pnpm check:packages
 
       - name: Edge TypeScript check

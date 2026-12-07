@@ -8,8 +8,6 @@ import type {
   PublishMenuCommand,
 } from "@kiji-kinetics/commerce-client";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import type { SiteOriginsChangeDetails } from "@kiji-kinetics/control-api/portal/site-origins-change";
-import type { WebhookChangeDetails } from "@kiji-kinetics/control-api/portal/webhook-change";
 import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
 
 export type OrderRefundLine = Readonly<{
@@ -74,15 +72,6 @@ export type ChangeCheckoutPaymentRoutesAction = Readonly<{
   after: readonly CheckoutPaymentMethodRoute[];
 }>;
 
-/**
- * One change of a webhook subscription (Plan 98). An add and a rotation make a
- * secret that no answer of the approval holds: an admin shows it one time.
- */
-export type ChangeWebhookSubscriptionAction = WebhookChangeDetails;
-
-/** A new whole list of the sites that may show a storefront's checkout (Plan 98). */
-export type ChangeSiteOriginsAction = SiteOriginsChangeDetails;
-
 export type MenuPriceMoney = Readonly<{
   amountMinor: number;
   currency: string;
@@ -143,8 +132,6 @@ export type CommerceActionRequest =
   | OrderRefundAction
   | ResolveUnplacedCaptureAction
   | ChangeCheckoutPaymentRoutesAction
-  | ChangeWebhookSubscriptionAction
-  | ChangeSiteOriginsAction
   | StockOperationAction
   | {
       readonly kind: "publish_catalog_listing";

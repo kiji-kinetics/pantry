@@ -3,7 +3,6 @@ export {
   type CommerceCommandInput,
 } from "./command-input.ts";
 export {
-  COMMERCE_API_KEY_PREFIX,
   COMMERCE_API_SCOPES,
   COMMERCE_APP_TOKEN_PREFIX,
   isCommerceApiScope,
@@ -440,7 +439,6 @@ export {
   type CommerceBuyerShippingAddressValidationV1,
   type CommerceBuyerPickupCheckoutLineV1,
   type CommerceBuyerQuotedCheckoutV1,
-  type CommerceBuyerDutyQuoteV1,
   type CommerceBuyerQuotedShippingCheckoutV1,
   type CommerceBuyerCheckoutPaymentProgressV1,
   type CommerceBuyerCheckoutRecoveryV1,

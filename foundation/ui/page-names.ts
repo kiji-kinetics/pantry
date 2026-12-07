@@ -173,16 +173,6 @@ const JAPANESE_PAGES: Readonly<Record<PortalPage, JapanesePage>> = {
     description:
       "エージェント用のログイン情報と連絡先です。保存したパスワードをエージェントが見ることはありません。",
   },
-  "api-keys": {
-    navigationLabel: "APIキー",
-    title: "APIキー",
-    description: "自社システム用のキーです。変更のたびにキーを記録します。",
-  },
-  webhooks: {
-    navigationLabel: "Webhook",
-    title: "Webhook",
-    description: "お店のイベントを、署名を付けて自社システムに送ります。",
-  },
   jev: {
     navigationLabel: "Jev",
     title: "Jev",
