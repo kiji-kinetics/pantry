@@ -85,5 +85,11 @@ export type ResumeLink = Readonly<{
   at: number;
 }>;
 
+/**
+ * How the Organisations page reads its rows: the first read when it opens,
+ * or a refresh after a change on the page.
+ */
+export type OrganisationsLoad = "initial" | "refresh";
+
 /** The demo shop, which a link loads in the tab. */
 export type ExampleShop = Readonly<{ name: string; href: string }>;

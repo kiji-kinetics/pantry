@@ -73,7 +73,6 @@ const MESSAGES = defineMessages({
       failed: ", failed",
     } satisfies Readonly<Record<StepState, string>>,
     setupSteps: "Setup steps",
-    setUpPantry: "Set up Kiji Pantry",
     ready: "Kiji Pantry is ready",
     inYourList: (name: string) => `${name} is in your organisation list.`,
     nameYourOrganisation: "Name your organisation",
@@ -135,7 +134,6 @@ const MESSAGES = defineMessages({
       failed: "、失敗",
     },
     setupSteps: "設定の手順",
-    setUpPantry: "Kiji Pantry を設定",
     ready: "Kiji Pantry の準備ができました",
     inYourList: (name) => `${name} が組織の一覧に追加されました。`,
     nameYourOrganisation: "組織の名前を付けてください",
@@ -422,6 +420,8 @@ type AccountSetupProps = Readonly<{
    * then: its request would discard the list's early organisation reads.
    */
   resume: boolean;
+  /** True when the person has an organisation already. */
+  adding: boolean;
 }>;
 
 /**
@@ -442,6 +442,11 @@ export class AccountSetup extends React.Component<
    */
   private attempt = 0;
   private resumed = false;
+  /**
+   * The `adding` prop when the dialog opened: the title stays the same when
+   * the list reads the new organisation before the dialog closes.
+   */
+  private adding = false;
   private readonly actions: AccountSetupActions = {
     close: this.close.bind(this),
     nameOrganisation: this.nameOrganisation.bind(this),
@@ -489,6 +494,7 @@ export class AccountSetup extends React.Component<
 
   /** Opens the dialog. A setup that this tab started continues. */
   open(): void {
+    this.adding = this.props.adding;
     const saved = this.savedRequest();
     if (saved !== null) {
       void this.submit(this.nextAttempt(), saved);
@@ -692,7 +698,11 @@ export class AccountSetup extends React.Component<
   render(): React.ReactNode {
     const view = this.state.view;
     return view.kind === "closed" ? null : (
-      <AccountSetupDialog view={view} actions={this.actions} />
+      <AccountSetupDialog
+        view={view}
+        actions={this.actions}
+        adding={this.adding}
+      />
     );
   }
 }
@@ -807,15 +817,20 @@ function focusKey(view: OpenAccountSetupView): string {
 export function AccountSetupDialog(props: {
   readonly view: OpenAccountSetupView;
   readonly actions: AccountSetupActions;
+  /** True when the person has an organisation already. */
+  readonly adding?: boolean;
 }): React.ReactNode {
   const language = useLanguage();
   const messages = MESSAGES[language];
+  const account = ACCOUNT_MESSAGES[language];
   const heading = React.useRef<HTMLHeadingElement>(null);
   useStepFocus(heading, focusKey(props.view));
   return (
     <AgentModal
       className="account-setup-modal"
-      title={messages.setUpPantry}
+      title={
+        props.adding === true ? account.addOrganisation : account.setUpPantry
+      }
       description={null}
       close={props.actions.close}
       footer={setupFooter(
