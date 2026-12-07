@@ -196,15 +196,18 @@ export function VoiceControl(props: Props): React.ReactNode {
   const messages = useMessages(VOICE_MESSAGES);
   const [open, setOpen] = React.useState(false);
   const [askAccess, setAskAccess] = React.useState(false);
-  const blockedByPolicy =
-    status.kind === "blocked" && status.reason === "voice_disabled";
+  // Only a person's own start asks. A reload or a chat that opens shows the state.
+  const refusedAfterAsk =
+    status.kind === "blocked" &&
+    status.reason === "voice_disabled" &&
+    status.asked;
 
   React.useEffect(() => {
     void session.resume();
   }, [session]);
   React.useEffect(() => {
-    if (blockedByPolicy) setAskAccess(true);
-  }, [blockedByPolicy]);
+    if (refusedAfterAsk) setAskAccess(true);
+  }, [refusedAfterAsk]);
 
   const text = statusText(status, messages);
   const wave = voiceWaveState(status);

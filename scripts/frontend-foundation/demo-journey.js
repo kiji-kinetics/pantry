@@ -11,6 +11,18 @@ async function demoJourney(page) {
   const home = "/portal/demo-patisserie/shop";
   const context = await page.context().browser().newContext();
   const tab = await context.newPage();
+  // The demo never opens a microphone (demo/voice.ts): count each attempt.
+  await tab.addInitScript(() => {
+    globalThis.demoMicrophones = 0;
+    if (navigator.mediaDevices === undefined) return;
+    navigator.mediaDevices.getUserMedia = async () => {
+      globalThis.demoMicrophones += 1;
+      throw new DOMException(
+        "The demo opens no microphone.",
+        "NotAllowedError",
+      );
+    };
+  });
   const sent = [];
   tab.on("request", (request) => {
     const path = request.url().replace(/^https?:\/\/[^/]+/u, "");
@@ -381,6 +393,47 @@ async function demoJourney(page) {
   // Organisations page, and its session read goes to the server.
   await tab.goto(`${origin}${home}`);
   await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+
+  // The voice button shows at the foot of the page, and voice control is off
+  // for the demo's workspace. A person's new try opens no microphone either.
+  const voiceButton = tab.getByRole("button", {
+    name: /^Voice control stopped/u,
+  });
+  const voiceShows = await voiceButton.waitFor({ timeout: 10_000 }).then(
+    () => true,
+    () => false,
+  );
+  expect(voiceShows, "Today shows no voice button.");
+  if (voiceShows) {
+    await voiceButton.click();
+    const voiceDialog = tab.getByRole("dialog", { name: "Voice control" });
+    expect(
+      await voiceDialog
+        .getByText("Voice control is off for this workspace")
+        .first()
+        .waitFor({ timeout: 5_000 })
+        .then(
+          () => true,
+          () => false,
+        ),
+      "The voice dialog does not say that voice control is off.",
+    );
+    await tab.screenshot({ path: `${artifacts}/voice-control-off.png` });
+    await voiceDialog
+      .getByRole("button", { name: "Try again", exact: true })
+      .click();
+    await tab.waitForTimeout(1_000);
+  }
+  expect(
+    (await tab.evaluate(() => globalThis.demoMicrophones)) === 0,
+    "The demo opened a microphone.",
+  );
+  const voiceMisses = await misses();
+  expect(
+    voiceMisses.length === 0,
+    `voice: no answer for ${voiceMisses.join(", ")}`,
+  );
+
   await tab
     .getByRole("button", { name: /^Switch workspace: Demo Pâtisserie/u })
     .click();

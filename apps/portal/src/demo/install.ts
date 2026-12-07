@@ -5,18 +5,22 @@ import {
 
 import { installDemoBackend } from "./backend";
 import { startDemoClock } from "./clock";
+import { showDemoVoiceButton } from "./voice";
+import { ORGANISATION_ID } from "./workspace";
 
 /*
  * Starts the demo in this tab. The session cookie that a write needs exists
  * only below the demo's own address, so a real session is never touched. No
  * label marks the demo (the owner removed it on 3 December 2026): a page
- * outside the demo ends it.
+ * outside the demo ends it. The voice button shows on each page, with voice
+ * control off for the workspace (`voice.ts`).
  */
 export function startDemo(): void {
   startDemoClock();
   installDemoBackend();
   loadPagesOutsideTheDemo();
   document.cookie = `pantry_csrf=demo; path=${DEMO_ROOT}; SameSite=Strict`;
+  showDemoVoiceButton(ORGANISATION_ID);
 }
 
 /**

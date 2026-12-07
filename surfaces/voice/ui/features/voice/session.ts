@@ -65,9 +65,15 @@ export type VoiceStatus =
   | Readonly<{ kind: "transcribing"; path: ChatTranscriptionPath }>
   /** The browser wants one tap before it opens audio. */
   | Readonly<{ kind: "needs_tap" }>
+  | Readonly<{ kind: "blocked"; reason: "other_tab" | "microphone" | "failed" }>
   | Readonly<{
       kind: "blocked";
-      reason: "other_tab" | "microphone" | "voice_disabled" | "failed";
+      reason: "voice_disabled";
+      /**
+       * The person turned voice on or spoke a command in this page, so the
+       * chat asks for access. A start after a reload only shows the state.
+       */
+      asked: boolean;
     }>;
 
 /** The click on an approval card. It returns a sentence when it fails. */
@@ -366,7 +372,7 @@ export class VoiceSession {
   async turnOn(microphone: string | null): Promise<void> {
     rememberVoiceControl(this.organisationId, true);
     writeStored(MICROPHONE_KEY, microphone);
-    await this.start();
+    await this.start(true);
   }
 
   /** The host that this device chose: the shop Mac, or the cloud only. */
@@ -398,7 +404,7 @@ export class VoiceSession {
     // The page mark and the chat both resume one session. A second start while
     // the first runs would find the first start's lock and read as another tab.
     if (voiceControlIsOn(this.organisationId) && this.attempt === null)
-      await this.start();
+      await this.start(false);
   }
 
   /** The tap that the browser wants before it opens audio. */
@@ -437,7 +443,7 @@ export class VoiceSession {
    * When voice turns off during a wait, such as the microphone prompt, the
    * attempt closes what it holds and each resource that arrives later.
    */
-  private async start(): Promise<void> {
+  private async start(asked: boolean): Promise<void> {
     this.attempt?.cancel();
     const attempt = new StartAttempt();
     this.attempt = attempt;
@@ -466,7 +472,7 @@ export class VoiceSession {
     this.transport = transport;
     if (grant === "voice_disabled") {
       this.shutDown();
-      this.set({ kind: "blocked", reason: "voice_disabled" });
+      this.set({ kind: "blocked", reason: "voice_disabled", asked });
       return;
     }
     let stream: MediaStream;
@@ -669,7 +675,7 @@ export class VoiceSession {
       this.speak(refusalSentence(result.code));
       if (result.code === "voice_disabled") {
         this.shutDown();
-        this.set({ kind: "blocked", reason: "voice_disabled" });
+        this.set({ kind: "blocked", reason: "voice_disabled", asked: true });
         return;
       }
     } else {

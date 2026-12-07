@@ -44,7 +44,7 @@ const STATUSES: Readonly<Record<string, VoiceStatus>> = {
   other_tab: { kind: "blocked", reason: "other_tab" },
   microphone: { kind: "blocked", reason: "microphone" },
   failed: { kind: "blocked", reason: "failed" },
-  disabled: { kind: "blocked", reason: "voice_disabled" },
+  disabled: { kind: "blocked", reason: "voice_disabled", asked: true },
 };
 
 function mac(fields: Partial<VoiceMacView>): VoiceMacView {
@@ -183,7 +183,7 @@ function previewSession(): Readonly<{
       localStorage.setItem(key, "on");
       set(
         query.get("policy") === "off"
-          ? { kind: "blocked", reason: "voice_disabled" }
+          ? { kind: "blocked", reason: "voice_disabled", asked: true }
           : { kind: "listening", path: "shop_mac" },
       );
     },
