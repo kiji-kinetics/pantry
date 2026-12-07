@@ -14,14 +14,22 @@ import {
  * the memory level only.
  */
 const DIRECTORY = "satyr-physics-results";
+const ORG_PARTITION = /^[A-Za-z0-9_-]{1,128}$/u;
 const MEMORY_BYTES = 256 * 1024 * 1024;
 const DISK_BYTES = 1024 * 1024 * 1024;
 
-async function opfsResultFiles(): Promise<ResultFiles | null> {
+async function opfsResultFiles(
+  organisationId?: string,
+): Promise<ResultFiles | null> {
   if (typeof navigator === "undefined" || !navigator.storage?.getDirectory)
     return null;
   const root = await navigator.storage.getDirectory();
-  const directory = await root.getDirectoryHandle(DIRECTORY, { create: true });
+  const base = await root.getDirectoryHandle(DIRECTORY, { create: true });
+  // Partition OPFS result packs by organisation so separate orgs never share cache entries.
+  const directory =
+    organisationId !== undefined && ORG_PARTITION.test(organisationId)
+      ? await base.getDirectoryHandle(organisationId, { create: true })
+      : base;
   async function file(name: string): Promise<File> {
     return (await directory.getFileHandle(name)).getFile();
   }
@@ -58,10 +66,12 @@ async function opfsResultFiles(): Promise<ResultFiles | null> {
 
 function discardCleanupFailure(): void {}
 
-export async function workerResultStore(): Promise<PhysicsResultStore> {
+export async function workerResultStore(
+  organisationId?: string,
+): Promise<PhysicsResultStore> {
   const memory = memoryResultStore(MEMORY_BYTES);
   try {
-    const files = await opfsResultFiles();
+    const files = await opfsResultFiles(organisationId);
     if (files === null) return memory;
     return tieredResultStore([
       memory,

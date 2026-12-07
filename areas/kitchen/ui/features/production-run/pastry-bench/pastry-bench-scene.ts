@@ -313,7 +313,7 @@ export class PastryBenchScene extends StationScene<
     );
     this.flourDustingDisc.position.set(0, 0.0886, 0);
 
-    // Chilled rich braised beef & pepper / bourguignon filling inside the lined 12 cm tin
+    // Chilled savoury pie filling inside the lined 12 cm tin
     this.fillingDisc = new THREE.Mesh(
       new THREE.CylinderGeometry(0.049, 0.044, 0.012, 36),
       new THREE.MeshStandardMaterial({

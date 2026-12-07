@@ -1,14 +1,16 @@
 # Savoury pies — working recipe
 
-Version: 1 · Updated: 2026-10-30
+Version: 2 · Updated: 2026-12-07
 
-The shop at shop.kiji.sh sells two beef pies. Each pie is 12 cm and about
-450 g: a shortcrust base, a braised filling and a lid of bought-in puff pastry.
+The shop at shop.kiji.sh sells three savoury pies in the simulation scope. Each
+pie is 12 cm and about 450 g: a shortcrust base, a braised filling and a lid of
+bought-in puff pastry.
 
-| Shop name            | Shop description                         |  Price |
-| -------------------- | ---------------------------------------- | -----: |
-| Steak and pepper pie | beef, cracked black pepper and gravy     | ¥1,600 |
-| Beef bourguignon pie | beef, red wine, mushroom and pearl onion | ¥1,600 |
+| Shop name            | Shop description                     |  Price |
+| -------------------- | ------------------------------------ | -----: |
+| Steak and pepper pie | beef, cracked black pepper and gravy | ¥1,600 |
+| Beef and carotte pie | beef, carrot and thyme               | ¥1,500 |
+| Curry chicken pie    | chicken, curry and potato            | ¥1,400 |
 
 Status: a production formula for the simulation. No test bake is recorded
 yet. Record the first bake with the form at the end.
@@ -43,9 +45,9 @@ All steps use equipment that the kitchen has:
 
 ## Day-before mise en place
 
-The shortcrust and both fillings are made the afternoon before and held in the
-refrigerator: the dough for up to 48 hours, the cooked fillings for up to 72
-hours at 5 °C or colder. The morning only lines, fills, lids, bakes and packs.
+The shortcrust and all three fillings are made the afternoon before and held in
+the refrigerator: the dough for up to 48 hours, the cooked fillings for up to
+72 hours at 5 °C or colder. The morning only lines, fills, lids, bakes and packs.
 See [bar mise en place](bar-mise-en-place.md) for the afternoon run.
 
 ## Shortcrust (twelve bases)
@@ -88,29 +90,44 @@ hob.
 |        | Left in the pan                                  |        14 g |
 |        | **Filling**                                      |   **780 g** |
 
-### Beef bourguignon
+### Beef and carotte
 
-| Step   | Ingredient                                      |        Mass |
-| ------ | ----------------------------------------------- | ----------: |
-| Sear   | Beef chuck, 2 cm dice                           |       500 g |
-| Sear   | Bacon lardons                                   |        75 g |
-| Sear   | Pearl onions, peeled                            |       100 g |
-| Sear   | Mushrooms, quartered                            |       125 g |
-| Braise | Red wine                                        |       200 g |
-| Braise | Beef stock                                      |       100 g |
-|        | **Ingredients**                                 | **1,100 g** |
-|        | Water lost: sear 60 g, braise 240 g, reduce 5 g |       305 g |
-|        | Left in the pan                                 |        15 g |
-|        | **Filling**                                     |   **780 g** |
+| Step   | Ingredient                                       |        Mass |
+| ------ | ------------------------------------------------ | ----------: |
+| Sear   | Beef chuck, 2 cm dice                            |       450 g |
+| Sear   | Carrot, diced                                    |       210 g |
+| Sear   | Onion, diced                                     |       110 g |
+| Braise | Beef stock                                       |       250 g |
+| Braise | Thyme                                            |         4 g |
+| Reduce | Gravy thickener                                  |        16 g |
+|        | **Ingredients**                                  | **1,040 g** |
+|        | Water lost: sear 50 g, braise 170 g, reduce 25 g |       245 g |
+|        | Left in the pan                                  |        15 g |
+|        | **Filling**                                      |   **780 g** |
 
-Method for both fillings:
+### Curry chicken
 
-1. Sear the beef (and for the bourguignon the lardons, onions and mushrooms)
-   on high power for about 10 minutes.
-2. Add the braising liquid and the pepper. Cover and braise at a simmer for
-   90 minutes, until the beef is tender.
-3. Reduce for about 10 minutes. For the steak and pepper pie, whisk in the
-   gravy thickener here.
+| Step   | Ingredient                                       |        Mass |
+| ------ | ------------------------------------------------ | ----------: |
+| Sear   | Chicken thigh, 2 cm dice                         |       440 g |
+| Sear   | Potato, diced                                    |       200 g |
+| Sear   | Onion, diced                                     |       110 g |
+| Braise | Chicken stock                                    |       240 g |
+| Braise | Curry spice                                      |        20 g |
+| Reduce | Heavy cream                                      |        45 g |
+|        | **Ingredients**                                  | **1,055 g** |
+|        | Water lost: sear 45 g, braise 185 g, reduce 30 g |       260 g |
+|        | Left in the pan                                  |        15 g |
+|        | **Filling**                                      |   **780 g** |
+
+Method for all three fillings:
+
+1. Sear the meat and aromatics (onion, carrot, or potato) on high power for
+   about 10 minutes.
+2. Add the braising liquid and seasoning (cracked black pepper, thyme, or curry
+   spice). Cover and braise at a simmer for 90 minutes, until tender.
+3. Reduce for about 10 minutes. Whisk in the gravy thickener for the beef pies
+   or the heavy cream for the curry chicken pie here.
 4. Spread the filling in a shallow tray and chill it for 60 minutes. A hot
    filling melts the pastry.
 

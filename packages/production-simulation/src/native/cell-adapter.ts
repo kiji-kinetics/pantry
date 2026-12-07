@@ -38,11 +38,13 @@ import {
 import { parseStationReply } from "./station-replies.ts";
 import {
   isCellFixture,
+  parseEspressoRecipeParams,
   parseGantryStation,
   parseGrinderModel,
   parseLooseTinStation,
   parsePourOverStation,
   parseTwoArmStation,
+  type EspressoRecipeParams,
   type GantryStation,
   type GrinderModel,
   type LooseTinStation,
@@ -78,10 +80,12 @@ export type NativeCell = Readonly<{
         appliance: "linea" | "eagle-one";
         grinder?: GrinderModel;
         grinderModelHash?: Sha256Hex;
+        recipe?: EspressoRecipeParams;
         station?: never;
       }>
     | Readonly<{
         fixture: "persistent-pour-over/1";
+        robot: string;
         station: PourOverStation;
         grinderModelHash?: Sha256Hex;
         appliance?: never;
@@ -191,6 +195,13 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
             );
       if ((grinder !== undefined) !== (raw.grinderModelHash !== undefined))
         throw new TypeError("Espresso grinder requires a matching model hash");
+      const recipe =
+        raw.recipe === undefined
+          ? undefined
+          : stationOrThrow(
+              parseEspressoRecipeParams(raw.recipe),
+              "Unsupported espresso recipe",
+            );
       return ok({
         fixture,
         appliance,
@@ -200,14 +211,15 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
               grinder,
               grinderModelHash: digestAt(raw, "grinderModelHash"),
             }),
+        ...(recipe === undefined ? {} : { recipe }),
         ...common,
       });
     }
     if (raw.appliance !== undefined)
       throw new TypeError("Robot cell cannot select an espresso appliance");
     if (fixture === "persistent-pour-over/1") {
-      if (raw.robot !== "fairino-fr10")
-        throw new TypeError("The pour-over station uses the FR10");
+      if (typeof raw.robot !== "string" || raw.robot.length === 0)
+        throw new TypeError("The pour-over station requires a robot slug");
       const station = stationOrThrow(
         parsePourOverStation(raw.station),
         "Unsupported pour-over station",
@@ -219,6 +231,7 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
         throw new TypeError("Pour-over grinder requires a matching model hash");
       return ok({
         fixture,
+        robot: raw.robot,
         station,
         ...(station.grinder === undefined
           ? {}

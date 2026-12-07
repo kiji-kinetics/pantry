@@ -40,6 +40,7 @@ const GrinderModelSchema = Type.Union([
   Type.Literal("timemore-bricks-01s"),
   Type.Literal("fellow-opus-2"),
   Type.Literal("miicoffee-df64-gen2"),
+  Type.Literal("wpm-zd-17od"),
 ]);
 export type GrinderModel = Static<typeof GrinderModelSchema>;
 
@@ -48,6 +49,78 @@ const EspressoMachineSchema = Type.Union([
   Type.Literal("eagle-one"),
 ]);
 export type EspressoMachine = Static<typeof EspressoMachineSchema>;
+
+const EspressoRecipeParamsSchema = Type.Object(
+  {
+    group: Type.Optional(
+      Type.Union([Type.Literal("left"), Type.Literal("right")]),
+    ),
+    doseG: Type.Optional(Type.Number({ minimum: 7, maximum: 25 })),
+    shotDurationS: Type.Optional(Type.Number({ minimum: 1, maximum: 60 })),
+    coffeeC: Type.Optional(Type.Number({ minimum: 85, maximum: 96 })),
+    steamC: Type.Optional(Type.Number({ minimum: 110, maximum: 130 })),
+    placeCupS: Type.Optional(Type.Number({ minimum: 4.7, maximum: 30 })),
+    removeCupS: Type.Optional(Type.Number({ minimum: 4.7, maximum: 30 })),
+    grindDurationS: Type.Optional(Type.Number({ minimum: 1, maximum: 25 })),
+    flowRateGS: Type.Optional(Type.Number({ minimum: 0.5, maximum: 5 })),
+  },
+  { additionalProperties: false },
+);
+export type EspressoRecipeParams = Readonly<
+  Static<typeof EspressoRecipeParamsSchema>
+>;
+
+const PourStepSchema = Type.Object(
+  {
+    startS: Type.Number({ minimum: 0, maximum: 600 }),
+    targetG: Type.Number({ minimum: 1, maximum: 700 }),
+    laps: Type.Integer({ minimum: 1, maximum: 10 }),
+  },
+  { additionalProperties: false },
+);
+
+const PourOverRecipeParamsSchema = Type.Object(
+  {
+    pours: Type.Optional(
+      Type.Array(PourStepSchema, { minItems: 1, maxItems: 8 }),
+    ),
+    pourSeconds: Type.Optional(Type.Number({ minimum: 2, maximum: 60 })),
+    regulateS: Type.Optional(Type.Number({ minimum: 1, maximum: 60 })),
+    spiralMinM: Type.Optional(Type.Number({ minimum: 0, maximum: 0.02 })),
+    spiralMaxM: Type.Optional(Type.Number({ minimum: 0, maximum: 0.035 })),
+    hoverM: Type.Optional(Type.Number({ minimum: 0.03, maximum: 0.12 })),
+    brewWindowS: Type.Optional(
+      Type.Tuple([
+        Type.Number({ minimum: 30, maximum: 600 }),
+        Type.Number({ minimum: 30, maximum: 900 }),
+      ]),
+    ),
+    drainageTimeoutS: Type.Optional(
+      Type.Number({ minimum: 60, maximum: 1200 }),
+    ),
+    retentionRatio: Type.Optional(Type.Number({ minimum: 1, maximum: 4 })),
+    nominalDrainS: Type.Optional(Type.Number({ minimum: 4, maximum: 60 })),
+    reducedDrainageFactor: Type.Optional(
+      Type.Number({ minimum: 0.1, maximum: 1 }),
+    ),
+    grindDurationS: Type.Optional(Type.Number({ minimum: 1, maximum: 60 })),
+  },
+  { additionalProperties: false },
+);
+
+const IngredientLoadConfigSchema = Type.Object(
+  {
+    massKg: Type.Number({ minimum: 0, maximum: 4 }),
+    forwardMm: Type.Integer({ minimum: -100, maximum: 100 }),
+    lateralMm: Type.Integer({ minimum: -60, maximum: 60 }),
+  },
+  { additionalProperties: false },
+);
+
+const CellTimestepSchema = Type.Union([
+  Type.Literal(0.001),
+  Type.Literal(0.002),
+]);
 
 const TrayCountSchema = Type.Union([
   Type.Literal(1),
@@ -84,13 +157,14 @@ const POUR_OVER_FIELDS = {
   drainage: Type.Union([Type.Literal("nominal"), Type.Literal("reduced")]),
   fault: Type.Union([Type.Literal("none"), Type.Literal("lost-grip")]),
   grinder: Type.Optional(GrinderModelSchema),
+  recipe: Type.Optional(PourOverRecipeParamsSchema),
 };
 /** The prepared pour-over station a human set out before the robot starts. */
 const PourOverStationSchema = Type.Object(
   {
-    kettleWaterG: Type.Integer({ minimum: 420, maximum: 700 }),
-    kettleWaterC: Type.Literal(93),
-    coffeeG: Type.Literal(27),
+    kettleWaterG: Type.Integer({ minimum: 200, maximum: 700 }),
+    kettleWaterC: Type.Number({ minimum: 80, maximum: 100 }),
+    coffeeG: Type.Integer({ minimum: 10, maximum: 60 }),
     ...POUR_OVER_FIELDS,
   },
   { additionalProperties: false },
@@ -150,32 +224,72 @@ export function parseGantryStation(value: unknown): GantryStation | null {
   });
 }
 
+export function parseEspressoRecipeParams(
+  value: unknown,
+): EspressoRecipeParams | null {
+  if (!Value.Check(EspressoRecipeParamsSchema, value)) return null;
+  return Object.freeze({ ...value });
+}
+
 export function parsePourOverStation(value: unknown): PourOverStation | null {
   if (!Value.Check(PourOverStationSchema, value)) return null;
+  if (!Number.isFinite(value.kettleWaterC)) return null;
   return Object.freeze({
     kettleWaterG: value.kettleWaterG,
-    kettleWaterC: 93,
-    coffeeG: 27,
+    kettleWaterC: value.kettleWaterC,
+    coffeeG: value.coffeeG,
     drainage: value.drainage,
     fault: value.fault,
     ...(value.grinder === undefined ? {} : { grinder: value.grinder }),
+    ...(value.recipe === undefined ? {} : { recipe: value.recipe }),
   });
 }
 
 const CellNameSchema = Type.String({ pattern: "^[A-Za-z0-9_-]{1,80}$" });
 
+const ROBOT_CELL_OPTIONAL_FIELDS = {
+  ingredients: Type.Optional(IngredientLoadConfigSchema),
+  clampForceN: Type.Optional(Type.Number({ minimum: 20, maximum: 100 })),
+  timestep: Type.Optional(CellTimestepSchema),
+};
+
+const RACK_TRANSLATION_FIELDS = {
+  rackXMm: Type.Optional(Type.Integer({ minimum: -600, maximum: 600 })),
+  rackYMm: Type.Optional(Type.Integer({ minimum: -600, maximum: 600 })),
+};
+
 /** What a controller defines a cell from: the `define` command's input. */
 const CellConfigurationSchema = Type.Union([
   Type.Object(
     {
+      fixture: Type.Literal("rack"),
+      cell: CellNameSchema,
+      robot: Type.String(),
+      ...ROBOT_CELL_OPTIONAL_FIELDS,
+      ...RACK_TRANSLATION_FIELDS,
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    {
       fixture: Type.Union([
-        Type.Literal("rack"),
         Type.Literal("oven-rack"),
         Type.Literal("spanner-oven-rack"),
-        Type.Literal("pan-staging"),
       ]),
       cell: CellNameSchema,
       robot: Type.String(),
+      ...ROBOT_CELL_OPTIONAL_FIELDS,
+      ...RACK_TRANSLATION_FIELDS,
+      ovenShelf: Type.Optional(Type.Integer({ minimum: 1, maximum: 5 })),
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    {
+      fixture: Type.Literal("pan-staging"),
+      cell: CellNameSchema,
+      robot: Type.String(),
+      ...ROBOT_CELL_OPTIONAL_FIELDS,
     },
     { additionalProperties: false },
   ),
@@ -185,6 +299,7 @@ const CellConfigurationSchema = Type.Union([
       cell: CellNameSchema,
       appliance: EspressoMachineSchema,
       grinder: Type.Optional(GrinderModelSchema),
+      recipe: Type.Optional(EspressoRecipeParamsSchema),
     },
     { additionalProperties: false },
   ),
@@ -192,8 +307,11 @@ const CellConfigurationSchema = Type.Union([
     {
       fixture: Type.Literal("pour-over"),
       cell: CellNameSchema,
+      robot: Type.Optional(Type.String()),
       // The controller checks the range of the water it is given.
       kettleWaterG: Type.Integer(),
+      kettleWaterC: Type.Optional(Type.Number({ minimum: 80, maximum: 100 })),
+      coffeeG: Type.Optional(Type.Integer({ minimum: 10, maximum: 60 })),
       ...POUR_OVER_FIELDS,
     },
     { additionalProperties: false },
@@ -275,10 +393,35 @@ export function storedCellConfiguration(
   if (!station) {
     if (typeof definition.robot !== "string")
       return { ok: false, error: "A saved cell has an unknown fixture." };
+    const defaultMassKg = configuration === "pan-staging" ? 0 : 1;
+    const ing = isRecord(definition.ingredients)
+      ? definition.ingredients
+      : null;
+    const hasCustomIngredients =
+      ing !== null &&
+      (ing.massKg !== defaultMassKg ||
+        ing.forwardMm !== 0 ||
+        ing.lateralMm !== 0);
+    const layout = isRecord(definition.layout) ? definition.layout : null;
+    const hasRackTranslation = layout?.kind === "rack-translation";
     return parseCellConfiguration({
       fixture: configuration,
       cell,
       robot: definition.robot,
+      ...(hasCustomIngredients ? { ingredients: definition.ingredients } : {}),
+      ...(definition.clampForceN !== undefined &&
+      definition.clampForceN !== 100
+        ? { clampForceN: definition.clampForceN }
+        : {}),
+      ...(definition.timestep !== undefined && definition.timestep !== 0.002
+        ? { timestep: definition.timestep }
+        : {}),
+      ...(hasRackTranslation
+        ? { rackXMm: layout.xMm, rackYMm: layout.yMm }
+        : {}),
+      ...(definition.ovenShelf === undefined
+        ? {}
+        : { ovenShelf: definition.ovenShelf }),
     });
   }
   if (configuration === "espresso")
@@ -289,6 +432,7 @@ export function storedCellConfiguration(
       ...(definition.grinder === undefined
         ? {}
         : { grinder: definition.grinder }),
+      ...(definition.recipe === undefined ? {} : { recipe: definition.recipe }),
     });
   const prepared = definition.station;
   if (!isRecord(prepared))
@@ -303,10 +447,21 @@ export function storedCellConfiguration(
     return parseCellConfiguration({
       fixture: configuration,
       cell,
+      ...(typeof definition.robot === "string" &&
+      definition.robot !== "fairino-fr10"
+        ? { robot: definition.robot }
+        : {}),
       kettleWaterG: prepared.kettleWaterG,
+      ...(prepared.kettleWaterC !== undefined && prepared.kettleWaterC !== 93
+        ? { kettleWaterC: prepared.kettleWaterC }
+        : {}),
+      ...(prepared.coffeeG !== undefined && prepared.coffeeG !== 27
+        ? { coffeeG: prepared.coffeeG }
+        : {}),
       drainage: prepared.drainage,
       fault: prepared.fault,
       ...(prepared.grinder === undefined ? {} : { grinder: prepared.grinder }),
+      ...(prepared.recipe === undefined ? {} : { recipe: prepared.recipe }),
     });
   if (configuration === "two-arm")
     return parseCellConfiguration({

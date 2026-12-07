@@ -137,7 +137,7 @@ export function toWorkspaceChoice(
     workspaceHandle: workspace.workspaceHandle,
     name: workspace.name,
     tile: {
-      seed: workspace.workspaceId,
+      organisationId: membership.organisationId,
       logoUrl:
         workspace.logo === null
           ? null

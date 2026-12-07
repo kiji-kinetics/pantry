@@ -43,6 +43,16 @@ pub struct PhysicsEvidence {
     pub safety_violations: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub safe_pass: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub door_actuation_seconds: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tray_temp_c: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oven_chamber_c: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hot_tray: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coupled_min_clearance_mm: Option<f64>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -251,6 +261,11 @@ mod tests {
                 controller_mode: Some("cobot-controller".to_owned()),
                 safety_violations: None,
                 safe_pass: None,
+                door_actuation_seconds: None,
+                tray_temp_c: None,
+                oven_chamber_c: None,
+                hot_tray: None,
+                coupled_min_clearance_mm: None,
             },
             policy_authority: PolicyAuthority {
                 dispatch_authorized: true,

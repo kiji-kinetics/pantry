@@ -1024,7 +1024,6 @@ export function synchronizeCobotTransfers(
                 "load-hazelnut-a#0",
                 "load-coffee-a#0",
                 "load-matcha-a#0",
-                "tea-batches#0",
                 "milk-tea-batches#0",
               ];
       const phase = `cascade-held:${activeFault.appliance}`;
@@ -1066,7 +1065,6 @@ export function synchronizeCobotTransfers(
                 "load-hazelnut-a#0",
                 "load-coffee-a#0",
                 "load-matcha-a#0",
-                "tea-batches#0",
                 "milk-tea-batches#0",
               ];
       return {

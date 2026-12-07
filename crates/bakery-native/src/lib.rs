@@ -1,7 +1,9 @@
 //! The bakery physics engine. Only `mj` (MuJoCo) uses `unsafe`.
 #![deny(unsafe_code)]
 
+pub mod appliance_descriptors;
 pub mod appliance_espresso;
+pub mod appliance_fixture;
 pub mod appliance_motors;
 pub mod appliance_pastry;
 pub mod appliances;

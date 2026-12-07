@@ -20,7 +20,7 @@ export type OrganisationWorkspaceListItem = {
   readonly workspaceHandle: string;
   readonly name: string;
   readonly createdAt: number;
-  /** The SHA-256 of the workspace's logo, or null for the gradient tile. */
+  /** The SHA-256 of the workspace's logo, or null for the colour tile. */
   readonly logo: string | null;
 };
 
@@ -32,7 +32,7 @@ export type OrganisationListItem = {
   readonly plan: string;
   readonly lifecycle: OrganisationOnboardingLifecycle["kind"];
   readonly configurationVersion: number;
-  /** The SHA-256 of the organisation's logo, or null for the gradient tile. */
+  /** The SHA-256 of the organisation's logo, or null for the colour tile. */
   readonly organisationLogo: string | null;
   readonly workspaces: readonly OrganisationWorkspaceListItem[];
 };
@@ -75,3 +75,21 @@ export type AccountSetupListing =
       workspaceHandle: string | null;
     }>
   | Readonly<{ kind: "missing" }>;
+
+/** The last page that the person opened in one of their workspaces. */
+export type ResumeLink = Readonly<{
+  workspaceName: string;
+  pageName: string;
+  href: string;
+  /** When the person opened it. */
+  at: number;
+}>;
+
+/**
+ * How the Organisations page reads its rows: the first read when it opens,
+ * or a refresh after a change on the page.
+ */
+export type OrganisationsLoad = "initial" | "refresh";
+
+/** The demo shop, which a link loads in the tab. */
+export type ExampleShop = Readonly<{ name: string; href: string }>;

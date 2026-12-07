@@ -48,7 +48,7 @@ const WORKSPACE_CHOICE = {
   organisationHandle: ORGANISATION,
   workspaceHandle: WORKSPACE,
   name: "First shop",
-  tile: { seed: "workspace_first_shop", logoUrl: null },
+  tile: { organisationId: "organisation_first", logoUrl: null },
 };
 
 /** The page of the address, so that a sidebar link or a tab opens it. */

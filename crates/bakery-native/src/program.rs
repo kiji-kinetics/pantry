@@ -56,10 +56,12 @@ pub struct Preparation {
     pub rack_x_mm: i32,
     #[serde(default)]
     pub rack_y_mm: i32,
+    #[serde(default)]
+    pub oven_shelf: Option<u8>,
 }
 
 fn default_robot() -> Robot {
-    Robot::FairinoFr10
+    Robot::fairino_fr10()
 }
 fn default_mass() -> f64 {
     1.
@@ -106,8 +108,8 @@ pub fn prepare(assets: &Assets, preparation: &Preparation) -> Result<Request> {
         run_id: format!("run-{identity}"),
         attempt_id: format!("attempt-{identity}"),
         bakery_task_id: preparation.task,
-        model_hash: assets.layout_hash(preparation.robot, preparation.cell, layout)?,
-        robot: preparation.robot,
+        model_hash: assets.layout_hash(&preparation.robot, preparation.cell, layout)?,
+        robot: preparation.robot.clone(),
         ingredients: IngredientLoad {
             mass_kg: preparation.ingredient_mass_kg,
             forward_mm: preparation.ingredient_forward_mm,
@@ -117,6 +119,7 @@ pub fn prepare(assets: &Assets, preparation: &Preparation) -> Result<Request> {
         layout,
         case: preparation.case,
         timestep: preparation.timestep,
+        oven_shelf: preparation.oven_shelf,
         speed_rating_scale: None,
     };
     ensure!(
@@ -734,6 +737,7 @@ impl Programs {
                             timestep: default_timestep(),
                             rack_x_mm: 0,
                             rack_y_mm: 0,
+                            oven_shelf: None,
                         };
                         first(assets, prepare(assets, &preparation)?, None)?
                     }

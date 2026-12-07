@@ -342,6 +342,33 @@ it("returns the receipt of a finished script whose call Pi had not ended when th
   });
 }, 60_000);
 
+it("resumes the turn when a Kitchen effect of the turn is damaged", async (test) => {
+  // The turn holds one Kitchen effect that waits for its page receipt, and
+  // its stored request is damaged. The recovery moves the turn's effects to
+  // the new lease. It must not stop at the damaged one: the turn resumes and
+  // answers, and the damaged effect waits for its quarantine.
+  const held = holdCodeModeResultCommit(test);
+  const journey = await startScriptTurn(test, {
+    eventId: "EvDurableCodemodeDamagedEffect",
+    replies: [DISCOVER_INTEGRATION_LIST, scriptReply(SCRIPT), FINAL],
+  });
+  await expect.poll(isHeld.bind(null, held), { timeout: 20_000 }).toBe(true);
+  const lease = await runInDurableObject(journey.session, seedDamagedEffect);
+
+  const session = await loseSession(journey);
+  await deliverAfterConnectorLease(journey, session);
+  expect(journey.slack.messages.map(messageText)).toEqual([FINAL_ANSWER]);
+
+  Object.assign(test.task.meta, {
+    evidence: {
+      delivered: journey.slack.messages.map(messageText),
+      turnLease: lease,
+      damagedEffect: await runInDurableObject(session, readDamagedEffect),
+      modelRequests: journey.requests.length,
+    },
+  });
+}, 60_000);
+
 it("ends the turn when the reservation expired while the Session Actor was lost", async (test) => {
   const journey = await stopScriptAtCompletion(
     test,
@@ -802,6 +829,43 @@ function writesCodeModeResult(writes: unknown): boolean {
 }
 
 function neverSettles(): void {}
+
+const DAMAGED_EFFECT = "surface-damaged-turn";
+
+/**
+ * Stores a Kitchen effect of the running turn that waits for its receipt,
+ * with a request that does not parse. Returns the turn's lease.
+ */
+function seedDamagedEffect(_actor: unknown, state: DurableObjectState): string {
+  const sql = state.storage.sql;
+  const { leaseId } = sql
+    .exec<{ leaseId: string }>(
+      "SELECT json_extract(lease_projection, '$.leaseId') AS leaseId FROM session_harness_lease",
+    )
+    .one();
+  sql.exec(
+    `INSERT INTO actor_outbox
+      (effect_id, organisation_id, originating_event_id, request_envelope, state_kind, state_projection, updated_at)
+     VALUES (?, ?, 'surface-damaged', ?, 'dispatching', ?, ?)`,
+    DAMAGED_EFFECT,
+    ORGANISATION_ID,
+    JSON.stringify({ kind: "bakery_surface_effect.v1", lease: { leaseId } }),
+    JSON.stringify({ kind: "surface_dispatching", publication: "published" }),
+    Date.now(),
+  );
+  return leaseId;
+}
+
+function readDamagedEffect(_actor: unknown, state: DurableObjectState) {
+  return state.storage.sql
+    .exec<{ state: string; leaseId: string }>(
+      `SELECT state_kind AS state,
+              json_extract(request_envelope, '$.lease.leaseId') AS leaseId
+       FROM actor_outbox WHERE effect_id = ?`,
+      DAMAGED_EFFECT,
+    )
+    .one();
+}
 
 /** The Code Mode receipt of the turn, and whether Pi has ended its call. */
 function readCodeModeWindow(_actor: unknown, state: DurableObjectState) {

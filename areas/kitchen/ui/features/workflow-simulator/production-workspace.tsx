@@ -141,6 +141,7 @@ const WORKSPACE_TEXT = defineMessages({
     editTrays: "Edit trays",
     editScenario: "Edit scenario",
     backToExamples: "Back to examples",
+    tryAgain: "Try again",
     sceneUnavailable:
       "3D unavailable. Workflow, Timeline, Details and file controls remain usable.",
     resizeWidth: "Resize panel width",
@@ -177,6 +178,7 @@ const WORKSPACE_TEXT = defineMessages({
     editTrays: "天板を編集",
     editScenario: "シナリオを編集",
     backToExamples: "例に戻る",
+    tryAgain: "もう一度試す",
     sceneUnavailable:
       "3D表示は利用できません。ワークフロー、タイムライン、詳細、ファイルの操作は使えます。",
     resizeWidth: "パネルの幅を変更",
@@ -247,6 +249,7 @@ type Props = Readonly<{
       | "productionPrepared"
       | "rehearsalPrepared"
       | "productionPreparationFailed"
+      | "productionPreparationRetried"
       | "productionDefinitionOpened"
       | "productionSaveVerified"
       | "productionSaveReported"
@@ -360,6 +363,11 @@ export class ProductionWorkspace extends React.Component<
     void (this.props.session.procedure === "rehearsal"
       ? RehearsalAuthoring.prepareRehearsal(this, "two-trays")
       : this.prepare());
+  }
+  /** Asks again for a production that did not prepare. */
+  private retryPreparation(): void {
+    this.definitionRequested = false;
+    this.props.authored({ kind: "productionPreparationRetried" });
   }
   componentDidUpdate(previous: Props, previousState: RehearsalAuthoring): void {
     this.showPanelPlace(previous, previousState);
@@ -1198,6 +1206,15 @@ export class ProductionWorkspace extends React.Component<
       </RecipeWorkspaceContext.Provider>
     );
   }
+  private readonly ovenSourceKeys = new WeakMap<object, number>();
+  private nextOvenSourceKey = 1;
+  private ovenSourceKey(source: object): number {
+    const existing = this.ovenSourceKeys.get(source);
+    if (existing !== undefined) return existing;
+    const assigned = this.nextOvenSourceKey++;
+    this.ovenSourceKeys.set(source, assigned);
+    return assigned;
+  }
   private renderRecipe(recipe: PreparedRecipe): React.ReactNode {
     const close = RecipeFiles.closeRecipe.bind(null, this);
     switch (recipe.kind) {
@@ -1268,6 +1285,7 @@ export class ProductionWorkspace extends React.Component<
       case "oven":
         return (
           <Views.OvenWorkspace
+            key={this.ovenSourceKey(recipe.value)}
             source={recipe.value}
             comparisons={this.props.floor.comparisons}
             captureComparison={this.props.floor.captureComparison}
@@ -1275,6 +1293,14 @@ export class ProductionWorkspace extends React.Component<
             connection={this.props.connection}
             saveStatus={this.props.persistentSaveStatus}
             saveChanged={this.props.saveChanged}
+            replaceSource={(next) =>
+              this.props.page({
+                kind: "recipeOpened",
+                recipe: { kind: "oven", value: next },
+                from: this.props.recipe?.from ?? "floor",
+                catalogSection: this.props.catalogSection,
+              })
+            }
             close={close}
           />
         );
@@ -1426,6 +1452,11 @@ export class ProductionWorkspace extends React.Component<
             >
               {this.props.session.notice}
             </p>
+            {data.kind === "failed" && (
+              <button type="button" onClick={this.retryPreparation.bind(this)}>
+                {text.tryAgain}
+              </button>
+            )}
             {this.props.session.scene === "unavailable" && (
               <p>{text.sceneUnavailable}</p>
             )}

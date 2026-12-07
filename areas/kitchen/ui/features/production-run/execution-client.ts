@@ -230,6 +230,7 @@ function readArtifactTransfer(raw: unknown) {
  */
 export async function openExecutionWorker(
   signal?: AbortSignal,
+  organisationId?: string,
 ): Promise<Opened> {
   const pinned = await parseExecutionManifest(PRODUCTION_EXECUTION_MANIFEST);
   if (!pinned.ok) return pinned;
@@ -271,6 +272,7 @@ export async function openExecutionWorker(
     manifest: resolved.value,
     runtimeUrl: `${ROOT}/bundles/${resolved.value.runtime.id}`,
     files: Object.fromEntries(kept),
+    ...(organisationId === undefined ? {} : { organisationId }),
   });
   signal?.removeEventListener("abort", abandon);
   if (!isBootedReply(booted)) {

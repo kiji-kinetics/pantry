@@ -10,15 +10,15 @@ use crate::{
     host::{CheckpointRef, Executing},
     native::{StationBody, StationEngine, StationModelState, StationSite},
     pour_over_control::{
-        CONTROL_STRIDE, Controller, Decision, Deviation, FINGER_OPEN_M, Failure, Layout, POURS,
-        Phase, Pose, Sensed,
+        CONTROL_STRIDE, Controller, Decision, Deviation, FINGER_OPEN_M, Failure, Layout, Phase,
+        Pose, PourOverRecipeParams, Sensed,
     },
     pour_over_water::{Distribution, Placement, Point, Stream, Water, rotation_of},
     robot::Robot,
     station_grinder::{self, Station as GrinderStation},
     station_reply::{
         self, DenseAdvance, DenseIdentity, DenseSegment, Digested, Event, IdleRecording,
-        StationHost, StationWorld, finish_dense_advance, reference,
+        StationHost, StationWorld, StepFault, finish_dense_advance, reference,
     },
 };
 use anyhow::{Result, bail, ensure};
@@ -26,9 +26,6 @@ use nalgebra::{Quaternion, UnitQuaternion};
 use serde::{Deserialize, Serialize};
 
 const TIMESTEP: f64 = 0.002;
-const PLAN: &[&str] = &[
-    "pickup", "pour-1", "pour-2", "pour-3", "pour-4", "return", "drainage",
-];
 
 /// The scale as the controller reads it, and its true load.
 #[derive(Serialize)]
@@ -146,12 +143,8 @@ pub type Recording = IdleRecording<Sample>;
 pub type Segment = DenseSegment<Sample>;
 
 pub type Reply = station_reply::Reply<Digested<Segment>, Recording, Outcome, Sample>;
-const COFFEE_G: u32 = 27;
-const KETTLE_C: f64 = 93.;
 /// The declared drip detector: drainage is complete at this free water.
 const DRAINED_KG: f64 = 0.001;
-/// Reduced drainage keeps this fraction of the nominal bed conductance.
-const REDUCED_DRAINAGE: f64 = 0.4;
 /// An injected grip loss, this long after the second pour starts.
 const GRIP_FAULT_S: f64 = 3.;
 
@@ -169,10 +162,10 @@ pub enum Drainage {
 }
 
 impl Drainage {
-    fn factor(self) -> f64 {
+    fn factor(self, reduced_factor: f64) -> f64 {
         match self {
             Self::Nominal => 1.,
-            Self::Reduced => REDUCED_DRAINAGE,
+            Self::Reduced => reduced_factor,
         }
     }
 }
@@ -195,16 +188,24 @@ pub struct Station {
     pub fault: Fault,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grinder: Option<Grinder>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipe: Option<PourOverRecipeParams>,
 }
 
 impl Station {
+    pub fn recipe(&self) -> PourOverRecipeParams {
+        self.recipe.clone().unwrap_or_default()
+    }
+
     fn validate(&self) -> Result<()> {
         ensure!(
-            (420..=700).contains(&self.kettle_water_g)
-                && self.kettle_water_c == KETTLE_C
-                && self.coffee_g == COFFEE_G,
-            "The station holds 420–700 g of 93 °C water and a 27 g bed"
+            (200..=700).contains(&self.kettle_water_g)
+                && self.kettle_water_c.is_finite()
+                && (80.0..=100.0).contains(&self.kettle_water_c)
+                && (10..=60).contains(&self.coffee_g),
+            "The station holds 200–700 g of 80–100 °C water and a 10–60 g bed"
         );
+        self.recipe().validate(self.kettle_water_g)?;
         Ok(())
     }
 }
@@ -226,17 +227,29 @@ pub struct Definition {
 }
 
 impl Definition {
-    pub fn new(assets: &Assets, cell_id: String, run_id: String, station: Station) -> Result<Self> {
-        let grinder_model_hash = station_reply::grinder_model_hash(assets.root(), station.grinder)?;
+    pub fn new(
+        assets: &Assets,
+        cell_id: String,
+        run_id: String,
+        robot: Robot,
+        mut station: Station,
+    ) -> Result<Self> {
+        let resolved_grinder = station_reply::grinder_model_hash(assets, station.grinder.as_ref())?;
+        let (grinder, grinder_model_hash) = match resolved_grinder {
+            Some((canonical, hash)) => (Some(canonical), Some(hash)),
+            None => (None, None),
+        };
+        station.grinder = grinder;
+        let (_, _, model_hash) = assets.pour_over(&robot)?;
         let definition = Self {
             schema_version: 1,
             fixture: Fixture::PourOver,
-            robot: Robot::FairinoFr10,
+            robot,
             cell_id,
             run_id,
             station,
             timestep: TIMESTEP,
-            model_hash: assets.pour_over().2,
+            model_hash,
             grinder_model_hash,
             execution: ExecutionIdentity::current(),
         };
@@ -250,28 +263,20 @@ impl Definition {
             "Pour-over definition belongs to another build"
         );
         ensure!(
-            self.robot == Robot::FairinoFr10 && self.timestep == TIMESTEP,
-            "The pour-over station uses the FR10 at the factory's 2 ms tick"
+            self.timestep == TIMESTEP,
+            "The pour-over station requires the 2 ms tick"
         );
-        ensure!(
-            self.model_hash == assets.pour_over().2,
-            "Pour-over model differs"
-        );
+        let (_, _, expected_hash) = assets.pour_over(&self.robot)?;
+        ensure!(self.model_hash == expected_hash, "Pour-over model differs");
         ensure!(
             self.station.grinder.is_some() == self.grinder_model_hash.is_some(),
             "Pour-over grinder definition requires a matching model hash"
         );
-        self.station.validate()?;
-        for id in [&self.cell_id, &self.run_id] {
-            ensure!(
-                !id.is_empty()
-                    && id.len() <= 128
-                    && id
-                        .bytes()
-                        .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_'),
-                "Invalid pour-over identity"
-            );
+        if let Some(grinder) = &self.station.grinder {
+            assets.appliances().resolve_grinder(grinder.as_str())?;
         }
+        self.station.validate()?;
+        crate::station_reply::validate_station_ids(&self.cell_id, &self.run_id, "pour-over")?;
         Ok(())
     }
 }
@@ -410,9 +415,10 @@ fn layout(engine: &StationEngine) -> Layout {
     }
 }
 
-fn open_engine(assets: &Assets) -> Result<(StationEngine, Setup)> {
-    let (model, setup, _) = assets.pour_over();
-    let engine = StationEngine::load(&model, Robot::FairinoFr10)?;
+fn open_engine(assets: &Assets, robot: &Robot) -> Result<(StationEngine, Setup)> {
+    let (model, setup, _) = assets.pour_over(robot)?;
+    let spec = assets.robot_spec(robot)?;
+    let engine = StationEngine::load(&model, spec)?;
     ensure!(
         (engine.timestep() - TIMESTEP).abs() < 1e-12,
         "The pour-over model requires a 2 ms timestep"
@@ -427,7 +433,7 @@ fn water_kg(grams: u32) -> f64 {
 
 impl World {
     fn create(assets: &Assets, definition: Definition) -> Result<Self> {
-        let (mut engine, setup) = open_engine(assets)?;
+        let (mut engine, setup) = open_engine(assets, &definition.robot)?;
         engine.restore(&setup.initial_state)?;
         let water = Water::prepared(
             water_kg(definition.station.kettle_water_g),
@@ -435,9 +441,9 @@ impl World {
             water_kg(definition.station.coffee_g),
         )?;
         let grinder = station_grinder::open(
-            assets.root(),
+            assets,
             GrinderStation::PourOver,
-            definition.station.grinder,
+            definition.station.grinder.as_ref(),
             definition.grinder_model_hash.as_deref(),
         )?;
         let layout = layout(&engine);
@@ -467,24 +473,25 @@ impl World {
                 && saved.grinder.is_some() == saved.definition.station.grinder.is_some(),
             "Unsupported pour-over checkpoint"
         );
-        let (mut engine, setup) = open_engine(assets)?;
+        let (mut engine, setup) = open_engine(assets, &saved.definition.robot)?;
         engine.restore(&setup.initial_state)?;
         let layout = layout(&engine);
         engine.apply_model(&saved.model)?;
         engine.restore(&saved.integration_state)?;
         let grinder = station_grinder::restore(
-            assets.root(),
+            assets,
             GrinderStation::PourOver,
-            saved.definition.station.grinder,
+            saved.definition.station.grinder.as_ref(),
             saved.definition.grinder_model_hash.as_deref(),
             saved.grinder,
         )?;
+        let recipe = saved.definition.station.recipe();
         // Steps are the clock; the solver's running sum agrees within half a step.
         ensure!(
             (engine.time() - saved.steps as f64 * TIMESTEP).abs() < TIMESTEP / 2.,
             "The checkpoint's solver time differs from its steps"
         );
-        saved.water.validate()?;
+        saved.water.validate_with(recipe.water_params())?;
         ensure!(
             saved.water.initial_kg == water_kg(saved.definition.station.kettle_water_g)
                 && saved.water.coffee_kg == water_kg(saved.definition.station.coffee_g),
@@ -507,13 +514,13 @@ impl World {
             attempt_id,
         } = &saved.operation
         {
-            controller.validate(engine.limits())?;
+            controller.validate(engine.limits(), &recipe)?;
             ensure!(
                 saved.status == Status::Prepared
                     && !attempt_id.is_empty()
                     && *sequence <= *elapsed
                     && saved.steps >= *elapsed
-                    && evidence.pours.len() <= POURS.len()
+                    && evidence.pours.len() <= recipe.pours.len()
                     && controller.pours.len() <= evidence.pours.len()
                     && controller.completed.is_none(),
                 "Invalid pour-over operation checkpoint"
@@ -673,13 +680,14 @@ impl World {
         let engine = &self.engine;
         let water = &self.water;
         let load_kg = engine.scale_load_kg();
+        let recipe = self.definition.station.recipe();
         let (control, scale) = match &self.operation {
             Operation::Running { controller, .. } => (
                 ControlSample {
                     phase: controller.phase.label(),
                     stage: controller.stage_label(),
                     brew_s: controller.brew_seconds(step, TIMESTEP),
-                    next_target_g: controller.next_target_g(),
+                    next_target_g: controller.next_target_g(&recipe),
                     deviations: controller.deviations.clone(),
                 },
                 ScaleSample {
@@ -742,32 +750,47 @@ impl World {
         })
     }
 
-    /// One solver step of an idle station: the arm holds its servo targets.
-    fn idle_step(&mut self) -> Result<()> {
-        self.engine
-            .step(&self.servo.angles, self.servo.fingers, false)?;
-        if let Some(grinder) = &mut self.grinder {
-            grinder.step()?;
-            grinder.step()?;
-        }
+    fn step_water_and_loads(
+        &mut self,
+        recipe: &PourOverRecipeParams,
+        apply_loads: bool,
+    ) -> Result<Placement> {
         self.steps += 1;
         let placement = self.placement();
-        self.water.step(
+        self.water.step_with(
             self.steps,
             TIMESTEP,
             self.engine.gravity(),
             &placement,
-            self.definition.station.drainage.factor(),
+            self.definition
+                .station
+                .drainage
+                .factor(recipe.reduced_drainage_factor),
+            recipe.water_params(),
         )?;
         self.engine.set_dripper_force(self.water.impact_n)?;
-        if self.steps.is_multiple_of(CONTROL_STRIDE) {
+        if apply_loads {
             self.apply_loads()?;
         }
+        Ok(placement)
+    }
+
+    /// One solver step of an idle station: the arm holds its servo targets.
+    fn idle_step(&mut self) -> Result<()> {
+        let recipe = self.definition.station.recipe();
+        self.engine
+            .step(&self.servo.angles, self.servo.fingers, false)?;
+        if let Some(grinder) = &mut self.grinder {
+            station_grinder::step_station_tick(grinder)?;
+        }
+        let apply_loads = (self.steps + 1).is_multiple_of(CONTROL_STRIDE);
+        self.step_water_and_loads(&recipe, apply_loads)?;
         Ok(())
     }
 
     /// One solver step of the running brew, with its decisions.
     fn operation_step(&mut self, events: &mut Vec<Event>) -> Result<Option<Ended>> {
+        let recipe = self.definition.station.recipe();
         let Operation::Running {
             elapsed,
             controller,
@@ -779,7 +802,7 @@ impl World {
         };
         let step = *elapsed + 1;
         if (step - 1).is_multiple_of(CONTROL_STRIDE) {
-            let target = controller.target_for(&self.layout, step, TIMESTEP);
+            let target = controller.target_for(&self.layout, &recipe, step, TIMESTEP);
             let Some(angles) =
                 self.engine
                     .solve_ik(target.point(), &target.rows(), controller.angles)
@@ -815,29 +838,17 @@ impl World {
         );
         self.engine.step(&angles, fingers, carrying)?;
         if let Some(grinder) = &mut self.grinder {
-            grinder.step()?;
-            grinder.step()?;
-            if step == 3450 {
+            station_grinder::step_station_tick(grinder)?;
+            let grind_steps = (recipe.grind_duration_s / TIMESTEP).round() as usize;
+            if step == grind_steps + 75 {
                 grinder.command(&Action::Purge { active: true })?;
-            } else if step == 3600 {
+            } else if step == grind_steps + 225 {
                 grinder.command(&Action::Purge { active: false })?;
-            } else if step == 3750 {
+            } else if step == grind_steps + 375 {
                 station_grinder::finish_dose(grinder, GrinderStation::PourOver)?;
             }
         }
-        self.steps += 1;
-        let placement = self.placement();
-        self.water.step(
-            self.steps,
-            TIMESTEP,
-            self.engine.gravity(),
-            &placement,
-            self.definition.station.drainage.factor(),
-        )?;
-        self.engine.set_dripper_force(self.water.impact_n)?;
-        if step.is_multiple_of(CONTROL_STRIDE) {
-            self.apply_loads()?;
-        }
+        let placement = self.step_water_and_loads(&recipe, step.is_multiple_of(CONTROL_STRIDE))?;
         let sensed = self.sense(step);
         let load = self.engine.scale_load_kg();
         let collision = self.unexpected_contact();
@@ -863,7 +874,7 @@ impl World {
                 label: "kettle-lifted".into(),
             });
         }
-        let decision = controller.after_step(&self.layout, &sensed, TIMESTEP)?;
+        let decision = controller.after_step(&self.layout, &recipe, &sensed, TIMESTEP)?;
         for record in &mut evidence.pours {
             if record.reported {
                 continue;
@@ -874,7 +885,11 @@ impl World {
                 .any(|pour| pour.index == record.index && pour.ended.is_some());
             if let (true, Some(start), Some(end)) = (ended, record.flow_start, record.flow_end) {
                 record.reported = true;
-                controller.report_duration(record.index, (end - start + 1) as f64 * TIMESTEP);
+                controller.report_duration(
+                    &recipe,
+                    record.index,
+                    (end - start + 1) as f64 * TIMESTEP,
+                );
             }
         }
         if let Some(pair) = collision {
@@ -912,21 +927,40 @@ impl World {
         }
     }
 
-    fn advance(&mut self, allowance: usize) -> Result<Reply> {
+    /// The servo targets that hold the arm where the brew left it.
+    fn held_servo(&self) -> Servo {
+        match &self.operation {
+            Operation::Running { controller, .. } => Servo {
+                angles: controller.angles,
+                fingers: controller.fingers,
+            },
+            Operation::Idle => self.servo.clone(),
+        }
+    }
+
+    fn advance(&mut self, allowance: usize, fault: Option<usize>) -> Result<Reply> {
         ensure!((1..=32).contains(&allowance), "Use 1–32 pour-over steps");
         let before = self.predecessor.clone();
-        let (attempt, sequence, start) = match self.executing() {
-            None => (None, 0, self.steps),
-            Some(op) => (Some(op.attempt_id), op.sequence, op.step),
-        };
+        let (attempt, sequence, start) = station_reply::advance_start(self.executing(), self.steps);
         let mut samples = vec![self.sample(start)?];
         let mut contacts = Vec::new();
         let mut events = Vec::new();
         let mut ended = None;
         for index in 0..allowance {
             let step = start + index + 1;
-            if attempt.is_some() {
-                ended = self.operation_step(&mut events)?;
+            if attempt.is_some() && fault == Some(index) {
+                // The step that the controller could not complete: the arm
+                // holds where it is instead, and the brew ends.
+                self.servo = self.held_servo();
+                self.idle_step()?;
+                if let Operation::Running { elapsed, .. } = &mut self.operation {
+                    *elapsed += 1;
+                }
+                ended = Some(Ended::Failed(Failure::ExecutionError));
+            } else if attempt.is_some() {
+                ended = self
+                    .operation_step(&mut events)
+                    .map_err(StepFault::at(index))?;
             } else {
                 self.idle_step()?;
             }
@@ -971,17 +1005,17 @@ impl World {
             },
         ) = (samples.last_mut(), &outcome, &self.operation)
         {
-            last.report = Some(report(controller, evidence, &self.water, outcome.clone()));
+            let recipe = self.definition.station.recipe();
+            last.report = Some(report(
+                &recipe,
+                controller,
+                evidence,
+                &self.water,
+                outcome.clone(),
+            ));
         }
         if let Some(result) = &ended {
-            let held = match &self.operation {
-                Operation::Running { controller, .. } => Servo {
-                    angles: controller.angles,
-                    fingers: controller.fingers,
-                },
-                Operation::Idle => self.servo.clone(),
-            };
-            self.servo = held;
+            self.servo = self.held_servo();
             self.status = match result {
                 Ended::Completed => Status::Brewed,
                 Ended::Failed(_) => Status::Held,
@@ -1015,7 +1049,13 @@ impl World {
 }
 
 /// The brew's measured results, recorded with its terminal sample.
-fn report(controller: &Controller, evidence: &Evidence, water: &Water, outcome: Outcome) -> Report {
+fn report(
+    recipe: &PourOverRecipeParams,
+    controller: &Controller,
+    evidence: &Evidence,
+    water: &Water,
+    outcome: Outcome,
+) -> Report {
     let seconds = |step: usize| {
         controller
             .clock_zero
@@ -1037,10 +1077,11 @@ fn report(controller: &Controller, evidence: &Evidence, water: &Water, outcome: 
             .map_or((water.spill_kg, water.off_bed_kg), |next| {
                 (next.spill_before_kg, next.off_bed_before_kg)
             });
+        let step_spec = &recipe.pours[record.index];
         pours.push(PourReport {
             pour: record.index + 1,
-            target_g: POURS[record.index].1,
-            scheduled_s: POURS[record.index].0,
+            target_g: step_spec.target_g,
+            scheduled_s: step_spec.start_s,
             detected_s: measured.and_then(|pour| seconds(pour.detected)),
             final_g: measured.and_then(|pour| pour.final_g),
             top_ups: measured.map(|pour| pour.top_ups),
@@ -1183,12 +1224,7 @@ impl StationWorld for World {
         }
     }
 
-    fn start(
-        &mut self,
-        assets: &Assets,
-        attempt_id: &str,
-        task: Task,
-    ) -> Result<&'static [&'static str]> {
+    fn start(&mut self, assets: &Assets, attempt_id: &str, task: Task) -> Result<Vec<String>> {
         let Task::PourOverBrew = task;
         ensure!(
             matches!(self.operation, Operation::Idle),
@@ -1202,6 +1238,7 @@ impl StationWorld for World {
             !attempt_id.is_empty() && attempt_id.len() <= 128,
             "Invalid pour-over attempt"
         );
+        let recipe = self.definition.station.recipe();
         let tool = self.engine.site(StationSite::ToolGrasp);
         let controller = Controller::new(
             Pose::new(tool.0, rotation_of(&tool.1)),
@@ -1224,12 +1261,14 @@ impl StationWorld for World {
                     },
                 })?;
                 grinder.command(&Action::Start {
-                    program: Program::Grind { duration_s: 6.75 },
+                    program: Program::Grind {
+                        duration_s: recipe.grind_duration_s,
+                    },
                 })
             })();
             if let Err(error) = prepare_result {
                 *grinder = Lab::open(
-                    assets.root(),
+                    assets,
                     Initial::Continue {
                         checkpoint: Box::new(before_grinder),
                     },
@@ -1248,13 +1287,13 @@ impl StationWorld for World {
                 fault: None,
             },
         };
-        Ok(PLAN)
+        Ok(recipe.plan_labels())
     }
 
-    fn advance(&mut self, assets: &Assets, steps: usize) -> Result<Reply> {
+    fn advance(&mut self, assets: &Assets, steps: usize, fault: Option<usize>) -> Result<Reply> {
         let before = self.saved();
         let predecessor = self.predecessor.clone();
-        match World::advance(self, steps) {
+        match World::advance(self, steps, fault) {
             Ok(reply) => Ok(reply),
             Err(error) => {
                 // A refused advance keeps the accepted state.

@@ -34,9 +34,12 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** What a tile shows: the logo, or the gradient of the seed. */
+/**
+ * What a tile shows: the logo, or the colour of its organisation with the
+ * initials of the workspace.
+ */
 type ChoiceTile = {
-  readonly seed: string;
+  readonly organisationId: string;
   readonly logoUrl: string | null;
 };
 
@@ -97,7 +100,9 @@ export function WorkspaceSwitcher(props: SwitcherProps): React.ReactNode {
         >
           <IdentityTile
             className="console-switcher-avatar"
-            seed={current?.tile.seed ?? props.workspace.workspaceHandle}
+            organisationId={
+              current?.tile.organisationId ?? props.workspace.organisationHandle
+            }
             name={props.workspace.name}
             logoUrl={current?.tile.logoUrl ?? null}
           />
@@ -338,7 +343,7 @@ function renderWorkspace(
     >
       <IdentityTile
         className="console-switcher-avatar"
-        seed={workspace.tile.seed}
+        organisationId={workspace.tile.organisationId}
         name={workspace.name}
         logoUrl={workspace.tile.logoUrl}
       />

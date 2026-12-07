@@ -99,7 +99,8 @@ import {
   needsReadinessEvaluation,
   portalError,
   readLastUsedWorkspaceHandle,
-  rememberLastUsedWorkspace,
+  rememberLastVisit,
+  resumeLink,
   selectPreferredWorkspace,
 } from "./portal-projection";
 import { archiveOwnerlessLegacyOrganisation, currentOrganisationLifecycle, emitOnboardingStageViewed, fetchCommerceSystem, fetchControlSession, fetchOperatorOrganisationCase, fetchOrganisationSnapshotIfChanged, fetchReadiness, fetchShellOrganisationSnapshot, loadOrganisationChoices, loadPortalOrganisation, loadPortalOrganisations, organisationProjectionEtag, projectionStage, toWorkspaceChoice } from "./portal-reads";
@@ -131,7 +132,8 @@ import {
 import type { Membership, OrganisationSnapshot, OrganisationWorkspace } from "@kiji-kinetics/control-api/portal/portal-types";
 import type { PortalState, SessionSnapshot } from "./portal-types";
 import { PAGES, ProductPhotosProvider } from "./pages";
-import { demoOrganisation } from "./demo-organisation";
+import { DEMO_HOME, demoOrganisation } from "./demo-organisation";
+import { renderOrganisationGlance } from "./organisation-glance";
 
 // The platform tests import these through this JSX module.
 export { executeIntegrationsRoute } from "./features/integrations/settings-transport";
@@ -604,10 +606,11 @@ export class ControlPortalApp extends React.Component<
       }),
     ]);
     if (routeRevision !== this.routeRevision) return;
-    rememberLastUsedWorkspace(
-      membership.organisationHandle,
-      workspace.workspaceHandle,
-    );
+    rememberLastVisit(membership.organisationHandle, {
+      workspaceHandle: workspace.workspaceHandle,
+      page,
+      at: Date.now(),
+    });
     document.title = workspacePageDocumentTitle(
       workspacePageDescriptor(page),
       workspace.name,
@@ -1259,7 +1262,9 @@ export class ControlPortalApp extends React.Component<
           this.inspectLegacyOrganisation,
           this.archiveLegacyOrganisation,
         )}
-        demo={demoOrganisation(portalLanguage())}
+        demo={{ name: demoOrganisation(portalLanguage()).name, href: DEMO_HOME }}
+        glance={renderOrganisationGlance}
+        resume={resumeLink(state.memberships)}
       />
     );
   }

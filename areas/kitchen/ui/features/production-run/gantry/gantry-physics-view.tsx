@@ -95,6 +95,7 @@ const MESSAGES = defineMessages({
       ovenReceiptFailed: "a tray did not settle cleanly on its oven rail",
       rackReceiptFailed:
         "a tray did not settle cleanly on its cooling rack slot",
+      executionError: "the station could not complete a step",
     },
   },
   ja: {
@@ -165,6 +166,7 @@ const MESSAGES = defineMessages({
       unexpectedArmContact: "アームのリンクが設備構造に接触しました",
       ovenReceiptFailed: "天板がオーブン段に安定して静定しませんでした",
       rackReceiptFailed: "天板が冷却ラックに安定して静定しませんでした",
+      executionError: "ステーションが 1 ステップを完了できませんでした",
     },
   },
 });
@@ -203,6 +205,8 @@ function failureText(
       return text.ovenReceiptFailed;
     case "rack-receipt-failed":
       return text.rackReceiptFailed;
+    case "execution-error":
+      return text.executionError;
     default:
       return reason;
   }

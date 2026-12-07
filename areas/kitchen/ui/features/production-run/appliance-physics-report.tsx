@@ -4,6 +4,7 @@ import {
   type ApplianceTaskRisk,
   type ExecutedApplianceTaskRecord,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-execution";
+import type { ApplianceScheduleFeedbackResult } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-schedule-feedback";
 import type { ApplianceReportState } from "./recipe-appliance-report";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -38,6 +39,11 @@ const MESSAGES = defineMessages({
     finding: "Finding",
     checkpoint: "Checkpoint",
     rerun: "Re-run appliance checks",
+    applyFeedback: (deltaS: number, count: number) =>
+      deltaS > 0
+        ? `Apply physics to schedule (+${deltaS} s across ${count} tasks)`
+        : `Apply model calibration (${count} tasks)`,
+    feedbackAligned: "Schedule durations fit MuJoCo appliance checks.",
     pass: "Pass",
   },
   ja: {
@@ -67,6 +73,11 @@ const MESSAGES = defineMessages({
     finding: "結果",
     checkpoint: "チェックポイント",
     rerun: "機器のチェックを再実行",
+    applyFeedback: (deltaS, count) =>
+      deltaS > 0
+        ? `物理結果をスケジュールへ反映（${count}件 · +${deltaS} 秒）`
+        : `モデル校正をスケジュールへ反映（${count}件）`,
+    feedbackAligned: "スケジュール時間は MuJoCo 機器チェックの範囲内です。",
     pass: "合格",
   },
 });
@@ -76,6 +87,8 @@ type Props = Readonly<{
   selectedTask: string | null;
   selectTask: (task: string) => void;
   rerun: () => void;
+  feedback?: ApplianceScheduleFeedbackResult | null;
+  applyFeedback?: () => void;
 }>;
 
 /**
@@ -88,6 +101,8 @@ export function AppliancePhysicsReportSection({
   selectedTask,
   selectTask,
   rerun,
+  feedback = null,
+  applyFeedback,
 }: Props): React.ReactNode {
   const messages = useMessages(MESSAGES);
   if (state.kind === "idle" || state.kind === "not-applicable") return null;
@@ -245,6 +260,34 @@ export function AppliancePhysicsReportSection({
               >
                 {messages.rerun}
               </button>
+              {feedback !== null &&
+                applyFeedback !== undefined &&
+                (feedback.changed ? (
+                  <button
+                    type="button"
+                    className="factory-primary"
+                    data-apply-appliance-feedback=""
+                    data-feedback-delta-s={feedback.totalDeltaSeconds}
+                    data-feedback-adjusted={feedback.adjustments.length}
+                    onClick={applyFeedback}
+                  >
+                    {messages.applyFeedback(
+                      feedback.totalDeltaSeconds,
+                      Math.max(
+                        feedback.adjustments.length,
+                        feedback.calibratedTaskCount,
+                      ),
+                    )}
+                  </button>
+                ) : (
+                  <span
+                    className="shift-band-badge"
+                    data-band="within-assumption"
+                    data-appliance-feedback-aligned=""
+                  >
+                    {messages.feedbackAligned}
+                  </span>
+                ))}
             </div>
           </div>
         </>

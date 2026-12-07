@@ -67,6 +67,8 @@ function renderOrganisationList(
         refresh: ignoreOpenWorkspace,
         openWorkspace: ignoreOpenWorkspace,
         demo: null,
+        glance: null,
+        resume: null,
       }),
     ),
   );

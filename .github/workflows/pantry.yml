@@ -326,7 +326,7 @@ jobs:
       matrix:
         # The sets of scripts/production-simulation/journeys.json. Each one takes
         # 9 to 23 minutes on a 4-vCPU runner, beside about 5 minutes of setup.
-        set: ${{ fromJSON(needs.scope.outputs.kitchen_sets || '["ci-1","ci-2","ci-3","kitchen-long-1","kitchen-long-2","kitchen-long-3","kitchen-long-4"]') }}
+        set: ${{ fromJSON(needs.scope.outputs.kitchen_sets || '["ci-1","ci-2","ci-3","ci-4","kitchen-long-1","kitchen-long-2","kitchen-long-3","kitchen-long-4"]') }}
     timeout-minutes: 120
     env:
       MUJOCO_DIR: ${{ github.workspace }}/output/bakery-ci/sdk

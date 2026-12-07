@@ -33,6 +33,7 @@ import {
 } from "@kiji-kinetics/production-simulation/floor/plan-view";
 import { PlanNavigation } from "./plan-navigation";
 import { icon } from "./icons";
+import { viewTakesKey } from "./view-keys";
 import { floorPlanText } from "./floor-plan-messages";
 import { applianceName } from "../station-names";
 import { BAKERY_FLOOR_PLANS, bakeryGrid, bakeryRoom } from "@kiji-kinetics/production-simulation/floor/bakery-room";
@@ -259,25 +260,9 @@ export class FloorPlan<Selection> {
     this.navigation.addInfoControl(this.rotateButton);
     this.map.addEventListener("dblclick", this.doubleClickTarget.bind(this));
     this.onWindowKeyDown = (event: KeyboardEvent): void => {
-      if (
-        event.defaultPrevented ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey
-      ) {
+      if (!viewTakesKey(event, this.viewport)) return;
+      if (!this.pane.isOpen && !this.panel.contains(document.activeElement))
         return;
-      }
-      const active = document.activeElement;
-      if (
-        active instanceof HTMLInputElement ||
-        active instanceof HTMLTextAreaElement ||
-        (active instanceof HTMLElement &&
-          active.closest("[role=combobox], [role=listbox]") !== null) ||
-        (active instanceof HTMLElement && active.isContentEditable)
-      ) {
-        return;
-      }
-      if (!this.pane.isOpen && !this.panel.contains(active)) return;
       if (event.key === "Escape") {
         if (this.gizmoTarget !== null) {
           this.setGizmoTarget(null, true);

@@ -27,10 +27,10 @@ const stationWithMachine: NativeCell = { ...pourOver, appliance: "linea" };
 const { station: prepared, ...missingStation } = pourOver;
 // @ts-expect-error Pour-over definitions require their prepared station in core code.
 const missingPreparation: NativeCell = missingStation;
-const colderKettle: NativeCell = {
+const invalidDrainage: NativeCell = {
   ...pourOver,
-  // @ts-expect-error A kettle holds water at the declared 93 °C only.
-  station: { ...pourOver.station, kettleWaterC: 80 },
+  // @ts-expect-error Pour-over drainage must be nominal or reduced.
+  station: { ...pourOver.station, drainage: "fast" },
 };
 void [
   robotWithAppliance,
@@ -41,5 +41,5 @@ void [
   stationWithMachine,
   missingPreparation,
   prepared,
-  colderKettle,
+  invalidDrainage,
 ];

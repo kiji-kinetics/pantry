@@ -3,9 +3,20 @@ import type { CapabilityProfile, ControlRole, IntegrationAccount, ReadinessAsses
 import type { SetupFormDefaults } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type { Membership, OrganisationWorkspace, ReadinessBlocker } from "@kiji-kinetics/control-api/portal/portal-types";
 import { isPortalHandle } from "@kiji-kinetics/control-api/portal/portal-projection";
+import { PORTAL_PAGE_LABELS, type PortalPage } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import type { ResumeLink } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { workspacePagePath } from "@kiji-kinetics/ui/route";
 import { portalMessages } from "./portal-messages";
 
-const LAST_USED_WORKSPACE_STORAGE_PREFIX = "pantry.portal.last-used-workspace:";
+/**
+ * The last page of each Organisation that this browser opened. It picks the
+ * workspace that a link to the Organisation opens, and the Organisations page
+ * offers the newest one as the way back.
+ */
+const LAST_VISIT_STORAGE_PREFIX = "pantry.portal.last-visit:";
 
 export function isConfigurationConflict(error: unknown): boolean {
   return (
@@ -26,35 +37,84 @@ export function selectPreferredWorkspace(
   );
 }
 
-export function readLastUsedWorkspaceHandle(
-  organisationHandle: string,
-): string | null {
+type LastVisit = Readonly<{
+  workspaceHandle: string;
+  page: PortalPage;
+  /** When the page opened. */
+  at: number;
+}>;
+
+function readLastVisit(organisationHandle: string): LastVisit | null {
   try {
-    const stored = window.localStorage.getItem(
-      lastUsedWorkspaceStorageKey(organisationHandle),
+    const stored: unknown = JSON.parse(
+      window.localStorage.getItem(lastVisitStorageKey(organisationHandle)) ??
+        "null",
     );
-    return isPortalHandle(stored) ? stored : null;
+    if (!isRecord(stored)) return null;
+    const { workspaceHandle, page, at } = stored;
+    return isPortalHandle(workspaceHandle) &&
+      typeof page === "string" &&
+      Object.hasOwn(PORTAL_PAGE_LABELS, page) &&
+      typeof at === "number" &&
+      Number.isFinite(at)
+      ? { workspaceHandle, page: page as PortalPage, at }
+      : null;
   } catch {
     return null;
   }
 }
 
-export function rememberLastUsedWorkspace(
+export function rememberLastVisit(
   organisationHandle: string,
-  workspaceHandle: string,
+  visit: LastVisit,
 ): void {
   try {
     window.localStorage.setItem(
-      lastUsedWorkspaceStorageKey(organisationHandle),
-      workspaceHandle,
+      lastVisitStorageKey(organisationHandle),
+      JSON.stringify(visit),
     );
   } catch {
     return;
   }
 }
 
-function lastUsedWorkspaceStorageKey(organisationHandle: string): string {
-  return `${LAST_USED_WORKSPACE_STORAGE_PREFIX}${organisationHandle}`;
+export function readLastUsedWorkspaceHandle(
+  organisationHandle: string,
+): string | null {
+  return readLastVisit(organisationHandle)?.workspaceHandle ?? null;
+}
+
+/**
+ * The way back on the Organisations page: the newest last page of the
+ * person's Organisations, in a workspace that they can still open.
+ */
+export function resumeLink(
+  memberships: readonly Membership[],
+): ResumeLink | null {
+  let newest: ResumeLink | null = null;
+  for (const membership of memberships) {
+    const visit = readLastVisit(membership.organisationHandle);
+    if (visit === null || (newest !== null && visit.at <= newest.at)) continue;
+    const workspace = membership.workspaces.find(
+      findWorkspaceByHandle(visit.workspaceHandle),
+    );
+    if (workspace === undefined) continue;
+    newest = {
+      workspaceName: workspace.name,
+      pageName: workspacePageText(visit.page, portalLanguage()).navigationLabel,
+      href: workspacePagePath(
+        membership.organisationHandle,
+        workspace.workspaceHandle,
+        visit.page,
+      ),
+      at: visit.at,
+    };
+  }
+  return newest;
+}
+
+function lastVisitStorageKey(organisationHandle: string): string {
+  return `${LAST_VISIT_STORAGE_PREFIX}${organisationHandle}`;
 }
 
 function connectedSlackAccounts(

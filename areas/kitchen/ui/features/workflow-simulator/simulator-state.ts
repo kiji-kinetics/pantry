@@ -94,6 +94,8 @@ import {
 } from "./production-draft.ts";
 import {
   initialProductionSession,
+  leftProductionSession,
+  preparationAgain,
   type FinancierPreset,
   type ProductionReady,
   type ProductionSession,
@@ -291,6 +293,8 @@ export type BakeryWorkspaceAction =
       readOnly: readonly string[];
     }>
   | Readonly<{ kind: "productionPreparationFailed"; notice: string }>
+  /** The person asks again for a production that did not prepare. */
+  | Readonly<{ kind: "productionPreparationRetried" }>
   | Readonly<{
       kind: "productionDefinitionOpened";
       definition: ProductionScenario;
@@ -958,7 +962,8 @@ export function applyBakeryWorkspaceAction(
           kind: "shift",
           surfaceSessionId: state.workspace.surfaceSessionId,
           surfaceEpoch: state.workspace.surfaceEpoch + 1,
-          production: state.workspace.production,
+          // The way back from a production comes here too.
+          production: leftProductionSession(state.workspace.production),
           parkedProduction: state.workspace.parkedProduction,
           runSaves: state.workspace.runSaves,
           runSaveProposal: state.workspace.runSaveProposal,
@@ -995,7 +1000,7 @@ export function applyBakeryWorkspaceAction(
             : parked?.procedure === procedure
               ? parked
               : initialProductionSession(procedure, action.financierPreset),
-          parkedProduction: switched ? current : parked,
+          parkedProduction: switched ? leftProductionSession(current) : parked,
           runSaves: state.workspace.runSaves,
           runSaveProposal: state.workspace.runSaveProposal,
           scenarioSaveProposal: state.workspace.scenarioSaveProposal,
@@ -1012,22 +1017,7 @@ export function applyBakeryWorkspaceAction(
           kind: "rehearsal",
           surfaceSessionId: state.workspace.surfaceSessionId,
           surfaceEpoch: state.workspace.surfaceEpoch + 1,
-          production: {
-            ...state.workspace.production,
-            activity: IDLE_ACTIVITY,
-            identity:
-              state.workspace.production.activity.kind === "saving" &&
-              state.workspace.production.identity.kind === "new"
-                ? {
-                    kind: "uncertain",
-                    id: state.workspace.production.identity.id,
-                  }
-                : state.workspace.production.identity,
-            cursor: {
-              ...state.workspace.production.cursor,
-              playback: "paused",
-            },
-          },
+          production: leftProductionSession(state.workspace.production),
           parkedProduction: state.workspace.parkedProduction,
           runSaves: state.workspace.runSaves,
           runSaveProposal: state.workspace.runSaveProposal,
@@ -1061,7 +1051,8 @@ export function applyBakeryWorkspaceAction(
               state.run.layout,
             ),
           },
-          parkedProduction: financier,
+          parkedProduction:
+            financier === null ? null : leftProductionSession(financier),
           runSaves: state.workspace.runSaves,
           runSaveProposal: state.workspace.runSaveProposal,
           scenarioSaveProposal: state.workspace.scenarioSaveProposal,
@@ -1128,6 +1119,11 @@ export function applyBakeryWorkspaceAction(
         data: { kind: "failed" },
         notice: action.notice,
       });
+    case "productionPreparationRetried":
+      return state.workspace.kind === "production" &&
+        state.workspace.production.data.kind === "failed"
+        ? changeProduction(state, preparationAgain())
+        : state;
     case "productionDefinitionOpened": {
       const definition = action.definition;
       return changeProduction(state, {

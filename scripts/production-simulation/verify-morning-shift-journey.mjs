@@ -201,7 +201,6 @@ function totalMassMg(run) {
 // counts as not served.
 const ORDER_SERVINGS = {
   "sesame-drink": "drinks-served",
-  "ginger-tea-batch": "servings",
   "ginger-milk-tea-batch": "servings",
   "espresso-orders": "espresso-servings",
   "pour-over-brew": "pour-over-servings",
@@ -296,7 +295,6 @@ function summarizeRun(name, input, run, view, inspections) {
     sharedResidueMg: reported(run, "residue"),
     teaWetSolidsMg: reported(run, "wet-solids"),
     cupPreheatWaterMg: reported(run, "cup-preheat-water"),
-    blackTeaRejectedMassMg: reported(run, "rejected-tea-mass"),
     milkTeaRejectedExtractMg: reported(run, "rejected-extract"),
     espressoSpentCoffeeMg: reported(run, "spent-coffee"),
     pourOverSpentCoffeeBedMg: reported(run, "spent-coffee-bed"),
@@ -433,17 +431,21 @@ const EXPECTED_FINANCIERS = {
   "black-sesame": 8,
 };
 // Six 12 cm pies of each type; each bakes from 455 g to 430 g.
-const EXPECTED_PIES = { "steak-and-pepper": 6, "beef-bourguignon": 6 };
+const EXPECTED_PIES = {
+  "steak-and-pepper": 6,
+  "beef-and-carotte": 6,
+  "curry-chicken": 6,
+};
 function assertShopProducts(summary) {
   assert.equal(summary.outputs.packedFinanciers, 23);
   assert.deepEqual(summary.outputs.financiersByFlavour, EXPECTED_FINANCIERS);
   assert.equal(summary.outputs.rejectedFinanciers, 8);
   assert.deepEqual(summary.outputs.piesByType, EXPECTED_PIES);
-  assert.equal(summary.outputs.packedPieMassMg, 12 * 430_000);
+  assert.equal(summary.outputs.packedPieMassMg, 18 * 430_000);
   assert.equal(summary.outputs.sesameDrinksServed, 12);
   assert.equal(
     summary.outputs.teaServingsAccepted + summary.outputs.teaServingsRejected,
-    8,
+    4,
   );
   assert.equal(summary.outputs.espressoServings, 2);
   assert.equal(summary.outputs.pourOverServings, 2);
@@ -454,7 +456,7 @@ assert.equal(baselineSummary.outputs.espressoServedMassMg, 72_000);
 assert.equal(baselineSummary.outputs.pourOverServedMassMg, 620_000);
 // Every customer drink is served within 900 s of its order, and every tea
 // is strained on time, so none is discarded.
-assert.equal(baselineSummary.drinkOrders.orders, 20);
+assert.equal(baselineSummary.drinkOrders.orders, 18);
 assert.equal(
   baselineSummary.drinkOrders.lateOrders,
   0,

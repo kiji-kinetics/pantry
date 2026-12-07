@@ -1,7 +1,7 @@
 /**
  * Day-before mise en place for the morning and six-hour shifts. The previous
  * afternoon's production run makes the black sesame concentrate, the ginger
- * decoctions for the teas, the shortcrust dough and both pie fillings, and
+ * decoction for ginger milk tea, the shortcrust dough and the pie fillings, and
  * holds them in the Hoshizaki refrigerator. The next shift starts with these
  * lots on hand and keeps only the work that must be fresh: financier batter and
  * bakes, pie assembly and baking, and drinks.

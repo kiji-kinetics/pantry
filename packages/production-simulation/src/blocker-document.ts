@@ -1,82 +1,82 @@
-import * as d from "./document-values.ts";
-import { readWorkerIds } from "./scenario-document.ts";
+import { Type, type TSchema } from "typebox";
+import {
+  LogicalTimeSchema,
+  MaterialQuantitySchema,
+  WorkerIdsSchema,
+  decodeTagged,
+  storedIdSchema,
+  strictObject,
+} from "./document-schemas.ts";
 import type { Blocker } from "./state.ts";
 
+const BLOCKER_SCHEMAS: Readonly<Record<Blocker["kind"], TSchema>> = {
+  "batch-cycle": strictObject({
+    kind: Type.Literal("batch-cycle"),
+    resource: storedIdSchema("resource"),
+    reason: Type.Union([
+      Type.Literal("loading"),
+      Type.Literal("running"),
+      Type.Literal("unloading"),
+      Type.Literal("closed"),
+      Type.Literal("program"),
+    ]),
+  }),
+  workers: strictObject({
+    kind: Type.Literal("workers"),
+    workers: WorkerIdsSchema,
+  }),
+  release: strictObject({
+    kind: Type.Literal("release"),
+    at: LogicalTimeSchema,
+  }),
+  inspection: strictObject({
+    kind: Type.Literal("inspection"),
+    task: storedIdSchema("task"),
+  }),
+  prerequisite: strictObject({
+    kind: Type.Literal("prerequisite"),
+    task: storedIdSchema("task"),
+  }),
+  resource: strictObject({
+    kind: Type.Literal("resource"),
+    resource: storedIdSchema("resource"),
+    reason: Type.Union([
+      Type.Literal("capacity"),
+      Type.Literal("unavailable"),
+      Type.Literal("held"),
+    ]),
+  }),
+  configuration: strictObject({
+    kind: Type.Literal("configuration"),
+    resource: storedIdSchema("resource"),
+    required: storedIdSchema("configuration"),
+    current: storedIdSchema("configuration"),
+  }),
+  material: strictObject({
+    kind: Type.Literal("material"),
+    product: storedIdSchema("product"),
+    missing: MaterialQuantitySchema,
+  }),
+  carrier: strictObject({
+    kind: Type.Literal("carrier"),
+    store: storedIdSchema("storage"),
+  }),
+  destination: strictObject({
+    kind: Type.Literal("destination"),
+    storage: storedIdSchema("storage"),
+  }),
+  "cell-slot": strictObject({
+    kind: Type.Literal("cell-slot"),
+    cell: storedIdSchema("cell"),
+  }),
+  "cell-state": strictObject({
+    kind: Type.Literal("cell-state"),
+    cell: storedIdSchema("cell"),
+  }),
+};
+
+export const BlockerSchema = Type.Union(Object.values(BLOCKER_SCHEMAS));
+
 export function readBlocker(raw: unknown): Blocker {
-  switch (d.kind(raw)) {
-    case "batch-cycle": {
-      const r = d.record(raw, ["kind", "resource", "reason"]);
-      return {
-        kind: "batch-cycle",
-        resource: d.id("resource", r.resource),
-        reason: d.choice(
-          r.reason,
-          "loading",
-          "running",
-          "unloading",
-          "closed",
-          "program",
-        ),
-      };
-    }
-    case "workers": {
-      const r = d.record(raw, ["kind", "workers"]);
-      return { kind: "workers", workers: readWorkerIds(r.workers) };
-    }
-    case "release": {
-      const r = d.record(raw, ["kind", "at"]);
-      return { kind: "release", at: d.time(r.at) };
-    }
-    case "inspection":
-    case "prerequisite": {
-      const r = d.record(raw, ["kind", "task"]);
-      return {
-        kind: d.choice(r.kind, "inspection", "prerequisite"),
-        task: d.id("task", r.task),
-      };
-    }
-    case "resource": {
-      const r = d.record(raw, ["kind", "resource", "reason"]);
-      return {
-        kind: "resource",
-        resource: d.id("resource", r.resource),
-        reason: d.choice(r.reason, "capacity", "unavailable", "held"),
-      };
-    }
-    case "configuration": {
-      const r = d.record(raw, ["kind", "resource", "required", "current"]);
-      return {
-        kind: "configuration",
-        resource: d.id("resource", r.resource),
-        required: d.id("configuration", r.required),
-        current: d.id("configuration", r.current),
-      };
-    }
-    case "material": {
-      const r = d.record(raw, ["kind", "product", "missing"]);
-      return {
-        kind: "material",
-        product: d.id("product", r.product),
-        missing: d.quantity(r.missing),
-      };
-    }
-    case "carrier": {
-      const r = d.record(raw, ["kind", "store"]);
-      return { kind: "carrier", store: d.id("storage", r.store) };
-    }
-    case "destination": {
-      const r = d.record(raw, ["kind", "storage"]);
-      return { kind: "destination", storage: d.id("storage", r.storage) };
-    }
-    case "cell-slot":
-    case "cell-state": {
-      const r = d.record(raw, ["kind", "cell"]);
-      return {
-        kind: d.choice(r.kind, "cell-slot", "cell-state"),
-        cell: d.id("cell", r.cell),
-      };
-    }
-    default:
-      throw new d.InvalidDocument();
-  }
+  return decodeTagged<Blocker>(BLOCKER_SCHEMAS, raw);
 }

@@ -1,3 +1,4 @@
+import type { PieType } from "@kiji-kinetics/production-simulation/recipes/bakery/pie-products";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
 /**
@@ -9,8 +10,9 @@ export const PASTRY_BENCH_WORDS = defineMessages({
     pieType: "Savoury pie variety",
     pieTypes: {
       "steak-and-pepper": "Steak & cracked black pepper pie",
-      "beef-bourguignon": "Beef bourguignon pie",
-    },
+      "beef-and-carotte": "Beef and carotte pie",
+      "curry-chicken": "Curry chicken pie",
+    } satisfies Record<PieType, string>,
     thicknesses: {
       "2.5": "2.5 mm delicate shortcrust shell",
       "3.0": "3.0 mm standard patisserie shell",
@@ -31,8 +33,9 @@ export const PASTRY_BENCH_WORDS = defineMessages({
     pieType: "セイボリーパイの種類",
     pieTypes: {
       "steak-and-pepper": "ステーキと粗挽き黒こしょうのパイ",
-      "beef-bourguignon": "ブフ・ブルギニョンのパイ",
-    },
+      "beef-and-carotte": "ビーフ＆キャロットパイ",
+      "curry-chicken": "カレーチキンパイ",
+    } satisfies Record<PieType, string>,
     thicknesses: {
       "2.5": "2.5 mm の薄いショートクラスト",
       "3.0": "3.0 mm の標準のパティスリーの生地",

@@ -1,5 +1,5 @@
 import React from "react";
-import type { SalesBucket, SalesTimeline } from "@kiji-kinetics/control-api";
+import type { SalesTimeline } from "@kiji-kinetics/control-api";
 
 import { startOfDay, useLatestRead } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -9,13 +9,13 @@ import {
   ChartLegend,
   HeatGrid,
   PaceChart,
-  type PacePoint,
 } from "@kiji-kinetics/ui/charts";
 import {
   formatMoneyMinor,
   formatMoneyMinorCompact,
 } from "@kiji-kinetics/ui/formatting";
 import { readSalesTimeline } from "../orders/requests";
+import { dayAfter, salesOfDay } from "./sales-day";
 import { TODAY_MESSAGES } from "./today-messages";
 
 /**
@@ -36,7 +36,6 @@ import { TODAY_MESSAGES } from "./today-messages";
  */
 
 const REFRESH_MS = 5 * 60_000;
-const HOUR_MS = 60 * 60_000;
 /** The weeks before today that the busy hours count. */
 const WEEKS = 4;
 
@@ -56,13 +55,6 @@ function useSalesRead(): SalesRead {
   if (read === null)
     throw new Error("A Today sales block needs TodaySalesRead above it.");
   return read;
-}
-
-/** The start of the local day that is `days` calendar days after `dayStart`. */
-function dayAfter(dayStart: number, days: number): number {
-  const date = new Date(dayStart);
-  date.setDate(date.getDate() + days);
-  return date.getTime();
 }
 
 /** Reads the sales timeline for the sales blocks of Today below it. */
@@ -107,107 +99,6 @@ export function TodaySalesRead(
   );
 }
 
-/** The currency that took the most in these buckets; null for no bucket. */
-function mainCurrency(buckets: readonly SalesBucket[]): string | null {
-  const totals = new Map<string, number>();
-  for (const bucket of buckets)
-    totals.set(
-      bucket.currency,
-      (totals.get(bucket.currency) ?? 0) + bucket.amountMinor,
-    );
-  let best: string | null = null;
-  for (const [currency, total] of totals) {
-    if (best === null || total > (totals.get(best) ?? 0)) best = currency;
-  }
-  return best;
-}
-
-/** The sales of one stretch of time. They count evenly through the stretch. */
-type Stretch = Readonly<{ start: number; end: number; amountMinor: number }>;
-
-function totalUntil(list: readonly Stretch[], at: number): number {
-  let total = 0;
-  for (const stretch of list) {
-    if (at <= stretch.start) continue;
-    total +=
-      at >= stretch.end
-        ? stretch.amountMinor
-        : (stretch.amountMinor * (at - stretch.start)) /
-          (stretch.end - stretch.start);
-  }
-  return total;
-}
-
-type Pace = Readonly<{
-  start: number;
-  end: number;
-  ticks: readonly number[];
-  current: readonly PacePoint[];
-  before: readonly PacePoint[];
-  projection: readonly PacePoint[];
-  total: number;
-  /** Today against last week at this time of day, as a share; null for no base. */
-  against: number | null;
-  /** The total at the end of the day at the pace of now; null for none. */
-  projected: number | null;
-}>;
-
-/**
- * The pace of the day. `before` holds the sales of last week with each time
- * moved to today, so both days share one clock.
- */
-function paceOf(
-  today: readonly Stretch[],
-  before: readonly Stretch[],
-  dayStart: number,
-  now: number,
-): Pace | null {
-  const all = [...today, ...before];
-  if (all.length === 0) return null;
-  const first = Math.min(...all.map((stretch) => stretch.start));
-  const last = Math.max(now, ...all.map((stretch) => stretch.end));
-  const start = Math.max(dayStart, Math.floor(first / HOUR_MS) * HOUR_MS);
-  const end = Math.max(
-    start + 4 * HOUR_MS,
-    Math.min(dayAfter(dayStart, 1), Math.ceil(last / HOUR_MS) * HOUR_MS),
-  );
-  const steps: number[] = [];
-  for (let at = start; at <= end; at += HOUR_MS / 2) steps.push(at);
-  const total = totalUntil(today, now);
-  const beforeNow = totalUntil(before, now);
-  const ratio = beforeNow > 0 ? total / beforeNow : null;
-  const projection =
-    ratio === null || now >= end
-      ? []
-      : [now, ...steps.filter((at) => at > now)].map((at) => ({
-          at,
-          value: total + (totalUntil(before, at) - beforeNow) * ratio,
-        }));
-  const ticks: number[] = [];
-  for (let at = start; at <= end; at += HOUR_MS) {
-    if (new Date(at).getHours() % 2 === 0) ticks.push(at);
-  }
-  return {
-    start,
-    end,
-    ticks,
-    current: [
-      ...steps
-        .filter((at) => at < now)
-        .map((at) => ({ at, value: totalUntil(today, at) })),
-      { at: Math.min(now, end), value: total },
-    ],
-    before:
-      before.length === 0
-        ? []
-        : steps.map((at) => ({ at, value: totalUntil(before, at) })),
-    projection,
-    total,
-    against: ratio === null ? null : ratio - 1,
-    projected: projection[projection.length - 1]?.value ?? null,
-  };
-}
-
 function formatHour(at: number): string {
   return new Intl.DateTimeFormat(portalLocale(), {
     hour: "numeric",
@@ -239,42 +130,10 @@ export function TodaySales(): React.ReactNode {
           return at >= weekBefore && at < dayAfter(weekBefore, 1);
         })
       : [];
-  const currency =
-    mainCurrency(today.value.buckets) ?? mainCurrency(lastWeek) ?? null;
-  const now = Math.min(today.readAt, dayAfter(dayStart, 1));
-  const bucketMs = today.value.bucketMinutes * 60_000;
-  const todayBuckets = today.value.buckets.filter(
-    (bucket) => bucket.currency === currency,
-  );
-  const pace = paceOf(
-    todayBuckets.map((bucket) => {
-      const start = Date.parse(bucket.start);
-      // The half hour of now holds only what the shop sold so far.
-      return {
-        start,
-        end: Math.max(start + 1, Math.min(start + bucketMs, now)),
-        amountMinor: bucket.amountMinor,
-      };
-    }),
-    lastWeek
-      .filter((bucket) => bucket.currency === currency)
-      .map((bucket) => {
-        const start = Date.parse(bucket.start) - weekBefore + dayStart;
-        return {
-          start,
-          end: start + bucketMs,
-          amountMinor: bucket.amountMinor,
-        };
-      }),
-    dayStart,
-    now,
-  );
-  if (pace === null || currency === null)
+  const day = salesOfDay(today.value, today.readAt, dayStart, lastWeek);
+  if (day === null)
     return <ChartCard title={text.title} line={text.noSale(weekday)} wide />;
-  const orders = todayBuckets.reduce(
-    (count, bucket) => count + bucket.orders,
-    0,
-  );
+  const { currency, pace, orders } = day;
   const money = (value: number): string => formatMoneyMinor(value, currency);
   return (
     <ChartCard

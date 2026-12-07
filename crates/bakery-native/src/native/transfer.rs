@@ -4,11 +4,11 @@ use anyhow::{Context, Result, ensure};
 use std::path::Path;
 
 use super::{GeomNames, Point, point, pose, required, restore_state};
-use crate::artifact::{ContactPair, IngredientLoad, Layout, Sample};
+use crate::artifact::{BakeryTask, ContactPair, IngredientLoad, Layout, Sample};
 use crate::ik::{self, Orientation};
 use crate::limits::{Ratings, Reading};
 use crate::mj::{self, Data, Model, Object, Spec, Stages};
-use crate::robot::Robot;
+use crate::robot::RobotSpec;
 use crate::servo::{self, Arm, Payload};
 
 pub const OPEN_JAW_M: f64 = 0.025;
@@ -50,6 +50,9 @@ pub struct Engine {
     clamp_qpos: usize,
     clamp_actuator: usize,
     is_spanner: bool,
+    oven_shelf: u8,
+    oven_supports: [String; 2],
+    oven_guides: [String; 2],
     // The tray's geometry with the collision masks it was compiled with.
     tray_geoms: Vec<(usize, i32, i32)>,
     parked: bool,
@@ -137,10 +140,11 @@ impl Engine {
     pub fn load(
         path: &Path,
         layout: Layout,
-        robot: Robot,
+        robot: &RobotSpec,
         ingredients: IngredientLoad,
+        oven_shelf: Option<u8>,
     ) -> Result<Self> {
-        Self::compile(path, layout, robot, ingredients, false)
+        Self::compile(path, layout, robot, ingredients, oven_shelf, false)
     }
 
     /// The same fixture for a persistent cell: it adds a free reference body
@@ -148,17 +152,19 @@ impl Engine {
     pub fn load_persistent(
         path: &Path,
         layout: Layout,
-        robot: Robot,
+        robot: &RobotSpec,
         ingredients: IngredientLoad,
+        oven_shelf: Option<u8>,
     ) -> Result<Self> {
-        Self::compile(path, layout, robot, ingredients, true)
+        Self::compile(path, layout, robot, ingredients, oven_shelf, true)
     }
 
     fn compile(
         path: &Path,
         layout: Layout,
-        robot: Robot,
+        robot: &RobotSpec,
         ingredients: IngredientLoad,
+        oven_shelf: Option<u8>,
         persistent: bool,
     ) -> Result<Self> {
         ingredients.validate()?;
@@ -167,7 +173,7 @@ impl Engine {
         let arm_geoms = names
             .geometry
             .iter()
-            .map(|name| robot.owns_geometry(name))
+            .map(|name| robot.descriptor.slug.owns_geometry(name))
             .collect();
         let (live, ik, probe) = (model.make_data()?, model.make_data()?, model.make_data()?);
         let lookup = |kind, name: &str| id(&model, kind, name);
@@ -183,7 +189,7 @@ impl Engine {
             .filter(|&id| model.geom_bodyid()[id] == tray as i32)
             .map(|id| (id, model.geom_contype()[id], model.geom_conaffinity()[id]))
             .collect();
-        let ratings = Ratings::of(robot)?;
+        let ratings = robot.ratings.clone();
         let range = model.actuator_forcerange();
         let clamps = std::array::from_fn(|index| range[arm.actuators[index] * 2 + 1]);
         ratings.check(&clamps)?;
@@ -191,6 +197,27 @@ impl Engine {
             .geometry
             .iter()
             .any(|name| name == "clamp_spanner_jaw_front_pad_col");
+        let shelf = oven_shelf.unwrap_or(if is_spanner { 2 } else { 3 });
+        let (oven_supports, oven_guides) = if is_spanner {
+            (
+                [
+                    format!("mbco4_rail_{shelf}_left_ledge_col"),
+                    format!("mbco4_rail_{shelf}_right_ledge_col"),
+                ],
+                [
+                    format!("mbco4_rail_{shelf}_left_guide_col"),
+                    format!("mbco4_rail_{shelf}_right_guide_col"),
+                ],
+            )
+        } else {
+            (
+                [
+                    format!("mbco_rail_{shelf}_left"),
+                    format!("mbco_rail_{shelf}_right"),
+                ],
+                [String::new(), String::new()],
+            )
+        };
         Ok(Self {
             grasp: lookup(Object::Site, "cell_grasp")?,
             tool: lookup(Object::Body, "cell_gripper")?,
@@ -200,6 +227,9 @@ impl Engine {
             clamp_qpos: model.jnt_qposadr()[clamp] as usize,
             clamp_actuator: lookup(Object::Actuator, "clamp_servo")?,
             is_spanner,
+            oven_shelf: shelf,
+            oven_supports,
+            oven_guides,
             reference: if persistent {
                 Some(lookup(Object::Body, "cell_reference")?)
             } else {
@@ -224,6 +254,40 @@ impl Engine {
 
     pub fn is_spanner(&self) -> bool {
         self.is_spanner
+    }
+    pub fn oven_shelf(&self) -> u8 {
+        self.oven_shelf
+    }
+    pub fn is_default_oven_shelf(&self) -> bool {
+        self.oven_shelf == if self.is_spanner { 2 } else { 3 }
+    }
+    pub fn oven_slot_point(&self) -> Result<Point> {
+        if self.is_spanner {
+            if self.oven_shelf == 2 {
+                self.site("mbco_slot_3")
+            } else {
+                Ok(self.site(&format!("mbco4_rail{}_site", self.oven_shelf))?
+                    + Point::new(0., 0., 0.0005))
+            }
+        } else {
+            self.site(&format!("mbco_slot_{}", self.oven_shelf))
+        }
+    }
+    pub fn task_destination_point(&self, task: BakeryTask) -> Result<Point> {
+        match task {
+            BakeryTask::Rack => self.site("rack_tray_center"),
+            BakeryTask::Oven => self.oven_slot_point(),
+            BakeryTask::Unload => self.site("source_tray_center"),
+        }
+    }
+    pub fn oven_supports(&self) -> [&str; 2] {
+        [
+            self.oven_supports[0].as_str(),
+            self.oven_supports[1].as_str(),
+        ]
+    }
+    pub fn oven_guides(&self) -> [&str; 2] {
+        [self.oven_guides[0].as_str(), self.oven_guides[1].as_str()]
     }
     pub fn open_jaw_m(&self) -> f64 {
         if self.is_spanner {

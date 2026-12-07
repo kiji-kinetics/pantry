@@ -1,22 +1,9 @@
-/* The Organisations page: one column and one framed list. Each organisation
-   is a row, with its workspaces one click away under it. */
+/* The Organisations page: one column, a greeting (organisations-front.css)
+   and one framed list. Each organisation is a row, with its facts of today
+   and its workspaces one click away under it. */
 .organisation-page {
   max-width: 880px;
   margin-inline: auto;
-}
-
-/* The title and "Set up Kiji Pantry" share one line. */
-.organisation-page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 16px;
-  flex-wrap: wrap;
-  margin-bottom: 32px;
-}
-
-.organisation-page-head > .portal-heading {
-  margin-bottom: 0;
 }
 
 .organisation-create-button {
@@ -59,11 +46,6 @@
   list-style: none;
 }
 
-/* With no organisation of the person's own, the demo is still listed. */
-.organisation-empty + .organisation-list {
-  margin-top: 16px;
-}
-
 .organisation-empty {
   display: grid;
   justify-items: start;
@@ -79,6 +61,13 @@
   letter-spacing: -0.01em;
 }
 
+.organisation-row {
+  /* The inline padding of the row, and the size of its tile. The tile, the
+     shop line, the workspace bars and the note share one left edge. */
+  --organisation-row-inline: 20px;
+  --organisation-tile: 42px;
+}
+
 .organisation-row + .organisation-row {
   border-top: 1px solid var(--border);
 }
@@ -87,15 +76,25 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 12px 16px 20px;
+  padding: 16px 12px 16px var(--organisation-row-inline);
 }
 
+/* Every organisation tile has one size: the height of the name and the
+   facts beside it. The tile's size containment keeps a large logo image
+   from changing the size. */
 .organisation-row-identity {
   min-width: 0;
   display: flex;
   flex: 1 1 auto;
   align-items: center;
   gap: 12px;
+}
+
+.organisation-row-identity > .identity-tile {
+  width: var(--organisation-tile);
+  height: var(--organisation-tile);
+  flex-basis: var(--organisation-tile);
+  border-radius: 10px;
 }
 
 .organisation-row-copy {
@@ -118,6 +117,27 @@
   font-size: 13px;
 }
 
+/* The shop line of an active shop, under the tile and the name: open or
+   not, sales today, what waits. */
+.organisation-row-status {
+  margin: -6px 0 0;
+  padding: 0 var(--organisation-row-inline) 14px;
+}
+
+.organisation-glance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 20px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.organisation-glance-waiting {
+  color: var(--pantry-state-warn-text);
+}
+
 /* An archived organisation steps back. */
 .organisation-row[data-lifecycle="archived"] .organisation-row-copy strong {
   color: var(--ink-2);
@@ -125,29 +145,34 @@
 
 .organisation-row-note {
   margin: -6px 0 0;
-  padding: 0 20px 16px;
+  padding: 0 20px 16px var(--organisation-row-inline);
   color: var(--ink-2);
   font-size: 14px;
   line-height: 1.5;
 }
 
+/* A workspace is a tall filled bar, so that it reads as the thing to click
+   and is easy to hit. Its left edge is the tile's, and its right edge is
+   the row's. */
 .organisation-row-workspaces {
   display: grid;
-  gap: 2px;
-  margin: -8px 0 0;
-  padding: 0 6px 8px;
+  gap: 8px;
+  margin: -4px 0 0;
+  padding: 0 var(--organisation-row-inline) 16px;
   list-style: none;
 }
 
 .organisation-row-workspaces a {
-  min-height: 44px;
+  min-height: 56px;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 14px;
-  border-radius: 8px;
+  padding: 12px 16px;
+  border-radius: 12px;
   color: var(--ink);
-  font-size: 15px;
+  background: var(--surface);
+  font-size: 16px;
+  font-weight: 500;
   text-decoration: none;
 }
 
@@ -161,11 +186,11 @@
 
 .organisation-row-workspaces a > svg {
   flex: 0 0 auto;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .organisation-row-workspaces a:hover {
-  background: var(--surface);
+  background: var(--pantry-selected);
 }
 
 .organisation-row-workspaces a:hover > svg {
@@ -192,12 +217,16 @@
 }
 
 @media (max-width: 560px) {
+  .organisation-row {
+    --organisation-row-inline: 16px;
+  }
+
   .organisation-row-head {
-    padding-inline: 16px 8px;
+    padding-inline-end: 8px;
   }
 
   .organisation-row-note {
-    padding-inline: 16px;
+    padding-inline-end: 16px;
   }
 }
 

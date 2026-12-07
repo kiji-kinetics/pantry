@@ -9,6 +9,20 @@ pub fn digest(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
+pub fn parse_kebab_slug(raw: &str, label: &str) -> Result<String> {
+    ensure!(
+        !raw.is_empty()
+            && raw.len() <= 64
+            && !raw.starts_with('-')
+            && !raw.ends_with('-')
+            && raw
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'),
+        "Invalid {label}: {raw}"
+    );
+    Ok(raw.to_owned())
+}
+
 pub fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     crate::assets::require(path)?;
     ensure!(
@@ -89,6 +103,10 @@ pub struct Request {
     pub case: Case,
     pub timestep: f64,
     pub execution: ExecutionIdentity,
+    /// Optional oven shelf (1–5 for MBCO-5E, 1–4 for MBCO-4ME); absent uses the
+    /// default shelf (3 for MBCO-5E, 2 for MBCO-4ME).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oven_shelf: Option<u8>,
     /// Test only: scales every rated joint speed down, so that a journey
     /// can prove the speed failure with the engine's own motion. Below one;
     /// it can never raise a rating. A production request has none.
@@ -120,9 +138,10 @@ impl IngredientLoad {
 }
 
 /// Integer millimetres give UI, CLI and chat the same canonical placement.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Layout {
+    #[default]
     Fixed,
     RackTranslation {
         #[serde(rename = "xMm")]
@@ -133,6 +152,10 @@ pub enum Layout {
 }
 
 impl Layout {
+    pub fn is_fixed(&self) -> bool {
+        *self == Self::Fixed
+    }
+
     pub fn rack(x_mm: i32, y_mm: i32) -> Result<Self> {
         ensure!(
             (-600..=600).contains(&x_mm) && (-600..=600).contains(&y_mm),
@@ -219,8 +242,8 @@ impl Request {
                 "Noncanonical rack placement"
             );
             ensure!(
-                self.bakery_task_id == BakeryTask::Rack && self.case == Case::Nominal,
-                "Layout experiments require a standalone nominal rack transfer"
+                self.case == Case::Nominal,
+                "Layout experiments require a nominal fixture"
             );
         }
         ensure!(

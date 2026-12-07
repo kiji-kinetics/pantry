@@ -579,7 +579,7 @@ async function verifyOvenScenario({ task }: TestContext): Promise<void> {
       route: "oven-rack" as const,
       cell,
       executionBundleId:
-        "0dfc48575c54c058c2bcea9e6527842397585a4cc40900836d2818fee8d85f3a",
+        "e1f1edd29154f84e560200e0a42a90156f44d1d44f734d4b766f658bb6295dfe",
     };
     const manualTasks = [
       {

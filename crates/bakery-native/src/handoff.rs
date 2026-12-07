@@ -122,12 +122,13 @@ impl Handoff {
             bakery_task_id: BakeryTask::Unload,
             attempt_id: digest(format!("unload:{}", self.digest).as_bytes()),
             model_hash: loading.model_hash.clone(),
-            robot: loading.robot,
+            robot: loading.robot.clone(),
             ingredients: loading.ingredients,
             clamp_force_n: loading.clamp_force_n,
             layout: loading.layout,
             case: Case::Nominal,
             timestep: loading.timestep,
+            oven_shelf: loading.oven_shelf,
             speed_rating_scale: loading.speed_rating_scale,
         }
     }

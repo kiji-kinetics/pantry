@@ -19,7 +19,8 @@
     "./ui/features/register/route": "./ui/features/register/route.tsx",
     "./ui/features/shop-hours/route": "./ui/features/shop-hours/route.tsx",
     "./ui/features/terminals/counter-sale-route": "./ui/features/terminals/counter-sale-route.tsx",
-    "./ui/features/terminals/route": "./ui/features/terminals/route.tsx"
+    "./ui/features/terminals/route": "./ui/features/terminals/route.tsx",
+    "./ui/shop-open-glance": "./ui/shop-open-glance.tsx"
   },
   "dependencies": {
     "@kiji-kinetics/contract-schema": "workspace:*",

@@ -198,6 +198,8 @@ pub enum Failure {
     UnexpectedArmContact,
     OvenReceiptFailed,
     RackReceiptFailed,
+    /// The controller could not complete a step.
+    ExecutionError,
 }
 
 impl Failure {
@@ -207,6 +209,7 @@ impl Failure {
             Self::RackSlotBlocked => "gripped",
             Self::TrayDropped | Self::UnexpectedArmContact => "unknown",
             Self::OvenReceiptFailed | Self::RackReceiptFailed => "unknown",
+            Self::ExecutionError => "unknown",
         }
     }
 }

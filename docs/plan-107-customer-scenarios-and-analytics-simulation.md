@@ -1,18 +1,20 @@
 # Plan 107 — Customer scenarios, analytics-informed simulation, and composable MuJoCo
 
 Status: approved on 5 December 2026 (decisions D1–D9 accepted with their
-defaults; Track A active, Track B on hold). Revised against `origin/dev`
-`9c68b733b` (Plan 106 phase 1 live since 5 December 2026; Refactor 18 Steps
-1–4, 5A, 7, 8, 9, 15, 17 and 22 done). All of Track A (Phase 1A
+defaults; Track A active, Track B Phase 3 unlocked on 6 December 2026). Revised
+against `origin/dev` `9c68b733b` (Plan 106 phase 1 live since 5 December 2026;
+Refactor 18 Steps 1–4, 5A, 7, 8, 9, 15, 17 and 22 done). All of Track A (Phase 1A
 `sku-demand-timeline`, Refactor 18 Step 17 `scenario-builder.ts`, Phase 1B
 analytics replay and product-workflow links, and Phase 2 custom floor layouts,
 scenario sweeps and Costs simulation overlay) is on `dev` since 5 December 2026.
-Note on pinned execution bundle: `scenario.ts` (`MAX_EVENT_CAP = 10_000`) and
-`opfs-result-files.ts` remain untouched so `lint:physics-bundle` stays green
-without an R2 execution bundle upload; cross-organisation browser isolation uses
-org-scoped `localStorage` keys (`:v2:<orgId>`) and releases cached OPFS results
-on organisation switch. Raising `MAX_EVENT_CAP` to `50_000` and partitioning
-OPFS subdirectories require one execution bundle rebuild and R2 upload.
+Track B Phase 3 (parametric & data-driven MuJoCo in `crates/bakery-native`, host
+protocol v7, externalized F36 recipe/thermal/motor parameters, data-driven
+`robots.json` & `appliances.json` covering all 35 appliances including the 13
+newly wired `native.xml` models, plus the two deferred Track A execution-bundle
+items: `MAX_EVENT_CAP = 50_000` in `scenario.ts` and org-partitioned OPFS
+`satyr-physics-results/<organisationId>` in `opfs-result-files.ts`) implemented
+on 6 December 2026 with one Rust/WASM/execution bundle release. Track B Phases 4
+and 5 remain proposed.
 
 Owner: Kitchen (Simulator, Scenarios, Bakes, Costs & margins), Commerce
 (per-SKU demand read in the engine) and Platform (gated Phase 4 container
@@ -478,12 +480,17 @@ Costs & margins.
 
 ### Track B — Robot kitchens only (Phases 3–5, gated by D1)
 
-#### Phase 3 — Parametric & data-driven MuJoCo (`crates/bakery-native`, protocol v7)
+#### Phase 3 — Parametric & data-driven MuJoCo (`crates/bakery-native`, protocol v7) — *Implemented 6 December 2026*
 
-**Dependencies:** Refactor 18 **Steps 11–13** (12–14 days: Rust typed phases,
-cell lifecycle, unified station shell, gantry on shared `ik.rs`/`servo.rs`) and
-**Step 21** (4 days: single TypeBox host/cell contract). Makes **one** Rust
-engine release and raises the host protocol to **v7**.
+**Status:** Implemented in one Rust/WASM/execution bundle release (host protocol
+**v7**), together with the two deferred Track A execution-bundle items
+(`MAX_EVENT_CAP = 50_000` in `scenario.ts` and org-partitioned OPFS
+`satyr-physics-results/<organisationId>` in `opfs-result-files.ts`). Verified by
+`verify-parametric-mujoco-cells-journey.mjs` (`parametric-mujoco-cells` in `ci-2`,
+Native + WASM parity) and F36 baseline parity on `appliance-hand` and
+`cell-definitions`. Note: MBCO-4ME shelf 4 (`spanner-oven-rack`) honestly refuses
+with `Collision` because the 72.5 mm overhead spanner beam physically clears
+only the 65 mm roof gap on shelves 1–3; MBCO-5E clears all 5 shelves (`1..=5`).
 
 **Honesty note on Refactor 18 F36:** Moving pour-over, espresso and thermal
 recipes out of Rust into request parameters **changes the wire protocol and

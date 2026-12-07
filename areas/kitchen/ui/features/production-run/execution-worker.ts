@@ -269,6 +269,7 @@ async function boot(
   manifestInput: unknown,
   runtimeUrl: unknown,
   supplied: unknown,
+  organisationId?: string,
 ) {
   const manifest = await parseExecutionManifest(manifestInput);
   if (!manifest.ok) return refused("invalid_manifest", manifest.error);
@@ -288,7 +289,7 @@ async function boot(
   if (!isRuntime(runtime)) return refused("runtime_not_started", null);
   await models?.start(runtime.FS);
   const bundle = manifest.value.bundle;
-  const results = await workerResultStore();
+  const results = await workerResultStore(organisationId);
   const namespace = `${bundle.controllerHash}:${bundle.runtimeHash}`;
   booted = {
     runtime,
@@ -489,13 +490,62 @@ async function define(state: Booted, request: DefineRequest) {
             ? {
                 fixture,
                 cell,
+                ...(request.robot === undefined
+                  ? {}
+                  : { robot: request.robot }),
                 kettleWaterG: station.kettleWaterG,
+                ...(station.kettleWaterC === undefined
+                  ? {}
+                  : { kettleWaterC: station.kettleWaterC }),
+                ...(station.coffeeG === undefined
+                  ? {}
+                  : { coffeeG: station.coffeeG }),
                 drainage: station.drainage,
                 fault: station.fault,
+                ...(station.grinder === undefined &&
+                request.grinder === undefined
+                  ? {}
+                  : { grinder: station.grinder ?? request.grinder }),
+                ...(station.recipe === undefined &&
+                request.recipe === undefined
+                  ? {}
+                  : { recipe: station.recipe ?? request.recipe }),
               }
             : fixture === "espresso"
-              ? { fixture, cell, appliance: request.appliance }
-              : { fixture, cell, robot: request.robot ?? "fairino-fr10" },
+              ? {
+                  fixture,
+                  cell,
+                  appliance: request.appliance,
+                  ...(request.grinder === undefined
+                    ? {}
+                    : { grinder: request.grinder }),
+                  ...(request.recipe === undefined
+                    ? {}
+                    : { recipe: request.recipe }),
+                }
+              : {
+                  fixture,
+                  cell,
+                  robot: request.robot ?? "fairino-fr10",
+                  ...(request.ingredients === undefined
+                    ? {}
+                    : { ingredients: request.ingredients }),
+                  ...(request.clampForceN === undefined
+                    ? {}
+                    : { clampForceN: request.clampForceN }),
+                  ...(request.rackXMm === undefined
+                    ? {}
+                    : { rackXMm: request.rackXMm }),
+                  ...(request.rackYMm === undefined
+                    ? {}
+                    : { rackYMm: request.rackYMm }),
+                  ...(request.ovenShelf === undefined
+                    ? {}
+                    : { ovenShelf: request.ovenShelf }),
+                  ...(request.timestep === undefined
+                    ? {}
+                    : { timestep: request.timestep }),
+                },
   );
   if (!configuration.ok)
     return refused("invalid_cell_configuration", configuration.error);
@@ -600,7 +650,12 @@ async function answer(raw: unknown): Promise<unknown> {
   if (checked.kind === "worker" && checked.request.kind === "boot") {
     if (booted !== null) return refused("already_booted", null);
     const request = checked.request;
-    return boot(request.manifest, request.runtimeUrl, request.files);
+    return boot(
+      request.manifest,
+      request.runtimeUrl,
+      request.files,
+      request.organisationId,
+    );
   }
   if (booted === null) return refused("not_booted", null);
   if (checked.kind === "worker") return answerWorker(booted, checked.request);

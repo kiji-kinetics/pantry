@@ -1,5 +1,8 @@
 import React from "react";
-import type { PieType } from "@kiji-kinetics/production-simulation/recipes/bakery/pie";
+import {
+  isPieType,
+  type PieType,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/pie-products";
 import {
   DEFAULT_PASTRY_BENCH_RECIPE,
   type PastryBenchFaultCheck,
@@ -71,7 +74,7 @@ export class PastryBenchRecipeAuthor extends React.Component<Props, State> {
           items={items.pieTypes}
           value={this.state.pieType}
           choose={(v) => {
-            if (v === "steak-and-pepper" || v === "beef-bourguignon") {
+            if (isPieType(v)) {
               this.setState({ pieType: v });
             }
           }}

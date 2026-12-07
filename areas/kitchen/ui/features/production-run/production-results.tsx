@@ -26,6 +26,7 @@ import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { downloadBakeryFile } from "../shared/file-download";
 import { AppliancePhysicsReportSection } from "./appliance-physics-report";
+import type { ApplianceScheduleFeedbackResult } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-schedule-feedback";
 import { seconds } from "./oven-logistics";
 import type { ApplianceReportState } from "./recipe-appliance-report";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -248,6 +249,8 @@ export function ProductionResults({
   selectedTask,
   selectTask,
   rerunApplianceReport,
+  applianceFeedback,
+  applyApplianceFeedback,
 }: Readonly<{
   time: number;
   results: ProductionReport | null;
@@ -256,6 +259,8 @@ export function ProductionResults({
   selectedTask?: string | null;
   selectTask?: (task: string) => void;
   rerunApplianceReport?: () => void;
+  applianceFeedback?: ApplianceScheduleFeedbackResult | null;
+  applyApplianceFeedback?: () => void;
 }>): React.ReactNode {
   const [showDepletedStock, setShowDepletedStock] = React.useState(false);
   const messages = useMessages(MESSAGES);
@@ -309,6 +314,8 @@ export function ProductionResults({
               selectedTask={selectedTask ?? null}
               selectTask={selectTask}
               rerun={rerunApplianceReport}
+              feedback={applianceFeedback}
+              applyFeedback={applyApplianceFeedback}
             />
           )}
         <div className="production-table-card">

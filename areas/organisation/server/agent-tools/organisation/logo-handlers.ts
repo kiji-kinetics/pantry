@@ -85,8 +85,8 @@ export async function changeLogoForEmbeddedHarness(
         return {
           receiptId: `logo_removed_${subject.kind === "organisation" ? "organisation" : subject.workspaceId}`,
           result: removed.value.removed
-            ? "The logo is gone. Its tile shows the gradient again."
-            : "There was no logo. The tile already shows the gradient.",
+            ? "The logo is gone. Its tile shows its colour and initials again."
+            : "There was no logo. The tile already shows its colour and initials.",
         };
       }
       const stored = await setLogo({ ...store, image });

@@ -12,6 +12,8 @@ PLAN_70_BROWSER_BUNDLE=apps/portal/public/bakery-physics/bundles/64537e6670fb43b
 ```
 
 Copy `NEW_OUTPUT/reference-failure-file.json` only after the recovery journey
-passes. Keep the execution bundle named by the fixture in Portal assets.
-The 11 October fixture uses execution `aad23dcaafa889f288780fe56fee45eab4180593d2e659854a74b119499273da`.
-The fixture contains synthetic simulation data and no credentials.
+passes. Refactor 16 step 8A/8B retired the old execution bundle
+`aad23dcaafa889f288780fe56fee45eab4180593d2e659854a74b119499273da` and runtime
+`64537e6670fb43b33de47c8f4667ea6c6abd256a2e074db8234c795f318cc37e` from Portal
+assets and `repo-binaries.json`; saved runs continue by replay on the pinned
+engine. The fixture contains synthetic simulation data and no credentials.

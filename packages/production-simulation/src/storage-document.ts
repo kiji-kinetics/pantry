@@ -1,25 +1,47 @@
-import { isRecord } from "@kiji-kinetics/std";
-import * as d from "./document-values.ts";
-import type { CarrierId } from "./identity.ts";
+import { Type } from "typebox";
+import {
+  checkSchema,
+  storedIdSchema,
+  strictObject,
+} from "./document-schemas.ts";
 import type { StorageState } from "./state.ts";
 
 export type StorageContents = Pick<StorageState, "occupants" | "reservations">;
 
-function reservation(raw: unknown): StorageState["reservations"][number] {
-  const r = d.record(raw, ["task", "carrier"]);
-  return { task: d.id("task", r.task), carrier: d.id("carrier", r.carrier) };
+const StorageReservationSchema = strictObject({
+  task: storedIdSchema("task"),
+  carrier: storedIdSchema("carrier"),
+});
+
+export const STORAGE_CONTENTS_FIELDS = {
+  occupants: Type.Array(storedIdSchema("carrier")),
+  reservations: Type.Array(StorageReservationSchema),
+};
+
+export function hasUniqueStorageContents(value: {
+  readonly occupants: readonly string[];
+  readonly reservations: readonly { readonly carrier: string }[];
+}): boolean {
+  if (new Set(value.occupants).size !== value.occupants.length) return false;
+  const reserved = new Set<string>();
+  for (const item of value.reservations) {
+    if (reserved.has(item.carrier)) return false;
+    reserved.add(item.carrier);
+  }
+  return true;
 }
+
+// Open object: callers pass parent records (StorageState, StorageInterval, events).
+const OpenStorageContentsSchema = Type.Refine(
+  Type.Object(STORAGE_CONTENTS_FIELDS),
+  hasUniqueStorageContents,
+);
 
 /** Shared by saved state, accepted events, and worker observations. */
 export function readStorageContents(raw: unknown): StorageContents {
-  d.requireValue(isRecord(raw));
-  const occupants = d.ids("carrier", raw.occupants);
-  const reservations = d.array(raw.reservations, reservation);
-  d.requireValue(new Set(occupants).size === occupants.length);
-  const reserved = new Set<CarrierId>();
-  for (const item of reservations) {
-    d.requireValue(!reserved.has(item.carrier));
-    reserved.add(item.carrier);
-  }
-  return { occupants, reservations };
+  const checked = checkSchema<StorageContents>(OpenStorageContentsSchema, raw);
+  return {
+    occupants: checked.occupants,
+    reservations: checked.reservations,
+  };
 }

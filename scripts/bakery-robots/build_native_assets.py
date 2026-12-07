@@ -86,9 +86,11 @@ def add_receiving_pan(spec: mujoco.MjSpec) -> None:
         )
 
 
-def export_pour_over(destination: Path, dependencies: set) -> None:
-    """Serialize the FR10 pour-over station with its ready state and display geometry."""
-    spec = compose_pour_over()
+def export_pour_over(
+    robot_spec: RobotSpec, destination: Path, dependencies: set
+) -> None:
+    """Serialize a robot's pour-over station with its ready state and display geometry."""
+    spec = compose_pour_over(robot_spec)
     original = spec.compile()
     xml = ET.fromstring(spec.to_xml())
     strip_visual_meshes(xml, original)
@@ -101,7 +103,7 @@ def export_pour_over(destination: Path, dependencies: set) -> None:
         source = mesh.get("file")
         if source is None:
             continue
-        path = Path(os.path.normpath(ASSETS / "fairino-fr10" / source))
+        path = Path(os.path.normpath(ASSETS / robot_spec.slug / source))
         dependencies.add(path)
         mesh.set("file", os.path.relpath(path, destination))
         mesh.set(
@@ -120,13 +122,17 @@ def export_pour_over(destination: Path, dependencies: set) -> None:
         if not np.allclose(
             getattr(original, field), getattr(model, field), rtol=1e-10, atol=1e-12
         ):
-            raise RuntimeError(f"Pour-over export changed {field}")
+            raise RuntimeError(f"Pour-over export changed {field}: {robot_spec.slug}")
     data = mujoco.MjData(model)
-    angles = initialize_ready(model, data)
+    angles = initialize_ready(model, data, fallback_seed=robot_spec.home)
     signature = mujoco.mjtState.mjSTATE_INTEGRATION
     state = np.empty(mujoco.mj_stateSize(model, signature))
     mujoco.mj_getState(model, data, state, signature)
-    base = data.body("fairino-fr10__base_link")
+    base = data.body(
+        robot_spec.slug + "__base_link"
+        if robot_spec.slug != "ufactory-xarm6"
+        else "ufactory-xarm6__link_base"
+    )
     setup_path = destination / "pour-over-station.json"
     write_json(
         setup_path,
@@ -274,6 +280,7 @@ def build() -> None:
         destination = OUTPUT / robot_spec.slug
         destination.mkdir(exist_ok=True)
         dependencies.add(ASSETS / robot_spec.slug / "robot.glb")
+        dependencies.add(ASSETS / robot_spec.slug / "joints.json")
         for task, cell in (
             (BakeryTask.RACK, "separate"),
             (BakeryTask.OVEN, "separate"),
@@ -282,8 +289,6 @@ def build() -> None:
             (BakeryTask.OVEN, "combined-unreachable-rack"),
             (BakeryTask.RACK, "pan-staging"),
         ):
-            if cell == "pan-staging" and robot_spec.slug != "fairino-fr10":
-                continue
             combined = cell.startswith("combined")
             cases = ["nominal", "blocked", "unreachable"]
             if task == BakeryTask.OVEN:
@@ -386,9 +391,12 @@ def build() -> None:
                     },
                 )
                 dependencies.update((xml_path, setup_path))
-    export_pour_over(OUTPUT / "fairino-fr10", dependencies)
+    for robot_spec in ROBOTS:
+        export_pour_over(robot_spec, OUTPUT / robot_spec.slug, dependencies)
     for robot_spec in SPANNER_ROBOTS:
         export_spanner_oven(robot_spec, OUTPUT / robot_spec.slug, dependencies)
+    dependencies.add(ASSETS / "robots.json")
+    dependencies.add(ROOT / "assets/bakery-mujoco/appliances.json")
     dependencies.add(TRAY.parent / "maruzen-mbco-5e.glb")
     dependencies.add(MBCO4_GLB)
     linea_glb = (

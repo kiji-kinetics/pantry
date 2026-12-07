@@ -11,6 +11,10 @@ export const ACCOUNT_MESSAGES = defineMessages({
     organisationName: "Organisation name",
     plans: { beta: "Beta" } as Readonly<Record<string, string>>,
     organisationPlan: "Organisation plan",
+    /** The setup of a person with no organisation yet. */
+    setUpPantry: "Set up Kiji Pantry",
+    /** The same setup for a person who has an organisation already. */
+    addOrganisation: "Add an organisation",
   },
   ja: {
     signInAgain: "もう一度ログイン",
@@ -18,6 +22,8 @@ export const ACCOUNT_MESSAGES = defineMessages({
     organisationName: "組織の名前",
     plans: { beta: "ベータ" },
     organisationPlan: "組織プラン",
+    setUpPantry: "Kiji Pantry を設定",
+    addOrganisation: "組織を追加",
   },
 });
 

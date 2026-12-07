@@ -240,7 +240,12 @@ export async function resumeBakerySurfaceEffect(input: {
   };
 }
 
-/** Rebind receipt collection after the canonical recovery transition fences the old lease. */
+/**
+ * Rebind receipt collection after the canonical recovery transition fences
+ * the old lease. Only a dispatching effect waits for a receipt. A row that
+ * does not parse keeps the fenced lease: recovery quarantines it, and it
+ * cannot stop the turn from resuming.
+ */
 export function rebindBakerySurfaceRecovery(
   sql: SqlStorage,
   previous: HarnessTurnLease,
@@ -253,15 +258,16 @@ export function rebindBakerySurfaceRecovery(
     throw new Error("surface_effect_authority_invalid");
   const rows = sql
     .exec<{ effectId: string }>(
-      `SELECT effect_id AS effectId FROM actor_outbox WHERE ${SURFACE_ROWS} AND json_extract(request_envelope, '$.lease.leaseId') = ?`,
+      `SELECT effect_id AS effectId FROM actor_outbox
+       WHERE ${SURFACE_ROWS} AND state_kind = 'dispatching'
+         AND json_extract(request_envelope, '$.lease.leaseId') = ?`,
       previous.leaseId,
     )
     .toArray();
   for (const row of rows) {
     const record = readSurfaceOutbox(sql, row.effectId);
     const stored = record === null ? null : parseSurfaceOutbox(record);
-    if (stored === null) throw new Error("surface_effect_conflict");
-    if (stored.projection.kind !== "surface_dispatching") continue;
+    if (stored?.projection.kind !== "surface_dispatching") continue;
     sql.exec(
       "UPDATE actor_outbox SET request_envelope = json_set(request_envelope, '$.lease', json(?)) WHERE effect_id = ?",
       JSON.stringify(next),

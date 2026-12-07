@@ -16,8 +16,8 @@ use crate::native::{LooseTinControl, LooseTinEngine, LooseTinMeasurement, TIN_CO
 use crate::robot::Robot;
 use crate::station_reply::{
     self, DenseActive, DenseReply, DenseStationCore, DenseStationSpec, DenseStepResult,
-    DualGlbDefinition, Event, MeasuredOutcome, MeasuredReport, StationStatus, quintic_point,
-    round_n,
+    DualGlbDefinition, Event, ExecutionFailure, MeasuredOutcome, MeasuredReport, StationStatus,
+    quintic_point, round_n,
 };
 
 const TIMESTEP: f64 = 0.002;
@@ -59,7 +59,7 @@ pub fn define(
     station: LooseTinStation,
 ) -> Result<Definition> {
     let (_, setup_path, model_hash) = assets.loose_tin(
-        robot,
+        &robot,
         station.regime,
         station.tin_friction,
         station.speed_scale,
@@ -70,6 +70,7 @@ pub fn define(
         | crate::assets::Fixture::OvenAndRack { glb_sha256, .. } => glb_sha256,
         crate::assets::Fixture::Rack => anyhow::bail!("Spanner setup missing oven visual"),
     };
+    let robot_glb_sha256 = assets.robot_glb_sha256(&robot)?.to_owned();
     let definition = Definition {
         schema_version: 1,
         fixture: FIXTURE_ID.to_owned(),
@@ -79,7 +80,7 @@ pub fn define(
         station,
         timestep: TIMESTEP,
         model_hash,
-        robot_glb_sha256: assets.robot_glb_sha256(robot).to_owned(),
+        robot_glb_sha256,
         oven_glb_sha256,
         execution: ExecutionIdentity::current(),
     };
@@ -96,7 +97,7 @@ fn validate_definition(def: &Definition, assets: &Assets) -> Result<()> {
         "Unsupported loose-tin friction or speed range"
     );
     let (_, _, expected_hash) = assets.loose_tin(
-        def.robot,
+        &def.robot,
         def.station.regime,
         def.station.tin_friction,
         def.station.speed_scale,
@@ -128,6 +129,14 @@ pub struct Measurements {
 pub enum Failure {
     TinSlipOrTip,
     TrayMisplaced,
+    /// The controller could not complete a step.
+    ExecutionError,
+}
+
+impl ExecutionFailure for Failure {
+    fn execution_error() -> Self {
+        Self::ExecutionError
+    }
 }
 
 pub type Outcome = MeasuredOutcome<Measurements, Failure>;
@@ -213,6 +222,14 @@ pub struct Running {
 pub struct HoldTarget {
     q: [f64; 6],
     jaw: f64,
+}
+
+/// Holds the arm where it is.
+fn hold_at(m: &LooseTinMeasurement) -> HoldTarget {
+    HoldTarget {
+        q: m.joints,
+        jaw: m.clamp_m,
+    }
 }
 
 fn tin_leg(
@@ -308,16 +325,17 @@ impl LooseTinCore {
     ) -> Result<(LooseTinEngine, Vec<PhaseLeg>)> {
         validate_definition(definition, assets)?;
         let (xml_path, setup_path, _) = assets.loose_tin(
-            definition.robot,
+            &definition.robot,
             definition.station.regime,
             definition.station.tin_friction,
             definition.station.speed_scale,
         )?;
         let setup: Setup = crate::artifact::read_json(&setup_path)?;
+        let robot_spec = assets.robot_spec(&definition.robot)?;
         let mut engine = LooseTinEngine::load(
             &xml_path,
             &setup,
-            definition.robot,
+            robot_spec,
             definition.station.regime,
             definition.station.tin_friction,
         )?;
@@ -341,7 +359,7 @@ impl LooseTinCore {
             && r.tipped_count == 0
             && r.ejected_count == 0;
         Box::new(Measurements {
-            robot: self.definition.robot,
+            robot: self.definition.robot.clone(),
             regime: self.definition.station.regime,
             tin_friction: self.definition.station.tin_friction,
             speed_scale: self.definition.station.speed_scale,
@@ -599,40 +617,26 @@ impl DenseStationCore for LooseTinCore {
         let meas = finished.then(|| self.measurements_from(r));
         let m = engine.measure();
 
-        let (outcome, report) = match meas {
-            Some(meas) => {
-                let out = if meas.safe_carry {
-                    Outcome::Completed {
-                        measurements: meas.clone(),
-                    }
-                } else if meas.tray_placed_err_mm >= 25.0 {
-                    Outcome::Failed {
-                        reason: Failure::TrayMisplaced,
-                        disposition: "unknown",
-                    }
-                } else {
-                    Outcome::Failed {
-                        reason: Failure::TinSlipOrTip,
-                        disposition: "destination",
-                    }
-                };
-                if matches!(out, Outcome::Failed { .. }) {
-                    events.push(Event::Failure { step: next_step });
+        let terminal = meas.map(|meas| {
+            let out = if meas.safe_carry {
+                Outcome::Completed {
+                    measurements: meas.clone(),
                 }
-                *hold = HoldTarget {
-                    q: m.joints,
-                    jaw: m.clamp_m,
-                };
-                (
-                    Some(out.clone()),
-                    Some(Report {
-                        outcome: out,
-                        measurements: meas,
-                    }),
-                )
-            }
-            None => (None, None),
-        };
+            } else if meas.tray_placed_err_mm >= 25.0 {
+                Outcome::Failed {
+                    reason: Failure::TrayMisplaced,
+                    disposition: "unknown",
+                }
+            } else {
+                Outcome::Failed {
+                    reason: Failure::TinSlipOrTip,
+                    disposition: "destination",
+                }
+            };
+            (out, meas)
+        });
+        let (outcome, report) =
+            station_reply::end_measured(terminal, next_step, events, hold, hold_at(&m));
         let sample = self.sample_from(Some(active), StationStatus::Prepared, next_step, &m, report);
         Ok((sample, outcome, Some(engine.contact_pairs()?)))
     }
@@ -648,6 +652,31 @@ impl DenseStationCore for LooseTinCore {
             &zero,
         )?;
         Ok(())
+    }
+
+    fn hold_here(&self, engine: &LooseTinEngine) -> HoldTarget {
+        hold_at(&engine.measure())
+    }
+
+    fn ended_sample(
+        &self,
+        engine: &LooseTinEngine,
+        active: &DenseActive<Running>,
+        step: usize,
+        outcome: Outcome,
+    ) -> Sample {
+        let report = Report {
+            outcome,
+            measurements: self.measurements_from(&active.state),
+        };
+        let m = engine.measure();
+        self.sample_from(
+            Some(active),
+            StationStatus::Prepared,
+            step,
+            &m,
+            Some(report),
+        )
     }
 
     fn observe_sample(

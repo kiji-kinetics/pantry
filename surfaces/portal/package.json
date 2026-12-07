@@ -18,6 +18,7 @@
     "./ui/features/chat/permission-prompt": "./ui/features/chat/permission-prompt.tsx",
     "./ui/features/chat/route": "./ui/features/chat/route.tsx",
     "./ui/main": "./ui/main.tsx",
+    "./ui/organisation-glance": "./ui/organisation-glance.tsx",
     "./ui/pages/home": "./ui/pages/home.tsx",
     "./ui/portal": "./ui/portal.tsx",
     "./ui/portal-shell": "./ui/portal-shell.tsx",

@@ -43,7 +43,8 @@
     "./ui/features/payments/route": "./ui/features/payments/route.tsx",
     "./ui/features/payouts/read-permission": "./ui/features/payouts/read-permission.tsx",
     "./ui/features/payouts/route": "./ui/features/payouts/route.tsx",
-    "./ui/features/webhooks/route": "./ui/features/webhooks/route.tsx"
+    "./ui/features/webhooks/route": "./ui/features/webhooks/route.tsx",
+    "./ui/sales-glance": "./ui/sales-glance.tsx"
   },
   "dependencies": {
     "@kiji-kinetics/actor-runtime": "workspace:*",

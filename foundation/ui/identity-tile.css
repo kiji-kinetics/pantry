@@ -11,38 +11,56 @@
   container-type: size;
 }
 
-.identity-tile-sm {
-  width: 22px;
-  height: 22px;
-  flex-basis: 22px;
-  border-radius: 6px;
+/* A tile with no logo: a flat pastel fill with the initials in the dark ink
+   of the same colour (packages/frontend-themes/pastels.css). The family
+   comes from the organisation id (identity-tile.tsx). */
+.identity-tile[data-kind="colour"] {
+  background: var(--identity-fill);
+  color: var(--identity-ink);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklab, var(--identity-ink) 14%, transparent);
 }
 
-/* A soft light at the top left over two hues, like the old gradient
-   pictures, in one colour family for each id. */
-.identity-tile[data-kind="gradient"] {
-  background:
-    radial-gradient(
-      circle at 28% 22%,
-      oklch(0.93 0.05 var(--identity-hue-a)) 0%,
-      transparent 62%
-    ),
-    linear-gradient(
-      var(--identity-angle),
-      oklch(0.72 0.11 var(--identity-hue-a)),
-      oklch(0.56 0.12 var(--identity-hue-b))
-    );
+.identity-tile[data-family="rose"] {
+  --identity-fill: var(--pantry-identity-rose-fill);
+  --identity-ink: var(--pantry-identity-rose-ink);
+}
+.identity-tile[data-family="apricot"] {
+  --identity-fill: var(--pantry-identity-apricot-fill);
+  --identity-ink: var(--pantry-identity-apricot-ink);
+}
+.identity-tile[data-family="butter"] {
+  --identity-fill: var(--pantry-identity-butter-fill);
+  --identity-ink: var(--pantry-identity-butter-ink);
+}
+.identity-tile[data-family="sage"] {
+  --identity-fill: var(--pantry-identity-sage-fill);
+  --identity-ink: var(--pantry-identity-sage-ink);
+}
+.identity-tile[data-family="teal"] {
+  --identity-fill: var(--pantry-identity-teal-fill);
+  --identity-ink: var(--pantry-identity-teal-ink);
+}
+.identity-tile[data-family="sky"] {
+  --identity-fill: var(--pantry-identity-sky-fill);
+  --identity-ink: var(--pantry-identity-sky-ink);
+}
+.identity-tile[data-family="lavender"] {
+  --identity-fill: var(--pantry-identity-lavender-fill);
+  --identity-ink: var(--pantry-identity-lavender-ink);
+}
+.identity-tile[data-family="orchid"] {
+  --identity-fill: var(--pantry-identity-orchid-fill);
+  --identity-ink: var(--pantry-identity-orchid-ink);
 }
 
-/* The initials scale with the tile: 13px on the 32px tile, 9px on the
-   22px tile. */
+/* The initials scale with the tile: 13px on the 32px tile, 18px on the
+   44px tile of the Organisations page. */
 .identity-tile-initials {
-  color: #fff;
   font-size: 40cqi;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 0.02em;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 22%);
   user-select: none;
 }
 
@@ -56,6 +74,6 @@
   object-fit: cover;
 }
 
-[data-portal-theme="dark"] .identity-tile {
+[data-portal-theme="dark"] .identity-tile[data-kind="logo"] {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
 }

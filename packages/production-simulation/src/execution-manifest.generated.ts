@@ -3,22 +3,22 @@
 export const PRODUCTION_EXECUTION_MANIFEST = {
   "schemaVersion": 1,
   "bundle": {
-    "id": "e1f1edd29154f84e560200e0a42a90156f44d1d44f734d4b766f658bb6295dfe",
+    "id": "6c7aaa217342c8bed6e17d240bc8a7e80f8532d5171ad03e116f38d67f07336d",
     "backend": "browser",
-    "protocolVersion": 6,
+    "protocolVersion": 7,
     "checkpointSchemaVersion": 4,
-    "controllerSourceHash": "906016943e578c14e89a2147bf4d70a96560e19d0c6248691d2bdad0128c5880",
-    "controllerHash": "367b7f9a2a11b7b65db1223c6b03aa82f230d02081a541fc79171b6493cacd9d",
-    "runtimeHash": "6c15b939aaece24f5d2ff91290ba251fdf75575fffe93c388e205af039cd1d8c",
-    "engineHash": "df37584a495e1175d970673fe70b1f8f147eed38ed75f51250d494cb707e6562"
+    "controllerSourceHash": "fa302b588bd3eaaa57066e1b5936bf55fa99c0cb20e538447d9ca46454342715",
+    "controllerHash": "cefd6569fa369ec89906c80d668a4fed175323dd2b360d6ce4b19aafff49dc46",
+    "runtimeHash": "192912afe4f409c6b1872b56c22bde4e6428c41c7810d0a66a340e3bac7db0bf",
+    "engineHash": "749e76d83d4145ea9f43c6dd30c2452f9a87b28a38d26eff2be0efee1ad8d7e7"
   },
   "engine": {
     "file": "production-engine.mjs",
-    "sha256": "df37584a495e1175d970673fe70b1f8f147eed38ed75f51250d494cb707e6562",
-    "byteLength": 861152
+    "sha256": "749e76d83d4145ea9f43c6dd30c2452f9a87b28a38d26eff2be0efee1ad8d7e7",
+    "byteLength": 862600
   },
   "runtime": {
-    "id": "97cbe5ce788efcde9f273af1c6f538258b893bf225d42d55b11022351c7fe96d",
+    "id": "853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea",
     "files": [
       {
         "file": "bakery-native.js",
@@ -27,13 +27,13 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "bakery_native.wasm",
-        "sha256": "e4069b59795271fc4b0223b5f6553ed9818d41640cf72facbd682b1f1f0a6b9d",
-        "byteLength": 6797176
+        "sha256": "e0e7d6df856db760077ffb1e478724b17db72c8812383b69d3f32859a89389bc",
+        "byteLength": 7194081
       },
       {
         "file": "models.json",
-        "sha256": "b33228a6d8524b442b5c155fdf6d1d9b1e903377d0294f964c20711d36a1cfbf",
-        "byteLength": 27394
+        "sha256": "1f94b67dbf489642605389735e2dec7abf77dda1f25a010faabed2263cb376d7",
+        "byteLength": 32380
       },
       {
         "file": "models-aicoh-ms-30.pack",
@@ -42,13 +42,13 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "models-core.pack",
-        "sha256": "58778e6ed03d8664996043df30bd89a3226834ee357464760132058687d292e1",
-        "byteLength": 913911
+        "sha256": "e08078ae647dfe20f522d36af34061a2cdab98daaebb42a547711c182e461b5c",
+        "byteLength": 1126823
       },
       {
         "file": "models-dobot-cr10.pack",
-        "sha256": "9bac42a6ccf2be720fdf32cb8e79bae46d2d91d7e62c227d2e79f3833c1803f0",
-        "byteLength": 3766255
+        "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
+        "byteLength": 3979004
       },
       {
         "file": "models-fairino-fr10.pack",
@@ -57,23 +57,23 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "models-fairino-fr5.pack",
-        "sha256": "459ec453d82309a9c658ee9d7e456201be470e3254f181901bdc569d0b2b99a8",
-        "byteLength": 3839784
+        "sha256": "68ac39cc4cdf5817154333bb5db8ffd6c8eda2bf2866b5a9de495f7bc7f8248c",
+        "byteLength": 4052171
       },
       {
         "file": "models-fanuc-crx10ial.pack",
-        "sha256": "b539654c6aece1d3ce06d5ed193131cb431baf5073582a60631439a3f7b03143",
-        "byteLength": 1595423
+        "sha256": "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
+        "byteLength": 1808930
       },
       {
         "file": "models-ufactory-xarm6.pack",
-        "sha256": "92b1475e084d350f323fe3395f3c787d48894d0b97e21af0518d2661c48e60fc",
-        "byteLength": 1689125
+        "sha256": "eb488ecace876c6885e2cf51d7919f0b6f78f49e98d6d7e1ea87b8021af5398b",
+        "byteLength": 1901149
       },
       {
         "file": "models-universal-robots-ur5e.pack",
-        "sha256": "fff77ad3dfb63a724df4823e71640acc3fea332606b11e6e7d9a47fbd72d26fd",
-        "byteLength": 1852585
+        "sha256": "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
+        "byteLength": 2088682
       },
       {
         "file": "models-gantry-workcell.pack",

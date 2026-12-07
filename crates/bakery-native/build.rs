@@ -121,6 +121,8 @@ fn main() {
     let controller_files = [
         "src/lib.rs",
         "src/appliances.rs",
+        "src/appliance_descriptors.rs",
+        "src/appliance_fixture.rs",
         "src/appliance_motors.rs",
         "src/appliance_thermal.rs",
         "src/appliance_espresso.rs",
@@ -159,12 +161,6 @@ fn main() {
         "src/handoff.rs",
         "src/rack.rs",
         "src/limits.rs",
-        "../../assets/bakery-robots/fairino-fr10/joints.json",
-        "../../assets/bakery-robots/fairino-fr5/joints.json",
-        "../../assets/bakery-robots/ufactory-xarm6/joints.json",
-        "../../assets/bakery-robots/fanuc-crx10ial/joints.json",
-        "../../assets/bakery-robots/universal-robots-ur5e/joints.json",
-        "../../assets/bakery-robots/dobot-cr10/joints.json",
     ];
     let mut source_hash = Sha256::new();
     let mut hash = Sha256::new();

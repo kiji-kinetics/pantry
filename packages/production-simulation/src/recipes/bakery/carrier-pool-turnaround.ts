@@ -97,7 +97,10 @@ export function computeContinuousWaveCarrierReturnSummary(
     1,
     countMatching(
       (k) =>
-        k === "return-receiver" || k === "wash-receiver" || k === "strain-tea",
+        k === "return-receiver" ||
+        k === "wash-receiver" ||
+        k === "strain-tea" ||
+        k === "strain-into-pan-b",
     ),
   );
   const jugReturns = Math.max(

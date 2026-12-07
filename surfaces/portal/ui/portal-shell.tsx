@@ -20,6 +20,7 @@ import { ButtonLink, PantryMark } from "@kiji-kinetics/ui/index";
 import { PageHeader, PageSkeleton } from "@kiji-kinetics/ui/page-components";
 import type {
   OrganisationListItem,
+  OrganisationsLoad,
   WorkspaceSupportTools,
 } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -27,6 +28,7 @@ import { assertNever } from "@kiji-kinetics/std";
 import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
 import { PORTAL_MESSAGES } from "./portal-messages";
 import {
+  fetchControlSession,
   loadPortalOrganisations,
   toOrganisationChoice,
   toWorkspaceChoice,
@@ -430,10 +432,21 @@ function RailStep(
   );
 }
 
+/**
+ * The rows of the Organisations page. The first read uses the memberships of
+ * the session that the Portal read on load. A refresh, after a change on the
+ * page such as a new logo, reads the session again: the logos of an
+ * organisation and of its workspaces come with its membership.
+ */
 export async function loadOrganisationListItems(
   memberships: readonly Membership[],
+  load: OrganisationsLoad = "initial",
 ): Promise<readonly OrganisationListItem[]> {
-  const organisations = await loadPortalOrganisations(memberships);
+  const current =
+    load === "refresh"
+      ? ((await fetchControlSession())?.memberships ?? memberships)
+      : memberships;
+  const organisations = await loadPortalOrganisations(current);
   return organisations.map(toOrganisationListItem);
 }
 

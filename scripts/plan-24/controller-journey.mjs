@@ -724,6 +724,56 @@ async function journey() {
         finalReceipts: result.finalState.receipts?.length ?? 0,
       },
     );
+    const door = result.finalState.doorActuation;
+    const coupled = result.finalState.coupledTwoArm;
+    check(
+      "actuated oven-door MuJoCo probe verified open, close, and obstructed stall",
+      door?.openSeconds > 0 &&
+        door?.closeSeconds > 0 &&
+        door?.settledOpenRad >= 1.65 &&
+        door?.settledClosedRad <= 0.05 &&
+        door?.obstructedStalled === true &&
+        door?.obstructedContacts > 0 &&
+        /^[0-9a-f]{64}$/.test(door?.digest ?? ""),
+      { doorActuation: door },
+    );
+    check(
+      "coupled two-arm MuJoCo probe verified overlapped clearance and conflict collision",
+      coupled?.overlappedContacts === 0 &&
+        coupled?.overlappedMinArmMm > 50 &&
+        coupled?.conflictDetected === true &&
+        coupled?.conflictContacts > 0 &&
+        coupled?.conflictMaxForceN > 0 &&
+        /^[0-9a-f]{64}$/.test(coupled?.conflictDigest ?? ""),
+      { coupledTwoArm: coupled },
+    );
+    const hotTrayReceipt = receiptLines.find(
+      (receipt) =>
+        receipt.task?.kind === "move_mould_group" &&
+        receipt.task?.from?.station === "oven" &&
+        receipt.outcome === "completed",
+    );
+    const conflictReceipts = receiptLines.filter(
+      (receipt) => receipt.reason === "door_conflict",
+    );
+    check(
+      "governed receipts record hot-tray thermal state and coupled conflict physics",
+      hotTrayReceipt?.physicsEvidence?.hotTray === true &&
+        hotTrayReceipt?.physicsEvidence?.trayTempC >= 60 &&
+        hotTrayReceipt?.physicsEvidence?.doorActuationSeconds > 0 &&
+        conflictReceipts.length >= 2 &&
+        conflictReceipts.every(
+          (receipt) =>
+            receipt.physicsEvidence?.physicsCase === "two-arm-conflict" &&
+            receipt.physicsEvidence?.physicsDigest ===
+              coupled?.conflictDigest &&
+            receipt.physicsEvidence?.safePass === false,
+        ),
+      {
+        hotTrayEvidence: hotTrayReceipt?.physicsEvidence ?? null,
+        conflictCount: conflictReceipts.length,
+      },
+    );
     result.events = {
       "cobot-1": cobot1.since(0),
       "cobot-2": cobot2.since(0),

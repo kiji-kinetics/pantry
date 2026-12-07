@@ -1,7 +1,7 @@
 {
   "about": "Every Kitchen physics journey of scripts/production-simulation and scripts/bakery-robots (Refactor 16, step 14). run-journeys.mjs runs them, and its --check (pnpm lint:journey-index) refuses a journey file with no row. Tiers: fast runs in less than 300 s, slow takes 300 s or more or a large heap, browser needs a Portal page. lastRun is the last measured time on one Mac; a journey that does not pass gives failure.reason and failure.proof. A set member @name stands for the members of the set name. CI runs the sets ci-1 to ci-3 in parallel jobs. It runs the sets kitchen-long-1 to kitchen-long-4, the five long browser journeys and the two checks of one of them, when scripts/kitchen-journeys-scope.mjs finds a Kitchen change. Run the set kitchen-long before a Kitchen release.",
   "sets": {
-    "ci": ["@ci-1", "@ci-2", "@ci-3"],
+    "ci": ["@ci-1", "@ci-2", "@ci-3", "@ci-4"],
     "ci-1": [
       "two-cell",
       "pause-after-start",
@@ -27,6 +27,9 @@
       "recovery-wasm",
       "two-arm-cell",
       "loose-tin-cell",
+      "station-step-fault",
+      "station-step-fault-wasm",
+      "parametric-mujoco-cells",
       "robot-selection-browser",
       "robot-selection-artifacts",
       "recovery-browser",
@@ -46,6 +49,16 @@
       "engine-cell-browser",
       "spanner-oven-browser",
       "gantry-bake-browser"
+    ],
+    "ci-4": [
+      "spanner-oven-ur5e-wasm",
+      "spanner-oven-crx10-wasm",
+      "espresso",
+      "appliance-report-browser",
+      "pour-over-browser",
+      "pastry-bench-browser",
+      "two-arm-bake-browser",
+      "loose-tin-browser"
     ],
     "kitchen-long": [
       "@kitchen-long-1",
@@ -746,40 +759,6 @@
       }
     },
     {
-      "id": "ginger-tea",
-      "file": "scripts/production-simulation/verify-ginger-tea-journey.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 61C",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 0.5,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
-      }
-    },
-    {
-      "id": "ginger-tea-native-staging",
-      "file": "scripts/production-simulation/verify-ginger-tea-native-staging.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 61C",
-      "run": {
-        "tool": "node",
-        "args": ["{out}"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 14.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
-      }
-    },
-    {
       "id": "host-programs",
       "file": "scripts/production-simulation/verify-host-programs.mjs",
       "tier": "fast",
@@ -1071,12 +1050,12 @@
       "run": {
         "tool": "node",
         "args": [
-          "apps/portal/public/bakery-physics/bundles/c9f6e8cc0a8a86038aa3f716fbf0678af89b01d1b7d3f3a8c21b8bf7cfb3af2a",
+          "apps/portal/public/bakery-physics/bundles/97cbe5ce788efcde9f273af1c6f538258b893bf225d42d55b11022351c7fe96d",
           "{out}"
         ]
       },
       "status": "passes",
-      "notes": "The step 11 runtime prepares the two cells, so that file-execution saves under the step 11 execution bundle. Release B of that journey defines the cells again on the pinned runtime.",
+      "notes": "The previous-release runtime prepares the two cells, so that file-execution saves under the previous-release execution bundle (Refactor 16, step 8B / D7). Release B of that journey defines the cells again on the pinned runtime.",
       "lastRun": {
         "seconds": 0.2,
         "date": "2026-12-04",
@@ -1093,13 +1072,13 @@
         "tool": "node",
         "args": [
           "{out:retained-case}",
-          "8ecd88c13a602872adad17edbe0f3065713704e7f5008c23a12792f02f7f26f8",
+          "e1f1edd29154f84e560200e0a42a90156f44d1d44f734d4b766f658bb6295dfe",
           "{execution}",
           "{out}"
         ]
       },
       "status": "passes",
-      "notes": "Release A is the execution bundle of the step 11 runtime (in R2: node scripts/repo-binaries.mjs fetch apps/portal/public/bakery-physics). Release B is the pinned execution bundle, and it holds no file of release A. Release A saves the run; release B runs the inputs of that save again and completes the run (Refactor 16, step 8). The journey needs a different engine file and controller in A.",
+      "notes": "Release A is the retained previous-release execution bundle (in R2: node scripts/repo-binaries.mjs fetch apps/portal/public/bakery-physics). Release B is the pinned execution bundle, and it holds no file of release A. Release A saves the run; release B runs the inputs of that save again and completes the run (Refactor 16, step 8 / step 8B). The journey needs a different engine file and controller in A.",
       "lastRun": {
         "seconds": 245.9,
         "date": "2026-11-28",
@@ -2718,6 +2697,44 @@
       }
     },
     {
+      "id": "station-step-fault",
+      "file": "scripts/production-simulation/verify-station-step-fault.mjs",
+      "tier": "fast",
+      "backend": "native",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"]
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 1.5,
+        "date": "2026-12-07",
+        "commit": "beff9e29d"
+      }
+    },
+    {
+      "id": "station-step-fault-wasm",
+      "file": "scripts/production-simulation/verify-station-step-fault.mjs",
+      "tier": "fast",
+      "backend": "wasm",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"],
+        "env": {
+          "PLAN_70_BROWSER_BUNDLE": "{runtime}"
+        }
+      },
+      "dir": "station-step-fault-wasm",
+      "status": "passes",
+      "lastRun": {
+        "seconds": 2.3,
+        "date": "2026-12-07",
+        "commit": "beff9e29d"
+      }
+    },
+    {
       "id": "two-arm-cell",
       "file": "scripts/production-simulation/verify-two-arm-cell-journey.mjs",
       "tier": "fast",
@@ -2730,7 +2747,7 @@
       "dir": "two-arm-cell-native",
       "status": "passes",
       "lastRun": {
-        "seconds": 12.0,
+        "seconds": 12,
         "date": "2026-12-06",
         "commit": "fc8661a9f"
       }
@@ -2748,9 +2765,45 @@
       "dir": "loose-tin-cell-native",
       "status": "passes",
       "lastRun": {
-        "seconds": 14.0,
+        "seconds": 14,
         "date": "2026-12-06",
         "commit": "fc8661a9f"
+      }
+    },
+    {
+      "id": "two-arm-bake-browser",
+      "file": "scripts/production-simulation/verify-two-arm-bake-browser.js",
+      "tier": "browser",
+      "backend": "browser",
+      "owner": "Plan 24",
+      "run": {
+        "tool": "browser",
+        "url": "/factory-acceptance.html",
+        "timeoutMs": 600000
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 32.5,
+        "date": "2026-12-07",
+        "commit": "a1cf19307"
+      }
+    },
+    {
+      "id": "loose-tin-browser",
+      "file": "scripts/production-simulation/verify-loose-tin-browser.js",
+      "tier": "browser",
+      "backend": "browser",
+      "owner": "Plan 42B",
+      "run": {
+        "tool": "browser",
+        "url": "/factory-acceptance.html",
+        "timeoutMs": 600000
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 21.6,
+        "date": "2026-12-07",
+        "commit": "a1cf19307"
       }
     },
     {
@@ -2768,6 +2821,24 @@
         "seconds": 3.7,
         "date": "2026-12-06",
         "commit": "2ee71f6dd"
+      }
+    },
+    {
+      "id": "parametric-mujoco-cells",
+      "file": "scripts/production-simulation/verify-parametric-mujoco-cells-journey.mjs",
+      "tier": "fast",
+      "backend": "both",
+      "owner": "Plan 107",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"]
+      },
+      "dir": "parametric-mujoco-cells",
+      "status": "passes",
+      "lastRun": {
+        "seconds": 30.8,
+        "date": "2026-12-06",
+        "commit": "cc3763bdd"
       }
     }
   ]

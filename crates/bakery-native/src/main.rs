@@ -55,31 +55,37 @@ mod cli {
     #[derive(Subcommand)]
     enum Mode {
         PrepareEspressoCell {
-            #[arg(long, value_enum)]
+            #[arg(long)]
             appliance: bakery_native::appliance_espresso::Model,
             #[arg(long, default_value = "espresso-cell")]
             cell: String,
-            #[arg(long, value_enum)]
+            #[arg(long)]
             grinder: Option<bakery_native::appliances::Grinder>,
         },
         /// Write a pour-over station definition pinned to this runner.
         PreparePourOverCell {
             #[arg(long, default_value = "pour-over-cell")]
             cell: String,
+            #[arg(long, default_value = "fairino-fr10")]
+            robot: Robot,
             #[arg(long, default_value_t = 500)]
             kettle_water_g: u32,
+            #[arg(long, default_value_t = 93.0)]
+            kettle_water_c: f64,
+            #[arg(long, default_value_t = 27)]
+            coffee_g: u32,
             #[arg(long, value_enum, default_value = "nominal")]
             drainage: bakery_native::pour_over_cell::Drainage,
             #[arg(long, value_enum, default_value = "none")]
             fault: bakery_native::pour_over_cell::Fault,
-            #[arg(long, value_enum)]
+            #[arg(long)]
             grinder: Option<bakery_native::appliances::Grinder>,
         },
         Appliance {
             request: PathBuf,
         },
         Prepare {
-            #[arg(long, value_enum, default_value = "fairino-fr10")]
+            #[arg(long, default_value = "fairino-fr10")]
             robot: Robot,
             #[arg(long, default_value_t = 1.0)]
             ingredient_mass_kg: f64,
@@ -101,6 +107,8 @@ mod cli {
             rack_x_mm: i32,
             #[arg(long, default_value_t = 0, allow_hyphen_values = true)]
             rack_y_mm: i32,
+            #[arg(long)]
+            oven_shelf: Option<u8>,
         },
         Run {
             request: PathBuf,
@@ -132,7 +140,7 @@ mod cli {
         PrepareCell {
             #[arg(long, value_enum, default_value = "rack")]
             fixture: bakery_native::cell::CellFixture,
-            #[arg(long, value_enum, default_value = "fairino-fr10")]
+            #[arg(long, default_value = "fairino-fr10")]
             robot: Robot,
             #[arg(long, default_value = "cold-cell-1")]
             cell: String,
@@ -205,11 +213,11 @@ mod cli {
                 cli.pause_after.is_none(),
                 "Appliance commands preserve a continuation after every job"
             );
-            let _assets = Assets::load(&cli.root)?;
+            let assets = Assets::load(&cli.root)?;
             let request = read_json(request)?;
             return write_json(
                 &cli.output,
-                &bakery_native::appliance_run::run(&cli.root, request)?,
+                &bakery_native::appliance_run::run(&assets, request)?,
             );
         }
         if let Mode::PrepareCell {
@@ -230,7 +238,7 @@ mod cli {
                     &assets,
                     format!("run-{}", program::fresh_identity()?),
                     cell.clone(),
-                    *robot,
+                    robot.clone(),
                     *timestep,
                     *fixture,
                 )?,
@@ -242,19 +250,22 @@ mod cli {
             grinder,
         } = &cli.mode
         {
-            let _assets = Assets::load(&cli.root)?;
+            let assets = Assets::load(&cli.root)?;
             let definition = bakery_native::espresso_cell::Definition::with_grinder(
-                &cli.root,
+                &assets,
                 cell.clone(),
                 "espresso-service".into(),
-                *appliance,
-                *grinder,
+                appliance.clone(),
+                grinder.clone(),
             )?;
             return write_json(&cli.output, &definition);
         }
         if let Mode::PreparePourOverCell {
             cell,
+            robot,
             kettle_water_g,
+            kettle_water_c,
+            coffee_g,
             drainage,
             fault,
             grinder,
@@ -265,13 +276,15 @@ mod cli {
                 &assets,
                 cell.clone(),
                 "pour-over-service".into(),
+                robot.clone(),
                 bakery_native::pour_over_cell::Station {
                     kettle_water_g: *kettle_water_g,
-                    kettle_water_c: 93.,
-                    coffee_g: 27,
+                    kettle_water_c: *kettle_water_c,
+                    coffee_g: *coffee_g,
                     drainage: *drainage,
                     fault: *fault,
-                    grinder: *grinder,
+                    grinder: grinder.clone(),
+                    recipe: None,
                 },
             )?;
             return write_json(&cli.output, &definition);
@@ -342,6 +355,7 @@ mod cli {
                 timestep,
                 rack_x_mm,
                 rack_y_mm,
+                oven_shelf,
             } => {
                 ensure!(
                     cli.pause_after.is_none(),
@@ -361,6 +375,7 @@ mod cli {
                         timestep,
                         rack_x_mm,
                         rack_y_mm,
+                        oven_shelf,
                     },
                 )?;
                 return write_json(&cli.output, &request);

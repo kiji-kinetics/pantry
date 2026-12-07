@@ -10,7 +10,6 @@ import {
   type TaskDefinition,
 } from "../../scenario.ts";
 import { timeFromSeconds } from "../../time.ts";
-import { gingerBlackTeaRecipeInput } from "./ginger-black-tea.ts";
 import { gingerMilkTeaRecipeInput } from "./ginger-milk-tea.ts";
 import {
   attendedExecutor,
@@ -31,7 +30,7 @@ import {
 } from "./tea-process.ts";
 
 /**
- * Day-before ginger decoction for the two ginger teas. Grating and simmering
+ * Day-before ginger decoction for ginger milk tea. Grating and simmering
  * ginger takes 9 minutes of each tea order (heat 120 s, simmer 420 s). The
  * previous afternoon simmers one decoction for each morning batch, chills it
  * and holds it in the refrigerator. The morning pours it into the pan,
@@ -39,9 +38,9 @@ import {
  */
 export type GingerDecoction = Readonly<{
   /** The tea workflow whose ginger simmer this replaces. */
-  teaWorkflow: "ginger-tea-batch" | "ginger-milk-tea-batch";
+  teaWorkflow: "ginger-milk-tea-batch";
   /** The pan role that the tea workflow uses for the ginger water. */
-  pan: "pan" | "pan-a";
+  pan: "pan-a";
   product: string;
   waterMg: number;
   gingerMg: number;
@@ -50,18 +49,8 @@ export type GingerDecoction = Readonly<{
 }>;
 
 export function gingerDecoctions(): readonly GingerDecoction[] {
-  const black = gingerBlackTeaRecipeInput();
   const milk = gingerMilkTeaRecipeInput();
   return [
-    {
-      teaWorkflow: "ginger-tea-batch",
-      pan: "pan",
-      product: "black-tea-ginger-decoction",
-      waterMg: 450_000,
-      gingerMg: 15_000,
-      evaporationMg: black.evaporationMg,
-      simmerSeconds: black.simmerSeconds,
-    },
     {
       teaWorkflow: "ginger-milk-tea-batch",
       pan: "pan-a",

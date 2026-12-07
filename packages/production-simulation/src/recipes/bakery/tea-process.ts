@@ -98,10 +98,7 @@ export function teaStrainTiming(
 ): TeaStrainTiming {
   const suffix = "/inspect-strained-tea";
   if (
-    (scenario.id !== "ginger-black-tea" &&
-      scenario.id !== "ginger-milk-tea" &&
-      scenario.id !== "mixed-tea" &&
-      scenario.id !== "bakery-shift") ||
+    (scenario.id !== "ginger-milk-tea" && scenario.id !== "bakery-shift") ||
     history.kind !== "available" ||
     !inspection.endsWith(suffix)
   )
@@ -111,12 +108,10 @@ export function teaStrainTiming(
   let workflowId: string | null = null;
   for (const arrival of scenario.arrivals)
     if (arrival.id === arrivalId) workflowId = arrival.workflow;
-  const milk = workflowId === "ginger-milk-tea-batch";
-  if (!milk && workflowId !== "ginger-tea-batch")
-    return { kind: "unavailable" };
-  const extractionKey = milk ? "simmer-tea" : "steep";
-  const addKey = milk ? "add-tea" : "add-tea-and-cover";
-  const strainKey = milk ? "strain-into-pan-b" : "strain-and-sweeten";
+  if (workflowId !== "ginger-milk-tea-batch") return { kind: "unavailable" };
+  const extractionKey = "simmer-tea";
+  const addKey = "add-tea";
+  const strainKey = "strain-into-pan-b";
   let duration: number | null = null;
   for (const workflow of scenario.workflows)
     if (workflow.id === workflowId)

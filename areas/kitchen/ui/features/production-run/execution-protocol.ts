@@ -33,6 +33,9 @@ const BootRequest = Type.Object({
   manifest: Type.Optional(Type.Unknown()),
   runtimeUrl: Type.String(),
   files: Type.Optional(Type.Unknown()),
+  organisationId: Type.Optional(
+    Type.String({ pattern: "^[A-Za-z0-9_-]{1,128}$" }),
+  ),
 });
 const ResetRequest = Type.Object({ kind: Type.Literal("reset") });
 const DefineRequest = Type.Object({
@@ -41,6 +44,14 @@ const DefineRequest = Type.Object({
   fixture: Type.Optional(Type.String()),
   robot: Type.Optional(Type.String()),
   appliance: Type.Optional(Type.String()),
+  grinder: Type.Optional(Type.String()),
+  recipe: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+  ingredients: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+  clampForceN: Type.Optional(Type.Number()),
+  rackXMm: Type.Optional(Type.Integer()),
+  rackYMm: Type.Optional(Type.Integer()),
+  ovenShelf: Type.Optional(Type.Integer()),
+  timestep: Type.Optional(Type.Number()),
   station: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
 });
 const SceneRequest = cellRequest("scene");

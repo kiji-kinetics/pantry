@@ -1,0 +1,11 @@
+/* The sales of today on the Organisations page: the words, then a small
+   line of the day in the chart colour. */
+.sales-glance {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sales-glance .pantry-sparkline {
+  --pantry-state-color: var(--pantry-chart-accent-line);
+}

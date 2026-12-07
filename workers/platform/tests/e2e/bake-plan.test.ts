@@ -165,10 +165,24 @@ type PastDay = Readonly<{
 
 type BakePlanJourney = Journey & { readPlanArgs: Record<string, unknown> };
 
+/**
+ * The journey runs on the real clock, and the plan is the plan of tomorrow.
+ * The card of a deadline goes on the day before the sale date, at the latest
+ * 15 minutes before that day ends. So from 23:42 in Tokyo the product sends
+ * no card today for a new deadline, and at midnight the plan moves to the
+ * next date. A journey that starts in the last 25 minutes of the day has no
+ * card to check, so it does not run; any other start checks all of it.
+ */
+const LAST_START_MINUTE = 24 * 60 - 25;
+
 it(
   "suggests a raise, a lower step and a price step from four past weekdays, sends one deadline card, opens the price step for the owner's approval, and lets an admin and the agent's card change a weekday level",
   { timeout: 600_000 },
-  bakePlanJourney,
+  async ({ skip }) => {
+    if (shopLocalTime(TIME_ZONE, Date.now()).minute >= LAST_START_MINUTE)
+      skip("The shop's day ends in less than 25 minutes: no card can go.");
+    await bakePlanJourney();
+  },
 );
 
 async function bakePlanJourney(): Promise<void> {

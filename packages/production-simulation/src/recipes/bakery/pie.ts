@@ -56,10 +56,15 @@ const FILLING_STAGES = {
     braise: ["beef-stock", "cracked-black-pepper"],
     thicken: ["gravy-thickener"],
   },
-  "beef-bourguignon": {
-    sear: ["beef-chuck", "bacon-lardons", "pearl-onion", "mushroom"],
-    braise: ["red-wine", "beef-stock"],
-    thicken: [],
+  "beef-and-carotte": {
+    sear: ["beef-chuck", "carrot", "onion"],
+    braise: ["beef-stock", "thyme"],
+    thicken: ["gravy-thickener"],
+  },
+  "curry-chicken": {
+    sear: ["chicken-thigh", "potato", "onion"],
+    braise: ["chicken-stock", "curry-spice"],
+    thicken: ["heavy-cream"],
   },
 } as const satisfies Record<
   PieType,
@@ -1152,8 +1157,9 @@ function compile(recipe: Recipe, digest: Sha256Hex): CompiledScenario {
 }
 
 /**
- * Steak and pepper pie and beef bourguignon pie. Quantities are integer
- * milligrams; every mass balance is exact and every value is an assumption.
+ * Steak and pepper pie, beef and carotte pie, and curry chicken pie.
+ * Quantities are integer milligrams; every mass balance is exact and every
+ * value is an assumption.
  */
 export async function compilePieRecipe(
   raw: unknown,
@@ -1217,18 +1223,21 @@ const FILLING_FORMULA: Readonly<
     braiseLossMg: 165_000,
     reduceLossMg: 20_000,
   },
-  "beef-bourguignon": {
-    sear: {
-      "beef-chuck": 500_000,
-      "bacon-lardons": 75_000,
-      "pearl-onion": 100_000,
-      mushroom: 125_000,
-    },
-    braise: { "red-wine": 200_000, "beef-stock": 100_000 },
-    thicken: {},
-    searLossMg: 60_000,
-    braiseLossMg: 240_000,
-    reduceLossMg: 5_000,
+  "beef-and-carotte": {
+    sear: { "beef-chuck": 450_000, carrot: 210_000, onion: 110_000 },
+    braise: { "beef-stock": 250_000, thyme: 4_000 },
+    thicken: { "gravy-thickener": 16_000 },
+    searLossMg: 50_000,
+    braiseLossMg: 170_000,
+    reduceLossMg: 25_000,
+  },
+  "curry-chicken": {
+    sear: { "chicken-thigh": 440_000, potato: 200_000, onion: 110_000 },
+    braise: { "chicken-stock": 240_000, "curry-spice": 20_000 },
+    thicken: { "heavy-cream": 45_000 },
+    searLossMg: 45_000,
+    braiseLossMg: 185_000,
+    reduceLossMg: 30_000,
   },
 };
 const REFERENCE_PIES = 3;
@@ -1286,7 +1295,7 @@ export function pieRecipeInput(options: PieRecipeOptions = {}) {
   const perType = options.piesPerType ?? 6;
   const stage = options.stage ?? "full";
   const trays = perType / PIES_PER_TRAY;
-  const fillingArrivals = options.fillingArrivalsSeconds ?? [0, 60];
+  const fillingArrivals = options.fillingArrivalsSeconds ?? [0, 60, 120];
   const total = perType * types.length;
   const crust = scaled(SHORTCRUST_FORMULA, total, SHORTCRUST_REFERENCE_PIES);
   const dough = SHELL_MG * total;
@@ -1482,7 +1491,8 @@ export const PIE_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
     label: "Mix shortcrust with the beater",
     productSource: "pie",
     batch: {
-      massKg: 1.32,
+      massKg: (SHELL_MG * 12) / 1_000_000,
+      massSource: "fixed",
       temperatureC: 8,
       specificHeat: 1900,
       densityKgL: 1.15,
@@ -1535,7 +1545,7 @@ export const PIE_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
     keys: { exact: ["sear-beef"] },
     category: "hob",
     appliance: "vollrath-59500p",
-    label: "Sear beef for the {productLower}",
+    label: "Sear filling base for the {productLower}",
     productSource: "pie",
     batch: {
       massKg: 1.6,

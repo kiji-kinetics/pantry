@@ -17,7 +17,7 @@ use crate::assets::Setup;
 use crate::ik;
 use crate::mj::{Model, Object, Spec};
 use crate::native::transfer::{SPANNER_CLOSED_JAW_M, SPANNER_OPEN_JAW_M};
-use crate::robot::Robot;
+use crate::robot::RobotSpec;
 use crate::servo::{self, Arm};
 
 pub const TIN_COUNT: usize = 8;
@@ -183,7 +183,7 @@ impl LooseTinEngine {
     pub fn load(
         xml_path: &Path,
         setup: &Setup,
-        robot: Robot,
+        robot: &RobotSpec,
         regime: TinRegime,
         tin_friction: f64,
     ) -> Result<Self> {

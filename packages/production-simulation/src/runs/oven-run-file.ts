@@ -19,7 +19,6 @@ import {
   FRUIT_PASTRY_SPECS,
   type FruitPastryType,
 } from "../recipes/bakery/fruit-pastry.ts";
-import { compileGingerBlackTeaRecipe } from "../recipes/bakery/ginger-black-tea.ts";
 import {
   compileTeaLatteRecipe,
   TEA_LATTE_SPECS,
@@ -220,19 +219,6 @@ export async function prepareBlackSesameRecipe(
   return ok({
     kind: "recipe",
     name: "Black sesame milk: concentrate to service",
-    scenario: compiled.value,
-  });
-}
-
-export async function prepareGingerBlackTeaRecipe(
-  raw: unknown,
-): Promise<Result<Variant<OvenRunSource, "recipe">, string>> {
-  const compiled = await compileGingerBlackTeaRecipe(raw);
-  if (!compiled.ok)
-    return err(`Cannot prepare ginger black tea: ${compiled.error.code}.`);
-  return ok({
-    kind: "recipe",
-    name: "Ginger black tea: extraction to service",
     scenario: compiled.value,
   });
 }

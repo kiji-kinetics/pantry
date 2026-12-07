@@ -130,6 +130,7 @@ import {
   savePreparedScenarioCopy,
 } from "./workspace-commands";
 import { savePreparedProductionScenario } from "./production-scenario-api";
+import type { ProductionData } from "./production-session";
 import { WorkflowSimulatorShell } from "./simulator-shell";
 import { measuredSettingFields } from "@kiji-kinetics/production-simulation/simulator/measured-shift";
 import type { WorkflowSimulatorActionGroups } from "./simulator-actions";
@@ -200,6 +201,29 @@ function rehearsedRecording(
 }
 
 /** Asks the browser to confirm a reload or a close while a run holds the page. */
+/** The actions that put another run in the place of the production run. */
+function replacesProductionRun(action: BakeryWorkspaceAction): boolean {
+  return (
+    action.kind === "productionPrepared" ||
+    action.kind === "rehearsalPrepared" ||
+    action.kind === "productionPreparationFailed" ||
+    (action.kind === "productionSaveVerified" && action.data !== null) ||
+    action.kind === "rehearsalEdited" ||
+    (action.kind === "rehearsalReviewResolved" &&
+      action.decision === "apply") ||
+    (action.kind === "productionReplacementResolved" &&
+      action.decision === "apply") ||
+    action.kind === "productionPreviewApplied"
+  );
+}
+
+/** The run data of the open production; a new object is another run. */
+function productionData(state: State): ProductionData | null {
+  return state.workspace.kind === "production"
+    ? state.workspace.production.data
+    : null;
+}
+
 function warnBeforeUnload(event: BeforeUnloadEvent): void {
   event.preventDefault();
   event.returnValue = "";
@@ -1302,8 +1326,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     // Refactor 18, step 6: the reducer ends an activity and applies its
     // result in one update, only while the token is the session's activity.
     // An activity can start after an await, so `this.state` may not show it
-    // yet; only the reducer sees every queued update. The route runs the
-    // side effects of the result first, as for any other action.
+    // yet; only the reducer sees every queued update.
     if (action.kind === "productionActivitySettled" && action.then !== null) {
       const then = action.then;
       if (then.kind === "acceptRecording") {
@@ -1315,7 +1338,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
         return;
       }
       this.workspaceEffects(then);
-      this.setState(applyBakeryWorkspaceAction.bind(null, action));
+      this.applyWorkspace(action, then);
       return;
     }
     if (action.kind === "acceptRecording") {
@@ -1323,9 +1346,35 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       return;
     }
     this.workspaceEffects(action);
-    this.setState(applyBakeryWorkspaceAction.bind(null, action));
+    this.applyWorkspace(action, action);
   }
-  /** What the page does beside the reducer for a workspace action. */
+  /**
+   * Applies a workspace action; `result` is the action that changes the
+   * session. The reducer decides: it refuses a preview or a replacement
+   * during a browser run, and the result of an activity with an old token.
+   * So the browser run stops only after the reducer replaced the production.
+   */
+  private applyWorkspace(
+    action: BakeryWorkspaceAction,
+    result: BakeryWorkspaceAction,
+  ): void {
+    if (!replacesProductionRun(result)) {
+      this.setState(applyBakeryWorkspaceAction.bind(null, action));
+      return;
+    }
+    let replaced = false;
+    this.setState(
+      (state) => {
+        const next = applyBakeryWorkspaceAction(action, state);
+        replaced = productionData(next) !== productionData(state);
+        return next;
+      },
+      () => {
+        if (replaced) this.productionRunReplaced();
+      },
+    );
+  }
+  /** What the page does before the reducer for a workspace action. */
   private workspaceEffects(action: BakeryWorkspaceAction): void {
     if (
       action.kind === "openRehearsal" ||
@@ -1340,19 +1389,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       action.kind === "closeProduction"
     )
       this.stopBrowserPhysics();
-    if (
-      action.kind === "productionPrepared" ||
-      action.kind === "rehearsalPrepared" ||
-      action.kind === "productionPreparationFailed" ||
-      (action.kind === "productionSaveVerified" && action.data !== null) ||
-      action.kind === "rehearsalEdited" ||
-      (action.kind === "rehearsalReviewResolved" &&
-        action.decision === "apply") ||
-      (action.kind === "productionReplacementResolved" &&
-        action.decision === "apply") ||
-      action.kind === "productionPreviewApplied"
-    )
-      this.productionRunReplaced();
   }
   private async acceptRecording(
     target: PreparedRecordingAcceptance,
@@ -1444,6 +1480,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
 
   // Opening, applying or failing a production run replaces the one a browser
   // run was executing. Its late results are rejected by the commit check.
+  // `applyWorkspace` calls this after the reducer made the replacement.
   private productionRunReplaced(): void {
     const running = this.browserProduction.running;
     if (running) {
@@ -1683,6 +1720,9 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   }
   /** H hides the interface, L cycles label detail, and Cmd/Ctrl+Z / Cmd/Ctrl+Shift+Z / Cmd/Ctrl+Y undo and redo simulator edits. */
   private shortcut(event: KeyboardEvent): void {
+    // The Simulator stays mounted while another Portal page shows; its keys
+    // must not undo or change a page that the person does not see.
+    if (this.host.current?.checkVisibility() !== true) return;
     if (
       !event.defaultPrevented &&
       !event.altKey &&

@@ -67,9 +67,9 @@ async function verifyRecipeSplitBrowser(page) {
         canvas: rect(".factory-main-canvas canvas"),
         header: rect("header.factory-toolbar"),
         stages: rect(".recipe-workflow > ol"),
-        status: rect(".pour-over-status, .siphon-status"),
-        camera: rect(".pour-over-camera-bar, .siphon-camera-bar"),
-        note: rect(".pour-over-note, .siphon-note"),
+        status: rect(".pour-over-status"),
+        camera: rect(".pour-over-camera-bar"),
+        note: rect(".pour-over-note"),
         footer: rect("footer.factory-bottom"),
       };
     });
@@ -358,7 +358,7 @@ async function verifyRecipeSplitBrowser(page) {
     {
       id: "ginger-tea",
       card: /^Ginger tea and milk tea/,
-      form: "Ginger tea 3D MuJoCo pan-staging recipe",
+      form: "Ginger tea 3D kinematic preview recipe",
       prepare: "Prepare Ginger Tea 3D station",
     },
     {

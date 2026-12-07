@@ -29,8 +29,6 @@ export const RECIPE_VIEW_WORDS = defineMessages({
     panStagingCheck: "Process & pan-staging check",
     assamLeaf: "Assam leaf",
     ctcTea: "Fine CTC tea",
-    milkTeaMode: "Two-Pan Ginger Milk Tea (pan-a simmer → pan-b milk finish)",
-    blackTeaMode: "Ginger Black Tea (heat-off steeping on heatproof rest)",
     droppedPanRecovery:
       "D5 Dropped/displaced pan recovery (wash & re-stage in insert)",
     lateStrainingHold:
@@ -69,9 +67,6 @@ export const RECIPE_VIEW_WORDS = defineMessages({
     panStagingCheck: "工程と鍋の受け渡しのチェック",
     assamLeaf: "アッサムの茶葉",
     ctcTea: "細かい CTC 茶葉",
-    milkTeaMode:
-      "2つの鍋のジンジャーミルクティー（鍋A で煮出し → 鍋B でミルク仕上げ）",
-    blackTeaMode: "ジンジャー紅茶（火を止めて耐熱台で蒸らす）",
     droppedPanRecovery: "D5 鍋の落下・ずれからの復旧（洗ってインサートに戻す）",
     lateStrainingHold:
       "作業者が 90 秒遅れて抽出の期限を過ぎる（確認のため保留）",

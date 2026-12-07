@@ -88,6 +88,181 @@ const SPOUT_DISCHARGE_KG_S_PER_SQRT_M: f64 = 1000. * 0.62 * PI * 0.003 * 0.003;
 const SPOUT_VELOCITY_COEFFICIENT: f64 = 0.95;
 const GRAVITY: f64 = 9.81;
 
+/// One pour step in a pour-over recipe schedule.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PourStep {
+    pub start_s: f64,
+    pub target_g: f64,
+    pub laps: u32,
+}
+
+fn default_pours() -> Vec<PourStep> {
+    POURS
+        .iter()
+        .map(|&(start_s, target_g, laps)| PourStep {
+            start_s,
+            target_g,
+            laps,
+        })
+        .collect()
+}
+fn default_pour_seconds() -> f64 {
+    POUR_SECONDS
+}
+fn default_regulate_s() -> f64 {
+    REGULATE_S
+}
+fn default_spiral_min_m() -> f64 {
+    SPIRAL_MIN_M
+}
+fn default_spiral_max_m() -> f64 {
+    SPIRAL_MAX_M
+}
+fn default_hover_m() -> f64 {
+    HOVER_M
+}
+fn default_brew_window_s() -> [f64; 2] {
+    [BREW_WINDOW_S.0, BREW_WINDOW_S.1]
+}
+fn default_drainage_timeout_s() -> f64 {
+    DRAINAGE_TIMEOUT_S
+}
+fn default_retention_ratio() -> f64 {
+    crate::pour_over_water::RETENTION_RATIO
+}
+fn default_nominal_drain_s() -> f64 {
+    crate::pour_over_water::NOMINAL_DRAIN_SECONDS
+}
+fn default_reduced_drainage_factor() -> f64 {
+    0.4
+}
+fn default_grind_duration_s() -> f64 {
+    6.75
+}
+
+/// Externalized pour-over recipe and hydraulic schedule parameters (Plan 107 Track B Phase 3, F36).
+/// `Default` equals the original Blue Bottle 4-pour constants bit-for-bit.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PourOverRecipeParams {
+    #[serde(default = "default_pours")]
+    pub pours: Vec<PourStep>,
+    #[serde(default = "default_pour_seconds")]
+    pub pour_seconds: f64,
+    #[serde(default = "default_regulate_s")]
+    pub regulate_s: f64,
+    #[serde(default = "default_spiral_min_m")]
+    pub spiral_min_m: f64,
+    #[serde(default = "default_spiral_max_m")]
+    pub spiral_max_m: f64,
+    #[serde(default = "default_hover_m")]
+    pub hover_m: f64,
+    #[serde(default = "default_brew_window_s")]
+    pub brew_window_s: [f64; 2],
+    #[serde(default = "default_drainage_timeout_s")]
+    pub drainage_timeout_s: f64,
+    #[serde(default = "default_retention_ratio")]
+    pub retention_ratio: f64,
+    #[serde(default = "default_nominal_drain_s")]
+    pub nominal_drain_s: f64,
+    #[serde(default = "default_reduced_drainage_factor")]
+    pub reduced_drainage_factor: f64,
+    #[serde(default = "default_grind_duration_s")]
+    pub grind_duration_s: f64,
+}
+
+impl Default for PourOverRecipeParams {
+    fn default() -> Self {
+        Self {
+            pours: default_pours(),
+            pour_seconds: default_pour_seconds(),
+            regulate_s: default_regulate_s(),
+            spiral_min_m: default_spiral_min_m(),
+            spiral_max_m: default_spiral_max_m(),
+            hover_m: default_hover_m(),
+            brew_window_s: default_brew_window_s(),
+            drainage_timeout_s: default_drainage_timeout_s(),
+            retention_ratio: default_retention_ratio(),
+            nominal_drain_s: default_nominal_drain_s(),
+            reduced_drainage_factor: default_reduced_drainage_factor(),
+            grind_duration_s: default_grind_duration_s(),
+        }
+    }
+}
+
+impl PourOverRecipeParams {
+    pub fn validate(&self, kettle_water_g: u32) -> Result<()> {
+        ensure!(
+            !self.pours.is_empty() && self.pours.len() <= 8,
+            "Pour-over recipe must define 1–8 pours"
+        );
+        ensure!(self.pours[0].start_s == 0., "First pour must start at 0 s");
+        let mut prev_start = -1.;
+        let mut prev_target = 0.;
+        for step in &self.pours {
+            ensure!(
+                step.start_s.is_finite()
+                    && step.start_s > prev_start
+                    && step.start_s <= 600.
+                    && step.target_g.is_finite()
+                    && step.target_g > prev_target
+                    && step.target_g <= f64::from(kettle_water_g)
+                    && (1..=10).contains(&step.laps),
+                "Invalid pour step in pour-over recipe"
+            );
+            prev_start = step.start_s;
+            prev_target = step.target_g;
+        }
+        ensure!(
+            self.pour_seconds.is_finite()
+                && (2. ..=60.).contains(&self.pour_seconds)
+                && self.regulate_s.is_finite()
+                && (1. ..=self.pour_seconds).contains(&self.regulate_s)
+                && self.spiral_min_m.is_finite()
+                && (0. ..=0.02).contains(&self.spiral_min_m)
+                && self.spiral_max_m.is_finite()
+                && (self.spiral_min_m..=0.035).contains(&self.spiral_max_m)
+                && self.hover_m.is_finite()
+                && (0.03..=0.12).contains(&self.hover_m)
+                && self.brew_window_s[0].is_finite()
+                && self.brew_window_s[1].is_finite()
+                && (30. ..=600.).contains(&self.brew_window_s[0])
+                && (self.brew_window_s[0]..=900.).contains(&self.brew_window_s[1])
+                && self.drainage_timeout_s.is_finite()
+                && (60. ..=1200.).contains(&self.drainage_timeout_s)
+                && self.retention_ratio.is_finite()
+                && (1. ..=4.).contains(&self.retention_ratio)
+                && self.nominal_drain_s.is_finite()
+                && (4. ..=60.).contains(&self.nominal_drain_s)
+                && self.reduced_drainage_factor.is_finite()
+                && (0.1..=1.0).contains(&self.reduced_drainage_factor)
+                && self.grind_duration_s.is_finite()
+                && (1. ..=60.).contains(&self.grind_duration_s),
+            "Pour-over recipe parameters out of physical bounds"
+        );
+        Ok(())
+    }
+
+    pub fn water_params(&self) -> crate::pour_over_water::WaterParams {
+        crate::pour_over_water::WaterParams {
+            retention_ratio: self.retention_ratio,
+            nominal_drain_s: self.nominal_drain_s,
+        }
+    }
+
+    pub fn plan_labels(&self) -> Vec<String> {
+        let mut labels = Vec::with_capacity(self.pours.len() + 3);
+        labels.push("pickup".to_owned());
+        for idx in 0..self.pours.len() {
+            labels.push(format!("pour-{}", idx + 1));
+        }
+        labels.push("return".to_owned());
+        labels.push("drainage".to_owned());
+        labels
+    }
+}
+
 fn steps(seconds: f64, dt: f64) -> usize {
     (seconds / dt).round() as usize
 }
@@ -502,6 +677,8 @@ pub enum Failure {
     Unreachable,
     PlacementFailed,
     DrainageTimeout,
+    /// The controller could not complete a step.
+    ExecutionError,
 }
 
 /// The controller's decision for the next solver step.
@@ -555,7 +732,7 @@ impl Controller {
         }
     }
 
-    pub fn validate(&self, limits: &[(f64, f64); 6]) -> Result<()> {
+    pub fn validate(&self, limits: &[(f64, f64); 6], recipe: &PourOverRecipeParams) -> Result<()> {
         ensure!(
             self.target.valid()
                 && self.scale.valid()
@@ -563,7 +740,7 @@ impl Controller {
                 && self.stop_lag_s.is_finite()
                 && self.flow_g_s.is_finite()
                 && self.onset.is_none_or(f64::is_finite)
-                && self.pours.len() <= POURS.len()
+                && self.pours.len() <= recipe.pours.len()
                 && self.deviations.len() <= 32,
             "Invalid pour-over controller state"
         );
@@ -574,7 +751,7 @@ impl Controller {
             );
         }
         if let Phase::Pour { index, .. } | Phase::Rest { index, .. } = &self.phase {
-            ensure!(*index < POURS.len(), "Invalid pour index");
+            ensure!(*index < recipe.pours.len(), "Invalid pour index");
         }
         Ok(())
     }
@@ -584,10 +761,12 @@ impl Controller {
             .map(|zero| step.saturating_sub(zero) as f64 * dt)
     }
 
-    pub fn next_target_g(&self) -> Option<f64> {
+    pub fn next_target_g(&self, recipe: &PourOverRecipeParams) -> Option<f64> {
         match &self.phase {
-            Phase::Pour { index, .. } | Phase::Rest { index, .. } => Some(POURS[*index].1),
-            Phase::Tare { .. } => Some(POURS[0].1),
+            Phase::Pour { index, .. } | Phase::Rest { index, .. } => {
+                recipe.pours.get(*index).map(|p| p.target_g)
+            }
+            Phase::Tare { .. } => recipe.pours.first().map(|p| p.target_g),
             _ => None,
         }
     }
@@ -620,6 +799,7 @@ impl Controller {
     fn aim(
         layout: &Layout,
         grip: &Grip,
+        recipe: &PourOverRecipeParams,
         laps: u32,
         seconds: f64,
         tilt: f64,
@@ -631,28 +811,35 @@ impl Controller {
         let head = (flow / SPOUT_DISCHARGE_KG_S_PER_SQRT_M).powi(2) / (2. * GRAVITY);
         let velocity =
             axis.normalize() * (SPOUT_VELOCITY_COEFFICIENT * (2. * GRAVITY * head).sqrt());
-        let drop = HOVER_M;
+        let drop = recipe.hover_m;
         let flight =
             (velocity.z + (velocity.z * velocity.z + 2. * GRAVITY * drop).sqrt()) / GRAVITY;
-        let landing = Self::spiral(layout, laps, seconds, flight);
+        let landing = Self::spiral(layout, recipe, laps, seconds, flight);
         Point::new(
             landing.x - velocity.x * flight,
             landing.y - velocity.y * flight,
-            layout.bed.z + HOVER_M,
+            layout.bed.z + recipe.hover_m,
         )
     }
 
     /// The outlet's spiral offset `seconds` into a pour of `laps` each way,
     /// leading by `flight` so the moving outlet's stream lands on the spiral.
-    fn spiral(layout: &Layout, laps: u32, seconds: f64, flight: f64) -> Point {
+    fn spiral(
+        layout: &Layout,
+        recipe: &PourOverRecipeParams,
+        laps: u32,
+        seconds: f64,
+        flight: f64,
+    ) -> Point {
         let laps = f64::from(laps);
-        let turns = (2. * laps) * (seconds / REGULATE_S).max(0.);
+        let turns = (2. * laps) * (seconds / recipe.regulate_s).max(0.);
         let progress = (turns / (2. * laps)).min(1.);
         let shape = 1. - (2. * progress - 1.).abs();
-        let radius = SPIRAL_MIN_M + (SPIRAL_MAX_M - SPIRAL_MIN_M) * shape;
+        let radius = recipe.spiral_min_m + (recipe.spiral_max_m - recipe.spiral_min_m) * shape;
         let angle = 2. * PI * turns;
-        let ramp = (seconds / 0.2).clamp(0., 1.) * ((REGULATE_S - seconds) / 0.2).clamp(0., 1.);
-        let lead = ramp * (2. * PI * (2. * laps) / REGULATE_S) * flight;
+        let ramp =
+            (seconds / 0.2).clamp(0., 1.) * ((recipe.regulate_s - seconds) / 0.2).clamp(0., 1.);
+        let lead = ramp * (2. * PI * (2. * laps) / recipe.regulate_s) * flight;
         let radial = Point::new(angle.cos(), angle.sin(), 0.);
         let tangent = Point::new(-angle.sin(), angle.cos(), 0.);
         layout.bed + (radial - tangent * lead) * (radius / (1. + lead * lead))
@@ -660,10 +847,12 @@ impl Controller {
 
     /// The pour pose at `tilt`. Before the scale detects flow, the outlet
     /// stands above the spiral's start; then the aim follows measured flow.
+    #[allow(clippy::too_many_arguments)]
     fn pour_pose(
         &self,
         layout: &Layout,
         grip: &Grip,
+        recipe: &PourOverRecipeParams,
         index: usize,
         step: usize,
         tilt: f64,
@@ -675,12 +864,25 @@ impl Controller {
             }
             _ => (0., 0.),
         };
-        let outlet = Self::aim(layout, grip, POURS[index].2, seconds, tilt, flow);
+        let outlet = Self::aim(
+            layout,
+            grip,
+            recipe,
+            recipe.pours[index].laps,
+            seconds,
+            tilt,
+            flow,
+        );
         Self::pose_for_outlet(layout, grip, outlet, tilt)
     }
 
-    fn hover(layout: &Layout, grip: &Grip) -> Pose {
-        Self::pose_for_outlet(layout, grip, layout.bed + Point::new(0., 0., HOVER_M), 0.)
+    fn hover(layout: &Layout, grip: &Grip, recipe: &PourOverRecipeParams) -> Pose {
+        Self::pose_for_outlet(
+            layout,
+            grip,
+            layout.bed + Point::new(0., 0., recipe.hover_m),
+            0.,
+        )
     }
 
     /// The tool pose that sets the kettle back where it was taken, just
@@ -692,7 +894,13 @@ impl Controller {
     }
 
     /// The tool pose this step should hold, before the solver step.
-    pub fn target_for(&self, layout: &Layout, step: usize, dt: f64) -> Pose {
+    pub fn target_for(
+        &self,
+        layout: &Layout,
+        recipe: &PourOverRecipeParams,
+        step: usize,
+        dt: f64,
+    ) -> Pose {
         let fraction = |from: usize, seconds: f64| {
             ((step - from) as f64 / steps(seconds, dt) as f64).clamp(0., 1.)
         };
@@ -710,13 +918,13 @@ impl Controller {
             Phase::Transfer {
                 step: start, to, ..
             } => layout.lifted().blend(to, fraction(*start, TRANSFER_S)),
-            Phase::Tare { grip, .. } => Self::hover(layout, grip),
+            Phase::Tare { grip, .. } => Self::hover(layout, grip, recipe),
             Phase::Rest {
                 from,
                 step: start,
                 grip,
                 ..
-            } => from.blend(&Self::hover(layout, grip), fraction(*start, REST_S)),
+            } => from.blend(&Self::hover(layout, grip, recipe), fraction(*start, REST_S)),
             Phase::Pour {
                 index,
                 stage:
@@ -729,7 +937,7 @@ impl Controller {
             } => {
                 let span = to.abs() / radians(PRETILT_RATE_DEG_S);
                 from.blend(
-                    &self.pour_pose(layout, grip, *index, step, *to, dt),
+                    &self.pour_pose(layout, grip, recipe, *index, step, *to, dt),
                     fraction(*start, span.max(REST_S)),
                 )
             }
@@ -746,7 +954,7 @@ impl Controller {
                     | Stage::Settle { tilt, .. }
                     | Stage::TopUp { tilt } => *tilt,
                 };
-                self.pour_pose(layout, grip, *index, step, tilt, dt)
+                self.pour_pose(layout, grip, recipe, *index, step, tilt, dt)
             }
             Phase::Return {
                 leg,
@@ -816,13 +1024,23 @@ impl Controller {
         }
     }
 
-    fn previous_target(index: usize) -> f64 {
-        if index == 0 { 0. } else { POURS[index - 1].1 }
+    fn previous_target(recipe: &PourOverRecipeParams, index: usize) -> f64 {
+        if index == 0 {
+            0.
+        } else {
+            recipe.pours[index - 1].target_g
+        }
     }
 
     /// Advances the decision state after a solver step. Called at every
     /// step; pour decisions run at controller ticks.
-    pub fn after_step(&mut self, layout: &Layout, sensed: &Sensed, dt: f64) -> Result<Decision> {
+    pub fn after_step(
+        &mut self,
+        layout: &Layout,
+        recipe: &PourOverRecipeParams,
+        sensed: &Sensed,
+        dt: f64,
+    ) -> Result<Decision> {
         let step = sensed.step;
         let tick = step.is_multiple_of(CONTROL_STRIDE);
         if tick {
@@ -842,7 +1060,7 @@ impl Controller {
         }
         if let Some(zero) = self.clock_zero
             && !matches!(self.phase, Phase::Drain { .. } | Phase::Return { .. })
-            && (step - zero) as f64 * dt > DRAINAGE_TIMEOUT_S
+            && (step - zero) as f64 * dt > recipe.drainage_timeout_s
         {
             return Ok(Decision::Failed(Failure::DrainageTimeout));
         }
@@ -866,7 +1084,7 @@ impl Controller {
                     return Ok(Decision::Failed(Failure::LostGrasp));
                 }
                 let grip = Grip::measure(&sensed.tool, &sensed.kettle);
-                let to = Self::hover(layout, &grip);
+                let to = Self::hover(layout, &grip, recipe);
                 Some(Phase::Transfer { step, to, grip })
             }
             Phase::Transfer {
@@ -892,7 +1110,7 @@ impl Controller {
                 let zero = self.clock_zero.unwrap_or(step);
                 let to = (self.onset.unwrap_or(radians(FIRST_PRETILT_DEG)) - radians(1.)).max(0.);
                 let span = (to / radians(PRETILT_RATE_DEG_S)).max(REST_S);
-                if tick && elapsed(zero) >= POURS[index].0 - 0.6 - span - 0.2 {
+                if tick && elapsed(zero) >= recipe.pours[index].start_s - 0.6 - span - 0.2 {
                     Some(Phase::Pour {
                         index,
                         stage: Stage::Pretilt {
@@ -907,7 +1125,7 @@ impl Controller {
                 }
             }
             Phase::Pour { index, stage, grip } if tick => {
-                self.pour(sensed, dt, index, stage, grip)?
+                self.pour(recipe, sensed, dt, index, stage, grip)?
             }
             Phase::Return {
                 leg,
@@ -977,13 +1195,13 @@ impl Controller {
             Phase::Drain { since } if tick => {
                 let seconds = elapsed(since);
                 if sensed.drained && sensed.kettle_on_stand && sensed.arm_speed < 0.01 {
-                    if seconds < BREW_WINDOW_S.0 || seconds > BREW_WINDOW_S.1 {
+                    if seconds < recipe.brew_window_s[0] || seconds > recipe.brew_window_s[1] {
                         self.deviation(Deviation::BrewTime { seconds });
                     }
                     self.completed = Some(step);
                     return Ok(Decision::Completed);
                 }
-                if seconds > DRAINAGE_TIMEOUT_S {
+                if seconds > recipe.drainage_timeout_s {
                     return Ok(Decision::Failed(Failure::DrainageTimeout));
                 }
                 None
@@ -1005,6 +1223,7 @@ impl Controller {
     /// One controller tick of a pour.
     fn pour(
         &mut self,
+        recipe: &PourOverRecipeParams,
         sensed: &Sensed,
         dt: f64,
         index: usize,
@@ -1013,7 +1232,7 @@ impl Controller {
     ) -> Result<Option<Phase>> {
         let step = sensed.step;
         let tick_s = dt * CONTROL_STRIDE as f64;
-        let target_g = POURS[index].1;
+        let target_g = recipe.pours[index].target_g;
         let reading = self.scale.reading_g;
         let flow = self.flow_g_s;
         let max_tilt = radians(MAX_TILT_DEG);
@@ -1025,7 +1244,7 @@ impl Controller {
                 let span = (to / radians(PRETILT_RATE_DEG_S)).max(REST_S);
                 let due = match self.clock_zero {
                     None => true,
-                    Some(zero) => (step - zero) as f64 * dt >= POURS[index].0 - 0.6,
+                    Some(zero) => (step - zero) as f64 * dt >= recipe.pours[index].start_s - 0.6,
                 };
                 if (step - start) as f64 * dt >= span && due {
                     pour(Stage::Approach { tilt: to })
@@ -1034,9 +1253,9 @@ impl Controller {
                 }
             }
             Stage::Approach { tilt } => {
-                if reading >= Self::previous_target(index) + DETECT_G {
+                if reading >= Self::previous_target(recipe, index) + DETECT_G {
                     let zero = *self.clock_zero.get_or_insert(step);
-                    let offset = (step - zero) as f64 * dt - POURS[index].0;
+                    let offset = (step - zero) as f64 * dt - recipe.pours[index].start_s;
                     if offset.abs() > START_TOLERANCE_S {
                         self.deviation(Deviation::PourStart {
                             pour: index,
@@ -1058,7 +1277,7 @@ impl Controller {
                     pour(Stage::Regulate { tilt })
                 } else if tilt >= max_tilt {
                     self.deviation(Deviation::KettleExhausted { pour: index });
-                    self.end_pour(index, step, reading, grip)
+                    self.end_pour(recipe, index, step, reading, grip)
                 } else {
                     let rate = if self.clock_zero.is_none() {
                         FIRST_APPROACH_DEG_S
@@ -1072,7 +1291,8 @@ impl Controller {
             }
             Stage::Regulate { tilt } => {
                 let detected = self.pours.last().map_or(step, |record| record.detected);
-                let remaining = ((detected as f64 * dt + REGULATE_S) - step as f64 * dt).max(0.8);
+                let remaining =
+                    ((detected as f64 * dt + recipe.regulate_s) - step as f64 * dt).max(0.8);
                 let landing = reading + flow * self.stop_lag_s;
                 if landing >= target_g - MARGIN_G {
                     if let Some(record) = self.pours.last_mut() {
@@ -1129,7 +1349,7 @@ impl Controller {
                         tilt: self.onset.unwrap_or(tilt).max(tilt),
                     })
                 } else {
-                    self.end_pour(index, step, reading, grip)
+                    self.end_pour(recipe, index, step, reading, grip)
                 }
             }
             Stage::TopUp { tilt } => {
@@ -1148,7 +1368,7 @@ impl Controller {
                 let span = from.abs() / radians(PRETILT_RATE_DEG_S);
                 if (step - start) as f64 * dt < span {
                     None
-                } else if index + 1 < POURS.len() {
+                } else if index + 1 < recipe.pours.len() {
                     Some(Phase::Rest {
                         index: index + 1,
                         from: self.target,
@@ -1167,8 +1387,15 @@ impl Controller {
         })
     }
 
-    fn end_pour(&mut self, index: usize, step: usize, reading: f64, grip: Grip) -> Option<Phase> {
-        let target = POURS[index].1;
+    fn end_pour(
+        &mut self,
+        recipe: &PourOverRecipeParams,
+        index: usize,
+        step: usize,
+        reading: f64,
+        grip: Grip,
+    ) -> Option<Phase> {
+        let target = recipe.pours[index].target_g;
         if (reading - target).abs() > MASS_TOLERANCE_G {
             self.deviation(Deviation::PourMass {
                 pour: index,
@@ -1201,8 +1428,8 @@ impl Controller {
     }
 
     /// Records the measured duration of a pour, from evidence the cell keeps.
-    pub fn report_duration(&mut self, index: usize, seconds: f64) {
-        if (seconds - POUR_SECONDS).abs() > DURATION_TOLERANCE_S {
+    pub fn report_duration(&mut self, recipe: &PourOverRecipeParams, index: usize, seconds: f64) {
+        if (seconds - recipe.pour_seconds).abs() > DURATION_TOLERANCE_S {
             self.deviation(Deviation::PourDuration {
                 pour: index,
                 seconds,

@@ -1,6 +1,7 @@
-/* The pastel colours that every theme shares: the colours of agents and the
-   colours of a state. These are the defaults. A theme changes one with the
-   same variable in its own block, which has the higher specificity. */
+/* The pastel colours that every theme shares: the colours of agents, of a
+   state and of an identity tile. These are the defaults. A theme changes
+   one with the same variable in its own block, which has the higher
+   specificity. */
 :root {
   /* An agent: the fill of its tags, the line around what it edits, and the
      ink of the text on the fill. Lavender, mint and butter. */
@@ -35,14 +36,51 @@
   --pantry-state-busy-text: #3f78b5;
   --pantry-state-warn-text: #94690f;
   --pantry-state-bad-text: #c2564d;
+
+  /* An organisation tile with no logo: a pastel fill and the ink of its
+     initials, in eight families. An organisation and its workspaces share
+     one family (IdentityTile). */
+  --pantry-identity-rose-fill: #ffdbe0;
+  --pantry-identity-rose-ink: #7b3744;
+  --pantry-identity-apricot-fill: #fde0cc;
+  --pantry-identity-apricot-ink: #773f12;
+  --pantry-identity-butter-fill: #f4e5bd;
+  --pantry-identity-butter-ink: #644c00;
+  --pantry-identity-sage-fill: #d8eed3;
+  --pantry-identity-sage-ink: #315c27;
+  --pantry-identity-teal-fill: #c7f0ec;
+  --pantry-identity-teal-ink: #005f5b;
+  --pantry-identity-sky-fill: #ceebff;
+  --pantry-identity-sky-ink: #08557e;
+  --pantry-identity-lavender-fill: #e6e2ff;
+  --pantry-identity-lavender-ink: #51457f;
+  --pantry-identity-orchid-fill: #f9dcf2;
+  --pantry-identity-orchid-ink: #6f3a64;
 }
 
-/* On a dark page the pastel itself is the word, and a chart line takes a
-   lighter apricot. */
+/* On a dark page the pastel itself is the word, a chart line takes a
+   lighter apricot, and an identity tile is a dark fill with pastel ink. */
 :root[data-portal-theme="dark"] {
   --pantry-chart-accent-line: #e8a77c;
   --pantry-state-ok-text: var(--pantry-state-ok);
   --pantry-state-busy-text: var(--pantry-state-busy);
   --pantry-state-warn-text: var(--pantry-state-warn);
   --pantry-state-bad-text: var(--pantry-state-bad);
+
+  --pantry-identity-rose-fill: #512f34;
+  --pantry-identity-rose-ink: #fcc3ca;
+  --pantry-identity-apricot-fill: #4f3320;
+  --pantry-identity-apricot-ink: #f7caac;
+  --pantry-identity-butter-fill: #45391a;
+  --pantry-identity-butter-ink: #e5d3a4;
+  --pantry-identity-sage-fill: #2c4128;
+  --pantry-identity-sage-ink: #bedfb7;
+  --pantry-identity-teal-fill: #144340;
+  --pantry-identity-teal-ink: #a2e3de;
+  --pantry-identity-sky-fill: #203e52;
+  --pantry-identity-sky-ink: #aedbfb;
+  --pantry-identity-lavender-fill: #3b3653;
+  --pantry-identity-lavender-ink: #d4cdfc;
+  --pantry-identity-orchid-fill: #4b3045;
+  --pantry-identity-orchid-ink: #f0c5e5;
 }

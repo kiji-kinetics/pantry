@@ -1,0 +1,212 @@
+/* The parts of the Organisations page around the list. They take a little of
+   kiji.sh: the wheat and the sparrow of its hero, thin display type and small
+   apricot marks. Colours come from the theme, so each theme and dark mode
+   keep their own look. */
+
+/* The greeting: the theme's surface, with the drawing in the theme's ink. */
+/* The text starts at the top, so the greeting does not move when the list
+   is ready and the page's action appears under it. */
+.organisations-greeting {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  min-height: 184px;
+  margin-bottom: 8px;
+  padding: 28px 32px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.organisations-greeting-copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.organisations-greeting h1 {
+  margin: 0;
+  color: var(--ink-strong);
+  font-family: var(--display);
+  font-size: 44px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.organisations-greeting p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+
+.organisations-greeting-action {
+  margin-top: 14px;
+}
+
+/* The drawing is a mask, so it takes the ink of the theme. */
+.organisations-greeting-ink {
+  position: absolute;
+  right: 28px;
+  bottom: 0;
+  width: 320px;
+  aspect-ratio: 420 / 240;
+  background: var(--ink);
+  opacity: 0.88;
+  mask: url("/brand/wheat-field.webp") no-repeat center bottom / contain;
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .organisations-greeting {
+    padding: 24px;
+  }
+
+  .organisations-greeting h1 {
+    font-size: 34px;
+  }
+
+  .organisations-greeting-ink {
+    right: 8px;
+    width: 190px;
+    opacity: 0.3;
+  }
+}
+
+/* A section name with the small apricot mark of kiji.sh. */
+.organisations-section {
+  margin-top: 28px;
+}
+
+.organisations-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.organisations-section-title::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--pantry-chart-accent);
+  content: "";
+}
+
+/* The way back to the last page. */
+.organisations-resume {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--paper);
+  text-decoration: none;
+  transition: background var(--motion-quick);
+}
+
+.organisations-resume:hover {
+  background: var(--pantry-hover);
+}
+
+.organisations-resume:focus-visible {
+  outline: 2px solid var(--pantry-focus);
+  outline-offset: 2px;
+}
+
+.organisations-resume > svg {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.organisations-resume-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.organisations-resume-text strong {
+  font-weight: 500;
+}
+
+.organisations-resume-detail {
+  color: var(--ink-2);
+}
+
+/* The example shop: the demo, apart from the person's own organisations. */
+.organisations-example {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.organisations-example-tile {
+  flex: none;
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--ink-2);
+  background: var(--surface);
+}
+
+.organisations-example-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.organisations-example-copy strong {
+  color: var(--ink-strong);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.organisations-example-copy small {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.organisations-example-open {
+  flex: none;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--pantry-radius-pill);
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--motion-quick);
+}
+
+.organisations-example-open:hover {
+  background: var(--pantry-hover);
+}
+
+.organisations-example-open:focus-visible {
+  outline: 2px solid var(--pantry-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .organisations-example {
+    flex-wrap: wrap;
+  }
+}
