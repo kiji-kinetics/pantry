@@ -158,6 +158,8 @@ import {
   stageTabs,
 } from "./costs-chain";
 import { COSTS_CHAIN_MESSAGES } from "./costs-chain-messages";
+import { costsEngineInput } from "./costs-engine-input";
+import { CostsPriceTest } from "./costs-price-test";
 import "./styles.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
@@ -1131,10 +1133,12 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       state.lotsOpen === true &&
       selectedSupplyItem !== null &&
       state.tab === "supplies";
+    const engineInput = costsEngineInput(effectiveOverview, projected);
     this.pageView.snapshot = {
       state,
       projected,
       calculation,
+      engine: engineInput,
       selectedProduct,
       unsaved: dirtyInfo.totalDirtyCount + dirtyInfo.whatIfPriceCount > 0,
       products: filteredProducts,
@@ -1662,6 +1666,23 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                 )}
               {state.tab === "margins" && this.renderMarginsSheet(menuSheet)}
               {state.tab === "weekly" && this.renderWeeklySheet(menuSheet)}
+              {state.tab === "pricing" && (
+                <CostsPriceTest
+                  overview={state.overview}
+                  engine={engineInput}
+                  calculation={calculation}
+                  cells={state.sheetView.cells}
+                  rows={filteredProducts}
+                  sensitivities={projected.priceSensitivities}
+                  selectedProductId={state.selectedProductId}
+                  canEdit={canEdit}
+                  presence={presence}
+                  onSelectProduct={(productId) =>
+                    this.setState({ ...state, selectedProductId: productId })
+                  }
+                  onApplyChanges={(changes) => this.applyCellChanges(changes)}
+                />
+              )}
               {state.tab === "actuals" && (
                 <CostsActualsSheet
                   actuals={actualsCalculation}
