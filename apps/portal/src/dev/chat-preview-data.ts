@@ -99,7 +99,8 @@ async function previewFetch(
     return previewProjectsResponse(url, init);
   const pin = await previewPinResponse(url, init, previewFetch);
   if (pin !== null) return pin;
-  if (init?.method === "PATCH") return previewFeedback(init);
+  if (init?.method === "PATCH")
+    return Response.json({ message: "The preview cannot change a chat." }, { status: 422 });
   if (init?.method === "POST" && url.pathname.endsWith("/read")) {
     const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
     const id = url.pathname.split("/").at(-2);
@@ -121,7 +122,7 @@ async function previewFetch(
   }
   if (init?.method === "POST" && questionScenario())
     return previewQuestionSend(url, init);
-  if (init?.method === "POST") return previewRegenerate(url, init);
+  if (init?.method === "POST") return previewSend(url, init);
   const id = previewSelectedId(url);
   if (url.searchParams.get("view") === "state") {
     const work = executionPreviewEnabled() ? executionPreviewWork() : failedStreamScenario(id)
@@ -314,7 +315,6 @@ async function previewFetch(
               {
                 kind: "assistant",
                 eventId: "two",
-                rating: previewRating(),
                 usage: {
                   requestId: "preview_request",
                   inputTokens: 12273,
@@ -359,7 +359,7 @@ async function previewFetch(
               ...previewQuestionAnswer(),
               ...previewStreamAnswer(),
               ...previewFailedTurn(id),
-              ...previewRegeneratedAnswer(),
+              ...previewSentAnswer(),
               ...executionPreviewEvents(),
             ],
             latestSequence: previewStreamComplete || executionPreviewEnabled() ? 7 : 6,
@@ -637,23 +637,7 @@ function previewQuestionForScenario(): typeof previewQuestion {
   };
 }
 
-function previewRating(): "good" | "bad" | null {
-  const rating = sessionStorage.getItem("chat-preview-rating");
-  return rating === "good" || rating === "bad" ? rating : null;
-}
-
-function previewFeedback(init: RequestInit): Response {
-  const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
-  if (
-    body?.action !== "rate_response" ||
-    (body.rating !== null && body.rating !== "good" && body.rating !== "bad")
-  )
-    return Response.json({ message: "Invalid feedback" }, { status: 422 });
-  sessionStorage.setItem("chat-preview-rating", body.rating ?? "");
-  return Response.json({ rating: body.rating });
-}
-
-async function previewRegenerate(
+async function previewSend(
   url: URL,
   init: RequestInit,
 ): Promise<Response> {
@@ -669,7 +653,7 @@ async function previewRegenerate(
     url.searchParams.set("conversation", command.conversationId);
     return previewFetch(url);
   }
-  sessionStorage.setItem("chat-preview-regenerate", command.text);
+  sessionStorage.setItem("chat-preview-sent", command.text);
   sessionStorage.setItem("chat-preview-request-id", command.requestId);
   url.searchParams.set("conversation", command.conversationId);
   return previewFetch(url);
@@ -791,15 +775,15 @@ async function previewDraftSave(init: RequestInit): Promise<Response> {
   return Response.json({ draft: { revision: 1, draft, updatedAt: Date.now() } });
 }
 
-function previewRegeneratedAnswer(): import("@kiji-kinetics/control-api/portal/chat").ChatTimelineView[] {
-  const text = sessionStorage.getItem("chat-preview-regenerate");
+function previewSentAnswer(): import("@kiji-kinetics/control-api/portal/chat").ChatTimelineView[] {
+  const text = sessionStorage.getItem("chat-preview-sent");
   const requestId = sessionStorage.getItem("chat-preview-request-id");
   if (questionScenario() || text === null || requestId === null) return [];
   return [
     {
       kind: "user",
       attachments: [],
-      eventId: "revision-request",
+      eventId: "sent-request",
       sequence: 6,
       requestId,
       createdAt: 6,
@@ -807,11 +791,11 @@ function previewRegeneratedAnswer(): import("@kiji-kinetics/control-api/portal/c
     },
     {
       kind: "assistant",
-      eventId: "revised-answer",
+      eventId: "sent-answer",
       sequence: 7,
       requestId,
       createdAt: 7,
-      text: "Start by choosing your shipping provider. Then connect it to review shipments and prepare labels. No shipping actions have been repeated.",
+      text: "Start by choosing your shipping provider. Then connect it to review shipments and prepare labels.",
       sources: [],
     },
   ];

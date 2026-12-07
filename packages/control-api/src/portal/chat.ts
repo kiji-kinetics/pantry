@@ -112,7 +112,6 @@ export type ChatTimelineView =
       readonly kind: "assistant";
       readonly text: string;
       readonly question?: ChatQuestion;
-      readonly rating?: "good" | "bad" | null;
       readonly sources?: readonly ChatSource[];
       readonly usage?: ChatTurnUsage | null;
     })
@@ -434,14 +433,6 @@ function parseChatTimelineEvent(raw: unknown): ChatTimelineView | null {
       : undefined;
   if (question === null)
     throw new Error("Could not read the assistant’s question.");
-  const rating = raw.rating ?? null;
-  if (
-    raw.kind === "assistant" &&
-    rating !== null &&
-    rating !== "good" &&
-    rating !== "bad"
-  )
-    throw new Error("Could not read response feedback.");
   const base = {
     eventId: raw.eventId,
     sequence: raw.sequence,
@@ -454,7 +445,6 @@ function parseChatTimelineEvent(raw: unknown): ChatTimelineView | null {
       kind: "assistant",
       text: raw.text,
       ...(question === undefined ? {} : { question }),
-      rating: rating === "good" || rating === "bad" ? rating : null,
       sources: parseChatSources(raw.sources),
       usage: parseChatTurnUsage(raw.usage),
     };

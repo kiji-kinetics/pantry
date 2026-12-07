@@ -97,7 +97,6 @@ export const CHAT_MESSAGES = defineMessages({
     },
     signInAgain: {
       updateChat: "Sign in again to update this chat.",
-      saveFeedback: "Sign in again to save feedback.",
       saveDraft: "Sign in again to save this draft.",
       markRead: "Sign in again to mark chat read.",
       stopResponse: "Sign in again to stop this response.",
@@ -119,7 +118,6 @@ export const CHAT_MESSAGES = defineMessages({
       readConversation: "Could not read the conversation.",
       readConnection: "Could not read the AI connection.",
       readProjects: "Could not read chat projects.",
-      saveFeedback: "Could not save response feedback.",
       saveDraft: "Could not save the draft.",
       unreadableResponse:
         "The server returned an unreadable chat response. Refresh to check the saved conversation.",
@@ -311,11 +309,6 @@ export const CHAT_MESSAGES = defineMessages({
       continuedFrom: "Continued from chat",
       proposedIn: (title: string) => `Proposed in ${title}`,
       proposedElsewhere: "Proposed in a chat that you cannot open",
-      waitForResponse: "Wait for the current response to finish.",
-      feedbackFailed: "Could not save feedback. Try again.",
-      conversationChanged: "This conversation has changed.",
-      regeneratePrompt:
-        "Please revise your previous answer using the information already collected. Give me an alternative response without repeating any actions or changing external systems.",
       progressUpdate: "Progress update",
       activityUpdate: "Activity update",
       responseInProgress: "Assistant response in progress",
@@ -407,8 +400,6 @@ export const CHAT_MESSAGES = defineMessages({
     },
     signInAgain: {
       updateChat: "このチャットを更新するには、もう一度ログインしてください。",
-      saveFeedback:
-        "フィードバックを保存するには、もう一度ログインしてください。",
       saveDraft: "この下書きを保存するには、もう一度ログインしてください。",
       markRead: "チャットを既読にするには、もう一度ログインしてください。",
       stopResponse: "この回答を停止するには、もう一度ログインしてください。",
@@ -436,7 +427,6 @@ export const CHAT_MESSAGES = defineMessages({
       readConversation: "会話を読み込めませんでした。",
       readConnection: "AIの接続を読み込めませんでした。",
       readProjects: "チャットのプロジェクトを読み込めませんでした。",
-      saveFeedback: "回答へのフィードバックを保存できませんでした。",
       saveDraft: "下書きを保存できませんでした。",
       unreadableResponse:
         "サーバーから読み取れないチャットの応答が返りました。更新して、保存された会話を確認してください。",
@@ -635,12 +625,6 @@ export const CHAT_MESSAGES = defineMessages({
       continuedFrom: "元のチャットから続く",
       proposedIn: (title) => `${title}で提案`,
       proposedElsewhere: "開けないチャットで提案されました",
-      waitForResponse: "現在の回答が終わるまでお待ちください。",
-      feedbackFailed:
-        "フィードバックを保存できませんでした。もう一度お試しください。",
-      conversationChanged: "この会話は変更されました。",
-      regeneratePrompt:
-        "これまでに集めた情報を使って、前の回答を見直してください。操作を繰り返したり、外部のシステムを変更したりせずに、別の回答をください。",
       progressUpdate: "進捗の更新",
       activityUpdate: "アクティビティの更新",
       responseInProgress: "作成中のアシスタントの回答",

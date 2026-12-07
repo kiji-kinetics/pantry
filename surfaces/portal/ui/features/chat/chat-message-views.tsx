@@ -4,8 +4,6 @@ import {
   QuestionCard,
   StreamingText,
   ResponseActions,
-  type ResponseRating,
-  type ResponseActionResult,
   TraceCollapsible,
   TraceCollapsibleTrigger,
   TraceCollapsibleContent,
@@ -25,7 +23,7 @@ import {
 } from "lucide-react";
 import { ChatSources } from "./sources";
 import { ChatSelectedFile } from "./selected-file";
-import { forkChatThread, rateChatResponse } from "./api";
+import { forkChatThread } from "./api";
 import type {
   Chat,
   ChatTimelineView,
@@ -36,7 +34,6 @@ import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import type { ChatPage } from "./route";
 import {
   focusBranchPoint,
-  latestConversationMessage,
   timelineEventHasId,
 } from "./chat-route-helpers";
 
@@ -165,34 +162,15 @@ export const chatMessageViews = {
     const event = conversation.timeline.find(
       timelineEventHasId.bind(null, eventId),
     );
-    const latest = latestConversationMessage(conversation.timeline);
     const inherited =
       conversation.lineage.kind === "fork" &&
       event !== undefined &&
       event.sequence <= conversation.lineage.throughSequence;
-    const readOnly = conversation.lifecycle === "archived" || inherited;
     return (
       <div className="chat-response-actions">
         <ResponseActions
           key={eventId}
           text={text}
-          rating={event?.kind === "assistant" ? (event.rating ?? null) : null}
-          onRate={
-            readOnly
-              ? undefined
-              : this.rateResponse.bind(this, conversation.id, eventId)
-          }
-          ratingDisabled={this.isWorking()}
-          onRegenerate={
-            readOnly || latest?.eventId !== eventId
-              ? undefined
-              : this.regenerateResponse.bind(this, conversation.id, eventId)
-          }
-          regenerateDisabled={
-            this.isWorking() ||
-            this.state.page.kind !== "ready" ||
-            this.state.page.data.model.kind !== "ready"
-          }
           onFork={this.requestFork.bind(this, conversation.id, eventId)}
           forkDisabled={!conversation.forkableResponseIds.includes(eventId)}
           forking={this.state.forking}
@@ -383,54 +361,6 @@ export const chatMessageViews = {
         </a>
       </li>
     );
-  },
-
-  async rateResponse(
-    this: ChatPage,
-    conversationId: ConversationId,
-    eventId: string,
-    rating: ResponseRating,
-  ): Promise<ResponseActionResult> {
-    if (this.isWorking())
-      return {
-        kind: "failed",
-        message: this.text.message.waitForResponse,
-      };
-    try {
-      await rateChatResponse(
-        this.props.organisationId,
-        conversationId,
-        eventId,
-        rating,
-      );
-      if (this.mounted && this.conversationId === conversationId)
-        await this.refresh();
-      return { kind: "accepted" };
-    } catch (error) {
-      return {
-        kind: "failed",
-        message:
-          error instanceof Error
-            ? error.message
-            : this.text.message.feedbackFailed,
-      };
-    }
-  },
-
-  async regenerateResponse(
-    this: ChatPage,
-    conversationId: ConversationId,
-    eventId: string,
-  ): Promise<ResponseActionResult> {
-    if (this.conversationId !== conversationId)
-      return {
-        kind: "failed",
-        message: this.text.message.conversationChanged,
-      };
-    const availability = this.questionAvailability(eventId);
-    if (availability !== undefined)
-      return { kind: "failed", message: availability.message };
-    return this.send(this.text.message.regeneratePrompt, null);
   },
 
   isInheritedEvent(this: ChatPage, event: ChatTimelineView): boolean {

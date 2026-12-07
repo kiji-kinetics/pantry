@@ -5,10 +5,6 @@ import {
   isProjectIdentifier,
 } from "@kiji-kinetics/control-api";
 import { forkChat } from "@kiji-kinetics/conversation/chat/forks";
-import {
-  parseResponseFeedback,
-  saveResponseFeedback,
-} from "../../../chat/feedback";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
@@ -129,25 +125,6 @@ export async function handlePortalChatConversation(
       result,
       result.kind === "deleted" ? 200 : result.kind === "failed" ? 503 : 409,
     );
-  }
-  if (body.value.action === "rate_response") {
-    const feedback = parseResponseFeedback(body.value);
-    if (feedback === null) return controlError("chat_request_invalid", 422);
-    const result = await saveResponseFeedback(
-      env,
-      {
-        organisationId: authorized.organisationId,
-        userId: authorized.authenticated.session.userId,
-      },
-      conversationId,
-      feedback,
-    );
-    if (!result.ok)
-      return controlError(
-        result.code,
-        result.code === "chat_not_found" ? 404 : 409,
-      );
-    return controlJson({ rating: feedback.rating });
   }
   const execution = await OrganisationExecutionScope.resolve(
     env,

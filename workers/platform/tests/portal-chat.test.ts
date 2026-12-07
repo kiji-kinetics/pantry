@@ -484,9 +484,6 @@ function metadataRequest(
 function conversationId(conversation: { readonly id: string }): string {
   return conversation.id;
 }
-function isAssistantResponse(event: { readonly kind: string }): boolean {
-  return event.kind === "assistant";
-}
 function completed(
   action: unknown,
   modelUsage?: {
@@ -1547,66 +1544,6 @@ describe("persistent portal chat", function chatSuite() {
         )
       ).status,
     ).toBe(409);
-  });
-
-  it("persists response feedback through the conversation API and isolates other conversations", async function responseFeedbackJourney() {
-    mocks.generate.mockResolvedValueOnce(
-      completed({
-        kind: "reply",
-        text: "Your shipping connection is ready to configure.",
-      }),
-    );
-    await handlePortalChat(
-      request("Help with shipping"),
-      env,
-      scope.organisationId,
-    );
-    const loaded = await (
-      await readResponse()
-    ).json<{
-      conversation: { timeline: { kind: string; eventId: string }[] };
-    }>();
-    const response = loaded.conversation.timeline.find(isAssistantResponse);
-    if (response === undefined) throw new Error("Missing assistant response");
-    for (const rating of ["good", "bad", null]) {
-      const patch = new Request("https://portal.example/chat", {
-        method: "PATCH",
-        body: JSON.stringify({
-          action: "rate_response",
-          eventId: response.eventId,
-          rating,
-        }),
-      });
-      const saved = await handlePortalChatConversation(
-        patch,
-        env,
-        scope.organisationId,
-        requireConversationId("conv_7d980f41-a532-5387-9ea1-548f956b6e3e"),
-      );
-      expect(saved.status).toBe(200);
-      expect(await (await readResponse()).json()).toMatchObject({
-        conversation: {
-          timeline: expect.arrayContaining([
-            expect.objectContaining({ eventId: response.eventId, rating }),
-          ]),
-        },
-      });
-    }
-    const missing = await handlePortalChatConversation(
-      new Request("https://portal.example/chat", {
-        method: "PATCH",
-        body: JSON.stringify({
-          action: "rate_response",
-          eventId: response.eventId,
-          rating: "good",
-        }),
-      }),
-      env,
-      scope.organisationId,
-      "conv_badea0cd-dbef-552c-ab26-d1d27a6e19ff",
-    );
-    expect(missing.status).toBe(404);
-    expect(mocks.generate).toHaveBeenCalledTimes(1);
   });
 
   it("keeps history private and refuses a changed model instead of switching inference authority", async function privatePinnedConversation() {

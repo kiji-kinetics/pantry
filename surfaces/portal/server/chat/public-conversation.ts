@@ -138,7 +138,6 @@ function publicTimelineEvent(event: ChatTimelineEvent): unknown {
         text: event.text,
         sources: event.sources,
         usage: event.usage,
-        rating: event.rating ?? null,
         ...(event.question === undefined ? {} : { question: event.question }),
       };
     case "tool_started":

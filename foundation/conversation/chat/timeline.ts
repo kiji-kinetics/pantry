@@ -117,7 +117,6 @@ export type ChatTimelineEvent =
       readonly text: string;
       readonly sources: readonly ChatSource[];
       readonly question?: ChatQuestion;
-      readonly rating?: "good" | "bad" | null;
       readonly usage: ChatTurnUsage | null;
     })
   | (TimelineBase & {
@@ -232,9 +231,6 @@ export function parseChatTimelineEvent(
     Array.isArray(raw.sources)
   ) {
     const sources = parseSources(raw.sources);
-    const rating = raw.rating ?? null;
-    if (rating !== null && rating !== "good" && rating !== "bad")
-      return { ok: false, error: "timeline_rating_invalid" };
     const question =
       raw.question === undefined ? undefined : parseChatQuestion(raw.question);
     if (question === null)
@@ -251,7 +247,6 @@ export function parseChatTimelineEvent(
           kind: "assistant",
           text: raw.text,
           sources: sources.value,
-          rating,
           ...(question === undefined ? {} : { question }),
           usage: usage.value,
         },

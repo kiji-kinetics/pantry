@@ -43,11 +43,7 @@ export {
   ResponseIndicator,
   type ReasoningStep,
 } from "./reasoning-steps";
-export {
-  ResponseActions,
-  type ResponseActionResult,
-  type ResponseRating,
-} from "./response-actions";
+export { ResponseActions } from "./response-actions";
 export {
   DraftMessageCard,
   type DraftMessageField,

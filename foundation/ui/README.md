@@ -527,10 +527,8 @@ failure, and approval states. The preview starts expanded through the optional
 The live Chat route uses these components. `activity.tsx` projects tool events
 into reasoning steps; `sources.tsx` maps response sources to citations and file
 attachments. Structured questions submit through Chat's normal message flow.
-`ResponseActions` accepts controlled `rating` and `ratingDisabled` props, while
-its callbacks keep persistence and regeneration in the consuming application.
-Chat stores ratings on assistant timeline entries and requests regeneration as
-a follow-up message, preserving the accepted conversation history.
+`ResponseActions` has two buttons: copy, and an optional branch into a new chat
+(`onFork`). It has no rating and no regenerate button.
 
 `StreamingText` takes `text` and an optional `streaming` flag. Chat uses the same
 renderer for arriving and completed responses. It immediately shows received

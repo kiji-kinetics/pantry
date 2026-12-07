@@ -213,25 +213,6 @@ export async function updateChatConversation(
   return parseChatSummary(raw.conversation);
 }
 
-export async function rateChatResponse(
-  organisationId: string,
-  conversationId: ConversationId,
-  eventId: string,
-  rating: "good" | "bad" | null,
-): Promise<void> {
-  const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error(chatText().signInAgain.saveFeedback);
-  const raw = await chatRequest(
-    chatConversationPath(organisationId, conversationId),
-    {
-      method: "PATCH",
-      json: { action: "rate_response", eventId, rating },
-    },
-  );
-  if (raw.rating !== rating)
-    throw new Error(chatText().request.saveFeedback);
-}
-
 export async function saveChatDraft(
   organisationId: string,
   conversationId: ConversationId,

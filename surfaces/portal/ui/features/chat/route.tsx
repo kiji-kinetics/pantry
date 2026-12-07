@@ -1242,14 +1242,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   ) {
     return chatMessageViews.renderDerivedThread.apply(this, args);
   }
-  rateResponse(...args: Parameters<typeof chatMessageViews.rateResponse>) {
-    return chatMessageViews.rateResponse.apply(this, args);
-  }
-  regenerateResponse(
-    ...args: Parameters<typeof chatMessageViews.regenerateResponse>
-  ) {
-    return chatMessageViews.regenerateResponse.apply(this, args);
-  }
   isInheritedEvent(
     ...args: Parameters<typeof chatMessageViews.isInheritedEvent>
   ) {

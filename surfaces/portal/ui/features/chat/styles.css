@@ -208,7 +208,6 @@
   gap: 6px;
 }
 .chat-message-actions .response-actions {
-  --response-action-background: var(--portal-chat-background, var(--surface));
   flex-shrink: 0;
 }
 .chat-message-actions .response-actions-row button:not(:where(.pantry-select-trigger)) {
