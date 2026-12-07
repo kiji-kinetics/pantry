@@ -180,6 +180,20 @@
   border-block-start: 1px solid var(--border);
   color: var(--ink-2);
 }
+/* A summary row scrolls with the table; only the calculation row sticks. */
+.crm-table tfoot .crm-summary-row td {
+  position: relative;
+  inset-block-end: auto;
+  z-index: 1;
+  border-block-start: 1px solid var(--border-soft, var(--border));
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.crm-table tfoot .crm-summary-row td[data-pinned="true"] {
+  position: sticky;
+  z-index: 3;
+  font-weight: 500;
+}
 .crm-table td[data-pinned="true"],
 .crm-table .crm-selection {
   z-index: 2;

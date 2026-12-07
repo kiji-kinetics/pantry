@@ -40,6 +40,7 @@ import {
   type PresenceIndex,
 } from "./costs-sheet-presence";
 import { SupplyBadge } from "./costs-ui";
+import { readonlyGridCell } from "./costs-grid-cells";
 
 type SupplyNumberField = Exclude<keyof SupplyRowDraft, "packUnit">;
 
@@ -304,7 +305,7 @@ export function CostsSuppliesSheet(
       value: (item) => usageByItemId.get(item.id)?.usedInProductCount ?? 0,
       cellProps: (item) => ({ cellKey: `supply:${item.id}:usedIn` }),
       render: (item, rowIndex) =>
-        readonlyCell(
+        readonlyGridCell(
           rowIndex,
           "usedIn",
           words.usedInCell(item.name),
@@ -325,7 +326,7 @@ export function CostsSuppliesSheet(
         cellKey: `supply:${item.id}:dailySpend`,
       }),
       render: (item, rowIndex) =>
-        readonlyCell(
+        readonlyGridCell(
           rowIndex,
           "dailySpend",
           words.dailySpendCell(item.name),
@@ -360,7 +361,7 @@ export function CostsSuppliesSheet(
         const daily = Math.round(
           (usageByItemId.get(item.id)?.tenPctHikeWeeklyImpactMinor ?? 0) / 7,
         );
-        return readonlyCell(
+        return readonlyGridCell(
           rowIndex,
           "priceRise",
           words.priceRiseCell(item.name),
@@ -386,7 +387,7 @@ export function CostsSuppliesSheet(
       }),
       render: (item, rowIndex) => {
         const usage = usageByItemId.get(item.id);
-        return readonlyCell(
+        return readonlyGridCell(
           rowIndex,
           "usage7d",
           words.usageCell(item.name),
@@ -517,28 +518,6 @@ export function CostsSuppliesSheet(
       emptyTitle={words.none}
       emptyDescription={words.noneHint}
     />
-  );
-}
-
-/** A cell that the grid reaches with the arrow keys, and that nobody types in. */
-function readonlyCell(
-  rowIndex: number,
-  column: string,
-  label: string,
-  content: React.ReactNode,
-  align: "start" | "end" = "start",
-): React.ReactNode {
-  return (
-    <div
-      className={`costs-cell-box is-readonly${align === "start" ? " is-align-start" : ""}`}
-      tabIndex={0}
-      data-sheet-row={rowIndex}
-      data-sheet-col={column}
-      aria-label={label}
-      onKeyDown={(event) => handleSheetKeyDown(event, rowIndex, column)}
-    >
-      {content}
-    </div>
   );
 }
 

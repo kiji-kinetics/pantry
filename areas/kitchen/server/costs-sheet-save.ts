@@ -3,8 +3,9 @@
  * cost, and the pack terms of one stock item.
  *
  * A sheet save checks every refusal before its first write. Then it writes the
- * offer prices and the pack terms to Commerce, one record at a time, and the
- * lot costs and the plan in one D1 batch. Commerce writes are not undone when
+ * offer prices, the pack terms and the recipe quantities (Plan 109) to
+ * Commerce, one record at a time, and the lot costs and the plan in one D1
+ * batch. Commerce writes are not undone when
  * a later step fails: the save settles the draft cells of each record that
  * saved and names those records in its refusal, so the page shows what saved
  * and a retry sends only the rest.
@@ -50,6 +51,11 @@ import {
   lotInvoiceCellKeys,
   supplyItemCellKeys,
 } from "./costs-sheet-cells";
+import {
+  recipeWriteCellKeys,
+  recipeWriteProblem,
+  saveRecipeWrites,
+} from "./costs-recipe-save";
 
 /**
  * Removes the draft cells of saved records from the shared sheet. It reports
@@ -77,6 +83,7 @@ export type CostsSaveRefusal =
         | "lot_cost_invalid"
         | "lot_cost_unit_mismatch"
         | "offer_price_invalid"
+        | "recipe_invalid"
         | "supply_cost_invalid"
         | "supply_cost_unit_mismatch";
       detail: string;
@@ -112,7 +119,7 @@ export async function saveCostsSheet(
   if (!checked.ok) {
     return refused(checked.error, NOTHING_SAVED);
   }
-  const { productIdByOfferId, rowSaves } = checked.value;
+  const { productIdByOfferId, rowSaves, snapshot } = checked.value;
 
   const savedOfferIds: string[] = [];
   const savedItemIds: string[] = [];
@@ -147,6 +154,18 @@ export async function saveCostsSheet(
     savedItemIds.push(line.inventoryItemId);
     merchantRevision = saved.merchantRevision;
   }
+  const recipeWrites = sheet.recipeWrites ?? [];
+  let savedRecipeIds: readonly string[] = [];
+  if (failure === null && recipeWrites.length > 0) {
+    const recipes = await saveRecipeWrites(
+      { client: input.adminClient, merchantId: input.merchantId },
+      snapshot,
+      recipeWrites,
+      input.idempotencyKey,
+    );
+    savedRecipeIds = recipes.savedRecipeIds;
+    failure = recipes.failure;
+  }
   const rowsSaved =
     failure === null ? await writeRowSaves(input, rowSaves.all) : null;
   if (rowsSaved !== null && !rowsSaved.ok) {
@@ -159,6 +178,9 @@ export async function saveCostsSheet(
       return productId === undefined ? [] : [productPriceCellKey(productId)];
     }),
     ...savedItemIds.flatMap(supplyItemCellKeys),
+    ...recipeWrites
+      .filter((write) => savedRecipeIds.includes(write.recipeId))
+      .flatMap(recipeWriteCellKeys),
     ...(rowsSaved?.ok === true ? rowSaves.cellKeys : []),
   ];
   if (settledKeys.length > 0) {
@@ -172,6 +194,7 @@ export async function saveCostsSheet(
     return refused(failure, {
       offerIds: savedOfferIds,
       inventoryItemIds: savedItemIds,
+      recipeIds: [...savedRecipeIds],
     });
   }
   const planRevision =
@@ -188,6 +211,7 @@ export async function saveCostsSheet(
       updatedOfferCount: sheet.priceWrites.length,
       updatedSupplyCount: sheet.supplyWrites.length,
       updatedLotCount: (sheet.lotWrites ?? []).length,
+      updatedRecipeCount: recipeWrites.length,
     },
   };
 }
@@ -290,6 +314,7 @@ async function checkCostsSheet(
     Readonly<{
       productIdByOfferId: ReadonlyMap<string, string>;
       rowSaves: RowSaves;
+      snapshot: CommerceStockSnapshot;
     }>,
     CostsSaveRefusal
   >
@@ -311,6 +336,10 @@ async function checkCostsSheet(
   }
   for (const line of sheet.supplyWrites) {
     const problem = supplyCostWriteProblem(snapshot.value, line);
+    if (problem !== null) return { ok: false, error: problem };
+  }
+  for (const write of sheet.recipeWrites ?? []) {
+    const problem = recipeWriteProblem(snapshot.value, write);
     if (problem !== null) return { ok: false, error: problem };
   }
 
@@ -362,7 +391,11 @@ async function checkCostsSheet(
   }
   return {
     ok: true,
-    value: { productIdByOfferId, rowSaves: { all, plan, cellKeys } },
+    value: {
+      productIdByOfferId,
+      rowSaves: { all, plan, cellKeys },
+      snapshot: snapshot.value,
+    },
   };
 }
 

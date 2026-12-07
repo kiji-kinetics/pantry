@@ -17,28 +17,51 @@ with the person's role checks and receipts. One deterministic engine in
 ### The workbook
 
 - The Portal page is `costs` (`foundation/ui/route.ts`), with the title "Costs &
-  margins". Its tabs are **Menu**, **Supplies**, **Actuals** and **12w Cash**. The Menu
-  tab has two views: **Margins** (one day) and **7d** (Monday to Sunday). The workbook
-  tab values are `margins`, `weekly`, `actuals`, `forecast` and `supplies`
-  (`CostsSheetTab`).
+  margins". A chain of four stage cards replaces the tab row (Plan 109,
+  `CostsChainStrip` in `costs-chain.tsx`): **1 Ingredients** (supply spend a day),
+  **2 Recipes** (average cost of one piece), **3 Prices** (average price and pieces
+  sold a day) and **Profit** (operating profit a day). A card opens its stage; a
+  segmented control under the chain picks the view of a stage with more than one
+  view. The page opens on **Ingredients**. The workbook tab values are `supplies`,
+  `recipes`, `margins`, `weekly`, `pricing`, `actuals` and `forecast`
+  (`COSTS_SHEET_TABS`, `CostsSheetTab`): Recipes has the views one recipe and all
+  recipes, Prices has `margins`, `weekly` and `pricing`, and Profit has `actuals` and
+  `forecast`.
+- Every table of the page is the editable `CrmTable` grid of `foundation/ui`, with rich
+  cells: `CrmBar` (a value with a bar of its share), `crmHeatBackground` (a heat
+  cell) and `summaryRows` (rows under the calculation row).
 - **Margins** has one row for each product. The columns are `Units / d`, `Spoil`,
   `Price`, `COGS`, `Waste`, `Tax & fee`, `Unit net`, `Margin` and `Net / day`. A person
   types a number to set a value, or a formula that starts with `=` (see "Formulas").
 - **7d** has one cell for each product and weekday. These cells drive the 7-day batch
   runs and the bulk tier unlocks.
-- **Supplies** has one row for each stock item that is not a finished good: pack
-  quantity, pack unit, pack price, the 7-day bulk tier, the lot cost, the stock coverage
-  and the count of products that use the item.
-- A strip above the grid shows the daily revenue, COGS and fees, the contribution, the
-  fixed overhead (labor and rent), the operating profit and the break-even units for
-  each day.
+- **Ingredients** has one row for each stock item that is not a finished good, the
+  largest spend a day first: pack quantity, pack unit, pack price, the 7-day bulk
+  tier, the lot cost, the stock coverage, the products that use the item, the spend a
+  day with its share of all supply spend, and the change of the profit a day when the
+  price of the item rises 10%.
+- **Recipes, one recipe** (`costs-recipes-stage.tsx`) shows one product: a product
+  picker, the batch facts, a bar of where the price of one piece goes (ingredients,
+  packaging, unsold pieces, tax and fees, margin or loss) and the recipe lines. A line
+  shows its quantity in one batch as an editable cell, the price per kg, per L or each,
+  the cost of one batch with its share, and the cost in one piece. A levers panel
+  computes the gain of the profit a day for up to four changes: halve the unsold
+  pieces, a price 20 or 50 higher, 10% less of the costliest line, and the costliest
+  priced line 10% cheaper. **Try** writes the lever into the draft.
+- **Recipes, all recipes** is a grid of ingredients (rows) by products (columns). A cell
+  is the cost of the ingredient in one piece, as a heat cell. Summary rows give the cost
+  of one piece, the unsold pieces, tax and fees, the price, the margin, the pieces sold
+  and the profit a day of each product.
+- The Profit stage shows a strip with the daily revenue, COGS and fees, the
+  contribution, the fixed overhead (labor and rent), the operating profit and the
+  break-even units for each day.
 - An assumptions popover sets the shelf spoilage, the prep reject loss, the channel fee,
   the included tax, the bulk tiers on or off, and the lot cost basis.
 - A scenario preset writes draft cells for all weekday units: `weekend` multiplies the
   saved units by 1.5, and `rainy` by 0.7 (`changesForMultiplierPreset`).
 - The product drawer (`CostsBomDrawer`) shows the recipe bill of materials (BOM) of one
   product. It shows each line from the supplier pack to the unit cost, with a link to
-  Kitchen › Recipes. The BOM lines are read-only on this page.
+  Kitchen › Recipes. The drawer is read-only; the Recipes stage edits the quantities.
 - Options (Plan 108 phase 3): the overview gives `options` for each product that an
   active entry of a live café menu sells, with the groups that the entry pins at the
   pinned revisions (`cost-options.ts`, from the stock snapshot that the overview reads).
@@ -57,8 +80,9 @@ with the person's role checks and receipts. One deterministic engine in
 - The page uses the Portal page frame and the Portal colour tokens of the person's
   theme: paper cards on the page ground.
 - The lots drawer (`CostsLotsDrawer`, a `SideDrawer`) shows the lots of one stock item,
-  their invoice costs, the on-hand coverage, the lot variance and the price
-  sensitivity. Its product rows open the Margins tab with that product.
+  their invoice costs, the on-hand coverage, the lot variance and the change of the
+  profit a day when the price rises 10%. Its product rows rank the products by the
+  spend a day on the item and open the Margins tab with that product.
 - **Reset** clears all draft cells. **Undo** (`Ctrl+Z` or `Cmd+Z`) and **Redo**
   (`Ctrl+Shift+Z`, `Cmd+Shift+Z`, or `Ctrl+Y`) step back and forward through this
   person's own unsaved draft edits, including **Reset**. Keystroke edits within one
@@ -257,7 +281,10 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   `menu_board_propose_price` or `commerce_propose_action` (`adjust_offer_price`).
 - `CostsPageViewSource` (`costs-page-view.ts`) gives the page to the Portal chat agent:
   the tab, the filter, the expanded BOM rows, the reorder count, the coverage and the
-  product reach.
+  product reach. On the Recipes stage it gives the lines of the selected recipe, each
+  with its quantity cell, or the price split of every product.
+- `costs_sheet_edit` takes the recipe quantity cells. **Save changes** saves them; the
+  agent saves a recipe with `recipe_save`.
 
 ## Contracts
 
@@ -307,6 +334,7 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
 | `product:<id>:fx:<column>`                                      | `default` or a formula of at most 160 characters    |
 | `supply:<itemId>:<field>`                                       | The six pack and bulk tier fields                   |
 | `lot:<lotId>:invoiceReference`, `lot:<lotId>:invoiceTotalMajor` | Text of 1 to 120 characters; a decimal              |
+| `recipe:<recipeId>:input:<itemId>`                              | A decimal above 0, at most 6 places, line unit      |
 | `forecast:<field>`, `forecast:week_idx:<0..11>`                 | The six forecast fields; 10 to 500%                 |
 | `meta:savedAt`                                                  | The time of the last save                           |
 
@@ -317,7 +345,7 @@ The control routes are under `/v1/control/organisations/:id/commerce/costs`
 | Route                           | Role                                       | Purpose                                                                            |
 | ------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- |
 | `GET`                           | Viewer                                     | The `CostsOverview`: recipes, items, products, measured waste, plan, lots, actuals |
-| `POST`, `kind: "save_sheet"`    | Operator; owner or admin for `priceWrites` | Saves the price, supply, lot and plan writes of **Save changes**                   |
+| `POST`, `kind: "save_sheet"`    | Operator; owner or admin for `priceWrites` | Saves the price, supply, recipe, lot and plan writes of **Save changes**           |
 | `POST`, `kind: "save_lot_cost"` | Operator                                   | Saves the invoice cost of one lot                                                  |
 | `POST`, no `kind`               | Operator                                   | Saves the pack terms of one stock item                                             |
 | `GET /sheet`                    | Viewer                                     | The draft snapshot                                                                 |
@@ -375,6 +403,7 @@ saved rows.
 | Read the model and the draft                   | Yes                   | Yes               | Yes             | `costs_read`, for a current member                     |
 | Edit draft cells, reset the draft              | No (read-only socket) | Yes               | Yes             | `costs_sheet_edit`, if the person is not a viewer      |
 | Save pack terms, lot costs, labor, rent, units | No                    | Yes               | Yes             | The save tools, if the person is an operator or higher |
+| Save recipe quantities                         | No                    | Yes               | Yes             | `recipe_save`, with the rules of KIT-03                |
 | Save a buyer-facing price                      | No                    | No (what-if only) | Yes             | No; a proposal only                                    |
 | Push to or pull from the linked Google Sheet   | No                    | Yes               | Yes             | `costs_google_sheet_push`, `costs_google_sheet_pull`   |
 | Create, link or unlink a Sheet; auto-push      | No                    | Yes               | Yes             | No; a person chooses the destination                   |
@@ -397,16 +426,25 @@ saved rows.
   saved rows, and checks every refusal before it writes: the price role, an unknown
   offer, the stock item and unit of each pack terms line, the lot owner and unit, an
   inactive plan product, and the lot and plan revisions.
+- **Recipe writes.** `recipeWrites` (`RecipeQuantityWrite`) changes the quantities of
+  recipe lines, with `expectedRecipeRevision` for each recipe
+  (`areas/kitchen/server/costs-recipe-save.ts`). The check refuses an unknown recipe or
+  line, a unit that is not the unit of the line, and a stale revision. The save writes
+  a new revision of each recipe through `saveRecipeDraft` (KIT-03), so the recipe keeps
+  its workflow rules. A changed or busy recipe gives 409 `stale_resource_revision`; a
+  quantity that the recipe store refuses gives 422 `recipe_invalid`.
 - **Save order.** Then `save_sheet` writes the offer prices and the pack terms to the
-  commerce engine, one record at a time, and then the lots and the plan in one D1
-  batch. The batch starts with a revision guard for each row, so a row that changed
-  after the check fails the whole batch, and no lot or plan row of it applies. Pantry
-  does not undo a saved price or pack terms write when a later step fails. The refusal
-  names the saved records in `saved` (`offerIds`, `inventoryItemIds`), the save settles
-  the draft cells of each saved record, and the route records no receipt. A failed
-  batch gives 503 `cost_sheet_write_failed`. A retry with the same key runs every step
-  again: the commerce engine answers each offer price and each pack terms write that it
-  has from its key (`…:offer:<offerId>`, `…:supply:<n>`).
+  commerce engine, one record at a time, then each recipe, and then the lots and the
+  plan in one D1 batch. The batch starts with a revision guard for each row, so a row
+  that changed after the check fails the whole batch, and no lot or plan row of it
+  applies. Pantry does not undo a saved price, pack terms or recipe write when a later
+  step fails. The refusal names the saved records in `saved` (`offerIds`,
+  `inventoryItemIds`, `recipeIds`), the save settles the draft cells of each saved
+  record, and the route records no receipt. A failed batch gives 503
+  `cost_sheet_write_failed`. A retry with the same key runs every step again: the
+  commerce engine answers each offer price and each pack terms write that it has from
+  its key (`…:offer:<offerId>`, `…:supply:<n>`), and the recipe store answers each
+  recipe from its key (`…:recipe:<recipeId>`).
 - **Settlement.** A failed settlement of the draft does not fail the save. The save
   writes `commerce.costs_sheet_settle_deferred` to `traceWarn`.
 - **Idle cost.** The Actor writes no draft row until a person opens or resets the room,

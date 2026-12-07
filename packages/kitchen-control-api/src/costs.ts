@@ -404,6 +404,18 @@ const supplyCostLineWriteSchema = Type.Object({
 
 export type SupplyCostLineWrite = Static<typeof supplyCostLineWriteSchema>;
 
+/**
+ * New quantities of the inputs of one recipe (Plan 109). The save makes a new
+ * revision of the recipe with the same name, output and other inputs.
+ */
+const recipeQuantityWriteSchema = Type.Object({
+  recipeId: text,
+  expectedRecipeRevision: revision,
+  inputs: Type.Array(directPackagingInputSchema, { minItems: 1 }),
+});
+
+export type RecipeQuantityWrite = Static<typeof recipeQuantityWriteSchema>;
+
 const costsSheetWriteSchema = Type.Object({
   kind: Type.Literal("save_sheet"),
   merchantRevision: nonNegativeInt,
@@ -412,6 +424,7 @@ const costsSheetWriteSchema = Type.Object({
   priceWrites: Type.Array(offerPriceWriteSchema),
   supplyWrites: Type.Array(supplyCostLineWriteSchema),
   lotWrites: Type.Optional(Type.Array(lotCostLineWriteSchema)),
+  recipeWrites: Type.Optional(Type.Array(recipeQuantityWriteSchema)),
 });
 
 export type CostsSheetWrite = Static<typeof costsSheetWriteSchema>;
@@ -423,6 +436,7 @@ const costsSheetWriteResultSchema = Type.Object({
   updatedOfferCount: nonNegativeInt,
   updatedSupplyCount: nonNegativeInt,
   updatedLotCount: Type.Optional(nonNegativeInt),
+  updatedRecipeCount: Type.Optional(nonNegativeInt),
   googleSheetPushed: Type.Optional(Type.Boolean()),
   googleSheetSyncError: Type.Optional(nullableText),
 });
@@ -433,6 +447,7 @@ export type CostsSheetWriteResult = Static<typeof costsSheetWriteResultSchema>;
 const costsSheetSavedSchema = Type.Object({
   offerIds: Type.Array(text),
   inventoryItemIds: Type.Array(text),
+  recipeIds: Type.Optional(Type.Array(text)),
 });
 
 export type CostsSheetSaved = Static<typeof costsSheetSavedSchema>;

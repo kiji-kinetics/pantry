@@ -494,8 +494,9 @@ export const costsSheetEdit = defineKitchenTool({
     "'product:<productId>:daily' (0-100000), 'product:<productId>:day:<0..6>' (Mon=0..Sun=6), 'product:<productId>:spoil' ('default' or 0-9500 bps), 'product:<productId>:price' (minor integer), " +
     "'product:<productId>:cogs' ('default' or minor integer override), 'product:<productId>:waste' ('default' or minor integer override), 'product:<productId>:fx:<units|spoil|price|cogs|waste|unitNet|margin|netDay>' ('default' or '=...' formula), " +
     "'forecast:<opening_cash|demand_curve|supplier_terms|extra_shift_pct|extra_shift_minor|capex_minor>', 'forecast:week_idx:<0..11>' (10-500%), or " +
-    "'supply:<inventoryItemId>:<packQuantity|packUnit|packPriceMajor|bulkMin7dQuantity|bulkPackQuantity|bulkPackPriceMajor>'. " +
-    "This edits the shared working draft only; live Offer prices and saved plans change only when staff click Save changes or when you call costs_plan_save / supply_cost_save." +
+    "'supply:<inventoryItemId>:<packQuantity|packUnit|packPriceMajor|bulkMin7dQuantity|bulkPackQuantity|bulkPackPriceMajor>', or " +
+    "'recipe:<recipeId>:input:<inventoryItemId>' (the quantity of one recipe line in one batch, a decimal above 0 in the unit of that line; the Recipes stage lists each cell). " +
+    "This edits the shared working draft only; live Offer prices, saved plans and recipes change only when staff click Save changes or when you call costs_plan_save / supply_cost_save / recipe_save." +
     STORED_ACCESS_ENDED_NOTE,
   input: jsonSchema({
     type: "object",

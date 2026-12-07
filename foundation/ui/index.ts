@@ -5,7 +5,12 @@ export { ConfirmInPlace, type ConfirmInPlaceProps } from "./confirm-in-place";
 export { EmptyState } from "./empty-state";
 export { ProductThumb } from "./product-thumb";
 export { IdentityTile } from "./identity-tile";
-export { CrmTable, type CrmColumn, type CrmRowAction } from "./crm-table";
+export {
+  CrmTable,
+  type CrmColumn,
+  type CrmRowAction,
+  type CrmSummaryRow,
+} from "./crm-table";
 export {
   CrmIdentity,
   CrmTag,

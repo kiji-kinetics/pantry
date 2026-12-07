@@ -20,6 +20,7 @@ import {
   type ActualsWindowDays,
   type CalculatedProductMargin,
   type CostFormulaColumn,
+  type CostUnit,
   type CostsOverview,
   type PlanVsActualVarianceDriver,
   type SupplyCostItem,
@@ -86,7 +87,7 @@ import {
   CostsForecastTrajectoryChart,
 } from "./costs-forecast-sheet";
 import { CostsBomDrawer } from "./costs-bom-drawer";
-import { CostsLotsDrawer, applyPreviewLotEdits } from "./costs-lots-drawer";
+import { CostsLotsDrawer } from "./costs-lots-drawer";
 import { CostsSuppliesSheet } from "./costs-supplies-sheet";
 import {
   CostsFormulaBar,
@@ -99,7 +100,6 @@ import {
   type CostFormulaBarColumn,
 } from "./costs-formula-bar";
 import {
-  applyPreviewSupplyEdits,
   buildSheetWritePayload,
   handleCellBoxMouseDown,
   handleSheetKeyDown,
@@ -134,7 +134,6 @@ import {
   changesForWeekDayUnits,
   currencyDigits,
   minorToMajorString,
-  projectCostsSheetDraft,
   type LotInvoiceRowDraft,
   type PresetId,
   type ProjectedCostsSheet,
@@ -158,6 +157,14 @@ import {
   stageTabs,
 } from "./costs-chain";
 import { COSTS_CHAIN_MESSAGES } from "./costs-chain-messages";
+import { calculateSheet, cellsWith } from "./costs-what-if";
+import {
+  dirtyRecipeCellKeys,
+  quantityOfText,
+  recipeEditsOf,
+  recipeWritesOf,
+} from "./costs-recipe-cells";
+import { CostsRecipesStage } from "./costs-recipes-stage";
 import "./styles.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
@@ -825,6 +832,24 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     );
   }
 
+  /** A recipe line quantity (Plan 109): the saved value removes the cell. */
+  private updateRecipeQuantity(
+    cellKey: string,
+    raw: string,
+    savedText: string,
+    unit: CostUnit,
+  ): void {
+    if (this.state.kind !== "ready") return;
+    this.updateFocusedRaw(cellKey, raw);
+    const quantity = quantityOfText(raw, unit);
+    if (quantity === null) return;
+    const value = String(quantity.amount / 10 ** quantity.scale);
+    this.applyCellChanges(
+      [{ cellKey, value: value === savedText ? null : value }],
+      { mergeKey: this.activeFocusMergeKey, live: true },
+    );
+  }
+
   private updateLotField(
     lot: SupplyLotCost,
     defaultCurrency: string,
@@ -857,11 +882,16 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       });
       return;
     }
+    const recipeWrites = recipeWritesOf(
+      this.state.overview,
+      recipeEditsOf(this.state.sheetView.cells),
+    );
     if (
       built.planWrite === null &&
       built.priceWrites.length === 0 &&
       built.supplyWrites.length === 0 &&
-      built.lotWrites.length === 0
+      built.lotWrites.length === 0 &&
+      recipeWrites.length === 0
     ) {
       return;
     }
@@ -887,6 +917,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           priceWrites: built.priceWrites,
           supplyWrites: built.supplyWrites,
           ...(built.lotWrites.length > 0 ? { lotWrites: built.lotWrites } : {}),
+          ...(recipeWrites.length > 0 ? { recipeWrites } : {}),
         },
         { kind: "prepared", idempotencyKey },
       );
@@ -903,6 +934,9 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       }
       if (built.lotWrites.length > 0) {
         parts.push(words.lotInvoices(built.lotWrites.length));
+      }
+      if (recipeWrites.length > 0) {
+        parts.push(words.recipes(recipeWrites.length));
       }
       const saved = savedNotice(words.summary(parts), saveResponse);
       this.sheetClient?.clearHistory();
@@ -963,41 +997,21 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       supplies: "",
       recipes: "",
     };
-    const projected = projectCostsSheetDraft(
+    const sheet = calculateSheet(
       state.overview,
       state.sheetView.cells,
+      state.tab === "weekly" ? "weekly" : "daily",
     );
+    const { projected, effectiveOverview, spoilPctOverrides, calculation } =
+      sheet;
     const presence = buildPresenceIndex(
       state.sheetView.participants,
       state.sheetView.agents,
     );
-
-    const effectiveOverview = applyPreviewLotEdits(
-      applyPreviewSupplyEdits(state.overview, projected.supplyEdits),
-      projected.lotEdits,
+    const dirtyRecipeKeys = dirtyRecipeCellKeys(
+      state.overview,
+      sheet.recipeEdits,
     );
-    const spoilPctOverrides: Record<string, number> = {};
-    for (const product of state.overview.products) {
-      const spoilBps = projected.spoilBpsOverrides[product.productId];
-      if (spoilBps !== undefined && spoilBps !== null) {
-        spoilPctOverrides[product.productId] = spoilBps / 100;
-      }
-    }
-
-    const calculation = calculateBakeryCostsAndMargins({
-      overview: effectiveOverview,
-      dailyTargets: projected.dailyTargets,
-      weeklyTargets: projected.weeklyTargets,
-      demandMode: state.tab === "weekly" ? "weekly" : "daily",
-      productSpoilagePctOverrides: spoilPctOverrides,
-      priceOverridesMinor: projected.priceOverridesMinor,
-      cogsOverridesMinor: projected.cogsOverridesMinor,
-      wasteOverridesMinor: projected.wasteOverridesMinor,
-      productFormulas: projected.productFormulas,
-      dailyLaborMinor: projected.dailyLaborMinor,
-      dailyRentMinor: projected.dailyRentMinor,
-      assumptions: projected.assumptions,
-    });
 
     const actualsWindowDays: ActualsWindowDays = state.actualsWindowDays ?? 7;
     const actualsCalculation = calculateBakeryPlanVsActuals({
@@ -1240,7 +1254,10 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           <button
             type="button"
             className="costs-save-pill-btn"
-            disabled={state.saving || dirtyInfo.saveableDirtyCount === 0}
+            disabled={
+              state.saving ||
+              dirtyInfo.saveableDirtyCount + dirtyRecipeKeys.size === 0
+            }
             onClick={() => void this.saveChanges(projected)}
           >
             {state.saving ? text.saving : words.save}
@@ -1284,7 +1301,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               <CostsPresenceBar
                 view={state.sheetView}
                 presence={presence}
-                unsavedCount={dirtyInfo.totalDirtyCount}
+                unsavedCount={dirtyInfo.totalDirtyCount + dirtyRecipeKeys.size}
                 onJumpToTab={(sheet) => this.selectTab(sheet)}
                 onRetry={() => this.sheetClient?.retry()}
                 actions={headerActions}
@@ -1718,6 +1735,40 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                       { mergeKey: this.activeFocusMergeKey, live: true },
                     );
                   }}
+                />
+              )}
+              {state.tab === "recipes" && (
+                <CostsRecipesStage
+                  view={state.recipesView ?? "one"}
+                  calculation={calculation}
+                  overview={effectiveOverview}
+                  savedOverview={state.overview}
+                  products={filteredProducts}
+                  selectedProduct={selectedProduct}
+                  canEdit={canEdit}
+                  focusedCell={state.focusedCell}
+                  presence={presence}
+                  dirtyRecipeKeys={dirtyRecipeKeys}
+                  whatIf={(changes) =>
+                    calculateSheet(
+                      state.overview,
+                      cellsWith(state.sheetView.cells, changes),
+                      "daily",
+                    ).calculation.summary.dailyOperatingProfitMinor -
+                    calculation.summary.dailyOperatingProfitMinor
+                  }
+                  onSelectProduct={(productId) =>
+                    this.setState({ ...state, selectedProductId: productId })
+                  }
+                  onOpenPriceTest={() => this.selectTab("pricing")}
+                  onFocusCell={(key, raw, input) =>
+                    this.focusCell(key, raw, input)
+                  }
+                  onBlurCell={(key) => this.blurCell(key)}
+                  onChangeRecipeQuantity={(key, raw, savedText, unit) =>
+                    this.updateRecipeQuantity(key, raw, savedText, unit)
+                  }
+                  onApplyChanges={(changes) => this.applyCellChanges(changes)}
                 />
               )}
               {state.tab === "supplies" && (

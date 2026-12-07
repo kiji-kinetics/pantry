@@ -186,6 +186,29 @@ export function supplyFieldCellKey(
   return `supply:${itemId}:${field}`;
 }
 
+/**
+ * The quantity of one input in one batch of a recipe (Plan 109), in the unit
+ * of that recipe line.
+ */
+export function recipeInputCellKey(recipeId: string, itemId: string): string {
+  return `recipe:${recipeId}:input:${itemId}`;
+}
+
+/** The recipe and the item of a recipe input cell, or null for another key. */
+export function parseRecipeInputCellKey(
+  cellKey: string,
+): Readonly<{ recipeId: string; itemId: string }> | null {
+  const match = /^recipe:(.+):input:(.+)$/u.exec(cellKey);
+  if (match === null) return null;
+  const recipeId = match[1]!;
+  const itemId = match[2]!;
+  return ENTITY_ID_PATTERN.test(recipeId) &&
+    !recipeId.includes(":input:") &&
+    SUPPLY_ID_PATTERN.test(itemId)
+    ? { recipeId, itemId }
+    : null;
+}
+
 export function lotInvoiceFieldCellKey(
   lotId: string,
   field: CostsSheetLotInvoiceField,
@@ -459,6 +482,9 @@ export function isCostsSheetCellKey(value: unknown): value is string {
     const field = rest.slice(lastColon + 1);
     return ENTITY_ID_PATTERN.test(lotId) && LOT_INVOICE_FIELDS.has(field);
   }
+  if (value.startsWith("recipe:")) {
+    return parseRecipeInputCellKey(value) !== null;
+  }
   return false;
 }
 
@@ -578,6 +604,14 @@ export function isCostsSheetCellEntry(
       return value.length <= 24 && /^[0-9]{0,12}(\.[0-9]{0,4})?$/u.test(value);
     }
     return false;
+  }
+  if (cellKey.startsWith("recipe:")) {
+    // A quantity above zero, with at most six decimals, as a recipe line takes.
+    return (
+      value.length <= 20 &&
+      /^[0-9]{1,9}(\.[0-9]{1,6})?$/u.test(value) &&
+      Number(value) > 0
+    );
   }
   return false;
 }

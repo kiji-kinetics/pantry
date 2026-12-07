@@ -1013,7 +1013,9 @@ Import `CrmTable`, `CrmColumn<Row>`, and the optional `CrmIdentity`, `CrmTag`,
 `CrmProgress`, `CrmBar` and `CrmSparkline` cells from this entrypoint. `CrmBar`
 draws a value with a bar of its share of the column (Costs & margins uses it
 for the spend of each ingredient), and `crmHeatBackground(fraction)` gives the
-fill of a heat cell in a grid of numbers. The table is generic:
+fill of a heat cell in a grid of numbers. `summaryRows` (`CrmSummaryRow`) adds
+fixed rows under the calculation row, such as the margin of each product under
+an ingredient grid. The table is generic:
 it has no product, order, customer, or backend dependency. Each column supplies
 a stable `id`, `label`, and `render(row, index)`; the index follows the displayed
 sort order. Text and number columns also supply

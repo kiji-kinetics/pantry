@@ -99,6 +99,8 @@ export const COSTS_MESSAGES = defineMessages({
         `${count} supplier ${count === 1 ? "pack" : "packs"}`,
       lotInvoices: (count: number) =>
         `${count} lot ${count === 1 ? "invoice" : "invoices"}`,
+      recipes: (count: number) =>
+        `${count} ${count === 1 ? "recipe" : "recipes"}`,
       summary: (parts: readonly string[]) => `Saved ${parts.join(", ")}.`,
       partly: (parts: readonly string[], reason: string) =>
         `Saved ${parts.join(" and ")}. The other changes did not save: ${reason} Save again to send them.`,
@@ -744,6 +746,7 @@ export const COSTS_MESSAGES = defineMessages({
       costPlan: "組織の原価計画",
       packs: (count) => `仕入れパック${count}件`,
       lotInvoices: (count) => `ロットの請求書${count}件`,
+      recipes: (count) => `レシピ${count}件`,
       summary: (parts) => `${parts.join("、")}を保存しました。`,
       partly: (parts, reason) =>
         `${parts.join("と")}を保存しました。ほかの変更は保存されませんでした: ${reason} もう一度保存すると送信します。`,

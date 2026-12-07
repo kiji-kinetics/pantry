@@ -328,7 +328,8 @@ function refusalResponse(
   const saved =
     refusal.saved !== undefined &&
     (refusal.saved.offerIds.length > 0 ||
-      refusal.saved.inventoryItemIds.length > 0)
+      refusal.saved.inventoryItemIds.length > 0 ||
+      (refusal.saved.recipeIds ?? []).length > 0)
       ? { saved: refusal.saved }
       : {};
   return controlJson(
@@ -358,6 +359,7 @@ function refusalStatus(code: CostsSaveRefusal["code"]): number {
     case "lot_cost_invalid":
     case "lot_cost_unit_mismatch":
     case "offer_price_invalid":
+    case "recipe_invalid":
     case "supply_cost_invalid":
     case "supply_cost_unit_mismatch":
       return 422;

@@ -45,8 +45,10 @@ export function partlySavedNotice(
   const parts: string[] = [];
   const prices = saved.offerIds.length;
   const packs = saved.inventoryItemIds.length;
+  const recipes = saved.recipeIds?.length ?? 0;
   if (prices > 0) parts.push(words.prices(prices));
   if (packs > 0) parts.push(words.packs(packs));
+  if (recipes > 0) parts.push(words.recipes(recipes));
   return words.partly(parts, reason);
 }
 

@@ -107,6 +107,15 @@ type CrmSelection = {
   readonly selectedIds: ReadonlySet<string>;
   readonly onChange: (ids: ReadonlySet<string>) => void;
 };
+/**
+ * A fixed row under the records, after the calculations: a total that is not a
+ * sum, such as the margin of each column. Sorting does not move it.
+ */
+export type CrmSummaryRow = {
+  readonly id: string;
+  readonly cell: (columnId: string) => React.ReactNode;
+  readonly cellProps?: (columnId: string) => CrmCellProps | undefined;
+};
 export type CrmRowAction<Row> = {
   readonly id: string;
   readonly label: string;
@@ -132,6 +141,7 @@ export type CrmTableProps<Row> = {
   readonly actions?: readonly CrmRowAction<Row>[];
   readonly initialPinned?: readonly string[];
   readonly initialCalculations?: Readonly<Record<string, CrmCalculation>>;
+  readonly summaryRows?: readonly CrmSummaryRow[];
   readonly emptyTitle?: string;
   readonly emptyDescription?: string;
 };
@@ -530,7 +540,18 @@ class CrmTableView<Row> extends React.Component<
     index: number,
     column: CrmColumn<Row>,
   ): React.ReactNode {
-    const extra = column.cellProps?.(row, index);
+    return this.bodyCell(
+      column,
+      column.cellProps?.(row, index),
+      column.render(row, index),
+    );
+  }
+  /** One cell of a row or of a summary row, with its pin and its extras. */
+  private bodyCell(
+    column: CrmColumn<Row>,
+    extra: CrmCellProps | undefined,
+    content: React.ReactNode,
+  ): React.ReactNode {
     const baseStyle = this.cellStyle(column);
     const style =
       extra?.style === undefined
@@ -546,7 +567,7 @@ class CrmTableView<Row> extends React.Component<
         data-numeric={column.kind === "number" || column.align === "end"}
         style={style}
       >
-        {column.render(row, index)}
+        {content}
       </td>
     );
   }
@@ -701,6 +722,16 @@ class CrmTableView<Row> extends React.Component<
       </td>
     );
   }
+  private renderSummaryCell(
+    row: CrmSummaryRow,
+    column: CrmColumn<Row>,
+  ): React.ReactNode {
+    return this.bodyCell(
+      column,
+      row.cellProps?.(column.id),
+      row.cell(column.id),
+    );
+  }
   private renderColumn(column: CrmColumn<Row>): React.ReactNode {
     return <col key={column.id} style={{ width: this.width(column) }} />;
   }
@@ -783,6 +814,20 @@ class CrmTableView<Row> extends React.Component<
                         {columns.map(this.renderCalculation.bind(this))}
                         {actions && <td className="crm-actions" />}
                       </tr>
+                      {this.props.summaryRows?.map((row) => (
+                        <tr key={row.id} className="crm-summary-row">
+                          {this.props.selection && (
+                            <td
+                              className="crm-selection"
+                              data-pinned-edge={this.lastPinnedId() === null}
+                            />
+                          )}
+                          {columns.map((column) =>
+                            this.renderSummaryCell(row, column),
+                          )}
+                          {actions && <td className="crm-actions" />}
+                        </tr>
+                      ))}
                     </tfoot>
                   )}
                 </table>
