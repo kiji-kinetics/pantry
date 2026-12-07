@@ -474,10 +474,7 @@ reads. Fix forward instead.
    `SHOPIFY_CLIENT_SECRET` and the four `STRIPE_CONNECT_*` secrets. On
    `pantry-commerce`: `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY` and
    `STRIPE_WEBHOOK_SECRET`.
-3. The next Platform release after the follow-up below applies
-   `refactor-19-credential-rotation-drop-d1-patch.sql` to each regional
-   database AFTER the upload: the Worker before it reads that table.
-4. The gate of step 5: one real order, one approved governed action and one
+3. The gate of step 5: one real order, one approved governed action and one
    low-stock cue pass in production on the new path. Then rebase, check and
    release `refactor-19-step-5`. Its two D1 patches run after the Platform
    upload.
@@ -513,6 +510,12 @@ the recording scene without its equipment after the door step, and no newer
 frame came. A preview from chat then drew the full scene. The Kitchen scene
 can miss a redraw after its models load on a slow device; this needs its own
 investigation.
+
+The follow-up went live on 2026-12-08 (Platform only, without the Menu
+Designer commits of `dev`). After the upload,
+`refactor-19-credential-rotation-drop-d1-patch.sql` dropped the empty table
+`credential_rotation`; both databases match their baselines. CI run
+47875064219 passed every Kitchen set with the fixed journeys.
 
 The commerce provider port and the action ledger's `custom_connector` kind
 wait for the step 5 gate. The empty `custom_connector` table and the old
