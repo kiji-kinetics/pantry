@@ -790,7 +790,7 @@ async function checkBakeRun(
   if (run?.mode === "shadow")
     return refuse(
       "bake_run_shadow",
-      "A shadow run changes no stock. Count the pieces on the Stock page.",
+      "A shadow run changes no stock. Count the pieces on the Products page.",
     );
   if (run?.state !== "completed")
     return refuse(

@@ -39,7 +39,7 @@ const NO_STOCK: StockNames = { recipes: [], items: [] };
  * The shop vocabulary for Whisper: the names that a baker says. Each name is
  * one that every member may read, from the viewer role up: the products that
  * the shop publishes, and the recipes, stock items and confirmed devices on the
- * Recipes, Ingredients & supplies and Devices pages. The list goes only to the
+ * Recipes, Stock levels and Devices pages. The list goes only to the
  * shop's enrolled Mac and to Workers AI, and no person reads it back, so it
  * adds no information-flow label to a transcript (Plan 82).
  *

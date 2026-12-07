@@ -381,7 +381,7 @@ export const BAKES_MESSAGES = defineMessages({
       enough: (counter: string | null, level: number) =>
         `${counterAndLevel(counter, level)}. Enough.`,
       uncounted: (level: number) =>
-        `Level ${level}. The counter stock is not counted: count it on the Stock page first.`,
+        `Level ${level}. The counter stock is not counted: count it on the Products page first.`,
       notSaved: "Not saved yet",
       withWaste: (words: string, wasted: number) =>
         `${words}${wasted === 0 ? "" : `, ${wasted} to waste`}`,
@@ -765,7 +765,7 @@ export const BAKES_MESSAGES = defineMessages({
       enough: (counter, level) =>
         `${counter === null ? "" : `${counter}、`}目安${level}個。足りています。`,
       uncounted: (level) =>
-        `目安${level}個。店頭在庫がまだ数えられていません。先に在庫ページで数えてください。`,
+        `目安${level}個。店頭在庫がまだ数えられていません。先に商品ページで数えてください。`,
       notSaved: "未保存",
       withWaste: (words, wasted) =>
         `${words}${wasted === 0 ? "" : `、${wasted}個を廃棄`}`,

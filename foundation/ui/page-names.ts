@@ -98,10 +98,10 @@ const JAPANESE_PAGES: Readonly<Record<PortalPage, JapanesePage>> = {
       "毎日の製造バッチ、仕入れ価格、ロス、商品ごとの純利益率を計算します。",
   },
   inventory: {
-    navigationLabel: "材料と備品",
-    title: "材料と備品",
+    navigationLabel: "在庫",
+    title: "在庫",
     description:
-      "在庫があるもの、少なくなっているもの、補充が必要なものを確認します。",
+      "材料と備品のうち、在庫があるもの、少なくなっているもの、補充が必要なものを確認します。",
   },
   payouts: {
     navigationLabel: "入金",
@@ -224,7 +224,7 @@ const JAPANESE_ENTRIES: Readonly<Record<NavigationEntryId, string>> = {
   bakes: "焼成",
   menus: "メニューデザイナー",
   products: "商品",
-  stock: "在庫",
+  ingredients: "材料",
   simulator: "シミュレーター",
   devices: "デバイス",
   inbox: "受信トレイ",

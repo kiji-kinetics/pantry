@@ -60,10 +60,10 @@ puts 28 of them in the thirteen entries of the sidebar, in four groups:
 | Pantry    | Orders         | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                           |
 | Pantry    | Register       | Register `register`                                                                                                                                                                          |
 | Pantry    | Hours & roster | Hours & roster `shop-hours`                                                                                                                                                                  |
-| Pantry    | Bakes          | Bakes `bakes`                                                                                                                                                                                |
+| Pantry    | Bakes          | Bakes `bakes`, Production requests `production-requests`                                                                                                                                     |
 | Pantry    | Menu Designer  | Menu Designer `menus`                                                                                                                                                                        |
 | Pantry    | Products       | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                              |
-| Pantry    | Stock          | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                        |
+| Pantry    | Ingredients    | Stock levels `inventory`, Purchasing `suppliers`                                                                                                                                             |
 | Gantry    | Simulator      | Simulator `workflow-simulator`                                                                                                                                                               |
 | Gantry    | Devices        | Devices `devices`                                                                                                                                                                            |
 | Workspace | Inbox          | Inbox `inbox`                                                                                                                                                                                |
@@ -72,9 +72,11 @@ puts 28 of them in the thirteen entries of the sidebar, in four groups:
 
 "Pantry" holds its entries in three sets, one for each job, with a gap between two
 sets: Orders, Register, Hours & roster and Bakes (what people order, when the shop is open and who works, and what the shop still makes), Menu Designer
-(the design of the menu), and Products and Stock (products, recipes, margins, supplies and
-the requests that fill the stock). A production request asks for a batch of a product
-for stock, so it is a tab of Stock beside Purchasing.
+(the design of the menu), and Products and Ingredients (what the shop sells, with its
+recipes and margins, and what the shop buys, with its stock levels and purchasing). A
+production request asks for a batch of a product, so it is a tab of Bakes. The stock of
+a product is on Products and Bakes; Ingredients holds the stock of ingredients and
+supplies only.
 
 The sidebar link of an entry opens its first page. No address changed when the entries
 replaced the product tabs. The surface area of a page (Commerce, Café, Kitchen, Workspace,

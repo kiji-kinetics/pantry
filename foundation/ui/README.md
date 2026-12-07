@@ -38,15 +38,15 @@ so that the two levels look different.
 
 ```tsx
 <PageHeader
-  title="Stock"
+  title="Ingredients"
   description={null}
   tabs={
     <PageTabs
-      label="Stock pages"
+      label="Ingredients pages"
       tabs={[
         {
           id: "inventory",
-          label: "Ingredients & supplies",
+          label: "Stock levels",
           href,
           current: true,
         },

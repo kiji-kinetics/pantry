@@ -151,10 +151,10 @@ async function demoJourney(page) {
   }
   await tab.keyboard.press("Escape");
 
-  // Stock shows where each ingredient went, and what is on its way.
+  // Ingredients shows where each ingredient went, and what is on its way.
   await tab
     .getByRole("navigation")
-    .getByRole("link", { name: "Stock", exact: true })
+    .getByRole("link", { name: "Ingredients", exact: true })
     .first()
     .click();
   await tab

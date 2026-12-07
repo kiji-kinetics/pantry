@@ -184,7 +184,9 @@ function planReceive(
         ? null
         : timestamp(request.lotExpiresAt, "lotExpiresAt");
     if (item.tracking.expiry === "required" && expiresAt === null)
-      refuse(`${item.name} tracks expiry. Give lotExpiresAt from the delivery.`);
+      refuse(
+        `${item.name} tracks expiry. Give lotExpiresAt from the delivery.`,
+      );
     return { kind: "tracked", lotCode, expiresAt } as const;
   };
   const operation = (): StockOperation => ({
@@ -304,8 +306,8 @@ async function publishedList(input: PlanInput, listId: string) {
   if (list === undefined)
     refuse(
       listId === "production_requests"
-        ? "Production requests are not set up. An owner or admin turns them on from the Stock page."
-        : "Purchasing is not set up. An owner or admin turns it on from the Stock page.",
+        ? "Production requests are not set up. An owner or admin turns them on from the Production requests page."
+        : "Purchasing is not set up. An owner or admin turns it on from the Purchasing page.",
     );
   return list;
 }
@@ -316,7 +318,9 @@ async function planProductionRequest(
 ): Promise<StockOperation> {
   const { position, item, location } = positionContext(input, request);
   if (item.category !== "finished_good")
-    refuse(`${item.name} is not a finished good. Only those have production requests.`);
+    refuse(
+      `${item.name} is not a finished good. Only those have production requests.`,
+    );
   const quantity = quantityOf(request.quantity, item, request.kind);
   const neededBy = timestamp(
     requireField(request.neededBy, "neededBy", request.kind),
@@ -332,13 +336,11 @@ async function planProductionRequest(
   const named =
     request.recipeId === null
       ? active
-      : active.filter(
-          (recipe) => String(recipe.recipeId) === request.recipeId,
-        );
+      : active.filter((recipe) => String(recipe.recipeId) === request.recipeId);
   const recipeIds = new Set(named.map((recipe) => String(recipe.recipeId)));
   if (recipeIds.size === 0)
     refuse(
-      `${item.name} has no active recipe that matches. A person links one from the Stock page.`,
+      `${item.name} has no active recipe that matches. A person links one from the Products page.`,
     );
   if (recipeIds.size > 1)
     refuse(

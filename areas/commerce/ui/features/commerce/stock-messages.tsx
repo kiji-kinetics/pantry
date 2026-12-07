@@ -5,7 +5,7 @@ import type { InventoryProductionRequest } from "@kiji-kinetics/kitchen-control-
 import { defineMessages } from "@kiji-kinetics/std/language";
 
 /*
- * The text of Ingredients & supplies, Products and Production requests, and
+ * The text of Stock levels (Ingredients), Products and Production requests, and
  * of their stock dialogs: receive, count, adjust and request production
  * (Plan 101). The words that other commerce pages share are in
  * `commerce-messages.ts`. A fixed value from the stock read, such as a lot

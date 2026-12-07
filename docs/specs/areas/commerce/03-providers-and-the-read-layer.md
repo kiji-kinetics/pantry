@@ -5,7 +5,7 @@ agents read them. A provider adapter turns the facts of one source into canonica
 deliveries. The source is the commerce engine of Kiji Checkout.
 `OrganisationActor` keeps the read copy (the projections) in its SQLite,
 with receipts, tombstones and commerce cues. The graph reader answers queries from the
-engine. The Products and Ingredients & supplies pages show one stock snapshot of the
+engine. The Products page and the Stock levels page of Ingredients show one stock snapshot of the
 engine in two views. Refactor 19 removed the commerce lab and Shopify.
 
 ## What it does
@@ -98,10 +98,10 @@ The Portal shows one engine stock snapshot (`readStockSnapshot`) in two pages.
 `connectedStockOverview` (`areas/kitchen/contract/server/inventory-overview.ts`)
 builds the rows. The read has no page and no cursor.
 
-| Page                       | Path, group           | Rows                                                                   | Drawer actions                                                                                                                                              |
-| -------------------------- | --------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Ingredients & supplies** | `/inventory`, Kitchen | `supply`: `ingredient`, `packaging`, `operating_supply`                | **Receive supplies**, **Count stock**, **Open purchasing**                                                                                                  |
-| **Products**               | `/products`, Commerce | `product`, `unlinked_product`, and the untracked and archived products | **Count stock**, **Adjust stock**, **Request production** or **Link a recipe**, **Open product details**, **Open production requests**, **Open purchasing** |
+| Page             | Path, group           | Rows                                                                   | Drawer actions                                                                                                                                              |
+| ---------------- | --------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Stock levels** | `/inventory`, Kitchen | `supply`: `ingredient`, `packaging`, `operating_supply`                | **Receive supplies**, **Count stock**, **Open purchasing**                                                                                                  |
+| **Products**     | `/products`, Commerce | `product`, `unlinked_product`, and the untracked and archived products | **Count stock**, **Adjust stock**, **Request production** or **Link a recipe**, **Open product details**, **Open production requests**, **Open purchasing** |
 
 - The item category of the record selects the page. A name never selects it.
 - A `product` row is one finished-good position for each offered variant whose

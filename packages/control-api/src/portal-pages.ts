@@ -16,7 +16,7 @@ export const PORTAL_PAGE_LABELS = {
   terminals: "Counters & payments",
   recipes: "Recipes",
   costs: "Costs & margins",
-  inventory: "Ingredients & supplies",
+  inventory: "Stock levels",
   payouts: "Payouts",
   payments: "Payments",
   orders: "Orders",

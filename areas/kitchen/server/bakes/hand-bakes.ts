@@ -191,7 +191,7 @@ export async function recordHandBake(
   if (stock === null)
     return refuse(
       "bake_stock_refused",
-      `The counter stock of ${level.productName} is not counted. Count it on the Stock page first.`,
+      `The counter stock of ${level.productName} is not counted. Count it on the Products page first.`,
     );
   const inserted = await insertHandRecord(db, organisationId, {
     recordId: command.recordId,

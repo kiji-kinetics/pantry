@@ -406,7 +406,7 @@ export const BACK_STOCK: Readonly<Record<string, number>> = {
 
 /*
  * Records off the menu. Each one shows a state of the Products page or of
- * the Stock page that no menu item has. None of them sells in the demo, so
+ * the Ingredients page that no menu item has. None of them sells in the demo, so
  * the orders, the counter and the costs do not know them.
  */
 export type OffMenuProduct = Readonly<{

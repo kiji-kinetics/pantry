@@ -44,7 +44,7 @@ export type NavigationEntryId =
   | "bakes"
   | "menus"
   | "products"
-  | "stock"
+  | "ingredients"
   | "simulator"
   | "devices"
   | "inbox"
@@ -217,9 +217,9 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     page: "inventory",
     segment: "inventory",
     navigationLabel: PORTAL_PAGE_LABELS.inventory,
-    title: "Ingredients & supplies",
+    title: "Stock levels",
     description:
-      "See what’s available, what’s running low, and what needs replenishing.",
+      "See which ingredients and supplies are available, running low or need replenishing.",
     titleOnly: true,
     group: "kitchen",
     resource: { kind: "none" },
@@ -459,8 +459,8 @@ const WORKSPACE_ROUTE_PATTERN = buildWorkspaceRoutePattern(
  * The sidebar: Today, the pages of the shop under "Pantry", the simulation
  * and the devices under "Gantry", then the pages around them. "Pantry" has
  * two sets: the work of the day (what people order and what the shop still
- * makes), then what the shop sells and holds (the menu, the products and
- * their stock). Every page of the
+ * makes), then what the shop sells and what it buys (the menu, the products,
+ * and the ingredients with their purchasing). Every page of the
  * Portal that a person opens from the sidebar is in one entry. The `group`
  * of a page descriptor is its surface area, not its entry.
  */
@@ -497,7 +497,14 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
           icon: "shop-hours",
           pages: ["shop-hours"],
         },
-        { id: "bakes", label: "Bakes", icon: "bakes", pages: ["bakes"] },
+        // A production request asks for a batch of a product, so it sits
+        // with the bakes: both are what the shop makes.
+        {
+          id: "bakes",
+          label: "Bakes",
+          icon: "bakes",
+          pages: ["bakes", "production-requests"],
+        },
       ],
       [
         {
@@ -512,13 +519,13 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
           icon: "products",
           pages: ["products", "recipes", "costs"],
         },
-        // A production request asks for a batch of a product for stock, as
-        // a purchase asks for supplies: both are tabs of Stock.
+        // What the shop buys: the stock of each ingredient and supply, and
+        // its purchasing. The stock of a product is on Products and Bakes.
         {
-          id: "stock",
-          label: "Stock",
+          id: "ingredients",
+          label: "Ingredients",
           icon: "inventory",
-          pages: ["inventory", "suppliers", "production-requests"],
+          pages: ["inventory", "suppliers"],
         },
       ],
     ],
