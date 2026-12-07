@@ -40,7 +40,7 @@ exceptions, progress, and final receipts. Plan 16 continues to own the shared
 console, agent, Case, playbook, governance, and approval contracts used by that
 path.
 
-[Commerce Domain Architecture](../commerce-domain-architecture.md) owns the
+[Commerce Domain Architecture](commerce-domain-architecture.md) owns the
 merchant-native aggregates and invariants. Plan 9 owns versioned provider
 adapters, signed delivery, projections, query semantics, and governed command
 mechanics. Plan 22 owns the breaking replacement and the Cafe / Patisserie plus

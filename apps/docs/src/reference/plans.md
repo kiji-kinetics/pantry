@@ -40,7 +40,7 @@ Simulation and provider Sandbox acceptance do not establish physical readiness.
 | `docs/architecture/runtime.md#harness-adapter`                                                      | Three pinned Codex/Pi inference authorities              |
 | `docs/architecture/security.md#vault-policy-and-revocation` and `docs/runbooks/vault-operations.md` | Credential lifecycle and purpose-bound resolution        |
 | `foundation/authority/policy/information-flow/README.md`                                            | Protected context, authorization, and output integration |
-| `docs/commerce-domain-architecture.md` and `docs/commerce-monorepo.md`                              | Commerce contracts, authority, and source ownership      |
+| `docs/specs/areas/commerce/01-commerce-domain.md` (COM-01) to COM-05                                | Commerce contracts, authority, and source ownership      |
 
 ## Evidence and deferred work
 

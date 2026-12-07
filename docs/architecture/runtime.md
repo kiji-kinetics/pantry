@@ -207,7 +207,7 @@ is filed in the default Project ([Refactor 9](../history/refactor-9.md)).
 ### Commerce projections
 
 `OrganisationActor` stores merchant-safe projections of the records in
-[Commerce Domain Architecture](../commerce-domain-architecture.md). The
+[the commerce domain spec](../specs/areas/commerce/01-commerce-domain.md). The
 engine stays authoritative. Each Organisation has one system in
 `organisation_commerce_system`: `builtin_commerce` (a Commerce binding),
 with a revision. Only that system updates projections; a mismatch fails with

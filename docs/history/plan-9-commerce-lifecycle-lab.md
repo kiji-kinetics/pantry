@@ -16,7 +16,7 @@ Organisation selection of Satyr Commerce or Shopify is owned by
 
 Plan 9 is the authority for provider normalization, signed commerce delivery,
 projections, query contracts, governed commerce actions, and the deterministic
-Commerce Lab. [Commerce Domain Architecture](../commerce-domain-architecture.md)
+Commerce Lab. [Commerce Domain Architecture](commerce-domain-architecture.md)
 defines the target provider-neutral records and aggregate invariants.
 [Plan 22](plan-22-commerce-capabilities-and-storefront-demos.md) owns the
 breaking replacement and storefront proof.
@@ -115,7 +115,7 @@ extraction.
 
 ## Domain model and provider boundaries
 
-[Commerce Domain Architecture](../commerce-domain-architecture.md) is the sole
+[Commerce Domain Architecture](commerce-domain-architecture.md) is the sole
 authority for commerce aggregates, lifecycle unions, relationships, and
 invariants. It replaces the Shopify-derived reference model formerly recorded
 here. The domain starts from merchant operations: catalog and selling,

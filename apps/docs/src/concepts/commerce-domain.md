@@ -11,8 +11,8 @@ keeps products, offers, stock, orders, payment, preparation, fulfillment, and
 shipping on separate lifecycles.
 
 Plans 22 and 23 define the accepted café, patisserie, packaged-goods, and
-flavored export paths. The full authoritative model remains in
-`docs/commerce-domain-architecture.md`.
+flavored export paths. The full model is the commerce domain spec,
+`docs/specs/areas/commerce/01-commerce-domain.md` (COM-01).
 
 ## Domain principles
 

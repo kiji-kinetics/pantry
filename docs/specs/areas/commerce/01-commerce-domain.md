@@ -404,8 +404,8 @@ Neighbours:
 
 ## Sources
 
-- [Commerce domain architecture](../../../commerce-domain-architecture.md),
-  [Commerce module, authority and runtime boundaries](../../../commerce-monorepo.md) and
+- [Commerce domain architecture](../../../history/commerce-domain-architecture.md),
+  [Commerce module, authority and runtime boundaries](../../../history/commerce-monorepo.md) and
   [Plan 22](../../../history/plan-22-commerce-capabilities-and-storefront-demos.md). Where they
   differ from the code, this spec follows the code. The evidence of Plan 22 in the
   archive:

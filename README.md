@@ -144,8 +144,8 @@ pantry/
     └── punter/                 # External buyer acceptance
 ```
 
-See [`docs/commerce-monorepo.md`](docs/commerce-monorepo.md) for ownership and
-extraction rules. [Plan 40](docs/history/plan-40-product-description-drafting.md) records accepted product
+See [COM-01](docs/specs/areas/commerce/01-commerce-domain.md) for commerce
+ownership and boundaries. [Plan 40](docs/history/plan-40-product-description-drafting.md) records accepted product
 drafting. [Plan 40B](docs/history/plan-40B-collaborative-menu-editor.md) owns
 the proposed collaborative menu editor: menu boards on the shop's screens and
 the QR order page.
@@ -296,7 +296,7 @@ rotation, revocation, recovery, and compromise procedures.
 - [VitePress documentation app](apps/docs/README.md) — run with `pnpm docs:dev`;
   validate with `pnpm docs:check` and build with `pnpm docs:build`.
 - [Developer guide](AGENTS.md)
-- [Commerce service architecture and monorepo boundaries](docs/commerce-monorepo.md)
+- [Commerce domain spec (COM-01)](docs/specs/areas/commerce/01-commerce-domain.md)
 - [Collaborative product-description drafting](docs/history/plan-40-product-description-drafting.md)
 - [Collaborative menu editor](docs/history/plan-40B-collaborative-menu-editor.md)
 - [Reusable multiplayer drafting module](docs/history/plan-40C-multiplayer-module.md)
