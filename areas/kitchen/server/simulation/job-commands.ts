@@ -8,6 +8,10 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { CompiledScenario } from "@kiji-kinetics/production-simulation";
 import { runRecordedSchedule } from "@kiji-kinetics/production-simulation/recorded-execution";
+import {
+  REACH_CHECK_HORIZON_MICROSECONDS,
+  reachCheckLayout,
+} from "@kiji-kinetics/production-simulation/recipes/workcell-reach-check";
 import { MAX_SIMULATION_JOB_MICROSECONDS } from "@kiji-kinetics/production-simulation/simulation-job";
 import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import type { RunSnapshotSummary } from "@kiji-kinetics/kitchen-control-api/saved-runs";
@@ -24,12 +28,14 @@ import {
   curatedCellConfigurations,
 } from "../bakery/schedule-target";
 import { readCurrentWorkflow } from "../bakery/workflow-revisions";
+import { readFloorLayout } from "../scenarios/floor-layouts";
 import {
   simulationArtifactKey,
   simulationRunKey,
   simulationScenesKey,
   storeSimulationJobInput,
   type SimulationJobEnv,
+  type SimulationJobInput,
 } from "./job-runner";
 import {
   endSimulationJob,
@@ -119,74 +125,24 @@ type CommandInput = Readonly<{
 }>;
 
 type CompiledTarget = Readonly<{
-  scenario: CompiledScenario;
   id: string;
   title: string;
+  /** What the first chunk of the job starts. */
+  start: SimulationJobInput["start"];
+  /** The digest of the job's input. */
+  digest: string;
+  /** The run time at which the job ends, and its expected end. */
+  untilMicroseconds: number;
+  expectedMicroseconds: number;
 }>;
 
-async function compileTarget(
+/** A schedule as the input of a job, with the cells that the server knows. */
+async function scheduleTarget(
   env: Pick<Env, "ARCHIVE">,
   scope: OrganisationExecutionScope,
-  target: KitchenSimulationJobTarget,
+  scenario: CompiledScenario,
+  name: Pick<CompiledTarget, "id" | "title">,
 ): Promise<Result<CompiledTarget, SimulationJobError>> {
-  if (target.kind === "preset") {
-    const compiled = await compileSchedulePreset(target.preset, {
-      pieces: target.pieces,
-      includeNativeCell: true,
-    });
-    if (!compiled.ok)
-      return refused("simulation_target_invalid", compiled.error);
-    return {
-      ok: true,
-      value: {
-        scenario: compiled.value.scenario,
-        id: target.preset,
-        title:
-          target.pieces === null
-            ? `Preset ${target.preset}`
-            : `Preset ${target.preset}, ${String(target.pieces)} pieces`,
-      },
-    };
-  }
-  const current = await readCurrentWorkflow(
-    env,
-    scope.database,
-    scope.organisationId,
-    target.workflowId,
-  );
-  if (current === null)
-    return refused(
-      "simulation_target_not_found",
-      "That recipe has no applied workflow.",
-    );
-  return {
-    ok: true,
-    value: {
-      scenario: lowerWorkflowDocument(current.document),
-      id: target.workflowId,
-      title: current.document.title.slice(0, 120) || target.workflowId,
-    },
-  };
-}
-
-/**
- * Starts a server job for a schedule target. It reserves the wall seconds,
- * stores the input of the job and starts the job's Actor.
- */
-export async function submitKitchenSimulationJob(
-  input: CommandInput &
-    Readonly<{ actor: string; target: KitchenSimulationJobTarget }>,
-): Promise<Result<SimulationJobAnswer, SimulationJobError>> {
-  const { env, scope, now } = input;
-  const stub = (jobId: string) => simulationJobStub(env, scope, jobId);
-  if (env.SIMULATION_JOB === undefined || env.BAKERY_SIMULATION === undefined)
-    return refused(
-      "simulation_unavailable",
-      "Server physics is not available in this environment.",
-    );
-  const target = await compileTarget(env, scope, input.target);
-  if (!target.ok) return target;
-  const { scenario } = target.value;
   if (scenario.cells.length === 0)
     return refused(
       "physics_no_native_cell",
@@ -207,10 +163,119 @@ export async function submitKitchenSimulationJob(
       "simulation_target_invalid",
       `The schedule could not run (${recorded.error.kind}).`,
     );
-  const until = Math.min(
+  const untilMicroseconds = Math.min(
     scenario.limits.horizon,
     MAX_SIMULATION_JOB_MICROSECONDS,
   );
+  return {
+    ok: true,
+    value: {
+      ...name,
+      start: {
+        kind: "scenario",
+        scenario,
+        cells: cells.value.map((cell) => ({ ...cell })),
+      },
+      digest: await sha256Hex(canonicalJson(scenario)),
+      untilMicroseconds,
+      expectedMicroseconds: Math.min(
+        recorded.value.completedAtSeconds * 1_000_000,
+        untilMicroseconds,
+      ),
+    },
+  };
+}
+
+/** The run time that one carry of a reach check takes, about. */
+const REACH_CARRY_MICROSECONDS = 50_000_000;
+
+async function compileTarget(
+  env: Pick<Env, "ARCHIVE">,
+  scope: OrganisationExecutionScope,
+  target: KitchenSimulationJobTarget,
+): Promise<Result<CompiledTarget, SimulationJobError>> {
+  if (target.kind === "preset") {
+    const compiled = await compileSchedulePreset(target.preset, {
+      pieces: target.pieces,
+      includeNativeCell: true,
+    });
+    if (!compiled.ok)
+      return refused("simulation_target_invalid", compiled.error);
+    return scheduleTarget(env, scope, compiled.value.scenario, {
+      id: target.preset,
+      title:
+        target.pieces === null
+          ? `Preset ${target.preset}`
+          : `Preset ${target.preset}, ${String(target.pieces)} pieces`,
+    });
+  }
+  if (target.kind === "layout") {
+    // The reach check of a saved floor layout (Plan 107, Phase 5, D22).
+    const stored = await readFloorLayout(
+      env,
+      scope.database,
+      scope.organisationId,
+      target.layoutId,
+    );
+    if (stored === null)
+      return refused(
+        "simulation_target_not_found",
+        "No saved floor layout has that id.",
+      );
+    const layout = reachCheckLayout(stored.document);
+    if (!layout.ok)
+      return refused(
+        "simulation_target_invalid",
+        `This floor layout gives no workcell for a reach check: ${layout.error}`,
+      );
+    return {
+      ok: true,
+      value: {
+        id: target.layoutId,
+        title: `Reach check: ${stored.document.title}`.slice(0, 120),
+        start: { kind: "workcell", layout: layout.value },
+        digest: await sha256Hex(canonicalJson(layout.value)),
+        untilMicroseconds: REACH_CHECK_HORIZON_MICROSECONDS,
+        expectedMicroseconds:
+          REACH_CARRY_MICROSECONDS *
+          Object.keys(layout.value.skills ?? {}).length,
+      },
+    };
+  }
+  const current = await readCurrentWorkflow(
+    env,
+    scope.database,
+    scope.organisationId,
+    target.workflowId,
+  );
+  if (current === null)
+    return refused(
+      "simulation_target_not_found",
+      "That recipe has no applied workflow.",
+    );
+  return scheduleTarget(env, scope, lowerWorkflowDocument(current.document), {
+    id: target.workflowId,
+    title: current.document.title.slice(0, 120) || target.workflowId,
+  });
+}
+
+/**
+ * Starts a server job for a schedule target. It reserves the wall seconds,
+ * stores the input of the job and starts the job's Actor.
+ */
+export async function submitKitchenSimulationJob(
+  input: CommandInput &
+    Readonly<{ actor: string; target: KitchenSimulationJobTarget }>,
+): Promise<Result<SimulationJobAnswer, SimulationJobError>> {
+  const { env, scope, now } = input;
+  const stub = (jobId: string) => simulationJobStub(env, scope, jobId);
+  if (env.SIMULATION_JOB === undefined || env.BAKERY_SIMULATION === undefined)
+    return refused(
+      "simulation_unavailable",
+      "Server physics is not available in this environment.",
+    );
+  const target = await compileTarget(env, scope, input.target);
+  if (!target.ok) return target;
   const jobId = `job-${crypto.randomUUID()}`;
   const submitted = await submitSimulationJob(
     scope,
@@ -221,13 +286,10 @@ export async function submitKitchenSimulationJob(
         id: target.value.id,
         title: target.value.title,
       },
-      scenarioDigest: await sha256Hex(canonicalJson(scenario)),
+      scenarioDigest: target.value.digest,
       expectedSteps: Math.max(
         1,
-        Math.ceil(
-          Math.min(recorded.value.completedAtSeconds * 1_000_000, until) /
-            2_000,
-        ),
+        Math.ceil(target.value.expectedMicroseconds / 2_000),
       ),
       requestedBy: input.actor,
     },
@@ -242,9 +304,8 @@ export async function submitKitchenSimulationJob(
     );
   try {
     await storeSimulationJobInput(env, scope, jobId, {
-      scenario,
-      cells: cells.value,
-      untilMicroseconds: until,
+      start: target.value.start,
+      untilMicroseconds: target.value.untilMicroseconds,
     });
     await stub(jobId)?.start({ organisationId: scope.organisationId, jobId });
   } catch {
@@ -254,6 +315,7 @@ export async function submitKitchenSimulationJob(
       {
         event: "fail",
         errorCode: "start_failed",
+        errorDetail: null,
         storedSummaries: 0,
         usedWallSeconds: 0,
       },

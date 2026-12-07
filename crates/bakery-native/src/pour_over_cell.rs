@@ -21,7 +21,11 @@ use crate::{
         StationHost, StationWorld, StepFault, finish_dense_advance, reference,
     },
 };
-use anyhow::{Result, bail, ensure};
+use crate::{
+    compose::{self, LayoutKind, WorkcellLayout},
+    intent::Intent,
+};
+use anyhow::{Context, Result, bail, ensure};
 use nalgebra::{Quaternion, UnitQuaternion};
 use serde::{Deserialize, Serialize};
 
@@ -224,6 +228,30 @@ pub struct Definition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grinder_model_hash: Option<String>,
     pub execution: ExecutionIdentity,
+    /// The layout of a composed station (Plan 107 Phase 5): the robot base
+    /// and the pour schedule of its skill. A baked station has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<Box<WorkcellLayout>>,
+}
+
+/// The pour schedule of a composed station: the one `pour_curve` of the
+/// skill table of its layout.
+fn pour_curve(layout: &WorkcellLayout) -> Result<&PourOverRecipeParams> {
+    let mut curves = layout
+        .skills
+        .values()
+        .filter_map(|intents| match intents.as_slice() {
+            [Intent::PourCurve { recipe }] => Some(recipe),
+            _ => None,
+        });
+    let curve = curves
+        .next()
+        .context("A composed pour-over station has a skill with a pour_curve")?;
+    ensure!(
+        curves.next().is_none(),
+        "A composed pour-over station has one pour_curve"
+    );
+    Ok(curve)
 }
 
 impl Definition {
@@ -233,14 +261,27 @@ impl Definition {
         run_id: String,
         robot: Robot,
         mut station: Station,
+        layout: Option<Box<WorkcellLayout>>,
     ) -> Result<Self> {
+        if let Some(layout) = &layout {
+            // The pour schedule of the layout's skill is the station's recipe.
+            let curve = pour_curve(layout)?;
+            ensure!(
+                station.recipe.as_ref().is_none_or(|recipe| recipe == curve),
+                "The recipe differs from the pour_curve of the layout"
+            );
+            station.recipe = Some(curve.clone());
+        }
         let resolved_grinder = station_reply::grinder_model_hash(assets, station.grinder.as_ref())?;
         let (grinder, grinder_model_hash) = match resolved_grinder {
             Some((canonical, hash)) => (Some(canonical), Some(hash)),
             None => (None, None),
         };
         station.grinder = grinder;
-        let (_, _, model_hash) = assets.pour_over(&robot)?;
+        let model_hash = match &layout {
+            Some(layout) => compose::layout_hash(layout)?,
+            None => assets.pour_over(&robot)?.2,
+        };
         let definition = Self {
             schema_version: 1,
             fixture: Fixture::PourOver,
@@ -252,6 +293,7 @@ impl Definition {
             model_hash,
             grinder_model_hash,
             execution: ExecutionIdentity::current(),
+            layout,
         };
         definition.validate(assets)?;
         Ok(definition)
@@ -266,7 +308,18 @@ impl Definition {
             self.timestep == TIMESTEP,
             "The pour-over station requires the 2 ms tick"
         );
-        let (_, _, expected_hash) = assets.pour_over(&self.robot)?;
+        let expected_hash = match &self.layout {
+            Some(layout) => {
+                ensure!(
+                    layout.kind == LayoutKind::PourOver
+                        && compose::robot_of(layout)? == self.robot
+                        && self.station.recipe.as_ref() == Some(pour_curve(layout)?),
+                    "The station differs from its layout"
+                );
+                compose::layout_hash(layout)?
+            }
+            None => assets.pour_over(&self.robot)?.2,
+        };
         ensure!(self.model_hash == expected_hash, "Pour-over model differs");
         ensure!(
             self.station.grinder.is_some() == self.grinder_model_hash.is_some(),
@@ -366,8 +419,17 @@ pub type Opening = station_reply::Opening<Definition>;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum Task {
+pub enum NamedTask {
     PourOverBrew,
+}
+
+/// What a start asks: the brew of a baked station by its name, or the
+/// intents of a composed station's skill (D21).
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum Task {
+    Named(NamedTask),
+    Intents { intents: Vec<Intent> },
 }
 
 pub type Command = station_reply::Command<Definition, Task>;
@@ -415,16 +477,54 @@ fn layout(engine: &StationEngine) -> Layout {
     }
 }
 
-fn open_engine(assets: &Assets, robot: &Robot) -> Result<(StationEngine, Setup)> {
-    let (model, setup, _) = assets.pour_over(robot)?;
-    let spec = assets.robot_spec(robot)?;
-    let engine = StationEngine::load(&model, spec)?;
+fn open_engine(assets: &Assets, definition: &Definition) -> Result<(StationEngine, Setup)> {
+    let spec = assets.robot_spec(&definition.robot)?;
+    let (engine, setup) = match &definition.layout {
+        // A composed station: Rust finds the ready pose that the asset
+        // build gave a baked one.
+        Some(layout) => {
+            let mut engine = StationEngine::compose(compose::compose(assets, layout)?.spec, spec)?;
+            let ready_angles = engine.make_ready(FINGER_OPEN_M)?;
+            let setup = Setup {
+                initial_state: engine.state(),
+                ready_angles,
+            };
+            (engine, setup)
+        }
+        None => {
+            let (model, setup, _) = assets.pour_over(&definition.robot)?;
+            (
+                StationEngine::load(&model, spec)?,
+                crate::artifact::read_json(&setup)?,
+            )
+        }
+    };
     ensure!(
         (engine.timestep() - TIMESTEP).abs() < 1e-12,
         "The pour-over model requires a 2 ms timestep"
     );
-    let setup: Setup = crate::artifact::read_json(&setup)?;
     Ok((engine, setup))
+}
+
+/// What a composed station shows: the pose of its robot base and the
+/// ready pose of its arm. Its bench, vessels and frames are those of the
+/// station pack.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Presentation {
+    pub robot_base: [f64; 7],
+    pub ready_angles: [f64; 6],
+}
+
+impl Presentation {
+    pub fn of(assets: &Assets, definition: &Definition) -> Result<Self> {
+        let (engine, setup) = open_engine(assets, definition)?;
+        let robot = assets.robot_spec(&definition.robot)?;
+        Ok(Self {
+            robot_base: engine.named_body_pose(&robot.descriptor.base_body)?,
+            ready_angles: setup.ready_angles,
+        })
+    }
 }
 
 fn water_kg(grams: u32) -> f64 {
@@ -433,7 +533,7 @@ fn water_kg(grams: u32) -> f64 {
 
 impl World {
     fn create(assets: &Assets, definition: Definition) -> Result<Self> {
-        let (mut engine, setup) = open_engine(assets, &definition.robot)?;
+        let (mut engine, setup) = open_engine(assets, &definition)?;
         engine.restore(&setup.initial_state)?;
         let water = Water::prepared(
             water_kg(definition.station.kettle_water_g),
@@ -473,7 +573,7 @@ impl World {
                 && saved.grinder.is_some() == saved.definition.station.grinder.is_some(),
             "Unsupported pour-over checkpoint"
         );
-        let (mut engine, setup) = open_engine(assets, &saved.definition.robot)?;
+        let (mut engine, setup) = open_engine(assets, &saved.definition)?;
         engine.restore(&setup.initial_state)?;
         let layout = layout(&engine);
         engine.apply_model(&saved.model)?;
@@ -1225,7 +1325,21 @@ impl StationWorld for World {
     }
 
     fn start(&mut self, assets: &Assets, attempt_id: &str, task: Task) -> Result<Vec<String>> {
-        let Task::PourOverBrew = task;
+        match (&task, &self.definition.layout) {
+            (Task::Named(NamedTask::PourOverBrew), None) => {}
+            (Task::Intents { intents }, Some(layout)) => {
+                // The schedule is the layout's: the model hash covers it.
+                ensure!(
+                    matches!(intents.as_slice(), [Intent::PourCurve { recipe }]
+                        if recipe == pour_curve(layout)?),
+                    "The intents are not the pour_curve of this station"
+                );
+            }
+            (Task::Named(_), Some(_)) => {
+                bail!("A composed station starts from the pour_curve of its skill")
+            }
+            (Task::Intents { .. }, None) => bail!("Only a composed station starts from intents"),
+        }
         ensure!(
             matches!(self.operation, Operation::Idle),
             "Pour-over cell is busy"

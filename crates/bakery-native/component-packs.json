@@ -1,0 +1,446 @@
+{
+  "schema": "component_packs.v1",
+  "packs": [
+    {
+      "id": "scenes/fr10-workcell-baked",
+      "kind": "scenes",
+      "files": [
+        {
+          "path": "assets/bakery-mujoco/fr10-workcell/native/assets.json",
+          "sha256": "19a2313f2f01f8467fd5b3054651acb93d156624cdccbe83cafea4c5a4900cfd"
+        }
+      ],
+      "parameters": {},
+      "digest": "f5738ed1774533229f3edcc9d0598432d3465eafb5a349afa6bd81a5587a1826"
+    },
+    {
+      "id": "robot/fairino-fr10",
+      "kind": "robot",
+      "files": [
+        {
+          "path": "assets/bakery-robots/fairino-fr10/joints.json",
+          "sha256": "a5e6547cd7f5924a91ca449654289fe3dba285f7edaf5c62c05221648bb4a78d"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/robot.xml",
+          "sha256": "bdf81eedc4aa92bdb79daf230d475efca5314fe2c611a21922d3a4fa2fb8455b"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/base_link.STL",
+          "sha256": "5495b37ced3f2d69b7be183131572b905e94f0dc808cf3ff0c815325394d6048"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/forearm_link.STL",
+          "sha256": "3838496dc6c14e56d143f167040f20c7369a298c2a66ea907c9193e1910ae9c6"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/shoulder_link.STL",
+          "sha256": "7e2a4738d2302fd01637714cfd41e71eba3ba364d0f757ebeeb22c112a206920"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/upperarm_link.STL",
+          "sha256": "846f3fa629c7687630e2b155359184db246ca6233be113c1fe6ba4a95dd0bce0"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/wrist1_link.STL",
+          "sha256": "7c81219afa9f37529b0235ca8393ae237d9cc37ef2a2d8ed7d3fbdde9e22dd06"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/wrist2_link.STL",
+          "sha256": "e91b1def10f057493425a148f1e15031c9f2858d4573b8a06c399a6be3ced20f"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/wrist3_link.STL",
+          "sha256": "f1d3f981e79299ace78993af7f9016077b4a85c65281f9b7e99470d8c4942482"
+        }
+      ],
+      "parameters": {
+        "slug": "fairino-fr10",
+        "model": "assets/bakery-robots/fairino-fr10/robot.xml",
+        "flangeBody": "fairino-fr10__wrist3_link",
+        "flangeOffset": [0, 0, 0.106]
+      },
+      "digest": "57fa03054a344789d80273f98ba2849feca1081f93f31f2c5ecd2d7a46883241"
+    },
+    {
+      "id": "robot/fairino-fr5",
+      "kind": "robot",
+      "files": [
+        {
+          "path": "assets/bakery-robots/fairino-fr5/joints.json",
+          "sha256": "13c74b3e24522760fa6b2e63e0a17718148ff22f7843eb6a49256893b8268744"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/robot.xml",
+          "sha256": "0ca632b81896cabbe6c5731f79aa6b54653d04159c76a3f9038c9891f99abfd4"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/base_link.STL",
+          "sha256": "ce96425ae7401b8a7262a1c1fd40c8b02bbf152a975d33debcb3ed4369e3938e"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/forearm_link.STL",
+          "sha256": "28387d67b50263ffe67cf8a6a1f2f7f11a12bd2bedc65340f920c5311eb1ef92"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/shoulder_link.STL",
+          "sha256": "c4cc46eea722cab4b57779f0c2cc99091cb0c698a31fc58736c120a0e6dd1324"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/upperarm_link.STL",
+          "sha256": "407e0b0f98eb569b9255b6d3258a7c3ba8b0d8b48c8f3c073bd0d9e59ad5faf0"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/wrist1_link.STL",
+          "sha256": "0f6f96c39bd237f2ff5beeab4179074900cba0d73664dc0bab682d151b777ac6"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/wrist2_link.STL",
+          "sha256": "63c43f1f17a86a1d74b07a172185d1cb3ff4133143511832a2bcd31b2b6a9bdf"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/wrist3_link.STL",
+          "sha256": "4c4d1706c0a1895d59d70af0f444e72bb80abdb526f1a22f24cd4ad3adfa00fb"
+        }
+      ],
+      "parameters": {
+        "slug": "fairino-fr5",
+        "model": "assets/bakery-robots/fairino-fr5/robot.xml",
+        "flangeBody": "fairino-fr5__wrist3_link",
+        "flangeOffset": [0, 0, 0.1]
+      },
+      "digest": "6da0c1ec240a2c2be412e2acb8fc05cf85f066e0a212e8b2052f214a3d1ef568"
+    },
+    {
+      "id": "robot/ufactory-xarm6",
+      "kind": "robot",
+      "files": [
+        {
+          "path": "assets/bakery-robots/ufactory-xarm6/joints.json",
+          "sha256": "9dc149b119dc767e5636d04d51661a8aa4dc29fe5e2eff2b4354e4a6c82ba00b"
+        },
+        {
+          "path": "assets/bakery-robots/ufactory-xarm6/robot.xml",
+          "sha256": "4dc7b60008b724e27bda5a1d4eace0e91d286b53b70694abb5086fa00166fa36"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link1.obj",
+          "sha256": "bdd6abd74d96b5ca182cef4f20be980ffefe51f70e770b191957b29ea6841cb3"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link2.obj",
+          "sha256": "6a9764923949f78d82a9fb33f4145b79b213c48005014e1c6d6b099cabc9054d"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link3.obj",
+          "sha256": "c6d01e8c13442be6d4fae5d5ddb27bf1061c2647b4d91e4b724849bc5c13e2de"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link4.obj",
+          "sha256": "2fc5584f1cc02bc07d901ef613313530db511d27d139ce5f6eb5d69afbc2aef4"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link5.obj",
+          "sha256": "0b2d36bdcc477efd0dc50796f7ec40ccec10de17b7c08b059c6d99b134922977"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link6.obj",
+          "sha256": "6af85f65f81897ac003c2dda095d2242f8d84d61f5b37cff2e725996b9a56615"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link_base.obj",
+          "sha256": "1013423c625ff4a5c1cc61204e86811c1cab0663ad232eebf1418eaa805dcacb"
+        }
+      ],
+      "parameters": {
+        "slug": "ufactory-xarm6",
+        "model": "assets/bakery-robots/ufactory-xarm6/robot.xml",
+        "flangeBody": "ufactory-xarm6__link6",
+        "flangeOffset": [0, 0, 0]
+      },
+      "digest": "c3984c8870837b7d33010cf96228e881c4de119bfcb9fa0559bc3f398dab90d5"
+    },
+    {
+      "id": "robot/fanuc-crx10ial",
+      "kind": "robot",
+      "files": [
+        {
+          "path": "assets/bakery-robots/fanuc-crx10ial/joints.json",
+          "sha256": "3f9d6922db8de14c15314bd89254f8121abc0e19116fe29cf560851d5cd201fc"
+        },
+        {
+          "path": "assets/bakery-robots/fanuc-crx10ial/robot.xml",
+          "sha256": "44f3755061b2763aba86e926d91930e62b6bdbe9b93c0211b7105151df00402d"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fanuc-crx10ial/fanuc_crx_description/meshes/crx10ia_l/collision/base.stl",
+          "sha256": "6e1947dd28845c8ccdda5f1a5766626c59840638c002f24e0ae3ffa0fcc0c753"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fanuc-crx10ial/fanuc_crx_description/meshes/crx10ia_l/collision/j1.stl",
+          "sha256": "a290d4c24f96802c8e2be270bd28f765d866057ee707ba410c747ac862f54a7a"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fanuc-crx10ial/fanuc_crx_description/meshes/crx10ia_l/collision/j2.stl",
+          "sha256": "0ad50251694cc245eb9776da1cd062b8e57c4cc82b4780680529af6578c7d3bb"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fanuc-crx10ial/fanuc_crx_description/meshes/crx10ia_l/collision/j3.stl",
+          "sha256": "2c2172e1db01ada6e142cc265964ec53330c722c1e22163cc87f35ff428f3152"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fanuc-crx10ial/fanuc_crx_description/meshes/crx10ia_l/collision/j4.stl",
+          "sha256": "d64736bf27c4a8bc8e36380a6a83fad96198bac6c8d4a5bdfe3f81d2abfbad13"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fanuc-crx10ial/fanuc_crx_description/meshes/crx10ia_l/collision/j5.stl",
+          "sha256": "baa1b2cf0fe8976be412a5689c0a8416244b000b1005e851b563b749ab516611"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/fanuc-crx10ial/fanuc_crx_description/meshes/crx10ia_l/collision/j6.stl",
+          "sha256": "48888dac62d2464a786d4b38897490979655587845b99b719967e3382b79f128"
+        }
+      ],
+      "parameters": {
+        "slug": "fanuc-crx10ial",
+        "model": "assets/bakery-robots/fanuc-crx10ial/robot.xml",
+        "flangeBody": "fanuc-crx10ial__fanuc_flange",
+        "flangeOffset": [0, 0, 0]
+      },
+      "digest": "1ab5875279e6af8e9b5df52d4fb772f568a9fac3b5624300047fb5e605ddd875"
+    },
+    {
+      "id": "robot/universal-robots-ur5e",
+      "kind": "robot",
+      "files": [
+        {
+          "path": "assets/bakery-robots/universal-robots-ur5e/joints.json",
+          "sha256": "2e2518e068bcc1eff14211b4abf1ebec558454c94f96e2b472968f83968f4c7d"
+        },
+        {
+          "path": "assets/bakery-robots/universal-robots-ur5e/robot.xml",
+          "sha256": "70935ce3977ab9c70c005341419f78d930eecff3fb924c7bbad6a84170ea2238"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/universal-robots-ur5e/meshes/ur5e/collision/base.stl",
+          "sha256": "9a145e0d46f2130afdf2a2e8825a00a929870c4c3d6d8e4d1adc5f04db3aac1b"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/universal-robots-ur5e/meshes/ur5e/collision/forearm.stl",
+          "sha256": "2e7423cab807c34160ec4f770daee5e747d70e777eb01b7beeace2b8c5751816"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/universal-robots-ur5e/meshes/ur5e/collision/shoulder.stl",
+          "sha256": "ceb92532177daa77682f5fbd628e01c2137d168f949a7a706ce1dabe9f002387"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/universal-robots-ur5e/meshes/ur5e/collision/upperarm.stl",
+          "sha256": "ee893044caf00075cb55b4cf666d1f1311c7979786212a501009f33bee945209"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/universal-robots-ur5e/meshes/ur5e/collision/wrist1.stl",
+          "sha256": "f8c9f9337b6fd98c75f052e96de10e14a107ddb6874ba6b904e546f8a4e4f43a"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/universal-robots-ur5e/meshes/ur5e/collision/wrist2.stl",
+          "sha256": "2964a63f60ce3e3cf3ad55bcf190d7876d50e373cb64b70a57cea5885eaf3c86"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/universal-robots-ur5e/meshes/ur5e/collision/wrist3.stl",
+          "sha256": "83b3666b4ae2badd54af0d2c25a921682ecbc29e849eec646c3ed55fb74c78a3"
+        }
+      ],
+      "parameters": {
+        "slug": "universal-robots-ur5e",
+        "model": "assets/bakery-robots/universal-robots-ur5e/robot.xml",
+        "flangeBody": "universal-robots-ur5e__tool0",
+        "flangeOffset": [0, 0, 0]
+      },
+      "digest": "0cd32fecf02e479b5d147588f772a7f7b3aef0f381f49cfbb32d18351d8a763f"
+    },
+    {
+      "id": "robot/dobot-cr10",
+      "kind": "robot",
+      "files": [
+        {
+          "path": "assets/bakery-robots/dobot-cr10/joints.json",
+          "sha256": "73d79792fe0f3278059694dafb70ef03bc7d3481e7526e517313e76c769424a8"
+        },
+        {
+          "path": "assets/bakery-robots/dobot-cr10/robot.xml",
+          "sha256": "0ca0dfbc58d87db8dbf9943c9b1bfb7bb216829b99bd3069643585e0e94d0e3e"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/dobot-cr10/dobot_rviz/meshes/cr10/Link1.STL",
+          "sha256": "3441d1c7dcca338a4d6dcbf12de70f672d95bd028575da29f334f74e2a382a9a"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/dobot-cr10/dobot_rviz/meshes/cr10/Link2.STL",
+          "sha256": "d0bd5fb6c5effaaaa5b4203c0c7d03a687379eb0a667f1828204108141ce2d15"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/dobot-cr10/dobot_rviz/meshes/cr10/Link3.STL",
+          "sha256": "f07d54821bd9f0e819ae46b75ce22008e3e016ab65e0f7c91a7c4655d39b1cb0"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/dobot-cr10/dobot_rviz/meshes/cr10/Link4.STL",
+          "sha256": "280b4f38a8c8f5ef3b6285b815ff68ae5b1692c5dbda132d344d500aee50a7e2"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/dobot-cr10/dobot_rviz/meshes/cr10/Link5.STL",
+          "sha256": "4bb4eb850c98f4e5604982ed14e2ca57ffa8bab81e038e1d9cf2679877e7df3b"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/dobot-cr10/dobot_rviz/meshes/cr10/Link6.STL",
+          "sha256": "ebbd54c1a761519f7cbd43e949150e2c59c1d2a3fb4a8a896087de44e4809e04"
+        },
+        {
+          "path": "assets/bakery-robots/vendor/dobot-cr10/dobot_rviz/meshes/cr10/base_link.STL",
+          "sha256": "61b77d2a997b90b95a6d417f7d105e7e0bafd8a385c59b6a994a9f4cad45fc29"
+        }
+      ],
+      "parameters": {
+        "slug": "dobot-cr10",
+        "model": "assets/bakery-robots/dobot-cr10/robot.xml",
+        "flangeBody": "dobot-cr10__flange",
+        "flangeOffset": [0, 0, 0]
+      },
+      "digest": "56622ec5b8013a34fdaa41051a180d22b4d9b2522c2badfe513458ae55c4197e"
+    },
+    {
+      "id": "gripper/fork-clamp",
+      "kind": "gripper",
+      "files": [
+        {
+          "path": "assets/bakery-mujoco/fr10-workcell/gripper.xml",
+          "sha256": "676beb1f29ed67bc01e40768119018f4293f458f4e36ab567b188b76c695b80c"
+        }
+      ],
+      "parameters": {
+        "model": "assets/bakery-mujoco/fr10-workcell/gripper.xml",
+        "tool": "fork-clamp",
+        "robots": [
+          "fairino-fr10",
+          "fairino-fr5",
+          "ufactory-xarm6",
+          "fanuc-crx10ial",
+          "dobot-cr10"
+        ]
+      },
+      "digest": "386af29cb9396e3ae2bbc4cab14ff17d1d978f616429ed62038ce105b613a093"
+    },
+    {
+      "id": "gripper/ur5e-fork-clamp",
+      "kind": "gripper",
+      "files": [
+        {
+          "path": "assets/bakery-robots/universal-robots-ur5e/tooling/gripper.xml",
+          "sha256": "8d1f3ecff5b68a73feb6ddf40d2549d3df6cfc5249daf5a629573162126c4cb8"
+        }
+      ],
+      "parameters": {
+        "model": "assets/bakery-robots/universal-robots-ur5e/tooling/gripper.xml",
+        "tool": "fork-clamp",
+        "robots": ["universal-robots-ur5e"]
+      },
+      "digest": "22eeb93ae225ae54f7fb7e8fd879703fe0216b2517fb9374ac656863ab5fcb05"
+    },
+    {
+      "id": "gripper/kettle-fingers",
+      "kind": "gripper",
+      "files": [
+        {
+          "path": "assets/bakery-mujoco/pour-over-station/gripper.xml",
+          "sha256": "7e849f2a2b29782b57cbf684b9601f021436a40bb1a336640ea7bbd91e794f6e"
+        }
+      ],
+      "parameters": {
+        "model": "assets/bakery-mujoco/pour-over-station/gripper.xml",
+        "tool": "kettle-fingers",
+        "robots": [
+          "fairino-fr10",
+          "fairino-fr5",
+          "ufactory-xarm6",
+          "fanuc-crx10ial",
+          "universal-robots-ur5e",
+          "dobot-cr10"
+        ]
+      },
+      "digest": "926966720dbcf74ba6e654fa4ba5051427bf831d3e190520b202dfef2b1ca400"
+    },
+    {
+      "id": "fixture/steel-table-rack",
+      "kind": "fixture",
+      "files": [
+        {
+          "path": "assets/bakery-mujoco/fr10-workcell/fixtures.xml",
+          "sha256": "6f9c09ae93cc98becae0245df92a3a416fbb7a960196e3951bc2ffa2601602bf"
+        }
+      ],
+      "parameters": {
+        "model": "assets/bakery-mujoco/fr10-workcell/fixtures.xml"
+      },
+      "digest": "65afc2c9481740231636ce261b24ecdc1c115b73b9150e06fdc505a5de20f866"
+    },
+    {
+      "id": "appliance/maruzen-mbco-5e",
+      "kind": "appliance",
+      "files": [
+        {
+          "path": "assets/bakery-mujoco/maruzen-mbco-5e/oven.xml",
+          "sha256": "41a8f2d4fda74a171a16dd6b88fcb4268cd12f94ae94a9f4cdd44a80b040e297"
+        },
+        {
+          "path": "assets/bakery-mujoco/maruzen-mbco-5e/visual_assets.xml",
+          "sha256": "9a98c86bda06ca3f3500552646aa2ba62fdd360fe6d5663e383ffcba4f9414bd"
+        },
+        {
+          "path": "assets/bakery-mujoco/maruzen-mbco-5e/visual_mbco_door.xml",
+          "sha256": "1d089e1f442148ea388a3ef9c4b6a7876ed02c97f5156e7aff7a20a06fe77a20"
+        },
+        {
+          "path": "assets/bakery-mujoco/maruzen-mbco-5e/visual_mbco_handle.xml",
+          "sha256": "f803dd5f950d59f5523ae941049929b5cba543fdd63139cc028b3c4f858ad549"
+        },
+        {
+          "path": "assets/bakery-mujoco/maruzen-mbco-5e/visual_mbco_oven.xml",
+          "sha256": "413d23380ff32ba21d8e3f84904ec69c9172a3ec94d384cfa4d56fa7ea1ac013"
+        }
+      ],
+      "parameters": {
+        "model": "assets/bakery-mujoco/maruzen-mbco-5e/oven.xml",
+        "shelves": 5,
+        "glb": "assets/bakery-mujoco/maruzen-mbco-5e/maruzen-mbco-5e.glb"
+      },
+      "digest": "aa6aa99b72d57b1dc4790bb40ccc8f5b3e60e0ee1c9705d5a7e9fa6fbea5b8a7"
+    },
+    {
+      "id": "carrier/mbco-tray",
+      "kind": "carrier",
+      "files": [
+        {
+          "path": "assets/bakery-mujoco/maruzen-mbco-5e/tray.xml",
+          "sha256": "7591761b5ad15a25486d8f4c0ea4799a4ba97597f4449550c452c44047ffee9c"
+        }
+      ],
+      "parameters": {
+        "model": "assets/bakery-mujoco/maruzen-mbco-5e/tray.xml"
+      },
+      "digest": "8c365a0498d2ffd7a2ff4297ec114fff956649c3c4507952f15fd324655e3666"
+    },
+    {
+      "id": "station/pour-over",
+      "kind": "station",
+      "files": [
+        {
+          "path": "assets/bakery-mujoco/pour-over-station/station.xml",
+          "sha256": "fc7b6412edce882d4fecbf1284ea00142b5996682219fd848774dd87dec10233"
+        }
+      ],
+      "parameters": {
+        "model": "assets/bakery-mujoco/pour-over-station/station.xml"
+      },
+      "digest": "b57e126a85e2bba7cf6a40134eef9332dd51b7a5d2b52dab5039b77c8b5e2f09"
+    }
+  ]
+}

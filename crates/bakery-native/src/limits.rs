@@ -136,6 +136,16 @@ impl Ratings {
         })
     }
 
+    /// The effort of each arm joint in the robot description, in N·m.
+    pub fn effort(&self) -> &[f64; 6] {
+        &self.effort
+    }
+
+    /// The rated speed of an arm joint, in rad/s, if the repository has one.
+    pub fn rated_speed(&self, index: usize) -> Option<f64> {
+        self.speed[index].value()
+    }
+
     pub fn joint_names(&self) -> &[String; 6] {
         &self.names
     }

@@ -25,6 +25,7 @@ import {
 const MESSAGES = defineMessages({
   en: {
     verify: "Verify on server",
+    reachVerify: "Check the robot's reach",
     cancel: "Cancel",
     play: "Play recording",
     hide: "Hide recording",
@@ -39,7 +40,18 @@ const MESSAGES = defineMessages({
         `The server job runs: ${percent}% of the schedule, ${seconds} s used.`,
       completed: (steps: number) =>
         `The server job finished. It stored ${steps} verified physics summary(ies).`,
-      failed: (code: string) => `The server job stopped (${code}).`,
+      stoppedAt: (task: string) =>
+        `The server job finished. The run stopped at the task ${task}.`,
+      reached: (carries: number) =>
+        `The robot reached each place of this floor. Verified carries: ${carries}.`,
+      ovenNotReached:
+        "The robot could not carry a tray from the table to the oven.",
+      rackNotReached:
+        "The robot could not carry a tray from the table to the cooling rack.",
+      failed: (code: string, detail: string | null) =>
+        detail === null
+          ? `The server job stopped (${code}).`
+          : `The server job stopped (${code}): ${detail}`,
       cancelled: "The server job was cancelled.",
       expired: "The server job was lost and ended.",
     },
@@ -47,6 +59,7 @@ const MESSAGES = defineMessages({
   },
   ja: {
     verify: "サーバーで検証",
+    reachVerify: "ロボットの到達範囲を確認",
     cancel: "キャンセル",
     play: "記録を再生",
     hide: "記録を閉じる",
@@ -61,7 +74,17 @@ const MESSAGES = defineMessages({
         `サーバージョブを実行中：スケジュールの${percent}%、${seconds}秒使用。`,
       completed: (steps) =>
         `サーバージョブが完了しました。検証済みの物理サマリーを${steps}件保存しました。`,
-      failed: (code) => `サーバージョブが停止しました（${code}）。`,
+      stoppedAt: (task) =>
+        `サーバージョブが完了しました。実行はタスク ${task} で停止しました。`,
+      reached: (carries) =>
+        `ロボットはこの間取りの各場所に届きました。検証済みの搬送：${carries}件。`,
+      ovenNotReached: "ロボットは台からオーブンへトレイを運べませんでした。",
+      rackNotReached:
+        "ロボットは台からクーリングラックへトレイを運べませんでした。",
+      failed: (code, detail) =>
+        detail === null
+          ? `サーバージョブが停止しました（${code}）。`
+          : `サーバージョブが停止しました（${code}）：${detail}`,
       cancelled: "サーバージョブはキャンセルされました。",
       expired: "サーバージョブは失われ、終了しました。",
     },
@@ -75,10 +98,56 @@ function active(job: KitchenSimulationJob | undefined): boolean {
   return job?.state === "queued" || job?.state === "running";
 }
 
+/** The id of a target, as a job names it. */
+function idOf(target: KitchenSimulationJobTarget): string {
+  switch (target.kind) {
+    case "preset":
+      return target.preset;
+    case "workflow":
+      return target.workflowId;
+    case "layout":
+      return target.layoutId;
+  }
+}
+
+/** What a job says to a person now. */
+function statusText(
+  text: (typeof MESSAGES)["en"]["state"],
+  job: KitchenSimulationJob,
+): string {
+  switch (job.state) {
+    case "running":
+      return text.running(
+        Math.min(
+          100,
+          Math.floor((job.progressSteps / job.expectedSteps) * 100),
+        ),
+        job.usedWallSeconds,
+      );
+    case "completed":
+      // A reach check names the place that the arm did not reach.
+      if (job.failedTask === null)
+        return job.target.kind === "layout"
+          ? text.reached(job.storedSummaries)
+          : text.completed(job.storedSummaries);
+      if (job.target.kind !== "layout") return text.stoppedAt(job.failedTask);
+      return job.failedTask.includes("oven-loading")
+        ? text.ovenNotReached
+        : text.rackNotReached;
+    case "failed":
+      return text.failed(job.errorCode ?? "", job.errorDetail);
+    case "queued":
+    case "cancelled":
+    case "expired":
+      return text[job.state];
+  }
+}
+
 /**
  * Plan 107 Phase 4: "Verify on server" for one schedule target. It starts a
  * server MuJoCo job, shows the job of this target while it runs, and plays
- * the recording of the finished job. `onVerified` runs one time when a job
+ * the recording of the finished job. For a saved floor layout it is the
+ * reach check of Phase 5. `onVerified` runs one time when a job
  * that this control followed finishes, so that the page reads its result
  * again with the verified steps.
  */
@@ -92,7 +161,7 @@ export function ServerPhysicsVerify(
 ): React.ReactNode {
   const text = useMessages(MESSAGES);
   const { organisationId, target } = props;
-  const targetId = target.kind === "preset" ? target.preset : target.workflowId;
+  const targetId = idOf(target);
   const [polling, setPolling] = React.useState(false);
   const [recording, setRecording] = React.useState(false);
   const read = React.useCallback(
@@ -180,29 +249,13 @@ export function ServerPhysicsVerify(
           disabled={running || submit.busy}
           onClick={() => void submit.run("submit", null)}
         >
-          {text.verify}
+          {target.kind === "layout" ? text.reachVerify : text.verify}
         </Button>
       )}
       {failure.kind === "failed" && (
         <p role="alert">{refusalMessage(failure.error) ?? text.refused}</p>
       )}
-      {job !== undefined && (
-        <p role="status">
-          {job.state === "running"
-            ? text.state.running(
-                Math.min(
-                  100,
-                  Math.floor((job.progressSteps / job.expectedSteps) * 100),
-                ),
-                job.usedWallSeconds,
-              )
-            : job.state === "completed"
-              ? text.state.completed(job.storedSummaries)
-              : job.state === "failed"
-                ? text.state.failed(job.errorCode ?? "")
-                : text.state[job.state]}
-        </p>
-      )}
+      {job !== undefined && <p role="status">{statusText(text.state, job)}</p>}
       {running && props.canManage && job !== undefined && (
         <Button
           type="button"
@@ -222,21 +275,23 @@ export function ServerPhysicsVerify(
           {recording ? text.hide : text.play}
         </Button>
       )}
-      {job?.state === "completed" && props.canManage && (
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={save.busy}
-          onClick={() =>
-            void save.run("save", {
-              jobId: job.jobId,
-              name: text.runName(job.target.title).slice(0, 80),
-            })
-          }
-        >
-          {text.save}
-        </Button>
-      )}
+      {job?.state === "completed" &&
+        job.target.kind !== "layout" &&
+        props.canManage && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={save.busy}
+            onClick={() =>
+              void save.run("save", {
+                jobId: job.jobId,
+                name: text.runName(job.target.title).slice(0, 80),
+              })
+            }
+          >
+            {text.save}
+          </Button>
+        )}
       {savedName !== null && <p role="status">{text.saved(savedName)}</p>}
       {save.state("save").kind === "failed" && (
         <p role="alert">{text.saveFailed}</p>

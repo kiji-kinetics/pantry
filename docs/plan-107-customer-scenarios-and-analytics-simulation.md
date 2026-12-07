@@ -17,9 +17,11 @@ items: `MAX_EVENT_CAP = 50_000` in `scenario.ts` and org-partitioned OPFS
 `satyr-physics-results/<organisationId>` in `opfs-result-files.ts`) implemented
 on 6 December 2026 with one Rust/WASM/execution bundle release, and live since
 7 December 2026 03:41 UTC (Platform `331f1ab6`, no D1 change). Track B Phases 4
-and 5 are in work on the branch `plan-107-phases-4-5` since 7 December 2026:
-each phase has a "Done when" list below, and decisions D10 to D21 close the
-choices that the plan left open. They are not released.
+and 5 are built on the branch `plan-107-phases-4-5` on 7 December 2026: each
+phase has a "Done when" list below, each condition is met with the proof that
+the list names, and decisions D10 to D22 close the choices that the plan left
+open. They are not released: the release needs the owner's word (see "Release
+of Phases 4 and 5").
 
 Owner: Kitchen (Simulator, Scenarios, Bakes, Costs & margins), Commerce
 (per-SKU demand read in the engine) and Platform (Phase 4 container
@@ -670,7 +672,27 @@ Three.js `SceneHost`.
 
 ---
 
-#### Phase 5 — Runtime `mjSpec` composition from curated packs & collision-aware motion
+#### Phase 5 — Runtime `mjSpec` composition from curated packs & collision-aware motion — *Built on 7 December 2026, not released*
+
+**Status:** built on the branch `plan-107-phases-4-5`. KIT-02 ("Composed
+workcells", and the reach check in "Server jobs") describes it as built. The
+text below is the plan; where the build differs, decisions D18 to D22 say how.
+The release has the runtime bundle `f1b5430e` and the execution bundle
+`acab7b4b`; the store keeps `853e8f77` and `ecb6c16b` of the release before.
+
+**Measured (7 December 2026, one Mac).** The default layout (the UR5e oven
+and rack cell of `workcell.py`) gives the outcomes, the plans and the step
+counts of the baked cell, and the tray ends within 0.13 mm of it (the bound is
+0.5 mm). In the custom workcell of a floor layout (the FR10, a column in the
+way, an articulated door, two carriers) the door opens to 100°, the blocked
+carry to the oven gets a searched path (74 nodes, 7 shortcuts, 5 parts), the
+trays end within 3.1 mm and 1.2 mm of their places, no joint passes half of
+its rated speed, and nothing touches the column. The poses that
+`workcellPresentation` gives equal the poses of MuJoCo within 1e-15 m, and the
+Portal scene draws each of the 72 fixed parts within 1e-6 m of its body. A
+reach check runs 98.5 simulated seconds in 3.2 wall seconds (9 chunks, across
+a killed process). The journeys pass on the native engine and on the Wasm
+runtime.
 
 **Dependencies:** Phase 2 (`FloorLayoutDocument`), Phase 3 (descriptors) and D9
 (motion-planning boundary). Makes **one** Rust engine release.
@@ -703,7 +725,7 @@ Three.js `SceneHost`.
 
 **Rough estimate:** 14–18 days.
 
-**Done when (Phase 5).** Decisions D18 to D21 fix the open choices.
+**Done when (Phase 5).** Decisions D18 to D22 fix the open choices.
 
 1. `mj.rs` binds `mj_parseXMLString`, `mjs_attach`, `mjs_setFrame`,
    `mjs_addBody`, `mjs_addGeom`, `mjs_addJoint`, `mjs_addSite`,
@@ -737,6 +759,12 @@ Three.js `SceneHost`.
    unpinned digest is refused; a transfer that needs the path search passes
    the limits) and `runtime-mjspec-workcell-browser` (the Portal scene shows
    the composed cell and its replay with the poses of the recording).
+9. A person and the agent use a composed cell (D22): the reach check of a
+   saved floor layout runs as a server job, names the carry that failed, and
+   plays in the Portal. Proof: the Platform journey
+   `server-mujoco-container-job` (the agent starts the check from Slack; a
+   far rack, a table outside the cell and a floor with no robot cell give
+   their results) and step 7 of the journey `server-mujoco-job`.
 
 ---
 
@@ -840,3 +868,4 @@ Required narrow checks before every merge:
 | **D19** | **The composed cell** | A new fixture `persistent-composed/1`: `define` takes a `WorkcellLayoutSpec`. The baked fixtures stay for the present cells and their saved runs; Python stays the offline tool that bakes them. | Two ways to get a model until a later plan moves each baked fixture to a layout. | Decided on 7 December 2026 |
 | **D20** | **The path search** | The planner tries the direct move first, so a clear layout moves as today. A blocked move starts RRT-Connect in joint space with a fixed seed from the request, at most 4,000 nodes, then at most 200 shortcut tries; the solver budget of the operation counts each collision check. | A blocked move costs planning steps of the 6,000,000-step budget; a layout with no path fails with `unreachable`. | Decided on 7 December 2026 |
 | **D21** | **Intents on the wire** | The task of a composed cell is a list of intents. A transfer is `pick_from_site` then `place_at_site` in one operation, because a cell is settled only with no carrier in the gripper. `open_door` moves an articulated door. `pour_curve` is the pour schedule of a composed pour-over station. | The baked cells keep their task names. | Decided on 7 December 2026 |
+| **D22** | **The first use of a composed cell: the reach check** | A server job takes a third target, a saved floor layout (`{ kind: "layout", layoutId }`). The Platform derives the workcell of the floor with `workcellLayoutFromFloorLayout` (the FAIRINO FR10 with the fork clamp at the floor's robot cell, the nearest stage as the table, the nearest oven and cooling rack, each other footprint within 2 m as a box obstacle, the oven door fixed open). The container composes the cell and runs a small schedule on it: one tray from the table to the middle shelf of the oven, and one tray from the table to the rack. The job stores the recording as each job does; the Portal plays it with the scene of the composed cell. A completed job names the first task that failed (`failedTask`); a workcell that the engine refuses fails the job with the engine's words (`errorDetail`). The Portal has the check in the floor layouts drawer, and the agent has it in `kitchen_physics_verify` (`layoutId`). | A composed cell with no way for a person to reach it is an engine feature only. The cell of a browser run stays one of the fixed cells: a page that composes a cell from a floor in the Simulator is later work. A composed cell has no rest model, as the oven cells have none: it steps while it is idle, so a long schedule on it costs wall time. | Decided on 7 December 2026 |

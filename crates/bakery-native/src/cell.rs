@@ -8,8 +8,12 @@ use std::f64::consts::FRAC_1_SQRT_2;
 use crate::{
     artifact::*,
     assets::{Assets, Cell as Fixture},
+    cell_composed::{CarrierObservation, ComposedCheckpoint, DoorObservation},
     checkpoint::{self, Kind},
+    compose::WorkcellLayout,
+    intent::Site,
     native::{Engine, PARKED_TRAY},
+    planner,
     robot::Robot,
     transfer::{self, Operation, Start, Stop},
 };
@@ -24,20 +28,27 @@ pub enum CellFixture {
     SpannerOvenRack,
     #[serde(rename = "persistent-pan-staging/1")]
     PanStaging,
+    /// A workcell composed at runtime from curated component packs
+    /// (Plan 107 Phase 5, D19). Its definition holds the layout.
+    #[serde(rename = "persistent-composed/1")]
+    #[value(skip)]
+    Composed,
 }
 
 impl CellFixture {
-    fn model(self) -> Fixture {
+    /// The baked scene of the fixture; a composed workcell has none.
+    fn model(self) -> Option<Fixture> {
         match self {
-            Self::Rack => Fixture::Separate,
-            Self::OvenRack => Fixture::Combined,
-            Self::SpannerOvenRack => Fixture::SpannerOvenCombined,
-            Self::PanStaging => Fixture::PanStaging,
+            Self::Rack => Some(Fixture::Separate),
+            Self::OvenRack => Some(Fixture::Combined),
+            Self::SpannerOvenRack => Some(Fixture::SpannerOvenCombined),
+            Self::PanStaging => Some(Fixture::PanStaging),
+            Self::Composed => None,
         }
     }
-    fn initial_task(self) -> BakeryTask {
+    pub(crate) fn initial_task(self) -> BakeryTask {
         match self {
-            Self::Rack | Self::PanStaging => BakeryTask::Rack,
+            Self::Rack | Self::PanStaging | Self::Composed => BakeryTask::Rack,
             Self::OvenRack | Self::SpannerOvenRack => BakeryTask::Oven,
         }
     }
@@ -87,6 +98,10 @@ pub struct CellDefinition {
     /// using the default shelf.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oven_shelf: Option<u8>,
+    /// The layout of a composed workcell (`persistent-composed/1`). A baked
+    /// fixture has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workcell: Option<Box<WorkcellLayout>>,
 }
 
 /// Optional parametric overrides when defining a persistent robot cell.
@@ -97,6 +112,7 @@ pub struct CellParams {
     pub layout: Layout,
     pub oven_shelf: Option<u8>,
     pub timestep: Option<f64>,
+    pub workcell: Option<Box<WorkcellLayout>>,
 }
 
 impl CellDefinition {
@@ -170,7 +186,11 @@ impl CellDefinition {
         });
         let timestep = params.timestep.unwrap_or(0.002);
         let clamp_force_n = params.clamp_force_n.unwrap_or(100.);
-        let model_hash = assets.layout_hash(&robot, fixture.model(), params.layout)?;
+        let model_hash = match (fixture.model(), &params.workcell) {
+            (Some(model), None) => assets.layout_hash(&robot, model, params.layout)?,
+            (None, Some(workcell)) => crate::compose::layout_hash(workcell)?,
+            _ => bail!("Only a composed workcell has a layout"),
+        };
         let definition = Self {
             schema_version: 1,
             fixture,
@@ -185,6 +205,7 @@ impl CellDefinition {
             case,
             layout: params.layout,
             oven_shelf: params.oven_shelf,
+            workcell: params.workcell,
         };
         definition.validate(assets)?;
         Ok(definition)
@@ -219,17 +240,22 @@ impl CellDefinition {
         );
         validate_identity(&self.cell_id)?;
         // The request checks the runner, model, payload, shelf, layout and clamp bounds.
-        ensure!(
-            self.model_hash
-                == assets.layout_hash(&self.robot, self.fixture.model(), self.layout)?,
-            "Cell fixture and model differ"
-        );
-        assets.validate_request(&self.request("cell", self.fixture.initial_task()))?;
+        match (self.fixture.model(), &self.workcell) {
+            (Some(model), None) => {
+                ensure!(
+                    self.model_hash == assets.layout_hash(&self.robot, model, self.layout)?,
+                    "Cell fixture and model differ"
+                );
+                assets.validate_request(&self.request("cell", self.fixture.initial_task()))?;
+            }
+            (None, Some(workcell)) => self.validate_composed(assets, workcell)?,
+            _ => bail!("Only a composed workcell has a layout"),
+        }
         Ok(())
     }
 }
 
-fn validate_identity(id: &str) -> Result<()> {
+pub(crate) fn validate_identity(id: &str) -> Result<()> {
     ensure!(
         !id.is_empty()
             && id.len() <= 80
@@ -256,13 +282,43 @@ pub enum Slot {
     },
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CarrierLocation {
     Source,
     Oven,
     Returned,
     Rack,
+    /// A named site of a composed workcell.
+    Site(Site),
+}
+
+impl Serialize for CarrierLocation {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Source => serializer.serialize_str("source"),
+            Self::Oven => serializer.serialize_str("oven"),
+            Self::Returned => serializer.serialize_str("returned"),
+            Self::Rack => serializer.serialize_str("rack"),
+            Self::Site(site) => serializer.collect_str(&format_args!("site:{site}")),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for CarrierLocation {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(deserializer)?;
+        match raw.as_str() {
+            "source" => Ok(Self::Source),
+            "oven" => Ok(Self::Oven),
+            "returned" => Ok(Self::Returned),
+            "rack" => Ok(Self::Rack),
+            other => other
+                .strip_prefix("site:")
+                .and_then(|site| site.parse().ok())
+                .map(Self::Site)
+                .ok_or_else(|| serde::de::Error::custom("Unknown carrier location")),
+        }
+    }
 }
 
 impl CarrierLocation {
@@ -288,11 +344,12 @@ impl CarrierLocation {
                 )
         )
     }
-    fn point(self, engine: &Engine) -> Result<crate::native::Point> {
+    pub(crate) fn point(self, engine: &Engine) -> Result<crate::native::Point> {
         match self {
             Self::Source | Self::Returned => engine.site("source_tray_center"),
             Self::Oven => engine.oven_slot_point(),
             Self::Rack => engine.site("rack_tray_center"),
+            Self::Site(site) => crate::intent::site_point(engine, site),
         }
     }
 }
@@ -317,6 +374,7 @@ pub struct Servo {
 impl Servo {
     fn start(&self, engine: &Engine, location: CarrierLocation) -> Start {
         match location {
+            CarrierLocation::Site(_) => unreachable!("A composed workcell starts from intents"),
             CarrierLocation::Oven => Start::Loaded {
                 angles: self.angles,
                 previous_target: self.target,
@@ -400,6 +458,10 @@ pub struct CellCheckpoint {
     pub resting: Option<Resting>,
     pub integration_state: Vec<f64>,
     pub operation: Option<SavedOperation>,
+    /// The carrier slots and the door of a composed workcell; `slot` is
+    /// then the slot that its last change or operation handled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub composed: Option<ComposedCheckpoint>,
     pub digest: String,
 }
 
@@ -515,6 +577,12 @@ pub struct Observation {
     pub reference_speed: [f64; 6],
     /// Geometry in contact with the carrier body.
     pub tray_contacts: Vec<String>,
+    /// Each carrier slot of a composed workcell, in slot order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub carriers: Vec<CarrierObservation>,
+    /// The articulated door of a composed workcell.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub door: Option<DoorObservation>,
 }
 
 #[derive(Deserialize)]
@@ -588,6 +656,9 @@ pub enum ActionResult {
         #[serde(rename = "attemptId")]
         attempt_id: String,
         plan: Vec<String>,
+        /// How a composed workcell planned the motion.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        planning: Option<planner::Report>,
     },
     /// The plan failed before any step; the cell is unchanged.
     Refused {
@@ -734,10 +805,14 @@ pub struct Seal {
 }
 
 pub struct Cell {
-    definition: CellDefinition,
-    engine: Engine,
-    slot: Slot,
-    servo: Servo,
+    pub(crate) definition: CellDefinition,
+    pub(crate) engine: Engine,
+    /// The carrier slot that the last boundary change or operation handled.
+    pub(crate) slot: Slot,
+    /// The other slots of a composed workcell, in slot order; the entry of
+    /// the handled slot is written from `slot` when it changes.
+    pub(crate) slots: Vec<Slot>,
+    pub(crate) servo: Servo,
     steps: usize,
     stage: Stage,
     grip_disabled: bool,
@@ -811,6 +886,9 @@ impl Cell {
         definition: CellDefinition,
     ) -> Result<Result<Self, (Outcome, Sample)>> {
         definition.validate(assets)?;
+        if let Some(workcell) = definition.workcell.clone() {
+            return Self::create_composed(assets, definition, &workcell);
+        }
         let request = definition.request("cell", definition.fixture.initial_task());
         // The fixture's own initial state supplies the pose planning starts from.
         let (base, _) = assets.open(&request)?;
@@ -830,6 +908,7 @@ impl Cell {
             definition,
             engine,
             slot: Slot::Inactive { generation: 0 },
+            slots: Vec::new(),
             servo: Servo {
                 angles,
                 target,
@@ -841,6 +920,27 @@ impl Cell {
             grip_disabled: false,
             seal: None,
         }))
+    }
+
+    /// A new cell around an engine at its ready pose, with each carrier
+    /// slot empty.
+    pub(crate) fn ready(
+        definition: CellDefinition,
+        engine: Engine,
+        servo: Servo,
+        slots: Vec<Slot>,
+    ) -> Self {
+        Self {
+            definition,
+            engine,
+            slot: Slot::Inactive { generation: 0 },
+            slots,
+            servo,
+            steps: 0,
+            stage: Stage::Idle { resting: None },
+            grip_disabled: false,
+            seal: None,
+        }
     }
 
     /// Restores a cell at its checkpoint's exact step, in any process built
@@ -856,15 +956,28 @@ impl Cell {
         );
         checkpoint.definition.validate(assets)?;
         let definition = checkpoint.definition;
-        let mut engine = assets
-            .open_persistent(&definition.request("cell", definition.fixture.initial_task()))?;
+        ensure!(
+            checkpoint.composed.is_some() == definition.workcell.is_some(),
+            "Only a composed workcell saves its slots and its door"
+        );
+        let mut engine = match &definition.workcell {
+            Some(workcell) => Self::open_composed(assets, &definition, workcell)?,
+            None => assets
+                .open_persistent(&definition.request("cell", definition.fixture.initial_task()))?,
+        };
         if checkpoint.grip_disabled {
             engine.disable_grip();
         }
         // The slot's collision state is model state: apply it before the world.
-        if matches!(checkpoint.slot, Slot::Inactive { .. }) {
-            engine.park_tray();
-        }
+        let slots = match &checkpoint.composed {
+            Some(composed) => composed.apply(&mut engine, &checkpoint.slot)?,
+            None => {
+                if matches!(checkpoint.slot, Slot::Inactive { .. }) {
+                    engine.park_tray();
+                }
+                Vec::new()
+            }
+        };
         engine.restore(&checkpoint.integration_state)?;
         let timestep = definition.timestep;
         // The step count is the cell's clock; see `validate_within`.
@@ -872,12 +985,21 @@ impl Cell {
             (engine.time() - checkpoint.steps as f64 * timestep).abs() < timestep / 2.,
             "Checkpoint time differs from its step count"
         );
-        let parked = engine.sample(0).tray == PARKED_TRAY;
-        ensure!(
-            parked == matches!(checkpoint.slot, Slot::Inactive { .. }),
-            "Carrier slot differs from the carrier body's state"
-        );
-        if checkpoint.operation.is_none() && !checkpoint.held {
+        let settled = checkpoint.operation.is_none() && !checkpoint.held;
+        let handled = engine.active_carrier();
+        for (index, slot) in slots.iter().enumerate() {
+            if index != handled {
+                crate::cell_composed::check_slot(&engine, index, slot, settled)?;
+            }
+        }
+        if definition.workcell.is_none() || engine.carrier_count() > 0 {
+            let parked = engine.sample(0).tray == PARKED_TRAY;
+            ensure!(
+                parked == matches!(checkpoint.slot, Slot::Inactive { .. }),
+                "Carrier slot differs from the carrier body's state"
+            );
+        }
+        if settled {
             if let Slot::Active { location, .. } = checkpoint.slot {
                 let tray = engine.sample(0).tray;
                 let position = crate::native::Point::from_column_slice(&tray[..3]);
@@ -926,10 +1048,14 @@ impl Cell {
                             | Start::Loaded { .. }
                             | Start::Returned { .. }
                             | Start::Recovery { .. }
-                    ),
+                    ) || (definition.workcell.is_some()
+                        && matches!(saved.start, Start::Intents { .. })),
                     "A persistent operation requires a persistent start"
                 );
                 let recovery = matches!(saved.start, Start::Recovery { .. });
+                // The intents of a composed workcell name their own sites,
+                // and a door operation needs no carrier.
+                let intents = matches!(saved.start, Start::Intents { .. });
                 ensure!(
                     checkpoint.held == recovery,
                     "Operation differs from the failure hold"
@@ -941,7 +1067,7 @@ impl Cell {
                         ..
                     } => {
                         ensure!(
-                            recovery || location.allows(definition.fixture, saved.task),
+                            recovery || intents || location.allows(definition.fixture, saved.task),
                             "Saved operation differs from its carrier location"
                         );
                         ensure!(
@@ -952,7 +1078,8 @@ impl Cell {
                     }
                     Slot::Inactive { generation } => {
                         ensure!(
-                            recovery && saved.progress.next_phase > 0,
+                            (recovery && saved.progress.next_phase > 0)
+                                || Self::moves_no_carrier(&saved.start),
                             "An operation needs an admitted carrier"
                         );
                         *generation
@@ -1000,6 +1127,7 @@ impl Cell {
             definition,
             engine,
             slot: checkpoint.slot,
+            slots,
             servo: checkpoint.servo,
             steps: checkpoint.steps,
             stage,
@@ -1061,6 +1189,7 @@ impl Cell {
                     within,
                 }
             }),
+            composed: self.composed_checkpoint(),
             digest: String::new(),
         };
         let content = checkpoint.content()?;
@@ -1085,7 +1214,7 @@ impl Cell {
     }
 
     /// Forgets the seal before a change to the checkpoint's values.
-    fn changed(&mut self) {
+    pub(crate) fn changed(&mut self) {
         self.seal = None;
     }
 
@@ -1114,10 +1243,12 @@ impl Cell {
             reference,
             reference_speed,
             tray_contacts,
+            carriers: self.observe_carriers(),
+            door: self.observe_door(),
         }
     }
 
-    fn idle(&self) -> Result<()> {
+    pub(crate) fn idle(&self) -> Result<()> {
         match self.stage {
             Stage::Idle { .. } => Ok(()),
             Stage::Executing(_) | Stage::Recovering(_) => {
@@ -1136,21 +1267,31 @@ impl Cell {
 
     /// Activates the carrier slot at the source position. Only the carrier
     /// body is written; the arm and every other body keep their exact state.
-    pub fn admit(&mut self, carrier: &str) -> Result<ActionResult> {
+    pub fn admit(&mut self, carrier: &str, site: Option<Site>) -> Result<ActionResult> {
         self.idle()?;
         validate_identity(carrier)?;
+        // A composed workcell admits at a named site, into its first empty slot.
+        let admission = self.admission(carrier, site)?;
         let Slot::Inactive { generation } = self.slot else {
             bail!("The cell's carrier slot is occupied");
         };
         let before = self.seal()?.digest;
         let untouched = self.observe();
         self.changed();
-        self.engine.place_tray(&source_pose(&self.engine)?);
+        let (pose, location, supports) = match admission {
+            Some((site, pose)) => (pose, CarrierLocation::Site(site), site.supports()),
+            None => (
+                source_pose(&self.engine)?,
+                CarrierLocation::Source,
+                Site::Table.supports(),
+            ),
+        };
+        self.engine.place_tray(&pose);
         self.disturb();
         self.slot = Slot::Active {
             generation: generation + 1,
             carrier: carrier.into(),
-            location: CarrierLocation::Source,
+            location,
         };
         let observation = self.observe();
         ensure!(
@@ -1161,7 +1302,7 @@ impl Cell {
             observation
                 .tray_contacts
                 .iter()
-                .all(|name| name == "table_top"),
+                .all(|name| supports.contains(name)),
             "The admission position is obstructed: {:?}",
             observation.tray_contacts
         );
@@ -1176,6 +1317,7 @@ impl Cell {
     /// rests on a fixture. Only the carrier body is written.
     pub fn remove(&mut self, carrier: &str) -> Result<ActionResult> {
         self.idle()?;
+        self.handle_carrier(carrier)?;
         let Slot::Active {
             generation,
             carrier: admitted,
@@ -1223,6 +1365,10 @@ impl Cell {
     /// admitted carrier. A plan that fails leaves the cell unchanged.
     pub fn start(&mut self, attempt_id: &str, task: BakeryTask) -> Result<ActionResult> {
         self.idle()?;
+        ensure!(
+            self.definition.workcell.is_none(),
+            "A composed workcell starts from intents"
+        );
         let Slot::Active { location, .. } = self.slot else {
             bail!("An operation needs an admitted carrier");
         };
@@ -1245,27 +1391,33 @@ impl Cell {
             self.stage.running().is_none(),
             "Recovery requires an idle cell"
         );
-        ensure!(
-            matches!(&self.slot, Slot::Active { carrier: active, .. } if active == carrier),
-            "Recovery names another carrier"
-        );
-        let start = Start::Recovery {
-            angles: self.engine.joints(),
-            previous_target: self.engine.site("cell_grasp")?.into(),
-            handling_steps,
-        };
-        self.start_operation(attempt_id, self.definition.fixture.initial_task(), start)
+        let previous = self.handle_carrier(carrier)?;
+        let started = (|| {
+            ensure!(
+                matches!(&self.slot, Slot::Active { carrier: active, .. } if active == carrier),
+                "Recovery names another carrier"
+            );
+            let start = Start::Recovery {
+                angles: self.engine.joints(),
+                previous_target: self.engine.site("cell_grasp")?.into(),
+                handling_steps,
+            };
+            self.start_operation(attempt_id, self.definition.fixture.initial_task(), start)
+        })();
+        self.started_or_restored(previous, started)
     }
 
-    fn start_operation(
+    pub(crate) fn start_operation(
         &mut self,
         attempt_id: &str,
         task: BakeryTask,
         start: Start,
     ) -> Result<ActionResult> {
         validate_identity(attempt_id)?;
-        let Slot::Active { generation, .. } = self.slot else {
-            bail!("An operation needs an admitted carrier");
+        let generation = match self.slot {
+            Slot::Active { generation, .. } => generation,
+            Slot::Inactive { generation } if Self::moves_no_carrier(&start) => generation,
+            Slot::Inactive { .. } => bail!("An operation needs an admitted carrier"),
         };
         let predecessor = self.seal()?.digest;
         self.changed();
@@ -1286,6 +1438,7 @@ impl Cell {
             .into_iter()
             .map(|phase| phase.name)
             .collect();
+        let planning = operation.planning().cloned();
         // The factory owns the failed task and authorizes this explicit
         // removal. A refused transfer plan may have left the native cell idle.
         let recovery = matches!(start, Start::Recovery { .. });
@@ -1310,6 +1463,7 @@ impl Cell {
         Ok(ActionResult::Started {
             attempt_id: attempt_id.into(),
             plan,
+            planning,
         })
     }
 
@@ -1455,7 +1609,7 @@ impl Cell {
         // ordinary physics until its worker handoff; the oven is unqualified.
         if matches!(
             self.definition.fixture,
-            CellFixture::OvenRack | CellFixture::SpannerOvenRack
+            CellFixture::OvenRack | CellFixture::SpannerOvenRack | CellFixture::Composed
         ) || (self.definition.fixture == CellFixture::PanStaging
             && !matches!(self.slot, Slot::Inactive { .. }))
         {
@@ -1593,10 +1747,17 @@ impl Cell {
         segments: &mut Vec<Segment>,
     ) -> Result<ActionResult> {
         self.changed();
-        let released = matches!(
-            outcome,
-            Outcome::Completed { .. } | Outcome::Recovered { .. }
-        );
+        // A door operation moves no carrier and leaves the arm where it is:
+        // its failure holds nothing.
+        let door_only = self
+            .stage
+            .running()
+            .is_some_and(|running| Self::moves_no_carrier(&running.start));
+        let released = door_only
+            || matches!(
+                outcome,
+                Outcome::Completed { .. } | Outcome::Recovered { .. }
+            );
         let Some(mut running) = self
             .stage
             .next(Input::End { released })
@@ -1611,13 +1772,18 @@ impl Cell {
         let (_, progress, _) = running.operation.saved();
         if matches!(outcome, Outcome::Completed { .. }) {
             if let Slot::Active { location, .. } = &mut self.slot {
-                *location = match running.operation.binding().request.bakery_task_id {
-                    BakeryTask::Rack => CarrierLocation::Rack,
-                    BakeryTask::Oven => CarrierLocation::Oven,
-                    BakeryTask::Unload => CarrierLocation::Returned,
+                *location = match Self::placed_at(&running.start) {
+                    Some(Some(site)) => CarrierLocation::Site(site),
+                    Some(None) => *location,
+                    None => match running.operation.binding().request.bakery_task_id {
+                        BakeryTask::Rack => CarrierLocation::Rack,
+                        BakeryTask::Oven => CarrierLocation::Oven,
+                        BakeryTask::Unload => CarrierLocation::Returned,
+                    },
                 };
             }
         }
+        let servo = self.servo.clone();
         self.servo = Servo {
             angles: if held { self.engine.joints() } else { angles },
             target: if held {
@@ -1636,6 +1802,9 @@ impl Cell {
                 Posture::Retreated
             },
         };
+        if door_only {
+            self.servo = servo;
+        }
         self.grip_disabled |= progress.grip_disabled;
         let steps = running.operation.step();
         let checkpoint = self.seal()?;
@@ -1738,7 +1907,7 @@ pub fn run(assets: &Assets, request: CellRequest, allowance: usize) -> Result<Ce
     let mut segments = Vec::new();
     for action in request.actions {
         results.push(match action {
-            Action::Admit { carrier } => cell.admit(&carrier)?,
+            Action::Admit { carrier } => cell.admit(&carrier, None)?,
             Action::Remove { carrier } => cell.remove(&carrier)?,
             Action::Start { attempt_id, task } => cell.start(&attempt_id, task)?,
             Action::Advance { steps } => cell.advance(steps, allowance, &mut segments)?,

@@ -4,11 +4,13 @@ use std::collections::BTreeSet;
 
 use crate::{
     artifact::*,
+    intent::{self, Intent, Site, Work},
     limits::{Margins, Measured, Overspeed},
     native::{Contact, Engine, Point},
+    planner::{self, Planner},
 };
 
-const GRASP_OFFSET: [f64; 3] = [-0.25, 0., -0.001];
+pub(crate) const GRASP_OFFSET: [f64; 3] = [-0.25, 0., -0.001];
 // Overhead rim spanner gripper: tray center sits +5 mm along tool +X (+Y world)
 // and -11 mm in Z relative to `cell_grasp` when clamped against the rear blade.
 const SPANNER_GRASP_OFFSET: [f64; 3] = [0., -0.005, 0.011];
@@ -53,6 +55,102 @@ fn task_source_supports(engine: &Engine, task: BakeryTask) -> [&str; 2] {
     }
 }
 
+/// What an operation moves, with the points and the supports that its
+/// checks read. A baked cell derives them from its task; a composed
+/// workcell derives them from the two sites of its transfer.
+#[derive(Clone)]
+struct Job {
+    /// The task whose controller rules the operation follows.
+    task: BakeryTask,
+    /// Where the carrier comes to rest.
+    destination: Point,
+    supports: [String; 2],
+    source_supports: [String; 2],
+    /// The geometry that may touch the carrier, besides the table, the
+    /// rails of the rack and the grip.
+    allowed: Vec<String>,
+    pickup_height: f64,
+    /// For a retrieval: the lateral position of the carrier in the oven.
+    oven_lateral: f64,
+    /// The angle at which the door of a door operation rests. Such an
+    /// operation moves no carrier.
+    door_only: Option<f64>,
+    /// The operation's time limit, in seconds.
+    seconds: f64,
+}
+
+impl Job {
+    fn of_task(engine: &Engine, task: BakeryTask, recovery: bool) -> Result<Self> {
+        let owned = |names: [&str; 2]| names.map(str::to_owned);
+        let lateral = if engine.is_spanner() { 0 } else { 1 };
+        Ok(Self {
+            task,
+            destination: engine.task_destination_point(task)?,
+            supports: owned(task_supports(engine, task)),
+            source_supports: owned(task_source_supports(engine, task)),
+            allowed: engine
+                .oven_supports()
+                .into_iter()
+                .chain(engine.oven_guides())
+                .map(str::to_owned)
+                .collect(),
+            pickup_height: pickup_height(engine, task)?,
+            oven_lateral: if task == BakeryTask::Unload {
+                engine.oven_slot_point()?[lateral]
+            } else {
+                0.
+            },
+            door_only: None,
+            seconds: if recovery { 313. } else { 60. },
+        })
+    }
+
+    /// The job of a composed workcell's intents: a transfer of the carrier
+    /// at `tray` between two sites, or door moves alone.
+    fn of_intents(engine: &Engine, intents: &[Intent], tray: Point) -> Result<Self> {
+        let Work::Transfer { doors, transfer } = intent::work(intents)? else {
+            anyhow::bail!("A transfer workcell does not pour a schedule");
+        };
+        let Some((from, _, to)) = transfer else {
+            let rest = Site::Table;
+            return Ok(Self {
+                task: BakeryTask::Rack,
+                destination: intent::site_point(engine, rest)?,
+                supports: rest.supports(),
+                source_supports: rest.supports(),
+                allowed: Vec::new(),
+                pickup_height: 0.,
+                oven_lateral: 0.,
+                door_only: doors.last().copied(),
+                seconds: 120.,
+            });
+        };
+        let (supports, source_supports) = (to.supports(), from.supports());
+        Ok(Self {
+            task: intent::task_of(from, to),
+            destination: intent::site_point(engine, to)?,
+            allowed: supports.iter().chain(&source_supports).cloned().collect(),
+            supports,
+            source_supports,
+            pickup_height: tray.z + if from.is_oven() { 0.005 } else { 0.03 },
+            oven_lateral: tray.y,
+            door_only: None,
+            seconds: 180.,
+        })
+    }
+
+    fn supports(&self) -> [&str; 2] {
+        [self.supports[0].as_str(), self.supports[1].as_str()]
+    }
+
+    fn source_supports(&self) -> [&str; 2] {
+        [
+            self.source_supports[0].as_str(),
+            self.source_supports[1].as_str(),
+        ]
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(
     tag = "kind",
@@ -87,6 +185,17 @@ pub enum Start {
         angles: [f64; 6],
         previous_target: [f64; 3],
         handling_steps: usize,
+    },
+    /// An operation of a composed workcell: the intents that TypeScript
+    /// gave, from where the arm is. `retreated` says that the arm stayed
+    /// where its last operation left it.
+    Intents {
+        angles: [f64; 6],
+        previous_target: [f64; 3],
+        retreated: bool,
+        /// The centre of the handled carrier at the dispatch.
+        tray: [f64; 3],
+        intents: Vec<Intent>,
     },
 }
 
@@ -185,7 +294,7 @@ fn validate_completed(
         samples.last() == Some(&engine.sample(step)),
         "Handoff final pose differs from recording"
     );
-    let (supported, mut evidence) = placement(engine, engine.task_destination_point(task)?, task);
+    let (supported, mut evidence) = placement(engine, task)?;
     evidence.settled_seconds = 1.;
     ensure!(
         supported
@@ -555,6 +664,10 @@ pub enum PhaseKind {
     InsertOven,
     Lift,
     LiftClear,
+    /// A door operation: the door servo moves the door to its angle.
+    OpenDoor,
+    /// The door rests at its angle.
+    DoorSettled,
     Place,
     RecoveryLift,
     RecoveryLower,
@@ -568,9 +681,61 @@ pub enum PhaseKind {
     Settle,
     Settled,
     Transfer,
+    /// A point of a searched path (`planner.rs`).
+    Via,
 }
 
+/// Each kind, for the reading of a saved plan.
+const PHASE_KINDS: [PhaseKind; 34] = [
+    PhaseKind::AlignOven,
+    PhaseKind::AlignTable,
+    PhaseKind::Approach,
+    PhaseKind::ClearForks,
+    PhaseKind::ClearOven,
+    PhaseKind::ClearOvenFront,
+    PhaseKind::ClearRear,
+    PhaseKind::ClearSource,
+    PhaseKind::EnterOven,
+    PhaseKind::ExtractOven,
+    PhaseKind::Grasp,
+    PhaseKind::HoldGrasp,
+    PhaseKind::HumanHandling,
+    PhaseKind::Insert,
+    PhaseKind::InsertForks,
+    PhaseKind::InsertOven,
+    PhaseKind::Lift,
+    PhaseKind::LiftClear,
+    PhaseKind::OpenDoor,
+    PhaseKind::DoorSettled,
+    PhaseKind::Place,
+    PhaseKind::RecoveryLift,
+    PhaseKind::RecoveryLower,
+    PhaseKind::RecoverySettled,
+    PhaseKind::RecoveryTraverse,
+    PhaseKind::Release,
+    PhaseKind::Retract,
+    PhaseKind::ReturnLift,
+    PhaseKind::ReturnTraverse,
+    PhaseKind::Seat,
+    PhaseKind::Settle,
+    PhaseKind::Settled,
+    PhaseKind::Transfer,
+    PhaseKind::Via,
+];
+
 impl PhaseKind {
+    pub(crate) fn from_label(label: &str) -> Option<Self> {
+        PHASE_KINDS.into_iter().find(|kind| kind.label() == label)
+    }
+
+    /// The arm holds its target in this phase: no inverse kinematics.
+    const fn holds_arm(self) -> bool {
+        matches!(
+            self,
+            Self::HumanHandling | Self::OpenDoor | Self::DoorSettled
+        )
+    }
+
     pub const fn label(self) -> &'static str {
         match self {
             Self::AlignOven => "align_oven",
@@ -591,6 +756,8 @@ impl PhaseKind {
             Self::InsertOven => "insert_oven",
             Self::Lift => "lift",
             Self::LiftClear => "lift_clear",
+            Self::OpenDoor => "open_door",
+            Self::DoorSettled => "door_settled",
             Self::Place => "place",
             Self::RecoveryLift => "recovery_lift",
             Self::RecoveryLower => "recovery_lower",
@@ -604,6 +771,7 @@ impl PhaseKind {
             Self::Settle => "settle",
             Self::Settled => "settled",
             Self::Transfer => "transfer",
+            Self::Via => "via",
         }
     }
 }
@@ -627,21 +795,56 @@ impl Grip {
     }
 }
 
+/// What the planner of a composed workcell checks in a phase.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scan {
+    /// A local move at a site: the forks slide below the carrier, so the
+    /// probe leaves the carrier out.
+    Local,
+    /// A move of the empty tool: it stays clear of each carrier and
+    /// keeps the margin to each box obstacle.
+    Clear,
+    /// A move with the carrier: the carrier is in the grasp, and it keeps
+    /// the margin with the arm.
+    Carried,
+    /// The carrier comes down on its destination: it is in the grasp and
+    /// touches only the supports of the site.
+    Placed,
+}
+
 #[derive(Clone)]
 pub struct Phase {
-    kind: PhaseKind,
-    position: Point,
-    seconds: f64,
-    grip: Grip,
+    pub(crate) kind: PhaseKind,
+    pub(crate) position: Point,
+    pub(crate) seconds: f64,
+    pub(crate) grip: Grip,
+    pub(crate) scan: Scan,
+    /// The angles of the door at the start and at the end of a door phase.
+    pub(crate) door: Option<[f64; 2]>,
 }
 
 impl Phase {
-    fn new(kind: PhaseKind, position: Point, seconds: f64, grip: Grip) -> Self {
+    pub(crate) fn new(kind: PhaseKind, position: Point, seconds: f64, grip: Grip) -> Self {
         Self {
             kind,
             position,
             seconds,
             grip,
+            scan: Scan::Local,
+            door: None,
+        }
+    }
+
+    pub(crate) fn scan(mut self, scan: Scan) -> Self {
+        self.scan = scan;
+        self
+    }
+
+    /// A phase of the door servo: the arm holds `hold`.
+    pub(crate) fn door(kind: PhaseKind, hold: Point, seconds: f64, door: [f64; 2]) -> Self {
+        Self {
+            door: Some(door),
+            ..Self::new(kind, hold, seconds, Grip::Open)
         }
     }
 }
@@ -770,17 +973,18 @@ fn transfer_phases(
     Ok(phases)
 }
 
-fn is_oven_door(name: &str) -> bool {
+pub(crate) fn is_oven_door(name: &str) -> bool {
     name.starts_with("mbco_door_")
         || name.starts_with("mbco4_door_")
         || name.starts_with("mbco4_handle_")
 }
 
-fn check_contacts(
+/// `allowed` names the geometry that may touch the carrier, besides the
+/// table, the rails of the rack and the grip.
+fn check_contacts<Name: AsRef<str>>(
     contacts: &[Contact],
     inspect_tray: bool,
-    oven_supports: &[&str],
-    oven_guides: &[&str],
+    allowed: &[Name],
 ) -> Result<(), Failure> {
     for contact in contacts {
         let tray_contact = contact.first_is_tray || contact.second_is_tray;
@@ -810,8 +1014,7 @@ fn check_contacts(
             };
             if other != "table_top"
                 && !BakeryTask::Rack.supports().contains(&other)
-                && !oven_supports.contains(&other)
-                && !oven_guides.contains(&other)
+                && !allowed.iter().any(|name| name.as_ref() == other)
                 && !other.starts_with("clamp_")
             {
                 return Err(Failure::Collision);
@@ -850,17 +1053,20 @@ fn orientation_error(pose: &[f64; 7], is_spanner: bool) -> f64 {
     2. * dot.clamp(0., 1.).acos()
 }
 
-pub fn placement(engine: &Engine, destination: Point, task: BakeryTask) -> (bool, Evidence) {
-    placement_with(engine, &touched(&engine.live_contacts()), destination, task)
+/// Whether the carrier rests at the destination of `task`, with what the
+/// engine measured.
+pub fn placement(engine: &Engine, task: BakeryTask) -> Result<(bool, Evidence)> {
+    let job = Job::of_task(engine, task, false)?;
+    Ok(placement_with(
+        engine,
+        &touched(&engine.live_contacts()),
+        &job,
+    ))
 }
 
 /// Placement from the carrier contacts of a scan that the caller already made.
-fn placement_with(
-    engine: &Engine,
-    contacts: &BTreeSet<&str>,
-    destination: Point,
-    task: BakeryTask,
-) -> (bool, Evidence) {
+fn placement_with(engine: &Engine, contacts: &BTreeSet<&str>, job: &Job) -> (bool, Evidence) {
+    let destination = job.destination;
     let is_spanner = engine.is_spanner();
     let sample = engine.sample(0);
     let speed = engine.tray_speed();
@@ -875,24 +1081,24 @@ fn placement_with(
         && evidence.orientation_error_rad < 5_f64.to_radians()
         && evidence.linear_speed_mps < 0.02
         && evidence.angular_speed_radps < 0.05
-        && contains_all(contacts, &task_supports(engine, task))
+        && contains_all(contacts, &job.supports())
         && !contacts.iter().any(|name| name.starts_with("clamp_"));
     (accepted, evidence)
 }
 
-fn failure(engine: &Engine, reason: Failure, step: usize, task: BakeryTask) -> Outcome {
+fn failure(engine: &Engine, reason: Failure, step: usize, job: &Job) -> Outcome {
     let is_spanner = engine.is_spanner();
     let scan = engine.live_contacts();
     let contacts = touched(&scan);
     eprintln!(
         "{}",
-        serde_json::json!({"kind": "transfer-failure", "step": step, "reason": reason, "contacts": contacts, "tray": engine.sample(step).tray, "placement": placement(engine, engine.task_destination_point(task).unwrap(), task).1})
+        serde_json::json!({"kind": "transfer-failure", "step": step, "reason": reason, "contacts": contacts, "tray": engine.sample(step).tray, "placement": placement_with(engine, &contacts, job).1})
     );
-    let tray_disposition = if contains_all(&contacts, &task_source_supports(engine, task)) {
+    let tray_disposition = if contains_all(&contacts, &job.source_supports()) {
         Disposition::Source
     } else if contains_all(&contacts, grip_geoms(is_spanner)) {
         Disposition::Gripped
-    } else if contains_all(&contacts, &task_supports(engine, task)) {
+    } else if contains_all(&contacts, &job.supports()) {
         Disposition::Destination
     } else {
         Disposition::Unknown
@@ -943,10 +1149,9 @@ fn walk(
             if !checks {
                 continue;
             }
-            if let Err(reason) = check_contacts(
+            if let Err(reason) = check_contacts::<&str>(
                 &engine.probe_contacts(&angles, phase.grip.closed()),
                 false,
-                &[],
                 &[],
             ) {
                 return Ok(Err(reason));
@@ -981,11 +1186,8 @@ fn reach_from(
     Ok(walk(engine, phases, angles, limit, false)?.map(|_| angles))
 }
 
-fn choose_start(
-    engine: &mut Engine,
-    phases: &[Phase],
-    limit: u64,
-) -> Result<Result<[f64; 6], Failure>> {
+/// The arm poses that a start pose is solved from, in the order of trial.
+pub(crate) fn start_seeds(engine: &Engine) -> Vec<[f64; 6]> {
     let mut seeds = Vec::with_capacity(41);
     if engine.is_spanner() {
         seeds.push(engine.joints());
@@ -1006,8 +1208,16 @@ fn choose_start(
         [0., 1.5, 2., 0., -1., 0.],
         [0., 1.5, 2., 0., 1., 0.],
     ]);
+    seeds
+}
+
+fn choose_start(
+    engine: &mut Engine,
+    phases: &[Phase],
+    limit: u64,
+) -> Result<Result<[f64; 6], Failure>> {
     let mut checked = Vec::new();
-    for seed in seeds {
+    for seed in start_seeds(engine) {
         match choose_branch(engine, phases, seed, limit)? {
             Ok(start) => return Ok(Ok(start)),
             Err(reason @ (Failure::DestinationBlocked | Failure::DoorObstructed)) => {
@@ -1140,7 +1350,10 @@ fn validate_prefix(
 /// took 12.0 µs natively and about 18 µs in Wasm, so this count is 72 s
 /// natively and about 106 s in Wasm there. The largest operation of the
 /// journeys computes 54,636 steps (0.9 %). Every machine gets the same limit.
-const SOLVER_BUDGET: u64 = 6_000_000;
+pub(crate) const SOLVER_BUDGET: u64 = 6_000_000;
+/// A door rests within this of its angle, slower than this.
+const DOOR_TOLERANCE_RAD: f64 = 0.02;
+const DOOR_REST_RADPS: f64 = 0.02;
 
 /// Why a bounded advance returned.
 #[derive(Debug, PartialEq)]
@@ -1164,12 +1377,13 @@ pub struct Operation {
     within: Within,
     samples: Vec<Sample>,
     events: Vec<Event>,
-    destination: Point,
-    pickup_height: f64,
+    job: Job,
     evidence: Evidence,
     /// The solver steps this operation has computed.
     work: u64,
     recovery: bool,
+    /// How a composed workcell planned the motion.
+    planning: Option<planner::Report>,
 }
 
 fn plan(engine: &Engine, task: BakeryTask, start: &Start) -> Result<Vec<Phase>> {
@@ -1216,6 +1430,9 @@ fn plan(engine: &Engine, task: BakeryTask, start: &Start) -> Result<Vec<Phase>> 
                 Phase::new(PhaseKind::RecoveryLower, ready, 3., Grip::Open),
                 Phase::new(PhaseKind::RecoverySettled, ready, 2., Grip::Open),
             ])
+        }
+        Start::Intents { .. } => {
+            anyhow::bail!("A composed workcell plans its intents with the planner")
         }
         Start::Prepared => {
             ensure!(
@@ -1348,7 +1565,8 @@ pub fn ready_or_failure(
     engine: &mut Engine,
     task: BakeryTask,
 ) -> Result<Result<ReadyPose, Outcome>> {
-    Ok(ready_plan(engine, task)?.map_err(|reason| failure(engine, reason, 0, task)))
+    let job = Job::of_task(engine, task, false)?;
+    Ok(ready_plan(engine, task)?.map_err(|reason| failure(engine, reason, 0, &job)))
 }
 
 fn ready_plan(engine: &mut Engine, task: BakeryTask) -> Result<Result<ReadyPose, Failure>> {
@@ -1426,7 +1644,10 @@ fn validate_within(
         within.release_offset.is_finite()
             && within.settled_steps <= within.step
             && (within.settled_steps == 0
-                || matches!(phase.kind, PhaseKind::Settled | PhaseKind::RecoverySettled))
+                || matches!(
+                    phase.kind,
+                    PhaseKind::Settled | PhaseKind::RecoverySettled | PhaseKind::DoorSettled
+                ))
             && (within.step > 0 || within.release_offset == 0.),
         "Invalid progress inside the phase"
     );
@@ -1444,16 +1665,53 @@ impl Operation {
     ) -> Result<(Self, Option<Outcome>)> {
         let opened = engine.work();
         let task = binding.request.bakery_task_id;
-        let phases = plan(engine, task, &start)?;
         let origin_time = engine.time();
         let timestep = binding.request.timestep;
         ensure!(
             engine.timestep() == timestep,
             "Model timestep differs from request"
         );
-        let destination = engine.task_destination_point(task)?;
-        let pickup_height = pickup_height(engine, task)?;
         let mut failed = None;
+        let mut planning = None;
+        let (phases, job) = if let Start::Intents {
+            previous_target,
+            tray,
+            intents,
+            ..
+        } = &start
+        {
+            ensure!(resume.is_none(), "A composed workcell resumes in its cell");
+            let job = Job::of_intents(engine, intents, Point::from(*tray))?;
+            let planned = intent::plan(engine, &binding, &start, opened + SOLVER_BUDGET);
+            let phases = match planned {
+                Ok(Ok((phases, report))) => {
+                    planning = Some(report);
+                    phases
+                }
+                refused => {
+                    failed = Some(match refused {
+                        Ok(Err(reason)) => failure(engine, reason, 0, &job),
+                        Err(error) => Outcome::ExecutionError {
+                            step: 0,
+                            message: error.to_string(),
+                        },
+                        Ok(Ok(_)) => unreachable!("A plan is no refusal"),
+                    });
+                    vec![Phase::new(
+                        PhaseKind::Settle,
+                        Point::from(*previous_target),
+                        0.5,
+                        Grip::Open,
+                    )]
+                }
+            };
+            (phases, job)
+        } else {
+            (
+                plan(engine, task, &start)?,
+                Job::of_task(engine, task, matches!(start, Start::Recovery { .. }))?,
+            )
+        };
         let (progress, samples, events) = match resume {
             Some(prefix) => {
                 if prefix.progress.grip_disabled {
@@ -1472,6 +1730,16 @@ impl Operation {
                     Start::Loaded { angles, .. } | Start::Returned { angles, .. } => {
                         reach_from(engine, &phases, angles, opened + SOLVER_BUDGET)
                     }
+                    Start::Recovery { angles, .. } if engine.is_composed() => {
+                        // The same check with the probe of a composed
+                        // workcell: its other carriers and its door are
+                        // where they are now.
+                        let door = engine.door_target();
+                        let table = Site::Table.supports();
+                        Planner::new(engine, door, opened + SOLVER_BUDGET, [table.clone(), table])
+                            .walk(&phases, angles, false)
+                            .map(|walked| walked.map(|_| angles).map_err(|(_, reason)| reason))
+                    }
                     Start::Recovery { angles, .. } => {
                         // A failed arm can deviate from the controller's ideal
                         // orientation. Validate the return, but begin by holding
@@ -1482,6 +1750,8 @@ impl Operation {
                     Start::Ready { angles, .. } | Start::Retreated { angles, .. } => {
                         continue_branch(engine, &phases, angles, opened + SOLVER_BUDGET)
                     }
+                    // The planner of a composed workcell walked its plan.
+                    Start::Intents { angles, .. } => Ok(Ok(angles)),
                 };
                 let angles = match planning {
                     Ok(Ok(angles)) => {
@@ -1491,7 +1761,7 @@ impl Operation {
                         angles
                     }
                     Ok(Err(reason)) => {
-                        failed = Some(failure(engine, reason, 0, task));
+                        failed = Some(failure(engine, reason, 0, &job));
                         engine.joints()
                     }
                     Err(error) => {
@@ -1518,7 +1788,7 @@ impl Operation {
                 )
             }
         };
-        let evidence = placement(engine, destination, task).1;
+        let evidence = placement_with(engine, &touched(&engine.live_contacts()), &job).1;
         Ok((
             Self {
                 binding,
@@ -1527,11 +1797,11 @@ impl Operation {
                 within: Within::boundary(),
                 samples,
                 events,
-                destination,
-                pickup_height,
+                job,
                 evidence,
                 work: engine.work() - opened,
                 recovery: matches!(start, Start::Recovery { .. }),
+                planning,
             },
             failed,
         ))
@@ -1548,32 +1818,49 @@ impl Operation {
     ) -> Result<Self> {
         let opened = engine.work();
         let task = binding.request.bakery_task_id;
-        let phases = plan(engine, task, start)?;
         let (saved_plan, progress, within) = saved;
-        ensure!(
-            plan_of(&phases) == saved_plan,
-            "Checkpoint plan differs from this operation"
-        );
+        let (phases, job) = if let Start::Intents { tray, intents, .. } = start {
+            // The plan of a composed workcell came from the world at its
+            // dispatch: the checkpoint holds it.
+            (
+                intent::saved_phases(&saved_plan)?,
+                Job::of_intents(engine, intents, Point::from(*tray))?,
+            )
+        } else {
+            let phases = plan(engine, task, start)?;
+            ensure!(
+                plan_of(&phases) == saved_plan,
+                "Checkpoint plan differs from this operation"
+            );
+            (
+                phases,
+                Job::of_task(engine, task, matches!(start, Start::Recovery { .. }))?,
+            )
+        };
         let timestep = binding.request.timestep;
         ensure!(
             engine.timestep() == timestep,
             "Model timestep differs from request"
         );
         validate_within(engine, &phases, &progress, &within, timestep, origin_time)?;
-        let destination = engine.task_destination_point(task)?;
         Ok(Self {
             samples: vec![engine.sample(progress.step)],
-            pickup_height: pickup_height(engine, task)?,
-            evidence: placement(engine, destination, task).1,
+            evidence: placement_with(engine, &touched(&engine.live_contacts()), &job).1,
+            job,
             binding,
             phases,
             progress,
             within,
             events: Vec::new(),
-            destination,
             work: engine.work() - opened,
             recovery: matches!(start, Start::Recovery { .. }),
+            planning: None,
         })
+    }
+
+    /// How a composed workcell planned this operation.
+    pub fn planning(&self) -> Option<&planner::Report> {
+        self.planning.as_ref()
     }
 
     /// The plan and controller progress a checkpoint saves.
@@ -1691,10 +1978,10 @@ impl Operation {
         boundary: Option<usize>,
         started: u64,
     ) -> Result<Stop> {
-        let task = self.binding.request.bakery_task_id;
+        let task = self.job.task;
         let case = self.binding.request.case;
         let dt = self.binding.request.timestep;
-        let destination = self.destination;
+        let destination = self.job.destination;
         let is_spanner = engine.is_spanner();
         let lateral = if is_spanner { 0 } else { 1 };
         let open_jaw = engine.open_jaw_m();
@@ -1737,13 +2024,15 @@ impl Operation {
                 let index = self.within.step;
                 ensure!(
                     self.work + (engine.work() - started) < SOLVER_BUDGET
-                        && (self.progress.step as f64 * dt)
-                            < if self.recovery { 313. } else { 60. },
+                        && (self.progress.step as f64 * dt) < self.job.seconds,
                     "Transfer exceeded its solver-step budget"
                 );
                 let fraction = (index + 1) as f64 / steps as f64;
                 let blend = fraction.powi(3) * (10. - 15. * fraction + 6. * fraction.powi(2));
-                if kind != PhaseKind::HumanHandling && index.is_multiple_of(control_stride) {
+                if let Some([from, to]) = self.phases[phase_index].door {
+                    engine.set_door_target(from + blend * (to - from));
+                }
+                if !kind.holds_arm() && index.is_multiple_of(control_stride) {
                     let mut target = previous + blend * (position - previous);
                     // Compensate both tray movement within the clamp and arm tracking
                     // error at the narrow opening. Keep physical contacts and bound
@@ -1777,7 +2066,7 @@ impl Operation {
                         && matches!(kind, PhaseKind::Lift | PhaseKind::ExtractOven)
                     {
                         let tray_lat = engine.sample(self.progress.step).tray[lateral];
-                        let oven_lat = engine.oven_slot_point()?[lateral];
+                        let oven_lat = self.job.oven_lateral;
                         let offset = tray_lat - engine.grasp_site()[lateral];
                         let fraction = if kind == PhaseKind::Lift { blend } else { 1. };
                         target[lateral] += fraction
@@ -1792,7 +2081,7 @@ impl Operation {
                             engine,
                             Failure::Unreachable,
                             self.progress.step,
-                            task,
+                            &self.job,
                         )));
                     };
                     self.progress.angles = angles;
@@ -1814,21 +2103,20 @@ impl Operation {
                 let scale = self.binding.request.speed_rating_scale.unwrap_or(1.);
                 let measured = &mut self.progress.measured;
                 if let Some(overspeed) = measured.add(engine.ratings(), scale, &reading) {
-                    let outcome = failure(engine, Failure::JointSpeed, self.progress.step, task);
+                    let outcome =
+                        failure(engine, Failure::JointSpeed, self.progress.step, &self.job);
                     let margins = self.margins(engine, Some(overspeed));
                     return Ok(Stop::Terminal(outcome.with_margins(margins)));
                 }
                 // One contact scan serves every check of this step.
-                let oven_supports = engine.oven_supports();
-                let oven_guides = engine.oven_guides();
                 let scan = engine.live_contacts();
                 let carried = touched(&scan);
-                if let Err(reason) = check_contacts(&scan, true, &oven_supports, &oven_guides) {
+                if let Err(reason) = check_contacts(&scan, true, &self.job.allowed) {
                     return Ok(Stop::Terminal(failure(
                         engine,
                         reason,
                         self.progress.step,
-                        task,
+                        &self.job,
                     )));
                 }
                 for (angle, (lower, upper)) in engine.joints().iter().zip(engine.limits()) {
@@ -1837,7 +2125,7 @@ impl Operation {
                             engine,
                             Failure::JointLimit,
                             self.progress.step,
-                            task,
+                            &self.job,
                         )));
                     }
                 }
@@ -1858,14 +2146,16 @@ impl Operation {
                             engine,
                             Failure::LostGrasp,
                             self.progress.step,
-                            task,
+                            &self.job,
                         )));
                     }
                     if !self.progress.pickup
-                        && !task_source_supports(engine, task)
+                        && !self
+                            .job
+                            .source_supports()
                             .iter()
                             .any(|name| carried.contains(name))
-                        && tray.z > self.pickup_height
+                        && tray.z > self.job.pickup_height
                     {
                         self.progress.pickup = true;
                         capture(engine, self.progress.step, &mut self.samples);
@@ -1875,18 +2165,27 @@ impl Operation {
                         picked = true;
                     }
                 }
-                let (accepted, observation) = placement_with(engine, &carried, destination, task);
+                let (accepted, observation) = placement_with(engine, &carried, &self.job);
                 self.evidence = observation;
                 let returned = kind == PhaseKind::RecoverySettled
                     && (engine.grasp_site() - position).norm() < 0.01
                     && engine.arm_speed() < 1e-4
                     && engine.jaw_opening() > 0.02;
-                self.within.settled_steps = if (kind == PhaseKind::Settled && accepted) || returned
-                {
-                    self.within.settled_steps + 1
-                } else {
-                    0
-                };
+                // A door rests when it is at its angle and still.
+                let door_rests = kind == PhaseKind::DoorSettled
+                    && match (engine.door(), self.phases[phase_index].door) {
+                        (Some((angle, speed)), Some([_, target])) => {
+                            (angle - target).abs() < DOOR_TOLERANCE_RAD
+                                && speed.abs() < DOOR_REST_RADPS
+                        }
+                        _ => false,
+                    };
+                self.within.settled_steps =
+                    if (kind == PhaseKind::Settled && accepted) || returned || door_rests {
+                        self.within.settled_steps + 1
+                    } else {
+                        0
+                    };
                 if self.progress.step.is_multiple_of(sample_stride) {
                     capture(engine, self.progress.step, &mut self.samples);
                 }
@@ -1926,12 +2225,35 @@ impl Operation {
                 margins: None,
             }));
         }
+        if let Some(target) = self.job.door_only {
+            // A door operation ends when its door rested for a second.
+            let (angle, speed) = engine.door().context("The workcell has a door")?;
+            if self.within.settled_steps as f64 * dt < 1.0 {
+                return Ok(Stop::Terminal(failure(
+                    engine,
+                    Failure::DoorObstructed,
+                    self.progress.step,
+                    &self.job,
+                )));
+            }
+            return Ok(Stop::Terminal(Outcome::Completed {
+                step: self.progress.step,
+                evidence: Evidence {
+                    position_error_m: 0.,
+                    orientation_error_rad: (angle - target).abs(),
+                    linear_speed_mps: 0.,
+                    angular_speed_radps: speed.abs(),
+                    settled_seconds: 1.,
+                },
+                margins: None,
+            }));
+        }
         if self.recovery || !self.progress.pickup || self.within.settled_steps as f64 * dt < 1.0 {
             return Ok(Stop::Terminal(failure(
                 engine,
                 Failure::PlacementFailed,
                 self.progress.step,
-                task,
+                &self.job,
             )));
         }
         // Record the verified minimum continuous stability interval.
@@ -1955,19 +2277,16 @@ impl Operation {
         )
     }
 
-    /// Records the terminal sample and event for `outcome`.
+    /// Records the terminal sample and event for `outcome`. A completed
+    /// door operation placed no carrier: it has no terminal event.
     pub fn close(&mut self, engine: &Engine, outcome: &Outcome) {
         capture(engine, self.progress.step, &mut self.samples);
+        let step = self.progress.step;
         self.events.push(match outcome {
-            Outcome::Recovered { .. } => Event::RecoveryCompleted {
-                step: self.progress.step,
-            },
-            Outcome::Completed { .. } => Event::Placement {
-                step: self.progress.step,
-            },
-            Outcome::Failed { .. } | Outcome::ExecutionError { .. } => Event::Failure {
-                step: self.progress.step,
-            },
+            Outcome::Recovered { .. } => Event::RecoveryCompleted { step },
+            Outcome::Completed { .. } if self.job.door_only.is_some() => return,
+            Outcome::Completed { .. } => Event::Placement { step },
+            Outcome::Failed { .. } | Outcome::ExecutionError { .. } => Event::Failure { step },
         });
     }
 
@@ -2000,6 +2319,7 @@ fn plan_of(phases: &[Phase]) -> Vec<PhasePlan> {
             seconds: phase.seconds,
             closed: phase.grip.closed(),
             carrying: phase.grip.carrying(),
+            door: phase.door,
         })
         .collect()
 }

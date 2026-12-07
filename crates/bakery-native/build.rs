@@ -14,9 +14,7 @@ fn main() {
     let mut builder = bindgen::Builder::default()
         .header(include.join("mujoco/mujoco.h").to_str().unwrap())
         .clang_arg(format!("-I{}", include.display()))
-        .allowlist_function(
-            "mj_.*|mjs_findBody|mjs_findElement|mjs_asGeom|mjs_getError|mjs_addBody|mjs_addGeom|mjs_addFreeJoint|mjs_setName|mjs_delete|mju_mat2Quat|mju_quat2Vel",
-        )
+        .allowlist_function("mj_.*|mjs_.*|mju_mat2Quat|mju_quat2Vel")
         .allowlist_type("mj.*")
         .allowlist_var("mj.*")
         .parse_callbacks(Box::new(bindgen::CargoCallbacks::new()))
@@ -161,6 +159,13 @@ fn main() {
         "src/handoff.rs",
         "src/rack.rs",
         "src/limits.rs",
+        "src/packs.rs",
+        "src/compose.rs",
+        "src/cell_composed.rs",
+        "src/intent.rs",
+        "src/planner.rs",
+        "src/native/composed.rs",
+        "component-packs.json",
     ];
     let mut source_hash = Sha256::new();
     let mut hash = Sha256::new();
@@ -211,13 +216,12 @@ fn main() {
         "cargo:rustc-env=BAKERY_RUNTIME_HASH={:x}",
         Sha256::digest(&runtime_bytes)
     );
-    let assets = "../../assets/bakery-mujoco/fr10-workcell/native/assets.json";
-    println!("cargo:rerun-if-changed={assets}");
-    let asset_bytes = fs::read(assets).unwrap();
-    hash.update(&asset_bytes);
+    // The pinned manifest of the component packs (D18). It names the list of
+    // the baked scenes by its SHA-256, and it is a controller file, so the
+    // runner identity covers it.
     println!(
-        "cargo:rustc-env=BAKERY_ASSETS_HASH={:x}",
-        Sha256::digest(asset_bytes)
+        "cargo:rustc-env=BAKERY_COMPONENT_PACKS_HASH={:x}",
+        Sha256::digest(fs::read("component-packs.json").unwrap())
     );
     let gantry_assets = "../../assets/bakery-mujoco/gantry-workcell/manifest.json";
     println!("cargo:rerun-if-changed={gantry_assets}");

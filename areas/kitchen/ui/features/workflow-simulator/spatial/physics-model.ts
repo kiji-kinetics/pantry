@@ -1,5 +1,8 @@
 import type { PhysicsSceneReplay } from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
-import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
+import {
+  ROBOTS,
+  type RobotModel,
+} from "@kiji-kinetics/bakery-model/bakery-robots";
 import * as THREE from "three";
 import { disposeObject } from "../../scene/dispose.ts";
 import type { WorkcellResourceId } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
@@ -80,12 +83,26 @@ export function samplePhysics(
     return first;
   if (next.step * recording.request.timestep === leg.time) return next;
   const fraction = (step - first.step) / (next.step - first.step);
+  const carriers = first.carriers?.map((pose, index) =>
+    interpolatePose(pose, next.carriers?.[index] ?? pose, fraction),
+  );
   return {
     step,
     joints: interpolateJoints(first.joints, next.joints, fraction),
     tool: interpolatePose(first.tool, next.tool, fraction),
     jaw: interpolatePose(first.jaw, next.jaw, fraction),
     tray: interpolatePose(first.tray, next.tray, fraction),
+    // A composed workcell: each carrier slot, and its articulated door.
+    ...(carriers === undefined ? {} : { carriers }),
+    ...(first.door === undefined
+      ? {}
+      : {
+          door: THREE.MathUtils.lerp(
+            first.door,
+            next.door ?? first.door,
+            fraction,
+          ),
+        }),
   };
 }
 
@@ -132,9 +149,53 @@ function interpolatePose(
   ];
 }
 
-function setPhysicsPose(object: THREE.Object3D, pose: PhysicsPose): void {
+export function setPhysicsPose(
+  object: THREE.Object3D,
+  pose: PhysicsPose,
+): void {
   object.position.set(pose[0], pose[1], pose[2]);
   object.quaternion.set(pose[4], pose[5], pose[6], pose[3]);
+}
+
+/** A joint of a robot visual: the node that turns, and its axis. */
+export type RobotPivot = Readonly<{
+  object: THREE.Object3D;
+  axis: THREE.Vector3;
+}>;
+
+/**
+ * Puts the display model of a robot into the group of its base, in a root
+ * of the physics frame (Z up), and gives the pivot of each joint.
+ */
+export function mountRobotVisual(
+  base: THREE.Group,
+  scene: THREE.Group,
+  robot: RobotModel,
+): RobotPivot[] {
+  const pivots = [];
+  for (const joint of ROBOTS[robot].joints) {
+    const object = scene.getObjectByName(joint.node);
+    if (object === undefined)
+      throw new Error("Robot visual has an incompatible joint hierarchy.");
+    pivots.push({ object, axis: new THREE.Vector3(...joint.axis) });
+  }
+  enableModelShadows(scene);
+  // The GLB already uses Y-up, so undo that conversion inside the physics root.
+  scene.rotation.x = Math.PI / 2;
+  base.add(scene);
+  return pivots;
+}
+
+/** Turns each joint of a mounted robot to its angle of a sample. */
+export function turnRobotJoints(
+  pivots: readonly RobotPivot[],
+  joints: JointAngles,
+): void {
+  for (const [index, pivot] of pivots.entries()) {
+    const angle = joints[index];
+    if (angle === undefined) continue;
+    pivot.object.quaternion.setFromAxisAngle(pivot.axis, angle);
+  }
 }
 
 /** Only this root converts Z-up physics into Three.js Y-up. */
@@ -152,8 +213,7 @@ export class PhysicsModel {
   readonly tray = new THREE.Group();
   readonly oven = new THREE.Group();
   private readonly ovenContacts = new THREE.Group();
-  private pivots: Readonly<{ object: THREE.Object3D; axis: THREE.Vector3 }>[] =
-    [];
+  private pivots: RobotPivot[] = [];
   private readonly resourceByObject = new Map<
     THREE.Object3D,
     WorkcellResourceId
@@ -333,19 +393,11 @@ export class PhysicsModel {
   }
 
   attachRobot(scene: THREE.Group): void {
-    const pivots = [];
-    const robot = sceneLegAt(this.recording, 0).recording.request.robot;
-    for (const joint of ROBOTS[robot].joints) {
-      const object = scene.getObjectByName(joint.node);
-      if (object === undefined)
-        throw new Error("Robot visual has an incompatible joint hierarchy.");
-      pivots.push({ object, axis: new THREE.Vector3(...joint.axis) });
-    }
-    enableModelShadows(scene);
-    // The GLB already uses Y-up, so undo that conversion inside the physics root.
-    scene.rotation.x = Math.PI / 2;
-    this.robot.add(scene);
-    this.pivots = pivots;
+    this.pivots = mountRobotVisual(
+      this.robot,
+      scene,
+      sceneLegAt(this.recording, 0).recording.request.robot,
+    );
   }
 
   attachOven(scene: THREE.Group): void {
@@ -705,11 +757,7 @@ export class PhysicsModel {
 
   update(seconds: number): void {
     const sample = samplePhysics(this.recording, seconds);
-    for (const [index, pivot] of this.pivots.entries()) {
-      const angle = sample.joints[index];
-      if (angle === undefined) continue;
-      pivot.object.quaternion.setFromAxisAngle(pivot.axis, angle);
-    }
+    turnRobotJoints(this.pivots, sample.joints);
     setPhysicsPose(this.tool, sample.tool);
     setPhysicsPose(this.jaw, sample.jaw);
     setPhysicsPose(this.tray, sample.tray);

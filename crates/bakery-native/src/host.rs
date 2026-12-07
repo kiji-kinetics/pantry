@@ -6,12 +6,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use crate::{
-    artifact::{Case, IngredientLoad, Layout, Outcome, Segment},
+    artifact::{BakeryTask, Case, IngredientLoad, Layout, Outcome, Segment},
     assets::Assets,
     cell::{
         ActionResult, Bounded, Cell, CellCheckpoint, CellDefinition, CellFixture, CellMotion,
         CellParams, CellRecording, HoldOffer, Observation, Slot,
     },
+    compose::{Presentation, WorkcellLayout},
+    intent::{Intent, Site},
     program::{self, Programs},
     robot::Robot,
 };
@@ -26,6 +28,14 @@ pub enum Defined {
     Gantry(crate::gantry_cell::Definition),
     TwoArm(crate::two_arm_cell::Definition),
     LooseTin(crate::loose_tin_cell::Definition),
+}
+
+/// What the reply to a `define` shows of a composed cell.
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum Shown {
+    Workcell(Box<Presentation>),
+    Station(crate::pour_over_cell::Presentation),
 }
 
 /// Shared wire fields for parametric robot cell `define` requests.
@@ -61,6 +71,18 @@ pub enum Definition {
     OvenRack(RobotCellDefine),
     SpannerOvenRack(RobotCellDefine),
     PanStaging(RobotCellDefine),
+    /// A workcell composed from curated component packs (Plan 107 Phase 5).
+    /// The layout names the robot.
+    Composed {
+        cell: String,
+        layout: Box<WorkcellLayout>,
+        #[serde(default)]
+        ingredients: Option<IngredientLoad>,
+        #[serde(default)]
+        clamp_force_n: Option<f64>,
+        #[serde(default)]
+        timestep: Option<f64>,
+    },
     Espresso {
         cell: String,
         appliance: crate::appliance_espresso::Model,
@@ -84,6 +106,10 @@ pub enum Definition {
         grinder: Option<crate::appliances::Grinder>,
         #[serde(default)]
         recipe: Option<crate::pour_over_control::PourOverRecipeParams>,
+        /// A composed station: the robot base of the layout, and the pour
+        /// schedule of its skill.
+        #[serde(default)]
+        layout: Option<Box<WorkcellLayout>>,
     },
     Gantry {
         cell: String,
@@ -130,8 +156,16 @@ pub enum Opening {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Change {
-    Admission { carrier: String },
-    Removal { carrier: String },
+    /// A composed workcell admits at a named site (the table when the
+    /// change names none).
+    Admission {
+        carrier: String,
+        #[serde(default)]
+        site: Option<Site>,
+    },
+    Removal {
+        carrier: String,
+    },
 }
 
 #[derive(Deserialize)]
@@ -187,10 +221,15 @@ pub enum Command {
         cell: String,
         boundary: String,
     },
+    /// A baked cell starts a task; a composed workcell starts the intents
+    /// of one of its skills.
     Start {
         cell: String,
         attempt_id: String,
-        task: crate::artifact::BakeryTask,
+        #[serde(default)]
+        task: Option<BakeryTask>,
+        #[serde(default)]
+        intents: Option<Vec<Intent>>,
     },
     Recover {
         cell: String,
@@ -258,6 +297,11 @@ pub enum Reply {
     },
     Defined {
         definition: Defined,
+        /// What a composed workcell shows: the pose of its robot base, its
+        /// fixture, its display geometry and its sites; for a composed
+        /// station, the pose of its robot base and its ready pose.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        presentation: Option<Shown>,
     },
     /// The recording file, exactly as the command line writes it.
     Appliance {
@@ -287,6 +331,9 @@ pub enum Reply {
     Opened {
         checkpoint: CheckpointRef,
         slot: Slot,
+        /// Each carrier slot of a composed workcell.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        slots: Vec<Slot>,
         operation: Option<Executing>,
     },
     Prepared {
@@ -306,6 +353,9 @@ pub enum Reply {
     Started {
         attempt_id: String,
         plan: Vec<String>,
+        /// How a composed workcell planned the motion.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        planning: Option<crate::planner::Report>,
     },
     /// The plan failed before any step; the cell is unchanged.
     Refused {
@@ -361,6 +411,30 @@ pub struct Host {
     cells: BTreeMap<String, Live>,
 }
 
+/// The reply to a start or a recovery: the plan, or the refusal of a plan
+/// that failed before any step.
+fn started_reply(started: ActionResult, other: &'static str) -> Result<Reply> {
+    match started {
+        ActionResult::Started {
+            attempt_id,
+            plan,
+            planning,
+        } => Ok(Reply::Started {
+            attempt_id,
+            plan,
+            planning,
+        }),
+        ActionResult::Refused {
+            attempt_id,
+            outcome,
+        } => Ok(Reply::Refused {
+            attempt_id,
+            outcome,
+        }),
+        _ => bail!("{other}"),
+    }
+}
+
 fn reference(cell: &mut Cell) -> Result<CheckpointRef> {
     let seal = cell.seal()?;
     Ok(CheckpointRef {
@@ -411,6 +485,7 @@ impl Host {
         let reply = Reply::Opened {
             checkpoint: reference(&mut cell)?,
             slot: cell.slot().clone(),
+            slots: cell.slots(),
             operation: cell.in_progress().map(|operation| Executing {
                 attempt_id: operation.attempt_id.into(),
                 step: operation.step,
@@ -437,7 +512,7 @@ impl Host {
         let before_sample = live.cell.sample();
         let before_slot = live.cell.slot().clone();
         let changed = match &change {
-            Change::Admission { carrier } => live.cell.admit(carrier),
+            Change::Admission { carrier, site } => live.cell.admit(carrier, *site),
             Change::Removal { carrier } => live.cell.remove(carrier),
         };
         let observation = match changed {
@@ -526,7 +601,57 @@ impl Host {
         Ok(serde_json::to_vec(&reply)?)
     }
 
-    fn define(&self, definition: Definition) -> Result<Defined> {
+    fn define(&self, definition: Definition) -> Result<(Defined, Option<Shown>)> {
+        if let Definition::Composed {
+            cell,
+            layout,
+            ingredients,
+            clamp_force_n,
+            timestep,
+        } = definition
+        {
+            // The model hash names the layout; the composition then proves
+            // that it compiles within the limits, before any cell opens.
+            let robot = crate::compose::robot_of(&layout)?;
+            let definition = CellDefinition::with_params(
+                &self.assets,
+                format!("run-{}", program::fresh_identity()?),
+                cell,
+                robot,
+                CellFixture::Composed,
+                Case::Nominal,
+                CellParams {
+                    ingredients,
+                    clamp_force_n,
+                    timestep,
+                    workcell: Some(layout.clone()),
+                    ..CellParams::default()
+                },
+            )?;
+            let presentation = crate::native::Engine::open_composed(
+                &self.assets,
+                &layout,
+                definition.ingredients,
+                definition.clamp_force_n,
+                definition.timestep,
+            )?
+            .presentation(&self.assets, &layout)?;
+            return Ok((
+                Defined::Robot(definition),
+                Some(Shown::Workcell(Box::new(presentation))),
+            ));
+        }
+        let defined = self.define_baked(definition)?;
+        let shown = match &defined {
+            Defined::PourOver(station) if station.layout.is_some() => Some(Shown::Station(
+                crate::pour_over_cell::Presentation::of(&self.assets, station)?,
+            )),
+            _ => None,
+        };
+        Ok((defined, shown))
+    }
+
+    fn define_baked(&self, definition: Definition) -> Result<Defined> {
         let run = || -> Result<String> { Ok(format!("run-{}", program::fresh_identity()?)) };
         let layout_for = |rack_x_mm: Option<i32>, rack_y_mm: Option<i32>| -> Result<Layout> {
             Layout::rack(rack_x_mm.unwrap_or(0), rack_y_mm.unwrap_or(0))
@@ -563,6 +688,7 @@ impl Host {
                     layout,
                     oven_shelf: def.oven_shelf,
                     timestep: def.timestep,
+                    workcell: None,
                 },
             )?))
         };
@@ -571,6 +697,7 @@ impl Host {
             Definition::OvenRack(def) => robot(CellFixture::OvenRack, def),
             Definition::SpannerOvenRack(def) => robot(CellFixture::SpannerOvenRack, def),
             Definition::PanStaging(def) => robot(CellFixture::PanStaging, def),
+            Definition::Composed { .. } => bail!("A composed workcell is defined from its layout"),
             Definition::Espresso {
                 cell,
                 appliance,
@@ -596,11 +723,16 @@ impl Host {
                 fault,
                 grinder,
                 recipe,
+                layout,
             } => Ok(Defined::PourOver(crate::pour_over_cell::Definition::new(
                 &self.assets,
                 cell,
                 "pour-over-service".into(),
-                model.unwrap_or_else(Robot::fairino_fr10),
+                match (&layout, model) {
+                    // The layout of a composed station names its robot.
+                    (Some(layout), None) => crate::compose::robot_of(layout)?,
+                    (_, model) => model.unwrap_or_else(Robot::fairino_fr10),
+                },
                 crate::pour_over_cell::Station {
                     kettle_water_g,
                     kettle_water_c: kettle_water_c.unwrap_or(93.),
@@ -610,6 +742,7 @@ impl Host {
                     grinder,
                     recipe,
                 },
+                layout,
             )?)),
             Definition::Gantry {
                 cell,
@@ -659,9 +792,13 @@ impl Host {
             Command::Program { command } => Ok(Reply::Program {
                 reply: self.programs.handle(&self.assets, command)?,
             }),
-            Command::Define { definition } => Ok(Reply::Defined {
-                definition: self.define(definition)?,
-            }),
+            Command::Define { definition } => {
+                let (definition, presentation) = self.define(definition)?;
+                Ok(Reply::Defined {
+                    definition,
+                    presentation,
+                })
+            }
             Command::Appliance { request } => {
                 let mut file =
                     serde_json::to_vec(&crate::appliance_run::run(&self.assets, request)?)?;
@@ -698,19 +835,16 @@ impl Host {
                 cell,
                 attempt_id,
                 task,
-            } => match self.settled(&cell)?.start(&attempt_id, task)? {
-                ActionResult::Started { attempt_id, plan } => {
-                    Ok(Reply::Started { attempt_id, plan })
-                }
-                ActionResult::Refused {
-                    attempt_id,
-                    outcome,
-                } => Ok(Reply::Refused {
-                    attempt_id,
-                    outcome,
-                }),
-                _ => bail!("A start reported another action"),
-            },
+                intents,
+            } => {
+                let cell = self.settled(&cell)?;
+                let started = match (task, intents) {
+                    (Some(task), None) => cell.start(&attempt_id, task)?,
+                    (None, Some(intents)) => cell.start_intents(&attempt_id, intents)?,
+                    _ => bail!("A start names a task or the intents of a skill"),
+                };
+                started_reply(started, "A start reported another action")
+            }
             Command::Recover {
                 cell,
                 attempt_id,
@@ -723,19 +857,10 @@ impl Host {
                     cell.seal()?.digest == predecessor,
                     "Recovery names another checkpoint"
                 );
-                match cell.recover(&attempt_id, &carrier, handling_steps)? {
-                    ActionResult::Started { attempt_id, plan } => {
-                        Ok(Reply::Started { attempt_id, plan })
-                    }
-                    ActionResult::Refused {
-                        attempt_id,
-                        outcome,
-                    } => Ok(Reply::Refused {
-                        attempt_id,
-                        outcome,
-                    }),
-                    _ => bail!("Recovery reported another action"),
-                }
+                started_reply(
+                    cell.recover(&attempt_id, &carrier, handling_steps)?,
+                    "Recovery reported another action",
+                )
             }
             Command::Advance {
                 cell,

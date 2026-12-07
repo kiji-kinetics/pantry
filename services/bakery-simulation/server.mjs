@@ -31,11 +31,20 @@ import {
   sceneSetupFile,
 } from "../../packages/bakery-model/src/bakery-scene-files.ts";
 import {
+  parseWorkcellLayout,
+  workcellPresentation,
+} from "../../packages/bakery-model/src/bakery-workcell-layout.ts";
+import {
   CELL_CHECKPOINT_SCHEMA_VERSION,
   HOST_PROTOCOL_VERSION,
   createExecutionHost,
   openResumable,
 } from "../../packages/production-simulation/src/execution-entry.ts";
+import { parseNativeCell } from "../../packages/production-simulation/src/native/cell-adapter.ts";
+import {
+  REACH_CHECK_CELL,
+  reachCheckScenario,
+} from "../../packages/production-simulation/src/recipes/workcell-reach-check.ts";
 import {
   parseSimulationChunkRequest,
   runSimulationChunk,
@@ -72,7 +81,8 @@ class Controller {
         join(work, `serve-${process.pid}-${randomUUID()}.json`),
         "serve",
       ],
-      { stdio: ["pipe", "pipe", "inherit"] },
+      // MuJoCo writes its warning log into the working folder.
+      { cwd: work, stdio: ["pipe", "pipe", "inherit"] },
     );
     const waiting = [];
     createInterface({ input: child.stdout }).on("line", (line) => {
@@ -140,8 +150,9 @@ async function executionBundle() {
 }
 
 /**
- * The static scene of each robot cell, read from the model files of this
- * package: the Portal draws a recording from it with no engine.
+ * The static scene of each robot cell: the Portal draws a recording from it
+ * with no engine. A fixed cell has its scene in the model files of this
+ * package. A composed cell has the scene of its layout.
  */
 async function scenesOf(cells) {
   const assets = JSON.parse(
@@ -150,10 +161,20 @@ async function scenesOf(cells) {
   const scenes = [];
   for (const cell of cells) {
     const file = sceneSetupFile(cell);
-    if (file === null) continue;
+    const layout =
+      cell.fixture === "persistent-composed/1"
+        ? parseWorkcellLayout(cell.workcell)
+        : null;
+    const setup =
+      file !== null
+        ? JSON.parse(await readFile(join(assetRoot, file), "utf8"))
+        : layout?.ok
+          ? workcellPresentation(layout.value, cell.ingredients?.massKg)
+          : null;
+    if (setup === null) continue;
     scenes.push({
       cell,
-      setup: JSON.parse(await readFile(join(assetRoot, file), "utf8")),
+      setup,
       robotGlbSha256: assets[robotVisualAsset(cell.robot)],
     });
   }
@@ -201,6 +222,17 @@ async function beginOf(request) {
   }
   await endSession();
   const pinned = await executionBundle();
+  /** A new run of a scenario on cells that the controller defined. */
+  const scenarioRun = async (cells, scenario) => ({
+    scenes: await scenesOf(cells),
+    begin: {
+      kind: "begin",
+      bundle: pinned,
+      cells,
+      identity: identity(jobId, null),
+      origin: { kind: "scenario", scenario },
+    },
+  });
   if (start.kind === "scenario") {
     const cells = [];
     for (const definition of start.cells) {
@@ -209,16 +241,29 @@ async function beginOf(request) {
         return { refused: refusal("cell_refused", reply) };
       cells.push(reply.definition);
     }
-    return {
-      scenes: await scenesOf(cells),
-      begin: {
-        kind: "begin",
-        bundle: pinned,
-        cells,
-        identity: identity(jobId, null),
-        origin: { kind: "scenario", scenario: start.scenario },
+    return scenarioRun(cells, start.scenario);
+  }
+  if (start.kind === "workcell") {
+    const layout = parseWorkcellLayout(start.layout);
+    if (!layout.ok)
+      return { refused: refusal("cell_refused", { message: layout.error }) };
+    const reply = await controller.send({
+      op: "define",
+      definition: {
+        fixture: "composed",
+        cell: REACH_CHECK_CELL,
+        layout: layout.value,
       },
-    };
+    });
+    if (reply.kind !== "defined")
+      return { refused: refusal("cell_refused", reply) };
+    const cell = parseNativeCell(reply.definition);
+    const scenario = cell.ok
+      ? await reachCheckScenario(cell.value, layout.value)
+      : cell;
+    if (!scenario.ok)
+      return { refused: refusal("cell_refused", scenario.error) };
+    return scenarioRun([reply.definition], scenario.value);
   }
   // Only the build that wrote a checkpoint restores it.
   const opened = await openResumable(start.document, "headless", [pinned]);

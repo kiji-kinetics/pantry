@@ -94,7 +94,64 @@ const ASK = "Check 40 financiers and verify the robot steps on the server.";
 const SUBMIT = "Start the server verification of 40 financiers.";
 const STATUS = "How is the server verification?";
 const RECHECK = "Check 40 financiers again with the server timing.";
+const REACH =
+  "Check that the robot reaches the oven and the rack on our floor.";
 const AFTER_REVOKE = "Verify 40 financiers on the server once more.";
+const REACH_LAYOUT = "reach-floor";
+
+/**
+ * A floor with a robot cell turned a quarter, a table, a cooling rack, an
+ * oven and a storage column. `change` moves the table or the rack away
+ * from the arm, or takes the robot cell away.
+ */
+function reachFloor(
+  layoutId: string,
+  change: Readonly<{ tableZ?: number; rackX?: number; robot?: boolean }> = {},
+) {
+  const { tableZ = -0.2, rackX = 2.75, robot: withRobot = true } = change;
+  const item = (
+    instanceId: string,
+    modelId: string,
+    x: number,
+    z: number,
+    halfWidth: number,
+    halfDepth: number,
+  ) => ({
+    instanceId,
+    modelId,
+    label: instanceId,
+    x,
+    z,
+    rotY: Math.PI / 2,
+    halfWidth,
+    halfDepth,
+    handoffOffset: [0, 0],
+    capacity: 1,
+    ratedKw: 0,
+  });
+  return {
+    schema: "floor_layout.v1",
+    layoutId,
+    locationId: "location_cafe",
+    title: `Floor ${layoutId}`,
+    templateRoomId: null,
+    widthMeters: 8,
+    depthMeters: 6,
+    ceilingHeightMeters: 2.8,
+    polygon: null,
+    zones: [],
+    walls: [],
+    doors: [],
+    windows: [],
+    equipment: [
+      ...(withRobot ? [item("arm", "robot-cell", 2, 1, 0.2, 0.2)] : []),
+      item("prep-table", "stage", 2.25, tableZ, 0.32, 0.26),
+      item("cooling-rack", "station-cooling-rack", rackX, 0.05, 0.34, 0.24),
+      item("deck-oven", "station-oven", 1.5, -0.2, 0.45, 0.45),
+      item("storage-column", "storage-column", 1.9, 0.4, 0.1, 0.1),
+    ],
+  };
+}
 
 type Recorded = {
   readonly offeredByTurn: string[][];
@@ -444,6 +501,119 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   );
   expect(JSON.stringify(savedRuns.body)).toContain(runName);
 
+  // 3b. The reach check of a saved floor layout (Phase 5). The operator
+  // saves a floor with a robot cell, and the agent starts the check: the
+  // engine composes the workcell of that floor, and the arm carries a tray
+  // to the oven and to the rack.
+  const layoutsUrl = `${controlBase(ORGANISATION_ID)}/kitchen/floor-layouts`;
+  const saveFloor = async (document: Record<string, unknown>) => {
+    const answer = await send(layoutsUrl, actorSession, "POST", {
+      document,
+      expectedRevision: null,
+    });
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+  };
+  await saveFloor(reachFloor(REACH_LAYOUT));
+  await postMention(
+    "Ev_SERVER_PHYSICS_REACH",
+    "1787700035.000001",
+    REACH,
+    ROOT_TS,
+  );
+  await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(7);
+  const reachSubmit = recorded.outputs.kitchen_physics_verify?.[2];
+  expect(reachSubmit).toMatchObject({
+    job: { target: { kind: "layout", id: REACH_LAYOUT } },
+  });
+  const reachId = String(reachSubmit?.receiptId);
+  const reachStates = await follow(
+    actorSession,
+    reachId,
+    (job) => job.state === "completed",
+  );
+  // Each carry passed: one verified summary for the oven and one for the rack.
+  expect(reachStates.at(-1)).toMatchObject({
+    runStatus: "completed",
+    failedTask: null,
+    storedSummaries: 2,
+  });
+  // The recording has the scene of the composed cell: the parts stand where
+  // the floor puts them, and the column of the floor is an obstacle.
+  const reachRecording = parseKitchenSimulationJobRecordingResponse(
+    (await send(`${jobsUrl}/${reachId}/recording`, actorSession, "GET")).body,
+  );
+  const reachScene = reachRecording?.scenes[0];
+  if (!isRecord(reachScene) || !isRecord(reachScene.cell))
+    throw new Error("The reach check stored no scene");
+  expect(reachScene.cell).toMatchObject({
+    fixture: "persistent-composed/1",
+    workcell: {
+      table: { position: [1.2, -0.25] },
+      rack: { position: [0.95, -0.75] },
+      oven: { position: [1.2, 0.5] },
+      obstacles: [{ id: "storage-column" }],
+    },
+  });
+  expect(JSON.stringify(reachScene.setup)).toContain("obstacle_storage-column");
+  expect(
+    (reachRecording?.artifacts ?? []).filter(
+      (artifact) => artifact.role === "recording-segment",
+    ).length,
+  ).toBeGreaterThan(1);
+
+  // A rack that stands out of the arm's reach: the oven carry passes, and
+  // the job names the carry that failed.
+  await saveFloor(reachFloor("reach-floor-far-rack", { rackX: 3.6 }));
+  const farJob = await submitJob(actorSession, {
+    kind: "layout",
+    layoutId: "reach-floor-far-rack",
+  });
+  expect(farJob.status, JSON.stringify(farJob)).toBe(200);
+  const farStates = await follow(
+    actorSession,
+    farJob.job?.jobId ?? "",
+    (job) => job.state === "completed",
+  );
+  expect(farStates.at(-1)).toMatchObject({
+    runStatus: "blocked",
+    storedSummaries: 1,
+  });
+  expect(farStates.at(-1)?.failedTask).toContain("rack-transfer");
+
+  // A table outside the cell: the engine refuses the workcell with its
+  // reason, and the job fails with those words.
+  await saveFloor(reachFloor("reach-floor-no-table", { tableZ: -1.3 }));
+  const refusedJob = await submitJob(actorSession, {
+    kind: "layout",
+    layoutId: "reach-floor-no-table",
+  });
+  expect(refusedJob.status, JSON.stringify(refusedJob)).toBe(200);
+  const refusedStates = await follow(
+    actorSession,
+    refusedJob.job?.jobId ?? "",
+    (job) => job.state === "failed",
+  );
+  expect(refusedStates.at(-1)).toMatchObject({
+    errorCode: "container_refused",
+    storedSummaries: 0,
+  });
+  expect(refusedStates.at(-1)?.errorDetail).toContain("table");
+
+  // A floor with no robot cell starts no job; an unknown floor is not found.
+  await saveFloor(reachFloor("reach-floor-no-robot", { robot: false }));
+  const noRobot = await submitJob(actorSession, {
+    kind: "layout",
+    layoutId: "reach-floor-no-robot",
+  });
+  expect(noRobot.status).toBe(422);
+  expect(noRobot.error).toBe("simulation_target_invalid");
+  expect(JSON.stringify(noRobot)).not.toContain("jobId");
+  const noFloor = await submitJob(actorSession, {
+    kind: "layout",
+    layoutId: "no-such-floor",
+  });
+  expect(noFloor.status).toBe(404);
+
   // 4. A job from the control API is cancelled while it runs.
   const apiJob = await submitJob(actorSession, {
     kind: "preset",
@@ -530,7 +700,10 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
     "cancelled",
     "completed",
     "completed",
+    "completed",
+    "completed",
     "expired",
+    "failed",
   ]);
   const used = listed?.quota.usedWallSeconds ?? 0;
   expect(used).toBeGreaterThan(0);
@@ -565,7 +738,7 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
     AFTER_REVOKE,
     ROOT_TS,
   );
-  await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(7);
+  await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(8);
   expect(recorded.offeredByTurn.at(-1)).not.toContain("kitchen_physics_verify");
 
   // No job Actor keeps an alarm or a row: an ended job costs nothing more.
@@ -606,6 +779,12 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
       completedAtSeconds: after?.completedAtSeconds,
       verification: after?.verification,
     },
+    reachCheck: {
+      passed: reachStates.at(-1),
+      rackNotReached: farStates.at(-1),
+      refusedByEngine: refusedStates.at(-1),
+      noRobotCell: noRobot.error,
+    },
     cancelled: cancelled.job,
     expired: expired.job,
     quotaAtLimit: listed?.quota,
@@ -637,6 +816,7 @@ function turnCall(
           action: "submit",
           workflowId: null,
           preset: "financier",
+          layoutId: null,
           pieces: PIECES,
           jobId: null,
         },
@@ -648,8 +828,21 @@ function turnCall(
           action: "status",
           workflowId: null,
           preset: null,
+          layoutId: null,
           pieces: null,
           jobId: recorded.jobId,
+        },
+      };
+    case 6:
+      return {
+        tool: "kitchen_physics_verify",
+        args: {
+          action: "submit",
+          workflowId: null,
+          preset: null,
+          layoutId: REACH_LAYOUT,
+          pieces: null,
+          jobId: null,
         },
       };
     default:

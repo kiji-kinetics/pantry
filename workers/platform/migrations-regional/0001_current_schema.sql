@@ -4795,7 +4795,7 @@ CREATE INDEX idx_kitchen_scenario_revision_org_digest
 CREATE TABLE kitchen_simulation_job (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   job_id TEXT NOT NULL CHECK (length(job_id) BETWEEN 1 AND 64),
-  target_kind TEXT NOT NULL CHECK (target_kind IN ('preset', 'workflow')),
+  target_kind TEXT NOT NULL CHECK (target_kind IN ('preset', 'workflow', 'layout')),
   target_id TEXT NOT NULL CHECK (length(target_id) BETWEEN 1 AND 128),
   target_title TEXT NOT NULL CHECK (length(target_title) BETWEEN 1 AND 120),
   scenario_digest TEXT NOT NULL CHECK (length(scenario_digest) = 64),
@@ -4811,6 +4811,8 @@ CREATE TABLE kitchen_simulation_job (
   run_status TEXT CHECK (run_status IS NULL OR length(run_status) BETWEEN 1 AND 64),
   stored_summaries INTEGER NOT NULL DEFAULT 0 CHECK (stored_summaries >= 0),
   error_code TEXT CHECK (error_code IS NULL OR length(error_code) BETWEEN 1 AND 64),
+  error_detail TEXT CHECK (error_detail IS NULL OR length(error_detail) BETWEEN 1 AND 240),
+  failed_task TEXT CHECK (failed_task IS NULL OR length(failed_task) BETWEEN 1 AND 200),
   requested_by TEXT NOT NULL,
   created_at INTEGER NOT NULL CHECK (created_at >= 0),
   started_at INTEGER,

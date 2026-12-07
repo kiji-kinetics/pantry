@@ -1,3 +1,4 @@
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
@@ -62,10 +63,12 @@ export type SimulationJobMemory = Readonly<{
   storedSummaries: number;
 }>;
 
-/** The input of a job, stored at its submit under the job's prefix. */
+/**
+ * The input of a job, stored at its submit under the job's prefix: the
+ * start of its first chunk, and the run time at which the job ends.
+ */
 export type SimulationJobInput = Readonly<{
-  scenario: unknown;
-  cells: readonly Readonly<Record<string, unknown>>[];
+  start: Variant<SimulationChunkRequest["start"], "scenario" | "workcell">;
   untilMicroseconds: number;
 }>;
 
@@ -155,12 +158,41 @@ async function chunkStart(
   if (memory.snapshot !== null)
     return { kind: "continue", snapshot: memory.snapshot };
   const input = await readJson(env, inputKey(scope, memory.jobId));
-  if (input === null || !Array.isArray(input.cells)) return null;
+  const start = input?.start;
+  if (!isRecord(start)) return null;
+  if (start.kind === "workcell")
+    return { kind: "workcell", layout: start.layout };
+  if (start.kind !== "scenario" || !Array.isArray(start.cells)) return null;
   return {
     kind: "scenario",
-    scenario: input.scenario,
-    cells: input.cells as Record<string, unknown>[],
+    scenario: start.scenario,
+    cells: start.cells as Record<string, unknown>[],
   };
+}
+
+/** The words of a refusal of the job server, when it gives some. */
+function refusalWords(detail: unknown): string | null {
+  if (typeof detail === "string") return detail;
+  return isRecord(detail) && typeof detail.message === "string"
+    ? detail.message
+    : null;
+}
+
+/** The first task of a saved run that failed; null when none did. */
+function firstFailedTask(document: unknown): string | null {
+  const events =
+    isRecord(document) && isRecord(document.state)
+      ? document.state.events
+      : null;
+  if (!Array.isArray(events)) return null;
+  for (const event of events as unknown[])
+    if (
+      isRecord(event) &&
+      event.kind === "task-failed" &&
+      typeof event.task === "string"
+    )
+      return event.task;
+  return null;
 }
 
 /** The last save of the job, for a container that does not hold the run. */
@@ -303,7 +335,11 @@ export async function runSimulationJobStep(
     await destroy(container);
     return DONE;
   }
-  const end = async (errorCode: string | null): Promise<SimulationJobStep> => {
+  /** Ends the job: with a fault and its words, or with its saved run. */
+  const end = async (
+    errorCode: string | null,
+    detail: Readonly<{ words?: string | null; document?: unknown }> = {},
+  ): Promise<SimulationJobStep> => {
     await endSimulationJob(
       scope,
       jobId,
@@ -311,11 +347,13 @@ export async function runSimulationJobStep(
         ? {
             event: "complete",
             storedSummaries: memory.storedSummaries,
+            failedTask: firstFailedTask(detail.document),
             usedWallSeconds: usedSeconds(memory),
           }
         : {
             event: "fail",
             errorCode,
+            errorDetail: detail.words ?? null,
             storedSummaries: memory.storedSummaries,
             usedWallSeconds: usedSeconds(memory),
           },
@@ -372,7 +410,13 @@ export async function runSimulationJobStep(
       jobId,
       reason,
     });
-    if (FINAL_REFUSALS.has(reason)) return end("container_refused");
+    if (FINAL_REFUSALS.has(reason))
+      return end("container_refused", {
+        words:
+          outcome.kind === "line" && outcome.line.kind === "refused"
+            ? (refusalWords(outcome.line.refusal.detail) ?? reason)
+            : reason,
+      });
     // No stored chunk, so no new lease: the lease ends a job that stays here.
     return { kind: "again", at: now() + RETRY_MS };
   }
@@ -419,7 +463,7 @@ export async function runSimulationJobStep(
     await destroy(container);
     return DONE;
   }
-  if (result.finished) return end(null);
+  if (result.finished) return end(null, { document: result.document });
   if (memory.usedWallMs >= job.reserved_wall_seconds * 1_000)
     return end("wall_limit");
   return { kind: "again", at: now() };

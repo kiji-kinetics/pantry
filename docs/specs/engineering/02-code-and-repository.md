@@ -128,7 +128,7 @@ part of its area.
 ### The lints
 
 `pnpm lint` runs `lint:static` and `lint:d1-patch`. `lint:static` runs `lint:source`,
-`lint:physics-bundle` and `lint:appliance-registry`. Only `lint:d1-patch` needs a base
+`lint:physics-bundle`, `lint:appliance-registry` and `lint:component-packs`. Only `lint:d1-patch` needs a base
 revision. These lints guard the repository:
 
 | Command                 | What it refuses                                                                                                                             |
@@ -172,8 +172,8 @@ revision. These lints guard the repository:
 Other lints guard one subsystem. The spec of that subsystem describes these:
 `lint:state-machines` (FND-02), `lint:database-handles` and `lint:d1-patch` (FND-01),
 `lint:ifc-boundaries` (FND-07), `lint:text-limits` (FND-11), `lint:tool-effects` (FND-09), `lint:commerce-spec`
-(COM-02), `lint:physics-bundle`, `lint:appliance-registry` and `lint:journey-index`
-(KIT-02), and `lint:portal-fetch`, `lint:portal-requests` and `lint:portal-select`
+(COM-02), `lint:physics-bundle`, `lint:appliance-registry`, `lint:component-packs` and
+`lint:journey-index` (KIT-02), and `lint:portal-fetch`, `lint:portal-requests` and `lint:portal-select`
 (PRT-01). This spec describes the others:
 
 - `lint:state-writers` refuses an SQL write of a machine's state column outside the

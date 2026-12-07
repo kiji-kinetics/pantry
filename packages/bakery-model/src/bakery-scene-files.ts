@@ -17,15 +17,17 @@ const SCENE_STEMS: Readonly<Record<string, string>> = {
   "persistent-oven-rack/1": "combined-nominal",
   "persistent-spanner-oven-rack/1": "spanner-oven-combined-nominal",
   "persistent-pan-staging/1": "pan-staging-nominal",
+  "persistent-loose-tin/1": "spanner-oven-nominal",
+  "persistent-pour-over/1": "pour-over-station",
 };
 
 /** The asset list: it gives the digest of each robot visual. */
 export const SCENE_ASSET_LIST = `${ASSETS}/assets.json`;
 
 /**
- * The setup file of the scene of a persistent robot cell, from the root of
- * the model assets; null for a cell that has no such scene (a station or an
- * unknown definition).
+ * The setup file of the scene of a persistent cell with a robot, from the
+ * root of the model assets; null for a cell that has no such file (a
+ * composed workcell, a station with no robot or an unknown definition).
  */
 export function sceneSetupFile(definition: unknown): string | null {
   if (

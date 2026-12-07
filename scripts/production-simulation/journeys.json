@@ -30,8 +30,6 @@
       "station-step-fault",
       "station-step-fault-wasm",
       "parametric-mujoco-cells",
-      "server-mujoco-job",
-      "server-mujoco-job-browser",
       "robot-selection-browser",
       "robot-selection-artifacts",
       "recovery-browser",
@@ -60,7 +58,11 @@
       "appliance-report-browser",
       "pour-over-browser",
       "two-arm-bake-browser",
-      "loose-tin-browser"
+      "loose-tin-browser",
+      "server-mujoco-job",
+      "server-mujoco-job-browser",
+      "runtime-mjspec-workcell",
+      "runtime-mjspec-workcell-browser"
     ],
     "kitchen-long": [
       "@kitchen-long-1",
@@ -1052,16 +1054,16 @@
       "run": {
         "tool": "node",
         "args": [
-          "apps/portal/public/bakery-physics/bundles/97cbe5ce788efcde9f273af1c6f538258b893bf225d42d55b11022351c7fe96d",
+          "apps/portal/public/bakery-physics/bundles/853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea",
           "{out}"
         ]
       },
       "status": "passes",
       "notes": "The previous-release runtime prepares the two cells, so that file-execution saves under the previous-release execution bundle (Refactor 16, step 8B / D7). Release B of that journey defines the cells again on the pinned runtime.",
       "lastRun": {
-        "seconds": 0.2,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
+        "seconds": 0.3,
+        "date": "2026-12-07",
+        "commit": "81e9824aa"
       }
     },
     {
@@ -1074,7 +1076,7 @@
         "tool": "node",
         "args": [
           "{out:retained-case}",
-          "e1f1edd29154f84e560200e0a42a90156f44d1d44f734d4b766f658bb6295dfe",
+          "ecb6c16b529948b7d28478321858a27a7215d1b1ac3422550df005157e92eac2",
           "{execution}",
           "{out}"
         ]
@@ -1082,9 +1084,9 @@
       "status": "passes",
       "notes": "Release A is the retained previous-release execution bundle (in R2: node scripts/repo-binaries.mjs fetch apps/portal/public/bakery-physics). Release B is the pinned execution bundle, and it holds no file of release A. Release A saves the run; release B runs the inputs of that save again and completes the run (Refactor 16, step 8 / step 8B). The journey needs a different engine file and controller in A.",
       "lastRun": {
-        "seconds": 245.9,
-        "date": "2026-11-28",
-        "commit": "0b8e6d418"
+        "seconds": 218.9,
+        "date": "2026-12-07",
+        "commit": "81e9824aa"
       }
     },
     {
@@ -2875,9 +2877,9 @@
       "status": "passes",
       "notes": "Phase 4: the job server of the simulation container (services/bakery-simulation/server.mjs) with the native runner. Its recording/ folder is the input of server-mujoco-job-browser. With --server URL it drives a server that already runs, for example the built container image.",
       "lastRun": {
-        "seconds": 45,
+        "seconds": 51.1,
         "date": "2026-12-07",
-        "commit": "139e5d018"
+        "commit": "81e9824aa"
       }
     },
     {
@@ -2903,9 +2905,57 @@
       "status": "passes",
       "notes": "Phase 4: the Portal plays the stored run of a server job (the output of server-mujoco-job) with no engine in the page.",
       "lastRun": {
-        "seconds": 30,
+        "seconds": 12.8,
         "date": "2026-12-07",
-        "commit": "139e5d018"
+        "commit": "81e9824aa"
+      }
+    },
+    {
+      "id": "runtime-mjspec-workcell",
+      "file": "scripts/production-simulation/verify-runtime-mjspec-workcell-journey.mjs",
+      "tier": "fast",
+      "backend": "both",
+      "owner": "Plan 107",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"]
+      },
+      "dir": "runtime-mjspec-workcell",
+      "status": "passes",
+      "notes": "Phase 5: a workcell composed at runtime from curated packs, on the native engine and on the Wasm runtime of the pinned bundle. Its portal/ folder is an input of runtime-mjspec-workcell-browser.",
+      "lastRun": {
+        "seconds": 38.7,
+        "date": "2026-12-07",
+        "commit": "81e9824aa"
+      }
+    },
+    {
+      "id": "runtime-mjspec-workcell-browser",
+      "file": "scripts/production-simulation/verify-runtime-mjspec-workcell-browser.js",
+      "tier": "browser",
+      "backend": "none",
+      "owner": "Plan 107",
+      "run": {
+        "tool": "browser",
+        "url": "/composed-cell-preview.html?recording=http://127.0.0.1:5199",
+        "timeoutMs": 600000,
+        "server": {
+          "tool": "node",
+          "args": [
+            "scripts/production-simulation/serve-simulation-recording.mjs",
+            "{out:server-mujoco-job}/reach-recording",
+            "5199",
+            "{out:runtime-mjspec-workcell}/portal"
+          ],
+          "ready": "http://127.0.0.1:5199/scenes.json"
+        }
+      },
+      "status": "passes",
+      "notes": "Phase 5: the Portal draws a composed workcell where MuJoCo holds its bodies and plays its recording (the outputs of runtime-mjspec-workcell and server-mujoco-job) with no engine in the page.",
+      "lastRun": {
+        "seconds": 9,
+        "date": "2026-12-07",
+        "commit": "81e9824aa"
       }
     }
   ]

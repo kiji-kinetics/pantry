@@ -2,6 +2,7 @@ use crate::{
     appliance_descriptors::ApplianceRegistry,
     artifact::{BakeryTask, Case, Layout, Request, digest, read_json},
     native::Engine,
+    packs::Manifest,
     robot::{Robot, RobotRegistry, RobotSpec},
 };
 use anyhow::{Result, ensure};
@@ -175,8 +176,11 @@ impl Assets {
     pub fn load(root: &Path) -> Result<Self> {
         let manifest = root.join(DIRECTORY).join("assets.json");
         let bytes = fs::read(&manifest)?;
+        // The pinned manifest of the component packs names the list of the
+        // baked scenes by its SHA-256 (D18).
+        let packs = Manifest::pinned()?;
         ensure!(
-            digest(&bytes) == env!("BAKERY_ASSETS_HASH"),
+            digest(&bytes) == packs.scenes_sha256(),
             "Asset build differs from this runner"
         );
         let files: BTreeMap<String, String> = read_json(&manifest)?;
@@ -185,11 +189,34 @@ impl Assets {
         // digest. The module does not hash the files a second time, and it
         // holds only the packs that its jobs needed so far.
         #[cfg(not(target_os = "emscripten"))]
-        for (path, expected) in &files {
-            ensure!(
-                digest(&fs::read(root.join(path))?) == *expected,
-                "Asset changed: {path}"
-            );
+        {
+            for (path, expected) in &files {
+                ensure!(
+                    digest(&fs::read(root.join(path))?) == *expected,
+                    "Asset changed: {path}"
+                );
+            }
+            // A component file that the baked scenes also use has one
+            // SHA-256. Any other component file is checked here when it is
+            // present; a composition checks each model file again when it
+            // reads it.
+            for file in packs.component_files() {
+                match files.get(&file.path) {
+                    Some(listed) => ensure!(
+                        *listed == file.sha256,
+                        "Component file differs from the baked scenes: {}",
+                        file.path
+                    ),
+                    None => {
+                        let full = root.join(&file.path);
+                        ensure!(
+                            !full.exists() || digest(&fs::read(&full)?) == file.sha256,
+                            "Component file changed: {}",
+                            file.path
+                        );
+                    }
+                }
+            }
         }
         let robots = RobotRegistry::load(root, &files)?;
         let appliances = ApplianceRegistry::load(root, &files)?;

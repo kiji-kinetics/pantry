@@ -165,6 +165,8 @@ const OVEN_MESSAGES = defineMessages({
       spannerRack:
         "One shared MBCO-4ME spanner oven cell performs loading, retrieval, and racking. Workers stage 400 × 300 mm trays and clear the cooling rack.",
       rack: "The cell transfers trays from its table to its rack.",
+      composed:
+        "A workcell composed from its layout. The arm moves trays between the table, the rack and the oven, and plans a path around each obstacle.",
     },
     teaReview: (batch: number) => `Milk tea batch ${batch} · Extraction review`,
     bakeInspection: (title: string) => `${title} · Bake inspection`,
@@ -328,6 +330,8 @@ const OVEN_MESSAGES = defineMessages({
       spannerRack:
         "共有の MBCO-4ME スパナーオーブンのセル1つが、投入、取り出し、ラックへの格納をします。作業者が 400 × 300 mm の天板を用意し、冷却ラックを空けます。",
       rack: "セルが台からラックへ天板を移します。",
+      composed:
+        "レイアウトから組み立てたワークセルです。アームが台、ラック、オーブンの間で天板を移し、障害物をよける経路を計画します。",
     },
     teaReview: (batch) => `ミルクティー バッチ${batch} · 抽出の確認`,
     bakeInspection: (title) => `${title} · 焼成の検査`,

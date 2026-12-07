@@ -5,6 +5,11 @@ const FILES = {
     sha256: "0bed3ac84f7fa43764400991cbd6c893638f0b166d05109e4ba9ba91216a20d5",
     byteLength: 1642560,
   },
+  f_0fadfca1f22e: {
+    file: "bakery_native.wasm",
+    sha256: "0fadfca1f22ef8466b2b1f7bf278466f53a9b4284ef3d27b217d9b62ee53b430",
+    byteLength: 7644572,
+  },
   f_142fac26dd1f: {
     file: "142fac26dd1feca6c21395415d0453e9f2c88e7a2c0a05ec35073365b11456f3.glb",
     sha256: "142fac26dd1feca6c21395415d0453e9f2c88e7a2c0a05ec35073365b11456f3",
@@ -14,6 +19,11 @@ const FILES = {
     file: "models-hobart-hl200.pack",
     sha256: "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
     byteLength: 3248600,
+  },
+  f_155dab44c7b9: {
+    file: "models-core.pack",
+    sha256: "155dab44c7b9419eda31732e0ab4c45729a2773f79ee3c6e11678d263c4ba153",
+    byteLength: 1227085,
   },
   f_1a1d72dc9996: {
     file: "bakery-native.js",
@@ -45,16 +55,6 @@ const FILES = {
     sha256: "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
     byteLength: 1808930,
   },
-  f_459ec453d823: {
-    file: "models-fairino-fr5.pack",
-    sha256: "459ec453d82309a9c658ee9d7e456201be470e3254f181901bdc569d0b2b99a8",
-    byteLength: 3839784,
-  },
-  f_58778e6ed03d: {
-    file: "models-core.pack",
-    sha256: "58778e6ed03d8664996043df30bd89a3226834ee357464760132058687d292e1",
-    byteLength: 913911,
-  },
   f_60b5e159bbb5: {
     file: "models-two-arm-workcell.pack",
     sha256: "60b5e159bbb5aaa94e8bc4299b72ddd36abacacb982c77ba2500af6afec4681c",
@@ -70,20 +70,10 @@ const FILES = {
     sha256: "8d8c226efa4877349d864606367d1ac573d2e60c461cb7b5529ca9f67995a51f",
     byteLength: 205158,
   },
-  f_92b1475e084d: {
-    file: "models-ufactory-xarm6.pack",
-    sha256: "92b1475e084d350f323fe3395f3c787d48894d0b97e21af0518d2661c48e60fc",
-    byteLength: 1689125,
-  },
   f_95216bff36b6: {
     file: "models-dobot-cr10.pack",
     sha256: "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
     byteLength: 3979004,
-  },
-  f_9bac42a6ccf2: {
-    file: "models-dobot-cr10.pack",
-    sha256: "9bac42a6ccf2be720fdf32cb8e79bae46d2d91d7e62c227d2e79f3833c1803f0",
-    byteLength: 3766255,
   },
   f_a288e7bdd6a7: {
     file: "models-aicoh-ms-30.pack",
@@ -100,16 +90,6 @@ const FILES = {
     sha256: "aaadd11b6b3525f929f86be67579f07fc0a9ca3945d9d3a68d49bab698cbf421",
     byteLength: 48674,
   },
-  f_b33228a6d852: {
-    file: "models.json",
-    sha256: "b33228a6d8524b442b5c155fdf6d1d9b1e903377d0294f964c20711d36a1cfbf",
-    byteLength: 27394,
-  },
-  f_b539654c6aec: {
-    file: "models-fanuc-crx10ial.pack",
-    sha256: "b539654c6aece1d3ce06d5ed193131cb431baf5073582a60631439a3f7b03143",
-    byteLength: 1595423,
-  },
   f_e08078ae647d: {
     file: "models-core.pack",
     sha256: "e08078ae647dfe20f522d36af34061a2cdab98daaebb42a547711c182e461b5c",
@@ -120,20 +100,15 @@ const FILES = {
     sha256: "e0e7d6df856db760077ffb1e478724b17db72c8812383b69d3f32859a89389bc",
     byteLength: 7194081,
   },
-  f_e4069b597952: {
-    file: "bakery_native.wasm",
-    sha256: "e4069b59795271fc4b0223b5f6553ed9818d41640cf72facbd682b1f1f0a6b9d",
-    byteLength: 6797176,
+  f_e81b73f379f1: {
+    file: "models.json",
+    sha256: "e81b73f379f154e8f6252ddc6f34d35f9b600d25fe8c6f3edf04378075410093",
+    byteLength: 33300,
   },
   f_eb488ecace87: {
     file: "models-ufactory-xarm6.pack",
     sha256: "eb488ecace876c6885e2cf51d7919f0b6f78f49e98d6d7e1ea87b8021af5398b",
     byteLength: 1901149,
-  },
-  f_fff77ad3dfb6: {
-    file: "models-universal-robots-ur5e.pack",
-    sha256: "fff77ad3dfb63a724df4823e71640acc3fea332606b11e6e7d9a47fbd72d26fd",
-    byteLength: 1852585,
   },
 } as const;
 const EXECUTIONS = {
@@ -146,27 +121,27 @@ const EXECUTIONS = {
     runtimeHash:
       "192912afe4f409c6b1872b56c22bde4e6428c41c7810d0a66a340e3bac7db0bf",
   },
-  e_6c15b939aaec: {
+  e_bfda0b713255: {
     backend: "browser",
     controllerSourceHash:
-      "906016943e578c14e89a2147bf4d70a96560e19d0c6248691d2bdad0128c5880",
+      "50ba3f8d41ad52b7b5505455e4bfcc081f026e7fc325b5dee1f6a99721079b2a",
     controllerHash:
-      "367b7f9a2a11b7b65db1223c6b03aa82f230d02081a541fc79171b6493cacd9d",
+      "a8d32d4991c5ea57aac73fea6391ae038a2e6892e6e133825262ebc0b75772d5",
     runtimeHash:
-      "6c15b939aaece24f5d2ff91290ba251fdf75575fffe93c388e205af039cd1d8c",
+      "bfda0b71325502bb5a1c65a8ae63719aa585ab12a61acfc17cc8a49a06ce771d",
   },
 } as const;
 const PACK_SETS = {
-  p_6168ccf200ad: {
-    models: FILES.f_b33228a6d852,
+  p_0cfd51785c61: {
+    models: FILES.f_e81b73f379f1,
     "pack:aicoh-ms-30": FILES.f_a288e7bdd6a7,
-    "pack:core": FILES.f_58778e6ed03d,
-    "pack:dobot-cr10": FILES.f_9bac42a6ccf2,
+    "pack:core": FILES.f_155dab44c7b9,
+    "pack:dobot-cr10": FILES.f_95216bff36b6,
     "pack:fairino-fr10": FILES.f_3536429e5cd4,
-    "pack:fairino-fr5": FILES.f_459ec453d823,
-    "pack:fanuc-crx10ial": FILES.f_b539654c6aec,
-    "pack:ufactory-xarm6": FILES.f_92b1475e084d,
-    "pack:universal-robots-ur5e": FILES.f_fff77ad3dfb6,
+    "pack:fairino-fr5": FILES.f_68ac39cc4cdf,
+    "pack:fanuc-crx10ial": FILES.f_3ad8e26ac8f8,
+    "pack:ufactory-xarm6": FILES.f_eb488ecace87,
+    "pack:universal-robots-ur5e": FILES.f_1fe57f57dece,
     "pack:gantry-workcell": FILES.f_aaadd11b6b35,
     "pack:hobart-hl200": FILES.f_150349381de2,
     "pack:two-arm-workcell": FILES.f_60b5e159bbb5,
@@ -198,18 +173,18 @@ const BUNDLES = {
       ...PACK_SETS.p_b72af3396dd5,
     },
   },
-  "97cbe5ce788efcde9f273af1c6f538258b893bf225d42d55b11022351c7fe96d": {
-    id: "97cbe5ce788efcde9f273af1c6f538258b893bf225d42d55b11022351c7fe96d",
+  f1b5430e6be7d98c09ded553a50a5d09efebe1695120ff39eeb2a99f22504188: {
+    id: "f1b5430e6be7d98c09ded553a50a5d09efebe1695120ff39eeb2a99f22504188",
     schemaVersion: 2,
     files: {
       module: FILES.f_1a1d72dc9996,
-      wasm: FILES.f_e4069b597952,
-      ...PACK_SETS.p_6168ccf200ad,
+      wasm: FILES.f_0fadfca1f22e,
+      ...PACK_SETS.p_0cfd51785c61,
     },
   },
 } as const;
 export const BAKERY_BROWSER_BUNDLE =
-  BUNDLES["853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea"];
+  BUNDLES["f1b5430e6be7d98c09ded553a50a5d09efebe1695120ff39eeb2a99f22504188"];
 export const BAKERY_APPLIANCE_BUILDS = [
   {
     appliance: "la-marzocco-linea-classic-s-2g",
@@ -259,33 +234,44 @@ export const BAKERY_APPLIANCE_BUILDS = [
     appliance: "la-marzocco-linea-classic-s-2g",
     modelHash:
       "e7d518fcc222667d95334783f61cf3812ece6a36f0652a2c05005438f86efde7",
-    execution: EXECUTIONS.e_6c15b939aaec,
+    execution: EXECUTIONS.e_bfda0b713255,
     visual: FILES.f_142fac26dd1f,
     bundle:
       BUNDLES[
-        "97cbe5ce788efcde9f273af1c6f538258b893bf225d42d55b11022351c7fe96d"
+        "f1b5430e6be7d98c09ded553a50a5d09efebe1695120ff39eeb2a99f22504188"
       ],
   },
   {
     appliance: "victoria-arduino-eagle-one-2g",
     modelHash:
       "d5fd10178284c2926342455d562c21bbee3d295ead7c09115c72297fcea0a40c",
-    execution: EXECUTIONS.e_6c15b939aaec,
+    execution: EXECUTIONS.e_bfda0b713255,
     visual: FILES.f_a2e90975a743,
     bundle:
       BUNDLES[
-        "97cbe5ce788efcde9f273af1c6f538258b893bf225d42d55b11022351c7fe96d"
+        "f1b5430e6be7d98c09ded553a50a5d09efebe1695120ff39eeb2a99f22504188"
       ],
   },
   {
     appliance: "victoria-arduino-e1-prima",
     modelHash:
       "b161658694ea70885fe423194107c7ae3077571d36e2e8d12c57cdd0b9c00244",
-    execution: EXECUTIONS.e_6c15b939aaec,
+    execution: EXECUTIONS.e_bfda0b713255,
     visual: FILES.f_0bed3ac84f7f,
     bundle:
       BUNDLES[
-        "97cbe5ce788efcde9f273af1c6f538258b893bf225d42d55b11022351c7fe96d"
+        "f1b5430e6be7d98c09ded553a50a5d09efebe1695120ff39eeb2a99f22504188"
+      ],
+  },
+  {
+    appliance: "wpm-kd-330x",
+    modelHash:
+      "67651316a3fb61d8d4893e9f8150c8539d1ee182494254e6e11862ec2a0f7bff",
+    execution: EXECUTIONS.e_bfda0b713255,
+    visual: FILES.f_1a5567c5d6e2,
+    bundle:
+      BUNDLES[
+        "f1b5430e6be7d98c09ded553a50a5d09efebe1695120ff39eeb2a99f22504188"
       ],
   },
 ] as const;

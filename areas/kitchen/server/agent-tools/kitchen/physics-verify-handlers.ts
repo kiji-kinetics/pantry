@@ -8,6 +8,7 @@ import {
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import type {
   KitchenSimulationJob,
+  KitchenSimulationJobTarget,
   KitchenSimulationQuota,
 } from "@kiji-kinetics/kitchen-control-api";
 import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
@@ -25,6 +26,18 @@ import {
 
 const KITCHEN_EXCLUDED =
   "The person sent this request with the screen chip off on Kitchen, so Kitchen is not part of it. Ask them to turn the chip on and send again.";
+
+/** The id of a target, as a job row holds it. */
+function targetId(target: KitchenSimulationJobTarget): string {
+  switch (target.kind) {
+    case "preset":
+      return target.preset;
+    case "workflow":
+      return target.workflowId;
+    case "layout":
+      return target.layoutId;
+  }
+}
 
 /** A job as the agent reads it: the title of a workflow is a person's text. */
 function jobAnswer(job: KitchenSimulationJob, quota: KitchenSimulationQuota) {
@@ -98,9 +111,7 @@ export async function verifyKitchenPhysicsForEmbeddedHarness(
   const resource =
     request.action === "cancel"
       ? `job:${request.jobId}`
-      : request.preset !== null
-        ? `preset:${request.preset}`
-        : `workflow:${request.workflowId ?? ""}`;
+      : `${request.target.kind}:${targetId(request.target)}`;
   return {
     kind: "effect",
     label: {
@@ -135,17 +146,7 @@ export async function verifyKitchenPhysicsForEmbeddedHarness(
           ...jobAnswer(cancelled.value.job, cancelled.value.quota),
         };
       }
-      const target =
-        request.preset !== null
-          ? ({
-              kind: "preset",
-              preset: request.preset,
-              pieces: request.pieces,
-            } as const)
-          : ({
-              kind: "workflow",
-              workflowId: request.workflowId ?? "",
-            } as const);
+      const { target } = request;
       const submitted = await submitKitchenSimulationJob({
         env,
         scope,
@@ -165,8 +166,7 @@ export async function verifyKitchenPhysicsForEmbeddedHarness(
           (job) =>
             (job.state === "queued" || job.state === "running") &&
             job.target.kind === target.kind &&
-            job.target.id ===
-              (target.kind === "preset" ? target.preset : target.workflowId),
+            job.target.id === targetId(target),
         );
         if (active !== undefined)
           return { receiptId: active.jobId, ...jobAnswer(active, quota) };

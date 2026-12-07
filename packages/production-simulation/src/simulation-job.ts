@@ -44,6 +44,15 @@ const ChunkStartSchema = Type.Union([
     },
     { additionalProperties: false },
   ),
+  /**
+   * A new run of the reach check of a workcell layout (Plan 107, Phase 5):
+   * the controller composes the cell, and the run is the check's schedule
+   * (recipes/workcell-reach-check.ts).
+   */
+  Type.Object(
+    { kind: Type.Literal("workcell"), layout: Type.Unknown() },
+    { additionalProperties: false },
+  ),
   /** The last save of this job, for a process that does not hold the run. */
   Type.Object(
     {

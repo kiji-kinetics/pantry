@@ -47,7 +47,7 @@ export function simulationJobPrefix(
 
 export type SimulationJobRow = Readonly<{
   job_id: string;
-  target_kind: "preset" | "workflow";
+  target_kind: KitchenSimulationJob["target"]["kind"];
   target_id: string;
   target_title: string;
   scenario_digest: string;
@@ -63,6 +63,8 @@ export type SimulationJobRow = Readonly<{
   run_status: string | null;
   stored_summaries: number;
   error_code: string | null;
+  error_detail: string | null;
+  failed_task: string | null;
   requested_by: string;
   created_at: number;
   started_at: number | null;
@@ -72,7 +74,8 @@ export type SimulationJobRow = Readonly<{
 const JOB_COLUMNS = `job_id, target_kind, target_id, target_title, scenario_digest, state,
   period_key, lease_expires_at, reserved_wall_seconds, used_wall_seconds,
   progress_steps, expected_steps, chunks, snapshot_id, run_status,
-  stored_summaries, error_code, requested_by, created_at, started_at, ended_at`;
+  stored_summaries, error_code, error_detail, failed_task, requested_by,
+  created_at, started_at, ended_at`;
 
 const ACTIVE = "('queued', 'running')";
 
@@ -87,6 +90,8 @@ export function simulationJobView(row: SimulationJobRow): KitchenSimulationJob {
     state: row.state,
     runStatus: row.run_status,
     errorCode: row.error_code,
+    errorDetail: row.error_detail,
+    failedTask: row.failed_task,
     progressSteps: row.progress_steps,
     expectedSteps: Math.max(row.expected_steps, row.progress_steps, 1),
     chunks: row.chunks,
@@ -258,7 +263,7 @@ export type SimulationJobRefusal =
 
 type NewJob = Readonly<{
   jobId: string;
-  target: Readonly<{ kind: "preset" | "workflow"; id: string; title: string }>;
+  target: KitchenSimulationJob["target"];
   scenarioDigest: string;
   expectedSteps: number;
   requestedBy: string;
@@ -417,11 +422,27 @@ export async function recordSimulationChunk(
 }
 
 type JobEnd = Readonly<
-  | { event: "complete"; storedSummaries: number }
-  | { event: "fail"; errorCode: string; storedSummaries: number }
+  | {
+      event: "complete";
+      storedSummaries: number;
+      /** The first task of the run that failed; null when none did. */
+      failedTask: string | null;
+    }
+  | {
+      event: "fail";
+      errorCode: string;
+      /** The words of the refusal, when the fault has some. */
+      errorDetail: string | null;
+      storedSummaries: number;
+    }
   | { event: "cancel" }
 > &
   Readonly<{ usedWallSeconds: number }>;
+
+/** A text of the job row within the length that its column takes. */
+function clip(text: string | null, length: number): string | null {
+  return text === null || text.length === 0 ? null : text.slice(0, length);
+}
 
 const END_STATE = {
   complete: "completed",
@@ -478,7 +499,7 @@ export async function endSimulationJob(
         `UPDATE kitchen_simulation_job
             SET state = ?4, ended_at = ?5, error_code = ?6,
                 used_wall_seconds = MIN(?7, reserved_wall_seconds),
-                stored_summaries = ?8
+                stored_summaries = ?8, error_detail = ?9, failed_task = ?10
           WHERE organisation_id = ?1 AND job_id = ?2 AND state = ?3`,
       )
       .bind(
@@ -490,6 +511,8 @@ export async function endSimulationJob(
         end.event === "fail" ? end.errorCode : null,
         end.usedWallSeconds,
         end.event === "cancel" ? job.stored_summaries : end.storedSummaries,
+        end.event === "fail" ? clip(end.errorDetail, 240) : null,
+        end.event === "complete" ? clip(end.failedTask, 200) : null,
       ),
     scope.prepareMutationFence(),
   ]);

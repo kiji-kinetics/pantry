@@ -10,6 +10,7 @@ import {
   Button,
   CrmTable,
   SideDrawer,
+  Switch,
   type CrmColumn,
 } from "@kiji-kinetics/ui/index";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
@@ -22,6 +23,7 @@ import {
   runScenarioSweepRequest,
   saveFloorLayoutRequest,
 } from "./scenario-requests";
+import { ServerPhysicsVerify } from "./server-physics-verify";
 
 const MESSAGES = defineMessages({
   en: {
@@ -38,8 +40,13 @@ const MESSAGES = defineMessages({
     layoutWidthLabel: "Room width (m)",
     layoutDepthLabel: "Room depth (m)",
     ovenCapacityLabel: "Oven capacity (trays)",
+    robotCellLabel: "Add a robot cell with a table and a cooling rack",
     saveLayoutButton: "Save custom layout",
     layoutSaved: "Floor layout saved.",
+    reachTitle: "Robot reach check",
+    reachIntro:
+      "The server builds the workcell around the robot cell of a saved floor layout. The arm carries a tray from the table to the oven and to the cooling rack, and you can play the recording.",
+    reachLayoutLabel: "Floor layout for the reach check",
     scenariosTitle: "Compare scenarios (what-if sweep)",
     noScenarios:
       "No saved customer scenarios yet. Save a scenario via the API or Sous Chef to sweep variants.",
@@ -82,8 +89,13 @@ const MESSAGES = defineMessages({
     layoutWidthLabel: "部屋幅 (m)",
     layoutDepthLabel: "部屋奥行 (m)",
     ovenCapacityLabel: "オーブン容量（天板数）",
+    robotCellLabel: "ロボットセル、台、クーリングラックを追加",
     saveLayoutButton: "カスタム間取りを保存",
     layoutSaved: "間取りを保存しました。",
+    reachTitle: "ロボットの到達範囲の確認",
+    reachIntro:
+      "サーバーが、保存済みの間取りのロボットセルを中心に作業セルを組み立てます。アームが台からオーブンとクーリングラックへトレイを運び、その記録を再生できます。",
+    reachLayoutLabel: "到達範囲を確認する間取り",
     scenariosTitle: "シナリオ比較（複数条件スウィープ）",
     noScenarios:
       "保存済みのカスタムシナリオがありません。APIまたはSous Chefで保存してから比較を実行してください。",
@@ -151,6 +163,7 @@ export function ScenarioSweepTrigger(props: TriggerProps): React.ReactNode {
         open={open}
         close={() => setOpen(false)}
         organisationId={props.connection.organisationId}
+        canManage={props.connection.canManage}
       />
     </section>
   );
@@ -160,7 +173,50 @@ type DrawerProps = Readonly<{
   open: boolean;
   close(): void;
   organisationId: string;
+  canManage: boolean;
 }>;
+
+/**
+ * A robot cell with its table and its cooling rack beside the oven of the
+ * custom floor (Plan 107, Phase 5). The robot cell has no turn, so a floor
+ * point (x, z) is the cell point (x, −z): the oven is 1.2 m in front of the
+ * arm and 0.5 m to its left, the table 0.25 m to its right, and the rack
+ * 0.75 m to its right.
+ */
+function robotCellEquipment(ovenX: number, ovenZ: number) {
+  const x = ovenX - 1.2;
+  const z = ovenZ + 0.5;
+  const item = (
+    instanceId: string,
+    modelId: string,
+    label: string,
+    at: readonly [number, number],
+    half: readonly [number, number],
+  ) => ({
+    instanceId,
+    modelId,
+    label,
+    x: at[0],
+    z: at[1],
+    rotY: 0,
+    halfWidth: half[0],
+    halfDepth: half[1],
+    handoffOffset: [0, 0],
+    capacity: 1,
+    ratedKw: 0,
+  });
+  return [
+    item("robot-1", "robot-cell", "Robot cell", [x, z], [0.2, 0.2]),
+    item("stage-1", "stage", "Table", [x + 1.2, z + 0.25], [0.32, 0.26]),
+    item(
+      "rack-1",
+      "station-cooling-rack",
+      "Cooling rack",
+      [x + 0.95, z + 0.75],
+      [0.34, 0.24],
+    ),
+  ];
+}
 
 function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
   const text = useMessages(MESSAGES);
@@ -177,6 +233,8 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
   const [roomWidth, setRoomWidth] = React.useState(6);
   const [roomDepth, setRoomDepth] = React.useState(4);
   const [ovenCapacity, setOvenCapacity] = React.useState(2);
+  const [withRobotCell, setWithRobotCell] = React.useState(false);
+  const [reachLayoutId, setReachLayoutId] = React.useState<string | null>(null);
   const [layoutNotice, setLayoutNotice] = React.useState<string | null>(null);
   const [savingLayout, setSavingLayout] = React.useState(false);
 
@@ -294,6 +352,9 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
             capacity: 1,
             ratedKw: 0,
           },
+          ...(withRobotCell
+            ? robotCellEquipment(Math.max(0.8, halfW - 0.8), -0.6)
+            : []),
         ],
       };
       await saveFloorLayoutRequest(
@@ -317,6 +378,7 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
     roomWidth,
     text.layoutSaved,
     text.loadFailed,
+    withRobotCell,
   ]);
 
   const handleRunSweep = React.useCallback(async () => {
@@ -486,7 +548,8 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
         kind: "number",
         align: "end",
         value: (row) => row.estimatedImpactMinor,
-        render: (row) => formatMoneyMinor(row.estimatedImpactMinor, row.currency),
+        render: (row) =>
+          formatMoneyMinor(row.estimatedImpactMinor, row.currency),
       },
       {
         id: "physics",
@@ -500,6 +563,20 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
     ],
     [text.columns],
   );
+
+  const reachLayouts = React.useMemo(
+    () =>
+      layouts.map((layout) => ({
+        value: layout.layoutId,
+        label: layout.title,
+      })),
+    [layouts],
+  );
+  // The newest layout, until the person chooses one.
+  const reachLayout =
+    layouts.find((layout) => layout.layoutId === reachLayoutId)?.layoutId ??
+    layouts[0]?.layoutId ??
+    null;
 
   return (
     <SideDrawer
@@ -583,6 +660,12 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
                   setOvenCapacity(Math.round(v));
               }}
             />
+            <span id="custom-layout-robot-cell">{text.robotCellLabel}</span>
+            <Switch
+              aria-labelledby="custom-layout-robot-cell"
+              checked={withRobotCell}
+              onCheckedChange={setWithRobotCell}
+            />
             <Button
               type="button"
               variant="secondary"
@@ -595,13 +678,51 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
           </div>
         </section>
 
+        {layouts.length > 0 && (
+          <section className="workflow-scenario-panel">
+            <h3>{text.reachTitle}</h3>
+            <p>{text.reachIntro}</p>
+            <div className="workflow-operation-editor">
+              <label htmlFor="reach-check-layout">
+                {text.reachLayoutLabel}
+              </label>
+              <Select.Root
+                items={reachLayouts}
+                value={reachLayout}
+                onValueChange={(value) => {
+                  if (value !== null) setReachLayoutId(value);
+                }}
+              >
+                <Select.Trigger
+                  id="reach-check-layout"
+                  aria-label={text.reachLayoutLabel}
+                >
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.ItemsPopup items={reachLayouts} />
+              </Select.Root>
+            </div>
+            {reachLayout !== null && (
+              <ServerPhysicsVerify
+                key={reachLayout}
+                organisationId={props.organisationId}
+                canManage={props.canManage}
+                target={{ kind: "layout", layoutId: reachLayout }}
+                onVerified={() => undefined}
+              />
+            )}
+          </section>
+        )}
+
         <section className="workflow-scenario-panel">
           <h3>{text.scenariosTitle}</h3>
           {scenarios.length === 0 ? (
             <p>{text.noScenarios}</p>
           ) : (
             <div className="workflow-operation-editor">
-              <label htmlFor="sweep-scenario-select">{text.scenarioLabel}</label>
+              <label htmlFor="sweep-scenario-select">
+                {text.scenarioLabel}
+              </label>
               <Select.Root
                 items={scenarioItems}
                 value={selectedScenarioId}

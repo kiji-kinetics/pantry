@@ -22,6 +22,7 @@ import type {
   AnalyticsScenarioRunRequest,
   BakeStockLevelInput,
   HandBakeDraft,
+  KitchenSimulationJobTarget,
   RecipeItem,
   SellOutWindowDays,
   SetKitchenProductWorkflowInput,
@@ -429,12 +430,7 @@ export type KitchenScenarioSweepToolRequest = Readonly<{
  * a job.
  */
 export type KitchenPhysicsVerifyRequest =
-  | Readonly<{
-      action: "submit";
-      workflowId: string | null;
-      preset: KitchenSchedulePreset | null;
-      pieces: number | null;
-    }>
+  | Readonly<{ action: "submit"; target: KitchenSimulationJobTarget }>
   | Readonly<{ action: "status"; jobId: string }>
   | Readonly<{ action: "cancel"; jobId: string }>;
 

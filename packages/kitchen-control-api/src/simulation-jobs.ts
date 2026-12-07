@@ -13,8 +13,10 @@ import { nullableParser } from "./nullable-parser.ts";
  */
 
 const shortText = textLimit(Type.String({ minLength: 1, maxLength: 128 }));
+const detailText = textLimit(Type.String({ minLength: 1, maxLength: 240 }));
 const jobId = Type.String({ pattern: "^[a-z0-9][a-z0-9-]{0,63}$" });
 const workflowId = Type.String({ pattern: "^[a-z0-9][a-z0-9-]{0,127}$" });
+const layoutId = Type.String({ pattern: "^[a-z0-9][a-z0-9-]{0,127}$" });
 
 /** The presets of `kitchen_schedule_run`; a job needs one with a robot cell. */
 const presetSchema = Type.Union([
@@ -41,6 +43,15 @@ const targetSchema = Type.Union([
     { kind: Type.Literal("workflow"), workflowId },
     { additionalProperties: false },
   ),
+  /**
+   * The reach check of a saved floor layout (Plan 107, Phase 5): the engine
+   * composes the workcell around the robot cell of the floor, and the arm
+   * carries a tray from the table to the oven and to the cooling rack.
+   */
+  Type.Object(
+    { kind: Type.Literal("layout"), layoutId },
+    { additionalProperties: false },
+  ),
 ]);
 export type KitchenSimulationJobTarget = Static<typeof targetSchema>;
 
@@ -64,7 +75,11 @@ const jobSchema = Type.Object(
     jobId,
     target: Type.Object(
       {
-        kind: Type.Union([Type.Literal("preset"), Type.Literal("workflow")]),
+        kind: Type.Union([
+          Type.Literal("preset"),
+          Type.Literal("workflow"),
+          Type.Literal("layout"),
+        ]),
         id: shortText,
         title: shortText,
       },
@@ -74,6 +89,10 @@ const jobSchema = Type.Object(
     /** The status of the run at its last save: `completed`, `blocked`, … */
     runStatus: Type.Union([shortText, Type.Null()]),
     errorCode: Type.Union([shortText, Type.Null()]),
+    /** The words of the fault, when the job server gave some. */
+    errorDetail: Type.Union([detailText, Type.Null()]),
+    /** The first task of the run that failed; null when none did. */
+    failedTask: Type.Union([detailText, Type.Null()]),
     /** Physics steps of 2 ms of run time: done, and expected at the end. */
     progressSteps: NonNegativeInteger,
     expectedSteps: PositiveInteger,

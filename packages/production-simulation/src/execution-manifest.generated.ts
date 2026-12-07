@@ -3,22 +3,22 @@
 export const PRODUCTION_EXECUTION_MANIFEST = {
   "schemaVersion": 1,
   "bundle": {
-    "id": "ecb6c16b529948b7d28478321858a27a7215d1b1ac3422550df005157e92eac2",
+    "id": "acab7b4bbd85ad8e47cf26314b8284f6083714298cb4e7372cc118e58d690ee6",
     "backend": "browser",
     "protocolVersion": 7,
     "checkpointSchemaVersion": 4,
-    "controllerSourceHash": "fa302b588bd3eaaa57066e1b5936bf55fa99c0cb20e538447d9ca46454342715",
-    "controllerHash": "cefd6569fa369ec89906c80d668a4fed175323dd2b360d6ce4b19aafff49dc46",
-    "runtimeHash": "192912afe4f409c6b1872b56c22bde4e6428c41c7810d0a66a340e3bac7db0bf",
-    "engineHash": "f635f1448490d5f8dafb733a250bf5155684a9ca1050984841e5cac04514117a"
+    "controllerSourceHash": "50ba3f8d41ad52b7b5505455e4bfcc081f026e7fc325b5dee1f6a99721079b2a",
+    "controllerHash": "a8d32d4991c5ea57aac73fea6391ae038a2e6892e6e133825262ebc0b75772d5",
+    "runtimeHash": "bfda0b71325502bb5a1c65a8ae63719aa585ab12a61acfc17cc8a49a06ce771d",
+    "engineHash": "1a2a29863fe5cb1c37e0286311130a2476f59fa86e0b36c6ca9a5f67625d3eaa"
   },
   "engine": {
     "file": "production-engine.mjs",
-    "sha256": "f635f1448490d5f8dafb733a250bf5155684a9ca1050984841e5cac04514117a",
-    "byteLength": 862642
+    "sha256": "1a2a29863fe5cb1c37e0286311130a2476f59fa86e0b36c6ca9a5f67625d3eaa",
+    "byteLength": 872594
   },
   "runtime": {
-    "id": "853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea",
+    "id": "f1b5430e6be7d98c09ded553a50a5d09efebe1695120ff39eeb2a99f22504188",
     "files": [
       {
         "file": "bakery-native.js",
@@ -27,13 +27,13 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "bakery_native.wasm",
-        "sha256": "e0e7d6df856db760077ffb1e478724b17db72c8812383b69d3f32859a89389bc",
-        "byteLength": 7194081
+        "sha256": "0fadfca1f22ef8466b2b1f7bf278466f53a9b4284ef3d27b217d9b62ee53b430",
+        "byteLength": 7644572
       },
       {
         "file": "models.json",
-        "sha256": "1f94b67dbf489642605389735e2dec7abf77dda1f25a010faabed2263cb376d7",
-        "byteLength": 32380
+        "sha256": "e81b73f379f154e8f6252ddc6f34d35f9b600d25fe8c6f3edf04378075410093",
+        "byteLength": 33300
       },
       {
         "file": "models-aicoh-ms-30.pack",
@@ -42,8 +42,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "models-core.pack",
-        "sha256": "e08078ae647dfe20f522d36af34061a2cdab98daaebb42a547711c182e461b5c",
-        "byteLength": 1126823
+        "sha256": "155dab44c7b9419eda31732e0ab4c45729a2773f79ee3c6e11678d263c4ba153",
+        "byteLength": 1227085
       },
       {
         "file": "models-dobot-cr10.pack",

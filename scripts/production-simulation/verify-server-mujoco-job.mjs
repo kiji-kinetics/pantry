@@ -24,9 +24,14 @@
 //    request during a chunk are refused, and the run of the server stays.
 // 6. A two-cell schedule runs to its end: the report has the wall time of
 //    the physics for one cell (the financier schedule) and for two cells.
+// 7. The reach check of a floor layout (Phase 5) runs in short chunks and
+//    across a killed process: the runner composes the workcell of the floor,
+//    and both carries pass. A floor with a far rack names the carry that
+//    failed.
 //
-// Artifacts: report.json, and recording/ (document.json, scenes.json,
-// artifacts/<digest>) for the browser journey server-mujoco-job-browser.
+// Artifacts: report.json, recording/ (document.json, scenes.json,
+// artifacts/<digest>) for the browser journey server-mujoco-job-browser, and
+// reach-recording/ of the same shape for runtime-mjspec-workcell-browser.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -34,6 +39,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { parseFloorLayoutDocument } from "../../packages/bakery-model/src/bakery-floor-layout.ts";
 import { workcellModelHash } from "../../packages/bakery-model/src/bakery-physics.ts";
 import {
   parsePersistentCell,
@@ -50,6 +56,10 @@ import {
   parseNativeOperationSummary,
   runRecordedSchedule,
 } from "../../packages/production-simulation/src/recorded-execution.ts";
+import {
+  REACH_CHECK_HORIZON_MICROSECONDS,
+  reachCheckLayout,
+} from "../../packages/production-simulation/src/recipes/workcell-reach-check.ts";
 import { OvenRecordings } from "../../packages/production-simulation/src/runs/oven-recordings.ts";
 import { parseSimulationChunkLine } from "../../packages/production-simulation/src/simulation-job.ts";
 import { twoCellScenarios } from "./two-cell-scenario.mjs";
@@ -155,14 +165,56 @@ async function pinnedCell(cellId) {
 const rackCell = (cell) => ({ fixture: "rack", cell, robot: "fairino-fr10" });
 
 /**
- * Runs one job to its end. `budgetMs` is the wall time of a chunk; `fault`
- * runs after the chunk with that number.
+ * A floor with a robot cell turned a quarter, a table, a cooling rack, an
+ * oven and a storage column. `rackX` moves the rack away from the arm.
  */
-async function runJob(server, jobId, scenario, cells, budgetMs, fault) {
-  const until = Math.min(scenario.limits.horizon, 43_200_000_000);
+function reachFloor(rackX = 2.75) {
+  const item = (instanceId, modelId, x, z, halfWidth, halfDepth) => ({
+    instanceId,
+    modelId,
+    label: instanceId,
+    x,
+    z,
+    rotY: Math.PI / 2,
+    halfWidth,
+    halfDepth,
+    handoffOffset: [0, 0],
+    capacity: 1,
+    ratedKw: 0,
+  });
+  return {
+    schema: "floor_layout.v1",
+    layoutId: "reach-floor",
+    locationId: "journey",
+    title: "Reach check floor",
+    templateRoomId: null,
+    widthMeters: 8,
+    depthMeters: 6,
+    ceilingHeightMeters: 2.8,
+    polygon: null,
+    zones: [],
+    walls: [],
+    doors: [],
+    windows: [],
+    equipment: [
+      item("arm", "robot-cell", 2, 1, 0.2, 0.2),
+      item("prep-table", "stage", 2.25, -0.2, 0.32, 0.26),
+      item("cooling-rack", "station-cooling-rack", rackX, 0.05, 0.34, 0.24),
+      item("deck-oven", "station-oven", 1.5, -0.2, 0.45, 0.45),
+      item("storage-column", "storage-column", 1.9, 0.4, 0.1, 0.1),
+    ],
+  };
+}
+
+/**
+ * Runs one job to its end, from the start of its first chunk. `budgetMs` is
+ * the wall time of a chunk; `fault` runs after the chunk with that number.
+ */
+async function runJob(server, jobId, first, budgetMs, fault) {
+  const { until } = first;
   const artifacts = new Map();
   let current = server;
-  let start = { kind: "scenario", scenario, cells };
+  let { start } = first;
   let last = null;
   let scenes = null;
   let chunks = 0;
@@ -232,6 +284,14 @@ async function runJob(server, jobId, scenario, cells, budgetMs, fault) {
   };
 }
 
+/** The first chunk of a schedule on cells that the server knows. */
+function schedule(scenario, cells) {
+  return {
+    start: { kind: "scenario", scenario, cells },
+    until: Math.min(scenario.limits.horizon, 43_200_000_000),
+  };
+}
+
 function summaryFacts(summaries) {
   return summaries
     .map((summary) => ({
@@ -255,7 +315,12 @@ const cells = [rackCell("cold-rack-cell")];
 
 // 1. One chunk to the end.
 let server = await serve();
-const whole = await runJob(server, "job-whole", scenario, cells, 60_000);
+const whole = await runJob(
+  server,
+  "job-whole",
+  schedule(scenario, cells),
+  60_000,
+);
 // A server on a slow host (an emulated CPU) can need a second chunk.
 if (remote === null) assert.equal(whole.chunks, 1);
 assert.equal(whole.result.status, "completed");
@@ -269,14 +334,22 @@ assert.equal(
 assert.equal(scene.cell.execution.backend, "native");
 
 // 2. Short chunks, with a killed process after the third chunk.
-const chunked = await runJob(server, "job-chunked", scenario, cells, 300, {
+/** After the third chunk the process is killed, and a new one answers. */
+const killAfterThree = {
   after: 3,
   async run(current) {
     if (remote !== null) return current;
     current.kill();
     return serve();
   },
-});
+};
+const chunked = await runJob(
+  server,
+  "job-chunked",
+  schedule(scenario, cells),
+  300,
+  killAfterThree,
+);
 server = chunked.server;
 assert.ok(chunked.chunks > 3, `${chunked.chunks} chunks`);
 assert.equal(chunked.restores, remote === null ? 1 : 0);
@@ -422,7 +495,7 @@ const two = await twoCellScenarios(
 const twoCells = [rackCell("cold-cell-1"), rackCell("cold-cell-2")];
 // A second request during a chunk is refused, and the chunk ends as it must.
 const [twoCellRun, busy] = await Promise.all([
-  runJob(server, "job-two-cells", two.scenario, twoCells, 60_000),
+  runJob(server, "job-two-cells", schedule(two.scenario, twoCells), 60_000),
   new Promise((resolveBusy) => setTimeout(resolveBusy, 150)).then(() =>
     chunk(server, {
       protocolVersion: 1,
@@ -436,6 +509,100 @@ const [twoCellRun, busy] = await Promise.all([
 assert.equal(busy.status, 409);
 assert.equal(busy.raw.refusal.reason, "busy");
 assert.equal(twoCellRun.result.status, "completed");
+
+// 7. The reach check of a floor layout (Phase 5): the runner composes the
+// workcell of the floor, and the arm carries a tray to the oven and to the
+// rack. The run takes short chunks, and a new process continues it.
+const floor = parseFloorLayoutDocument(reachFloor());
+assert.ok(floor.ok, JSON.stringify(floor));
+const reachLayout = reachCheckLayout(floor.value);
+assert.ok(reachLayout.ok, JSON.stringify(reachLayout));
+const reach = await runJob(
+  server,
+  "job-reach",
+  {
+    start: { kind: "workcell", layout: reachLayout.value },
+    until: REACH_CHECK_HORIZON_MICROSECONDS,
+  },
+  300,
+  killAfterThree,
+);
+server = reach.server;
+assert.equal(reach.result.status, "completed");
+assert.equal(reach.restores, remote === null ? 1 : 0);
+assert.deepEqual(
+  reach.result.summaries.map((summary) => [
+    summary.skill,
+    summary.outcome.kind,
+  ]),
+  [
+    ["oven-loading", "completed"],
+    ["rack-transfer", "completed"],
+  ],
+);
+// The scene of the composed cell is the scene of its layout: the column of
+// the floor is an obstacle of the cell.
+const reachCell = parsePersistentCell(reach.scenes[0].cell);
+assert.equal(reachCell?.fixture, "persistent-composed/1");
+const reachScene = parsePersistentPhysicsScene(
+  reachCell,
+  reach.scenes[0].setup,
+  reach.scenes[0].robotGlbSha256,
+);
+assert.deepEqual(
+  reachScene.geometry
+    .filter((part) => part.name.startsWith("obstacle_"))
+    .map((part) => part.name),
+  ["obstacle_storage-column"],
+);
+// A floor whose rack stands out of the arm's reach: the run names the
+// carry that failed, and the oven carry keeps its summary.
+const farFloor = parseFloorLayoutDocument(reachFloor(3.6));
+assert.ok(farFloor.ok, JSON.stringify(farFloor));
+const farLayout = reachCheckLayout(farFloor.value);
+assert.ok(farLayout.ok, JSON.stringify(farLayout));
+const far = await runJob(
+  server,
+  "job-reach-far",
+  {
+    start: { kind: "workcell", layout: farLayout.value },
+    until: REACH_CHECK_HORIZON_MICROSECONDS,
+  },
+  60_000,
+);
+assert.equal(far.result.status, "blocked");
+assert.deepEqual(
+  far.result.summaries.map((summary) => summary.skill),
+  ["oven-loading"],
+);
+const farFailure = far.result.document.state.events.find(
+  (event) => event.kind === "task-failed",
+);
+assert.ok(farFailure.task.includes("rack-transfer"), farFailure.task);
+// A floor with no oven and no rack gives no check.
+const bare = parseFloorLayoutDocument({
+  ...reachFloor(),
+  equipment: reachFloor().equipment.filter(
+    (item) => item.modelId === "robot-cell" || item.modelId === "stage",
+  ),
+});
+assert.ok(bare.ok, JSON.stringify(bare));
+assert.equal(reachCheckLayout(bare.value).ok, false);
+
+mkdirSync(join(output, "reach-recording/artifacts"), { recursive: true });
+writeFileSync(
+  join(output, "reach-recording/document.json"),
+  JSON.stringify(reach.result.document),
+);
+writeFileSync(
+  join(output, "reach-recording/scenes.json"),
+  JSON.stringify(reach.scenes),
+);
+for (const artifact of reach.artifacts.values())
+  writeFileSync(
+    join(output, "reach-recording/artifacts", artifact.digest),
+    artifact.content,
+  );
 
 /** The simulated time that the robot cells moved, from the stored run. */
 function activeSeconds(run) {
@@ -488,6 +655,21 @@ writeFileSync(
         artifacts: chunked.artifacts.size,
       },
       twoCells: timing(twoCellRun),
+      reachCheck: {
+        layout: {
+          table: reachLayout.value.table.position,
+          rack: reachLayout.value.rack.position,
+          oven: reachLayout.value.oven.position,
+          obstacles: reachLayout.value.obstacles.length,
+        },
+        summaries: summaryFacts(reach.result.summaries),
+        ...timing(reach),
+        restores: reach.restores,
+        farRack: {
+          status: far.result.status,
+          failedTask: farFailure.task,
+        },
+      },
     },
     null,
     2,

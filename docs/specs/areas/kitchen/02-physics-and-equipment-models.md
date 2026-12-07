@@ -164,14 +164,88 @@ values come from a vendor simulation file, so they are not a rating.
   `rack-cell-checkpoint`, `espresso-cell-checkpoint`, `pour-over-cell-checkpoint` and
   `appliance-checkpoint`. The engine opens only an envelope of its own identity.
 
+### Composed workcells
+
+- The engine composes a workcell at runtime (Plan 107, Phase 5). A composed cell
+  is the persistent fixture `persistent-composed/1`: it has no baked scene, and
+  `define` takes a layout (`workcell_layout.v1`, `bakery-workcell-layout.ts`). The
+  layout names the robot and its base, the gripper, the source table, an optional
+  rack, an optional oven with a fixed or an articulated door, at most 8 box
+  obstacles, 0 to 6 carrier slots, and the intents of each skill. The cell frame
+  is Z-up in metres; the forks enter a carrier along +x, so the oven mouth and
+  the rack face −x. A layout holds no MJCF and no mesh path: an unknown field is
+  refused.
+- `compose.rs` builds the model from the curated packs of
+  `crates/bakery-native/component-packs.json` with the `mjSpec` API (`mj.rs`
+  holds each unsafe call). The manifest has 14 packs: the six robots, three
+  grippers, the steel table and rack, the Maruzen MBCO-5E, its tray, the
+  pour-over station, and the list of the baked scenes, so each baked model hash
+  stays the same. The manifest is compiled into the engine, and its SHA-256
+  (`BAKERY_COMPONENT_PACKS_HASH`) is the engine's pin of every model input. A
+  layout names each pack by id and digest; a pack or a digest outside the
+  manifest is refused before a file is read. `node
+  scripts/bakery-robots/component-packs.mjs --write` writes the manifest and its
+  TypeScript contract (`bakery-component-packs.ts`); `pnpm lint:component-packs`
+  checks both.
+- The model hash of a composed cell is `sha256("composed-cell-v1:mujoco-4.0.0:" +
+  the sorted pack digests + ":" + the canonical layout)`. It covers the skill
+  table, so a start cannot send other intents than those of a skill.
+- The engine checks the compiled model: at most 96 bodies, 400 geometries and
+  2,000 kg; the floor of a cell is ±2.5 m by ±2 m with a ceiling of 2.5 m; the
+  robot base stays within ±1 m; a rail height is 0.45 to 1.05 m; a door angle is
+  0 to 110°.
+- A start names the intents of one skill: zero or more `open_door`, then at most
+  one `pick_from_site` with its `place_at_site`; or one `pour_curve` for a
+  composed pour-over station. A site is `table`, `rack/1` or `oven/1` to
+  `oven/5`. TypeScript gives the intent; Rust plans and runs the motion.
+- `planner.rs` first checks the direct move. When the layout blocks it, the
+  planner searches a path with RRT-Connect (at most 4 seeds share 4,000 nodes),
+  shortens it (at most 200 tries) and gives each straight part a smooth time law.
+  The search keeps the tool level and holds 20 mm from each box obstacle. The
+  seed is the SHA-256 of the model hash, the intents and the name of the move, so
+  the same request gives the same path on one build. No path ends the start with
+  `unreachable`, and the cell does not change. The checks of `limits.rs` still
+  fail or warn the operation. A composed transfer has 180 s, a door operation
+  120 s.
+- A sample of a composed cell has the pose of each carrier slot (`carriers`) and
+  the angle of an articulated door (`door`). A parked carrier lies below the
+  floor. A composed cell offers no settled hold, as the oven cells offer none: it
+  steps while it is idle.
+- `workcellLayoutFromFloorLayout` derives a layout from a `FloorLayoutDocument`:
+  the frame of the floor's `robot-cell`, the nearest `stage`,
+  `station-cooling-rack` and `station-oven`, and each other footprint in reach as
+  a box obstacle. It takes positions only: it does not check the rotation of the
+  oven, the rack or the table. `workcellPresentation` gives the poses and the
+  display geometry that the engine reports for the cell (the journey holds the
+  two within 1e-6 m), so the Portal places each part from the layout alone.
+
 ### Server jobs
 
 - A server job (Plan 107, Phase 4) runs a schedule with real MuJoCo cells and no
-  open page. Its target is a target of `kitchen_schedule_run`: a preset or an
-  applied workflow. An operator, an administrator or an owner starts it with
+  open page. Its target is a target of `kitchen_schedule_run` (a preset or an
+  applied workflow) or a saved floor layout (the reach check below). An
+  operator, an administrator or an owner starts it with
   `POST …/kitchen/simulation-jobs`, with **Verify on server** in the Simulator
   drawer "Import from Pantry data", or the agent starts it with
   `kitchen_physics_verify`.
+- **The reach check** (Plan 107, Phase 5; target `{ kind: "layout", layoutId }`)
+  runs the robot of a saved floor layout in a composed workcell (see "Composed
+  workcells"). `reachCheckLayout` (`recipes/workcell-reach-check.ts`) derives the
+  layout of the cell from the floor: the FAIRINO FR10 with the fork clamp at the
+  floor's `robot-cell`, the nearest `stage` as the table, the nearest
+  `station-oven` and `station-cooling-rack`, each other footprint within 2 m as
+  a box obstacle of 0.9 m height, and the oven door fixed open. The job's first
+  chunk has the start `workcell`: the container composes the cell and compiles
+  the check's schedule on it (`reachCheckScenario`): one tray from the table to
+  the middle shelf of the oven (`oven-loading`), and one tray from the table to the
+  rack (`rack-transfer`). A floor with no robot cell, no stage, or no oven and no
+  rack starts no job (`simulation_target_invalid` with the reason). A workcell
+  that the engine refuses fails the job with `container_refused` and the engine's
+  words in `errorDetail`. A completed job names the first task that failed in
+  `failedTask`; `null` means that each carry passed. The Portal has the check in
+  the drawer "Custom floor layouts & scenario sweeps" (**Check the robot's
+  reach**), where a custom layout can take a robot cell with a table and a rack.
+  A reach check has no saved run.
 - The server compiles the scenario and names a cell configuration for each cell
   by its model hash (`curatedCellConfigurations` in
   `areas/kitchen/server/bakery/schedule-target.ts`): one of the four fixed robot
@@ -214,9 +288,11 @@ values come from a vendor simulation file, so they are not a rating.
 - The stored run of a job is `input.json`, `run.json` (the last save), `scenes.json`
   and `artifacts/<digest>` under `bakery-sim-jobs-ephemeral/<orgId>/<jobId>/`. The
   Portal plays its robot operations from the stored samples with no engine
-  (`job-recording-player.tsx`, `spatial/recorded-cell-scene.ts`). An operator saves
-  it as a saved run (`POST …/simulation-jobs/:jobId/save`), through the publish
-  path of the saved runs.
+  (`job-recording-player.tsx`): one scene for each cell of the run,
+  `spatial/recorded-cell-scene.ts` for a fixed cell and
+  `spatial/composed-cell-scene.ts` for a composed cell. An operator saves the run
+  of a schedule as a saved run (`POST …/simulation-jobs/:jobId/save`), through the
+  publish path of the saved runs.
 
 ### Equipment models
 
@@ -293,6 +369,12 @@ generates the TypeScript `ApplianceName` union and updates the appliance entries
   camera, the resize and the dispose of the physics scenes.
 - `spatial/recorded-cell-scene.ts` plays one robot cell from the samples of a
   stored run (a server job). It draws the cell from the scene of the recording.
+- `spatial/composed-cell-scene.ts` draws a composed workcell from its layout
+  alone, with `workcellPresentation`: the rule that gives the poses of the MuJoCo
+  bodies. Each fixed part is a solid at the pose of its body. Before a recording
+  exists the first carrier rests on the table. A frame of a recording moves the
+  arm, the gripper, each carrier slot (`carriers` of a sample; a parked carrier
+  is not shown) and the door (`door` of a sample).
 
 ### Builds, pins and the R2 rule
 
@@ -510,10 +592,20 @@ needs new native requests and recordings; an old recording is never reinterprete
   dimension conflicts. Robot load qualification is deferred.
 - **Server jobs.** A workflow with a station cell (espresso, pour-over, gantry,
   two-arm, loose tin) or with a cell of a custom load or rack place has no server
-  job: the server knows only the fixed robot cells. One summary stands for each
+  job: the server knows only the fixed robot cells, and the composed cell of a
+  reach check. One summary stands for each
   transfer of one model and skill, although the first transfer of a new cell is
   shorter than the later ones (14,750 and 18,250 steps on the FR10 rack cell). The
   speed on the production instance type is not measured yet (Plan 107).
+- **Composed workcells.** A person reaches a composed cell through the reach
+  check of a server job only: no page of the Simulator composes the cell of a
+  browser run from a floor. A carry from an oven shelf to the rack is marginal
+  (a searched path with many parts can slip the tray past its bound), and a
+  carry from the oven to the table is out of reach in the journey's custom
+  layout, so the reach check carries each tray from the table. A composed cell
+  has one rack level and the fork gripper. The FANUC CRX-10iA/L sags under the
+  present servo gains and cannot load an oven in a composed cell. The derivation
+  from a floor does not check the rotation of the oven, the rack or the table.
 - **Depth.** Depth recordings with observed frames are not built.
 - **Refactor 16:** all 16 steps (including step 8B bundle retirement and step 16
   builders as data) are complete. `OvenWorkspace` can apply MuJoCo appliance
@@ -557,12 +649,15 @@ needs new native requests and recordings; an old recording is never reinterprete
   `verify-physics-result-cache.mjs`, `verify-comparison-matches-run.mjs`,
   `verify-engine-jobs-browser.js`, `verify-espresso-journey.mjs` and
   `verify-pastry-bench-browser.js`. For the server jobs:
-  `verify-server-mujoco-job.mjs` (the job server with the native runner) and
-  `verify-server-mujoco-job-browser.js` (the Portal player). Also `bakery-robots/verify-timeout-recovery.mjs`
+  `verify-server-mujoco-job.mjs` (the job server with the native runner, and the
+  reach check) and `verify-server-mujoco-job-browser.js` (the Portal player). For
+  the composed workcells: `verify-runtime-mjspec-workcell-journey.mjs` (native
+  and Wasm) and `verify-runtime-mjspec-workcell-browser.js` (the Portal scene
+  against the poses of MuJoCo). Also `bakery-robots/verify-timeout-recovery.mjs`
   and `production-simulation/verify-persistent-cell.mjs`. The appliance labs are in
   `scripts/bakery-mujoco/` (`verify_rust_appliances.py` and the other `verify_rust_*`
   files). The CI job `bakery-physics` in `.github/workflows/pantry.yml` runs the
-  sets `ci-1` to `ci-3`. For a Kitchen change it also runs the sets `kitchen-long-1` to
+  sets `ci-1` to `ci-4`. For a Kitchen change it also runs the sets `kitchen-long-1` to
   `kitchen-long-4`. Run the set `kitchen-long` on a Mac before a Kitchen release.
 - E2E journeys in `workers/platform/tests/e2e/`: `bakery-runs.test.ts` reads a native
   recording through the shared parser, and `server-mujoco-container-job.test.ts`

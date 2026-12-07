@@ -39,6 +39,12 @@ type ColdCellJourneyValues = Readonly<{
     /** The settled hold the cell may take while idle, or none. */
     holdModel: string | null;
   }>;
+  /**
+   * The skills of the arm. Each skill is a workflow of its own with the same
+   * orders: a tray for each skill goes through the cell. Without it the arm
+   * runs the rack transfer.
+   */
+  skills?: readonly string[];
   /** The baker's carry from the tray store to the cell's table. */
   load: Readonly<{
     pickupSeconds: number;
@@ -140,6 +146,22 @@ function compile({ source, values }: ColdCellJourneySnapshot) {
     if (id.ok) carriers.push({ id: id.value, storage: TRAY_STORE });
     else problems.push({ where: `trays[${index}]`, error: id.error });
   }
+  const flows = [];
+  if (values.skills === undefined)
+    flows.push({ workflow: WORKFLOW, orders: ORDERS, skill: RACK_TRANSFER });
+  for (const [index, name] of (values.skills ?? []).entries()) {
+    const workflow = parseId("workflow", `transfer-${name}`);
+    const orders = parseId("arrival-source", `tray-orders-${name}`);
+    const skill = parseId("skill", name);
+    if (workflow.ok && orders.ok && skill.ok)
+      flows.push({
+        workflow: workflow.value,
+        orders: orders.value,
+        skill: skill.value,
+      });
+    else if (!skill.ok)
+      problems.push({ where: `skills[${index}]`, error: skill.error });
+  }
   const horizon = moment(values.horizonSeconds, "horizonSeconds", problems);
   const load = {
     pickup: span(values.load.pickupSeconds, "load.pickupSeconds", problems),
@@ -220,126 +242,122 @@ function compile({ source, values }: ColdCellJourneySnapshot) {
       },
     ],
     stock: [],
-    workflows: [
-      {
-        id: WORKFLOW,
-        revision: digest.value,
-        demand: "order",
-        tasks: [
-          {
-            key: LOAD,
-            priority: 0,
-            releaseAfter: ZERO_DURATION,
-            prerequisites: [],
-            claims: [{ resource: BAKER, units: 1, configuration: null }],
-            executor: {
-              kind: "declared",
-              duration: load.duration,
-              evidence: "assumed",
-            },
-            inputs: [],
-            outputs: [
-              {
-                kind: "lot",
-                lot: LOT,
-                product: BATCH,
-                quantity: one.value,
-                holder: { kind: "carrier", carrier: TRAY },
-                disposition: "released",
-                report: null,
-              },
-            ],
-            releases: [],
-            carriers: [
-              { kind: "acquire", role: TRAY, from: TRAY_STORE },
-              {
-                kind: "move",
-                role: TRAY,
-                from: TRAY_STORE,
-                to: SOURCE_TABLE,
-                timing: {
-                  kind: "declared",
-                  pickupAfter: load.pickup,
-                  placementAfter: load.placement,
-                },
-              },
-            ],
+    workflows: flows.map((flow) => ({
+      id: flow.workflow,
+      revision: digest.value,
+      demand: "order",
+      tasks: [
+        {
+          key: LOAD,
+          priority: 0,
+          releaseAfter: ZERO_DURATION,
+          prerequisites: [],
+          claims: [{ resource: BAKER, units: 1, configuration: null }],
+          executor: {
+            kind: "declared",
+            duration: load.duration,
+            evidence: "assumed",
           },
-          {
-            key: TRANSFER,
-            priority: 0,
-            releaseAfter: ZERO_DURATION,
-            prerequisites: [LOAD],
-            claims: [{ resource: ARM, units: 1, configuration: null }],
-            executor: {
-              kind: "native",
-              operation: {
-                cell: cell.value,
-                skill: RACK_TRANSFER,
-                // The cell's pinned model is the whole request of this skill.
-                parameters: modelHash.value,
+          inputs: [],
+          outputs: [
+            {
+              kind: "lot",
+              lot: LOT,
+              product: BATCH,
+              quantity: one.value,
+              holder: { kind: "carrier", carrier: TRAY },
+              disposition: "released",
+              report: null,
+            },
+          ],
+          releases: [],
+          carriers: [
+            { kind: "acquire", role: TRAY, from: TRAY_STORE },
+            {
+              kind: "move",
+              role: TRAY,
+              from: TRAY_STORE,
+              to: SOURCE_TABLE,
+              timing: {
+                kind: "declared",
+                pickupAfter: load.pickup,
+                placementAfter: load.placement,
               },
             },
-            inputs: [],
-            outputs: [],
-            releases: [],
-            carriers: [
-              {
-                kind: "move",
-                role: TRAY,
-                from: SOURCE_TABLE,
-                to: RACK,
-                timing: { kind: "native" },
-              },
-            ],
-          },
-          {
-            key: UNLOAD,
-            priority: 0,
-            releaseAfter: ZERO_DURATION,
-            prerequisites: [TRANSFER],
-            claims: [{ resource: BAKER, units: 1, configuration: null }],
-            executor: {
-              kind: "declared",
-              duration: unload.duration,
-              evidence: "assumed",
+          ],
+        },
+        {
+          key: TRANSFER,
+          priority: 0,
+          releaseAfter: ZERO_DURATION,
+          prerequisites: [LOAD],
+          claims: [{ resource: ARM, units: 1, configuration: null }],
+          executor: {
+            kind: "native",
+            operation: {
+              cell: cell.value,
+              skill: flow.skill,
+              // The cell's pinned model is the whole request of this skill.
+              parameters: modelHash.value,
             },
-            inputs: [{ kind: "lot", lot: LOT, quantity: one.value }],
-            outputs: [
-              {
-                kind: "exit",
-                product: BATCH,
-                quantity: one.value,
-                destination: RACKED,
-              },
-            ],
-            releases: [],
-            carriers: [
-              {
-                kind: "move",
-                role: TRAY,
-                from: RACK,
-                to: OUTBOUND,
-                timing: {
-                  kind: "declared",
-                  pickupAfter: unload.pickup,
-                  placementAfter: unload.placement,
-                },
-              },
-              { kind: "release", role: TRAY },
-            ],
           },
-        ],
-      },
-    ],
-    arrivals: [
-      {
-        id: ORDERS,
-        workflow: WORKFLOW,
-        kind: "explicit",
-        arrivals: [{ time: ZERO_TIME, quantity: values.orders }],
-      },
-    ],
+          inputs: [],
+          outputs: [],
+          releases: [],
+          carriers: [
+            {
+              kind: "move",
+              role: TRAY,
+              from: SOURCE_TABLE,
+              to: RACK,
+              timing: { kind: "native" },
+            },
+          ],
+        },
+        {
+          key: UNLOAD,
+          priority: 0,
+          releaseAfter: ZERO_DURATION,
+          prerequisites: [TRANSFER],
+          claims: [{ resource: BAKER, units: 1, configuration: null }],
+          executor: {
+            kind: "declared",
+            duration: unload.duration,
+            evidence: "assumed",
+          },
+          inputs: [{ kind: "lot", lot: LOT, quantity: one.value }],
+          outputs: [
+            {
+              kind: "exit",
+              product: BATCH,
+              quantity: one.value,
+              destination: RACKED,
+            },
+          ],
+          releases: [],
+          carriers: [
+            {
+              kind: "move",
+              role: TRAY,
+              from: RACK,
+              to: OUTBOUND,
+              timing: {
+                kind: "declared",
+                pickupAfter: unload.pickup,
+                placementAfter: unload.placement,
+              },
+            },
+            { kind: "release", role: TRAY },
+          ],
+        },
+      ],
+    })),
+    arrivals: flows.map((flow) => ({
+      id: flow.orders,
+      workflow: flow.workflow,
+      kind: "explicit",
+      arrivals: [{ time: ZERO_TIME, quantity: values.orders }],
+    })),
     availability: [],
     dependencies: [],
   };

@@ -12,6 +12,11 @@
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
 import { isRecord } from "@kiji-kinetics/std";
+import {
+  PourOverRecipeParamsSchema,
+  WorkcellLayoutSchema,
+  type Parsed,
+} from "./bakery-workcell-layout.ts";
 
 /** Each persistent fixture, with the configuration that defines it. */
 const CELL_FIXTURES = {
@@ -22,6 +27,8 @@ const CELL_FIXTURES = {
     station: false,
   },
   "persistent-pan-staging/1": { configuration: "pan-staging", station: false },
+  // A workcell composed at runtime from curated packs (Plan 107 Phase 5).
+  "persistent-composed/1": { configuration: "composed", station: false },
   "persistent-espresso/1": { configuration: "espresso", station: true },
   "persistent-pour-over/1": { configuration: "pour-over", station: true },
   "persistent-gantry-bake/1": { configuration: "gantry", station: true },
@@ -69,44 +76,6 @@ const EspressoRecipeParamsSchema = Type.Object(
 export type EspressoRecipeParams = Readonly<
   Static<typeof EspressoRecipeParamsSchema>
 >;
-
-const PourStepSchema = Type.Object(
-  {
-    startS: Type.Number({ minimum: 0, maximum: 600 }),
-    targetG: Type.Number({ minimum: 1, maximum: 700 }),
-    laps: Type.Integer({ minimum: 1, maximum: 10 }),
-  },
-  { additionalProperties: false },
-);
-
-const PourOverRecipeParamsSchema = Type.Object(
-  {
-    pours: Type.Optional(
-      Type.Array(PourStepSchema, { minItems: 1, maxItems: 8 }),
-    ),
-    pourSeconds: Type.Optional(Type.Number({ minimum: 2, maximum: 60 })),
-    regulateS: Type.Optional(Type.Number({ minimum: 1, maximum: 60 })),
-    spiralMinM: Type.Optional(Type.Number({ minimum: 0, maximum: 0.02 })),
-    spiralMaxM: Type.Optional(Type.Number({ minimum: 0, maximum: 0.035 })),
-    hoverM: Type.Optional(Type.Number({ minimum: 0.03, maximum: 0.12 })),
-    brewWindowS: Type.Optional(
-      Type.Tuple([
-        Type.Number({ minimum: 30, maximum: 600 }),
-        Type.Number({ minimum: 30, maximum: 900 }),
-      ]),
-    ),
-    drainageTimeoutS: Type.Optional(
-      Type.Number({ minimum: 60, maximum: 1200 }),
-    ),
-    retentionRatio: Type.Optional(Type.Number({ minimum: 1, maximum: 4 })),
-    nominalDrainS: Type.Optional(Type.Number({ minimum: 4, maximum: 60 })),
-    reducedDrainageFactor: Type.Optional(
-      Type.Number({ minimum: 0.1, maximum: 1 }),
-    ),
-    grindDurationS: Type.Optional(Type.Number({ minimum: 1, maximum: 60 })),
-  },
-  { additionalProperties: false },
-);
 
 const IngredientLoadConfigSchema = Type.Object(
   {
@@ -295,6 +264,16 @@ const CellConfigurationSchema = Type.Union([
   ),
   Type.Object(
     {
+      fixture: Type.Literal("composed"),
+      cell: CellNameSchema,
+      // The layout names the robot and each other part by its pack.
+      layout: WorkcellLayoutSchema,
+      ...ROBOT_CELL_OPTIONAL_FIELDS,
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    {
       fixture: Type.Literal("espresso"),
       cell: CellNameSchema,
       appliance: EspressoMachineSchema,
@@ -313,6 +292,8 @@ const CellConfigurationSchema = Type.Union([
       kettleWaterC: Type.Optional(Type.Number({ minimum: 80, maximum: 100 })),
       coffeeG: Type.Optional(Type.Integer({ minimum: 10, maximum: 60 })),
       ...POUR_OVER_FIELDS,
+      // A composed station: the robot base, and the pour schedule of its skill.
+      layout: Type.Optional(WorkcellLayoutSchema),
     },
     { additionalProperties: false },
   ),
@@ -347,9 +328,6 @@ const CellConfigurationSchema = Type.Union([
   ),
 ]);
 export type CellConfiguration = Static<typeof CellConfigurationSchema>;
-
-type Parsed<Value> =
-  Readonly<{ ok: true; value: Value }> | Readonly<{ ok: false; error: string }>;
 
 /**
  * A configuration, or the path of the first field that the schema of its
@@ -407,10 +385,12 @@ export function storedCellConfiguration(
     return parseCellConfiguration({
       fixture: configuration,
       cell,
-      robot: definition.robot,
+      // The layout of a composed workcell names its robot.
+      ...(configuration === "composed"
+        ? { layout: definition.workcell }
+        : { robot: definition.robot }),
       ...(hasCustomIngredients ? { ingredients: definition.ingredients } : {}),
-      ...(definition.clampForceN !== undefined &&
-      definition.clampForceN !== 100
+      ...(definition.clampForceN !== undefined && definition.clampForceN !== 100
         ? { clampForceN: definition.clampForceN }
         : {}),
       ...(definition.timestep !== undefined && definition.timestep !== 0.002
@@ -462,6 +442,7 @@ export function storedCellConfiguration(
       fault: prepared.fault,
       ...(prepared.grinder === undefined ? {} : { grinder: prepared.grinder }),
       ...(prepared.recipe === undefined ? {} : { recipe: prepared.recipe }),
+      ...(definition.layout === undefined ? {} : { layout: definition.layout }),
     });
   if (configuration === "two-arm")
     return parseCellConfiguration({

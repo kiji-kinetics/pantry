@@ -19,6 +19,7 @@
     "./native/model-packs": "./src/native/model-packs.ts",
     "./physical": "./src/physical/index.ts",
     "./recipes/cold-cell-journey": "./src/recipes/cold-cell-journey.ts",
+    "./recipes/workcell-reach-check": "./src/recipes/workcell-reach-check.ts",
     "./recipes/recurring-cold-cell": "./src/recipes/recurring-cold-cell.ts",
     "./recipes/bakery/cafe-shift": "./src/recipes/bakery/cafe-shift.ts",
     "./scenario-document": "./src/scenario-document.ts",

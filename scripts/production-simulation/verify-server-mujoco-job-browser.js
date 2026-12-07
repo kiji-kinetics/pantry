@@ -49,6 +49,7 @@ async function verifyServerMujocoJobBrowser(page) {
 
   // The operations of the run, and the first one at its start.
   await page.locator("#job-recording-operation").click();
+  await page.getByRole("option").first().waitFor();
   const operations = await page.getByRole("option").allTextContents();
   if (operations.length !== 6)
     throw new Error(`The player lists ${operations.length} operations.`);

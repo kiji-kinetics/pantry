@@ -7,7 +7,8 @@ import { writePack } from "../../packages/production-simulation/src/native/model
 
 /**
  * The model files of assets.json, and the grinder models that the espresso
- * and pour-over cells read, in packs (Refactor 16, step 11): one pack for
+ * and pour-over cells read, and the files of the component packs, in packs
+ * (Refactor 16, step 11): one pack for
  * each robot folder and one for each appliance with meshes, with every file
  * that its models name, and a core pack for the rest. A file that models of
  * two packs name goes to the core pack. Visuals stay out: Three.js fetches
@@ -24,6 +25,17 @@ export function modelPacks(root) {
     Object.keys(manifest).filter((asset) => !asset.endsWith(".glb")),
   );
   paths.add("assets/bakery-mujoco/fr10-workcell/native/assets.json");
+  // The files of the curated component packs (Plan 107 Phase 5): a composed
+  // workcell reads its parts from them. A robot's meshes stay in the pack of
+  // that robot; the model files of the parts go to the core pack.
+  const components = JSON.parse(
+    readFileSync(
+      join(root, "crates/bakery-native/component-packs.json"),
+      "utf8",
+    ),
+  );
+  for (const pack of components.packs)
+    for (const { path } of pack.files) paths.add(path);
   for (const extraWorkcell of [
     "assets/bakery-mujoco/gantry-workcell/manifest.json",
     "assets/bakery-mujoco/gantry-workcell/native.xml",
@@ -59,10 +71,7 @@ export function modelPacks(root) {
     Buffer.from(
       `${digest(
         readFileSync(
-          resolve(
-            root,
-            "assets/bakery-mujoco/wpm-kd-330x/wpm-kd-330x.glb",
-          ),
+          resolve(root, "assets/bakery-mujoco/wpm-kd-330x/wpm-kd-330x.glb"),
         ),
       )}\n`,
     ),

@@ -16,6 +16,7 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { Button } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { Select } from "@kiji-kinetics/ui/select";
+import { ComposedCellScene } from "../spatial/composed-cell-scene";
 import { samplePhysics } from "../spatial/physics-model";
 import { RecordedCellScene } from "../spatial/recorded-cell-scene";
 
@@ -26,7 +27,12 @@ const MESSAGES = defineMessages({
     failed: "The recording could not be read.",
     noOperation: "This run recorded no robot operation.",
     operation: "Robot operation",
-    operationItem: (index: number, task: string) => `${index}. ${task}`,
+    operationItem: (index: number, name: string) => `${index}. ${name}`,
+    skill: {
+      "oven-loading": "Tray into the oven",
+      "oven-retrieval": "Tray out of the oven",
+      "rack-transfer": "Tray onto the rack",
+    },
     play: "Play",
     pause: "Pause",
     restart: "From the start",
@@ -42,7 +48,12 @@ const MESSAGES = defineMessages({
     failed: "記録を読み込めませんでした。",
     noOperation: "この実行にはロボット作業の記録がありません。",
     operation: "ロボット作業",
-    operationItem: (index, task) => `${index}. ${task}`,
+    operationItem: (index, name) => `${index}. ${name}`,
+    skill: {
+      "oven-loading": "トレイをオーブンへ",
+      "oven-retrieval": "トレイをオーブンから",
+      "rack-transfer": "トレイをラックへ",
+    },
     play: "再生",
     pause: "一時停止",
     restart: "最初から",
@@ -67,7 +78,11 @@ type Loaded = Readonly<{
   archive: RecordingArchive;
   scenes: ReadonlyMap<string, PersistentPhysicsScene>;
   /** Each robot operation of the run, in the order of its start. */
-  operations: readonly Readonly<{ task: string; cell: string }>[];
+  operations: readonly Readonly<{
+    task: string;
+    cell: string;
+    skill: string;
+  }>[];
 }>;
 
 type State =
@@ -94,8 +109,8 @@ async function load(source: JobRecordingSource): Promise<Loaded> {
   for (const event of document.state.events) {
     if (event.kind !== "task-started" || event.attempt === null) continue;
     const task = String(event.task);
-    const { cell } = ovenOperation(document.state, task);
-    if (scenes.has(cell)) operations.push({ task, cell });
+    const { cell, skill } = ovenOperation(document.state, task);
+    if (scenes.has(cell)) operations.push({ task, cell, skill });
   }
   return {
     archive: { document, readArtifact: source.readArtifact },
@@ -106,6 +121,26 @@ async function load(source: JobRecordingSource): Promise<Loaded> {
 
 function fixed(value: number): string {
   return value.toFixed(6);
+}
+
+/** The samples of one operation, and the scene of the cell that ran it. */
+type Playback = Readonly<{
+  motion: PersistentPhysicsMotion;
+  cellScene: PersistentPhysicsScene;
+}>;
+
+type CellScene = RecordedCellScene | ComposedCellScene;
+
+/**
+ * The scene of one cell. A workcell that the engine composed at runtime
+ * (Plan 107, Phase 5) has its parts where its layout puts them; each other
+ * cell has the model of the workcell scenes.
+ */
+function makeScene(view: HTMLElement, playback: Playback): CellScene {
+  const { cell } = playback.cellScene;
+  return cell.fixture === "persistent-composed/1"
+    ? new ComposedCellScene(view, cell.workcell, cell.ingredients.massKg)
+    : new RecordedCellScene(view, playback.motion);
 }
 
 /** The speed of the playback against the recorded time. */
@@ -122,15 +157,17 @@ export function JobRecordingPlayer(
   const text = useMessages(MESSAGES);
   const [state, setState] = React.useState<State>({ kind: "loading" });
   const [task, setTask] = React.useState<string | null>(null);
-  const [motion, setMotion] = React.useState<PersistentPhysicsMotion | null>(
-    null,
-  );
+  const [playback, setPlayback] = React.useState<Playback | null>(null);
+  const motion = playback?.motion ?? null;
   const [seconds, setSeconds] = React.useState(0);
   const [playing, setPlaying] = React.useState(false);
   const [unavailable, setUnavailable] = React.useState(false);
   const [ready, setReady] = React.useState(false);
   const view = React.useRef<HTMLDivElement>(null);
-  const scene = React.useRef<RecordedCellScene | null>(null);
+  const scene = React.useRef<Readonly<{
+    cellId: string;
+    drawn: CellScene;
+  }> | null>(null);
   const recordings = React.useRef(new OvenRecordings());
 
   React.useEffect(() => {
@@ -163,12 +200,13 @@ export function JobRecordingPlayer(
         : state.loaded.scenes.get(operation.cell);
     if (cellScene === undefined) return undefined;
     let current = true;
-    setMotion(null);
+    setPlayback(null);
     setPlaying(false);
     setSeconds(0);
     recordings.current.operation(state.loaded.archive, cellScene, task).then(
-      (playback) => {
-        if (current) setMotion(playback.motion);
+      (operationPlayback) => {
+        if (current)
+          setPlayback({ motion: operationPlayback.motion, cellScene });
       },
       () => {
         if (current) setState({ kind: "failed" });
@@ -179,15 +217,23 @@ export function JobRecordingPlayer(
     };
   }, [state, task]);
 
-  // One scene for the page: the first samples make it, later ones replace them.
+  // One scene for each cell: the samples of another operation of the cell
+  // replace the samples on show, and an operation of another cell gets the
+  // scene of that cell.
   React.useEffect(() => {
-    if (motion === null || view.current === null) return;
-    if (scene.current === null) {
+    if (playback === null || view.current === null) return;
+    const { cellId } = playback.cellScene.cell;
+    if (scene.current?.cellId !== cellId) {
+      scene.current?.drawn.dispose();
+      scene.current = null;
+      setReady(false);
       try {
-        const made = new RecordedCellScene(view.current, motion);
-        scene.current = made;
-        made.load().then(
-          () => setReady(true),
+        const drawn = makeScene(view.current, playback);
+        scene.current = { cellId, drawn };
+        drawn.load().then(
+          () => {
+            if (scene.current?.drawn === drawn) setReady(true);
+          },
           () => setUnavailable(true),
         );
       } catch {
@@ -196,24 +242,43 @@ export function JobRecordingPlayer(
         return;
       }
     }
-    scene.current.setFrame({ motion, seconds: 0 });
-  }, [motion]);
-  // The carrier as the scene draws it and as the samples record it, for a
-  // check that the two agree.
+    scene.current.drawn.setFrame({ motion: playback.motion, seconds: 0 });
+  }, [playback]);
+  // The carriers and the door as the scene draws them and as the samples
+  // record them, for a check that the two agree.
   React.useEffect(() => {
     const element = view.current;
-    if (element === null || motion === null || !ready) return;
-    const drawn = scene.current?.carrierPosition();
-    if (drawn === undefined) return;
-    element.dataset.carrier = drawn.map(fixed).join(",");
-    element.dataset.recordedCarrier = samplePhysics(motion, seconds)
-      .tray.slice(0, 3)
+    const drawn = scene.current?.drawn;
+    if (element === null || motion === null || !ready || drawn === undefined)
+      return;
+    const sample = samplePhysics(motion, seconds);
+    element.dataset.carrier = drawn.carrierPosition().map(fixed).join(",");
+    element.dataset.recordedCarrier = sample.tray
+      .slice(0, 3)
       .map(fixed)
       .join(",");
+    if (!(drawn instanceof ComposedCellScene)) return;
+    // Each carrier slot that holds a carrier, by its position.
+    const slots = sample.carriers ?? [sample.tray];
+    const positions = slots.map(
+      (_, slot) =>
+        drawn
+          .partPose(`carrier/${slot + 1}`)
+          ?.slice(0, 3)
+          .map(fixed) ?? null,
+    );
+    element.dataset.carriers = JSON.stringify(positions);
+    element.dataset.recordedCarriers = JSON.stringify(
+      slots.map((pose, slot) =>
+        positions[slot] === null ? null : pose.slice(0, 3).map(fixed),
+      ),
+    );
+    element.dataset.door = fixed(drawn.doorAngle() ?? 0);
+    element.dataset.recordedDoor = fixed(sample.door ?? drawn.doorAngle() ?? 0);
   }, [motion, ready, seconds]);
   React.useEffect(
     () => () => {
-      scene.current?.dispose();
+      scene.current?.drawn.dispose();
       scene.current = null;
     },
     [],
@@ -228,7 +293,7 @@ export function JobRecordingPlayer(
       if (motion === null) return;
       const clamped = Math.max(0, Math.min(duration, next));
       setSeconds(clamped);
-      scene.current?.setFrame({ motion, seconds: clamped });
+      scene.current?.drawn.setFrame({ motion, seconds: clamped });
     },
     [duration, motion],
   );
@@ -254,7 +319,13 @@ export function JobRecordingPlayer(
   if (operations.length === 0) return <p role="status">{text.noOperation}</p>;
   const items = operations.map((operation, index) => ({
     value: operation.task,
-    label: text.operationItem(index + 1, operation.task),
+    // A person reads what the arm does; the task id stays the value.
+    label: text.operationItem(
+      index + 1,
+      Object.hasOwn(text.skill, operation.skill)
+        ? text.skill[operation.skill as keyof typeof text.skill]
+        : operation.task,
+    ),
   }));
   return (
     <section aria-label={text.section} className="job-recording-player">
