@@ -10,6 +10,7 @@
  * A new window size moves the modal at once. With reduced motion the theme
  * sets the spring to zero, and the size changes at once.
  */
+import { themeSpring } from "./theme-spring";
 
 type Size = Readonly<{ width: number; height: number }>;
 
@@ -61,13 +62,9 @@ export class DialogSize {
     if (this.dialog.dataset.closing !== undefined) return;
     const widen = Math.abs(from.width - to.width) >= 1;
     if (!widen && Math.abs(from.height - to.height) < 1) return;
-    const style = getComputedStyle(this.dialog);
-    const duration =
-      Number.parseFloat(
-        style.getPropertyValue("--pantry-spring-smooth-duration"),
-      ) * motionFactor(style);
-    if (!(duration > 0)) return;
-    const extra = boxExtra(style);
+    const spring = themeSpring(this.dialog, "smooth");
+    if (!(spring.duration > 0)) return;
+    const extra = boxExtra(getComputedStyle(this.dialog));
     const frame = (size: Size): Keyframe =>
       widen
         ? {
@@ -75,12 +72,7 @@ export class DialogSize {
             height: `${size.height - extra.height}px`,
           }
         : { height: `${size.height - extra.height}px` };
-    const animation = this.dialog.animate([frame(from), frame(to)], {
-      duration,
-      easing:
-        style.getPropertyValue("--pantry-spring-smooth-ease").trim() ||
-        "ease-out",
-    });
+    const animation = this.dialog.animate([frame(from), frame(to)], spring);
     this.resize = animation;
     this.dialog.dataset.resizing = "";
     const end = this.endResize.bind(this, animation);
@@ -89,7 +81,7 @@ export class DialogSize {
     window.clearTimeout(this.limit);
     this.limit = window.setTimeout(
       animation.finish.bind(animation),
-      Math.min(duration + 200, RESIZE_LIMIT_MS),
+      Math.min(spring.duration + 200, RESIZE_LIMIT_MS),
     );
   }
 
@@ -131,12 +123,4 @@ function boxExtra(style: CSSStyleDeclaration): Size {
       style.borderBottomWidth,
     ),
   };
-}
-
-/** The component preview slows every motion by this factor. */
-function motionFactor(style: CSSStyleDeclaration): number {
-  const factor = Number.parseFloat(
-    style.getPropertyValue("--agent-motion-factor"),
-  );
-  return factor > 0 ? factor : 1;
 }

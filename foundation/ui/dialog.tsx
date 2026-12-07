@@ -19,6 +19,9 @@ import { DialogSize } from "./dialog-size";
 import { useMessages } from "./language";
 import "./dialog.css";
 
+/** For a dialog that resizes itself (`data-own-resize`) on the theme spring. */
+export { themeSpring } from "./theme-spring";
+
 const MESSAGES = defineMessages({
   en: { close: (title: string) => `Close ${title.toLowerCase()}` },
   ja: { close: (title) => `${title}を閉じる` },

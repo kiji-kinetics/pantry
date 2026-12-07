@@ -40,6 +40,7 @@ import {
   type PromptToastView,
 } from "./prompt-toast";
 import "./permission-request.css";
+import { themeSpring } from "./theme-spring";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 const MESSAGES = defineMessages({
@@ -828,17 +829,11 @@ function growFromSheet(
   if (card === null) return;
   parts.size.current = { width: from.width, height: from.height };
   resizeFrom(parts.card, parts.size);
-  const style = getComputedStyle(card);
-  const duration = Number.parseFloat(
-    style.getPropertyValue("--pantry-spring-smooth-duration"),
-  );
-  if (!(duration > 0)) return;
+  const spring = themeSpring(card, "smooth");
+  if (!(spring.duration > 0)) return;
   for (const child of card.children)
     child.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration,
-      easing:
-        style.getPropertyValue("--pantry-spring-smooth-ease").trim() ||
-        "ease-out",
+      ...spring,
       fill: "backwards",
     });
 }

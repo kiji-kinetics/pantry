@@ -8,6 +8,7 @@ import {
   isBackdropClick,
   registerSheet,
   showDialog,
+  themeSpring,
   useDialogPresent,
   useHeldWhileClosed,
 } from "@kiji-kinetics/ui/dialog";
@@ -364,14 +365,11 @@ class SheetMotion {
     const to = this.naturalHeight();
     this.height = to;
     this.width = width;
-    const style = getComputedStyle(this.dialog);
-    const duration = Number.parseFloat(
-      style.getPropertyValue("--pantry-spring-smooth-duration"),
-    );
+    const spring = themeSpring(this.dialog, "smooth");
     const widen = from.width !== null && Math.abs(from.width - width) >= 1;
     // Reduced motion sets the duration to zero: the size changes at once and
     // the content fades.
-    if ((Math.abs(from.height - to) < 1 && !widen) || !(duration > 0)) {
+    if ((Math.abs(from.height - to) < 1 && !widen) || !(spring.duration > 0)) {
       delete this.dialog.dataset.resizing;
       return;
     }
@@ -384,12 +382,7 @@ class SheetMotion {
             { width: `${width}px`, height: `${to}px` },
           ]
         : [{ height: `${from.height}px` }, { height: `${to}px` }],
-      {
-        duration,
-        easing:
-          style.getPropertyValue("--pantry-spring-smooth-ease").trim() ||
-          "ease-out",
-      },
+      spring,
     );
     this.resize = animation;
     this.dialog.dataset.resizing = "";

@@ -888,7 +888,10 @@ layout, `--motion-glide` for shape morphs, and `--motion-exit` for leaving
 elements. They scale with `--agent-motion-factor`, so the preview's 10% speed
 applies to every component. `spring.ts` holds the same springs as closed-form
 step responses; `SpringValue` sums one response per retarget, so an interrupted
-motion keeps its position and velocity.
+motion keeps its position and velocity. A script that plays a theme spring with
+`element.animate` reads it through `themeSpring` (`theme-spring.ts`): the
+production CSS build writes the durations in seconds (`.34s`), so a bare
+`parseFloat` of the token is a thousand times too short there.
 
 Every modal moves the same way (`dialog.css`, `dialog-size.ts`). Open it
 with `syncDialog` or `showDialog` and close it with `syncDialog` or
