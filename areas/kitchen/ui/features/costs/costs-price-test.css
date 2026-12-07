@@ -25,15 +25,17 @@
   gap: 14px;
 }
 
+/* The chart card has the frame of the grids of the page: one card border
+   and the small shadow. */
 .costs-price-chart-card,
 .costs-price-result {
   min-inline-size: 0;
   padding: 14px 16px;
-  border-radius: var(--pantry-radius-card, 12px);
+  border-radius: 12px;
   background: var(--costs-bg);
   box-shadow:
     inset 0 0 0 1px var(--costs-border),
-    var(--pantry-shadow-card, var(--costs-shadow-xs));
+    var(--costs-shadow-xs);
 }
 
 .costs-price-chart-card {

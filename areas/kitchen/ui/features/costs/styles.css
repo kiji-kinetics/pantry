@@ -680,11 +680,14 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   flex-shrink: 0;
 }
 
+/* An outline button has the edge of the fields beside it (the search box,
+   the selects), so one toolbar row has one border. A card, a table and a chip
+   keep the card border. */
 .costs-control-btn {
   height: 34px;
   padding: 0 11px;
   border-radius: 9px;
-  border: 1px solid var(--costs-border);
+  border: 1px solid var(--costs-control-border);
   background: var(--costs-bg);
   color: var(--costs-ink);
   font-size: 12.5px;
@@ -701,7 +704,7 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
 
 .costs-control-btn:hover:not(:disabled) {
   background: var(--costs-subtle);
-  border-color: var(--costs-border-strong);
+  border-color: var(--costs-ink-faint);
 }
 
 .costs-control-btn:is([aria-expanded="true"], [data-popup-open]) {
@@ -856,8 +859,6 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   height: 28px;
   padding: 0 9px;
   border-radius: 7px;
-  border: 1px solid var(--costs-border);
-  background: var(--costs-bg);
   font-size: 12px;
   color: var(--costs-ink-2);
   max-width: 280px;
@@ -951,8 +952,7 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   height: 26px;
   padding: 0 9px;
   border-radius: 6px;
-  background: var(--costs-bg);
-  border: 1px solid var(--costs-border-soft);
+  border: 1px solid transparent;
   font-size: 11.5px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -1111,13 +1111,11 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   gap: 4px;
 }
 
-/* Keep sort arrows hidden at rest unless column is actively sorted or hovered */
+/* A sort mark shows only on a sorted column, or under the pointer or the
+   focus. At rest it is out of the layout: a mark of no width still added its
+   13px to the scroll width of a grid whose last column is a number. */
 .costs-crm-sheet thead th[aria-sort="none"] .crm-sort .crm-icon-stack {
-  opacity: 0;
-  width: 0;
-  flex-basis: 0;
-  margin-left: -4px;
-  transition: opacity 120ms ease;
+  display: none;
 }
 
 .costs-crm-sheet thead th[aria-sort="none"]:hover .crm-sort .crm-icon-stack,
@@ -1126,10 +1124,8 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   th[aria-sort="none"]:focus-within
   .crm-sort
   .crm-icon-stack {
+  display: inline-grid;
   opacity: 0.7;
-  width: 13px;
-  flex-basis: 13px;
-  margin-left: 0;
 }
 
 .costs-crm-sheet thead th:not([aria-sort="none"]) {
@@ -2532,7 +2528,7 @@ button:where(.pantry-select-trigger).costs-forecast-select {
   height: 30px;
   padding: 0 11px;
   border-radius: 999px;
-  border: 1px solid var(--costs-border);
+  border: 1px solid var(--costs-control-border);
   background: var(--costs-bg);
   color: var(--costs-ink-2);
   font-size: 12px;
@@ -2543,7 +2539,7 @@ button:where(.pantry-select-trigger).costs-forecast-select {
 
 .costs-sheets-trigger:hover {
   background: var(--costs-hover);
-  border-color: var(--costs-border-strong);
+  border-color: var(--costs-ink-faint);
   color: var(--costs-ink);
 }
 

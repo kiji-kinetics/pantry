@@ -512,8 +512,9 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
       label: text.column.perPiece,
       kind: "number",
       align: "end",
-      width: 92,
-      minWidth: 88,
+      // Room for the name and its sort mark: a narrower column scrolls the grid.
+      width: 104,
+      minWidth: 104,
       value: (line) => Math.round(line.costPerUnitMinor),
       format: money,
       render: (line, rowIndex) =>

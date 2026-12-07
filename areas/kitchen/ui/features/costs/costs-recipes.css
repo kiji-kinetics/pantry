@@ -41,9 +41,9 @@
 }
 
 button:where(.pantry-select-trigger).costs-recipe-picker {
-  /* The name starts on the edge of the facts under it. */
-  margin-inline-start: 0;
-  padding-inline: 0;
+  /* The name starts on the edge of the facts under it: the trigger keeps its
+     padding for the hover fill, and moves out by that padding. */
+  margin-inline-start: -8px;
   min-block-size: 28px;
   font-size: 18px;
   font-weight: 600;
@@ -64,8 +64,9 @@ button:where(.pantry-select-trigger).costs-recipe-picker {
   gap: 10px;
   padding: 14px 16px;
   border: 1px solid var(--costs-border);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--costs-bg);
+  box-shadow: var(--costs-shadow-xs);
 }
 
 .costs-price-split-title {
@@ -165,7 +166,7 @@ button:where(.pantry-select-trigger).costs-recipe-picker {
   flex-direction: column;
   gap: 10px;
   padding: 16px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--costs-subtle);
   box-shadow: inset 0 0 0 1px var(--costs-border);
 }
