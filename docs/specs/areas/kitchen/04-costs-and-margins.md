@@ -18,7 +18,7 @@ with the person's role checks and receipts. One deterministic engine in
 
 - The Portal page is `costs` (`foundation/ui/route.ts`), with the title "Costs &
   margins". A chain of four stage cards replaces the tab row (Plan 109,
-  `CostsChainStrip` in `costs-chain.tsx`): **1 Ingredients** (supply spend a day),
+  `CostsChainStrip` in `costs-chain.tsx`): **1 Ingredients** (supply spend a day, the count of items and of suppliers),
   **2 Recipes** (average cost of one piece), **3 Prices** (average price and pieces
   sold a day) and **Profit** (operating profit a day). A card opens its stage; a
   segmented control under the chain picks the view of a stage with more than one
@@ -44,14 +44,20 @@ with the person's role checks and receipts. One deterministic engine in
   picker, the batch facts, a bar of where the price of one piece goes (ingredients,
   packaging, unsold pieces, tax and fees, margin or loss) and the recipe lines. A line
   shows its quantity in one batch as an editable cell, the price per kg, per L or each,
-  the cost of one batch with its share, and the cost in one piece. A levers panel
-  computes the gain of the profit a day for up to four changes: halve the unsold
-  pieces, a price 20 or 50 higher, 10% less of the costliest line, and the costliest
-  priced line 10% cheaper. **Try** writes the lever into the draft.
+  the cost of one batch with its share, and the cost in one piece. A cell bar over the
+  grid names the selected quantity cell and edits it, and a total row gives one batch
+  and one piece. A levers panel shows the pieces baked and sold in a day as squares,
+  and the gain of this product's contribution a day for up to four changes: one batch
+  fewer (or half the unsold pieces when one batch fewer is not possible), a price 20 or
+  50 higher, 10% less of the costliest line, and the costliest priced line 10% cheaper.
+  A lever that also moves other products names the gain of the shop in its note.
+  **Try** writes the lever into the draft.
 - **Recipes, all recipes** is a grid of ingredients (rows) by products (columns). A cell
-  is the cost of the ingredient in one piece, as a heat cell. Summary rows give the cost
-  of one piece, the unsold pieces, tax and fees, the price, the margin, the pieces sold
-  and the profit a day of each product.
+  is the cost of the ingredient in one piece, as a heat cell; the darkest cell of a
+  column is the costliest ingredient of that recipe. Summary rows give the cost of one
+  piece, the unsold pieces, tax and fees, the price, the margin, the pieces sold and
+  the profit a day of each product. A select follows one recipe: its column gets a
+  frame.
 - The Profit stage shows a strip with the daily revenue, COGS and fees, the
   contribution, the fixed overhead (labor and rent), the operating profit and the
   break-even units for each day.

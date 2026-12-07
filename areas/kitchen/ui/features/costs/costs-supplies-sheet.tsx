@@ -165,7 +165,7 @@ export function CostsSuppliesSheet(
       id: "supply",
       label: words.supply,
       kind: "text",
-      width: 244,
+      width: 292,
       minWidth: 184,
       value: (item) => item.name,
       render: (item) => {

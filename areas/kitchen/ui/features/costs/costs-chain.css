@@ -148,3 +148,28 @@
 .costs-supply-sku-row .crm-bar-track {
   block-size: 6px;
 }
+
+/* The drawer's lines of the recipes that use an ingredient. */
+.costs-supply-sku-row .costs-bom-ing-name {
+  font-size: 13px;
+}
+
+.costs-supply-hike-note {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--costs-subtle);
+  color: var(--costs-ink);
+  font-size: 13px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* A summary row of a costs sheet lines up with the cells over it. */
+.costs-crm-sheet tfoot .crm-summary-row td {
+  font-size: 13px;
+}
+
+.costs-crm-sheet tfoot .crm-summary-row td[data-numeric="true"] {
+  padding-inline: 11px;
+}

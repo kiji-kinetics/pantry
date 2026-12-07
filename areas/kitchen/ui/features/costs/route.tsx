@@ -157,7 +157,7 @@ import {
   stageTabs,
 } from "./costs-chain";
 import { COSTS_CHAIN_MESSAGES } from "./costs-chain-messages";
-import { calculateSheet, cellsWith } from "./costs-what-if";
+import { calculateSheet, cellsWith, whatIfResult } from "./costs-what-if";
 import {
   dirtyRecipeCellKeys,
   quantityOfText,
@@ -1295,6 +1295,15 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               tab={state.tab}
               calculation={calculation}
               supplyCount={allSupplies.length}
+              supplierCount={
+                new Set(
+                  allSupplies.flatMap((item) =>
+                    item.costTerms?.supplierId == null
+                      ? []
+                      : [item.costTerms.supplierId],
+                  ),
+                ).size
+              }
               recipeCount={state.overview.recipes.length}
               presence={presence}
               profitAlert={
@@ -1749,13 +1758,16 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                   focusedCell={state.focusedCell}
                   presence={presence}
                   dirtyRecipeKeys={dirtyRecipeKeys}
-                  whatIf={(changes) =>
-                    calculateSheet(
-                      state.overview,
-                      cellsWith(state.sheetView.cells, changes),
-                      "daily",
-                    ).calculation.summary.dailyOperatingProfitMinor -
-                    calculation.summary.dailyOperatingProfitMinor
+                  whatIf={(changes, productId) =>
+                    whatIfResult(
+                      calculation,
+                      calculateSheet(
+                        state.overview,
+                        cellsWith(state.sheetView.cells, changes),
+                        "daily",
+                      ).calculation,
+                      productId,
+                    )
                   }
                   onSelectProduct={(productId) =>
                     this.setState({ ...state, selectedProductId: productId })

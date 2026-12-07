@@ -17,6 +17,8 @@ export const COSTS_CHAIN_MESSAGES = defineMessages({
     perDay: (money: string) => `${money} a day`,
     perPiece: (money: string) => `${money} a piece`,
     items: (count: number) => `${count} ${count === 1 ? "item" : "items"}`,
+    suppliers: (count: number) =>
+      `${count} ${count === 1 ? "supplier" : "suppliers"}`,
     withoutPrice: (count: number) => `${count} without a price`,
     recipes: (count: number) =>
       `${count} ${count === 1 ? "recipe" : "recipes"}`,
@@ -46,6 +48,7 @@ export const COSTS_CHAIN_MESSAGES = defineMessages({
     perDay: (money) => `1日 ${money}`,
     perPiece: (money) => `1個 ${money}`,
     items: (count) => `${count}品目`,
+    suppliers: (count) => `仕入先${count}社`,
     withoutPrice: (count) => `${count}品目は価格なし`,
     recipes: (count) => `${count}件のレシピ`,
     unsoldPerPiece: (money) => `売れ残り 1個 ${money}`,

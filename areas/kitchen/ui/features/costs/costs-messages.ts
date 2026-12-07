@@ -545,14 +545,15 @@ export const COSTS_MESSAGES = defineMessages({
       bulkPrice: (symbol: string) => `Bulk price (${symbol})`,
       bulkPriceCell: (item: string) => `${item} bulk pack price`,
       downstream: (recipes: number) =>
-        `Downstream SKU impact (${plural(recipes, "recipe", "recipes")})`,
-      hike: (money: string) => `Price +10%: profit ${money} a day`,
+        `Used in ${plural(recipes, "recipe", "recipes")}`,
+      hikeNote: (money: string) =>
+        `A price rise of 10% takes ${money} a day from the profit.`,
       spendPerDay: (money: string) => `${money} a day`,
       varianceActive: "active",
       variance: (percent: string) =>
         `Lot invoice variance (${percent}) shifts 7d profit by`,
       bomShare: (quantity: string, money: string) =>
-        `${quantity}/pc · ${money} BOM share`,
+        `${quantity} a piece · ${money}`,
       margin: (percent: string) => `${percent}% margin`,
       lotDelta: (percent: string) => `Lot ${percent}%`,
       more: (count: number, item: string) =>
@@ -1153,13 +1154,13 @@ export const COSTS_MESSAGES = defineMessages({
       bulkQtyCell: (item) => `${item}の大口パック数量`,
       bulkPrice: (symbol) => `大口価格（${symbol}）`,
       bulkPriceCell: (item) => `${item}の大口パック価格`,
-      downstream: (recipes) => `影響する SKU（レシピ${recipes}件）`,
-      hike: (money) => `価格 +10%: 利益 1日 ${money}`,
+      downstream: (recipes) => `レシピ${recipes}件で使用`,
+      hikeNote: (money) => `価格が10%上がると、利益が1日 ${money} 減ります。`,
       spendPerDay: (money) => `1日 ${money}`,
       varianceActive: "適用中",
       variance: (percent) =>
         `ロットの請求額の差異（${percent}）による7日間の利益の変化:`,
-      bomShare: (quantity, money) => `1個 ${quantity} · 原価の内訳 ${money}`,
+      bomShare: (quantity, money) => `1個 ${quantity} · ${money}`,
       margin: (percent) => `利益率 ${percent}%`,
       lotDelta: (percent) => `ロット ${percent}%`,
       more: (count, item) => `ほか${count}件のメニューが${item}を使っています`,

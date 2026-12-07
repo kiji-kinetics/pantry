@@ -77,6 +77,8 @@ export function CostsChainStrip(
     tab: CostsSheetTab;
     calculation: BakeryCostCalculation;
     supplyCount: number;
+    /** The suppliers that the pack prices name. */
+    supplierCount: number;
     recipeCount: number;
     presence: PresenceIndex;
     /** Shows on the Profit card when a cash week falls below zero. */
@@ -102,6 +104,9 @@ export function CostsChainStrip(
       note: (
         <>
           {text.items(props.supplyCount)}
+          {props.supplierCount > 0
+            ? ` · ${text.suppliers(props.supplierCount)}`
+            : null}
           {missing > 0 ? (
             <span className="costs-chain-warn">
               {" · "}

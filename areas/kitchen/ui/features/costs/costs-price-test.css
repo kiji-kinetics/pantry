@@ -63,9 +63,14 @@
   font-size: 12.5px;
 }
 
+/* The slider spans the plot, so its thumb sits under the test line; the
+   gutter of the chart's value labels stays free. */
 .costs-price-slider {
-  inline-size: 100%;
+  inline-size: calc(100% - 64px);
+  block-size: 20px;
+  min-block-size: 0;
   margin: 0;
+  padding: 0;
   accent-color: var(--pantry-chart-accent-line, var(--costs-ink));
   cursor: pointer;
 }
@@ -104,11 +109,14 @@
   box-shadow: inset 0 0 0 1px var(--costs-border);
 }
 
+/* The result is a quiet panel beside the chart card. */
 .costs-price-result {
   flex: 1 1 300px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  background: var(--costs-subtle);
+  box-shadow: inset 0 0 0 1px var(--costs-border);
 }
 
 .costs-price-result-label {
@@ -173,6 +181,10 @@
 
 .costs-price-advice {
   margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--costs-bg);
+  box-shadow: inset 0 0 0 1px var(--costs-border);
   color: var(--costs-ink);
   font-size: 13px;
   line-height: 1.45;
@@ -188,4 +200,16 @@
 .costs-price-gain {
   color: var(--costs-pos-ink);
   font-weight: 500;
+}
+
+/* The row of all products at their best price. */
+.costs-price-table tfoot .crm-summary-row td {
+  border-block-start-color: var(--costs-border);
+  background: var(--costs-subtle);
+  font-weight: 600;
+}
+
+.costs-price-total {
+  display: block;
+  text-align: end;
 }

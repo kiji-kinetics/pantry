@@ -16,8 +16,8 @@ import {
 } from "@kiji-kinetics/costs-sheet-crdt";
 import { PriceResponseChart } from "@kiji-kinetics/ui/charts";
 import {
+  formatMoneyChange,
   formatMoneyMinor,
-  formatSignedMoneyRounded,
 } from "@kiji-kinetics/ui/formatting";
 import {
   Button,
@@ -27,6 +27,7 @@ import {
   ProductThumb,
   Select,
   type CrmColumn,
+  type CrmSummaryRow,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import type { CostsEngineInput } from "./costs-engine-input";
@@ -35,6 +36,7 @@ import {
   changesForPriceSensitivity,
   changesForPriceTest,
 } from "./costs-sheet-draft";
+import { readonlyGridCell } from "./costs-grid-cells";
 import { handleCellBoxMouseDown, handleSheetKeyDown } from "./costs-sheet-grid";
 import {
   CellPeerOutline,
@@ -271,10 +273,8 @@ export function CostsPriceTest(props: Props): React.ReactNode {
                     }
                   >
                     {text.perDay(
-                      formatSignedMoneyRounded(
-                        Math.round(
-                          point.profitMinor - curve.current.profitMinor,
-                        ),
+                      formatMoneyChange(
+                        point.profitMinor - curve.current.profitMinor,
                         currency,
                       ),
                     )}
@@ -367,20 +367,20 @@ function PriceTestTable(
     ...[...props.tests.values()].map((test) => test.best.profitMinor),
   );
   const readonly = (
+    row: CalculatedProductMargin,
     rowIndex: number,
     column: string,
+    label: string,
     content: React.ReactNode,
-  ): React.ReactNode => (
-    <div
-      className="costs-cell-box is-readonly is-align-start"
-      tabIndex={0}
-      data-sheet-row={rowIndex}
-      data-sheet-col={column}
-      onKeyDown={(event) => handleSheetKeyDown(event, rowIndex, column)}
-    >
-      {content}
-    </div>
-  );
+    align: "start" | "end" = "end",
+  ): React.ReactNode =>
+    readonlyGridCell(
+      rowIndex,
+      column,
+      `${row.productTitle}: ${label}`,
+      content,
+      align,
+    );
   const columns: readonly CrmColumn<CalculatedProductMargin>[] = [
     {
       id: "product",
@@ -407,7 +407,13 @@ function PriceTestTable(
       value: (row) => row.grossPriceMinor,
       format: money,
       render: (row, rowIndex) =>
-        readonly(rowIndex, "price_now", money(row.grossPriceMinor)),
+        readonly(
+          row,
+          rowIndex,
+          "price_now",
+          text.priceNow,
+          money(row.grossPriceMinor),
+        ),
     },
     {
       id: "best",
@@ -420,8 +426,10 @@ function PriceTestTable(
       render: (row, rowIndex) => {
         const test = props.tests.get(row.productId);
         return readonly(
+          row,
           rowIndex,
           "best_price",
+          text.bestPrice,
           test === undefined ? (
             "—"
           ) : test.best.priceMinor === test.current.priceMinor ? (
@@ -444,8 +452,10 @@ function PriceTestTable(
       render: (row, rowIndex) => {
         const test = props.tests.get(row.productId);
         return readonly(
+          row,
           rowIndex,
           "sold",
+          text.sold,
           test === undefined
             ? "—"
             : text.soldRange(
@@ -525,11 +535,14 @@ function PriceTestTable(
       format: money,
       render: (row, rowIndex) => {
         const test = props.tests.get(row.productId);
-        if (test === undefined) return readonly(rowIndex, "profit", "—");
+        if (test === undefined)
+          return readonly(row, rowIndex, "profit", text.profit, "—");
         const change = Math.round(test.profitChangeMinor);
         return readonly(
+          row,
           rowIndex,
           "profit",
+          text.profit,
           <CrmBar
             tone="positive"
             fraction={Math.max(0, test.best.profitMinor) / largestProfit}
@@ -539,10 +552,11 @@ function PriceTestTable(
               className={change > 0 ? "costs-price-gain" : "costs-cell-muted"}
             >
               {change > 0
-                ? formatSignedMoneyRounded(change, props.currency)
+                ? formatMoneyChange(change, props.currency)
                 : text.noChange}
             </span>
           </CrmBar>,
+          "start",
         );
       },
     },
@@ -553,10 +567,43 @@ function PriceTestTable(
       width: 104,
       minWidth: 88,
       value: () => text.estimate,
-      render: (_row, rowIndex) =>
-        readonly(rowIndex, "basis", <CrmTag>{text.estimate}</CrmTag>),
+      render: (row, rowIndex) =>
+        readonly(
+          row,
+          rowIndex,
+          "basis",
+          text.basedOn,
+          <CrmTag>{text.estimate}</CrmTag>,
+          "start",
+        ),
     },
   ];
+  // The plan with every product at its best price.
+  const all = [...props.tests.values()];
+  const sum = (value: (test: ProductPriceTest) => number): number =>
+    all.reduce((total, test) => total + value(test), 0);
+  const total: CrmSummaryRow = {
+    id: "total",
+    cell: (columnId) =>
+      columnId === "product" ? (
+        text.total(all.length)
+      ) : columnId === "sold" ? (
+        text.soldRange(
+          String(sum((test) => test.current.dailyUnits)),
+          String(sum((test) => test.best.dailyUnits)),
+        )
+      ) : columnId === "profit" ? (
+        <span className="costs-price-total">
+          {money(sum((test) => test.best.profitMinor))}{" "}
+          <span className="costs-price-gain">
+            {formatMoneyChange(
+              sum((test) => Math.max(0, test.profitChangeMinor)),
+              props.currency,
+            )}
+          </span>
+        </span>
+      ) : null,
+  };
   return (
     <CrmTable
       key="pricing"
@@ -569,7 +616,8 @@ function PriceTestTable(
       isRowActive={(row) => row.productId === props.selectedProductId}
       onRowClick={(row) => props.onSelectProduct(row.productId)}
       initialPinned={["product"]}
-      initialCalculations={{ profit: "sum" }}
+      summaryRows={all.length > 1 ? [total] : []}
+      hideCalculations
     />
   );
 }

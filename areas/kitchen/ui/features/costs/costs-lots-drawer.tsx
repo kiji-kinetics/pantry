@@ -570,14 +570,6 @@ export function CostsLotsDrawer(
           <div className="costs-bom-section">
             <div className="costs-bom-list-header">
               <span>{words.downstream(usage.usedInProductCount)}</span>
-              <span>
-                {words.hike(
-                  formatSignedMoneyRounded(
-                    Math.round(usage.tenPctHikeWeeklyImpactMinor / 7),
-                    currency,
-                  ),
-                )}
-              </span>
             </div>
 
             {usage.weeklyLotVarianceImpactMinor !== null &&
@@ -687,6 +679,16 @@ export function CostsLotsDrawer(
               <span className="costs-supply-sku-more">
                 {words.more(usage.skuImpacts.length - 8, item.name)}
               </span>
+            ) : null}
+            {usage.tenPctHikeWeeklyImpactMinor <= -7 ? (
+              <p className="costs-supply-hike-note">
+                {words.hikeNote(
+                  formatMoneyMinor(
+                    Math.round(-usage.tenPctHikeWeeklyImpactMinor / 7),
+                    currency,
+                  ),
+                )}
+              </p>
             ) : null}
           </div>
         ) : null}

@@ -142,6 +142,8 @@ export type CrmTableProps<Row> = {
   readonly initialPinned?: readonly string[];
   readonly initialCalculations?: Readonly<Record<string, CrmCalculation>>;
   readonly summaryRows?: readonly CrmSummaryRow[];
+  /** Leaves the calculation row out, for a table whose summary rows total it. */
+  readonly hideCalculations?: boolean;
   readonly emptyTitle?: string;
   readonly emptyDescription?: string;
 };
@@ -802,18 +804,22 @@ class CrmTableView<Row> extends React.Component<
                   <tbody>
                     {this.sortedRows().map(this.renderRow.bind(this))}
                   </tbody>
-                  {this.props.rows.length > 0 && (
+                  {this.props.rows.length > 0 &&
+                    (this.props.hideCalculations !== true ||
+                      (this.props.summaryRows?.length ?? 0) > 0) && (
                     <tfoot>
-                      <tr>
-                        {this.props.selection && (
-                          <td
-                            className="crm-selection"
-                            data-pinned-edge={this.lastPinnedId() === null}
-                          />
-                        )}
-                        {columns.map(this.renderCalculation.bind(this))}
-                        {actions && <td className="crm-actions" />}
-                      </tr>
+                      {this.props.hideCalculations !== true && (
+                        <tr>
+                          {this.props.selection && (
+                            <td
+                              className="crm-selection"
+                              data-pinned-edge={this.lastPinnedId() === null}
+                            />
+                          )}
+                          {columns.map(this.renderCalculation.bind(this))}
+                          {actions && <td className="crm-actions" />}
+                        </tr>
+                      )}
                       {this.props.summaryRows?.map((row) => (
                         <tr key={row.id} className="crm-summary-row">
                           {this.props.selection && (

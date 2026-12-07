@@ -1256,10 +1256,10 @@ export function PriceResponseChart(
             role="img"
             aria-label={props.label}
           >
-            <text className="pantry-chart-tick-strong" x={0} y={12}>
+            <text className="pantry-chart-mark" x={0} y={12}>
               {props.unitsTitle}
             </text>
-            <text className="pantry-chart-tick-strong" x={0} y={profitTop - 6}>
+            <text className="pantry-chart-mark" x={0} y={profitTop - 6}>
               {props.profitTitle}
             </text>
             {yUnits.ticks(2).map((value) => (
@@ -1332,7 +1332,7 @@ export function PriceResponseChart(
             <text
               className="pantry-chart-mark"
               x={x(props.plannedPrice)}
-              y={unitsBase + 16}
+              y={unitsTop - 8}
               textAnchor="middle"
             >
               {props.plannedLabel}

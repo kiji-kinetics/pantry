@@ -182,6 +182,15 @@ export function formatSignedMoneyRounded(
   return formatMoneyMinor(Math.round(amountMinor), currency);
 }
 
+/** A change of money with its sign: "+¥540", "−¥120" or "¥0". */
+export function formatMoneyChange(
+  amountMinor: number,
+  currency: string,
+): string {
+  const signed = formatSignedMoneyRounded(amountMinor, currency);
+  return Math.round(amountMinor) > 0 ? `+${signed}` : signed;
+}
+
 export function formatRelativeTime(
   at: number,
   now: number = Date.now(),

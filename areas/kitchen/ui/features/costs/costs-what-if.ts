@@ -1,6 +1,7 @@
 import {
   calculateBakeryCostsAndMargins,
   type BakeryCostCalculation,
+  type CalculatedProductMargin,
   type CostsOverview,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { CostsSheetCellChange } from "@kiji-kinetics/costs-sheet-crdt";
@@ -49,6 +50,37 @@ export function calculateSheet(
   const engine = costsEngineInput(effectiveOverview, projected);
   const calculation = calculateBakeryCostsAndMargins({ ...engine, demandMode });
   return { projected, recipeEdits, effectiveOverview, engine, calculation };
+}
+
+/** What a changed plan gains: for the shop, and for one product of it. */
+export type WhatIfResult = Readonly<{
+  /** The change of the daily operating profit of the shop. */
+  shopGainMinor: number;
+  /** The change of the daily contribution of the product. */
+  productGainMinor: number;
+  /** The product in the changed plan. */
+  product: CalculatedProductMargin | null;
+}>;
+
+export function whatIfResult(
+  now: BakeryCostCalculation,
+  changed: BakeryCostCalculation,
+  productId: string,
+): WhatIfResult {
+  const of = (
+    calculation: BakeryCostCalculation,
+  ): CalculatedProductMargin | null =>
+    calculation.products.find((row) => row.productId === productId) ?? null;
+  const product = of(changed);
+  return {
+    shopGainMinor:
+      changed.summary.dailyOperatingProfitMinor -
+      now.summary.dailyOperatingProfitMinor,
+    productGainMinor:
+      (product?.dailyNetContributionMinor ?? 0) -
+      (of(now)?.dailyNetContributionMinor ?? 0),
+    product,
+  };
 }
 
 /** The cells with some changes on top, as the draft would hold them. */

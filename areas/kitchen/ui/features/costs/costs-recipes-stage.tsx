@@ -13,10 +13,7 @@ import {
   recipeInputCellKey,
   type CostsSheetCellChange,
 } from "@kiji-kinetics/costs-sheet-crdt";
-import {
-  formatMoneyMinor,
-  formatSignedMoneyRounded,
-} from "@kiji-kinetics/ui/formatting";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
   CrmBar,
   CrmTable,
@@ -38,6 +35,7 @@ import {
   type PresenceIndex,
 } from "./costs-sheet-presence";
 import { readonlyGridCell } from "./costs-grid-cells";
+import type { WhatIfResult } from "./costs-what-if";
 import "./costs-recipes.css";
 
 type RecipesText = (typeof COSTS_RECIPES_MESSAGES)["en"];
@@ -66,8 +64,11 @@ export type RecipesStageProps = Readonly<{
   focusedCell: FocusedCell;
   presence: PresenceIndex;
   dirtyRecipeKeys: ReadonlySet<string>;
-  /** The change of the daily operating profit with these draft cells on top. */
-  whatIf: (changes: readonly CostsSheetCellChange[]) => number;
+  /** The plan with these draft cells on top, against the plan as it is. */
+  whatIf: (
+    changes: readonly CostsSheetCellChange[],
+    productId: string,
+  ) => WhatIfResult;
   onSelectProduct: (productId: string) => void;
   onOpenPriceTest: () => void;
   onFocusCell: (
@@ -97,13 +98,54 @@ export function CostsRecipesStage(props: RecipesStageProps): React.ReactNode {
     );
   return (
     <div className="costs-recipes-stage">
-      <RecipePicker {...props} text={text} />
       {props.view === "all" ? (
         <AllRecipesGrid {...props} text={text} />
-      ) : props.selectedProduct !== null ? (
-        <OneRecipe {...props} product={props.selectedProduct} text={text} />
-      ) : null}
+      ) : (
+        <>
+          <RecipePicker {...props} text={text} />
+          {props.selectedProduct !== null ? (
+            <OneRecipe {...props} product={props.selectedProduct} text={text} />
+          ) : null}
+        </>
+      )}
     </div>
+  );
+}
+
+/** The select of the product that the stage shows or follows. */
+function ProductSelect(
+  props: RecipesStageProps &
+    Readonly<{ text: RecipesText; className: string; size?: "sm" }>,
+): React.ReactNode {
+  const { text } = props;
+  const items = props.products.map((row) => ({
+    value: row.productId,
+    label: row.productTitle,
+  }));
+  return (
+    <Select.Root
+      items={items}
+      value={props.selectedProduct?.productId ?? null}
+      onValueChange={(next) => {
+        if (typeof next === "string") props.onSelectProduct(next);
+      }}
+    >
+      <Select.Trigger
+        variant="ghost"
+        size={props.size}
+        className={props.className}
+        aria-label={text.chooseRecipe}
+      >
+        <Select.Value placeholder={text.chooseRecipe} />
+      </Select.Trigger>
+      <Select.Popup align="start" alignItemWithTrigger={false}>
+        {items.map((item) => (
+          <Select.Item key={item.value} value={item.value}>
+            {item.label}
+          </Select.Item>
+        ))}
+      </Select.Popup>
+    </Select.Root>
   );
 }
 
@@ -113,10 +155,6 @@ function RecipePicker(
   const { text } = props;
   const product = props.selectedProduct;
   const currency = props.calculation.summary.currency;
-  const items = props.products.map((row) => ({
-    value: row.productId,
-    label: row.productTitle,
-  }));
   return (
     <div className="costs-recipe-head">
       {product !== null ? (
@@ -127,28 +165,7 @@ function RecipePicker(
         />
       ) : null}
       <div className="costs-recipe-head-text">
-        <Select.Root
-          items={items}
-          value={product?.productId ?? null}
-          onValueChange={(next) => {
-            if (typeof next === "string") props.onSelectProduct(next);
-          }}
-        >
-          <Select.Trigger
-            variant="ghost"
-            className="costs-recipe-picker"
-            aria-label={text.chooseRecipe}
-          >
-            <Select.Value placeholder={text.chooseRecipe} />
-          </Select.Trigger>
-          <Select.Popup align="start" alignItemWithTrigger={false}>
-            {items.map((item) => (
-              <Select.Item key={item.value} value={item.value}>
-                {item.label}
-              </Select.Item>
-            ))}
-          </Select.Popup>
-        </Select.Root>
+        <ProductSelect {...props} className="costs-recipe-picker" />
         {product !== null ? (
           <span className="costs-recipe-facts">
             {product.fulfillmentKind === "prepared"
@@ -284,11 +301,21 @@ function PriceSplit(
   );
 }
 
+/** A recipe line that a person can type in: its draft cell and its values. */
+type EditableLine = Readonly<{
+  cellKey: string;
+  /** The quantity as the draft has it, and as the recipe saved it. */
+  shown: string;
+  savedText: string;
+  unit: CostUnit;
+}>;
+
 function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
   const { product, text } = props;
   const costsText = useMessages(COSTS_MESSAGES);
   const currency = product.currency;
   const money = moneyOf(currency);
+  const [pickedItemId, setPickedItemId] = React.useState<string | null>(null);
   const recipe =
     product.recipeId === null
       ? undefined
@@ -307,35 +334,71 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
     (sum, line) => sum + line.costPerBatchMinor,
     0,
   );
+  const pieceTotal = lines.reduce(
+    (sum, line) => sum + line.costPerUnitMinor,
+    0,
+  );
   const lineId = (line: CalculatedProductBomLine): string =>
     `${line.source}:${line.inventoryItemId}`;
+
+  const editable = new Map<string, EditableLine>();
+  if (recipe !== undefined)
+    for (const line of lines) {
+      const input = recipe.inputs.find(
+        (candidate) => candidate.inventoryItemId === line.inventoryItemId,
+      );
+      const savedInput = savedRecipe?.inputs.find(
+        (candidate) => candidate.inventoryItemId === line.inventoryItemId,
+      );
+      if (
+        line.source !== "recipe" ||
+        input === undefined ||
+        savedInput === undefined
+      )
+        continue;
+      editable.set(line.inventoryItemId, {
+        cellKey: recipeInputCellKey(recipe.recipeId, line.inventoryItemId),
+        shown: quantityText(input.quantity),
+        savedText: quantityText(savedInput.quantity),
+        unit: input.quantity.unit,
+      });
+    }
+  /** The value of a cell: what the person types, or the draft quantity. */
+  const cellValue = (cell: EditableLine): string =>
+    props.focusedCell?.cellKey === cell.cellKey
+      ? props.focusedCell.raw
+      : cell.shown;
+  const change = (cell: EditableLine, raw: string): void =>
+    props.onChangeRecipeQuantity(cell.cellKey, raw, cell.savedText, cell.unit);
+
+  // The cell bar follows the last cell that had the focus.
+  const isEditable = (line: CalculatedProductBomLine): boolean =>
+    editable.has(line.inventoryItemId);
+  const lastPicked = lines.findIndex(
+    (line) => line.inventoryItemId === pickedItemId && isEditable(line),
+  );
+  const pickedIndex =
+    lastPicked >= 0 ? lastPicked : lines.findIndex(isEditable);
+  const pickedLine = pickedIndex >= 0 ? lines[pickedIndex] : undefined;
+  const pickedCell =
+    pickedLine === undefined
+      ? undefined
+      : editable.get(pickedLine.inventoryItemId);
 
   const quantityCell = (
     line: CalculatedProductBomLine,
     rowIndex: number,
   ): React.ReactNode => {
-    const input = recipe?.inputs.find(
-      (candidate) => candidate.inventoryItemId === line.inventoryItemId,
-    );
-    const savedInput = savedRecipe?.inputs.find(
-      (candidate) => candidate.inventoryItemId === line.inventoryItemId,
-    );
     const unitShort = costsText.unitShort[line.unit];
-    if (
-      line.source !== "recipe" ||
-      recipe === undefined ||
-      input === undefined ||
-      savedInput === undefined
-    )
+    const cell = editable.get(line.inventoryItemId);
+    if (cell === undefined)
       return readonlyGridCell(
         rowIndex,
         "in_batch",
         text.inBatchCell(line.name),
         `${formatUnits(line.quantityPerBatch)} ${unitShort}`,
       );
-    const cellKey = recipeInputCellKey(recipe.recipeId, line.inventoryItemId);
-    const shown = quantityText(input.quantity);
-    const peers = props.presence.peersByCell.get(cellKey);
+    const peers = props.presence.peersByCell.get(cell.cellKey);
     return (
       <div
         className={`costs-cell-box${peers?.length ? " has-peer" : ""}`}
@@ -343,7 +406,7 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
         onMouseDown={handleCellBoxMouseDown}
       >
         <CellPeerOutline peers={peers} below={rowIndex === 0} />
-        {props.dirtyRecipeKeys.has(cellKey) ? (
+        {props.dirtyRecipeKeys.has(cell.cellKey) ? (
           <span className="costs-dirty-dot" aria-hidden="true" />
         ) : null}
         <input
@@ -353,25 +416,15 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
           disabled={!props.canEdit}
           data-sheet-row={rowIndex}
           data-sheet-col="in_batch"
-          data-cell-key={cellKey}
+          data-cell-key={cell.cellKey}
           aria-label={text.inBatchCell(line.name)}
-          value={
-            props.focusedCell?.cellKey === cellKey
-              ? props.focusedCell.raw
-              : shown
-          }
-          onFocus={(event) =>
-            props.onFocusCell(cellKey, shown, event.currentTarget)
-          }
-          onBlur={() => props.onBlurCell(cellKey)}
-          onChange={(event) =>
-            props.onChangeRecipeQuantity(
-              cellKey,
-              event.currentTarget.value,
-              quantityText(savedInput.quantity),
-              input.quantity.unit,
-            )
-          }
+          value={cellValue(cell)}
+          onFocus={(event) => {
+            setPickedItemId(line.inventoryItemId);
+            props.onFocusCell(cell.cellKey, cell.shown, event.currentTarget);
+          }}
+          onBlur={() => props.onBlurCell(cell.cellKey)}
+          onChange={(event) => change(cell, event.currentTarget.value)}
           onKeyDown={(event) => handleSheetKeyDown(event, rowIndex, "in_batch")}
         />
         <span className="costs-cell-affix">{unitShort}</span>
@@ -407,15 +460,10 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
       width: 120,
       minWidth: 112,
       value: (line) => line.quantityPerBatch,
-      cellProps: (line) =>
-        product.recipeId === null || line.source !== "recipe"
-          ? undefined
-          : {
-              cellKey: recipeInputCellKey(
-                product.recipeId,
-                line.inventoryItemId,
-              ),
-            },
+      cellProps: (line) => {
+        const cell = editable.get(line.inventoryItemId);
+        return cell === undefined ? undefined : { cellKey: cell.cellKey };
+      },
       render: quantityCell,
     },
     {
@@ -478,18 +526,84 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
         ),
     },
   ];
+  const total: CrmSummaryRow = {
+    id: "batch",
+    cell: (columnId) =>
+      columnId === "ingredient" ? (
+        product.batchYield > 1 ? (
+          text.oneBatch(formatUnits(product.batchYield))
+        ) : (
+          text.onePiece
+        )
+      ) : columnId === "costBatch" ? (
+        <strong>{money(batchTotal)}</strong>
+      ) : columnId === "perPiece" ? (
+        <strong>{money(pieceTotal)}</strong>
+      ) : null,
+  };
   return (
-    <CrmTable
-      key={`recipe-lines:${product.productId}`}
-      className="costs-crm-sheet"
-      label={text.lines}
-      rows={lines}
-      columns={columns}
-      rowId={lineId}
-      rowLabel={(line) => line.name}
-      initialPinned={["ingredient"]}
-      initialCalculations={{ costBatch: "sum", perPiece: "sum" }}
-    />
+    <>
+      {pickedLine !== undefined && pickedCell !== undefined ? (
+        <div className="costs-fx-bar" role="region" aria-label={text.cellBar}>
+          <div className="costs-fx-top">
+            <div className="costs-fx-coord">
+              <span className="costs-fx-coord-cell">B{pickedIndex + 1}</span>
+              <span className="costs-fx-coord-product">{pickedLine.name}</span>
+              <span className="costs-fx-coord-sep">·</span>
+              <span className="costs-fx-coord-col">{text.column.inBatch}</span>
+            </div>
+            <label className="costs-fx-input-wrap">
+              <span className="costs-fx-badge" aria-hidden="true">
+                fx
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                className="costs-fx-input"
+                disabled={!props.canEdit}
+                aria-label={text.inBatchCell(pickedLine.name)}
+                value={cellValue(pickedCell)}
+                onFocus={(event) =>
+                  props.onFocusCell(
+                    pickedCell.cellKey,
+                    pickedCell.shown,
+                    event.currentTarget,
+                  )
+                }
+                onBlur={() => props.onBlurCell(pickedCell.cellKey)}
+                onChange={(event) =>
+                  change(pickedCell, event.currentTarget.value)
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === "Escape")
+                    event.currentTarget.blur();
+                }}
+              />
+            </label>
+            <div className="costs-fx-actions">
+              <span className="costs-fx-preview">
+                {text.cellBarHint(
+                  costsText.unitShort[pickedCell.unit],
+                  formatUnits(product.batchYield),
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      <CrmTable
+        key={`recipe-lines:${product.productId}`}
+        className="costs-crm-sheet costs-recipe-lines-table"
+        label={text.lines}
+        rows={lines}
+        columns={columns}
+        rowId={lineId}
+        rowLabel={(line) => line.name}
+        initialPinned={["ingredient"]}
+        summaryRows={[total]}
+        hideCalculations
+      />
+    </>
   );
 }
 
@@ -498,8 +612,50 @@ type Lever = Readonly<{
   label: string;
   note: string;
   changes: readonly CostsSheetCellChange[];
+  /** The daily gain of this product. */
   gainMinor: number;
 }>;
+
+type LeverCandidate = Omit<Lever, "gainMinor"> &
+  Readonly<{
+    /** Keeps the lever only when the plan with it passes. */
+    holds?: (product: CalculatedProductMargin) => boolean;
+    /** The note of a lever that also moves other products. */
+    shopNote?: (shopGain: string) => string;
+  }>;
+
+/** The pieces of a day as squares: sold filled, unsold as an outline. */
+function BakedAndSold(props: ProductPanelProps): React.ReactNode {
+  const { product, text } = props;
+  const baked = Math.round(product.producedUnits);
+  const sold = Math.round(product.dailyTargetUnits);
+  const unsold = baked - sold;
+  if (product.fulfillmentKind !== "stocked" || unsold < 1) return null;
+  const money = moneyOf(product.currency);
+  return (
+    <div className="costs-baked">
+      {baked <= 72 ? (
+        <div
+          className="costs-baked-dots"
+          role="img"
+          aria-label={text.bakedLabel(baked, sold, unsold)}
+        >
+          {Array.from({ length: baked }, (_, index) => (
+            <i key={index} data-sold={index < sold} />
+          ))}
+        </div>
+      ) : null}
+      <p className="costs-lever-note">
+        {text.bakedNote(
+          baked,
+          sold,
+          unsold,
+          money(product.wasteAndSurplusUnitMinor),
+        )}
+      </p>
+    </div>
+  );
+}
 
 /** The levers of one product's margin, ranked by the daily profit they add. */
 function Levers(props: ProductPanelProps): React.ReactNode {
@@ -516,6 +672,7 @@ function Levers(props: ProductPanelProps): React.ReactNode {
   return (
     <aside className="costs-levers" aria-label={text.levers}>
       <h3 className="costs-levers-title">{text.levers}</h3>
+      <BakedAndSold {...props} />
       {levers.length === 0 ? (
         <p className="costs-levers-none">{text.leverNone}</p>
       ) : (
@@ -525,12 +682,7 @@ function Levers(props: ProductPanelProps): React.ReactNode {
               <div className="costs-lever-top">
                 <span className="costs-lever-label">{lever.label}</span>
                 <span className="costs-lever-gain">
-                  {text.leverGain(
-                    formatSignedMoneyRounded(
-                      Math.round(lever.gainMinor),
-                      currency,
-                    ),
-                  )}
+                  {text.leverGain(money(lever.gainMinor))}
                 </span>
               </div>
               <CrmBar
@@ -568,9 +720,41 @@ function leversOf(
   const currency = product.currency;
   const digits = currencyDigits(currency);
   const money = moneyOf(currency);
-  const candidates: Omit<Lever, "gainMinor">[] = [];
+  const candidates: LeverCandidate[] = [];
 
-  if (
+  // One batch fewer: the largest loss of unsold pieces that still needs it.
+  const fewer = Math.round(product.batchesPerDay) - 1;
+  const fewerPieces = fewer * product.batchYield;
+  const rejectFactor = Math.max(
+    0.05,
+    1 - props.calculation.assumptions.prepRejectPct / 100,
+  );
+  const fewerSpoil =
+    fewerPieces > 0
+      ? 1 - product.dailyTargetUnits / (fewerPieces * rejectFactor)
+      : -1;
+  const bakesFewer =
+    product.fulfillmentKind === "stocked" &&
+    fewer >= 1 &&
+    fewerSpoil >= 0 &&
+    fewerSpoil * 100 < product.effectiveSpoilagePct;
+  if (bakesFewer) {
+    candidates.push({
+      id: "batches",
+      label: text.leverBatches(fewer, fewer + 1),
+      note: text.leverBatchesNote(
+        Math.round(fewerPieces - product.dailyTargetUnits),
+        Math.round(product.producedUnits - product.dailyTargetUnits),
+      ),
+      changes: [
+        {
+          cellKey: productSpoilCellKey(product.productId),
+          value: String(Math.floor(fewerSpoil * 10_000)),
+        },
+      ],
+      holds: (next) => Math.round(next.batchesPerDay) === fewer,
+    });
+  } else if (
     product.fulfillmentKind === "stocked" &&
     product.wasteAndSurplusUnitMinor > 0 &&
     product.effectiveSpoilagePct >= 1
@@ -663,6 +847,10 @@ function leversOf(
       id: "cheaper",
       label: text.leverCheaper(priced.name),
       note: text.leverCheaperNote(usedIn),
+      shopNote:
+        usedIn > 1
+          ? (shopGain) => text.leverCheaperShop(shopGain, usedIn)
+          : undefined,
       changes: changesForSupplyPatch(savedItem, currency, {
         packPriceMajor: major(terms.packPriceMinor),
         ...(terms.bulkTier !== null
@@ -672,10 +860,28 @@ function leversOf(
     });
   }
 
-  return candidates
-    .map((lever) => ({ ...lever, gainMinor: props.whatIf(lever.changes) }))
-    .filter((lever) => lever.gainMinor >= 1)
-    .sort((a, b) => b.gainMinor - a.gainMinor);
+  const levers: Lever[] = [];
+  for (const candidate of candidates) {
+    const result = props.whatIf(candidate.changes, product.productId);
+    if (result.productGainMinor < 1) continue;
+    if (
+      candidate.holds !== undefined &&
+      (result.product === null || !candidate.holds(result.product))
+    )
+      continue;
+    levers.push({
+      id: candidate.id,
+      label: candidate.label,
+      note:
+        candidate.shopNote !== undefined &&
+        result.shopGainMinor > result.productGainMinor + 1
+          ? candidate.shopNote(money(result.shopGainMinor))
+          : candidate.note,
+      changes: candidate.changes,
+      gainMinor: result.productGainMinor,
+    });
+  }
+  return levers.sort((a, b) => b.gainMinor - a.gainMinor);
 }
 
 /** Ingredients as rows, products as columns: the cost of each in one piece. */
@@ -726,10 +932,11 @@ function AllRecipesGrid(
   const rows = [...rowsById.values()]
     .map((entry) => entry.row)
     .sort((a, b) => b.spendMinor - a.spendMinor);
-  let largestCell = 0;
+  // A column is one recipe: its darkest cell is its costliest ingredient.
+  const largestOf = new Map<string, number>();
   for (const row of rows)
-    for (const value of row.perPiece.values())
-      largestCell = Math.max(largestCell, value);
+    for (const [productId, value] of row.perPiece)
+      largestOf.set(productId, Math.max(largestOf.get(productId) ?? 0, value));
   const selectedId = props.selectedProduct?.productId ?? null;
   const selectedClass = (productId: string): string | undefined =>
     productId === selectedId ? "costs-matrix-selected" : undefined;
@@ -761,12 +968,11 @@ function AllRecipesGrid(
       format: money,
       cellProps: (row) => {
         const value = row.perPiece.get(product.productId) ?? 0;
+        const largest = largestOf.get(product.productId) ?? 0;
         return {
           className: selectedClass(product.productId),
           style: {
-            background: crmHeatBackground(
-              largestCell > 0 ? value / largestCell : 0,
-            ),
+            background: crmHeatBackground(largest > 0 ? value / largest : 0),
           },
         };
       },
@@ -858,7 +1064,13 @@ function AllRecipesGrid(
 
   return (
     <section className="costs-matrix" aria-label={text.grid}>
-      <p className="costs-matrix-hint">{text.gridHint}</p>
+      <div className="costs-matrix-head">
+        <p className="costs-matrix-hint">{text.gridHint}</p>
+        <span className="costs-matrix-follow">
+          {text.follow}
+          <ProductSelect {...props} className="costs-matrix-picker" size="sm" />
+        </span>
+      </div>
       <CrmTable
         key="recipes-matrix"
         className="costs-crm-sheet costs-matrix-table"
@@ -869,7 +1081,22 @@ function AllRecipesGrid(
         rowLabel={(row) => row.name}
         initialPinned={["ingredient"]}
         summaryRows={summaryRows}
+        hideCalculations
       />
+      <p className="costs-matrix-legend">
+        <span>
+          <i data-mark="heat" aria-hidden="true" />
+          {text.legendHeat}
+        </span>
+        <span>
+          <i data-mark="warn" aria-hidden="true" />
+          {text.legendWarn}
+        </span>
+        <span>
+          <i data-mark="ok" aria-hidden="true" />
+          {text.legendOk}
+        </span>
+      </p>
     </section>
   );
 }

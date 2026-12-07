@@ -29,6 +29,11 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
     },
     splitLabel: (parts: string) => `The price of one piece: ${parts}`,
     lines: "Recipe lines",
+    cellBar: "The selected recipe cell",
+    cellBarHint: (unit: string, pieces: string) =>
+      `The quantity for one batch of ${pieces}, in ${unit}`,
+    oneBatch: (pieces: string) => `One batch of ${pieces}`,
+    onePiece: "One piece",
     column: {
       ingredient: "Ingredient",
       inBatch: "In a batch",
@@ -53,7 +58,17 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
     },
     levers: "What moves this margin most",
     leverNone: "No lever changes the profit of this product.",
-    leverGain: (money: string) => `${money} a day`,
+    leverGain: (money: string) => `+${money} a day`,
+    bakedLabel: (baked: number, sold: number, unsold: number) =>
+      `${baked} pieces baked, ${sold} sold, ${unsold} unsold`,
+    bakedNote: (baked: number, sold: number, unsold: number, money: string) =>
+      `${baked} baked, ${sold} sold. The ${unsold} unsold ${unsold === 1 ? "piece costs" : "pieces cost"} ${money} on each piece sold.`,
+    leverBatches: (to: number, from: number) =>
+      `Bake ${to} ${to === 1 ? "batch" : "batches"}, not ${from}`,
+    leverBatchesNote: (to: number, from: number) =>
+      to === 0
+        ? `No unsold pieces, not ${from}.`
+        : `${to} unsold ${to === 1 ? "piece" : "pieces"}, not ${from}.`,
     leverSpoil: (from: string, to: string) =>
       `Unsold pieces ${from}% to ${to}%`,
     leverSpoilNote: "Bake closer to the sales, or sell the last pieces.",
@@ -65,11 +80,18 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
     leverCheaper: (item: string) => `${item} 10% cheaper`,
     leverCheaperNote: (count: number) =>
       `For all ${count} ${count === 1 ? "product" : "products"} that use it.`,
+    leverCheaperShop: (money: string, count: number) =>
+      `+${money} a day in all ${count} products that use it.`,
     tryLever: "Try",
     tryLeverLabel: (lever: string) => `Try: ${lever}`,
     tryHint: "Try writes the change into the draft. Save changes keeps it.",
     grid: "Ingredients by product",
-    gridHint: "A cell is the cost of the ingredient in one piece.",
+    gridHint:
+      "A row is an ingredient. A column is a recipe. A cell is the cost in one piece.",
+    follow: "Follow",
+    legendHeat: "A darker cell costs more in that piece",
+    legendWarn: "Needs a look",
+    legendOk: "A healthy margin",
     spend: "Spend a day",
     summary: {
       cost: "Cost of one piece",
@@ -104,6 +126,10 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
     },
     splitLabel: (parts) => `1個の価格: ${parts}`,
     lines: "レシピの行",
+    cellBar: "選択中のレシピのセル",
+    cellBarHint: (unit, pieces) => `${pieces}個分の1回の量（${unit}）`,
+    oneBatch: (pieces) => `1回分（${pieces}個）`,
+    onePiece: "1個分",
     column: {
       ingredient: "材料",
       inBatch: "1回の量",
@@ -128,7 +154,16 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
     },
     levers: "この利益率を最も動かすもの",
     leverNone: "この商品の利益を変える項目はありません。",
-    leverGain: (money) => `1日 ${money}`,
+    leverGain: (money) => `1日 +${money}`,
+    bakedLabel: (baked, sold, unsold) =>
+      `${baked}個焼いて${sold}個販売、売れ残り${unsold}個`,
+    bakedNote: (baked, sold, unsold, money) =>
+      `${baked}個焼いて${sold}個販売。売れ残り${unsold}個の原価は、売れた1個あたり${money}です。`,
+    leverBatches: (to, from) => `${from}回ではなく${to}回焼く`,
+    leverBatchesNote: (to, from) =>
+      to === 0
+        ? `売れ残りが${from}個からなくなります。`
+        : `売れ残りが${from}個から${to}個になります。`,
     leverSpoil: (from, to) => `売れ残り ${from}% から ${to}%`,
     leverSpoilNote: "販売数に近い量を焼くか、最後の数個を売り切ります。",
     leverPrice: (from, to) => `価格 ${from} から ${to}`,
@@ -137,11 +172,17 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
     leverLessNote: "レシピで最も原価の高い行を10%減らします。",
     leverCheaper: (item) => `${item}を10%安く`,
     leverCheaperNote: (count) => `この材料を使う${count}品すべてに効きます。`,
+    leverCheaperShop: (money, count) =>
+      `この材料を使う${count}品の合計で1日 +${money}。`,
     tryLever: "試す",
     tryLeverLabel: (lever) => `試す: ${lever}`,
     tryHint: "試すと下書きに変更が入ります。変更を保存で確定します。",
     grid: "商品ごとの材料",
-    gridHint: "セルは1個に使う材料の原価です。",
+    gridHint: "行は材料、列はレシピ、セルは1個に使う原価です。",
+    follow: "列を追う",
+    legendHeat: "濃いセルほど、その1個での原価が高い",
+    legendWarn: "確認が必要",
+    legendOk: "十分な利益",
     spend: "1日の支出",
     summary: {
       cost: "1個の原価",
