@@ -219,21 +219,14 @@ Drive token stays bound to its client, so a new client ID needs a reconnect.
 
 ## Open work
 
-- **The release of Refactor 19, step 10.** That step removed custom connectors,
-  Airtable, Notion, Dropbox and Discord. The release applies three patches of
-  `workers/platform/scripts/`:
-  1. Before the Worker upload, apply `refactor-19-integrations-global-d1-patch.sql` to
-     the global database.
-  2. Before the Worker upload, apply `refactor-19-integrations-regional-d1-patch.sql` to
-     each regional database.
-  3. After the upload, apply `refactor-19-integrations-regional-drop-d1-patch.sql` to
-     each regional database.
-
-  After the release, the owner deletes the Wrangler secrets
-  `AIRTABLE_OAUTH_CLIENT_SECRET`, `NOTION_OAUTH_CLIENT_SECRET` and
-  `DROPBOX_OAUTH_CLIENT_SECRET`. The owner also removes the OAuth apps at Dropbox,
-  Airtable and Notion. `wrangler.jsonc` keeps the class `CustomConnectorFetchContainer`
-  as a tombstone (`"state": "deleted"`) until a later release deletes its namespace.
+- **After the release of Refactor 19, step 10.** That step removed custom
+  connectors, Airtable, Notion, Dropbox and Discord. Its three D1 patches ran in
+  the release of 2026-12-07 ([Refactor 19](../../../refactor-19.md)). The owner
+  deletes the Wrangler secrets `AIRTABLE_OAUTH_CLIENT_SECRET`,
+  `NOTION_OAUTH_CLIENT_SECRET` and `DROPBOX_OAUTH_CLIENT_SECRET`, and removes the
+  OAuth apps at Dropbox, Airtable and Notion. `wrangler.jsonc` keeps the class
+  `CustomConnectorFetchContainer` as a tombstone (`"state": "deleted"`) until a
+  later release deletes its namespace.
 
 - `workers/platform/wrangler.jsonc` has only the `local` and `production` profiles.
   Staging has no Wrangler profile.
