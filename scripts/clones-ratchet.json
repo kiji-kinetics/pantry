@@ -1,5 +1,5 @@
 {
-  "total": {"copies":580,"lines":9567},
+  "total": {"copies":564,"lines":9308},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -50,8 +50,7 @@
     "areas/commerce/server/entity-plane/published-resources.ts = areas/commerce/server/entity-plane/published-resources.ts": {"copies":1,"lines":10},
     "areas/commerce/server/order-refund-action.ts = areas/kitchen/contract/server/stock-action.ts": {"copies":1,"lines":13},
     "areas/commerce/server/payouts/supplier-payout-service.ts = areas/commerce/server/payouts/supplier-payout-service.ts": {"copies":2,"lines":30},
-    "areas/commerce/server/provider-execution.ts = areas/commerce/server/provider-execution.ts": {"copies":18,"lines":316},
-    "areas/commerce/server/provider.ts = areas/commerce/server/provider.ts": {"copies":7,"lines":109},
+    "areas/commerce/server/provider-execution.ts = areas/commerce/server/provider-execution.ts": {"copies":9,"lines":166},
     "areas/commerce/server/provider.ts = services/commerce/src/commerce-authority/after-sale-cancellation.ts": {"copies":1,"lines":13},
     "areas/commerce/server/stripe/admin.ts = areas/commerce/server/stripe/test-admin.ts": {"copies":2,"lines":38},
     "areas/commerce/server/stripe/admin.ts = areas/integrations/server/gateway/external-records.ts": {"copies":2,"lines":38},
