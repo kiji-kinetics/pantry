@@ -14,7 +14,6 @@ import { type HarnessPermissionRequest, type HarnessPermissionRequestResult, typ
 import type {
   ToolRegistry,
   ToolServiceSet,
-  TurnTool,
 } from "@kiji-kinetics/agent-tools/catalog/tool-registry";
 import type { EffectSettle } from "@kiji-kinetics/agent-tools/tool-effect";
 import { createHarnessCodeModeAdmission } from "./code-mode-admission";
@@ -32,9 +31,6 @@ export type HarnessToolHostConstructionError =
       readonly code: "embedded_harness_resource_scope_invalid";
     }
   | {
-      readonly code: "embedded_harness_custom_connector_unavailable";
-    }
-  | {
       readonly code: "embedded_harness_surface_unavailable";
     };
 
@@ -43,7 +39,6 @@ export function harnessToolCatalogDigest(
   allowedCapabilities: readonly HarnessCapabilityName[] = harnessBaseCapabilities(
     registry,
   ),
-  turnTools: readonly TurnTool[] = [],
   bakerySurfaceCommands: readonly string[] = [],
   memoryProposal = false,
   followUp = false,
@@ -52,7 +47,6 @@ export function harnessToolCatalogDigest(
 ): Promise<string> {
   return catalogHarnessToolCatalogDigest(registry, {
     allowedCapabilities,
-    turnTools,
     bakerySurfaceCommands,
     memoryProposal,
     followUp,
@@ -68,8 +62,6 @@ export async function createCatalogHarnessToolHost(input: {
   readonly lease: HarnessTurnLease;
   readonly expectedCatalogDigest: string;
   readonly capabilityKeys: readonly string[];
-  /** The tools that this turn adds to the registry's tools. */
-  readonly turnTools: readonly TurnTool[];
   readonly bakerySurfaceCommands: readonly string[];
   /** True when the turn's authority may propose a Memory. */
   readonly memoryProposal: boolean;
@@ -115,7 +107,6 @@ export async function createCatalogHarnessToolHost(input: {
     expectedCatalogDigest: input.expectedCatalogDigest,
     catalogSelection: {
       allowedCapabilities: capabilities.value,
-      turnTools: input.turnTools,
       bakerySurfaceCommands: input.bakerySurfaceCommands,
       memoryProposal: input.memoryProposal,
       followUp: input.followUp,

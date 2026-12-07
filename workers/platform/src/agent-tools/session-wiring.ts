@@ -56,9 +56,6 @@ type AreaToolServices = Omit<ToolServices, keyof SessionOwnToolServices>;
  */
 export const SESSION_TOOL_WIRING: SessionToolWiring = {
   registry: TOOL_REGISTRY,
-  // No area adds a tool to a turn from data: the custom connectors were the
-  // only source, and Refactor 19 removed them.
-  turnTools: () => Promise.resolve({ ok: true, value: [] }),
   areaServices(turn): AreaToolServices {
     // The Organisation area stages a configuration draft. Commerce gives the
     // price reference of an allowance, and Slack gives the words.

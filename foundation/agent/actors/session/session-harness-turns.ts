@@ -103,6 +103,7 @@ import {
   authorizeCapabilityUseWithAuthority,
   type CapabilityAuthorizationRequest,
   CONTEXT_CASE_READ_CAPABILITY,
+  type CurrentEffectiveGrantAuthority,
 } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import type { ModelRoute } from "@kiji-kinetics/contracts";
 import { failSessionTurnStream } from "../agent-session-turn-stream";
@@ -128,7 +129,6 @@ import {
   claimCanonicalRunCapability,
 } from "./capability-claims";
 import {
-  type AcceptedTurnTools,
   canonicalEmbeddedHarnessRuntimeSource,
   canonicalTextTurnWorkspaceReceipt,
   fenceWithoutReceiptCheck,
@@ -137,8 +137,8 @@ import {
   ignoreUnusedSideCaseOrigin,
   ignoreUnusedStartFence,
   materializeEmbeddedHarnessSource,
-  resolveAcceptedTurnTools,
   resolveCanonicalEmbeddedHarnessCheckpointBinding,
+  resolveTurnAuthority,
   sideCaseHarnessInstructions,
   textTurnHarnessCheckpointInput,
   turnToolSelection,
@@ -335,7 +335,9 @@ export class SessionHarnessTurns {
     requestingOrganisationId: OrganisationId;
     lease: HarnessTurnLease;
     turnPrompt: string;
-    resolvedCatalog: Promise<Result<AcceptedTurnTools, unknown>> | null;
+    resolvedAuthority: Promise<
+      Result<CurrentEffectiveGrantAuthority, unknown>
+    > | null;
   }): Promise<
     Result<CanonicalEmbeddedHarnessInput, CanonicalEmbeddedHarnessInputError>
   > {
@@ -447,11 +449,11 @@ export class SessionHarnessTurns {
         },
       ],
     };
-    const resolvedCatalog = await input.resolvedCatalog;
-    if (resolvedCatalog !== null && !resolvedCatalog.ok)
+    const resolvedAuthority = await input.resolvedAuthority;
+    if (resolvedAuthority !== null && !resolvedAuthority.ok)
       return { ok: false, error: { code: "invalid_persisted_state" } };
     const liveContextAuthority =
-      resolvedCatalog === null
+      resolvedAuthority === null
         ? await authorizeCapabilityUse({
             db: execution.scope.database,
             accountAccess: execution.scope.accountAccess,
@@ -466,7 +468,7 @@ export class SessionHarnessTurns {
             request: contextRead,
           })
         : authorizeCapabilityUseWithAuthority(
-            resolvedCatalog.value.authority,
+            resolvedAuthority.value,
             contextRead,
           );
     // A step of the requester's own private Portal chat reads its own Case
@@ -524,7 +526,7 @@ export class SessionHarnessTurns {
    */
   private async runCanonicalEmbeddedHarnessTurn(input: {
     execution: SessionExecutionAdmission;
-    acceptedTurnTools: AcceptedTurnTools | null;
+    acceptedAuthority: CurrentEffectiveGrantAuthority | null;
     inheritedHistory: ReturnType<
       SessionToolWiring["conversation"]["readForkHistory"]
     > | null;
@@ -672,10 +674,9 @@ export class SessionHarnessTurns {
     const sessionId = parsedSessionId.value;
     // These four read the organisation's records and decide nothing alone.
     // The turn starts only after the fence is read again below.
-    const catalogRead =
-      input.acceptedTurnTools === null
-        ? resolveAcceptedTurnTools({
-            turnTools: this.shared.sessionTools().turnTools,
+    const authorityRead =
+      input.acceptedAuthority === null
+        ? resolveTurnAuthority({
             scope: input.execution.scope,
             organisationId: input.requestingOrganisationId,
             authority: input.lease.requestAuthority,
@@ -687,11 +688,11 @@ export class SessionHarnessTurns {
           })
         : Promise.resolve({
             ok: true as const,
-            value: input.acceptedTurnTools,
+            value: input.acceptedAuthority,
           });
     const [
       canonicalInput,
-      acceptedTurnTools,
+      acceptedAuthority,
       resolvedModelRouteLease,
       servedCase,
     ] = await Promise.all([
@@ -703,13 +704,13 @@ export class SessionHarnessTurns {
           requestingOrganisationId: input.requestingOrganisationId,
           lease: input.lease,
           turnPrompt: input.turnPrompt,
-          resolvedCatalog: catalogRead,
+          resolvedAuthority: authorityRead,
         }),
       ),
       measureSessionHarnessPreparation(
         input,
-        "harness_custom_catalog",
-        catalogRead,
+        "harness_turn_authority",
+        authorityRead,
       ),
       measureSessionHarnessPreparation(
         input,
@@ -726,7 +727,7 @@ export class SessionHarnessTurns {
         : null,
     ]);
     if (!canonicalInput.ok) return canonicalInput;
-    if (!acceptedTurnTools.ok) return acceptedTurnTools;
+    if (!acceptedAuthority.ok) return acceptedAuthority;
     if (
       this.shared.activeMessagePreparation !== null ||
       this.shared.activeEmbeddedHarnessTurn !== null
@@ -811,7 +812,6 @@ export class SessionHarnessTurns {
       runtime: input.runtime,
       harnessInstructions,
       assignment,
-      turnTools: acceptedTurnTools.value.turnTools,
       bakerySurfaceCommands: this.shared
         .sessionTools()
         .pageEffects.authorizedCommands(input.lease.requestAuthority),
@@ -866,7 +866,7 @@ export class SessionHarnessTurns {
       sessionId: session.value.lifecycle.state.identity.sessionId,
       turnPrompt: input.turnPrompt,
       browserContext: input.browserContext,
-      effectiveGrantSet: acceptedTurnTools.value.authority.effectiveGrantSet,
+      effectiveGrantSet: acceptedAuthority.value.effectiveGrantSet,
       attachments: canonicalInput.value.attachments,
     };
     const tools = this.shared.sessionTools();
@@ -878,7 +878,6 @@ export class SessionHarnessTurns {
       lease: input.lease,
       expectedCatalogDigest: binding.value.binding.toolCatalogDigest,
       capabilityKeys: assignment.authorityPartition.capabilityKeys,
-      turnTools: acceptedTurnTools.value.turnTools,
       bakerySurfaceCommands: this.shared
         .sessionTools()
         .pageEffects.authorizedCommands(input.lease.requestAuthority),
@@ -1238,10 +1237,10 @@ export class SessionHarnessTurns {
   async runAndCheckpointCanonicalEmbeddedHarnessTextTurn(input: {
     execution: SessionExecutionAdmission;
     /**
-     * The connector catalog the same call resolved to start this turn. Null
-     * when the turn resumes in a later call, which resolves it again.
+     * The live authority that the same call resolved to start this turn.
+     * Null when the turn resumes in a later call, which resolves it again.
      */
-    acceptedTurnTools: AcceptedTurnTools | null;
+    acceptedAuthority: CurrentEffectiveGrantAuthority | null;
     /**
      * The receipt check that read the fence of this turn's start commit in
      * the same call. Null when the turn resumes in a later call, which checks
@@ -1388,7 +1387,7 @@ export class SessionHarnessTurns {
     try {
       completed = await this.runCanonicalEmbeddedHarnessTurn({
         execution: input.execution,
-        acceptedTurnTools: input.acceptedTurnTools,
+        acceptedAuthority: input.acceptedAuthority,
         inheritedHistory,
         goalExecution,
         requestingOrganisationId: input.requestingOrganisationId,
@@ -1773,8 +1772,7 @@ export class SessionHarnessTurns {
       execution.scope,
       assignment,
     );
-    const acceptedTurnTools = await resolveAcceptedTurnTools({
-      turnTools: this.shared.sessionTools().turnTools,
+    const acceptedAuthority = await resolveTurnAuthority({
       scope: execution.scope,
       organisationId: input.requestingOrganisationId,
       authority: input.start.requestAuthority,
@@ -1787,10 +1785,10 @@ export class SessionHarnessTurns {
     traceSessionHarnessPreparation(
       input,
       input.start.turnId,
-      "start_custom_catalog",
+      "start_turn_authority",
       phaseStartedAt,
     );
-    if (!acceptedTurnTools.ok) return acceptedTurnTools;
+    if (!acceptedAuthority.ok) return acceptedAuthority;
     phaseStartedAt = Date.now();
     const runtimePreflight =
       await resolveCanonicalEmbeddedHarnessCheckpointBinding({
@@ -1802,7 +1800,6 @@ export class SessionHarnessTurns {
           await sideCaseRead,
         ),
         assignment,
-        turnTools: acceptedTurnTools.value.turnTools,
         bakerySurfaceCommands: this.shared
           .sessionTools()
           .pageEffects.authorizedCommands(input.start.requestAuthority),
@@ -1866,11 +1863,11 @@ export class SessionHarnessTurns {
       };
     }
     if (input.streamSink !== null) {
-      // The authority is the live one that this call resolved for the
-      // connector catalog. A refused sink leaves no turn and no stream.
+      // The authority is the live one that this call resolved for the turn.
+      // A refused sink leaves no turn and no stream.
       phaseStartedAt = Date.now();
       const sink = await conversation.decideStreamSink(
-        acceptedTurnTools.value.authority,
+        acceptedAuthority.value,
         informationFlow.value.binding,
         input.streamSink.channelId,
         this.shared.env,
@@ -1947,7 +1944,7 @@ export class SessionHarnessTurns {
       const completed =
         await this.runAndCheckpointCanonicalEmbeddedHarnessTextTurn({
           execution,
-          acceptedTurnTools: acceptedTurnTools.value,
+          acceptedAuthority: acceptedAuthority.value,
           startReceiptCheck: startFence.check,
           startedInheritedHistory: inheritedHistory,
           startedGoalCase: servedGoalCase,

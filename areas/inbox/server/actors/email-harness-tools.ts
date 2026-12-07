@@ -489,7 +489,6 @@ export async function createEmailHarnessToolHost(
   const authority: CatalogToolAuthority = {
     registry,
     definitions,
-    turnTools: [],
     services: { mailbox_agent: services },
     claimCapability: refuseCapabilityClaim,
     profile: {

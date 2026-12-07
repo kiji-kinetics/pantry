@@ -1296,7 +1296,7 @@ export abstract class SessionActor
       requestingOrganisationId: input.requestingOrganisationId,
       lease: input.lease,
       turnPrompt: input.turnPrompt,
-      resolvedCatalog: null,
+      resolvedAuthority: null,
     });
   }
 
