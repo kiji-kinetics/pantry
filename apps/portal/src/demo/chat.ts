@@ -385,10 +385,29 @@ function events(entry: Turn, index: number): readonly object[] {
     event(EVENTS, "assistant", {
       text: entry.answer,
       rating: null,
-      usage: null,
+      usage: demoUsage(entry, index),
       sources: [],
     }),
   ];
+}
+
+/**
+ * The usage of a demo answer: the instructions and tools stay the same, and
+ * each turn adds to the conversation.
+ */
+function demoUsage(entry: Turn, index: number): object {
+  const instructionTokens = 18_400;
+  const contextTokens = instructionTokens + 3_900 + index * 4_700;
+  return {
+    requestId: entry.requestId,
+    inputTokens: contextTokens - 640,
+    outputTokens: 640,
+    cachedInputTokens: instructionTokens,
+    totalTokens: contextTokens + 2_100,
+    contextTokens,
+    instructionTokens,
+    measuredAt: entry.at + EVENTS * 900,
+  };
 }
 
 function conversation(chat: DemoChat): object {
@@ -457,7 +476,7 @@ function page(open: DemoChat | null, search: string): object {
             progressSummaries: true,
             citations: false,
             effortOptions: [],
-            contextWindowTokens: null,
+            contextWindowTokens: 256_000,
           },
         },
       ],

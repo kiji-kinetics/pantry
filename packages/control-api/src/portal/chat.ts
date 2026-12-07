@@ -11,7 +11,7 @@ import {
   type VoiceEngineId,
 } from "../index.ts";
 import { isConversationId } from "../index.ts";
-import type { ConversationId } from "../index.ts";
+import type { CodexAllowance, ConversationId } from "../index.ts";
 import {
   parseChatOrigin,
   parseSurfaceArea,
@@ -57,6 +57,7 @@ import {
   type ChatToolView,
   type ChatTurnUsage,
   parseChatQuestion,
+  parseChatTurnUsage,
 } from "../index.ts";
 
 type ConnectorCardTarget =
@@ -287,6 +288,11 @@ export type ChatPageData = {
         readonly agent: "Pi" | "Claude";
         readonly name: string;
         readonly options: readonly ChatModelOption[];
+        /**
+         * The ChatGPT plan's allowance, when the chat runs on the
+         * Organisation's ChatGPT sign-in. Other routes report none.
+         */
+        readonly chatGptAllowance: CodexAllowance | null;
       }
     | { readonly kind: "unavailable"; readonly message: string };
   readonly configurationVersion: number;
@@ -492,7 +498,7 @@ function parseChatTimelineEvent(raw: unknown): ChatTimelineView | null {
       ...(question === undefined ? {} : { question }),
       rating: rating === "good" || rating === "bad" ? rating : null,
       sources: parseChatSources(raw.sources),
-      usage: parseChatUsage(raw.usage),
+      usage: parseChatTurnUsage(raw.usage),
     };
   if (raw.kind === "user" && typeof raw.text === "string")
     return {
@@ -674,28 +680,6 @@ function parseChatSources(raw: unknown): readonly ChatSource[] {
     });
   }
   return sources;
-}
-
-function parseChatUsage(raw: unknown): ChatTurnUsage | null {
-  if (
-    !isRecord(raw) ||
-    typeof raw.requestId !== "string" ||
-    !isNonNegativeInteger(raw.inputTokens) ||
-    !isNonNegativeInteger(raw.outputTokens) ||
-    !isNonNegativeInteger(raw.totalTokens) ||
-    (raw.cachedInputTokens !== null &&
-      !isNonNegativeInteger(raw.cachedInputTokens)) ||
-    !isNonNegativeInteger(raw.measuredAt)
-  )
-    return null;
-  return {
-    requestId: raw.requestId,
-    inputTokens: raw.inputTokens,
-    outputTokens: raw.outputTokens,
-    cachedInputTokens: raw.cachedInputTokens,
-    totalTokens: raw.totalTokens,
-    measuredAt: raw.measuredAt,
-  };
 }
 
 function isStringRecord(raw: unknown): raw is Readonly<Record<string, string>> {

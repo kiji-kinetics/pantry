@@ -34,10 +34,12 @@ short token that lets one member's device call one Mac.
 - One session for each Organisation works on every Portal page (`features/voice/host.ts`).
   A page mark shows that voice listens, needs a tap or stopped. Leaving the workspace
   closes the microphone, and the setting stays.
-- In the chat, the composer's edge shows the state in the theme accent
-  (`features/chat/composer-glow.tsx`): a thin ring breathes while voice listens for the
-  wake phrase, a halo pulses while a person speaks, and one light crosses the edge while
-  the command is transcribed and while the agent works. The mic button shows five bars
+- In the chat, the composer sits in a clear frame, and a beam of one colour, the theme
+  accent, glows under it while voice is on (`features/chat/composer-glow.tsx`). The
+  beam breathes while voice listens for the wake phrase, grows and brightens with the
+  voice while a person speaks, and stays lit while the command is transcribed. One light
+  in the theme accent crosses the composer's edge while the command is transcribed and
+  while the agent works. The mic button shows five bars
   (`features/voice/wave.tsx`). While a person speaks, the bars follow the loudness of the
   microphone stream that is already open. With reduced motion, the states only fade.
 - One device listens in one tab (the Web Lock `pantry-voice-control`). While voice is on,

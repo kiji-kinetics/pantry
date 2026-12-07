@@ -393,18 +393,9 @@
   display: grid;
   gap: 8px;
   background: var(--ground);
-  padding-block: 16px 8px;
+  padding-block: 16px 12px;
 }
 
-.chat-composer > div {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  padding: 12px;
-  background: var(--paper);
-}
 .chat-composer textarea {
   flex: 1;
   min-width: 0;
@@ -722,15 +713,6 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.chat-composer > div {
-  border-color: var(--border);
-  background: var(--paper);
-  border-radius: 18px;
-  box-shadow: var(--shadow-card);
-}
-.chat-composer > div:focus-within {
-  border-color: var(--ink-3);
-}
 .chat-composer textarea {
   color: var(--ink);
 }
@@ -982,6 +964,8 @@
 }
 
 .chat-underlay .chat-composer {
+  /* The form has no foot here; the thread's 12px margin is under it. */
+  --composer-beam-drop: -12px;
   position: relative;
   z-index: 1;
   flex-shrink: 0;
@@ -1406,6 +1390,8 @@
   }
 }
 
+/* The field sits in a clear frame, 6px wide with a hairline outside it. The
+   page and the voice beam (composer-glow.css) show through the frame. */
 .chat-composer > .chat-composer-surface {
   position: relative;
   z-index: 1;
@@ -1414,7 +1400,14 @@
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: 22px;
-  box-shadow: 0 3px 14px rgb(0 0 0 / 4%);
+  background: var(--paper);
+  box-shadow:
+    0 0 0 6px color-mix(in oklch, var(--paper) 45%, transparent),
+    0 0 0 7px color-mix(in oklch, var(--ink) 9%, transparent),
+    0 10px 28px -10px rgb(0 0 0 / 12%);
+}
+.chat-composer > .chat-composer-surface:focus-within {
+  border-color: var(--ink-3);
 }
 .chat-composer-surface > textarea {
   display: block;

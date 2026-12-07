@@ -46,7 +46,7 @@ import "./organizer";
 import { chatSourceParts } from "./sources";
 import type { ChatWorkspaceContext } from "./context";
 import { ChatResponseIndicator, renderChatTimeline } from "./activity";
-import { ComposerGlow } from "./composer-glow";
+import { ComposerGlow, ComposerVoiceBeam } from "./composer-glow";
 import { ChatPermissionPrompt } from "./permission-prompt";
 import { ChatHeldStepPrompt } from "@kiji-kinetics/area-organisation/ui/features/access/chat-held-step-prompt";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
@@ -60,7 +60,7 @@ import {
 import { VoiceControl, VoiceHeaderMark } from "@kiji-kinetics/surface-voice/ui/features/voice/control";
 import { UserMessageMarks } from "./message-marks";
 import { ScreenChip } from "./screen-chip";
-import { ContextEstimateMenu, WorkspaceAccessMenu } from "./composer-menus";
+import { ContextWindowMenu, WorkspaceAccessMenu } from "./composer-menus";
 import { mergeDirectoryResult, type PageState } from "./page-state";
 import { VoiceApprovalContext } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
 import {
@@ -2128,6 +2128,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                   </ul>
                 </section>
               ) : null}
+              <ComposerVoiceBeam voice={this.voice} />
               <div className="chat-composer-surface">
                 <ComposerGlow
                   work={archived ? null : (conversation?.work ?? null)}
@@ -2239,7 +2240,18 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                     onNewChat={this.moveDraftToNewChat.bind(this)}
                   />
                   <WorkspaceAccessMenu accessPath={this.props.accessPath} />
-                  <ContextEstimateMenu data={data} draft={this.state.draft} />
+                  <ContextWindowMenu
+                    chat={data.conversation}
+                    contextWindowTokens={
+                      selectedModelOption?.capabilities.contextWindowTokens ??
+                      null
+                    }
+                    chatGptAllowance={
+                      data.model.kind === "ready"
+                        ? data.model.chatGptAllowance
+                        : null
+                    }
+                  />
                   <details name="composer-menu" className="chat-model-menu">
                     <summary>
                       {selectedModelName ?? text.composer.chooseModel}

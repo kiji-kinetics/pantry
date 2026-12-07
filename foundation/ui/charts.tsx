@@ -422,7 +422,8 @@ type StateTone = "ok" | "busy" | "warn" | "bad" | "muted";
 
 /**
  * One part of a whole. `accent` marks the part that the bar is about. A part
- * with a `tone` has the color of that state, in place of a shade.
+ * with a `tone` has the color of that state, in place of a shade. A `free`
+ * part is the empty rest of the whole: it has the color of the track.
  */
 export type SharePart = Readonly<{
   label: string;
@@ -430,26 +431,41 @@ export type SharePart = Readonly<{
   text: string;
   accent?: boolean;
   tone?: StateTone;
+  free?: boolean;
 }>;
 
 /**
  * The parts of one whole as one bar, with the names below: where each ¥100
- * of sales goes. A part with no value has no segment.
+ * of sales goes. A part with no value has no segment. With `rows`, each name
+ * has its own row and its figure at the end, as in a narrow menu.
  */
 export function ShareBar(
-  props: Readonly<{ parts: readonly SharePart[]; label: string }>,
+  props: Readonly<{
+    parts: readonly SharePart[];
+    label: string;
+    legend?: "inline" | "rows";
+  }>,
 ): React.ReactNode {
   const parts = props.parts.filter((part) => part.value > 0);
-  const shade = (index: number): number =>
-    parts[index]?.accent === true ? 0 : (index % 3) + 1;
+  const shade = (index: number): number | undefined => {
+    const part = parts[index];
+    if (part?.tone !== undefined || part?.free === true) return undefined;
+    return part?.accent === true ? 0 : (index % 3) + 1;
+  };
   return (
-    <div className="pantry-share-bar" role="img" aria-label={props.label}>
+    <div
+      className="pantry-share-bar"
+      data-legend={props.legend ?? "inline"}
+      role="img"
+      aria-label={props.label}
+    >
       <div>
         {parts.map((part, index) => (
           <span
             key={part.label}
-            data-shade={part.tone === undefined ? shade(index) : undefined}
+            data-shade={shade(index)}
             data-tone={part.tone}
+            data-free={part.free === true ? "" : undefined}
             style={{ flexGrow: part.value }}
           />
         ))}
@@ -458,8 +474,9 @@ export function ShareBar(
         {parts.map((part, index) => (
           <span key={part.label}>
             <i
-              data-shade={part.tone === undefined ? shade(index) : undefined}
+              data-shade={shade(index)}
               data-tone={part.tone}
+              data-free={part.free === true ? "" : undefined}
             />
             {part.label} <strong>{part.text}</strong>
           </span>

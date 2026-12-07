@@ -36,6 +36,10 @@ declare module "vitest" {
  * the same usage, and the journey does not change the budget. The owner asks
  * what the agent can do; the agent finds the integration tool, lists the
  * connected apps, and answers.
+ *
+ * The composer's context menu then shows how full the context window is: the
+ * size of the last model call, not the 71,114 tokens of the whole turn, which
+ * the menu counts for the chat.
  */
 it(
   "answers the first chat turn with tool calls of a new Organisation",
@@ -86,11 +90,25 @@ async function firstChatJourney({ task }: TestContext): Promise<void> {
   expect(outputs[1]).toContain("integration_list");
   expect(outputs[2]?.toLowerCase()).toContain("slack");
 
+  // The context window holds the last call: its prompt and its answer. The
+  // instructions and the tool catalogue are part of it.
+  const page = await readChat(session, CONVERSATION_ID);
+  const usage = answerUsage(page.conversation);
+  const lastCall = USAGE[USAGE.length - 1]!;
+  expect(usage.totalTokens).toBe(USAGE.reduce(sumTokens, 0));
+  expect(usage.contextTokens).toBe(lastCall.total_tokens);
+  expect(usage.instructionTokens).toBeGreaterThan(0);
+  expect(usage.instructionTokens).toBeLessThanOrEqual(lastCall.total_tokens);
+  // The route that Kiji pays for reports no plan allowance.
+  expect(page.model.chatGptAllowance).toBeNull();
+
   Object.assign(task.meta, {
     newOrganisationFirstChat: {
       model: PLATFORM_DEFAULT_PI_MODEL,
       modelCalls: model.requests.length,
       tokensReported: USAGE.reduce(sumTokens, 0),
+      contextTokens: usage.contextTokens,
+      instructionTokens: usage.instructionTokens,
       tools: ["tool_search", "integration_list"],
       answer: ANSWER,
     },
@@ -144,6 +162,28 @@ async function turnOutcome(session: IssuedControlSession): Promise<string> {
     JSON.stringify(conversation.timeline ?? null).includes(ANSWER)
     ? "answered"
     : String(work.kind);
+}
+
+/** The usage on the answer, as the chat page serves it. */
+function answerUsage(conversation: Record<string, unknown>): {
+  readonly totalTokens: unknown;
+  readonly contextTokens: unknown;
+  readonly instructionTokens: number;
+} {
+  const timeline = Array.isArray(conversation.timeline)
+    ? conversation.timeline
+    : [];
+  const answer: unknown = timeline.findLast(
+    (event: unknown) => isRecord(event) && event.kind === "assistant",
+  );
+  if (!isRecord(answer) || !isRecord(answer.usage))
+    throw new Error(`the answer has no usage: ${JSON.stringify(answer)}`);
+  const { totalTokens, contextTokens, instructionTokens } = answer.usage;
+  if (typeof instructionTokens !== "number")
+    throw new Error(
+      `the answer has no context measure: ${JSON.stringify(answer.usage)}`,
+    );
+  return { totalTokens, contextTokens, instructionTokens };
 }
 
 function requestedModel(body: Record<string, unknown>): unknown {

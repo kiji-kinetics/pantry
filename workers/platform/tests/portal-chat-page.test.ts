@@ -137,6 +137,7 @@ function pageData(conversation: Chat): Awaited<ReturnType<typeof readChat>> {
       selected: "test-model",
       name: "Test model",
       options: [],
+      chatGptAllowance: null,
     },
     configurationVersion: 1,
     projectDirectory: {

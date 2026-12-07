@@ -1,5 +1,6 @@
 import type {
   AcceptedInputRef,
+  EmbeddedHarnessContextUsage,
   EmbeddedHarnessModelUsage,
   HarnessAssistantContent,
   HarnessEventSequence,
@@ -467,9 +468,18 @@ export function parseModelUsage(
     "reasoningTokens",
     "totalTokens",
   ] as const;
-  if (!isRecord(value) || !hasExactKeys(value, keys)) return null;
+  if (!isRecord(value)) return null;
+  // Usage from before the context measure has no `latestContext`, and it
+  // stays without one.
+  const measured = "latestContext" in value;
+  if (!hasExactKeys(value, measured ? [...keys, "latestContext"] : keys))
+    return null;
   for (const key of keys)
     if (nonNegativeIntegerOrNull(value[key]) === null) return null;
+  const latestContext = measured
+    ? parseContextUsage(value.latestContext)
+    : undefined;
+  if (latestContext === null) return null;
   return {
     modelCalls: Number(value.modelCalls),
     callsWithUsage: Number(value.callsWithUsage),
@@ -478,7 +488,20 @@ export function parseModelUsage(
     outputTokens: Number(value.outputTokens),
     reasoningTokens: Number(value.reasoningTokens),
     totalTokens: Number(value.totalTokens),
+    ...(latestContext === undefined ? {} : { latestContext }),
   };
+}
+
+function parseContextUsage(value: unknown): EmbeddedHarnessContextUsage | null {
+  if (!isRecord(value) || !hasExactKeys(value, ["tokens", "instructionTokens"]))
+    return null;
+  const tokens = nonNegativeIntegerOrNull(value.tokens);
+  const instructionTokens = nonNegativeIntegerOrNull(value.instructionTokens);
+  return tokens === null ||
+    instructionTokens === null ||
+    instructionTokens > tokens
+    ? null
+    : { tokens, instructionTokens };
 }
 
 function parseStopReason(value: unknown): HarnessStopReason | null {

@@ -1,5 +1,9 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
-import type { Outcome, RequestAuthority } from "@kiji-kinetics/contracts";
+import type {
+  EmbeddedHarnessContextUsage,
+  Outcome,
+  RequestAuthority,
+} from "@kiji-kinetics/contracts";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { chatInputParts } from "../input-parts";
@@ -75,6 +79,8 @@ type ConversationModelUsage = Readonly<{
   outputTokens: number;
   cachedInputTokens: number;
   totalTokens: number;
+  /** The context of the turn's latest measured model call. */
+  latestContext?: EmbeddedHarnessContextUsage;
 }>;
 
 export function emptyConversationModelUsage(): ConversationModelUsage {
@@ -98,6 +104,7 @@ export function addConversationModelUsage(
     outputTokens: current.outputTokens + next.outputTokens,
     cachedInputTokens: current.cachedInputTokens + next.cachedInputTokens,
     totalTokens: current.totalTokens + next.totalTokens,
+    latestContext: next.latestContext ?? current.latestContext,
   };
 }
 
@@ -119,6 +126,8 @@ export function appendModelUsageToLatestAssistant(
     outputTokens: usage.outputTokens,
     cachedInputTokens: usage.cachedInputTokens,
     totalTokens: usage.totalTokens,
+    contextTokens: usage.latestContext?.tokens ?? null,
+    instructionTokens: usage.latestContext?.instructionTokens ?? null,
     measuredAt: Date.now(),
   };
   return [

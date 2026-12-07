@@ -31,6 +31,7 @@ import {
   type ChatToolView,
   type ChatTurnUsage,
   parseChatQuestion,
+  parseChatTurnUsage,
 } from "@kiji-kinetics/control-api";
 import type { Variant } from "@kiji-kinetics/type-utils";
 type ConnectorCardTarget = ConversationCardTarget;
@@ -612,34 +613,10 @@ function isStringRecord(raw: unknown): raw is Readonly<Record<string, string>> {
 }
 
 function parseUsage(raw: unknown): Result<ChatTurnUsage, string> {
-  if (
-    !isRecord(raw) ||
-    typeof raw.requestId !== "string" ||
-    typeof raw.measuredAt !== "number" ||
-    !Number.isSafeInteger(raw.measuredAt)
-  )
-    return { ok: false, error: "timeline_usage_invalid" };
-  if (
-    !isNonNegativeInteger(raw.inputTokens) ||
-    !isNonNegativeInteger(raw.outputTokens) ||
-    !isNonNegativeInteger(raw.totalTokens) ||
-    (raw.cachedInputTokens !== null &&
-      !isNonNegativeInteger(raw.cachedInputTokens))
-  )
-    return { ok: false, error: "timeline_usage_invalid" };
-  const cachedInputTokens =
-    raw.cachedInputTokens === null ? null : raw.cachedInputTokens;
-  return {
-    ok: true,
-    value: {
-      requestId: raw.requestId,
-      inputTokens: raw.inputTokens,
-      outputTokens: raw.outputTokens,
-      cachedInputTokens,
-      totalTokens: raw.totalTokens,
-      measuredAt: raw.measuredAt,
-    },
-  };
+  const usage = parseChatTurnUsage(raw);
+  return usage === null
+    ? { ok: false, error: "timeline_usage_invalid" }
+    : { ok: true, value: usage };
 }
 
 function parseConnectorTarget(

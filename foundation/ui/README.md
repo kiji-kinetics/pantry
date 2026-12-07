@@ -396,7 +396,9 @@ that the page calculated and reads nothing.
   `bad`.
 - `LevelBar` is a level against a target, with a mark.
 - `ShareBar` is the parts of one whole as one bar, with their names below; the
-  `accent` part is the one that the bar is about.
+  `accent` part is the one that the bar is about, and a `free` part is the empty
+  rest, in the track colour. `legend="rows"` gives each name its own row with its
+  figure at the end, for a narrow menu.
 - `DayBars` is one bar for each day of a week.
 - `MixChart` is the parts of one whole as tiles, each with the size of its
   value; a tile that is too small for its words shows none.
@@ -614,13 +616,17 @@ distracting". The voice button at the foot of a page
 (`surfaces/voice/ui/features/voice/page-button.tsx`) shows it while voice
 control is on.
 
-The chat composer does not use this engine. Its edge,
-`surfaces/portal/ui/features/chat/composer-glow.tsx`, is plain CSS in the theme
-accent. A ring breathes while voice control listens for the wake phrase. A halo
-glows while it hears a command. A light crosses the edge while a command is
-transcribed or the agent works, and it ends after completion, failure, pause,
-cancellation, approval or expiry. It animates only opacity and translate, and
-with reduced motion the states only fade. The composer's voice button shows a
+The chat composer does not use this engine. Its glow,
+`surfaces/portal/ui/features/chat/composer-glow.tsx`, is plain CSS. The
+composer sits in a clear 6px frame. `ComposerVoiceBeam` is one oval of the
+theme accent behind the composer, so it shows through the frame and under
+it: it breathes while voice control listens for the wake phrase, grows and
+brightens with the voice while it hears a command, and stays lit while the
+command is transcribed. `ComposerGlow` is a light in the theme accent that
+crosses the composer's edge while a command is transcribed or the agent works,
+and it ends after completion, failure, pause, cancellation, approval or expiry.
+They animate only opacity, translate and scale, and with reduced motion the
+states only fade. The composer's voice button shows a
 microphone while voice control is off, and five bars in a lens shape while it
 is on (`wave.tsx`): they ripple while it waits, follow the voice while it
 hears a command, and pulse while the command is transcribed.

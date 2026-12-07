@@ -1,4 +1,5 @@
 import { isVoiceTranscriptionEnabled } from "@kiji-kinetics/surface-voice/server/store";
+import type { CodexAllowance } from "@kiji-kinetics/control-api";
 import {
   MESSAGE_ATTACHMENT_POLICY,
   isConversationId,
@@ -34,6 +35,7 @@ import {
   organisationChatModelOptions,
   type OrganisationModelRoute,
 } from "@kiji-kinetics/agent/models/route";
+import { readChatGptAllowance } from "@kiji-kinetics/agent/models/codex-connection";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
@@ -262,6 +264,7 @@ async function handlePortalChatRequest(
       pendingDeletions,
       pinnedConversations,
       [derivedThreads, sideCases, sideCaseSource],
+      chatGptAllowance,
     ] = await Promise.all([
       stored === null
         ? { ok: true as const, value: [] }
@@ -314,6 +317,14 @@ async function handlePortalChatRequest(
             stored,
             readActiveRevision,
           ),
+      // Only a chat on the ChatGPT sign-in has a plan allowance to show.
+      model.ok && model.value.keySource === "organisation_subscription"
+        ? readChatGptAllowance({
+            env,
+            scope: readPlacement,
+            now: Date.now(),
+          })
+        : null,
     ]);
     if (!emailReviews.ok) {
       return controlError("chat_email_reviews_unavailable", 500);
@@ -349,7 +360,11 @@ async function handlePortalChatRequest(
         (configuration?.configurationVersion as number | undefined) ?? 0,
       model:
         model.ok && selectedModel.ok && activeRevision !== null
-          ? publicChatModel(selectedModel.value, model.value)
+          ? publicChatModel(
+              selectedModel.value,
+              model.value,
+              chatGptAllowance,
+            )
           : {
               kind: "unavailable",
               message:
@@ -936,6 +951,7 @@ async function steerIntoRunningTurn(
 function publicChatModel(
   selected: OrganisationModelRoute,
   workspace: OrganisationModelRoute,
+  chatGptAllowance: CodexAllowance | null,
 ): unknown {
   const options = organisationChatModelOptions(workspace);
   const selectedOption = options.find(
@@ -948,6 +964,7 @@ function publicChatModel(
     agent: selected.provider === "anthropic" ? "Claude" : "Pi",
     name: selectedOption.name,
     options,
+    chatGptAllowance,
   };
 }
 

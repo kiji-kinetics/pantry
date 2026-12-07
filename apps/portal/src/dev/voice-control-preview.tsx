@@ -12,7 +12,10 @@ import type {
   VoiceSession,
   VoiceStatus,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/session";
-import { ComposerGlow } from "@kiji-kinetics/surface-portal/ui/features/chat/composer-glow";
+import {
+  ComposerGlow,
+  ComposerVoiceBeam,
+} from "@kiji-kinetics/surface-portal/ui/features/chat/composer-glow";
 import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "@kiji-kinetics/surface-portal/ui/features/chat/styles.css";
@@ -257,6 +260,7 @@ function VoiceControlPreview(): React.ReactNode {
         className="chat-composer"
         onSubmit={(event) => event.preventDefault()}
       >
+        <ComposerVoiceBeam voice={session} />
         <div className="chat-composer-surface">
           <ComposerGlow
             work={null}

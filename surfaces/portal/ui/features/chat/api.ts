@@ -21,6 +21,7 @@ import {
 import { parseProjectDirectory, parseProjectContent, type ProjectReference, parseProjectCaseEntries, parseProjectCatalogue, type ChatDirectoryCommand, type ProjectCaseEntry, type ProjectCommand } from "@kiji-kinetics/control-api";
 import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
 import { parseEmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-review";
+import { parseCodexAllowance } from "@kiji-kinetics/control-api/portal/codex";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import type { ChatEffort } from "@kiji-kinetics/control-api";
 import { type Chat, type ChatConversationSummary, type ChatPageData, type ChatWork, parseChat, parseChatModelOptions, parseChatSummary, parseChatWork, parseDerivedThreads, parsePendingChatDeletions, parsePinnedConversations } from "@kiji-kinetics/control-api/portal/chat";
@@ -120,6 +121,11 @@ export async function readChat(
       agent: raw.model.agent,
       name: raw.model.name,
       options: parseChatModelOptions(raw.model.options),
+      chatGptAllowance:
+        raw.model.chatGptAllowance === undefined ||
+        raw.model.chatGptAllowance === null
+          ? null
+          : parseCodexAllowance(raw.model.chatGptAllowance),
     };
   else if (
     raw.model.kind === "unavailable" &&

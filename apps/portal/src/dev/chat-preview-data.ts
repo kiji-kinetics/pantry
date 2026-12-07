@@ -141,6 +141,16 @@ async function previewFetch(
       selected: "gpt-5.6-luna",
       agent: "Pi",
       name: "GPT-5.6 Luna",
+      chatGptAllowance: {
+        kind: "available",
+        usedPercent: 2,
+        resetsAt: Date.now() + 290 * 60_000,
+        windowMinutes: 300,
+        secondaryUsedPercent: 31,
+        secondaryResetsAt: Date.now() + (5 * 24 + 19) * 3_600_000,
+        secondaryWindowMinutes: 7 * 24 * 60,
+        credits: "available",
+      },
       options: [
         {
           id: "gpt-5.6-luna",
@@ -311,6 +321,8 @@ async function previewFetch(
                   outputTokens: 96,
                   cachedInputTokens: null,
                   totalTokens: 12369,
+                  contextTokens: 12369,
+                  instructionTokens: 7840,
                   measuredAt: 5,
                 },
                 sequence: 5,
@@ -592,7 +604,7 @@ const previewModelCapabilities: ChatModelCapabilities = {
   progressSummaries: true,
   citations: true,
   effortOptions: ["low", "medium", "high"],
-  contextWindowTokens: null,
+  contextWindowTokens: 256_000,
 };
 
 const previewQuestion = {

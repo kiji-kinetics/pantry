@@ -281,8 +281,66 @@ export type ChatTurnUsage = {
   readonly outputTokens: number;
   readonly cachedInputTokens: number | null;
   readonly totalTokens: number;
+  /**
+   * How full the turn's latest model call left the context window: every
+   * token of that call. Null for a turn from before the measure.
+   */
+  readonly contextTokens: number | null;
+  /**
+   * The part of `contextTokens` that the instructions and the tool
+   * definitions took, an estimate from their length. Null with it.
+   */
+  readonly instructionTokens: number | null;
   readonly measuredAt: number;
 };
+
+/**
+ * The usage of a stored or served turn, or null when it is not one. Usage
+ * from before the context measure has no context fields; it reads as null.
+ */
+export function parseChatTurnUsage(raw: unknown): ChatTurnUsage | null {
+  if (
+    !isRecord(raw) ||
+    typeof raw.requestId !== "string" ||
+    !isNonNegativeInteger(raw.inputTokens) ||
+    !isNonNegativeInteger(raw.outputTokens) ||
+    !isNonNegativeInteger(raw.totalTokens) ||
+    (raw.cachedInputTokens !== null &&
+      !isNonNegativeInteger(raw.cachedInputTokens)) ||
+    !isNonNegativeInteger(raw.measuredAt)
+  )
+    return null;
+  const context = parseContextTokens(
+    raw.contextTokens ?? null,
+    raw.instructionTokens ?? null,
+  );
+  if (context === null) return null;
+  const [contextTokens, instructionTokens] = context;
+  return {
+    requestId: raw.requestId,
+    inputTokens: raw.inputTokens,
+    outputTokens: raw.outputTokens,
+    cachedInputTokens: raw.cachedInputTokens,
+    totalTokens: raw.totalTokens,
+    contextTokens,
+    instructionTokens,
+    measuredAt: raw.measuredAt,
+  };
+}
+
+/** Both context figures, or both null; null when they do not agree. */
+function parseContextTokens(
+  contextTokens: unknown,
+  instructionTokens: unknown,
+): readonly [number, number] | readonly [null, null] | null {
+  if (contextTokens === null && instructionTokens === null)
+    return [null, null];
+  return isNonNegativeInteger(contextTokens) &&
+    isNonNegativeInteger(instructionTokens) &&
+    instructionTokens <= contextTokens
+    ? [contextTokens, instructionTokens]
+    : null;
+}
 
 export type ChatApproval =
   | {

@@ -1,48 +1,36 @@
-/* The composer's edge (composer-glow.tsx). Each layer animates only opacity
-   and translate, so the compositor runs it while the page is busy. The colours
-   come from the theme's accent, in light and dark mode. The line on the edge
-   is the accent at half strength: a medium grey in Paper, where the accent is
-   near black, and a soft tone of the hue in the other themes. */
-.composer-glow {
+/* The composer's edge and its voice beam (composer-glow.tsx). Each layer
+   animates only opacity, translate and scale, so the compositor runs it while
+   the page is busy. Both lights have one colour, the theme accent at half
+   strength: a medium grey in Paper, where the accent is near black, and a
+   soft tone of the hue in the other themes. */
+.composer-glow,
+.composer-voice-beam {
   --composer-glow-edge: color-mix(
     in oklch,
     var(--pantry-accent) 45%,
     var(--paper)
   );
-  --composer-glow-in: var(--motion-smooth);
-  --composer-glow-out: var(--motion-exit);
+}
+.composer-glow {
   position: absolute;
   inset: -1px;
   z-index: 1;
   border-radius: 22px;
   pointer-events: none;
-  transition: opacity var(--composer-glow-in);
-}
-.composer-glow > span {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  opacity: 0;
-  transition: opacity var(--composer-glow-out);
-}
-/* A glow around the composer and a faint wash of the accent inside it. */
-.composer-glow-halo {
-  background: color-mix(in oklch, var(--pantry-accent) 7%, transparent);
-  box-shadow:
-    0 0 0 4px color-mix(in oklch, var(--pantry-accent) 22%, transparent),
-    0 0 32px 4px color-mix(in oklch, var(--pantry-accent) 48%, transparent);
-}
-.composer-glow-ring {
-  border: 1.5px solid var(--composer-glow-edge);
 }
 /* A 2px band of the edge. A light crosses it from left to right, so it runs
    along the top and the bottom at one speed and lights each side in turn. */
 .composer-glow-sweep {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   padding: 2px;
+  border-radius: inherit;
+  opacity: 0;
   mask:
     linear-gradient(#000 0 0) content-box exclude,
     linear-gradient(#000 0 0);
+  transition: opacity var(--motion-exit);
 }
 .composer-glow-sweep::before {
   content: "";
@@ -59,37 +47,57 @@
   );
   translate: -100% 0;
 }
+/* Transcribing, or agent work: the light crosses the edge. */
+.composer-glow[data-sweep="on"] .composer-glow-sweep {
+  opacity: 1;
+  transition: opacity var(--motion-smooth);
+}
 
-/* Listening for the wake phrase: the ring and a faint halo. */
-.composer-glow[data-voice="listening"] .composer-glow-ring {
-  opacity: 0.85;
-  transition: opacity var(--composer-glow-in);
+/* The voice beam: the colour of the edge light, as a wide, faint oval of
+   light under the composer. The composer form positions it. Its middle is 8px
+   under the composer surface (`--composer-beam-drop` moves it when the form
+   has no foot of its own), and the surface (z-index 1) covers its top, so it
+   shows through the surface's clear frame and below the surface. It has no
+   bright core: the light is strongest at 60% and fades evenly to the rim. Its
+   scale starts at the foot, so it grows upward with the voice. */
+.composer-voice-beam {
+  --composer-voice-beam: var(--composer-glow-edge);
+  --composer-beam-strength: 60%;
+  position: absolute;
+  z-index: 0;
+  inset-inline: 4%;
+  bottom: calc(var(--composer-beam-drop, 0px) - 16px);
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(
+      in oklch,
+      var(--composer-voice-beam) var(--composer-beam-strength),
+      transparent
+    ),
+    color-mix(
+        in oklch,
+        var(--composer-voice-beam) calc(var(--composer-beam-strength) / 2),
+        transparent
+      )
+      50%,
+    transparent
+  );
+  opacity: 0;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  transition: opacity var(--motion-exit);
 }
-.composer-glow[data-voice="listening"][data-work="off"] .composer-glow-halo {
-  opacity: 0.3;
-  transition: opacity var(--composer-glow-in);
+/* Waiting for the wake phrase: a trace of light. */
+.composer-voice-beam[data-voice="listening"] {
+  opacity: 0.45;
+  transition: opacity var(--motion-smooth);
 }
-/* The wake phrase or the talk key: the ring is whole and the halo glows. */
-.composer-glow[data-voice="hearing"]
-  :is(.composer-glow-ring, .composer-glow-halo) {
-  opacity: 1;
-  transition: opacity var(--composer-glow-in);
-}
-/* Transcribing, or agent work: the light crosses the edge, and the ring of an
-   open microphone stays dim under it. */
-.composer-glow:is(
-    [data-voice="transcribing"],
-    [data-voice="listening"][data-work="on"]
-  )
-  .composer-glow-ring {
-  opacity: 0.4;
-}
-.composer-glow:is([data-voice="transcribing"], [data-work="on"]):not(
-    [data-voice="hearing"]
-  )
-  .composer-glow-sweep {
-  opacity: 1;
-  transition: opacity var(--composer-glow-in);
+/* A command is heard, or transcribed: the light is present, and still soft. */
+.composer-voice-beam:is([data-voice="hearing"], [data-voice="transcribing"]) {
+  opacity: 0.8;
+  transition: opacity var(--motion-smooth);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -99,25 +107,22 @@
     animation: composer-glow-scan 2s cubic-bezier(0.45, 0, 0.55, 1) infinite
       paused;
   }
-  .composer-glow:is([data-voice="transcribing"], [data-work="on"])
-    .composer-glow-sweep::before {
+  .composer-glow[data-sweep="on"] .composer-glow-sweep::before {
     animation-play-state: running;
   }
-  /* The ring and its halo breathe as one while nothing else happens. */
-  .composer-glow[data-voice="listening"][data-work="off"] {
-    animation: composer-glow-breathe 3.2s ease-in-out infinite;
-  }
-  /* The halo blooms with the ring, then pulses while the person speaks. */
-  .composer-glow[data-voice="hearing"] .composer-glow-halo {
-    animation: composer-glow-hear 1.4s ease-in-out
-      var(--pantry-spring-smooth-duration) infinite;
+  /* The beam breathes while voice control waits. */
+  .composer-voice-beam[data-voice="listening"] {
+    animation: composer-voice-breathe 3.2s ease-in-out infinite;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   /* Nothing moves: the whole edge takes the light, and states fade. */
-  .composer-glow {
-    --composer-glow-in: calc(150ms * var(--agent-motion-factor, 1)) ease-out;
-    --composer-glow-out: var(--composer-glow-in);
+  .composer-glow-sweep,
+  .composer-voice-beam,
+  .composer-glow[data-sweep="on"] .composer-glow-sweep,
+  .composer-voice-beam:not([data-voice="off"]) {
+    transition-duration: calc(150ms * var(--agent-motion-factor, 1));
+    transition-timing-function: ease-out;
   }
   .composer-glow-sweep::before {
     width: 100%;
@@ -131,13 +136,8 @@
     translate: 250% 0;
   }
 }
-@keyframes composer-glow-breathe {
+@keyframes composer-voice-breathe {
   50% {
-    opacity: 0.4;
-  }
-}
-@keyframes composer-glow-hear {
-  50% {
-    opacity: 0.55;
+    opacity: 0.25;
   }
 }

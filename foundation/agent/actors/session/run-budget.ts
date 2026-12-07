@@ -375,5 +375,15 @@ export function combinedHarnessUsage(
     outputTokens: first.outputTokens + second.outputTokens,
     reasoningTokens: first.reasoningTokens + second.reasoningTokens,
     totalTokens: first.totalTokens + second.totalTokens,
+    ...latestContextOf(second, first),
   };
+}
+
+/** The later context measure, or none when neither part has one. */
+function latestContextOf(
+  later: EmbeddedHarnessModelUsage,
+  earlier: EmbeddedHarnessModelUsage,
+): Pick<EmbeddedHarnessModelUsage, "latestContext"> {
+  const latestContext = later.latestContext ?? earlier.latestContext;
+  return latestContext === undefined ? {} : { latestContext };
 }

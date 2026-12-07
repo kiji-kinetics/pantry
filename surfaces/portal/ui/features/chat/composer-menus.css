@@ -1,0 +1,63 @@
+/* The composer's context menu (composer-menus.tsx): the context window, then
+   the usage, each with its own small title. */
+.chat-composer-toolbar .chat-context-panel {
+  display: grid;
+  width: min(320px, 100%);
+  padding: 4px;
+}
+.chat-context-panel > section {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+}
+.chat-context-panel > section + section {
+  border-top: 1px solid var(--border);
+}
+.chat-context-panel p {
+  margin: 0;
+}
+.chat-context-panel > section > .chat-menu-title {
+  padding: 0;
+}
+.chat-context-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.chat-context-total strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+.chat-context-total span {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.chat-usage-plan {
+  color: var(--ink);
+  font-weight: 500;
+}
+.chat-usage-rows {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.chat-usage-rows > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chat-usage-rows dt {
+  color: var(--ink-2);
+}
+.chat-usage-rows dd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}

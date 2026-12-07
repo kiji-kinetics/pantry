@@ -90,6 +90,17 @@ OpenRouter route of Kiji AI goes direct.
   The Portal default is `medium` when the model offers it.
 - When a caller gives no level, Pi runs at `minimal` on OpenRouter and at `high` on the
   key routes and the Claude account route. The ChatGPT route always runs at `high`.
+- Each model call that reports usage, a compaction summary excepted, sets the turn's
+  `latestContext`: every token of the call, and the part that the transcript's system
+  messages took (the instructions and the tool definitions), estimated at 4 characters
+  a token. The usage row of the call holds it, so it costs no write of its own. A Portal
+  answer stores it as `contextTokens` and `instructionTokens`; an answer from before the
+  measure has null.
+- The composer's context menu shows the latest measure against the window of the chat's
+  model (`contextWindowTokens`): instructions and tools, conversation, and free. Under
+  Usage it shows the tokens of every answer of the chat and, on the ChatGPT route, each
+  window of the plan's allowance with what is left and when it resets. The chat page
+  reads the allowance only for a chat on that route.
 - A stored chat on the Kiji AI route follows the model of the route. A message that
   names a model of `PLATFORM_PI_MODELS` runs on the model of the route. Another model
   name is refused with `chat_model_invalid`, before a model request.
@@ -149,7 +160,8 @@ OpenRouter route of Kiji AI goes direct.
   an active Organisation only. One run refreshes at most 50 sign-ins in each database.
   The query does not look at the kind of the sign-in.
 - The allowance comes from the `x-codex-*` headers of a model response. It is
-  `not_reported` or `available`, with the used percentages and the reset times.
+  `not_reported` or `available`, with the used percentages, the reset times and the
+  window lengths in minutes. An allowance stored before the window lengths has none.
 - A 401 answer sets a Codex device-code connection to `account_unavailable`. It does
   not change a "Sign in with ChatGPT" connection.
 - A reconnect fences the connected profile and starts a new attempt. A disconnect
