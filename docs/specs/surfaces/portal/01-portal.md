@@ -686,7 +686,7 @@ The Portal owns no domain lifecycle and no provider effect.
 | FND-09, FND-10, FND-11                 | Agent tools and screen context; shared drafts; the contract packages         |
 | ORG-01, ORG-02, INT-01                 | Onboarding, members and lifecycle; Jev and its billing; connectors           |
 | COM-01 to COM-05, Plan 90              | The Commerce pages and their records; the Register                           |
-| CAFE-01, KIT-01 to KIT-04              | Menus, boards and the order queue; the Kitchen pages                         |
+| CAFE-01, KIT-01 to KIT-05              | Menus, boards and the order queue; the Kitchen pages                         |
 | INB-01, BRN-01, DEV-01, VOX-01, ENG-02 | The Inbox, Brain, Devices, voice control and repository lints                |
 
 The buyer storefront in `apps/storefront` is a separate app, with `CartDrawer` as its

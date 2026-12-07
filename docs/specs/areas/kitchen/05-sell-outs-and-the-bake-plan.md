@@ -1,0 +1,267 @@
+# KIT-05 — Sell-outs and the bake plan
+
+When a fresh product sells out, Kiji Pantry records the time and the customers who still
+asked for it. The Bakes page shows what the sell-outs cost and what the leftovers cost,
+side by side. For the next sale day, the bake plan suggests a better counter stock level
+for each product with a level, with its reason, and an admin or the owner accepts it with
+one tap. A suggestion also checks the oven of the products with a recipe workflow, and a
+product at its daily limit gets a price step in place of a larger level. Sous Chef agents
+read the same report and plan and propose the same levels. The rule is the newsvendor
+rule in its simplest form: one more piece pays when the chance to sell it is higher than
+its cost share. It is not a forecast model.
+
+## What it does
+
+### Records in the engine
+
+- The food service plugin of the commerce engine (COM-02) keeps the periods of a "Sold
+  out today" mark in `sold_out_mark_period`: a mark opens a period, a cleared mark
+  closes it. CAFE-01 gives the mark itself.
+- `sell_out_ask` keeps one row for each customer who asked for a product that was off
+  sale: the location, the variant, the time and `source` (`counter` or `agent`). It holds
+  no customer data. The command `commerce.record-sell-out-ask.v1` records an ask or takes
+  it back. It refuses a product that a serving menu sells now (`ask.onSale`), a repeated
+  ask id and a second withdrawal.
+- A product with counted stock sells out by itself, and no row records that. The read
+  walks back from the available count now: an order takes its pieces when it is placed,
+  and every other movement moves the count when it occurs. A period starts when an order
+  takes the count below one piece. It ends at the next change that brings the count back
+  on the same day. A day can have several periods, and nothing runs at checkout.
+- An expired lot leaves as a `waste` movement (`lot-expiry.ts`), the same reason as a
+  discard.
+- Both tables came with engine schema 97.
+
+### The sell-out read
+
+- `GET …/food-service/reports/sell-outs?locationId=&timeZone=&start=&end=` takes a
+  window of at most 57 days. For each product and local day it gives the pieces sold, the
+  pieces sold before the first sell-out, the periods off sale (`at`, `backAt`,
+  `source`), the asks, and the pieces that left as waste or damage. It also gives, for
+  each weekday, the shop's orders of the last 8 weeks in half hours (`orderCurves`), and
+  the count of orders with no location (`ordersWithoutLocation`).
+- With `productCurves=1` it also gives the curve of each product (D6 below). A reader
+  that does not ask gets no such key, so an engine and a Platform of different ages work
+  together.
+- An order counts at the location when it is a Register sale there, when it has a
+  fulfillment there (a QR pickup order), or when the merchant has one location. The
+  counted items are the menu variants at the location with a direct plan of one `each`
+  component.
+- The read scans at most 60,000 orders and 100,000 stock movements; above that it sets
+  `truncated`. It writes nothing.
+- The sell-out read, the product sales read, the sales timeline and the order times use
+  one scan helper (`scanNewestFirst`), newest first, 500 rows a page. The product sales
+  read answers `population_limit` above 20,000 orders or 10,000 lines.
+- The engine spec gives the contract (`services/commerce/docs/spec.md`, section 21).
+
+### Lost pieces
+
+For one product on one day (`lostPiecesOf`, `bakes/sell-outs.ts`):
+
+1. `s(t)` is the share of the weekday's orders that come before the local time `t`.
+2. The product missed the shares of its periods off sale. A period that stays open ends
+   at the end of the day (`s = 1`), or now for today. The order curve has no orders after
+   the close, so this equals the share at the close.
+3. Lost by traffic: `sold_before × missed / s(first sell-out)`, at most `sold_before`.
+4. Lost pieces: the larger of the asks and the lost by traffic. A day with asks and no
+   sell-out counts its asks.
+
+Money, both as profit: lost profit is lost pieces × (price − unit cost), and waste is
+pieces left as waste × unit cost. The price and the unit cost come from Costs & margins
+(KIT-04), ex tax, rounded to whole yen for one piece. A product with no recipe cost takes
+the shop's average cost share (`costSource: "shop_average"`), and its row says so.
+Without any priced product the page shows pieces only.
+
+### The Register and the agent ask
+
+- A tap on a sold-out key of the Register opens a popover, for example "Croissant · Sold
+  out" and "3 customers asked today.", with **Customer asked**. One tap records one ask,
+  and **Undo** shows for 5 seconds. A key shows "Sold out" for a mark and also when the
+  counted stock cannot cover one piece. The route needs the operator role; a viewer
+  records nothing. English and Japanese.
+- `sell_out_ask_record` (Café family) records one ask from a message, for example "a
+  customer asked for croissants". Its capability is `commerce.sold_out.mark`, and the
+  person needs the operator role or higher.
+
+### The Bakes page
+
+- **Close the day.** A sheet lists each counted product with stock on the counter:
+  "Croissant · 4 left", with **Discard 4** and **Keep**. For a lot-tracked product,
+  Discard takes the lots that expire first, one stock command for each lot with its own
+  key; for any other product it sends one command on the position. The reason is
+  `waste`. A count that changed since the read is refused (`close_day_changed`). It needs
+  the operator role. **Keep** in this sheet writes nothing: the pieces stay in their
+  lots.
+- **Last 7 days.** One table of each product that sold out, that customers asked for, or
+  that left as waste: the sell-outs (days and times), the asks, the lost profit, and the
+  waste. One line above it gives the sums. Every member reads it, with the yen columns.
+- **The bake plan of tomorrow.** One row for each product with a level: the last 4 same
+  weekdays as one short state, the level → the suggested level, and **Accept** or
+  **Keep**. A line above the list gives the lost profit and the waste of the last 4
+  weeks. The decide-by line and the paid-off line sit above and below the list. A tap on
+  a row opens the reason in a side drawer, with a chart of the pieces sold, the pieces
+  lost after a sell-out, the level of each day and the suggested level.
+- **Accept all** shows when two or more rows have a level suggestion. It accepts each
+  level suggestion, with one request and one receipt for each. It leaves out price steps.
+- **Keep** in the plan records a dismissal. For 28 days it hides the suggestion on the
+  page, from the agent and on the deadline card.
+- The level drawer holds the decide-by time (D8) and the limit (D12), both optional.
+
+Routes, all under `…/control/organisations/:id/bakes/`: `sell-outs` and `plan` for every
+member; `close-day` for an operator or above; `plan/accept`, `plan/dismiss` and
+`plan/price-step` for an admin or the owner. The route file calls `bakes/sell-outs.ts`,
+`bakes/plan-commands.ts`, `bakes/deadline-card.ts` (the plan read and the level save) and
+`bakes/counter-stock.ts` (Close the day).
+
+### The level of each weekday
+
+- A level has an optional value for each weekday from a first date
+  (`bake_stock_level_day`, with the level before it). Without a row the one level of
+  `bake_stock_level` holds. The bake proposals, the Bakes board and the Today page read
+  the weekday's level, so a weekday level drives the bakes of that day.
+- A first date before today is refused, and a level holds at least one tray.
+- `bake_plan_step` keeps each accepted step (a level step, or a price step), the receipt
+  that the paid-off line reads. `bake_plan_dismissal` keeps a dismissal.
+- Accept is refused with `bake_plan_stale` (409) when the level of the first date changed
+  since the read. A step with `lower` (D10) writes a second step, `…_lower`; the two
+  writes are not one transaction.
+
+### The rule
+
+The plan reads a report of 56 days. For each product with a level, the rule
+(`bakes/bake-plan.ts`) reads the last 4 same weekdays. It counts the days with sales
+since the last accepted step of that weekday, or since a price step whose new price
+holds; a plain edit of the level does not reset the count. It needs at least 3 such days
+(else the state is `needs_days`) and a price (else `needs_cost`). `c` is the cost share
+of the product (unit cost ÷ price). A sell-out "on target" (D9) does not count as a
+sell-out.
+
+- **Raise** when the product sold out on more than `c` of those days (for a product that
+  keeps 2 days or more, one sell-out is enough), and less than one tray was left on each
+  sell-out day. The step is the middle value of the lost pieces on the sell-out days, rounded up
+  to whole trays.
+- **Lower** when one tray or more was left on more than `1 − c` of those days and the
+  product never sold out before its target. The step is the middle value of the
+  leftovers, rounded down to whole trays.
+- Each step is at least one tray, and at most 20% of the level rounded down to whole
+  trays. With no fitting rule, there is no suggestion. The rule writes nothing until a
+  person accepts.
+- **D6, the product curve.** The rule uses the product's own curve when it has at least 2
+  of the last 8 same weekdays with no sell-out and at least 20 pieces sold on them; else
+  the shop's curve. The reason line names the curve.
+- **D9, shelf life.** The shelf life of a product is the middle value of (expiry −
+  receipt) of its lots of the last 8 weeks; a product with no such lot keeps 1 day. A
+  1-day product that sells out in the last 60 minutes of the shop hours is "on target",
+  not a reason to raise. For a product that keeps 2 days or more, each sell-out is a
+  reason to raise. The waste of a day counts discards and expired lots alike.
+- **D7, the paid-off line.** For each step of the last 16 weeks, the plan compares each
+  later same weekday with the old level. A level step counts the pieces sold above the
+  old level, up to the new level, × the margin of one piece today. A price step counts
+  each piece sold × the price difference. The page line names the latest step, its
+  newest day and the sum, with "about"; the drawer shows one line for each step.
+- **D8, the decide-by time.** A level can have a time on the sale day or the day before.
+  The plan then shows "Decide by 16:00 today", and an Accept after that time changes the
+  next same weekday.
+
+### The price at the limit (D12)
+
+- A level can have a limit: the most pieces that the shop can make in one day. A raise
+  below the limit stops at the limit.
+- When the level is already at its limit, or when the oven cannot take the raise, the
+  rule suggests a price step instead. It does so only when the product sold out (not on
+  target) on each counted day, and has a listed offer on the published café menu. A
+  product with a deal gets no price step.
+- The step is 5% of the price, rounded to ¥10, and at least ¥10.
+- **Propose price** opens the Commerce action `change_menu_price` from the page
+  (`POST …/commerce/actions`); an owner or an admin approves it on its card. The route
+  checks the change against the live offer and refuses a changed price. The page then
+  records the step. A person proposes as for every Commerce action: the capability
+  `commerce.action.propose` on, and a grant on the Commerce account; the page shows the
+  permission prompt when the capability is off.
+
+### The oven check (D10)
+
+- `bakes/oven-time.ts` reads the oven of each product with a workflow binding
+  (`kitchen_product_workflow`) from the applied revision of its recipe workflow (KIT-03):
+  the `bake` step's time, its one claimed resource and its counted pieces. The enrolled
+  oven of the location (DEV-01) names it. A product whose revision lacks a value stays
+  out of the check with its reason (`ovenUnknown`).
+- The window is the 3 hours before the shop opens on the sale date, else 06:00–09:00.
+  The plan adds the oven minutes of the levels of each oven. A raise that does not fit
+  lowers another product on the same oven by whole trays (Accept changes both), else it
+  becomes a price step. That product left a tray or more of waste on the last same
+  weekday. The reason reads, for example, "Fits your oven: 88% → 91% from 06:00 to
+  09:00. Baguette 30 → 25 gives the oven time."
+- A hand bake has no binding, so it has no oven time, and the check leaves it out.
+
+### The deadline card (D11)
+
+- One `BakePlanActor` for each Organisation keeps one alarm. A read of the plan on the
+  Bakes page with a decide-by time, or a save of a level with a decide-by time, arms it;
+  the agent's `bake_plan_read` does not.
+- The card goes on the day before the sale date: 2 hours before the deadline, but not
+  before the shop opens that day and at the latest 15 minutes before it closes. At the
+  alarm the actor reads the plan, and for each due deadline with a suggestion it posts a
+  notice to the operations channel with `deliverOperationsCard`, with an "Open Bakes"
+  button (delivery id `bake_plan_notice_<date>_<minute>`). A person accepts on the Bakes
+  page, or asks Sous Chef in the card's thread.
+- The alarm stops when the shop has no shop hours or no decide-by time, when the café sold
+  nothing in the last 7 days, or when a run throws an error. A plan that cannot be read
+  skips the card and keeps the alarm. A shop without Slack gets no card, but keeps its
+  alarm.
+
+### Agents
+
+- `sell_out_report_read` (Kitchen family): the report of 7, 14, 28 or 56 days, in the
+  shop's time zone. Capability `kitchen.bake.read`.
+- `bake_plan_read` (Kitchen family): the plan of tomorrow, without the chart days.
+  Capability `kitchen.bake.read`.
+- `bake_stock_level_propose` takes `decideByMinute`, `limitPieces` and `day` (a weekday
+  level from a first date). An admin or the owner confirms it on a card, and the Slack
+  card names the weekday. Capability `kitchen.bake.propose`.
+- `sell_out_ask_record` (Café family), above.
+- A dismissal has no tool.
+
+## Rules and limits
+
+- An Organisation where nothing changes costs nothing: the plan adds no cron, no poll
+  and no queue message. The deadline card is the only alarm. Only an Organisation with
+  shop hours, a decide-by time and a sale in the last 7 days keeps it: about one alarm a
+  day for each distinct decide-by time, about $0.001 a month.
+- A busy shop writes about 5 period rows and 20 ask rows a day.
+- Every member reads the yen columns, as every member reads Costs & margins.
+- Product names come from people; the tools say so to the agent.
+- No capability is new: the plan reads with `kitchen.bake.read`, and Accept takes the
+  role that sets a level.
+
+## Open work
+
+These five items of the source plan are not built. On 7 December 2026 the owner closed
+the plan without them.
+
+- The customer alert ("Tell me when the next batch is out"). The engine has an email
+  outbox, but no email binding in production, and the order page has no customer
+  sign-in (Plan 104 D1). It would send messages to customers.
+- "I wanted this" on the order page. A buyer session is free to make, so a public button
+  needs a limit that a bot cannot pass.
+- The order-ahead slots that checkout refused (`checkout.pickupFull`). A refusal writes no
+  row today.
+- A Monday summary in Slack. It needs one weekly run for each Organisation.
+- An oven check for hand bakes. It needs an oven and a bake time for each hand-baked
+  product, two fields that a person must keep correct.
+
+The rule meets real data only in a pilot. On 7 December 2026 the one production shop had
+0 orders and 0 levels, so no suggestion could show.
+
+## Sources
+
+- [Plan 106](../../../history/plan-106-sellout-demand.md). Where it differs from the code,
+  this spec follows the code. Background:
+  [Plan 24](../../../plan-24-cafeos-bakery-automation.md) for the Bakes page and its
+  levels.
+- Engine journey: `services/commerce/tests/sell-out-journey.test.ts` (34 days of orders,
+  a Saturday sell-out through Register sales, asks, a mark, new stock, waste).
+- E2E journeys in `workers/platform/tests/e2e/`: `sell-outs.test.ts` (asks on the
+  Register and through the Portal chat agent, Close the day, Last 7 days in yen) and
+  `bake-plan.test.ts` (suggestions, Accept and Keep, the weekday level, the deadline card
+  on a fake Slack, the price step, the oven check). Artifacts:
+  `output/plan-106/sell-outs.json` and `output/plan-106/bake-plan.json`.

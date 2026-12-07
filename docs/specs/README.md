@@ -3,7 +3,8 @@
 A spec describes what is built, for one subsystem. A plan describes work that is not
 built. [Refactor 17](../refactor-17.md) gives the rules and the reasons.
 
-State on 2026-11-24: each of the 33 specs is written (step S2 of Refactor 17). A
+State on 2026-11-24: each of the 33 specs is written (step S2 of Refactor 17). KIT-05
+came on 7 December 2026, so the index lists 34 specs. A
 written spec is the reference for its subsystem. 57 source plans and 3 other source
 documents are in `docs/history/`. A plan that describes work that is not built stays in
 `docs/` (the rows "A plan" in the table of old numbers). A source document stays where
@@ -62,6 +63,7 @@ each source file its module.
 | KIT-02  | [Physics and equipment models](areas/kitchen/02-physics-and-equipment-models.md)       | `areas/kitchen/`      | Plans 42B and 60A, the calibration worksheet                                          | Written 2026-11-23 |
 | KIT-03  | [Recipe workflows](areas/kitchen/03-recipe-workflows.md)                               | `areas/kitchen/`      | Plans 61A, 61E and 84, `workflow-canvas-design-profile.md`                            | Written 2026-11-23 |
 | KIT-04  | [Costs and margins](areas/kitchen/04-costs-and-margins.md)                             | `areas/kitchen/`      | Plan 86                                                                               | Written 2026-11-23 |
+| KIT-05  | [Sell-outs and the bake plan](areas/kitchen/05-sell-outs-and-the-bake-plan.md)         | `areas/kitchen/`      | Plan 106                                                                              | Written 2026-12-07 |
 | INB-01  | [One Inbox](areas/inbox/01-one-inbox.md)                                               | `areas/inbox/`        | Plan 83                                                                               | Written 2026-11-23 |
 | BRN-01  | [Brain](areas/brain/01-brain.md)                                                       | `areas/brain/`        | Plans 42J and 42K                                                                     | Written 2026-11-23 |
 | INT-01  | [Integrations and connectors](areas/integrations/01-integrations-and-connectors.md)    | `areas/integrations/` | `architecture/integrations.md`, `integrations/google-oauth.md`                        | Written 2026-11-23 |
@@ -194,7 +196,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 103    | A plan      | [plan-103-menu-languages.md](../plan-103-menu-languages.md)                                                               |       66 |
 | Plan 104    | A plan      | [plan-104-order-ahead.md](../plan-104-order-ahead.md)                                                                     |       22 |
 | Plan 105    | A plan      | [plan-105-google-maps-agent.md](../plan-105-google-maps-agent.md)                                                         |       19 |
-| Plan 106    | A plan      | [plan-106-sellout-demand.md](../plan-106-sellout-demand.md)                                                               |       38 |
+| Plan 106    | KIT-05      | [plan-106-sellout-demand.md](../history/plan-106-sellout-demand.md)                                                       |       38 |
 | Plan 107    | A plan      | [plan-107-customer-scenarios-and-analytics-simulation.md](../plan-107-customer-scenarios-and-analytics-simulation.md)     |        0 |
 | Plan 108    | A plan      | [plan-108-menu-options.md](../plan-108-menu-options.md)                                                                   |        7 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |

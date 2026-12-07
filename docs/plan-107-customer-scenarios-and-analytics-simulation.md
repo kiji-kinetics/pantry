@@ -29,7 +29,7 @@ Follows and coordinates with:
 [Plan 86](history/plan-86-bakery-costs-and-margins.md) (Costs & margins),
 [Plan 102](plan-102-hours-and-roster.md) (Hours & roster, phases 1 and 2 live
 since 6 December 2026) and
-[Plan 106](plan-106-sellout-demand.md) (Sell-outs and censored demand, phases 1
+[Plan 106](history/plan-106-sellout-demand.md) (Sell-outs and censored demand, phases 1
 to 3 live since 6 December 2026).
 
 ## Goal
