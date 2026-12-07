@@ -26,7 +26,7 @@ import {
 import "./google-profile.css";
 
 /**
- * Menus › Google Maps (Plan 105, phases 0 and 1). The values that the shop
+ * Menu Designer › Google Maps (Plan 105, phases 0 and 1). The values that the shop
  * sets on its Google Business Profile by hand, the state of the connection,
  * and each difference between the profile and Pantry. Pantry changes nothing
  * on the profile here.

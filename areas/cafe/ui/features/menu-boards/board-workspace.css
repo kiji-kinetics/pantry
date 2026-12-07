@@ -240,7 +240,7 @@
   color: var(--ink);
 }
 
-/* The Menus tabs as a segmented control at the top of the left panel. */
+/* The Menu Designer sheet buttons as a segmented control at the top of the left panel. */
 .menu-tabs.menu-tabs-segmented {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -856,7 +856,7 @@
   height: 28px;
 }
 
-/* A Menus sheet (Plan 40B): the menu items, with the shop's publication
+/* A Menu Designer sheet (Plan 40B): the menu items, with the shop's publication
    and serving hours, or the screens, in the Portal's side drawer. The menu
    editor needs a wider drawer than the default. */
 .side-drawer.menu-board-sheet-drawer[open] {

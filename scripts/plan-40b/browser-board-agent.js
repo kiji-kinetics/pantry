@@ -5,7 +5,7 @@ async (page) => {
   // arguments in parts, as a real model does: the fields one by one, then
   // the text two letters at a time.
   //
-  // The owner opens the Menus page with the chat beside it, makes a free
+  // The owner opens the Menu Designer page with the chat beside it, makes a free
   // canvas board and asks the chat to change it, one edit for each request:
   // move the heading, resize it, add a note, rewrite the note. A private
   // chat holds each board edit until the owner allows it (Plan 27C): the

@@ -8,7 +8,7 @@ import {
 } from "@kiji-kinetics/contract-schema/shop-hours";
 
 /**
- * The Google Maps section of the Menus page (Plan 105): what the shop's
+ * The Google Maps section of the Menu Designer page (Plan 105): what the shop's
  * Google Business Profile shows, what Pantry has, and each difference.
  * Phase 1 reads only; nothing here changes the profile.
  */

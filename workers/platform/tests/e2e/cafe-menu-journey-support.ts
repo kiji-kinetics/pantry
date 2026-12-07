@@ -142,7 +142,7 @@ export async function readMenuDraftAs(
   return { revision: body.value.revision, draft };
 }
 
-/** A person's publication of a saved draft revision from the Menus page. */
+/** A person's publication of a saved draft revision from the Menu Designer page. */
 export async function publishMenuDraftAs(
   base: string,
   session: IssuedControlSession,

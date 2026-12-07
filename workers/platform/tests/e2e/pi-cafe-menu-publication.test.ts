@@ -211,7 +211,7 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
   expect((await liveMenu())?.revision).toBe(live.revision);
 
   // Turn 3: the agent proposes the newer draft, but the owner publishes from
-  // the Menus page first. The approved action is refused at commit.
+  // the Menu Designer page first. The approved action is refused at commit.
   await sendListingMessage(
     "message",
     "EvPiMenuSecond",

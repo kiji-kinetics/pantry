@@ -3,7 +3,7 @@
  * `apps/storefront/public/products/patisserie/`. The build copies each file.
  * `no-inline` keeps each address an http address: the build makes a `data:`
  * address of a small file, and the photo check of a control read refuses one
- * (the Menus board then shows no photo and no price).
+ * (the Menu Designer board then shows no photo and no price).
  */
 const FOLDER = "../../../storefront/public/products/patisserie";
 

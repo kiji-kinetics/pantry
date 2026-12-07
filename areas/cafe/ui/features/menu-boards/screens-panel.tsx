@@ -24,7 +24,7 @@ import { MENU_BOARD_MESSAGES, formatBoardTime } from "./menu-board-messages";
 import "./menu-boards.css";
 
 /**
- * Menus › Screens (Plan 40B phase 1). A TV or a tablet opens `/tv`, which
+ * Menu Designer › Screens (Plan 40B phase 1). A TV or a tablet opens `/tv`, which
  * shows a six-letter code. A member enters the code here and picks the
  * board that the screen plays. The list shows which screens are live; a
  * removed screen goes back to its code.

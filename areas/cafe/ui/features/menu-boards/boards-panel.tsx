@@ -59,7 +59,7 @@ import "./menu-boards.css";
 import "./board-workspace.css";
 
 /**
- * Menus › Boards (Plan 40B phase 1). A board starts from a fixed layout and
+ * Menu Designer › Boards (Plan 40B phase 1). A board starts from a fixed layout and
  * the shop's menu. People edit it together in its shared draft; the preview
  * shows the live prices and sold-out marks. Publishing sends the board to
  * every screen that plays it. A board holds no price: a new price keeps its
@@ -349,7 +349,7 @@ const EMPTY_MENU: MenuDraftSnapshot = { title: "Café menu", sections: [], items
 export function MenuBoardsPanel(props: Readonly<{
   organisationId: string;
   /**
-   * The buttons that open the Menus sheets, once on the page: at the top of
+   * The buttons that open the Menu Designer sheets, once on the page: at the top of
    * the left panel, or on the start layer while it covers that panel.
    */
   menuLinks?: React.ReactNode;

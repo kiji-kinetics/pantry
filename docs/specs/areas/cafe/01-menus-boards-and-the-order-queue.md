@@ -150,14 +150,30 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 
   The Portal start screen makes only landscape boards.
 
-- The Portal start screen is **Design a menu**. The person chooses where people see the
-  menu: **Above the counter** (Poster, Catalogue, Gallery, Price list, Leaflet) or
-  **Pickup codes** (Night market, and the plain `pickup_board` layout). Each style card
-  draws the board
-  that the choice makes, with the typed name, the menu draft and the live prices, from
-  the same template as the server. **Start from a blank canvas** stays as one choice. The
-  screen does not offer the `template` start or the other fixed layouts; the API and
-  `menu_board_create` keep them, and the design tools change a layout later.
+- The Portal start screen asks **How do customers order in your shop?** A shop floor
+  draws the four places where a customer meets the menu, each device with the menu
+  draft, the first photos and the live prices: the **Order kiosk** at the door, the
+  **Menu screen** at the counter (the board of the Price list design), the **Table
+  tablet** and the **QR order page** on the customer's phone. The chosen place shows
+  what it does and a status: the menu screen counts the paired screens that play a
+  board; the QR order page is on when the shop has an order page address; the kiosk
+  and the table tablet need that address. A press on the place's action opens its step:
+  - **Menu screen**: the styles of a new board, Poster, Catalogue, Gallery, Price list,
+    Leaflet, Night market and the plain `pickup_board` layout (**Pickup codes**). Each
+    style card draws the board that the choice makes, with the typed name, the menu
+    draft and the live prices, from the same template as the server. **Start from a
+    blank canvas** stays as one choice. The screen does not offer the `template` start
+    of the other fixed layouts; the API and `menu_board_create` keep them, and the
+    design tools change a layout later.
+  - **Order kiosk** and **Table tablet**: no board. The step shows the order page
+    address in kiosk mode (`?kiosk=1`), its QR code to open it with the tablet's
+    camera, and the steps to lock the tablet to its browser.
+  - **QR order page**: no board. The step shows the order page address and its QR code
+    for table cards and the window.
+
+  A step with no order page address sends the person to Menu items. The agent needs no
+  new tool for a step that makes no board: `google_profile_read` gives the order page
+  address (`orderPageUrl`), and its description names kiosk mode.
 
 ### The board editor
 
@@ -497,6 +513,12 @@ routes of a storefront (`/v1/public/merchants/<merchant>/storefronts/<storefront
 and the page keys its browser storage by merchant and storefront. An owner or an admin
 sets the shop name through `PUT …/commerce/shop-name`. The commerce engine keeps the
 names (COM-02).
+
+A shop tablet opens the order page in **kiosk mode** with `?kiosk=1`: the order kiosk
+at the door and the table tablet of the Menu Designer start. The device keeps the mode
+in its browser storage until it opens the page with `?kiosk=0`. A kiosk serves many
+buyers, so it keeps no "usual" order, and after an order it asks the buyer to scan the
+order's QR code or save its link, then clear the screen for the next buyer.
 
 The page shows the shop hours of Plan 102. Under the shop's name it says "Open today
 08:00–18:00" while the shop is open, and "Closed now. Opens Monday at 08:00." outside

@@ -1,5 +1,5 @@
 // What the café shows the public: the address of its QR order page and the
-// hours in which its menu serves. The Menus page reads them. The comparison
+// hours in which its menu serves. The Menu Designer page reads them. The comparison
 // with the shop's Google profile (Plan 105) reads the address here and the
 // shop's opening hours from Plan 102, not the serving hours of the menu.
 import type {
