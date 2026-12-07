@@ -395,7 +395,7 @@ export function MenuDraftRoute(
     open
     title={label}
     close={() => open(null)}
-    className="menu-board-sheet-drawer"
+    className={`menu-board-sheet-drawer menu-board-sheet-${sheet}`}
   >
     <div className="side-drawer-body menu-board-sheet-body">
       {sheet === "items"

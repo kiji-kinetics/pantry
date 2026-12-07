@@ -29,10 +29,28 @@
   font-weight: 500;
 }
 
+/* The head of the Screens sheet: what a screen is, how many are live, and
+   the way to add one. */
 .menu-screens-header {
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.menu-screens-header p {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.menu-screens-header p.menu-screens-summary {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .menu-boards-primary {
@@ -240,12 +258,46 @@
   overflow: hidden;
 }
 
+/* A screen: its picture, its name and state, what it plays, and Remove. The
+   last column keeps its width while the row asks about a remove, so the
+   menus of the screens stay in one line. */
 .menu-screens-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(64px, auto);
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+}
+
+.menu-screens-row > .menu-board-text-button {
+  justify-self: end;
+}
+
+.menu-screens-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink-2);
+}
+
+.menu-screens-icon[data-live="true"] {
+  background: color-mix(in oklab, var(--pantry-state-ok) 35%, var(--paper));
+  color: var(--pantry-state-ok-text);
+}
+
+.menu-screens-controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* One width, so the menus of the screens stand in one line down the list. */
+.menu-screens-controls .pantry-select-trigger {
+  min-width: 148px;
 }
 
 .menu-screens-row + .menu-screens-row {
@@ -253,10 +305,10 @@
 }
 
 .menu-screens-name {
-  flex: 1 1 220px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  min-width: 0;
 }
 
 .menu-screens-status {
@@ -267,19 +319,37 @@
   font-size: var(--pantry-text-label);
 }
 
-/* A dot only beside a screen that is offline. */
+/* The dot is green for a live screen and grey for one that is offline. */
 .menu-screens-status span {
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 999px;
   background: var(--ink-3);
 }
 
+.menu-screens-status[data-live="true"] span {
+  background: var(--pantry-state-ok-line);
+}
+
 .menu-screens-confirm {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  color: var(--ink-2);
+}
+
+@media (max-width: 560px) {
+  .menu-screens-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .menu-screens-controls {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
 }
 
 .menu-screens-dialog {

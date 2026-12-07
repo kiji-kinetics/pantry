@@ -863,6 +863,15 @@
   inline-size: min(760px, 100vw);
 }
 
+/* The screens and the Google profile are lists to read, so they are narrower
+   than the menu items, which a person edits. */
+.side-drawer.menu-board-sheet-drawer:is(
+    .menu-board-sheet-screens,
+    .menu-board-sheet-google-maps
+  )[open] {
+  inline-size: min(600px, 100vw);
+}
+
 .menu-board-sheet-body {
   font-size: 14px;
 }
