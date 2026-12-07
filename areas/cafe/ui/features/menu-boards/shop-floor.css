@@ -16,6 +16,7 @@
   --shop-screen-card: #ffffff;
   --shop-screen-line: #ece7dc;
   --shop-screen-empty: #efe8d9;
+  --shop-bezel-edge: #0e0d0c;
   --shop-floor-height: 46px;
   --foot-height: 0.7cqi;
   --shop-ring: color-mix(
@@ -114,14 +115,14 @@ fieldset.shop-floor > legend {
   border-radius: calc(var(--screen-radius) + var(--bezel));
   background: var(--shop-bezel);
   box-shadow:
-    0 0 0 1px #0e0d0c,
+    0 0 0 1px var(--shop-bezel-edge),
     0 26px 40px -24px rgba(31, 28, 25, 0.6);
   transition: box-shadow 160ms ease-out;
 }
 
 .shop-floor-place:has(input:checked) .shop-device {
   box-shadow:
-    0 0 0 1px #0e0d0c,
+    0 0 0 1px var(--shop-bezel-edge),
     0 0 0 4px var(--shop-ring),
     0 0 0 8px color-mix(in oklab, var(--shop-ring) 35%, transparent),
     0 26px 40px -24px rgba(31, 28, 25, 0.6);
@@ -129,7 +130,7 @@ fieldset.shop-floor > legend {
 
 .shop-floor-place:has(input:not(:checked)):hover .shop-device {
   box-shadow:
-    0 0 0 1px #0e0d0c,
+    0 0 0 1px var(--shop-bezel-edge),
     0 0 0 4px color-mix(in oklab, var(--shop-ring) 40%, transparent),
     0 26px 40px -24px rgba(31, 28, 25, 0.6);
 }
@@ -162,6 +163,22 @@ fieldset.shop-floor > legend {
   width: var(--neck-width, 0);
   height: var(--neck-height, 0);
   background: linear-gradient(90deg, #24211f, #3a3633 50%, #24211f);
+}
+
+/* The soft shadow where a device meets the floor. */
+.shop-device-stand::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--foot-height) * -1.1);
+  width: var(--shadow-width, calc(var(--foot-width, 9cqi) * 1.25));
+  height: calc(var(--foot-height) * 2.6);
+  transform: translateX(-50%);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(31, 28, 25, 0.3),
+    rgba(31, 28, 25, 0) 70%
+  );
 }
 
 .shop-device-stand::after {
@@ -366,7 +383,7 @@ fieldset.shop-floor > legend {
 }
 
 .shop-screen-table .shop-screen-photo {
-  height: calc(var(--k) * 52);
+  height: calc(var(--k) * 94);
   border-radius: calc(var(--k) * 8);
 }
 
@@ -429,8 +446,8 @@ fieldset.shop-floor > legend {
 
 .shop-screen-row .shop-screen-photo {
   flex: none;
-  width: calc(var(--k) * 46);
-  height: calc(var(--k) * 46);
+  width: calc(var(--k) * 52);
+  height: calc(var(--k) * 52);
   border-radius: calc(var(--k) * 9);
 }
 
@@ -626,10 +643,16 @@ fieldset.shop-floor > legend {
 }
 
 .shop-floor-single .shop-floor-place[data-place="qr"] {
+  --shadow-width: 36cqi;
   width: 34%;
 }
 
 .shop-floor-single .shop-floor-place[data-place="qr"] .shop-device {
   --bezel: 1.5cqi;
   --screen-radius: 16px;
+}
+
+/* On a dark wall, a light edge keeps the dark device apart from it. */
+:root[data-portal-theme="dark"] .shop-floor {
+  --shop-bezel-edge: rgba(255, 255, 255, 0.2);
 }

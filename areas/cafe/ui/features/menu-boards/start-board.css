@@ -130,6 +130,21 @@
 .menu-board-start-place > div:first-child {
   flex: 1 1 420px;
   min-width: 0;
+  animation: menu-board-start-place-in 180ms ease-out;
+}
+
+/* The text of a newly chosen place comes in softly. */
+@keyframes menu-board-start-place-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-board-start-place > div:first-child {
+    animation: none;
+  }
 }
 
 .menu-board-start-place-head {

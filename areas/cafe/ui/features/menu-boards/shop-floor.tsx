@@ -233,21 +233,32 @@ function Tile(props: Readonly<{ item: PreviewItem | null }>): React.ReactNode {
   </span>;
 }
 
-/** The menu screen: the first sections of the menu as columns of photo rows. */
+/** The columns of the menu screen, and the most rows of a column. */
+const MENU_SCREEN_COLUMNS = 3;
+const MENU_SCREEN_ROWS = 4;
+
+/**
+ * The menu screen: three sections of the menu as columns of photo rows. The
+ * sections with the most items show, in menu order, so that no column stands
+ * nearly empty beside a full one.
+ */
 function MenuScreen(props: Readonly<{
   title: string;
   sections: readonly Readonly<{ id: string; title: string }>[];
   items: readonly PreviewItem[];
   orderUrl: string | null;
 }>): React.ReactNode {
-  const filled = props.sections
-    .map((section) => ({ ...section, items: props.items.filter((item) => item.sectionId === section.id) }))
-    .filter((section) => section.items.length > 0)
-    .slice(0, 3);
+  const withItems = props.sections
+    .map((section, index) => ({ ...section, index, items: props.items.filter((item) => item.sectionId === section.id) }))
+    .filter((section) => section.items.length > 0);
+  const filled = [...withItems]
+    .sort((left, right) => right.items.length - left.items.length || left.index - right.index)
+    .slice(0, MENU_SCREEN_COLUMNS)
+    .sort((left, right) => left.index - right.index);
   // A menu with no item yet shows the shape of the board.
   const columns = filled.length > 0
     ? filled
-    : [0, 1, 2].map((index) => ({ id: String(index), title: "", items: [] as readonly PreviewItem[] }));
+    : Array.from({ length: MENU_SCREEN_COLUMNS }, (_, index) => ({ id: String(index), title: "", items: [] as readonly PreviewItem[] }));
   return <span className="shop-screen shop-screen-tv">
     <span className="shop-screen-head">
       <span className="shop-screen-title">{props.title}</span>
@@ -256,7 +267,7 @@ function MenuScreen(props: Readonly<{
     <span className="shop-screen-columns">
       {columns.map((section) => <span key={section.id} className="shop-screen-column">
         <span className="shop-screen-section">{section.title}</span>
-        {firstItems(section.items, filled.length > 0 ? Math.min(4, section.items.length) : 3).map((item, index) => <span key={item?.id ?? index} className="shop-screen-row">
+        {firstItems(section.items, filled.length > 0 ? Math.min(MENU_SCREEN_ROWS, section.items.length) : MENU_SCREEN_ROWS - 1).map((item, index) => <span key={item?.id ?? index} className="shop-screen-row">
           <Photo item={item} className="shop-screen-photo" />
           <span className="shop-screen-row-text">
             <span className="shop-screen-name">{item?.name ?? ""}</span>
@@ -312,7 +323,7 @@ function PhoneScreen(props: Readonly<{
   return <span className="shop-screen shop-screen-phone">
     <span className="shop-screen-title">{props.title}</span>
     <span className="shop-screen-rows">
-      {firstItems(props.items, 4).map((item, index) => <span key={item?.id ?? index} className="shop-screen-row">
+      {firstItems(props.items, 5).map((item, index) => <span key={item?.id ?? index} className="shop-screen-row">
         <Photo item={item} className="shop-screen-photo" />
         <span className="shop-screen-row-text">
           <span className="shop-screen-name">{item?.name ?? ""}</span>

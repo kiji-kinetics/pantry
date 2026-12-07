@@ -216,7 +216,7 @@ export function StartBoard(props: Readonly<{
       {!open ? <>
         <ShopFloor menu={props.menu} facts={props.facts} place={place} onPlace={setPlace} />
         <div className="menu-board-start-place" aria-live="polite">
-          <div>
+          <div key={place}>
             <div className="menu-board-start-place-head">
               <h3>{text.name}</h3>
               {status === null ? null : <span className="menu-board-start-status" data-on={status.on}>{status.text}</span>}
