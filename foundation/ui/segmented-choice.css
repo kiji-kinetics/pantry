@@ -28,6 +28,16 @@
   background: var(--pantry-paper);
   box-shadow: 0 0 0 1px var(--pantry-border);
 }
+.pantry-segmented[data-size="sm"] {
+  flex: none;
+  padding: 2px;
+}
+.pantry-segmented[data-size="sm"] .pantry-segmented-option {
+  min-width: 28px;
+  min-height: 26px;
+  padding: 0 6px;
+  font-size: 12px;
+}
 .pantry-segmented-option:has(input:focus-visible) {
   outline: 2px solid var(--pantry-ink-muted);
   outline-offset: 2px;

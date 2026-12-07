@@ -56,6 +56,25 @@ function initialAppearance(): AppearancePreferences {
     palette: isPortalPalette(palette) ? palette : DEFAULT_APPEARANCE.palette,
   };
 }
+/*
+ * With no preferences owner (a preview, or before the account loads), the
+ * appearance lives here, so that every hook sees the choice of the menu and
+ * the hook that applies the theme follows it.
+ */
+let unsignedAppearance: AppearancePreferences | null = null;
+const unsignedListeners = new Set<() => void>();
+function subscribeUnsigned(listener: () => void): () => void {
+  unsignedListeners.add(listener);
+  return unsignedListeners.delete.bind(unsignedListeners, listener);
+}
+function readUnsigned(): AppearancePreferences {
+  unsignedAppearance ??= initialAppearance();
+  return unsignedAppearance;
+}
+function writeUnsigned(value: AppearancePreferences): void {
+  unsignedAppearance = value;
+  for (const listener of unsignedListeners) listener();
+}
 function accountAppearance(
   owner: UserPreferenceOwner | null,
 ): AppearancePreferences {
@@ -68,8 +87,7 @@ export function usePortalTheme(
 ) {
   const owner = useUserPreferences(area);
   const [system, setSystem] = React.useState(systemTheme);
-  const [unsigned, setUnsigned] =
-    React.useState<AppearancePreferences>(initialAppearance);
+  const unsigned = React.useSyncExternalStore(subscribeUnsigned, readUnsigned);
   React.useEffect(observeSystem.bind(null, setSystem), []);
   const account = owner === null ? unsigned : accountAppearance(owner);
   let appearance = account;
@@ -88,41 +106,25 @@ export function usePortalTheme(
     theme,
     mode: appearance.mode,
     palette: appearance.palette,
-    toggleTheme: toggleTheme.bind(null, owner, setUnsigned, account, theme),
-    setMode: setMode.bind(null, owner, setUnsigned, account),
-    setPalette: setPalette.bind(null, owner, setUnsigned, account),
+    toggleTheme: toggleTheme.bind(null, owner, account, theme),
+    setAppearance: saveAppearance.bind(null, owner),
   };
 }
 function toggleTheme(
   owner: UserPreferenceOwner | null,
-  setUnsigned: React.Dispatch<React.SetStateAction<AppearancePreferences>>,
   account: AppearancePreferences,
   theme: PortalTheme,
 ): void {
-  setMode(owner, setUnsigned, account, theme === "dark" ? "light" : "dark");
-}
-function setMode(
-  owner: UserPreferenceOwner | null,
-  setUnsigned: React.Dispatch<React.SetStateAction<AppearancePreferences>>,
-  account: AppearancePreferences,
-  mode: AppearancePreferences["mode"],
-): void {
-  saveAppearance(owner, setUnsigned, { mode, palette: account.palette });
-}
-function setPalette(
-  owner: UserPreferenceOwner | null,
-  setUnsigned: React.Dispatch<React.SetStateAction<AppearancePreferences>>,
-  account: AppearancePreferences,
-  palette: PortalPalette,
-): void {
-  saveAppearance(owner, setUnsigned, { mode: account.mode, palette });
+  saveAppearance(owner, {
+    mode: theme === "dark" ? "light" : "dark",
+    palette: account.palette,
+  });
 }
 function saveAppearance(
   owner: UserPreferenceOwner | null,
-  setUnsigned: React.Dispatch<React.SetStateAction<AppearancePreferences>>,
   value: AppearancePreferences,
 ): void {
-  if (owner === null) setUnsigned(value);
+  if (owner === null) writeUnsigned(value);
   else
     owner.edit({
       area: "appearance",

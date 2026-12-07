@@ -1,15 +1,18 @@
 import { Select } from "@kiji-kinetics/ui/select";
-import { Button, EmptyState, SideDrawer } from "@kiji-kinetics/ui/index";
+import {
+  Button,
+  EmptyState,
+  KijiArrow,
+  SideDrawer,
+} from "@kiji-kinetics/ui/index";
 import React from "react";
 import { Link, useLocation } from "react-router";
 import { pageLink } from "@kiji-kinetics/ui/page-address";
-import { brainAddress, brainAddressSearch } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
 import {
-  ArrowRight,
-  CircleAlert,
-  ShieldCheck,
-  Zap,
-} from "lucide-react";
+  brainAddress,
+  brainAddressSearch,
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
+import { CircleAlert, ShieldCheck, Zap } from "lucide-react";
 
 import type {
   AgentDefinition,
@@ -511,7 +514,7 @@ function AgentListView(props: ConsoleViewProps): React.ReactNode {
         {props.snapshot.activeCases.length > 0 &&
         props.activityHref !== undefined ? (
           <Link className="agent-text-action" to={props.activityHref}>
-            {messages.viewAllWork} <ArrowRight size={16} aria-hidden="true" />
+            {messages.viewAllWork} <KijiArrow />
           </Link>
         ) : null}
       </div>
@@ -562,18 +565,18 @@ function AgentBlankState(props: ConsoleViewProps): React.ReactNode {
 function AgentBlankIcon(): React.ReactNode {
   return (
     <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <rect x="4" y="8" width="16" height="12" rx="3" />
-        <path d="M12 4v4M9 14h.01M15 14h.01" />
-      </svg>
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="4" y="8" width="16" height="12" rx="3" />
+      <path d="M12 4v4M9 14h.01M15 14h.01" />
+    </svg>
   );
 }
 
@@ -682,7 +685,7 @@ function renderAgentRow(
         >
           {props.canConfigure ? messages.configure : messages.viewAgent}
           <span className="visually-hidden"> {definition.displayName}</span>
-          <ArrowRight size={16} aria-hidden="true" />
+          <KijiArrow />
         </button>
       </span>
     </li>
@@ -807,7 +810,7 @@ function AgentAttention(props: ConsoleViewProps): React.ReactNode {
             })}
           >
             {messages.reviewChanges}
-            <ArrowRight size={16} aria-hidden="true" />
+            <KijiArrow />
           </button>
         </div>
       );
@@ -877,7 +880,7 @@ function AgentAttention(props: ConsoleViewProps): React.ReactNode {
           })}
         >
           {messages.chooseTriggers}
-          <ArrowRight size={16} aria-hidden="true" />
+          <KijiArrow />
         </button>
       </div>
     );
@@ -970,7 +973,7 @@ function AgentCaseLink(props: {
   return (
     <Link className="agent-work-row" to={link.to} state={link.state}>
       {props.children}
-      <ArrowRight className="agent-work-open" size={16} aria-hidden="true" />
+      <KijiArrow className="agent-work-open" />
     </Link>
   );
 }
@@ -1119,7 +1122,6 @@ const SENSITIVITY_VALUES = ["ordinary", "sensitive"] as const;
 function sensitivityLabel(messages: ConsoleMessages, value: string): string {
   return messages.sensitivity[value] ?? humanizeIdentifier(value);
 }
-
 
 function NewSkillModal(
   props: AgentsPageProps & {

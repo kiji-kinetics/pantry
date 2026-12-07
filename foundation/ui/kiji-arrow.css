@@ -1,0 +1,52 @@
+/* The Kiji arrow: the timing and the shapes of the stripe arrow on the Kiji
+   and Seams sites. The line grows from 45% and loses its blur; the chevron
+   moves 3 units right and grows 6%. */
+.kiji-arrow {
+  flex: none;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.kiji-arrow-line {
+  opacity: 0;
+  filter: blur(2px);
+  transform: scaleX(0.45);
+  transform-origin: right center;
+}
+
+/* A touch screen keeps no hover, so only a mouse or the keyboard moves it. */
+@media (hover: hover) and (pointer: fine) {
+  :is(a, button:not(:disabled)):hover .kiji-arrow-line {
+    opacity: 1;
+    filter: blur(0);
+    transform: scaleX(1);
+  }
+
+  :is(a, button:not(:disabled)):hover .kiji-arrow-tip {
+    transform: translateX(3px) scale(1.06);
+  }
+}
+
+:is(a, button):focus-visible .kiji-arrow-line {
+  opacity: 1;
+  filter: blur(0);
+  transform: scaleX(1);
+}
+
+:is(a, button):focus-visible .kiji-arrow-tip {
+  transform: translateX(3px) scale(1.06);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kiji-arrow-line,
+  .kiji-arrow-tip {
+    --kiji-arrow-motion: calc(140ms * var(--agent-motion-factor, 1))
+      cubic-bezier(0.215, 0.61, 0.355, 1);
+    transition:
+      opacity var(--kiji-arrow-motion),
+      filter var(--kiji-arrow-motion),
+      transform var(--kiji-arrow-motion);
+  }
+}

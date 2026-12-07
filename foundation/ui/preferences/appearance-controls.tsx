@@ -1,7 +1,7 @@
 import "./appearance-controls.css";
 import React from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, Moon, Sun, Palette } from "lucide-react";
+import { Check, Monitor, Moon, Sun, Palette } from "lucide-react";
 import {
   DEFAULT_APPEARANCE,
   type AppearancePreferences,
@@ -12,6 +12,8 @@ import { useUserPreferences } from "./context";
 import type { UserPreferenceOwner } from "./owner";
 import { usePortalTheme } from "../use-portal-theme";
 import { useMessages } from "../language";
+import { Popover } from "../popover";
+import { SegmentedChoice } from "../segmented-choice";
 
 type Mode = AppearancePreferences["mode"];
 const MESSAGES = defineMessages({
@@ -20,8 +22,7 @@ const MESSAGES = defineMessages({
     kitchenAppearance: "Kitchen appearance",
     themeAndAppearance: "Theme & appearance",
     useAccountAppearance: "Use account appearance",
-    mode: "Mode",
-    theme: "Theme",
+    themeMode: (theme: string) => `${theme} mode`,
     modes: {
       system: "Use device appearance",
       light: "Light",
@@ -33,8 +34,7 @@ const MESSAGES = defineMessages({
     kitchenAppearance: "Kitchen の外観",
     themeAndAppearance: "テーマと外観",
     useAccountAppearance: "アカウントの外観を使う",
-    mode: "モード",
-    theme: "テーマ",
+    themeMode: (theme: string) => `${theme} のモード`,
     modes: {
       system: "デバイスの設定に合わせる",
       light: "ライト",
@@ -44,6 +44,13 @@ const MESSAGES = defineMessages({
 });
 type ModeChoice = Readonly<{ value: Mode; label: string }>;
 const MODES: readonly Mode[] = ["system", "light", "dark"];
+/** The segments of a theme row, in the order of the toggle. */
+const MODE_ICONS: readonly Readonly<{ value: Mode; icon: React.ReactNode }>[] =
+  [
+    { value: "light", icon: <Sun size={14} aria-hidden="true" /> },
+    { value: "dark", icon: <Moon size={14} aria-hidden="true" /> },
+    { value: "system", icon: <Monitor size={14} aria-hidden="true" /> },
+  ];
 /** The themes keep their names in each language. */
 type PaletteChoice = Readonly<{ value: PortalPalette; label: string }>;
 const PALETTES: readonly PaletteChoice[] = [
@@ -52,59 +59,110 @@ const PALETTES: readonly PaletteChoice[] = [
   { value: "espresso", label: "Espresso" },
 ];
 /**
- * The appearance button and its menu. `side` says where the menu opens: under
- * the button in a top bar, over it at the foot of the sidebar, and beside it
- * on the collapsed rail.
+ * The appearance button and its panel: one row for each theme, with a
+ * light, dark and device toggle in the row. The name picks the theme and
+ * keeps the mode; a segment picks the theme and that mode. `side` says where
+ * the panel opens: under the button in a top bar, over it at the foot of the
+ * sidebar, and beside it on the collapsed rail.
  */
 export function AccountAppearanceControl(
   props: Readonly<{ side?: "bottom" | "top" | "right" }>,
 ): React.ReactNode {
   const appearance = usePortalTheme("appearance", false);
   const messages = useMessages(MESSAGES);
+  const modes = MODE_ICONS.map((choice) => ({
+    ...choice,
+    label: messages.modes[choice.value],
+  }));
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button
-          type="button"
-          className="portal-theme-toggle"
-          aria-label={messages.accountAppearance}
-        >
-          {appearance.theme === "dark" ? (
-            <Sun size={18} aria-hidden="true" />
-          ) : (
-            <Moon size={18} aria-hidden="true" />
-          )}
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          className="preference-appearance-menu"
-          side={props.side ?? "bottom"}
-          sideOffset={8}
-          align="end"
-          collisionPadding={12}
-          aria-label={messages.accountAppearance}
-        >
-          <DropdownMenu.Label className="preference-appearance-label">
-            {messages.mode}
-          </DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={appearance.mode}>
-            {modeChoices(messages.modes).map(
-              renderMode.bind(null, appearance.setMode),
-            )}
-          </DropdownMenu.RadioGroup>
-          <DropdownMenu.Separator />
-          <DropdownMenu.Label className="preference-appearance-label">
-            {messages.theme}
-          </DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={appearance.palette}>
-            {PALETTES.map(renderPalette.bind(null, appearance.setPalette))}
-          </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <Popover.Root>
+      <Popover.Trigger
+        className="portal-theme-toggle"
+        aria-label={messages.accountAppearance}
+      >
+        {appearance.theme === "dark" ? (
+          <Sun size={18} aria-hidden="true" />
+        ) : (
+          <Moon size={18} aria-hidden="true" />
+        )}
+      </Popover.Trigger>
+      <Popover.Popup
+        className="preference-theme-panel"
+        side={props.side ?? "bottom"}
+        sideOffset={8}
+        align="end"
+        aria-label={messages.accountAppearance}
+      >
+        <ul className="preference-theme-list">
+          {PALETTES.map((choice) => (
+            <ThemeRow
+              key={choice.value}
+              choice={choice}
+              selected={choice.value === appearance.palette}
+              mode={appearance.mode}
+              modes={modes}
+              modeLabel={messages.themeMode(choice.label)}
+              setAppearance={appearance.setAppearance}
+            />
+          ))}
+        </ul>
+      </Popover.Popup>
+    </Popover.Root>
   );
 }
+
+function ThemeRow(
+  props: Readonly<{
+    choice: PaletteChoice;
+    selected: boolean;
+    mode: Mode;
+    modes: readonly Readonly<{
+      value: Mode;
+      label: string;
+      icon: React.ReactNode;
+    }>[];
+    modeLabel: string;
+    setAppearance: (value: AppearancePreferences) => void;
+  }>,
+): React.ReactNode {
+  const palette = props.choice.value;
+  return (
+    <li className="preference-theme-row">
+      <button
+        type="button"
+        className="preference-theme-name"
+        aria-pressed={props.selected}
+        onClick={props.setAppearance.bind(null, { mode: props.mode, palette })}
+      >
+        <span className="preference-appearance-check">
+          {props.selected ? <Check size={16} aria-hidden="true" /> : null}
+        </span>
+        <span
+          className="preference-palette-swatch"
+          data-palette={palette}
+          aria-hidden="true"
+        />
+        {props.choice.label}
+      </button>
+      <SegmentedChoice
+        size="sm"
+        label={props.modeLabel}
+        options={props.modes}
+        value={props.selected ? props.mode : null}
+        onChange={chooseMode.bind(null, props.setAppearance, palette)}
+      />
+    </li>
+  );
+}
+
+function chooseMode(
+  setAppearance: (value: AppearancePreferences) => void,
+  palette: PortalPalette,
+  mode: Mode,
+): void {
+  setAppearance({ mode, palette });
+}
+
 function modeChoices(
   labels: Readonly<Record<Mode, string>>,
 ): readonly ModeChoice[] {
@@ -125,30 +183,6 @@ function renderMode(
           <Check size={16} aria-hidden="true" />
         </DropdownMenu.ItemIndicator>
       </span>
-      {choice.label}
-    </DropdownMenu.RadioItem>
-  );
-}
-function renderPalette(
-  select: (palette: PortalPalette) => void,
-  choice: PaletteChoice,
-): React.ReactNode {
-  return (
-    <DropdownMenu.RadioItem
-      key={choice.value}
-      value={choice.value}
-      onSelect={select.bind(null, choice.value)}
-    >
-      <span className="preference-appearance-check">
-        <DropdownMenu.ItemIndicator>
-          <Check size={16} aria-hidden="true" />
-        </DropdownMenu.ItemIndicator>
-      </span>
-      <span
-        className="preference-palette-swatch"
-        data-palette={choice.value}
-        aria-hidden="true"
-      />
       {choice.label}
     </DropdownMenu.RadioItem>
   );

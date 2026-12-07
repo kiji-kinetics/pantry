@@ -91,7 +91,10 @@ wait in a view.
 `SegmentedChoice` is one choice of two to four short options in a form, as a
 pill of native radios. Its `label` names the choice for a screen reader. Use
 `Select` for more options, and `ViewTabs` for the views of a page. An option
-with `lang` marks a label in another language, such as `日本語`.
+with `lang` marks a label in another language, such as `日本語`. An option
+with `icon` shows the icon, and its label is for a screen reader. `size="sm"`
+fits a menu or a dense panel. `value={null}` chooses no option, as in the
+theme panel, where only the row of the theme that is on shows its mode.
 
 ### ChoiceCards
 
@@ -799,6 +802,29 @@ or the colours, edit `scripts/brand/build-kiji-logo.mjs` and run it.
 `PantryMark` is the Portal brand: the sidebar, the sign-in page, the policy
 pages and the avatar of the agent. It draws `KijiMark` in the text colour. A
 caller's class sets its size; without one, it fills its box.
+
+### Kiji arrow
+
+`KijiArrow` is the hover arrow of the Kiji and Seams sites (the "stripe
+arrow"). At rest it is a chevron. When the pointer is on its link or button,
+or the keyboard focus is in it, a line draws in behind the chevron and the
+chevron moves right. Put it at the end of a link or a button that opens a
+page or starts a step: "Continue in chat", a workspace bar, a work row. Do not
+use it for a chevron that opens a section or turns a page of a list.
+
+```tsx
+<Link to={href}>
+  {workspace.name}
+  <KijiArrow size={14} />
+</Link>
+```
+
+- `size` sets the width and the height in pixels; the default is 12. Use 12
+  beside 13px text and 14 beside 16px text.
+- It takes the colour of the text. It is decoration, so the link or the
+  button keeps its own accessible name.
+- A touch screen keeps the chevron, because it has no hover. Reduced motion
+  shows the end state with no transition.
 
 ### Identity tiles
 
