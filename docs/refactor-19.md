@@ -449,7 +449,16 @@ empty in its fixture.
 
 1. Before the release, read production (read only) for active merchant API
    keys, for webhook subscriptions other than `pantry` and for Stripe payment
-   accounts: engine schemas 101 and 102 delete them.
+   accounts: engine schemas 101 and 102 delete them. Run
+   `node scripts/refactor-19-production-read.mjs` from the main clone (it
+   needs `.env.local.production`). It sends GET requests only and exits with 1
+   when the release would delete something. On 2026-12-07 it found nothing to
+   delete for the one shop merchant
+   (`merchant_pantry_c5dc4158_053a_4653_9dc5_244cebc8d728`): no payment
+   account, only the `pantry` app installation and the `pantry` webhook
+   subscription. Wrangler had no sign-in to the production account, so that
+   run did not read the merchant list from D1; run it again without
+   `--merchant` when Wrangler can read production.
 2. Apply each D1 patch of the steps to each bound database, just before the
    upload of the Platform, in the same script as the upload. Apply
    `refactor-19-integrations-regional-drop-d1-patch.sql` after the upload:
