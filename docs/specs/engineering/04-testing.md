@@ -268,8 +268,8 @@ node scripts/production-simulation/run-journeys.mjs --list --tier slow
 - A row with `run.portal: "built"` runs on the built Portal. A row with `run.server`
   starts its own fixture server. Three rows have a server, and one row uses the built
   Portal.
-- Each row is in a numbered set (`ci-1` to `ci-12`, or `kitchen-long-1` to
-  `kitchen-long-4`), or a row of a set reads its output.
+- Each row is in a numbered set (`ci-1` to `ci-9`, or `kitchen-long-1` to
+  `kitchen-long-7`), or a row of a set reads its output.
 - `pnpm lint:journey-index` refuses a journey file with no row, a row that no numbered set
   runs, and a row in a set that does not pass. It refuses a passing row with no recorded time, and a browser limit
   under four times the recorded time. It refuses a row that does not pass and has no
@@ -315,11 +315,11 @@ run.
 A release does not need every journey (owner's decision, 30 November 2026). Each run has
 a tier, and `scripts/ci-scope.mjs` chooses what the tier tests:
 
-| Tier       | Platform journeys                                   | Kitchen sets                                                                          | Use                                                                 |
-| ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `quick`    | The smoke set and the journeys of each changed area | `ci-1` to `ci-12`, only for a change of the Kitchen physics                           | A development release                                               |
-| `affected` | As `quick`, but a core change runs every journey    | `ci-1` to `ci-12` and `kitchen-long-1` to `kitchen-long-4`, only for a Kitchen change | A release with a large change of the foundation or the Worker       |
-| `full`     | Every journey, in eight edge and three robot shards | `ci-1` to `ci-12` always. The long sets for a Kitchen change, or with no base commit  | The nightly run, a pull request to `main`, the merge queue, by hand |
+| Tier       | Platform journeys                                   | Kitchen sets                                                                         | Use                                                                 |
+| ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `quick`    | The smoke set and the journeys of each changed area | `ci-1` to `ci-9`, only for a change of the Kitchen physics                           | A development release                                               |
+| `affected` | As `quick`, but a core change runs every journey    | `ci-1` to `ci-9` and `kitchen-long-1` to `kitchen-long-7`, only for a Kitchen change | A release with a large change of the foundation or the Worker       |
+| `full`     | Every journey, in eight edge and three robot shards | `ci-1` to `ci-9` always. The long sets for a Kitchen change, or with no base commit  | The nightly run, a pull request to `main`, the merge queue, by hand |
 
 - `quick` and `affected` compare the commit with a base commit: the commit that
   production runs. With no base that git can read, the run is `full`.
@@ -389,7 +389,9 @@ The five long browser journeys take about 57 minutes with no graphics card. They
 `oven-workspace-browser`, `two-cell-workspace-browser`, `chat-scheduled-browser`,
 `oven-authoring-browser` and `persistent-chat-browser`. They are the sets
 `kitchen-long-1` to `kitchen-long-4`, with the two checks that read the output of
-`chat-scheduled-browser`. `scripts/kitchen-journeys-scope.mjs` reads the module graph of
+`chat-scheduled-browser`. The sets `kitchen-long-5` to `kitchen-long-7` hold ten more
+browser journeys of the Kitchen views (Refactor 19, step 11), each set 20 minutes or
+more with software graphics. `scripts/kitchen-journeys-scope.mjs` reads the module graph of
 the journeys. A changed file that it cannot classify runs them. Run them on a Mac before
 a Kitchen release, with the Portal dev server on port 5194:
 

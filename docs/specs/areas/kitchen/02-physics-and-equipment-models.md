@@ -665,8 +665,8 @@ needs new native requests and recordings; an old recording is never reinterprete
   and `production-simulation/verify-persistent-oven-cell.mjs`. The appliance labs are in
   `scripts/bakery-mujoco/` (`verify_rust_appliances.py` and the other `verify_rust_*`
   files). The CI job `bakery-physics` in `.github/workflows/pantry.yml` runs the
-  sets `ci-1` to `ci-12`. For a Kitchen change it also runs the sets `kitchen-long-1` to
-  `kitchen-long-4`. Run the set `kitchen-long` on a Mac before a Kitchen release.
+  sets `ci-1` to `ci-9`. For a Kitchen change in the tier `affected` it also runs the sets
+  `kitchen-long-1` to `kitchen-long-7`. Run the set `kitchen-long` on a Mac before a Kitchen release.
 - E2E journeys in `workers/platform/tests/e2e/`: `bakery-runs.test.ts` reads a native
   recording through the shared parser, and `server-mujoco-container-job.test.ts`
   follows server jobs from Slack and from the control API.

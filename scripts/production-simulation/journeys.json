@@ -1,5 +1,5 @@
 {
-  "about": "Every Kitchen physics journey of scripts/production-simulation and scripts/bakery-robots (Refactor 16, step 14). run-journeys.mjs runs them, and its --check (pnpm lint:journey-index) refuses a journey file with no row. Tiers: fast runs in less than 300 s, slow takes 300 s or more or a large heap, browser needs a Portal page. lastRun is the last measured time on one Mac; a journey that does not pass gives failure.reason and failure.proof. A set member @name stands for the members of the set name. Each journey is in a numbered set (Refactor 19, step 11). CI runs each set ci-N in a parallel job. It runs the sets kitchen-long-1 to kitchen-long-4, the five long browser journeys and the two checks of one of them, when scripts/kitchen-journeys-scope.mjs finds a Kitchen change. Run the set kitchen-long before a Kitchen release.",
+  "about": "Every Kitchen physics journey of scripts/production-simulation and scripts/bakery-robots (Refactor 16, step 14). run-journeys.mjs runs them, and its --check (pnpm lint:journey-index) refuses a journey file with no row. Tiers: fast runs in less than 300 s, slow takes 300 s or more or a large heap, browser needs a Portal page. lastRun is the last measured time on one Mac; a journey that does not pass gives failure.reason and failure.proof. A set member @name stands for the members of the set name. Each journey is in a numbered set (Refactor 19, step 11). CI runs each set ci-N in a parallel job. It runs the sets kitchen-long-1 to kitchen-long-7, the long browser journeys and their checks, in the tier affected when scripts/kitchen-journeys-scope.mjs finds a Kitchen change: with software graphics each takes 20 minutes or more. Run the set kitchen-long before a Kitchen release.",
   "sets": {
     "ci": [
       "@ci-1",
@@ -10,10 +10,7 @@
       "@ci-6",
       "@ci-7",
       "@ci-8",
-      "@ci-9",
-      "@ci-10",
-      "@ci-11",
-      "@ci-12"
+      "@ci-9"
     ],
     "ci-1": [
       "two-cell",
@@ -135,24 +132,14 @@
       "engine-visits-browser",
       "scene-host-browser"
     ],
-    "ci-10": [
-      "chat-production-browser",
-      "automatic-context-browser",
-      "operating-defaults-browser",
-      "rehearsal-faults-browser",
-      "rehearsal-faults-artifacts"
-    ],
-    "ci-11": ["recipe-workflow-browser", "recipe-split-browser"],
-    "ci-12": [
-      "workflow-graph-browser",
-      "playback-render-browser",
-      "store-layout-browser"
-    ],
     "kitchen-long": [
       "@kitchen-long-1",
       "@kitchen-long-2",
       "@kitchen-long-3",
-      "@kitchen-long-4"
+      "@kitchen-long-4",
+      "@kitchen-long-5",
+      "@kitchen-long-6",
+      "@kitchen-long-7"
     ],
     "kitchen-long-1": ["oven-workspace-browser"],
     "kitchen-long-2": ["two-cell-workspace-browser"],
@@ -161,7 +148,20 @@
       "chat-scheduled-artifacts",
       "ingredient-concurrency"
     ],
-    "kitchen-long-4": ["oven-authoring-browser", "persistent-chat-browser"]
+    "kitchen-long-4": ["oven-authoring-browser", "persistent-chat-browser"],
+    "kitchen-long-5": [
+      "chat-production-browser",
+      "automatic-context-browser",
+      "operating-defaults-browser",
+      "rehearsal-faults-browser",
+      "rehearsal-faults-artifacts"
+    ],
+    "kitchen-long-6": ["recipe-workflow-browser", "recipe-split-browser"],
+    "kitchen-long-7": [
+      "workflow-graph-browser",
+      "playback-render-browser",
+      "store-layout-browser"
+    ]
   },
   "journeys": [
     {
