@@ -1,9 +1,10 @@
 # Plan 107 — Customer scenarios, analytics-informed simulation, and composable MuJoCo
 
 Status: approved on 5 December 2026 (decisions D1–D9 accepted with their
-defaults; Track A active, Track B Phase 3 unlocked on 6 December 2026). Revised
-against `origin/dev` `9c68b733b` (Plan 106 phase 1 live since 5 December 2026;
-Refactor 18 Steps 1–4, 5A, 7, 8, 9, 15, 17 and 22 done). All of Track A (Phase 1A
+defaults; Track B Phase 3 unlocked on 6 December 2026; the hold of D1 on Phases
+4 and 5 removed by the owner on 7 December 2026, see D10). The facts section was
+written against `origin/dev` `9c68b733b`; Plan 106 phases 1 to 3 and every step
+of Refactor 18 are live since then. All of Track A (Phase 1A
 `sku-demand-timeline`, Refactor 18 Step 17 `scenario-builder.ts`, Phase 1B
 analytics replay and product-workflow links, and Phase 2 custom floor layouts,
 scenario sweeps and Costs simulation overlay) is live since 5 December 2026 (Platform
@@ -16,10 +17,12 @@ items: `MAX_EVENT_CAP = 50_000` in `scenario.ts` and org-partitioned OPFS
 `satyr-physics-results/<organisationId>` in `opfs-result-files.ts`) implemented
 on 6 December 2026 with one Rust/WASM/execution bundle release, and live since
 7 December 2026 03:41 UTC (Platform `331f1ab6`, no D1 change). Track B Phases 4
-and 5 remain proposed.
+and 5 are in work on the branch `plan-107-phases-4-5` since 7 December 2026:
+each phase has a "Done when" list below, and decisions D10 to D21 close the
+choices that the plan left open. They are not released.
 
 Owner: Kitchen (Simulator, Scenarios, Bakes, Costs & margins), Commerce
-(per-SKU demand read in the engine) and Platform (gated Phase 4 container
+(per-SKU demand read in the engine) and Platform (Phase 4 container
 execution).
 
 Follows and coordinates with:
@@ -46,7 +49,7 @@ A bakery operator or Sous Chef can:
    lineup, staff shifts, recipes, opening stock, waste assumptions and order
    demand — instead of only tweaking built-in presets or task DAGs inside frozen
    worlds.
-3. **(Gated Track B — robot kitchens only, Phases 3–5)** Run custom physical
+3. **(Track B — robot kitchens, Phases 3–5)** Run custom physical
    scenarios in MuJoCo without a Rust release per parameter tweak, run heavy
    physics verifications off-tab in bounded server containers, and compose
    workcells at runtime from curated, digest-pinned Kiji parts.
@@ -69,6 +72,13 @@ A bakery operator or Sous Chef can:
   sell-out computation, Register asks, Close-the-day discard and `scanNewestFirst`.
 
 ## Facts from the code (`origin/dev` `9c68b733b`)
+
+This section is the state on 5 December 2026, before the plan was built. What
+changed since: Plan 106 phases 1 to 3 are live; the host protocol is version 7;
+gaps 1 to 6 are closed by Track A, and Phase 3 closed the first half of gap 7
+(recipe, thermal and motor parameters are request data, and the robot and
+appliance lists are descriptors with all 35 appliances). Phases 4 and 5 close
+the rest of gap 7.
 
 ### What already exists and this plan reuses
 
@@ -188,7 +198,10 @@ A bakery operator or Sous Chef can:
 
 ---
 
-## Scope split: Track A (approve now) vs. Track B (gated on robot-kitchen need)
+## Scope split: Track A (all shops) and Track B (robot kitchens)
+
+D1 held Phases 4 and 5 until a robot kitchen needs them. The owner removed that
+hold on 7 December 2026 (D10): both phases are built now.
 
 - **Track A — Phases 1 and 2 (16–22 days, TypeScript only, zero Rust change):**
   Serves **every bakery and café** (human or robotic). Delivers Pantry
@@ -197,9 +210,8 @@ A bakery operator or Sous Chef can:
   Plan 86 Costs & margins P&L feedback.
 - **Track B — Phases 3, 4 and 5 (38–48 days, Rust/MuJoCo + Containers):**
   Serves **robot kitchens** that need custom physical workcells, custom drink
-  or thermal curves in MuJoCo, or off-tab server physics verification. Kept in
-  this plan for end-to-end architectural alignment, but **gated by D1** until a
-  robot kitchen actually needs it.
+  or thermal curves in MuJoCo, or off-tab server physics verification. Phase 3
+  is live; Phases 4 and 5 follow under D10.
 
 ---
 
@@ -317,7 +329,7 @@ Add one read-only admin report endpoint (zero Commerce schema change; update
 
 ## Phased implementation plan
 
-### Track A — All bakeries and cafés (Phases 1–2, approve now)
+### Track A — All bakeries and cafés (Phases 1–2, live since 5 December 2026)
 
 #### Phase 1A — Per-SKU demand timeline read (1–2 days, can ship early)
 
@@ -480,7 +492,7 @@ Costs & margins.
 
 ---
 
-### Track B — Robot kitchens only (Phases 3–5, gated by D1)
+### Track B — Robot kitchens (Phases 3–5; Phase 3 live, Phases 4 and 5 under D10)
 
 #### Phase 3 — Parametric & data-driven MuJoCo (`crates/bakery-native`, protocol v7) — *Live since 7 December 2026*
 
@@ -584,6 +596,48 @@ Three.js `SceneHost`.
 
 **Rough estimate:** 10–12 days.
 
+**Done when (Phase 4).** Decisions D11 to D17 fix the open choices.
+
+1. A member with the operator role or higher starts a job for a schedule
+   target (a preset or an applied workflow, the targets of
+   `kitchen_schedule_run`) with `POST …/kitchen/simulation-jobs`, with the
+   Portal action **Verify on server**, or with the agent tool
+   `kitchen_physics_verify` in Portal chat and in Slack. No browser page runs
+   physics for it.
+2. The job runs the production engine and real MuJoCo cells in the container
+   `BakerySimulationContainer` (no internet, `sleepAfter = "60s"`), in chunks of
+   20 wall seconds. `SimulationJobActor`, one for each job, starts each chunk
+   from its alarm, stores the save of each chunk in R2, writes the progress and
+   a new lease to D1, and destroys the container when the job ends. It keeps
+   no alarm after a terminal state.
+3. `simulation-job.machine.ts` owns `kitchen_simulation_job.state`:
+   `queued → running → completed | failed | cancelled | expired`. A submit and
+   a read expire each job whose lease ended, and free its place and its
+   reserved seconds. No cron exists for it.
+4. The quota is two-phase: a submit reserves wall seconds in
+   `kitchen_simulation_quota_usage`, and each end (completed, failed,
+   cancelled, expired) releases the reservation and adds the used seconds. A
+   submit above the concurrent limit or the monthly limit gets `429`.
+5. The finished job stores the run document and its recordings under
+   `bakery-sim-jobs-ephemeral/<orgId>/<jobId>/`, stores each native operation
+   summary with `provenance: "container_verified"` (it replaces a
+   `"browser_reported"` summary of the same key), and a later
+   `kitchen_schedule_run` reports these steps as verified.
+6. A person can cancel a job that runs, play the recording of a finished job in
+   the Portal scene, and save it as a saved run.
+7. The plan states the measured wall seconds for one simulated minute (one cell
+   and two cells), the instance type, `max_instances` and the cost of one job.
+8. The release holds: the D1 patch `plan-107-simulation-jobs-d1-patch.sql`, the
+   purge entries (three tables, one R2 root), the capability
+   `kitchen.physics.run` with its backfill, the R2 lifecycle rule, and the
+   specs KIT-01 and KIT-02.
+9. Proof: the Platform journey `server-mujoco-container-job.test.ts` (API,
+   Slack tool, refusal without the right, progress over more than one chunk,
+   summary upgrade, cancel, crash and lease, `429`), the Kitchen journeys
+   `server-mujoco-job` (the real job program: chunks, a killed process, a
+   restore) and `server-mujoco-job-browser` (playback in the Portal scene), and
+   `idle-tenant-cost.test.ts` with its present budget.
+
 ---
 
 #### Phase 5 — Runtime `mjSpec` composition from curated packs & collision-aware motion
@@ -618,6 +672,41 @@ Three.js `SceneHost`.
      so visual geometry stays aligned with MuJoCo collision geometry.
 
 **Rough estimate:** 14–18 days.
+
+**Done when (Phase 5).** Decisions D18 to D21 fix the open choices.
+
+1. `mj.rs` binds `mj_parseXMLString`, `mjs_attach`, `mjs_setFrame`,
+   `mjs_addBody`, `mjs_addGeom`, `mjs_addJoint`, `mjs_addSite`,
+   `mjs_addActuator` and `mjs_delete`, and it stays the only file with unsafe
+   MuJoCo calls.
+2. `compose.rs` builds a transfer workcell and a pour-over station at runtime
+   from a `WorkcellLayoutSpec` (`workcell_layout.v1`), with no Python step: the
+   robot, its gripper, the source table, an optional rack, an optional oven
+   with a fixed or an articulated door, box obstacles and 0 to 6 carriers.
+   A default layout gives the same samples as the baked fixture of
+   `workcell.py`, within the parity bound of Phase 3.
+3. The pinned manifest `component-packs.json` lists each curated pack and its
+   digest, and its SHA-256 is the compile-time pin of the engine. A layout
+   that names a pack or a digest outside the manifest is refused. The engine
+   checks the mass, the inertia and the body and geometry counts of the
+   compiled model. The model hash of a composed cell comes from the pack
+   digests and the canonical layout.
+4. `planner.rs` plans each move with damped-least-squares IK and a clearance
+   check, and it searches a path (RRT-Connect, then a shortcut pass) when the
+   direct move is blocked. The search is bounded and repeatable. The checks of
+   `limits.rs` still fail or warn the operation.
+5. TypeScript gives the intent of an operation (`pick_from_site`,
+   `place_at_site`, `open_door`, `pour_curve`); Rust plans and runs the motion.
+6. `workcellLayoutFromFloorLayout` derives the spec from a
+   `FloorLayoutDocument`, and the Portal scene places each part from the same
+   spec, so the Three.js parts and the MuJoCo bodies have the same poses.
+7. One Rust release: a new runtime bundle and execution bundle, at most two of
+   each in the store, with `pnpm lint:physics-bundle` green.
+8. Proof: the journey `runtime-mjspec-workcell` (native and Wasm: a custom
+   workcell with a box obstacle, an articulated door and two carriers; an
+   unpinned digest is refused; a transfer that needs the path search passes
+   the limits) and `runtime-mjspec-workcell-browser` (the Portal scene shows
+   the composed cell and its replay with the poses of the recording).
 
 ---
 
@@ -709,3 +798,15 @@ Required narrow checks before every merge:
 | **D7** | **Visibility, IFC & privacy** | Follow Plan 86 and Plan 106 as built: every org member reads saved scenarios and yen overlays (`source-labels.ts`); enforce `passSharedDraftExit` on agent writes to shared records; strip all PII and raw `order_id` values from R2 bodies. | Matches real IFC model with zero invented field labels or fake permissions. | Recommendation |
 | **D8** | **Legacy scenario stores (`bakery_scenario`, `bakery_production_scenario`, `bakery_agent_scenario_save`)** | Keep legacy entity-plane saves read-only; write all new scenarios to regional D1 `kitchen_scenario` + R2 with a one-way importer in Phase 2, and retire legacy entity-plane writers in Phase 2 (Step 22 is already on `origin/dev`). | Aligns with Plan 84 D3 (no simulation data in Commerce entity plane) without breaking existing financier saves. | One-way import + retire writers in Phase 2 |
 | **D9** | **F36 protocol change & motion-planning ownership (Track B)** | Accept host protocol v7 in Phase 3 (verified by sample parity on defaults, not request-digest equality), and keep high-level task planning in TypeScript while placing collision-checked IK/spline trajectory execution for curated workcells in Rust. | Keeps 2 ms contact/Jacobian execution fast inside Rust while removing hardcoded recipe scripts from the crate. | Protocol v7 + TS task intent / Rust low-level trajectory execution |
+| **D10** | **Phases 4 and 5 now (7 December 2026)** | The owner removed the hold of D1: "finish them completely". Build Phase 4, then Phase 5, each to its "Done when" list. | 24–30 days of estimated work spent before a robot kitchen asks for it. | Decided by the owner |
+| **D11** | **What a server job runs** | The job takes the same target as `kitchen_schedule_run`: a preset or an applied workflow. The server compiles the scenario, and it defines each cell from a curated cell configuration whose model hash equals the hash in the scenario. A scenario with a cell of an unknown model is refused (`physics_cell_unknown`). | A workflow with a cell that the server does not know stays a browser verification. No client sends a cell definition to the server (same rule as D5). | Decided on 7 December 2026 |
+| **D12** | **Where the engine runs in a job** | The TypeScript production engine and `bakery-native serve` both run in the container (the `headless` backend). The job server of `services/bakery-simulation` gives the host protocol (`begin`, `drive`, `save`) over HTTP on port 8080; `serve` stays a line protocol. The Actor only moves the input and the output of each chunk. | One HTTP call for each chunk and almost no Worker CPU. The image holds Node 22 beside the native package. | Decided on 7 December 2026 |
+| **D13** | **Checkpoints and a lost container** | Each chunk ends with a host `save`. The document and its artifacts go to R2 before the Actor writes the progress. A container that lost its session gets the last save as a `snapshot` origin and continues. A chunk that fails writes no terminal state: the Actor tries again until the lease ends, then the job is `expired`. | A job loses at most one chunk of work. A broken image costs at most one lease (120 s) of retries. | Decided on 7 December 2026 |
+| **D14** | **The stored recording** | `RunDocument` has only `kind: "resumable"` since Refactor 18 step 1 (the plan named `kind: "evidence"`). The job stores that document and its artifacts; the Portal plays its recording segments and can save it under `bakery-runs/<orgId>/`. | No second document kind. A saved job run opens on the browser engine as a replay (Refactor 16 step 8). | Decided on 7 December 2026 |
+| **D15** | **Instance type and limits** | `standard-2` (1 vCPU, 6 GiB memory, 12 GB disk), `max_instances = 2`. MuJoCo uses one thread, so a part of a vCPU makes each job slower by that part, and the wall-second limits then buy less. Defaults stay `1` job at a time, `300 s` for one job and `3,600 s` for a month. | One wall second costs $0.0000358 (CPU $0.00002, memory $0.000015, disk $0.00000084): a 300 s job costs $0.011, the monthly limit $0.13. No fixed fee: an idle shop pays nothing. | Decided on 7 December 2026 |
+| **D16** | **Lease and Actor writes** | The lease is 120 s and each stored chunk renews it. The Actor keeps the job identity and the last save id in its own storage and writes D1 one time for each chunk. | About 4 Durable Object rows and 3 D1 rows for each chunk; a 300 s job has 15 chunks: under $0.0001. | Decided on 7 December 2026 |
+| **D17** | **One agent tool** | `kitchen_physics_verify` takes `action`: `submit`, `status` or `cancel`. A submit and a cancel need `kitchen.physics.run` and the operator role; a status needs membership. | One capability and one tool for the whole job. The agent reads a result with a second call, because a job takes longer than a turn. | Decided on 7 December 2026 |
+| **D18** | **The pinned manifest** | `crates/bakery-native/component-packs.json` is compiled into the engine, and its SHA-256 replaces `BAKERY_ASSETS_HASH` as the pin. It lists each pack (robot, gripper, appliance, fixture, carrier, station) with the digest of its file list. The list of the baked scenes (`assets.json`) is one pack of it, so each present model hash stays the same. | Git holds the pin, so a review sees each change of a pack. No recording and no stored summary becomes invalid. | Decided on 7 December 2026 |
+| **D19** | **The composed cell** | A new fixture `persistent-composed/1`: `define` takes a `WorkcellLayoutSpec`. The baked fixtures stay for the present cells and their saved runs; Python stays the offline tool that bakes them. | Two ways to get a model until a later plan moves each baked fixture to a layout. | Decided on 7 December 2026 |
+| **D20** | **The path search** | The planner tries the direct move first, so a clear layout moves as today. A blocked move starts RRT-Connect in joint space with a fixed seed from the request, at most 4,000 nodes, then at most 200 shortcut tries; the solver budget of the operation counts each collision check. | A blocked move costs planning steps of the 6,000,000-step budget; a layout with no path fails with `unreachable`. | Decided on 7 December 2026 |
+| **D21** | **Intents on the wire** | The task of a composed cell is a list of intents. A transfer is `pick_from_site` then `place_at_site` in one operation, because a cell is settled only with no carrier in the gripper. `open_door` moves an articulated door. `pour_curve` is the pour schedule of a composed pour-over station. | The baked cells keep their task names. | Decided on 7 December 2026 |
