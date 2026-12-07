@@ -426,34 +426,40 @@ The owner ordered the whole plan on 2026-12-07, with D1 and D2 answered
 "yes". All steps are on `dev` except step 5, which waits on its own branch
 `refactor-19-step-5` for the production gate. Nothing is released.
 
-| Step | State on `dev`                                                                                      | Deviations from the plan                                                                                                                                                                                |
-| ---- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Done. D1 patch `commerce-lab-d1-patch.sql`                                                          | The cue-fact path of a delivery stayed (unused) until step 5                                                                                                                                            |
-| 2    | Done. D1 patches `shopify-removal-d1-data-patch.sql` and `shopify-removal-global-d1-data-patch.sql` | The Shopify column and the CHECK values of the D1 tables stay until step 5: a table rebuild would break the old Platform during the release. About 2,000 more lines of dead code went with Shopify      |
-| 3    | Done                                                                                                | A cancellation checks the revisions of the order, its payment and its fulfilment, not the merchant revision: before, any change in the shop refused an approved cancellation                            |
-| 4    | Done. Engine schema 103 (`event_resource`)                                                          | Activity reads a new engine read of the events of a record. The sync state reads the feed cursor of Pantry in the engine                                                                                |
-| 5    | On `refactor-19-step-5`, not on `dev`                                                               | It also rebuilds the D1 tables whose CHECK lists still name removed providers                                                                                                                           |
-| 6    | Done. Engine schema 99, D1 patch `refactor-19-merchant-plugin-capability-d1-data-patch.sql`         | None                                                                                                                                                                                                    |
-| 7    | Done. Engine schema 100                                                                             | None                                                                                                                                                                                                    |
-| 8    | Done. Engine schema 101                                                                             | The npm package setup of `packages/checkout` went too. Schema 101 deletes the API keys and each webhook subscription except `pantry`                                                                    |
-| 11   | Done                                                                                                | `verify-store-layout-browser.js` stays (a new shop room needs it). The other journeys with no CI set are in new sets; the three long browser sets run with `kitchen-long` (only in the tier `affected`) |
-| 12   | Done                                                                                                | None                                                                                                                                                                                                    |
+| Step | State on `dev`                                                                                                                                                                                                     | Deviations from the plan                                                                                                                                                                                |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Done. D1 patch `commerce-lab-d1-patch.sql`                                                                                                                                                                         | The cue-fact path of a delivery stayed (unused) until step 5                                                                                                                                            |
+| 2    | Done. D1 patches `shopify-removal-d1-data-patch.sql` and `shopify-removal-global-d1-data-patch.sql`                                                                                                                | The Shopify column and the CHECK values of the D1 tables stay until step 5: a table rebuild would break the old Platform during the release. About 2,000 more lines of dead code went with Shopify      |
+| 3    | Done                                                                                                                                                                                                               | A cancellation checks the revisions of the order, its payment and its fulfilment, not the merchant revision: before, any change in the shop refused an approved cancellation                            |
+| 4    | Done. Engine schema 103 (`event_resource`)                                                                                                                                                                         | Activity reads a new engine read of the events of a record. The sync state reads the feed cursor of Pantry in the engine                                                                                |
+| 5    | On `refactor-19-step-5`, not on `dev`                                                                                                                                                                              | It also rebuilds the D1 tables whose CHECK lists still name removed providers                                                                                                                           |
+| 6    | Done. Engine schema 99, D1 patch `refactor-19-merchant-plugin-capability-d1-data-patch.sql`                                                                                                                        | None                                                                                                                                                                                                    |
+| 7    | Done. Engine schema 100                                                                                                                                                                                            | None                                                                                                                                                                                                    |
+| 8    | Done. Engine schema 101                                                                                                                                                                                            | The npm package setup of `packages/checkout` went too. Schema 101 deletes the API keys and each webhook subscription except `pantry`                                                                    |
+| 9    | Done. Engine schema 102, D1 patches `refactor-19-stripe-connect-regional-d1-patch.sql` and `refactor-19-stripe-connect-global-d1-patch.sql`                                                                        | Stripe Billing (Plan 95) stays; its webhook signature check moved to the billing module. Apple Pay and Google Pay of the online checkout went with Stripe: KOMOJU and Square take the online payments   |
+| 10   | Done. D1 patches `refactor-19-integrations-regional-d1-patch.sql` (before the upload), `refactor-19-integrations-regional-drop-d1-patch.sql` (after the upload) and `refactor-19-integrations-global-d1-patch.sql` | The empty `custom_connector` table stays: two foreign keys name it. The action ledger still parses stored `custom_connector` entries and admits no new one                                              |
+| 11   | Done                                                                                                                                                                                                               | `verify-store-layout-browser.js` stays (a new shop room needs it). The other journeys with no CI set are in new sets; the three long browser sets run with `kitchen-long` (only in the tier `affected`) |
+| 12   | Done                                                                                                                                                                                                               | None                                                                                                                                                                                                    |
 
-Engine schema 102 is not used. The schema rehearsal from schema 98 to 103
-passes: the 13 tables that steps 6 to 8 drop were empty.
+The engine upgrades from schema 98 through 99 to 103 in order. The schema
+rehearsal from 98 to 103 passes: the 15 tables that steps 6 to 9 drop were
+empty in its fixture.
 
 ### Release steps
 
 1. Before the release, read production (read only) for active merchant API
-   keys and for webhook subscriptions other than `pantry`: engine schema 101
-   deletes them.
+   keys, for webhook subscriptions other than `pantry` and for Stripe payment
+   accounts: engine schemas 101 and 102 delete them.
 2. Apply each D1 patch of the steps to each bound database, just before the
-   upload of the Platform, in the same script as the upload.
+   upload of the Platform, in the same script as the upload. Apply
+   `refactor-19-integrations-regional-drop-d1-patch.sql` after the upload:
+   the old Platform reads those tables.
 3. Deploy the engine Worker `pantry-commerce` (schemas 99 to 103), then the
    Platform.
 4. The owner removes the Shopify app `kiji-pantry-16` (callbacks and
    webhooks) and the OAuth apps of Dropbox, Airtable and Notion. Delete the
-   Wrangler secrets `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET`.
+   Wrangler secrets `SHOPIFY_*`, `AIRTABLE_*`, `NOTION_*`, `DROPBOX_*` and
+   `STRIPE_CONNECT_*`.
 5. The gate of step 5: one real order, one approved governed action and one
    low-stock cue pass in production on the new path. Then rebase, check and
    release `refactor-19-step-5`.
