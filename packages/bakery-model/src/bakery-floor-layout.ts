@@ -124,7 +124,10 @@ const floorLayoutDocumentSchema = Type.Object(
     depthMeters: Type.Number({ minimum: 2, maximum: 50 }),
     ceilingHeightMeters: positiveMeters,
     /** Optional custom room polygon; null means centered rectangle [-W/2..W/2, -D/2..D/2]. */
-    polygon: Type.Union([Type.Array(layoutPointSchema, { minItems: 3, maxItems: 32 }), Type.Null()]),
+    polygon: Type.Union([
+      Type.Array(layoutPointSchema, { minItems: 3, maxItems: 32 }),
+      Type.Null(),
+    ]),
     zones: Type.Array(layoutZoneSchema, { maxItems: 32 }),
     walls: Type.Array(layoutWallSchema, { maxItems: 64 }),
     doors: Type.Array(layoutDoorSchema, { maxItems: 24 }),
@@ -206,4 +209,148 @@ export function parseFloorLayoutDocument(
   }
 
   return { ok: true, value: doc };
+}
+
+type FloorEquipmentItem = FloorLayoutDocument["equipment"][number];
+
+/** What a person enters for a floor in the Simulator's layout drawer. */
+type CustomFloorInput = Readonly<{
+  layoutId: string;
+  title: string;
+  widthMeters: number;
+  depthMeters: number;
+  ovenCapacity: number;
+  robotCell: boolean;
+}>;
+
+/**
+ * The floor that the Simulator's layout drawer saves: a mixer, a deck oven
+ * and a packing bench in a room of the given size. With `robotCell`, it adds
+ * a robot cell with its table and its cooling rack beside the oven (Plan 107,
+ * Phase 5), for the reach check.
+ *
+ * The robot cell turns by −90°, so a floor offset (dx, dz) from the arm is
+ * the cell point (dz, dx) of `workcellLayoutFromFloorLayout`. In the cell,
+ * the oven stands 1.2 m in front of the arm and 0.5 m to its left, the table
+ * 1.2 m in front and 0.25 m to its right, and the rack 0.95 m in front and
+ * 0.75 m to its right: the cell that the reach check journey proves. On the
+ * floor, the table and the rack stand beside the narrow side of the deck
+ * oven, so no footprint overlaps another. The arm stands 1.4 m behind the
+ * oven, so the room is at least 4 m deep with the robot cell.
+ */
+export function customFloorLayout(
+  input: CustomFloorInput,
+): FloorLayoutDocument {
+  const halfW = input.widthMeters / 2;
+  const halfD = input.depthMeters / 2;
+  const item = (
+    fields: Pick<
+      FloorEquipmentItem,
+      "instanceId" | "modelId" | "label" | "x" | "z" | "rotY"
+    > &
+      Partial<FloorEquipmentItem>,
+  ): FloorEquipmentItem => ({
+    halfWidth: 0.6,
+    halfDepth: 0.325,
+    handoffOffset: [0, 0],
+    capacity: 1,
+    ratedKw: 0,
+    ...fields,
+  });
+  const ovenX = Math.max(0.8, halfW - 0.8);
+  const ovenZ = -0.6;
+  const armX = ovenX - 0.5;
+  const armZ = ovenZ - 1.2;
+  const robotCell: FloorEquipmentItem[] = [
+    item({
+      instanceId: "robot-1",
+      modelId: "robot-cell",
+      label: "Robot cell",
+      x: armX,
+      z: armZ,
+      rotY: -Math.PI / 2,
+      halfWidth: 0.2,
+      halfDepth: 0.2,
+    }),
+    item({
+      instanceId: "stage-1",
+      modelId: "stage",
+      label: "Table",
+      x: armX - 0.25,
+      z: armZ + 1.2,
+      rotY: Math.PI / 2,
+      halfWidth: 0.32,
+      halfDepth: 0.26,
+    }),
+    item({
+      instanceId: "rack-1",
+      modelId: "station-cooling-rack",
+      label: "Cooling rack",
+      x: armX - 0.75,
+      z: armZ + 0.95,
+      rotY: Math.PI / 2,
+      halfWidth: 0.34,
+      halfDepth: 0.24,
+    }),
+  ];
+  return {
+    schema: "floor_layout.v1",
+    layoutId: input.layoutId,
+    locationId: "location_cafe",
+    title: input.title,
+    templateRoomId: null,
+    widthMeters: input.widthMeters,
+    depthMeters: input.depthMeters,
+    ceilingHeightMeters: 2.8,
+    polygon: null,
+    zones: [
+      {
+        id: "main-kitchen",
+        label: "Kitchen",
+        kind: "main",
+        x0: -halfW,
+        z0: -halfD,
+        x1: halfW,
+        z1: halfD,
+      },
+    ],
+    walls: [],
+    doors: [],
+    windows: [],
+    equipment: [
+      item({
+        instanceId: "mixer-1",
+        modelId: "station-mixer",
+        label: "Mixer",
+        x: -Math.max(0.8, halfW - 0.8),
+        z: 0,
+        rotY: Math.PI / 2,
+        handoffOffset: [0, 0.76],
+        ratedKw: 0.75,
+      }),
+      item({
+        instanceId: "oven-1",
+        modelId: "station-oven",
+        label: "Deck oven",
+        x: ovenX,
+        z: ovenZ,
+        rotY: -Math.PI / 2,
+        halfWidth: 0.55,
+        halfDepth: 0.425,
+        handoffOffset: [0, 0.84],
+        capacity: input.ovenCapacity,
+        ratedKw: 4.2,
+      }),
+      item({
+        instanceId: "pack-1",
+        modelId: "pack",
+        label: "Packing bench",
+        x: 0,
+        z: Math.max(0.5, halfD - 0.6),
+        rotY: 0,
+        handoffOffset: [0, -0.76],
+      }),
+      ...(input.robotCell ? robotCell : []),
+    ],
+  };
 }

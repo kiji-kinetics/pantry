@@ -39,7 +39,10 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { parseFloorLayoutDocument } from "../../packages/bakery-model/src/bakery-floor-layout.ts";
+import {
+  customFloorLayout,
+  parseFloorLayoutDocument,
+} from "../../packages/bakery-model/src/bakery-floor-layout.ts";
 import { workcellModelHash } from "../../packages/bakery-model/src/bakery-physics.ts";
 import {
   parsePersistentCell,
@@ -512,42 +515,65 @@ assert.equal(twoCellRun.result.status, "completed");
 
 // 7. The reach check of a floor layout (Phase 5): the runner composes the
 // workcell of the floor, and the arm carries a tray to the oven and to the
-// rack. The run takes short chunks, and a new process continues it.
-const floor = parseFloorLayoutDocument(reachFloor());
-assert.ok(floor.ok, JSON.stringify(floor));
-const reachLayout = reachCheckLayout(floor.value);
-assert.ok(reachLayout.ok, JSON.stringify(reachLayout));
-const reach = await runJob(
-  server,
+// rack. The first floor is the one that the Simulator's layout drawer saves
+// with its robot cell, so the server's layout check accepts it. The run
+// takes short chunks, and a new process continues it.
+const reachRun = async (document, jobId, fault) => {
+  const parsed = parseFloorLayoutDocument(document);
+  assert.ok(parsed.ok, JSON.stringify(parsed));
+  const layout = reachCheckLayout(parsed.value);
+  assert.ok(layout.ok, JSON.stringify(layout));
+  const run = await runJob(
+    server,
+    jobId,
+    {
+      start: { kind: "workcell", layout: layout.value },
+      until: REACH_CHECK_HORIZON_MICROSECONDS,
+    },
+    300,
+    fault,
+  );
+  return { ...run, layout: layout.value };
+};
+const reachedBoth = (run) =>
+  assert.deepEqual(
+    run.result.summaries.map((summary) => [
+      summary.skill,
+      summary.outcome.kind,
+    ]),
+    [
+      ["oven-loading", "completed"],
+      ["rack-transfer", "completed"],
+    ],
+  );
+const reach = await reachRun(
+  customFloorLayout({
+    layoutId: "portal-floor",
+    title: "Custom bakery floor",
+    widthMeters: 6,
+    depthMeters: 4,
+    ovenCapacity: 2,
+    robotCell: true,
+  }),
   "job-reach",
-  {
-    start: { kind: "workcell", layout: reachLayout.value },
-    until: REACH_CHECK_HORIZON_MICROSECONDS,
-  },
-  300,
   killAfterThree,
 );
 server = reach.server;
 assert.equal(reach.result.status, "completed");
 assert.equal(reach.restores, remote === null ? 1 : 0);
-assert.deepEqual(
-  reach.result.summaries.map((summary) => [
-    summary.skill,
-    summary.outcome.kind,
-  ]),
-  [
-    ["oven-loading", "completed"],
-    ["rack-transfer", "completed"],
-  ],
-);
+reachedBoth(reach);
 // The scene of the composed cell is the scene of its layout: the column of
-// the floor is an obstacle of the cell.
-const reachCell = parsePersistentCell(reach.scenes[0].cell);
+// a floor is an obstacle of the cell.
+const columnRun = await reachRun(reachFloor(), "job-reach-column");
+server = columnRun.server;
+assert.equal(columnRun.result.status, "completed");
+reachedBoth(columnRun);
+const reachCell = parsePersistentCell(columnRun.scenes[0].cell);
 assert.equal(reachCell?.fixture, "persistent-composed/1");
 const reachScene = parsePersistentPhysicsScene(
   reachCell,
-  reach.scenes[0].setup,
-  reach.scenes[0].robotGlbSha256,
+  columnRun.scenes[0].setup,
+  columnRun.scenes[0].robotGlbSha256,
 );
 assert.deepEqual(
   reachScene.geometry
@@ -657,10 +683,10 @@ writeFileSync(
       twoCells: timing(twoCellRun),
       reachCheck: {
         layout: {
-          table: reachLayout.value.table.position,
-          rack: reachLayout.value.rack.position,
-          oven: reachLayout.value.oven.position,
-          obstacles: reachLayout.value.obstacles.length,
+          table: reach.layout.table.position,
+          rack: reach.layout.rack.position,
+          oven: reach.layout.oven.position,
+          obstacles: reach.layout.obstacles.length,
         },
         summaries: summaryFacts(reach.result.summaries),
         ...timing(reach),

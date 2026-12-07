@@ -872,6 +872,15 @@ commits of Phases 4 and 5.
   `kitchen.physics.run` is `disabled` for the one Organisation.
 - Not checked yet: a job in production. The speed of the production instance
   is therefore not measured.
+- The first use in production found a fault: with the robot cell switch on,
+  the drawer's floor put the table over the deck oven, so the server refused
+  it (`floor_layout_invalid`, "Equipment stage-1 overlaps oven-1."), and the
+  drawer showed only a general error. The proof of the switch had used a fake
+  answer, and step 7 of `server-mujoco-job` a floor written by hand. The fix:
+  the drawer saves the floor of `customFloorLayout` (`bakery-model`), the
+  drawer shows the server's reason, and step 7 runs the reach check on that
+  floor (both carries complete, 95.8 simulated s in 3.2 wall s, with a
+  killed process).
 
 The text below is the plan of the release, as written before it.
 

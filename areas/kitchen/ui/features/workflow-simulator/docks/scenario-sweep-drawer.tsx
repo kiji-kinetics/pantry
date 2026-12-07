@@ -6,6 +6,8 @@ import type {
   KitchenScenarioSweepVariantResult,
 } from "@kiji-kinetics/kitchen-control-api";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { customFloorLayout } from "@kiji-kinetics/bakery-model/bakery-floor-layout";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   Button,
   CrmTable,
@@ -45,6 +47,8 @@ const MESSAGES = defineMessages({
     robotCellLabel: "Add a robot cell with a table and a cooling rack",
     saveLayoutButton: "Save custom layout",
     layoutSaved: "Floor layout saved.",
+    layoutRefused: (reason: string) =>
+      `The floor layout was not saved: ${reason}`,
     reachTitle: "Robot reach check",
     reachIntro:
       "The server builds the workcell around the robot cell of a saved floor layout. The arm carries a tray from the table to the oven and to the cooling rack, and you can play the recording.",
@@ -96,6 +100,7 @@ const MESSAGES = defineMessages({
     robotCellLabel: "ロボットセル、台、クーリングラックを追加",
     saveLayoutButton: "カスタム間取りを保存",
     layoutSaved: "間取りを保存しました。",
+    layoutRefused: (reason) => `間取りを保存できませんでした: ${reason}`,
     reachTitle: "ロボットの到達範囲の確認",
     reachIntro:
       "サーバーが、保存済みの間取りのロボットセルを中心に作業セルを組み立てます。アームが台からオーブンとクーリングラックへトレイを運び、その記録を再生できます。",
@@ -137,6 +142,17 @@ function formatSecondsCompact(seconds: number): string {
   const hours = Math.floor(totalMinutes / 60);
   const mins = totalMinutes % 60;
   return `${hours}h ${String(mins).padStart(2, "0")}m`;
+}
+
+/** The reason that the server gives when it refuses a floor layout. */
+function refusedLayout(error: unknown): string | null {
+  if (!(error instanceof ControlApiError)) return null;
+  const body = error.details;
+  return isRecord(body) &&
+    body.error === "floor_layout_invalid" &&
+    typeof body.message === "string"
+    ? body.message
+    : null;
 }
 
 function errorText(error: unknown, fallback: string): string {
@@ -181,48 +197,6 @@ type DrawerProps = Readonly<{
   organisationId: string;
   canManage: boolean;
 }>;
-
-/**
- * A robot cell with its table and its cooling rack beside the oven of the
- * custom floor (Plan 107, Phase 5). The robot cell has no turn, so a floor
- * point (x, z) is the cell point (x, −z): the oven is 1.2 m in front of the
- * arm and 0.5 m to its left, the table 0.25 m to its right, and the rack
- * 0.75 m to its right.
- */
-function robotCellEquipment(ovenX: number, ovenZ: number) {
-  const x = ovenX - 1.2;
-  const z = ovenZ + 0.5;
-  const item = (
-    instanceId: string,
-    modelId: string,
-    label: string,
-    at: readonly [number, number],
-    half: readonly [number, number],
-  ) => ({
-    instanceId,
-    modelId,
-    label,
-    x: at[0],
-    z: at[1],
-    rotY: 0,
-    halfWidth: half[0],
-    halfDepth: half[1],
-    handoffOffset: [0, 0],
-    capacity: 1,
-    ratedKw: 0,
-  });
-  return [
-    item("robot-1", "robot-cell", "Robot cell", [x, z], [0.2, 0.2]),
-    item("stage-1", "stage", "Table", [x + 1.2, z + 0.25], [0.32, 0.26]),
-    item(
-      "rack-1",
-      "station-cooling-rack",
-      "Cooling rack",
-      [x + 0.95, z + 0.75],
-      [0.34, 0.24],
-    ),
-  ];
-}
 
 function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
   const text = useMessages(MESSAGES);
@@ -304,77 +278,14 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
           .replace(/^-+|-+$/gu, "")
           .slice(0, 60) || "custom-floor";
       const layoutId = `${slug}-${Date.now().toString(36).slice(-4)}`;
-      const halfW = roomWidth / 2;
-      const halfD = roomDepth / 2;
-      const document = {
-        schema: "floor_layout.v1",
+      const document = customFloorLayout({
         layoutId,
-        locationId: "location_cafe",
         title: layoutTitle.trim() || "Custom bakery floor",
-        templateRoomId: null,
         widthMeters: roomWidth,
         depthMeters: roomDepth,
-        ceilingHeightMeters: 2.8,
-        polygon: null,
-        zones: [
-          {
-            id: "main-kitchen",
-            label: "Kitchen",
-            kind: "main",
-            x0: -halfW,
-            z0: -halfD,
-            x1: halfW,
-            z1: halfD,
-          },
-        ],
-        walls: [],
-        doors: [],
-        windows: [],
-        equipment: [
-          {
-            instanceId: "mixer-1",
-            modelId: "station-mixer",
-            label: "Mixer",
-            x: -Math.max(0.8, halfW - 0.8),
-            z: 0,
-            rotY: Math.PI / 2,
-            halfWidth: 0.6,
-            halfDepth: 0.325,
-            handoffOffset: [0, 0.76],
-            capacity: 1,
-            ratedKw: 0.75,
-          },
-          {
-            instanceId: "oven-1",
-            modelId: "station-oven",
-            label: "Deck oven",
-            x: Math.max(0.8, halfW - 0.8),
-            z: -0.6,
-            rotY: -Math.PI / 2,
-            halfWidth: 0.55,
-            halfDepth: 0.425,
-            handoffOffset: [0, 0.84],
-            capacity: ovenCapacity,
-            ratedKw: 4.2,
-          },
-          {
-            instanceId: "pack-1",
-            modelId: "pack",
-            label: "Packing bench",
-            x: 0,
-            z: Math.max(0.5, halfD - 0.6),
-            rotY: 0,
-            halfWidth: 0.6,
-            halfDepth: 0.325,
-            handoffOffset: [0, -0.76],
-            capacity: 1,
-            ratedKw: 0,
-          },
-          ...(withRobotCell
-            ? robotCellEquipment(Math.max(0.8, halfW - 0.8), -0.6)
-            : []),
-        ],
-      };
+        ovenCapacity,
+        robotCell: withRobotCell,
+      });
       await saveFloorLayoutRequest(
         props.organisationId,
         { document, expectedRevision: null },
@@ -383,7 +294,12 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
       setLayoutNotice(text.layoutSaved);
       await loadAll();
     } catch (error) {
-      setLayoutNotice(errorText(error, text.loadFailed));
+      const refused = refusedLayout(error);
+      setLayoutNotice(
+        refused === null
+          ? errorText(error, text.loadFailed)
+          : text.layoutRefused(refused),
+      );
     } finally {
       setSavingLayout(false);
     }
@@ -394,6 +310,7 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
     props.organisationId,
     roomDepth,
     roomWidth,
+    text.layoutRefused,
     text.layoutSaved,
     text.loadFailed,
     withRobotCell,

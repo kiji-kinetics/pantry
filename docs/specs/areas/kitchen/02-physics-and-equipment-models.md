@@ -245,7 +245,13 @@ values come from a vendor simulation file, so they are not a rating.
   `failedTask`; `null` means that each carry passed. The Portal has the check in
   the drawer "Custom floor layouts & scenario sweeps" (**Check the robot's
   reach**), where a custom layout can take a robot cell with a table and a rack.
-  A reach check has no saved run.
+  The drawer saves the floor of `customFloorLayout`
+  (`packages/bakery-model/src/bakery-floor-layout.ts`): its robot cell turns by
+  −90° and stands 1.4 m behind the deck oven, with the table and the rack beside
+  the oven's narrow side, so no footprint overlaps and the cell gets the
+  placements that `server-mujoco-job` proves. A room under 4 m deep has no room
+  for it: the server refuses the floor, and the drawer shows the reason. A reach
+  check has no saved run.
 - The server compiles the scenario and names a cell configuration for each cell
   by its model hash (`curatedCellConfigurations` in
   `areas/kitchen/server/bakery/schedule-target.ts`): one of the four fixed robot
