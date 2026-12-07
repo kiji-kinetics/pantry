@@ -268,14 +268,18 @@ jobs:
           # cargo builds the controller simulator again in each checkout (44 s),
           # because the files are new. The cache holds the program with the
           # hash of its sources, and the journeys take a built program.
+          # The same build gives the native runner of the simulation job
+          # server (Plan 107, Phase 4: server-mujoco-container-job).
           controller="$PWD/crates/bakery-native/target/release/cobot-controller"
-          if [ -x "$controller" ] && [ "$(cat "$controller.sources" 2>/dev/null)" = "$CONTROLLER_SOURCES" ]; then
-            echo "The cache holds the controller simulator of these sources."
+          runner="$PWD/crates/bakery-native/target/release/bakery-native"
+          if [ -x "$controller" ] && [ -x "$runner" ] && [ "$(cat "$controller.sources" 2>/dev/null)" = "$CONTROLLER_SOURCES" ]; then
+            echo "The cache holds the controller simulator and the runner of these sources."
           else
-            cargo build --locked --release --manifest-path crates/bakery-native/Cargo.toml --bin cobot-controller
+            cargo build --locked --release --manifest-path crates/bakery-native/Cargo.toml --bin cobot-controller --bin bakery-native
             echo "$CONTROLLER_SOURCES" > "$controller.sources"
           fi
           echo "PANTRY_COBOT_CONTROLLER_BINARY=$controller" >> "$GITHUB_ENV"
+          echo "PANTRY_BAKERY_NATIVE_BINARY=$runner" >> "$GITHUB_ENV"
 
       - name: Edge end-to-end journeys
         env:

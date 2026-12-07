@@ -21,6 +21,7 @@
     ".": {
       "entry": [
         "scripts/**/*.{js,cjs,mjs,ts}",
+        "services/bakery-simulation/server.mjs",
         "services/chatgpt-exit/server.mjs",
         "services/shop-voice/pack.mjs"
       ],

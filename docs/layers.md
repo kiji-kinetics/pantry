@@ -390,7 +390,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen
 
-- Folders: 38
+- Folders: 39
   - `apps/portal/src/espresso/`
   - `areas/kitchen/server/`
   - `areas/kitchen/server/actors/`
@@ -405,6 +405,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/server/data/`
   - `areas/kitchen/server/purchasing/`
   - `areas/kitchen/server/scenarios/`
+  - `areas/kitchen/server/simulation/`
   - `areas/kitchen/ui/features/`
   - `areas/kitchen/ui/features/bakes/`
   - `areas/kitchen/ui/features/costs/`
@@ -430,7 +431,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/ui/features/workflow-simulator/docks/`
   - `areas/kitchen/ui/features/workflow-simulator/spatial/`
 - Packages: `areas/kitchen`, `packages/bakery-model`, `packages/bakery-workflow`, `packages/costs-sheet-crdt`, `packages/kitchen-control-api`, `packages/production-plan-crdt`, `packages/production-simulation`, `packages/workflow-canvas-crdt`
-- Tables (21): `bake_authority`, `bake_hand_record`, `bake_plan_dismissal`, `bake_plan_step`, `bake_proposal`, `bake_run`, `bake_stock_level`, `bake_stock_level_day`, `bakery_agent_run_save`, `bakery_agent_scenario_save`, `bakery_cost_plan`, `bakery_cost_product_plan`, `bakery_lot_invoice_cost`, `bakery_surface_effect_delivery`, `bakery_surface_timeline_event`, `bakery_workflow`, `bakery_workflow_revision`, `kitchen_floor_layout`, `kitchen_product_workflow`, `kitchen_scenario`, `kitchen_scenario_revision`
+- Tables (24): `bake_authority`, `bake_hand_record`, `bake_plan_dismissal`, `bake_plan_step`, `bake_proposal`, `bake_run`, `bake_stock_level`, `bake_stock_level_day`, `bakery_agent_run_save`, `bakery_agent_scenario_save`, `bakery_cost_plan`, `bakery_cost_product_plan`, `bakery_lot_invoice_cost`, `bakery_surface_effect_delivery`, `bakery_surface_timeline_event`, `bakery_workflow`, `bakery_workflow_revision`, `kitchen_floor_layout`, `kitchen_product_workflow`, `kitchen_scenario`, `kitchen_scenario_revision`, `kitchen_simulation_job`, `kitchen_simulation_quota`, `kitchen_simulation_quota_usage`
 - Public files: `packages/kitchen-control-api`, `packages/production-plan-crdt`
 
 ## areas/kitchen/contract

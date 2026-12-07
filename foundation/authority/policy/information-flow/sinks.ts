@@ -341,6 +341,7 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.bakeRunPause,
   CAPABILITY_KEYS.kitchenProductWorkflowEdit,
   CAPABILITY_KEYS.kitchenScenarioEdit,
+  CAPABILITY_KEYS.kitchenPhysicsRun,
   // Only the members see a logo, in the Portal.
   CAPABILITY_KEYS.organisationLogoChange,
   // A shift is a record of the roster, which only members read.

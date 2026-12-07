@@ -269,17 +269,20 @@ contract lives in Rust.
 
 Shipped with patch script
 `workers/platform/scripts/plan-107-customer-scenarios-d1-patch.sql` (`pnpm lint:d1-patch`
-and `d1:schema:remote:check`). Every table is keyed by `organisation_id`,
-written behind `prepareMutationFence()`, and registered in
-`areas/kitchen/server/data/purge-entries.ts` (`KITCHEN_PURGE_ENTRIES`).
+and `d1:schema:remote:check`); the Phase 4 tables ship with
+`plan-107-simulation-jobs-d1-patch.sql`. Every table is keyed by
+`organisation_id` and registered in
+`areas/kitchen/server/data/purge-entries.ts` (`KITCHEN_PURGE_ENTRIES`). The
+Track A tables write with a compare-and-swap of the revision, as Kitchen does;
+the Phase 4 job and meter writes are one batch with `prepareMutationFence()`.
 
 | Table | Purpose & ownership rule | Key columns | Phase |
 | --- | --- | --- | --- |
 | `kitchen_product_workflow` | **Single Kitchen owner** of `(location, inventory_item_id) -> workflow_id`. Stores zero copied Commerce IDs (`product_id`, `variant_id`, `commerce_recipe_id` are resolved live from Commerce), zero energy constants and zero station IDs. Migrates `bake_stock_level.workflow_id` so only one owner exists (D2). | `organisation_id`, `location_id`, `inventory_item_id`, `workflow_id`, `output_destination_id`, `revision`, `set_by`, `set_at` (PK: `organisation_id, location_id, inventory_item_id`) | 1B |
 | `kitchen_floor_layout` | Tenant floor plans; JSON bodies live content-addressed in R2 under `bakery-layouts/<orgId>/<digest>`. | `organisation_id`, `location_id`, `layout_id`, `title`, `current_revision`, `current_digest`, `updated_by`, `updated_at` | 2 |
 | `kitchen_scenario` & `kitchen_scenario_revision` | Named customer scenarios and immutable revisions; JSON bodies live in R2 under `bakery-scenarios/<orgId>/<digest>` (zero PII / zero raw `order_id`). Replaces new writes to legacy entity-plane `bakery_scenario` / `bakery_production_scenario` (D8). | `organisation_id`, `location_id`, `scenario_id`, `title`, `layout_id`, `demand_kind`, `current_revision`, `current_digest`, `scenario_digest`, `applied_by`, `applied_at` | 2 |
-| `kitchen_simulation_job` *(Track B)* | State-machine table (`simulation-job.machine.ts`) with lease expiry so a lost container never blocks an Organisation. | `organisation_id`, `job_id`, `scenario_id`, `scenario_digest`, `state` (`queued`\|`running`\|`completed`\|`failed`\|`cancelled`\|`expired`), `lease_expires_at`, `reserved_wall_seconds`, `used_wall_seconds`, `progress_steps`, `expected_steps`, `result_prefix`, `error_code`, `requested_by`, `created_at` | 4 |
-| `kitchen_simulation_quota` & `kitchen_simulation_quota_usage` *(Track B)* | Per-org concurrency & monthly container wall-second limit (`quota`), plus two-phase reserve/settle monthly meter (`quota_usage` keyed by `organisation_id, period_key`). | `max_concurrent_jobs`, `max_job_wall_seconds`, `monthly_wall_seconds_limit`; `period_key`, `reserved_wall_seconds`, `used_wall_seconds` | 4 |
+| `kitchen_simulation_job` *(Track B)* | State-machine table (`simulation-job.machine.ts`) with lease expiry so a lost container never blocks an Organisation. The R2 prefix of a job follows from its ids, so the row stores none. | `organisation_id`, `job_id`, `target_kind`, `target_id`, `target_title`, `scenario_digest`, `state` (`queued`\|`running`\|`completed`\|`failed`\|`cancelled`\|`expired`), `period_key`, `lease_expires_at`, `reserved_wall_seconds`, `used_wall_seconds`, `progress_steps`, `expected_steps`, `chunks`, `snapshot_id`, `run_status`, `stored_summaries`, `error_code`, `requested_by`, `created_at`, `started_at`, `ended_at` | 4 |
+| `kitchen_simulation_quota` & `kitchen_simulation_quota_usage` *(Track B)* | Per-org concurrency & monthly container wall-second limit (`quota`; a shop with no row has the defaults, and the Platform operator sets a row), plus two-phase reserve/settle monthly meter (`quota_usage` keyed by `organisation_id, period_key`). | `max_concurrent_jobs`, `max_job_wall_seconds`, `monthly_wall_seconds_limit`; `period_key`, `reserved_wall_seconds`, `used_wall_seconds` | 4 |
 
 ### 2. R2 prefixes & lifecycle
 
@@ -292,11 +295,12 @@ archive erasure:
 - `bakery-workflows/<orgId>/physics-summaries/<summaryKey>` — existing Step 4
   summaries, extended with `provenance: "browser_reported" | "container_verified"`
   so a container result upgrades a browser-reported entry.
-- `bakery-sim-jobs-ephemeral/<orgId>/<jobId>/` *(Track B, Phase 4)* — unpinned
-  server job recordings, governed by a **Cloudflare R2 bucket lifecycle rule**
-  (90-day automatic expiry) so inactive Organisations keep zero stale
-  recordings at zero Worker/D1 cost. Explicitly saved runs copy to durable
-  `bakery-runs/<orgId>/`.
+- `bakery-sim-jobs-ephemeral/<orgId>/<jobId>/` *(Track B, Phase 4)* — the
+  input, the last save (`run.json`), the scenes and the artifacts of a server
+  job, governed by a **Cloudflare R2 bucket lifecycle rule** (90-day automatic
+  expiry) so inactive Organisations keep zero stale recordings at zero
+  Worker/D1 cost. An operator saves a run to durable `bakery-runs/<orgId>/`
+  through the publish path of the saved runs.
 
 ### 3. Commerce engine read (`services/commerce`)
 
@@ -540,7 +544,20 @@ request digests.
 
 ---
 
-#### Phase 4 — Bounded server-side MuJoCo container jobs & quotas
+#### Phase 4 — Bounded server-side MuJoCo container jobs & quotas — *Built on 7 December 2026, not released*
+
+**Status:** built on the branch `plan-107-phases-4-5`. KIT-02 ("Server jobs")
+describes it as built. The text below is the plan; where the build differs,
+decisions D11 to D17 say how.
+
+**Measured (7 December 2026, one Mac, the Linux arm64 image with one CPU and
+6 GiB):** one simulated minute of one moving cell takes 3.6 wall seconds; two
+cells that move take 2.2 wall seconds for each cell-minute. A cell that rests
+in its hold costs no wall time: the financier preset with 40 pieces (3.97
+simulated hours, 212 s of robot motion) ran in 12.9 wall seconds, and the
+journey's two-cell schedule in 10.1 s. The job server used 350 MiB. The
+defaults of D6 stay. The speed on the `standard-2` instance of Cloudflare is
+measured with the first job after the release.
 
 **Dependencies:** Phase 2 and Phase 3.
 
@@ -725,7 +742,7 @@ Every operator action gets a `defineTool` entry under
 | `kitchen_floor_layout_read` / `_set` | Reads or saves a tenant floor layout | `kitchen.scenario.read` / `.edit` | `viewer`+ / `operator`+ | Yes on `_set` | 2 |
 | `kitchen_scenario_save` | Saves a named scenario revision | `kitchen.scenario.edit` | `admin`+ (propose for `operator`) | Yes (`passSharedDraftExit`) | 2 |
 | `kitchen_scenario_sweep` | Runs up to 16 Tier-1 variants and returns a comparison matrix | `kitchen.scenario.run` | `operator`+ | No (ephemeral run) | 2 |
-| `kitchen_physics_verify` *(Track B)* | Submits a bounded Tier-2 container MuJoCo job within quota | `kitchen.physics.run` | `operator`+ | No (ephemeral run) | 4 |
+| `kitchen_physics_verify` *(Track B)* | Starts, reads or cancels a bounded server MuJoCo job within quota | `kitchen.physics.run` | `operator`+ (a status: every member) | No shared draft; a submit and a cancel pass the turn's authority check | 4 |
 
 **Information flow (aligned with `foundation/authority/policy/information-flow/`):**
 
@@ -757,7 +774,7 @@ present budget.
 | Idle shop (no simulation use) | 0 D1 writes, 0 DO writes, 0 R2 writes, 0 container seconds | **$0.00** |
 | Active shop — Track A (60 Tier-1 analytics runs/sweeps, 10 saves) | ~60 Worker calls (30–300 ms CPU), ~10 R2 scenario/layout writes, ~60 D1 reads | **~$0.002** |
 | Active shop — Browser WASM physics (30 runs/mo) | Client CPU only; ~30 small R2 summary uploads (`< 4 KiB`) | **~$0.0005** |
-| Active shop — Track B Phase 4 at full monthly cap (3,600 wall-s/mo, e.g. 12–40 jobs) | Up to 3,600 container wall-seconds + ephemeral R2 recordings (auto-expired at 90d by R2 lifecycle rule) | **< $1.00** (hard-capped by `kitchen_simulation_quota`) |
+| Active shop — Track B Phase 4 at full monthly cap (3,600 wall-s/mo, at least 12 jobs) | 3,600 wall seconds of one `standard-2` container: CPU 3,600 × $0.00002, memory 6 GiB × 3,600 × $0.0000025, disk 12 GB × 3,600 × $0.00000007; about 1 GB of R2 recordings (auto-expired at 90d by the R2 lifecycle rule); about 60 Durable Object rows and 45 D1 rows for each 300 s job | **$0.13 + $0.02 R2 = about $0.15** (hard-capped by `kitchen_simulation_quota`; inside the included usage of the Workers Paid plan while the account uses under 375 vCPU-minutes a month) |
 
 ---
 
@@ -773,7 +790,7 @@ phases), using real product code and real authorities:
 | **1B** | `analytics-scenario-replay` (Platform + Commerce SQLite) + `analytics-scenario-portal` (Browser) + `analytics-scenario-auth-ifc` | Seed 4 weeks of location-scoped POS + QR orders, confirmed batches with 12% reject rate, waste movements, and one sold-out Saturday (via Plan 106). Bind workflow via `kitchen_product_workflows_set` (`admin` succeeds; `operator` refused). Run exact-day replay and weekday curve (with and without Plan 106 uncensored toggle) via Portal drawer and `kitchen_scenario_from_analytics` (no open browser). Assert exact local-timezone arrivals, unmodelled SKUs listed (not dropped), live opening stock, measured reject calibration, zero mutation of real stock, zero PII/`order_id` in stored payloads, unverified-physics banner when summary absent, and `passSharedDraftExit` blocking private-session leakage into shared workflow bindings. |
 | **2** | `custom-scenario-floor-sweep` (Platform + Browser) + `scenario-costs-feedback` | Create a custom 6 m × 4 m floor layout with 2 ovens + 1 mixer, author a workflow for a shop-specific product using its Commerce BOM/yield, run a 6-variant sweep, verify zero cross-org browser storage/OPFS leak, import a legacy `bakery_scenario` copy cleanly, and verify simulated labor, `kWh` and waste overlay in Plan 86 Costs & margins. |
 | **3** | `parametric-mujoco-cells` (Native + Browser WASM) | Run protocol v7 persistent cells with custom payload/clamp/rack offset, oven shelf 1 vs. 5, custom espresso & pour-over curves, and 3+ of the 13 newly wired `native.xml` appliances. Verify sample parity on default presets and passing `limits.rs` margins. |
-| **4** | `server-mujoco-container-job` (Platform + Container + Browser) | Submit a multi-chunk job via API and from Slack (`kitchen_physics_verify`, no browser open); verify progress, portable playback in browser `SceneHost`, `"container_verified"` summary upgrade overwriting `"browser_reported"`, mid-job cancel, simulated container crash recovering cleanly at `lease_expires_at` (freeing concurrency + reserved quota), and 429 refusal at monthly cap. |
+| **4** | `server-mujoco-container-job.test.ts` (Platform, with the real job server and the native runner) + `server-mujoco-job` (Kitchen, the job server; also against the built image with `--server`) + `server-mujoco-job-browser` (Kitchen, the Portal player) | Submit a multi-chunk job via API and from Slack (`kitchen_physics_verify`, no browser open); verify progress, the `"container_verified"` summary upgrade overwriting `"browser_reported"` in the next schedule run, a save as a saved run, mid-job cancel, a crashed container whose job expires at `lease_expires_at` (freeing concurrency + reserved quota), and 429 refusal at monthly cap. The Kitchen journeys prove the chunk protocol across a killed process and a restore, and the playback in the Portal scene with no engine in the page. Artifacts: `output/plan-107/phase-4-server-mujoco-container-job.json`, `server-mujoco-job/report.json`. |
 | **5** | `runtime-mjspec-workcell` (Native + WASM + Browser) | Compose a custom workcell from pinned curated component packs + box obstacle + articulated door + 2 carriers with no Python step, verify refusal of any unpinned pack digest, plan collision-free transfer passing `limits.rs`, and render aligned Three.js + MuJoCo replay. |
 
 Required narrow checks before every merge:
@@ -805,7 +822,7 @@ Required narrow checks before every merge:
 | **D14** | **The stored recording** | `RunDocument` has only `kind: "resumable"` since Refactor 18 step 1 (the plan named `kind: "evidence"`). The job stores that document and its artifacts; the Portal plays its recording segments and can save it under `bakery-runs/<orgId>/`. | No second document kind. A saved job run opens on the browser engine as a replay (Refactor 16 step 8). | Decided on 7 December 2026 |
 | **D15** | **Instance type and limits** | `standard-2` (1 vCPU, 6 GiB memory, 12 GB disk), `max_instances = 2`. MuJoCo uses one thread, so a part of a vCPU makes each job slower by that part, and the wall-second limits then buy less. Defaults stay `1` job at a time, `300 s` for one job and `3,600 s` for a month. | One wall second costs $0.0000358 (CPU $0.00002, memory $0.000015, disk $0.00000084): a 300 s job costs $0.011, the monthly limit $0.13. No fixed fee: an idle shop pays nothing. | Decided on 7 December 2026 |
 | **D16** | **Lease and Actor writes** | The lease is 120 s and each stored chunk renews it. The Actor keeps the job identity and the last save id in its own storage and writes D1 one time for each chunk. | About 4 Durable Object rows and 3 D1 rows for each chunk; a 300 s job has 15 chunks: under $0.0001. | Decided on 7 December 2026 |
-| **D17** | **One agent tool** | `kitchen_physics_verify` takes `action`: `submit`, `status` or `cancel`. A submit and a cancel need `kitchen.physics.run` and the operator role; a status needs membership. | One capability and one tool for the whole job. The agent reads a result with a second call, because a job takes longer than a turn. | Decided on 7 December 2026 |
+| **D17** | **One agent tool** | `kitchen_physics_verify` takes `action`: `submit`, `status` or `cancel`. The turn offers the tool with `kitchen.physics.run`. A submit and a cancel are effects for the operator role or higher, with the turn's authority check; a status is a read for each member. | One capability and one tool for the whole job. The agent reads a result with a second call, because a job takes longer than a turn. | Decided on 7 December 2026 |
 | **D18** | **The pinned manifest** | `crates/bakery-native/component-packs.json` is compiled into the engine, and its SHA-256 replaces `BAKERY_ASSETS_HASH` as the pin. It lists each pack (robot, gripper, appliance, fixture, carrier, station) with the digest of its file list. The list of the baked scenes (`assets.json`) is one pack of it, so each present model hash stays the same. | Git holds the pin, so a review sees each change of a pack. No recording and no stored summary becomes invalid. | Decided on 7 December 2026 |
 | **D19** | **The composed cell** | A new fixture `persistent-composed/1`: `define` takes a `WorkcellLayoutSpec`. The baked fixtures stay for the present cells and their saved runs; Python stays the offline tool that bakes them. | Two ways to get a model until a later plan moves each baked fixture to a layout. | Decided on 7 December 2026 |
 | **D20** | **The path search** | The planner tries the direct move first, so a clear layout moves as today. A blocked move starts RRT-Connect in joint space with a fixed seed from the request, at most 4,000 nodes, then at most 200 shortcut tries; the solver budget of the operation counts each collision check. | A blocked move costs planning steps of the 6,000,000-step budget; a layout with no path fails with `unreachable`. | Decided on 7 December 2026 |

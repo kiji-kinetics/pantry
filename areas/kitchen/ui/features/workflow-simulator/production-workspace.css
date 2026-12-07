@@ -1226,3 +1226,40 @@
     display: none;
   }
 }
+
+/* Plan 107 Phase 4: "Verify on server" and the recording of a server job. */
+.server-physics-verify,
+.job-recording-player {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.job-recording-player {
+  justify-items: stretch;
+  width: 100%;
+}
+.job-recording-player > .job-recording-viewport {
+  height: 300px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+.job-recording-player canvas {
+  display: block;
+}
+.job-recording-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.job-recording-controls > input[type="range"] {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.job-recording-controls > output {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  font-size: 13px;
+}

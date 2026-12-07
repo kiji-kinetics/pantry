@@ -290,6 +290,12 @@ export const PURGE_R2_PREFIXES = [
     encoded: true,
     holds: "The tenant-authored Kitchen customer scenario revisions.",
   },
+  {
+    root: "bakery-sim-jobs-ephemeral",
+    encoded: true,
+    holds:
+      "The input, the saves and the recordings of the server MuJoCo jobs of the Kitchen simulation.",
+  },
 ] as const satisfies readonly PurgeR2Prefix[];
 
 /** The R2 prefix of one entry for one Organisation. */

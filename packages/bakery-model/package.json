@@ -17,6 +17,7 @@
     "./espresso-rehearsal-file": "./src/espresso-rehearsal-file.ts",
     "./bakery-appliance-protocol": "./src/bakery-appliance-protocol.ts",
     "./bakery-checkpoint": "./src/bakery-checkpoint.ts",
+    "./bakery-scene-files": "./src/bakery-scene-files.ts",
     "./bakery-appliance-workflow": "./src/bakery-appliance-workflow.ts",
     "./bakery-canvas-source": "./src/bakery-canvas-source.ts",
     "./bakery-robots": "./src/bakery-robots.ts",

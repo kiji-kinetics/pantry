@@ -5,6 +5,7 @@ import {
   recordParser,
   textLimit,
 } from "@kiji-kinetics/contract-schema";
+import { nullableParser } from "./nullable-parser.ts";
 
 /**
  * Plan 107 (Phase 1B): Kitchen product-workflow bindings and analytics-driven
@@ -60,15 +61,6 @@ const setKitchenProductWorkflowInputSchema = Type.Object(
 export type SetKitchenProductWorkflowInput = Static<
   typeof setKitchenProductWorkflowInputSchema
 >;
-
-function nullableParser<T>(
-  parse: (value: unknown) => Readonly<{ ok: true; value: T } | { ok: false }>,
-): (value: unknown) => T | null {
-  return (value) => {
-    const parsed = parse(value);
-    return parsed.ok ? parsed.value : null;
-  };
-}
 
 export const parseSetKitchenProductWorkflowInput = nullableParser(
   recordParser(setKitchenProductWorkflowInputSchema),

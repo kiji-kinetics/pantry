@@ -10,6 +10,7 @@ import { unstable_readConfig } from "wrangler";
 
 import { commerceFixtureWorkerArtifact } from "./tests/commerce-fixture-worker";
 import { shopGatewayAdapters } from "./tests/shop-gateway-adapters";
+import { simulationContainerAdapters } from "./tests/simulation-container-adapters";
 import { ShardByTime } from "./tests/e2e-shards";
 import { writeJourneyArtifact } from "./tests/journey-artifacts";
 import { modulePackPlugin, moduleRequest } from "./tests/module-pack";
@@ -44,6 +45,9 @@ const TEST_SECRET_BINDINGS = {
 } as const;
 
 const TEST_VALUE_BINDINGS = {
+  // A job of the Kitchen simulation runs in short chunks here, so that a
+  // journey sees a job between two chunks (Plan 107, Phase 4).
+  KITCHEN_SIMULATION_CHUNK_MS: "400",
   AIRTABLE_OAUTH_CLIENT_ID: "airtable-e2e-client",
   GMAIL_OAUTH_CLIENT_ID: "gmail-e2e-client",
   GMAIL_PUBSUB_TOPIC: "projects/mail-e2e/topics/mail-e2e",
@@ -262,6 +266,8 @@ async function cloudflareOptions() {
         },
         // The real shop gateway's printer and terminal adapters (Plan 90).
         SHOP_GATEWAY_ADAPTERS: shopGatewayAdapters,
+        // The real job server of the Kitchen simulation container (Plan 107).
+        SIMULATION_CONTAINER_ADAPTERS: simulationContainerAdapters,
         // The writer of a journey's artifact under output/.
         JOURNEY_ARTIFACTS: writeJourneyArtifact,
         // The modules of the Worker, kept for the next test file.

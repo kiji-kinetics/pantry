@@ -133,6 +133,9 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.kitchenScenarioEdit)
         ? ` When the work saves a Kitchen floor layout or customer scenario revision, ask for ${CAPABILITY_KEYS.kitchenScenarioEdit}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.kitchenPhysicsRun)
+        ? ` When the work verifies the physics of a Kitchen schedule on the server, with no open page, ask for ${CAPABILITY_KEYS.kitchenPhysicsRun}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.devicePause)
         ? ` When the work pauses a shop device, ask for ${CAPABILITY_KEYS.devicePause}.`
         : "") +

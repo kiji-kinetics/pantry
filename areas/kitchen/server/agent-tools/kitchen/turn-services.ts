@@ -18,6 +18,7 @@ import { executePageViewForHarness } from "../bakery/page-view-handler";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import { liveDeviceMember } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import type { BakeStockLevelInput } from "@kiji-kinetics/kitchen-control-api";
+import { verifyKitchenPhysicsForEmbeddedHarness } from "./physics-verify-handlers";
 import {
   pauseBakeRunForEmbeddedHarness,
   proposeBakeForEmbeddedHarness,
@@ -181,6 +182,7 @@ export function kitchenToolServices(
     setKitchenFloorLayout: tool(setKitchenFloorLayoutForEmbeddedHarness),
     saveKitchenScenario: tool(saveKitchenScenarioForEmbeddedHarness),
     sweepKitchenScenario: tool(sweepKitchenScenarioForEmbeddedHarness),
+    verifyKitchenPhysics: tool(verifyKitchenPhysicsForEmbeddedHarness),
   };
 }
 

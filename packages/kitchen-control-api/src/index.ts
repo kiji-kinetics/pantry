@@ -125,6 +125,19 @@ export {
   type SetKitchenProductWorkflowInput,
 } from "./scenarios.ts";
 export {
+  parseKitchenSimulationJobListResponse,
+  parseKitchenSimulationJobRecordingResponse,
+  parseKitchenSimulationJobResponse,
+  parseKitchenSimulationJobSubmitRequest,
+  type KitchenSimulationJob,
+  type KitchenSimulationJobListResponse,
+  type KitchenSimulationJobRecordingResponse,
+  type KitchenSimulationJobResponse,
+  type KitchenSimulationJobState,
+  type KitchenSimulationJobTarget,
+  type KitchenSimulationQuota,
+} from "./simulation-jobs.ts";
+export {
   projectSimulationToCosts,
   type SimulationCostProjection,
   type SimulationEquipmentDutyInput,

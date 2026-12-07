@@ -30,6 +30,8 @@
       "station-step-fault",
       "station-step-fault-wasm",
       "parametric-mujoco-cells",
+      "server-mujoco-job",
+      "server-mujoco-job-browser",
       "robot-selection-browser",
       "robot-selection-artifacts",
       "recovery-browser",
@@ -2857,6 +2859,53 @@
         "seconds": 30.8,
         "date": "2026-12-06",
         "commit": "cc3763bdd"
+      }
+    },
+    {
+      "id": "server-mujoco-job",
+      "file": "scripts/production-simulation/verify-server-mujoco-job.mjs",
+      "tier": "fast",
+      "backend": "native",
+      "owner": "Plan 107",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"]
+      },
+      "dir": "server-mujoco-job",
+      "status": "passes",
+      "notes": "Phase 4: the job server of the simulation container (services/bakery-simulation/server.mjs) with the native runner. Its recording/ folder is the input of server-mujoco-job-browser. With --server URL it drives a server that already runs, for example the built container image.",
+      "lastRun": {
+        "seconds": 45,
+        "date": "2026-12-07",
+        "commit": "139e5d018"
+      }
+    },
+    {
+      "id": "server-mujoco-job-browser",
+      "file": "scripts/production-simulation/verify-server-mujoco-job-browser.js",
+      "tier": "browser",
+      "backend": "none",
+      "owner": "Plan 107",
+      "run": {
+        "tool": "browser",
+        "url": "/server-job-preview.html?recording=http://127.0.0.1:5198",
+        "timeoutMs": 600000,
+        "server": {
+          "tool": "node",
+          "args": [
+            "scripts/production-simulation/serve-simulation-recording.mjs",
+            "{out:server-mujoco-job}/recording",
+            "5198"
+          ],
+          "ready": "http://127.0.0.1:5198/scenes.json"
+        }
+      },
+      "status": "passes",
+      "notes": "Phase 4: the Portal plays the stored run of a server job (the output of server-mujoco-job) with no engine in the page.",
+      "lastRun": {
+        "seconds": 30,
+        "date": "2026-12-07",
+        "commit": "139e5d018"
       }
     }
   ]

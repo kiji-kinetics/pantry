@@ -253,6 +253,7 @@ export type HarnessCapabilityName =
   | typeof CAPABILITY_KEYS.kitchenProductWorkflowEdit
   | typeof CAPABILITY_KEYS.kitchenScenarioRun
   | typeof CAPABILITY_KEYS.kitchenScenarioEdit
+  | typeof CAPABILITY_KEYS.kitchenPhysicsRun
   | typeof CAPABILITY_KEYS.marketingEmailDraftEdit
   | typeof CAPABILITY_KEYS.commerceActionPropose
   | typeof CAPABILITY_KEYS.fileRead

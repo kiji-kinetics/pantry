@@ -1167,6 +1167,9 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@cloudflare/containers':
+        specifier: ^0.3.7
+        version: 0.3.7
       '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime

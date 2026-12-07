@@ -11,6 +11,7 @@ import { Select } from "@kiji-kinetics/ui/select";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import type { SimulatorConnection } from "../simulator-state";
+import { ServerPhysicsVerify } from "./server-physics-verify";
 import {
   deleteProductWorkflowBinding,
   putProductWorkflowBinding,
@@ -348,6 +349,11 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
     ],
   );
 
+  // A server job verifies one workflow: the first with a step of assumed timing.
+  const unverifiedWorkflowId =
+    runResult?.linkedRuns.find((entry) => entry.unverifiedNativeTasks > 0)
+      ?.workflowId ?? null;
+
   const handleRunScenario = React.useCallback(async () => {
     if (locationId.length === 0) return;
     setRunning(true);
@@ -676,6 +682,17 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
                       >
                         {text.verifyInBrowser}
                       </Button>
+                    )}
+                    {unverifiedWorkflowId !== null && (
+                      <ServerPhysicsVerify
+                        organisationId={props.organisationId}
+                        canManage={props.canManage}
+                        target={{
+                          kind: "workflow",
+                          workflowId: unverifiedWorkflowId,
+                        }}
+                        onVerified={() => void handleRunScenario()}
+                      />
                     )}
                   </div>
                 )}

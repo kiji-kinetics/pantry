@@ -64,6 +64,10 @@ import {
   matchKitchenScenarioControlRoute,
 } from "@kiji-kinetics/area-kitchen/server/control/routes/kitchen-scenarios";
 import {
+  handleKitchenSimulationJobRoute,
+  matchKitchenSimulationJobRoute,
+} from "@kiji-kinetics/area-kitchen/server/control/routes/kitchen-simulation-jobs";
+import {
   handleBakeryRunRoute,
   matchBakeryRunRoute,
 } from "@kiji-kinetics/area-kitchen/server/control/routes/bakery-runs";
@@ -328,6 +332,10 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(
     matchKitchenScenarioControlRoute,
     handleKitchenScenarioControlRoute,
+  ),
+  controlRouteFamily(
+    matchKitchenSimulationJobRoute,
+    handleKitchenSimulationJobRoute,
   ),
   controlRouteFamily(matchBakeryRunRoute, handleBakeryRunRoute),
   controlRouteFamily(matchBakeryRunArtifactRoute, handleBakeryRunArtifactRoute),

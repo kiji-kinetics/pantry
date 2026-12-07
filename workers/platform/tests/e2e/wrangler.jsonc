@@ -65,6 +65,16 @@
         "name": "BAKE_PLAN",
         "class_name": "BakePlanActor",
       },
+      {
+        "name": "SIMULATION_JOB",
+        "class_name": "SimulationJobActor",
+      },
+      // The E2E runtime runs no container: this class carries the requests
+      // to the real job server (tests/simulation-container-adapters.ts).
+      {
+        "name": "BAKERY_SIMULATION",
+        "class_name": "SimulationContainerNetwork",
+      },
     ],
   },
   "exports": {
@@ -103,6 +113,14 @@
       "storage": "sqlite",
     },
     "BakePlanActor": {
+      "type": "durable-object",
+      "storage": "sqlite",
+    },
+    "SimulationJobActor": {
+      "type": "durable-object",
+      "storage": "sqlite",
+    },
+    "SimulationContainerNetwork": {
       "type": "durable-object",
       "storage": "sqlite",
     },

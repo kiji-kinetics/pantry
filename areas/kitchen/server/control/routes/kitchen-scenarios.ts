@@ -448,7 +448,11 @@ async function handleReadFloorLayout(
   return controlJson({ ok: true, ...found });
 }
 
-async function respondSavedKitchenRecord<
+/**
+ * The answer of an admitted Kitchen mutation: the record with its receipt,
+ * or the refusal with the status of its code.
+ */
+export async function respondSavedKitchenRecord<
   TValue extends Record<string, unknown>,
   TError extends Readonly<{ code: string; message: string }>,
 >(

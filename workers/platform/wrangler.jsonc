@@ -68,6 +68,16 @@
       "type": "durable-object",
       "storage": "sqlite",
     },
+    // Plan 107 phase 4: one server MuJoCo job of the Kitchen simulation, and
+    // the container that runs its physics.
+    "SimulationJobActor": {
+      "type": "durable-object",
+      "storage": "sqlite",
+    },
+    "BakerySimulationContainer": {
+      "type": "durable-object",
+      "storage": "sqlite",
+    },
     "WorkspaceExecutorContainer": {
       "type": "durable-object",
       "storage": "sqlite",
@@ -189,6 +199,14 @@
             "class_name": "BakePlanActor",
           },
           {
+            "name": "SIMULATION_JOB",
+            "class_name": "SimulationJobActor",
+          },
+          {
+            "name": "BAKERY_SIMULATION",
+            "class_name": "BakerySimulationContainer",
+          },
+          {
             "name": "WORKSPACE_EXECUTOR",
             "class_name": "WorkspaceExecutorContainer",
           },
@@ -226,6 +244,13 @@
           "constraints": {
             "regions": ["ENAM", "WNAM", "EEUR", "WEUR"],
           },
+        },
+        {
+          "class_name": "BakerySimulationContainer",
+          "image": "../../services/bakery-simulation/Dockerfile",
+          "image_build_context": "../..",
+          "instance_type": "standard-2",
+          "max_instances": 2,
         },
       ],
       "d1_databases": [
@@ -445,6 +470,14 @@
             "class_name": "BakePlanActor",
           },
           {
+            "name": "SIMULATION_JOB",
+            "class_name": "SimulationJobActor",
+          },
+          {
+            "name": "BAKERY_SIMULATION",
+            "class_name": "BakerySimulationContainer",
+          },
+          {
             "name": "WORKSPACE_EXECUTOR",
             "class_name": "WorkspaceExecutorContainer",
           },
@@ -499,6 +532,20 @@
             "regions": ["APAC"],
           },
           "name": "pantry-workspace-executor",
+        },
+        {
+          // Plan 107 phase 4 (D15): one container for each running job. MuJoCo
+          // uses one thread, so the job gets one whole vCPU. Two jobs can run
+          // at the same time in the whole deployment; a shop runs one.
+          "class_name": "BakerySimulationContainer",
+          "image": "../../services/bakery-simulation/Dockerfile",
+          "image_build_context": "../..",
+          "instance_type": "standard-2",
+          "max_instances": 2,
+          "constraints": {
+            "regions": ["APAC"],
+          },
+          "name": "pantry-bakery-simulation",
         },
       ],
       "d1_databases": [

@@ -52,6 +52,17 @@ test and any fixture that exists only for the obsolete behavior.
   nothing. `e2e/write-meter.ts` counts the writes and names the D1 statement
   that wrote. Run the journey after a change to a cron, an alarm, a poll or a
   Durable Object constructor.
+- `e2e/server-mujoco-container-job.test.ts` follows server MuJoCo jobs of
+  the Kitchen simulation (Plan 107, Phase 4) from Slack and from the control
+  API: a job in more than one chunk, the verified summaries in the next
+  schedule run, a save of the run, a cancel, a crashed container with the end
+  of its lease, and the monthly limit. The E2E runtime runs no container: the
+  binding `BAKERY_SIMULATION` names `e2e/simulation-container-network.ts`,
+  which carries each chunk request to `tests/simulation-container-adapters.ts`.
+  There the real job server (`services/bakery-simulation/server.mjs`) runs
+  with the native runner. Set `PANTRY_BAKERY_NATIVE_BINARY`, or `MUJOCO_DIR`
+  to build it. The journey moves the lease of a job with one SQL statement
+  where 120 s pass. `KITCHEN_SIMULATION_CHUNK_MS` is 400 in this runtime.
 - `e2e/case-execution-journey.test.ts` is the acceptance journey of the Case
   execution view (Plan 42J, B2), in one Case: two assignments side by side, a
   third that was given both proposals, a Session lost during its catalog read

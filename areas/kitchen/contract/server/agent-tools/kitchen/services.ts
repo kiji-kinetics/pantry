@@ -423,6 +423,28 @@ export type KitchenScenarioSweepToolRequest = Readonly<{
   variants: readonly Readonly<Record<string, unknown>>[];
 }>;
 
+/**
+ * Plan 107 Phase 4: one request of `kitchen_physics_verify`. A submit names a
+ * schedule target, as `kitchen_schedule_run` does; a status and a cancel name
+ * a job.
+ */
+export type KitchenPhysicsVerifyRequest =
+  | Readonly<{
+      action: "submit";
+      workflowId: string | null;
+      preset: KitchenSchedulePreset | null;
+      pieces: number | null;
+    }>
+  | Readonly<{ action: "status"; jobId: string }>
+  | Readonly<{ action: "cancel"; jobId: string }>;
+
+type KitchenPhysicsVerifyTool = (
+  request: KitchenPhysicsVerifyRequest,
+) => Promise<PreparedEffect>;
+
+/** A server physics request refused in words the agent can act on. */
+export class KitchenPhysicsRequestError extends ToolRequestError {}
+
 type KitchenProductWorkflowsReadTool = (
   request: KitchenProductWorkflowsReadRequest,
 ) => Promise<unknown>;
@@ -495,6 +517,7 @@ export type KitchenToolServices = {
   readonly setKitchenFloorLayout?: KitchenFloorLayoutSetTool;
   readonly saveKitchenScenario?: KitchenScenarioSaveTool;
   readonly sweepKitchenScenario?: KitchenScenarioSweepTool;
+  readonly verifyKitchenPhysics?: KitchenPhysicsVerifyTool;
 };
 
 export const defineKitchenTool =

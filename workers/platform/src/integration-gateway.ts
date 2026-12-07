@@ -111,6 +111,7 @@ export { ConversationResidencyActor } from "@kiji-kinetics/actor-runtime/actors/
 export { DeviceFleetActor } from "@kiji-kinetics/area-devices/server/actors/device-fleet";
 export { BakeRunActor } from "./actors/bake-run";
 export { BakePlanActor } from "./actors/bake-plan";
+export { SimulationJobActor } from "./actors/simulation-job";
 
 export { SessionDO } from "./actors/agent-session";
 
@@ -125,6 +126,8 @@ export { WorkspaceExecutorContainer } from "@kiji-kinetics/agent/workspace-execu
 export { MessageLinkFetchContainer } from "@kiji-kinetics/agent/messages/link-fetch-container";
 
 export { CustomConnectorFetchContainer } from "@kiji-kinetics/area-integrations/server/custom-connectors/fetch-container";
+
+export { BakerySimulationContainer } from "@kiji-kinetics/area-kitchen/server/simulation/container";
 
 const SUPPORTED_TRACKS = [
   "managed-agents",

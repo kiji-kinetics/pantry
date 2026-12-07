@@ -48,6 +48,7 @@ export const PERMISSION_REQUESTABLE = [
   CAPABILITY_KEYS.kitchenProductWorkflowEdit,
   CAPABILITY_KEYS.kitchenScenarioRun,
   CAPABILITY_KEYS.kitchenScenarioEdit,
+  CAPABILITY_KEYS.kitchenPhysicsRun,
 ] as const;
 
 export type RequestableCapability = (typeof PERMISSION_REQUESTABLE)[number];

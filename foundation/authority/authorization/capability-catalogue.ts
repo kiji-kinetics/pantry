@@ -82,6 +82,7 @@ export const CAPABILITY_KEYS = {
   kitchenProductWorkflowEdit: "kitchen.product_workflow.edit",
   kitchenScenarioRun: "kitchen.scenario.run",
   kitchenScenarioEdit: "kitchen.scenario.edit",
+  kitchenPhysicsRun: "kitchen.physics.run",
 } as const;
 
 export const WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE = "active_cases";
@@ -619,6 +620,16 @@ const CAPABILITY_SEEDS = {
       "Propose a bake run of a fresh product, which an operator, an admin or the owner approves or rejects, or propose a stock level, which an admin confirms. The agent cannot approve a bake.",
     category: "commerce",
     risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.kitchenPhysicsRun]: {
+    label: "Verify Kitchen physics on the server",
+    description:
+      "Start, read and cancel a server MuJoCo job that runs a Kitchen schedule with real robot cells and no open page, for an operator, an admin or the owner who asked. A job uses the container seconds of the workspace, inside its monthly limit, and stores verified physics summaries that every member's schedule runs read. It changes no stock, order or device.",
+    category: "commerce",
+    risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
     policyModes: "enabled_disabled",
