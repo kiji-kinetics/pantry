@@ -23,7 +23,7 @@ import {
 } from "./test-ids";
 
 const ORGANISATION = "organisation_credential_lifecycle";
-const HANDLE = "vault:stripe:lifecycle-test";
+const HANDLE = "vault:square:lifecycle-test";
 const REPLACEMENT_HANDLE =
   "vault:organisation_credential_lifecycle:rotation:rotate-1";
 
@@ -68,7 +68,6 @@ async function listsInventoryForEveryProvider(): Promise<void> {
     notion: true,
     slack: true,
     square: true,
-    stripe: true,
     whatsapp: true,
     wise: true,
   };
@@ -102,7 +101,7 @@ async function listsInventory(): Promise<void> {
   const account = inventory.value.accounts[0]!;
   expect(account).toMatchObject({
     integrationAccountId: "account_lifecycle_test",
-    provider: "stripe",
+    provider: "square",
     environment: "development",
     lifecycle: "active",
     isDefaultForProvider: true,
@@ -507,7 +506,7 @@ function seedCredentialGraph(
        credential_ref, lifecycle, granted_scopes, created_by_user_id,
        created_at, updated_at, disabled_at, revoked_at, environment, provider_subject_id
      ) VALUES (
-       'connection_lifecycle_test', ?, 'stripe', 'api_key', 'connection_credential', 1,
+       'connection_lifecycle_test', ?, 'square', 'api_key', 'connection_credential', 1,
        ?, 'active', '["read_write"]', 'user_cb0beed4-2b29-52c1-a1f0-92f0a406a3b5',
        1, 1, NULL, NULL, 'development', 'acct_lifecycle_test'
      )`,
@@ -520,7 +519,7 @@ function seedCredentialGraph(
        environment, credential_ref, lifecycle, created_at, activated_at,
        superseded_at, revoked_at, failed_at, failure_code
      ) VALUES (
-       'connection_lifecycle_test', 1, ?, 'stripe',
+       'connection_lifecycle_test', 1, ?, 'square',
        'development', ?, 'active', 1, 1,
        NULL, NULL, NULL, NULL
      )`,
@@ -535,7 +534,7 @@ function seedCredentialGraph(
        created_at, updated_at, disabled_by_user_id, disabled_at,
        revoked_at, environment, is_default_for_provider
      ) VALUES (
-       'account_lifecycle_test', ?, 'connection_lifecycle_test', 'stripe',
+       'account_lifecycle_test', ?, 'connection_lifecycle_test', 'square',
        'acct_lifecycle_test', 'account', 'Lifecycle Test', 'active',
        NULL, '[]', '{"kind":"operator"}', '{"kind":"organisation_default"}',
        1, 1, NULL, NULL, NULL, 'development', 1
@@ -549,7 +548,7 @@ function seedCredentialGraph(
        provider_native_id, event_type, lifecycle, lifecycle_reason_code,
        signing_secret_ref, credential_generation, last_verified_at, updated_at
      ) VALUES (
-       'webhook_lifecycle_test', ?, 'account_lifecycle_test', 'stripe',
+       'webhook_lifecycle_test', ?, 'account_lifecycle_test', 'square',
        'endpoint_lifecycle_test', 'charge.failed', 'live', NULL,
        ?, 1, 1, 1
      )`,
@@ -561,7 +560,7 @@ function seedCredentialGraph(
        organisation_id, provider, name, vault_handle, host_pattern,
        inject_as, created_at, revoked_at
      ) VALUES (
-       ?, 'stripe', 'lifecycle-test', ?, 'api.stripe.com',
+       ?, 'square', 'lifecycle-test', ?, 'connect.squareup.com',
        '{"kind":"header","header":"authorization","scheme":"Bearer"}', 1, NULL
      )`,
     )
@@ -586,8 +585,8 @@ function seedReplacementAccount(sqlite: DatabaseSync, organisationId: string): v
        credential_ref, lifecycle, granted_scopes, created_by_user_id,
        created_at, updated_at, disabled_at, revoked_at, environment, provider_subject_id
      ) VALUES (
-       'connection_lifecycle_replacement', ?, 'stripe', 'api_key', 'connection_credential', 1,
-       'vault:stripe:lifecycle-replacement', 'active', '[]', 'user_cb0beed4-2b29-52c1-a1f0-92f0a406a3b5',
+       'connection_lifecycle_replacement', ?, 'square', 'api_key', 'connection_credential', 1,
+       'vault:square:lifecycle-replacement', 'active', '[]', 'user_cb0beed4-2b29-52c1-a1f0-92f0a406a3b5',
        1, 1, NULL, NULL, 'development', 'acct_lifecycle_replacement'
      )`,
     )
@@ -601,7 +600,7 @@ function seedReplacementAccount(sqlite: DatabaseSync, organisationId: string): v
        created_at, updated_at, disabled_by_user_id, disabled_at,
        revoked_at, environment, is_default_for_provider
      ) VALUES (
-       'account_lifecycle_replacement', ?, 'connection_lifecycle_replacement', 'stripe',
+       'account_lifecycle_replacement', ?, 'connection_lifecycle_replacement', 'square',
        'acct_lifecycle_replacement', 'account', 'Lifecycle Replacement', 'active',
        NULL, '[]', '{"kind":"operator"}', '{"kind":"organisation_default"}',
        1, 1, NULL, NULL, NULL, 'development', 0
@@ -615,8 +614,8 @@ function seedReplacementAccount(sqlite: DatabaseSync, organisationId: string): v
        environment, credential_ref, lifecycle, created_at, activated_at,
        superseded_at, revoked_at, failed_at, failure_code
      ) VALUES (
-       'connection_lifecycle_replacement', 1, ?, 'stripe',
-       'development', 'vault:stripe:lifecycle-replacement', 'active', 1, 1,
+       'connection_lifecycle_replacement', 1, ?, 'square',
+       'development', 'vault:square:lifecycle-replacement', 'active', 1, 1,
        NULL, NULL, NULL, NULL
      )`,
     )

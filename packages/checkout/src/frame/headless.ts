@@ -27,12 +27,7 @@ import {
   type Payable,
   type Payment,
 } from "./engine.ts";
-import {
-  mountCard,
-  mountWallet,
-  type CardAnswer,
-  type ProviderPart,
-} from "./providers.ts";
+import { mountCard, type CardAnswer, type ProviderPart } from "./providers.ts";
 import { el, showRoot } from "./view.ts";
 
 const RETRY_MS = 3_000;
@@ -202,36 +197,15 @@ export function runHeadless(
     }
     if (started.session.kind !== "embedded_public_session") return;
     const configuration = started.session.publicConfiguration;
-    const common = {
+    const mounted = await mountCard(configuration, {
       container: provider,
       theme: open.theme,
       locale: open.locale,
-      returnUrl,
-    };
-    const mounted =
-      method === "apple_pay" || method === "google_pay"
-        ? await mountWallet(configuration, {
-            ...common,
-            wallet: method,
-            onUnavailable() {
-              if (own === turn) fail("wallet_unavailable");
-            },
-            onConfirm() {
-              if (own !== turn) return;
-              hold();
-              report({ kind: "submitting" });
-            },
-            onAnswer(answer) {
-              if (own === turn) void onAnswer(answer);
-            },
-          })
-        : await mountCard(configuration, {
-            ...common,
-            onReady: () => undefined,
-            onLoadError() {
-              if (own === turn) fail("unavailable");
-            },
-          });
+      onReady: () => undefined,
+      onLoadError() {
+        if (own === turn) fail("unavailable");
+      },
+    });
     if (own === turn) part = mounted;
     else mounted.destroy();
   }
@@ -282,7 +256,7 @@ export function runHeadless(
     if (own !== turn || order !== seen) return;
     if (busy || ended || selected === null) return;
     const submit = part?.submit;
-    if (submit !== undefined && submit !== null) {
+    if (submit !== undefined) {
       hold();
       report({ kind: "submitting" });
       const answer = await submit().catch((): CardAnswer => ({

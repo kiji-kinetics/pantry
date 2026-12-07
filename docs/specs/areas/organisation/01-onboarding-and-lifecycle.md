@@ -314,7 +314,6 @@ it reconciles the email watches. After the last Organisation, it sweeps the Vaul
 | `open_attempts`         | Expire connection attempts after `expires_at`                                          |
 | `credentials`           | Degrade an active account with no active credential generation                         |
 | `accounts`              | Degrade an active account whose connection is not active in its environment            |
-| `webhooks`              | Degrade a default Stripe account with no live webhook                                  |
 | `default_accounts`      | Mark one active default account for each provider and environment                      |
 | `setup_snapshots`       | Delete the assessments when the newest one lacks the blocker of a missing setup record |
 | `readiness`             | Refresh the assessment of a `configuring` Organisation with `unknown` signals          |

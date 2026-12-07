@@ -1664,19 +1664,12 @@ function checkoutPaymentBindingMatchesQuote(
   );
 }
 
-// Stripe charges in the buyer's currency and settles in the account's;
-// Square and GMO take only the account currency.
+// KOMOJU, Square and GMO take only the account currency.
 function paymentBindingMatchesQuote(
-  paymentBinding: Readonly<{
-    provider: string;
-    account: Readonly<{ currency: string }>;
-  }>,
+  paymentBinding: Readonly<{ account: Readonly<{ currency: string }> }>,
   quote: CheckoutQuoteSnapshot,
 ): boolean {
-  return (
-    paymentBinding.provider === "stripe_online" ||
-    paymentBinding.account.currency === quote.totals.total.currency
-  );
+  return paymentBinding.account.currency === quote.totals.total.currency;
 }
 
 export function planCheckoutExpiration(

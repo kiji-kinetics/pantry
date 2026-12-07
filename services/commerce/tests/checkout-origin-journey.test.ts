@@ -163,11 +163,11 @@ it(
       const policy = frame.headers.get("content-security-policy") ?? "";
       expect(policy.split("; ")).toEqual([
         "default-src 'none'",
-        "script-src 'self' https://js.stripe.com https://*.js.stripe.com https://multipay.komoju.com",
+        "script-src 'self' https://multipay.komoju.com",
         "style-src 'self' 'unsafe-inline' https://multipay.komoju.com",
-        "frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://multipay.komoju.com https://komoju.com",
-        "connect-src 'self' https://api.stripe.com https://komoju.com",
-        "img-src 'self' data: https://*.stripe.com https://komoju.com",
+        "frame-src https://multipay.komoju.com https://komoju.com",
+        "connect-src 'self' https://komoju.com",
+        "img-src 'self' data: https://komoju.com",
         "font-src 'self'",
         "form-action 'none'",
         "base-uri 'none'",
@@ -208,7 +208,10 @@ it(
             headers: { authorization: "Bearer catalog_editing_service_token" },
           },
         ],
-        ["/v1/providers/stripe/webhooks", { method: "POST" }],
+        [
+          `/v1/providers/komoju/webhooks/${merchantId}/payment_binding_komoju`,
+          { method: "POST" },
+        ],
         [FRAME.slice(CHECKOUT_ORIGIN.length), { method: "POST" }],
       ] as const)
         expect([path, (await on(path, init)).status]).toEqual([path, 404]);

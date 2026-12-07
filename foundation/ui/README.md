@@ -274,7 +274,7 @@ action that reads its record from the button.
 
 ```tsx
 <ConfirmInPlace
-  label="Remove this Stripe account…"
+  label="Remove this Square account…"
   question="Remove Kiji Café?"
   consequence="Kiji Pantry stops using it at once and deletes its access."
   confirmLabel="Remove Kiji Café"

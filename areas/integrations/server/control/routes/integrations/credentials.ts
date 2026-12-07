@@ -189,7 +189,7 @@ export async function handleRevokeAccountCredential(
   );
 }
 
-const CREDENTIAL_ROTATION_PROVIDERS = ["airtable", "notion", "stripe"] as const;
+const CREDENTIAL_ROTATION_PROVIDERS = ["airtable", "notion"] as const;
 
 export async function handleRotateAccountCredentialSupplied(
   request: Request,

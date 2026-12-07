@@ -105,7 +105,7 @@ export type PaymentCancelResult = Readonly<{
 }>;
 
 export interface PaymentGateway {
-  /** Ends a payment that the buyer has not paid. Stripe and KOMOJU have it. */
+  /** Ends a payment that the buyer has not paid. KOMOJU has it. */
   cancel?(request: MerchantPaymentCancelCommand): Promise<PaymentCancelResult>;
   binding(
     paymentProviderBindingId: string,
@@ -129,8 +129,8 @@ export interface PaymentRefundGateway {
  * The port of an outside payment provider (Plan 77 step 2): start a session,
  * reconcile what the buyer did, and refund. A refund first reads the
  * provider's refund of an earlier try (`earlierTry`), so a lost answer is
- * found again. KOMOJU, Stripe, Square and the deterministic test gateway
- * implement it; GMO waits for its own plan. A session request comes again
+ * found again. KOMOJU, Square and the deterministic test gateway implement
+ * it; GMO waits for its own plan. A session request comes again
  * for an open attempt when the buyer reloads the page: a gateway reads the
  * payment that it made, and never makes a second one. Stored value and manual tenders are
  * not providers: the refund engine resolves them in its own transaction.
@@ -145,7 +145,7 @@ type BindingAccounts = Readonly<{
 }>;
 
 /**
- * A gateway of the chain (KOMOJU, Square, Stripe): it claims the bindings of
+ * A gateway of the chain (KOMOJU, Square): it claims the bindings of
  * its own accounts and passes every other request to the next gateway.
  */
 export abstract class ChainedPaymentGateway<
@@ -254,7 +254,7 @@ export interface InPersonCollectionGateway {
 }
 
 /**
- * The end of the gateway chain: a payment that no provider here runs. Stripe
+ * The end of the gateway chain: a payment that no provider here runs. KOMOJU
  * and Square run inside Commerce (Plan 80); any other binding, such as GMO,
  * is refused as unavailable, and no payment goes to another service.
  */
@@ -301,7 +301,7 @@ export class DeterministicPaymentGateway
 
   constructor(
     now: () => string = currentTimestamp,
-    paymentBinding: OnlinePaymentBinding = deterministicStripeBinding(),
+    paymentBinding: OnlinePaymentBinding = deterministicCardBinding(),
     paymentProviderBindingId = TEMPLATE_PAYMENT_BINDING_ID,
   ) {
     this.#now = now;
@@ -326,12 +326,11 @@ export class DeterministicPaymentGateway
       paymentAttemptId: request.paymentAttemptId,
       session: {
         kind: "embedded_public_session",
-        providerSessionReference: `pi_test_${request.providerRequestId}`,
+        providerSessionReference: `session_test_${request.providerRequestId}`,
         publicConfiguration: {
-          provider: "stripe_online",
-          clientSecret: `pi_test_${request.providerRequestId}_secret_deterministic`,
+          provider: "komoju_online",
           publishableKey: "pk_test_deterministic",
-          connectedAccountId: request.paymentBinding.account.providerAccountId,
+          sessionId: `session_test_${request.providerRequestId}`,
         },
         expiresAt: request.expiresAt,
       },
@@ -344,7 +343,7 @@ export class DeterministicPaymentGateway
     return {
       schemaVersion: "commerce.payment-capture-result.v1",
       kind: "captured",
-      providerPaymentReference: `pi_test_${request.providerRequestId}`,
+      providerPaymentReference: `payment_test_${request.providerRequestId}`,
       capturedAt: this.#now(),
     };
   }
@@ -355,7 +354,7 @@ export class DeterministicPaymentGateway
     return {
       schemaVersion: "commerce.payment-refund-result.v1",
       kind: "refunded",
-      providerRefundReference: `re_test_${request.refundAttemptId}`,
+      providerRefundReference: `refund_test_${request.refundAttemptId}`,
       money: request.refundMoney,
       refundedAt: this.#now(),
     };
@@ -406,22 +405,23 @@ export function rejectedRefund(reason: string): CommercePaymentRefundResultV1 {
   };
 }
 
-function deterministicStripeBinding(): VariantBy<
+/** A card account in yen, as a KOMOJU binding that takes cards only. */
+function deterministicCardBinding(): VariantBy<
   OnlinePaymentBinding,
   "provider",
-  "stripe_online"
+  "komoju_online"
 > {
   return {
-    provider: "stripe_online",
+    provider: "komoju_online",
     account: {
-      integrationAccountId: "integration_stripe_deterministic",
-      providerAccountId: "acct_deterministic",
+      integrationAccountId: "integration_deterministic",
+      providerAccountId: "account_deterministic",
       environment: "development",
       capabilityRevision: 1,
       country: "JP",
       currency: "JPY",
     },
-    collection: "embedded_tokenization",
+    methods: ["card"],
   };
 }
 

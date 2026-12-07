@@ -101,7 +101,6 @@ const DISCOVERY_PROVIDERS: Readonly<
   notion: true,
   slack: true,
   square: true,
-  stripe: true,
   whatsapp: true,
   gmo_aozora: true,
   wise: true,
@@ -443,7 +442,6 @@ function discoveryProvider(
     case "notion":
     case "slack":
     case "square":
-    case "stripe":
     case "whatsapp":
       return provider;
     default:
@@ -795,8 +793,6 @@ function discoveryProviderDisplayName(
       return "Slack";
     case "square":
       return "Square";
-    case "stripe":
-      return "Stripe";
     case "whatsapp":
       return "WhatsApp";
     default:

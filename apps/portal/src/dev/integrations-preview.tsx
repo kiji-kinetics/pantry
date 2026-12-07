@@ -142,7 +142,6 @@ const ACTIONS: IntegrationsPageActions = {
   connectGoogleDrive: settle,
   connectWhatsApp: settle,
   connectNotion: settle,
-  connectStripe: settle,
   connectSquare: settle,
   connectSlack: settle,
   cancelProviderAuthorization: nothing,
@@ -1734,27 +1733,14 @@ async function previewSlackReasoningEffort(
 }
 
 /**
- * The shop's Stripe account in Commerce, for `&commerce=ready`:
- * `&stripeAccount=onboarding | active | restricted` (omit it for none).
+ * The shop's payment accounts in Commerce, for `&commerce=ready`:
  * `&komoju=connected` adds a KOMOJU account; a save on the KOMOJU card
  * connects one until the page reloads.
  */
 function previewPaymentAccounts(): Response {
-  const state = previewParam("stripeAccount");
-  const accounts: unknown[] =
-    state === "onboarding" || state === "active" || state === "restricted"
-      ? [
-          {
-            provider: "stripe",
-            providerAccountId: "acct_1PreviewShop",
-            country: "JP",
-            currency: "jpy",
-            state,
-          },
-        ]
-      : [];
-  if (previewKomoju !== null) accounts.push(previewKomoju);
-  return Response.json({ accounts });
+  return Response.json({
+    accounts: previewKomoju === null ? [] : [previewKomoju],
+  });
 }
 
 let previewKomoju: Record<string, unknown> | null =

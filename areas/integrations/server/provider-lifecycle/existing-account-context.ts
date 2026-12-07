@@ -30,8 +30,6 @@ function existingAccountContext(
       return { provider: "notion" };
     case "slack":
       return { provider: "slack" };
-    case "stripe":
-      return { provider: "stripe" };
     case "gmail": {
       const product = parseGmailAuthorizationProduct(authorizationProduct);
       return product === null

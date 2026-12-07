@@ -30,10 +30,6 @@ const TEST_SECRET_BINDINGS = {
   SLACK_OAUTH_STATE_SECRET: "slack-oauth-state-e2e-secret",
   SLACK_SIGNING_SECRET: "slack-signing-e2e-secret",
   SQUARE_OAUTH_CLIENT_SECRET: "square-e2e-secret",
-  STRIPE_CONNECT_CLIENT_ID: "stripe-e2e-client",
-  STRIPE_CONNECT_CLIENT_SECRET: "sk_test_pantry_platform_e2e",
-  STRIPE_CONNECT_WEBHOOK_ID: "we_e2e",
-  STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_e2e",
   // Pantry's own Stripe account (Plan 95 step 6): test-mode values.
   PANTRY_STRIPE_BILLING_SECRET_KEY: "sk_test_pantry_billing_e2e",
   PANTRY_STRIPE_BILLING_WEBHOOK_SECRET: "whsec_pantrybillinge2e",
@@ -345,8 +341,6 @@ function commerceFixtureWorker() {
       SQUARE_OAUTH_CLIENT_ID: TEST_VALUE_BINDINGS.SQUARE_OAUTH_CLIENT_ID,
       SQUARE_OAUTH_CLIENT_SECRET:
         TEST_SECRET_BINDINGS.SQUARE_OAUTH_CLIENT_SECRET,
-      // Commerce links Pantry merchants' Stripe accounts (Plan 80 step 5).
-      STRIPE_SECRET_KEY: "sk_test_commerce_e2e",
     },
     // Webhook posts to the platform's origin reach the platform Worker.
     outboundService: { name: RUNNER_WORKER, entrypoint: "CommerceNetwork" },

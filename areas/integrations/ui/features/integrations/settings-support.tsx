@@ -143,7 +143,6 @@ export function reconnectableProvider(
   switch (value) {
     case "slack":
     case "square":
-    case "stripe":
     case "airtable":
     case "notion":
     case "dropbox":
@@ -197,10 +196,6 @@ export function isWhatsAppAccount(account: IntegrationAccount): boolean {
 
 export function isSquareAccount(account: IntegrationAccount): boolean {
   return account.provider === "square";
-}
-
-export function isStripeAccount(account: IntegrationAccount): boolean {
-  return account.provider === "stripe";
 }
 
 export function isSlackAccount(account: IntegrationAccount): boolean {

@@ -38,11 +38,11 @@ Kiji Checkout runs on the built-in commerce engine. It owns the catalog,
 inventory, checkout, order, payment, fulfillment and shipment facts. Pantry
 reads the engine and submits governed actions to it.
 
-## Payment: Stripe
+## Payment: Square and KOMOJU
 
-Stripe is a payment connection, not an organisation commerce authority. Payment
-attempts bind to the selected order or checkout revision and reconcile through
-typed receipts and provider observations.
+Square and KOMOJU are payment connections, not an organisation commerce
+authority. Payment attempts bind to the selected order or checkout revision and
+reconcile through typed receipts and provider observations.
 
 ## Model and workspace execution
 

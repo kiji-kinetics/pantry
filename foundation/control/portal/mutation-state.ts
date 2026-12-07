@@ -13,7 +13,6 @@ export type MutationProvider =
   | "notion"
   | "slack"
   | "square"
-  | "stripe"
   | "whatsapp";
 
 export type OrganisationMutation =

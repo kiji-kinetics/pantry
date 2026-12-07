@@ -2,9 +2,8 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import { bytesToHex } from "@kiji-kinetics/std";
 
 /**
- * The check of a `Stripe-Signature` header. Each Stripe webhook of Pantry
- * uses it: the Connect and merchant webhooks of Commerce, and the billing
- * webhook of Pantry's own Stripe account (Plan 95 step 6).
+ * The check of a `Stripe-Signature` header on the billing webhook of
+ * Pantry's own Stripe account (Plan 95 step 6).
  */
 export type StripeSignatureError =
   | { code: "stripe_signature_missing" }

@@ -172,11 +172,6 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   the thread keeps the answer and says that the reply got none, and the next
   message reads the reply. A journey that steers waits with `replyQueued`: the
   Connector's record of the reply comes before the Session has it.
-- `e2e/provider-removed-access.test.ts` follows Stripe's
-  `account.application.deauthorized` to the credential revocation: the
-  account, its connection, its webhooks and its Vault secret are revoked
-  once. Another application's event, an unknown account and a repeated event
-  change nothing (Refactor 15). Run each journey in its own process.
 - `e2e/slack-commerce-approval.test.ts` follows the one approval card of a
   commerce change: Approve, Decline, a refused operator, a lost provider answer,
   a decision in the Portal and an approved change that fails, with no second

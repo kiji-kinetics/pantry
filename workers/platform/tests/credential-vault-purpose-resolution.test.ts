@@ -48,7 +48,7 @@ import { testRoot } from "./secrets-store";
 const NOW = 10_000;
 const PROVIDERS: readonly IntegrationProvider[] = [
   "slack",
-  "stripe",
+  "square",
   "discord",
   "google_drive",
   "dropbox",
@@ -92,16 +92,16 @@ function credentialResolutionSuite(): void {
 
 async function providerWebhookScope(): Promise<void> {
   const fixture = await createFixture();
-  const stripe = fixture.providers.stripe;
+  const square = fixture.providers.square;
   await insertProviderWebhook(fixture);
-  const context = providerWebhookContext(fixture, stripe.providerAccountId);
+  const context = providerWebhookContext(fixture, square.providerAccountId);
 
   await expect(
     resolveProviderWebhookCredential({
       db: fixture.db,
       keys: fixture.keys,
       organisationId: fixture.organisationId,
-      provider: "stripe",
+      provider: "square",
       context,
     }),
   ).resolves.toEqual(secretResult("webhook-secret"));
@@ -112,7 +112,7 @@ async function providerWebhookScope(): Promise<void> {
       db: fixture.db,
       keys: fixture.keys,
       organisationId: fixture.organisationId,
-      provider: "stripe",
+      provider: "square",
       context: forged,
     }),
   ).resolves.toEqual({
@@ -164,7 +164,7 @@ async function providerConnectionScope(): Promise<void> {
   const fixture = await createFixture();
   const context = await activeProviderContext(
     fixture,
-    fixture.providers.stripe,
+    fixture.providers.square,
   );
 
   await expect(
@@ -172,9 +172,9 @@ async function providerConnectionScope(): Promise<void> {
       db: fixture.db,
       keys: fixture.keys,
       context,
-      expectedProvider: "stripe",
+      expectedProvider: "square",
     }),
-  ).resolves.toEqual(secretResult("stripe-credential"));
+  ).resolves.toEqual(secretResult("square-credential"));
 
   await fixture.db
     .prepare(
@@ -182,7 +182,7 @@ async function providerConnectionScope(): Promise<void> {
        SET lifecycle = 'superseded', superseded_at = ?
        WHERE provider_connection_id = ? AND credential_generation = 1`,
     )
-    .bind(NOW + 1, fixture.providers.stripe.providerConnectionId)
+    .bind(NOW + 1, fixture.providers.square.providerConnectionId)
     .run();
 
   await expect(
@@ -190,7 +190,7 @@ async function providerConnectionScope(): Promise<void> {
       db: fixture.db,
       keys: fixture.keys,
       context,
-      expectedProvider: "stripe",
+      expectedProvider: "square",
     }),
   ).resolves.toEqual({
     ok: false,
@@ -315,7 +315,7 @@ async function surfaceInstallationScope(): Promise<void> {
 
 async function accountRemovalScope(): Promise<void> {
   const fixture = await createFixture();
-  const stripe = fixture.providers.stripe;
+  const square = fixture.providers.square;
   await insertAccountCleanup(fixture);
 
   await expect(
@@ -324,14 +324,14 @@ async function accountRemovalScope(): Promise<void> {
       keys: fixture.keys,
       cleanupId: "cleanup_purpose_test",
       organisationId: fixture.organisationId,
-      integrationAccountId: stripe.integrationAccountId,
-      provider: "stripe",
+      integrationAccountId: square.integrationAccountId,
+      provider: "square",
       environment: "development",
-      providerAccountId: stripe.providerAccountId,
-      providerConnectionId: stripe.providerConnectionId,
-      handle: stripe.credentialRef,
+      providerAccountId: square.providerAccountId,
+      providerConnectionId: square.providerConnectionId,
+      handle: square.credentialRef,
     }),
-  ).resolves.toEqual(secretResult("stripe-credential"));
+  ).resolves.toEqual(secretResult("square-credential"));
 
   await expect(
     resolveAccountRemovalCredential({
@@ -339,11 +339,11 @@ async function accountRemovalScope(): Promise<void> {
       keys: fixture.keys,
       cleanupId: "cleanup_purpose_test",
       organisationId: fixture.organisationId,
-      integrationAccountId: stripe.integrationAccountId,
-      provider: "stripe",
+      integrationAccountId: square.integrationAccountId,
+      provider: "square",
       environment: "development",
-      providerAccountId: stripe.providerAccountId,
-      providerConnectionId: stripe.providerConnectionId,
+      providerAccountId: square.providerAccountId,
+      providerConnectionId: square.providerConnectionId,
       handle: fixture.handles.unrelated,
     }),
   ).resolves.toEqual({
@@ -356,12 +356,12 @@ async function archivedOnboardingScope(): Promise<void> {
   const fixture = await createFixture();
   const providerContext = await activeProviderContext(
     fixture,
-    fixture.providers.stripe,
+    fixture.providers.square,
   );
   const install = surfaceInstall(fixture, fixture.workspaceId);
   const webhook = providerWebhookContext(
     fixture,
-    fixture.providers.stripe.providerAccountId,
+    fixture.providers.square.providerAccountId,
   );
   await insertProviderWebhook(fixture);
   await insertSurfaceInstallation(fixture);
@@ -373,7 +373,7 @@ async function archivedOnboardingScope(): Promise<void> {
       db: fixture.db,
       keys: fixture.keys,
       context: providerContext,
-      expectedProvider: "stripe",
+      expectedProvider: "square",
     }),
   ).resolves.toEqual({
     ok: false,
@@ -391,7 +391,7 @@ async function archivedOnboardingScope(): Promise<void> {
       db: fixture.db,
       keys: fixture.keys,
       organisationId: fixture.organisationId,
-      provider: "stripe",
+      provider: "square",
       context: webhook,
     }),
   ).resolves.toEqual({
@@ -404,14 +404,14 @@ async function archivedOnboardingScope(): Promise<void> {
       keys: fixture.keys,
       cleanupId: "cleanup_purpose_test",
       organisationId: fixture.organisationId,
-      integrationAccountId: fixture.providers.stripe.integrationAccountId,
-      provider: "stripe",
+      integrationAccountId: fixture.providers.square.integrationAccountId,
+      provider: "square",
       environment: "development",
-      providerAccountId: fixture.providers.stripe.providerAccountId,
-      providerConnectionId: fixture.providers.stripe.providerConnectionId,
-      handle: fixture.providers.stripe.credentialRef,
+      providerAccountId: fixture.providers.square.providerAccountId,
+      providerConnectionId: fixture.providers.square.providerConnectionId,
+      handle: fixture.providers.square.credentialRef,
     }),
-  ).resolves.toEqual(secretResult("stripe-credential"));
+  ).resolves.toEqual(secretResult("square-credential"));
 }
 
 async function insertProviderWebhook(
@@ -424,13 +424,13 @@ async function insertProviderWebhook(
          provider_native_id, event_type, lifecycle, lifecycle_reason_code,
          signing_secret_ref, credential_generation, last_verified_at, updated_at,
          environment
-       ) VALUES (?, ?, ?, 'stripe', 'endpoint_1', 'payment_intent.succeeded',
+       ) VALUES (?, ?, ?, 'square', 'endpoint_1', 'payment_intent.succeeded',
          'live', NULL, ?, 1, ?, ?, 'development')`,
     )
     .bind(
       "webhook_purpose_test",
       fixture.organisationId,
-      fixture.providers.stripe.integrationAccountId,
+      fixture.providers.square.integrationAccountId,
       fixture.handles.webhook,
       NOW,
       NOW,
@@ -461,7 +461,7 @@ async function insertSurfaceInstallation(
 async function insertAccountCleanup(
   fixture: PurposeResolutionFixture,
 ): Promise<void> {
-  const stripe = fixture.providers.stripe;
+  const square = fixture.providers.square;
   await fixture.db
     .prepare(
       `INSERT INTO provider_account_cleanup (
@@ -470,19 +470,19 @@ async function insertAccountCleanup(
          created_at, updated_at, completed_at,
          provider_account_id, provider_connection_id, credential_handles,
          provider_webhook_ids, provider_context
-       ) VALUES ('cleanup_purpose_test', ?, ?, 'stripe', 'development',
+       ) VALUES ('cleanup_purpose_test', ?, ?, 'square', 'development',
          'pending_provider_cleanup', NULL, NULL, 0, ?, ?, ?, NULL, ?, ?, ?, '[]',
-         '{"provider":"stripe"}')`,
+         '{"provider":"square"}')`,
     )
     .bind(
       fixture.organisationId,
-      stripe.integrationAccountId,
+      square.integrationAccountId,
       NOW,
       NOW,
       NOW,
-      stripe.providerAccountId,
-      stripe.providerConnectionId,
-      JSON.stringify([stripe.credentialRef]),
+      square.providerAccountId,
+      square.providerConnectionId,
+      JSON.stringify([square.credentialRef]),
     )
     .run();
 }
@@ -514,7 +514,7 @@ type ProviderScope = {
 
 type ProviderScopes = {
   readonly slack: ProviderScope;
-  readonly stripe: ProviderScope;
+  readonly square: ProviderScope;
   readonly discord: ProviderScope;
   readonly google_drive: ProviderScope;
   readonly dropbox: ProviderScope;
@@ -773,7 +773,7 @@ function providerWebhookContext(
   providerAccountId: string,
 ): LiveProviderWebhookContext {
   return {
-    integrationAccountId: fixture.providers.stripe.integrationAccountId,
+    integrationAccountId: fixture.providers.square.integrationAccountId,
     providerAccountId,
     environment: "development",
     signingSecretRef: fixture.handles.webhook,
@@ -831,7 +831,7 @@ function requireProviderScopes(
 ): ProviderScopes {
   if (
     scopes.slack === undefined ||
-    scopes.stripe === undefined ||
+    scopes.square === undefined ||
     scopes.discord === undefined ||
     scopes.google_drive === undefined ||
     scopes.dropbox === undefined
@@ -841,7 +841,7 @@ function requireProviderScopes(
 
   return {
     slack: scopes.slack,
-    stripe: scopes.stripe,
+    square: scopes.square,
     discord: scopes.discord,
     google_drive: scopes.google_drive,
     dropbox: scopes.dropbox,

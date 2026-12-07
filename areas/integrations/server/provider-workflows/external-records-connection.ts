@@ -153,7 +153,6 @@ function externalRecordsProvider(
       return provider;
     case "slack":
     case "square":
-    case "stripe":
     case "gmail":
     case "dropbox":
     case "google_drive":

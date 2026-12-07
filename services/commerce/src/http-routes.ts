@@ -296,7 +296,6 @@ export type CommerceRoute =
       consumerId: string;
     }>
   | Readonly<{ kind: "list_payment_accounts"; merchantId: string }>
-  | Readonly<{ kind: "link_stripe_account"; merchantId: string }>
   | Readonly<{ kind: "link_square_account"; merchantId: string }>
   | Readonly<{ kind: "link_komoju_account"; merchantId: string }>
   | Readonly<{
@@ -315,12 +314,6 @@ export type CommerceRoute =
       merchantId: string;
       deviceCodeId: string;
     }>
-  | Readonly<{ kind: "start_stripe_onboarding"; merchantId: string }>
-  | Readonly<{
-      kind: "settle_online_payment";
-      merchantId: string;
-      paymentAttemptId: string;
-    }>
   | Readonly<{
       kind: "read_catalog_snapshot";
       merchantId: string;
@@ -330,11 +323,6 @@ export type CommerceRoute =
       kind: "read_frame_ancestors";
       merchantId: string;
       storefrontId: string;
-    }>
-  | Readonly<{
-      kind: "observe_stripe_dispute";
-      merchantId: string;
-      paymentAttemptId: string;
     }>
   | Readonly<{ kind: "close_merchant"; merchantId: string }>
   | Readonly<{ kind: "install_app"; merchantId: string; appId: string }>
@@ -1050,16 +1038,6 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
   ),
   route(
     "PUT",
-    "/v1/admin/merchants/:merchantId/payment-accounts/stripe",
-    "link_stripe_account",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/payment-accounts/stripe/onboarding",
-    "start_stripe_onboarding",
-  ),
-  route(
-    "PUT",
     "/v1/admin/merchants/:merchantId/payment-accounts/square",
     "link_square_account",
   ),
@@ -1102,16 +1080,6 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "GET",
     "/v1/admin/merchants/:merchantId/square/device-codes/:deviceCodeId",
     "read_square_device_code",
-  ),
-  route(
-    "POST",
-    "/v1/internal/merchants/:merchantId/payment-attempts/:paymentAttemptId/settlement",
-    "settle_online_payment",
-  ),
-  route(
-    "POST",
-    "/v1/internal/merchants/:merchantId/payment-attempts/:paymentAttemptId/stripe-disputes",
-    "observe_stripe_dispute",
   ),
   route(
     "POST",

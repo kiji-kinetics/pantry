@@ -83,25 +83,6 @@ export function parseOnlinePaymentBinding(
   const account = parsePaymentProviderAccountBinding(raw.account);
   if (!account.ok) return account;
   switch (provider.value) {
-    case "stripe_online": {
-      if (!hasExactKeys(raw, ["provider", "account", "collection"])) {
-        return invalidBinding("binding");
-      }
-      const collection = readEnum(raw.collection, "binding.collection", [
-        "embedded_tokenization",
-        "hosted_redirect",
-      ]);
-      return collection.ok
-        ? {
-            ok: true,
-            value: {
-              provider: provider.value,
-              account: account.value,
-              collection: collection.value,
-            },
-          }
-        : collection;
-    }
     case "gmo_pg_online": {
       if (!hasExactKeys(raw, ["provider", "account", "collection"])) {
         return invalidBinding("binding");
@@ -187,7 +168,7 @@ export function readPaymentMethods(
   return { ok: true, value: methods };
 }
 
-/** The methods that a binding takes: a Stripe or Square card, or KOMOJU's list. */
+/** The methods that a binding takes: a Square card, or KOMOJU's list. */
 export function paymentBindingMethods(
   binding: OnlinePaymentBinding,
 ): readonly CommercePaymentMethodV1[] {

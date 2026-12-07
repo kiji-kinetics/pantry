@@ -89,7 +89,7 @@ or key material.
 
 ### Rotate a credential
 
-For Stripe api-key connections, one typed command performs the
+For Airtable and Notion connections, one typed command performs the
 validated rotation:
 
 ```text
@@ -100,7 +100,7 @@ POST /v1/control/organisations/{organisation_id}/accounts/{integration_account_i
 The command records a durable `credential_rotation` state
 (`pending_verification -> verified -> committed`, or `failed` with a typed
 reason), validates the replacement with a non-mutating provider read
-(Stripe account fetch) against the connected identity
+(provider account discovery) against the connected identity
 and environment, stores it as a new staged generation, supersedes and
 repoints atomically, then activates the replacement policy. An interrupted
 rotation is finished by the scheduled reconciler. A failed rotation is

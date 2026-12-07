@@ -23,9 +23,8 @@ Production `GOOGLE_OIDC_CLIENT_ID`, `SLACK_APP_ID`, `SLACK_CLIENT_ID`,
 bindings until an authorized rollout replaces them. Drive's client and Picker
 app IDs were already deployed as plaintext vars; they are now explicit in source.
 
-Three application identifiers remain in existing Worker secrets:
-`SQUARE_OAUTH_CLIENT_ID`, `STRIPE_CONNECT_CLIENT_ID`, and
-`STRIPE_CONNECT_WEBHOOK_ID`. Cloudflare lists secret names without exposing their
+One application identifier remains in an existing Worker secret:
+`SQUARE_OAUTH_CLIENT_ID`. Cloudflare lists secret names without exposing their
 values. Verify the production application's values in the owning provider console
 before moving them. Local Sandbox IDs must never be copied into production.
 

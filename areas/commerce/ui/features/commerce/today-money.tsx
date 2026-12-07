@@ -38,8 +38,8 @@ import { TODAY_MESSAGES, type TodayText } from "./today-messages";
  * the margin that is left. It is the same calculation as the Costs & margins
  * page, with no workbook open.
  *
- * The second part is the payouts of Stripe and Square that arrive today and
- * in the six days after.
+ * The second part is the payouts of Square that arrive today and in the six
+ * days after.
  *
  * Each part reads one time when the page opens. A part whose read fails says
  * so, and the other part stays.

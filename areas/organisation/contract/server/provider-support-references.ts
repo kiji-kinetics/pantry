@@ -6,7 +6,6 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { ProviderAttemptSupportReference } from "@kiji-kinetics/connections/data/connection-flow-parts";
-import { prepareProjectionRevisionBump } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 /**
  * The support references of a provider: a failed provider start becomes a
@@ -85,26 +84,6 @@ export function prepareResolveOpenSupportReferences(
      WHERE organisation_id = ? AND provider = ? AND resolved_at IS NULL`,
     )
     .bind(input.now, input.organisationId, input.provider);
-}
-
-/**
- * Closes a provider's open support references when the organisation has that
- * provider working by another path, such as a Stripe account that Stripe's
- * hosted onboarding made after a failed Connect. The projection moves on so
- * the Portal stops showing the old failure. Answers whether one was open.
- */
-export async function resolveOpenProviderSupportReferences(
-  db: Pick<OrganisationDatabaseSession, "prepare">,
-  input: {
-    readonly organisationId: OrganisationId;
-    readonly provider: string;
-    readonly now: number;
-  },
-): Promise<boolean> {
-  const resolved = await prepareResolveOpenSupportReferences(db, input).run();
-  if (resolved.meta.changes === 0) return false;
-  await prepareProjectionRevisionBump(db, input.organisationId).run();
-  return true;
 }
 
 /** The support reference of a provider attempt that failed. */

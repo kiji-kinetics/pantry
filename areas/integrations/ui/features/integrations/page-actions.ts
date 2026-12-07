@@ -123,7 +123,6 @@ export function createIntegrationsPageActions(
     connectGoogleDrive: connectGoogleDrive.bind(null, context),
     connectWhatsApp: connectWhatsApp.bind(null, context),
     connectNotion: connectNotion.bind(null, context),
-    connectStripe: connectStripe.bind(null, context),
     connectSquare: connectSquare.bind(null, context),
     connectSlack: connectSlack.bind(null, context),
     cancelProviderAuthorization: cancelProviderAuthorization.bind(
@@ -349,16 +348,6 @@ async function runCodexConnection(
     completeSettingsMutation(context.setMutations, mutation);
     context.setFeedback({ mutation, message: settingsMutationProblem(error) });
   }
-}
-
-async function connectStripe(
-  context: IntegrationsRouteMutationContext,
-): Promise<void> {
-  await runProviderConnection(
-    context,
-    { kind: "connect_stripe" },
-    { kind: "connect_provider", provider: "stripe" },
-  );
 }
 
 async function connectSquare(

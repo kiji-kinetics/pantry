@@ -82,18 +82,6 @@ import {
   handleSlackInstallLiveness,
   handleSlackInstallStart,
 } from "@kiji-kinetics/surface-slack/server/slack-ingress/install";
-import {
-  handleConfigureStripeConnector,
-  handleConfigureStripeFailureCues,
-} from "@kiji-kinetics/area-commerce/server/stripe/admin";
-import {
-  handleConfigureStripeTestCredential,
-  handleTriggerStripeTestFailure,
-} from "@kiji-kinetics/area-commerce/server/stripe/test-admin";
-import {
-  handleStripeConnectWebhook,
-  handleStripeWebhook,
-} from "@kiji-kinetics/area-commerce/server/stripe/webhooks";
 import { handleWhatsAppWebhook } from "@kiji-kinetics/surface-whatsapp/server/webhook-route";
 // The Worker registers the ports of the lower modules (`worker-ports.ts`)
 // before it serves a request or starts an Actor.
@@ -240,30 +228,18 @@ async function handleRequest(
         return handleAdministerActorRelocation(request, env);
       case "administerActorRestore":
         return handleAdministerActorRestore(request, env);
-      case "configureStripeTestCredential":
-        return handleConfigureStripeTestCredential(request, env);
-      case "triggerStripeTestFailure":
-        return handleTriggerStripeTestFailure(request, env);
       case "cueStatus":
         return handleCueStatus(request, env);
       case "configureExternalRecordsCredential":
         return handleConfigureExternalRecordsCredential(request, env);
       case "readExternalRecords":
         return handleReadExternalRecords(request, env);
-      case "configureStripeConnector":
-        return handleConfigureStripeConnector(request, env);
-      case "configureStripeFailureCues":
-        return handleConfigureStripeFailureCues(request, env);
       case "listIntegrationAccounts":
         return handleListIntegrationAccounts(request, env);
       case "configureDiscordInteraction":
         return handleConfigureDiscordInteraction(request, env);
-      case "stripeConnectWebhook":
-        return handleStripeConnectWebhook(request, env);
       case "commerceWebhook":
         return handleCommerceWebhook(request, env, route.organisationIdRaw);
-      case "stripeWebhook":
-        return handleStripeWebhook(request, env, route.organisationIdRaw);
       case "stripeBillingWebhook":
         return handleStripeBillingWebhook(request, env);
       case "dropboxWebhook":

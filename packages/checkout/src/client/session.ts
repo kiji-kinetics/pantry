@@ -30,12 +30,10 @@ export type FrameSession = Readonly<{
   stop(): void;
 }>;
 
-/** Makes the frame element. The permission goes to the checkout origin only. */
+/** Makes the frame element. */
 export function createFrame(address: string, title: string): HTMLIFrameElement {
   const frame = document.createElement("iframe");
   frame.title = title;
-  // It applies when the frame loads, so it is set before the address.
-  frame.allow = `payment ${new URL(address).origin}`;
   frame.style.display = "block";
   frame.style.width = "100%";
   frame.style.border = "0";

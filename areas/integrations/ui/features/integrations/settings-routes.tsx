@@ -718,7 +718,6 @@ export function IntegrationsRouteView(props: {
           ) : null}
           <IntegrationsPage
             organisationId={props.props.organisationId}
-            stripeSetup={props.props.transport.stripeSetup}
             komojuSetup={props.props.transport.komojuSetup}
             initialIntegrationId={
               props.requestedIntegration.kind === "detail"

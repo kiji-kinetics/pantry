@@ -438,9 +438,8 @@ async function handleProfileActivation(
 }
 
 // A profile may go live only when each method goes to a binding that
-// Commerce can charge now and that takes the method: an active Stripe
-// account, a linked Square location or a KOMOJU account (Plan 80 step 5,
-// Plan 98). Null when it may.
+// Commerce can charge now and that takes the method: a linked Square
+// location or a KOMOJU account (Plan 80 step 5, Plan 98). Null when it may.
 async function checkoutProfilePaymentRouting(
   context: Readonly<{ client: CommerceAdminClient; merchantId: string }>,
   configuration: CheckoutProfileConfiguration,

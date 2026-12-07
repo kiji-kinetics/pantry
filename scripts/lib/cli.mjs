@@ -1,5 +1,5 @@
-// The entry and environment helpers of the command-line scripts (the Slack,
-// Stripe setup scripts).
+// The entry and environment helpers of the command-line scripts (the Slack
+// setup scripts).
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { errorMessage } from "../../packages/std/src/index.ts";

@@ -88,7 +88,7 @@ type HeadlessEvent =
     }
   /**
    * The last command did not work: `declined`, `payment_ended`,
-   * `wallet_unavailable`, `details_required`, `pickup_too_soon`, `no_method`,
+   * `details_required`, `pickup_too_soon`, `no_method`,
    * `method_unavailable`, `order_changed`, `not_open` or `unavailable`.
    * `message` is the provider's text, if any.
    */
@@ -114,8 +114,8 @@ type HeadlessCheckout = {
     readonly methods: readonly MethodOption[];
   }>;
   /**
-   * Selects a method, with the details that it needs. Card fields and a wallet
-   * button appear in the frame. Any other method starts at `pay`. While a
+   * Selects a method, with the details that it needs. Card fields appear in
+   * the frame. Any other method starts at `pay`. While a
    * payment waits, each method starts at `pay`, which ends that payment: the
    * card fields then appear, and the next `pay` submits them.
    */

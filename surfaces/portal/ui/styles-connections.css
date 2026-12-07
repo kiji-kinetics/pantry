@@ -538,63 +538,6 @@ a.commerce-count:hover {
   margin: 0;
 }
 
-/* The shop's Stripe account: its state on one line, and a quiet text
-   action for an owner who already uses Stripe. */
-.stripe-account-state {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.stripe-account-state p {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  font-size: 14px;
-}
-
-.stripe-account-state p span {
-  color: var(--ink-2);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.stripe-account-existing {
-  display: flex;
-  align-items: center;
-  gap: 0 8px;
-  flex-wrap: wrap;
-  color: var(--ink-2);
-  font-size: 13px;
-}
-
-.integration-setup .stripe-account-existing button:not(:where(.pantry-select-trigger)) {
-  min-height: 40px;
-  padding: 0;
-  border-color: transparent;
-  border-radius: 9999px;
-  color: var(--ink);
-  background: transparent;
-  box-shadow: none;
-  font: inherit;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.integration-setup .stripe-account-existing button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
-  background: transparent;
-  text-decoration-thickness: 2px;
-}
-
-.integration-setup .stripe-account-existing button:not(:where(.pantry-select-trigger)):disabled {
-  cursor: wait;
-  opacity: 0.55;
-}
-
 /* Email mailboxes -------------------------------------------------------- */
 
 /*
@@ -2065,13 +2008,6 @@ label.inference-choice-row {
   --provider-tile-bg: #fff;
 
   color: #000;
-}
-
-.provider-tile-stripe {
-  --provider-tile-bg: #635bff;
-
-  color: #fff;
-  box-shadow: none;
 }
 
 .provider-tile-dropbox {

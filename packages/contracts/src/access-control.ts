@@ -127,7 +127,6 @@ const capabilityProviderSchema = Type.Union([
   Type.Literal("notion"),
   Type.Literal("slack"),
   Type.Literal("square"),
-  Type.Literal("stripe"),
   Type.Literal("whatsapp"),
   Type.Literal("wise"),
 ]);

@@ -114,7 +114,7 @@ async function canarySeedingProbe(): Promise<void> {
     verifyStoredVaultSecret({
       db: fixture.db,
       keys: fixture.keys,
-      stored: requireReceipt(fixture, fixture.alpha.stripe.credentialRef),
+      stored: requireReceipt(fixture, fixture.alpha.square.credentialRef),
       expected: { kind: "bearer", value: CANARY_ALPHA },
     }),
   ).resolves.toEqual({ ok: true, value: true });
@@ -122,7 +122,7 @@ async function canarySeedingProbe(): Promise<void> {
     verifyStoredVaultSecret({
       db: fixture.db,
       keys: fixture.keys,
-      stored: requireReceipt(fixture, fixture.beta.stripe.credentialRef),
+      stored: requireReceipt(fixture, fixture.beta.square.credentialRef),
       expected: { kind: "bearer", value: CANARY_BETA },
     }),
   ).resolves.toEqual({ ok: true, value: true });
@@ -130,7 +130,7 @@ async function canarySeedingProbe(): Promise<void> {
   const row = await readCanaryRow(
     fixture,
     fixture.alpha.organisationId,
-    fixture.alpha.stripe.credentialRef,
+    fixture.alpha.square.credentialRef,
   );
   expect(row.ciphertextB64.length).toBeGreaterThan(0);
   assertCarriesNoCanary(row.ciphertextB64, signatures);
@@ -145,10 +145,10 @@ async function deniedSurfacesProbe(): Promise<void> {
     db: fixture.db,
     action: signedAction(
       fixture.alpha.organisationId,
-      fixture.alpha.stripe.integrationAccountId,
+      fixture.alpha.square.integrationAccountId,
       fixture.alpha.sessionId,
     ),
-    expectedProvider: "stripe",
+    expectedProvider: "square",
   });
   if (!actionAuthorization.ok) {
     throw new Error(actionAuthorization.error.code);
@@ -157,7 +157,7 @@ async function deniedSurfacesProbe(): Promise<void> {
   const connectionContext = await activeProviderContext(
     fixture.db,
     fixture.alpha.organisationId,
-    fixture.alpha.stripe,
+    fixture.alpha.square,
   );
 
   denials.push(
@@ -166,7 +166,7 @@ async function deniedSurfacesProbe(): Promise<void> {
         db: fixture.db,
         keys: fixture.keys,
         organisationId: fixture.alpha.organisationId,
-        provider: "stripe",
+        provider: "square",
         context: providerWebhookContext(fixture, "acct_canary_forged"),
       }),
       "webhook_binding_inactive",
@@ -225,12 +225,12 @@ async function deniedSurfacesProbe(): Promise<void> {
         keys: fixture.keys,
         cleanupId: "cleanup_canary_alpha",
         organisationId: fixture.alpha.organisationId,
-        integrationAccountId: fixture.alpha.stripe.integrationAccountId,
-        provider: "stripe",
+        integrationAccountId: fixture.alpha.square.integrationAccountId,
+        provider: "square",
         environment: "development",
-        providerAccountId: fixture.alpha.stripe.providerAccountId,
-        providerConnectionId: fixture.alpha.stripe.providerConnectionId,
-        handle: fixture.alpha.stripe.credentialRef,
+        providerAccountId: fixture.alpha.square.providerAccountId,
+        providerConnectionId: fixture.alpha.square.providerConnectionId,
+        handle: fixture.alpha.square.credentialRef,
       }),
       "account_removal_scope_inactive",
     ),
@@ -242,16 +242,16 @@ async function deniedSurfacesProbe(): Promise<void> {
         db: fixture.db,
         action: signedAction(
           fixture.beta.organisationId,
-          fixture.alpha.stripe.integrationAccountId,
+          fixture.alpha.square.integrationAccountId,
           fixture.alpha.sessionId,
         ),
-        expectedProvider: "stripe",
+        expectedProvider: "square",
       }),
       "integration_account_not_found",
     ),
   );
 
-  await setStripeGenerationLifecycle(fixture, "superseded");
+  await setSquareGenerationLifecycle(fixture, "superseded");
 
   denials.push(
     expectDenied(
@@ -270,17 +270,17 @@ async function deniedSurfacesProbe(): Promise<void> {
         db: fixture.db,
         keys: fixture.keys,
         context: connectionContext,
-        expectedProvider: "stripe",
+        expectedProvider: "square",
       }),
       "provider_connection_scope_inactive",
     ),
   );
 
-  await setStripeGenerationLifecycle(fixture, "active");
+  await setSquareGenerationLifecycle(fixture, "active");
   await revokeVaultSecret({
     db: fixture.db,
     organisationId: fixture.alpha.organisationId,
-    handle: fixture.alpha.stripe.credentialRef,
+    handle: fixture.alpha.square.credentialRef,
     now: NOW + 2,
   });
 
@@ -335,7 +335,7 @@ async function logSurfaceProbe(): Promise<void> {
         db: fixture.db,
         keys: fixture.keys,
         organisationId: fixture.alpha.organisationId,
-        provider: "stripe",
+        provider: "square",
         context: providerWebhookContext(fixture, "acct_canary_forged"),
       }),
       "webhook_binding_inactive",
@@ -351,10 +351,10 @@ async function logSurfaceProbe(): Promise<void> {
         db: fixture.db,
         keys: fixture.keys,
         organisationId: fixture.alpha.organisationId,
-        provider: "stripe",
+        provider: "square",
         context: providerWebhookContext(
           fixture,
-          fixture.alpha.stripe.providerAccountId,
+          fixture.alpha.square.providerAccountId,
         ),
       }),
       "vault_ciphertext_invalid",
@@ -399,14 +399,14 @@ async function durableRowProbe(): Promise<void> {
   const betaContext = await activeProviderContext(
     fixture.db,
     fixture.beta.organisationId,
-    fixture.beta.stripe,
+    fixture.beta.square,
   );
   await expect(
     resolveActiveProviderConnectionCredential({
       db: fixture.db,
       keys: fixture.keys,
       context: betaContext,
-      expectedProvider: "stripe",
+      expectedProvider: "square",
     }),
   ).resolves.toEqual({
     ok: true,
@@ -445,8 +445,12 @@ async function durableRowProbe(): Promise<void> {
 async function errorPathProbe(): Promise<void> {
   const fixture = await createFixture();
   const signatures = probeSignatures();
-  const handle = fixture.alpha.stripe.credentialRef;
-  const original = await readCanaryRow(fixture, fixture.alpha.organisationId, handle);
+  const handle = fixture.alpha.square.credentialRef;
+  const original = await readCanaryRow(
+    fixture,
+    fixture.alpha.organisationId,
+    handle,
+  );
 
   await corruptCiphertext(fixture.db, fixture.alpha.organisationId, handle);
 
@@ -461,13 +465,13 @@ async function errorPathProbe(): Promise<void> {
   const context = await activeProviderContext(
     fixture.db,
     fixture.alpha.organisationId,
-    fixture.alpha.stripe,
+    fixture.alpha.square,
   );
   const deniedConnection = await resolveActiveProviderConnectionCredential({
     db: fixture.db,
     keys: fixture.keys,
     context,
-    expectedProvider: "stripe",
+    expectedProvider: "square",
   });
   expect(deniedConnection).toEqual({
     ok: false,
@@ -491,12 +495,12 @@ async function concurrentIsolationProbe(): Promise<void> {
   const alphaContext = await activeProviderContext(
     fixture.db,
     fixture.alpha.organisationId,
-    fixture.alpha.stripe,
+    fixture.alpha.square,
   );
   const betaContext = await activeProviderContext(
     fixture.db,
     fixture.beta.organisationId,
-    fixture.beta.stripe,
+    fixture.beta.square,
   );
 
   const tasks: ConcurrentProbeTask[] = [];
@@ -583,7 +587,7 @@ function concurrentProbeTask(
         },
         outcome: resolveProviderManifestCredential({
           ...manifestRequest(fixture, fixture.alpha),
-          credentialRef: fixture.beta.stripe.credentialRef,
+          credentialRef: fixture.beta.square.credentialRef,
         }),
       };
     case 3:
@@ -594,7 +598,7 @@ function concurrentProbeTask(
         },
         outcome: resolveProviderManifestCredential({
           ...manifestRequest(fixture, fixture.beta),
-          credentialRef: fixture.alpha.stripe.credentialRef,
+          credentialRef: fixture.alpha.square.credentialRef,
         }),
       };
     case 4:
@@ -608,7 +612,7 @@ function concurrentProbeTask(
           db: fixture.db,
           keys: fixture.keys,
           context: alphaContext,
-          expectedProvider: "stripe",
+          expectedProvider: "square",
         }),
       };
     case 5:
@@ -622,7 +626,7 @@ function concurrentProbeTask(
           db: fixture.db,
           keys: fixture.keys,
           context: betaContext,
-          expectedProvider: "stripe",
+          expectedProvider: "square",
         }),
       };
     case 6:
@@ -632,7 +636,7 @@ function concurrentProbeTask(
           db: fixture.db,
           keys: fixture.keys,
           organisationId: fixture.alpha.organisationId,
-          provider: "stripe",
+          provider: "square",
           context: providerWebhookContext(fixture, "acct_canary_forged"),
         }),
       };
@@ -659,7 +663,7 @@ type ProviderScope = {
 
 type CanaryOrganisation = {
   readonly organisationId: OrganisationId;
-  readonly stripe: ProviderScope;
+  readonly square: ProviderScope;
 };
 
 type CanaryOrganisationAlpha = CanaryOrganisation & {
@@ -701,12 +705,12 @@ async function createFixture(): Promise<CanaryProbeFixture> {
     "Canary Beta",
   );
 
-  const alphaStripe = await insertProviderScope(
+  const alphaSquare = await insertProviderScope(
     db,
     keys,
     alphaOrganisationId,
     "user_c5d9d593-9171-506e-868e-d25ffec24324",
-    "stripe",
+    "square",
     "alpha",
     CANARY_ALPHA,
   );
@@ -719,12 +723,12 @@ async function createFixture(): Promise<CanaryProbeFixture> {
     "alpha",
     CANARY_ALPHA,
   );
-  const betaStripe = await insertProviderScope(
+  const betaSquare = await insertProviderScope(
     db,
     keys,
     betaOrganisationId,
     "user_e0d213e1-8b5c-524f-b948-32c422db6bc6",
-    "stripe",
+    "square",
     "beta",
     CANARY_BETA,
   );
@@ -762,7 +766,7 @@ async function createFixture(): Promise<CanaryProbeFixture> {
 
   const alpha: CanaryOrganisationAlpha = {
     organisationId: alphaOrganisationId,
-    stripe: alphaStripe.scope,
+    square: alphaSquare.scope,
     slack: alphaSlack.scope,
     workspaceId: requireOk(parseWorkspaceId("workspace_canary_alpha")),
     sessionId: requireOk(parseSessionId("session_canary_probe")),
@@ -780,11 +784,11 @@ async function createFixture(): Promise<CanaryProbeFixture> {
     sqlite,
     keys,
     alpha,
-    beta: { organisationId: betaOrganisationId, stripe: betaStripe.scope },
+    beta: { organisationId: betaOrganisationId, square: betaSquare.scope },
     receipts: [
-      alphaStripe.receipt,
+      alphaSquare.receipt,
       alphaSlack.receipt,
-      betaStripe.receipt,
+      betaSquare.receipt,
       webhookReceipt,
       discordReceipt,
       unrelatedReceipt,
@@ -948,12 +952,12 @@ async function insertProviderWebhook(
          provider_native_id, event_type, lifecycle, lifecycle_reason_code,
          signing_secret_ref, credential_generation, last_verified_at, updated_at,
          environment
-       ) VALUES ('webhook_canary_alpha', ?, ?, 'stripe', 'endpoint_canary',
+       ) VALUES ('webhook_canary_alpha', ?, ?, 'square', 'endpoint_canary',
          'payment_intent.succeeded', 'live', NULL, ?, 1, ?, ?, 'development')`,
     )
     .bind(
       alpha.organisationId,
-      alpha.stripe.integrationAccountId,
+      alpha.square.integrationAccountId,
       alpha.webhookHandle,
       NOW,
       NOW,
@@ -987,18 +991,18 @@ async function insertAccountCleanup(
          created_at, updated_at, completed_at,
          provider_account_id, provider_connection_id, credential_handles,
          provider_webhook_ids, provider_context
-       ) VALUES ('cleanup_canary_alpha', ?, ?, 'stripe', 'development',
+       ) VALUES ('cleanup_canary_alpha', ?, ?, 'square', 'development',
          'pending_provider_cleanup', NULL, NULL, 0, ?, ?, ?, NULL, ?, ?, ?, '[]',
-         '{"provider":"stripe"}')`,
+         '{"provider":"square"}')`,
     )
     .bind(
       alpha.organisationId,
-      alpha.stripe.integrationAccountId,
+      alpha.square.integrationAccountId,
       NOW,
       NOW,
       NOW,
-      alpha.stripe.providerAccountId,
-      alpha.stripe.providerConnectionId,
+      alpha.square.providerAccountId,
+      alpha.square.providerConnectionId,
       JSON.stringify([alpha.unrelatedHandle]),
     )
     .run();
@@ -1046,7 +1050,7 @@ async function storeProbeSecret(
   return stored.value;
 }
 
-async function setStripeGenerationLifecycle(
+async function setSquareGenerationLifecycle(
   fixture: CanaryProbeFixture,
   lifecycle: "active" | "superseded",
 ): Promise<void> {
@@ -1057,7 +1061,7 @@ async function setStripeGenerationLifecycle(
        SET lifecycle = ?, superseded_at = ?
        WHERE provider_connection_id = ? AND credential_generation = 1`,
     )
-    .bind(lifecycle, supersededAt, fixture.alpha.stripe.providerConnectionId)
+    .bind(lifecycle, supersededAt, fixture.alpha.square.providerConnectionId)
     .run();
 }
 
@@ -1134,11 +1138,11 @@ function manifestRequest(
     db: fixture.db,
     keys: fixture.keys,
     organisationId: organisation.organisationId,
-    integrationAccountId: organisation.stripe.integrationAccountId,
-    provider: "stripe",
+    integrationAccountId: organisation.square.integrationAccountId,
+    provider: "square",
     environment: "development",
-    providerAccountId: organisation.stripe.providerAccountId,
-    credentialRef: organisation.stripe.credentialRef,
+    providerAccountId: organisation.square.providerAccountId,
+    credentialRef: organisation.square.credentialRef,
   };
 }
 
@@ -1147,7 +1151,7 @@ function providerWebhookContext(
   providerAccountId: string,
 ): LiveProviderWebhookContext {
   return {
-    integrationAccountId: fixture.alpha.stripe.integrationAccountId,
+    integrationAccountId: fixture.alpha.square.integrationAccountId,
     providerAccountId,
     environment: "development",
     signingSecretRef: fixture.alpha.webhookHandle,
@@ -1198,7 +1202,7 @@ function signedAction(
   const authority = fixtureProviderActionAuthority({
     organisationId,
     integrationAccountId,
-    providerResourceScope: "stripe:charge.create",
+    providerResourceScope: "square:charge.create",
   });
   return {
     caseId: requireOk(parseCaseId("case_canary_probe")),
@@ -1213,14 +1217,14 @@ function signedAction(
       authority: { kind: "integration_account" },
       sessionId,
       threadId: "slack:T:C:canary-probe",
-      host: "api.stripe.com",
-      verb: "stripe.charge.create",
+      host: "connect.squareup.com",
+      verb: "square.charge.create",
       path: "/v1/charges",
       argsHash: "canary-probe-args",
       amount: { value: 100, currency: "USD" },
       nonce: { value: "canary-probe-nonce" },
       exp: NOW + 60_000,
-      resourceKey: "stripe:charge.create",
+      resourceKey: "square:charge.create",
       flowBinding: fixtureFlowBinding({
         organisationId,
         sessionId,

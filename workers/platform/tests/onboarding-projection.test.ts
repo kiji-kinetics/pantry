@@ -214,8 +214,8 @@ describe("merchant onboarding projection", () => {
       now: NOW,
     });
     const slackCredential = parseVaultHandle("vault:projection:slack:g1");
-    const stripeCredential = parseVaultHandle("vault:projection:stripe:g1");
-    if (!slackCredential.ok || !stripeCredential.ok) {
+    const squareCredential = parseVaultHandle("vault:projection:square:g1");
+    if (!slackCredential.ok || !squareCredential.ok) {
       throw new Error("projection test vault handles are invalid");
     }
     const slack = await createConnectedIntegration(db, {
@@ -238,21 +238,21 @@ describe("merchant onboarding projection", () => {
       retentionPolicy: { kind: "organisation_default" },
       now: NOW + 1,
     });
-    const stripe = await createConnectedIntegration(db, {
+    const square = await createConnectedIntegration(db, {
       organisationId: organisation.organisationId,
-      provider: "stripe",
+      provider: "square",
       providerSubjectId: "acct_projection",
       environment: "development",
       authMode: "api_key",
       authority: {
         kind: "connection_credential",
-        credentialRef: stripeCredential.value,
+        credentialRef: squareCredential.value,
       },
       grantedScopes: ["payments:read"],
       createdByUserId: owner.userId,
       providerAccountId: "acct_projection",
       accountKind: "account",
-      displayName: "Projection Stripe",
+      displayName: "Projection Square",
       capabilities: ["commerce.read"],
       audiencePolicy: { kind: "operator" },
       retentionPolicy: { kind: "organisation_default" },
@@ -267,7 +267,7 @@ describe("merchant onboarding projection", () => {
     await finalizeConnectedIntegrationAccount({
       db,
       organisationId: organisation.organisationId,
-      integrationAccountId: stripe.account.integrationAccountId,
+      integrationAccountId: square.account.integrationAccountId,
       now: NOW + 3,
     });
     await upsertSurfaceInstallation({
@@ -328,17 +328,17 @@ describe("merchant onboarding projection", () => {
     await persistProviderResourceSnapshot({
       db,
       organisationId: organisation.organisationId,
-      integrationAccountId: stripe.account.integrationAccountId,
-      provider: "stripe",
+      integrationAccountId: square.account.integrationAccountId,
+      provider: "square",
       environment: "development",
       resources: [
         {
           canonicalResourceId: "acct_projection",
           providerResourceId: "acct_projection",
           providerAccountId: "acct_projection",
-          displayLabel: "Projection Stripe",
+          displayLabel: "Projection Square",
           accessState: "accessible",
-          providerRevision: "stripe-projection-1",
+          providerRevision: "square-projection-1",
           resourceKind: "account",
         },
       ],
@@ -415,9 +415,9 @@ describe("merchant onboarding projection", () => {
       (account) =>
         account.integration_account_id === slack.account.integrationAccountId,
     );
-    const projectedStripe = projection.provider_accounts.find(
+    const projectedSquare = projection.provider_accounts.find(
       (account) =>
-        account.integration_account_id === stripe.account.integrationAccountId,
+        account.integration_account_id === square.account.integrationAccountId,
     );
     expect(projectedSlack).toMatchObject({
       scopes: ["channels:read", "chat:write"],
@@ -429,7 +429,7 @@ describe("merchant onboarding projection", () => {
       webhook_health: { kind: "healthy" },
       event_recency: { kind: "available", at: NOW + 4 },
     });
-    expect(projectedStripe).toMatchObject({
+    expect(projectedSquare).toMatchObject({
       scopes: ["payments:read"],
       selected_resources: [],
       credential_health: { kind: "healthy" },

@@ -75,8 +75,8 @@ function validView(): IntegrationDiscoveryView {
     accounts: [
       {
         accountRef: `integration_ref_${"a".repeat(64)}`,
-        provider: "stripe",
-        displayName: "Cafe Stripe",
+        provider: "square",
+        displayName: "Cafe Square",
         connection: "available",
         configuredDataClasses: ["payments"],
         readableDataClasses: [],

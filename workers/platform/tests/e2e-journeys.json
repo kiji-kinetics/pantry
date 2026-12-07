@@ -35,7 +35,6 @@
     "about": "These run in every tier: the idle tenant cost, the money and access guards, and one short journey of each area.",
     "journeys": [
       "idle-tenant-cost",
-      "stripe-in-commerce",
       "square-in-commerce",
       "plan-95-stripe-billing",
       "counter-register-journey",
@@ -44,7 +43,6 @@
       "commerce-app-access",
       "member-removal-access",
       "organisation-archive-access",
-      "provider-removed-access",
       "memory-access",
       "case-context-discovery-access",
       "bakery-procedure-access",
@@ -199,7 +197,6 @@
         "product-*",
         "products-page-actions",
         "square-in-commerce",
-        "stripe-in-commerce",
         "slack-commerce-approval",
         "slack-offer-price-change",
         "purged-organisation-commerce",

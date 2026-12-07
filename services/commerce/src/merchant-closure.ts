@@ -1,8 +1,8 @@
 // The close of a merchant whose Organisation ended (Refactor 15, refactor
 // 11, spec section 3). Platform calls it from the Organisation purge. The
 // close revokes every API key and app installation, removes every outbound
-// webhook subscription with its deliveries, and ends the Stripe, Square and
-// KOMOJU links, so nothing that the Organisation set up still works after it is
+// webhook subscription with its deliveries, and ends the Square and KOMOJU
+// links, so nothing that the Organisation set up still works after it is
 // gone. A closed merchant gets no new credential, subscription or provider
 // link. A repeated close answers the first one.
 import {
@@ -19,8 +19,6 @@ export const CLOSED_MERCHANT_REFUSED_ROUTES: ReadonlySet<string> = new Set([
   "install_app",
   "create_webhook_subscription",
   "restart_webhook_subscription",
-  "link_stripe_account",
-  "start_stripe_onboarding",
   "link_square_account",
   "connect_square",
   "link_komoju_account",
@@ -71,9 +69,6 @@ export async function closeMerchant(
     const removedWebhookSubscriptions = database
       .prepare("DELETE FROM webhook_subscription WHERE merchant_id = ?")
       .run(merchantId).changes;
-    const removedStripeAccounts = database
-      .prepare("DELETE FROM payment_provider_account WHERE merchant_id = ?")
-      .run(merchantId).changes;
     database
       .prepare("DELETE FROM square_payment_account WHERE merchant_id = ?")
       .run(merchantId);
@@ -94,7 +89,6 @@ export async function closeMerchant(
       closedAt,
       revokedCredentials,
       removedWebhookSubscriptions,
-      removedStripeAccounts,
       square,
     };
     database

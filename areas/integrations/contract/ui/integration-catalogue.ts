@@ -10,7 +10,6 @@ export type Provider = Extract<
   | "google_drive"
   | "notion"
   | "slack"
-  | "stripe"
   | "square"
   | "whatsapp"
 >;
@@ -71,10 +70,6 @@ const PROVIDER_TEXT = defineMessages<
       disconnectedConsequence:
         "Square Terminal payments are unavailable until the account is reconnected.",
     },
-    stripe: {
-      description: "Take card payments online.",
-      disconnectedConsequence: "Payments and refunds have stopped updating.",
-    },
     whatsapp: {
       description: "Answer customer messages on your business number.",
       disconnectedConsequence:
@@ -119,10 +114,6 @@ const PROVIDER_TEXT = defineMessages<
       description: "Square Terminal で店頭の決済を受け付けます。",
       disconnectedConsequence:
         "アカウントを再接続するまで、Square Terminal の決済は使えません。",
-    },
-    stripe: {
-      description: "オンラインでカード決済を受け付けます。",
-      disconnectedConsequence: "決済と返金の更新が止まっています。",
     },
     whatsapp: {
       description: "ビジネス用の番号でお客様のメッセージに返信します。",
@@ -169,11 +160,6 @@ export const PROVIDER_PRESENTATION = {
     label: "Square",
     searchAliases: ["terminal", "payments", "refunds", "point of sale", "pos"],
     tile: "square",
-  },
-  stripe: {
-    label: "Stripe",
-    searchAliases: ["payments", "refunds", "billing"],
-    tile: "stripe",
   },
   whatsapp: {
     label: "WhatsApp",

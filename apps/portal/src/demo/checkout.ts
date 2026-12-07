@@ -10,7 +10,7 @@ export const CHECKOUT_DIGEST =
 
 /** A checkout for pickup and delivery in Japan, with cards and konbini. */
 export function checkoutConfiguration(
-  shop: Readonly<{ name: string; support: string; stripeBinding: string }>,
+  shop: Readonly<{ name: string; support: string; cardBinding: string }>,
 ): CheckoutProfileConfiguration {
   return {
     currencyPolicy: { kind: "fixed", currency: "JPY" },
@@ -40,7 +40,7 @@ export function checkoutConfiguration(
     paymentPolicy: {
       kind: "method_routes",
       routes: [
-        { method: "card", paymentProviderBindingId: shop.stripeBinding },
+        { method: "card", paymentProviderBindingId: shop.cardBinding },
         {
           method: "konbini",
           paymentProviderBindingId: "payment_binding_komoju",
@@ -76,7 +76,7 @@ export function checkoutProfiles(): object {
           configuration: checkoutConfiguration({
             name: "Demo Pâtisserie",
             support: "hello@demo.example",
-            stripeBinding: "binding_demo_stripe",
+            cardBinding: "binding_demo_square",
           }),
           lifecycle: {
             state: "published",
@@ -100,8 +100,8 @@ export function checkoutProfiles(): object {
     storefrontIds: ["storefront_cafe"],
     paymentBindings: [
       {
-        paymentProviderBindingId: "binding_demo_stripe",
-        provider: "stripe",
+        paymentProviderBindingId: "binding_demo_square",
+        provider: "square",
         active: true,
         methods: ["card"],
         environment: "development",

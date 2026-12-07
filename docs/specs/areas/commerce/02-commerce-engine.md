@@ -136,7 +136,8 @@ schema 101 can still name an API key as its `actor`.
   (`pantry-commerce-apac`) holds archive files and media.
 - `src/schema.ts` builds the merchant SQLite from the core and each plugin, in a fixed
   order. `SCHEMA_VERSION` is 103, and a database at 66 or later upgrades in steps. The
-  core keeps `plugin_state`. Schema 103 adds `event_resource`: each live event by the
+  core keeps `plugin_state`. Schema 102 drops the Stripe account and PaymentIntent
+  tables (step 9). Schema 103 adds `event_resource`: each live event by the
   records that its delivery observed, for the history of one record
   (`GET …/events/:resourceKind/:resourceId`).
 - Main files: `src/worker.ts`, `src/http-routes.ts`, `src/http/admission.ts`,

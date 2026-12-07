@@ -65,7 +65,6 @@ const PROVIDER: Record<
   BankPayout["provider"],
   Readonly<{ name: string; letter: string }>
 > = {
-  stripe: { name: PAYOUT_PROVIDER_NAMES.stripe, letter: "St" },
   square: { name: PAYOUT_PROVIDER_NAMES.square, letter: "Sq" },
 };
 

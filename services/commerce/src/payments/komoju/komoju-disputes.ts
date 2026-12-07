@@ -2,9 +2,9 @@
 // (Plan 98 Slice 3). A `chargeback_request.*` event names the dispute and its
 // payment. The webhook reads that payment from KOMOJU, whose
 // `external_order_num` names the attempt, and the merchant's object records
-// the dispute on the attempt's payment, as it does for Stripe. KOMOJU's field
-// names come from KOMOJU's public docs and the old Seams rail; no test account
-// proved them yet.
+// the dispute on the attempt's payment. KOMOJU's field names come from
+// KOMOJU's public docs and the old Seams rail; no test account proved them
+// yet.
 import type { PaymentDisputeLifecycle } from "@kiji-kinetics/commerce-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 

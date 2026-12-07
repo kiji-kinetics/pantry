@@ -121,7 +121,7 @@ inEachBrowser("the trust of the payment frame", (browser) => {
       ).toBe(before);
       expect(shop.violations.length).toBeGreaterThan(0);
       expect((await readPayment(cafe, yui)).state).toBe("open");
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(0);
+      expect(cafe.komoju.posts("/sessions")).toBe(0);
     } finally {
       await shop.close();
     }
@@ -300,10 +300,10 @@ inEachBrowser("the trust of the payment frame", (browser) => {
       await frame.getByLabel("Card", { exact: true }).check();
       await frame.getByLabel("Card number").waitFor();
       expectClean(shop);
-      // The frame's document loaded only its own script and Stripe.js.
+      // The frame's document loaded only its own script and KOMOJU Fields.
       expect(shop.scripts).toEqual([
         {
-          address: "https://js.stripe.com/clover/stripe.js",
+          address: "https://multipay.komoju.com/fields.js",
           by: expect.stringMatching(/^https:\/\/checkout\.test\/frame\//u),
         },
       ]);
@@ -366,7 +366,7 @@ inEachBrowser("the trust of the payment frame", (browser) => {
             "https://www.googletagmanager.com",
             "https://stranger.test",
             "https://shop.kiji.test",
-            "https://jsXstripe.com",
+            "https://multipayXkomoju.com",
           ],
           calls: [
             "https://collector.test",

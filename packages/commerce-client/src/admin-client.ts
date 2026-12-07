@@ -277,8 +277,6 @@ import {
   parseMerchantProvisioningResultRecord,
   parseOfferPriceResultRecord,
   parseCommerceSquarePaymentAccountV1Record,
-  parseCommerceStripePaymentAccountV1Record,
-  parseCommerceStripeOnboardingV1Record,
   parseCommercePaymentAccountsV1Record,
   parseCommerceKomojuPaymentAccountV1Record,
   parseCommerceSquareConnectionV1Record,
@@ -318,8 +316,6 @@ type ConnectCommerceSquareV1 = Readonly<{
       }>;
 }>;
 
-type CommerceStripePaymentAccountV1 = WireAdmin.CommerceStripePaymentAccountV1;
-type CommerceStripeOnboardingV1 = WireAdmin.CommerceStripeOnboardingV1;
 type CommercePaymentAccountsV1 = WireAdmin.CommercePaymentAccountsV1;
 /** The keys and methods of a merchant's own KOMOJU account (Plan 98). */
 export type ConnectCommerceKomojuAccountV1 = Readonly<{
@@ -1432,35 +1428,6 @@ export class CommerceAdminClient {
     return this.#read(
       `/v1/admin/merchants/${encodeURIComponent(merchantId)}/payment-accounts`,
       (value) => decodeRecord(parseCommercePaymentAccountsV1Record, value),
-    );
-  }
-
-  /** Connects a Stripe account that is connected to the platform. */
-  async linkStripeAccount(
-    merchantId: string,
-    input: Readonly<{ paymentProviderBindingId: string; accountId: string }>,
-  ): Promise<CommerceClientResult<CommerceStripePaymentAccountV1>> {
-    return this.#request(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/payment-accounts/stripe`,
-      { method: "PUT", body: JSON.stringify(input) },
-      (value) => decodeRecord(parseCommerceStripePaymentAccountV1Record, value),
-    );
-  }
-
-  /** Opens Stripe's hosted onboarding for a new account of the merchant. */
-  async startStripeOnboarding(
-    merchantId: string,
-    input: Readonly<{
-      paymentProviderBindingId: string;
-      country: string;
-      returnUrl: string;
-      refreshUrl: string;
-    }>,
-  ): Promise<CommerceClientResult<CommerceStripeOnboardingV1>> {
-    return this.#request(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/payment-accounts/stripe/onboarding`,
-      { method: "POST", body: JSON.stringify(input) },
-      (value) => decodeRecord(parseCommerceStripeOnboardingV1Record, value),
     );
   }
 

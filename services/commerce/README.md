@@ -14,9 +14,9 @@ API. What the code does today:
 - Customer account fields (profile, saved addresses and email) are sealed with
   AES-GCM under a key for each customer (Plan 76A step 3). Checkout keeps the
   buyer's email and phone only as salted hashes.
-- Stripe and Square payments run inside Commerce for a merchant that
-  connects an account (Plan 76 phase 3, Plan 80). No payment runs through
-  Platform; any other provider is refused as unavailable.
+- KOMOJU and Square payments run inside Commerce for a merchant that
+  connects an account (Plan 80, Plan 98). No payment runs through Platform;
+  any other provider is refused as unavailable.
 - There is no referral attribution and no creator commission code.
 
 Commerce owns commerce transactions. Its contracts live in

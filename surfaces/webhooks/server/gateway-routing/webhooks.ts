@@ -29,11 +29,6 @@ export function matchWebhookRoute(
   }
 
   switch (provider) {
-    case "stripe":
-      if (parameter === "connect") {
-        return { kind: "stripeConnectWebhook" };
-      }
-      return { kind: "stripeWebhook", organisationIdRaw: parameter };
     case "commerce":
       return { kind: "commerceWebhook", organisationIdRaw: parameter };
     case "discord":

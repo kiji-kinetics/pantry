@@ -10,7 +10,7 @@
  *   &scenario=populated | empty          (checkout also: fresh or retry)
  *   &resource=<id>                       a product, order or supplier record
  *   &latency=<ms>                        the wait of a period read (250)
- *   &stripeAccount=restricted            checkout: Stripe takes no payment now
+ *   &squareAccount=restricted            checkout: Square takes no payment now
  */
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -972,16 +972,16 @@ function jsonResponse(body: unknown, status = 200): Response {
 const PREVIEW_SHOP = {
   name: "Nuki Cafe",
   support: "hello@nuki.cafe",
-  stripeBinding: "binding_stripe_nuki",
+  cardBinding: "binding_square_nuki",
 } as const;
 
-/** The shop's Stripe account takes cards, and its KOMOJU account Japanese methods. */
+/** The shop's Square account takes cards, and its KOMOJU account Japanese methods. */
 const PREVIEW_PAYMENT_BINDINGS = [
   {
-    paymentProviderBindingId: "binding_stripe_nuki",
-    provider: "stripe",
+    paymentProviderBindingId: "binding_square_nuki",
+    provider: "square",
     active:
-      new URLSearchParams(window.location.search).get("stripeAccount") !==
+      new URLSearchParams(window.location.search).get("squareAccount") !==
       "restricted",
     methods: ["card"],
     environment: "production",

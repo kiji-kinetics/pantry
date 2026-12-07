@@ -45,7 +45,6 @@ import {
   isNotionAccount,
   isSlackAccount,
   isSquareAccount,
-  isStripeAccount,
   isWhatsAppAccount,
   mutationBlocked,
   providerConnectionBusy,
@@ -162,7 +161,6 @@ function integrationEntries(
   const messages = MESSAGES[language];
   const shared = INTEGRATIONS_MESSAGES[language];
   const app = providerEntryText.bind(null, language);
-  const stripe = props.accounts.filter(isStripeAccount);
   const square = props.accounts.filter(isSquareAccount);
   const slack = props.accounts.filter(isSlackAccount);
   const airtable = props.accounts.filter(isAirtableAccount);
@@ -332,62 +330,6 @@ function integrationEntries(
                 </Button>
               </div>
               {renderCommerceConfigurationFeedback(props.feedback)}
-            </IntegrationSetup>
-          ) : null}
-        </>
-      ),
-    },
-    {
-      id: "stripe",
-      ...app("stripe"),
-      accounts: stripe,
-      connected: stripe.some(integrationAccountIsConnected),
-      panel: (
-        <>
-          {list(stripe)}
-          {props.canManage &&
-          props.commerceSystem?.kind === "builtin_commerce" ? (
-            // One section: the shop's payments. A new account is the main
-            // path; an owner who already uses Stripe connects it instead.
-            <IntegrationSetup title={null}>
-              <props.stripeSetup
-                organisationId={props.organisationId}
-                connectExisting={
-                  stripe.some(integrationAccountIsConnected)
-                    ? null
-                    : props.actions.connectStripe
-                }
-                connectBusy={providerConnectionBusy(
-                  props.mutations,
-                  props.pendingAuthorization,
-                  "stripe",
-                )}
-                connectFeedback={renderMutationFeedback(props.feedback, {
-                  kind: "connect_provider",
-                  provider: "stripe",
-                })}
-              />
-            </IntegrationSetup>
-          ) : props.canManage ? (
-            <IntegrationSetup title={null}>
-              <div className="connection-actions">
-                <Button
-                  variant="primary"
-                  aria-label={shared.connectAppInPopup("Stripe")}
-                  onClick={props.actions.connectStripe}
-                  disabled={providerConnectionBusy(
-                    props.mutations,
-                    props.pendingAuthorization,
-                    "stripe",
-                  )}
-                >
-                  {shared.connectApp("Stripe")}
-                </Button>
-                {renderMutationFeedback(props.feedback, {
-                  kind: "connect_provider",
-                  provider: "stripe",
-                })}
-              </div>
             </IntegrationSetup>
           ) : null}
         </>

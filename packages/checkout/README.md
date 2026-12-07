@@ -42,8 +42,8 @@ engine.
 - `failed`: this checkout cannot be paid any more. Quote a new one, but not after
   `payment_received`: the shop has the money, and its staff look at it.
 
-The frame takes cards of Stripe and KOMOJU, Apple Pay and Google Pay of Stripe, and
-the other methods of KOMOJU. It takes no card of Square. A browser needs Safari
+The frame takes the card and the other methods of KOMOJU. It takes no card of
+Square. A browser needs Safari
 16.4, Chrome 99 or Firefox 101, or a newer one.
 
 ## React

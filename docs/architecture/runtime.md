@@ -646,7 +646,7 @@ ledger govern effects. The D1 `cue_log` is an audit projection only.
 ### Event path
 
 ```text
-Stripe webhook, or OrganisationActor.applyCommerceDelivery
+OrganisationActor.applyCommerceDelivery
   -> CUE_Q "cue.event.v1" -> compiled snapshot (POLICY_KV) -> match
   -> OrganisationActor.claimCueDelivery
   -> processDirectCaseCommand (trigger source "cue")
@@ -661,8 +661,6 @@ A `CueEvent` carries the Organisation, integration account, source, native
 identity, event type, payload and time
 ([`cues/engine.ts`](../../foundation/agent/cues/engine.ts)):
 
-- `stripe`: `charge.failed`, `invoice.payment_failed`, `refund.failed`,
-  `customer.subscription.deleted`;
 - `commerce`: `payment_failed`, `inventory_shortage`, `inventory_low_stock`,
   `order_unshipped`, `tracking_stalled`, `delivery_exception`,
   `cancellation_refund_proposed`, `entity_plane_changed`.

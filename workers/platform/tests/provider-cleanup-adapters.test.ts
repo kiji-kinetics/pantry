@@ -4,7 +4,6 @@ import { airtableCleanupAdapter } from "@kiji-kinetics/area-integrations/server/
 import { gmailCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/gmail";
 import { notionCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/notion";
 import { slackCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/slack";
-import { stripeCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/stripe";
 import { whatsappCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/whatsapp";
 import type { ProviderCleanupCredentials } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 import { requireIntegrationAccountId, requireOrganisationId } from "./test-ids";
@@ -28,12 +27,6 @@ const OAUTH_CREDENTIALS: ProviderCleanupCredentials = {
   },
   squareDelegation: null,
 };
-const NO_CREDENTIALS: ProviderCleanupCredentials = {
-  bearer: null,
-  expiringBearer: null,
-  oauthTokens: null,
-  squareDelegation: null,
-};
 const EXPIRING_BEARER_CREDENTIALS: ProviderCleanupCredentials = {
   bearer: null,
   expiringBearer: {
@@ -49,10 +42,6 @@ describe("compiled provider cleanup adapters", providerCleanupAdapterSuite);
 
 function providerCleanupAdapterSuite(): void {
   it("uninstalls the exact Slack application grant", removesSlackInstallation);
-  it(
-    "deauthorizes the exact Stripe connected account",
-    removesStripeConnection,
-  );
   it("revokes the Notion OAuth token", removesNotionGrant);
   it("revokes the Google refresh token", removesGmailGrant);
   it(
@@ -96,44 +85,6 @@ async function removesSlackInstallation(): Promise<void> {
         client_id: "slack-client",
         client_secret: "slack-secret",
         token: "provider-bearer",
-      }),
-    }),
-  );
-}
-
-async function removesStripeConnection(): Promise<void> {
-  const fetcher = vi
-    .fn<typeof fetch>()
-    .mockResolvedValue(Response.json({ stripe_user_id: "acct_cleanup" }));
-  const result = await stripeCleanupAdapter.remove({
-    cleanup: {
-      cleanupId: "cleanup-stripe",
-      organisationId: ORGANISATION_ID,
-      integrationAccountId: ACCOUNT_ID,
-      provider: "stripe",
-      environment: "development",
-      providerAccountId: "acct_cleanup",
-      providerConnectionId: "connection-stripe",
-      credentialHandles: [],
-    },
-    env: {
-      STRIPE_CONNECT_CLIENT_ID: "stripe-client",
-      STRIPE_CONNECT_CLIENT_SECRET: "stripe-secret",
-    },
-    credentials: NO_CREDENTIALS,
-    fetcher,
-  });
-  expect(result).toEqual({ kind: "removed" });
-  expect(fetcher).toHaveBeenCalledWith(
-    "https://connect.stripe.com/oauth/deauthorize",
-    expect.objectContaining({
-      method: "POST",
-      headers: expect.objectContaining({
-        authorization: `Basic ${btoa("stripe-secret:")}`,
-      }),
-      body: new URLSearchParams({
-        client_id: "stripe-client",
-        stripe_user_id: "acct_cleanup",
       }),
     }),
   );

@@ -546,8 +546,7 @@ export async function readSalesForEmbeddedHarness(
 
 /**
  * The bank payouts of a window, from the same read as the Payouts page and
- * the Money card of Today. The commerce engine asks Stripe and Square at the
- * call.
+ * the Money card of Today. The commerce engine asks Square at the call.
  */
 export async function readBankPayoutsForEmbeddedHarness(
   context: SessionToolContext,

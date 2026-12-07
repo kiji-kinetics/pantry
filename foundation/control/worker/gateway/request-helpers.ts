@@ -2,10 +2,6 @@ import type { SurfaceKind } from "@kiji-kinetics/contracts";
 import { assertNever } from "@kiji-kinetics/std";
 import {
   parseSurfaceKind,
-  readChannelIdPath,
-  readOrganisationIdField,
-  readStringField,
-  readWorkspaceIdField,
   type FieldError,
 } from "@kiji-kinetics/contracts/boundary";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -15,19 +11,13 @@ import {
 } from "@kiji-kinetics/kernel/fault-injection-auth";
 import {
   errorResponse,
-  methodNotAllowed,
-  notFound,
-  readJsonObject,
   type JsonBodyError,
   type JsonObject,
 } from "@kiji-kinetics/kernel/http";
 import {
   parseOrganisationId,
-  parseThreadKey,
   parseWorkspaceId,
-  type ChannelId,
   type OrganisationId,
-  type ThreadKey,
   type WorkspaceId,
 } from "@kiji-kinetics/kernel/ids";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
@@ -54,15 +44,6 @@ export type RouteParamError =
 
 export type RuntimeSecret =
   { ok: true; value: string } | { ok: false; code: "missing_secret" };
-
-export function readJsonFailure(): null {
-  return null;
-}
-
-export function decodePathSegmentValue(raw: string): string {
-  const decoded = decodePathSegment(raw);
-  return decoded.ok ? decoded.value : "";
-}
 
 export function parsePublicServiceUrl(raw: string | undefined): string | null {
   if (raw === undefined) {
@@ -257,93 +238,25 @@ export function routeParamErrorResponse(error: RouteParamError): Response {
   }
 }
 
-/** The Slack channel that an admin cue route sets the cues of. */
-export type CueChannelRequest = Readonly<{
-  scope: OrganisationExecutionScope;
-  organisationId: OrganisationId;
-  workspaceId: WorkspaceId;
-  channelId: ChannelId;
-  threadKey: ThreadKey;
-}>;
-
 /**
- * The head of an admin route that sets the cues of one Slack channel: a POST
- * with the admin bearer and a JSON object with `organisationId`,
- * `workspaceId` and `channelId`. A failure is the answer of the route.
+ * The execution scope of the Organisation that an admin request names, or the
+ * 503 answer when the Organisation has no active region.
  */
-export async function readCueChannelRequest(
-  request: Request,
+export async function resolveAdminOrganisationScope(
   env: Env,
-): Promise<Result<CueChannelRequest, Response>> {
-  if (request.method !== "POST") {
-    return { ok: false, error: methodNotAllowed(["POST"]) };
-  }
-
-  if (!isAuthorizedOrganisationAdminRequest(request, env)) {
-    return { ok: false, error: notFound() };
-  }
-
-  const body = await readJsonObject(request);
-
-  if (!body.ok) {
-    return { ok: false, error: jsonBodyErrorResponse(body.error) };
-  }
-
-  const organisationId = readOrganisationIdField(body.value);
-  const workspaceId = readWorkspaceIdField(body.value);
-  const channelIdRaw = readStringField(body.value, "channelId");
-
-  if (!organisationId.ok) {
-    return { ok: false, error: fieldErrorResponse(organisationId.error) };
-  }
-
+  organisationId: OrganisationId,
+): Promise<Result<OrganisationExecutionScope, Response>> {
   const execution = await OrganisationExecutionScope.resolve(
     env,
-    organisationId.value,
+    organisationId,
   );
-  if (!execution.ok) {
-    return {
-      ok: false,
-      error: errorResponse(
-        execution.error.code,
-        "The organisation region is unavailable.",
-        503,
-      ),
-    };
-  }
-
-  if (!workspaceId.ok) {
-    return { ok: false, error: fieldErrorResponse(workspaceId.error) };
-  }
-
-  if (!channelIdRaw.ok) {
-    return { ok: false, error: fieldErrorResponse(channelIdRaw.error) };
-  }
-
-  const channelId = readChannelIdPath(channelIdRaw.value);
-  const threadKey = parseThreadKey(
-    `slack:${workspaceId.value}:${channelIdRaw.value}:channel`,
-  );
-
-  if (!channelId.ok) {
-    return { ok: false, error: fieldErrorResponse(channelId.error) };
-  }
-
-  if (!threadKey.ok) {
-    return {
-      ok: false,
-      error: errorResponse("invalid_field", "Cue thread is invalid.", 422),
-    };
-  }
-
+  if (execution.ok) return execution;
   return {
-    ok: true,
-    value: {
-      scope: execution.value,
-      organisationId: organisationId.value,
-      workspaceId: workspaceId.value,
-      channelId: channelId.value,
-      threadKey: threadKey.value,
-    },
+    ok: false,
+    error: errorResponse(
+      execution.error.code,
+      "The organisation region is unavailable.",
+      503,
+    ),
   };
 }

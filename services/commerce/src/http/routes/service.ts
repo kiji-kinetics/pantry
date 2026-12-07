@@ -76,11 +76,8 @@ import {
   listPaymentAccountsRoute,
   listUnplacedCapturesRoute,
   listPaymentDisputesRoute,
-  observeStripeDisputeRoute,
   resolveUnplacedCaptureRoute,
-  settleOnlinePaymentRoute,
   squareConnectionRoute,
-  stripeAccountRoute,
 } from "./payments.ts";
 import {
   configurePluginRoute,
@@ -380,15 +377,8 @@ export async function handleServiceRoute(
     case "create_square_device_code":
     case "read_square_device_code":
       return squareConnectionRoute(ctx, request, url, route);
-    case "link_stripe_account":
-    case "start_stripe_onboarding":
-      return stripeAccountRoute(ctx, request, route);
-    case "settle_online_payment":
-      return settleOnlinePaymentRoute(ctx, route);
     case "read_catalog_snapshot":
       return readCatalogSnapshotRoute(ctx, request, route);
-    case "observe_stripe_dispute":
-      return observeStripeDisputeRoute(ctx, request, route);
     case "install_app":
     case "read_app_installation":
     case "uninstall_app":

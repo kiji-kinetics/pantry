@@ -243,7 +243,7 @@ of the text, and draws them below. No fact is only in a chart.
 | Sales today     | The sales of the day as they add up (`PaceChart`), against the same weekday of the week before: green where today is ahead, red where it is behind, and a dashed line to the end of the day at the pace of now. A sale is an order that is not cancelled, at its placed time | `GET …/commerce/sales-timeline`: today again each 5 minutes, the 4 weeks before one time    |
 | On the counter  | Each product with a stock level: its photo in a `Ring` that fills with the counter stock against the level, with "Bake N", "Baking", "No bake yet", "Full" or "Good". Eight products at most; the line links to Bakes for the others                                         | The Bakes read of the Bake rows                                                             |
 | Stock to watch  | The five ingredients and supplies with the least stock, each as a `LevelBar` of what is left against the target, with a mark at the reorder point                                                                                                                            | The inventory read of the Order rows                                                        |
-| Money           | The margin of the plan of Costs & margins, as the parts of the planned sales of a day (`ShareBar`): ingredients, packaging, waste, fees and tax, margin. Then the payouts of Stripe and Square that arrive today and in the six days after (`DayBars`)                       | `GET …/commerce/costs` and `GET …/commerce/bank-payouts`, one time when Today opens         |
+| Money           | The margin of the plan of Costs & margins, as the parts of the planned sales of a day (`ShareBar`): ingredients, packaging, waste, fees and tax, margin. Then the payouts of Square that arrive today and in the six days after (`DayBars`)                                  | `GET …/commerce/costs` and `GET …/commerce/bank-payouts`, one time when Today opens         |
 | What sold today | The pieces that the shop sold today, as one tile for each product with the size of its pieces (`MixChart`), from the lines of the orders that are not cancelled. The eleven products with the most pieces have a tile, and the others share one                              | `GET …/commerce/order-times` for today, again each 5 minutes; the 200 newest orders at most |
 | Busy hours      | The orders of each hour of each weekday, on average over the four weeks before today (`HeatGrid`). A darker cell has more orders, and a frame marks the hour of now                                                                                                          | The 4 weeks of the sales timeline of the sales card                                         |
 
@@ -350,7 +350,7 @@ approval with a step-up (COM-04).
 
 - **KOMOJU on Integrations** (Plan 98). For a Kiji Checkout shop, an owner or admin
   opens the KOMOJU card (`payment-accounts/komoju-account.tsx`, given to the
-  Integrations page as `komojuSetup`, as Stripe is). A flat form takes the publishable
+  Integrations page as `komojuSetup`). A flat form takes the publishable
   key, the secret key, the webhook secret, the methods (a checkbox for each KOMOJU
   method) and the days to pay a voucher or a bank transfer (1 to 30, default 3). The card
   says that KOMOJU has no restricted key, so the secret key has full access to the KOMOJU
@@ -362,7 +362,7 @@ approval with a step-up (COM-04).
 - **Payment methods on Checkout.** Section 4 of the profile editor
   (`checkout-profiles/payment-routes.tsx`) has a row for each method that an account
   takes: a checkbox turns the method on, and a `Select` names the account that takes it.
-  The page offers only the bindings that take the method (Stripe and Square: a card;
+  The page offers only the bindings that take the method (Square: a card;
   KOMOJU: its methods), from `paymentBindings` of `GET …/commerce/checkout-profiles`
   (viewer). The editor writes only `method_routes`; a draft of the old `external_provider`
   kind opens with a route for each method of its binding. A row flags an account that

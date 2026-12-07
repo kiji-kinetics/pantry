@@ -116,10 +116,6 @@
       "r2_buckets": [
         { "binding": "BUCKET", "bucket_name": "pantry-commerce-apac" },
       ],
-      // Optional (Plan 76 phase 3): STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET
-      // as secrets and STRIPE_PUBLISHABLE_KEY as a variable let Commerce run
-      // the Stripe payments of connected accounts. Without them every Stripe
-      // payment is refused as unavailable.
     },
   },
 }

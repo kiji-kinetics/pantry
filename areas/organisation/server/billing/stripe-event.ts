@@ -4,7 +4,7 @@ import { stripeBillingConfig } from "@kiji-kinetics/area-organisation-contract/s
 import {
   verifyStripeWebhookSignature,
   type StripeSignatureError,
-} from "@kiji-kinetics/area-commerce-contract/server/stripe-webhook-signature";
+} from "./stripe-webhook-signature";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";

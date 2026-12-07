@@ -1,13 +1,11 @@
 // Plan 98 Slice 3, item 3: the Checkout page sends each payment method to
-// its own payment account. An admin routes a card to the shop's Stripe
-// account and konbini to its KOMOJU account, publishes and activates the
-// profile, and the buyer's checkout then offers the two methods. A route to
-// an account that does not take its method is refused with words that name
-// the method and the account; a new draft of the old one-account kind is
-// refused; an operator cannot publish; a viewer reads the routes. Stripe is a
-// fake that only answers; no call goes to KOMOJU.
+// a payment account that takes it. An admin routes a card and konbini to the
+// shop's KOMOJU account, publishes and activates the profile, and the buyer's
+// checkout then offers the two methods. A route to an account that does not
+// take its method is refused with words that name the method and the
+// account; a new draft of the old one-account kind is refused; an operator
+// cannot publish; a viewer reads the routes. No call goes to KOMOJU.
 import { env, exports } from "cloudflare:workers";
-import { HttpResponse, http } from "msw";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 import {
@@ -28,32 +26,15 @@ import {
   configurationHeaders,
   memberStatements,
 } from "./commerce-journey-support";
-import { network } from "./network";
 import { organisationDatabase } from "./organisation-database";
 
 const ORIGIN = "https://localhost";
-const STRIPE_BINDING = "payment_binding_primary_online";
 const KOMOJU_BINDING = "payment_binding_komoju";
-const STRIPE_ACCOUNT = "acct_routescafe01";
 
 it(
-  "routes a card to Stripe and konbini to KOMOJU, refuses a route that the account does not take, and the buyer's checkout offers the two methods",
+  "routes a card and konbini to KOMOJU, refuses a route that the account does not take, and the buyer's checkout offers the two methods",
   { timeout: 180_000 },
   async (): Promise<void> => {
-    network.use(
-      http.get(`https://api.stripe.com/v1/accounts/${STRIPE_ACCOUNT}`, () =>
-        HttpResponse.json({
-          object: "account",
-          id: STRIPE_ACCOUNT,
-          country: "JP",
-          default_currency: "jpy",
-          charges_enabled: true,
-          details_submitted: true,
-          capabilities: { card_payments: "active" },
-          business_profile: { name: "Routes café" },
-        }),
-      ),
-    );
     const owner = await commerceClient(`routes-owner-${crypto.randomUUID()}`);
     const admin = await commerceClient(`routes-admin-${crypto.randomUUID()}`);
     const operator = await commerceClient(
@@ -92,15 +73,7 @@ it(
       }),
     );
     await publishCafeMenu(merchantId);
-    // The shop's Stripe account takes cards; its KOMOJU account takes
-    // konbini, bank transfer and PayPay.
-    const stripe = await required(
-      engine.linkStripeAccount(merchantId, {
-        paymentProviderBindingId: STRIPE_BINDING,
-        accountId: STRIPE_ACCOUNT,
-      }),
-    );
-    expect(stripe.state).toBe("active");
+    // The shop's KOMOJU account takes cards, konbini and PayPay.
     const komoju = await mutate(
       admin.session,
       `/v1/control/organisations/${organisationId}/commerce/payment-accounts/komoju`,
@@ -109,7 +82,7 @@ it(
         publishableKey: "pk_test_routes_cafe",
         secretKey: "sk_test_routes_cafe",
         webhookSecret: "whsec_routes_cafe",
-        methods: ["konbini", "bank_transfer", "paypay"],
+        methods: ["card", "konbini", "paypay"],
         offlinePaymentDays: 3,
       },
     );
@@ -123,17 +96,10 @@ it(
     expect(bindings).toEqual(
       expect.arrayContaining([
         {
-          paymentProviderBindingId: STRIPE_BINDING,
-          provider: "stripe",
-          active: true,
-          methods: ["card"],
-          environment: "development",
-        },
-        {
           paymentProviderBindingId: KOMOJU_BINDING,
           provider: "komoju",
           active: true,
-          methods: ["konbini", "bank_transfer", "paypay"],
+          methods: ["card", "konbini", "paypay"],
           environment: "development",
         },
       ]),
@@ -154,15 +120,16 @@ it(
           ...base,
           paymentPolicy: {
             kind: "external_provider",
-            paymentProviderBindingId: STRIPE_BINDING,
+            paymentProviderBindingId: KOMOJU_BINDING,
           },
         },
       },
     );
     expect(oldKind.status).toBe(422);
 
-    // 3. A draft that sends konbini to Stripe saves, and its publication is
-    //    refused with words that name the method and the account.
+    // 3. A draft that sends a bank transfer to KOMOJU saves, and its
+    //    publication is refused with words that name the method and the
+    //    account.
     const created = await mutate(
       admin.session,
       `/v1/control/organisations/${organisationId}/commerce/checkout-profiles`,
@@ -175,8 +142,11 @@ it(
           paymentPolicy: {
             kind: "method_routes",
             routes: [
-              { method: "card", paymentProviderBindingId: STRIPE_BINDING },
-              { method: "konbini", paymentProviderBindingId: STRIPE_BINDING },
+              { method: "card", paymentProviderBindingId: KOMOJU_BINDING },
+              {
+                method: "bank_transfer",
+                paymentProviderBindingId: KOMOJU_BINDING,
+              },
             ],
           },
         },
@@ -193,10 +163,11 @@ it(
     expect(wrongPublish.body).toEqual({
       ok: false,
       error: "checkout_payment_route_invalid",
-      detail: `Konbini goes to ${STRIPE_BINDING}, but that payment account does not take Konbini.`,
+      detail: `Bank transfer goes to ${KOMOJU_BINDING}, but that payment account does not take Bank transfer.`,
     });
 
-    // 4. The admin routes konbini to KOMOJU. An operator cannot publish it.
+    // 4. The admin routes konbini in place of the bank transfer. An operator
+    //    cannot publish it.
     const replaced = await mutate(
       admin.session,
       `/v1/control/organisations/${organisationId}/commerce/checkout-profiles/checkout_routes_cafe/draft`,
@@ -209,7 +180,7 @@ it(
           paymentPolicy: {
             kind: "method_routes",
             routes: [
-              { method: "card", paymentProviderBindingId: STRIPE_BINDING },
+              { method: "card", paymentProviderBindingId: KOMOJU_BINDING },
               { method: "konbini", paymentProviderBindingId: KOMOJU_BINDING },
             ],
           },

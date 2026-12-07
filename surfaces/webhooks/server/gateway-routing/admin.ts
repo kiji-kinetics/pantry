@@ -19,12 +19,6 @@ const ADMIN_ROUTES: Readonly<Record<string, GatewayAdminRoute>> = {
   "/v1/admin/state-object-registry": { kind: "administerActorRegistry" },
   "/v1/admin/state-object-relocation": { kind: "administerActorRelocation" },
   "/v1/admin/state-object-restore": { kind: "administerActorRestore" },
-  "/v1/admin/stripe-connector": { kind: "configureStripeConnector" },
-  "/v1/admin/stripe-failure-cues": { kind: "configureStripeFailureCues" },
-  "/v1/admin/stripe-test-credential": {
-    kind: "configureStripeTestCredential",
-  },
-  "/v1/admin/stripe-test-failure": { kind: "triggerStripeTestFailure" },
   "/v1/admin/organisation-installs": { kind: "createOrganisationInstall" },
   "/v1/admin/vault-root-closure": { kind: "inspectRetainedVaultRootClosure" },
 };

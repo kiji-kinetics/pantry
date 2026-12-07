@@ -1,7 +1,7 @@
 # INT-01 — Integrations and connectors
 
 An Organisation in Kiji Pantry connects outside services in two ways. A built-in
-provider, such as Gmail, Slack or Stripe, connects through OAuth (or Meta Embedded
+provider, such as Gmail, Slack or Square, connects through OAuth (or Meta Embedded
 Signup) to the shared Pantry application of that provider. A custom connector connects
 the Organisation's own HTTPS JSON API or MCP server with an API key and a reviewed
 definition. Both give integration accounts, and grants on them give capabilities to
@@ -18,7 +18,7 @@ registry of provider behavior. Each entry gives the data classes, the capability
 connection family, the onboarding adapter, `completeConnection`, `observe`, `remove` and
 `manualActionInstruction`. Some shared code still branches on a provider name, for
 example for the Gmail product, the Square environment and the form of a supplied secret.
-`ActiveIntegrationProvider` (`data/integration-provider-directory.ts`) holds nine
+`ActiveIntegrationProvider` (`data/integration-provider-directory.ts`) holds eight
 providers:
 
 | Provider       | Family          | Data class  | Capability IDs                                | Manual instruction if removal fails           |
@@ -30,7 +30,6 @@ providers:
 | `notion`       | OAuth           | `records`   | None                                          | `revoke_notion_access_in_notion`              |
 | `slack`        | OAuth           | `messaging` | Slack message proposal                        | `remove_slack_app_in_slack`                   |
 | `square`       | OAuth           | `payments`  | None                                          | `revoke_square_access_in_square`              |
-| `stripe`       | OAuth (Connect) | `payments`  | None                                          | `revoke_stripe_access_in_stripe`              |
 | `whatsapp`     | Embedded Signup | `messaging` | WhatsApp support read and reply               | `remove_whatsapp_access_in_meta`              |
 
 Airtable removal always returns `manual_action_required`. Gmail asks for one of two
@@ -87,8 +86,8 @@ any open state -> cancelled | failed | expired
 - An observation writes `provider_manifest_observation` (`healthy`, `degraded`,
   `blocked`, `observation_unsupported`) against `provider_manifest`. An unhealthy result
   moves an `active` account to `degraded`. A healthy result clears only the reason
-  `provider_manifest_unhealthy` (`provider-lifecycle/observation.ts`). Slack, Stripe,
-  Square, Dropbox and Google Drive observe; the others are unsupported.
+  `provider_manifest_unhealthy` (`provider-lifecycle/observation.ts`). Slack, Square,
+  Dropbox and Google Drive observe; the others are unsupported.
 - A discovery read makes a `provider_resource_snapshot`. Before Pantry stores an access
   grant on a Dropbox or Google Drive resource, `validateFileGrantTarget`
   (`context/files/grant-validation.ts`) reads the resource from the provider again. A
@@ -107,7 +106,7 @@ any open state -> cancelled | failed | expired
   `integration_account_id`, so its settings and a commerce system selection stay. The
   revoked connection stays as history. Any other `revoked` connection does not
   reconnect. A supplied secret works
-  only for `airtable`, `notion` and `stripe`; another provider gets
+  only for `airtable` and `notion`; another provider gets
   `422 credential_rotation_provider_unsupported`. It stores a new
   `provider_credential_generation`, verifies it, switches the one `active` generation
   and revokes the old one (`integrations/contract/credential-cutover.ts`).
@@ -357,7 +356,7 @@ never becomes error text.
 
 | Limit                                             | Value                                | Constant                                                                               |
 | ------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------- |
-| OAuth state                                       | 10 minutes; 2 hours for Stripe       | `SHORT_PROVIDER_STATE_TTL_MS`, `STRIPE_PROVIDER_STATE_TTL_MS`                          |
+| OAuth state                                       | 10 minutes                           | `SHORT_PROVIDER_STATE_TTL_MS`                                                          |
 | Resource cursor, page                             | 10 minutes, 50 rows                  | `CURSOR_TTL_MS`, `PAGE_SIZE` (`data/provider-resource.ts`)                             |
 | Cleanup lease, retry wait, attempts               | 2 minutes; 30 s to 1 hour; 5         | `PROVIDER_CLEANUP_LEASE_MS`, `…_RETRY_BASE_MS`, `…_RETRY_MAX_MS`, `…_MAX_ATTEMPTS`     |
 | Setup attempt, key, test sample                   | 30 minutes, 16,384 characters, 8 KiB | `CUSTOM_CONNECTOR_SETUP_TTL_MS`, `MAX_CREDENTIAL_CHARACTERS`, `MAX_TEST_PREVIEW_BYTES` |
@@ -380,16 +379,15 @@ webhook address uses `PANTRY_PROVIDER_INGRESS_ORIGIN` first; only the local prof
 it, for a webhook tunnel. A change of an origin or a callback path is a release of its
 own: add each new callback at each provider first (Plan 91, Plan 93).
 
-| Path on `https://pantry.kiji.sh`                                 | Provider                                        | Owner          |
-| ---------------------------------------------------------------- | ----------------------------------------------- | -------------- |
-| `/v1/control/providers/:provider/callback`                       | The ten providers                               | This spec      |
-| `/slack/install`, `/slack/install/start`                         | Slack app install                               | This spec      |
-| `/v1/control/auth/google/callback`                               | Google sign-in                                  | FND-06         |
-| `/hook/stripe/connect`, `/hook/stripe/:org`                      | Stripe Connect and account events               | COM-03, COM-04 |
-| `/hook/commerce/:org`                                            | The commerce engine                             | COM-01         |
-| `/hook/email/google`, `/hook/whatsapp`                           | Gmail watch through Pub/Sub; WhatsApp Cloud API | INB-01         |
-| `/hook/dropbox`, `/hook/discord/:org`                            | Dropbox file change; Discord interaction        | This spec      |
-| `/slack/events`, `/slack/interactions` on `slack.pantry.kiji.sh` | Slack, to the Slack ingress Worker              | FND-03         |
+| Path on `https://pantry.kiji.sh`                                 | Provider                                        | Owner     |
+| ---------------------------------------------------------------- | ----------------------------------------------- | --------- |
+| `/v1/control/providers/:provider/callback`                       | The eight providers                             | This spec |
+| `/slack/install`, `/slack/install/start`                         | Slack app install                               | This spec |
+| `/v1/control/auth/google/callback`                               | Google sign-in                                  | FND-06    |
+| `/hook/commerce/:org`                                            | The commerce engine                             | COM-01    |
+| `/hook/email/google`, `/hook/whatsapp`                           | Gmail watch through Pub/Sub; WhatsApp Cloud API | INB-01    |
+| `/hook/dropbox`, `/hook/discord/:org`                            | Dropbox file change; Discord interaction        | This spec |
+| `/slack/events`, `/slack/interactions` on `slack.pantry.kiji.sh` | Slack, to the Slack ingress Worker              | FND-03    |
 
 **Google.** One client ID serves sign-in, Gmail and Drive in the `local` and `production`
 profiles. `GOOGLE_OIDC_CLIENT_ID`, `GMAIL_OAUTH_CLIENT_ID` and `GDRIVE_OAUTH_CLIENT_ID`
@@ -409,7 +407,7 @@ Drive token stays bound to its client, so a new client ID needs a reconnect.
   engine (COM-02) and payments (COM-04).
 - **Neighbours**: FND-03 (Slack ingress, Connectors), FND-05 (the link reader), FND-06
   (sign-in, the action ledger, step-up), FND-08 (credential values), FND-09 (the tool
-  and capability catalogues), FND-01 (placement), COM-03 (Square and Stripe
+  and capability catalogues), FND-01 (placement), COM-03 (Square
   commerce), INB-01 (mailbox and WhatsApp use), ORG-01 (readiness; still a plan).
 
 ## Open work
@@ -439,7 +437,6 @@ Drive token stays bound to its client, so a new client ID needs a reconnect.
   [Plan 32](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-32-whatsapp-customer-support.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `providers-connection.test.ts`
   (with the archive, cleanup, restore and reconnect of a selected shop),
-  `providers-webhooks.test.ts`, `provider-removed-access.test.ts`,
   `custom-connector-review.test.ts`, `custom-connector-fetch-placement.test.ts`,
   `remote-mcp.test.ts` (REST and MCP reads, approved writes, the refusal route and the
   idempotent retry), `airtable-exit-approval.test.ts` and

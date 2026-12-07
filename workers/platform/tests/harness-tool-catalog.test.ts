@@ -683,7 +683,7 @@ async function executesIntegrationDiscovery(): Promise<void> {
   expect(direct).toMatchObject({
     success: true,
     code_mode_value: {
-      accounts: [{ provider: "stripe", readableDataClasses: [] }],
+      accounts: [{ provider: "square", readableDataClasses: [] }],
     },
   });
   expect(claims).toEqual(["direct_tool:integration.discovery.read"]);
@@ -972,8 +972,8 @@ function listIntegrations(
     accounts: [
       {
         accountRef: `integration_ref_${"a".repeat(64)}`,
-        provider: "stripe",
-        displayName: "Cafe Stripe",
+        provider: "square",
+        displayName: "Cafe Square",
         connection: "available",
         configuredDataClasses: ["payments"],
         readableDataClasses: [],

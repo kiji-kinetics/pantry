@@ -391,28 +391,6 @@ export async function storeOAuthCredential(
     : { ok: false, error: { code: "provider_credential_store_failed" } };
 }
 
-export async function storeHeaderCredential(
-  env: Env,
-  scope: OrganisationExecutionScope,
-  handle: VaultHandle,
-  header: string,
-  value: string,
-  now: number,
-): Promise<Result<true, ProviderOnboardingError>> {
-  const stored = await storeOrganisationPlacementVaultSecret({
-    scope,
-    keys: env,
-
-    handle,
-    secret: { kind: "header", header, value },
-    now,
-  });
-  if (!stored.ok) {
-    return { ok: false, error: { code: "provider_credential_store_failed" } };
-  }
-  return { ok: true, value: true };
-}
-
 export async function completeProviderCredentialCutover(
   input: CompleteProviderInput,
   organisationId: OrganisationId,
@@ -451,17 +429,6 @@ export function providerCredentialHandle(
 ): VaultHandle {
   return requireVaultHandle(
     `vault:${organisationId.toLowerCase()}:${provider}:${slug(accountId)}:oauth:${credentialVersion(now)}`,
-  );
-}
-
-export function providerSigningHandle(
-  organisationId: OrganisationId,
-  provider: OnboardingProvider,
-  accountId: string,
-  now: number,
-): VaultHandle {
-  return requireVaultHandle(
-    `vault:${organisationId.toLowerCase()}:${provider}:${slug(accountId)}:webhook:${credentialVersion(now)}`,
   );
 }
 

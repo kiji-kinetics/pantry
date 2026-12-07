@@ -14,12 +14,10 @@ import {
   squareCleanupAdapter,
   squareOnboardingAdapter,
 } from "./square";
-import { stripeCleanupAdapter, stripeOnboardingAdapter } from "./stripe";
 import { whatsappCleanupAdapter, whatsappOnboardingAdapter } from "./whatsapp";
 import {
   observeUnsupportedConnection,
   observeSlackConnection,
-  observeStripeConnection,
   type ProviderObservationRequest,
 } from "../provider-workflows/observation";
 import {
@@ -51,7 +49,6 @@ import {
   connectSquare,
   observeSquareConnection,
 } from "../provider-workflows/square-connection";
-import { connectStripe } from "../provider-workflows/stripe-connection";
 import { connectWhatsApp } from "../provider-workflows/whatsapp-connection";
 import type { ProvisioningProviderConnectionAttempt } from "@kiji-kinetics/connections/data/provider-attempt";
 import type {
@@ -166,17 +163,6 @@ export const PROVIDER_ADAPTERS = {
     remove: squareCleanupAdapter.remove,
     manualActionInstruction: squareCleanupAdapter.manualActionInstruction,
   },
-  stripe: {
-    provider: "stripe",
-    dataClasses: PROVIDER_DATA_CLASSES.stripe,
-    capabilityIds: [],
-    connectionFamily: { kind: "oauth_connection", pkce: "none" },
-    onboarding: stripeOnboardingAdapter,
-    completeConnection: connectStripe,
-    observe: observeStripeConnection,
-    remove: stripeCleanupAdapter.remove,
-    manualActionInstruction: stripeCleanupAdapter.manualActionInstruction,
-  },
   whatsapp: {
     provider: "whatsapp",
     dataClasses: PROVIDER_DATA_CLASSES.whatsapp,
@@ -254,8 +240,6 @@ export function parseProviderStartContext(
       return PROVIDER_ADAPTERS.slack.onboarding.parseStartContext(raw);
     case "square":
       return PROVIDER_ADAPTERS.square.onboarding.parseStartContext(raw);
-    case "stripe":
-      return PROVIDER_ADAPTERS.stripe.onboarding.parseStartContext(raw);
     case "whatsapp":
       return PROVIDER_ADAPTERS.whatsapp.onboarding.parseStartContext(raw);
   }
@@ -328,14 +312,6 @@ export function providerAuthorizationUrl(
           requiredSquareConfiguration(input.env),
         ),
       );
-    case "stripe":
-      return PROVIDER_ADAPTERS.stripe.onboarding.authorizationUrl(
-        providerAuthorizationInput(input, input.context, {
-          clientId: requiredProviderConfiguration(
-            input.env.STRIPE_CONNECT_CLIENT_ID,
-          ),
-        }),
-      );
     case "whatsapp":
       return PROVIDER_ADAPTERS.whatsapp.onboarding.authorizationUrl(
         providerAuthorizationInput(input, input.context, {
@@ -381,10 +357,6 @@ export async function removeProviderConnection(
       return PROVIDER_ADAPTERS.square.remove(
         adapterInput(input, input.cleanup),
       );
-    case "stripe":
-      return PROVIDER_ADAPTERS.stripe.remove(
-        adapterInput(input, input.cleanup),
-      );
     case "whatsapp":
       return PROVIDER_ADAPTERS.whatsapp.remove(
         adapterInput(input, input.cleanup),
@@ -421,7 +393,6 @@ export function readProviderCleanupContext(
     case "notion":
     case "slack":
     case "square":
-    case "stripe":
       return readProviderOnlyCleanupContext(input.provider);
     case "whatsapp":
       return readWhatsAppCleanupContext({
@@ -488,12 +459,6 @@ export function parseProviderCleanup(
         cleanupBase("square", input),
         input.rawContext,
       );
-    case "stripe":
-      return parseProviderOnlyCleanup(
-        "stripe",
-        cleanupBase("stripe", input),
-        input.rawContext,
-      );
     case "whatsapp":
       return parseWhatsAppCleanup(
         cleanupBase("whatsapp", input),
@@ -544,13 +509,6 @@ export function completeProviderConnection(
       );
     case "square":
       return PROVIDER_ADAPTERS.square.completeConnection(
-        input,
-        authorization,
-        provisioning,
-        code,
-      );
-    case "stripe":
-      return PROVIDER_ADAPTERS.stripe.completeConnection(
         input,
         authorization,
         provisioning,

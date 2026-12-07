@@ -13,12 +13,12 @@ const userId = requireParsed(
   parseUserId("user_ae9defbd-6a95-5345-8a5d-951ce3c97a4e"),
 );
 const credentialRef = requireParsed(
-  parseVaultHandle("vault:organisation:stripe:acct_1:oauth:g1"),
+  parseVaultHandle("vault:organisation:square:acct_1:oauth:g1"),
 );
 
 const seed: ConnectedIntegrationSeed = {
   organisationId,
-  provider: "stripe",
+  provider: "square",
   providerSubjectId: "acct_1",
   environment: "development",
   authMode: "shared_pantry_app",
@@ -27,7 +27,7 @@ const seed: ConnectedIntegrationSeed = {
   createdByUserId: userId,
   providerAccountId: "acct_1",
   accountKind: "merchant_account",
-  displayName: "Stripe account",
+  displayName: "Square account",
   capabilities: ["payments.read"],
   audiencePolicy: { kind: "operator" },
   retentionPolicy: { kind: "organisation_default" },
@@ -37,7 +37,7 @@ const seed: ConnectedIntegrationSeed = {
 // @ts-expect-error Provider account identity is required for every connected account.
 const missingProviderAccount: ConnectedIntegrationSeed = {
   organisationId,
-  provider: "stripe",
+  provider: "square",
   providerSubjectId: "acct_1",
   environment: "development",
   authMode: "shared_pantry_app",
@@ -45,7 +45,7 @@ const missingProviderAccount: ConnectedIntegrationSeed = {
   grantedScopes: ["read_write"],
   createdByUserId: userId,
   accountKind: "merchant_account",
-  displayName: "Stripe account",
+  displayName: "Square account",
   capabilities: ["payments.read"],
   audiencePolicy: { kind: "operator" },
   retentionPolicy: { kind: "organisation_default" },

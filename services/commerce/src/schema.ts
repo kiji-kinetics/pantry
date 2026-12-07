@@ -795,34 +795,10 @@ CREATE TABLE IF NOT EXISTS merchant_closure (
   closure_json TEXT NOT NULL CHECK (json_valid(closure_json))
 ) STRICT;`;
 
-// Payments that Commerce runs itself (Plan 76 phase 3): each merchant's
-// connected Stripe account and its checkout payment binding, the
-// PaymentIntent of each payment attempt, and the buyer that a payment's
-// order is for, so a provider notification can place the order without the
-// buyer's session.
+// Payments that Commerce runs itself (Plan 76 phase 3): the buyer that a
+// payment's order is for, so a provider notification can place the order
+// without the buyer's session.
 const PAYMENT_PROVIDER_SCHEMA = `
-CREATE TABLE IF NOT EXISTS payment_provider_account (
-  merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
-  payment_provider_binding_id TEXT NOT NULL,
-  provider TEXT NOT NULL CHECK (provider IN ('stripe')),
-  provider_account_id TEXT NOT NULL,
-  environment TEXT NOT NULL CHECK (environment IN ('development', 'production')),
-  country TEXT NOT NULL,
-  currency TEXT NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('onboarding', 'active', 'restricted')),
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY (merchant_id, payment_provider_binding_id)
-) STRICT;
-CREATE UNIQUE INDEX IF NOT EXISTS payment_provider_account_by_account
-ON payment_provider_account (merchant_id, provider, provider_account_id);
-CREATE TABLE IF NOT EXISTS stripe_payment_intent (
-  merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
-  payment_attempt_id TEXT NOT NULL,
-  provider_account_id TEXT NOT NULL,
-  payment_intent_id TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  PRIMARY KEY (merchant_id, payment_attempt_id)
-) STRICT;
 CREATE TABLE IF NOT EXISTS checkout_payment_settlement (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
   payment_attempt_id TEXT NOT NULL,
@@ -1842,6 +1818,7 @@ export function initializeCommerceSchema(
       if (from < 99) applySchemaV99(database, appliedAt);
       if (from < 100) applySchemaV100(database, appliedAt);
       if (from < 101) applySchemaV101(database, appliedAt);
+      if (from < 102) applySchemaV102(database, appliedAt);
       applySchemaV103(database, appliedAt);
     });
   } else if (row.version !== SCHEMA_VERSION) {
@@ -2356,6 +2333,23 @@ function applySchemaV101(database: CommerceDatabase, appliedAt: string): void {
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
     .run(101, appliedAt);
+}
+
+// Schema 102 (Refactor 19, step 9): Stripe is no longer a payment provider of
+// a shop. Its account and PaymentIntent tables go, with the Stripe payouts
+// that a read kept. The CHECK lists of `bank_payout` and of the payment
+// attempt tables still name Stripe: a rebuild of those tables for a CHECK
+// list is not worth it. Frozen DDL.
+const STRIPE_REMOVAL_V102 = `
+DELETE FROM bank_payout WHERE provider = 'stripe';
+DROP TABLE stripe_payment_intent;
+DROP TABLE payment_provider_account;`;
+
+function applySchemaV102(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(STRIPE_REMOVAL_V102);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(102, appliedAt);
 }
 
 // Schema 103 (Refactor 19 step 4) indexes each live event by the records

@@ -881,25 +881,6 @@ export type CommerceSquareDeviceCodeV1 = Static<
   typeof commerceSquareDeviceCodeV1Schema
 >;
 
-/** A Stripe account connected to a merchant (Plan 76 phase 3). */
-const commerceStripePaymentAccountV1Schema = ReadonlyStrictObject({
-  provider: Type.Literal("stripe"),
-  paymentProviderBindingId: text,
-  providerAccountId: text,
-  environment: squareEnvironment,
-  country: text,
-  currency: text,
-  state: Type.Union([
-    Type.Literal("onboarding"),
-    Type.Literal("active"),
-    Type.Literal("restricted"),
-  ]),
-  updatedAt: timestamp,
-});
-export type CommerceStripePaymentAccountV1 = Static<
-  typeof commerceStripePaymentAccountV1Schema
->;
-
 /**
  * A KOMOJU account that the merchant connected with its own keys (Plan 98).
  * It holds no secret: the engine keeps the secret key and the webhook secret
@@ -926,21 +907,10 @@ export type CommerceKomojuPaymentAccountV1 = Static<
   typeof commerceKomojuPaymentAccountV1Schema
 >;
 
-/** Stripe's hosted onboarding for a new account of the merchant. */
-const commerceStripeOnboardingV1Schema = ReadonlyStrictObject({
-  account: commerceStripePaymentAccountV1Schema,
-  url: text,
-  expiresAt: timestamp,
-});
-export type CommerceStripeOnboardingV1 = Static<
-  typeof commerceStripeOnboardingV1Schema
->;
-
 /** The merchant's payment accounts at every provider. */
 const commercePaymentAccountsV1Schema = ReadonlyStrictObject({
   accounts: ImmutableArray(
     Type.Union([
-      commerceStripePaymentAccountV1Schema,
       commerceSquarePaymentAccountV1Schema,
       commerceKomojuPaymentAccountV1Schema,
     ]),
@@ -953,12 +923,6 @@ export type CommercePaymentAccountsV1 = Static<
 // Parsers of the records above.
 export const parseCommerceCounterSaleHandoffResultV1Record = wireRecordParser(
   commerceCounterSaleHandoffResultV1Schema,
-);
-export const parseCommerceStripePaymentAccountV1Record = wireRecordParser(
-  commerceStripePaymentAccountV1Schema,
-);
-export const parseCommerceStripeOnboardingV1Record = wireRecordParser(
-  commerceStripeOnboardingV1Schema,
 );
 export const parseCommercePaymentAccountsV1Record = wireRecordParser(
   commercePaymentAccountsV1Schema,

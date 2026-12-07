@@ -227,8 +227,8 @@ async function omitsSecretsFromStoreErrors(): Promise<void> {
 
 async function readsMixedVersions(): Promise<void> {
   const fixture = createFixture();
-  const firstHandle = requireVaultHandle("vault:test:stripe:first");
-  const secondHandle = requireVaultHandle("vault:test:stripe:second");
+  const firstHandle = requireVaultHandle("vault:test:square:first");
+  const secondHandle = requireVaultHandle("vault:test:square:second");
 
   await expect(
     storeVaultSecret({
@@ -282,7 +282,7 @@ async function readsMixedVersions(): Promise<void> {
 
 async function rejectsRemovedRoot(): Promise<void> {
   const fixture = createFixture();
-  const handle = requireVaultHandle("vault:test:stripe:removed-root");
+  const handle = requireVaultHandle("vault:test:square:removed-root");
 
   await requireStoredSecret(fixture, handle);
 
@@ -304,7 +304,7 @@ async function rejectsRemovedRoot(): Promise<void> {
 
 async function rejectsRootMaterialMismatch(): Promise<void> {
   const fixture = createFixture();
-  const handle = requireVaultHandle("vault:test:stripe:restored-root");
+  const handle = requireVaultHandle("vault:test:square:restored-root");
 
   await requireStoredSecret(fixture, handle);
 
@@ -328,9 +328,9 @@ async function rejectsRootMaterialMismatch(): Promise<void> {
 
 async function rejectsCorruptRows(): Promise<void> {
   const fixture = createFixture();
-  const corruptHandle = requireVaultHandle("vault:test:stripe:corrupt");
+  const corruptHandle = requireVaultHandle("vault:test:square:corrupt");
   const unknownVersionHandle = requireVaultHandle(
-    "vault:test:stripe:unknown-version",
+    "vault:test:square:unknown-version",
   );
 
   await requireStoredSecret(fixture, corruptHandle);

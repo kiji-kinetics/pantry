@@ -68,7 +68,7 @@ export const OTHER_SLACK_BOT_TOKEN = "xoxb-e2e-other";
 export const REVOKED_USER_ID = "U0E2EREVOKED";
 export const DISCOVERY_GRANT_ID = "grant_e2e_integration_discovery";
 export const DISCOVERY_ANSWER =
-  "Connected: Dropbox, Gmail, Slack, and Stripe. Only Dropbox files are readable here.";
+  "Connected: Dropbox, Gmail, Slack, and Square. Only Dropbox files are readable here.";
 export const DISCOVERY_UNAVAILABLE =
   "Integration discovery is unavailable for this thread.";
 
@@ -571,19 +571,19 @@ export async function installDiscoveryActorFixture(): Promise<{
   });
   await createActiveConnectedIntegration(fixtureDatabase(), {
     organisationId: ORGANISATION_ID,
-    provider: "stripe",
-    providerSubjectId: "stripe:e2e-discovery",
+    provider: "square",
+    providerSubjectId: "square:e2e-discovery",
     environment: "development",
     authMode: "api_key",
     authority: {
       kind: "connection_credential",
-      credentialRef: requiredVaultHandle("vault:stripe:e2e-discovery"),
+      credentialRef: requiredVaultHandle("vault:square:e2e-discovery"),
     },
     grantedScopes: ["read_only"],
     createdByUserId: owner,
-    providerAccountId: "provider-account-stripe-secret",
+    providerAccountId: "provider-account-square-secret",
     accountKind: "account",
-    displayName: "Cafe Stripe",
+    displayName: "Cafe Square",
     capabilities: [],
     audiencePolicy: { kind: "operator" },
     retentionPolicy: { kind: "organisation_default" },
@@ -963,10 +963,10 @@ export function discoveryModelSimulator(): {
             expect(output).toContain("files");
             expect(output).not.toContain("provider-account-dropbox-secret");
             expect(output).not.toContain("provider-account-gmail-secret");
-            expect(output).not.toContain("provider-account-stripe-secret");
+            expect(output).not.toContain("provider-account-square-secret");
             expect(output).not.toContain("vault:");
             return openRouterText(
-              "Connected: Dropbox, Gmail, Slack, and Stripe. Only Dropbox files are readable here.",
+              "Connected: Dropbox, Gmail, Slack, and Square. Only Dropbox files are readable here.",
               "chatcmpl_e2e_discovery",
             );
           }

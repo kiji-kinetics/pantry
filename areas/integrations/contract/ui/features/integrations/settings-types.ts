@@ -176,7 +176,6 @@ export type IntegrationsPageActions = EmailReviewActions & {
   readonly connectGoogleDrive: () => Promise<void>;
   readonly connectWhatsApp: () => Promise<void>;
   readonly connectNotion: () => Promise<void>;
-  readonly connectStripe: () => Promise<void>;
   readonly connectSquare: () => Promise<void>;
   readonly connectSlack: () => Promise<void>;
   /** Closes the provider window the route is waiting on and returns to idle. */
@@ -243,7 +242,6 @@ export type IntegrationsCommand =
   | { readonly kind: "provision_commerce" }
   | { readonly kind: "publish_export_coordination" }
   | { readonly kind: "connect_slack" }
-  | { readonly kind: "connect_stripe" }
   | { readonly kind: "connect_square" }
   | { readonly kind: "connect_airtable" }
   | { readonly kind: "connect_dropbox" }
@@ -361,25 +359,15 @@ export type IntegrationsCommandResult =
     };
 
 /**
- * The Stripe setup part of the payment accounts. The Portal wiring gives it,
- * so the integrations page imports no commerce file.
+ * The KOMOJU setup part of the payment accounts (Plan 98). The Portal wiring
+ * gives it, so the integrations page imports no commerce file.
  */
-type StripeSetupPart = React.ComponentType<{
-  readonly organisationId: string;
-  /** Null once a Stripe account is connected, or for a member who cannot. */
-  readonly connectExisting: (() => void) | null;
-  readonly connectBusy: boolean;
-  readonly connectFeedback: React.ReactNode;
-}>;
-
-/** The KOMOJU setup part of the payment accounts (Plan 98), given the same way. */
 type KomojuSetupPart = React.ComponentType<{
   readonly organisationId: string;
 }>;
 
 export type IntegrationsPageProps = {
   readonly organisationId: string;
-  readonly stripeSetup: StripeSetupPart;
   readonly komojuSetup: KomojuSetupPart;
   readonly organisationHandle: string;
   readonly workspaceHandle: string;
@@ -512,7 +500,6 @@ export type IntegrationsRouteTransport = {
     proposalId: string,
   ) => Promise<EmailOperationalPreviewResult>;
   readonly whatsapp: WhatsAppRouteTransport;
-  readonly stripeSetup: StripeSetupPart;
   readonly komojuSetup: KomojuSetupPart;
 };
 
@@ -561,7 +548,6 @@ export type IntegrationsRouteProps = Omit<
   | "requestConfirm"
   | "actions"
   | "feedback"
-  | "stripeSetup"
   | "komojuSetup"
 > & {
   readonly organisationId: string;
@@ -689,7 +675,6 @@ export type IntegrationsRouteMutationContext = {
 export type ProviderConnectionCommand = Variant<
   IntegrationsCommand,
   | "connect_slack"
-  | "connect_stripe"
   | "connect_square"
   | "connect_airtable"
   | "connect_dropbox"

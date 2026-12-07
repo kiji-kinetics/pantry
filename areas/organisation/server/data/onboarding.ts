@@ -1090,17 +1090,14 @@ function cuePresetBody(selection: SetupSelection): unknown {
         presetId: selection.cuePresetId,
         version: CUE_TEMPLATE_VERSION,
         target: selection.cueTarget,
-        subscriptions: ["stripe.charge_failed"],
+        subscriptions: [],
       };
     case "proactive_triage":
       return {
         presetId: selection.cuePresetId,
         version: CUE_TEMPLATE_VERSION,
         target: selection.cueTarget,
-        subscriptions: [
-          "stripe.charge_failed",
-          "stripe.invoice_payment_failed",
-        ],
+        subscriptions: [],
       };
   }
 }

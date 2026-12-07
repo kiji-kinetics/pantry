@@ -11,5 +11,4 @@ export type IntegrationRouteId =
   | "onepassword"
   | "slack"
   | "square"
-  | "stripe"
   | "whatsapp";

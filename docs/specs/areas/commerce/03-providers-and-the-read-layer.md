@@ -12,10 +12,10 @@ engine in two views. Refactor 19 removed the commerce lab and Shopify.
 
 ### The sources
 
-| Source                              | `source` value | Path into the read copy                                                                                        |
-| ----------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------- |
-| The commerce engine (Kiji Checkout) | `commerce`     | The Platform reads the signed feed of the engine (COM-01) and applies each delivery                            |
-| Stripe                              | `stripe`       | None. The gateway refuses it (`commerce_delivery_provider_unsupported`). Stripe makes cue events only (COM-04) |
+| Source                              | `source` value | Path into the read copy                                                                                |
+| ----------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------ |
+| The commerce engine (Kiji Checkout) | `commerce`     | The Platform reads the signed feed of the engine (COM-01) and applies each delivery                    |
+| Stripe                              | `stripe`       | None. The gateway refuses it (`commerce_delivery_provider_unsupported`). No code makes a Stripe record |
 
 ### The read copy
 
@@ -254,7 +254,7 @@ Neighbours:
 
 - **COM-01** owns the domain records, the system selection and the delivery rules.
   **COM-02** owns the engine: its feed, its stock and production commands, its lists.
-- **COM-04** owns payments, Stripe and Square. **COM-05** owns the governed action
+- **COM-04** owns payments, Square and KOMOJU. **COM-05** owns the governed action
   flows, Purchasing and the merchant brief. **KIT-03** owns recipes, **KIT-04** costs.
 - **INT-01** owns the provider lifecycle, the connection attempts and the integration
   accounts. **FND-08** owns the Vault. **ORG-01** owns onboarding.

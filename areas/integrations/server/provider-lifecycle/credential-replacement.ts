@@ -5,10 +5,6 @@ import type {
   CredentialRotationFailureCode,
 } from "@kiji-kinetics/area-integrations-contract/server/credential-lifecycle";
 import { validateExternalProviderToken } from "../external-records/records";
-import {
-  discoverStripeAccount,
-  stripeCredentialEnvironment,
-} from "../provider-adapters/stripe";
 
 export async function validateReplacementCredential(
   env: Env,
@@ -19,28 +15,6 @@ export async function validateReplacementCredential(
   | { readonly ok: false; readonly failureCode: CredentialRotationFailureCode }
 > {
   switch (rotation.connection.provider) {
-    case "stripe": {
-      // The platform key decides the Stripe mode, as at connection.
-      const stripeMode =
-        env.STRIPE_CONNECT_CLIENT_SECRET === undefined
-          ? null
-          : stripeCredentialEnvironment(env.STRIPE_CONNECT_CLIENT_SECRET);
-      if (
-        stripeMode === null ||
-        stripeCredentialEnvironment(replacementSecret) !== stripeMode
-      ) {
-        return { ok: false, failureCode: "replacement_environment_mismatch" };
-      }
-      const discovered = await discoverStripeAccount({
-        fetcher: runtimeFetch,
-        accountId: rotation.account.providerAccountId,
-        accessToken: replacementSecret,
-        environment: stripeMode,
-      });
-      return discovered.ok
-        ? { ok: true }
-        : { ok: false, failureCode: "replacement_validation_failed" };
-    }
     case "airtable":
     case "notion": {
       const discovered = await validateExternalProviderToken({

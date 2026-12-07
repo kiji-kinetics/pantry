@@ -15,7 +15,12 @@ import {
   resolveIntegrationAccount,
   resolveProviderConnection,
 } from "@kiji-kinetics/connections/data/integration-account";
-import { parseVaultHandle, type VaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
+import {
+  parseVaultHandle,
+  storeVaultSecret,
+  type VaultHandle,
+} from "@kiji-kinetics/authority/credential-vault/index";
+import { testRoot } from "./secrets-store";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import { createMigratedDatabase } from "./sqlite-d1";
@@ -86,26 +91,35 @@ describe("integration account removal", () => {
       placement: TEST_INITIAL_ORGANISATION_PLACEMENT,
       now: NOW,
     });
-    const credential = parseVaultHandle("vault:removal:stripe:g1");
+    const credential = parseVaultHandle("vault:removal:slack:g1");
     if (!credential.ok) {
       throw new Error("removal test vault handle is invalid");
     }
+    const stored = await storeVaultSecret({
+      db,
+      keys: cleanupEnv(db),
+      organisationId: organisation.organisationId,
+      handle: credential.value,
+      secret: { kind: "bearer", value: "xoxb-removal" },
+      now: NOW,
+    });
+    if (!stored.ok) throw new Error(stored.error.code);
     const connected = await createConnectedIntegration(db, {
       organisationId: organisation.organisationId,
-      provider: "stripe",
-      providerSubjectId: "acct_removal",
+      provider: "slack",
+      providerSubjectId: "T0REMOVAL",
       environment: "development",
       authMode: "shared_pantry_app",
       authority: {
         kind: "connection_credential",
         credentialRef: credential.value,
       },
-      grantedScopes: ["read_write"],
+      grantedScopes: ["chat:write"],
       createdByUserId: owner.userId,
-      providerAccountId: "acct_removal",
-      accountKind: "merchant_account",
+      providerAccountId: "T0REMOVAL",
+      accountKind: "workspace",
       displayName: "Removal account",
-      capabilities: ["payments.read"],
+      capabilities: ["conversation.ingress", "conversation.egress"],
       audiencePolicy: { kind: "operator" },
       retentionPolicy: { kind: "organisation_default" },
       now: NOW + 1,
@@ -189,7 +203,7 @@ describe("integration account removal", () => {
         }>(),
     ).resolves.toEqual({
       lifecycle: "pending_provider_cleanup",
-      providerAccountId: "acct_removal",
+      providerAccountId: "T0REMOVAL",
     });
     await expect(
       db
@@ -206,7 +220,7 @@ describe("integration account removal", () => {
     const fetcher = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
-      .mockResolvedValueOnce(Response.json({ stripe_user_id: "acct_removal" }));
+      .mockResolvedValueOnce(Response.json({ ok: true }));
     const env = cleanupEnv(db);
     await expect(
       reconcileProviderAccountCleanup({
@@ -666,7 +680,8 @@ function cleanupEnv(db: SingleDatabase) {
     PANTRY_ORGANISATION_PLACEMENT_PROFILE: TEST_ORGANISATION_PLACEMENT_PROFILE,
     DB: db,
     PANTRY_VAULT_ACTIVE_KEY_VERSION: "v1",
-    STRIPE_CONNECT_CLIENT_ID: "stripe-client",
-    STRIPE_CONNECT_CLIENT_SECRET: "stripe-secret",
+    VAULT_ROOT_V1: testRoot(7),
+    SLACK_CLIENT_ID: "slack-client",
+    SLACK_CLIENT_SECRET: "slack-secret",
   };
 }

@@ -24,8 +24,8 @@ database, network API, or deployment by themselves.
 
 Pantry hosts the organisation control plane, Cases, agent sessions, integrations,
 governed actions, merchant console, Urk behavior, and the Commerce Read Layer.
-Seams supplies key custody and signing. Stripe and Shopify remain external
-providers.
+Seams supplies key custody and signing. Square, KOMOJU and Shopify remain
+external providers.
 
 ## Authority
 
@@ -36,7 +36,7 @@ providers.
 | Shared commerce vocabulary and contract definitions                  | Contracts role in `packages/contracts`                      |
 | Commerce queries and operational history                             | Commerce Read Layer role in Pantry                          |
 | Cases, sessions, proposals, approvals, policies, and action receipts | Pantry                                                      |
-| Payment execution                                                    | Stripe or the selected payment provider                     |
+| Payment execution                                                    | The selected payment provider (Square, KOMOJU or GMO stera) |
 | Merchant-agent instructions and skills                               | Urk, installed by Platform                                  |
 | Keys and signing authority                                           | Seams                                                       |
 

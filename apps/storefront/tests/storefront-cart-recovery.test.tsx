@@ -22,7 +22,7 @@ const CART_ID = "cart_recovered";
 const CHECKOUT_ID = "checkout_recovered";
 const capturedRequests: Request[] = [];
 let cartLifecycle: "active" | "submitted" = "active";
-let cardProvider: "stripe_online" | "square_online" = "square_online";
+let cardProvider: "komoju_online" | "square_online" = "square_online";
 let checkoutHasExtraField = false;
 let checkoutProgress: Readonly<Record<string, unknown>> = { state: "quoted" };
 let checkoutExpiresAt = "2020-08-29T10:00:00.000Z";
@@ -54,7 +54,7 @@ const CHECKOUT_PROFILE_CONFIGURATION = {
   },
   paymentPolicy: {
     kind: "external_provider",
-    paymentProviderBindingId: "payment_binding_stripe",
+    paymentProviderBindingId: "payment_binding_card",
   },
   afterSalePolicy: {
     cancellationPolicyId: "cancellation_policy_standard",
@@ -759,7 +759,7 @@ it("shows the payment frame again after a reload, or Square's card", async () =>
   try {
     // The frame starts nothing until the buyer sees it.
     capturedRequests.length = 0;
-    cardProvider = "stripe_online";
+    cardProvider = "komoju_online";
     const app = new StorefrontApp({ config });
     expect(await app.recoverBuyerContext(config)).toMatchObject({
       kind: "recovered_pickup_payment",

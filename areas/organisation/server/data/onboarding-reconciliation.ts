@@ -102,7 +102,6 @@ type OnboardingReconciliationSubject =
   | "open_attempts"
   | "credentials"
   | "accounts"
-  | "webhooks"
   | "default_accounts"
   | "setup_snapshots"
   | "readiness"
@@ -148,7 +147,6 @@ const RECONCILIATION_SUBJECTS: readonly OnboardingReconciliationSubject[] = [
   "open_attempts",
   "credentials",
   "accounts",
-  "webhooks",
   "default_accounts",
   "setup_snapshots",
   "readiness",
@@ -781,8 +779,6 @@ async function executeReconciliationSubject(
       return reconcileCredentialGenerations(db, organisation, now);
     case "accounts":
       return reconcileAccountConnections(db, organisation, now);
-    case "webhooks":
-      return reconcileWebhookHealth(db, organisation, now);
     case "default_accounts":
       return reconcileDefaultAccounts(db, organisation, now);
     case "setup_snapshots":
@@ -921,27 +917,6 @@ async function reconcileAccountConnections(
          AND connection.environment = integration_account.environment
      )`,
     "provider_connection_unhealthy",
-    now,
-  );
-}
-
-async function reconcileWebhookHealth(
-  db: OrganisationDatabase,
-  organisation: RequiredOrganisationReconciliationState,
-  now: number,
-): Promise<number> {
-  return degradeInvalidAccounts(
-    db,
-    organisation,
-    `integration_account.is_default_for_provider = 1
-     AND integration_account.provider = 'stripe'
-     AND NOT EXISTS (
-       SELECT 1 FROM provider_webhook AS webhook
-       WHERE webhook.integration_account_id = integration_account.integration_account_id
-         AND webhook.lifecycle = 'live'
-         AND webhook.environment = integration_account.environment
-     )`,
-    "provider_webhook_unhealthy",
     now,
   );
 }

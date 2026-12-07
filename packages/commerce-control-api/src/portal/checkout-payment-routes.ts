@@ -21,7 +21,7 @@ export const PAYMENT_METHOD_LABELS: Readonly<
 export const PAYMENT_METHODS: readonly CommercePaymentMethodV1[] =
   COMMERCE_PAYMENT_METHODS;
 
-type CheckoutPaymentProvider = "stripe" | "square" | "komoju";
+type CheckoutPaymentProvider = "square" | "komoju";
 
 /**
  * A payment binding that a route can name: its provider, whether it takes
@@ -38,7 +38,7 @@ export type CheckoutPaymentBinding = Readonly<{
 
 type PaymentAccount = CommercePaymentAccountsV1["accounts"][number];
 
-/** The bindings of a merchant's payment accounts. Stripe and Square take a card. */
+/** The bindings of a merchant's payment accounts. Square takes a card. */
 export function checkoutPaymentBindings(
   accounts: readonly PaymentAccount[],
 ): readonly CheckoutPaymentBinding[] {
@@ -158,12 +158,7 @@ export function checkoutPaymentRouteProblemText(
 export function checkoutPaymentBindingLabel(
   binding: CheckoutPaymentBinding,
 ): string {
-  const provider =
-    binding.provider === "komoju"
-      ? "KOMOJU"
-      : binding.provider === "stripe"
-        ? "Stripe"
-        : "Square";
+  const provider = binding.provider === "komoju" ? "KOMOJU" : "Square";
   return binding.environment === "production" ? provider : `${provider} (test)`;
 }
 
@@ -177,9 +172,7 @@ export function parseCheckoutPaymentBindings(
     if (
       !isRecord(item) ||
       typeof item.paymentProviderBindingId !== "string" ||
-      (item.provider !== "stripe" &&
-        item.provider !== "square" &&
-        item.provider !== "komoju") ||
+      (item.provider !== "square" && item.provider !== "komoju") ||
       typeof item.active !== "boolean" ||
       (item.environment !== "development" &&
         item.environment !== "production") ||

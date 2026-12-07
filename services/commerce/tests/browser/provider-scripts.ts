@@ -1,8 +1,8 @@
-// Stripe.js and KOMOJU Fields as the frame sees them. Each one records what
-// the frame gave it and passes what the buyer did to the journey's provider,
-// which answers. It decides nothing.
+// KOMOJU Fields and Square's card as the frame and the storefront see them.
+// Each one records what it was given and passes what the buyer did to the
+// journey's provider, which answers. It decides nothing.
 
-/** Stripe's test cards: the number decides what the bank answers. */
+/** Test cards: the number decides what the bank answers. */
 export const CARD = {
   good: "4242424242424242",
   declined: "4000000000000002",
@@ -10,80 +10,6 @@ export const CARD = {
   /** The bank charges it, and the browser loses the answer. */
   lost: "4000000000000119",
 } as const;
-
-export const FAKE_STRIPE = `
-window.fakeStripe = { clients: [], elements: [], created: [], confirms: 0 };
-window.Stripe = (key, options) => {
-  window.fakeStripe.clients.push({ key, options });
-  const ask = async (path, body) => {
-    const response = await fetch("https://api.stripe.com/fake/" + path, { method: "POST", body: JSON.stringify(body) });
-    return response.json();
-  };
-  return {
-    elements(elementsOptions) {
-      window.fakeStripe.elements.push(elementsOptions);
-      const elements = { clientSecret: elementsOptions.clientSecret, card: () => null, host: null };
-      elements.create = (type, createOptions) => {
-        window.fakeStripe.created.push({ type, createOptions });
-        const handlers = {};
-        let node = null;
-        const on = (event, handler) => { handlers[event] = handler; };
-        if (type === "expressCheckout") return {
-          on,
-          mount(container) {
-            const wallet = createOptions.paymentMethods.applePay === "always" ? "Apple Pay" : "Google Pay";
-            const available = window.name !== "no-wallet" && !window.fakeNoWallet;
-            setTimeout(() => handlers.ready?.({ availablePaymentMethods: available ? { applePay: true } : undefined }));
-            if (!available) return;
-            node = document.createElement("button");
-            node.type = "button";
-            node.textContent = wallet;
-            elements.card = () => "wallet";
-            node.onclick = () => handlers.confirm?.({ paymentFailed(payload) { window.fakeStripe.walletFailed = payload; } });
-            container.append(node);
-          },
-          destroy() { node?.remove(); },
-        };
-        return {
-          on,
-          mount(container) {
-            node = document.createElement("input");
-            node.setAttribute("aria-label", "Card number");
-            node.inputMode = "numeric";
-            node.autocomplete = "off";
-            node.addEventListener("input", () => handlers.change?.({ complete: node.value.length >= 16 }));
-            elements.card = () => node.value;
-            elements.host = container;
-            container.append(node);
-          },
-          destroy() { node?.remove(); },
-        };
-      };
-      return elements;
-    },
-    async confirmPayment({ elements, clientSecret, confirmParams }) {
-      window.fakeStripe.confirms += 1;
-      window.fakeStripe.confirm = confirmParams;
-      const answer = await ask("confirm", { clientSecret, card: elements.card() });
-      if (!answer.challenge) return answer;
-      // The bank's check opens over the page.
-      return new Promise((resolve) => {
-        const check = document.createElement("div");
-        check.setAttribute("role", "dialog");
-        check.setAttribute("aria-label", "Bank check");
-        for (const [label, outcome] of [["Complete", "pass"], ["Fail", "fail"]]) {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.textContent = label;
-          button.onclick = async () => { check.remove(); resolve(await ask("authenticate", { clientSecret, outcome })); };
-          check.append(button);
-        }
-        document.body.append(check);
-      });
-    },
-  };
-};
-`;
 
 export const FAKE_KOMOJU = `
 window.fakeKomoju = { attributes: [], reporting: window.komojuErrorReporting, submits: 0 };

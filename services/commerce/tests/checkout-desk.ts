@@ -1,6 +1,6 @@
-// What the payment frame journeys share (Plan 98): a café whose cards go to a
-// connected Stripe account, or to its own KOMOJU account, and whose other
-// methods go to KOMOJU. Each request goes through the Worker's own code, on
+// What the payment frame journeys share (Plan 98): a café whose cards go to
+// its own KOMOJU account or to a Square location, and whose other methods go
+// to KOMOJU. Each request goes through the Worker's own code, on
 // the API's origin or on the checkout origin, and the fake providers only
 // record calls and answer them.
 import type {
@@ -8,12 +8,9 @@ import type {
   CommerceBuyerPaymentRefreshV1,
 } from "@kiji-kinetics/commerce-client";
 import type { CommercePaymentMethodV1 } from "@kiji-kinetics/commerce-contracts";
-import { createHmac } from "node:crypto";
-
-import worker, { stripeWebhook, type Env } from "../src/worker.ts";
+import worker, { type Env } from "../src/worker.ts";
 import { FakeKomoju } from "./fake-komoju.ts";
 import { FakeSquare, SQUARE_LOCATION, SQUARE_OAUTH } from "./fake-square.ts";
-import { FakeStripe } from "./fake-stripe.ts";
 import {
   BASE_URL,
   NOW,
@@ -25,7 +22,6 @@ import {
   startBackend,
 } from "./journey-support.ts";
 import {
-  BINDING,
   KOMOJU_BINDING,
   LAWSON_PAYER,
   PUBLISHABLE_KEY,
@@ -47,16 +43,12 @@ export const STRANGER = "https://stranger.test";
 
 const SQUARE_BINDING = "payment_binding_square";
 const CARD_BINDINGS = {
-  stripe: BINDING,
   komoju: KOMOJU_BINDING,
   square: SQUARE_BINDING,
 } as const;
-const STRIPE_ACCOUNT = "acct_cafeCheckout";
-const STRIPE_WEBHOOK_SECRET = "whsec_checkout_journey";
 
 type CheckoutCafe = KomojuCafe &
   Readonly<{
-    stripe: FakeStripe;
     square: FakeSquare;
     /** Any request, as the Worker answers it on its two hosts. */
     worker: (request: Request) => Promise<Response>;
@@ -70,26 +62,19 @@ export type { CheckoutCafe };
  */
 export async function startCheckoutCafe(
   options: Readonly<{
-    card?: "stripe" | "komoju" | "square";
+    card?: "komoju" | "square";
     methods?: readonly Exclude<CommercePaymentMethodV1, "card">[];
     script?: string;
   }> = {},
 ): Promise<CheckoutCafe> {
   let clock = Date.parse(NOW);
   const now = () => new Date(clock).toISOString();
-  const stripe = new FakeStripe();
-  stripe.connect(STRIPE_ACCOUNT);
   const komoju = new FakeKomoju(now);
   const square = new FakeSquare(() => clock);
-  const card = options.card ?? "stripe";
+  const card = options.card ?? "komoju";
   const methods = options.methods ?? ["konbini", "bank_transfer", "paypay"];
   const backend = await startBackend({
     now,
-    stripe: {
-      secretKey: "sk_test_fake_platform",
-      publishableKey: "pk_test_fake_platform",
-      fetch: stripe.fetch,
-    },
     komoju: { fetch: komoju.fetch },
     square: { fetch: square.fetch, oauth: SQUARE_OAUTH },
     firstPartyOrigins: [KIJI_PAGE],
@@ -114,7 +99,6 @@ export async function startCheckoutCafe(
   const cafe: CheckoutCafe = {
     backend,
     komoju,
-    stripe,
     square,
     komojuBinding: KOMOJU_BINDING,
     advance: (ms) => {
@@ -123,12 +107,6 @@ export async function startCheckoutCafe(
     now,
     worker: (request) => worker.fetch(request, env),
   };
-  await expectOk(
-    admin(backend, "PUT", "payment-accounts/stripe", {
-      paymentProviderBindingId: BINDING,
-      accountId: STRIPE_ACCOUNT,
-    }),
-  );
   await expectOk(
     admin(backend, "PUT", "payment-accounts/komoju", {
       paymentProviderBindingId: KOMOJU_BINDING,
@@ -272,42 +250,6 @@ export function endPayment(
     token,
     { schemaVersion: "commerce.cancel-buyer-payment.v1", paymentAttemptId },
   );
-}
-
-/** Stripe's signed notification that a payment succeeded. */
-export async function notifyStripe(
-  cafe: CheckoutCafe,
-  paymentIntentId: string,
-): Promise<number> {
-  const body = cafe.stripe.event(
-    "payment_intent.succeeded",
-    STRIPE_ACCOUNT,
-    cafe.stripe.intentObject(paymentIntentId),
-    new Date().toISOString(),
-  );
-  const at = Math.floor(Date.now() / 1_000);
-  const signature = createHmac("sha256", STRIPE_WEBHOOK_SECRET)
-    .update(`${at}.${body}`)
-    .digest("hex");
-  const response = await stripeWebhook(
-    new Request(`${BASE_URL}/v1/providers/stripe/webhooks`, {
-      method: "POST",
-      headers: { "stripe-signature": `t=${at},v1=${signature}` },
-      body,
-    }),
-    {
-      STRIPE_WEBHOOK_SECRET,
-      STRIPE_SECRET_KEY: "sk_test_fake_platform",
-      COMMERCE_SERVICE_TOKEN: SERVICE_TOKEN,
-      COMMERCE_MERCHANT: {
-        getByName: () => ({
-          fetch: (request: Request) => cafe.backend.fetch(request),
-        }),
-      } as never,
-    },
-    cafe.stripe.fetch,
-  );
-  return response.status;
 }
 
 /** KOMOJU's signed notification that a payment was captured. */

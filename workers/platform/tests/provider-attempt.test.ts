@@ -51,7 +51,6 @@ describe("provider connection attempts", () => {
       notion: true,
       slack: true,
       square: true,
-      stripe: true,
       whatsapp: true,
     };
     for (const provider of Object.keys(declared) as ConnectionProvider[]) {
@@ -139,7 +138,7 @@ describe("provider connection attempts", () => {
           },
           organisation.organisationId,
         ),
-        provider: "stripe",
+        provider: "square",
         stateHash: await hashOpaqueSecret(state),
         callbackCodeHash: await hashOpaqueSecret("oauth-code"),
         now: NOW + 2,
@@ -544,7 +543,7 @@ async function resumeAuthorizationTest(): Promise<void> {
       userId: owner.userId,
       existingIntegrationAccountId: firstAccount.account.integrationAccountId,
       purpose: "reconnect",
-      providerContext: JSON.stringify({ provider: "stripe" }),
+      providerContext: JSON.stringify({ provider: "square" }),
     }),
   ).resolves.toBeNull();
   const state = new URL(started.value.authorizationUrl).searchParams.get(

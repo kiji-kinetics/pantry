@@ -1,7 +1,7 @@
 // Plan 98: how the payment frame looks and how a buyer works it, in Chromium
 // and WebKit: English and Japanese, each layout, a phone and a desktop, the
 // dialog and the page's own element, the keyboard, and one theme for Kiji's
-// screens and for the fields of both providers.
+// screens and for KOMOJU's fields.
 import { expect, it } from "vitest";
 
 import { buyerCheckout } from "../checkout-desk.ts";
@@ -79,7 +79,7 @@ async function tabTo(page: Page, key: string, name: RegExp): Promise<void> {
 }
 
 inEachBrowser("the look of the payment frame", (browser, engine) => {
-  it("is in Japanese, also in the fields of each provider", async () => {
+  it("is in Japanese, also in KOMOJU's fields", async () => {
     const shop = await openShop(browser(), { width: 390 });
     const { cafe, page } = shop;
     try {
@@ -96,23 +96,24 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
       const card = frame.getByLabel("Card number");
       await card.waitFor();
       const own = await frameWindow(page);
-      const seen = await own.evaluate(() => {
-        const { clients, elements } = (
+      const seen = await own.evaluate(() => [
+        document.documentElement.lang,
+        document.title,
+        (
           window as unknown as {
-            fakeStripe: {
-              clients: { options: { locale: string } }[];
-              elements: { locale: string }[];
-            };
+            fakeKomoju: { attributes: Record<string, string>[] };
           }
-        ).fakeStripe;
-        return [
-          document.documentElement.lang,
-          document.title,
-          clients.at(-1)?.options.locale,
-          elements.at(-1)?.locale,
-        ];
-      });
-      expect(seen).toEqual(["ja", "お支払い", "ja", "ja"]);
+        ).fakeKomoju.attributes.at(-1),
+      ]);
+      expect(seen).toEqual([
+        "ja",
+        "お支払い",
+        expect.objectContaining({
+          locale: "ja",
+          "payment-type": "credit_card",
+          "publishable-key": "pk_test_cafe_komoju",
+        }),
+      ]);
       await expectFits(page);
       await picture(page, engine, "ja-card-390");
 
@@ -149,32 +150,6 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
       expectClean(shop);
     } finally {
       await shop.close();
-    }
-
-    const own = await openShop(browser(), { card: "komoju" });
-    try {
-      const emi = await buyerCheckout(own.cafe, "emi");
-      await pay(own.page, emi, { locale: "ja" });
-      const frame = frameOf(own.page);
-      await frame.getByLabel("クレジットカード").check();
-      await frame.getByLabel("Card number").waitFor();
-      const seen = await (
-        await frameWindow(own.page)
-      ).evaluate(
-        () =>
-          (
-            window as unknown as {
-              fakeKomoju: { attributes: Record<string, string>[] };
-            }
-          ).fakeKomoju.attributes[0],
-      );
-      expect(seen).toMatchObject({
-        locale: "ja",
-        "payment-type": "credit_card",
-        "publishable-key": "pk_test_cafe_komoju",
-      });
-    } finally {
-      await own.close();
     }
   });
 
@@ -334,16 +309,17 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
       await frame.getByLabel("Card number").waitFor();
       await tabTo(page, tab, /^Card number$/u);
       await page.keyboard.type(CARD.declined);
-      // Enter in the field pays.
+      // The pay button pays.
+      await tabTo(page, tab, /^Pay/u);
       await page.keyboard.press("Enter");
-      await frame.getByText("Your card was declined.").waitFor();
+      await frame.getByText("KOMOJU declined the card.").waitFor();
       // A screen reader reads it.
       const own = await frameWindow(page);
       expect(
         await own.evaluate(
           () => document.querySelector("[role=alert]")?.textContent,
         ),
-      ).toBe("Your card was declined.");
+      ).toBe("KOMOJU declined the card.");
       // The arrow keys move over each method, and issue no voucher.
       await frame.getByLabel("Card", { exact: true }).focus();
       const store = frame.getByLabel("Store", { exact: true });
@@ -387,7 +363,7 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
     }
   });
 
-  it("has the shop's theme on each screen and in each provider's fields", async () => {
+  it("has the shop's theme on each screen and in KOMOJU's fields", async () => {
     const theme = {
       accent: "#b4532a",
       radius: 14,
@@ -409,14 +385,10 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
         height: 56,
         font: expect.stringMatching(/^"?Noto Sans JP"?, system-ui/u),
       });
-      expect(await appearance(page)).toEqual({
-        theme: "stripe",
-        variables: {
-          colorPrimary: "#b4532a",
-          borderRadius: "14px",
-          fontFamily: "Noto Sans JP, system-ui, sans-serif",
-        },
-      });
+      const sheet = await themeSheet(shop);
+      expect(sheet).toContain("--selected-color:#b4532a");
+      expect(sheet).toContain("font-family:Noto Sans JP,sans-serif");
+      expect(sheet).toContain("border-radius:14px");
       await picture(page, engine, "theme");
       await frame.getByRole("button", { name: "Close" }).click();
 
@@ -441,10 +413,6 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
         radius: "8px",
         height: 48,
       });
-      expect(await appearance(page)).toEqual({
-        theme: "stripe",
-        variables: { colorPrimary: "#fc0" },
-      });
       // The wrong theme of a page with no SDK: the frame drops it too.
       const raw = await cafe.worker(
         new Request(
@@ -455,25 +423,6 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
       expect(shop.strays).toEqual([]);
     } finally {
       await shop.close();
-    }
-
-    const own = await openShop(browser(), { card: "komoju" });
-    try {
-      const emi = await buyerCheckout(own.cafe, "emi");
-      await pay(own.page, emi, { theme });
-      await frameOf(own.page).getByLabel("Card", { exact: true }).check();
-      await frameOf(own.page).getByLabel("Card number").waitFor();
-      const sheet = await themeSheet(own);
-      expect(sheet).toContain("--selected-color:#b4532a");
-      expect(sheet).toContain("font-family:Noto Sans JP,sans-serif");
-      expect(sheet).toContain("border-radius:14px");
-      expect(await look(own.page)).toMatchObject({
-        background: "rgb(180, 83, 42)",
-        height: 56,
-      });
-      expectClean(own);
-    } finally {
-      await own.close();
     }
   });
 });
@@ -502,19 +451,6 @@ async function look(page: Page) {
       font: style.fontFamily,
     };
   });
-}
-
-/** What Stripe.js got for its own fields. */
-async function appearance(page: Page): Promise<unknown> {
-  const own = await frameWindow(page);
-  return own.evaluate(
-    () =>
-      (
-        window as unknown as {
-          fakeStripe: { elements: { appearance: unknown }[] };
-        }
-      ).fakeStripe.elements.at(-1)?.appearance,
-  );
 }
 
 /** The stylesheet that KOMOJU's fields got, as the checkout origin serves it. */

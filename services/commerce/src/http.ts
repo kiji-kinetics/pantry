@@ -13,7 +13,6 @@ import { EntityPlaneService } from "./entity-plane/service.ts";
 import type { ApiAccess } from "./api-access.ts";
 import type { BankPayouts } from "./payments/bank-payouts.ts";
 import type { SquarePaymentAccounts } from "./payments/square/square-payments.ts";
-import type { StripePaymentAccounts } from "./payments/stripe/stripe-payments.ts";
 import type { KomojuPaymentAccounts } from "./payments/komoju/komoju-accounts.ts";
 import type { FeedConsumers } from "./feed-consumers.ts";
 import type { ShopNameRegistry } from "./shop-names.ts";
@@ -42,8 +41,6 @@ type CommerceHttpApiOptions = Readonly<{
   access?: ApiAccess;
   /** Event feed readers that keep their cursor here. */
   feedConsumers?: FeedConsumers;
-  /** Connected Stripe accounts; without them Commerce runs no Stripe payment itself. */
-  paymentAccounts?: StripePaymentAccounts;
   /** Connected Square locations; without them Commerce runs no Square payment itself. */
   squareAccounts?: SquarePaymentAccounts;
   /** Merchants' own KOMOJU accounts; without them Commerce runs no KOMOJU payment. */
@@ -68,7 +65,6 @@ export class CommerceHttpApi {
   readonly #addressValidations: ShippingAddressValidationService | undefined;
   readonly #serviceToken: string;
   readonly #access: ApiAccess | undefined;
-  readonly #paymentAccounts: StripePaymentAccounts | undefined;
   readonly #squareAccounts: SquarePaymentAccounts | undefined;
   readonly #komojuAccounts: KomojuPaymentAccounts | undefined;
   readonly #bankPayouts: BankPayouts | undefined;
@@ -88,7 +84,6 @@ export class CommerceHttpApi {
     this.#addressValidations = options.addressValidations;
     this.#serviceToken = requireToken(options.serviceToken);
     this.#access = options.access;
-    this.#paymentAccounts = options.paymentAccounts;
     this.#squareAccounts = options.squareAccounts;
     this.#komojuAccounts = options.komojuAccounts;
     this.#bankPayouts = options.bankPayouts;
@@ -110,7 +105,6 @@ export class CommerceHttpApi {
       addressValidations: this.#addressValidations,
       serviceToken: this.#serviceToken,
       access: this.#access,
-      paymentAccounts: this.#paymentAccounts,
       squareAccounts: this.#squareAccounts,
       komojuAccounts: this.#komojuAccounts,
       bankPayouts: this.#bankPayouts,

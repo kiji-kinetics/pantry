@@ -93,7 +93,6 @@ export async function listPaymentAccountsRoute(
 ): Promise<Response> {
   return jsonResponse(200, {
     accounts: [
-      ...(ctx.paymentAccounts?.list(route.merchantId) ?? []),
       ...(ctx.squareAccounts?.list(route.merchantId) ?? []),
       ...(ctx.komojuAccounts?.list(route.merchantId, url.origin) ?? []),
     ],
@@ -167,30 +166,6 @@ export async function linkSquareAccountRoute(
   return jsonResponse(200, result.value);
 }
 
-export async function stripeAccountRoute(
-  ctx: HttpRouteContext,
-  request: Request,
-  route: Variant<
-    Exclude<CommerceRoute, BuyerRoute>,
-    "link_stripe_account" | "start_stripe_onboarding"
-  >,
-): Promise<Response> {
-  const accounts = ctx.paymentAccounts;
-  if (accounts === undefined)
-    return jsonResponse(409, { message: "Stripe is not configured" });
-  const body = await readJsonBody(request);
-  if (!body.ok) return body.response;
-  const result =
-    route.kind === "link_stripe_account"
-      ? await accounts.link(route.merchantId, body.value)
-      : await accounts.startOnboarding(route.merchantId, body.value);
-  if (result.kind !== "ok")
-    return jsonResponse(result.status, { message: result.message });
-  if (route.kind === "link_stripe_account" && "state" in result.value)
-    followLinkedAccount(ctx, route.merchantId, result.value);
-  return jsonResponse(200, result.value);
-}
-
 /** A storefront that cannot charge starts to sell on an account that can. */
 function followLinkedAccount(
   ctx: HttpRouteContext,
@@ -198,7 +173,7 @@ function followLinkedAccount(
   account: Readonly<{
     paymentProviderBindingId: string;
     state: string;
-    /** A KOMOJU account names its methods; Stripe and Square take cards. */
+    /** A KOMOJU account names its methods; Square takes cards. */
     methods?: readonly CommercePaymentMethodV1[];
   }>,
 ): void {
@@ -208,17 +183,6 @@ function followLinkedAccount(
       account.paymentProviderBindingId,
       account.methods ?? ["card"],
     );
-}
-
-export async function settleOnlinePaymentRoute(
-  ctx: HttpRouteContext,
-  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "settle_online_payment">,
-): Promise<Response> {
-  const { state } = await ctx.authority.settleOnlineCheckoutPayment(
-    route.merchantId,
-    route.paymentAttemptId,
-  );
-  return jsonResponse(200, { state });
 }
 
 export async function listUnplacedCapturesRoute(
@@ -271,21 +235,4 @@ export async function resolveUnplacedCaptureRoute(
     case "refused":
       return jsonResponse(409, { error: result.refusal });
   }
-}
-
-export async function observeStripeDisputeRoute(
-  ctx: HttpRouteContext,
-  request: Request,
-  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "observe_stripe_dispute">,
-): Promise<Response> {
-  const body = await readJsonBody(request);
-  if (!body.ok) return body.response;
-  return jsonResponse(
-    200,
-    ctx.authority.observeStripeDispute(
-      route.merchantId,
-      route.paymentAttemptId,
-      body.value,
-    ),
-  );
 }

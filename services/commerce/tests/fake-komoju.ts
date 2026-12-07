@@ -67,6 +67,10 @@ export class FakeKomoju {
   loseCancels = 0;
   /** What happens elsewhere before KOMOJU takes the next cancel. */
   beforeCancel: (() => void) | null = null;
+  /** KOMOJU does not answer the cancel of a card session. */
+  sessionCancelDown = false;
+  /** What happens elsewhere before KOMOJU takes the next session cancel. */
+  beforeSessionCancel: (() => void) | null = null;
 
   /** What happens elsewhere while KOMOJU makes the next payment. */
   duringNextPayment: (() => Promise<void>) | null = null;
@@ -91,6 +95,13 @@ export class FakeKomoju {
     const payment = this.#payments.get(id);
     if (payment === undefined) throw new Error(`No KOMOJU payment ${id}`);
     return payment;
+  }
+
+  /** The state of a card session: `pending`, `completed` or `cancelled`. */
+  sessionStatus(id: string): string {
+    const session = this.#sessions.get(id);
+    if (session === undefined) throw new Error(`No KOMOJU session ${id}`);
+    return session.status;
   }
 
   paymentsOf(externalOrderNum: string): readonly Readonly<Payment>[] {
@@ -120,8 +131,14 @@ export class FakeKomoju {
     this.#mutable(paymentId).status = "expired";
   }
 
-  /** The buyer submits a card in the session; the bank answers. */
-  cardPayment(sessionId: string, outcome: "captured" | "failed"): string {
+  /**
+   * The buyer submits a card in the session; the bank answers, or `pending`:
+   * the bank asks the buyer for a check first.
+   */
+  cardPayment(
+    sessionId: string,
+    outcome: "captured" | "failed" | "pending",
+  ): string {
     const session = this.#sessions.get(sessionId);
     if (session === undefined) throw new Error(`No session ${sessionId}`);
     const payment = this.#newPayment({
@@ -258,6 +275,10 @@ export class FakeKomoju {
       segments[0] === "sessions" &&
       segments[2] === "cancel"
     ) {
+      const before = this.beforeSessionCancel;
+      this.beforeSessionCancel = null;
+      before?.();
+      if (this.sessionCancelDown) return error(503, "service_unavailable");
       const session = this.#sessions.get(segments[1] ?? "");
       if (session === undefined) return error(404, "not_found");
       if (session.status !== "pending")

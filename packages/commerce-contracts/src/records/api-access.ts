@@ -72,7 +72,6 @@ const commerceMerchantClosureV1Schema = ReadonlyOpenObject({
   closedAt: Type.String(),
   revokedCredentials: NonNegativeInteger,
   removedWebhookSubscriptions: NonNegativeInteger,
-  removedStripeAccounts: NonNegativeInteger,
   /** `revoked` at Square, `forgotten` here only, or `none`. */
   square: Type.Union([
     Type.Literal("revoked"),

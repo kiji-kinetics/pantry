@@ -340,15 +340,11 @@ function salesTimelineResponse(from: number, to: number): unknown {
   };
 }
 
-function payout(
-  provider: "stripe" | "square",
-  days: number,
-  amountMinor: number,
-): unknown {
+function payout(id: string, days: number, amountMinor: number): unknown {
   const sentAt = new Date().toISOString();
   return {
-    provider,
-    payoutId: `payout_${provider}`,
+    provider: "square",
+    payoutId: `payout_${id}`,
     amount: { amountMinor, currency: "JPY" },
     status: "on_its_way",
     // The Canadian English date is the local day as `YYYY-MM-DD`.
@@ -363,12 +359,9 @@ function payout(
 function bankPayoutsResponse(): unknown {
   return {
     ok: true,
-    sources: [
-      { provider: "stripe", state: "read" },
-      { provider: "square", state: "read" },
-    ],
+    sources: [{ provider: "square", state: "read" }],
     truncated: false,
-    payouts: [payout("stripe", 2, 212_400), payout("square", 4, 38_900)],
+    payouts: [payout("square_1", 2, 212_400), payout("square_2", 4, 38_900)],
   };
 }
 

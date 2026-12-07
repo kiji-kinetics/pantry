@@ -48,7 +48,6 @@ function parseIntegrationRouteId(
     case "onepassword":
     case "slack":
     case "square":
-    case "stripe":
     case "whatsapp":
       return value;
     default:

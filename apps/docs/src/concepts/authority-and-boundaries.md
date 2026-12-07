@@ -18,7 +18,7 @@ commerce resource:
 | Products, inventory, orders, and fulfillment                  | Kiji Checkout                                     |
 | Normalized provider observations                              | Pantry projections, rebuildable from observations |
 | Cases, sessions, proposals, approvals, policies, and receipts | Pantry                                            |
-| Payment execution                                             | Stripe or the selected payment provider           |
+| Payment execution                                             | Square, KOMOJU or the selected payment provider   |
 | Merchant-agent instructions and skills                        | Sous Chef, installed by Platform                  |
 | Key custody and signing authority                             | Seams SDK                                         |
 

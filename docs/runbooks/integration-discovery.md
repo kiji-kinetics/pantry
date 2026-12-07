@@ -26,7 +26,7 @@ Canonical integration IDs, provider account IDs, OAuth scopes, credential
 handles, provider errors, protected counts, resource listings, and content are
 excluded.
 
-Readable data remains independently governed. For example, a connected Stripe
+Readable data remains independently governed. For example, a connected Square
 account can report `payments` as configured while reporting no readable data
 until the payment-read capability and its required grants are effective.
 

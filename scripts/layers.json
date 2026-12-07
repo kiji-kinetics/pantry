@@ -176,7 +176,6 @@
     "scripts/shop-gateway/": "surfaces/shop",
     "scripts/shop-voice/": "surfaces/voice",
     "scripts/slack/": "surfaces/slack",
-    "scripts/stripe/": "areas/commerce",
     "services/README.md": "workers",
     "services/bakery-simulation/": "areas/kitchen",
     "services/chatgpt-exit/": "workers/chatgpt-exit",

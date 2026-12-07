@@ -56,7 +56,6 @@ https://example.com/v1/control/providers/google_drive/callback
 https://example.com/v1/control/providers/notion/callback
 https://example.com/v1/control/providers/slack/callback
 https://example.com/v1/control/providers/square/callback
-https://example.com/v1/control/providers/stripe/callback
 https://example.com/v1/control/providers/whatsapp/callback
 ```
 
@@ -88,7 +87,6 @@ and verification status.
 | Google Drive    | Google Cloud OAuth client → Authorized redirect URIs                                                                       | Exact Google Drive callback for each environment served by that project |
 | Notion          | Developer tools → Connection → OAuth → Redirect URIs                                                                       | Notion callback for every enabled environment                           |
 | Slack           | Selected `workers/platform/wrangler.jsonc` profile; `pnpm slack:app:update` for production or `pnpm slack:ingress` locally | Slack provider callback and standalone install callback                 |
-| Stripe          | Dashboard → Connect → Onboarding options → OAuth → Redirects                                                               | Stripe callback in the matching sandbox or live platform account        |
 | WhatsApp        | Meta App Dashboard → WhatsApp → Embedded signup configuration → OAuth redirect URIs                                        | WhatsApp callback for every enabled environment                         |
 | Google sign-in  | Google Cloud OAuth client → Authorized redirect URIs                                                                       | Google sign-in callback based on `PANTRY_PUBLIC_ORIGIN`                 |
 | Gmail mailboxes | Google Cloud OAuth client → Authorized redirect URIs                                                                       | Gmail callback for every enabled environment                            |
@@ -103,9 +101,7 @@ Cloud Pub/Sub push endpoint, which every environment sets to
 endpoint authenticates by OIDC rather than by path secrecy, so an origin change
 also requires updating `GMAIL_PUBSUB_AUDIENCE` whenever the audience is derived
 from the endpoint URL. See [Gmail mailboxes](gmail-mailboxes.md). Dropbox uses
-the shared `${PANTRY_PROVIDER_INGRESS_ORIGIN}/hook/dropbox` endpoint. The Stripe
-Connect platform uses `/hook/stripe/connect`; reconcile connected accounts
-after an origin change so Pantry registers the new provider endpoints.
+the shared `${PANTRY_PROVIDER_INGRESS_ORIGIN}/hook/dropbox` endpoint.
 
 ## Adding an environment or changing a hostname
 
@@ -122,7 +118,7 @@ after an origin change so Pantry registers the new provider endpoints.
 6. Start each integration from the portal and verify that the provider reaches
    its consent screen. Complete one disposable connection per environment to
    prove the callback and credential exchange.
-7. Update Slack event delivery and reconcile the Stripe webhooks.
+7. Update Slack event delivery.
 8. After all open OAuth attempts have expired and the new origin is healthy,
    remove retired URIs from provider allowlists.
 

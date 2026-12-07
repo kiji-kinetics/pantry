@@ -21,7 +21,6 @@ export type Provider = Extract<
   | "notion"
   | "slack"
   | "square"
-  | "stripe"
   | "whatsapp"
 >;
 

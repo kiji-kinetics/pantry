@@ -114,7 +114,7 @@ creation route sets `production` in the production deployment and
 `development` elsewhere, and no route changes it. Every provider,
 readiness and activation row carries the environment.
 
-- Stripe and Square connections fail with
+- Square connections fail with
   `provider_environment_mismatch` when the provider mode differs.
 - Readiness reports `environment_conflict` for a row in another environment.
 - Activation refuses an assessment from another environment.
@@ -417,7 +417,6 @@ activation whose lease expired, with the first owner's identity and the key
 | `open_attempts`         | Expire connection attempts past `expires_at`                                 |
 | `credentials`           | Degrade an active account with no active credential generation               |
 | `accounts`              | Degrade an active account whose connection is not active in its environment  |
-| `webhooks`              | Degrade a default Stripe account with no live webhook                        |
 | `default_accounts`      | Mark one active account as default per provider and environment              |
 | `setup_snapshots`       | Drop readiness when a policy, cue, commerce or destination record is missing |
 | `readiness`             | Refresh the assessment with unknown live signals                             |

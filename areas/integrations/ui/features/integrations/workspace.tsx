@@ -47,7 +47,7 @@ const MESSAGES = defineMessages({
     confirmRevoke: "Confirm revoke",
     archiveTitle: "Archive workspace",
     archiveDetail:
-      "Archive disconnects Stripe and Slack at once and stops updates. You can restore it until data deletion starts.",
+      "Archive disconnects the connected apps at once and stops updates. You can restore it until data deletion starts.",
     restoreWorkspace: "Restore workspace",
   },
   ja: {
@@ -66,7 +66,7 @@ const MESSAGES = defineMessages({
     confirmRevoke: "取り消しを確定",
     archiveTitle: "ワークスペースのアーカイブ",
     archiveDetail:
-      "アーカイブすると、Stripe、Slack の接続をすぐに解除し、更新を停止します。データの削除が始まるまでは復元できます。",
+      "アーカイブすると、接続中のアプリをすぐに解除し、更新を停止します。データの削除が始まるまでは復元できます。",
     restoreWorkspace: "ワークスペースを復元",
   },
 });

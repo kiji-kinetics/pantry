@@ -17,11 +17,6 @@ import {
   parseSlackInstallation,
   observeSlackProviderIdentity,
 } from "@kiji-kinetics/area-integrations/server/provider-adapters/slack";
-import {
-  parseStripeAccountSummary,
-  stripeCredentialEnvironment,
-} from "@kiji-kinetics/area-integrations/server/provider-adapters/stripe";
-import { providerOAuthStateTtlMs } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/authorization";
 import { completeProviderOAuth } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/completion";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
@@ -37,9 +32,6 @@ const SCOPE_ENV = {
   SLACK_APP_ID: "A0SCOPE0001",
   SLACK_CLIENT_ID: "slack-client-id",
   SLACK_CLIENT_SECRET: "slack-client-secret",
-  STRIPE_CONNECT_CLIENT_SECRET: "sk_test_platform",
-  STRIPE_CONNECT_WEBHOOK_ID: "we_scope",
-  STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_scope",
   WHATSAPP_APP_ID: "1000000000000001",
   WHATSAPP_APP_SECRET: "whatsapp-app-secret",
 } as const;
@@ -52,10 +44,6 @@ const WHATSAPP_SCOPES = [
 describe("provider onboarding OAuth state", providerOnboardingOAuthStateSuite);
 
 function providerOnboardingOAuthStateSuite(): void {
-  it(
-    "allows enough time to complete Stripe's hosted onboarding form",
-    providerStateLifetimeTest,
-  );
   it(
     "rejects missing provider scopes and missing Slack bot identity",
     providerScopeTest,
@@ -71,10 +59,6 @@ function providerOnboardingOAuthStateSuite(): void {
   it(
     "verifies Slack bot identity with typed failure states",
     slackIdentityObservationTest,
-  );
-  it(
-    "classifies Stripe mode and validates account eligibility",
-    stripeEligibilityTest,
   );
 }
 
@@ -135,21 +119,9 @@ async function mismatchedSlackIdentityFetcher(): Promise<Response> {
   return Response.json({ ok: true, team_id: "T87654321" });
 }
 
-function providerStateLifetimeTest(): void {
-  expect(providerOAuthStateTtlMs("slack")).toBe(10 * 60 * 1_000);
-  expect(providerOAuthStateTtlMs("stripe")).toBe(2 * 60 * 60 * 1_000);
-}
-
 // A grant that passes the scope check stops at the next completion step: the
-// live Stripe token mismatches the test-mode platform, and the fixture has no
-// Vault key to store a Slack or WhatsApp credential.
+// fixture has no Vault key to store a Slack or WhatsApp credential.
 async function providerScopeTest(): Promise<void> {
-  await expect(
-    connectionFailure({ provider: "stripe" }, stripeScopeFetcher("read_write")),
-  ).resolves.toBe("provider_environment_mismatch");
-  await expect(
-    connectionFailure({ provider: "stripe" }, stripeScopeFetcher("read_only")),
-  ).resolves.toBe("provider_scope_missing");
   // Google token responses grant "email" only as the canonical
   // userinfo.email identifier, in Google's own order.
   expect(
@@ -328,28 +300,6 @@ async function connectionFailure(
   return completed.value.attempt.state.reason_code;
 }
 
-function stripeScopeFetcher(scope: string): typeof fetch {
-  return async (input) =>
-    String(input) === "https://connect.stripe.com/oauth/token"
-      ? Response.json({
-          access_token: "sk_live_merchant",
-          stripe_user_id: "acct_merchant",
-          scope,
-        })
-      : Response.json({
-          id: SCOPE_ENV.STRIPE_CONNECT_WEBHOOK_ID,
-          status: "enabled",
-          livemode: false,
-          enabled_events: [
-            "charge.failed",
-            "invoice.payment_failed",
-            "refund.failed",
-            "customer.subscription.deleted",
-            "account.application.deauthorized",
-          ],
-        });
-}
-
 function slackScopeFetcher(scopes: readonly string[]): typeof fetch {
   return async () =>
     Response.json({
@@ -508,72 +458,4 @@ function testWorkspaceId(): WorkspaceId {
     throw new Error(parsed.error.code);
   }
   return parsed.value;
-}
-
-function stripeEligibilityTest(): void {
-  expect(stripeCredentialEnvironment("sk_test_secret")).toBe("development");
-  expect(stripeCredentialEnvironment("sk_live_secret")).toBe("production");
-  expect(stripeCredentialEnvironment("rk_test_secret")).toBeNull();
-  expect(
-    parseStripeAccountSummary(
-      {
-        id: "acct_merchant",
-        country: "US",
-        charges_enabled: true,
-        capabilities: {
-          card_payments: "active",
-          transfers: "active",
-        },
-        business_profile: { name: "Merchant, Inc." },
-        details_submitted: true,
-      },
-      "acct_merchant",
-      "production",
-    ),
-  ).toEqual({
-    ok: true,
-    value: {
-      accountId: "acct_merchant",
-      country: "US",
-      displayName: "Merchant, Inc.",
-      activeCapabilities: ["card_payments", "transfers"],
-    },
-  });
-  expect(
-    parseStripeAccountSummary(
-      {
-        id: "acct_merchant",
-        country: "US",
-        charges_enabled: false,
-        capabilities: { card_payments: "inactive" },
-        details_submitted: true,
-      },
-      "acct_merchant",
-      "development",
-    ),
-  ).toEqual({
-    ok: true,
-    value: {
-      accountId: "acct_merchant",
-      country: "US",
-      displayName: "acct_merchant",
-      activeCapabilities: [],
-    },
-  });
-  expect(
-    parseStripeAccountSummary(
-      {
-        id: "acct_merchant",
-        country: "US",
-        charges_enabled: false,
-        capabilities: { card_payments: "inactive" },
-        details_submitted: true,
-      },
-      "acct_merchant",
-      "production",
-    ),
-  ).toEqual({
-    ok: false,
-    error: { code: "provider_account_ineligible" },
-  });
 }

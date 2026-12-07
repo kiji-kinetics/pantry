@@ -171,7 +171,7 @@ function events(): readonly VaultEvent[] {
 const AUTH_MODES: Readonly<Record<string, string>> = {
   slack: "shared_pantry_app",
   whatsapp: "webhook_secret",
-  stripe: "api_key",
+  square: "api_key",
 };
 
 /** The key that each connected service stored, with no secret in it. */
@@ -179,8 +179,8 @@ function credentialAccounts(): readonly CredentialAccountRecord[] {
   const now = Date.now();
   return ACCOUNTS.map(({ provider, displayName }, index) => {
     const storedAt = now - (120 - index * 22) * DAY;
-    // The shop changed its Stripe key last week.
-    const rotatedAt = provider === "stripe" ? now - 7 * DAY : null;
+    // The shop connected Square again last week.
+    const rotatedAt = provider === "square" ? now - 7 * DAY : null;
     const generation = rotatedAt === null ? 1 : 2;
     return {
       integrationAccountId: `account_demo_${provider}`,

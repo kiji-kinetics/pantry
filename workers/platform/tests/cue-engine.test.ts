@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { describe, expect, it } from "vitest";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 import {
   createCueQueueMessage,
@@ -13,7 +14,7 @@ import {
   type CommerceDeliveryExceptionCueEvent,
   type CueQueueMessage,
   type CueSnapshot,
-  type StripeChargeFailedCueEvent,
+  type CommerceCueEvent,
   type TierOneCueSubscription,
 } from "@kiji-kinetics/agent/cues/engine";
 import {
@@ -72,7 +73,9 @@ describe("MVP cue engine", function cueEngineSuite() {
     }
 
     expect(matched).toHaveLength(1);
-    expect(renderCueProposal(subscription, event)).toContain("ch_failed_1");
+    expect(renderCueProposal(subscription, event)).toContain(
+      "payment_failed_1",
+    );
   });
 
   it("renders a cancellation/refund proposal as approval-gated commerce work", function rendersApprovalGate() {
@@ -212,8 +215,8 @@ describe("MVP cue engine", function cueEngineSuite() {
     expect(kv.puts).toHaveLength(1);
     expect(JSON.parse(kv.requiredPut().value)).toMatchObject({
       organisationId,
-      source: "stripe",
-      eventType: "charge.failed",
+      source: "commerce",
+      eventType: "payment_failed",
       count: CUE_FLOOD_SIZE,
     });
   });
@@ -448,8 +451,8 @@ function claimInput(
 ): CueClaimInput {
   return {
     organisationId,
-    subscriptionId: "stripe-charge-failed-main",
-    source: "stripe",
+    subscriptionId: "commerce-payment-failed-main",
+    source: "commerce",
     nativeId,
     debounceMs: 5_000,
     maxPerHour: 4,
@@ -470,7 +473,7 @@ function subscriptionFixture(
   }
 
   return {
-    subscriptionId: "stripe-charge-failed-main",
+    subscriptionId: "commerce-payment-failed-main",
     organisationId,
     version: 1,
     surfaceScope: {
@@ -479,11 +482,11 @@ function subscriptionFixture(
       channelId: channelId.value,
       threadKey: threadKey.value,
     },
-    source: "stripe",
-    eventType: "charge.failed",
+    source: "commerce",
+    eventType: "payment_failed",
     action: {
       kind: "propose",
-      template: "A Stripe charge failed.",
+      template: "A payment failed.",
       delivery: { kind: "immediate" },
     },
     tier: 1,
@@ -499,12 +502,12 @@ function nonMatchingSubscriptionFixture(
   const matching = subscriptionFixture(organisationId);
 
   return {
-    subscriptionId: "stripe-refund-failed-main",
+    subscriptionId: "commerce-inventory-shortage-main",
     organisationId: matching.organisationId,
     version: matching.version,
     surfaceScope: matching.surfaceScope,
-    source: "stripe",
-    eventType: "refund.failed",
+    source: "commerce",
+    eventType: "inventory_shortage",
     action: matching.action,
     tier: matching.tier,
     debounceMs: matching.debounceMs,
@@ -624,19 +627,19 @@ function cancellationRefundEventFixture(
 function eventFixture(
   organisationId: ReturnType<typeof requireOrganisationId>,
   nativeId: string,
-): StripeChargeFailedCueEvent {
+): VariantBy<CommerceCueEvent, "eventType", "payment_failed"> {
   return {
     organisationId,
     integrationAccountId: requireIntegrationAccountId(),
-    source: "stripe",
+    source: "commerce",
     nativeId,
-    eventType: "charge.failed",
+    eventType: "payment_failed",
     payload: {
-      chargeId: "ch_failed_1",
+      orderId: "order_failed_1",
+      paymentId: "payment_failed_1",
       amountMinor: 1_000,
-      currency: "usd",
-      failureCode: "card_declined",
-      failureMessage: "The card was declined.",
+      currency: "USD",
+      reason: "card_declined",
     },
     at: 1_000,
   };
@@ -652,7 +655,7 @@ function requireOrganisationId() {
   return parsed.value;
 }
 function requireIntegrationAccountId() {
-  const parsed = parseIntegrationAccountId("integration_stripe_cue");
+  const parsed = parseIntegrationAccountId("integration_commerce_cue");
 
   if (!parsed.ok) {
     throw new Error("invalid cue integration account fixture");

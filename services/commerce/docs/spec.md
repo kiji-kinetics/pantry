@@ -157,7 +157,7 @@ reference.
 - Merchant closure: `POST …/closure` (operator) closes a merchant whose
   owner ended, such as an Organisation that Pantry purges. It revokes every
   credential, removes every outbound webhook subscription with its pending
-  deliveries, removes the Stripe account links, and revokes the Square
+  deliveries, removes the KOMOJU account, and revokes the Square
   connection at Square or, when Square cannot, forgets its tokens and
   locations. A closed merchant refuses a new app installation, webhook
   subscription or provider link with 409 `merchant_closed`. A repeated close
@@ -216,14 +216,14 @@ configuration of a counter.
   refund could run without approval) to `approval_required`.
 - The first storefront of a merchant gets a template profile, published and
   activated by `system_storefront_template`. It routes `card` to the binding
-  of a working account (an active Stripe account, a linked Square location or a
-  KOMOJU account), or to `payment_binding_primary_online` when there is none yet.
+  of a working account (a linked Square location or a KOMOJU account), or to
+  `payment_binding_primary_online` when there is none yet.
 - When a payment account links and is active (`link_square_account`,
-  `link_stripe_account`, `link_komoju_account`), each storefront whose active profile the template
+  `link_komoju_account`), each storefront whose active profile the template
   published, and whose binding no working account charges, moves to a new
   template profile `checkout_profile_<storefront>_<binding>` on the linked
   binding, in one transaction. Only a route of a method that the linked
-  account takes moves (Stripe and Square: `card`; KOMOJU: its `methods`), and
+  account takes moves (Square: `card`; KOMOJU: its `methods`), and
   a profile of the old kind becomes a `card` route. A profile that staff
   published does not move.
 - Publication and activation of a profile with `method_routes` check each
@@ -260,9 +260,9 @@ configuration of a counter.
   builds) and the theme of KOMOJU's card fields
   (`/assets/komoju-theme.css?accent&radius&font`, with safe values only). The
   frame's document has a strict Content-Security-Policy: scripts of the
-  checkout origin, Stripe.js and KOMOJU Fields, calls to the engine and the
-  two providers, and `frame-ancestors` with Kiji's own pages, read for each
-  document (`packages/checkout/src/frame-origin.ts`).
+  checkout origin and KOMOJU Fields, calls to the engine and KOMOJU, and
+  `frame-ancestors` with Kiji's own pages, read for each document
+  (`packages/checkout/src/frame-origin.ts`).
 
 Rules:
 
@@ -490,8 +490,10 @@ Rules:
    and keeps the market revision, the rate and the shop subtotal. An open
    checkout keeps the rate that it quoted.
 2. Refunds are in the order currency.
-3. Stripe charges in the market currency. Square takes only the account
-   currency and refuses another before any payment.
+3. KOMOJU and Square take only the account currency and refuse another
+   before any payment. Since Stripe went (Refactor 19), no binding charges a
+   market currency other than the shop's: a buyer can quote in it, and pays
+   in it only when an account of that currency is linked.
 4. A shipping checkout takes a market with a converted rate (`marketId` on
    `create-buyer-shipping-checkout.v1`); a price list is refused
    (`checkout.market`), because the carrier, tax and duty quote in the
@@ -640,11 +642,10 @@ Proof: `checkout-persistence.test.ts`,
 Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
 
 - A checkout profile's payment policy names provider bindings:
-  `stripe_online`, `square_online`, `komoju_online` or `gmo_pg_online`
-  online, and `square_terminal` or `gmo_stera` (`lan_gateway` via the shop
+  `square_online`, `komoju_online` or `gmo_pg_online` online, and `square_terminal` or `gmo_stera` (`lan_gateway` via the shop
   gateway) in person. Since Plan 98 Slice 3 the policy is
   `{kind: "method_routes", routes: [{method, paymentProviderBindingId}]}`:
-  each method has at most one route, so a card can go to Stripe and konbini
+  each method has at most one route, so a card can go to Square and konbini
   to KOMOJU in one checkout. The template and the Portal write only this
   kind. A published revision never changes, so the engine still reads the old
   kind `{kind: "external_provider", paymentProviderBindingId}`, which sends
@@ -663,8 +664,8 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   `paypay`, `rakuten_pay`, `merpay`, `au_pay`, `d_barai` and `paidy`. The
   buyer's payment session (`commerce.create-buyer-payment-session.v1`) names
   a `method` (default `card`) and, for some methods, a `payer` (family and
-  given name, their kana, email, phone, `konbiniStore`). A Stripe or Square
-  binding takes `card` only; a `komoju_online` binding lists its `methods`.
+  given name, their kana, email, phone, `konbiniStore`). A Square binding
+  takes `card` only; a `komoju_online` binding lists its `methods`.
   The attempt keeps the method, so the same idempotency key with another
   method is an idempotency conflict. Commerce passes the payer to the
   provider on the first start and stores none of it. Before any provider
@@ -713,8 +714,8 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   `payment_cancelled`), and a voucher still unpaid an hour after its deadline
   is declined as `payment_expired`. An app wallet in `pending` waits as
   `payment_authentication_required`, so the one-hour rule below ends an
-  abandoned approval. A failed card in a session is `payment_method_required`,
-  as Stripe answers. The paid amount is KOMOJU's `total` less its
+  abandoned approval. A failed card in a session is `payment_method_required`.
+  The paid amount is KOMOJU's `total` less its
   `payment_method_fee`. No new alarm, cron or poll: a waiting voucher costs
   one read when its quote expires and one at its deadline.
 - KOMOJU's webhook (`POST /v1/providers/komoju/webhooks/:merchantId/:bindingId`,
@@ -728,7 +729,7 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   event records a dispute (Slice 3): the object reads the payment that
   `data.payment_id` names from KOMOJU, and its `external_order_num` must name
   an attempt of this binding. The dispute is recorded on that attempt's
-  payment as a Stripe dispute is (`observe_payment_dispute`, machine
+  payment (`observe_payment_dispute`, machine
   `payment_dispute`), keyed by KOMOJU's event id, so a repeat changes
   nothing. The amount is `data.amount`, else the payment's; the reason is
   `data.reason`, else `chargeback`. A status or event name of `won` closes the
@@ -752,7 +753,7 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   provider to end the payment first; the payment port has an optional
   `cancel`, and a gateway that has none answers `not_supported`
   (`buyerCheckout.paymentMethodChange`). Square ends a payment while no card
-  token came for it, and answers the same afterwards. Stripe cancels the PaymentIntent.
+  token came for it, and answers the same afterwards.
   KOMOJU cancels the payment, or the card session. A refusal is read: a paid
   payment stays paid, and an ended one counts as cancelled; a card session
   that KOMOJU still has open does not. A payment whose start was lost counts
@@ -811,13 +812,6 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   `commerce.payment-disputes.v1`: the merchant's disputes, `action_required`
   and `under_review` first, then the closed ones, the newest first, at most
   200, with `truncated`.
-- Stripe runs inside Commerce. A merchant connects a Stripe account that
-  is connected to the platform, or opens Stripe's hosted onboarding.
-  Commerce makes the PaymentIntent on the connected account with the
-  platform key, reads each payment from Stripe and refunds on Stripe. No
-  merchant secret is stored. The PaymentIntent takes a card only (Plan 98),
-  also through Apple Pay and Google Pay: every other method has its own row
-  and its own provider in the frame.
 - Square runs inside Commerce (Plan 77 step 8, Plan 80 step 4). A partner
   connects the merchant's Square account (`PUT …/square/connection`) with an
   authorization code, which Commerce exchanges with its Square
@@ -876,15 +870,9 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   other handoff. A `payment_canceled` answer declines the attempt. An answer
   with no transaction id (the app's Offline Mode), and a payment that fails a
   check, leave the attempt indeterminate for staff. No alarm reads a handoff.
-- Stripe's Connect webhook (`POST /v1/providers/stripe/webhooks`, outside
-  the route table) is only a prompt. The Worker checks the signature and
-  finds the merchant and the payment attempt in the PaymentIntent's
-  metadata. The merchant's object reads the payment from Stripe and places
-  the order when the buyer does not come back. `charge.dispute.*` events
-  record disputes in the same way. A dispute names the order's checkout and
-  matches its card payment, also after an edit or a later payment (a
-  balance checkout's card or a manual payment, each with its order
-  change).
+- A dispute names the order's checkout and matches its card payment, also
+  after an edit or a later payment (a balance checkout's card or a manual
+  payment, each with its order change).
 - A payment attempt starts for the amount due, is captured, and then placed
   (section 13). A declined attempt expires the checkout and releases its
   holds.
@@ -904,9 +892,9 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   it is at most five minutes, and a buyer who asks is answered by Square at
   any time. A card check that the provider still waits for an hour
   after the quote expired is declined as `payment_authentication_abandoned`;
-  a card that nobody confirmed counts as one. A due payment of the linked
-  Stripe account or of KOMOJU whose start got no answer, and that nobody
-  started again, is declined as `payment_not_started`. After a lost answer of
+  a card that nobody confirmed counts as one. A due payment of KOMOJU whose
+  start got no answer, and that nobody started again, is declined as
+  `payment_not_started`. After a lost answer of
   Square, or a 409, only its refusal of the card is a decline.
   A payment that is at the bank (`payment_processing`) keeps its holds.
 - A capture with no order: when the provider took the money but the capture
@@ -944,7 +932,7 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   `method` of its attempt (`card` for an attempt from before methods). Cash,
   a bank transfer, stored value and a card reader have none.
 - Bank payouts: `GET …/reports/bank-payouts?start=&end=` lists the money that
-  Stripe and Square send to the merchant's bank, with an arrival day in a window
+  Square sends to the merchant's bank, with an arrival day in a window
   of calendar days, the latest first and at most 200. Each read asks each
   connected account and location again and keeps the answer in `bank_payout`,
   because a provider can still fail a payout that it reported as paid. A payout
@@ -952,11 +940,10 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   `merchantRevision` of the read. A payout
   has its amount, which is negative when the provider takes money back, its
   status (`on_its_way`, `arrived`, `failed`, `cancelled`), its arrival day, when
-  the provider sent it, and the first and last sale that it pays out. Stripe's
-  balance transactions and Square's payout entries name those sales, and a
-  refund or a fee does not move them. They are read once, for at most 32 payouts
-  in one read; the next read goes on. A payout that a person started on Stripe,
-  or one with more than 2,000 Stripe transactions, has no known sales. `sources`
+  the provider sent it, and the first and last sale that it pays out. Square's
+  payout entries name those sales, and a refund or a fee does not move them.
+  They are read once, for at most 32 payouts in one read; the next read goes
+  on. `sources`
   says for each provider how the read went: `read`, `needs_permission` when the
   provider refuses the key or the token, or `unavailable`. For Square, a refused
   read names the connection's state instead: `scope_missing`, `refresh_failed`
@@ -964,12 +951,12 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   the `PAYOUTS_READ` permission, so a connection made before it must connect
   again. No webhook feeds this record.
   It names no bank account.
-- The merchant's alarm reads again a refund that Stripe reports as pending
-  or whose answer was lost. The gateway looks for the earlier refund before
+- The merchant's alarm reads again a refund that a provider reports as
+  pending or whose answer was lost. The gateway looks for the earlier refund before
   it asks for a new one.
 - No payment runs outside Commerce. A `gmo_pg_online` binding, and a
-  merchant with no connected Stripe account, Square location or KOMOJU
-  account, are refused as unavailable: no payment session starts, and a counter sale cannot
+  merchant with no Square location or KOMOJU account, are refused as
+  unavailable: no payment session starts, and a counter sale cannot
   collect. The `payments:record` routes let an app that runs its own
   provider record captures, resolutions and disputes.
 - A counter policy (`point_of_sale_configuration`, section 4) names its
@@ -1024,12 +1011,11 @@ konbini refund, KOMOJU cards and reloads, the account; fake KOMOJU),
 change of method, KOMOJU disputes; fake KOMOJU),
 `checkout-payment-state-journey.test.ts` and the browser journeys of
 `tests/browser` (Slice 4: the payment frame in Chromium and WebKit, with fake
-Stripe.js and KOMOJU Fields),
-`bank-payouts-journey.test.ts`, `failed-payments-journey.test.ts`, `stripe-journey.test.ts` (real Stripe test mode; it skips without
-keys), `stripe-after-sale-journey.test.ts` (fake Stripe),
+KOMOJU Fields),
+`bank-payouts-journey.test.ts` (fake Square), `failed-payments-journey.test.ts`,
 `online-payment-due-journey.test.ts` (a declined card with no buyer action
 releases its holds after the due time; a capture after the checkout expired
-is a staff item; fake Stripe),
+is a staff item; fake KOMOJU),
 `square-connection-journey.test.ts` (connection, pairing, alarm-read
 Terminal sale, one refresh, revoke; fake Square),
 `square-journey.test.ts` (real Square sandbox, online and Terminal; it
@@ -1203,7 +1189,7 @@ shipping orders and exchanges that the buyer chooses; refunds and disputes
 on archived orders.
 
 Proof: `return-journey.test.ts`, `exchange-journey.test.ts`,
-`stripe-after-sale-journey.test.ts`, `tender-refund-journey.test.ts`,
+`komoju-after-sale-journey.test.ts`, `tender-refund-journey.test.ts`,
 `plugin-settings-journey.test.ts`, `komoju-provider-refund-journey.test.ts`.
 
 ## 16. Customers and notifications
@@ -1638,7 +1624,7 @@ so a recipe edit does not change an existing menu or production request.
 Every route of `src/http-routes.ts`, with its access: a scope (Appendix B),
 `operator` (the operator token only), or `buyer` (a storefront route, which
 takes a buyer session where it needs one). The Worker also answers
-`GET /health`, `POST /v1/providers/stripe/webhooks`,
+`GET /health`, `POST /v1/providers/komoju/webhooks/:merchantId/:bindingId`,
 and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 
 <!-- commerce-spec:routes:start -->
@@ -1724,8 +1710,6 @@ and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 | `GET`    | `/v1/admin/merchants/:merchantId/feed-consumers/:consumerId`                                                 | `read_feed_consumer`                       | events:read        |                                                  | §18     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/feed-consumers/:consumerId`                                                 | `advance_feed_consumer`                    | events:read        |                                                  | §18     |
 | `GET`    | `/v1/admin/merchants/:merchantId/payment-accounts`                                                           | `list_payment_accounts`                    | settings:read      |                                                  | §12     |
-| `PUT`    | `/v1/admin/merchants/:merchantId/payment-accounts/stripe`                                                    | `link_stripe_account`                      | settings:write     |                                                  | §12     |
-| `POST`   | `/v1/admin/merchants/:merchantId/payment-accounts/stripe/onboarding`                                         | `start_stripe_onboarding`                  | settings:write     |                                                  | §12     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/payment-accounts/square`                                                    | `link_square_account`                      | settings:write     |                                                  | §12     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/payment-accounts/komoju`                                                    | `link_komoju_account`                      | settings:write     |                                                  | §12     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/square/connection`                                                          | `connect_square`                           | settings:write     |                                                  | §12     |
@@ -1735,8 +1719,6 @@ and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 | `GET`    | `/v1/admin/merchants/:merchantId/square/devices`                                                             | `list_square_devices`                      | settings:read      |                                                  | §12     |
 | `POST`   | `/v1/admin/merchants/:merchantId/square/device-codes`                                                        | `create_square_device_code`                | settings:write     |                                                  | §12     |
 | `GET`    | `/v1/admin/merchants/:merchantId/square/device-codes/:deviceCodeId`                                          | `read_square_device_code`                  | settings:read      |                                                  | §12     |
-| `POST`   | `/v1/internal/merchants/:merchantId/payment-attempts/:paymentAttemptId/settlement`                           | `settle_online_payment`                    | operator           |                                                  | §12     |
-| `POST`   | `/v1/internal/merchants/:merchantId/payment-attempts/:paymentAttemptId/stripe-disputes`                      | `observe_stripe_dispute`                   | operator           |                                                  | §12     |
 | `POST`   | `/v1/internal/merchants/:merchantId/komoju-webhooks/:paymentProviderBindingId`                               | `receive_komoju_webhook`                   | operator           |                                                  | §12     |
 | `GET`    | `/v1/internal/merchants/:merchantId/storefronts/:storefrontId/catalog-snapshot`                              | `read_catalog_snapshot`                    | operator           |                                                  | §7      |
 | `GET`    | `/v1/internal/merchants/:merchantId/storefronts/:storefrontId/frame-ancestors`                               | `read_frame_ancestors`                     | operator           |                                                  | §4      |

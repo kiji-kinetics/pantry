@@ -1,7 +1,7 @@
 // The purge of an Organisation closes its Commerce merchants (Refactor 15,
 // refactor 11). Without the close, the API keys, the outbound webhook
-// subscriptions and the Stripe and Square links that the Organisation set up
-// stay live after the Organisation is gone. The purge runs this before its
+// subscriptions and the Square links that the Organisation set up stay live
+// after the Organisation is gone. The purge runs this before its
 // D1 batch, which erases the merchant bindings. A purge that stops between
 // the two finds the same merchants again, and a repeated close changes
 // nothing.

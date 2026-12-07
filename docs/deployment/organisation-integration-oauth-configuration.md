@@ -9,7 +9,7 @@ and webhook setup required before an organisation can complete authorization wit
 operator assistance.
 
 The active external authorization providers are Airtable, Dropbox, Gmail,
-Google Drive, Notion, Slack, Stripe, and WhatsApp. AI inference and
+Google Drive, Notion, Slack, and WhatsApp. AI inference and
 Kiji Checkout also appear in the Portal, but they use Pantry-owned provisioning
 flows and have no external provider OAuth application.
 
@@ -42,7 +42,6 @@ https://example.com/v1/control/providers/gmail/callback
 https://example.com/v1/control/providers/google_drive/callback
 https://example.com/v1/control/providers/notion/callback
 https://example.com/v1/control/providers/slack/callback
-https://example.com/v1/control/providers/stripe/callback
 https://example.com/v1/control/providers/whatsapp/callback
 ```
 
@@ -54,13 +53,12 @@ https://example.com/slack/install
 
 Webhook endpoints use `PANTRY_PROVIDER_INGRESS_ORIGIN`:
 
-| Provider | Endpoint               | Registration owner                     |
-| -------- | ---------------------- | -------------------------------------- |
-| Dropbox  | `/hook/dropbox`        | Dropbox app dashboard                  |
-| Gmail    | `/hook/email/google`   | Google Cloud Pub/Sub push subscription |
-| Slack    | `/slack/events`        | Slack app dashboard                    |
-| Stripe   | `/hook/stripe/connect` | Stripe Connect platform                |
-| WhatsApp | `/hook/whatsapp`       | Meta app dashboard                     |
+| Provider | Endpoint             | Registration owner                     |
+| -------- | -------------------- | -------------------------------------- |
+| Dropbox  | `/hook/dropbox`      | Dropbox app dashboard                  |
+| Gmail    | `/hook/email/google` | Google Cloud Pub/Sub push subscription |
+| Slack    | `/slack/events`      | Slack app dashboard                    |
+| WhatsApp | `/hook/whatsapp`     | Meta app dashboard                     |
 
 Provider client IDs can be ordinary Worker variables. Client secrets, signing
 secrets, webhook secrets, system-user tokens, and state secrets must be Worker
@@ -77,7 +75,6 @@ runtime contract.
 | Google Drive | Google OAuth with PKCE and offline access              | External app published; production branding and scope verification completed when required               |
 | Notion       | Public OAuth connection                                | Installation scope set to any workspace                                                                  |
 | Slack        | OAuth v2                                               | Public Distribution activated; Marketplace listing remains optional                                      |
-| Stripe       | Connect OAuth for Standard accounts                    | Connect platform configured in the matching sandbox or live mode                                         |
 | WhatsApp     | Meta Embedded Signup with shared application authority | App Review/Advanced Access and production Tech Provider/business setup                                   |
 
 ## Airtable
@@ -295,40 +292,6 @@ References: [Slack OAuth v2](https://api.slack.com/authentication/oauth-v2),
 See [Slack public distribution](slack-public-distribution.md) for the dashboard
 procedure and verification evidence.
 
-## Stripe
-
-Configure Pantry as a Stripe Connect platform. The implemented OAuth flow
-connects Standard accounts with `read_write` authority. Stripe recommends its
-newer Connect Onboarding path for new platforms; changing Pantry to that model
-requires a runtime change and is outside deployment configuration.
-
-Pantry bindings:
-
-| Binding                         | Kind   | Purpose                                     |
-| ------------------------------- | ------ | ------------------------------------------- |
-| `STRIPE_CONNECT_CLIENT_ID`      | secret | Connect OAuth client ID, `ca_...`           |
-| `STRIPE_CONNECT_CLIENT_SECRET`  | secret | Matching platform secret key                |
-| `STRIPE_CONNECT_WEBHOOK_ID`     | secret | Shared Connect endpoint ID, `we_...`        |
-| `STRIPE_CONNECT_WEBHOOK_SECRET` | secret | Shared endpoint signing secret, `whsec_...` |
-
-Stripe configuration:
-
-1. Enable Connect in the Stripe account and register the Stripe callback under
-   Connect OAuth settings.
-2. Use a sandbox client ID with a test secret key, or a live client ID with a
-   live secret key. Pantry rejects mixed modes.
-3. Create a webhook event destination for **Connected accounts** at
-   `${PANTRY_PROVIDER_INGRESS_ORIGIN}/hook/stripe/connect`.
-4. Subscribe it to `charge.failed`, `invoice.payment_failed`, `refund.failed`,
-   and `customer.subscription.deleted`.
-5. Store the resulting endpoint ID and signing secret in the Worker bindings.
-
-The onboarding check verifies that the endpoint is enabled, its mode matches
-the organisation connection, and all required event subscriptions are present.
-
-References: [Stripe Connect OAuth](https://docs.stripe.com/connect/oauth-standard-accounts)
-and [Connect webhooks](https://docs.stripe.com/connect/webhooks).
-
 ## WhatsApp
 
 WhatsApp onboarding uses Meta Embedded Signup. Organisations grant WABA and phone
@@ -430,7 +393,6 @@ read.
 | Google Drive | OAuth, Picker configuration boundary, file context, and cleanup tests pass                    | Client ID, Picker key, and Picker app ID absent; client secret absent remotely     | Create and publish the production Google project                                                                | Blocked                         |
 | Notion       | OAuth, callback, and cleanup tests pass                                                       | Client ID and secret installed                                                     | Confirm Public connection and any-workspace installation                                                        | Dashboard verification required |
 | Slack        | OAuth, events, external-workspace install, removal, and reconnect tests pass                  | All four Slack secrets installed; public manifest deployed; Seams reinstalled      | Complete one external-workspace acceptance                                                                      | Nearly ready                    |
-| Stripe       | Connect OAuth, shared webhook, connector, and cleanup tests pass                              | OAuth and webhook bindings installed                                               | Verify live Connect mode and connected-account webhook configuration                                            | Dashboard verification required |
 | WhatsApp     | Embedded Signup, organisation-token Vault storage, webhook, lifecycle, and cleanup tests pass | Application bindings installed; organisation tokens arrive through Embedded Signup | Complete incorporation, Business Verification, Tech Provider/funding decisions, App Review, and Advanced Access | Sandbox only                    |
 
 The Google Drive client secret is now declared in `secrets.required`, so a

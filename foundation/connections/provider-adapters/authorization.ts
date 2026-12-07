@@ -1,7 +1,6 @@
 import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
 
 export const SHORT_PROVIDER_STATE_TTL_MS = 10 * 60 * 1_000;
-export const STRIPE_PROVIDER_STATE_TTL_MS = 2 * 60 * 60 * 1_000;
 
 export function configuredValue(raw: string | undefined): string | null {
   const value = raw?.trim() ?? "";
@@ -41,7 +40,6 @@ export function parseProviderOnlyStartContext<
     | "notion"
     | "slack"
     | "square"
-    | "stripe"
     | "whatsapp",
 >(provider: P, raw: unknown): { readonly provider: P } | null {
   return isRecord(raw) && raw.provider === provider ? { provider } : null;

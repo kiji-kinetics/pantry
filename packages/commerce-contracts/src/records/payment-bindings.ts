@@ -40,19 +40,14 @@ const paymentAccountRecordSchema = StrictObject({
   currency: currencyCodeTextSchema,
 });
 
-const stripeOnlineCollectionSchema = Type.Union([
-  Type.Literal("embedded_tokenization"),
-  Type.Literal("hosted_redirect"),
-]);
-
 const gmoPgOnlineCollectionSchema = Type.Union([
   Type.Literal("embedded_tokenization"),
   Type.Literal("hosted_redirect"),
 ]);
 
 /**
- * A way that a buyer pays online (Plan 98). A Stripe or Square binding takes
- * `card` only; a KOMOJU binding names the methods that its account offers.
+ * A way that a buyer pays online (Plan 98). A Square binding takes `card`
+ * only; a KOMOJU binding names the methods that its account offers.
  */
 export const commercePaymentMethodSchema = Type.Union([
   Type.Literal("card"),
@@ -110,11 +105,6 @@ const komojuMethodsSchema = Type.Array(commercePaymentMethodSchema, {
 });
 
 export const onlinePaymentBindingSchema = Type.Union([
-  StrictObject({
-    provider: Type.Literal("stripe_online"),
-    account: paymentAccountRecordSchema,
-    collection: stripeOnlineCollectionSchema,
-  }),
   StrictObject({
     provider: Type.Literal("gmo_pg_online"),
     account: paymentAccountRecordSchema,

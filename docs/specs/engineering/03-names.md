@@ -267,7 +267,6 @@ differs.
 | Slack            | `/slack/install`, `/v1/control/providers/slack/callback`; on `slack.pantry.kiji.sh`: `/slack/events`, `/slack/interactions`                                       |
 | Google           | `/v1/control/auth/google/callback`, `/v1/control/providers/gmail/callback`, `/v1/control/providers/google_drive/callback`, the push endpoint `/hook/email/google` |
 | Square           | `/v1/control/providers/square/callback`, the Point of Sale callback `/portal/square-pos-return`                                                                   |
-| Stripe           | `/v1/control/providers/stripe/callback`, `/hook/stripe/connect`, `/hook/stripe/<organisation id>`; on `commerce.pantry.kiji.sh`: `/v1/providers/stripe/webhooks`  |
 | Discord          | `/hook/discord/<organisation id>`                                                                                                                                 |
 | WhatsApp (Meta)  | `/v1/control/providers/whatsapp/callback`, `/hook/whatsapp`                                                                                                       |
 | Dropbox          | `/v1/control/providers/dropbox/callback`, `/hook/dropbox`                                                                                                         |
@@ -340,9 +339,9 @@ to "Kiji Pantry Dev" and its bot to `sous-chef-dev`. These names differ from
 these states. The code cannot prove them.
 
 - Each console shows the Purin name until a person changes it: the Google consent screen,
-  Slack, Dropbox, Notion, Airtable, Stripe, Square and Meta.
+  Slack, Dropbox, Notion, Airtable, Square and Meta.
 - Meta keeps its old name and addresses until its business verification passes.
-- The sources record no change to the Discord application or the Stripe Connect brand.
+- The sources record no change to the Discord application.
 - The Dropbox app has no icons of the mark. The owner must select `mark-64.png` and
   `mark-256.png` from `docs/brand/purin-logo/icon-pack/`, or the icons of a new mark, on
   its Branding tab.
@@ -352,7 +351,6 @@ these states. The code cannot prove them.
   "unverified app" page.
 - The Slack workspace keeps the name "CafeOS". The owner renames it.
 - The local profile still uses the old Airtable integration.
-- A full Stripe connect through the sign-up form of Stripe has not run on the live stack.
 
 **The old stack (Plan 99, step 7):** the old Cloudflare resources and the Worker
 `purin-shop` stay until the owner says yes to each deletion.

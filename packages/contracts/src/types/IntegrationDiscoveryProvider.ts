@@ -9,6 +9,5 @@ export type IntegrationDiscoveryProvider =
   | "notion"
   | "slack"
   | "square"
-  | "stripe"
   | "whatsapp"
   | "wise";

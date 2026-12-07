@@ -45,7 +45,6 @@ export type Texts = Readonly<{
   offlineBody: string;
   editDetails: string;
   retry: string;
-  walletUnavailable: (method: string) => string;
   stores: Readonly<Record<KonbiniStore, string>>;
   voucherTitle: string;
   payEasyTitle: string;
@@ -77,8 +76,6 @@ const en: Texts = {
   methodsLabel: "Payment method",
   methods: {
     card: "Card",
-    apple_pay: "Apple Pay",
-    google_pay: "Google Pay",
     konbini: "Convenience store",
     bank_transfer: "Bank transfer",
     pay_easy: "Pay-easy",
@@ -131,8 +128,6 @@ const en: Texts = {
   offlineBody: "Check your internet connection, and try again.",
   editDetails: "Change your details",
   retry: "Try again",
-  walletUnavailable: (method) =>
-    `${method} is not available in this browser. Use another payment method.`,
   stores: {
     seven_eleven: "7-Eleven",
     lawson: "Lawson",
@@ -186,8 +181,6 @@ const ja: Texts = {
   methodsLabel: "お支払い方法",
   methods: {
     card: "クレジットカード",
-    apple_pay: "Apple Pay",
-    google_pay: "Google Pay",
     konbini: "コンビニ払い",
     bank_transfer: "銀行振込",
     pay_easy: "ペイジー",
@@ -242,8 +235,6 @@ const ja: Texts = {
   offlineBody: "インターネット接続をご確認のうえ、もう一度お試しください。",
   editDetails: "入力内容を変更する",
   retry: "もう一度試す",
-  walletUnavailable: (method) =>
-    `このブラウザでは${method}をご利用いただけません。別のお支払い方法をお選びください。`,
   stores: {
     seven_eleven: "セブン-イレブン",
     lawson: "ローソン",

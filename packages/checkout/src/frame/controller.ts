@@ -6,7 +6,6 @@ import type { CheckoutStatus } from "../shared/protocol.ts";
 import {
   EngineError,
   contentOf,
-  engineMethod,
   payerOf,
   type Engine,
   type Payable,
@@ -118,7 +117,7 @@ export function createController(engine: Engine) {
     if (payment.state !== "open" && payment.state !== "paying")
       return { closed: payment };
     if (contentOf(payment) !== seen) return { changed: payment };
-    const wanted = engineMethod(method);
+    const wanted = method;
     const details = payerOf(wanted, payer);
     // A voucher for other details is another payment, such as for another
     // store. The details of a payment that another tab started are not known.

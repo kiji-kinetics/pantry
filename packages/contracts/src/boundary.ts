@@ -1,11 +1,9 @@
 import type { InstallModel, SurfaceKind } from "@kiji-kinetics/contracts";
 import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import {
-  parseChannelId,
   parseIntegrationAccountId,
   parseOrganisationId,
   parseWorkspaceId,
-  type ChannelId,
   type IntegrationAccountId,
   type OrganisationId,
   type WorkspaceId,
@@ -160,16 +158,6 @@ export function readWorkspaceIdField(
       ok: false,
       error: { code: "invalid_field", field: "workspaceId" },
     };
-  }
-
-  return parsed;
-}
-
-export function readChannelIdPath(raw: string): Result<ChannelId, FieldError> {
-  const parsed = parseChannelId(raw);
-
-  if (!parsed.ok) {
-    return { ok: false, error: { code: "invalid_field", field: "channelId" } };
   }
 
   return parsed;

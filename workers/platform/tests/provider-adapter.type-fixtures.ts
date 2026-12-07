@@ -10,7 +10,6 @@ const incompleteCatalogue: ProviderAdapterByProvider = {
   gmail: PROVIDER_ADAPTERS.gmail,
   notion: PROVIDER_ADAPTERS.notion,
   slack: PROVIDER_ADAPTERS.slack,
-  stripe: PROVIDER_ADAPTERS.stripe,
 };
 
 const invalidWhatsAppFamily: ProviderAdapterByProvider["whatsapp"] = {

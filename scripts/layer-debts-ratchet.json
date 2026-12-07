@@ -17,7 +17,7 @@
       "writes": 9
     },
     "contract-runtime": {
-      "imports": 88
+      "imports": 81
     }
   },
   "kinds": {
@@ -156,15 +156,14 @@
         "imports areas/inbox -> foundation/ui": 4,
         "imports areas/integrations -> foundation/actor-runtime": 2,
         "imports areas/integrations -> foundation/agent": 1,
-        "imports areas/integrations -> foundation/authority": 8,
-        "imports areas/integrations -> foundation/connections": 9,
-        "imports areas/integrations -> foundation/control": 3,
-        "imports areas/integrations -> foundation/tenancy": 4,
+        "imports areas/integrations -> foundation/authority": 7,
+        "imports areas/integrations -> foundation/connections": 7,
+        "imports areas/integrations -> foundation/control": 2,
+        "imports areas/integrations -> foundation/tenancy": 2,
         "imports areas/integrations -> foundation/ui": 5,
         "imports areas/kitchen -> foundation/agent-tools": 3,
         "imports areas/kitchen -> foundation/control": 4,
         "imports areas/organisation -> foundation/control": 3,
-        "imports areas/organisation -> foundation/tenancy": 1,
         "imports areas/organisation -> foundation/ui": 3
       }
     }

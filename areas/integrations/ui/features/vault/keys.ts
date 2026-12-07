@@ -39,7 +39,6 @@ const ROUTED_PROVIDERS: Readonly<Record<string, IntegrationRouteId>> = {
   notion: "notion",
   slack: "slack",
   square: "square",
-  stripe: "stripe",
   whatsapp: "whatsapp",
 };
 

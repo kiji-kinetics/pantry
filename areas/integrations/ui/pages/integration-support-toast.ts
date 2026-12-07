@@ -23,7 +23,7 @@ const MESSAGES = defineMessages({
 /**
  * Every integration dialog reads the organisation's newest open support
  * reference, whichever provider it belongs to. A provider's failure is news
- * only in that provider's own dialog: an old Stripe Connect failure must not
+ * only in that provider's own dialog: an old Square failure must not
  * appear when the owner opens the AI account. An activation failure has no
  * provider and belongs to every dialog.
  */

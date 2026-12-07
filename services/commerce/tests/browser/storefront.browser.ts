@@ -1,7 +1,6 @@
 // Plan 98: buyers pay on Kiji's own storefront, in Chromium and WebKit. The
 // payment step is the payment frame in the page. A shop whose cards Square
-// takes keeps Square's fields on the page, because the frame holds only Stripe
-// and KOMOJU.
+// takes keeps Square's fields on the page, because the frame holds only KOMOJU.
 import { expect, it } from "vitest";
 
 import {
@@ -64,27 +63,29 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       ];
       expect(colours[1]).toBe(colours[0]);
 
-      // She edits her order first: the open card ends at Stripe.
+      // She edits her order first: the open card ends at KOMOJU.
       await page.getByRole("button", { name: "Edit order" }).click();
       await page
         .getByRole("button", { name: "Add one Taro financier" })
         .first()
         .click();
-      expect(cafe.stripe.intentObject("pi_fake_1").status).toBe("canceled");
+      expect(cafe.komoju.sessionStatus("sess_fake_1")).toBe("cancelled");
       await page.getByRole("button", { name: "Checkout" }).click();
       await payButton(page).click();
       await frame.getByLabel("Card", { exact: true }).check();
       await enter(card, CARD.declined);
       await frame.getByRole("button", { name: /^Pay/u }).click();
-      await frame.getByText("Your card was declined.").waitFor();
+      await frame.getByText("KOMOJU declined the card.").waitFor();
       await enter(card, CARD.good);
       await frame.getByRole("button", { name: /^Pay/u }).click();
       await heading(page, ORDER);
       expect(page.url()).toContain("#order=checkout_");
       expect(await page.locator("iframe").count()).toBe(0);
       expect(await orderCount(cafe)).toBe(1);
-      const intent = cafe.stripe.intentObject("pi_fake_2");
-      expect(intent.amount).toBe(
+      const charged = cafe.komoju
+        .all()
+        .find((payment) => payment.status === "captured");
+      expect(charged?.amount).toBe(
         (await sales(cafe)).payments[0]?.amount.amountMinor,
       );
       // The link of the order opens it again.
@@ -148,7 +149,10 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await frame.getByLabel("クレジットカード").check();
       await frame.getByLabel("Card number").fill(CARD.challenge);
       await frame.getByRole("button", { name: /を支払う$/u }).click();
-      await frame.getByRole("button", { name: "Complete" }).click();
+      const bank = page.frameLocator("iframe");
+      await bank.getByText("Bank check").waitFor();
+      cafe.komoju.cardPayment("sess_fake_1", "captured");
+      await bank.getByText("Approve").click();
       await heading(page, /ご注文|お作りして/u);
       expect(await orderCount(cafe)).toBe(2);
       expectClean(shop);
@@ -283,7 +287,7 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
             .count()) === 1,
         20_000,
       );
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(0);
+      expect(cafe.komoju.posts("/sessions")).toBe(0);
       expect(shop.strays).toEqual([]);
     } finally {
       await shop.close();
@@ -314,7 +318,7 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
           .getByRole("button", { name: /edit the order|Edit order/u })
           .count(),
       ).toBe(0);
-      expect(cafe.stripe.intentObject("pi_fake_1").status).toBe("canceled");
+      expect(cafe.komoju.sessionStatus("sess_fake_1")).toBe("cancelled");
 
       // The buyer's session ends while the list is open: the shop opens again.
       await page.evaluate(() => sessionStorage.clear());

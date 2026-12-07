@@ -24,7 +24,7 @@ async function revokesOnce(): Promise<void> {
   const sqlite = migratedDatabase();
   const db = d1Database(sqlite);
   const organisationId = requireOrganisationId("organisation_revocation_test");
-  const handle = requireVaultHandle("vault:stripe:revocation-test");
+  const handle = requireVaultHandle("vault:square:revocation-test");
 
   seedCredentialGraph(sqlite, organisationId, handle);
 
@@ -189,7 +189,7 @@ function seedCredentialGraph(
        credential_ref, lifecycle, granted_scopes, created_by_user_id,
        created_at, updated_at, disabled_at, revoked_at, environment, provider_subject_id
      ) VALUES (
-       'connection_revocation_test', ?, 'stripe', 'api_key', 'connection_credential', 1,
+       'connection_revocation_test', ?, 'square', 'api_key', 'connection_credential', 1,
        ?, 'active', '[]', 'control_revocation_test',
        1, 1, NULL, NULL, 'development', 'acct_revocation_test'
      )`,
@@ -202,7 +202,7 @@ function seedCredentialGraph(
        environment, credential_ref, lifecycle, created_at, activated_at,
        superseded_at, revoked_at, failed_at, failure_code
      ) VALUES (
-       'connection_revocation_test', 1, ?, 'stripe',
+       'connection_revocation_test', 1, ?, 'square',
        'development', ?, 'active', 1, 1,
        NULL, NULL, NULL, NULL
      )`,
@@ -217,7 +217,7 @@ function seedCredentialGraph(
        created_at, updated_at, disabled_by_user_id, disabled_at,
        revoked_at, environment, is_default_for_provider
      ) VALUES (
-       'account_revocation_test', ?, 'connection_revocation_test', 'stripe',
+       'account_revocation_test', ?, 'connection_revocation_test', 'square',
        'acct_revocation_test', 'account', 'Revocation Test', 'active',
        NULL, '[]', '{"kind":"operator"}', '{"kind":"organisation_default"}',
        1, 1, NULL, NULL, NULL, 'development', 1
@@ -231,7 +231,7 @@ function seedCredentialGraph(
        provider_native_id, event_type, lifecycle, lifecycle_reason_code,
        signing_secret_ref, credential_generation, last_verified_at, updated_at
      ) VALUES (
-       'webhook_revocation_test', ?, 'account_revocation_test', 'stripe',
+       'webhook_revocation_test', ?, 'account_revocation_test', 'square',
        'endpoint_revocation_test', 'charge.failed', 'live', NULL,
        ?, 1, 1, 1
      )`,
@@ -243,7 +243,7 @@ function seedCredentialGraph(
        organisation_id, provider, name, vault_handle, host_pattern,
        inject_as, created_at, revoked_at
      ) VALUES (
-       ?, 'stripe', 'revocation-test', ?, 'api.stripe.com',
+       ?, 'square', 'revocation-test', ?, 'connect.squareup.com',
        '{"kind":"header","header":"authorization","scheme":"Bearer"}', 1, NULL
      )`,
     )
@@ -317,7 +317,7 @@ function readCredentialGraph(sqlite: DatabaseSync): {
       .prepare(
         `SELECT revoked_at AS revokedAt
        FROM vault_secret
-       WHERE vault_handle = 'vault:stripe:revocation-test'`,
+       WHERE vault_handle = 'vault:square:revocation-test'`,
       )
       .get() as { revokedAt: number | null },
   };

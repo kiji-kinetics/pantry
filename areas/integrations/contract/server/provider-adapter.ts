@@ -46,7 +46,6 @@ export type ProviderCleanupByProvider = {
   readonly notion: ProviderCleanupBase<"notion">;
   readonly slack: ProviderCleanupBase<"slack">;
   readonly square: ProviderCleanupBase<"square">;
-  readonly stripe: ProviderCleanupBase<"stripe">;
   readonly whatsapp: ProviderCleanupBase<"whatsapp"> & {
     readonly wabaId: string;
     readonly removeApplicationSubscription: boolean;
@@ -84,10 +83,6 @@ export type ProviderAdapterBindings = Pick<
   | "SQUARE_OAUTH_ENVIRONMENT"
   | "SQUARE_OAUTH_CLIENT_ID"
   | "SQUARE_OAUTH_CLIENT_SECRET"
-  | "STRIPE_CONNECT_CLIENT_ID"
-  | "STRIPE_CONNECT_CLIENT_SECRET"
-  | "STRIPE_CONNECT_WEBHOOK_ID"
-  | "STRIPE_CONNECT_WEBHOOK_SECRET"
   | "NOTION_OAUTH_CLIENT_ID"
   | "NOTION_OAUTH_CLIENT_SECRET"
   | "WHATSAPP_APP_ID"
@@ -117,7 +112,6 @@ export type ProviderStartContextByProvider = {
   readonly notion: { readonly provider: "notion" };
   readonly slack: { readonly provider: "slack" };
   readonly square: { readonly provider: "square" };
-  readonly stripe: { readonly provider: "stripe" };
   readonly whatsapp: { readonly provider: "whatsapp" };
 };
 
@@ -132,7 +126,6 @@ export type ProviderAuthorizationConfigurationByProvider = {
   readonly notion: { readonly clientId: string };
   readonly slack: { readonly clientId: string };
   readonly square: SquareApplication;
-  readonly stripe: { readonly clientId: string };
   readonly whatsapp: {
     readonly appId: string;
     readonly embeddedSignupConfigurationId: string;
@@ -185,7 +178,6 @@ type ProviderConnectionFamilyByProvider = {
   readonly notion: { readonly kind: "oauth_connection"; readonly pkce: "none" };
   readonly slack: { readonly kind: "oauth_connection"; readonly pkce: "none" };
   readonly square: { readonly kind: "oauth_connection"; readonly pkce: "none" };
-  readonly stripe: { readonly kind: "oauth_connection"; readonly pkce: "none" };
   readonly whatsapp: {
     readonly kind: "embedded_signup";
     readonly authority: "connection_credential";
@@ -230,7 +222,6 @@ export type ProviderManualActionInstruction =
   | "revoke_notion_access_in_notion"
   | "remove_slack_app_in_slack"
   | "revoke_square_access_in_square"
-  | "revoke_stripe_access_in_stripe"
   | "remove_whatsapp_access_in_meta";
 
 export type ProviderCleanupResult =

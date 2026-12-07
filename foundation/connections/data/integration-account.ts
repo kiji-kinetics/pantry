@@ -2,11 +2,6 @@ import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
 } from "@kiji-kinetics/kernel/database-handles";
-import {
-  configuredOrganisationDatabases,
-  OrganisationExecutionScope,
-  type OrganisationPlacementBindings,
-} from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
   InstallModel,
   OnboardingProvider,
@@ -332,11 +327,6 @@ export type LiveProviderWebhookContext = {
   readonly environment: OrganisationEnvironment;
   readonly signingSecretRef: VaultHandle;
   readonly credentialGeneration: number;
-};
-
-export type ActiveProviderAccountTarget = {
-  readonly organisationId: OrganisationId;
-  readonly integrationAccountId: IntegrationAccountId;
 };
 
 export type ProviderAccountContextError =
@@ -1608,140 +1598,6 @@ export async function resolveActiveProviderAccountContext(input: {
   };
 }
 
-export async function listLiveProviderWebhookContexts(input: {
-  readonly db: OrganisationQuerySource;
-  readonly organisationId: OrganisationId;
-  readonly provider: IntegrationProvider;
-  readonly providerAccountId: string | null;
-}): Promise<readonly LiveProviderWebhookContext[]> {
-  const accountFilter =
-    input.providerAccountId === null
-      ? ""
-      : " AND integration_account.provider_account_id = ?";
-  const statement = input.db.prepare(
-    `SELECT provider_webhook.integration_account_id AS integrationAccountId,
-            integration_account.provider_account_id AS providerAccountId,
-            provider_webhook.environment AS environment,
-            provider_webhook.signing_secret_ref AS signingSecretRef,
-            provider_webhook.credential_generation AS credentialGeneration
-     FROM provider_webhook
-     JOIN integration_account
-       ON integration_account.integration_account_id = provider_webhook.integration_account_id
-     JOIN provider_connection
-       ON provider_connection.provider_connection_id = integration_account.provider_connection_id
-     JOIN provider_credential_generation
-       ON provider_credential_generation.provider_connection_id =
-            provider_connection.provider_connection_id
-      AND provider_credential_generation.credential_generation =
-            provider_connection.credential_generation
-     JOIN organisation
-       ON organisation.organisation_id = integration_account.organisation_id
-      AND organisation.status = 'active'
-     JOIN organisation_onboarding
-       ON organisation_onboarding.organisation_id = integration_account.organisation_id
-      AND organisation_onboarding.environment = integration_account.environment
-      AND organisation_onboarding.lifecycle = 'active'
-     WHERE provider_webhook.organisation_id = ? AND provider_webhook.provider = ?
-       AND provider_webhook.lifecycle = 'live'
-       AND provider_webhook.organisation_id = integration_account.organisation_id
-       AND provider_webhook.provider = integration_account.provider
-       AND provider_webhook.environment = integration_account.environment
-       AND integration_account.lifecycle = 'active'
-       AND provider_connection.organisation_id = integration_account.organisation_id
-       AND provider_connection.provider = integration_account.provider
-       AND provider_connection.environment = integration_account.environment
-       AND provider_connection.lifecycle = 'active'
-       AND provider_connection.credential_generation =
-            provider_webhook.credential_generation
-       AND provider_credential_generation.organisation_id = provider_connection.organisation_id
-       AND provider_credential_generation.provider = provider_connection.provider
-       AND provider_credential_generation.environment = provider_connection.environment
-       AND provider_credential_generation.credential_ref =
-            provider_connection.credential_ref
-       AND provider_credential_generation.lifecycle = 'active'${accountFilter}
-     ORDER BY provider_webhook.integration_account_id, provider_webhook.provider_webhook_id`,
-  );
-  const bound =
-    input.providerAccountId === null
-      ? statement.bind(input.organisationId, input.provider)
-      : statement.bind(
-          input.organisationId,
-          input.provider,
-          input.providerAccountId,
-        );
-  const rows = await bound.all<{
-    integrationAccountId: unknown;
-    providerAccountId: unknown;
-    environment: unknown;
-    signingSecretRef: unknown;
-    credentialGeneration: unknown;
-  }>();
-  return (rows.results ?? []).map(requireLiveProviderWebhookContext);
-}
-
-export async function listRegionalProviderAccountTargets(input: {
-  readonly env: OrganisationPlacementBindings;
-  readonly provider: IntegrationProvider;
-  readonly providerAccountId: string;
-  readonly providerNativeId: string;
-}): Promise<readonly ActiveProviderAccountTarget[]> {
-  const targets: ActiveProviderAccountTarget[] = [];
-  for (const database of configuredOrganisationDatabases(input.env)) {
-    const candidates = await listActiveProviderAccountTargets({
-      db: database,
-      provider: input.provider,
-      providerAccountId: input.providerAccountId,
-      providerNativeId: input.providerNativeId,
-    });
-    for (const candidate of candidates) {
-      const scope = await OrganisationExecutionScope.resolve(
-        input.env,
-        candidate.organisationId,
-      );
-      if (!scope.ok) throw new Error(scope.error.code);
-      if (scope.value.database === database) targets.push(candidate);
-    }
-  }
-  return targets;
-}
-
-export async function listActiveProviderAccountTargets(input: {
-  readonly db: OrganisationQuerySource;
-  readonly provider: IntegrationProvider;
-  readonly providerAccountId: string;
-  readonly providerNativeId: string;
-}): Promise<readonly ActiveProviderAccountTarget[]> {
-  const rows = await input.db
-    .prepare(
-      `SELECT integration_account.organisation_id AS organisationId,
-            integration_account.integration_account_id AS integrationAccountId
-     FROM integration_account
-     JOIN provider_connection
-       ON provider_connection.provider_connection_id = integration_account.provider_connection_id
-     JOIN provider_webhook
-       ON provider_webhook.integration_account_id = integration_account.integration_account_id
-     WHERE integration_account.provider = ?
-       AND integration_account.provider_account_id = ?
-       AND integration_account.lifecycle = 'active'
-       AND provider_connection.lifecycle = 'active'
-       AND provider_webhook.provider = ?
-       AND provider_webhook.provider_native_id = ?
-       AND provider_webhook.lifecycle = 'live'
-     ORDER BY integration_account.organisation_id, integration_account.integration_account_id`,
-    )
-    .bind(
-      input.provider,
-      input.providerAccountId,
-      input.provider,
-      input.providerNativeId,
-    )
-    .all<{
-      organisationId: unknown;
-      integrationAccountId: unknown;
-    }>();
-  return (rows.results ?? []).map(requireActiveProviderAccountTarget);
-}
-
 function buildActiveIntegrationAccount(
   account: IntegrationAccount,
 ): ActiveIntegrationAccount {
@@ -2079,7 +1935,6 @@ const INTEGRATION_PROVIDERS: Readonly<Record<IntegrationProvider, true>> = {
   notion: true,
   slack: true,
   square: true,
-  stripe: true,
   whatsapp: true,
   // Supplier payout rails. Identity only: an account can be named and stored,
   // which is what a payout binding needs to point at. Connecting one is a
@@ -2272,57 +2127,6 @@ function requireIntegrationAccountRow(
     retentionPolicy: requireRetentionPolicy(row.retentionPolicy),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-  };
-}
-
-function requireLiveProviderWebhookContext(row: {
-  readonly integrationAccountId: unknown;
-  readonly providerAccountId: unknown;
-  readonly environment: unknown;
-  readonly signingSecretRef: unknown;
-  readonly credentialGeneration: unknown;
-}): LiveProviderWebhookContext {
-  const integrationAccountId = requireParsed(
-    parseIntegrationAccountId,
-    row.integrationAccountId,
-    "integrationAccountId",
-  );
-  const signingSecretRef = requireParsed(
-    parseVaultHandle,
-    row.signingSecretRef,
-    "signingSecretRef",
-  );
-  if (
-    typeof row.providerAccountId !== "string" ||
-    (row.environment !== "development" && row.environment !== "production") ||
-    !isPositiveInteger(row.credentialGeneration)
-  ) {
-    throw new Error("providerWebhookContextShape");
-  }
-  return {
-    integrationAccountId,
-    providerAccountId: row.providerAccountId,
-    environment: row.environment,
-    signingSecretRef,
-    credentialGeneration: row.credentialGeneration,
-  };
-}
-
-function requireActiveProviderAccountTarget(row: {
-  readonly organisationId: unknown;
-  readonly integrationAccountId: unknown;
-}): ActiveProviderAccountTarget {
-  return {
-    organisationId: requireParsed(
-      parseOrganisationId,
-      row.organisationId,
-      "organisationId",
-    ),
-    integrationAccountId: requireParsed(
-      parseIntegrationAccountId,
-      row.integrationAccountId,
-      "integrationAccountId",
-    ),
   };
 }
 
@@ -2666,7 +2470,6 @@ function surfaceAuthMode(provider: IntegrationProvider): ProviderAuthMode {
     case "google_drive":
     case "dropbox":
       return "shared_pantry_app";
-    case "stripe":
     case "square":
     case "airtable":
     case "notion":
@@ -2691,7 +2494,6 @@ function surfaceAccountKind(provider: IntegrationProvider): string {
     case "airtable":
     case "notion":
       return "resource";
-    case "stripe":
     case "square":
     // A payout rail is bound to one funding account — a GMO source account or
     // a Wise profile — not to a workspace or a resource.

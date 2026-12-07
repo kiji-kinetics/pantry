@@ -6,7 +6,7 @@
  * empty state can be exercised without the control plane. Scenarios:
  *
  *   ?scenario=fresh      new organisation right after Slack setup (baseline grants only)
- *   ?scenario=populated  Stripe, Drive, Kiji Checkout with operator grants
+ *   ?scenario=populated  Square, Drive, Kiji Checkout with operator grants
  *   ?scenario=viewer     read-only requester
  *
  * The subview is the same query param the page links use (?view=...).
@@ -305,7 +305,7 @@ function capabilityView(
   const connectedProviders =
     scenario === "fresh"
       ? new Set(["slack"])
-      : new Set(["slack", "stripe", "google_drive"]);
+      : new Set(["slack", "square", "google_drive"]);
   const dependencyMet =
     definition.providerDependency.kind === "none" ||
     (definition.providerDependency.kind === "commerce_system"
@@ -662,9 +662,9 @@ function buildView(
             actions: { kind: "none" },
           },
           {
-            integrationAccountId: "intacc_stripe",
-            provider: "stripe",
-            displayName: "Stripe · Nuki Cafe",
+            integrationAccountId: "intacc_square",
+            provider: "square",
+            displayName: "Square · Nuki Cafe",
             availability: "needs_attention",
             updatedAt: NOW,
             actions: { kind: "none" },
@@ -886,10 +886,10 @@ function integrationOptions(
   return [
     {
       kind: "integration_account",
-      refId: "integration:intacc_stripe",
+      refId: "integration:intacc_square",
       revision: 1,
-      label: "Stripe · Nuki Cafe",
-      detail: "Stripe",
+      label: "Square · Nuki Cafe",
+      detail: "Square",
       availability: "available",
     },
     {
@@ -907,13 +907,13 @@ function resourceOptions(
   integrationRef: string | null,
 ): readonly AccessControlOption[] {
   switch (integrationRef) {
-    case "integration:intacc_stripe":
+    case "integration:intacc_square":
       return [
         {
           kind: "provider_resource",
-          refId: "provider_resource:stripe_account",
+          refId: "provider_resource:square_account",
           revision: 1,
-          label: "Stripe account (acct_nuki)",
+          label: "Square account (Nuki Cafe)",
           detail: "Payments account",
           availability: "available",
         },

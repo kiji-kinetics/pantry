@@ -45,8 +45,6 @@ Portal chat, address `CaseActor` without a Connector.
 | `/slack/events`                          | Slack Events API                   | Connector admission before acknowledgement    |
 | `/slack/interactions`                    | Slack button clicks                | Platform Worker verifies and answers          |
 | `/slack/install`, `/slack/install/start` | Slack OAuth install                | Slack installation flow                       |
-| `/hook/stripe/connect`                   | Stripe Connect platform endpoint   | routed by the event `account` field           |
-| `/hook/stripe/:org`                      | Stripe account webhook             | signature, then account resolution            |
 | `/hook/square/:org`                      | Square Terminal webhook            | signature, then terminal state                |
 | `/hook/commerce/:org`                  | Commerce merchant webhook        | signature, then a queued feed read            |
 | `/hook/email/google`                     | Gmail watch through Google Pub/Sub | `email.change.v1` on the event Queue          |
@@ -322,7 +320,6 @@ providers:
 | `notion`       | OAuth           | token revoke; `revoke_notion_access_in_notion`                      |
 | `slack`        | OAuth           | `apps.uninstall`; `remove_slack_app_in_slack`                       |
 | `square`       | OAuth           | provider cleanup; `revoke_square_access_in_square`                  |
-| `stripe`       | OAuth (Connect) | provider cleanup; `revoke_stripe_access_in_stripe`                  |
 | `whatsapp`     | Embedded Signup | unsubscribe the app from the WABA; `remove_whatsapp_access_in_meta` |
 
 Deployment configuration and account state still decide if a provider is
@@ -375,8 +372,7 @@ attempt, Organisation, provider, environment, user, portal subject hash and
 return path, with the PKCE verifier when the family needs one. The state is
 consumed once, with the hash of the callback code, and is invalidated by
 cancellation and completion. It lives 10 minutes
-(`SHORT_PROVIDER_STATE_TTL_MS`), or 2 hours for Stripe Connect account
-selection (`STRIPE_PROVIDER_STATE_TTL_MS`,
+(`SHORT_PROVIDER_STATE_TTL_MS`,
 [`authorization.ts`](../../foundation/connections/provider-adapters/authorization.ts)).
 A repeated callback returns the terminal attempt. A different code after
 consumption fails with `provider_state_replayed`. A valid callback after the
@@ -441,10 +437,6 @@ Provider notes:
 - **Slack** authorizes the shared Pantry application. Event subscriptions belong
   to that application, not to each Organisation. The server validates the
   channel selection.
-- **Stripe** uses one Connect endpoint for each mode (`/hook/stripe/connect`)
-  and routes events by connected account. Onboarding creates no endpoint for
-  each account. Verification checks that the endpoint exists, is enabled and
-  matches the live mode.
 - **WhatsApp** activates only an owner-selected phone number.
   [Plan 29](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-29-organisation-agent-email-mailboxes.md) owns Gmail
   mailbox use and [Plan 32](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-32-whatsapp-customer-support.md) WhatsApp

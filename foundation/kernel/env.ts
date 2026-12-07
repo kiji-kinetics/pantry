@@ -84,10 +84,6 @@ export interface Env {
   SQUARE_OAUTH_ENVIRONMENT?: string;
   SQUARE_OAUTH_CLIENT_ID?: string;
   SQUARE_OAUTH_CLIENT_SECRET?: string;
-  STRIPE_CONNECT_CLIENT_ID?: string;
-  STRIPE_CONNECT_CLIENT_SECRET?: string;
-  STRIPE_CONNECT_WEBHOOK_ID?: string;
-  STRIPE_CONNECT_WEBHOOK_SECRET?: string;
   /**
    * Pantry's own Stripe account, which bills the Organisations for paid Jev
    * use (Plan 95 step 6). Without the two secrets and the price id, billing

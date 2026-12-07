@@ -428,8 +428,6 @@ function providerStartContext(
       return { provider: "slack" };
     case "square":
       return { provider: "square" };
-    case "stripe":
-      return { provider: "stripe" };
     case "gmail":
       if (body.authorizationProduct === undefined) {
         return {

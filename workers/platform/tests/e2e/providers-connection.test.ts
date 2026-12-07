@@ -46,29 +46,12 @@ const SLACK_SCOPES = [
   "groups:read",
   "im:history",
 ] as const;
-const STRIPE_WEBHOOK_EVENTS = [
-  "charge.failed",
-  "invoice.payment_failed",
-  "refund.failed",
-  "customer.subscription.deleted",
-  "account.application.deauthorized",
-] as const;
-
 type ProviderCase =
   | {
       readonly provider: "slack";
       readonly providerAccountId: "T12345678";
       readonly accountKind: "workspace";
       readonly expectedWebhookCount: 0;
-      readonly expectedResourceCount: 1;
-      readonly expectedGenerationCount: 1;
-      readonly storesOrganisationCredential: true;
-    }
-  | {
-      readonly provider: "stripe";
-      readonly providerAccountId: "acct_e2e_merchant";
-      readonly accountKind: "merchant_account";
-      readonly expectedWebhookCount: 1;
       readonly expectedResourceCount: 1;
       readonly expectedGenerationCount: 1;
       readonly storesOrganisationCredential: true;
@@ -141,15 +124,6 @@ const PROVIDERS: readonly ProviderCase[] = [
     providerAccountId: "T12345678",
     accountKind: "workspace",
     expectedWebhookCount: 0,
-    expectedResourceCount: 1,
-    expectedGenerationCount: 1,
-    storesOrganisationCredential: true,
-  },
-  {
-    provider: "stripe",
-    providerAccountId: "acct_e2e_merchant",
-    accountKind: "merchant_account",
-    expectedWebhookCount: 1,
     expectedResourceCount: 1,
     expectedGenerationCount: 1,
     storesOrganisationCredential: true,
@@ -301,7 +275,6 @@ function providerStartBody(
 ): Readonly<Record<string, string>> {
   switch (row.provider) {
     case "slack":
-    case "stripe":
     case "airtable":
     case "notion":
     case "gmail":
@@ -336,10 +309,6 @@ function assertAuthorizationRequest(row: ProviderCase, url: URL): void {
     case "slack":
       expect(url.origin).toBe("https://slack.com");
       expect(url.searchParams.get("scope")?.split(",")).toEqual(SLACK_SCOPES);
-      return;
-    case "stripe":
-      expect(url.origin).toBe("https://connect.stripe.com");
-      expect(url.searchParams.get("scope")).toBe("read_write");
       return;
     case "airtable":
       expect(url.origin).toBe("https://airtable.com");
@@ -529,14 +498,6 @@ async function assertUsableCapability(
       expect(rotated?.rotatedAt).not.toBeNull();
       return;
     }
-    case "stripe":
-      expect(
-        JSON.parse(
-          (await readConnectedAccount(row, scenario.organisationId))
-            .capabilitySet,
-        ),
-      ).toEqual(["payments.read", "refunds.propose", "refunds.execute"]);
-      return;
     case "notion":
       expect(
         JSON.parse(
@@ -704,8 +665,6 @@ function providerCredential(provider: ProviderCase["provider"]): string {
   switch (provider) {
     case "slack":
       return "xoxb-provider-e2e";
-    case "stripe":
-      return "sk_test_provider_e2e";
     case "airtable":
       return "airtable-provider-e2e";
     case "notion":
@@ -799,46 +758,6 @@ const slackChannelsResolver: HttpResponseResolver = ({ request }) => {
       },
     ],
     response_metadata: { next_cursor: "" },
-  });
-};
-
-const stripeWebhookResolver: HttpResponseResolver = ({ request }) => {
-  recordProviderCall("stripe", "webhook.verify", request);
-  expect(request.headers.get("authorization")).toBe(
-    "Bearer sk_test_pantry_platform_e2e",
-  );
-  return HttpResponse.json({
-    id: "we_e2e",
-    status: "enabled",
-    livemode: false,
-    enabled_events: STRIPE_WEBHOOK_EVENTS,
-  });
-};
-
-const stripeOAuthResolver: HttpResponseResolver = async ({ request }) => {
-  recordProviderCall("stripe", "oauth.exchange", request);
-  const form = await request.formData();
-  expect(form.get("client_secret")).toBe("sk_test_pantry_platform_e2e");
-  expect(form.get("grant_type")).toBe("authorization_code");
-  return HttpResponse.json({
-    access_token: providerCredential("stripe"),
-    stripe_user_id: "acct_e2e_merchant",
-    scope: "read_write",
-  });
-};
-
-const stripeAccountResolver: HttpResponseResolver = ({ request }) => {
-  recordProviderCall("stripe", "account.discover", request);
-  expect(request.headers.get("authorization")).toBe(
-    `Bearer ${providerCredential("stripe")}`,
-  );
-  return HttpResponse.json({
-    id: "acct_e2e_merchant",
-    country: "US",
-    charges_enabled: false,
-    details_submitted: true,
-    capabilities: { card_payments: "active", transfers: "active" },
-    business_profile: { name: "Stripe E2E Merchant" },
   });
 };
 
@@ -1005,15 +924,6 @@ const whatsappSubscribedAppsResolver: HttpResponseResolver = ({ request }) => {
 const PROVIDER_HANDLERS = [
   http.post("https://slack.com/api/oauth.v2.access", slackOAuthResolver),
   http.get("https://slack.com/api/conversations.list", slackChannelsResolver),
-  http.get(
-    "https://api.stripe.com/v1/webhook_endpoints/we_e2e",
-    stripeWebhookResolver,
-  ),
-  http.post("https://connect.stripe.com/oauth/token", stripeOAuthResolver),
-  http.get(
-    "https://api.stripe.com/v1/accounts/acct_e2e_merchant",
-    stripeAccountResolver,
-  ),
   http.post("https://airtable.com/oauth2/v1/token", airtableOAuthResolver),
   http.get("https://api.airtable.com/v0/meta/whoami", airtableWhoamiResolver),
   http.get(

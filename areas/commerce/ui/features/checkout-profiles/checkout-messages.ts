@@ -160,7 +160,7 @@ export const CHECKOUT_MESSAGES = defineMessages({
     },
     routes: {
       noAccount:
-        "No payment account takes payments yet. Connect Stripe or KOMOJU on the Integrations page.",
+        "No payment account takes payments yet. Connect Square or KOMOJU on the Integrations page.",
       accountFor: (method: string) => `Payment account for ${method}`,
       off: "Off",
       noneOn: "No payment method is on.",
@@ -345,7 +345,7 @@ export const CHECKOUT_MESSAGES = defineMessages({
     },
     routes: {
       noAccount:
-        "支払いを受け付ける決済アカウントがまだありません。「連携」ページで Stripe か KOMOJU を接続してください。",
+        "支払いを受け付ける決済アカウントがまだありません。「連携」ページで Square か KOMOJU を接続してください。",
       accountFor: (method) => `${method}の決済アカウント`,
       off: "オフ",
       noneOn: "オンの支払い方法がありません。",

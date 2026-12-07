@@ -18,7 +18,6 @@ export type ActiveIntegrationProvider = Extract<
   | "notion"
   | "slack"
   | "square"
-  | "stripe"
   | "whatsapp"
 >;
 
@@ -33,7 +32,6 @@ export function parseActiveIntegrationProvider(
     case "notion":
     case "slack":
     case "square":
-    case "stripe":
     case "whatsapp":
       return value;
     default:
@@ -50,7 +48,6 @@ export const PROVIDER_DATA_CLASSES = {
   notion: ["records"],
   slack: ["messaging"],
   square: ["payments"],
-  stripe: ["payments"],
   whatsapp: ["messaging"],
 } as const satisfies {
   readonly [

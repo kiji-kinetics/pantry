@@ -43,7 +43,6 @@ export type ConnectionProvider =
   | "notion"
   | "slack"
   | "square"
-  | "stripe"
   | "gmail"
   | "google_drive"
   | "whatsapp";
@@ -2109,7 +2108,6 @@ const CONNECTION_PROVIDERS: Readonly<Record<ConnectionProvider, true>> = {
   notion: true,
   slack: true,
   square: true,
-  stripe: true,
   whatsapp: true,
 };
 

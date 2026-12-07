@@ -1,9 +1,7 @@
-import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { readOrganisationIdField } from "@kiji-kinetics/contracts/boundary";
 import { listIntegrationAccounts } from "@kiji-kinetics/connections/data/integration-account";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
-  errorResponse,
   jsonResponse,
   methodNotAllowed,
   notFound,
@@ -14,6 +12,7 @@ import {
   isAuthorizedOrganisationAdminRequest,
   isLocalDebugRequest,
   jsonBodyErrorResponse,
+  resolveAdminOrganisationScope,
 } from "@kiji-kinetics/control/worker/gateway/request-helpers";
 
 export async function handleListIntegrationAccounts(
@@ -43,21 +42,14 @@ export async function handleListIntegrationAccounts(
     return fieldErrorResponse(organisationId.error);
   }
 
-  const execution = await OrganisationExecutionScope.resolve(
+  const execution = await resolveAdminOrganisationScope(
     env,
     organisationId.value,
   );
-  if (!execution.ok) {
-    return errorResponse(
-      execution.error.code,
-      "The organisation region is unavailable.",
-      503,
-    );
-  }
-  const scope = execution.value;
+  if (!execution.ok) return execution.error;
 
   const accounts = await listIntegrationAccounts({
-    db: scope.database,
+    db: execution.value.database,
     organisationId: organisationId.value,
   });
   return jsonResponse({

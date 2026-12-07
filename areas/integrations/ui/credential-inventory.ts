@@ -5,9 +5,7 @@ export function credentialRotationSupported(
   record: CredentialAccountRecord,
 ): boolean {
   return (
-    (record.provider === "airtable" ||
-      record.provider === "notion" ||
-      record.provider === "stripe") &&
+    (record.provider === "airtable" || record.provider === "notion") &&
     record.connection.authMode === "api_key"
   );
 }

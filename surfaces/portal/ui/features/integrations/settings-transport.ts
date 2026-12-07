@@ -190,8 +190,7 @@ export async function readIntegrationDetail(
     case "dropbox":
     case "google_drive":
     case "notion":
-    case "square":
-    case "stripe": {
+    case "square": {
       const [credentials, support] = await common;
       return emptyIntegrationDetailRouteData(credentials, support);
     }
@@ -303,20 +302,6 @@ export async function executeIntegrationsRoute(
             organisationHandle,
             workspaceHandle,
             "slack",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
-    case "connect_stripe":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "stripe",
             {},
             configurationVersion,
           )

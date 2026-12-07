@@ -67,8 +67,8 @@ one file with one case deleted, and deletes no file.
 | Rust                   | 6 crates of the Cargo workspace                            | —                               | Cargo                                         | `cargo test --workspace`                                    |
 
 The payment frame journeys run in Chromium and in WebKit. They build the frame, the SDK
-and the storefront first. The engine and the Worker's code are real. Stripe.js, KOMOJU
-Fields, Square's fields and the providers only record and answer, and a request to any
+and the storefront first. The engine and the Worker's code are real. KOMOJU Fields,
+Square's fields and the providers only record and answer, and a request to any
 other address fails the journey. Playwright is no dependency of the workspace:
 `tests/browser/playwright.ts` says how to install it, and CI does not run these journeys.
 Run them after a change of `packages/checkout`, the payment stages of the engine or the
@@ -298,7 +298,6 @@ the next 30 seconds.
 | `workers/platform/scripts/slack-live-reply-journey.ts`                                                                                                      | The deployed Worker, Slack and the model route | `SLACK_LIVE_USER_TOKEN`, `SLACK_LIVE_CHANNEL`, `SLACK_APP_USER_ID`                                              |
 | `e2e/goal-pi-live`, `e2e/chat-menu-board-permission-live`, `e2e/order-attention`, one case of `e2e/portal-chat-finalization`, two cases of `e2e/mail-inbox` | The model through OpenRouter                   | `PANTRY_PI_ACCEPTANCE_API_KEY`                                                                                  |
 | `services/commerce/tests/square-journey.test.ts` (two cases)                                                                                                | Square sandbox                                 | `COMMERCE_SQUARE_SANDBOX_TOKEN`, `COMMERCE_SQUARE_SANDBOX_APPLICATION_ID`                                       |
-| `services/commerce/tests/stripe-journey.test.ts`                                                                                                            | Stripe test mode                               | `COMMERCE_STRIPE_TEST_SECRET_KEY`, `COMMERCE_STRIPE_TEST_PUBLISHABLE_KEY`, `COMMERCE_STRIPE_TEST_ACCOUNT`       |
 | One case of `tests/plan15-connector-delivery.test.ts`                                                                                                       | Slack                                          | `PANTRY_CAFE_LIVE_SLACK=1`, `SLACK_BOT_TOKEN` (`xoxb-`), `SLACK_TEAM_ID` (`T`), `PANTRY_SLACK_CHANNEL_ID` (`C`) |
 
 ### What CI runs

@@ -63,9 +63,6 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   uninstall_app: "operator",
   // Platform closes the merchant of an Organisation that it purges.
   close_merchant: "operator",
-  // Only the Worker calls it, after it checked a provider notification.
-  settle_online_payment: "operator",
-  observe_stripe_dispute: "operator",
   // The Worker forwards KOMOJU's webhook; the object checks its signature.
   receive_komoju_webhook: "operator",
   read_catalog_snapshot: "operator",
@@ -74,8 +71,6 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   read_feed_consumer: "events:read",
   advance_feed_consumer: "events:read",
   list_payment_accounts: "settings:read",
-  link_stripe_account: "settings:write",
-  start_stripe_onboarding: "settings:write",
   link_square_account: "settings:write",
   link_komoju_account: "settings:write",
   connect_square: "settings:write",

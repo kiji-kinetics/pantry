@@ -16,14 +16,15 @@ Organisation
 ├── Commerce system
 │   └── Kiji Checkout
 ├── Payment connection
-│   └── Stripe
+│   ├── Square
+│   └── KOMOJU
 └── Communication connection
     └── Slack workspace and destination
 ```
 
 The organisation selects one commerce authority. Payment and communication
 connections support the operation; they do not satisfy commerce authority on
-their own. Stripe is optional during onboarding — activation requires only an
+their own. A payment connection is optional during onboarding — activation requires only an
 AI inference source, a commerce authority, and Slack.
 
 ## Activation sequence
