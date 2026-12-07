@@ -271,9 +271,9 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   - `bakery_lot_invoice_cost`: one row for each lot, with `revision`, `currency`,
     `invoiced_quantity`, `invoiced_unit`, `invoice_total_minor`, `invoice_reference`
     (1 to 120 characters, not null) and `supplier_id`.
-  - The patch scripts for deployed databases are
-    `workers/platform/scripts/plan-86-costs-plan-d1-patch.sql`,
-    `plan-86-costs-formulas-d1-patch.sql` and `plan-86-lot-costs-d1-patch.sql`.
+  - Production holds these tables. Their patch scripts
+    (`plan-86-costs-plan-d1-patch.sql`, `plan-86-costs-formulas-d1-patch.sql` and
+    `plan-86-lot-costs-d1-patch.sql`) are in git history.
 - The read uses `supplier_payable` (COM-05) and writes it never.
 - The commerce engine keeps the pack prices in the `supply_cost_terms` list
   (`SUPPLY_COST_TERMS_LIST_ID`) of the purchasing preset

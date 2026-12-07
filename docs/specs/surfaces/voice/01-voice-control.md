@@ -256,8 +256,8 @@ microphone is, and the agent has no tool that reaches the browser's storage.
 | `voice_confirmation`      | One phrase: member, chat, `target_kind`, `target_id`, `phrase`, `state` (`open`, `matched`, `spent`), `refused_attempts`, and the host and engine of a match                                                                                               |
 
 The baseline is `workers/platform/migrations-regional/0001_current_schema.sql`. Voice
-has no Actor SQLite table and no event kind. Its patch scripts are
-`workers/platform/scripts/voice-*-d1-patch.sql`.
+has no Actor SQLite table and no event kind. Production holds its tables, and its
+patch scripts (`voice-*-d1-patch.sql`) are in git history.
 
 ### Control routes
 

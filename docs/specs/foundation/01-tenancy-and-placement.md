@@ -297,7 +297,9 @@ The lints: `pnpm lint:database-handles` (`scripts/check-database-handles.mjs`) r
 cast to a handle type outside `database-handles.ts`. It refuses a new plain `D1Database`
 above the count in `scripts/database-handles-ratchet.json`. It refuses SQL text that
 writes a shared table outside `data/shared-rows/`. `pnpm lint:d1-patch` refuses a
-baseline change without a patch script in `workers/platform/scripts/`.
+baseline change without a patch script in `workers/platform/scripts/`. When each
+deployed database holds a patch, delete the script: git history keeps it, and an
+old patch that runs again can write rows back that a later change removed.
 `pnpm --filter @kiji-kinetics/platform d1:schema:remote:check` runs
 `scripts/check-d1-schema.mjs` for production. It fails when a bound database lacks a
 table, a column, an index or a trigger of its baseline.

@@ -92,10 +92,9 @@ remove its review; new mail for it stops at the next dispatch.
 The chat agent cannot accept the terms for a person. Only an owner or admin
 with a Portal session reaches `POST …/agent-mailboxes/{account}/model-consent`.
 
-The release that brought the review list adds the column
-`consented_by_user_id`. Apply
-`workers/platform/scripts/gmail-model-consent-d1-patch.sql` to each regional
-database before that release.
+The release that brought the review list added the column
+`consented_by_user_id`. Each deployed regional database holds it, and its patch
+script `gmail-model-consent-d1-patch.sql` is in git history.
 
 ## Normal operating loop
 
