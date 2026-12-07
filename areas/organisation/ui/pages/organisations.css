@@ -151,26 +151,27 @@
   line-height: 1.5;
 }
 
-/* A workspace is a filled bar, so that it reads as the thing to click. Its
-   left edge is the tile's, and its right edge is the row's. */
+/* A workspace is a tall filled bar, so that it reads as the thing to click
+   and is easy to hit. Its left edge is the tile's, and its right edge is
+   the row's. */
 .organisation-row-workspaces {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   margin: -4px 0 0;
   padding: 0 var(--organisation-row-inline) 16px;
   list-style: none;
 }
 
 .organisation-row-workspaces a {
-  min-height: 44px;
+  min-height: 56px;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 14px;
-  border-radius: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
   color: var(--ink);
   background: var(--surface);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   text-decoration: none;
 }
