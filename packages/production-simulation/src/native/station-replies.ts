@@ -168,6 +168,7 @@ const StationFailedOutcome = Type.Object({
   disposition: Type.Union([
     Type.Literal("source"),
     Type.Literal("gripped"),
+    Type.Literal("destination"),
     Type.Literal("unknown"),
   ]),
 });

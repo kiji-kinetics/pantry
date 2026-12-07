@@ -90,8 +90,7 @@ const MESSAGES = defineMessages({
 export function LooseTinRecipeAuthor(props: Props): React.ReactNode {
   const m = useMessages(MESSAGES);
   const [robot, setRobot] = useState<LooseTinRobot>("fairino-fr10");
-  const [regime, setRegime] =
-    useState<LooseTinStation["regime"]>("financier");
+  const [regime, setRegime] = useState<LooseTinStation["regime"]>("financier");
   const [tinFriction, setTinFriction] = useState<number>(0.25);
   const [speedScale, setSpeedScale] = useState<number>(1);
   useEffect(() => {
@@ -144,6 +143,7 @@ export function LooseTinRecipeAuthor(props: Props): React.ReactNode {
       />
       <RecipeChoice
         label={m.frictionLabel}
+        triggerLabel={m.frictionLabel.trim()}
         items={m.frictions}
         value={String(tinFriction)}
         choose={(value) => {
@@ -154,6 +154,7 @@ export function LooseTinRecipeAuthor(props: Props): React.ReactNode {
       />
       <RecipeChoice
         label={m.speedLabel}
+        triggerLabel={m.speedLabel.trim()}
         items={m.speeds}
         value={String(speedScale)}
         choose={(value) => {

@@ -1,7 +1,7 @@
 {
   "about": "Every Kitchen physics journey of scripts/production-simulation and scripts/bakery-robots (Refactor 16, step 14). run-journeys.mjs runs them, and its --check (pnpm lint:journey-index) refuses a journey file with no row. Tiers: fast runs in less than 300 s, slow takes 300 s or more or a large heap, browser needs a Portal page. lastRun is the last measured time on one Mac; a journey that does not pass gives failure.reason and failure.proof. A set member @name stands for the members of the set name. CI runs the sets ci-1 to ci-3 in parallel jobs. It runs the sets kitchen-long-1 to kitchen-long-4, the five long browser journeys and the two checks of one of them, when scripts/kitchen-journeys-scope.mjs finds a Kitchen change. Run the set kitchen-long before a Kitchen release.",
   "sets": {
-    "ci": ["@ci-1", "@ci-2", "@ci-3"],
+    "ci": ["@ci-1", "@ci-2", "@ci-3", "@ci-4"],
     "ci-1": [
       "two-cell",
       "pause-after-start",
@@ -47,6 +47,16 @@
       "engine-cell-browser",
       "spanner-oven-browser",
       "gantry-bake-browser"
+    ],
+    "ci-4": [
+      "spanner-oven-ur5e-wasm",
+      "spanner-oven-crx10-wasm",
+      "espresso",
+      "appliance-report-browser",
+      "pour-over-browser",
+      "pastry-bench-browser",
+      "two-arm-bake-browser",
+      "loose-tin-browser"
     ],
     "kitchen-long": [
       "@kitchen-long-1",
@@ -2731,7 +2741,7 @@
       "dir": "two-arm-cell-native",
       "status": "passes",
       "lastRun": {
-        "seconds": 12.0,
+        "seconds": 12,
         "date": "2026-12-06",
         "commit": "fc8661a9f"
       }
@@ -2749,9 +2759,45 @@
       "dir": "loose-tin-cell-native",
       "status": "passes",
       "lastRun": {
-        "seconds": 14.0,
+        "seconds": 14,
         "date": "2026-12-06",
         "commit": "fc8661a9f"
+      }
+    },
+    {
+      "id": "two-arm-bake-browser",
+      "file": "scripts/production-simulation/verify-two-arm-bake-browser.js",
+      "tier": "browser",
+      "backend": "browser",
+      "owner": "Plan 24",
+      "run": {
+        "tool": "browser",
+        "url": "/factory-acceptance.html",
+        "timeoutMs": 600000
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 32.5,
+        "date": "2026-12-07",
+        "commit": "a1cf19307"
+      }
+    },
+    {
+      "id": "loose-tin-browser",
+      "file": "scripts/production-simulation/verify-loose-tin-browser.js",
+      "tier": "browser",
+      "backend": "browser",
+      "owner": "Plan 42B",
+      "run": {
+        "tool": "browser",
+        "url": "/factory-acceptance.html",
+        "timeoutMs": 600000
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 21.6,
+        "date": "2026-12-07",
+        "commit": "a1cf19307"
       }
     },
     {
