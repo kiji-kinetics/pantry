@@ -243,10 +243,10 @@ const PROVIDER_CALLBACK_PAGE_STYLES = `
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --ground: oklch(0.205 0.006 67);
-      --paper: oklch(0.245 0.007 67);
-      --surface: oklch(0.225 0.006 67);
-      --border: oklch(0.33 0.008 72);
+      --ground: oklch(0.235 0.006 67);
+      --paper: oklch(0.29 0.007 67);
+      --surface: oklch(0.26 0.006 67);
+      --border: oklch(0.4 0.008 72);
       --ink: oklch(0.961 0.004 91);
       --ink-strong: oklch(0.997 0.001 106);
       --ink-2: oklch(0.838 0.014 78);
@@ -255,9 +255,9 @@ const PROVIDER_CALLBACK_PAGE_STYLES = `
       --on-primary: oklch(0.224 0.007 67);
       --focus: oklch(0.997 0.001 106);
       --ok-text: oklch(0.84 0.09 155);
-      --ok-bg: oklch(0.33 0.04 155);
+      --ok-bg: oklch(0.375 0.04 155);
       --warn-text: oklch(0.88 0.09 80);
-      --warn-bg: oklch(0.35 0.05 70);
+      --warn-bg: oklch(0.395 0.05 70);
       --shadow-color: oklch(0.08 0.004 67);
       --shadow-strength: 25%;
     }

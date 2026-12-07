@@ -1,15 +1,24 @@
 /* The Hours & roster page (Plan 102). The open hours use the apricot accent
    of the charts, on each time line, and a time when the shop is open and
-   nobody works uses its line colour. A shift is slate, as a selected row.
-   Every other colour is a theme token. */
+   nobody works uses its line colour. A shift is a bar in the ink, with the
+   paper as its text: dark on a light page and cream on a dark page, so that
+   it stands off the open hours (owner, 7 December 2026). Every other colour
+   is a theme token. */
 .shop-hours {
   --shop-hours-open: var(--pantry-chart-accent);
+  --shop-hours-open-tint: color-mix(
+    in oklab,
+    var(--shop-hours-open) 24%,
+    transparent
+  );
+  --shop-hours-open-edge: transparent;
   --shop-hours-gap: var(--pantry-chart-accent-line);
   --shop-hours-shift: color-mix(
     in oklab,
-    var(--pantry-selected) 72%,
-    var(--pantry-ink-muted)
+    var(--pantry-ink-strong) 80%,
+    var(--pantry-paper)
   );
+  --shop-hours-shift-ink: var(--pantry-paper);
   --shop-hours-open-ink: color-mix(
     in oklab,
     var(--pantry-chart-accent-line) 55%,
@@ -21,11 +30,22 @@
   color: var(--pantry-ink);
 }
 
-/* On a dark page the full accent is too light for the light ink. */
+/* On a dark page the full accent is too light for the light ink, so the
+   open hours are a dark apricot with an apricot edge (4.9:1 for the text). */
 :root[data-portal-theme="dark"] .shop-hours {
   --shop-hours-open: color-mix(
     in oklab,
-    var(--pantry-chart-accent) 60%,
+    var(--pantry-chart-accent-line) 34%,
+    var(--pantry-paper)
+  );
+  --shop-hours-open-tint: color-mix(
+    in oklab,
+    var(--pantry-chart-accent-line) 13%,
+    transparent
+  );
+  --shop-hours-open-edge: color-mix(
+    in oklab,
+    var(--pantry-chart-accent-line) 70%,
     var(--pantry-paper)
   );
 }
@@ -133,13 +153,15 @@
 
 /* ----- the cards ----- */
 
+/* The card shadow lifts a card off the page, where the page and the card
+   have the same colour (Paper light). */
 .shop-hours-card {
   display: grid;
   gap: 12px;
   padding: 14px 16px 16px;
-  border: 1px solid var(--pantry-border);
   border-radius: var(--pantry-radius-notice);
   background: var(--pantry-paper);
+  box-shadow: var(--pantry-shadow-card);
 }
 
 .shop-hours-heading {
@@ -249,6 +271,7 @@
   overflow: hidden;
   border-radius: 6px;
   background: var(--shop-hours-open);
+  box-shadow: inset 0 0 0 1px var(--shop-hours-open-edge);
   color: var(--shop-hours-open-ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -325,7 +348,7 @@
   min-height: 60px;
   padding: 8px 14px;
   border-radius: 10px;
-  background: var(--pantry-ground);
+  background: var(--pantry-surface);
 }
 
 .shop-hours-edit-title {
@@ -344,7 +367,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--pantry-border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
   background: var(--pantry-paper);
   box-shadow: none;
@@ -353,7 +376,7 @@
 }
 
 .shop-hours-stepper button:hover:not(:disabled) {
-  border-color: var(--pantry-hairline);
+  border-color: var(--pantry-ink-muted);
 }
 
 .shop-hours-stepper button:disabled {
@@ -379,7 +402,7 @@
   width: 18ch;
   min-height: 44px;
   padding: 0 10px;
-  border: 1px solid var(--pantry-border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
   background: var(--pantry-paper);
   color: var(--pantry-ink);
@@ -443,7 +466,7 @@
   gap: 12px 20px;
   padding: 8px 14px;
   border-radius: 10px;
-  background: var(--pantry-ground);
+  background: var(--pantry-surface);
 }
 
 .shop-hours-period input[type="date"] {
@@ -507,7 +530,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  background: color-mix(in oklab, var(--shop-hours-open) 38%, transparent);
+  background: var(--shop-hours-open-tint);
   pointer-events: none;
 }
 
@@ -545,11 +568,14 @@
 
 .shop-hours-shift {
   background: var(--shop-hours-shift);
-  color: var(--pantry-ink-strong);
+  color: var(--shop-hours-shift-ink);
 }
 
+/* The chosen shift: a gap in the paper, then an apricot ring. */
 .shop-hours-shift[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2px var(--pantry-ink-strong);
+  box-shadow:
+    0 0 0 2px var(--pantry-paper),
+    0 0 0 4px var(--shop-hours-gap);
 }
 
 .shop-hours-add {
@@ -663,7 +689,7 @@
   width: 18ch;
   min-height: 44px;
   padding: 0 10px;
-  border: 1px solid var(--pantry-border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
   background: var(--pantry-paper);
   color: var(--pantry-ink);

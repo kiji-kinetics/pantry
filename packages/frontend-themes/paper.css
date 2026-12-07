@@ -32,6 +32,9 @@
   --pantry-surface: var(--pantry-gray-150);
   --pantry-border: var(--pantry-gray-300);
   --pantry-hairline: var(--pantry-gray-500);
+  /* The edge of a field or a stepper: 3.6:1 on the paper, as WCAG asks for
+     the boundary of a control. A rule or a card edge stays the border. */
+  --pantry-control-border: var(--pantry-gray-450);
   --pantry-ink: var(--pantry-gray-800);
   --pantry-ink-strong: var(--pantry-gray-800);
   --pantry-ink-muted: var(--pantry-gray-600);
@@ -108,22 +111,26 @@
 
 :root[data-pantry-theme="paper"][data-portal-theme="dark"] {
   /* Black: the ink of the light mode as a surface, with cream text. The chat,
-     rail, canvas and cards step up from L 0.17 to 0.245, in the ink's hue. */
-  --pantry-black-chat: oklch(0.17 0.005 67);
-  --pantry-black-rail: oklch(0.185 0.005 67);
-  --pantry-black-canvas: oklch(0.205 0.006 67);
-  --pantry-black-surface: oklch(0.225 0.006 67);
-  --pantry-black-paper: oklch(0.245 0.007 67);
-  --pantry-black-hover: oklch(0.28 0.007 70);
-  --pantry-black-selected: oklch(0.305 0.008 70);
-  --pantry-black-border: oklch(0.33 0.008 72);
-  --pantry-black-ring: oklch(0.4 0.01 75);
+     rail, canvas and cards step up from L 0.2 to 0.29, in the ink's hue. The
+     owner asked on 7 December 2026 for a less dark black with more contrast:
+     each step is larger, so a card stands off the canvas (1.18:1) and a rule
+     off a card (1.52:1). */
+  --pantry-black-chat: oklch(0.2 0.005 67);
+  --pantry-black-rail: oklch(0.215 0.005 67);
+  --pantry-black-canvas: oklch(0.235 0.006 67);
+  --pantry-black-surface: oklch(0.26 0.006 67);
+  --pantry-black-paper: oklch(0.29 0.007 67);
+  --pantry-black-hover: oklch(0.325 0.007 70);
+  --pantry-black-selected: oklch(0.36 0.008 70);
+  --pantry-black-border: oklch(0.4 0.008 72);
+  --pantry-black-ring: oklch(0.48 0.01 75);
 
   --pantry-ground: var(--pantry-black-canvas);
   --pantry-paper: var(--pantry-black-paper);
   --pantry-surface: var(--pantry-black-surface);
   --pantry-border: var(--pantry-black-border);
   --pantry-hairline: var(--pantry-gray-450);
+  --pantry-control-border: var(--pantry-gray-450);
   --pantry-ink: var(--pantry-gray-150);
   --pantry-ink-strong: var(--pantry-gray-50);
   --pantry-ink-muted: var(--pantry-gray-350);
@@ -149,13 +156,14 @@
   --pantry-disabled-text: var(--pantry-gray-450);
 
   --pantry-success-text: oklch(0.84 0.09 155);
-  --pantry-success-surface: oklch(0.33 0.04 155);
+  /* The notice surfaces keep their step above the lighter paper. */
+  --pantry-success-surface: oklch(0.375 0.04 155);
   --pantry-info-text: oklch(0.85 0.07 225);
-  --pantry-info-surface: oklch(0.33 0.04 225);
+  --pantry-info-surface: oklch(0.375 0.04 225);
   --pantry-warning-text: oklch(0.88 0.09 80);
-  --pantry-warning-surface: oklch(0.35 0.05 70);
+  --pantry-warning-surface: oklch(0.395 0.05 70);
   --pantry-danger-text: oklch(0.84 0.085 25);
-  --pantry-danger-surface: oklch(0.34 0.06 25);
+  --pantry-danger-surface: oklch(0.385 0.06 25);
   --pantry-category-accent-text: var(--pantry-gray-800);
   --pantry-category-accent-surface: var(--pantry-gray-200);
   --pantry-category-neutral-text: var(--pantry-gray-200);
