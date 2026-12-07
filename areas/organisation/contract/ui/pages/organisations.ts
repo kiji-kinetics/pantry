@@ -20,7 +20,7 @@ export type OrganisationWorkspaceListItem = {
   readonly workspaceHandle: string;
   readonly name: string;
   readonly createdAt: number;
-  /** The SHA-256 of the workspace's logo, or null for the gradient tile. */
+  /** The SHA-256 of the workspace's logo, or null for the colour tile. */
   readonly logo: string | null;
 };
 
@@ -32,7 +32,7 @@ export type OrganisationListItem = {
   readonly plan: string;
   readonly lifecycle: OrganisationOnboardingLifecycle["kind"];
   readonly configurationVersion: number;
-  /** The SHA-256 of the organisation's logo, or null for the gradient tile. */
+  /** The SHA-256 of the organisation's logo, or null for the colour tile. */
   readonly organisationLogo: string | null;
   readonly workspaces: readonly OrganisationWorkspaceListItem[];
 };

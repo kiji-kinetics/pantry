@@ -803,19 +803,21 @@ caller's class sets its size; without one, it fills its box.
 ### Identity tiles
 
 `IdentityTile` is the tile of an organisation or a workspace: its uploaded
-logo, or a gradient that comes from its id with the initials of its name.
-The same id gives the same gradient on every screen, and a rename keeps it.
-The initials tell two tiles in one colour family apart, so people can tell
-organisations apart at a glance.
+logo, or a flat pastel tile with the initials of its name. The colour comes
+from the organisation id, so an organisation and all its workspaces have one
+colour on every screen, and a rename keeps it. The initials tell two tiles
+in one colour apart. The eight colours are the `--pantry-identity-*`
+variables in `packages/frontend-themes/pastels.css`, so a theme can change
+them.
 
 ```tsx
 <IdentityTile
-  seed={organisation.organisationId}
+  organisationId={organisation.organisationId}
   name={organisation.name}
   logoUrl={logoUrl}
 />
 <IdentityTile
-  seed={workspace.workspaceId}
+  organisationId={organisation.organisationId}
   name={workspace.name}
   logoUrl={null}
   size="sm"
@@ -824,7 +826,8 @@ organisations apart at a glance.
 
 - `name` gives the initials: the first letter of the first two words, so
   "Nuki Inc." shows NI.
-- `logoUrl` is the address of the logo, or null for the gradient.
+- `organisationId` is the organisation's id, also on a workspace tile.
+- `logoUrl` is the address of the logo, or null for the colour tile.
 - `size="sm"` is the 22px tile for a workspace under its organisation.
 - The tile is decoration: the name beside it is the accessible name.
 

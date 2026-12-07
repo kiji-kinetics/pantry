@@ -650,7 +650,7 @@ function OrganisationListRow(props: {
       <div className="organisation-row-head">
         <div className="organisation-row-identity">
           <IdentityTile
-            seed={props.item.organisationId}
+            organisationId={props.item.organisationId}
             name={props.item.name}
             logoUrl={
               props.item.organisationLogo === null
@@ -773,13 +773,11 @@ function renderOrganisationActionDialog(
           subjects={[
             {
               workspaceId: null,
-              seed: props.item.organisationId,
               name: props.item.name,
               logo: props.item.organisationLogo,
             },
             ...props.item.workspaces.map((workspace) => ({
               workspaceId: workspace.workspaceId,
-              seed: workspace.workspaceId,
               name: workspace.name,
               logo: workspace.logo,
             })),
@@ -1099,7 +1097,7 @@ function renderOrganisationWorkspace(
       >
         <IdentityTile
           size="sm"
-          seed={workspace.workspaceId}
+          organisationId={organisation.organisationId}
           name={workspace.name}
           logoUrl={
             workspace.logo === null
