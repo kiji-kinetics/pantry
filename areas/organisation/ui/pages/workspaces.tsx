@@ -25,7 +25,11 @@ import {
   logoPath,
   signInPath,
 } from "@kiji-kinetics/control/portal/control-paths";
-import { IdentityTile } from "@kiji-kinetics/ui/index";
+import {
+  ActionMenu,
+  IdentityTile,
+  type ActionMenuSection,
+} from "@kiji-kinetics/ui/index";
 import { ArchiveConfirm } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/archive-confirm";
 import {
   EmptyState,
@@ -679,62 +683,31 @@ function OrganisationListRow(props: {
           </span>
         </div>
         {canManage ? (
-          <details
-            className="organisation-menu"
-            onKeyDown={closeOrganisationMenuOnEscape}
-          >
-            <summary aria-label={messages.manage(props.item.name)}>
-              <MoreHorizontal size={18} strokeWidth={1.5} aria-hidden="true" />
-            </summary>
-            <div className="organisation-menu-popover">
+          <ActionMenu
+            className="organisation-menu-popover"
+            label={messages.manage(props.item.name)}
+            align="end"
+            trigger={
               <button
                 type="button"
-                onClick={showOrganisationRename.bind(null, setState)}
+                className="organisation-menu-trigger"
+                aria-label={messages.manage(props.item.name)}
               >
-                <PencilLine size={16} strokeWidth={1.5} aria-hidden="true" />
-                {messages.rename}
+                <MoreHorizontal
+                  size={18}
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
               </button>
-              <button
-                type="button"
-                onClick={showOrganisationLogos.bind(null, setState)}
-              >
-                <ImageIcon size={16} strokeWidth={1.5} aria-hidden="true" />
-                {messages.changeLogo}
-              </button>
-              <button
-                type="button"
-                onClick={runOrganisationLifecycleAction.bind(
-                  null,
-                  props.item.lifecycle === "archived"
-                    ? props.actions.restore
-                    : props.actions.archive,
-                  props.item,
-                  props.refresh,
-                  setState,
-                )}
-              >
-                {props.item.lifecycle === "archived" ? (
-                  <>
-                    <RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" />
-                    {messages.unarchive}
-                  </>
-                ) : (
-                  <>
-                    <Archive size={16} strokeWidth={1.5} aria-hidden="true" />
-                    {messages.archive}
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                className="danger-text"
-                onClick={showOrganisationDelete.bind(null, setState)}
-              >
-                <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
-                {messages.delete}
-              </button>
-            </div>
-          </details>
+            }
+            sections={organisationMenuSections(
+              messages,
+              props.item,
+              props.actions,
+              props.refresh,
+              setState,
+            )}
+          />
         ) : null}
       </div>
       {props.glance === null || props.item.lifecycle !== "active" ? null : (
@@ -945,42 +918,83 @@ function DeleteOrganisationDialog(props: {
   );
 }
 
+/**
+ * The owner's menu of an organisation row. The menu closes on a choice, on a
+ * click outside it and on Escape, and gives the focus back to its button.
+ */
+function organisationMenuSections(
+  messages: OrganisationsMessages,
+  item: OrganisationListItem,
+  actions: OrganisationActions,
+  refresh: () => void,
+  setState: React.Dispatch<React.SetStateAction<OrganisationRowState>>,
+): readonly ActionMenuSection[] {
+  const archived = item.lifecycle === "archived";
+  return [
+    {
+      id: "organisation",
+      items: [
+        {
+          id: "rename",
+          label: messages.rename,
+          icon: <PencilLine size={16} strokeWidth={1.5} aria-hidden="true" />,
+          onSelect: showOrganisationRename.bind(null, setState),
+        },
+        {
+          id: "logos",
+          label: messages.changeLogo,
+          icon: <ImageIcon size={16} strokeWidth={1.5} aria-hidden="true" />,
+          onSelect: showOrganisationLogos.bind(null, setState),
+        },
+        {
+          id: archived ? "restore" : "archive",
+          label: archived ? messages.unarchive : messages.archive,
+          icon: archived ? (
+            <RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            <Archive size={16} strokeWidth={1.5} aria-hidden="true" />
+          ),
+          onSelect: runOrganisationLifecycleAction.bind(
+            null,
+            archived ? actions.restore : actions.archive,
+            item,
+            refresh,
+            setState,
+          ),
+        },
+      ],
+    },
+    {
+      id: "danger",
+      items: [
+        {
+          id: "delete",
+          label: messages.delete,
+          tone: "danger",
+          icon: <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />,
+          onSelect: showOrganisationDelete.bind(null, setState),
+        },
+      ],
+    },
+  ];
+}
+
 function showOrganisationLogos(
   setState: React.Dispatch<React.SetStateAction<OrganisationRowState>>,
-  event: React.MouseEvent<HTMLButtonElement>,
 ): void {
-  closeOrganisationMenu(event);
   setState({ kind: "logos" });
 }
 
 function showOrganisationRename(
   setState: React.Dispatch<React.SetStateAction<OrganisationRowState>>,
-  event: React.MouseEvent<HTMLButtonElement>,
 ): void {
-  closeOrganisationMenu(event);
   setState({ kind: "renaming", request: { kind: "ready" } });
 }
 
 function showOrganisationDelete(
   setState: React.Dispatch<React.SetStateAction<OrganisationRowState>>,
-  event: React.MouseEvent<HTMLButtonElement>,
 ): void {
-  closeOrganisationMenu(event);
   setState({ kind: "confirming_delete", request: { kind: "ready" } });
-}
-
-function closeOrganisationMenu(
-  event: React.MouseEvent<HTMLButtonElement>,
-): void {
-  event.currentTarget.closest("details")?.removeAttribute("open");
-}
-
-function closeOrganisationMenuOnEscape(
-  event: React.KeyboardEvent<HTMLDetailsElement>,
-): void {
-  if (event.key !== "Escape") return;
-  event.currentTarget.removeAttribute("open");
-  event.currentTarget.querySelector("summary")?.focus();
 }
 
 function resetOrganisationRow(
@@ -1029,15 +1043,13 @@ async function submitOrganisationRename(
   }
 }
 
-async function runOrganisationLifecycleAction(
+function runOrganisationLifecycleAction(
   action: OrganisationActions["archive"] | OrganisationActions["restore"],
   item: OrganisationListItem,
   refresh: () => void,
   setState: React.Dispatch<React.SetStateAction<OrganisationRowState>>,
-  event: React.MouseEvent<HTMLButtonElement>,
-): Promise<void> {
-  closeOrganisationMenu(event);
-  await runOrganisationAction(action.bind(null, item), refresh, setState);
+): void {
+  void runOrganisationAction(action.bind(null, item), refresh, setState);
 }
 
 async function runOrganisationDelete(

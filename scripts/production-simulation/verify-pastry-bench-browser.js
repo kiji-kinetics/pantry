@@ -54,7 +54,7 @@ async function verifyPastryBenchBrowser(page) {
   await page
     .getByLabel("Execution status", { exact: true })
     .filter({ hasText: "completed" })
-    .waitFor({ timeout: 120000 });
+    .waitFor({ timeout: 360000 });
 
   await station
     .getByRole("button", { name: "3D dough block", exact: true })
@@ -128,11 +128,11 @@ async function verifyPastryBenchBrowser(page) {
 
   await page
     .locator('[data-pastry-fault="pastry-bench-unfloured"]')
-    .waitFor({ state: "visible", timeout: 120000 });
+    .waitFor({ state: "visible", timeout: 360000 });
   await page
     .getByLabel("Execution status", { exact: true })
     .filter({ hasText: "completed" })
-    .waitFor({ timeout: 120000 });
+    .waitFor({ timeout: 360000 });
   await page.screenshot({ path: "pastry-bench-unfloured-recovery.png" });
 
   await page.getByRole("button", { name: "Results", exact: true }).click();

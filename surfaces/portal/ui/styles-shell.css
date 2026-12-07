@@ -1190,7 +1190,6 @@ textarea:focus-visible {
 :where(
     details:not(
       .identity-menu,
-      .organisation-menu,
       .task-list,
       .chat-composer-toolbar details,
       .agent-work-row,
@@ -1235,8 +1234,7 @@ textarea:focus-visible {
   :where(
       details[open]:not(
           .identity-menu,
-          .organisation-menu,
-              .task-list,
+          .task-list,
           .chat-composer-toolbar details,
           .agent-work-row,
           .connection-advanced,

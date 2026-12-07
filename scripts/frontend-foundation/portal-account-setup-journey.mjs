@@ -177,6 +177,7 @@ export async function runAccountSetupJourney(page, options) {
       "Setup names the organisation in one step, then prepares it",
       "An empty name sends no request",
       "A saved logo shows on the organisation tile with no reload",
+      "The organisation menu closes on a click outside and on Escape",
       "A lost answer shows the reason and the server error code",
       "The tab keeps the operation id and the name of the setup",
       "Try again sends the same operation id and makes no second organisation",
@@ -219,8 +220,26 @@ async function verifyLogoRefresh(page, fixture, options) {
   await tile.waitFor();
   assertEqual(await tile.getAttribute("data-kind"), "colour");
   const before = fixture.snapshot();
-  await row.locator(".organisation-menu summary").click();
-  await row.getByRole("button", { name: "Change logo", exact: true }).click();
+  // The owner's menu closes on a click outside it and on Escape, which
+  // gives the focus back to its button.
+  const menuButton = row.getByRole("button", { name: /^Manage / });
+  const menu = page.getByRole("menu");
+  await menuButton.click();
+  await menu.waitFor();
+  await page.mouse.click(8, 400);
+  await menu.waitFor({ state: "hidden" });
+  await menuButton.click();
+  await menu.waitFor();
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
+  assertCheck(
+    await menuButton.evaluate((button) => document.activeElement === button),
+    "Escape gives the focus back to the menu button",
+  );
+  await menuButton.click();
+  await page
+    .getByRole("menuitem", { name: "Change logo", exact: true })
+    .click();
   const dialog = page.getByRole("dialog", { name: "Logos" });
   await dialog
     .locator(".organisation-logo-row")
