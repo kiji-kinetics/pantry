@@ -151,7 +151,6 @@ export function GrantAccessDialog(
   const flow = useHeldWhileClosed(
     {
       initialFileProvider: props.initialFileProvider,
-      initialCustomConnector: props.initialCustomConnector,
       fileAccounts: props.fileAccounts,
     },
     props.open,

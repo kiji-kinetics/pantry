@@ -206,6 +206,7 @@
         "portal-supplier-payout-read",
         "slack-supplier-payout-audience",
         "description-draft-reconnect",
+        "description-draft-publish",
         "chat-agent-order-*",
         "portal-order-cancel",
         "paid-receipt-outbox",
