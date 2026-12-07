@@ -281,7 +281,9 @@ or `injected-failure`. The scheduler has no physical source.
   or the robot base blocks Apply. Apply changes the native request layout and clears the
   results of that tray.
 - The floor-plan tools move and turn equipment and open or close doors. The plan stays in
-  browser storage (`pantry:floor-plan-workspace:v1`).
+  browser storage (`pantry:floor-plan-workspace:v1`, and one key for each Organisation).
+- The edit history (Undo, Redo) of the floor plan and the order demand belongs to one
+  Organisation. When the page opens for another Organisation, the history is empty.
 
 ### Shared scenarios and saved runs
 

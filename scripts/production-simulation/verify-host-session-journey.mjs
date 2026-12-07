@@ -3,7 +3,10 @@
 // controller. A refused begin leaves no cell open. Requests that arrive
 // together run one at a time. Before step 3 a faulted host refused `dispose`,
 // a refused begin left its cells open, and two requests shared the
-// controller.
+// controller. The last case is a cell whose recordings compress badly: its
+// pack is larger than the limit of the artifact queue. Before the fix of
+// 2026-12-07 the host refused that pack on each drive and each save, with an
+// empty queue, so the run could not move and could not be saved.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -66,6 +69,8 @@ async function controller() {
     keepOpen: null,
     /** Lets the next request in before the call, if the host allows one. */
     slow: false,
+    /** The characters that each segment gains: a recording that compresses badly. */
+    dense: 0,
   };
   const watched = {
     ...transport,
@@ -78,7 +83,10 @@ async function controller() {
           throw new Error("The controller did not answer.");
         if (command.op === "dispose" && command.cell === seen.keepOpen)
           throw new Error("The controller did not answer.");
-        return await transport.send(command);
+        const reply = await transport.send(command);
+        if (seen.dense > 0 && command.op === "advance" && reply.segment)
+          reply.segment = { ...reply.segment, dense: digits(seen.dense) };
+        return reply;
       } finally {
         seen.inFlight -= 1;
       }
@@ -99,6 +107,19 @@ async function controller() {
     return found;
   }
   return { host: E.createExecutionHost(watched), seen, open };
+}
+
+/** Digits that a pack halves at most: the samples of a dense recording. */
+let digitState = 0x2545f491;
+function digits(count) {
+  let text = "";
+  while (text.length < count) {
+    digitState ^= digitState << 13;
+    digitState ^= digitState >>> 17;
+    digitState ^= digitState << 5;
+    text += (digitState >>> 0).toString(16).padStart(8, "0");
+  }
+  return text.slice(0, count);
 }
 
 function identity(leg, parent) {
@@ -520,6 +541,77 @@ const saved = await (async () => {
   });
   assert.deepEqual(await open(), []);
   report.requestsTogether = { rounds, overlaps: seen.overlaps };
+}
+
+// A cell whose recordings compress badly. Its first pack holds 8 MiB of
+// recordings and stays above the 4 MiB limit of the artifact queue. The
+// caller stores each pack before the next drive, as the Portal does, so the
+// queue is empty when the pack arrives. The run goes on, and a save names
+// only packs that the caller holds.
+{
+  const QUEUE_LIMIT_BYTES = 4 * 1024 * 1024;
+  const { host, seen, open } = await controller();
+  seen.dense = 512 * 1024;
+  assert.equal((await begin(host, "dense", scenario)).kind, "began");
+  const kept = new Map();
+  function packs() {
+    return [...kept.values()].filter(
+      (artifact) => artifact.role === "recording-segment",
+    );
+  }
+  let drives = 0;
+  while (packs().length < 2) {
+    assert.ok(++drives < 2_000, "the run makes two recording packs");
+    const drove = await host.handle({ kind: "drive", turns: 8, until: UNTIL });
+    assert.equal(
+      drove.kind,
+      "drove",
+      `the run goes on past a large pack: ${JSON.stringify(drove).slice(0, 200)}`,
+    );
+    await drain(host, kept);
+  }
+  const largest = Math.max(...packs().map((pack) => pack.byteLength));
+  assert.ok(
+    largest > QUEUE_LIMIT_BYTES,
+    `the case needs a pack over the queue limit, not ${largest} bytes`,
+  );
+  for (const pack of packs())
+    assert.ok(
+      value(E.packedRecords(pack.content)).length > 0,
+      "the caller can read each pack that it stored",
+    );
+  const paused = await host.handle({ kind: "pause", commandId: "pause-dense" });
+  assert.equal(paused.kind, "commanded", JSON.stringify(paused));
+  for (let turns = 0; turns < 20_000; turns++) {
+    const state = await host.handle({ kind: "state" });
+    if (state.view.status.kind === "paused") break;
+    const drove = await host.handle({ kind: "drive", turns: 1, until: UNTIL });
+    assert.equal(drove.kind, "drove", JSON.stringify(drove).slice(0, 200));
+    await drain(host, kept);
+  }
+  const reply = await host.handle({ kind: "save" });
+  assert.equal(reply.kind, "saved", JSON.stringify(reply).slice(0, 200));
+  await drain(host, kept);
+  const indexed = reply.document.artifacts.filter(
+    (entry) => entry.role === "recording-segment",
+  );
+  assert.ok(indexed.length >= 2, "the save names the recording packs");
+  for (const entry of indexed)
+    assert.equal(
+      kept.get(entry.digest)?.byteLength,
+      entry.byteLength,
+      "the caller holds each pack that the save names",
+    );
+  assert.deepEqual(await host.handle({ kind: "dispose" }), {
+    kind: "disposed",
+  });
+  assert.deepEqual(await open(), []);
+  report.packOverQueueLimit = {
+    queueLimitBytes: QUEUE_LIMIT_BYTES,
+    largestPackBytes: largest,
+    packsInSave: indexed.length,
+    savedAt: reply.document.state.position.time,
+  };
 }
 
 await reference.host.handle({ kind: "dispose" });

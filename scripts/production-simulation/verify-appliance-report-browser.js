@@ -52,7 +52,7 @@ async function verifyApplianceReportBrowser(page) {
     exact: true,
   });
   const inspectionsHandled = [];
-  for (let turn = 0; turn < 12; turn++) {
+  for (let turn = 0; turn < 24; turn++) {
     await page.waitForFunction(
       () => {
         const el = document.querySelector('[aria-label="Execution status"]');
@@ -68,6 +68,7 @@ async function verifyApplianceReportBrowser(page) {
     );
     const status = (await statusOutput.textContent()).trim();
     if (status === "completed") break;
+    if (status === "advancing") continue;
     if (status !== "awaiting-inspection") {
       fail("Financier run stopped unexpectedly", status);
     }
@@ -79,6 +80,11 @@ async function verifyApplianceReportBrowser(page) {
       .getByLabel("Inspection observation", { exact: true })
       .fill("Operator inspection passed for step 15B verification.");
     await row.getByRole("button", { name: "Accept", exact: true }).click();
+    await page
+      .locator(
+        `[data-inspection-task="${taskId}"][data-inspection-state="pending"]`,
+      )
+      .waitFor({ state: "detached", timeout: 15000 });
     inspectionsHandled.push(taskId);
   }
   const finalStatus = (await statusOutput.textContent()).trim();

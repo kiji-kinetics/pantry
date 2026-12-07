@@ -205,6 +205,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
   private readonly run = new RunSessionHost(
     this.props.source,
     () => this.props.connection,
+    () => this.fail(new Error(ovenText().openTimedOut)),
   );
   private get session(): RunSession {
     return this.run.session;
@@ -855,6 +856,8 @@ export class OvenWorkspace extends React.Component<Props, State> {
     this.replay = null;
     this.definedCells = null;
     this.setState({ replayReviewed: false });
+    const opening = this.session;
+    let started: ExecutionWorker | null = null;
     try {
       const source = this.props.source;
       // One engine runs each source. It defines a cell of another build
@@ -862,6 +865,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
       // The session owns the worker: a closed page or a fault ends it.
       const worker = await this.run.openWorker();
       if (worker === null) return;
+      started = worker;
       const executionId = crypto.randomUUID();
       const parent =
         source.kind !== "snapshot"
@@ -919,7 +923,13 @@ export class OvenWorkspace extends React.Component<Props, State> {
       });
       await this.drive(worker);
     } catch (error) {
-      this.fail(error);
+      // A start that the session left is over: its open passed the time
+      // limit, or the run started again. Its fault changes no session.
+      if (
+        this.session === opening ||
+        (started !== null && this.run.worker() === started)
+      )
+        this.fail(error);
     }
   }
 

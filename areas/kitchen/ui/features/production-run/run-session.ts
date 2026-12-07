@@ -3,7 +3,8 @@
 // session or a refusal. `RunSessionHost` keeps the session and owns its
 // engine worker, the last save of that worker and the upload of the physics
 // summaries of a completed run. The page sends events and renders the
-// session.
+// session. An open has the time limit of a job: a worker that does not
+// answer its boot or its begin ends, and the page fails the session.
 
 import { assertNever, isRecord } from "@kiji-kinetics/std";
 import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
@@ -17,7 +18,11 @@ import {
   type ArtifactContent,
   type OvenRunSource,
 } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
-import { openExecutionWorker, type ExecutionWorker } from "./execution-client";
+import {
+  ENGINE_LIMIT_MS,
+  openExecutionWorker,
+  type ExecutionWorker,
+} from "./execution-client";
 import { uploadRunPhysicsSummaries } from "./physics-summary-upload";
 import type { SimulatorConnection } from "../workflow-simulator/simulator-state";
 
@@ -279,11 +284,19 @@ type SavedBoundary = StrictUnion<
   | Readonly<{ kind: "saved"; worker: ExecutionWorker; source: SavedSource }>
 >;
 
+/** The limit of one open: its timer, and the end of a worker that boots. */
+type OpenWatch = Readonly<{
+  abort: AbortController;
+  timer: ReturnType<typeof setTimeout>;
+}>;
+
 /** The session of the page, with the worker, the save and the upload. */
 export class RunSessionHost {
   private current: RunSession = { kind: "review" };
   /** The worker that `openWorker` made, until the session takes it. */
   private opening: ExecutionWorker | null = null;
+  /** Set while the session is "opening". */
+  private openWatch: OpenWatch | null = null;
   private saved: SavedBoundary = { kind: "empty" };
   private readonly artifacts = new Map<string, ArtifactContent>();
   private closed = false;
@@ -291,6 +304,8 @@ export class RunSessionHost {
   constructor(
     source: OvenRunSource,
     private readonly connection: () => SimulatorConnection,
+    /** The open passed `ENGINE_LIMIT_MS`: the page fails the session. */
+    private readonly openExpired: () => void,
   ) {
     if (source.kind === "snapshot")
       for (const artifact of source.save.artifacts)
@@ -311,6 +326,7 @@ export class RunSessionHost {
     if (step.kind === "refused") return step;
     const before = this.worker();
     this.current = step.session;
+    this.watchOpen(step.session.kind === "opening");
     const after = this.worker();
     if (after !== null && after === this.opening) this.opening = null;
     if (after === null && this.opening !== null) {
@@ -328,15 +344,43 @@ export class RunSessionHost {
   }
 
   /**
+   * Starts the limit of an open, or ends it. At its end, a worker that has
+   * not answered its boot ends too: no session can take it.
+   */
+  private watchOpen(opening: boolean): void {
+    const watch = this.openWatch;
+    if (opening) {
+      if (watch === null)
+        this.openWatch = {
+          abort: new AbortController(),
+          timer: setTimeout(this.openExpired, ENGINE_LIMIT_MS),
+        };
+      return;
+    }
+    if (watch === null) return;
+    clearTimeout(watch.timer);
+    watch.abort.abort();
+    this.openWatch = null;
+  }
+
+  /**
    * Starts the engine worker of an opening session. It returns null when the
    * page closed or the session left "opening" during the start.
    */
   async openWorker(): Promise<ExecutionWorker | null> {
     const connection = this.connection();
-    const opened = await openExecutionWorker(
-      undefined,
-      connection.kind === "workspace" ? connection.organisationId : undefined,
-    );
+    const signal = this.openWatch?.abort.signal;
+    let opened;
+    try {
+      opened = await openExecutionWorker(
+        signal,
+        connection.kind === "workspace" ? connection.organisationId : undefined,
+      );
+    } catch (error) {
+      // The session left "opening", and that ended the worker of this start.
+      if (signal?.aborted === true) return null;
+      throw error;
+    }
     if (!opened.ok)
       throw new Error(`Cannot start this run: ${opened.error.code}.`);
     if (this.closed || this.current.kind !== "opening") {
@@ -354,6 +398,7 @@ export class RunSessionHost {
 
   /** The page closes: the worker ends, and no event changes the session. */
   close(): void {
+    this.watchOpen(false);
     this.worker()?.terminate();
     this.opening?.terminate();
     this.opening = null;

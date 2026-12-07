@@ -15,7 +15,7 @@ import type { ArtifactEntry } from "./saved-run.ts";
  * stored.
  */
 
-/** The most bytes of recording packs that wait in the queue. */
+/** The most bytes of recording packs that wait in the queue behind the first. */
 const QUEUE_LIMIT_BYTES = 4 * 1024 * 1024;
 
 export type Recordings = {
@@ -55,11 +55,19 @@ export async function closePack(
   if (recordings.open.length === 0) return null;
   const packed = packRecordings(recordings.open);
   if (!packed.ok) return refused("recording_not_packed", packed.error);
-  let queuedBytes = packed.value.length;
+  let waitingBytes = 0;
   for (const pending of recordings.pending)
-    if (pending.role === "recording-segment") queuedBytes += pending.byteLength;
-  if (queuedBytes > QUEUE_LIMIT_BYTES)
-    return refused("recording_queue_limit", queuedBytes);
+    if (pending.role === "recording-segment")
+      waitingBytes += pending.byteLength;
+  // An empty queue takes a pack of any size that `packRecordings` allows.
+  // The limit is for the packs behind it: a refusal ends when the caller
+  // stores the queue. A limit that also counted a lone pack refused a pack
+  // over the limit each time, and the run could not move or save again.
+  if (
+    waitingBytes > 0 &&
+    waitingBytes + packed.value.length > QUEUE_LIMIT_BYTES
+  )
+    return refused("recording_queue_limit", waitingBytes + packed.value.length);
   // A pack is ASCII, so its text digest is its byte digest.
   const digest = parseSha256Hex(await sha256Hex(packed.value));
   if (!digest.ok) return refused("recording_not_packed", digest.error);

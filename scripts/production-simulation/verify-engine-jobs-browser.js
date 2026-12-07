@@ -233,43 +233,6 @@ async function espressoPage(page, file, log) {
   return { jobs, files };
 }
 
-/**
- * Counts the engine workers that the page starts and ends. When `hang` is
- * set, the next `job-advance` request does not reach the worker. This stands
- * in only for a worker that does not answer; the page decides what follows.
- */
-function watchEngineWorkers() {
-  const watch = { started: 0, ended: 0, dropped: 0, hang: false };
-  globalThis.engineWorkerWatch = watch;
-  const engines = new WeakSet();
-  const Original = globalThis.Worker;
-  globalThis.Worker = class WatchedWorker extends Original {
-    constructor(url, options) {
-      super(url, options);
-      if (String(url).includes("/bakery-physics/executions/")) {
-        engines.add(this);
-        watch.started += 1;
-      }
-    }
-    postMessage(message, transfer) {
-      if (
-        engines.has(this) &&
-        watch.hang &&
-        message?.request?.kind === "job-advance"
-      ) {
-        watch.hang = false;
-        watch.dropped += 1;
-        return;
-      }
-      super.postMessage(message, transfer);
-    }
-    terminate() {
-      if (engines.has(this)) watch.ended += 1;
-      super.terminate();
-    }
-  };
-}
-
 async function hungWorker(page) {
   await page.addInitScript(watchEngineWorkers);
   await page.clock.install();
@@ -290,7 +253,7 @@ async function hungWorker(page) {
   const first = await watch();
 
   await page.evaluate(() => {
-    globalThis.engineWorkerWatch.hang = true;
+    globalThis.engineWorkerWatch.hang = "job-advance";
   });
   await run.click();
   await status
