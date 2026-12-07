@@ -25,6 +25,7 @@ import {
   saveCustomerScenario,
 } from "../../scenarios/customer-scenarios";
 import {
+  deleteFloorLayout,
   listFloorLayouts,
   readFloorLayout,
   saveFloorLayout,
@@ -40,7 +41,7 @@ import {
  * - GET/PUT/DELETE /v1/control/organisations/:id/kitchen/product-workflows
  * - POST           /v1/control/organisations/:id/kitchen/scenarios/from-analytics
  * - GET/POST/PUT   /v1/control/organisations/:id/kitchen/floor-layouts
- * - GET            /v1/control/organisations/:id/kitchen/floor-layouts/:layoutId
+ * - GET/DELETE     /v1/control/organisations/:id/kitchen/floor-layouts/:layoutId
  * - GET/POST/PUT   /v1/control/organisations/:id/kitchen/scenarios
  * - POST           /v1/control/organisations/:id/kitchen/scenarios/import-legacy
  * - GET            /v1/control/organisations/:id/kitchen/scenarios/:scenarioId
@@ -62,8 +63,7 @@ export type KitchenScenarioControlRoute = Readonly<{
     | Readonly<{ kind: "scenario_costs"; scenarioId: string }>;
 }>;
 
-const BASE_PATTERN =
-  /^\/v1\/control\/organisations\/([^/]+)\/kitchen\/(.+)$/u;
+const BASE_PATTERN = /^\/v1\/control\/organisations\/([^/]+)\/kitchen\/(.+)$/u;
 
 export function matchKitchenScenarioControlRoute(
   pathname: string,
@@ -164,11 +164,19 @@ export async function handleKitchenScenarioControlRoute(
       return handleFromAnalytics(request, env, route.organisationIdRaw);
     case "product_workflows":
       if (request.method === "GET")
-        return handleReadProductWorkflows(request, env, route.organisationIdRaw);
+        return handleReadProductWorkflows(
+          request,
+          env,
+          route.organisationIdRaw,
+        );
       if (request.method === "PUT")
         return handlePutProductWorkflow(request, env, route.organisationIdRaw);
       if (request.method === "DELETE")
-        return handleDeleteProductWorkflow(request, env, route.organisationIdRaw);
+        return handleDeleteProductWorkflow(
+          request,
+          env,
+          route.organisationIdRaw,
+        );
       return controlError("method_not_allowed", 405);
     case "floor_layouts":
       if (request.method === "GET")
@@ -177,13 +185,21 @@ export async function handleKitchenScenarioControlRoute(
         return handleSaveFloorLayout(request, env, route.organisationIdRaw);
       return controlError("method_not_allowed", 405);
     case "floor_layout_one":
-      if (request.method !== "GET") return controlError("method_not_allowed", 405);
-      return handleReadFloorLayout(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.target.layoutId,
-      );
+      if (request.method === "GET")
+        return handleReadFloorLayout(
+          request,
+          env,
+          route.organisationIdRaw,
+          route.target.layoutId,
+        );
+      if (request.method === "DELETE")
+        return handleDeleteFloorLayout(
+          request,
+          env,
+          route.organisationIdRaw,
+          route.target.layoutId,
+        );
+      return controlError("method_not_allowed", 405);
     case "scenarios":
       if (request.method === "GET")
         return handleListScenarios(request, env, route.organisationIdRaw);
@@ -191,10 +207,12 @@ export async function handleKitchenScenarioControlRoute(
         return handleSaveScenario(request, env, route.organisationIdRaw);
       return controlError("method_not_allowed", 405);
     case "import_legacy":
-      if (request.method !== "POST") return controlError("method_not_allowed", 405);
+      if (request.method !== "POST")
+        return controlError("method_not_allowed", 405);
       return handleImportLegacyScenario(request, env, route.organisationIdRaw);
     case "scenario_one":
-      if (request.method !== "GET") return controlError("method_not_allowed", 405);
+      if (request.method !== "GET")
+        return controlError("method_not_allowed", 405);
       return handleReadScenario(
         request,
         env,
@@ -202,7 +220,8 @@ export async function handleKitchenScenarioControlRoute(
         route.target.scenarioId,
       );
     case "scenario_sweep":
-      if (request.method !== "POST") return controlError("method_not_allowed", 405);
+      if (request.method !== "POST")
+        return controlError("method_not_allowed", 405);
       return handleScenarioSweep(
         request,
         env,
@@ -210,7 +229,8 @@ export async function handleKitchenScenarioControlRoute(
         route.target.scenarioId,
       );
     case "scenario_costs":
-      if (request.method !== "GET") return controlError("method_not_allowed", 405);
+      if (request.method !== "GET")
+        return controlError("method_not_allowed", 405);
       return handleScenarioCosts(
         request,
         env,
@@ -225,7 +245,9 @@ function queryLocationId(request: Request): string | null {
   return raw !== null && raw.trim().length > 0 ? raw.trim() : null;
 }
 
-function expectedRevisionOf(body: Readonly<Record<string, unknown>>): number | null | "invalid" {
+function expectedRevisionOf(
+  body: Readonly<Record<string, unknown>>,
+): number | null | "invalid" {
   const raw = body.expectedRevision;
   if (raw === undefined || raw === null) return null;
   if (typeof raw === "number" && Number.isInteger(raw) && raw >= 1) return raw;
@@ -268,7 +290,9 @@ async function handlePutProductWorkflow(
   );
   if (!authorized.ok) return authorized.response;
   const body = await readJsonRecord(request);
-  const input = body.ok ? parseSetKitchenProductWorkflowInput(body.value) : null;
+  const input = body.ok
+    ? parseSetKitchenProductWorkflowInput(body.value)
+    : null;
   if (!body.ok || input === null) {
     return controlError("product_workflow_invalid", 422);
   }
@@ -458,9 +482,7 @@ export async function respondSavedKitchenRecord<
 >(
   authorized: Parameters<typeof recordSessionMutationReceipt>[0],
   admitted: Parameters<typeof recordSessionMutationReceipt>[1],
-  saved: Readonly<
-    { ok: true; value: TValue } | { ok: false; error: TError }
-  >,
+  saved: Readonly<{ ok: true; value: TValue } | { ok: false; error: TError }>,
   statusForError: (code: TError["code"]) => number,
 ): Promise<Response> {
   if (!saved.ok) {
@@ -521,6 +543,47 @@ async function handleSaveFloorLayout(
   );
   return respondSavedKitchenRecord(authorized, admitted, saved, (code) =>
     code === "floor_layout_stale" ? 409 : 422,
+  );
+}
+
+async function handleDeleteFloorLayout(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+  layoutId: string,
+): Promise<Response> {
+  const authorized = await authorizeOrganisationRequest(
+    request,
+    env,
+    organisationIdRaw,
+    "operator",
+    true,
+  );
+  if (!authorized.ok) return authorized.response;
+  const body = await readJsonRecord(request);
+  const expectedRevision = body.ok ? expectedRevisionOf(body.value) : "invalid";
+  if (!body.ok || expectedRevision === "invalid" || expectedRevision === null) {
+    return controlError("floor_layout_invalid", 422);
+  }
+  const admitted = await admitControlMutation({
+    request,
+    authorized,
+    body: body.value,
+    boundary: "unversioned",
+    route: `/v1/control/organisations/${authorized.organisationId}/kitchen/floor-layouts/${encodeURIComponent(layoutId)}`,
+    operation: "kitchen.floor_layout.delete",
+  });
+  if (admitted instanceof Response) return admitted;
+
+  const deleted = await deleteFloorLayout(
+    env,
+    authorized.executionScope.database,
+    authorized.organisationId,
+    layoutId,
+    expectedRevision,
+  );
+  return respondSavedKitchenRecord(authorized, admitted, deleted, (code) =>
+    code === "floor_layout_not_found" ? 404 : 409,
   );
 }
 
@@ -660,9 +723,14 @@ async function handleImportLegacyScenario(
     now: Date.now(),
   });
   if (!imported.ok) {
-    const status = imported.error.code === "customer_scenario_stale" ? 409 : 422;
+    const status =
+      imported.error.code === "customer_scenario_stale" ? 409 : 422;
     return controlJson(
-      { ok: false, error: imported.error.code, message: imported.error.message },
+      {
+        ok: false,
+        error: imported.error.code,
+        message: imported.error.message,
+      },
       status,
     );
   }
@@ -740,7 +808,11 @@ async function handleScenarioCosts(
         ? 404
         : 422;
     return controlJson(
-      { ok: false, error: projected.error.code, message: projected.error.message },
+      {
+        ok: false,
+        error: projected.error.code,
+        message: projected.error.message,
+      },
       status,
     );
   }

@@ -81,7 +81,7 @@ export function controlBase(organisationId: string): string {
 export async function send(
   url: string,
   session: IssuedControlSession,
-  method: "GET" | "POST" | "PUT",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   body?: unknown,
   idempotencyKey: string = crypto.randomUUID(),
 ): Promise<Readonly<{ status: number; body: unknown }>> {

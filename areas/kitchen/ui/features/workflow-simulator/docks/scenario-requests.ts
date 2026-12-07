@@ -143,6 +143,25 @@ export async function saveFloorLayoutRequest(
   );
 }
 
+/** Deletes one floor layout at the revision that the list showed. */
+export async function deleteFloorLayoutRequest(
+  organisationId: string,
+  layoutId: string,
+  expectedRevision: number,
+  idempotencyKey: string,
+): Promise<void> {
+  await controlMutation(
+    controlPath(
+      organisationId,
+      `kitchen/floor-layouts/${encodeURIComponent(layoutId)}`,
+    ),
+    "DELETE",
+    { expectedRevision },
+    undefined,
+    { kind: "prepared", idempotencyKey },
+  );
+}
+
 export async function readFloorLayoutDetail(
   organisationId: string,
   layoutId: string,

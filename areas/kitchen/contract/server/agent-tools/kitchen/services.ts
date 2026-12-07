@@ -414,6 +414,12 @@ export type KitchenFloorLayoutSetRequest = Readonly<{
   expectedRevision: number | null;
 }>;
 
+/** Deletes one floor layout at the revision that the agent read. */
+export type KitchenFloorLayoutDeleteRequest = Readonly<{
+  layoutId: string;
+  expectedRevision: number;
+}>;
+
 export type KitchenScenarioSaveRequest = Readonly<{
   document: Readonly<Record<string, unknown>>;
   expectedRevision: number | null;
@@ -459,6 +465,10 @@ type KitchenFloorLayoutReadTool = (
 
 type KitchenFloorLayoutSetTool = (
   request: KitchenFloorLayoutSetRequest,
+) => Promise<PreparedEffect>;
+
+type KitchenFloorLayoutDeleteTool = (
+  request: KitchenFloorLayoutDeleteRequest,
 ) => Promise<PreparedEffect>;
 
 type KitchenScenarioSaveTool = (
@@ -511,6 +521,7 @@ export type KitchenToolServices = {
   readonly runKitchenScenarioFromAnalytics?: KitchenScenarioFromAnalyticsTool;
   readonly readKitchenFloorLayout?: KitchenFloorLayoutReadTool;
   readonly setKitchenFloorLayout?: KitchenFloorLayoutSetTool;
+  readonly deleteKitchenFloorLayout?: KitchenFloorLayoutDeleteTool;
   readonly saveKitchenScenario?: KitchenScenarioSaveTool;
   readonly sweepKitchenScenario?: KitchenScenarioSweepTool;
   readonly verifyKitchenPhysics?: KitchenPhysicsVerifyTool;

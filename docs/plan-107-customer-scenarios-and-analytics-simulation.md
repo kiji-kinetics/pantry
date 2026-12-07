@@ -444,7 +444,10 @@ Costs & margins.
      `ratedKw` per appliance model — one source of truth for energy), with the
      4 existing Tokyo rooms offered as optional starter templates.
    - Domain store `areas/kitchen/server/scenarios/floor-layouts.ts` (D1 index +
-     R2 body) and routes `GET/POST/PUT /v1/control/organisations/:id/kitchen/floor-layouts`.
+     R2 body) and routes `GET/POST/PUT /v1/control/organisations/:id/kitchen/floor-layouts`,
+     with `GET/DELETE …/floor-layouts/:layoutId` for one layout (the delete was added on
+     7 December 2026: an operator deletes at the revision that the list showed, and a layout
+     that a saved scenario uses is refused with `floor_layout_in_use`).
    - Migrate `floor-plan-workspace.ts` and `vitrine-demand-store.ts` off
      unscoped `localStorage` onto the control API; namespace browser OPFS
      caches (`satyr-physics-results/<orgId>`) by `organisationId`.
@@ -788,7 +791,7 @@ Every operator action gets a `defineTool` entry under
 | `kitchen_product_workflows_read` | Reads `kitchen_product_workflow` links and unmodelled SKUs | `kitchen.scenario.read` | `viewer`+ | No (read) | 1B |
 | `kitchen_product_workflows_set` | Sets or clears `(location, inventory_item_id) -> workflow_id` | `kitchen.product_workflow.edit` | `admin`+ | Yes (`passSharedDraftExit`) | 1B |
 | `kitchen_scenario_from_analytics` | Compiles and runs a Tier-1 scenario from real orders, waste, stock or production plan | `kitchen.scenario.run` | `operator`+ | No (ephemeral run) | 1B |
-| `kitchen_floor_layout_read` / `_set` | Reads or saves a tenant floor layout | `kitchen.scenario.read` / `.edit` | `viewer`+ / `operator`+ | Yes on `_set` | 2 |
+| `kitchen_floor_layout_read` / `_set` / `_delete` | Reads, saves or deletes a tenant floor layout | `kitchen.scenario.read` / `.edit` / `.edit` | `viewer`+ / `operator`+ / `operator`+ | Yes on `_set` and `_delete` | 2 |
 | `kitchen_scenario_save` | Saves a named scenario revision | `kitchen.scenario.edit` | `admin`+ (propose for `operator`) | Yes (`passSharedDraftExit`) | 2 |
 | `kitchen_scenario_sweep` | Runs up to 16 Tier-1 variants and returns a comparison matrix | `kitchen.scenario.run` | `operator`+ | No (ephemeral run) | 2 |
 | `kitchen_physics_verify` *(Track B)* | Starts, reads or cancels a bounded server MuJoCo job within quota: a schedule (`preset`, `workflowId`) or the reach check of a saved floor layout (`layoutId`, D22) | `kitchen.physics.run` | `operator`+ (a status: every member) | No shared draft; a submit and a cancel pass the turn's authority check | 4, 5 |
@@ -802,7 +805,7 @@ Every operator action gets a `defineTool` entry under
   as built).
 - Register every new tool capability in `sinks.ts` (`pnpm lint:ifc-boundaries`).
 - Any agent write that persists to a shared org record (`kitchen_product_workflows_set`,
-  `kitchen_floor_layout_set`, `kitchen_scenario_save`) runs
+  `kitchen_floor_layout_set`, `kitchen_floor_layout_delete`, `kitchen_scenario_save`) runs
   `passSharedDraftExit` first so private chat/DM context cannot enter a shared
   Kitchen record without explicit approval.
 - R2 scenario bodies strip all customer PII and raw `order_id` values before

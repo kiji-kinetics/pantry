@@ -10,6 +10,7 @@ import { customFloorLayout } from "@kiji-kinetics/bakery-model/bakery-floor-layo
 import { isRecord } from "@kiji-kinetics/std";
 import {
   Button,
+  ConfirmInPlace,
   CrmTable,
   SideDrawer,
   Switch,
@@ -21,6 +22,7 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import type { SimulatorConnection } from "../simulator-state";
 import {
+  deleteFloorLayoutRequest,
   readFloorLayoutsAndScenarios,
   runScenarioSweepRequest,
   saveFloorLayoutRequest,
@@ -47,6 +49,14 @@ const MESSAGES = defineMessages({
     robotCellLabel: "Add a robot cell with a table and a cooling rack",
     saveLayoutButton: "Save custom layout",
     layoutSaved: "Floor layout saved.",
+    deleteLayout: (title: string) => `Delete ${title}…`,
+    deleteQuestion: (title: string) => `Delete ${title}?`,
+    deleteConsequence:
+      "The layout goes away for every member. The recordings of earlier reach checks stay until they expire. This cannot be undone.",
+    deleteConfirm: "Delete",
+    layoutDeleted: "Floor layout deleted.",
+    layoutNotDeleted: (reason: string) =>
+      `The floor layout was not deleted: ${reason}`,
     layoutRefused: (reason: string) =>
       `The floor layout was not saved: ${reason}`,
     reachTitle: "Robot reach check",
@@ -100,6 +110,13 @@ const MESSAGES = defineMessages({
     robotCellLabel: "ロボットセル、台、クーリングラックを追加",
     saveLayoutButton: "カスタム間取りを保存",
     layoutSaved: "間取りを保存しました。",
+    deleteLayout: (title) => `${title}を削除…`,
+    deleteQuestion: (title) => `${title}を削除しますか？`,
+    deleteConsequence:
+      "この間取りはすべてのメンバーから見えなくなります。これまでの到達範囲確認の記録は期限まで残ります。元に戻せません。",
+    deleteConfirm: "削除",
+    layoutDeleted: "間取りを削除しました。",
+    layoutNotDeleted: (reason) => `間取りを削除できませんでした: ${reason}`,
     layoutRefused: (reason) => `間取りを保存できませんでした: ${reason}`,
     reachTitle: "ロボットの到達範囲の確認",
     reachIntro:
@@ -144,12 +161,19 @@ function formatSecondsCompact(seconds: number): string {
   return `${hours}h ${String(mins).padStart(2, "0")}m`;
 }
 
-/** The reason that the server gives when it refuses a floor layout. */
+const LAYOUT_REFUSALS: ReadonlySet<unknown> = new Set([
+  "floor_layout_invalid",
+  "floor_layout_stale",
+  "floor_layout_not_found",
+  "floor_layout_in_use",
+]);
+
+/** The reason that the server gives when it refuses a floor layout change. */
 function refusedLayout(error: unknown): string | null {
   if (!(error instanceof ControlApiError)) return null;
   const body = error.details;
   return isRecord(body) &&
-    body.error === "floor_layout_invalid" &&
+    LAYOUT_REFUSALS.has(body.error) &&
     typeof body.message === "string"
     ? body.message
     : null;
@@ -217,6 +241,9 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
   const [reachLayoutId, setReachLayoutId] = React.useState<string | null>(null);
   const [layoutNotice, setLayoutNotice] = React.useState<string | null>(null);
   const [savingLayout, setSavingLayout] = React.useState(false);
+  const [deletingLayoutId, setDeletingLayoutId] = React.useState<string | null>(
+    null,
+  );
 
   const [selectedScenarioId, setSelectedScenarioId] = React.useState("");
   const [creatingScenario, setCreatingScenario] = React.useState(false);
@@ -315,6 +342,39 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
     text.loadFailed,
     withRobotCell,
   ]);
+
+  const handleDeleteLayout = React.useCallback(
+    async (layout: KitchenFloorLayoutSummary) => {
+      setDeletingLayoutId(layout.layoutId);
+      setLayoutNotice(null);
+      try {
+        await deleteFloorLayoutRequest(
+          props.organisationId,
+          layout.layoutId,
+          layout.currentRevision,
+          crypto.randomUUID(),
+        );
+        setLayoutNotice(text.layoutDeleted);
+        await loadAll();
+      } catch (error) {
+        const refused = refusedLayout(error);
+        setLayoutNotice(
+          refused === null
+            ? errorText(error, text.loadFailed)
+            : text.layoutNotDeleted(refused),
+        );
+      } finally {
+        setDeletingLayoutId(null);
+      }
+    },
+    [
+      loadAll,
+      props.organisationId,
+      text.layoutDeleted,
+      text.layoutNotDeleted,
+      text.loadFailed,
+    ],
+  );
 
   const handleRunSweep = React.useCallback(
     async (scenarioIdOverride?: string) => {
@@ -564,6 +624,17 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
                 <li key={layout.layoutId}>
                   <strong>{layout.title}</strong> ({layout.layoutId} · r
                   {layout.currentRevision})
+                  {props.canManage && (
+                    <ConfirmInPlace
+                      label={text.deleteLayout(layout.title)}
+                      question={text.deleteQuestion(layout.title)}
+                      consequence={text.deleteConsequence}
+                      confirmLabel={text.deleteConfirm}
+                      labelVariant="secondary"
+                      busy={deletingLayoutId !== null}
+                      onConfirm={() => handleDeleteLayout(layout)}
+                    />
+                  )}
                 </li>
               ))}
             </ul>

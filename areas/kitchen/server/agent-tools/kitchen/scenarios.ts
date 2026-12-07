@@ -10,6 +10,7 @@ import {
 import {
   KitchenScenarioRequestError,
   defineKitchenTool,
+  type KitchenFloorLayoutDeleteRequest,
   type KitchenFloorLayoutReadRequest,
   type KitchenFloorLayoutSetRequest,
   type KitchenProductWorkflowsReadRequest,
@@ -255,6 +256,34 @@ export const kitchenFloorLayoutSet = defineKitchenTool({
       : (request) => setKitchenFloorLayout(request),
 });
 
+export const kitchenFloorLayoutDelete = defineKitchenTool({
+  name: "kitchen_floor_layout_delete",
+  description:
+    "Delete one saved Kitchen floor layout. Pass its layoutId and its currentRevision from kitchen_floor_layout_read as expectedRevision. A layout that a saved scenario uses is refused with the names of those scenarios. Operators and admins may delete layouts.",
+  input: jsonSchema({
+    type: "object",
+    properties: {
+      layoutId: { type: "string", pattern: ID_PATTERN },
+      expectedRevision: { type: "integer", minimum: 1 },
+    },
+    required: ["layoutId", "expectedRevision"],
+    additionalProperties: false,
+  }),
+  decodeOnly: true,
+  decode: parseFloorLayoutDeleteArgs,
+  effect: "draft",
+  rerun: { kind: "none" },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.kitchenScenarioEdit,
+  },
+  unavailable: "Kitchen floor layout delete is unavailable",
+  prepare: ({ deleteKitchenFloorLayout }) =>
+    deleteKitchenFloorLayout === undefined
+      ? undefined
+      : (request) => deleteKitchenFloorLayout(request),
+});
+
 export const kitchenScenarioSave = defineKitchenTool({
   name: "kitchen_scenario_save",
   description:
@@ -319,7 +348,9 @@ export const kitchenScenarioSweep = defineKitchenTool({
       : (request) => sweepKitchenScenario(request),
 });
 
-function parseFloorLayoutReadArgs(input: unknown): KitchenFloorLayoutReadRequest {
+function parseFloorLayoutReadArgs(
+  input: unknown,
+): KitchenFloorLayoutReadRequest {
   if (
     !isRecord(input) ||
     !hasExactKeys(input, ["locationId", "layoutId"]) ||
@@ -370,11 +401,32 @@ function parseFloorLayoutSetArgs(input: unknown): KitchenFloorLayoutSetRequest {
   return parseDocumentSaveArgs(input, "kitchen_floor_layout_set");
 }
 
+function parseFloorLayoutDeleteArgs(
+  input: unknown,
+): KitchenFloorLayoutDeleteRequest {
+  if (
+    !isRecord(input) ||
+    !hasExactKeys(input, ["layoutId", "expectedRevision"]) ||
+    typeof input.layoutId !== "string" ||
+    !new RegExp(ID_PATTERN, "u").test(input.layoutId) ||
+    typeof input.expectedRevision !== "number" ||
+    !Number.isInteger(input.expectedRevision) ||
+    input.expectedRevision < 1
+  ) {
+    throw new KitchenScenarioRequestError(
+      "kitchen_floor_layout_delete expects layoutId and expectedRevision (an integer from 1).",
+    );
+  }
+  return { layoutId: input.layoutId, expectedRevision: input.expectedRevision };
+}
+
 function parseScenarioSaveArgs(input: unknown): KitchenScenarioSaveRequest {
   return parseDocumentSaveArgs(input, "kitchen_scenario_save");
 }
 
-function parseScenarioSweepArgs(input: unknown): KitchenScenarioSweepToolRequest {
+function parseScenarioSweepArgs(
+  input: unknown,
+): KitchenScenarioSweepToolRequest {
   if (
     !isRecord(input) ||
     !hasExactKeys(input, ["scenarioId", "variants"]) ||

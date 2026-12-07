@@ -36,6 +36,8 @@ import { network } from "./network";
 const LOCATION_ID = "location_atelier";
 const LAYOUT_ID = "atelier-6x4";
 const SCENARIO_ID = "cardamom-morning";
+const SPARE_LAYOUT_ID = "spare-floor";
+const AGENT_LAYOUT_ID = "agent-floor";
 
 type Phase2Journey = Journey & {
   layoutDocV2: Record<string, unknown>;
@@ -271,6 +273,11 @@ function scripts(journey: Phase2Journey): Readonly<Record<string, Script>> {
         document: journey.layoutDocV2,
         expectedRevision: 1,
       }),
+      ask: ["kitchen.scenario.edit"],
+    },
+    DELETELAYOUT: {
+      tool: "kitchen_floor_layout_delete",
+      args: () => ({ layoutId: AGENT_LAYOUT_ID, expectedRevision: 1 }),
       ask: ["kitchen.scenario.edit"],
     },
     SWEEPSCENARIO: {
@@ -604,10 +611,13 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   expect(crossSweep.status).toBe(404);
 
   // 7. Editable world/demand in compileDraft & equipment claims in applyWorkflowChanges.
-  const latteDoc = importScenario(await compileLatte({ revision: 1, milkG: 180 }), {
-    title: "Latte",
-    recipe: "latte",
-  });
+  const latteDoc = importScenario(
+    await compileLatte({ revision: 1, milkG: 180 }),
+    {
+      title: "Latte",
+      recipe: "latte",
+    },
+  );
   const steamWand = latteDoc.world.resources.find((r) => r.kind === "capacity");
   if (steamWand === undefined) {
     throw new Error("Expected capacity equipment resource in latte scenario");
@@ -672,11 +682,116 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     2,
   );
 
+  // 9. Delete a floor layout. The layout that the scenario uses stays, with
+  // the scenario's name; a viewer and a stale revision are refused; an
+  // operator deletes a spare layout, which no read finds again and no reach
+  // check can name; Sous Chef deletes another one for the owner.
+  const layoutPath = (layoutId: string) =>
+    `${base}/kitchen/floor-layouts/${layoutId}`;
+  const inUse = await send(layoutPath(LAYOUT_ID), operator.session, "DELETE", {
+    expectedRevision: 2,
+  });
+  expect(inUse.status, JSON.stringify(inUse.body)).toBe(409);
+  expect(inUse.body).toMatchObject({ error: "floor_layout_in_use" });
+  expect(JSON.stringify(inUse.body)).toContain(scenarioDoc.title as string);
+  for (const layoutId of [SPARE_LAYOUT_ID, AGENT_LAYOUT_ID]) {
+    const saved = await send(
+      `${base}/kitchen/floor-layouts`,
+      operator.session,
+      "POST",
+      {
+        document: { ...makeCustomLayout(`Floor ${layoutId}`), layoutId },
+        expectedRevision: null,
+      },
+    );
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+  }
+  const viewerDelete = await send(
+    layoutPath(SPARE_LAYOUT_ID),
+    viewer.session,
+    "DELETE",
+    { expectedRevision: 1 },
+  );
+  expect(viewerDelete.status).toBe(404);
+  expect(viewerDelete.body).toMatchObject({
+    error: "organisation_role_insufficient",
+  });
+  const staleDelete = await send(
+    layoutPath(SPARE_LAYOUT_ID),
+    operator.session,
+    "DELETE",
+    { expectedRevision: 2 },
+  );
+  expect(staleDelete.status).toBe(409);
+  expect(staleDelete.body).toMatchObject({ error: "floor_layout_stale" });
+  const deleted = await send(
+    layoutPath(SPARE_LAYOUT_ID),
+    operator.session,
+    "DELETE",
+    { expectedRevision: 1 },
+  );
+  expect(deleted.status, JSON.stringify(deleted.body)).toBe(200);
+  expect(deleted.body).toMatchObject({
+    ok: true,
+    summary: { layoutId: SPARE_LAYOUT_ID, currentRevision: 1 },
+  });
+  const goneRead = await send(
+    layoutPath(SPARE_LAYOUT_ID),
+    viewer.session,
+    "GET",
+  );
+  expect(goneRead.status).toBe(404);
+  const againDelete = await send(
+    layoutPath(SPARE_LAYOUT_ID),
+    operator.session,
+    "DELETE",
+    { expectedRevision: 1 },
+  );
+  expect(againDelete.status).toBe(404);
+  const reachOfGone = await send(
+    `${base}/kitchen/simulation-jobs`,
+    operator.session,
+    "POST",
+    { target: { kind: "layout", layoutId: SPARE_LAYOUT_ID } },
+  );
+  expect(reachOfGone.status, JSON.stringify(reachOfGone.body)).not.toBe(200);
+  expect(JSON.stringify(reachOfGone.body)).toContain(
+    "simulation_target_not_found",
+  );
+
+  // The owner granted kitchen.scenario.edit at step 8, so the chat asks for
+  // no permission; the exit check still holds the shared delete.
+  await chatDirect(fixture, owner, "DELETELAYOUT");
+  expect(lastOutput(journey, "DELETELAYOUT")).toContain(
+    "Kiji Pantry stopped this step",
+  );
+  await allowHeldStep(fixture);
+  await chatDirect(fixture, owner, "DELETELAYOUT");
+  expect(toolValue(lastOutput(journey, "DELETELAYOUT"))).toMatchObject({
+    ok: true,
+    summary: { layoutId: AGENT_LAYOUT_ID },
+  });
+  const remaining = parseKitchenFloorLayoutListResponse(
+    (await send(`${base}/kitchen/floor-layouts`, viewer.session, "GET")).body,
+  );
+  // The scenario's layout and the layout of the imported legacy scenario stay.
+  const remainingIds =
+    remaining?.layouts.map((layout) => layout.layoutId) ?? [];
+  expect(remainingIds).toContain(LAYOUT_ID);
+  expect(remainingIds).toHaveLength(2);
+  expect(remainingIds).not.toContain(SPARE_LAYOUT_ID);
+  expect(remainingIds).not.toContain(AGENT_LAYOUT_ID);
+
   await writeArtifact("plan-107/phase-2-custom-floor-sweep.json", {
     layoutId: LAYOUT_ID,
     scenarioId: SCENARIO_ID,
     sixVariantSweep: swept,
     legacyImportSummary: legacyRes.body.summary,
     agentSweep,
+    deletes: {
+      inUse: inUse.body,
+      operator: deleted.body,
+      reachOfGone: reachOfGone.body,
+    },
   });
 }

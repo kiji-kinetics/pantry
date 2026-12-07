@@ -251,7 +251,12 @@ values come from a vendor simulation file, so they are not a rating.
   the oven's narrow side, so no footprint overlaps and the cell gets the
   placements that `server-mujoco-job` proves. A room under 4 m deep has no room
   for it: the server refuses the floor, and the drawer shows the reason. A reach
-  check has no saved run.
+  check has no saved run. An operator deletes a layout in the same drawer
+  (`DELETE …/kitchen/floor-layouts/:layoutId` at the revision that the list
+  showed), and the agent with `kitchen_floor_layout_delete`; a layout that a
+  saved scenario uses is refused (`floor_layout_in_use`, with the scenarios'
+  names). A deleted layout's earlier jobs keep their recordings, and a new
+  reach check of it is refused (`simulation_target_not_found`).
 - The server compiles the scenario and names a cell configuration for each cell
   by its model hash (`curatedCellConfigurations` in
   `areas/kitchen/server/bakery/schedule-target.ts`): one of the four fixed robot

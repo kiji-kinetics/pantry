@@ -3,6 +3,7 @@ import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
 import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import {
   KitchenScenarioRequestError,
+  type KitchenFloorLayoutDeleteRequest,
   type KitchenFloorLayoutReadRequest,
   type KitchenFloorLayoutSetRequest,
   type KitchenProductWorkflowsReadRequest,
@@ -24,6 +25,7 @@ import {
   saveCustomerScenario,
 } from "../../scenarios/customer-scenarios";
 import {
+  deleteFloorLayout,
   listFloorLayouts,
   readFloorLayout,
   saveFloorLayout,
@@ -97,7 +99,8 @@ export async function setKitchenProductWorkflowForEmbeddedHarness(
   return {
     kind: "shared_draft",
     member,
-    unavailable: "Kitchen product workflow information-flow context unavailable",
+    unavailable:
+      "Kitchen product workflow information-flow context unavailable",
     draft: {
       shared: "every_member",
       edit: {
@@ -133,7 +136,11 @@ export async function setKitchenProductWorkflowForEmbeddedHarness(
       if (!written.ok) {
         throw new KitchenScenarioRequestError(written.error.message);
       }
-      return { ok: true, kind: written.value.kind, binding: written.value.binding };
+      return {
+        ok: true,
+        kind: written.value.kind,
+        binding: written.value.binding,
+      };
     },
   };
 }
@@ -313,6 +320,30 @@ export function setKitchenFloorLayoutForEmbeddedHarness(
   });
 }
 
+export function deleteKitchenFloorLayoutForEmbeddedHarness(
+  context: KitchenToolContext,
+  request: KitchenFloorLayoutDeleteRequest,
+): Promise<ToolEffect<unknown>> {
+  const { env, execution } = context;
+  const { scope } = execution;
+  return prepareSharedKitchenDocumentDraft(context, {
+    mayEdit: (role) => role !== "viewer",
+    refusal:
+      "Only an operator, administrator or owner can delete Kitchen floor layouts.",
+    unavailable: "Kitchen floor layout information-flow context unavailable",
+    draftName: "Kitchen floor layout",
+    resourceScope: FLOOR_LAYOUT_SCOPE,
+    save: () =>
+      deleteFloorLayout(
+        env,
+        scope.database,
+        scope.organisationId,
+        request.layoutId,
+        request.expectedRevision,
+      ),
+  });
+}
+
 export function saveKitchenScenarioForEmbeddedHarness(
   context: KitchenToolContext,
   request: KitchenScenarioSaveRequest,
@@ -320,7 +351,8 @@ export function saveKitchenScenarioForEmbeddedHarness(
   const { env, execution } = context;
   const { scope } = execution;
   return prepareSharedKitchenDocumentDraft(context, {
-    mayEdit: (role) => roleMayConfigure(role as Parameters<typeof roleMayConfigure>[0]),
+    mayEdit: (role) =>
+      roleMayConfigure(role as Parameters<typeof roleMayConfigure>[0]),
     refusal: "Only an owner or administrator can save Kitchen scenarios.",
     unavailable: "Kitchen scenario information-flow context unavailable",
     draftName: "Kitchen scenario",

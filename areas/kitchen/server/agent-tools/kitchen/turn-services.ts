@@ -59,6 +59,7 @@ import {
   runKitchenScenarioFromAnalyticsForEmbeddedHarness,
   saveKitchenScenarioForEmbeddedHarness,
   setKitchenFloorLayoutForEmbeddedHarness,
+  deleteKitchenFloorLayoutForEmbeddedHarness,
   setKitchenProductWorkflowForEmbeddedHarness,
   sweepKitchenScenarioForEmbeddedHarness,
 } from "./scenario-handlers";
@@ -180,6 +181,7 @@ export function kitchenToolServices(
     ),
     readKitchenFloorLayout: tool(readKitchenFloorLayoutForEmbeddedHarness),
     setKitchenFloorLayout: tool(setKitchenFloorLayoutForEmbeddedHarness),
+    deleteKitchenFloorLayout: tool(deleteKitchenFloorLayoutForEmbeddedHarness),
     saveKitchenScenario: tool(saveKitchenScenarioForEmbeddedHarness),
     sweepKitchenScenario: tool(sweepKitchenScenarioForEmbeddedHarness),
     verifyKitchenPhysics: tool(verifyKitchenPhysicsForEmbeddedHarness),
