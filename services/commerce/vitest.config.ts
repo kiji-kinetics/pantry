@@ -6,12 +6,6 @@ export const commerceTestAliases = defineConfig({
   resolve: {
     alias: [
       {
-        find: "quickjs-wasi/quickjs.wasm?module",
-        replacement: fileURLToPath(
-          new NodeUrl("./tests/quickjs-wasm-module.ts", import.meta.url),
-        ),
-      },
-      {
         find: "cloudflare:workers",
         replacement: fileURLToPath(
           new NodeUrl("./tests/cloudflare-workers-module.ts", import.meta.url),

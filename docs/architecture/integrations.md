@@ -265,9 +265,8 @@ admission digest and counted calls do not change. An in-flight call runs again
 only when a repeat is safe
 ([`pi-tool-replay.ts`](../../foundation/agent/actors/pi-tool-replay.ts)).
 Reads, Kitchen surface commands, `codemode`, `tool_search` and named
-proposals run again from any caller. `commerce_propose_action` and
-`commerce_propose_plugin` run again only from a script, and the owner returns
-the first proposal. Every other call waits for an operator.
+proposals run again from any caller. `commerce_propose_action` runs again
+only from a script, and the owner returns the first proposal. Every other call waits for an operator.
 
 If the sandbox fails or changed, or another catalog or policy admitted the
 execution, the script settles as failed and the turn continues. If the

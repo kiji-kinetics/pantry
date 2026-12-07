@@ -172,23 +172,11 @@ import {
   type UpdateCommerceDraftOrderV1,
 } from "./draft-orders.ts";
 import {
-  parseMerchantPluginPreview,
-  parsePluginFieldValueList,
-  parsePluginFunctionRun,
   parsePluginList,
   parsePluginPreview,
-  type InstallCommerceMerchantPluginV1,
   type PauseCommercePluginV1,
   type ConfigureCommercePluginV1,
-  type PreviewCommerceMerchantPluginV1,
-  type RemoveCommercePluginV1,
-  type RunCommercePluginActionV1,
-  type SetCommercePluginFieldValuesV1,
-  type CommercePluginFieldValueListV1,
   type ResumeCommercePluginV1,
-  type RunCommercePluginFunctionV1,
-  type CommerceMerchantPluginPreviewV1,
-  type CommercePluginFunctionRunV1,
   type CommercePluginChangeV1,
   type CommercePluginListV1,
   type CommercePluginPreviewV1,
@@ -2134,89 +2122,6 @@ export class CommerceAdminClient {
       "POST",
       command,
       ["pluginId"],
-    );
-  }
-
-  /** Installs a merchant plugin, or a new version of it (Plan 77 step 4). */
-  async installMerchantPlugin(
-    command: CommerceCommandInput<InstallCommerceMerchantPluginV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/merchant-plugins`,
-      "POST",
-      command,
-      [],
-    );
-  }
-
-  /** Sets a merchant plugin's field values on one product or variant. */
-  async setPluginFieldValues(
-    command: CommerceCommandInput<SetCommercePluginFieldValuesV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/plugins/${encodeURIComponent(command.pluginId)}/fields/${encodeURIComponent(command.entityType)}/${encodeURIComponent(command.entityId)}`,
-      "PUT",
-      command,
-      ["pluginId", "entityType", "entityId"],
-      parseMutationResult,
-    );
-  }
-
-  /** Runs a merchant plugin's action; a refusal names its reason. */
-  async runPluginAction(
-    command: CommerceCommandInput<RunCommercePluginActionV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/plugins/${encodeURIComponent(command.pluginId)}/actions/${encodeURIComponent(command.actionId)}/runs`,
-      "POST",
-      command,
-      ["pluginId", "actionId"],
-      parseMutationResult,
-    );
-  }
-
-  async listPluginFieldValues(
-    merchantId: string,
-    pluginId: string,
-  ): Promise<CommerceClientResult<CommercePluginFieldValueListV1>> {
-    return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/plugins/${encodeURIComponent(pluginId)}/fields`,
-      parsePluginFieldValueList,
-    );
-  }
-
-  async removePlugin(
-    command: CommerceCommandInput<RemoveCommercePluginV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/plugins/${encodeURIComponent(command.pluginId)}/remove`,
-      "POST",
-      command,
-      ["pluginId"],
-    );
-  }
-
-  /** Runs one function of a draft definition; it changes nothing. */
-  async runPluginFunction(
-    merchantId: string,
-    command: RunCommercePluginFunctionV1,
-  ): Promise<CommerceClientResult<CommercePluginFunctionRunV1>> {
-    return this.#request(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/merchant-plugins/runs`,
-      { method: "POST", body: JSON.stringify(command) },
-      parsePluginFunctionRun,
-    );
-  }
-
-  /** Runs a draft definition over the merchant's recent checkouts. */
-  async previewMerchantPlugin(
-    merchantId: string,
-    command: PreviewCommerceMerchantPluginV1,
-  ): Promise<CommerceClientResult<CommerceMerchantPluginPreviewV1>> {
-    return this.#request(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/merchant-plugins/previews`,
-      { method: "POST", body: JSON.stringify(command) },
-      parseMerchantPluginPreview,
     );
   }
 

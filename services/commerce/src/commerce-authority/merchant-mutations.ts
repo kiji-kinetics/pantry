@@ -50,13 +50,6 @@ const PLUGIN_COMMAND_KINDS = {
   "commerce.pause-plugin.v1": "pause_plugin",
   "commerce.resume-plugin.v1": "resume_plugin",
   "commerce.configure-plugin.v1": "configure_plugin",
-  "commerce.remove-plugin.v1": "remove_plugin",
-  "commerce.install-merchant-plugin.v1": "install_merchant_plugin",
-  "commerce.report-plugin-function-failure.internal.v1":
-    "report_plugin_function_failure",
-  "commerce.pause-failing-plugin.internal.v1": "pause_failing_plugin",
-  "commerce.set-plugin-field-values.v1": "set_plugin_field_values",
-  "commerce.run-plugin-action.v1": "run_plugin_action",
 } as const satisfies Record<
   PluginCommitRequest["command"]["schemaVersion"],
   string
@@ -72,7 +65,7 @@ export function pluginMutation(
     merchant,
     committedAt,
     commandKind: PLUGIN_COMMAND_KINDS[command.schemaVersion],
-    resource: request.resource ?? {
+    resource: {
       kind: "plugin",
       id: request.pluginId,
       revision: request.revision,

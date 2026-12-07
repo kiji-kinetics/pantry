@@ -8,10 +8,7 @@ import {
 import { isMerchantId } from "./merchant-id.ts";
 import { DurableObject } from "cloudflare:workers";
 
-import quickjsWasm from "quickjs-wasi/quickjs.wasm?module";
-
 import { CommerceAuthority } from "./commerce-authority.ts";
-import { QuickJsFunctionRuntime } from "./plugins/function-runtime.ts";
 import type { CommerceSigner } from "./commerce-authority/contracts.ts";
 import { DurableObjectCommerceDatabase } from "./durable-object-database.ts";
 import { CommerceHttpApi } from "./http.ts";
@@ -536,7 +533,6 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       shippingGateway: shipping.gateway,
       customerDataRoot,
       shipping,
-      functionRuntime: new QuickJsFunctionRuntime(quickjsWasm),
       webhookAddressAllowed: (url) => this.webhookAddressAllowed(url),
     });
     return new CommerceHttpApi({

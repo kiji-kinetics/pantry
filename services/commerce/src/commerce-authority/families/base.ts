@@ -186,7 +186,6 @@ import {
   PluginAuthority,
   type PluginCommitRequest,
 } from "../../plugins/plugin-authority.ts";
-import type { QuickJsFunctionRuntime } from "../../plugins/function-runtime.ts";
 import {
   CollectionAuthority,
   type CollectionCommitRequest,
@@ -218,9 +217,6 @@ export abstract class CommerceAuthorityBase {
   protected abstract readonly signer: CommerceSigner;
 
   protected abstract readonly paymentGateway: PaymentProvider;
-
-  protected abstract readonly functionRuntime:
-    QuickJsFunctionRuntime | undefined;
 
   protected abstract readonly inPersonCollectionGateway:
     InPersonCollectionGateway | undefined;

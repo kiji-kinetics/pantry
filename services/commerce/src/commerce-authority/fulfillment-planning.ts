@@ -58,15 +58,12 @@ import type { ShippingLabelRateRequest } from "../shipping-gateway.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { orderMatchesAccepted, readAcceptedOrder, type AcceptedOrder } from "./order-changes.ts";
 import { orderBalance } from "../payments/position.ts";
-import { orderSubject, type GuardedMove } from "../plugins/machine-guards.ts";
 import { commandHistory } from "./command-history.ts";
 
 type PickupReadyPlanResult =
   | Readonly<{
       kind: "planned";
       fulfillment: CommerceFulfillmentV1;
-      /** The move that a merchant plugin's guard may refuse. */
-      move: GuardedMove;
     }>
   | Readonly<{ kind: "rejected"; error: CommerceMutationErrorV1 }>;
 
@@ -210,15 +207,6 @@ export function planPickupReady(
   }
   return {
     kind: "planned",
-    move: {
-      machine: "order",
-      event: "ready_pickup",
-      from: order.lifecycle.state,
-      to: ready.to,
-      subject: orderSubject(order, fulfillment, resources.variants),
-      at: command.requestedAt,
-      attempt: command.idempotencyKey,
-    },
     fulfillment: parseFulfillment({
       kind: "pickup",
       id: fulfillment.id,

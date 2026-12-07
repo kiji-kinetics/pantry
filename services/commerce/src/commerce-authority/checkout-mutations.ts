@@ -25,7 +25,6 @@ import {
 } from "./checkout-payment-planning.ts";
 import { writeManualTender } from "../payments/manual-tender.ts";
 import { writeInvoice } from "../plugins/companies/index.ts";
-import { recordFunctionRuns } from "../plugins/merchant-plugins.ts";
 import {
   type BuyerPickupCheckoutCommand,
   type BuyerShippingCheckoutCommand,
@@ -113,22 +112,6 @@ export function inPersonCheckoutMutation(
           plan.discountHolds.expiresAt,
           committedAt,
         );
-      const quote = plan.checkout.lifecycle.quote;
-      if (
-        quote.pluginRuns !== undefined ||
-        (plan.pluginFailures?.length ?? 0) > 0
-      )
-        recordFunctionRuns(
-          database,
-          command.merchantId,
-          {
-            id: plan.checkout.checkoutId,
-            attempt: String(plan.checkout.revision),
-          },
-          quote.pluginRuns ?? [],
-          plan.pluginFailures ?? [],
-          committedAt,
-        );
     },
   };
 }
@@ -166,7 +149,6 @@ export function pickupCheckoutMutation(
             "DELETE FROM checkout_pickup_choice WHERE merchant_id = ? AND checkout_id = ?",
           )
           .run(command.merchantId, plan.checkout.checkoutId);
-      recordQuoteFunctionRuns(database, command.merchantId, plan, committedAt);
     },
   };
 }
@@ -190,7 +172,6 @@ export function shippingCheckoutMutation(
     observations: plan.positions.map(inventoryPositionObservation),
     write: (database) => {
       writeCheckoutHolds(database, command.merchantId, plan, committedAt);
-      recordQuoteFunctionRuns(database, command.merchantId, plan, committedAt);
     },
   };
 }
@@ -240,26 +221,6 @@ function writeCheckoutHolds(
       merchantId,
       plan.checkout.checkoutId,
       plan.storedValueHolds,
-      committedAt,
-    );
-}
-
-function recordQuoteFunctionRuns(
-  database: CommerceDatabase,
-  merchantId: string,
-  plan: PickupCheckoutPlan,
-  committedAt: string,
-): void {
-  if (plan.checkout.lifecycle.state === "quoted")
-    recordFunctionRuns(
-      database,
-      merchantId,
-      {
-        id: plan.checkout.checkoutId,
-        attempt: String(plan.checkout.revision),
-      },
-      plan.checkout.lifecycle.quote.pluginRuns ?? [],
-      plan.pluginFailures ?? [],
       committedAt,
     );
 }

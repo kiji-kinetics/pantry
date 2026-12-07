@@ -14,12 +14,6 @@ import type {
 } from "@kiji-kinetics/authority/actors/action-ledger";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
-  MERCHANT_PLUGIN_INSTALL_VERB,
-  merchantPluginActionPath,
-  parseInstallMerchantPluginRequest,
-  parseMerchantPluginActionPath,
-} from "./merchant-plugin-action";
-import {
   orderRefundActionPath,
   orderRefundVerb,
   parseOrderRefundAction,
@@ -94,7 +88,6 @@ import type {
   CommerceActionRequest,
   CommerceCancellationAuthority,
   CommerceCancellationRequest,
-  InstallMerchantPluginAction,
   OrderRefundAction,
   PublishCafeMenuAction,
   ResolveUnplacedCaptureAction,
@@ -143,7 +136,6 @@ export function commerceActionProjectionTarget(
       return { kind: "commerce_order", resourceId: action.resourceId };
     case "attach_tracking":
       return { kind: "fulfillment", resourceId: action.fulfillmentId };
-    case "install_merchant_plugin":
     case "publish_cafe_menu":
     case "change_menu_price":
     case "refund_order":
@@ -210,9 +202,6 @@ export function parseCommerceActionRequest(
 ): Result<CommerceActionRequest, CommerceActionError> {
   if (!isRecord(raw) || typeof raw.kind !== "string") {
     return invalid("kind");
-  }
-  if (raw.kind === "install_merchant_plugin") {
-    return parseInstallMerchantPluginRequest(raw);
   }
   if (raw.kind === "publish_cafe_menu") {
     return parsePublishCafeMenuRequest(raw);
@@ -483,12 +472,6 @@ export async function buildCommerceActionDraft(input: {
   return buildActionRequestDraft(input.request);
 }
 
-export function buildMerchantPluginActionDraft(
-  request: InstallMerchantPluginAction,
-): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
-  return buildActionRequestDraft(request);
-}
-
 /** A refund names its money on the ledger, as a cancellation does. */
 export async function buildOrderRefundActionDraft(
   request: OrderRefundAction,
@@ -583,7 +566,6 @@ const SLACK_APPROVABLE_ACTION_KINDS: ReadonlySet<string> = new Set([
   "adjust_offer_price",
   // Plan 40B phase 4: a café menu price or deal is a price change too.
   "change_menu_price",
-  "install_merchant_plugin",
 ]);
 
 /** Whether an approval from a Slack card may sign this action. */
@@ -603,11 +585,6 @@ export function parseCommerceActionPath(
   } catch {
     return { ok: false, error: { code: "commerce_action_path_invalid" } };
   }
-  const plugin = parseMerchantPluginActionPath(action.verb, url);
-  if (plugin !== null)
-    return plugin.ok
-      ? plugin
-      : { ok: false, error: { code: "commerce_action_path_invalid" } };
   const orderRefund = parseOrderRefundActionPath(action.verb, url);
   if (orderRefund !== null)
     return orderRefund.ok
@@ -1150,8 +1127,6 @@ export function commerceActionExpectedRevision(
   path: CommerceActionPath | CommerceActionRequest,
 ): number {
   switch (path.kind) {
-    case "install_merchant_plugin":
-      return path.expectedRevision ?? 0;
     case "publish_cafe_menu":
       return path.expectedMenuRevision ?? 0;
     case "change_menu_price":
@@ -1214,8 +1189,6 @@ export function commerceTrackingAttachmentTargetMatches(
 function actionPath(
   request: CommerceActionRequest,
 ): Result<string, CommerceActionError> {
-  if (request.kind === "install_merchant_plugin")
-    return { ok: true, value: merchantPluginActionPath(request) };
   if (request.kind === "publish_cafe_menu")
     return { ok: true, value: cafeMenuActionPath(request) };
   if (request.kind === "change_menu_price")
@@ -1430,8 +1403,6 @@ function actionResourceId(
   input: CommerceActionRequest | CommerceActionPath,
 ): string {
   switch (input.kind) {
-    case "install_merchant_plugin":
-      return input.pluginId;
     case "publish_cafe_menu":
       return input.menu.menuId;
     case "change_menu_price":
@@ -1468,8 +1439,6 @@ function actionVerb(
   input: CommerceActionRequest,
 ): LedgerCanonicalAction["verb"] {
   switch (input.kind) {
-    case "install_merchant_plugin":
-      return MERCHANT_PLUGIN_INSTALL_VERB;
     case "publish_cafe_menu":
       return CAFE_MENU_PUBLISH_VERB;
     case "change_menu_price":

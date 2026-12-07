@@ -60,7 +60,6 @@ import {
   resolveCommerceMerchantBinding,
 } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
-import { previewMerchantPluginAction } from "../../../provider-execution";
 import type { CommerceProviderExecutionError } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import {
   parseIntegrationAccountId,
@@ -1077,55 +1076,6 @@ function requireApprovalControlRole(
     default:
       return assertNever(role);
   }
-}
-
-/**
- * The live preview on a plugin's approval card: the proposed checkout
- * functions over the merchant's recent checkouts, read again each time the
- * card opens. Only the members who may approve can run it, and only while
- * the action waits for a decision.
- */
-export async function handleCommerceActionPluginPreview(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-  actionNonceRaw: string,
-): Promise<Response> {
-  if (request.method !== "GET") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    false,
-  );
-  if (!authorized.ok) return authorized.response;
-  if (!isActionNonce(actionNonceRaw))
-    return controlError("commerce_action_not_found", 404);
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: authorized.organisationId,
-    now: Date.now(),
-  });
-  const action = await readCommerceLedgerAction(organisation, {
-    organisationId: authorized.organisationId,
-    nonce: actionNonceRaw,
-    now: Date.now(),
-  });
-  if (!action.ok) return action.error;
-  if (
-    action.value.state !== "proposed" &&
-    action.value.state !== "approval_requested"
-  )
-    return controlError("commerce_action_not_awaiting_decision", 409);
-  const preview = await previewMerchantPluginAction({
-    env,
-    scope: authorized.executionScope,
-    action: action.value,
-  });
-  return preview.ok
-    ? controlJson({ ok: true, preview: preview.value })
-    : commerceProviderExecutionErrorResponse(preview.error);
 }
 
 export async function handleCommerceActionExecution(

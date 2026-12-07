@@ -1,4 +1,3 @@
-import { functionScope } from "./plugins/function-runtime.ts";
 import { commandActor } from "./command-actor.ts";
 import type { CommerceFetch } from "@kiji-kinetics/commerce-client";
 import { CommerceAuthority } from "./commerce-authority.ts";
@@ -174,37 +173,12 @@ export class CommerceHttpApi {
   }
 
   /**
-   * Reports merchant plugin function failures as events, and pauses a plugin
-   * at its third failure in a row. The Worker runs it after each response
-   * and from its alarm.
-   */
-  reportPluginFailures(): number {
-    return this.#authority.reportPluginFailures();
-  }
-
-  /**
-   * Runs merchant plugin event handlers on new events. The Worker runs it
-   * after each response and from its alarm, before failures are reported.
-   */
-  runPluginHandlers(): Promise<string | null> {
-    return this.#authority.runPluginHandlers();
-  }
-
-  /**
    * The alarm's timed work; returns when the earliest next item is due. Each
    * pass runs on its own: a pass that throws is logged and runs again a
    * minute later, and the other passes still run (Refactor 15, S3).
    */
   async runDueWork(): Promise<string | null> {
     const passes: readonly DueWorkPass[] = [
-      { name: "plugin_handlers", run: () => this.runPluginHandlers() },
-      {
-        name: "plugin_failures",
-        run: async () => {
-          this.reportPluginFailures();
-          return null;
-        },
-      },
       { name: "refunds_due", run: () => this.reconcileRefunds() },
       {
         name: "terminal_sales_due",
@@ -271,46 +245,32 @@ export class CommerceHttpApi {
       return jsonResponse(404, { message: "Route not found" });
     }
     const { route, definition } = matched;
-    const respond = async (): Promise<Response> => {
-      if (isBuyerRoute(route))
-        return fromAllowedSite(
-          this.#routes,
-          request,
-          route,
-          async () =>
-            pausedPlugin(this.#routes, route) ??
-            handleBuyerRoute(this.#routes, request, route),
-        );
-      const admitted = admitAdminRequest(this.#routes, request, route);
-      if (admitted instanceof Response) return admitted;
-      const paused = pausedPlugin(this.#routes, route);
-      if (paused !== undefined) return paused;
-      return commandActor.run(admitted, async () => {
-        if (definition.command === undefined)
-          return handleServiceRoute(this.#routes, request, url, route);
-        const command = await commandRequest(
-          this.#routes,
-          request,
-          route,
-          definition.command,
-        );
-        return command instanceof Response
-          ? command
-          : handleServiceRoute(this.#routes, command, url, route);
-      });
-    };
-    // A merchant's plugin functions run inside the synchronous checkout
-    // commit, so their clean VMs start before it (Plan 77 step 4).
-    const vms =
-      request.method === "GET" || !("merchantId" in route)
-        ? undefined
-        : await this.#authority.prepareFunctionVms(route.merchantId);
-    if (vms === undefined) return respond();
-    try {
-      return await functionScope.run(vms, respond);
-    } finally {
-      vms.dispose();
-    }
+    if (isBuyerRoute(route))
+      return fromAllowedSite(
+        this.#routes,
+        request,
+        route,
+        async () =>
+          pausedPlugin(this.#routes, route) ??
+          handleBuyerRoute(this.#routes, request, route),
+      );
+    const admitted = admitAdminRequest(this.#routes, request, route);
+    if (admitted instanceof Response) return admitted;
+    const paused = pausedPlugin(this.#routes, route);
+    if (paused !== undefined) return paused;
+    return commandActor.run(admitted, async () => {
+      if (definition.command === undefined)
+        return handleServiceRoute(this.#routes, request, url, route);
+      const command = await commandRequest(
+        this.#routes,
+        request,
+        route,
+        definition.command,
+      );
+      return command instanceof Response
+        ? command
+        : handleServiceRoute(this.#routes, command, url, route);
+    });
   }
 }
 

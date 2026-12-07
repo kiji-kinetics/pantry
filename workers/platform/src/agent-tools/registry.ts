@@ -53,7 +53,6 @@ import {
   commerceActionProposal,
   configurationProposal,
   menuPublicationProposal,
-  merchantPluginProposal,
   orderRefundProposal,
   stockActionProposal,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/proposals";
@@ -239,7 +238,6 @@ export const TOOLS = [
   menuPublicationProposal,
   orderRefundProposal,
   stockActionProposal,
-  merchantPluginProposal,
   paymentRoutesProposal,
   captureResolutionProposal,
   providerRefundProposal,

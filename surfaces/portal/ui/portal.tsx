@@ -70,8 +70,6 @@ import {
 import {
   type CommerceActionRecord,
   parseCommerceActionRecordResponse,
-  parseMerchantPluginPreviewResponse,
-  type MerchantPluginPreview,
   parseCommerceActionExecutionResponse,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import { BakerySurfaceEffectBridge } from "@kiji-kinetics/area-kitchen/ui/features/bakery-surface-effect-bridge";
@@ -285,8 +283,6 @@ export class ControlPortalApp extends React.Component<
     this.rejectCurrentCommerceAction =
       this.rejectCurrentCommerceAction.bind(this);
     this.executeCommerceAction = this.executeCommerceAction.bind(this);
-    this.readCommerceActionPluginPreview =
-      this.readCommerceActionPluginPreview.bind(this);
     this.backCommercePage = this.backCommercePage.bind(this);
     this.loadCurrentWorkspaceRoute = this.loadCurrentWorkspaceRoute.bind(this);
     this.completeWorkspaceRouteChange =
@@ -1465,7 +1461,6 @@ export class ControlPortalApp extends React.Component<
                   approve={this.approveCurrentCommerceAction}
                   reject={this.rejectCurrentCommerceAction}
                   execute={this.executeCommerceAction}
-                  readPluginPreview={this.readCommerceActionPluginPreview}
                   canAct={canManage}
                   disabled={mutationKindActive(
                     state.mutations,
@@ -1494,19 +1489,6 @@ export class ControlPortalApp extends React.Component<
       returnPath ??
         workspacePagePath(organisationHandle, workspaceHandle, this.state.page),
       { replace: true },
-    );
-  }
-  /** The open plugin action's run over recent checkouts, read now. */
-  async readCommerceActionPluginPreview(): Promise<MerchantPluginPreview> {
-    const organisationId = this.currentOrganisationId();
-    const action =
-      this.state.kind === "workspace_detail" ? this.state.commerceAction : null;
-    if (organisationId === null || action === null)
-      throw new Error("No plugin action is open.");
-    return parseMerchantPluginPreviewResponse(
-      await controlRead(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(action.nonce)}/plugin-preview`,
-      ),
     );
   }
 

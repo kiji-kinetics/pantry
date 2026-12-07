@@ -4,9 +4,7 @@ The commerce engine is the headless commerce backend of Kiji Checkout: the Worke
 `pantry-commerce` in `services/commerce`. One SQLite Durable Object, `CommerceMerchantDO`,
 holds the records of one merchant and is their only writer. Many operators can use one
 deployment, because the URL and the credential name the merchant. The engine is a small
-core and plugins. Built-in plugins ship with the engine. A merchant plugin is a record
-that a Sous Chef agent or a developer writes at run time, and it runs in a sandbox with
-no network. Pantry is one installed app, and the engine imports no Pantry package.
+core and the built-in plugins that ship with it. Pantry is one installed app, and the engine imports no Pantry package.
 [The engine API contract](../../../../services/commerce/docs/spec.md) gives each route,
 scope, event kind and state machine. This spec does not repeat it.
 
@@ -71,33 +69,11 @@ holds the definitions. The route table adds the plugin routes to the core routes
 - The core reaches three plugins through `src/plugins/built-in-ports.ts`. The Worker
   passes `japan_export` in with its carrier key.
 
-### Merchant plugins
+### Removed merchant plugins
 
-A merchant plugin belongs to one merchant: a version record that never changes, and an
-installation with settings. It needs at least one function, handler or action.
-
-| Part                                                                | Runs                                                | Returns                                                                |
-| ------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------- |
-| `checkout.validate`, `.lines`, `.discount`, `.tenders`, `.delivery` | In the checkout pipeline, inside the commit         | Refusals, lower line prices, amounts off, refused tenders, ready times |
-| `machine.guard`                                                     | After a machine allows a staff move                 | Refusals (`transition_refused`)                                        |
-| Event handler                                                       | After the commit, for each new event of its kinds   | Commands                                                               |
-| Action                                                              | When a caller runs it by name (`run_plugin_action`) | Refusals or commands                                                   |
-
-- A plugin can add settings, fields on products, variants and customers, and entity
-  types. A function runs in QuickJS (`quickjs-wasi` 3.6.2) in a clean VM inside the merchant
-  object. The clock is the request time and the random source is fixed. It has no
-  network and no database. It returns operations, and only the core changes data.
-- The quote records each run (`pluginRuns`), and the quote digest covers them.
-- A function that fails is skipped and kept as a `plugin_failure` row. A required
-  validation function refuses the checkout. A system commit reports each failure
-  (`plugin.function_failed`). After three failures in a row, it pauses the plugin.
-- Handlers and actions submit `create_discount`, `set_plugin_field_values` and
-  `credit_store_credit`. The commands of one run apply together or not at all. Each
-  receipt names the plugin as its `principal`. A handler does not run on the events of
-  handler commands. A dry run and a preview over recent checkouts change nothing.
-- In Pantry, the agent tool `commerce_propose_plugin` stages the governed action
-  `install_merchant_plugin` (capability `commerce.plugin.install`). The approval signs
-  the exact code. COM-05 owns that flow.
+Refactor 19 step 6 removed the merchant plugins that an agent wrote at run time and
+that ran in QuickJS. Engine schema 99 drops their tables. A quote from before it can
+still name its plugin runs (`pluginRuns`), and the quote digest covers them.
 
 ### Tenancy
 
@@ -146,10 +122,10 @@ installation with settings. It needs at least one function, handler or action.
 - Durable Objects `CommerceMerchantDO` and `CommerceShopNameDO` (CAFE-01). R2 `BUCKET`
   (`pantry-commerce-apac`) holds archive files and media.
 - `src/schema.ts` builds the merchant SQLite from the core and each plugin, in a fixed
-  order. `SCHEMA_VERSION` is 95, and a database at 66 or later upgrades in steps. The
-  core keeps `plugin_state`, seven `merchant_plugin_*` tables and `plugin_failure`.
+  order. `SCHEMA_VERSION` is 99, and a database at 66 or later upgrades in steps. The
+  core keeps `plugin_state`.
 - Main files: `src/worker.ts`, `src/http-routes.ts`, `src/http/admission.ts`,
-  `src/api-access.ts`, and `registry.ts` and `merchant-plugins.ts` in `src/plugins/`.
+  `src/api-access.ts`, and `registry.ts` and `plugin-authority.ts` in `src/plugins/`.
 - Secrets: `COMMERCE_SERVICE_TOKEN`, `COMMERCE_BUYER_SESSION_SECRET`,
   `COMMERCE_SIGNING_PRIVATE_KEY_PKCS8_B64` (one Ed25519 key, `key_commerce_v1`, for all
   merchants) and `JAPAN_CARRIER_SIGNING_KEY`. Pantry's key routes are in
@@ -157,37 +133,28 @@ installation with settings. It needs at least one function, handler or action.
 
 ## Rules and limits
 
-| Action                                                       | Engine access                             | Pantry role or agent                                               |
-| ------------------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------ |
-| Provision, install an app, run the archive, close a merchant | `operator` (`src/api-access.ts`)          | Pantry only                                                        |
-| Issue, list and revoke API keys                              | `credentials:write`                       | Owner or admin                                                     |
-| Record provider results                                      | `payments:record`; never an API key       | Pantry only                                                        |
-| Pause, resume or configure a built-in plugin                 | `settings:write`                          | No page, no tool                                                   |
-| Install a merchant plugin                                    | `settings:write` and each command's scope | Agent proposal; an owner or admin approves, also from a Slack card |
-| Run a plugin action                                          | `settings:read` and each command's scope  | —                                                                  |
+| Action                                                       | Engine access                       | Pantry role or agent |
+| ------------------------------------------------------------ | ----------------------------------- | -------------------- |
+| Provision, install an app, run the archive, close a merchant | `operator` (`src/api-access.ts`)    | Pantry only          |
+| Issue, list and revoke API keys                              | `credentials:write`                 | Owner or admin       |
+| Record provider results                                      | `payments:record`; never an API key | Pantry only          |
+| Pause, resume or configure a built-in plugin                 | `settings:write`                    | No page, no tool     |
 
-| Limit                                                   | Value                                                           | Constant                                              |
-| ------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------- |
-| Idempotency key, `Commerce-Actor`                       | 1 to 255, 1 to 200 characters                                   | `src/http/admission.ts`                               |
-| Function caps                                           | 1,000 interrupt checks, 16 MiB, 64 KiB output and source        | `FUNCTION_CAPS`                                       |
-| Failures before a pause                                 | 3 in a row                                                      | `FAILURES_BEFORE_PAUSE`                               |
-| Preview runs, handler runs in a pass, commands in a run | 200, 50, 5                                                      | `PREVIEW_RUNS`, `HANDLER_RUNS`, `PLUGIN_RUN_COMMANDS` |
-| Handlers, actions, fields, entity types                 | 10, 10, 20, 8                                                   | The list schemas in `records/api-plugins.ts`          |
-| Catalog snapshot                                        | 2 s                                                             | `CATALOG_SNAPSHOT_SECONDS`                            |
-| Archive                                                 | When due, at most daily; orders after 180 days, events after 90 | `ARCHIVE_INTERVAL_MS`, `DEFAULT_ARCHIVE_OPTIONS`      |
+| Limit                             | Value                                                           | Constant                                         |
+| --------------------------------- | --------------------------------------------------------------- | ------------------------------------------------ |
+| Idempotency key, `Commerce-Actor` | 1 to 255, 1 to 200 characters                                   | `src/http/admission.ts`                          |
+| Catalog snapshot                  | 2 s                                                             | `CATALOG_SNAPSHOT_SECONDS`                       |
+| Archive                           | When due, at most daily; orders after 180 days, events after 90 | `ARCHIVE_INTERVAL_MS`, `DEFAULT_ARCHIVE_OPTIONS` |
 
 - **Boundary.** `pnpm lint:runtime-boundary` refuses an engine import of a Pantry
   package, any other path to the engine than `commerce-contracts`, `commerce-client`,
   `commerce-query-sqlite` or the built Worker, a deep import of a plugin, SQL that
   names another plugin's table, and a Cloudflare API outside `worker.ts`,
   `durable-object-database.ts` and `catalog-snapshots.ts`.
-- **Personal data.** Events, receipts and webhook posts carry identifiers. A plugin's
-  customer field holds only an integer or a boolean, never text (`records/api-plugins.ts`).
-- **Information flow.** An agent's plugin definition is Pantry output, so its check and
-  its approval are in Pantry (FND-07, FND-06).
+- **Personal data.** Events, receipts and webhook posts carry identifiers.
 - **Out of scope.** Staff accounts with passwords, a merchant directory, a signing key or
-  a rate limit for each merchant, themes, an app store, shared plugins, plugins that
-  write data or open a network connection, and more than one writer.
+  a rate limit for each merchant, themes, an app store, plugins that an agent or a
+  merchant writes, and more than one writer.
 - **Neighbours.** COM-01 owns the domain and the read copy rules, COM-03 the read layer,
   COM-04 payments and tenders, COM-05 the action flows, CAFE-01 menus and shop names.
   [Plan 90](../../../plan-90-cafe-pos-checkout.md) owns the Register and GMO `stera`.
@@ -196,9 +163,6 @@ installation with settings. It needs at least one function, handler or action.
 
 - Webhook posts through Queues are deferred. The merchant object posts after each command
   and retries from its alarm.
-- A merchant plugin cannot read entity-plane queries: `requirements.reads` is refused.
-- Not built: more plugin commands, a carrier-rate hook, prices above the catalog, plugin
-  fields on orders, guards on more moves, and plugins copied to other merchants.
 - The archive moves no command receipts, and it has no compaction and no key history.
 - Not built: CSV import and export, subscriptions, a tax adapter, fulfillment orders,
   stock transfers and bundles. Gift card sales online and an AWS host are deferred.
@@ -220,12 +184,10 @@ installation with settings. It needs at least one function, handler or action.
   [company prices](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-76-phase-8/company-prices.json),
   [invoice terms](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-76-phase-8/invoice-terms.json).
 - Journeys in `services/commerce/tests/` (`.test.ts`): `plugin-journey`,
-  `merchant-plugin-journey`, `checkout-hooks-journey`, `plugin-handlers-journey`,
-  `plugin-eviction-journey`, `state-machine-journey`, `request-shape-journey`,
+  `plugin-settings-journey`, `state-machine-journey`, `request-shape-journey`,
   `merchant-keys-journey`, `credential-lifecycle-journey` and `flash-sale-journey`.
   The contract names the other journeys.
-- E2E journeys in `workers/platform/tests/e2e/`: `pi-merchant-plugin.test.ts`,
-  `commerce-api-keys.test.ts`, `commerce-app-access.test.ts`,
+- E2E journeys in `workers/platform/tests/e2e/`: `commerce-api-keys.test.ts`, `commerce-app-access.test.ts`,
   `commerce-feed-catch-up.test.ts`, `commerce-webhook-catch-up.test.ts` and
   `purged-organisation-commerce.test.ts`.
 - Scripts: `pnpm commerce:verify-standalone` and

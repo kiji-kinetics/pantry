@@ -7,7 +7,6 @@ import type {
   MerchantReportName,
   MerchantReportResult,
 } from "../../entity-plane/merchant-reports";
-import type { MerchantPluginDraft } from "../../merchant-plugin-action";
 import type { OrderRefundLineRequest } from "../../order-refund-action";
 import type { UnplacedCaptureResolutionRequest } from "../../unplaced-capture-action";
 import type { ProviderRefundProposalRequest } from "../../actors/harness-order-review";
@@ -38,11 +37,6 @@ import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
 type CommerceActionProposal = (
   request: CommerceActionRequest,
-  origin?: CommerceActionProposalOrigin,
-) => Promise<unknown>;
-
-type MerchantPluginProposal = (
-  draft: MerchantPluginDraft,
   origin?: CommerceActionProposalOrigin,
 ) => Promise<unknown>;
 
@@ -153,7 +147,6 @@ export type CommerceToolServices = {
   readonly readProductDescriptionDraft: ProductDescriptionDraftRead;
   readonly editProductDescriptionDraft: ProductDescriptionDraftEdit;
   readonly proposeCommerceAction: CommerceActionProposal;
-  readonly proposeMerchantPlugin: MerchantPluginProposal;
   readonly proposeOrderRefund: OrderRefundProposal;
   readonly readOrdersNeedingReview: () => Promise<OrdersNeedingReview>;
   readonly proposeCaptureResolution: CaptureResolutionProposal;

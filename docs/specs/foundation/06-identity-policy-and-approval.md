@@ -245,8 +245,8 @@ decision.
   `supplier_payout_approval_stale`.
 - **Slack.** A button decides only for an owner or an admin whose Slack user has a
   verified link. The ceremony `slack_verified_link` lasts 60 s. Approve and Decline
-  work only for the six kinds of `SLACK_APPROVABLE_ACTION_KINDS`: a catalogue listing,
-  a product description, tracking, an offer price, a menu price and a plugin install.
+  work only for the five kinds of `SLACK_APPROVABLE_ACTION_KINDS`: a catalogue listing,
+  a product description, tracking, an offer price and a menu price.
   Approve signs the action and runs it in the same click, with no `/execute` call. The
   same person can Deny a permission request on its Slack card.
 - Each approval needs the session or the verified Slack link of a person. An agent

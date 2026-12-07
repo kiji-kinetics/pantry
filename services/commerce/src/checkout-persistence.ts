@@ -612,21 +612,6 @@ export function readCheckout(
   );
 }
 
-/** The merchant's checkouts, the most recently created first. */
-export function listRecentCheckoutIds(
-  database: CommerceDatabase,
-  merchantId: string,
-  limit: number,
-): readonly string[] {
-  return database
-    .prepare(
-      `SELECT checkout_id AS checkoutId FROM buyer_checkout
-       WHERE merchant_id = ? ORDER BY rowid DESC LIMIT ?`,
-    )
-    .all<Readonly<{ checkoutId: string }>>(merchantId, limit)
-    .map((row) => row.checkoutId);
-}
-
 export function writeCheckoutPaymentAttempt(
   database: CommerceDatabase,
   merchantId: string,

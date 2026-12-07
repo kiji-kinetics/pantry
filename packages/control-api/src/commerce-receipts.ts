@@ -40,7 +40,6 @@ type CommerceProviderResource = Readonly<{
 /** The records that only the built-in engine keeps. */
 const ENGINE_RECORD_KINDS = [
   "product",
-  "merchant_plugin",
   "cafe_menu",
   "order_refund",
   "unplaced_capture",

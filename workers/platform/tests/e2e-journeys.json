@@ -196,7 +196,6 @@
       "journeys": [
         "commerce-*",
         "pi-commerce-*",
-        "pi-merchant-plugin",
         "product-*",
         "products-page-actions",
         "square-in-commerce",

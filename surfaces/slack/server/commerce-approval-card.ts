@@ -92,11 +92,6 @@ export function commerceChangeSummary(
       return summaryText("Attach a tracking number", change.trackingNumber);
     case "cancel_order":
       return summaryText("Cancel an order and refund it", null);
-    case "install_merchant_plugin":
-      return summaryText(
-        `Install the "${change.title}" plugin`,
-        `Version ${change.version}`,
-      );
     case "refund_order":
       return change.providerRefundReference === undefined
         ? summaryText(

@@ -1,10 +1,8 @@
 // Plan 77 step 2: the counter runs the same checkout stages as an online
 // pickup. A barista rings up two tins with the one-use code COUNTER10: the
 // quote takes 10% off and the tax is on what is paid, and the code is held,
-// so a second counter sale with it is refused. A merchant plugin's checkout
-// rule applies at the counter too: a basket of four tins is refused with the
-// plugin's message, and a basket of two passes with the plugin's run on the
-// quote. A basket with no code and no plugin quotes as before. Set
+// so a second counter sale with it is refused. A basket with no code quotes
+// as before. Set
 // COUNTER_STAGES_ARTIFACT_DIR to keep the run's evidence; the file repeats
 // byte for byte for the same commit.
 import { clientInput } from "./command-input.ts";
@@ -12,7 +10,7 @@ import type {
   CreateCommerceInPersonCheckoutV1,
   CommerceAdminClient,
 } from "@kiji-kinetics/commerce-client";
-import type { Checkout, PluginDefinition } from "@kiji-kinetics/commerce-contracts";
+import type { Checkout } from "@kiji-kinetics/commerce-contracts";
 import { expect, it } from "vitest";
 
 import {
@@ -31,20 +29,7 @@ import {
 
 const SMALL_SENCHA = "variant_tea_small_sencha";
 
-const TIN_LIMIT = `
-function run(input) {
-  let tins = 0;
-  for (const line of input.checkout.lines) tins += line.quantity;
-  return { refusals: tins > input.settings.maxTins
-    ? [{ message: "At most " + input.settings.maxTins + " tins at the counter." }]
-    : [] };
-}`;
-
-it(
-  "runs discounts and merchant plugin rules at the counter",
-  { timeout: 60_000 },
-  counterStages,
-);
+it("runs discounts at the counter", { timeout: 60_000 }, counterStages);
 
 async function counterStages(): Promise<void> {
   const backend = await startBackend();
@@ -55,7 +40,7 @@ async function counterStages(): Promise<void> {
     await counter.createTea();
     await counter.publishPolicy();
 
-    // A basket with no code and no plugin quotes as before.
+    // A basket with no code quotes as before.
     const plain = await counter.quote("plain", 2);
     expect(plain.totals).toEqual({
       subtotal: { amountMinor: 2_400, currency: "JPY" },
@@ -81,34 +66,11 @@ async function counterStages(): Promise<void> {
       rejectedWith({ code: "resource_relationship_invalid" }),
     );
 
-    // A merchant plugin's rule applies at the counter.
-    expect(await counter.installTinLimit()).toMatchObject({
-      outcome: "applied",
-    });
-    const tooMany = await counter.ring("too_many", 4);
-    expect(tooMany).toMatchObject(
-      rejectedWith({
-        code: "checkout_refused",
-        pluginId: "counter_tins",
-        message: "At most 3 tins at the counter.",
-      }),
-    );
-    const allowed = await counter.quote("allowed", 2);
-    expect(allowed.pluginRuns).toEqual([
-      expect.objectContaining({
-        pluginId: "counter_tins",
-        functionId: "limit",
-        outcome: "passed",
-      }),
-    ]);
-
     Object.assign(evidence, {
       receipts: counter.receipts,
       plain,
       coded,
       second,
-      tooMany,
-      allowed,
     });
   } finally {
     writeEvidence("COUNTER_STAGES_ARTIFACT_DIR", "counter-stages", evidence);
@@ -178,17 +140,6 @@ class CounterDesk extends StaffDesk {
     );
   }
 
-  installTinLimit() {
-    return this.edit(
-      this.admin.installMerchantPlugin({
-        ...this.editBase("install_counter_tins"),
-        definition: tinLimit(),
-        settings: { maxTins: 3 },
-        expectedRevision: null,
-      }),
-    );
-  }
-
   async ring(name: string, tins: number, discountCodes?: readonly string[]) {
     const snapshot = await required(this.admin.readSnapshot(merchantId));
     const command: CreateCommerceInPersonCheckoutV1 = {
@@ -229,41 +180,4 @@ class CounterDesk extends StaffDesk {
     );
     return sale.checkout.lifecycle.quote;
   }
-}
-
-function tinLimit(): PluginDefinition {
-  return {
-    pluginId: "counter_tins",
-    version: 1,
-    kind: "merchant",
-    title: "Counter tins",
-    purpose: "At most three tins in one counter sale.",
-    requirements: {
-      hookPoints: ["checkout.validate"],
-      reads: [],
-      commands: [],
-      dependsOn: [],
-    },
-    contributions: {
-      routes: [],
-      pipelineSteps: [],
-      entityTypes: [],
-      settings: [
-        { key: "maxTins", valueKind: "integer", description: "Tins at most" },
-      ],
-      functions: [
-        {
-          functionId: "limit",
-          hookPoint: "checkout.validate",
-          required: false,
-          source: TIN_LIMIT,
-        },
-      ],
-    },
-    limits: {
-      instructionBudget: 100,
-      memoryBytes: 8 * 1024 * 1024,
-      outputBytes: 16 * 1024,
-    },
-  };
 }

@@ -37,11 +37,8 @@ import {
   type RefundCommerceOrderV1,
   type ResolveCommerceCheckoutPaymentV1,
   type CommerceWebhookSubscriptionCommandV1,
-  type SetCommercePluginFieldValuesV1,
   type CommercePluginCommandV1,
   type ConfigureCommercePluginV1,
-  type RunCommercePluginActionV1,
-  type InstallCommerceMerchantPluginV1,
   type UpdateCommerceOfferV1,
   type UpdateCommerceStorefrontTaxV1,
   type UpdateCommerceProductDescriptionV1,
@@ -52,9 +49,7 @@ import {
 import { createHash } from "node:crypto";
 import { canonicalJson } from "@kiji-kinetics/std";
 
-import { commandPrincipal } from "../plugins/command-principal.ts";
 import { commandActor } from "../command-actor.ts";
-import type { PluginFailureCommand } from "../plugins/plugin-authority.ts";
 import type { BuiltInPluginCommand } from "../plugins/registry.ts";
 
 import {
@@ -97,10 +92,6 @@ type MutationCommand =
   | CommerceWebhookSubscriptionCommandV1
   | CommercePluginCommandV1
   | ConfigureCommercePluginV1
-  | RunCommercePluginActionV1
-  | InstallCommerceMerchantPluginV1
-  | PluginFailureCommand
-  | SetCommercePluginFieldValuesV1
   | PlaceCommerceChannelListingV1
   | ConfigureCommercePickupStorefrontV1
   | ConfigureCommerceShippingStorefrontV1
@@ -202,8 +193,6 @@ export class CommerceLedger {
     const { command, merchant, committedAt } = mutation;
     const key = receiptKey(mutation);
     const merchantRevision = merchant.revision + 1;
-    // A merchant plugin's handler or action submits the command.
-    const principal = commandPrincipal.getStore();
     // The request that committed it, when one did (Plan 80 step 3).
     const actor = commandActor.getStore();
     const delivery = signDelivery(
@@ -229,7 +218,6 @@ export class CommerceLedger {
         deliveryId: delivery.deliveryId,
         resource: mutation.resource,
         committedAt,
-        ...(principal === undefined ? {} : { principal }),
         ...(actor === undefined ? {} : { actor }),
       },
       this.#signer,
@@ -318,8 +306,8 @@ export class CommerceLedger {
   }
 
   /**
-   * The result stored under a key, whatever the command: a merchant plugin
-   * handler's retry keeps its key while the record it read moved on.
+   * The result stored under a key, whatever the command: a retry keeps its
+   * key while the record it read moved on.
    */
   readReceiptOfKey(
     merchantId: string,

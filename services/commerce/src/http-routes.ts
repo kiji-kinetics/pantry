@@ -395,28 +395,6 @@ export type CommerceRoute =
       pluginId: string;
     }>
   | Readonly<{ kind: "pause_plugin"; merchantId: string; pluginId: string }>
-  | Readonly<{ kind: "remove_plugin"; merchantId: string; pluginId: string }>
-  | Readonly<{ kind: "install_merchant_plugin"; merchantId: string }>
-  | Readonly<{
-      kind: "set_plugin_field_values";
-      merchantId: string;
-      pluginId: string;
-      entityType: string;
-      entityId: string;
-    }>
-  | Readonly<{
-      kind: "list_plugin_field_values";
-      merchantId: string;
-      pluginId: string;
-    }>
-  | Readonly<{
-      kind: "run_plugin_action";
-      merchantId: string;
-      pluginId: string;
-      actionId: string;
-    }>
-  | Readonly<{ kind: "run_plugin_function"; merchantId: string }>
-  | Readonly<{ kind: "preview_merchant_plugin"; merchantId: string }>
   | Readonly<{ kind: "resume_plugin"; merchantId: string; pluginId: string }>
   | Readonly<{
       kind: "configure_plugin";
@@ -1285,45 +1263,6 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "/v1/admin/merchants/:merchantId/plugins/:pluginId/settings",
     "configure_plugin",
     "commerce.configure-plugin.v1",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/plugins/:pluginId/remove",
-    "remove_plugin",
-    "commerce.remove-plugin.v1",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/merchant-plugins",
-    "install_merchant_plugin",
-    "commerce.install-merchant-plugin.v1",
-  ),
-  route(
-    "PUT",
-    "/v1/admin/merchants/:merchantId/plugins/:pluginId/fields/:entityType/:entityId",
-    "set_plugin_field_values",
-    "commerce.set-plugin-field-values.v1",
-  ),
-  route(
-    "GET",
-    "/v1/admin/merchants/:merchantId/plugins/:pluginId/fields",
-    "list_plugin_field_values",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/plugins/:pluginId/actions/:actionId/runs",
-    "run_plugin_action",
-    "commerce.run-plugin-action.v1",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/merchant-plugins/runs",
-    "run_plugin_function",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/merchant-plugins/previews",
-    "preview_merchant_plugin",
   ),
   route(
     "POST",

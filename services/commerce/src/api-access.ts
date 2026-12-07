@@ -169,14 +169,6 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   pause_plugin: "settings:write",
   resume_plugin: "settings:write",
   configure_plugin: "settings:write",
-  remove_plugin: "settings:write",
-  install_merchant_plugin: "settings:write",
-  set_plugin_field_values: "catalog:write",
-  list_plugin_field_values: "catalog:read",
-  run_plugin_function: "settings:read",
-  // The call also needs the scope of each command that the plugin submits.
-  run_plugin_action: "settings:read",
-  preview_merchant_plugin: "settings:read",
 
   list_notifications: "customers:read",
 

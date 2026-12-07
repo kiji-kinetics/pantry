@@ -186,8 +186,7 @@ Rules:
   (`credentialId`) or the app (`appId`). An app may add the person it acts
   for, as its own opaque reference of 1 to 200 characters, in the
   `Commerce-Actor` header; any other credential that sends it is refused
-  with 400. Work that no request started (the alarm, plugin handlers) names
-  no actor.
+  with 400. Work that no request started (the alarm) names no actor.
 
 Not planned: staff accounts with passwords (the operator keeps its members)
 and a directory across merchants (the operator keeps its own map).
@@ -540,7 +539,7 @@ Rules:
    currency, and the buyer's quote names the market (`market`: id,
    currency, shop currency, rate, rounding increment), so a reader can
    convert each quote and match it with its total. The stored market keeps
-   the rounding increment. Plugins and the shipping quote see shop amounts.
+   the rounding increment. The shipping quote sees shop amounts.
 
 Gaps (Planned): draft orders, edits and balances in a market; prices that include tax in a market currency; a market from the buyer's country; reports
 in the shop currency; fixed-amount discounts in a market currency.
@@ -624,8 +623,8 @@ Rules:
    rate and duty), the total, and stored value against the total. Each
    stage returns its part of the quote and the holds that it takes. A
    draft runs them at its staff prices. A counter sale runs the lines,
-   discount, delivery and validation stages, so discount codes and
-   merchant plugin rules apply at the counter; it takes no stored value.
+   discount and tax stages, so discount codes apply at the counter; it
+   takes no stored value.
 6. A pickup is ready after the storefront's lead time, or at the time that
    the buyer chooses (`pickupAt`): at least the lead time after the request
    and at most 60 days ahead, else `checkout.pickupAt` is refused. A
@@ -673,7 +672,7 @@ more than half the time (Plan 76 phase 7 decision).
 Proof: `checkout-persistence.test.ts`, `punter-acceptance.test.ts`,
 `plan33-core-acceptance.test.ts`, `flash-sale-journey.test.ts`,
 `lapsed-hold-journey.test.ts`, `shipping-tenders-journey.test.ts`,
-`merchant-plugin-journey.test.ts` (chosen pickup times),
+`order-ahead-journey.test.ts` (chosen pickup times),
 `shop-hours-journey.test.ts` (opening hours).
 
 ## 12. Payments
@@ -1284,9 +1283,8 @@ order notifications. Status: **Partial**.
   a known variant.
 - At a pickup or shipping checkout in the company's currency, a signed-in
   member of an active company pays the company's unit price of each listed
-  catalog line, in place of the shop price. It comes before the
-  `checkout.lines` hook of merchant plugins and before discounts, so a code
-  comes off the company price. A market checkout, a draft price, a counter
+  catalog line, in place of the shop price. It comes before discounts, so
+  a code comes off the company price. A market checkout, a draft price, a counter
   sale and a guest pay as before. A paused plugin closes the routes and the
   checkouts use shop prices.
 - A company can have invoice terms (`paymentTerms`: net days, 0 to 120).
@@ -1637,13 +1635,12 @@ Proof: `checkout-persistence.test.ts`, `purchasing-replenishment.test.ts`,
 Plugins ([Plan 77](../../../docs/history/plan-77-underclerk-modular-core.md) step 3):
 
 - The plugin contract is TypeScript data (`packages/commerce-contracts/src/plugin-definitions.ts`):
-  identity, requirements (hook points, reads, commands, dependencies),
-  contributions (routes, checkout pipeline steps, entity types, settings,
-  functions) and limits. `src/commerce-plugins.ts` lists the built-in
-  plugins. A route that two plugins own, an unknown dependency or a circular
-  one fails `pnpm --filter @kiji-kinetics/commerce-contracts commerce-data:check`;
-  a plugin route that the route table does not have stops Commerce at
-  start.
+  identity, the plugins that it depends on, and its contributions (routes,
+  checkout pipeline steps and settings). `src/commerce-plugins.ts` lists
+  the built-in plugins. A route that two plugins own, an unknown dependency
+  or a circular one fails
+  `pnpm --filter @kiji-kinetics/commerce-contracts commerce-data:check`; a
+  plugin route that the route table does not have stops Commerce at start.
 - Built-in plugins: collections, media, markets, discounts, customers,
   draft orders, returns and exchanges, gift cards and store credit, food
   service, purchasing, production demand, B2B companies and Japan export
@@ -1665,201 +1662,23 @@ Plugins ([Plan 77](../../../docs/history/plan-77-underclerk-modular-core.md) ste
   plugin's revision; a setting that the command leaves out goes back to
   the plugin's default. A key that the definition does not name, a value of
   another kind or one that the plugin refuses is refused
-  (`plugin.settings.<key>`), and so is a merchant plugin (`plugin.kind`),
-  whose settings come with its installation. The list shows each setting
-  with the defaults filled in, and a pause or a resume keeps them. Schema
-  79 adds the settings to the plugin state. The returns plugin's
-  `returnWindowDays` is the first setting (section 15).
+  (`plugin.settings.<key>`). The list shows each setting with the defaults
+  filled in, and a pause or a resume keeps them. Schema 79 adds the
+  settings to the plugin state. The returns plugin's `returnWindowDays` is
+  the first setting (section 15).
+- Merchant plugins, which an agent wrote for one merchant and which ran in
+  QuickJS, are removed (Refactor 19 step 6). Schema 99 drops their tables
+  (versions, installations, failures, fields, entity type owners, handlers
+  and actions) and the plugin state rows of plugins that are not built in.
+  The entity types that they added stay in the entity plane with their
+  records. A quote from before schema 99 can still name the merchant plugin
+  runs that checked it (`pluginRuns`), and its digest covers them; no new
+  quote has them.
 
-Merchant plugins (step 4):
+Proof: `plugin-journey.test.ts`, `plugin-settings-journey.test.ts`,
+`food-service-pause-journey.test.ts`, `japan-export-pause-journey.test.ts`.
 
-- An agent writes a definition for one merchant: settings with their value
-  kinds (`integer`, `text`, `boolean`, `text_list`) and `checkout.validate`
-  functions in JavaScript, with limits within the core's caps.
-  `install_merchant_plugin` keeps each version (a version never changes and
-  never goes back) and the settings. A first install is active. A new
-  version or new settings keep the plugin's state: an upgrade, also an
-  agent's rewrite, does not resume a plugin that staff or its failures
-  paused, and a paused plugin keeps its failures in a row. Staff resume it.
-  `remove_plugin` removes a merchant plugin; a built-in plugin cannot be
-  removed. Schema 71 holds versions and installations.
-- `…/merchant-plugins/runs` runs one function of a draft on an input, and
-  `…/merchant-plugins/previews` runs a draft over the merchant's recent
-  checkouts (at most 200 runs) and names the ones that it would refuse.
-  Neither changes anything. It also takes draft `handlers` and `actions` and runs the one
-  that `functionId` names: the result lists each command that it would
-  submit, with `accepted` and the reason when the requirements do not name
-  it or its fields are wrong. Nothing is applied.
-- Functions run in QuickJS (`quickjs-wasi`) inside the merchant's object.
-  A request prepares clean VMs before the synchronous commit, and each run
-  takes its own. The clock is the request time, the random source is
-  fixed, there is no network or database, and the budget counts interrupt
-  checks (about 10,000 bytecode steps each).
-- At a pickup or shipping checkout, after stored value, each active merchant
-  plugin's functions read the quote (lines with variant, product, SKU and
-  quantity; totals; when the order is ready or delivered) and the settings,
-  and return `{ refusals: [{ message }] }`. A refusal refuses the checkout
-  with `checkout_refused`, naming the plugin and its message. The quote
-  records each other run (`pluginRuns`: version, code digest, input digest,
-  `passed` or `skipped`), and the quote digest covers them.
-- A function that throws, runs past its budget or returns something else is
-  skipped, or refuses the checkout when it is required. The checkout's
-  transaction counts the plugin's failures in a row and keeps the failure
-  (`plugin_failure`: version, function, reason, message, checkout). After
-  the request, and from the alarm, a system commit reports each failure as
-  a `plugin.function_failed` event (`report_plugin_function_failure`). At
-  the third failure in a row of an active plugin, one more system commit
-  pauses it (`pause_failing_plugin`, a `plugin.paused` event): the
-  `auto_pause` move of the `plugin` machine, with the guard of a staff
-  pause. Only a merchant plugin runs functions, and a merchant plugin can
-  depend only on built-in plugins, so no active plugin depends on a failing
-  one. If the guard ever refuses, the plugin stays active, and its
-  `plugin.function_failed` events are the record. The plugin list names
-  each plugin's last failure (`lastFailure`).
-- Four more checkout hooks run next to the pipeline stages, each with a
-  typed output that the core checks and applies
-  (`src/plugins/checkout-hooks.ts`):
-  - `checkout.lines`, after pricing: `{ prices: [{ checkoutLineId,
-unitPriceMinor }] }` lowers a catalog line's unit price; the lowest
-    price applies. It does not run on market or draft-price checkouts.
-  - `checkout.discount`, after the code discounts: `{ discounts: [{
-checkoutLineId?, amountMinor }] }` takes an amount off one line, or off
-    the order split over the lines by what is left; it is part of the
-    quote's discount, before tax.
-  - `checkout.tenders`, before stored value: `{ refusals: [{ tender:
-"gift_card" | "store_credit", message }] }`; a refused tender that the
-    buyer asked for refuses the checkout with the message.
-  - `checkout.delivery`, when the ready time or the shipping quote is
-    known: `{ refusals?, earliestReadyAt?, message? }`. A refusal refuses
-    the checkout. For a pickup, the latest `earliestReadyAt` (at most 60
-    days ahead) moves the ready time; a buyer's own earlier time is
-    refused with `message`. A refresh keeps only a time that the buyer
-    chose (`checkout_pickup_choice`, schema 73).
-- A price above the line's, a line that is not in the checkout, or another
-  shape is a failure, as for `checkout.validate`. The runs of every hook go
-  on the quote in pipeline order.
-- `machine.guard` runs after a machine allows a staff move in a request:
-  an order's cancellation, refund, edit, exchange and pickup readiness, and
-  a return's authorization or rejection. The function reads the move
-  (`machine`, `event`, `from`, `to`, `at`) and its record (for an order:
-  lines, total, and its fulfillment's kind, state and `expectedBy`; for a
-  return: its order and decisions) and returns `{ refusals: [{ message }] }`.
-  A refusal refuses the command with `transition_refused` (plugin, machine,
-  event, message). A provider's report or an alarm is a fact that no guard
-  refuses. Each failure is kept with its hook point and subject (the
-  checkout or the record).
-- A merchant plugin can add fields to products and variants: its install
-  names them (`fields`: entity type `product` or `sellable_variant`, key,
-  kind `integer`, `text`, `boolean` or `text_list`, description; at most 20).
-  Staff and agents set values on one record with `set_plugin_field_values`
-  (`PUT …/plugins/:pluginId/fields/:entityType/:entityId`, the record's
-  revision; null removes a value, a wrong kind or an unknown field is
-  refused), and read them with `GET …/plugins/:pluginId/fields`. Only that
-  plugin's functions see them, as `productFields` and `variantFields` on
-  each checkout or order line; a plugin without fields gets its input as
-  before. Values stay when a version drops a field or the plugin is
-  removed.
-- Schema 78 adds fields on customers (entity type `customer`, kind
-  `integer` or `boolean` only, so a plugin keeps no free text about a
-  person). Staff set them by customer id. A handler or an action names the
-  customer by an order (`set_plugin_field_values` with `orderId` in place
-  of `entityId`), as store credit does, and reads the values as the order's
-  `customerFields`, so a plugin never holds a customer id. A checkout
-  function reads its values on the signed-in buyer as the checkout's
-  `customerFields` (`{}` for a guest), so a rule can sell an item to
-  regulars only. An erasure of the customer deletes every plugin's values
-  on it.
-- A merchant plugin can add up to eight entity types to the entity plane
-  (`src/plugins/plugin-entity-types.ts`, schema 74
-  `merchant_plugin_entity_type`), each with a different type id. The
-  install names them in
-  `contributions.entityTypes` and describes it (`entityTypes`: type id,
-  label, description, 1 to 20 attributes with key, label, kind
-  `short_text`, `integer`, `boolean`, `date` or `timestamp`, and
-  `required`). The installation publishes the types in the same commit,
-  records the plugin as their owner, and writes each type to the entity
-  plane's change feed at the install's merchant revision. Schema 76 lets
-  one merchant revision hold more than one change, and a page of the change
-  feed always holds whole revisions. A later version with other
-  attributes publishes the type's next revision; the same type publishes
-  nothing. A version without the list keeps the plugin's types, and a
-  version must name exactly the types that it brings. A type that the
-  merchant or another plugin made is refused (`plugin.entityTypes`).
-  Staff and agents add, change and archive records through the entity
-  plane. The plugin's functions, handlers and actions read the active
-  records of the types that its version names as `records` (by type id,
-  up to 200 for each type, in entity id order: entity id, display name and
-  attribute values). A plugin without a type gets its input as before. The
-  type and its records stay when the plugin is removed.
-- A merchant plugin can have event handlers and actions (step 5;
-  `src/plugins/plugin-commands.ts`). The install names them (`handlers`:
-  id, event kinds such as `order.created` or `order.*`, source; `actions`:
-  id, title, typed inputs, source; at most 10 each). A version without a
-  list keeps the one it had. A plugin needs at least one function, handler
-  or action.
-  - A handler runs after the commit, after each request and from the alarm,
-    once for each new event of its kinds, at most 50 runs in one pass. It
-    reads the event and its order (by the order or its fulfillment: lines,
-    total, fulfillment, and the buyer with `placedOrders`, the identified
-    buyer's orders up to this one), with the plugin's own field values on
-    the lines. A new handler starts after the newest
-    event at its installation; one that a new version keeps keeps its
-    cursor. A paused plugin's handlers wait at their cursor. A handler does
-    not run on the events of commands that a handler submitted.
-  - An action runs with `run_plugin_action` (`POST
-…/plugins/:pluginId/actions/:actionId/runs`, the input of each key). An
-    `order` input names an order id and the function reads the order, with
-    the plugin's field values on its lines. An
-    unknown or missing key, a wrong kind or an unknown order is refused
-    before the function runs. A refusal in the output refuses the call with
-    `action_refused` (plugin, action, message).
-  - Each returns `{ refusals?, commands? }` with at most five commands.
-    The core applies them in one transaction, all or none: each gets its
-    own receipt with the plugin as the principal, under the run's key and
-    then `_2`, `_3` and so on. When one is refused, the commands before it
-    are undone and the run is refused; an action answers `action_refused`
-    with `Command <place> (<kind>): <reason>`. An action call that applies
-    its commands gets one more receipt in the same transaction, under the
-    caller's key, with the action as its principal (`run_plugin_action`,
-    `plugin.action_run`), and answers with it; a retry of the call answers
-    with that receipt and runs nothing. The commands:
-    - `create_discount` (`key`, `title`, `code`, `percentOff` or
-      `amountOff`, `usageLimit?`, `oncePerCustomer?`, `endsAt?`): a code
-      off the order. The discount id comes from the plugin and the key.
-    - `set_plugin_field_values` (`entityType`, `entityId`, `values`): the
-      plugin's own values on one product or variant, at the record's
-      current revision; for a customer, `orderId` names the order's
-      customer in place of `entityId`.
-    - `credit_store_credit` (`orderId`, `amountMinor`, `note?`): store
-      credit for the order's customer, in the order's currency; an order
-      with no customer is refused. A guest who gave an email has a
-      customer, and uses the credit after signing in with that email.
-  - The core applies the command through the staff path, and its receipt
-    names the plugin, version, handler or action as its `principal`. A
-    handler's command keeps the key of its event and plugin version; a pass
-    after a lost cursor answers with the first receipt, also when the
-    record has moved on. An action's command keeps the caller's key.
-  - A handler runs after the commit, so a count that it keeps is not a
-    stock hold: two checkouts in the same moment can both pass.
-  - A command that the plugin's requirements do not name, or that the core
-    refuses, is a failure with the reason `refused`. Failures of handlers
-    and actions are reported and count toward the pause as at checkout.
-  - The installer, and the caller of an action, need the scope of each
-    command in the plugin's requirements (`discounts:write` for
-    `create_discount`, `catalog:write` for `set_plugin_field_values`,
-    `stored_value:write` for `credit_store_credit`).
-
-Proof: `plugin-journey.test.ts`, `merchant-plugin-journey.test.ts`,
-`checkout-hooks-journey.test.ts`, `machine-guard-journey.test.ts`,
-`plugin-fields-journey.test.ts`, `plugin-entity-types-journey.test.ts`,
-`plugin-handlers-journey.test.ts`, `plugin-limited-edition-journey.test.ts`,
-`plugin-loyalty-journey.test.ts`.
-
-Planned: a plugin's fields on orders and on records other than products,
-variants and customers; more commands for handlers and actions; the handler
-queue of step 8. Not planned: a delivery hook that changes the carrier rate
-(the shipping quote is stored with its tax and duty), and line prices above
-the catalog's. A plugin returns operations; only the core changes data.
+A plugin returns no operations; only the core changes data.
 
 ### Recipe revisions
 
@@ -2023,13 +1842,6 @@ route table.
 | `POST`   | `/v1/admin/merchants/:merchantId/plugins/:pluginId/pause`                                                    | `pause_plugin`                             | settings:write     | `commerce.pause-plugin.v1`                       | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/plugins/:pluginId/resume`                                                   | `resume_plugin`                            | settings:write     | `commerce.resume-plugin.v1`                      | §21     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/plugins/:pluginId/settings`                                                 | `configure_plugin`                         | settings:write     | `commerce.configure-plugin.v1`                   | §21     |
-| `POST`   | `/v1/admin/merchants/:merchantId/plugins/:pluginId/remove`                                                   | `remove_plugin`                            | settings:write     | `commerce.remove-plugin.v1`                      | §21     |
-| `POST`   | `/v1/admin/merchants/:merchantId/merchant-plugins`                                                           | `install_merchant_plugin`                  | settings:write     | `commerce.install-merchant-plugin.v1`            | §21     |
-| `PUT`    | `/v1/admin/merchants/:merchantId/plugins/:pluginId/fields/:entityType/:entityId`                             | `set_plugin_field_values`                  | catalog:write      | `commerce.set-plugin-field-values.v1`            | §21     |
-| `GET`    | `/v1/admin/merchants/:merchantId/plugins/:pluginId/fields`                                                   | `list_plugin_field_values`                 | catalog:read       |                                                  | §21     |
-| `POST`   | `/v1/admin/merchants/:merchantId/plugins/:pluginId/actions/:actionId/runs`                                   | `run_plugin_action`                        | settings:read      | `commerce.run-plugin-action.v1`                  | §21     |
-| `POST`   | `/v1/admin/merchants/:merchantId/merchant-plugins/runs`                                                      | `run_plugin_function`                      | settings:read      |                                                  | §21     |
-| `POST`   | `/v1/admin/merchants/:merchantId/merchant-plugins/previews`                                                  | `preview_merchant_plugin`                  | settings:read      |                                                  | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/channel-listings`                                                           | `place_channel_listing`                    | catalog:write      | `commerce.place-channel-listing.v1`              | §5      |
 | `POST`   | `/v1/admin/merchants/:merchantId/pickup-storefronts`                                                         | `configure_pickup_storefront`              | settings:write     | `commerce.configure-pickup-storefront.v1`        | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/shipping-storefronts`                                                       | `configure_shipping_storefront`            | settings:write     | `commerce.configure-shipping-storefront.v1`      | §4      |
@@ -2231,14 +2043,8 @@ The kind of each event comes from the command that made it.
 | `order.paid`                          | `place_paid_checkout`               | §13     |
 | `order.paid`                          | `record_order_manual_payment`       | §13     |
 | `payment.captured`                    | `record_checkout_payment_capture`   | §12     |
-| `plugin.action_run`                   | `run_plugin_action`                 | §21     |
 | `plugin.configured`                   | `configure_plugin`                  | §21     |
-| `plugin.fields_updated`               | `set_plugin_field_values`           | §21     |
-| `plugin.function_failed`              | `report_plugin_function_failure`    | §21     |
-| `plugin.installed`                    | `install_merchant_plugin`           | §21     |
-| `plugin.paused`                       | `pause_failing_plugin`              | §21     |
 | `plugin.paused`                       | `pause_plugin`                      | §21     |
-| `plugin.removed`                      | `remove_plugin`                     | §21     |
 | `plugin.resumed`                      | `resume_plugin`                     | §21     |
 | `product.deleted`                     | `delete_product`                    | §5      |
 | `product.listed`                      | `place_channel_listing`             | §5      |
@@ -2788,28 +2594,21 @@ stateDiagram-v2
 
 States of `PluginState`:
 
-| State     | Kind         | Meaning                                                                   |
-| --------- | ------------ | ------------------------------------------------------------------------- |
-| `active`  | initial      | Its routes answer and its pipeline steps run.                             |
-| `paused`  | intermediate | Its routes answer 404 and its pipeline steps are skipped. Its data stays. |
-| `removed` | terminal     | A merchant plugin that its merchant removed. Its data stays.              |
+| State    | Kind         | Meaning                                                                   |
+| -------- | ------------ | ------------------------------------------------------------------------- |
+| `active` | initial      | Its routes answer and its pipeline steps run.                             |
+| `paused` | intermediate | Its routes answer 404 and its pipeline steps are skipped. Its data stays. |
 
-| Event        | From               | To        | By     | Guards                 |
-| ------------ | ------------------ | --------- | ------ | ---------------------- |
-| `pause`      | `active`           | `paused`  | staff  | `no_active_dependents` |
-| `auto_pause` | `active`           | `paused`  | system | `no_active_dependents` |
-| `resume`     | `paused`           | `active`  | staff  | `dependencies_active`  |
-| `remove`     | `active`, `paused` | `removed` | staff  | `merchant_plugin`      |
+| Event    | From     | To       | By    | Guards                 |
+| -------- | -------- | -------- | ----- | ---------------------- |
+| `pause`  | `active` | `paused` | staff | `no_active_dependents` |
+| `resume` | `paused` | `active` | staff | `dependencies_active`  |
 
 ```mermaid
 stateDiagram-v2
   [*] --> active
   active --> paused: pause
-  active --> paused: auto_pause
   paused --> active: resume
-  active --> removed: remove
-  paused --> removed: remove
-  removed --> [*]
 ```
 
 ### D.18 `unplaced_capture` (§12)

@@ -49,7 +49,6 @@ import {
   type FulfillmentTrackingAttachmentPlan,
   type ShippingTrackingPlan,
 } from "./fulfillment-planning.ts";
-import { guardMove } from "../plugins/machine-guards.ts";
 
 type FulfillmentMutationCommand =
   | MarkCommercePickupReadyV1
@@ -122,13 +121,6 @@ export class FulfillmentCommandAuthority {
       this.#options.readFoodServiceResources(command.merchantId),
     );
     if (plan.kind === "rejected") return this.#options.rejected(plan.error);
-    // A merchant plugin's guard can refuse to mark the pickup ready.
-    const guarded = guardMove(
-      this.#options.database,
-      command.merchantId,
-      plan.move,
-    );
-    if (guarded !== undefined) return this.#options.rejected(guarded);
     return this.#options.commitPickupReady(command, merchant, plan.fulfillment);
   }
 

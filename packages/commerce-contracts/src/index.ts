@@ -293,16 +293,9 @@ export {
 export { selectInventoryConsumptionPlan } from "./inventory-consumption.ts";
 export { COMMERCE_MACHINES } from "./commerce-machines.ts";
 export type { PurchaseRequestStatus } from "./records/lifecycle-states.ts";
-export {
-  BUILT_IN_PLUGIN_IDS,
-  BUILT_IN_PLUGINS,
-  type BuiltInPluginId,
-} from "./commerce-plugins.ts";
-export type { CheckoutPluginRun } from "./records/commerce-records.ts";
+export { BUILT_IN_PLUGINS, type BuiltInPluginId } from "./commerce-plugins.ts";
 export type { CheckoutStage } from "./records/plugins.ts";
 export type { PluginDefinition } from "./records/plugins.ts";
-export type { PluginFunction } from "./records/plugins.ts";
-export type { PluginLimits } from "./records/plugins.ts";
 export type { PluginState } from "./records/plugins.ts";
 export {
   commerceTransition,

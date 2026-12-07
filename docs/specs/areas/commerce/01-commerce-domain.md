@@ -196,7 +196,7 @@ kind. The action kinds are:
 - Catalog and price: `publish_catalog_listing`, `update_product_description`,
   `adjust_offer_price`, `publish_cafe_menu`, `change_menu_price`.
 - Orders: `cancel_order`, `refund_order`, `attach_tracking`.
-- Stock and plugins: `stock_operation`, `install_merchant_plugin`.
+- Stock: `stock_operation`.
 - Supplier payouts: `submit_supplier_payout`, `resume_supplier_payout_funding`.
 
 ### Storefronts and Punter
@@ -287,7 +287,7 @@ The control routes (`areas/commerce/server/control/routes/commerce/system.ts`) a
   `idempotency_key_conflict`.
 - The action routes (`control/routes/commerce/actions.ts`) are `POST /commerce/actions`,
   `GET /commerce/actions/:nonce` (viewer), `POST /commerce/actions/:nonce/approval`,
-  `/rejection` and `/execute`, and `GET /commerce/actions/:nonce/plugin-preview`.
+  `/rejection` and `/execute`.
 - Agent tools (`areas/commerce/server/agent-tools/commerce/`): `commerce_entity_context`
   reads commerce records with the capability `commerce.entity_plane.context`.
   `commerce_propose_action` stages a governed action with `commerce.action.propose`. It
@@ -346,9 +346,9 @@ activations stay until the purge of the Organisation erases them.
   older than 10 minutes. It also needs a Google approval grant for the same user, the
   same Organisation and the same action. Without them, the answer is
   `approval_step_up_required`.
-- **Money.** Eight commerce capabilities are never a standing permission: their modes
+- **Money.** Seven commerce capabilities are never a standing permission: their modes
   are only approval required and disabled (`approval_required_disabled`). They are
-  `commerce.offer.adjust_price`, `commerce.plugin.install`, `commerce.catalog.publish`,
+  `commerce.offer.adjust_price`, `commerce.catalog.publish`,
   `commerce.catalog.update_description`, `commerce.order.cancel`,
   `commerce.fulfillment.attach_tracking`, `commerce.supplier_payout.submit` and
   `commerce.supplier_destination.activate`. The buyer payments of Kiji Checkout run

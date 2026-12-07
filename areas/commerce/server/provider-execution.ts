@@ -48,7 +48,6 @@ import {
   publishCatalogListingThroughCommerce,
   updateProductDescriptionThroughCommerce,
   adjustOfferPriceThroughCommerce,
-  installMerchantPluginThroughCommerce,
   reconcileCommerceCafeMenuPublication,
   reconcileCommerceOfferUpdate,
   reconcileCommerceOrderRefund,
@@ -71,10 +70,6 @@ import type {
   CommerceMutationErrorV1,
 } from "@kiji-kinetics/commerce-client";
 import type { CommerceEngineProviderReceipt } from "@kiji-kinetics/control-api";
-import {
-  merchantPluginInstallation,
-  merchantPluginParts,
-} from "./merchant-plugin-action";
 import { isEngineAction, type EngineActionKind } from "./engine-action";
 import type { EngineChangeOutcome } from "./engine-receipt";
 import {
@@ -166,7 +161,7 @@ export async function validateCommerceActionAuthorityBeforeExecution(
   if (input.current === null) {
     const path = parseCommerceActionPath(input.action);
     return path.ok && isEngineAction(path.value)
-      ? validateMerchantPluginAuthority(input.scope, input.action)
+      ? validateEngineActionAuthority(input.scope, input.action)
       : { ok: false, error: { code: "commerce_action_projection_missing" } };
   }
   if (input.action.authority.kind !== "commerce_system") {
@@ -195,9 +190,9 @@ export async function validateCommerceActionAuthorityBeforeExecution(
     : { ok: false, error: { code: "commerce_action_provider_unsupported" } };
 }
 
-// A merchant plugin has no projection. The commerce system that the proposal
+// An engine action has no projection. The commerce system that the proposal
 // named must still be Pantry Commerce, on the same account and revision.
-async function validateMerchantPluginAuthority(
+async function validateEngineActionAuthority(
   scope: OrganisationExecutionScope,
   action: LedgerCanonicalAction,
 ): Promise<Result<null, CommerceProviderExecutionError>> {
@@ -278,7 +273,6 @@ function commerceActionPathCapability(
     case "update_product_description":
     case "adjust_offer_price":
     case "cancel_order":
-    case "install_merchant_plugin":
     case "publish_cafe_menu":
     case "change_menu_price":
     case "refund_order":
@@ -1364,176 +1358,6 @@ async function applyApprovedOfferPrice(
   };
 }
 
-/** What the approval card shows of a plugin's run over recent checkouts. */
-type MerchantPluginActionPreview =
-  | Readonly<{ kind: "no_checkout_function" }>
-  | Readonly<{
-      kind: "previewed";
-      checkouts: number;
-      refusals: readonly Readonly<{ message: string; checkouts: number }>[];
-      failures: readonly Readonly<{ reason: string; checkouts: number }>[];
-    }>;
-
-/**
- * Runs a proposed plugin's checkout functions over the merchant's recent
- * checkouts as they stand now. It changes nothing, and it reads the
- * definition from the action path, so it previews exactly what an approval
- * signs. Refusals and failures are grouped by message, without checkout ids.
- */
-export async function previewMerchantPluginAction(
-  input: Readonly<{
-    env: Env;
-    scope: OrganisationExecutionScope;
-    action: ActionLedgerEntry;
-    fetcher?: typeof fetch;
-  }>,
-): Promise<
-  Result<MerchantPluginActionPreview, CommerceProviderExecutionError>
-> {
-  const path = parseCommerceActionPath(input.action.action);
-  if (!path.ok) return path;
-  if (path.value.kind !== "install_merchant_plugin")
-    return { ok: false, error: { code: "commerce_action_path_invalid" } };
-  if (path.value.functionSource === null)
-    return { ok: true, value: { kind: "no_checkout_function" } };
-  const merchantBinding = await resolveCommerceMerchantBinding({
-    db: input.scope.database,
-    organisationId: input.action.action.organisationId,
-    integrationAccountId: input.action.action.integrationAccountId,
-  });
-  const client = merchantBinding.ok
-    ? createCommerceClient(input.env, input.fetcher, {
-        kind: "organisation",
-        organisationId: String(input.action.action.organisationId),
-      })
-    : null;
-  if (!merchantBinding.ok || client === null)
-    return {
-      ok: false,
-      error: { code: "commerce_action_provider_execution_failed" },
-    };
-  const preview = await client.previewMerchantPlugin(
-    merchantBinding.value.merchantId,
-    {
-      schemaVersion: "commerce.preview-merchant-plugin.v1",
-      ...merchantPluginInstallation(path.value),
-    },
-  );
-  if (!preview.ok)
-    return {
-      ok: false,
-      error: { code: "commerce_action_provider_execution_failed" },
-    };
-  return {
-    ok: true,
-    value: {
-      kind: "previewed",
-      checkouts: preview.value.checkouts,
-      refusals: countedBy(
-        preview.value.refused.flatMap((refusal) =>
-          [...new Set(refusal.messages)].map((message) => ({
-            key: message,
-            checkoutId: refusal.checkoutId,
-          })),
-        ),
-      ).map(([message, checkouts]) => ({ message, checkouts })),
-      failures: countedBy(
-        preview.value.failed.map((failure) => ({
-          key: failure.reason,
-          checkoutId: failure.checkoutId,
-        })),
-      ).map(([reason, checkouts]) => ({ reason, checkouts })),
-    },
-  };
-}
-
-/** Each key with the number of different checkouts that have it, in order. */
-function countedBy(
-  items: readonly Readonly<{ key: string; checkoutId: string }>[],
-): [string, number][] {
-  const checkouts = new Map<string, Set<string>>();
-  for (const item of items)
-    checkouts.set(
-      item.key,
-      (checkouts.get(item.key) ?? new Set()).add(item.checkoutId),
-    );
-  return [...checkouts].map(([key, ids]) => [key, ids.size]);
-}
-
-async function installApprovedMerchantPlugin(
-  input: Readonly<{
-    env: Env;
-    scope: OrganisationExecutionScope;
-    action: ApprovedCommerceActionEntry;
-    path: Variant<CommerceActionPath, "install_merchant_plugin">;
-    now: number;
-    fetcher: typeof fetch | undefined;
-  }>,
-): Promise<
-  Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
-> {
-  const authority = await validateCommerceActionAuthorityBeforeExecution({
-    scope: input.scope,
-    action: input.action.action,
-    current: null,
-    now: input.now,
-  });
-  if (!authority.ok) return authority;
-  const merchantBinding = await resolveCommerceMerchantBinding({
-    db: input.scope.database,
-    organisationId: input.action.action.organisationId,
-    integrationAccountId: input.action.action.integrationAccountId,
-  });
-  if (!merchantBinding.ok) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_provider_execution_failed" },
-    };
-  }
-  const flowDecision = await authorizeCommerceEffectSink(
-    input.scope.database,
-    input.scope.accountAccess,
-    input.action.action,
-  );
-  if (!flowDecision.ok) return flowDecision;
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
-    actor: String(input.action.approval.principal.personId),
-  });
-  if (client === null) return { ok: true, value: { kind: "indeterminate" } };
-  const installation = merchantPluginInstallation(input.path);
-  const installed = await installMerchantPluginThroughCommerce({
-    client,
-    command: {
-      merchantId: merchantBinding.value.merchantId,
-      idempotencyKey: input.action.idempotencyKey,
-      definition: installation.definition,
-      settings: installation.settings,
-      ...merchantPluginParts(input.path),
-      expectedRevision: input.path.expectedRevision,
-    },
-  });
-  if (installed.status === "unavailable")
-    return { ok: true, value: { kind: "indeterminate" } };
-  if (installed.status === "rejected")
-    return { ok: true, value: { kind: "absent" } };
-  return {
-    ok: true,
-    value: {
-      kind: "settled",
-      receipt: commerceReceipt({
-        receipt: installed.receipt,
-        actionNonce: input.action.action.nonce.value,
-        resourceId: input.path.pluginId,
-        projectionKind: "merchant_plugin",
-        flowDecision: flowDecision.value,
-      }),
-    },
-  };
-}
-
 /**
  * Publishes the menu that the approval signed. Commerce checks the menu
  * revision and each offer and plan revision at commit, so a menu that the
@@ -2016,8 +1840,7 @@ async function runApprovedEngineCall(
 
 /**
  * Runs the action on an engine record that the approval signed, or reads
- * whether it ran. A plugin runs again in both modes: the engine replays the
- * receipt of the action's key and installs no second version.
+ * whether it ran.
  */
 function runApprovedEngineAction(
   input: ApprovedEngineInput,
@@ -2028,8 +1851,6 @@ function runApprovedEngineAction(
 > {
   const execute = mode === "execute";
   switch (path.kind) {
-    case "install_merchant_plugin":
-      return installApprovedMerchantPlugin({ ...input, path });
     case "stock_operation":
       return runApprovedStockOperation(
         { ...input, path },

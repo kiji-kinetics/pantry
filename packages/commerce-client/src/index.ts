@@ -388,7 +388,6 @@ export {
   parseAcknowledgeDeliveryCommand,
   commerceDeliverySignaturePayload,
   commerceReceivedDeliverySignaturePayload,
-  type CommerceMutationPrincipalV1,
   type CommerceMutationActorV1,
   type CommerceMutationReceiptV1,
   type ProductDeleteRefusal,
@@ -657,19 +656,9 @@ export {
   type CommerceProductMediaV1,
 } from "./media.ts";
 export {
-  parseInstallMerchantPluginCommand,
   parsePluginCommand,
   parseConfigurePluginCommand,
-  parseRunPluginActionCommand,
-  parseSetPluginFieldValuesCommand,
-  parsePreviewMerchantPluginCommand,
   parsePreviewPluginChangeCommand,
-  parseRunPluginFunctionCommand,
-  type InstallCommerceMerchantPluginV1,
-  type CommerceMerchantPluginPreviewV1,
-  type CommercePluginCommandCheckV1,
-  type CommercePluginFunctionRunV1,
-  type CommercePluginSettingValueV1,
   type CommercePluginSettingsV1,
   type ConfigureCommercePluginV1,
   type CommercePluginChangeV1,
@@ -677,14 +666,6 @@ export {
   type CommercePluginEffectV1,
   type CommercePluginListV1,
   type CommercePluginPreviewV1,
-  type RunCommercePluginActionV1,
-  type SetCommercePluginFieldValuesV1,
-  type CommercePluginActionV1,
-  type CommercePluginHandlerV1,
-  type CommercePluginFieldV1,
-  type CommercePluginEntityTypeV1,
-  type CommercePluginFieldValueListV1,
-  type CommercePluginFieldValuesV1,
 } from "./plugins.ts";
 
 export {

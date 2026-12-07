@@ -233,27 +233,59 @@ function ChatCommerceActionCard(props: Readonly<{
   };
 
   const allow = governedActionAllow(language);
-  return <section className="chat-commerce-action" aria-label={commerceActionTitle(action.verb, language)}>
-    <header>
-      <h3>{commerceActionTitle(action.verb, language)}</h3>
-      <span className={`action-state action-state-${action.state}`}>{commerceActionStateLabel(action.state, language)}</span>
-    </header>
-    <p className="chat-commerce-action-summary">{commerceActionDetailSummary(action.details, language)}</p>
-    <div className="chat-commerce-action-change">{renderCommerceActionChange(action, null, language)}</div>
-    {(waiting || signed) && !props.canManage ? <p className="notice-text">{messages.ownerOrAdmin}</p> : null}
-    {(waiting || signed) && props.canManage ? <DecisionButtons
-      className="chat-commerce-action-buttons"
-      groupLabel={text.decideGroup}
-      disabled={busy !== null}
-      allow={{
-        label: busy === "approve" ? text.applying : signed ? allow.apply : allow.approve,
-        className: "primary-button",
-        onSelect: signed ? applyNow : approve,
-      }}
-      refuse={waiting ? governedActionRefusal({ onSelect: reject, className: "secondary-button", language }) : null}
-    /> : null}
-    {error === null ? null : <p className="description-draft-error" role="alert">{error}</p>}
-  </section>;
+  return (
+    <section
+      className="chat-commerce-action"
+      aria-label={commerceActionTitle(action.verb, language)}
+    >
+      <header>
+        <h3>{commerceActionTitle(action.verb, language)}</h3>
+        <span className={`action-state action-state-${action.state}`}>
+          {commerceActionStateLabel(action.state, language)}
+        </span>
+      </header>
+      <p className="chat-commerce-action-summary">
+        {commerceActionDetailSummary(action.details, language)}
+      </p>
+      <div className="chat-commerce-action-change">
+        {renderCommerceActionChange(action, language)}
+      </div>
+      {(waiting || signed) && !props.canManage ? (
+        <p className="notice-text">{messages.ownerOrAdmin}</p>
+      ) : null}
+      {(waiting || signed) && props.canManage ? (
+        <DecisionButtons
+          className="chat-commerce-action-buttons"
+          groupLabel={text.decideGroup}
+          disabled={busy !== null}
+          allow={{
+            label:
+              busy === "approve"
+                ? text.applying
+                : signed
+                  ? allow.apply
+                  : allow.approve,
+            className: "primary-button",
+            onSelect: signed ? applyNow : approve,
+          }}
+          refuse={
+            waiting
+              ? governedActionRefusal({
+                  onSelect: reject,
+                  className: "secondary-button",
+                  language,
+                })
+              : null
+          }
+        />
+      ) : null}
+      {error === null ? null : (
+        <p className="description-draft-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
 
   async function applyNow(): Promise<void> {
     setBusy("approve");

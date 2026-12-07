@@ -14,10 +14,6 @@ import {
  * Portal's language.
  */
 
-function checkoutsEnglish(count: number): string {
-  return count === 1 ? "1 checkout" : `${count} checkouts`;
-}
-
 export const GOVERNED_ACTION_MESSAGES = defineMessages({
   en: {
     yes: "Yes",
@@ -66,8 +62,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       change_storefront_site_origins:
         "Change the sites that may show this storefront's checkout.",
       stock_operation: "Change this stock or purchasing record.",
-      install_merchant_plugin:
-        "Install a plugin that checks every checkout of the shop.",
     },
     facts: {
       product: "Product",
@@ -86,15 +80,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       entry: "Entry",
       entryRevision: "Entry revision",
       listRevision: "List revision",
-      addsRecords: "Adds records",
-      keepsOn: {
-        customer: "Keeps on each customer",
-        product: "Keeps on each product",
-        variant: "Keeps on each variant",
-      },
-      maySubmit: "May submit",
-      on: "On",
-      action: "Action",
       newPrice: "New price",
       offerRevision: "Offer revision",
       allowanceRevision: "Price allowance revision",
@@ -110,16 +95,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
         inventory_unavailable: "Inventory unavailable",
       },
       refunds: { none: "No refund", full: "Full refund" },
-    },
-    preview: {
-      checking: "Checking recent checkouts…",
-      unavailable: "The check of recent checkouts is unavailable.",
-      nothing: "No recent checkouts to check.",
-      recent: "Recent checkouts",
-      ranOn: (count: number) => `: the rule ran on the last ${count}.`,
-      refusesNone: " It refuses none of them.",
-      refuses: (count: number) => `Refuses ${checkoutsEnglish(count)}:`,
-      failsOn: (count: number) => `Fails on ${checkoutsEnglish(count)}:`,
     },
     trace: {
       label: "Commerce activity",
@@ -323,8 +298,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       change_storefront_site_origins:
         "このストアフロントのチェックアウトを表示できるサイトを変更します。",
       stock_operation: "この在庫または仕入れの記録を変更します。",
-      install_merchant_plugin:
-        "お店のすべてのチェックアウトを確認するプラグインをインストールします。",
     },
     facts: {
       product: "商品",
@@ -343,15 +316,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       entry: "項目",
       entryRevision: "項目のリビジョン",
       listRevision: "リストのリビジョン",
-      addsRecords: "追加する記録",
-      keepsOn: {
-        customer: "各お客様に保存",
-        product: "各商品に保存",
-        variant: "各バリエーションに保存",
-      },
-      maySubmit: "送信できるコマンド",
-      on: "実行するイベント:",
-      action: "アクション",
       newPrice: "新しい価格",
       offerRevision: "販売条件のリビジョン",
       allowanceRevision: "価格の許容範囲のリビジョン",
@@ -366,16 +330,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
         inventory_unavailable: "在庫切れ",
       },
       refunds: { none: "返金なし", full: "全額返金" },
-    },
-    preview: {
-      checking: "最近のチェックアウトを確認しています…",
-      unavailable: "最近のチェックアウトを確認できません。",
-      nothing: "確認する最近のチェックアウトはありません。",
-      recent: "最近のチェックアウト",
-      ranOn: (count) => `: 直近の${count}件でルールを実行しました。`,
-      refusesNone: "拒否するものはありません。",
-      refuses: (count) => `${count}件を拒否:`,
-      failsOn: (count) => `${count}件で失敗:`,
     },
     trace: {
       label: "販売のアクティビティ",

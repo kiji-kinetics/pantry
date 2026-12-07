@@ -7,10 +7,6 @@ import {
 } from "../../action-model";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
-import {
-  parseMerchantPluginDraft,
-  type MerchantPluginDraft,
-} from "../../merchant-plugin-action";
 import type { HarnessConfigurationProposalRequest } from "./services";
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineCommerceTool } from "./services";
@@ -406,219 +402,6 @@ export const stockActionProposal = defineCommerceTool({
           proposeStockAction(request, { toolCallId: call.callId }),
 });
 
-export const merchantPluginProposal = defineCommerceTool({
-  name: "commerce_propose_plugin",
-  description:
-    "Propose a merchant plugin for one requirement of the merchant's shop: a checkout rule (notice for a whole cake, a limit per buyer), an event handler (store credit at every third order), or an action that staff run (a goodwill credit). " +
-    "This records a proposal for approval and never installs anything. " +
-    "Each part is JavaScript that defines run(input); input.settings holds the settings by key. It has no network, clock, random source or database, and a small instruction budget. " +
-    "functionSource, or null: the checkout rule. It returns { refusals: [{ message }] }; an empty list lets the checkout through. input.checkout holds kind (pickup or shipping), quotedAt, readyBy (ISO times; null when unknown), currency, subtotalMinor, totalMinor and lines, each with variantId, productId, sku, title, quantity, unitPriceMinor and lineTotalMinor. With entityTypes, input.records holds each type's active records by type id: [{ entityId, displayName, values }]. With customer fields, input.checkout.customerFields holds the plugin's values on the signed-in buyer ({} for a guest), so a rule can sell an item to regulars only. " +
-    "handlers: each runs once for each new event of its eventKinds (such as order.created or order.*) and reads input.event and input.order (id, lines, total, fulfillment, and buyer: { kind: identified, customerReference, placedOrders } or { kind: guest }). " +
-    "actions: staff run each with typed inputs (integer, text, boolean, text_list, or order, which gives the order as for a handler) in input.input. " +
-    "A handler or an action returns { refusals?, commands? } with at most five commands, applied all or none, each of a kind listed in commands: create_discount { key, title, code, percentOff or amountOff, usageLimit?, oncePerCustomer?, endsAt? }, set_plugin_field_values { entityType, entityId, values } (for a customer field, orderId in place of entityId; the function reads it as order.customerFields), or credit_store_credit { orderId, amountMinor, note? } for the order's customer. " +
-    "entityTypes: up to 8 record types that staff fill in (such as closure days and pickup notices), each with a different typeId and up to 20 attributes of kind short_text, integer, boolean, date or timestamp; an empty list adds none. " +
-    "fields: up to 20 values that the plugin keeps on a product, a sellable_variant or a customer (such as a regular buyer mark or a visit count), each entityType and key once; a customer field is an integer or a boolean only, never text about a person. A handler or an action sets them with set_plugin_field_values; an empty list keeps the plugin's earlier fields. " +
-    "Put values the merchant may change, such as variant IDs, hours or amounts, in settings rather than in the code. " +
-    "Use the same pluginId to propose a new version of a plugin; each version replaces the earlier handlers and actions. With a checkout rule, the result counts the recent checkouts that it would refuse. " +
-    "Call as tools.commerce_propose_plugin({ request: { ... } }).",
-  input: jsonSchema({
-    type: "object",
-    properties: {
-      request: {
-        type: "object",
-        properties: {
-          pluginId: {
-            type: "string",
-            description:
-              "Lower-case letters, digits and underscores, starting with a letter.",
-          },
-          title: { type: "string", description: "At most 80 characters." },
-          purpose: {
-            type: "string",
-            description:
-              "One sentence for the approval card, at most 280 characters.",
-          },
-          settings: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                key: { type: "string" },
-                valueKind: {
-                  type: "string",
-                  enum: ["integer", "text", "boolean", "text_list"],
-                },
-                description: { type: "string" },
-                value: {
-                  anyOf: [
-                    { type: "integer" },
-                    { type: "string" },
-                    { type: "boolean" },
-                    { type: "array", items: { type: "string" } },
-                  ],
-                },
-              },
-              required: ["key", "valueKind", "description", "value"],
-              additionalProperties: false,
-            },
-          },
-          functionSource: { type: ["string", "null"] },
-          commands: {
-            type: "array",
-            items: {
-              type: "string",
-              enum: [
-                "create_discount",
-                "set_plugin_field_values",
-                "credit_store_credit",
-              ],
-            },
-          },
-          handlers: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                handlerId: { type: "string" },
-                eventKinds: { type: "array", items: { type: "string" } },
-                source: { type: "string" },
-              },
-              required: ["handlerId", "eventKinds", "source"],
-              additionalProperties: false,
-            },
-          },
-          actions: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                actionId: { type: "string" },
-                title: { type: "string" },
-                inputs: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    properties: {
-                      key: { type: "string" },
-                      valueKind: {
-                        type: "string",
-                        enum: [
-                          "integer",
-                          "text",
-                          "boolean",
-                          "text_list",
-                          "order",
-                        ],
-                      },
-                      description: { type: "string" },
-                    },
-                    required: ["key", "valueKind", "description"],
-                    additionalProperties: false,
-                  },
-                },
-                source: { type: "string" },
-              },
-              required: ["actionId", "title", "inputs", "source"],
-              additionalProperties: false,
-            },
-          },
-          entityTypes: {
-            type: "array",
-            maxItems: 8,
-            items: {
-              type: "object",
-              properties: {
-                typeId: { type: "string" },
-                label: { type: "string" },
-                description: { type: "string" },
-                attributes: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    properties: {
-                      key: { type: "string" },
-                      label: { type: "string" },
-                      valueKind: {
-                        type: "string",
-                        enum: [
-                          "short_text",
-                          "integer",
-                          "boolean",
-                          "date",
-                          "timestamp",
-                        ],
-                      },
-                      required: { type: "boolean" },
-                    },
-                    required: ["key", "label", "valueKind", "required"],
-                    additionalProperties: false,
-                  },
-                },
-              },
-              required: ["typeId", "label", "description", "attributes"],
-              additionalProperties: false,
-            },
-          },
-          fields: {
-            type: "array",
-            maxItems: 20,
-            items: {
-              type: "object",
-              properties: {
-                entityType: {
-                  type: "string",
-                  enum: ["product", "sellable_variant", "customer"],
-                },
-                key: { type: "string" },
-                valueKind: {
-                  type: "string",
-                  enum: ["integer", "text", "boolean", "text_list"],
-                },
-                description: { type: "string" },
-              },
-              required: ["entityType", "key", "valueKind", "description"],
-              additionalProperties: false,
-            },
-          },
-        },
-        required: [
-          "pluginId",
-          "title",
-          "purpose",
-          "settings",
-          "functionSource",
-          "commands",
-          "handlers",
-          "actions",
-          "entityTypes",
-          "fields",
-        ],
-        additionalProperties: false,
-      },
-    },
-    required: ["request"],
-    additionalProperties: false,
-  }),
-  decodeOnly: true,
-  decode: (input) => parseMerchantPluginProposalArgs([input]),
-  effect: "proposal",
-  rerun: {
-    kind: "script",
-    reason:
-      "The plugin request names the version and revision it read, so a rerun before the approval gets the first proposal.",
-  },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.commerceActionPropose,
-  },
-  unavailable: "merchant plugin proposal is unavailable",
-  handler: ({ proposeMerchantPlugin }) =>
-    proposeMerchantPlugin === undefined
-      ? undefined
-      : (request, call) =>
-          proposeMerchantPlugin(request, { toolCallId: call.callId }),
-});
-
 function parseMenuPublicationProposalArgs(
   args: readonly unknown[],
 ): Readonly<{ documentRevision: number }> {
@@ -816,26 +599,6 @@ function parseConfigurationProposalArgs(
   return { command: request.command };
 }
 
-function parseMerchantPluginProposalArgs(
-  args: readonly unknown[],
-): MerchantPluginDraft {
-  if (
-    args.length !== 1 ||
-    !isRecord(args[0]) ||
-    Object.keys(args[0]).length !== 1 ||
-    !isRecord(args[0].request)
-  ) {
-    throw new TypeError("commerce_propose_plugin requires one request object");
-  }
-  const parsed = parseMerchantPluginDraft(args[0].request);
-  if (!parsed.ok) {
-    throw new ProposalArgumentError(
-      `commerce_action_invalid: the plugin draft's ${parsed.error.field} breaks a rule of this tool. Nothing was proposed. Correct ${parsed.error.field} as the tool description says and propose again.`,
-    );
-  }
-  return parsed.value;
-}
-
 function parseCommerceProposalArgs(
   args: readonly unknown[],
 ): CommerceActionRequest {
@@ -850,11 +613,6 @@ function parseCommerceProposalArgs(
   const parsed = parseCommerceActionRequest(
     agentTrackingArguments(args[0].request),
   );
-  // A plugin goes through commerce_propose_plugin, which reads its version and
-  // revision from Commerce instead of taking them from the model.
-  if (parsed.ok && parsed.value.kind === "install_merchant_plugin") {
-    throw new TypeError("use commerce_propose_plugin to propose a plugin");
-  }
   if (!parsed.ok) {
     if (parsed.error.code !== "commerce_action_invalid") {
       throw new TypeError(

@@ -64,8 +64,9 @@ type CommerceCaseProposalBody =
       provenance: SourceProvenance;
     }>
   | Readonly<{
-      // A merchant plugin is configuration, not a projection: the commerce
-      // system is the authority, and no source record is its provenance.
+      // An engine action changes configuration, not a projection: the
+      // commerce system is the authority, and no source record is its
+      // provenance.
       action: Variant<CommerceActionRequest, EngineActionKind>;
       authority: CommerceCaseAuthority;
       provenance: null;
@@ -116,7 +117,7 @@ function parseCommerceCaseProposalBody(
     };
   }
   if (isEngineAction(action)) {
-    const authority = parsePluginCaseAuthority(value.authority);
+    const authority = parseEngineCaseAuthority(value.authority);
     if (value.provenance !== null || authority === null) return null;
     return { action, authority, provenance: null };
   }
@@ -130,9 +131,9 @@ function parseCommerceCaseProposalBody(
     : { action, authority, provenance };
 }
 
-// A merchant plugin lives in Pantry Commerce (Commerce); no source record
-// names its integration account, so the authority stands on its own.
-function parsePluginCaseAuthority(
+// An engine action's record lives in Pantry Commerce (Commerce); no source
+// record names its integration account, so the authority stands on its own.
+function parseEngineCaseAuthority(
   value: unknown,
 ): CommerceCaseAuthority | null {
   const authority = checked(commerceSystemAuthoritySchema, value);

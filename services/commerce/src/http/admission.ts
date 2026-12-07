@@ -30,14 +30,6 @@ export const FOOD_SERVICE_ROUTES: ReadonlySet<CommerceRoute["kind"]> = new Set([
   "complete_production_batch",
 ]);
 
-/** The route of each command that a merchant plugin can submit (Plan 77). */
-const PLUGIN_COMMAND_ROUTES: Readonly<
-  Record<string, Exclude<CommerceRoute, BuyerRoute>["kind"]>
-> = {
-  create_discount: "create_discount",
-  set_plugin_field_values: "set_plugin_field_values",
-};
-
 /**
  * A write body carries only its command's own fields (Plan 80 step 1).
  * The path names the merchant and the other resources, the
@@ -170,35 +162,6 @@ export function admitAdminRequest(
         : "Unauthorized",
     code: decision.code,
   });
-}
-
-// A merchant plugin submits commands with the authority of whoever
-// installs it or runs its action, so they need each command's scope too.
-export function refuseCommandScopes(
-  ctx: HttpRouteContext,
-  request: Request,
-  merchantId: string,
-  commands: readonly unknown[],
-): Response | undefined {
-  if (ctx.access === undefined) return undefined;
-  for (const command of commands) {
-    const route = PLUGIN_COMMAND_ROUTES[String(command)];
-    if (route === undefined) continue;
-    const decision = ctx.access.authorize(
-      request,
-      merchantId,
-      adminRouteAccess(route),
-    );
-    if (decision.kind === "refused")
-      return jsonResponse(decision.status, {
-        message:
-          decision.code === "missing_scope"
-            ? "This credential does not allow the commands of this plugin"
-            : "Unauthorized",
-        code: decision.code,
-      });
-  }
-  return undefined;
 }
 
 /** The writes of a webhook subscription. */

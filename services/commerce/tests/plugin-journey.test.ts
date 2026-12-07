@@ -46,14 +46,7 @@ it(
 async function pauseAndResume(): Promise<void> {
   const backend = await startBackend({ customers: true });
   const evidence: Evidence = { clock: NOW, merchantId };
-  const matrix = new TransitionMatrix(["plugin"], {
-    "plugin * remove":
-      "merchant-plugin-journey.test.ts removes a merchant plugin and refuses to remove a built-in one",
-    "plugin removed *":
-      "merchant-plugin-journey.test.ts asks a removed plugin for every change",
-    "plugin * auto_pause":
-      "merchant-plugin-journey.test.ts pauses a merchant plugin after three failures; no route asks for it",
-  });
+  const matrix = new TransitionMatrix(["plugin"], {});
   try {
     const { admin, buyer, fetch } = backend;
     const staff = new PluginDesk(admin);
@@ -89,7 +82,6 @@ async function pauseAndResume(): Promise<void> {
     );
     if (storedValue === undefined) throw new Error("No stored value plugin");
     expect(storedValue).toMatchObject({
-      kind: "built_in",
       specSection: 17,
       contributions: {
         pipelineSteps: ["stored_value"],

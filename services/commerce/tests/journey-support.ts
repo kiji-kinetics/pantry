@@ -74,8 +74,6 @@ import {
   LOCAL_COMMERCE_MERCHANT,
   seedLocalCommerce,
 } from "../scripts/seed-local-commerce.ts";
-import { QuickJsFunctionRuntime } from "../src/plugins/function-runtime.ts";
-import quickjsWasm from "./quickjs-wasm-module.ts";
 import { FIXTURE_NOW } from "../scripts/fixture-miniflare.ts";
 
 export const NOW = FIXTURE_NOW;
@@ -724,7 +722,6 @@ export async function startBackend(
     now,
     shippingGateway: createJapanShippingGateway("catalog-editing-carrier-key"),
     shipping: createJapanExportShipping("catalog-editing-carrier-key"),
-    functionRuntime: new QuickJsFunctionRuntime(quickjsWasm),
     ...(options.customers === true
       ? { customerDataRoot: CUSTOMER_DATA_ROOT }
       : {}),
@@ -783,8 +780,6 @@ export async function startBackend(
             access,
             dispatch: (inner) => api.handle(inner),
           });
-    await api.runPluginHandlers();
-    api.reportPluginFailures();
     await api.deliverNotifications();
     await api.deliverWebhooks();
     return response;

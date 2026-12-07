@@ -51,8 +51,6 @@ type CustomerAuthorityOptions =
       /** Absent when the Worker has no customer data secret: no accounts. */
       vault: CustomerVault | undefined;
       now: () => string;
-      /** Removes what other plugins keep about the customer, in the erasure. */
-      onErase?: (merchantId: string, customerId: string) => void;
       commit: (request: CustomerCommitRequest) => CommerceMutationResultV1;
     }>;
 
@@ -990,7 +988,6 @@ export class CustomerAuthority {
          WHERE merchant_id = ? AND customer_id = ? AND status = 'pending'`,
       )
       .run(merchantId, customerId);
-    this.#options.onErase?.(merchantId, customerId);
   }
 
   #run<TCommand extends CommerceCustomerCommandV1>(

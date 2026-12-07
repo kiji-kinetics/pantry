@@ -4,13 +4,7 @@ import {
   type CommercePluginPreviewV1,
   type CommerceWebhookSubscriptionV1,
 } from "@kiji-kinetics/commerce-client";
-import {
-  PluginAuthority,
-  HANDLER_RUNS,
-} from "../../plugins/plugin-authority.ts";
 import { type BuiltInPlugin } from "../../plugins/registry.ts";
-import type { PreparedFunctionVms } from "../../plugins/function-runtime.ts";
-import { activeFunctionCount } from "../../plugins/merchant-plugins.ts";
 import { WebhookAuthority, type WebhookSender } from "../../webhooks.ts";
 import type { ApiAccess } from "../../api-access.ts";
 import {
@@ -33,7 +27,7 @@ import { readPickupAhead, setPickupAhead } from "../../pickup-ahead.ts";
 import { PromotionFamily } from "./promotions.ts";
 
 /**
- * Plugins, plugin functions and webhook subscriptions.
+ * Plugins and webhook subscriptions.
  */
 export abstract class IntegrationFamily extends PromotionFamily {
   /**
@@ -69,47 +63,6 @@ export abstract class IntegrationFamily extends PromotionFamily {
 
   configurePlugin(rawCommand: unknown): CommerceMutationResultV1 {
     return this.plugins.configurePlugin(rawCommand);
-  }
-
-  installMerchantPlugin(rawCommand: unknown): CommerceMutationResultV1 {
-    return this.plugins.installMerchantPlugin(rawCommand);
-  }
-
-  setPluginFieldValues(rawCommand: unknown): CommerceMutationResultV1 {
-    return this.plugins.setFieldValues(rawCommand);
-  }
-
-  listPluginFieldValues(
-    merchantId: string,
-    pluginId: string,
-  ): ReturnType<PluginAuthority["listFieldValues"]> {
-    return this.plugins.listFieldValues(merchantId, pluginId);
-  }
-
-  runPluginFunction(
-    rawCommand: unknown,
-  ): ReturnType<PluginAuthority["runPluginFunction"]> {
-    return this.plugins.runPluginFunction(rawCommand);
-  }
-
-  previewMerchantPlugin(
-    merchantId: string,
-    rawCommand: unknown,
-  ): ReturnType<PluginAuthority["previewMerchantPlugin"]> {
-    return this.plugins.previewMerchantPlugin(merchantId, rawCommand);
-  }
-
-  /**
-   * Clean VMs for the merchant plugin functions that one request may run,
-   * or undefined when the merchant has none (Plan 77 step 4).
-   */
-  async prepareFunctionVms(
-    merchantId: string,
-  ): Promise<PreparedFunctionVms | undefined> {
-    const count = activeFunctionCount(this.database, merchantId);
-    return count === 0 || this.functionRuntime === undefined
-      ? undefined
-      : this.functionRuntime.prepare(count * 2);
   }
 
   /** The paused plugin that owns a route, so that the route answers 404. */
@@ -205,24 +158,5 @@ export abstract class IntegrationFamily extends PromotionFamily {
     sender: WebhookSender,
   ): ReturnType<WebhookAuthority["dispatch"]> {
     return this.webhooks.dispatch(sender);
-  }
-
-  /** Reports plugin function failures; returns how many it reported. */
-  reportPluginFailures(): number {
-    return this.plugins.reportFailures();
-  }
-
-  /**
-   * Runs merchant plugin event handlers; returns now when events wait for
-   * another pass, else null.
-   */
-  async runPluginHandlers(): Promise<string | null> {
-    return (await this.plugins.runHandlers()) >= HANDLER_RUNS
-      ? this.now()
-      : null;
-  }
-
-  runPluginAction(rawCommand: unknown): CommerceMutationResultV1 {
-    return this.plugins.runAction(rawCommand);
   }
 }

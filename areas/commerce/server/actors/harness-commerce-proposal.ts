@@ -38,16 +38,11 @@ import {
   type CommerceObservationEntity,
 } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import {
-  merchantPluginInstallation,
-  type MerchantPluginDraft,
-} from "../merchant-plugin-action";
-import {
   buildCommerceActionDraft,
   buildCafeMenuActionDraft,
   buildMenuPriceActionDraft,
   buildOrderRefundActionDraft,
   buildStockOperationActionDraft,
-  buildMerchantPluginActionDraft,
   buildCommerceCancellationActionDraft,
   commerceActionExpectedRevision,
   commerceActionProjectionTarget,
@@ -61,7 +56,6 @@ import type {
   ChangeMenuPriceAction,
   CommerceActionError,
   CommerceActionRequest,
-  InstallMerchantPluginAction,
   OrderRefundAction,
   PublishCafeMenuAction,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
@@ -565,71 +559,6 @@ async function openMerchantProposal(
   );
   if (client === null) throw new Error(`${purpose} Commerce unavailable`);
   return { ...opened, merchantId: merchantBinding.value.merchantId, client };
-}
-
-/**
- * Proposes a merchant plugin that the agent wrote (Plan 77 step 4). Platform
- * reads the plugin's current version from Commerce, runs the draft over the
- * merchant's recent checkouts, and records the installation for approval.
- * The agent gets the counts of the preview, not the checkouts themselves.
- */
-export async function proposeMerchantPluginForHarness(
-  input: AgentProposalInput,
-  draft: MerchantPluginDraft,
-  origin?: CommerceActionProposalOrigin,
-): Promise<unknown> {
-  const { organisation, commerceAuthority, merchantId, client } =
-    await openMerchantProposal(input, "merchant plugin proposal");
-  await requireSessionExecution(input.execution, input.lease);
-  const listed = await client.listPlugins(merchantId);
-  await requireSessionExecution(input.execution, input.lease);
-  if (!listed.ok)
-    throw new Error(`merchant plugin list unavailable: ${listed.error.kind}`);
-  const existing = listed.value.plugins.find(
-    (plugin) => plugin.pluginId === draft.pluginId,
-  );
-  if (existing !== undefined && existing.kind !== "merchant")
-    throw new Error("merchant plugin identifier names a built-in plugin");
-  const request: InstallMerchantPluginAction = {
-    kind: "install_merchant_plugin",
-    ...draft,
-    version: (existing?.version ?? 0) + 1,
-    expectedRevision: existing?.revision ?? null,
-  };
-  // Only a checkout function runs over recent checkouts; handlers and
-  // actions run on later events and calls.
-  const preview =
-    request.functionSource === null
-      ? null
-      : await client.previewMerchantPlugin(merchantId, {
-          schemaVersion: "commerce.preview-merchant-plugin.v1",
-          ...merchantPluginInstallation(request),
-        });
-  await requireSessionExecution(input.execution, input.lease);
-  if (preview !== null && !preview.ok)
-    throw new Error(`merchant plugin preview refused: ${preview.error.kind}`);
-  const recorded = await recordCommerceProposal(input, origin, {
-    organisation,
-    request,
-    integrationAccountId: commerceAuthority.integrationAccountId,
-    commerceAuthority,
-    provenance: null,
-    changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
-    resourceId: draft.pluginId,
-    buildDraft: () => buildMerchantPluginActionDraft(request),
-  });
-  return {
-    ...recorded,
-    version: request.version,
-    preview:
-      preview === null
-        ? null
-        : {
-            checkouts: preview.value.checkouts,
-            refused: preview.value.refused.length,
-            failed: preview.value.failed.length,
-          },
-  };
 }
 
 /**
@@ -1334,8 +1263,7 @@ function commerceProposalObservedTargets(
     request.kind === "submit_supplier_payout" ||
     request.kind === "resume_supplier_payout_funding"
   ) {
-    // A plugin or a payout observes no commerce entity. A plugin binds the
-    // version and installation revision that Commerce reported; a payout
+    // An engine action or a payout observes no commerce entity. A payout
     // binds its own revision and the digest of the approved economics.
     return [];
   }

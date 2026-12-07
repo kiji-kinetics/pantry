@@ -1087,10 +1087,6 @@ const PLUGIN_MACHINE = {
       meaning:
         "Its routes answer 404 and its pipeline steps are skipped. Its data stays.",
     },
-    removed: {
-      kind: "terminal",
-      meaning: "A merchant plugin that its merchant removed. Its data stays.",
-    },
   },
   transitions: [
     {
@@ -1101,25 +1097,11 @@ const PLUGIN_MACHINE = {
       guards: ["no_active_dependents"],
     },
     {
-      event: "auto_pause",
-      from: ["active"],
-      to: "paused",
-      by: ["system"],
-      guards: ["no_active_dependents"],
-    },
-    {
       event: "resume",
       from: ["paused"],
       to: "active",
       by: ["staff"],
       guards: ["dependencies_active"],
-    },
-    {
-      event: "remove",
-      from: ["active", "paused"],
-      to: "removed",
-      by: ["staff"],
-      guards: ["merchant_plugin"],
     },
   ],
 } as const satisfies CommerceMachineDefinition<PluginState>;

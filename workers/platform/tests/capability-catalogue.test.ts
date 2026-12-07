@@ -63,7 +63,6 @@ const COMMERCE_NATIVE_CAPABILITIES: readonly string[] = [
   CAPABILITY_KEYS.commerceSavedViewPublish,
   CAPABILITY_KEYS.commerceRelationshipReplace,
   CAPABILITY_KEYS.commerceOfferAdjustPrice,
-  CAPABILITY_KEYS.commercePluginInstall,
   CAPABILITY_KEYS.commerceCatalogUpdateDescription,
   // Supplier payables, payouts and destinations are Pantry's own records. No
   // provider carries them, and the two provider-side transfer submissions are

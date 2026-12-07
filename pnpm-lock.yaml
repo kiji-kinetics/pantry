@@ -2576,9 +2576,6 @@ importers:
       '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../../packages/type-utils
-      quickjs-wasi:
-        specifier: 3.6.2
-        version: 3.6.2
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 5.20260707.1

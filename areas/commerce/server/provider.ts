@@ -30,7 +30,6 @@ import type {
 import type { CommerceCancellationAuthority } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
-  type InstallCommerceMerchantPluginV1,
   type CommerceCommandInput,
   CommerceAdminClient,
   commerceReceivedDeliverySignaturePayload,
@@ -285,32 +284,6 @@ export async function adjustOfferPriceThroughCommerce(
 ): Promise<CommerceCatalogPublicationResult> {
   const result = await input.client.adjustOfferPrice(input.command);
   if (!result.ok) return { status: "unavailable", error: result.error };
-  switch (result.value.outcome) {
-    case "applied":
-    case "replayed":
-      return { status: result.value.outcome, receipt: result.value.receipt };
-    case "rejected":
-      return { status: "rejected", error: result.value.error };
-  }
-}
-
-/**
- * Installs one approved merchant plugin version. Commerce checks the
- * definition, the settings and the expected installation revision at commit,
- * so a plugin that changed since the proposal is refused there.
- */
-export async function installMerchantPluginThroughCommerce(
-  input: Readonly<{
-    client: CommerceAdminClient;
-    command: CommerceCommandInput<InstallCommerceMerchantPluginV1>;
-  }>,
-): Promise<CommerceCatalogPublicationResult> {
-  const result = await input.client.installMerchantPlugin(input.command);
-  if (!result.ok) {
-    return result.error.kind === "rejected"
-      ? { status: "rejected", error: result.error.error }
-      : { status: "unavailable", error: result.error };
-  }
   switch (result.value.outcome) {
     case "applied":
     case "replayed":

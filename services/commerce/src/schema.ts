@@ -14,7 +14,7 @@ import { MEDIA_SCHEMA } from "./plugins/media/index.ts";
 import { STORED_VALUE_SCHEMA } from "./plugins/stored-value/index.ts";
 import { FOOD_SERVICE_SCHEMA } from "./plugins/food-service/index.ts";
 
-const SCHEMA_VERSION = 98;
+const SCHEMA_VERSION = 99;
 
 // Schema 93: every refund waits for a merchant approval. A checkout profile
 // revision or a counter policy that let refunds up to a threshold run without
@@ -1636,6 +1636,9 @@ CREATE TABLE IF NOT EXISTS plugin_state (
 ) STRICT;
 `;
 
+// The merchant plugin tables below serve only the upgrade steps before schema
+// 99, which drops them.
+//
 // Merchant plugins (Plan 77 step 4, schema 71). A version keeps the
 // definition an agent wrote; it never changes. The installation names the
 // version that runs, its settings, and the failures in a row that pause it.
@@ -1838,7 +1841,8 @@ export function initializeCommerceSchema(
       if (from < 95) applySchemaV95(database, appliedAt);
       if (from < 96) applySchemaV96(database, appliedAt);
       if (from < 97) applySchemaV97(database, appliedAt);
-      applySchemaV98(database, appliedAt);
+      if (from < 98) applySchemaV98(database, appliedAt);
+      applySchemaV99(database, appliedAt);
     });
   } else if (row.version !== SCHEMA_VERSION) {
     throw new Error(`Unsupported Commerce schema version: ${row.version}`);
@@ -1869,7 +1873,7 @@ function applySchemaBaseline(
   appliedAt: string,
 ): void {
   database.exec(
-    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${DRAFT_ORDER_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${MERCHANT_PLUGIN_SCHEMA}\n${PLUGIN_FAILURE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${PLUGIN_FIELD_SCHEMA}\n${PLUGIN_HANDLER_SCHEMA}\n${PLUGIN_ENTITY_TYPE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${COMPANY_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}\n${SITE_ORIGIN_SCHEMA_V95}\n${PICKUP_AHEAD_SCHEMA_V96}`,
+    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${DRAFT_ORDER_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${COMPANY_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}\n${SITE_ORIGIN_SCHEMA_V95}\n${PICKUP_AHEAD_SCHEMA_V96}`,
   );
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
@@ -2286,6 +2290,35 @@ function applySchemaV98(database: CommerceDatabase, appliedAt: string): void {
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
     .run(98, appliedAt);
+}
+
+// Schema 99 (Refactor 19 step 6) drops the merchant plugins that agents wrote
+// at run time: their versions, installations, function failures, fields,
+// entity type owners, handlers and actions. The entity types that they added
+// stay in the entity plane with their records. A plugin state row of a plugin
+// that is not built in goes too. Frozen DDL.
+const MERCHANT_PLUGIN_REMOVAL_V99 = `
+DROP TABLE merchant_plugin_installation;
+DROP TABLE merchant_plugin_version;
+DROP INDEX IF EXISTS plugin_failure_unreported;
+DROP INDEX IF EXISTS plugin_failure_plugin;
+DROP TABLE plugin_failure;
+DROP TABLE merchant_plugin_field;
+DROP TABLE merchant_plugin_field_values;
+DROP TABLE merchant_plugin_entity_type;
+DROP TABLE merchant_plugin_handler;
+DROP TABLE merchant_plugin_action;
+DELETE FROM plugin_state WHERE plugin_id NOT IN (
+  'collections', 'media', 'markets', 'discounts', 'customers', 'draft_orders',
+  'returns', 'stored_value', 'food_service', 'purchasing',
+  'production_demand', 'companies', 'japan_export'
+);`;
+
+function applySchemaV99(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(MERCHANT_PLUGIN_REMOVAL_V99);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(99, appliedAt);
 }
 
 // Schema 92 (Plan 90 Phase 3B) only adds a table and its indexes, so no

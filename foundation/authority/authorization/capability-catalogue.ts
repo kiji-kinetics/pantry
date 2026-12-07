@@ -43,7 +43,6 @@ export const CAPABILITY_KEYS = {
   commerceOrderCancel: "commerce.order.cancel",
   commerceFulfillmentAttachTracking: "commerce.fulfillment.attach_tracking",
   commerceOfferAdjustPrice: "commerce.offer.adjust_price",
-  commercePluginInstall: "commerce.plugin.install",
   commerceEntityPatch: "commerce.entity.patch",
   commerceRelationshipCreate: "commerce.relationship.create",
   commerceRelationshipDelete: "commerce.relationship.delete",
@@ -720,18 +719,6 @@ const CAPABILITY_SEEDS = {
     providerDependency: BUILTIN_COMMERCE,
     // Money changes hands at this price, so it is never a standing permission:
     // an approval is required whenever the capability is on at all.
-    policyModes: "approval_required_disabled",
-  },
-  [CAPABILITY_KEYS.commercePluginInstall]: {
-    label: "Install a merchant plugin",
-    description:
-      "Install a plugin that checks the merchant's checkouts with code and settings that an agent wrote.",
-    category: "commerce",
-    risk: "external_effect",
-    target: "commerce_command",
-    providerDependency: BUILTIN_COMMERCE,
-    // The plugin runs code on every checkout, so each version needs an
-    // approval whenever the capability is on at all.
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceEntityPatch]: {

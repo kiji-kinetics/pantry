@@ -90,14 +90,9 @@ import {
 } from "./payments.ts";
 import {
   configurePluginRoute,
-  installMerchantPluginRoute,
-  listPluginFieldValuesRoute,
   listPluginsRoute,
-  merchantPluginFunctionRoute,
   pluginStateRoute,
   previewPluginChangeRoute,
-  runPluginActionRoute,
-  setPluginFieldValuesRoute,
 } from "./plugins.ts";
 import {
   readBankPayoutsRoute,
@@ -449,20 +444,8 @@ export async function handleServiceRoute(
       return listPluginsRoute(ctx, route);
     case "preview_plugin_change":
       return previewPluginChangeRoute(ctx, request, route);
-    case "install_merchant_plugin":
-      return installMerchantPluginRoute(ctx, request, route);
-    case "set_plugin_field_values":
-      return setPluginFieldValuesRoute(ctx, request, route);
-    case "run_plugin_action":
-      return runPluginActionRoute(ctx, request, route);
-    case "list_plugin_field_values":
-      return listPluginFieldValuesRoute(ctx, route);
-    case "run_plugin_function":
-    case "preview_merchant_plugin":
-      return merchantPluginFunctionRoute(ctx, request, route);
     case "pause_plugin":
     case "resume_plugin":
-    case "remove_plugin":
       return pluginStateRoute(ctx, request, route);
     case "configure_plugin":
       return configurePluginRoute(ctx, request, route);

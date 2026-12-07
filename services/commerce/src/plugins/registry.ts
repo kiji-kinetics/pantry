@@ -11,7 +11,6 @@ import {
 } from "@kiji-kinetics/commerce-contracts";
 
 import { PLUGIN_ROUTES } from "../http-routes.ts";
-import { settingMatches } from "./merchant-plugins.ts";
 import type { BuiltInPluginSettings } from "./plugin-state.ts";
 import { RETURNS_SETTINGS } from "./returns/index.ts";
 import type { CollectionsCommand } from "./collections/index.ts";
@@ -114,3 +113,21 @@ export type BuiltInPluginCommand =
   | StoredValueCommand
   | CompaniesCommand
   | FoodServiceCommand;
+
+/** Whether a value has a setting's kind. */
+function settingMatches(kind: string, value: unknown): boolean {
+  switch (kind) {
+    case "integer":
+      return typeof value === "number" && Number.isSafeInteger(value);
+    case "text":
+      return typeof value === "string";
+    case "boolean":
+      return typeof value === "boolean";
+    case "text_list":
+      return (
+        Array.isArray(value) && value.every((item) => typeof item === "string")
+      );
+    default:
+      return false;
+  }
+}

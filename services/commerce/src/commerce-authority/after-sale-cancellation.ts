@@ -1,4 +1,3 @@
-import { guardMove, orderSubject } from "../plugins/machine-guards.ts";
 import { paymentAwaitsInvoice } from "../plugins/companies/index.ts";
 import {
   checkoutProfileOf,
@@ -992,17 +991,6 @@ function planCancellationReservation(
   );
   if (moveRefusal !== undefined)
     return { kind: "rejected", error: moveRefusal };
-  // A merchant plugin's guard can refuse the cancellation.
-  const guarded = guardMove(database, command.merchantId, {
-    machine: "order",
-    event: "cancel",
-    from: order.lifecycle.state,
-    to: "cancelled",
-    subject: orderSubject(order, fulfillment, resources.variants),
-    at: command.requestedAt,
-    attempt: command.idempotencyKey,
-  });
-  if (guarded !== undefined) return { kind: "rejected", error: guarded };
   if (
     !cancellationRelationshipsAreValid(command, order, payment, fulfillment)
   ) {
@@ -1150,20 +1138,6 @@ function planRefundReservation(
   );
   if (moveRefusal !== undefined)
     return { kind: "rejected", error: moveRefusal };
-  // A merchant plugin's guard can refuse the refund.
-  const guarded = guardMove(database, command.merchantId, {
-    machine: "order",
-    event: "refund",
-    from: order.lifecycle.state,
-    to: order.lifecycle.state,
-    subject: {
-      ...orderSubject(order, undefined, resources.variants),
-      refundMinor: command.amount.amountMinor,
-    },
-    at: command.requestedAt,
-    attempt: command.idempotencyKey,
-  });
-  if (guarded !== undefined) return { kind: "rejected", error: guarded };
   if (
     !refundRelationshipsAreValid(command, order, payment) ||
     !refundAllocationMatchesOrder(

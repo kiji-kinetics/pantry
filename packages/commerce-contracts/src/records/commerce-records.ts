@@ -1925,8 +1925,8 @@ const checkoutStoredValueSchema = StrictObject({
 export type CheckoutStoredValue = Static<typeof checkoutStoredValueSchema>;
 
 /**
- * How one merchant plugin function ended for a quote. A function that
- * refuses the checkout leaves no quote, so only these two remain.
+ * How one merchant plugin function ended for a quote. Engine schema 99
+ * removed merchant plugins; a quote before it may still name its runs.
  */
 const checkoutPluginRunOutcomeSchema = Type.Union([
   Type.Literal("passed"),
@@ -1948,7 +1948,6 @@ const checkoutPluginRunSchema = StrictObject({
   inputDigest: sha256HexSchema,
   outcome: checkoutPluginRunOutcomeSchema,
 });
-export type CheckoutPluginRun = Static<typeof checkoutPluginRunSchema>;
 
 const checkoutQuoteSnapshotSchema = Type.Refine(
   StrictObject({
@@ -1967,8 +1966,8 @@ const checkoutQuoteSnapshotSchema = Type.Refine(
      * buyer pays the rest with a payment provider.
      */,
     storedValue: Type.Optional(checkoutStoredValueSchema) /**
-     * The merchant plugin functions that checked the quote (Plan 77 step
-     * 4). The quote digest covers them, so a replay gets the same result.
+     * The merchant plugin functions that checked a quote before engine
+     * schema 99. The quote digest covers them; no new quote has them.
      */,
     pluginRuns: Type.Optional(Type.Array(checkoutPluginRunSchema)),
   }),

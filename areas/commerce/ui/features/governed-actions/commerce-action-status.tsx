@@ -16,9 +16,7 @@ import {
 } from "./engine-setting-details";
 import type {
   CommerceActionDetails,
-  MerchantPluginSettingDetails,
   CommerceActionRecord,
-  MerchantPluginPreview,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import {
   formatCommerceActionAmount,
@@ -50,7 +48,6 @@ export function CommerceActionStatus(input: {
   readonly approve: () => Promise<void>;
   readonly reject: () => Promise<void>;
   readonly execute: () => Promise<void>;
-  readonly readPluginPreview: () => Promise<MerchantPluginPreview>;
   readonly canAct: boolean;
   readonly disabled: boolean;
 }): React.ReactNode {
@@ -90,18 +87,7 @@ export function CommerceActionStatus(input: {
       <CommerceActionTrace
         key={input.action.nonce}
         action={input.action}
-        change={renderCommerceActionChange(
-          input.action,
-          // Only the members who may approve read the preview, and only
-          // while it can still change their decision.
-          input.canAct && awaitingDecision ? (
-            <MerchantPluginPreviewPanel
-              key={input.action.nonce}
-              read={input.readPluginPreview}
-            />
-          ) : null,
-          language,
-        )}
+        change={renderCommerceActionChange(input.action, language)}
         controls={
           <>
             {!input.canAct && (awaitingDecision || executable) ? (
@@ -225,7 +211,6 @@ export function commerceActionDetailSummary(
     case "change_webhook_subscription":
     case "change_storefront_site_origins":
     case "stock_operation":
-    case "install_merchant_plugin":
       return summary[details.kind];
     default:
       return assertNever(details, "Unexpected portal state");
@@ -243,7 +228,6 @@ function focusCommerceAction(
 
 export function renderCommerceActionChange(
   action: CommerceActionRecord,
-  pluginPreview: React.ReactNode,
   language: Language = portalLanguage(),
 ): React.ReactNode {
   const messages = GOVERNED_ACTION_MESSAGES[language];
@@ -394,93 +378,6 @@ export function renderCommerceActionChange(
       return <SiteOriginsDetails details={details} />;
     case "stock_operation":
       return <StockOperationCard details={details} />;
-    case "install_merchant_plugin":
-      // The rule in the merchant's words leads; the code that enforces it
-      // follows, because the approval signs that exact code.
-      return (
-        <>
-          <p className="action-summary">
-            <strong>
-              <bdi>{details.title}</bdi>
-            </strong>
-            : <bdi>{details.purpose}</bdi>
-          </p>
-          <dl className="action-change-facts">
-            {details.settings.map((setting) => (
-              <div key={setting.key}>
-                <dt>
-                  <bdi>{setting.description}</bdi>
-                </dt>
-                <dd>
-                  <bdi>
-                    {merchantPluginSettingText(setting.value, messages)}
-                  </bdi>
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {details.functionSource === null ? null : (
-            <pre className="action-plugin-source">
-              <code>{details.functionSource}</code>
-            </pre>
-          )}
-          {pluginPreview}
-          {details.entityTypes.map((entityType) => (
-            <p className="action-summary" key={entityType.typeId}>
-              <span>{facts.addsRecords}</span>: <bdi>{entityType.label}</bdi> (
-              <bdi>
-                {entityType.attributes
-                  .map((attribute) => attribute.label)
-                  .join(", ")}
-              </bdi>
-              )
-            </p>
-          ))}
-          {details.fields.map((field) => (
-            <p
-              className="action-summary"
-              key={`${field.entityType}:${field.key}`}
-            >
-              <span>
-                {field.entityType === "customer"
-                  ? facts.keepsOn.customer
-                  : field.entityType === "product"
-                    ? facts.keepsOn.product
-                    : facts.keepsOn.variant}
-              </span>
-              : <bdi>{field.description}</bdi> (<bdi>{field.valueKind}</bdi>)
-            </p>
-          ))}
-          {details.commands.length === 0 ? null : (
-            <p className="action-summary">
-              <span>{facts.maySubmit}</span>:{" "}
-              <bdi>{details.commands.join(", ")}</bdi>
-            </p>
-          )}
-          {details.handlers.map((handler) => (
-            <div key={handler.handlerId}>
-              <p className="action-summary">
-                <span>{facts.on}</span>{" "}
-                <bdi>{handler.eventKinds.join(", ")}</bdi>
-              </p>
-              <pre className="action-plugin-source">
-                <code>{handler.source}</code>
-              </pre>
-            </div>
-          ))}
-          {details.actions.map((action) => (
-            <div key={action.actionId}>
-              <p className="action-summary">
-                <span>{facts.action}</span>: <bdi>{action.title}</bdi> (
-                <bdi>{action.inputs.map((input) => input.key).join(", ")}</bdi>)
-              </p>
-              <pre className="action-plugin-source">
-                <code>{action.source}</code>
-              </pre>
-            </div>
-          ))}
-        </>
-      );
     case "adjust_offer_price":
       // The new price is the whole decision here, so it leads.
       return (
@@ -518,97 +415,6 @@ export function renderCommerceActionChange(
     default:
       return assertNever(details, "Unexpected portal state");
   }
-}
-
-type PluginPreviewState =
-  | Readonly<{ kind: "loading" }>
-  | Readonly<{ kind: "ready"; preview: MerchantPluginPreview }>
-  | Readonly<{ kind: "unavailable" }>;
-
-/**
- * The proposed checkout rule over the shop's recent checkouts, read when the
- * card opens: each refusal message with the number of checkouts it would
- * refuse, and each failure.
- */
-function MerchantPluginPreviewPanel(input: {
-  readonly read: () => Promise<MerchantPluginPreview>;
-}): React.ReactNode {
-  const messages = GOVERNED_ACTION_MESSAGES[useLanguage()].preview;
-  const [state, setState] = React.useState<PluginPreviewState>({
-    kind: "loading",
-  });
-  React.useEffect(readPluginPreviewOnce.bind(null, input.read, setState), [
-    input.read,
-  ]);
-  switch (state.kind) {
-    case "loading":
-      return <p className="notice-text">{messages.checking}</p>;
-    case "unavailable":
-      return <p className="notice-text">{messages.unavailable}</p>;
-    case "ready":
-      break;
-    default:
-      return assertNever(state, "Unexpected portal state");
-  }
-  const preview = state.preview;
-  if (preview.kind === "no_checkout_function") return null;
-  if (preview.checkouts === 0)
-    return <p className="action-summary">{messages.nothing}</p>;
-  return (
-    <div className="action-plugin-preview">
-      <p className="action-summary">
-        <span>{messages.recent}</span>
-        {messages.ranOn(preview.checkouts)}
-        {preview.refusals.length === 0 && preview.failures.length === 0
-          ? messages.refusesNone
-          : null}
-      </p>
-      {preview.refusals.length === 0 && preview.failures.length === 0 ? null : (
-        <ul>
-          {preview.refusals.map((refusal) => (
-            <li key={`refusal:${refusal.message}`}>
-              {messages.refuses(refusal.checkouts)} <bdi>{refusal.message}</bdi>
-            </li>
-          ))}
-          {preview.failures.map((failure) => (
-            <li key={`failure:${failure.reason}`}>
-              {messages.failsOn(failure.checkouts)} <bdi>{failure.reason}</bdi>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function readPluginPreviewOnce(
-  read: () => Promise<MerchantPluginPreview>,
-  setState: (state: PluginPreviewState) => void,
-): () => void {
-  let open = true;
-  read().then(
-    (preview) => {
-      if (open) setState({ kind: "ready", preview });
-    },
-    () => {
-      if (open) setState({ kind: "unavailable" });
-    },
-  );
-  return () => {
-    open = false;
-  };
-}
-
-function merchantPluginSettingText(
-  value: MerchantPluginSettingDetails["value"],
-  messages: GovernedActionText,
-): string {
-  if (Array.isArray(value)) return value.join(", ");
-  return typeof value === "boolean"
-    ? value
-      ? messages.yes
-      : messages.no
-    : String(value);
 }
 
 /** One line for the provider's receipt: who settled the change, and when. */

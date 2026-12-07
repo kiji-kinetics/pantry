@@ -27,7 +27,6 @@ the change (FND-06). The kinds are in `CommerceActionRequest`
 | `cancel_order`                                             | Portal, `commerce_propose_action`                    | Engine              | No             |
 | `attach_tracking`                                          | Portal (a tracking batch), `commerce_propose_action` | Engine              | Yes            |
 | `adjust_offer_price`                                       | The control route, `commerce_propose_action`         | Engine              | Yes            |
-| `install_merchant_plugin`                                  | `commerce_propose_plugin`                            | Engine (COM-02)     | Yes            |
 | `publish_cafe_menu`                                        | `commerce_propose_menu_publication`                  | Engine (CAFE-01)    | No             |
 | `change_menu_price`                                        | `menu_board_propose_price`                           | Engine (CAFE-01)    | Yes            |
 | `refund_order`                                             | `commerce_propose_refund`                            | Engine (COM-04)     | No             |
@@ -378,7 +377,6 @@ admits an owner.
 | `GET commerce/actions/:nonce`                                     | Viewer   | Read one action                                                             |
 | `POST commerce/actions`                                           | Admin    | Propose a Portal kind or a payout                                           |
 | `POST commerce/actions/:nonce/approval`, `/rejection`, `/execute` | Admin    | Decide and run (FND-06)                                                     |
-| `GET commerce/actions/:nonce/plugin-preview`                      | Admin    | Preview a plugin while it waits                                             |
 | `POST commerce/operations/tracking-batches/preview`               | Viewer   | Freeze a tracking batch                                                     |
 | `GET operations`                                                  | Viewer   | The configuration, the active Cases, the ledger and the commerce exceptions |
 | `POST operations`                                                 | Admin    | One of 17 agent operation commands                                          |
@@ -506,7 +504,7 @@ Neighbours:
     [mock shop](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-39-mock-shop-2026-10-01.md).
 - E2E journeys in `workers/platform/tests/e2e/` (`.test.ts`):
   - Actions: `slack-commerce-approval`, `pi-commerce-actions`, `portal-order-cancel`,
-    `slack-offer-price-change`, `pi-cafe-menu-publication`, `pi-merchant-plugin`,
+    `slack-offer-price-change`, `pi-cafe-menu-publication`,
     `pi-commerce-description`, `commerce-propose-permission`,
     `commerce-propose-switch-on`, `commerce-propose-unbound-channel`,
     `commerce-write-permission` and `action-mutation-origin`.

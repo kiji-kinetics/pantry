@@ -39,12 +39,6 @@ const COMMAND_EVENTS: Readonly<Partial<Record<CommandKind, string>>> = {
   pause_plugin: "plugin.paused",
   resume_plugin: "plugin.resumed",
   configure_plugin: "plugin.configured",
-  remove_plugin: "plugin.removed",
-  report_plugin_function_failure: "plugin.function_failed",
-  pause_failing_plugin: "plugin.paused",
-  install_merchant_plugin: "plugin.installed",
-  set_plugin_field_values: "plugin.fields_updated",
-  run_plugin_action: "plugin.action_run",
   edit_order: "order.edited",
   record_order_manual_payment: "order.paid",
   open_order_balance: "checkout.created",
@@ -248,7 +242,7 @@ function deliveryResources(
 
 const RECEIPT_CHUNK = 50;
 
-export function receiptsByDelivery(
+function receiptsByDelivery(
   database: CommerceDatabase,
   merchantId: string,
   deliveryIds: readonly string[],

@@ -4,10 +4,6 @@
 // contract.
 import type { StockOperationAction } from "./stock-operations";
 import type {
-  CommercePluginActionV1,
-  CommercePluginEntityTypeV1,
-  CommercePluginFieldV1,
-  CommercePluginHandlerV1,
   CreateModifierGroupRevisionCommand,
   PublishMenuCommand,
 } from "@kiji-kinetics/commerce-client";
@@ -15,38 +11,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import type { SiteOriginsChangeDetails } from "@kiji-kinetics/control-api/portal/site-origins-change";
 import type { WebhookChangeDetails } from "@kiji-kinetics/control-api/portal/webhook-change";
 import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
-
-export type MerchantPluginSettingKind =
-  "integer" | "text" | "boolean" | "text_list";
-
-export type MerchantPluginSettingProposal = Readonly<{
-  key: string;
-  valueKind: MerchantPluginSettingKind;
-  description: string;
-  value: number | string | boolean | readonly string[];
-}>;
-
-/** The commands that a merchant plugin's handlers and actions may submit. */
-export type MerchantPluginCommand =
-  "create_discount" | "set_plugin_field_values" | "credit_store_credit";
-
-export type InstallMerchantPluginAction = Readonly<{
-  kind: "install_merchant_plugin";
-  pluginId: string;
-  version: number;
-  expectedRevision: number | null;
-  title: string;
-  purpose: string;
-  settings: readonly MerchantPluginSettingProposal[];
-  /** The `checkout.validate` function, or null for a plugin without one. */
-  functionSource: string | null;
-  commands: readonly MerchantPluginCommand[];
-  handlers: readonly CommercePluginHandlerV1[];
-  actions: readonly CommercePluginActionV1[];
-  entityTypes: readonly CommercePluginEntityTypeV1[];
-  /** Fields that the plugin keeps on products, variants or customers. */
-  fields: readonly CommercePluginFieldV1[];
-}>;
 
 export type OrderRefundLine = Readonly<{
   orderLineId: string;
@@ -174,7 +138,6 @@ export type PublishCafeMenuAction = Readonly<{
 }>;
 
 export type CommerceActionRequest =
-  | InstallMerchantPluginAction
   | PublishCafeMenuAction
   | ChangeMenuPriceAction
   | OrderRefundAction

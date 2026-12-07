@@ -9,7 +9,6 @@ import type {
   CheckoutProviderCapabilityHealthProvider,
   RegionalShipping,
 } from "../regional-shipping.ts";
-import type { QuickJsFunctionRuntime } from "../plugins/function-runtime.ts";
 
 export type CommerceAuthorityOptions = Readonly<{
   database: CommerceDatabase;
@@ -23,8 +22,6 @@ export type CommerceAuthorityOptions = Readonly<{
   customerDataRoot?: string;
   /** Routes, carriers, tax and duty of shipped orders; none means pickup only. */
   shipping?: RegionalShipping;
-  /** Runs merchant plugin functions; without it none can be installed. */
-  functionRuntime?: QuickJsFunctionRuntime;
   /** The addresses that webhooks may post to; public HTTPS when absent. */
   webhookAddressAllowed?: (url: string) => boolean;
 }>;

@@ -12,7 +12,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
-  isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
 } from "@kiji-kinetics/std";
@@ -194,65 +193,7 @@ export type CommerceActionDetails =
       /** Plan 108: the names of the option groups that change with the menu. */
       readonly changedOptionGroups: readonly string[];
       readonly priceChanges: readonly CafeOptionPriceChangeDetails[];
-    }
-  | {
-      readonly kind: "install_merchant_plugin";
-      readonly pluginId: string;
-      readonly version: number;
-      readonly expectedRevision: number | null;
-      readonly title: string;
-      readonly purpose: string;
-      readonly settings: readonly MerchantPluginSettingDetails[];
-      readonly functionSource: string | null;
-      readonly commands: readonly string[];
-      readonly handlers: readonly MerchantPluginHandlerDetails[];
-      readonly actions: readonly MerchantPluginActionDetails[];
-      readonly entityTypes: readonly MerchantPluginEntityTypeDetails[];
-      readonly fields: readonly MerchantPluginFieldDetails[];
     };
-
-type MerchantPluginFieldDetails = Readonly<{
-  entityType: string;
-  key: string;
-  valueKind: string;
-  description: string;
-}>;
-
-type MerchantPluginHandlerDetails = Readonly<{
-  handlerId: string;
-  eventKinds: readonly string[];
-  source: string;
-}>;
-
-type MerchantPluginActionDetails = Readonly<{
-  actionId: string;
-  title: string;
-  inputs: readonly Readonly<{
-    key: string;
-    valueKind: string;
-    description: string;
-  }>[];
-  source: string;
-}>;
-
-type MerchantPluginEntityTypeDetails = Readonly<{
-  typeId: string;
-  label: string;
-  description: string;
-  attributes: readonly Readonly<{
-    key: string;
-    label: string;
-    valueKind: string;
-    required: boolean;
-  }>[];
-}>;
-
-export type MerchantPluginSettingDetails = Readonly<{
-  key: string;
-  valueKind: "integer" | "text" | "boolean" | "text_list";
-  description: string;
-  value: number | string | boolean | readonly string[];
-}>;
 
 export type CommerceActionAmount = Readonly<{
   readonly value: number;
@@ -313,54 +254,6 @@ export function parseCommerceActionRecordResponse(
     commerceSystem: parseCommerceActionAuthority(raw.action.commerceSystem),
     details: parseCommerceActionDetails(raw.action.details),
     receipt: parseCommerceProviderReceipt(providerResult ?? null),
-  };
-}
-
-/** A proposed plugin's run over the merchant's recent checkouts, read now. */
-export type MerchantPluginPreview =
-  | Readonly<{ kind: "no_checkout_function" }>
-  | Readonly<{
-      kind: "previewed";
-      checkouts: number;
-      refusals: readonly Readonly<{ message: string; checkouts: number }>[];
-      failures: readonly Readonly<{ reason: string; checkouts: number }>[];
-    }>;
-
-export function parseMerchantPluginPreviewResponse(
-  raw: unknown,
-): MerchantPluginPreview {
-  const preview = isRecord(raw) && raw.ok === true ? raw.preview : undefined;
-  if (isRecord(preview) && preview.kind === "no_checkout_function")
-    return { kind: "no_checkout_function" };
-  if (
-    !isRecord(preview) ||
-    preview.kind !== "previewed" ||
-    !isNonNegativeInteger(preview.checkouts) ||
-    !Array.isArray(preview.refusals) ||
-    !Array.isArray(preview.failures)
-  )
-    throw new Error("Merchant plugin preview is invalid.");
-  return {
-    kind: "previewed",
-    checkouts: preview.checkouts,
-    refusals: preview.refusals.map((item) => {
-      if (
-        !isRecord(item) ||
-        typeof item.message !== "string" ||
-        !isPositiveInteger(item.checkouts)
-      )
-        throw new Error("Merchant plugin preview is invalid.");
-      return { message: item.message, checkouts: item.checkouts };
-    }),
-    failures: preview.failures.map((item) => {
-      if (
-        !isRecord(item) ||
-        typeof item.reason !== "string" ||
-        !isPositiveInteger(item.checkouts)
-      )
-        throw new Error("Merchant plugin preview is invalid.");
-      return { reason: item.reason, checkouts: item.checkouts };
-    }),
   };
 }
 
@@ -585,57 +478,6 @@ function parseCommerceActionDetails(raw: unknown): CommerceActionDetails {
       return parseWebhookChangeDetails(raw);
     case "change_storefront_site_origins":
       return parseSiteOriginsChangeDetails(raw);
-    case "install_merchant_plugin": {
-      if (
-        !hasExactKeys(raw, [
-          "kind",
-          "pluginId",
-          "version",
-          "expectedRevision",
-          "title",
-          "purpose",
-          "settings",
-          "functionSource",
-          "commands",
-          "handlers",
-          "actions",
-          "entityTypes",
-          "fields",
-        ]) ||
-        !nonEmptyText(raw.pluginId) ||
-        !isPositiveInteger(raw.version) ||
-        (raw.expectedRevision !== null &&
-          !isPositiveInteger(raw.expectedRevision)) ||
-        !nonEmptyText(raw.title) ||
-        !nonEmptyText(raw.purpose) ||
-        (raw.functionSource !== null &&
-          typeof raw.functionSource !== "string") ||
-        !Array.isArray(raw.settings) ||
-        !Array.isArray(raw.commands) ||
-        !raw.commands.every(nonEmptyText) ||
-        !Array.isArray(raw.handlers) ||
-        !Array.isArray(raw.actions) ||
-        !Array.isArray(raw.entityTypes) ||
-        !Array.isArray(raw.fields)
-      ) {
-        throw new Error("Merchant plugin details are invalid.");
-      }
-      return {
-        kind: raw.kind,
-        pluginId: raw.pluginId,
-        version: raw.version,
-        expectedRevision: raw.expectedRevision,
-        title: raw.title,
-        purpose: raw.purpose,
-        settings: raw.settings.map(parseMerchantPluginSetting),
-        functionSource: raw.functionSource,
-        commands: raw.commands,
-        handlers: raw.handlers.map(parseMerchantPluginHandler),
-        actions: raw.actions.map(parseMerchantPluginAction),
-        entityTypes: raw.entityTypes.map(parseMerchantPluginEntityType),
-        fields: raw.fields.map(parseMerchantPluginField),
-      };
-    }
     default:
       throw new Error("Commerce action details are invalid.");
   }
@@ -829,166 +671,6 @@ function isMoney(
     typeof value.amountMinor === "number" &&
     typeof value.currency === "string"
   );
-}
-
-function parseMerchantPluginHandler(
-  raw: unknown,
-): MerchantPluginHandlerDetails {
-  if (
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["handlerId", "eventKinds", "source"]) ||
-    !nonEmptyText(raw.handlerId) ||
-    !Array.isArray(raw.eventKinds) ||
-    !raw.eventKinds.every(nonEmptyText) ||
-    !nonEmptyText(raw.source)
-  )
-    throw new Error("Merchant plugin handler is invalid.");
-  return {
-    handlerId: raw.handlerId,
-    eventKinds: raw.eventKinds,
-    source: raw.source,
-  };
-}
-
-function parseMerchantPluginAction(raw: unknown): MerchantPluginActionDetails {
-  if (
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["actionId", "title", "inputs", "source"]) ||
-    !nonEmptyText(raw.actionId) ||
-    !nonEmptyText(raw.title) ||
-    !Array.isArray(raw.inputs) ||
-    !nonEmptyText(raw.source)
-  )
-    throw new Error("Merchant plugin action is invalid.");
-  return {
-    actionId: raw.actionId,
-    title: raw.title,
-    inputs: raw.inputs.map((input: unknown) => {
-      if (
-        !isRecord(input) ||
-        !hasExactKeys(input, ["key", "valueKind", "description"]) ||
-        !nonEmptyText(input.key) ||
-        !nonEmptyText(input.valueKind) ||
-        !nonEmptyText(input.description)
-      )
-        throw new Error("Merchant plugin action input is invalid.");
-      return {
-        key: input.key,
-        valueKind: input.valueKind,
-        description: input.description,
-      };
-    }),
-    source: raw.source,
-  };
-}
-
-function parseMerchantPluginField(raw: unknown): MerchantPluginFieldDetails {
-  if (
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["entityType", "key", "valueKind", "description"]) ||
-    !nonEmptyText(raw.entityType) ||
-    !nonEmptyText(raw.key) ||
-    !nonEmptyText(raw.valueKind) ||
-    !nonEmptyText(raw.description)
-  )
-    throw new Error("Merchant plugin field is invalid.");
-  return {
-    entityType: raw.entityType,
-    key: raw.key,
-    valueKind: raw.valueKind,
-    description: raw.description,
-  };
-}
-
-function parseMerchantPluginEntityType(
-  raw: unknown,
-): MerchantPluginEntityTypeDetails {
-  if (
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["typeId", "label", "description", "attributes"]) ||
-    !nonEmptyText(raw.typeId) ||
-    !nonEmptyText(raw.label) ||
-    !nonEmptyText(raw.description) ||
-    !Array.isArray(raw.attributes)
-  )
-    throw new Error("Merchant plugin entity type is invalid.");
-  return {
-    typeId: raw.typeId,
-    label: raw.label,
-    description: raw.description,
-    attributes: raw.attributes.map((attribute: unknown) => {
-      if (
-        !isRecord(attribute) ||
-        !hasExactKeys(attribute, ["key", "label", "valueKind", "required"]) ||
-        !nonEmptyText(attribute.key) ||
-        !nonEmptyText(attribute.label) ||
-        !nonEmptyText(attribute.valueKind) ||
-        typeof attribute.required !== "boolean"
-      )
-        throw new Error("Merchant plugin entity attribute is invalid.");
-      return {
-        key: attribute.key,
-        label: attribute.label,
-        valueKind: attribute.valueKind,
-        required: attribute.required,
-      };
-    }),
-  };
-}
-
-function parseMerchantPluginSetting(
-  raw: unknown,
-): MerchantPluginSettingDetails {
-  if (
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["key", "valueKind", "description", "value"]) ||
-    !nonEmptyText(raw.key) ||
-    typeof raw.description !== "string"
-  )
-    throw new Error("Merchant plugin setting is invalid.");
-  const value = raw.value;
-  switch (raw.valueKind) {
-    case "integer":
-      if (typeof value === "number" && Number.isSafeInteger(value))
-        return {
-          key: raw.key,
-          valueKind: "integer",
-          description: raw.description,
-          value,
-        };
-      break;
-    case "text":
-      if (typeof value === "string")
-        return {
-          key: raw.key,
-          valueKind: "text",
-          description: raw.description,
-          value,
-        };
-      break;
-    case "boolean":
-      if (typeof value === "boolean")
-        return {
-          key: raw.key,
-          valueKind: "boolean",
-          description: raw.description,
-          value,
-        };
-      break;
-    case "text_list":
-      if (
-        Array.isArray(value) &&
-        value.every((item) => typeof item === "string")
-      )
-        return {
-          key: raw.key,
-          valueKind: "text_list",
-          description: raw.description,
-          value: value as string[],
-        };
-      break;
-  }
-  throw new Error("Merchant plugin setting is invalid.");
 }
 
 function parseCommerceActionAuthority(raw: unknown): CommerceActionAuthority {
