@@ -20,7 +20,11 @@ import type {
   BrowserPhysicsTask,
 } from "@kiji-kinetics/production-simulation/simulator/browser-physics-task";
 import { errorMessage, isRecord } from "@kiji-kinetics/std";
-import { openExecutionWorker, type ExecutionWorker } from "./execution-client";
+import {
+  ENGINE_LIMIT_MS,
+  openExecutionWorker,
+  type ExecutionWorker,
+} from "./execution-client";
 import type { JobProgress } from "./job-progress";
 
 export type { JobProgress } from "./job-progress";
@@ -73,7 +77,6 @@ type Active = Readonly<{
   endRetained: (() => void) | null;
 };
 
-const MAX_WALL_MS = 125_000;
 /** About 40–80 ms of a transfer in Wasm: progress and Stop stay prompt. */
 const STEPS_PER_CALL = 2000;
 
@@ -218,7 +221,7 @@ export class EngineJobs {
       failed,
       worker: null,
       endRetained: null,
-      watchdog: window.setTimeout(this.expired.bind(this, id), MAX_WALL_MS),
+      watchdog: window.setTimeout(this.expired.bind(this, id), ENGINE_LIMIT_MS),
     };
     this.active = job;
     return job;
@@ -404,7 +407,7 @@ function checkedOutcome(
     typeof raw.elapsedMs !== "number" ||
     !Number.isFinite(raw.elapsedMs) ||
     raw.elapsedMs < 0 ||
-    raw.elapsedMs > MAX_WALL_MS
+    raw.elapsedMs > ENGINE_LIMIT_MS
   )
     throw new JobFailed(
       "The browser worker returned an invalid result summary.",

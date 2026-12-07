@@ -474,3 +474,41 @@ async function archiveRead(path) {
   );
   return responseJson(await fetch(path, { credentials: "same-origin" }));
 }
+
+/**
+ * An init script (page.addInitScript). It counts the engine workers that the
+ * page starts and ends. When `hang` names a request kind, the next request
+ * of that kind does not reach the worker. This stands in only for a worker
+ * that does not answer; the page decides what follows.
+ */
+function watchEngineWorkers() {
+  const watch = { started: 0, ended: 0, dropped: 0, hang: null };
+  globalThis.engineWorkerWatch = watch;
+  const engines = new WeakSet();
+  const Original = globalThis.Worker;
+  globalThis.Worker = class WatchedWorker extends Original {
+    constructor(url, options) {
+      super(url, options);
+      if (String(url).includes("/bakery-physics/executions/")) {
+        engines.add(this);
+        watch.started += 1;
+      }
+    }
+    postMessage(message, transfer) {
+      if (
+        engines.has(this) &&
+        watch.hang !== null &&
+        message?.request?.kind === watch.hang
+      ) {
+        watch.hang = null;
+        watch.dropped += 1;
+        return;
+      }
+      super.postMessage(message, transfer);
+    }
+    terminate() {
+      if (engines.delete(this)) watch.ended += 1;
+      super.terminate();
+    }
+  };
+}

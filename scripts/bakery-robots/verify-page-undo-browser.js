@@ -5,6 +5,14 @@
 // stayed in the history after the page unmounted, where they did nothing.
 // The journey edits Batches, applies it, undoes the run, and then mounts the
 // page again.
+//
+// Review of Refactor 18 (2026-12-07): the history is one store of the tab,
+// and a floor entry (an appliance move, a floor plan, a door, the customer
+// demand) holds the data of the Organisation that made it. Before the fix
+// the history stayed when another Organisation opened in the same tab: Undo
+// and Redo there wrote the layout of the first Organisation into the saved
+// layout of the second. The last step turns and moves the oven in one
+// Organisation and then opens another one.
 const pageUndoBase = globalThis.bakeryBase ?? "http://127.0.0.1:5188";
 
 async function servePageUndoStyles(route) {
@@ -12,6 +20,47 @@ async function servePageUndoStyles(route) {
     contentType: "application/javascript",
     body: `import "${checkoutUrl("surfaces/portal/ui/styles.css")}"; import "${checkoutUrl("surfaces/portal/ui/workflow-demo.css")}";`,
   });
+}
+
+/** The oven of an Organisation: its saved pose and its place on the floor plan. */
+function pageUndoOven(organisationId) {
+  const raw = localStorage.getItem(
+    `pantry:floor-plan-workspace:v2:${organisationId}`,
+  );
+  const saved = raw === null ? null : JSON.parse(raw);
+  const envelope = document.querySelector(
+    '.workflow-scene .spatial-check-envelope[data-envelope="bake"]',
+  );
+  return {
+    pose: saved?.placements?.[saved.activePlan]?.bake ?? null,
+    envelope:
+      envelope === null
+        ? null
+        : ["x", "y", "width", "height"].map((name) =>
+            Number(envelope.getAttribute(name)).toFixed(2),
+          ),
+  };
+}
+
+/** The page of one Organisation leaves, and the page of another one opens. */
+async function openPageUndoOrganisation(page, organisationId) {
+  const play = page.getByRole("button", { name: "Play shift", exact: true });
+  await page.evaluate(function unmount() {
+    window.pageUndo.unmount();
+  });
+  await play.waitFor({ state: "detached" });
+  await page.evaluate(function mount(organisation) {
+    window.pageUndo.mount(organisation);
+  }, organisationId);
+  await play.waitFor({ timeout: 60000 });
+  const map = page.locator(
+    '.workflow-scene [role="group"][aria-label="Equipment floor plan"]',
+  );
+  if (!(await map.isVisible()))
+    await page.getByRole("button", { name: "Floor plan", exact: true }).click();
+  const oven = map.locator('button[data-resource="bake"]');
+  await oven.waitFor();
+  return oven;
 }
 
 function pageUndoContext(page) {
@@ -56,14 +105,16 @@ async function verifyPageUndoBrowser(page) {
     async function mutate() {
       throw new Error("This journey saves nothing");
     }
-    function element() {
+    // The Portal gives each Organisation its own page (the key).
+    function element(organisationId) {
       return React.createElement(
         MemoryRouter,
         null,
         React.createElement(WorkflowSimulatorRoute, {
+          key: organisationId,
           connection: {
             kind: "workspace",
-            organisationId: "page-undo",
+            organisationId,
             canManage: true,
             mutate,
           },
@@ -74,7 +125,7 @@ async function verifyPageUndoBrowser(page) {
     const host = document.createElement("div");
     document.body.append(host);
     const root = ReactDOM.createRoot(host);
-    root.render(element());
+    root.render(element("page-undo"));
     window.pageUndo = {
       async capture() {
         return (await bakerySurfaceForOrganisation("page-undo").capture())
@@ -83,8 +134,8 @@ async function verifyPageUndoBrowser(page) {
       unmount() {
         root.render(null);
       },
-      mount() {
-        root.render(element());
+      mount(organisationId = "page-undo") {
+        root.render(element(organisationId));
       },
     };
   });
@@ -168,6 +219,88 @@ async function verifyPageUndoBrowser(page) {
     );
   await page.screenshot({ path: "page-undo-remounted.png" });
 
+  // 4. A person turns and moves the oven, and undoes the move. Then another
+  // Organisation opens in the same tab.
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  await page.getByRole("button", { name: "Floor plan", exact: true }).click();
+  const oven = page.locator(
+    '.workflow-scene [role="group"][aria-label="Equipment floor plan"] button[data-resource="bake"]',
+  );
+  await oven.waitFor();
+  await oven.click();
+  await oven.press("r");
+  const marker = await oven.boundingBox();
+  const grabX = marker.x + marker.width / 2;
+  const grabY = marker.y + marker.height / 2;
+  await page.mouse.move(grabX, grabY);
+  await page.mouse.down();
+  await page.mouse.move(grabX - 90, grabY + 60, { steps: 10 });
+  await page.mouse.up();
+  const moved = await page.evaluate(pageUndoOven, "page-undo");
+  await undo.click();
+  const first = await page.evaluate(pageUndoOven, "page-undo");
+  if (
+    first.pose === null ||
+    JSON.stringify(first.pose) === JSON.stringify(moved.pose) ||
+    !(await undo.isEnabled()) ||
+    !(await redo.isEnabled())
+  )
+    throw new Error(
+      `The first Organisation needs a turned oven, an undo and a redo: ${JSON.stringify({ moved, first })}`,
+    );
+
+  const otherOven = await openPageUndoOrganisation(page, "page-undo-other");
+  const arrived = await page.evaluate(pageUndoOven, "page-undo-other");
+  const offered = {
+    undo: (await undo.isEnabled()) ? await undo.getAttribute("title") : null,
+    redo: (await redo.isEnabled()) ? await redo.getAttribute("title") : null,
+  };
+  if (offered.undo !== null || offered.redo !== null)
+    throw new Error(
+      `Another Organisation is offered the edits of the first one: ${JSON.stringify(offered)}`,
+    );
+  // The shortcuts find no entry either: the oven stays where it is.
+  await otherOven.click();
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+Shift+Z");
+  const afterKeys = await page.evaluate(pageUndoOven, "page-undo-other");
+  if (
+    arrived.pose !== null ||
+    afterKeys.pose !== null ||
+    JSON.stringify(afterKeys.envelope) !== JSON.stringify(arrived.envelope)
+  )
+    throw new Error(
+      `The second Organisation must keep its own layout: ${JSON.stringify({ arrived, afterKeys })}`,
+    );
+  // Its own edit is its own entry.
+  await otherOven.press("r");
+  const otherTurned = await page.evaluate(pageUndoOven, "page-undo-other");
+  const otherUndo = await undo.getAttribute("title");
+  await undo.click();
+  const otherUndone = await page.evaluate(pageUndoOven, "page-undo-other");
+  if (
+    otherTurned.pose === null ||
+    otherUndo !== "Undo: Rotate Baking" ||
+    otherUndone.pose !== null ||
+    JSON.stringify(otherUndone.envelope) !== JSON.stringify(arrived.envelope)
+  )
+    throw new Error(
+      `The second Organisation undoes only its own edit: ${JSON.stringify({ otherTurned, otherUndo, otherUndone })}`,
+    );
+  await page.screenshot({ path: "page-undo-other-organisation.png" });
+
+  // The first Organisation opens again with the layout that it saved.
+  await openPageUndoOrganisation(page, "page-undo");
+  const back = await page.evaluate(pageUndoOven, "page-undo");
+  if (
+    JSON.stringify(back) !== JSON.stringify(first) ||
+    (await undo.isEnabled()) ||
+    (await redo.isEnabled())
+  )
+    throw new Error(
+      `The first Organisation must open with its saved layout and no entry of another one: ${JSON.stringify({ first, back })}`,
+    );
+
   return {
     status: "passed",
     revisions: {
@@ -183,11 +316,15 @@ async function verifyPageUndoBrowser(page) {
       undone: finishUndone,
     },
     undoTitle,
+    organisations: { first, arrived, otherTurned, otherUndone, back },
     checks: [
       "a draft edit and Apply each move the draft revision",
       "an undo of the run moves the draft revision on, not back",
       "the undo moves the surface epoch and shows the draft and the run of that time",
       "a page that mounts again finds no entry of the page before it",
+      "another Organisation is offered no undo and no redo of the first one",
+      "the shortcuts change no layout there, and its own edit is its own entry",
+      "the first Organisation opens again with the layout that it saved",
     ],
   };
 }

@@ -38,6 +38,7 @@ const OVEN_MESSAGES = defineMessages({
     applyingChange: "Applying change…",
     preparingSave: "Preparing save…",
     openingEngine: "Opening the engine…",
+    openTimedOut: "The engine did not open in time. Run it again.",
     running: "Running.",
     chatProposed: (appliance: string, review: string) =>
       `Chat proposed fault recovery for ${appliance} (review ${review}).`,
@@ -197,6 +198,8 @@ const OVEN_MESSAGES = defineMessages({
     applyingChange: "変更を適用中…",
     preparingSave: "保存を準備中…",
     openingEngine: "エンジンを開いています…",
+    openTimedOut:
+      "エンジンが時間内に開きませんでした。もう一度実行してください。",
     running: "実行中。",
     chatProposed: (appliance, review) =>
       `チャットが ${appliance} の故障からの復旧を提案しました (確認 ${review})。`,

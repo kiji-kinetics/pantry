@@ -24,6 +24,13 @@ import { isBootedReply, type ExecutionRequest } from "./execution-protocol";
 
 const ROOT = `${import.meta.env.BASE_URL}bakery-physics`;
 
+/**
+ * The longest wait for an engine worker. A job (engine-jobs.ts) and the open
+ * of a run session (run-session.ts) that pass it end their worker, so a
+ * worker that does not answer does not stay until the tab closes.
+ */
+export const ENGINE_LIMIT_MS = 125_000;
+
 export type ExecutionWorker = Readonly<{
   manifest: ExecutionManifest;
   artifacts: RunArtifactStore;

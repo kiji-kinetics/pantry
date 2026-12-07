@@ -435,6 +435,23 @@ export class SimulatorHistoryStore<Page = never> {
     this.refresh();
   };
 
+  /**
+   * Drops each entry and shows no feedback. The data that the entries
+   * change is gone: the page shows another Organisation.
+   */
+  readonly forget = (): void => {
+    if (
+      this.undoStack.length === 0 &&
+      this.redoStack.length === 0 &&
+      this.lastAction === null
+    )
+      return;
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+    this.lastAction = null;
+    this.refresh();
+  };
+
   readonly resetToInitialLayout = (): void => {
     const hadHistory = this.undoStack.length > 0 || this.redoStack.length > 0;
     const hadCustomBefore = this.hooks.hasCustomLayout();

@@ -34,7 +34,6 @@ import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { releasePhysicsResultCache } from "../production-run/physics-result-directory";
 import { floorPlanWorkspace } from "./floor-plan-workspace";
-import { setVitrineDemandOrganisation } from "./vitrine-demand-store";
 import type { FactoryResult } from "../production-run/factory-comparison";
 import { readOvenRunFile } from "../production-run/oven-recipe-file";
 import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
@@ -176,7 +175,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
         ? this.props.connection.organisationId
         : null;
     floorPlanWorkspace.setOrganisationId(nextOrgId);
-    setVitrineDemandOrganisation(nextOrgId);
     if (
       previousOrgId !== null &&
       nextOrgId !== null &&

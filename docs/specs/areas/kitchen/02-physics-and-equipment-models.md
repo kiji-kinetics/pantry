@@ -139,7 +139,9 @@ values come from a vendor simulation file, so they are not a rating.
   cell that it opened.
 - A recording pack that the artifact queue cannot take waits in the host. The drive
   hands the run back, and the next drive or save refuses with `recording_queue_limit`
-  until the caller stores the queue. It is not a physics fault.
+  until the caller stores the queue. It is not a physics fault. The limit (4 MiB)
+  counts the packs that wait behind the first: an empty queue takes one pack of any
+  size up to the pack limit (16 MiB), so a refusal always ends.
 - A failed operation holds the cell. The cell refuses new work until an explicit
   `recover` command, which ends with the `recovered` outcome. A recovery records the
   events `carrier-removed` and `recovery-completed`.
@@ -208,6 +210,9 @@ generates the TypeScript `ApplianceName` union and updates the appliance entries
 - The worker (`execution-worker.ts`) runs only bytes that its manifest names, and it
   checks each SHA-256. A job runs in calls of 2000 steps and reports its step. Stop
   ends it at a step boundary and keeps the worker.
+- An engine worker that does not answer ends after 125 s (`ENGINE_LIMIT_MS`): a job
+  fails, and the open of a production run (`run-session.ts`) fails with "Run again".
+  A run that a person leaves during its open ends its worker at once.
 - The runtime bundle keeps its models in packs (`models.json`, `models-core.pack` and
   one pack for each robot and each appliance with meshes). A command that needs a file
   that is not mounted gets `"missing": "<path>"`, and the worker mounts that pack.
@@ -354,7 +359,7 @@ needs new native requests and recordings; an old recording is never reinterprete
 | One JSON artifact or program output              | 16 MiB                     | `read_json` (`artifact.rs`), `program.rs`, `host.rs`  |
 | One native cell journey output                   | 128 MiB                    | `main.rs`                                             |
 | Recording import; request import                 | 16 MiB; 4096 bytes         | `MAX_RECORDING_BYTES`, `MAX_REQUEST_BYTES`            |
-| Browser job wall time; steps for each call       | 125 s; 2000                | `MAX_WALL_MS`, `STEPS_PER_CALL` (`engine-jobs.ts`)    |
+| Browser job and run open wall time; job steps    | 125 s; 2000                | `ENGINE_LIMIT_MS`, `STEPS_PER_CALL`                   |
 | Result cache                                     | 256 MiB memory, 1 GiB disk | `MEMORY_BYTES`, `DISK_BYTES` (`opfs-result-files.ts`) |
 | Wasm memory                                      | 512 MiB at most            | `-sMAXIMUM_MEMORY` (`build-browser.mjs`)              |
 | Rest of a comparison cell                        | 1000 calls of 32 steps     | `REST_CALLS`, `REST_CALL_STEPS` (`program.rs`)        |

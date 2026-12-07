@@ -35,6 +35,7 @@ import { floorPlanText } from "./spatial/floor-plan-messages";
 import { applianceName } from "./station-names";
 import {
   restoreVitrineDemandSnapshot,
+  setVitrineDemandOrganisation,
   subscribeVitrineDemandHistory,
 } from "./vitrine-demand-store";
 
@@ -139,6 +140,12 @@ export class FloorPlanWorkspace {
     });
   }
 
+  /**
+   * Scopes the layout, the customer demand and the edit history to one
+   * Organisation. An entry of the history holds the layout or the demand of
+   * the Organisation that made it, so the history does not go to the next
+   * Organisation: an undo there would write that data into its storage.
+   */
   readonly setOrganisationId = (organisationId: string | null): void => {
     const normalized =
       organisationId !== null && organisationId.trim().length > 0
@@ -146,6 +153,8 @@ export class FloorPlanWorkspace {
         : null;
     if (this.organisationId === normalized) return;
     this.organisationId = normalized;
+    setVitrineDemandOrganisation(normalized);
+    this.history.forget();
     this.placements.clear();
     this.openings.clear();
     this.reloadFromStorage(false);
