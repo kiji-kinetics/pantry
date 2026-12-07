@@ -35,7 +35,7 @@ each source file its module.
 - A new comment in code names a spec id.
 - An old comment names a plan number. The table below gives its spec.
   `pnpm lint:plan-numbers` fails when code names a number that the table lacks.
-- New work gets a plan in `docs/` with the next number: Plan 99, or Refactor 18.
+- New work gets a plan in `docs/` with the next number, for example Plan 109 or Refactor 20.
   When the work is in production, its content goes into a spec.
 
 ## The specs
@@ -216,3 +216,4 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Refactor 16 | A plan      | [refactor-16.md](../refactor-16.md)                                                                                       |       92 |
 | Refactor 17 | A plan      | [refactor-17.md](../refactor-17.md)                                                                                       |        0 |
 | Refactor 18 | A plan      | [refactor-18.md](../refactor-18.md)                                                                                       |        0 |
+| Refactor 19 | A plan      | [refactor-19.md](../refactor-19.md)                                                                                       |        0 |
