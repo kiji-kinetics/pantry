@@ -950,6 +950,7 @@ export class CafeShiftWorkspace extends React.Component<
             )}
           </>
         }
+        simulationMode="kinematic-preview"
         graph={{
           kind: "cafe-shift",
           appliance: config.appliance,

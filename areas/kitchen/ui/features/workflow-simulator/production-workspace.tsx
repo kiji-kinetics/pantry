@@ -1206,6 +1206,15 @@ export class ProductionWorkspace extends React.Component<
       </RecipeWorkspaceContext.Provider>
     );
   }
+  private readonly ovenSourceKeys = new WeakMap<object, number>();
+  private nextOvenSourceKey = 1;
+  private ovenSourceKey(source: object): number {
+    const existing = this.ovenSourceKeys.get(source);
+    if (existing !== undefined) return existing;
+    const assigned = this.nextOvenSourceKey++;
+    this.ovenSourceKeys.set(source, assigned);
+    return assigned;
+  }
   private renderRecipe(recipe: PreparedRecipe): React.ReactNode {
     const close = RecipeFiles.closeRecipe.bind(null, this);
     switch (recipe.kind) {
@@ -1276,6 +1285,7 @@ export class ProductionWorkspace extends React.Component<
       case "oven":
         return (
           <Views.OvenWorkspace
+            key={this.ovenSourceKey(recipe.value)}
             source={recipe.value}
             comparisons={this.props.floor.comparisons}
             captureComparison={this.props.floor.captureComparison}
@@ -1283,6 +1293,14 @@ export class ProductionWorkspace extends React.Component<
             connection={this.props.connection}
             saveStatus={this.props.persistentSaveStatus}
             saveChanged={this.props.saveChanged}
+            replaceSource={(next) =>
+              this.props.page({
+                kind: "recipeOpened",
+                recipe: { kind: "oven", value: next },
+                from: this.props.recipe?.from ?? "floor",
+                catalogSection: this.props.catalogSection,
+              })
+            }
             close={close}
           />
         );

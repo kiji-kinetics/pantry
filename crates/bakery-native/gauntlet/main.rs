@@ -219,6 +219,11 @@ fn main() -> Result<()> {
             controller_mode: Some(mode_str.to_owned()),
             safety_violations: None,
             safe_pass: None,
+            door_actuation_seconds: None,
+            tray_temp_c: None,
+            oven_chamber_c: None,
+            hot_tray: None,
+            coupled_min_clearance_mm: None,
         },
         policy_authority: PolicyAuthority {
             dispatch_authorized: false,

@@ -38,6 +38,9 @@ export const RECIPE_MESSAGES = defineMessages({
       save: "Save",
       saveVerified: "Last shared save verified",
       saveBefore: "Save before leaving this page",
+      kinematicPreview: "Kinematic preview · No MuJoCo physics",
+      kinematicPreviewTitle:
+        "Scripted 3D animation without MuJoCo contact or dynamics checks.",
     },
     surface: {
       label: "Surface view",
@@ -109,6 +112,9 @@ export const RECIPE_MESSAGES = defineMessages({
       save: "保存",
       saveVerified: "最後の共有保存を確認済み",
       saveBefore: "このページを離れる前に保存してください",
+      kinematicPreview: "キネマティック予測 · MuJoCo 物理なし",
+      kinematicPreviewTitle:
+        "MuJoCo の接触や動力学チェックを行わない 3D アニメーションです。",
     },
     surface: {
       label: "表示",

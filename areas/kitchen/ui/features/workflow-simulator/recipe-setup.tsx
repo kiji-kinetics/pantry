@@ -51,6 +51,8 @@ const MESSAGES = defineMessages({
     openEagle: "Open Eagle One rehearsal",
     openFile: "Open recipe, oven route or saved production run",
     openFileHint: "Import a .json definition or recorded run file",
+    scheduleAndPhysics: "Schedule & MuJoCo physics",
+    kinematicPreview: "3D kinematic preview · No MuJoCo physics",
   },
   ja: {
     cafeRehearsals: "カフェ機器のリハーサル",
@@ -65,6 +67,8 @@ const MESSAGES = defineMessages({
     openEagle: "Eagle One のリハーサルを開く",
     openFile: "レシピ、オーブンのルート、保存した製造の実行を開く",
     openFileHint: ".json の定義か、記録した実行のファイルを読み込みます",
+    scheduleAndPhysics: "スケジュールと MuJoCo 物理",
+    kinematicPreview: "3D キネマティック予測 · MuJoCo 物理なし",
   },
 });
 
@@ -157,19 +161,35 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
     case "black-sesame":
       return (
         <div className="production-subview-stack">
-          <BlackSesameCobotRecipeAuthor
-            prepared={(value) => prepared({ kind: "blackSesame", value })}
-          />
-          <BlackSesameRecipeAuthor prepared={oven} />
+          <div className="recipe-setup-group">
+            <p className="recipe-setup-group-label">
+              {text.scheduleAndPhysics}
+            </p>
+            <BlackSesameRecipeAuthor prepared={oven} />
+          </div>
+          <div className="recipe-setup-group">
+            <p className="recipe-setup-group-label">{text.kinematicPreview}</p>
+            <BlackSesameCobotRecipeAuthor
+              prepared={(value) => prepared({ kind: "blackSesame", value })}
+            />
+          </div>
         </div>
       );
     case "ginger-tea":
       return (
         <div className="production-subview-stack">
-          <GingerTeaCobotRecipeAuthor
-            prepared={(value) => prepared({ kind: "gingerTea", value })}
-          />
-          <GingerMilkTeaRecipeAuthor prepared={oven} />
+          <div className="recipe-setup-group">
+            <p className="recipe-setup-group-label">
+              {text.scheduleAndPhysics}
+            </p>
+            <GingerMilkTeaRecipeAuthor prepared={oven} />
+          </div>
+          <div className="recipe-setup-group">
+            <p className="recipe-setup-group-label">{text.kinematicPreview}</p>
+            <GingerTeaCobotRecipeAuthor
+              prepared={(value) => prepared({ kind: "gingerTea", value })}
+            />
+          </div>
         </div>
       );
     case "financier-batter":
@@ -223,11 +243,19 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
     case "cafe-shift":
       return (
         <div className="production-subview-stack">
-          <BakeryShiftAuthor prepared={oven} />
-          <CafeShiftRecipeAuthor
-            prepared={(value) => prepared({ kind: "cafeShift", value })}
-          />
-          <ColdCellRouteAuthor prepared={oven} />
+          <div className="recipe-setup-group">
+            <p className="recipe-setup-group-label">
+              {text.scheduleAndPhysics}
+            </p>
+            <BakeryShiftAuthor prepared={oven} />
+            <ColdCellRouteAuthor prepared={oven} />
+          </div>
+          <div className="recipe-setup-group">
+            <p className="recipe-setup-group-label">{text.kinematicPreview}</p>
+            <CafeShiftRecipeAuthor
+              prepared={(value) => prepared({ kind: "cafeShift", value })}
+            />
+          </div>
         </div>
       );
     case "pour-over":

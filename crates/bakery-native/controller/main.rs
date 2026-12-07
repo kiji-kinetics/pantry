@@ -7,6 +7,7 @@
 //! real controllers behind the shop gateway's `cobot` adapter.
 #![deny(unsafe_code)]
 
+mod live_physics;
 mod physics;
 mod port;
 mod receipt;
@@ -130,6 +131,8 @@ fn main() -> Result<()> {
             "ports": ports,
             "timeScale": args.time_scale,
             "physics": summary,
+            "doorActuation": sim.lock().ok().map(|s| s.door_actuation().clone()),
+            "coupledTwoArm": sim.lock().ok().map(|s| s.coupled_two_arm().clone()),
         })
     );
     std::io::stdout().flush()?;

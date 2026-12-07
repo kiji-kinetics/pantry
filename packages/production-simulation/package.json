@@ -35,6 +35,7 @@
     "./recipes/bakery/schedule": "./src/recipes/bakery/schedule.ts",
     "./recipes/bakery/floor-run": "./src/recipes/bakery/floor-run.ts",
     "./recipes/bakery/appliance-execution": "./src/recipes/bakery/appliance-execution.ts",
+    "./recipes/bakery/appliance-schedule-feedback": "./src/recipes/bakery/appliance-schedule-feedback.ts",
     "./recipes/bakery/appliance-task-table": "./src/recipes/bakery/appliance-task-table.ts",
     "./recipes/bakery/financier": "./src/recipes/bakery/financier.ts",
     "./recipes/bakery/financier-production": "./src/recipes/bakery/financier-production.ts",

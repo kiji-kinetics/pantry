@@ -18,6 +18,9 @@ use cobot_protocol::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::live_physics::{
+    DoorActuationEvidence, MoveThermalSummary, ThermalWorld, TwoArmCoupledEvidence,
+};
 use crate::physics::{End, Physics, Timeline};
 use crate::port::{Fault, PortOp, ScriptMove};
 use crate::receipt::{
@@ -95,6 +98,8 @@ struct Task {
     rejected_by: Option<(String, String)>,
     /// SHA-256 digest of the sealed Plan 24 governed receipt once terminal.
     receipt_digest: Option<String>,
+    /// Thermal and door-actuation summary once this task finishes.
+    thermal: Option<MoveThermalSummary>,
 }
 
 impl Task {
@@ -224,6 +229,7 @@ pub struct Sim {
     estop: bool,
     state_file: Option<PathBuf>,
     receipt_log: Option<PathBuf>,
+    thermal: ThermalWorld,
     dirty: bool,
 }
 
@@ -263,8 +269,17 @@ impl Sim {
             estop: false,
             state_file,
             receipt_log,
+            thermal: ThermalWorld::new(1..=Station::ColdRack.shelves()),
             dirty: true,
         }
+    }
+
+    pub fn door_actuation(&self) -> &DoorActuationEvidence {
+        &self.physics.door_actuation
+    }
+
+    pub fn coupled_two_arm(&self) -> &TwoArmCoupledEvidence {
+        &self.physics.coupled_two_arm
     }
 
     pub fn subscribe(&mut self, device: usize, stream: TcpStream) {
@@ -618,6 +633,7 @@ impl Sim {
                 reason: Some(reason.into()),
                 rejected_by: evidence,
                 receipt_digest: None,
+                thermal: None,
             };
             self.tasks.insert(id.clone(), rejected);
             self.seal_task_receipt(&id);
@@ -643,6 +659,7 @@ impl Sim {
             reason: None,
             rejected_by: None,
             receipt_digest: None,
+            thermal: None,
         };
         self.tasks.insert(id.clone(), accepted);
         self.devices[index].current = Some(id.clone());
@@ -693,7 +710,7 @@ impl Sim {
             device.sequence + 1
         };
         let clock_ms = device.clock_ms.floor() as u64;
-        let (physics_case, physics_digest) = match (&task.plan, &task.rejected_by) {
+        let (mut physics_case, mut physics_digest) = match (&task.plan, &task.rejected_by) {
             (Some(plan), _) => (
                 Some(plan.timeline.case.clone()),
                 (!plan.timeline.digest.is_empty()).then(|| plan.timeline.digest.clone()),
@@ -704,6 +721,45 @@ impl Sim {
             ),
             (None, None) => (None, None),
         };
+        let mut safety_violations: Option<Vec<String>> = None;
+        let mut coupled_min_clearance_mm: Option<f64> = None;
+        if task.reason.as_deref() == Some("door_conflict") {
+            let cf = &self.physics.coupled_two_arm;
+            physics_case = Some("two-arm-conflict".to_owned());
+            physics_digest = Some(cf.conflict_digest.clone());
+            coupled_min_clearance_mm = Some(cf.conflict_min_arm_mm);
+            safety_violations = Some(vec![format!(
+                "coupled_two_arm_collision:contacts={},maxForceN={}",
+                cf.conflict_contacts, cf.conflict_max_force_n
+            )]);
+        } else if task.is_move() && outcome == ReceiptOutcome::Completed {
+            coupled_min_clearance_mm = Some(self.physics.coupled_two_arm.overlapped_min_arm_mm);
+        }
+        let (door_actuation_seconds, tray_temp_c, oven_chamber_c, hot_tray) = match &task.thermal {
+            Some(t) => {
+                if t.hot_grip_exceeded {
+                    safety_violations
+                        .get_or_insert_with(Vec::new)
+                        .push("hot_tray_grip_budget_exceeded".to_owned());
+                }
+                (
+                    Some(t.door_actuation_seconds),
+                    Some(t.tray_temp_c),
+                    Some(t.oven_chamber_c),
+                    Some(t.hot_tray),
+                )
+            }
+            None => (
+                None,
+                None,
+                matches!(task.task, CobotTask::Bake { .. }).then_some(self.thermal.oven_chamber_c),
+                None,
+            ),
+        };
+        let safe_pass = Some(
+            outcome == ReceiptOutcome::Completed
+                && safety_violations.as_ref().is_none_or(Vec::is_empty),
+        );
         let task_json = serde_json::to_value(&task.task).unwrap_or(Value::Null);
         let carrier_at = task.carrier_at;
         let reason = task.reason.clone();
@@ -730,8 +786,13 @@ impl Sim {
                 physics_digest,
                 gauntlet_tier: None,
                 controller_mode: Some("cobot-controller".to_owned()),
-                safety_violations: None,
-                safe_pass: None,
+                safety_violations,
+                safe_pass,
+                door_actuation_seconds,
+                tray_temp_c,
+                oven_chamber_c,
+                hot_tray,
+                coupled_min_clearance_mm,
             },
             policy_authority: PolicyAuthority {
                 dispatch_authorized: !scripted,
@@ -777,29 +838,78 @@ impl Sim {
         reason: Option<&str>,
         carrier: Option<CarrierAt>,
     ) {
-        let Some(task) = self.tasks.get_mut(id) else {
-            return;
-        };
-        task.state = state;
-        task.reason = reason.map(str::to_string);
-        let device = task.device;
-        if let CobotTask::MoveMouldGroup {
-            mould_group,
-            from,
-            to,
-        } = task.task
-        {
-            let carrier = carrier.unwrap_or(CarrierAt::Unknown);
-            task.carrier_at = Some(carrier);
-            let at = match carrier {
-                CarrierAt::Source => GroupAt::at(from),
-                CarrierAt::Destination => GroupAt::at(to),
-                CarrierAt::Tool => GroupAt::Tool {
-                    device: DEVICES[device],
-                },
-                CarrierAt::Unknown => GroupAt::Unknown,
+        let task_snapshot = {
+            let Some(task) = self.tasks.get_mut(id) else {
+                return;
             };
-            self.groups.insert(mould_group, at);
+            task.state = state;
+            task.reason = reason.map(str::to_string);
+            let door_window = task
+                .plan
+                .as_ref()
+                .map(|p| (p.timeline.door.1 - p.timeline.door.0).max(0.0))
+                .unwrap_or(0.0);
+            let carry_s = task
+                .plan
+                .as_ref()
+                .map(|p| (task.elapsed - p.timeline.pickup_seconds).max(0.0))
+                .unwrap_or(0.0);
+            (task.device, task.task.clone(), door_window, carry_s)
+        };
+        let (device, task_kind, door_window, carry_s) = task_snapshot;
+        match task_kind {
+            CobotTask::MoveMouldGroup {
+                mould_group,
+                from,
+                to,
+            } => {
+                let carrier = carrier.unwrap_or(CarrierAt::Unknown);
+                let at = match carrier {
+                    CarrierAt::Source => GroupAt::at(from),
+                    CarrierAt::Destination => GroupAt::at(to),
+                    CarrierAt::Tool => GroupAt::Tool {
+                        device: DEVICES[device],
+                    },
+                    CarrierAt::Unknown => GroupAt::Unknown,
+                };
+                self.groups.insert(mould_group, at);
+                let thermal = self.thermal.apply_oven_move(
+                    mould_group,
+                    door_window,
+                    carry_s,
+                    &self.physics.door_actuation,
+                );
+                if let Some(task) = self.tasks.get_mut(id) {
+                    task.carrier_at = Some(carrier);
+                    task.thermal = Some(thermal);
+                }
+            }
+            CobotTask::Bake {
+                program_seconds,
+                temperature_c,
+            } if state == TaskState::Completed => {
+                let oven_groups: Vec<u8> = self
+                    .groups
+                    .iter()
+                    .filter_map(|(&group, at)| {
+                        matches!(
+                            at,
+                            GroupAt::Placed {
+                                station: Station::Oven,
+                                ..
+                            }
+                        )
+                        .then_some(group)
+                    })
+                    .collect();
+                self.thermal.apply_bake(
+                    temperature_c,
+                    program_seconds,
+                    &oven_groups,
+                    &self.physics.door_actuation,
+                );
+            }
+            CobotTask::Bake { .. } => {}
         }
         if self.devices[device].current.as_deref() == Some(id) {
             self.devices[device].current = None;
@@ -1029,6 +1139,7 @@ impl Sim {
             reason: refusal.map(str::to_string),
             rejected_by: None,
             receipt_digest: None,
+            thermal: None,
         };
         self.tasks.insert(id.clone(), task);
         if refusal.is_none() {
@@ -1223,6 +1334,7 @@ impl Sim {
         self.receipts.clear();
         self.receipt_counter = 0;
         self.groups = default_groups();
+        self.thermal = ThermalWorld::new(1..=Station::ColdRack.shelves());
         self.dirty = true;
     }
 
@@ -1289,7 +1401,12 @@ impl Sim {
             "tasks": tasks,
             "receipts": self.receipts,
             "receiptsVerified": receipts_verified,
-            "world": { "mouldGroups": groups },
+            "world": {
+                "mouldGroups": groups,
+                "thermal": self.thermal,
+            },
+            "doorActuation": self.physics.door_actuation,
+            "coupledTwoArm": self.physics.coupled_two_arm,
             "physics": self.physics.all(),
         })
     }
@@ -1382,6 +1499,29 @@ mod tests {
                     carrier_at: CarrierAt::Unknown,
                 },
             ),
+            door_actuation: DoorActuationEvidence {
+                open_seconds: 1.4,
+                close_seconds: 1.4,
+                settled_open_rad: 1.81,
+                settled_closed_rad: 0.01,
+                obstructed_max_rad: 0.62,
+                obstructed_contacts: 140,
+                obstructed_stalled: true,
+                digest: "a".repeat(64),
+            },
+            coupled_two_arm: TwoArmCoupledEvidence {
+                overlapped_cycle_seconds: 29.6,
+                overlapped_interlock_wait_s: 5.5,
+                overlapped_min_arm_mm: 52.0,
+                overlapped_min_tray_mm: 48.0,
+                overlapped_contacts: 0,
+                overlapped_digest: "b".repeat(64),
+                conflict_detected: true,
+                conflict_min_arm_mm: 0.0,
+                conflict_contacts: 31,
+                conflict_max_force_n: 420.0,
+                conflict_digest: "c".repeat(64),
+            },
         }
     }
 

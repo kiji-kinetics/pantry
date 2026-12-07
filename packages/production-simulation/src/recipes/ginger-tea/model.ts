@@ -195,7 +195,7 @@ export function gingerTeaTimelineStages(
  * Deterministic mass-balance, deadline, and kinematic simulation engine for
  * Plan 61D (Two-Pan Ginger Milk Tea / Ginger Latte):
  * - Wash sink for initial dirty-pan cleaning and post-extraction pan-a wash
- * - FAIRINO FR10 MuJoCo pan-staging cell (`persistent-pan-staging/1`) moving
+ * - FAIRINO FR10 kinematic pan-staging preview moving
  *   the 200 mm saucepan in its rigid 600 × 400 mm tray insert from staging rack
  *   to receiving/prep station (with D5 dropped-pan recovery check)
  * - Ohaus Ranger 3000 scale for ginger (15 g), tea (8–9 g), and sugar (20–25 g)
@@ -330,7 +330,7 @@ export class GingerTeaSimulationEngine {
     if (t <= 0.0001) {
       // Initial frame
     } else if (at.id === "stage-clean-pans") {
-      // STAGE 1: Wash initial dirty pan (if 61D) & FAIRINO FR10 MuJoCo staging of clean pan in rigid tray insert (0..12 s)
+      // STAGE 1: Wash initial dirty pan (if 61D) & FAIRINO FR10 kinematic staging of clean pan in rigid tray insert (0..12 s)
       phase = "stage-clean-pans";
       const u = clamp(at.progress, 0, 1);
 
@@ -402,7 +402,7 @@ export class GingerTeaSimulationEngine {
           panBPosZUp = trayPosZUp;
           stagedAtReceiver = sub >= 0.9;
           toolZUp = trayPosZUp;
-          stage = `FR10 MuJoCo pan-staging cell transferring clean receiving pan-b in rigid tray insert (${Math.round(sub * 100)}%)`;
+          stage = `FR10 kinematic preview transferring clean receiving pan-b in rigid tray insert (${Math.round(sub * 100)}%)`;
         }
       }
     } else if (at.id === "weigh-and-simmer-ginger") {

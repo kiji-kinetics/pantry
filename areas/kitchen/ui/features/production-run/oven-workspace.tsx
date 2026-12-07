@@ -87,6 +87,7 @@ import {
 import type { ReviewedRecovery } from "./production-recovery-controls";
 import type { ReviewedScenarioControl } from "./production-scenario-controls";
 import type { ApplianceReportState } from "./recipe-appliance-report";
+import { applyApplianceFeedbackToSource } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-schedule-feedback";
 import type { RecipeGraphSource } from "./recipe-graph";
 import { RECIPE_MESSAGES } from "./recipe-messages";
 import type { RecipeSurface } from "./recipe-workflow";
@@ -132,6 +133,7 @@ type Props = Readonly<{
   connection: SimulatorConnection;
   saveStatus: WorkspaceRunSaveStatus;
   saveChanged: WorkspaceRunSaveChanged;
+  replaceSource?(next: OvenRunSource): void;
   close(): void;
 }>;
 
@@ -369,6 +371,19 @@ export class OvenWorkspace extends React.Component<Props, State> {
   private rerunApplianceReport(): void {
     if (this.session.kind !== "settled") return;
     this.applianceReports.start(this.session.view, true);
+  }
+
+  private applyApplianceFeedback(): void {
+    const replaceSource = this.props.replaceSource;
+    if (replaceSource === undefined) return;
+    const report = this.state.applianceReport;
+    if (report.kind !== "ready") return;
+    const applied = applyApplianceFeedbackToSource(
+      this.props.source,
+      report.report,
+    );
+    if (applied === null || !applied.feedback.changed) return;
+    replaceSource(applied.source);
   }
 
   /** The replay of a save of another build, while and after it runs. */
@@ -1612,11 +1627,24 @@ export class OvenWorkspace extends React.Component<Props, State> {
             live={live}
             report={report}
             applianceReport={this.state.applianceReport}
+            applianceFeedback={
+              this.state.applianceReport.kind === "ready"
+                ? (applyApplianceFeedbackToSource(
+                    source,
+                    this.state.applianceReport.report,
+                  )?.feedback ?? null)
+                : null
+            }
             selectedTask={this.state.selectedTask}
             onCaptureComparison={this.props.captureComparison}
             onClearComparisons={this.props.clearComparisons}
             onSelectTask={this.selectTask.bind(this)}
             onRerunApplianceReport={this.rerunApplianceReport.bind(this)}
+            onApplyApplianceFeedback={
+              this.props.replaceSource === undefined
+                ? undefined
+                : this.applyApplianceFeedback.bind(this)
+            }
           />
           {display !== undefined && (
             <OvenLogisticsPanel
