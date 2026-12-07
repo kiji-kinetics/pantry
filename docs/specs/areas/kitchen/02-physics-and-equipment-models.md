@@ -603,8 +603,10 @@ needs new native requests and recordings; an old recording is never reinterprete
   job: the server knows only the fixed robot cells, and the composed cell of a
   reach check. One summary stands for each
   transfer of one model and skill, although the first transfer of a new cell is
-  shorter than the later ones (14,750 and 18,250 steps on the FR10 rack cell). The
-  speed on the production instance type is not measured yet (Plan 107).
+  shorter than the later ones (14,750 and 18,250 steps on the FR10 rack cell). One
+  job is measured on the production instance type: a reach check (95.8 simulated
+  seconds) used 19 wall seconds on a cold `standard-2` container, against 3.2 s on
+  a Mac. A warm job is not measured (Plan 107).
 - **Composed workcells.** A person reaches a composed cell through the reach
   check of a server job only: no page of the Simulator composes the cell of a
   browser run from a floor. A carry from an oven shelf to the rack is marginal

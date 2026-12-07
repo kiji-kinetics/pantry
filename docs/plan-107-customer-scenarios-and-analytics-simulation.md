@@ -559,8 +559,15 @@ cells that move take 2.2 wall seconds for each cell-minute. A cell that rests
 in its hold costs no wall time: the financier preset with 40 pieces (3.97
 simulated hours, 212 s of robot motion) ran in 12.9 wall seconds, and the
 journey's two-cell schedule in 10.1 s. The job server used 350 MiB. The
-defaults of D6 stay. The speed on the `standard-2` instance of Cloudflare is
-measured with the first job after the release.
+defaults of D6 stay.
+
+**Measured in production (7 December 2026, 13:06 UTC, the first job, a cold
+container):** the reach check of the drawer's default floor (95.8 simulated
+seconds, 47,900 steps) ran on `standard-2` in one chunk and used 19 wall
+seconds, with the container's start; the job ended 21.8 s after it was
+created. The same check takes 3.2 wall seconds on the Mac. So a cold job
+costs about $0.0007, and the monthly limit of 3,600 s holds about 190 such
+checks. A warm job is not measured.
 
 **The image that Cloudflare runs (Linux amd64), checked on the same day.**
 Wrangler built the amd64 image and started the real `BakerySimulationContainer`
@@ -870,8 +877,13 @@ commits of Phases 4 and 5.
 - Checks after: `/health`, `/portal` and `/demo` answer 200; the 15 files that
   live `/portal` loads equal the build; the 5 D1 objects exist; the policy row of
   `kitchen.physics.run` is `disabled` for the one Organisation.
-- Not checked yet: a job in production. The speed of the production instance
-  is therefore not measured.
+- A job in production (13:06 UTC, after the fix below was live as `pantry`
+  `1400822d` = `dev` `dbb87a8fe`): an operator saved a floor with the robot
+  cell in the drawer and started "Check the robot's reach". The job completed
+  in one chunk (19 wall seconds with the cold start), stored 2 summaries, and
+  the drawer said "The robot reached each place of this floor. Verified
+  carries: 2." The recording played from R2 with the composed cell: at the
+  end of the first carry, the tray stands on the oven shelf.
 - The first use in production found a fault: with the robot cell switch on,
   the drawer's floor put the table over the deck oven, so the server refused
   it (`floor_layout_invalid`, "Equipment stage-1 overlaps oven-1."), and the
