@@ -34,11 +34,8 @@ pnpm --filter @kiji-kinetics/platform test:onboarding-closure
 Commerce lifecycle work must include:
 
 ```bash
-pnpm --filter @kiji-kinetics/platform test:commerce-lab
-pnpm lab:reset
-pnpm lab:seed
-pnpm lab:scenario
-pnpm lab:verify
+pnpm --filter @kiji-kinetics/commerce-worker test
+pnpm --filter @kiji-kinetics/platform test:e2e tests/e2e/commerce-feed-catch-up.test.ts tests/e2e/inventory-operations.test.ts
 ```
 
 The lab proves provider actions, projections, receipts, replay, and duplicate

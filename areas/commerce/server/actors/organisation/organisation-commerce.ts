@@ -16,11 +16,6 @@ import {
   type RequestId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import {
-  listCommerceLabRuns,
-  requireCommerceLabOrganisationMarker,
-  type CommerceLabMetadataError,
-} from "../../commerce-lab/lab-metadata";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   beginActionExecution,
@@ -66,14 +61,8 @@ import {
   readCurrentCommerceProjection,
   readExactCommerceProjectionReference,
   readRecoverableCommerceCues,
-  resetCommerceLab,
-  seedCommerceLab,
   settleCommerceCues,
   validateCommerceSystemProjections,
-  verifyCommerceLab,
-  type CommerceLabResetInput,
-  type CommerceLabSeedInput,
-  type CommerceLabVerification,
   type CommerceProjectionHistoryEntry,
   type CommerceSystemValidationReceipt,
   type ReadCommerceProjectionHistoryInput,
@@ -100,7 +89,6 @@ import {
   parseCommerceEntityRelationRow,
   parseCommerceRelationshipRelationRow,
 } from "../commerce-query-schema";
-import { admitActorRecovery } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import {
   abandonCodeModeCapabilityCalls,
   claimCodeModeCapabilityCall,
@@ -181,7 +169,7 @@ type StockChangeFollower = Readonly<{
 }>;
 
 /**
- * Commerce actions, cues, the commerce lab, Code Mode leases and workspace executor allocation for the Organisation.
+ * Commerce actions, cues, Code Mode leases and workspace executor allocation for the Organisation.
  */
 export class OrganisationCommerce implements CommerceGraphOrganisationReader {
   constructor(
@@ -828,23 +816,21 @@ export class OrganisationCommerce implements CommerceGraphOrganisationReader {
     if (!organisation.ok) {
       return organisation;
     }
-    if (input.commerceSystem.kind !== "lab") {
-      const selected = await resolveOrganisationCommerceSystemAuthority({
-        db: scope.database,
-        organisationId: input.organisationId,
-      });
-      if (
-        !selected.ok ||
-        selected.value.commerceSystem.kind !== input.commerceSystem.kind ||
-        selected.value.commerceSystem.revision !==
-          input.commerceSystem.revision ||
-        selected.value.integrationAccountId !== input.integrationAccountId
-      ) {
-        return {
-          ok: false,
-          error: { code: "commerce_system_authority_mismatch" },
-        };
-      }
+    const selected = await resolveOrganisationCommerceSystemAuthority({
+      db: scope.database,
+      organisationId: input.organisationId,
+    });
+    if (
+      !selected.ok ||
+      selected.value.commerceSystem.kind !== input.commerceSystem.kind ||
+      selected.value.commerceSystem.revision !==
+        input.commerceSystem.revision ||
+      selected.value.integrationAccountId !== input.integrationAccountId
+    ) {
+      return {
+        ok: false,
+        error: { code: "commerce_system_authority_mismatch" },
+      };
     }
     if (
       !(await isOrganisationExecutionActive(this.host.ctx.storage.sql, scope))
@@ -1401,116 +1387,6 @@ export class OrganisationCommerce implements CommerceGraphOrganisationReader {
     );
   }
 
-  /**
-   * Admits one command of the commerce lab: the Organisation of this Actor,
-   * an active placement of it, and the marker of the lab namespace.
-   */
-  private async admitCommerceLab(
-    input: Readonly<{ organisationId: OrganisationId; labNamespace: string }>,
-  ) {
-    const organisation = validateActionOrganisation(
-      this.host.ctx.storage.sql,
-      input.organisationId,
-    );
-    if (!organisation.ok) {
-      return organisation;
-    }
-    const admission = await admitActorRecovery(
-      this.host.env,
-      this.host.ctx.storage,
-    );
-    if (
-      admission.kind !== "admitted" ||
-      admission.scope.organisationId !== input.organisationId
-    ) {
-      return {
-        ok: false as const,
-        error: { code: "organisation_placement_conflict" as const },
-      };
-    }
-    const marker = await requireCommerceLabOrganisationMarker({
-      db: admission.scope.database,
-      organisationId: input.organisationId,
-      labNamespace: input.labNamespace,
-    });
-    if (!marker.ok) {
-      return marker;
-    }
-    return { ok: true as const, value: admission.scope };
-  }
-
-  async seedCommerceLab(
-    input: CommerceLabSeedInput,
-  ): Promise<
-    Result<
-      readonly AppliedCommerceDeliveryResult[],
-      | OrganisationStateError
-      | CommerceProjectionError
-      | CommerceLabMetadataError
-      | { readonly code: "organisation_placement_conflict" }
-    >
-  > {
-    const admitted = await this.admitCommerceLab(input);
-    if (!admitted.ok) {
-      return admitted;
-    }
-    return this.host.ctx.storage.transactionSync(
-      seedCommerceLab.bind(null, this.host.ctx.storage.sql, input),
-    );
-  }
-
-  async resetCommerceLab(
-    input: CommerceLabResetInput,
-  ): Promise<
-    Result<
-      null,
-      | OrganisationStateError
-      | CommerceProjectionError
-      | CommerceLabMetadataError
-      | { readonly code: "organisation_placement_conflict" }
-    >
-  > {
-    const admitted = await this.admitCommerceLab(input);
-    if (!admitted.ok) {
-      return admitted;
-    }
-    return this.host.ctx.storage.transactionSync(
-      resetCommerceLab.bind(null, this.host.ctx.storage.sql, input),
-    );
-  }
-
-  async verifyCommerceLab(input: {
-    readonly organisationId: OrganisationId;
-    readonly labNamespace: string;
-    readonly limit: number;
-  }): Promise<
-    Result<
-      CommerceLabVerification,
-      | OrganisationStateError
-      | CommerceProjectionError
-      | CommerceLabMetadataError
-      | { readonly code: "organisation_placement_conflict" }
-    >
-  > {
-    const admitted = await this.admitCommerceLab(input);
-    if (!admitted.ok) {
-      return admitted;
-    }
-    const runs = await listCommerceLabRuns({
-      db: admitted.value.database,
-      organisationId: input.organisationId,
-      limit: input.limit,
-    });
-    if (!runs.ok) {
-      return runs;
-    }
-    return verifyCommerceLab(this.host.ctx.storage.sql, {
-      organisationId: input.organisationId,
-      labNamespace: input.labNamespace,
-      runs: runs.value,
-    });
-  }
-
   async armCafeCommerceAcceptanceFault(
     input: Readonly<{
       requestId: RequestId;
@@ -1908,9 +1784,6 @@ export type OrganisationCommerceRpc = Pick<
   | "readCommerceRelationshipStep"
   | "readCommerceSystemSyncStatus"
   | "validateCommerceSystemProjections"
-  | "seedCommerceLab"
-  | "resetCommerceLab"
-  | "verifyCommerceLab"
   | "armCafeCommerceAcceptanceFault"
   | "inspectCafeCommerceAcceptanceFault"
   | "consumeCafeCommerceAcceptanceFault"

@@ -97,7 +97,7 @@ async function acceptsRecordMessage(): Promise<void> {
         provenance: {
           organisationId: "organisation_plan15",
           integrationAccountId: "integration_lab",
-          source: "lab",
+          source: "commerce",
           resourceType: "commerce_order",
           resourceId: "order_1",
           revision: 1,

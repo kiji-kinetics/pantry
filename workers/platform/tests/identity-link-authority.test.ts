@@ -45,10 +45,6 @@ function identityLinkSuite(): void {
     linksPasskeyIssuer,
   );
   it(
-    "accepts a Seams-authenticated session through the same link contract",
-    linksSeamsIssuer,
-  );
-  it(
     "does not consume the challenge for a non-member",
     rejectsNonMemberWithoutConsumption,
   );
@@ -90,28 +86,6 @@ async function linksPasskeyIssuer(): Promise<void> {
     readPersistedLink(fixture.db, "U0IDENTITYPASSKEY"),
   ).resolves.toMatchObject({
     verifiedBy: "passkey",
-  });
-}
-
-async function linksSeamsIssuer(): Promise<void> {
-  const fixture = await createFixture({ issuer: "urn:pantry:seams" });
-  const token = await issueLink(fixture, "U0IDENTITYSEAMS");
-  const completed = await completeLink(
-    token,
-    fixture.ownerSession,
-    fixture.env,
-  );
-  expect(completed.status).toBe(200);
-  await expect(completed.json()).resolves.toMatchObject({
-    link: {
-      verifiedBy: "seams",
-      userId: fixture.ownerUserId,
-    },
-  });
-  await expect(
-    readPersistedLink(fixture.db, "U0IDENTITYSEAMS"),
-  ).resolves.toMatchObject({
-    verifiedBy: "seams",
   });
 }
 

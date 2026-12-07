@@ -493,7 +493,6 @@ function projectAssignedShopifyLocationObservation(
       integrationAccountId: observation.integrationAccountId,
       delivery: normalized.value,
       cueFacts: [],
-      labRunId: null,
       processedAt,
     },
     commerceSystem,

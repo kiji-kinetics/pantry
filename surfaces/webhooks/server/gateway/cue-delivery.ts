@@ -718,7 +718,7 @@ async function writeCueLog(
   }).run();
 }
 
-export function cueLogIntegrationAccountId(
+function cueLogIntegrationAccountId(
   event: NormalizedCueEvent,
 ): IntegrationAccountId | null {
   return event.source === "commerce" &&

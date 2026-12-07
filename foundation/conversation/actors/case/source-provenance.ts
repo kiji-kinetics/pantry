@@ -55,12 +55,7 @@ export function parseSourceProvenance(value: unknown): SourceProvenance | null {
 }
 
 function isCommerceSource(value: unknown): value is SourceProvenance["source"] {
-  return (
-    value === "shopify" ||
-    value === "stripe" ||
-    value === "lab" ||
-    value === "commerce"
-  );
+  return value === "shopify" || value === "stripe" || value === "commerce";
 }
 
 function isCommerceResourceType(

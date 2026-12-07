@@ -314,64 +314,6 @@ export async function executeCommerceAction(
     return { ok: false, error: { kind: "provider", error: operation.error } };
   }
 
-  if (operation.value.kind === "projection_delivery") {
-    const applied = await input.organisation.applyCommerceDelivery({
-      organisationId: input.executionScope.organisationId,
-      integrationAccountId: begun.value.action.integrationAccountId,
-      delivery: operation.value.delivery,
-      cueFacts: [],
-      labRunId: null,
-      processedAt: now,
-      commerceSystem:
-        begun.value.action.authority.kind === "commerce_system"
-          ? {
-              kind: begun.value.action.authority.system,
-              revision: begun.value.action.authority.revision,
-            }
-          : { kind: "lab", revision: null },
-    });
-    if (!applied.ok) {
-      const failed = await input.organisation.completeActionExecution({
-        organisationId: input.executionScope.organisationId,
-        nonce: input.actionNonce,
-        now,
-        executionLeaseId: begun.value.executionLease.leaseId,
-        outcome: "failed",
-        providerResult: JSON.stringify(applied.error),
-      });
-      if (!failed.ok) return { ok: false, error: { kind: "ledger", error: failed.error } };
-      if (failed.value.state === "failed")
-        await reportCommerceExecutionFailure({ env, entry: failed.value, now });
-      return { ok: false, error: { kind: "projection", code: applied.error.code } };
-    }
-    const completed = await input.organisation.completeActionExecution({
-      organisationId: input.executionScope.organisationId,
-      nonce: input.actionNonce,
-      now,
-      executionLeaseId: begun.value.executionLease.leaseId,
-      outcome: "confirmed",
-      providerResult: JSON.stringify(operation.value.receipt),
-    });
-    if (!completed.ok) return { ok: false, error: { kind: "ledger", error: completed.error } };
-    if (completed.value.state !== "confirmed") {
-      return { ok: false, error: { kind: "ledger", error: { code: "invalid_action_transition" } } };
-    }
-    const followUp = await completeCommerceActionFollowUp({
-      env,
-      entry: completed.value,
-      receipt: operation.value.receipt,
-      now,
-    });
-    const responseBody = {
-      ok: true,
-      action: commerceActionRecord(completed.value),
-      receipt: operation.value.receipt,
-      projection: applied.value,
-      follow_up: followUp,
-    };
-    return { ok: true, value: { body: responseBody } };
-  }
-
   const completed = await input.organisation.reconcileCommerceProviderReceipt({
     organisationId: input.executionScope.organisationId,
     nonce: input.actionNonce,

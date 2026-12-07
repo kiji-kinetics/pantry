@@ -3,7 +3,6 @@ import type {
   SupplierPayoutState,
   SupplierPayable,
   CanonicalCommerceDelivery,
-  CommerceCueFact,
   CommerceCursor,
   CommerceCursorPayload,
   CommerceEntityPlaneCommand,
@@ -25,19 +24,12 @@ import { planCommerceGraphQuery as planCommerceGraphQueryTypescript } from "@kij
 import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
 import type { CommerceBoundaryResponse } from "@kiji-kinetics/commerce-contracts/commerce-boundary";
 import {
-  deriveLabEventCueFacts as deriveLabEventCueFactsTypescript,
-  normalizeLabEvent as normalizeLabEventTypescript,
-} from "@kiji-kinetics/commerce-contracts/lab-normalizer";
-import {
   applySupplierPayableCommand as applySupplierPayableCommandTypescript,
   reconcileSupplierPayout as reconcileSupplierPayoutTypescript,
   validateSupplierPayoutObservation as validateSupplierPayoutObservationTypescript,
   validateSupplierPayoutPlan as validateSupplierPayoutPlanTypescript,
 } from "@kiji-kinetics/commerce-contracts/supplier-payouts";
-import {
-  parseCanonicalCommerceDelivery,
-  parseCommerceCueFacts,
-} from "./actors/commerce-projection";
+import { parseCanonicalCommerceDelivery } from "./actors/commerce-projection";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
@@ -81,12 +73,6 @@ export function assertCommerceEntityPlaneCommandAuthorityWithLexicon(
   );
 }
 
-export function normalizeLabCommerceDelivery(
-  input: unknown,
-): Result<CanonicalCommerceDelivery, CommerceWasmError> {
-  return normalizeCommerceDelivery(input, normalizeLabEventTypescript);
-}
-
 /**
  * Runs a normalizer of a provider payload and checks the canonical delivery
  * that it returns. A provider module gives its normalizer
@@ -112,31 +98,6 @@ export function normalizeCommerceDelivery(
 
   return delivery.ok
     ? delivery
-    : { ok: false, error: { code: "commerce_wasm_response_invalid" } };
-}
-
-export function deriveLabCommerceCueFacts(
-  input: unknown,
-): Result<readonly CommerceCueFact[], CommerceWasmError> {
-  const bytes = encodeJson(input);
-
-  if (!bytes.ok) {
-    return bytes;
-  }
-
-  const derived = decideCommerceResponse(
-    deriveLabEventCueFactsTypescript,
-    bytes.value,
-  );
-
-  if (!derived.ok) {
-    return derived;
-  }
-
-  const facts = parseCommerceCueFacts(derived.value);
-
-  return facts.ok
-    ? facts
     : { ok: false, error: { code: "commerce_wasm_response_invalid" } };
 }
 

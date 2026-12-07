@@ -21,6 +21,7 @@ import {
   trimmedIdentityTextSchema,
   nonBlankTextSchema,
 } from "./identity-text.ts";
+import { commerceSourceSchema } from "./records/provenance.ts";
 const option = Type.Unsafe<string & { readonly __brand: "AttributeOptionId" }>(
   trimmedIdentityTextSchema,
 );
@@ -55,7 +56,7 @@ export const attributeValueSchema = Type.Union([
   OpenObject({
     kind: Type.Literal("external_resource_reference"),
     value: OpenObject({
-      source: Type.Enum(["shopify", "stripe", "lab", "commerce"]),
+      source: commerceSourceSchema,
       resourceId: Type.String(),
       label: Type.Union([Type.String(), Type.Null()]),
     }),

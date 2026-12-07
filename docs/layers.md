@@ -69,7 +69,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/authority
 
-- Folders: 14
+- Folders: 13
   - `foundation/authority/`
   - `foundation/authority/access-control/`
   - `foundation/authority/actors/`
@@ -81,7 +81,6 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/authority/policy/`
   - `foundation/authority/policy/information-flow/`
   - `foundation/authority/request-authority/`
-  - `foundation/authority/seams/`
   - `foundation/authority/slack/`
   - `foundation/authority/vault-onepassword/`
 - Packages: `foundation/authority`
@@ -246,13 +245,12 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/commerce
 
-- Folders: 30
+- Folders: 29
   - `areas/commerce/server/`
   - `areas/commerce/server/actors/`
   - `areas/commerce/server/actors/commerce-projection/`
   - `areas/commerce/server/actors/organisation/`
   - `areas/commerce/server/agent-tools/commerce/`
-  - `areas/commerce/server/commerce-lab/`
   - `areas/commerce/server/contract/`
   - `areas/commerce/server/control/`
   - `areas/commerce/server/control/admission/`
@@ -278,7 +276,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/ui/features/payouts/`
   - `areas/commerce/ui/features/webhooks/`
 - Packages: `areas/commerce`, `packages/checkout`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`, `packages/commerce-query-sqlite`, `packages/product-description-crdt`, `services/commerce`
-- Tables (12): `commerce_capability_activation`, `commerce_export_preset_publication`, `commerce_lab_organisation`, `commerce_lab_run`, `commerce_webhook_subscription`, `paid_receipt`, `supplier_destination_revision`, `supplier_payable`, `supplier_payout`, `supplier_payout_attempt`, `supplier_payout_certification`, `supplier_payout_event`
+- Tables (10): `commerce_capability_activation`, `commerce_export_preset_publication`, `commerce_webhook_subscription`, `paid_receipt`, `supplier_destination_revision`, `supplier_payable`, `supplier_payout`, `supplier_payout_attempt`, `supplier_payout_certification`, `supplier_payout_event`
 - Public files: `areas/commerce/server/contract/`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`
 
 ## areas/commerce/contract

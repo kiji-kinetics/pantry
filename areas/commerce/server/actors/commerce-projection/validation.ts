@@ -309,26 +309,18 @@ export function validateCommerceProjectionTables(sql: SqlStorage): void {
     "lifecycle",
     "projection_json",
     "updated_at",
-    "lab_run_id",
   ]);
   assertRequiredColumns(sql, "commerce_event_receipt", [
     "organisation_id",
     "event_id",
     "disposition",
     "delivery_count",
-    "lab_run_id",
   ]);
   assertRequiredColumns(sql, "commerce_cue_outbox", [
     "organisation_id",
     "native_id",
     "event_json",
     "state",
-    "lab_run_id",
-  ]);
-  assertRequiredColumns(sql, "commerce_lab_state", [
-    "organisation_id",
-    "lab_namespace",
-    "catalog_version",
   ]);
 }
 
@@ -408,10 +400,6 @@ export function matchesCommerceSystemAuthority(
   for (const observation of delivery.observations) {
     if (observation.identity.integrationAccountId !== integrationAccountId)
       return false;
-    if (authority.kind === "lab") {
-      if (observation.identity.source !== "lab") return false;
-      continue;
-    }
     if (
       observation.identity.source !== commerceSystemSource(authority.kind) ||
       authority.revision < 1
@@ -1213,8 +1201,7 @@ export function projectionSelectSql(): string {
                    WHERE sync.organisation_id = commerce_projection.organisation_id
                      AND sync.integration_account_id =
                        commerce_projection.integration_account_id
-                 ), validated_at)) AS validatedAt,
-                 lab_run_id AS labRunId
+                 ), validated_at)) AS validatedAt
           FROM commerce_projection`;
 }
 
@@ -1252,8 +1239,7 @@ export function readProjectionTombstone(
               integration_account_id AS integrationAccountId,
               revision,
               provenance_json AS provenanceJson,
-              updated_at AS updatedAt,
-              lab_run_id AS labRunId
+              updated_at AS updatedAt
        FROM commerce_projection_tombstone
        WHERE organisation_id = ? AND projection_kind = ? AND canonical_id = ?
        LIMIT 1`,

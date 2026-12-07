@@ -6,10 +6,6 @@ import { matchGatewayRoute } from "@kiji-kinetics/surface-webhooks/server/gatewa
 import { handleSlackInteractions } from "@kiji-kinetics/surface-slack/server/interactions";
 import { runScheduledOnboardingReconciliation } from "./onboarding-reconciliation-runner";
 import { retryRevokedVoiceMacNames } from "@kiji-kinetics/surface-voice/server/dns";
-import {
-  handleCommerceLabRoute,
-  matchCommerceLabRoute,
-} from "@kiji-kinetics/area-commerce/server/commerce-lab/router";
 import { processCueQueueBatch } from "@kiji-kinetics/agent/cues/queue-consumer";
 import { runScheduleDispatch } from "@kiji-kinetics/agent/schedules/dispatch";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -203,12 +199,6 @@ async function handleRequest(
   ctx: ExecutionContext,
 ): Promise<Response> {
   const url = new URL(request.url);
-  const commerceLabRoute = matchCommerceLabRoute(url);
-
-  if (commerceLabRoute !== null) {
-    return handleCommerceLabRoute(request, env, commerceLabRoute);
-  }
-
   const route: GatewayRoute = matchGatewayRoute(url.pathname);
 
   try {

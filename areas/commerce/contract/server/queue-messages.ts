@@ -26,7 +26,6 @@ export type CommerceDeliveryQueueMessage = {
   receivedAt: number;
   organisationId: OrganisationId;
   integrationAccountId: IntegrationAccountId;
-  labRunId: string | null;
   canonicalDeliveryJson: string;
   canonicalCueFactsJson: string;
 };
@@ -44,7 +43,6 @@ export function createCommerceDeliveryQueueMessage(input: {
   receivedAt: number;
   organisationId: OrganisationId;
   integrationAccountId: IntegrationAccountId;
-  labRunId: string | null;
   canonicalDeliveryJson: string;
   canonicalCueFactsJson: string;
 }): CommerceDeliveryQueueMessage {
@@ -54,7 +52,6 @@ export function createCommerceDeliveryQueueMessage(input: {
     receivedAt: input.receivedAt,
     organisationId: input.organisationId,
     integrationAccountId: input.integrationAccountId,
-    labRunId: input.labRunId,
     canonicalDeliveryJson: input.canonicalDeliveryJson,
     canonicalCueFactsJson: input.canonicalCueFactsJson,
   };
@@ -102,12 +99,6 @@ export function parseCommerceEventQueuePayload(
     return integrationAccountId;
   }
 
-  const labRunId = readNullableRunId(body);
-
-  if (!labRunId.ok) {
-    return labRunId;
-  }
-
   const canonicalDeliveryJson = readRequiredString(
     body,
     "canonicalDeliveryJson",
@@ -150,7 +141,6 @@ export function parseCommerceEventQueuePayload(
       receivedAt: receivedAt.value,
       organisationId: organisationId.value,
       integrationAccountId: integrationAccountId.value,
-      labRunId: labRunId.value,
       canonicalDeliveryJson: canonicalDeliveryJson.value,
       canonicalCueFactsJson: canonicalCueFactsJson.value,
     },
@@ -184,22 +174,4 @@ export function parseCommerceOutboxReconcileQueuePayload(
       integrationAccountId: integrationAccountId.value,
     },
   };
-}
-
-function readNullableRunId(
-  body: JsonObject,
-): Result<string | null, IngressQueueMessageError> {
-  if (!Object.hasOwn(body, "labRunId")) {
-    return { ok: false, error: { code: "missing_field", field: "labRunId" } };
-  }
-
-  const value = body.labRunId;
-
-  if (value === null) {
-    return { ok: true, value: null };
-  }
-
-  return typeof value === "string" && value.length >= 8 && value.length <= 160
-    ? { ok: true, value }
-    : { ok: false, error: { code: "invalid_field", field: "labRunId" } };
 }

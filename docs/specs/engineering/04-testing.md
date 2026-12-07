@@ -103,24 +103,17 @@ git diff --check
 To run one journey, add its path after `test:e2e`, for example
 `tests/e2e/idle-tenant-cost.test.ts`.
 
-| Change                                                                             | Required check                                                                                                                |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Onboarding or lifecycle                                                            | `pnpm --filter @kiji-kinetics/platform test:onboarding-closure` (9 files)                                                     |
-| The payment frame, the checkout SDK or the storefront's payment step               | `pnpm --filter @kiji-kinetics/commerce-worker test:browser`, and `pnpm check:packages`                                        |
-| Commerce lifecycle                                                                 | `pnpm --filter @kiji-kinetics/platform test:commerce-lab`, then `pnpm lab:reset`, `lab:seed`, `lab:scenario` and `lab:verify` |
-| D1 baseline                                                                        | A patch script, and `pnpm lint:d1-patch`                                                                                      |
-| Cron, alarm, poll or Durable Object constructor                                    | `tests/e2e/idle-tenant-cost.test.ts`                                                                                          |
-| New information-flow source or output                                              | `pnpm lint:ifc-boundaries` and an allowed/denied journey                                                                      |
-| New Portal or Slack ability                                                        | A chat journey: the agent does the action, and a person without the right stays refused                                       |
-| Slack ingress, model routes or Slack delivery                                      | `pnpm --filter @kiji-kinetics/platform slack:live-reply`, before the release                                                  |
-| Shared domain types, parsers, schemas, migrations, control routes or configuration | The full Platform unit suite and `check:types`                                                                                |
-
-The commerce lab commands need a running Worker. `scripts/lab/run-commerce-lab.mjs` reads
-`PANTRY_WORKER_URL`, `PANTRY_LAB_ORGANISATION_ID`, `PANTRY_COMMERCE_LAB_NAMESPACE`,
-`ORGANISATION_ADMIN_TOKEN` and `PANTRY_COMMERCE_LAB_SIGNING_SECRET`. `reset`, `seed` and
-`scenario` refuse a target that is not localhost, unless the command has `--remote-yes`.
-`lab:scenario` runs `happy-order`. The other scenarios are `product-listing`,
-`payment-failed`, `inventory-shortage`, `shipment-delayed` and `cancellation-refund`.
+| Change                                                                             | Required check                                                                                                                                          |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Onboarding or lifecycle                                                            | `pnpm --filter @kiji-kinetics/platform test:onboarding-closure` (9 files)                                                                               |
+| The payment frame, the checkout SDK or the storefront's payment step               | `pnpm --filter @kiji-kinetics/commerce-worker test:browser`, and `pnpm check:packages`                                                                  |
+| Commerce lifecycle                                                                 | `pnpm --filter @kiji-kinetics/commerce-worker test`, and the journeys `commerce-feed-catch-up`, `inventory-operations` and `chat-agent-order-lifecycle` |
+| D1 baseline                                                                        | A patch script, and `pnpm lint:d1-patch`                                                                                                                |
+| Cron, alarm, poll or Durable Object constructor                                    | `tests/e2e/idle-tenant-cost.test.ts`                                                                                                                    |
+| New information-flow source or output                                              | `pnpm lint:ifc-boundaries` and an allowed/denied journey                                                                                                |
+| New Portal or Slack ability                                                        | A chat journey: the agent does the action, and a person without the right stays refused                                                                 |
+| Slack ingress, model routes or Slack delivery                                      | `pnpm --filter @kiji-kinetics/platform slack:live-reply`, before the release                                                                            |
+| Shared domain types, parsers, schemas, migrations, control routes or configuration | The full Platform unit suite and `check:types`                                                                                                          |
 
 ### The Platform E2E runtime
 
@@ -470,7 +463,7 @@ The boundaries to the neighbours:
   and a ratchet on those imports.
 - **CI does not run some suites.** It does not run `cargo test --workspace` or 89 of the
   128 Kitchen journeys. It also does not run the browser scripts outside the index, the
-  journeys on real services or the commerce lab commands.
+  journeys on real services.
 - **The large cuts in money-path test files are not done** (Batch E of Plan 92).
 - **Some product code has no test.** A search by name finds no test for
   `connectionAttentionMessage`, `renderOperatorNotice`, `readOrganisationHomeRegions` or

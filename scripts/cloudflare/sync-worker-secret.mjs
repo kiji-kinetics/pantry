@@ -13,7 +13,6 @@ import {
 } from "../worker-environment.mjs";
 
 const SUPPORTED_SECRETS = new Set([
-  "COMMERCE_LAB_SIGNING_SECRET",
   "GDRIVE_OAUTH_CLIENT_ID",
   "GDRIVE_OAUTH_CLIENT_SECRET",
   "GDRIVE_PICKER_API_KEY",
@@ -56,9 +55,7 @@ const WORKERS = new Map([
   ],
 ]);
 
-const LOCAL_ENV_NAMES = new Map([
-  ["COMMERCE_LAB_SIGNING_SECRET", "PANTRY_COMMERCE_LAB_SIGNING_SECRET"],
-]);
+const LOCAL_ENV_NAMES = new Map([]);
 
 async function main() {
   const secretName = process.argv[2]?.trim() ?? "";

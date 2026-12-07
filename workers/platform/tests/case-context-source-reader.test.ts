@@ -115,7 +115,15 @@ describe("Case context source reader", function caseContextSourceReaderSuite() {
     expect(
       await actor.acceptCommerceProposal(
         withCaseMutationExecution("organisation_context_reader", {
-          proposal: { ...proposal, authority: { kind: "lab" } },
+          proposal: {
+            ...proposal,
+            authority: {
+              kind: "commerce_system" as const,
+              system: "builtin_commerce" as const,
+              revision: 1,
+              integrationAccountId: "integration_context_reader",
+            },
+          },
           acceptedAt: 1_001,
         }),
       ),
@@ -431,11 +439,16 @@ describe("Case context source reader", function caseContextSourceReaderSuite() {
         notifyCustomer: false,
         note: null,
       },
-      authority: { kind: "lab" as const },
+      authority: {
+        kind: "commerce_system" as const,
+        system: "builtin_commerce" as const,
+        revision: 1,
+        integrationAccountId: "integration_context_reader",
+      },
       provenance: {
         organisationId: "organisation_context_reader",
         integrationAccountId: "integration_context_reader",
-        source: "lab" as const,
+        source: "commerce" as const,
         resourceType: "commerce_order",
         resourceId: "order_context_reader",
         revision: 1,
@@ -476,7 +489,7 @@ describe("Case context source reader", function caseContextSourceReaderSuite() {
         kind: "provider_receipt" as const,
         receipt: {
           kind: "commerce_provider_receipt" as const,
-          provider: "lab" as const,
+          provider: "commerce" as const,
           receiptId: "receipt_context_commerce_outcome",
           effectId: "effect_context_commerce_outcome",
           actionNonce: "nonce_context_commerce_outcome",
@@ -484,7 +497,14 @@ describe("Case context source reader", function caseContextSourceReaderSuite() {
           resourceId: "order_context_reader",
           projectionKind: "commerce_order" as const,
           revision: 1,
-          status: "settled" as const,
+          status: "accepted" as const,
+          merchantId: "merchant_context_reader",
+          merchantRevision: 1,
+          providerResource: {
+            kind: "refund_attempt" as const,
+            id: "refund_attempt_context_reader",
+            revision: 1,
+          },
           flowBindingDigest: await digestCanonical(
             proposalAcceptance.value.flowBinding,
           ),

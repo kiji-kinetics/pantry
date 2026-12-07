@@ -72,8 +72,6 @@ const MESSAGES = defineMessages({
     firstTaskDetail: "Review recent activity from your commerce system.",
     openTask: "Open task",
     approvalSignIn: "Approval sign-in method",
-    seamsPayMissing:
-      "Your approval policy asks for Seams Pay on high-value changes, but no approver has linked Seams Pay yet. Those approvals stay unavailable until an approver links it; everything else keeps working.",
     passkeyMissing:
       "Your approval policy asks for a passkey on high-value changes, but no passkey is registered yet. Those approvals stay unavailable until a passkey is added; everything else keeps working.",
     approvalSignInNotReady:
@@ -118,8 +116,6 @@ const MESSAGES = defineMessages({
     firstTaskDetail: "販売システムの最近の動きを確認します。",
     openTask: "タスクを開く",
     approvalSignIn: "承認のログイン方法",
-    seamsPayMissing:
-      "承認ポリシーでは、高額の変更に Seams Pay が必要です。しかし、Seams Pay をリンクした承認者はまだいません。承認者がリンクするまで、その承認はできません。ほかの機能はそのまま使えます。",
     passkeyMissing:
       "承認ポリシーでは、高額の変更にパスキーが必要です。しかし、パスキーはまだ登録されていません。パスキーを追加するまで、その承認はできません。ほかの機能はそのまま使えます。",
     approvalSignInNotReady:
@@ -725,7 +721,6 @@ function approvalAuthenticationMessage(
   messages: SlackMessages,
   branch: string,
 ): string {
-  if (branch === "seams_nep413") return messages.seamsPayMissing;
   if (branch === "webauthn_step_up") return messages.passkeyMissing;
   return messages.approvalSignInNotReady;
 }

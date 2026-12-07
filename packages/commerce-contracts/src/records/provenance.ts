@@ -37,7 +37,6 @@ export type CommerceResourceType = Static<typeof commerceResourceTypeSchema>;
 export const commerceSourceSchema = Type.Union([
   Type.Literal("shopify"),
   Type.Literal("stripe"),
-  Type.Literal("lab"),
   Type.Literal("commerce"),
 ]);
 export type CommerceSource = Static<typeof commerceSourceSchema>;

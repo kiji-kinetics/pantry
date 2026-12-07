@@ -135,7 +135,7 @@ business reference is a pâtisserie such as Noix de Beurre or Lenôtre.
 
 The public names are Kiji Pantry ("Pantry" after the first use on a page),
 Sous Chef (the agents), Kitchen, Kiji Checkout (the built-in commerce), Kiji
-Vault, Kiji Gantry (robots; the page stays "Devices") and Seams Pay. Code,
+Vault and Kiji Gantry (robots; the page stays "Devices"). Code,
 Worker names and wire values use these names. Plans, evidence and handoffs
 keep the names of their time: do not rewrite them.
 [ENG-03](docs/specs/engineering/03-names.md) maps each old name.

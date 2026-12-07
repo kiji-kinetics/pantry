@@ -465,7 +465,6 @@ export async function reconcileCommerceOutbox(
       integrationAccountId: input.message.integrationAccountId,
       delivery: normalized.delivery,
       cueFacts: [],
-      labRunId: null,
       processedAt: now,
       commerceSystem: {
         kind: commerceAuthority.value.commerceSystem.kind,

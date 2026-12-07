@@ -2,7 +2,16 @@
 // TypeScript is now the source; edit these schemas by hand.
 import { Type, type Static } from "typebox";
 import { OpenObject, SafeInteger } from "@kiji-kinetics/contract-schema";
-import { commerceBoundaryContextSchema } from "./lab.ts";
+
+const commerceBoundaryContextSchema = OpenObject({
+  organisationId: Type.String(),
+  integrationAccountId: Type.String(),
+  revision: SafeInteger,
+  occurredAt: Type.String(),
+  observedAt: Type.String(),
+  eventId: Type.String(),
+  customerReference: Type.String(),
+});
 
 const shopifyFulfillmentLifecycleV202607Schema = Type.Union([
   OpenObject({ state: Type.Literal("requested"), requestedAt: Type.String() }),

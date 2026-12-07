@@ -18,7 +18,6 @@ import type {
   OrderLineItem,
   OrderTotals,
   ProductMedia,
-  ProductMediaKind,
   ProductOption,
   SalesChannelKind,
   SalesChannelLifecycle,
@@ -191,11 +190,7 @@ function outOfRange(): never {
  * scale of 0 to 6 decimal places, and no scale for `each`. An available
  * quantity, which can be below zero, is `availableQuantity`.
  */
-export function quantity(
-  amount: number,
-  scale: number,
-  unit: QuantityUnit,
-): Quantity {
+function quantity(amount: number, scale: number, unit: QuantityUnit): Quantity {
   if (!Number.isSafeInteger(amount) || amount < 0)
     rejectCommerce({ code: "invalid_quantity", field: "quantity.amount" });
   if (
@@ -353,37 +348,6 @@ function projection(
   value: unknown,
 ): CommerceProjection {
   return { kind, projection: value } as CommerceProjection;
-}
-
-export function inventoryBalanceAccounted(
-  onHand: Quantity,
-  allocated: Quantity,
-  available: Quantity,
-): InventoryBalance {
-  if (
-    onHand.unit !== allocated.unit ||
-    onHand.unit !== available.unit ||
-    onHand.scale !== allocated.scale ||
-    onHand.scale !== available.scale
-  )
-    rejectCommerce({
-      code: "invalid_quantity",
-      field: "inventoryPosition.balance",
-    });
-  if (onHand.amount < allocated.amount)
-    rejectCommerce({
-      code: "invalid_quantity",
-      field: "inventoryPosition.balance.allocated",
-    });
-  if (
-    BigInt(onHand.amount) - BigInt(allocated.amount) !==
-    BigInt(available.amount)
-  )
-    rejectCommerce({
-      code: "invalid_quantity",
-      field: "inventoryPosition.balance.available",
-    });
-  return { kind: "accounted", onHand, allocated, available };
 }
 
 function orderTotalsFromTotal(total: Money): OrderTotals {
@@ -573,21 +537,6 @@ export function externalShipment(
     lifecycle,
     events,
   });
-}
-
-export function productOption(name: string, value: string): ProductOption {
-  return {
-    name: requireText(name, "catalogOption.name"),
-    value: requireText(value, "catalogOption.value"),
-  };
-}
-
-export function productMedia(
-  kind: ProductMediaKind,
-  url: string,
-  altText: string,
-): ProductMedia {
-  return { kind, url: requireText(url, "catalogMedia.url"), altText };
 }
 
 export function sellableVariant(

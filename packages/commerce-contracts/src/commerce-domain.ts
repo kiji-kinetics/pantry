@@ -135,7 +135,7 @@ type OrderOriginBranch<TBranch> =
 
 type OrderOrigin = StrictUnion<OrderOriginBranch<GeneratedOrderOrigin>>;
 
-export type CommerceOrder = Omit<GeneratedCommerceOrder, "origin"> &
+type CommerceOrder = Omit<GeneratedCommerceOrder, "origin"> &
   Readonly<{
     origin: OrderOrigin;
   }>;

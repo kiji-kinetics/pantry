@@ -66,20 +66,18 @@ export type CommerceProjectionError =
   | { readonly code: "commerce_projection_corrupt" }
   | { readonly code: "commerce_read_limit_invalid" }
   | { readonly code: "commerce_read_query_invalid" }
-  | { readonly code: "commerce_lab_state_missing" }
-  | { readonly code: "commerce_lab_namespace_mismatch" }
   | { readonly code: "commerce_system_authority_mismatch" };
 
-export type CommerceSystemStorageAuthority =
-  | Readonly<{ kind: "lab"; revision: null }>
-  | Readonly<{ kind: CommerceSystemKind; revision: number }>;
+export type CommerceSystemStorageAuthority = Readonly<{
+  kind: CommerceSystemKind;
+  revision: number;
+}>;
 
 export type ApplyCommerceDeliveryInput = {
   readonly organisationId: OrganisationId;
   readonly integrationAccountId: IntegrationAccountId;
   readonly delivery: CanonicalCommerceDelivery;
   readonly cueFacts: readonly CommerceCueFact[];
-  readonly labRunId: string | null;
   readonly processedAt: number;
 };
 
@@ -92,7 +90,6 @@ export type PendingCommerceCue = {
   readonly state: "pending" | "enqueued";
   readonly createdAt: number;
   readonly enqueuedAt: number | null;
-  readonly labRunId: string | null;
 };
 
 export type AppliedCommerceObservationResult = {
@@ -151,7 +148,6 @@ type CommerceProjectionRecordBase<
   readonly projection: TProjection;
   readonly updatedAt: number;
   readonly validatedAt: number;
-  readonly labRunId: string | null;
 };
 
 export type CommerceProjectionRecord = {

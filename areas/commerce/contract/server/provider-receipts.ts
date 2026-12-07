@@ -46,31 +46,6 @@ export function parseCommerceProviderReceipt(
     return { ok: false, error: { code: "commerce_provider_receipt_invalid" } };
   }
   if (
-    raw.provider === "lab" &&
-    raw.eventId !== null &&
-    raw.status === "settled" &&
-    !isEngineRecordKind(raw.projectionKind)
-  ) {
-    return {
-      ok: true,
-      value: {
-        kind: "commerce_provider_receipt",
-        provider: "lab",
-        receiptId: raw.receiptId,
-        effectId: raw.effectId,
-        actionNonce: raw.actionNonce,
-        flowBindingDigest: raw.flowBindingDigest,
-        decisionDigest: raw.decisionDigest,
-        eventId: raw.eventId,
-        resourceId: raw.resourceId,
-        projectionKind: raw.projectionKind,
-        revision: raw.revision,
-        status: "settled",
-        observedAt: raw.observedAt,
-      },
-    };
-  }
-  if (
     raw.provider === "shopify" &&
     raw.eventId === null &&
     raw.projectionKind === "commerce_order" &&

@@ -25,17 +25,17 @@ journeys. Avoid fixed test counts or timing claims that lack a dated run artifac
 
 ## Representative behavior coverage
 
-| Boundary                                            | Existing journey or acceptance owner                                                                                                                                         |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Slack admission, Case execution, and final delivery | [Slack Actor journey](workers/platform/tests/e2e/slack-actor-journey.test.ts)                                                                                               |
-| Provider connection and signed ingress              | [Connections](workers/platform/tests/e2e/providers-connection.test.ts), [webhooks](workers/platform/tests/e2e/providers-webhooks.test.ts)                                  |
-| Authorized capability discovery                     | [Discovery journey](workers/platform/tests/e2e/slack-discovery-journey.test.ts)                                                                                             |
-| Attachments and reconstruction after replacement    | [Attachment journey](workers/platform/tests/e2e/slack-attachment-journey.test.ts), [isolated restore journey](workers/platform/tests/e2e/slack-attachment-restore.test.ts) |
-| Inventory operations                                | [Inventory E2E](workers/platform/tests/e2e/inventory-operations.test.ts), Plan 47                                                                                           |
-| Saved Kitchen runs and authority                   | [Bakery runs](workers/platform/tests/e2e/bakery-runs.test.ts)                                                                                                               |
-| Chat completion                                     | [Portal finalization](workers/platform/tests/e2e/portal-chat-finalization.test.ts), Plans 45/45A                                                                            |
-| Native bakery execution and recovery                | [Native runner guide](crates/bakery-native/README.md), [release ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-release-readiness.md)                                                          |
-| Buyer checkout, pickup, and export                  | [Punter](scripts/punter/README.md), commerce lab, Plans 22/23/33                                                                                                             |
+| Boundary                                            | Existing journey or acceptance owner                                                                                                                                                                           |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Slack admission, Case execution, and final delivery | [Slack Actor journey](workers/platform/tests/e2e/slack-actor-journey.test.ts)                                                                                                                                  |
+| Provider connection and signed ingress              | [Connections](workers/platform/tests/e2e/providers-connection.test.ts), [webhooks](workers/platform/tests/e2e/providers-webhooks.test.ts)                                                                      |
+| Authorized capability discovery                     | [Discovery journey](workers/platform/tests/e2e/slack-discovery-journey.test.ts)                                                                                                                                |
+| Attachments and reconstruction after replacement    | [Attachment journey](workers/platform/tests/e2e/slack-attachment-journey.test.ts), [isolated restore journey](workers/platform/tests/e2e/slack-attachment-restore.test.ts)                                     |
+| Inventory operations                                | [Inventory E2E](workers/platform/tests/e2e/inventory-operations.test.ts), Plan 47                                                                                                                              |
+| Saved Kitchen runs and authority                    | [Bakery runs](workers/platform/tests/e2e/bakery-runs.test.ts)                                                                                                                                                  |
+| Chat completion                                     | [Portal finalization](workers/platform/tests/e2e/portal-chat-finalization.test.ts), Plans 45/45A                                                                                                               |
+| Native bakery execution and recovery                | [Native runner guide](crates/bakery-native/README.md), [release ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-release-readiness.md) |
+| Buyer checkout, pickup, and export                  | [Punter](scripts/punter/README.md), Plans 22/23/33                                                                                                                                                             |
 
 This table locates coverage. A file's existence does not establish a passing run.
 Each plan retains its release, provider, and physical acceptance limits.
@@ -69,15 +69,11 @@ Onboarding or lifecycle changes also require:
 pnpm --filter @kiji-kinetics/platform test:onboarding-closure
 ```
 
-Commerce lifecycle changes require the existing lab sequence. Confirm the selected
-local lab environment before resetting its data:
+Commerce lifecycle changes require the engine tests and the commerce journeys:
 
 ```bash
-pnpm --filter @kiji-kinetics/platform test:commerce-lab
-pnpm lab:reset
-pnpm lab:seed
-pnpm lab:scenario
-pnpm lab:verify
+pnpm --filter @kiji-kinetics/commerce-worker test
+pnpm --filter @kiji-kinetics/platform test:e2e tests/e2e/commerce-feed-catch-up.test.ts tests/e2e/inventory-operations.test.ts
 ```
 
 Use `pnpm lint:ifc-boundaries` plus allowed/denied E2E acceptance for a new

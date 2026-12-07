@@ -9,8 +9,6 @@ import {
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { CommerceLabRunEvidence } from "../../commerce-lab/lab-metadata";
-import type { CountRow } from "@kiji-kinetics/actor-runtime/actors/sql-rows";
 import {
   canonicalJson,
   isNonNegativeInteger,
@@ -20,26 +18,16 @@ import {
 } from "@kiji-kinetics/std";
 import type { CommerceObservationDisposition } from "@kiji-kinetics/commerce-control-api";
 import {
-  type CommerceLabCueReceipt,
-  type CommerceLabProjectionReceipt,
-  type CommerceLabRunVerification,
-  type CommerceLabTerminalProjectionIdentity,
-  type CueRow,
-  type LabActionRow,
-  type LabStateRow,
   type ProjectionRow,
-  type ReceiptRow,
   parseCommerceProjection,
 } from "../commerce-projection";
 import type {
   CommerceProjectionError,
   CommerceProjectionKind,
   CommerceProjectionRecord,
-  PendingCommerceCue,
 } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
-import { parseCueRows } from "./cues";
 import { PROJECTION_KINDS } from "./projection-kinds";
-import { projectionSelectSql, readProjectionLifecycle } from "./validation";
+import { readProjectionLifecycle } from "./validation";
 
 export function parseCommerceProjectionRecord(
   row: ProjectionRow,
@@ -52,8 +40,7 @@ export function parseCommerceProjectionRecord(
     !isPositiveInteger(row.revision) ||
     typeof row.lifecycle !== "string" ||
     !isNonNegativeInteger(row.updatedAt) ||
-    !isNonNegativeInteger(row.validatedAt) ||
-    (row.labRunId !== null && typeof row.labRunId !== "string")
+    !isNonNegativeInteger(row.validatedAt)
   ) {
     return { ok: false, error: { code: "commerce_projection_corrupt" } };
   }
@@ -95,7 +82,6 @@ export function parseCommerceProjectionRecord(
     lifecycle: row.lifecycle,
     updatedAt: row.updatedAt,
     validatedAt: row.validatedAt,
-    labRunId: row.labRunId,
   };
   switch (projection.value.kind) {
     case "product":
@@ -397,12 +383,7 @@ export function isCommerceResourceType(
 }
 
 export function isCommerceSource(value: unknown): value is CommerceSource {
-  return (
-    value === "shopify" ||
-    value === "stripe" ||
-    value === "lab" ||
-    value === "commerce"
-  );
+  return value === "shopify" || value === "stripe" || value === "commerce";
 }
 
 export function sameRevisionContent(
@@ -441,271 +422,6 @@ export function projectionBody(raw: string): Record<string, unknown> | null {
   return isRecord(parsed) && isRecord(parsed.projection)
     ? parsed.projection
     : null;
-}
-
-export function verifyCommerceLabRun(
-  sql: SqlStorage,
-  organisationId: OrganisationId,
-  run: CommerceLabRunEvidence,
-): CommerceLabRunVerification {
-  const projectionReceipts = sql
-    .exec<ReceiptRow>(
-      `SELECT event_id AS eventId,
-              provider_delivery_id AS providerDeliveryId,
-              disposition,
-              projection_kind AS projectionKind,
-              canonical_id AS canonicalId,
-              revision,
-              delivery_count AS deliveryCount
-       FROM commerce_event_receipt
-       WHERE organisation_id = ? AND lab_run_id = ?
-       ORDER BY processed_at, event_id`,
-      organisationId,
-      run.runId,
-    )
-    .toArray()
-    .map(parseLabProjectionReceipt);
-  const cueRows = sql
-    .exec<CueRow>(
-      `SELECT native_id AS nativeId,
-              event_id AS eventId,
-              integration_account_id AS integrationAccountId,
-              event_type AS eventType,
-              event_json AS eventJson,
-              state,
-              created_at AS createdAt,
-              enqueued_at AS enqueuedAt,
-              lab_run_id AS labRunId
-       FROM commerce_cue_outbox
-       WHERE organisation_id = ? AND lab_run_id = ?
-       ORDER BY created_at, native_id`,
-      organisationId,
-      run.runId,
-    )
-    .toArray();
-  const parsedCueRows = parseCueRows(organisationId, cueRows);
-  if (!parsedCueRows.ok) {
-    throw new Error("commerce_cue_receipt_corrupt");
-  }
-  const cueReceipts = parsedCueRows.value.map(mapLabCueReceipt);
-  const terminalProjectionIdentities = sql
-    .exec<ProjectionRow>(
-      `${projectionSelectSql()}
-       WHERE organisation_id = ? AND lab_run_id = ?
-       ORDER BY projection_kind, canonical_id`,
-      organisationId,
-      run.runId,
-    )
-    .toArray()
-    .map(terminalProjectionIdentity);
-  const actionRows = sql
-    .exec<LabActionRow>(
-      `SELECT nonce, verb, state
-       FROM action_ledger
-       WHERE organisation_id = ?
-         AND integration_account_id = 'integration_account_commerce_lab'
-         AND created_at >= ?
-         AND (? IS NULL OR created_at <= ?)
-       ORDER BY created_at, nonce`,
-      organisationId,
-      run.startedAt,
-      run.completedAt,
-      run.completedAt,
-    )
-    .toArray();
-  const approvalReceipts = actionRows
-    .filter(actionHasApproval)
-    .map(mapLabApprovalReceipt);
-  const interventionReceipts = actionRows
-    .filter(actionNeedsIntervention)
-    .map(mapLabInterventionReceipt);
-  const providerEffectReceipts = actionRows
-    .filter(actionReachedProvider)
-    .map(mapLabProviderEffectReceipt);
-
-  return {
-    runId: run.runId,
-    scenarioId: run.scenarioId,
-    scenarioVersion: run.scenarioVersion,
-    result: run.result,
-    startedAt: run.startedAt,
-    completedAt: run.completedAt,
-    providerEventIds: run.providerEventIds,
-    publicationProposal: run.publicationProposal,
-    projectionReceipts,
-    pendingCueReceipts: cueReceipts.filter(isPendingLabCueReceipt),
-    enqueuedCueReceipts: cueReceipts.filter(isEnqueuedLabCueReceipt),
-    duplicateCount: projectionReceipts.reduce(sumDuplicateReceipt, 0),
-    terminalProjectionIdentities,
-    approvalReceipts,
-    interventionReceipts,
-    providerEffectReceipts,
-    failureStage: run.failureStage,
-    failureCode: run.failureCode,
-    failureProviderEventId: run.failureProviderEventId,
-    failureProjectionId: run.failureProjectionId,
-    failureSlackEffectId: run.failureSlackEffectId,
-  };
-}
-
-function actionHasApproval(row: LabActionRow): boolean {
-  switch (row.state) {
-    case "proposed":
-    case "expired":
-      return false;
-    case "approval_requested":
-    case "signed":
-    case "executing":
-    case "indeterminate":
-    case "confirmed":
-    case "failed":
-      return true;
-    default:
-      throw new Error("commerce_lab_action_state_corrupt");
-  }
-}
-
-function actionReachedProvider(row: LabActionRow): boolean {
-  switch (row.state) {
-    case "confirmed":
-    case "failed":
-    case "indeterminate":
-      return true;
-    case "proposed":
-    case "approval_requested":
-    case "signed":
-    case "executing":
-    case "expired":
-      return false;
-    default:
-      throw new Error("commerce_lab_action_state_corrupt");
-  }
-}
-
-function actionNeedsIntervention(row: LabActionRow): boolean {
-  switch (row.state) {
-    case "failed":
-    case "indeterminate":
-      return true;
-    case "proposed":
-    case "approval_requested":
-    case "signed":
-    case "executing":
-    case "confirmed":
-    case "expired":
-      return false;
-    default:
-      throw new Error("commerce_lab_action_state_corrupt");
-  }
-}
-
-function mapLabApprovalReceipt(row: LabActionRow): {
-  readonly approvalId: string;
-} {
-  return { approvalId: `action:${row.nonce}` };
-}
-
-function mapLabInterventionReceipt(row: LabActionRow): {
-  readonly interventionId: string;
-} {
-  return { interventionId: `action:${row.nonce}` };
-}
-
-function mapLabProviderEffectReceipt(row: LabActionRow): {
-  readonly effectId: string;
-  readonly actionId: string;
-  readonly authorized: true;
-} {
-  return {
-    effectId: `action:${row.nonce}`,
-    actionId: row.verb,
-    authorized: true,
-  };
-}
-
-function parseLabProjectionReceipt(
-  row: ReceiptRow,
-): CommerceLabProjectionReceipt {
-  if (!isDisposition(row.disposition)) {
-    throw new Error("commerce_receipt_disposition_corrupt");
-  }
-  return {
-    eventId: row.eventId,
-    providerDeliveryId: row.providerDeliveryId,
-    disposition: row.disposition,
-    projectionKind: parseProjectionKindOrThrow(row.projectionKind),
-    canonicalId: row.canonicalId,
-    revision: row.revision,
-    deliveryCount: row.deliveryCount,
-  };
-}
-
-function mapLabCueReceipt(cue: PendingCommerceCue): CommerceLabCueReceipt {
-  return {
-    nativeId: cue.nativeId,
-    eventType: cue.event.eventType,
-    state: cue.state,
-    createdAt: cue.createdAt,
-    enqueuedAt: cue.enqueuedAt,
-  };
-}
-
-function terminalProjectionIdentity(
-  row: ProjectionRow,
-): CommerceLabTerminalProjectionIdentity {
-  return {
-    kind: parseProjectionKindOrThrow(row.projectionKind),
-    canonicalId: row.canonicalId,
-    lifecycle: row.lifecycle,
-    revision: row.revision,
-  };
-}
-
-function isPendingLabCueReceipt(
-  receipt: CommerceLabCueReceipt,
-): receipt is CommerceLabCueReceipt & { readonly state: "pending" } {
-  return receipt.state === "pending";
-}
-
-function isEnqueuedLabCueReceipt(
-  receipt: CommerceLabCueReceipt,
-): receipt is CommerceLabCueReceipt & { readonly state: "enqueued" } {
-  return receipt.state === "enqueued";
-}
-
-function sumDuplicateReceipt(
-  total: number,
-  receipt: CommerceLabProjectionReceipt,
-): number {
-  const replayCount = Math.max(0, receipt.deliveryCount - 1);
-  return total + replayCount + (receipt.disposition === "duplicate" ? 1 : 0);
-}
-
-export function readLabState(
-  sql: SqlStorage,
-  organisationId: OrganisationId,
-): LabStateRow | null {
-  return (
-    sql
-      .exec<LabStateRow>(
-        `SELECT lab_namespace AS labNamespace,
-              catalog_version AS catalogVersion
-       FROM commerce_lab_state
-       WHERE organisation_id = ?
-       LIMIT 1`,
-        organisationId,
-      )
-      .toArray()[0] ?? null
-  );
-}
-
-export function readCount(
-  sql: SqlStorage,
-  statement: string,
-  organisationId: OrganisationId,
-): number {
-  const row = sql.exec<CountRow>(statement, organisationId).toArray()[0];
-  return row?.count ?? 0;
 }
 
 export function parseProjectionKindOrThrow(
@@ -756,10 +472,6 @@ function isDisposition(
 
 export function isCueState(value: unknown): value is "pending" | "enqueued" {
   return value === "pending" || value === "enqueued";
-}
-
-export function isLabNamespace(value: string): boolean {
-  return /^lab_[A-Za-z0-9_-]{4,124}$/u.test(value);
 }
 
 export function isReadLimit(value: number, maximum: number): boolean {

@@ -157,7 +157,7 @@ describe("onboarding activation", () => {
           capabilityProfile: "approved_provider_writes",
           outputScreeningMode: "stream",
           highStakesWrites: "approval_required",
-          approvalAuthentication: { highStakes: "seams_nep413" },
+          approvalAuthentication: { highStakes: "webauthn_step_up" },
         }),
         organisation.organisationId,
       )
@@ -175,9 +175,9 @@ describe("onboarding activation", () => {
     expect(readiness.approvalAuthentication).toEqual([
       {
         action_class: "high_stakes",
-        branch: "seams_nep413",
+        branch: "webauthn_step_up",
         ready: false,
-        reason: "seams_identity_unlinked",
+        reason: "webauthn_credential_missing",
       },
     ]);
 
@@ -188,9 +188,9 @@ describe("onboarding activation", () => {
     expect(persisted?.approvalAuthentication).toEqual([
       {
         action_class: "high_stakes",
-        branch: "seams_nep413",
+        branch: "webauthn_step_up",
         ready: false,
-        reason: "seams_identity_unlinked",
+        reason: "webauthn_credential_missing",
       },
     ]);
   });

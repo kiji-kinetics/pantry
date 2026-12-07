@@ -40,5 +40,5 @@ particular to this area.
 - A file outside the two implementations does not branch on the commerce system kind: it calls
   the `CommerceProvider` port. Shopify is one implementation, in
   `areas/integrations/shopify/`.
-- After a change to a commerce lifecycle, run `pnpm --filter @kiji-kinetics/platform
-test:commerce-lab`.
+- After a change to a commerce lifecycle, run `pnpm --filter @kiji-kinetics/commerce-worker
+test` and the commerce journeys that ENG-04 names.

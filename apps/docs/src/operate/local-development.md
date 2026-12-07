@@ -31,18 +31,15 @@ the local site setup described in the repository README.
 
 ## Local commerce path
 
-When a commerce change needs a durable local authority and lab:
+When a commerce change needs a durable local authority, apply the local
+migrations and seed the local engine:
 
 ```bash
 pnpm --filter @kiji-kinetics/platform d1:migrate:local
-pnpm lab:reset
-pnpm lab:seed
-pnpm lab:scenario
-pnpm lab:verify
 ```
 
-The lab commands use local environment files when present. Keep credentials in
-`.env.local`, Wrangler secrets, or the configured vault. Never commit them.
+Keep credentials in `.env.local`, Wrangler secrets, or the configured vault.
+Never commit them.
 
 ## Named local sites
 

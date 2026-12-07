@@ -411,6 +411,6 @@ last try named: `indeterminate`, `failed` or `unavailable`.
 accepted Memory` and `compares the accepted and a candidate Memory`),
   `chat-execution.test.ts`, `chat-shared-runtime.test.ts`,
   `portal-chat-finalization.test.ts`, `pi-sdk-effect.test.ts`,
-  `case-execution-journey.test.ts`, `slack-case-title.test.ts`,
-  `commerce-lab.test.ts` and `schedule-runs.test.ts`.
+  `case-execution-journey.test.ts`, `slack-case-title.test.ts` and
+  `schedule-runs.test.ts`.
 - The browser journey of the Brain pages: `scripts/plan-42J/run-browser.py`.

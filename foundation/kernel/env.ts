@@ -71,7 +71,6 @@ export interface Env {
    * after the one that ships the reading code, and turning it off is safe.
    */
   ORGANISATION_ADMIN_TOKEN?: string;
-  COMMERCE_LAB_SIGNING_SECRET?: string;
   E13_PROBE_TOKEN?: string;
   SESSION_TOKEN_SECRET?: string;
   SLACK_SIGNING_SECRET?: string;

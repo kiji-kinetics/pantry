@@ -481,8 +481,6 @@ export function commerceSourceLabel(source: string): string {
       return "Shopify";
     case "stripe":
       return "Stripe";
-    case "lab":
-      return "Commerce lab";
     default:
       return humanizeIdentifier(source);
   }

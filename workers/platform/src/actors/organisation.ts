@@ -530,24 +530,6 @@ export class OrganisationDO
     return this.commerce.validateCommerceSystemProjections(...input);
   }
 
-  seedCommerceLab(
-    ...input: Parameters<OrganisationCommerce["seedCommerceLab"]>
-  ) {
-    return this.commerce.seedCommerceLab(...input);
-  }
-
-  resetCommerceLab(
-    ...input: Parameters<OrganisationCommerce["resetCommerceLab"]>
-  ) {
-    return this.commerce.resetCommerceLab(...input);
-  }
-
-  verifyCommerceLab(
-    ...input: Parameters<OrganisationCommerce["verifyCommerceLab"]>
-  ) {
-    return this.commerce.verifyCommerceLab(...input);
-  }
-
   activateOnboarding(
     ...input: Parameters<OrganisationActivation["activateOnboarding"]>
   ) {

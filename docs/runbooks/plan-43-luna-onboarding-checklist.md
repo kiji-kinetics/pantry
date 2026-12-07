@@ -207,10 +207,8 @@ git diff --check
 Use `pnpm frontend:journeys` for relevant UI regression coverage, labeled as
 fixture-backed. Shared domain, parser, schema, configuration, or routing changes
 also require the full platform suite under the local test instructions. Commerce
-lifecycle changes require `test:commerce-lab`, `lab:reset`, `lab:seed`,
-`lab:scenario`, and `lab:verify` as specified in AGENTS.md; resolve their target
-as the designated development lab before execution. Those lab commands do not
-replace C02. Run Commerce/storefront/Rust checks when their code changes.
+lifecycle changes require the engine tests and the commerce journeys of ENG-04.
+They do not replace C02. Run Commerce/storefront/Rust checks when their code changes.
 
 ## 5. Report and decide
 

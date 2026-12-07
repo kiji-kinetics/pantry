@@ -4,13 +4,9 @@
 // one list of them. Code outside a provider asks the provider; it does not
 // branch on the system kind.
 import type { CommerceSystemKind } from "@kiji-kinetics/contracts";
-import type {
-  CanonicalCommerceDelivery,
-  CommerceProjection,
-} from "@kiji-kinetics/commerce-contracts";
+import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 import type {
   CommerceEngineProviderReceipt,
-  CommerceLabProviderReceipt,
   CommerceShopifyProviderReceipt,
 } from "@kiji-kinetics/control-api";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
@@ -69,15 +65,11 @@ type CommerceEffectGateCommon = Readonly<{
   approval: ApprovedCommerceActionEntry["approval"];
 }>;
 
-export type CommerceEffectGatePermit =
-  | (Readonly<{ kind: "lab" }> & CommerceEffectGateCommon)
-  | (CommerceProviderCredential & CommerceEffectGateCommon);
+export type CommerceEffectGatePermit = CommerceProviderCredential &
+  CommerceEffectGateCommon;
 
-/** The permit of a commerce system; a `lab` permit has no provider. */
-export type CommerceProviderPermit = Exclude<
-  CommerceEffectGatePermit,
-  Readonly<{ kind: "lab" }>
->;
+/** The permit of a commerce system. */
+export type CommerceProviderPermit = CommerceEffectGatePermit;
 
 export type CommerceProviderReconciliation =
   | Readonly<{
@@ -90,17 +82,11 @@ export type CommerceProviderReconciliation =
     }>
   | Readonly<{ kind: "unresolved" }>;
 
-export type CommerceProviderOperation =
-  | {
-      readonly kind: "projection_delivery";
-      readonly delivery: CanonicalCommerceDelivery;
-      readonly receipt: CommerceLabProviderReceipt;
-    }
-  | {
-      readonly kind: "provider_receipt";
-      readonly receipt:
-        CommerceShopifyProviderReceipt | CommerceEngineProviderReceipt;
-    };
+export type CommerceProviderOperation = {
+  readonly kind: "provider_receipt";
+  readonly receipt:
+    CommerceShopifyProviderReceipt | CommerceEngineProviderReceipt;
+};
 
 /** The sources of a commerce graph read for the selected system. */
 type CommerceGraphSourcePlan =

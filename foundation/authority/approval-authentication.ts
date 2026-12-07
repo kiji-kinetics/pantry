@@ -8,7 +8,6 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { NearEd25519PublicKey, SeamsIdentityId } from "./seams/nep413";
 import type { CanonicalAction } from "@kiji-kinetics/contracts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
@@ -51,57 +50,38 @@ type ControlApprovalPrincipal = {
   readonly role: "owner" | "admin";
 };
 
-type SeamsApprovalPrincipal = {
-  readonly kind: "seams_identity";
-  readonly seamsIdentityId: SeamsIdentityId;
-  readonly personId: PersonId;
-  readonly role: "approve";
-};
-
-export type ApprovalEvidence =
-  | {
-      readonly kind: "app_user";
-      readonly principal: ControlApprovalPrincipal;
-      readonly authentication:
-        | {
-            readonly kind: "google_oidc_step_up";
-            readonly controlSessionId: ControlSessionId;
-            readonly authenticatedAt: number;
-            readonly challenge: ApprovalActionBinding;
-          }
-        | {
-            readonly kind: "webauthn_step_up";
-            readonly credentialId: string;
-            readonly assertionDigest: ApprovalProofDigest;
-            readonly authenticatedAt: number;
-            readonly challenge: ApprovalActionBinding;
-          }
-        | {
-            /**
-             * A click on Approve in a Slack card by an owner or admin whose
-             * Slack user has a verified link to their Pantry user. It proves
-             * less than a step-up, so the ledger refuses it for an action that
-             * moves money (`SLACK_APPROVABLE_ACTION_KINDS`).
-             */
-            readonly kind: "slack_verified_link";
-            readonly integrationAccountId: string;
-            readonly workspaceId: string;
-            readonly slackUserId: string;
-            readonly authenticatedAt: number;
-            readonly challenge: ApprovalActionBinding;
-          };
-    }
-  | {
-      readonly kind: "seams_identity";
-      readonly principal: SeamsApprovalPrincipal;
-      readonly authentication: {
-        readonly kind: "seams_nep413";
-        readonly publicKey: NearEd25519PublicKey;
-        readonly proofDigest: ApprovalProofDigest;
+export type ApprovalEvidence = {
+  readonly kind: "app_user";
+  readonly principal: ControlApprovalPrincipal;
+  readonly authentication:
+    | {
+        readonly kind: "google_oidc_step_up";
+        readonly controlSessionId: ControlSessionId;
+        readonly authenticatedAt: number;
+        readonly challenge: ApprovalActionBinding;
+      }
+    | {
+        readonly kind: "webauthn_step_up";
+        readonly credentialId: string;
+        readonly assertionDigest: ApprovalProofDigest;
+        readonly authenticatedAt: number;
+        readonly challenge: ApprovalActionBinding;
+      }
+    | {
+        /**
+         * A click on Approve in a Slack card by an owner or admin whose
+         * Slack user has a verified link to their Pantry user. It proves
+         * less than a step-up, so the ledger refuses it for an action that
+         * moves money (`SLACK_APPROVABLE_ACTION_KINDS`).
+         */
+        readonly kind: "slack_verified_link";
+        readonly integrationAccountId: string;
+        readonly workspaceId: string;
+        readonly slackUserId: string;
         readonly authenticatedAt: number;
         readonly challenge: ApprovalActionBinding;
       };
-    };
+};
 
 export type MerchantActionRejectionEvidence = {
   readonly kind: "merchant_rejection";
@@ -204,8 +184,6 @@ export function parseApprovalEvidence(
   switch (raw.kind) {
     case "app_user":
       return parseControlApprovalEvidence(raw);
-    case "seams_identity":
-      return parseSeamsApprovalEvidence(raw);
     default:
       return invalidApprovalEvidence();
   }
@@ -324,20 +302,6 @@ function parseControlApprovalEvidence(
   };
 }
 
-function parseSeamsApprovalEvidence(
-  raw: Record<string, unknown>,
-): Result<ApprovalEvidence, ApprovalEvidenceError> {
-  const principal = parseSeamsPrincipal(raw.principal);
-  const authentication = parseSeamsAuthentication(raw.authentication);
-  if (principal === null || authentication === null) {
-    return invalidApprovalEvidence();
-  }
-  return {
-    ok: true,
-    value: { kind: "seams_identity", principal, authentication },
-  };
-}
-
 function parseControlPrincipal(raw: unknown): ControlApprovalPrincipal | null {
   if (
     !isRecord(raw) ||
@@ -356,30 +320,6 @@ function parseControlPrincipal(raw: unknown): ControlApprovalPrincipal | null {
         userId: userId.value,
         personId: personId.value,
         role: raw.role,
-      }
-    : null;
-}
-
-function parseSeamsPrincipal(raw: unknown): SeamsApprovalPrincipal | null {
-  if (
-    !isRecord(raw) ||
-    raw.kind !== "seams_identity" ||
-    raw.role !== "approve" ||
-    typeof raw.seamsIdentityId !== "string" ||
-    raw.seamsIdentityId.length === 0 ||
-    raw.seamsIdentityId.length > 256 ||
-    typeof raw.personId !== "string"
-  ) {
-    return null;
-  }
-  const personId = parsePersonId(raw.personId);
-  const seamsIdentityId = parseSeamsIdentityId(raw.seamsIdentityId);
-  return personId.ok && seamsIdentityId !== null
-    ? {
-        kind: "seams_identity",
-        seamsIdentityId,
-        personId: personId.value,
-        role: "approve",
       }
     : null;
 }
@@ -511,32 +451,6 @@ function parseMerchantRejectionDecision(
     : null;
 }
 
-function parseSeamsAuthentication(
-  raw: unknown,
-): Variant<ApprovalEvidence, "seams_identity">["authentication"] | null {
-  if (
-    !isRecord(raw) ||
-    raw.kind !== "seams_nep413" ||
-    typeof raw.publicKey !== "string" ||
-    !raw.publicKey.startsWith("ed25519:") ||
-    !isNonNegativeInteger(raw.authenticatedAt)
-  ) {
-    return null;
-  }
-  const proofDigest = parseApprovalProofDigest(raw.proofDigest);
-  const publicKey = parseSeamsPublicKey(raw.publicKey);
-  const challenge = parseApprovalActionBinding(raw.challenge);
-  return proofDigest === null || publicKey === null || challenge === null
-    ? null
-    : {
-        kind: raw.kind,
-        publicKey,
-        proofDigest,
-        authenticatedAt: raw.authenticatedAt,
-        challenge,
-      };
-}
-
 function parseApprovalActionBinding(
   raw: unknown,
 ): ApprovalActionBinding | null {
@@ -569,18 +483,6 @@ function parseApprovalActionBinding(
         issuedAt: raw.issuedAt,
         expiresAt: raw.expiresAt,
       }
-    : null;
-}
-
-function parseSeamsIdentityId(raw: string): SeamsIdentityId | null {
-  return raw.startsWith("seams:") && raw.length > "seams:".length
-    ? (raw as SeamsIdentityId)
-    : null;
-}
-
-function parseSeamsPublicKey(raw: string): NearEd25519PublicKey | null {
-  return raw.startsWith("ed25519:") && raw.length > "ed25519:".length
-    ? (raw as NearEd25519PublicKey)
     : null;
 }
 

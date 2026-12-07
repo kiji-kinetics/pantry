@@ -7,7 +7,6 @@ import { decideCurrentAuthorityFlowSink } from "@kiji-kinetics/conversation/chat
 import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 
 import {
-  buildCommerceLabDelivery,
   commerceActionExpectedRevision,
   parseCommerceActionPath,
 } from "./action-model";
@@ -170,12 +169,6 @@ export async function validateCommerceActionAuthorityBeforeExecution(
       ? validateMerchantPluginAuthority(input.scope, input.action)
       : { ok: false, error: { code: "commerce_action_projection_missing" } };
   }
-  if (input.current.projection.provenance.source === "lab") {
-    return input.current.projection.provenance.integrationAccountId ===
-      input.action.integrationAccountId
-      ? { ok: true, value: null }
-      : { ok: false, error: { code: "commerce_action_provider_unsupported" } };
-  }
   if (input.action.authority.kind !== "commerce_system") {
     return authorityRebaseRequired(0, 0);
   }
@@ -263,12 +256,7 @@ export async function admitCommerceActionCapability(
     return { ok: false, error: { code: "commerce_action_projection_missing" } };
   }
   const capability = commerceActionPathCapability(input.path);
-  if (
-    capability === null ||
-    input.current?.projection.provenance.source === "lab"
-  ) {
-    return { ok: true, value: null };
-  }
+  if (capability === null) return { ok: true, value: null };
   const admitted = await admitCommerceCapability({
     db: input.scope.database,
     organisationId: input.action.organisationId,
@@ -325,25 +313,6 @@ async function authorizeCommerceEffectGatePlan(
   if (!authority.ok) return authority;
   if (input.current === null) {
     return { ok: false, error: { code: "commerce_action_projection_missing" } };
-  }
-
-  if (input.current.projection.provenance.source === "lab") {
-    const flowDecision = await authorizeCommerceEffectSink(
-      input.scope.database,
-      input.scope.accountAccess,
-      input.action.action,
-    );
-    return flowDecision.ok
-      ? {
-          ok: true,
-          value: {
-            kind: "lab",
-            current: input.current,
-            flowDecision: flowDecision.value,
-            approval: input.action.approval,
-          },
-        }
-      : flowDecision;
   }
 
   const systemKind = commerceSystemKindOfSource(
@@ -436,23 +405,6 @@ export async function reconcileCommerceProviderAction(
     return gate.error.code === "commerce_action_projection_missing"
       ? { ok: true, value: { kind: "unresolved" } }
       : gate;
-  }
-  if (gate.value.kind === "lab") {
-    return commerceProjectionRevision(gate.value.current) ===
-      commerceActionExpectedRevision(path.value)
-      ? {
-          ok: true,
-          value: {
-            kind: "retryable",
-            evidence: {
-              kind: "local_effect_absent",
-              integrationAccountId: input.action.action.integrationAccountId,
-              resourceKey: input.action.action.resourceKey,
-              observedAt: input.now,
-            },
-          },
-        }
-      : { ok: true, value: { kind: "unresolved" } };
   }
   const provider = commerceProviderOfPermit(gate.value);
   return provider === null
@@ -874,28 +826,6 @@ export async function executeCommerceProviderAction(input: {
       },
     };
   }
-  if (gate.value.kind === "lab") {
-    const delivery = await buildCommerceLabDelivery({
-      action: input.action.action,
-      current: gate.value.current,
-      now: input.now,
-    });
-    return delivery.ok
-      ? {
-          ok: true,
-          value: {
-            kind: "projection_delivery",
-            delivery: delivery.value.delivery,
-            receipt: {
-              ...delivery.value.receipt,
-              flowBindingDigest: gate.value.flowDecision.flowBindingDigest,
-              decisionDigest: gate.value.flowDecision.decisionDigest,
-            },
-          },
-        }
-      : delivery;
-  }
-
   const provider = commerceProviderOfPermit(gate.value);
   return provider === null
     ? commerceProviderUnsupported()

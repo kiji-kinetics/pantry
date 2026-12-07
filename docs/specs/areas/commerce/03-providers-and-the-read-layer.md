@@ -2,13 +2,13 @@
 
 This spec covers how commerce facts come into Kiji Pantry and how people and Sous Chef
 agents read them. A provider adapter turns the facts of one source into canonical
-deliveries. The sources are the commerce engine of Kiji Checkout, Shopify and the
-commerce lab. `OrganisationActor` keeps the read copy (the projections) in its SQLite,
+deliveries. The sources are the commerce engine of Kiji Checkout and Shopify.
+`OrganisationActor` keeps the read copy (the projections) in its SQLite,
 with receipts, tombstones and commerce cues. The graph reader answers queries: from the
 engine for Kiji Checkout, and from the read copy and the engine for Shopify. The
 Products and Ingredients & supplies pages show one stock snapshot of the engine in two
 views. The Shopify module has its own folder, so that a removal is one piece of work.
-The commerce lab runs six deterministic scenarios with no provider credential.
+Refactor 19 removed the commerce lab.
 
 ## What it does
 
@@ -18,7 +18,6 @@ The commerce lab runs six deterministic scenarios with no provider credential.
 | ----------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------- |
 | The commerce engine (Kiji Checkout) | `commerce`     | The Platform reads the signed feed of the engine (COM-01) and applies each delivery                            |
 | Shopify                             | `shopify`      | OAuth, signed webhooks, an initial snapshot and an order refresh, through `EVENT_Q`                            |
-| The commerce lab                    | `lab`          | Signed scenario events through `EVENT_Q`, and governed lab actions                                             |
 | Stripe                              | `stripe`       | None. The gateway refuses it (`commerce_delivery_provider_unsupported`). Stripe makes cue events only (COM-04) |
 
 ### The read copy
@@ -55,7 +54,8 @@ The commerce lab runs six deterministic scenarios with no provider credential.
   (`COMMERCE_CUE_RESEND_AFTER_MS`). It sends again only the cues of the integration
   account of its feed message. A cue in `commerce_cue_settlement` does not go again.
 - An engine feed delivery carries no cue facts. For Kiji Checkout, only the low-stock
-  rule of the actor makes cues. Only the lab deliveries carry cue facts. Each Shopify
+  rule of the actor makes cues. No delivery carries cue facts since the commerce lab
+  went (Refactor 19): the cue-fact path of a delivery has no producer. Each Shopify
   delivery carries none: the webhook sends its Shopify cue event (`orders/create`,
   `inventory_levels/update`) to `CUE_Q` directly, not through `commerce_cue_outbox`.
 
@@ -238,35 +238,6 @@ Actions and health:
   `orders/updated` is unavailable, and names each one that is. The health view reads only
   the webhooks of the current credential generation.
 
-### The commerce lab
-
-- The lab runs only for an Organisation whose onboarding environment is `development`.
-  Each other Organisation gets `commerce_lab_development_only`.
-- **Seed** writes the lab marker and applies the catalog: 10 products and 14 variants
-  (`COMMERCE_LAB_CATALOG_VERSION` `2026-08-09.1`). **Reset** deletes each row of a
-  lab run (`lab_run_id`) and its cues, and keeps the seed rows.
-- **Scenario** records a run in D1 and returns its events. The script signs and posts
-  each event, and the queue applies it. The same idempotency key gives the same events.
-- **Verify** completes each run that has all its receipts, projections and expected
-  proposal cues. It reports the proposal effects beyond the one that a scenario expects,
-  in Slack and in a Case together (`duplicateEffectCount`), and the events that the
-  projection received again (`duplicateDeliveryCount`). The queue does not apply an
-  event of a run that is not `running`.
-
-| Scenario              | Result                                                                        |
-| --------------------- | ----------------------------------------------------------------------------- |
-| `product-listing`     | A product listed at revision 2, and a stock position of 12                    |
-| `happy-order`         | An order to `fulfilled`, a captured payment and a delivered shipment          |
-| `payment-failed`      | A failed payment (`card_declined`) and a `payment_failed` proposal cue        |
-| `inventory-shortage`  | An order of 20 against 12 available, and an `inventory_shortage` proposal cue |
-| `shipment-delayed`    | A shipment in `delivery_exception`, and a proposal cue                        |
-| `cancellation-refund` | A `cancellation_refund_proposed` proposal cue                                 |
-
-A governed action on a `lab` record needs no credential. `publish_catalog_listing`,
-`attach_tracking` and `cancel_order` work. Each other kind is
-`commerce_action_path_invalid`. The lab makes the next revision from the current
-projection and applies it at once, as the delivery `commerce_action_<nonce>`.
-
 ### Agents
 
 The tools are in `areas/commerce/server/agent-tools/commerce/`. A turn offers a tool when
@@ -290,16 +261,15 @@ and the description draft).
     `commerce_delivery_receipt`, `commerce_projection_watermark` and
     `commerce_projection_relation_text`;
   - `commerce_projection_sync` and `commerce_cue_settlement` (version 17);
-  - `commerce_cue_outbox` and `commerce_lab_state`;
+  - `commerce_cue_outbox`, and `commerce_lab_state`, which no code reads since
+    Refactor 19;
   - `commerce_relationship_relation_index` and `commerce_entity_attribute_relation_index`,
     with the views `commerce_entity`, `commerce_relationship_relation` and
     `commerce_entity_attribute_relation` (`actors/commerce-query-schema.ts`);
   - `shopify_location_observation` (`shopify/location-observation.ts`).
-- Regional D1 (`migrations-regional/0001_current_schema.sql`): `commerce_lab_organisation`
-  (the marker) and `commerce_lab_run` (`running`, `completed`, `failed`). The Shopify
-  account, its credential generations and its webhook rows are integration records
+- Regional D1: the Shopify account, its credential generations and its webhook rows are integration records
   (INT-01).
-- Queue messages on `EVENT_Q`: `commerce.delivery.v1` (with `labRunId` for the lab),
+- Queue messages on `EVENT_Q`: `commerce.delivery.v1`,
   `commerce.outbox_reconcile.v1` and `shopify.commerce_refresh.v1`.
 - Ports: `CommerceProvider` (`commerce/contract/commerce-provider.ts`) with `kind`,
   `wire`, `graphSource`, `resolveActionCredential`, `executeAction` and
@@ -307,13 +277,12 @@ and the description draft).
   `providerModules` (`integrations/contract/provider-modules.ts`). `worker-ports.ts`
   registers `shopifyCommerceProvider` and `SHOPIFY_PROVIDER_MODULE`.
 - Packages: `@kiji-kinetics/commerce-contracts` (`shopify-normalizer.ts`,
-  `lab-normalizer.ts`, `inventory-overview.ts`, the query plan, cursor and result
+  `inventory-overview.ts`, the query plan, cursor and result
   schemas), `@kiji-kinetics/commerce-query-sqlite` and `@kiji-kinetics/commerce-client`.
 - Main files: `actors/commerce-projection.ts` and its folder,
   `actors/organisation/commerce-query.ts` and `organisation-commerce.ts`,
   `commerce/entity-plane/graph-reader.ts` and `blotter-source.ts`,
-  `commerce/outbox-worker.ts`, `commerce-lab/`, `scripts/lab/run-commerce-lab.mjs` and
-  `areas/commerce/ui/features/commerce/inventory*.tsx`.
+  `commerce/outbox-worker.ts` and `areas/commerce/ui/features/commerce/inventory*.tsx`.
 
 The control routes are under `/v1/control/organisations/:id/`:
 
@@ -329,10 +298,7 @@ The control routes are under `/v1/control/organisations/:id/`:
 | `POST providers/shopify/start`                                       | Admin                            | Start the Shopify connection                              |
 
 Other routes: `/v1/control/providers/shopify/callback` (the OAuth callback) and
-`POST /hook/shopify/:organisationId` (the webhooks). The lab routes are
-`POST /v1/admin/commerce-lab/:id/reset`, `/seed`, `/scenarios/:scenarioId`, `GET
-/v1/admin/commerce-lab/:id/verify` and `POST /v1/hooks/commerce-lab/:id/events`. The
-operator routes `/v1/admin/shopify-credential`, `shopify-connector`, `shopify-cues` and
+`POST /hook/shopify/:organisationId` (the webhooks). The operator routes `/v1/admin/shopify-credential`, `shopify-connector`, `shopify-cues` and
 `shopify-test-order` need `ORGANISATION_ADMIN_TOKEN`.
 
 ## Rules and limits
@@ -346,23 +312,19 @@ operator routes `/v1/admin/shopify-credential`, `shopify-connector`, `shopify-cu
 | Connect Shopify                                                      | No                             | No                   | Yes                  | No            |
 
 An insufficient role on an inventory route gives 404. The one exception is a
-production request `setup` from an operator: it gives 403 `forbidden`. Only a caller
-with `ORGANISATION_ADMIN_TOKEN` runs the lab, and only on a `development`
-Organisation.
+production request `setup` from an operator: it gives 403 `forbidden`.
 
-| Limit                              | Value                   | Constant                                                                    |
-| ---------------------------------- | ----------------------- | --------------------------------------------------------------------------- |
-| Read copy is stale                 | 15 minutes              | `COMMERCE_PROJECTION_STALE_AFTER_MS`                                        |
-| Cue resend                         | 20 minutes              | `COMMERCE_CUE_RESEND_AFTER_MS` (`CUE_CLAIM_ABANDONED_AFTER_MS` + 5 minutes) |
-| Query page, traversal depth, seeds | 1 to 500, 0 to 8, 64    | `commerceQueryLimitSchema`, `query-limits.ts`, `graph-query-schema.ts`      |
-| Cursor length                      | 16 KiB                  | `MAX_COMMERCE_CURSOR_LENGTH`                                                |
-| Control read authority             | 60 s                    | A literal in `control/commerce-graph.ts`                                    |
-| Expiring soon                      | 7 days                  | A literal in `inventory.tsx`                                                |
-| Shopify OAuth state                | 10 minutes              | `SHORT_PROVIDER_STATE_TTL_MS`                                               |
-| Shopify snapshot                   | 100 records, 100 pages  | `SHOPIFY_INITIAL_SYNC_PAGE_SIZE`, `SHOPIFY_INITIAL_SYNC_MAX_PAGES`          |
-| Shopify Admin API version          | `2026-07`               | `SHOPIFY_ADMIN_API_VERSION`                                                 |
-| Lab signature age                  | 300 s                   | `ingress.ts` of the lab                                                     |
-| Lab scenario settles               | 90 s, read every 250 ms | `SCENARIO_SETTLEMENT_TIMEOUT_MS`                                            |
+| Limit                              | Value                  | Constant                                                                    |
+| ---------------------------------- | ---------------------- | --------------------------------------------------------------------------- |
+| Read copy is stale                 | 15 minutes             | `COMMERCE_PROJECTION_STALE_AFTER_MS`                                        |
+| Cue resend                         | 20 minutes             | `COMMERCE_CUE_RESEND_AFTER_MS` (`CUE_CLAIM_ABANDONED_AFTER_MS` + 5 minutes) |
+| Query page, traversal depth, seeds | 1 to 500, 0 to 8, 64   | `commerceQueryLimitSchema`, `query-limits.ts`, `graph-query-schema.ts`      |
+| Cursor length                      | 16 KiB                 | `MAX_COMMERCE_CURSOR_LENGTH`                                                |
+| Control read authority             | 60 s                   | A literal in `control/commerce-graph.ts`                                    |
+| Expiring soon                      | 7 days                 | A literal in `inventory.tsx`                                                |
+| Shopify OAuth state                | 10 minutes             | `SHORT_PROVIDER_STATE_TTL_MS`                                               |
+| Shopify snapshot                   | 100 records, 100 pages | `SHOPIFY_INITIAL_SYNC_PAGE_SIZE`, `SHOPIFY_INITIAL_SYNC_MAX_PAGES`          |
+| Shopify Admin API version          | `2026-07`              | `SHOPIFY_ADMIN_API_VERSION`                                                 |
 
 The read copy has no retention limit. A newer delivery changes or deletes a record.
 
@@ -370,9 +332,6 @@ The read copy has no retention limit. A newer delivery changes or deletes a reco
   that the source gives. The read copy does not make Pantry the system of record.
 - **Information flow.** An agent read enters the turn through
   `admitCommerceReadObservation` as an `integration_resource` observation (FND-07).
-- **Lab signature.** A scenario event has `x-pantry-lab-timestamp` and
-  `x-pantry-lab-signature`: HMAC-SHA-256 over `v1:<timestamp>:<body>` with
-  `COMMERCE_LAB_SIGNING_SECRET`. A lab admin route answers 404 without the token.
 - **Out of scope:** a desktop or file workspace; a rebuild of the read copy from the
   receipts; Shopify markets and contextual prices.
 
@@ -399,10 +358,6 @@ Neighbours:
   `publish_offer`, `receive_inventory`, `purchase_shipping_label` and
   `advance_fulfillment` of Plan 9, and the `ProductView`, `InventoryView` and
   `OrderView` reads, are not built in the Platform.
-- The lab has no provider state of its own. A lab action makes its observation from
-  the current projection, with no signature.
-- `pnpm lab:scenario` always runs `happy-order`. Another scenario needs
-  `node scripts/lab/run-commerce-lab.mjs scenario <id>`.
 - The inventory views have no reorder dialog (only a Purchasing link) and no pages.
 
 ## Sources
@@ -424,13 +379,10 @@ Neighbours:
   [purchasing and query](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-47-purchasing-query-2026-10-02.md),
   [production recovery](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-47-production-recovery-2026-10-02.md),
   [schema 49 upgrade](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-47-schema-49-upgrade-2026-10-10.json).
-- E2E journeys in `workers/platform/tests/e2e/`: `commerce-lab.test.ts`,
-  `commerce-feed-catch-up.test.ts`, `commerce-webhook-catch-up.test.ts`,
+- E2E journeys in `workers/platform/tests/e2e/`: `commerce-feed-catch-up.test.ts`, `commerce-webhook-catch-up.test.ts`,
   `inventory-operations.test.ts`, `chat-agent-stock-report.test.ts`,
   `pi-stock-actions.test.ts`, `chat-agent-order-read.test.ts`,
   `chat-agent-order-lifecycle.test.ts`, `providers-connection.test.ts`,
   `providers-webhooks.test.ts` and `provider-removed-access.test.ts`.
 - Journeys in `services/commerce/tests/`: `expired-lot-journey.test.ts`,
   `purchasing-replenishment.test.ts` and `food-service-entity-plane-journey.test.ts`.
-- Scripts: `pnpm --filter @kiji-kinetics/platform test:commerce-lab`, and `pnpm lab:reset`,
-  `lab:seed`, `lab:scenario` and `lab:verify` (`scripts/lab/run-commerce-lab.mjs`).

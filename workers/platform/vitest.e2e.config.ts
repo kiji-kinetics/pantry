@@ -17,7 +17,6 @@ import { modulePackPlugin, moduleRequest } from "./tests/module-pack";
 
 const TEST_SECRET_BINDINGS = {
   AIRTABLE_OAUTH_CLIENT_SECRET: "airtable-e2e-secret",
-  COMMERCE_LAB_SIGNING_SECRET: "commerce-lab-e2e-secret",
   GMAIL_OAUTH_CLIENT_SECRET: "gmail-e2e-secret",
   GOOGLE_OIDC_CLIENT_SECRET: "google-oidc-e2e-secret",
   NOTION_OAUTH_CLIENT_SECRET: "notion-e2e-secret",

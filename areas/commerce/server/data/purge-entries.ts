@@ -21,18 +21,6 @@ export const COMMERCE_PURGE_ENTRIES = [
     statement: "DELETE FROM commerce_export_preset_publication",
   },
   {
-    order: 430,
-    table: "commerce_lab_run",
-    action: "erase",
-    statement: "DELETE FROM commerce_lab_run",
-  },
-  {
-    order: 440,
-    table: "commerce_lab_organisation",
-    action: "erase",
-    statement: "DELETE FROM commerce_lab_organisation",
-  },
-  {
     order: 880,
     table: "supplier_payout_certification",
     action: "erase",

@@ -121,7 +121,6 @@ export const productMediaKindSchema = Type.Union([
   Type.Literal("video"),
   Type.Literal("model3d"),
 ]);
-export type ProductMediaKind = Static<typeof productMediaKindSchema>;
 
 const productMediaSchema = OpenObject({
   kind: productMediaKindSchema,
@@ -268,7 +267,6 @@ const offerSchema = OpenObject({
   availability: sellableVariantAvailabilitySchema,
   lifecycle: offerLifecycleSchema,
 });
-export type Offer = Static<typeof offerSchema>;
 
 export const quantitySchema = OpenObject({
   amount: SafeInteger,

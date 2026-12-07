@@ -1,4 +1,3 @@
-import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Track } from "@kiji-kinetics/contracts";
 import type {
@@ -41,7 +40,6 @@ import {
   traceWarn,
 } from "@kiji-kinetics/kernel/observability";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { commerceObservationIdentity } from "@kiji-kinetics/area-commerce-contract/server/observation-identity";
 import type { CommerceSystemStorageAuthority } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 import { commerceDeliveryIntake } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
@@ -191,26 +189,6 @@ export async function handleCommerceDeliveryQueueMessage(
     return;
   }
   const scope = execution.value;
-  const labRun = await resolveCommerceLabQueueRun(scope.database, body);
-
-  switch (labRun.kind) {
-    case "active":
-      break;
-    case "stale":
-      traceLog("event_queue.commerce_lab_stale", {
-        requestId: body.requestId,
-        message_id: message.id,
-        lab_run_id: body.labRunId ?? "",
-      });
-      message.ack();
-      return;
-    case "retry":
-      retryCommerceQueueMessage(message, body, labRun.code);
-      return;
-    default:
-      assertNever(labRun);
-  }
-
   const rawDelivery = parseJsonOrNull(body.canonicalDeliveryJson);
   const delivery = commerceDeliveryIntake
     .use()
@@ -219,11 +197,8 @@ export async function handleCommerceDeliveryQueueMessage(
   if (!delivery.ok) {
     await rejectCommerceQueueMessage({
       message,
-      scope,
       body,
       failureCode: delivery.error.code,
-      failureProviderEventId: rawProviderDeliveryId(rawDelivery),
-      failureProjectionId: null,
     });
     return;
   }
@@ -235,11 +210,8 @@ export async function handleCommerceDeliveryQueueMessage(
   if (!cueFacts.ok) {
     await rejectCommerceQueueMessage({
       message,
-      scope,
       body,
       failureCode: cueFacts.error.code,
-      failureProviderEventId: delivery.value.providerDeliveryId,
-      failureProjectionId: commerceDeliveryEvidenceId(delivery.value),
     });
     return;
   }
@@ -248,43 +220,31 @@ export async function handleCommerceDeliveryQueueMessage(
   if (!deliveryAuthority.ok) {
     await rejectCommerceQueueMessage({
       message,
-      scope,
       body,
       failureCode: deliveryAuthority.error.code,
-      failureProviderEventId: delivery.value.providerDeliveryId,
-      failureProjectionId: commerceDeliveryEvidenceId(delivery.value),
     });
     return;
   }
-  let commerceSystem: CommerceSystemStorageAuthority = {
-    kind: "lab",
-    revision: null,
-  };
-  if (deliveryAuthority.value.provider !== "lab") {
-    const selected = await resolveOrganisationCommerceSystemAuthority({
-      db: scope.database,
-      organisationId: body.organisationId,
+  const selected = await resolveOrganisationCommerceSystemAuthority({
+    db: scope.database,
+    organisationId: body.organisationId,
+  });
+  if (
+    !selected.ok ||
+    selected.value.provider !== deliveryAuthority.value.provider ||
+    selected.value.integrationAccountId !== body.integrationAccountId
+  ) {
+    await rejectCommerceQueueMessage({
+      message,
+      body,
+      failureCode: "commerce_system_authority_mismatch",
     });
-    if (
-      !selected.ok ||
-      selected.value.provider !== deliveryAuthority.value.provider ||
-      selected.value.integrationAccountId !== body.integrationAccountId
-    ) {
-      await rejectCommerceQueueMessage({
-        message,
-        scope,
-        body,
-        failureCode: "commerce_system_authority_mismatch",
-        failureProviderEventId: delivery.value.providerDeliveryId,
-        failureProjectionId: commerceDeliveryEvidenceId(delivery.value),
-      });
-      return;
-    }
-    commerceSystem = {
-      kind: selected.value.commerceSystem.kind,
-      revision: selected.value.commerceSystem.revision,
-    };
+    return;
   }
+  const commerceSystem: CommerceSystemStorageAuthority = {
+    kind: selected.value.commerceSystem.kind,
+    revision: selected.value.commerceSystem.revision,
+  };
 
   const organisation = await requireActiveOrganisationActorAtPlacement({
     env,
@@ -297,7 +257,6 @@ export async function handleCommerceDeliveryQueueMessage(
     integrationAccountId: body.integrationAccountId,
     delivery: delivery.value,
     cueFacts: cueFacts.value,
-    labRunId: body.labRunId,
     processedAt: body.receivedAt,
     commerceSystem,
   });
@@ -341,34 +300,6 @@ export async function handleCommerceDeliveryQueueMessage(
   message.ack();
 }
 
-type CommerceLabQueueRunResolution =
-  | { readonly kind: "active" }
-  | { readonly kind: "stale" }
-  | { readonly kind: "retry"; readonly code: string };
-
-async function resolveCommerceLabQueueRun(
-  db: OrganisationDatabase,
-  body: CommerceDeliveryQueueMessage,
-): Promise<CommerceLabQueueRunResolution> {
-  if (body.labRunId === null) {
-    return { kind: "active" };
-  }
-  const runs = await commerceDeliveryIntake.use().listCommerceLabRuns({
-    db,
-    organisationId: body.organisationId,
-    limit: 50,
-  });
-  if (!runs.ok) {
-    return { kind: "retry", code: runs.error.code };
-  }
-  for (const run of runs.value) {
-    if (run.runId === body.labRunId) {
-      return run.result === "running" ? { kind: "active" } : { kind: "stale" };
-    }
-  }
-  return { kind: "stale" };
-}
-
 function retryCommerceQueueMessage(
   message: Message<unknown>,
   body: CommerceDeliveryQueueMessage,
@@ -385,26 +316,9 @@ function retryCommerceQueueMessage(
 
 async function rejectCommerceQueueMessage(input: {
   readonly message: Message<unknown>;
-  readonly scope: OrganisationExecutionScope;
   readonly body: CommerceDeliveryQueueMessage;
   readonly failureCode: string;
-  readonly failureProviderEventId: string | null;
-  readonly failureProjectionId: string | null;
 }): Promise<void> {
-  if (input.body.labRunId !== null) {
-    await commerceDeliveryIntake.use().failCommerceLabRun({
-      db: input.scope.database,
-      organisationId: input.body.organisationId,
-      runId: input.body.labRunId,
-      completedAt: Date.now(),
-      failureStage: "queue_to_projection",
-      failureCode: input.failureCode,
-      failureProviderEventId: input.failureProviderEventId,
-      failureProjectionId: input.failureProjectionId,
-      failureSlackEffectId: null,
-    });
-  }
-
   traceWarn("event_queue.commerce_rejected", {
     requestId: input.body.requestId,
     message_id: input.message.id,
@@ -414,34 +328,9 @@ async function rejectCommerceQueueMessage(input: {
   input.message.ack();
 }
 
-function rawProviderDeliveryId(raw: unknown): string | null {
-  if (
-    typeof raw !== "object" ||
-    raw === null ||
-    !Object.hasOwn(raw, "providerDeliveryId")
-  ) {
-    return null;
-  }
-  const providerDeliveryId = Reflect.get(raw, "providerDeliveryId");
-  return typeof providerDeliveryId === "string" && providerDeliveryId.length > 0
-    ? providerDeliveryId
-    : null;
-}
-
-function commerceDeliveryEvidenceId(
-  delivery: CanonicalCommerceDelivery,
-): string | null {
-  const observation = delivery.observations[0];
-  if (observation === undefined) {
-    return null;
-  }
-  const identity = commerceObservationIdentity(observation);
-  return [identity.kind, identity.canonicalId, identity.revision].join(":");
-}
-
 function commerceDeliveryAuthority(delivery: CanonicalCommerceDelivery): Result<
   Readonly<{
-    provider: "shopify" | "commerce" | "lab";
+    provider: "shopify" | "commerce";
     integrationAccountId: string;
   }>,
   Readonly<{

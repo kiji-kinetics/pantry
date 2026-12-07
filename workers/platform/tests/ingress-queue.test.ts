@@ -29,7 +29,6 @@ describe("ingress queue boundary", function ingressQueueSuite() {
       receivedAt: 100,
       organisationId: requiredOrganisationId(),
       integrationAccountId: requiredIntegrationAccountId(),
-      labRunId: null,
       canonicalDeliveryJson: "[]",
       canonicalCueFactsJson: "[]",
     });
@@ -46,7 +45,6 @@ describe("ingress queue boundary", function ingressQueueSuite() {
       receivedAt: 100,
       organisationId: requiredOrganisationId(),
       integrationAccountId: requiredIntegrationAccountId(),
-      labRunId: null,
       canonicalDeliveryJson: JSON.stringify({
         schemaVersion: 1,
         eventId: "commerce_event_queue_fixture",

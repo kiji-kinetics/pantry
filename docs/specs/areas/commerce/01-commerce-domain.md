@@ -377,7 +377,7 @@ Neighbours:
   (`commerce-machines.ts`), its plugins, its tenants and
   [its API contract](../../../../services/commerce/docs/spec.md).
 - **COM-03** owns the provider adapters, the read copy, its queries, the facts that
-  make commerce cues and the commerce lab (`scripts/lab/`). **COM-04** owns checkout
+  make commerce cues. **COM-04** owns checkout
   profiles and payments.
 - **COM-05** owns the merchant operations: the governed action flows, the export
   catalog, suppliers and purchase requests, and the merchant brief.
@@ -423,8 +423,7 @@ Neighbours:
   archive:
   [production acceptance](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-22-production-acceptance-2026-08-12.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `commerce-feed-catch-up.test.ts`,
-  `commerce-webhook-catch-up.test.ts`, `commerce-lab.test.ts`,
-  `inventory-operations.test.ts` and `purged-organisation-commerce.test.ts`.
+  `commerce-webhook-catch-up.test.ts`, `inventory-operations.test.ts` and `purged-organisation-commerce.test.ts`.
 - Journeys in `services/commerce/tests/`: `punter-acceptance.test.ts` (the two Punter
   scenarios on a real engine with test providers), `commerce-authority.test.ts` (the
   typed commands), `lapsed-hold-journey.test.ts` and `expired-lot-journey.test.ts`. In
@@ -436,5 +435,4 @@ Neighbours:
 - Scripts: `pnpm --filter @kiji-kinetics/punter scenario:pickup` and `scenario:shipping`,
   `scripts/patisserie/run-storefront-journey.py`, and in `services/commerce/scripts/`
   `rebuild-plan22-phase3-cafe.ts`, `configure-plan22-phase4-shipping.ts` and
-  `seed-local-commerce.ts`. The commerce lab sequence (COM-03) is `pnpm lab:reset`,
-  `lab:seed`, `lab:scenario` and `lab:verify`.
+  `seed-local-commerce.ts`.

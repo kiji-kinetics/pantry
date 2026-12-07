@@ -69,16 +69,15 @@ export function upsertProjection(
   sql.exec(
     `INSERT INTO commerce_projection (
        organisation_id, projection_kind, canonical_id, integration_account_id,
-       revision, lifecycle, projection_json, updated_at, validated_at, lab_run_id
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       revision, lifecycle, projection_json, updated_at, validated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (organisation_id, projection_kind, canonical_id) DO UPDATE SET
        integration_account_id = excluded.integration_account_id,
        revision = excluded.revision,
        lifecycle = excluded.lifecycle,
        projection_json = excluded.projection_json,
        updated_at = excluded.updated_at,
-       validated_at = excluded.validated_at,
-       lab_run_id = excluded.lab_run_id`,
+       validated_at = excluded.validated_at`,
     input.organisationId,
     parsed.identity.kind,
     parsed.identity.canonicalId,
@@ -88,7 +87,6 @@ export function upsertProjection(
     parsed.projectionJson,
     input.processedAt,
     input.processedAt,
-    input.labRunId,
   );
   sql.exec(
     `INSERT INTO commerce_projection_relation_text (
@@ -162,14 +160,13 @@ export function upsertProjectionTombstone(
   sql.exec(
     `INSERT INTO commerce_projection_tombstone (
        organisation_id, projection_kind, canonical_id, integration_account_id,
-       revision, provenance_json, updated_at, lab_run_id
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       revision, provenance_json, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (organisation_id, projection_kind, canonical_id) DO UPDATE SET
        integration_account_id = excluded.integration_account_id,
        revision = excluded.revision,
        provenance_json = excluded.provenance_json,
-       updated_at = excluded.updated_at,
-       lab_run_id = excluded.lab_run_id`,
+       updated_at = excluded.updated_at`,
     input.organisationId,
     parsed.identity.kind,
     parsed.identity.canonicalId,
@@ -177,7 +174,6 @@ export function upsertProjectionTombstone(
     parsed.identity.revision,
     parsed.provenanceJson,
     input.processedAt,
-    input.labRunId,
   );
 }
 
@@ -213,16 +209,15 @@ export function insertDeliveryReceipt(
   sql.exec(
     `INSERT INTO commerce_delivery_receipt (
        organisation_id, provider_delivery_id, integration_account_id, delivery_json,
-       processed_at, last_seen_at, delivery_count, lab_run_id,
+       processed_at, last_seen_at, delivery_count,
        commerce_system_kind, commerce_system_revision
-     ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+     ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
     input.organisationId,
     parsed.providerDeliveryId,
     input.integrationAccountId,
     parsed.deliveryJson,
     input.processedAt,
     input.processedAt,
-    input.labRunId,
     commerceSystem.kind,
     commerceSystem.revision,
   );
@@ -240,10 +235,10 @@ export function insertObservationReceipt(
     `INSERT INTO commerce_event_receipt (
        organisation_id, event_id, integration_account_id, projection_kind,
        canonical_id, revision, disposition, event_json, occurred_at,
-       processed_at, last_seen_at, delivery_count, lab_run_id,
+       processed_at, last_seen_at, delivery_count,
        provider_delivery_id, observation_index,
        commerce_system_kind, commerce_system_revision
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
     input.organisationId,
     parsed.observationId,
     input.integrationAccountId,
@@ -255,7 +250,6 @@ export function insertObservationReceipt(
     parsed.identity.occurredAt,
     input.processedAt,
     input.processedAt,
-    input.labRunId,
     providerDeliveryId,
     input.delivery.observations.findIndex(
       (observation) => observation.observationId === parsed.observationId,
@@ -290,8 +284,8 @@ export function insertCueFacts(
       `INSERT OR IGNORE INTO commerce_cue_outbox (
          organisation_id, native_id, event_id, integration_account_id,
          event_type, fact_json, event_json, state, created_at,
-         enqueued_at, lab_run_id
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL, ?)`,
+         enqueued_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL)`,
       input.organisationId,
       nativeId,
       providerDeliveryId,
@@ -300,7 +294,6 @@ export function insertCueFacts(
       JSON.stringify(fact),
       JSON.stringify(event),
       input.processedAt,
-      input.labRunId,
     );
     cues.push({
       organisationId: input.organisationId,
@@ -311,7 +304,6 @@ export function insertCueFacts(
       state: "pending",
       createdAt: input.processedAt,
       enqueuedAt: null,
-      labRunId: input.labRunId,
     });
   }
   return cues;
@@ -811,8 +803,7 @@ export function readCuesForEvent(
               event_json AS eventJson,
               state,
               created_at AS createdAt,
-              enqueued_at AS enqueuedAt,
-              lab_run_id AS labRunId
+              enqueued_at AS enqueuedAt
        FROM commerce_cue_outbox
        WHERE organisation_id = ? AND event_id = ?
        ORDER BY native_id`,
@@ -839,8 +830,7 @@ export function parseCueRows(
       typeof row.integrationAccountId !== "string" ||
       typeof row.eventType !== "string" ||
       typeof row.eventJson !== "string" ||
-      typeof row.state !== "string" ||
-      (row.labRunId !== null && typeof row.labRunId !== "string")
+      typeof row.state !== "string"
     ) {
       return { ok: false, error: { code: "commerce_projection_corrupt" } };
     }
@@ -871,7 +861,6 @@ export function parseCueRows(
       state: row.state,
       createdAt: row.createdAt,
       enqueuedAt: row.enqueuedAt,
-      labRunId: row.labRunId,
     });
   }
   return { ok: true, value: cues };

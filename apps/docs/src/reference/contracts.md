@@ -39,4 +39,4 @@ flowchart LR
 1. Change the owning schema and its parser in one commit.
 2. Update the owning service and direct consumers.
 3. Run focused invariant and boundary scenarios.
-4. Run the relevant workspace and commerce-lab verification.
+4. Run the relevant workspace and commerce engine verification.

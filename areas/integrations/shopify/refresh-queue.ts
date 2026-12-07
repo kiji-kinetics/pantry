@@ -99,7 +99,6 @@ async function handleShopifyCommerceRefresh(
         receivedAt: body.receivedAt,
         organisationId: body.organisationId,
         integrationAccountId: body.integrationAccountId,
-        labRunId: null,
         canonicalDeliveryJson: JSON.stringify(delivery),
         canonicalCueFactsJson: "[]",
       }),

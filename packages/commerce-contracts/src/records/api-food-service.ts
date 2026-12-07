@@ -26,6 +26,7 @@ import type {
 } from "./commerce-records.ts";
 import type { ShipmentEntityId } from "./identifiers.ts";
 import { normalizedTextSchema } from "./fields.ts";
+import { commerceSourceSchema } from "./provenance.ts";
 import {
   menuEntryTranslationsSchema,
   menuLanguageSchema,
@@ -445,12 +446,7 @@ function provenanceSchema<Kind extends FoodServiceResourceType>(kind: Kind) {
   return ReadonlyOpenObject({
     organisationId: text,
     integrationAccountId: text,
-    source: Type.Union([
-      Type.Literal("shopify"),
-      Type.Literal("stripe"),
-      Type.Literal("lab"),
-      Type.Literal("commerce"),
-    ]),
+    source: commerceSourceSchema,
     resourceType: Type.Literal(kind),
     resourceId: text,
     revision: PositiveInteger,

@@ -38,10 +38,6 @@ import {
   listUnresolvedSupplierPayouts,
 } from "@kiji-kinetics/area-commerce/server/data/supplier-payout-store";
 import { supplierPayoutLabel } from "@kiji-kinetics/area-commerce/server/payouts/supplier-payout-access";
-import {
-  failCommerceLabRun,
-  listCommerceLabRuns,
-} from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
 import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import { parseCommerceEntityPlaneEffect } from "@kiji-kinetics/area-commerce/server/entity-plane/proposals";
 import { commerceGrantSelection } from "@kiji-kinetics/authority/authorization/access-grants/commerce-grant-selection";
@@ -345,8 +341,6 @@ commerceDeliveryIntake.register({
   applyCommerceDelivery: (...input) => applyCommerceDelivery(...input),
   parseCanonicalCommerceDelivery: (raw) => parseCanonicalCommerceDelivery(raw),
   parseCommerceCueFacts: (raw) => parseCommerceCueFacts(raw),
-  listCommerceLabRuns: (input) => listCommerceLabRuns(input),
-  failCommerceLabRun: (input) => failCommerceLabRun(input),
   reconcileCommerceOutbox: (input) => reconcileCommerceOutbox(input),
 });
 

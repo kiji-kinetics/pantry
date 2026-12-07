@@ -4,13 +4,11 @@ import type {
   CommerceProjection,
   CommerceSource,
 } from "@kiji-kinetics/commerce-contracts";
-import type { CommerceCueEvent } from "@kiji-kinetics/agent/cues/engine";
 import type {
   IntegrationAccountId,
   OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { CommerceLabRunEvidence } from "../commerce-lab/lab-metadata";
 import {
   assertRequiredColumns,
   runSchemaMigrations,
@@ -50,16 +48,12 @@ import {
 } from "./commerce-projection/stock-changes";
 import {
   invalidEvent,
-  isLabNamespace,
   isProjectionKind,
   isReadLimit,
   parseCommerceProjectionRecord,
   projectionCount,
-  readCount,
-  readLabState,
   sameRevisionContent,
   terminalLifecycleOrThrow,
-  verifyCommerceLabRun,
 } from "./commerce-projection/records";
 import {
   inspectCanonicalDelivery,
@@ -152,84 +146,6 @@ export type ValidateCommerceSystemInput = {
   readonly validatedAt: number;
 };
 
-export type CommerceLabSeedInput = {
-  readonly organisationId: OrganisationId;
-  readonly labNamespace: string;
-  readonly catalogVersion: string;
-  readonly seededAt: number;
-  readonly events: readonly ApplyCommerceDeliveryInput[];
-};
-
-export type CommerceLabResetInput = {
-  readonly organisationId: OrganisationId;
-  readonly labNamespace: string;
-  readonly resetAt: number;
-};
-
-export type CommerceLabProjectionReceipt = {
-  readonly eventId: string;
-  readonly providerDeliveryId: string;
-  readonly disposition: CommerceObservationDisposition;
-  readonly projectionKind: CommerceProjectionKind;
-  readonly canonicalId: string;
-  readonly revision: number;
-  readonly deliveryCount: number;
-};
-
-export type CommerceLabCueReceipt = {
-  readonly nativeId: string;
-  readonly eventType: CommerceCueEvent["eventType"];
-  readonly state: "pending" | "enqueued";
-  readonly createdAt: number;
-  readonly enqueuedAt: number | null;
-};
-
-export type CommerceLabTerminalProjectionIdentity = {
-  readonly kind: CommerceProjectionKind;
-  readonly canonicalId: string;
-  readonly lifecycle: string;
-  readonly revision: number;
-};
-
-export type CommerceLabRunVerification = {
-  readonly runId: string;
-  readonly scenarioId: CommerceLabRunEvidence["scenarioId"];
-  readonly scenarioVersion: CommerceLabRunEvidence["scenarioVersion"];
-  readonly result: CommerceLabRunEvidence["result"];
-  readonly startedAt: number;
-  readonly completedAt: number | null;
-  readonly providerEventIds: readonly string[];
-  readonly publicationProposal: CommerceLabRunEvidence["publicationProposal"];
-  readonly projectionReceipts: readonly CommerceLabProjectionReceipt[];
-  readonly pendingCueReceipts: readonly CommerceLabCueReceipt[];
-  readonly enqueuedCueReceipts: readonly CommerceLabCueReceipt[];
-  readonly duplicateCount: number;
-  readonly terminalProjectionIdentities: readonly CommerceLabTerminalProjectionIdentity[];
-  readonly approvalReceipts: readonly { readonly approvalId: string }[];
-  readonly interventionReceipts: readonly { readonly interventionId: string }[];
-  readonly providerEffectReceipts: readonly {
-    readonly effectId: string;
-    readonly actionId: string;
-    readonly authorized: true;
-  }[];
-  readonly failureStage: string | null;
-  readonly failureCode: string | null;
-  readonly failureProviderEventId: string | null;
-  readonly failureProjectionId: string | null;
-  readonly failureSlackEffectId: string | null;
-};
-
-export type CommerceLabVerification = {
-  readonly organisationId: OrganisationId;
-  readonly labNamespace: string;
-  readonly catalogVersion: string;
-  readonly projectionCount: number;
-  readonly eventReceiptCount: number;
-  readonly pendingCueCount: number;
-  readonly enqueuedCueCount: number;
-  readonly runs: readonly CommerceLabRunVerification[];
-};
-
 export type ProjectionIdentity = {
   readonly kind: CommerceProjectionKind;
   readonly canonicalId: string;
@@ -270,12 +186,6 @@ export type InspectedCommerceDelivery = {
   readonly observations: readonly InspectedCommerceObservation[];
 };
 
-export type LabActionRow = {
-  readonly nonce: string;
-  readonly verb: string;
-  readonly state: string;
-};
-
 export type ProjectionRow = Record<string, SqlStorageValue> & {
   readonly projectionKind: string;
   readonly canonicalId: string;
@@ -285,7 +195,6 @@ export type ProjectionRow = Record<string, SqlStorageValue> & {
   readonly projectionJson: string;
   readonly updatedAt: number;
   readonly validatedAt: number;
-  readonly labRunId: string | null;
 };
 
 export type ProjectionTombstoneRow = Record<string, SqlStorageValue> & {
@@ -295,7 +204,6 @@ export type ProjectionTombstoneRow = Record<string, SqlStorageValue> & {
   readonly revision: number;
   readonly provenanceJson: string;
   readonly updatedAt: number;
-  readonly labRunId: string | null;
 };
 
 export type ReceiptRow = Record<string, SqlStorageValue> & {
@@ -339,12 +247,6 @@ export type CueRow = Record<string, SqlStorageValue> & {
   readonly state: string;
   readonly createdAt: number;
   readonly enqueuedAt: number | null;
-  readonly labRunId: string | null;
-};
-
-export type LabStateRow = Record<string, SqlStorageValue> & {
-  readonly labNamespace: string;
-  readonly catalogVersion: string;
 };
 
 export type FulfillmentKind =
@@ -753,8 +655,7 @@ export function readRecoverableCommerceCues(
               event_json AS eventJson,
               state,
               created_at AS createdAt,
-              enqueued_at AS enqueuedAt,
-              lab_run_id AS labRunId
+              enqueued_at AS enqueuedAt
        FROM commerce_cue_outbox o
        WHERE organisation_id = ?
          AND (state = 'pending' OR (state = 'enqueued' AND enqueued_at <= ?))
@@ -1067,190 +968,6 @@ export function markCommerceCuesEnqueued(
     );
   }
   return { ok: true, value: null };
-}
-
-export function seedCommerceLab(
-  sql: SqlStorage,
-  input: CommerceLabSeedInput,
-): Result<readonly AppliedCommerceDeliveryResult[], CommerceProjectionError> {
-  if (
-    !isLabNamespace(input.labNamespace) ||
-    !isNonNegativeInteger(input.seededAt)
-  ) {
-    return { ok: false, error: { code: "commerce_lab_namespace_mismatch" } };
-  }
-  for (const event of input.events) {
-    if (event.organisationId !== input.organisationId) {
-      return {
-        ok: false,
-        error: { code: "commerce_event_organisation_mismatch" },
-      };
-    }
-  }
-
-  sql.exec(
-    `INSERT INTO commerce_lab_state (
-       organisation_id, lab_namespace, catalog_version, seeded_at, reset_at
-     ) VALUES (?, ?, ?, ?, NULL)
-     ON CONFLICT (organisation_id) DO UPDATE SET
-       lab_namespace = excluded.lab_namespace,
-       catalog_version = excluded.catalog_version,
-       seeded_at = excluded.seeded_at,
-       reset_at = NULL`,
-    input.organisationId,
-    input.labNamespace,
-    input.catalogVersion,
-    input.seededAt,
-  );
-
-  const results: AppliedCommerceDeliveryResult[] = [];
-  for (const event of input.events) {
-    const applied = applyCommerceDelivery(sql, event, {
-      kind: "lab",
-      revision: null,
-    });
-    if (!applied.ok) {
-      return applied;
-    }
-    results.push(applied.value);
-  }
-  return { ok: true, value: results };
-}
-
-export function resetCommerceLab(
-  sql: SqlStorage,
-  input: CommerceLabResetInput,
-): Result<null, CommerceProjectionError> {
-  const state = readLabState(sql, input.organisationId);
-  if (state === null) {
-    return { ok: false, error: { code: "commerce_lab_state_missing" } };
-  }
-  if (state.labNamespace !== input.labNamespace) {
-    return { ok: false, error: { code: "commerce_lab_namespace_mismatch" } };
-  }
-
-  sql.exec(
-    `DELETE FROM cue_delivery
-     WHERE organisation_id = ? AND source = 'commerce'
-       AND native_id LIKE 'commerce:commerce_lab_run_%'`,
-    input.organisationId,
-  );
-  sql.exec(
-    `DELETE FROM commerce_cue_outbox
-     WHERE organisation_id = ? AND lab_run_id IS NOT NULL`,
-    input.organisationId,
-  );
-  sql.exec(
-    `DELETE FROM commerce_cue_settlement
-     WHERE organisation_id = ? AND native_id NOT IN (
-       SELECT native_id FROM commerce_cue_outbox WHERE organisation_id = ?
-     )`,
-    input.organisationId,
-    input.organisationId,
-  );
-  sql.exec(
-    `DELETE FROM commerce_delivery_receipt
-     WHERE organisation_id = ? AND lab_run_id IS NOT NULL`,
-    input.organisationId,
-  );
-  sql.exec(
-    `DELETE FROM commerce_event_receipt
-     WHERE organisation_id = ? AND lab_run_id IS NOT NULL`,
-    input.organisationId,
-  );
-  sql.exec(
-    `DELETE FROM commerce_projection
-     WHERE organisation_id = ? AND lab_run_id IS NOT NULL`,
-    input.organisationId,
-  );
-  sql.exec(
-    `DELETE FROM commerce_projection_relation_text
-     WHERE organisation_id = ?
-       AND NOT EXISTS (
-         SELECT 1
-           FROM commerce_projection AS projection
-          WHERE projection.organisation_id = commerce_projection_relation_text.organisation_id
-            AND projection.projection_kind = commerce_projection_relation_text.projection_kind
-            AND projection.canonical_id = commerce_projection_relation_text.canonical_id
-       )`,
-    input.organisationId,
-  );
-  sql.exec(
-    `DELETE FROM commerce_projection_tombstone
-     WHERE organisation_id = ? AND lab_run_id IS NOT NULL`,
-    input.organisationId,
-  );
-  sql.exec(
-    `UPDATE commerce_lab_state
-     SET reset_at = ?
-     WHERE organisation_id = ? AND lab_namespace = ?`,
-    input.resetAt,
-    input.organisationId,
-    input.labNamespace,
-  );
-  return { ok: true, value: null };
-}
-
-export function verifyCommerceLab(
-  sql: SqlStorage,
-  input: {
-    readonly organisationId: OrganisationId;
-    readonly labNamespace: string;
-    readonly runs: readonly CommerceLabRunEvidence[];
-  },
-): Result<CommerceLabVerification, CommerceProjectionError> {
-  const state = readLabState(sql, input.organisationId);
-  if (state === null) {
-    return { ok: false, error: { code: "commerce_lab_state_missing" } };
-  }
-  if (state.labNamespace !== input.labNamespace) {
-    return { ok: false, error: { code: "commerce_lab_namespace_mismatch" } };
-  }
-
-  const runs: CommerceLabRunVerification[] = [];
-  for (const run of input.runs) {
-    if (
-      run.organisationId !== input.organisationId ||
-      run.labNamespace !== input.labNamespace
-    ) {
-      return { ok: false, error: { code: "commerce_lab_namespace_mismatch" } };
-    }
-    runs.push(verifyCommerceLabRun(sql, input.organisationId, run));
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: input.organisationId,
-      labNamespace: input.labNamespace,
-      catalogVersion: state.catalogVersion,
-      projectionCount: readCount(
-        sql,
-        "SELECT COUNT(*) AS count FROM commerce_projection WHERE organisation_id = ?",
-        input.organisationId,
-      ),
-      eventReceiptCount: readCount(
-        sql,
-        "SELECT COUNT(*) AS count FROM commerce_event_receipt WHERE organisation_id = ?",
-        input.organisationId,
-      ),
-      pendingCueCount: readCount(
-        sql,
-        `SELECT COUNT(*) AS count
-         FROM commerce_cue_outbox
-         WHERE organisation_id = ? AND state = 'pending'`,
-        input.organisationId,
-      ),
-      enqueuedCueCount: readCount(
-        sql,
-        `SELECT COUNT(*) AS count
-         FROM commerce_cue_outbox
-         WHERE organisation_id = ? AND state = 'enqueued'`,
-        input.organisationId,
-      ),
-      runs,
-    },
-  };
 }
 
 function validateCommerceProjectionTextFolds(sql: SqlStorage): void {

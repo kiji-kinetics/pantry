@@ -185,7 +185,6 @@ reason. A later note in the same entry describes the code today.
 | `google_oidc_step_up` | In use                                                     |
 | `slack_verified_link` | In use for six action kinds that move no money             |
 | `webauthn_step_up`    | Parsed. Readiness is false (`webauthn_credential_missing`) |
-| `seams_nep413`        | Parsed. Readiness is false (`seams_identity_unlinked`)     |
 
 - **AD-034, 2026-07-15, Holds in part: audience and retention policy.** Customer
   messages never grant authority. Each `integration_account` row must carry an
@@ -443,5 +442,5 @@ These questions from the original log stay undecided:
   `chat-model-route-unavailable.test.ts`, `claude-oauth.test.ts`,
   `slack-actor-journey.test.ts`, `slack-commerce-approval.test.ts`,
   `commerce-write-permission.test.ts`, `providers-connection.test.ts`,
-  `inbox-whatsapp.test.ts`, `commerce-lab.test.ts`, `collaboration-drafts.test.ts`,
+  `inbox-whatsapp.test.ts`, `collaboration-drafts.test.ts`,
   `bake-run.test.ts` and `cobot-gateway.test.ts`.

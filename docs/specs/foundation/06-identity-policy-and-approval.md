@@ -437,8 +437,8 @@ The boundaries:
   `billing.account.manage` and the agent read tool `billing_account_read` are built
   (ORG-02). Paid use of Jev stays closed on every deployment until the Kiji Stripe
   account exists. The plan is always `beta`.
-- **Other ceremonies.** `webauthn_step_up` and `seams_nep413` parse, but no route makes
-  them. `/v1/admin/person-roles` writes the `approve` role, and no approval reads it.
+- **Other ceremonies.** `webauthn_step_up` parses, but no route makes it. Refactor 19
+  removed the Seams wallet branch `seams_nep413`. `/v1/admin/person-roles` writes the `approve` role, and no approval reads it.
   The policy binding of an approval is always `unversioned_default`.
 - **The one read and the one decide call.** No Portal page calls `GET …/decisions`.
   Each page reads the list of its own store. The Portal chat agent reads the list with

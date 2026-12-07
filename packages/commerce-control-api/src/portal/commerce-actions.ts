@@ -1159,45 +1159,6 @@ function parseCommerceProviderReceipt(
     return null;
   }
   if (
-    decoded.provider === "lab" &&
-    hasExactKeys(decoded, [
-      "kind",
-      "provider",
-      "receiptId",
-      "effectId",
-      "actionNonce",
-      "flowBindingDigest",
-      "decisionDigest",
-      "eventId",
-      "resourceId",
-      "projectionKind",
-      "revision",
-      "status",
-      "observedAt",
-    ]) &&
-    typeof decoded.eventId === "string" &&
-    (decoded.projectionKind === "offer" ||
-      decoded.projectionKind === "commerce_order" ||
-      decoded.projectionKind === "fulfillment") &&
-    decoded.status === "settled"
-  ) {
-    return {
-      kind: "commerce_provider_receipt",
-      provider: "lab",
-      receiptId: decoded.receiptId,
-      effectId: decoded.effectId,
-      actionNonce: decoded.actionNonce,
-      flowBindingDigest: decoded.flowBindingDigest,
-      decisionDigest: decoded.decisionDigest,
-      eventId: decoded.eventId,
-      resourceId: decoded.resourceId,
-      projectionKind: decoded.projectionKind,
-      revision: decoded.revision,
-      status: "settled",
-      observedAt: decoded.observedAt,
-    };
-  }
-  if (
     decoded.provider === "shopify" &&
     hasExactKeys(decoded, [
       "kind",

@@ -9,20 +9,6 @@ type CommerceFlowDecisionReceipt = {
   readonly decisionDigest: string;
 };
 
-export type CommerceLabProviderReceipt = CommerceFlowDecisionReceipt & {
-  readonly kind: "commerce_provider_receipt";
-  readonly provider: "lab";
-  readonly receiptId: string;
-  readonly effectId: string;
-  readonly actionNonce: string;
-  readonly eventId: string;
-  readonly resourceId: string;
-  readonly projectionKind: "offer" | "commerce_order" | "fulfillment";
-  readonly revision: number;
-  readonly status: "settled";
-  readonly observedAt: string;
-};
-
 export type CommerceShopifyProviderReceipt = CommerceFlowDecisionReceipt & {
   readonly kind: "commerce_provider_receipt";
   readonly provider: "shopify";
@@ -65,7 +51,7 @@ export type CommerceProviderResource = Readonly<{
   readonly revision: number;
 }>;
 
-/** The records that only the built-in engine keeps; no lab or Shopify receipt names one. */
+/** The records that only the built-in engine keeps; no Shopify receipt names one. */
 const ENGINE_RECORD_KINDS = [
   "product",
   "merchant_plugin",
@@ -95,6 +81,4 @@ export type CommerceEngineProviderReceipt =
     });
 
 export type CommerceProviderReceipt =
-  | CommerceLabProviderReceipt
-  | CommerceShopifyProviderReceipt
-  | CommerceEngineProviderReceipt;
+  CommerceShopifyProviderReceipt | CommerceEngineProviderReceipt;

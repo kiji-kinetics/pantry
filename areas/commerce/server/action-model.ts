@@ -1,14 +1,9 @@
 import type {
-  CanonicalCommerceDelivery,
   CommerceProjection,
-  CommerceOrder,
   CommerceSource,
-  Fulfillment,
-  Offer,
 } from "@kiji-kinetics/commerce-contracts";
 import { DESCRIPTION_LIMIT } from "@kiji-kinetics/product-description-crdt/limits";
 
-import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "./commerce-lab/lab-metadata";
 import type {
   IntegrationAccountId,
   OrganisationId,
@@ -42,7 +37,6 @@ import {
   parseChangeCheckoutRoutesAction,
   parseCheckoutRoutesActionPath,
 } from "./checkout-routes-action";
-import { isEngineAction } from "./engine-action";
 import {
   SITE_ORIGINS_CHANGE_VERB,
   parseChangeSiteOriginsAction,
@@ -91,11 +85,7 @@ import {
   positiveIntegerOrNull,
   sha256Hex,
 } from "@kiji-kinetics/std";
-import type {
-  CommerceLabProviderReceipt,
-  CommerceProviderReceipt,
-} from "@kiji-kinetics/control-api";
-import { commerceProjectionRevision } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
+import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 import type { CommerceProviderReceiptError } from "@kiji-kinetics/area-commerce-contract/server/provider-receipts";
 import type {
   ChangeMenuPriceAction,
@@ -121,13 +111,12 @@ export type {
 
 /**
  * Whether the provider of a projection runs an action of this kind. Shopify
- * runs only `cancel_order`; Commerce runs its five kinds; the lab runs each.
+ * runs only `cancel_order`; Commerce runs its five kinds.
  */
 export function commerceActionProviderSupported(
   source: CommerceSource,
   kind: CommerceActionRequest["kind"],
 ): boolean {
-  if (source === "lab") return true;
   if (source === "shopify") return kind === "cancel_order";
   if (source === "commerce") {
     return (
@@ -223,8 +212,7 @@ export function reconcileCommerceProviderReceipt(
 function providerReceiptOutcome(
   receipt: CommerceProviderReceipt,
 ): "confirmed" | "failed" | "indeterminate" {
-  if (receipt.provider === "lab" || receipt.provider === "commerce")
-    return "confirmed";
+  if (receipt.provider === "commerce") return "confirmed";
   switch (receipt.status) {
     case "accepted":
       return "confirmed";
@@ -1126,234 +1114,6 @@ function decodeActionPathText(value: string | null | undefined): string | null {
   } catch {
     return null;
   }
-}
-
-export async function buildCommerceLabDelivery(input: {
-  readonly action: LedgerCanonicalAction;
-  readonly current: CommerceProjection | null;
-  readonly now: number;
-}): Promise<
-  Result<
-    {
-      readonly delivery: CanonicalCommerceDelivery;
-      readonly receipt: Omit<
-        CommerceLabProviderReceipt,
-        "flowBindingDigest" | "decisionDigest"
-      >;
-    },
-    CommerceActionError
-  >
-> {
-  if (
-    input.action.integrationAccountId !== COMMERCE_LAB_INTEGRATION_ACCOUNT_ID
-  ) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_provider_unsupported" },
-    };
-  }
-  const path = parseCommerceActionPath(input.action);
-  if (!path.ok) return path;
-  if (input.current === null) {
-    return { ok: false, error: { code: "commerce_action_projection_missing" } };
-  }
-  const currentRevision = commerceProjectionRevision(input.current);
-  const expectedRevision = commerceActionExpectedRevision(path.value);
-  if (currentRevision !== expectedRevision) {
-    return {
-      ok: false,
-      error: {
-        code: "commerce_action_revision_stale",
-        expected: expectedRevision,
-        actual: currentRevision,
-      },
-    };
-  }
-  const observedAt = new Date(input.now).toISOString();
-  const nextRevision = currentRevision + 1;
-  const eventId = `commerce_action_${input.action.nonce.value}`;
-  const projection = nextProjection(
-    path.value,
-    input.current,
-    nextRevision,
-    observedAt,
-  );
-  if (!projection.ok) return projection;
-  const observationId = `${eventId}:${projection.value.kind}:${actionResourceId(path.value)}:${nextRevision}`;
-  const delivery = {
-    schemaVersion: 1,
-    providerDeliveryId: eventId,
-    observations: [
-      { kind: "upsert", observationId, projection: projection.value },
-    ],
-  } satisfies CanonicalCommerceDelivery;
-  const receipt: Omit<
-    CommerceLabProviderReceipt,
-    "flowBindingDigest" | "decisionDigest"
-  > = {
-    kind: "commerce_provider_receipt",
-    provider: "lab",
-    receiptId: `receipt_${input.action.nonce.value}`,
-    effectId: `effect_${input.action.nonce.value}`,
-    actionNonce: input.action.nonce.value,
-    eventId,
-    resourceId: actionResourceId(path.value),
-    projectionKind: projectionKindFor(projection.value.kind),
-    revision: nextRevision,
-    status: "settled",
-    observedAt,
-  };
-  return { ok: true, value: { delivery, receipt } };
-}
-
-function nextProjection(
-  path: CommerceActionPath,
-  current: CommerceProjection,
-  nextRevision: number,
-  observedAt: string,
-): Result<
-  Variant<CommerceProjection, "offer" | "commerce_order" | "fulfillment">,
-  CommerceActionError
-> {
-  if (path.kind === "publish_catalog_listing") {
-    if (current.kind !== "offer") {
-      return {
-        ok: false,
-        error: { code: "commerce_action_projection_kind_mismatch" },
-      };
-    }
-    const offer: Offer = current.projection;
-    return {
-      ok: true,
-      value: {
-        kind: "offer",
-        projection: {
-          ...offer,
-          lifecycle: { state: "listed", listedAt: observedAt },
-          provenance: nextProvenance(
-            offer.provenance,
-            nextRevision,
-            observedAt,
-          ),
-        },
-      },
-    };
-  }
-  if (path.kind === "attach_tracking") {
-    if (
-      current.kind !== "fulfillment" ||
-      current.projection.orderId !== path.orderId
-    ) {
-      return {
-        ok: false,
-        error: { code: "commerce_action_projection_kind_mismatch" },
-      };
-    }
-    const fulfillment: Fulfillment = current.projection;
-    if (
-      fulfillment.kind !== "shipping" ||
-      fulfillment.lifecycle.state !== "requested"
-    ) {
-      return {
-        ok: false,
-        error: { code: "commerce_action_projection_kind_mismatch" },
-      };
-    }
-    return {
-      ok: true,
-      value: {
-        kind: "fulfillment",
-        projection: {
-          ...fulfillment,
-          provenance: nextProvenance(
-            fulfillment.provenance,
-            nextRevision,
-            observedAt,
-          ),
-          lifecycle: {
-            state: "handed_to_carrier",
-            handedOverAt: observedAt,
-            shipmentId: path.shipmentId,
-          },
-        },
-      },
-    };
-  }
-  if (isEngineAction(path)) {
-    // A plugin or a menu is merchant configuration in Commerce, not a
-    // projection.
-    return { ok: false, error: { code: "commerce_action_path_invalid" } };
-  }
-  if (path.kind === "adjust_offer_price") {
-    // Price changes commit in Commerce against its own Offer state; there is
-    // no lab projection to advance for them.
-    return { ok: false, error: { code: "commerce_action_path_invalid" } };
-  }
-  if (path.kind === "update_product_description") {
-    // Product descriptions are applied through Commerce; the lab provider
-    // has no authoritative product mutation endpoint.
-    return { ok: false, error: { code: "commerce_action_path_invalid" } };
-  }
-  if (
-    path.kind === "submit_supplier_payout" ||
-    path.kind === "resume_supplier_payout_funding"
-  ) {
-    // A payout commits against its own store and the provider, and touches no
-    // commerce projection at all: money leaving the merchant is not a change to
-    // an Order.
-    return { ok: false, error: { code: "commerce_action_path_invalid" } };
-  }
-  if (current.kind !== "commerce_order") {
-    return {
-      ok: false,
-      error: { code: "commerce_action_projection_kind_mismatch" },
-    };
-  }
-  const order: CommerceOrder = current.projection;
-  return {
-    ok: true,
-    value: {
-      kind: "commerce_order",
-      projection: {
-        ...order,
-        provenance: nextProvenance(order.provenance, nextRevision, observedAt),
-        lifecycle: {
-          state: "cancelled",
-          cancelledAt: observedAt,
-          reason: path.reason,
-        },
-      },
-    },
-  };
-}
-
-function projectionKindFor(
-  kind: Variant<
-    CommerceProjection,
-    "offer" | "commerce_order" | "fulfillment"
-  >["kind"],
-): CommerceLabProviderReceipt["projectionKind"] {
-  switch (kind) {
-    case "offer":
-      return "offer";
-    case "commerce_order":
-      return "commerce_order";
-    case "fulfillment":
-      return "fulfillment";
-  }
-}
-
-function nextProvenance(
-  provenance: Offer["provenance"],
-  revision: number,
-  observedAt: string,
-): Offer["provenance"] {
-  return {
-    ...provenance,
-    revision,
-    occurredAt: observedAt,
-    observedAt,
-  };
 }
 
 function parseAdjustOfferPriceRequest(

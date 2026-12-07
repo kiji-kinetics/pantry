@@ -41,14 +41,12 @@ export const caseCommercePart: CaseCommercePart = {
   },
 };
 
-type CommerceCaseAuthority =
-  | Readonly<{ kind: "lab" }>
-  | Readonly<{
-      kind: "commerce_system";
-      system: CommerceSystemKind;
-      revision: CommerceSystemRevision;
-      integrationAccountId: IntegrationAccountId;
-    }>;
+type CommerceCaseAuthority = Readonly<{
+  kind: "commerce_system";
+  system: CommerceSystemKind;
+  revision: CommerceSystemRevision;
+  integrationAccountId: IntegrationAccountId;
+}>;
 
 /** The body of a commerce proposal: the authority that the action needs. */
 type CommerceCaseProposalBody =
@@ -159,9 +157,6 @@ function parseCommerceCaseAuthority(
   provenance: SourceProvenance,
 ): CommerceCaseAuthority | null {
   if (!isRecord(value)) return null;
-  if (value.kind === "lab") {
-    return provenance.source === "lab" ? { kind: "lab" } : null;
-  }
   const authority = checked(commerceSystemAuthoritySchema, value);
   if (authority === null) return null;
   const revision = parseCommerceSystemRevision(authority.revision);

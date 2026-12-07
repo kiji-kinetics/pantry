@@ -52,5 +52,5 @@ organisation, authority revision, resource revision, policy decision, approval, 
 idempotency identity required to reconcile a receipt.
 
 See [Commerce domain](/concepts/commerce-domain) for the aggregate model and
-[Testing and evidence](/operate/testing-and-evidence) for the commerce lab
-path.
+[Testing and evidence](/operate/testing-and-evidence) for the commerce
+checks.

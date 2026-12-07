@@ -3,9 +3,7 @@ import type {
   CommerceCueFact,
 } from "@kiji-kinetics/commerce-contracts";
 import type { CommerceBoundaryResponse } from "@kiji-kinetics/commerce-contracts/commerce-boundary";
-import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { CommerceOutboxReconcileQueueMessage } from "./queue-messages";
@@ -30,20 +28,6 @@ export type CommerceWasmError =
       readonly code: "commerce_wasm_rejected";
       readonly reason: string;
     };
-
-export type CommerceLabMetadataError =
-  | { readonly code: "commerce_lab_not_marked" }
-  | { readonly code: "commerce_lab_namespace_mismatch" }
-  | { readonly code: "commerce_lab_catalog_version_mismatch" }
-  | { readonly code: "commerce_lab_run_conflict" }
-  | { readonly code: "commerce_lab_run_missing" }
-  | { readonly code: "commerce_lab_metadata_corrupt" };
-
-/** A commerce lab run, as a queued lab delivery names it. */
-type CommerceLabRunState = Readonly<{
-  runId: string;
-  result: "running" | "completed" | "failed";
-}>;
 
 /** What one pass over the Commerce outbox of a merchant did. */
 export type CommerceOutboxReconcileResult =
@@ -108,28 +92,6 @@ export type CommerceDeliveryIntake = Readonly<{
   parseCommerceCueFacts(
     raw: unknown,
   ): Result<readonly CommerceCueFact[], CommerceProjectionError>;
-  /** The newest lab runs of an Organisation, at most `limit` (1 to 50). */
-  listCommerceLabRuns(
-    input: Readonly<{
-      db: OrganisationDatabase;
-      organisationId: OrganisationId;
-      limit: number;
-    }>,
-  ): Promise<Result<readonly CommerceLabRunState[], CommerceLabMetadataError>>;
-  /** Ends a lab run as failed, with the stage and the code of the failure. */
-  failCommerceLabRun(
-    input: Readonly<{
-      db: OrganisationDatabase;
-      organisationId: OrganisationId;
-      runId: string;
-      completedAt: number;
-      failureStage: string;
-      failureCode: string;
-      failureProviderEventId: string | null;
-      failureProjectionId: string | null;
-      failureSlackEffectId: string | null;
-    }>,
-  ): Promise<Result<CommerceLabRunState, CommerceLabMetadataError>>;
   /** Drains the Commerce outbox of the merchant that a message names. */
   reconcileCommerceOutbox(
     input: Readonly<{

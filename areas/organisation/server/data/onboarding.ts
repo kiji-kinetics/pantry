@@ -1453,15 +1453,6 @@ function resolveApprovalAuthenticationReadiness(
           reason: "webauthn_credential_missing",
         },
       ];
-    case "seams_nep413":
-      return [
-        {
-          action_class: "high_stakes",
-          branch: "seams_nep413",
-          ready: false,
-          reason: "seams_identity_unlinked",
-        },
-      ];
     default:
       return [];
   }
@@ -1696,12 +1687,9 @@ function parsePersistedApprovalAuthentication(
       !isRecord(entry) ||
       entry.action_class !== "high_stakes" ||
       (entry.branch !== "webauthn_step_up" &&
-        entry.branch !== "seams_nep413" &&
         entry.branch !== "google_oidc_step_up") ||
       typeof entry.ready !== "boolean" ||
-      (entry.reason !== null &&
-        entry.reason !== "webauthn_credential_missing" &&
-        entry.reason !== "seams_identity_unlinked")
+      (entry.reason !== null && entry.reason !== "webauthn_credential_missing")
     ) {
       continue;
     }

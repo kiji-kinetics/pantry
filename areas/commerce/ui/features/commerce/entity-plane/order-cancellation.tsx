@@ -411,7 +411,6 @@ function commerceSourceSupportsOrderCancellation(
   source: SourceProvenance["source"],
 ): boolean {
   switch (source) {
-    case "lab":
     case "shopify":
     case "commerce":
       return true;
