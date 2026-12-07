@@ -18,6 +18,7 @@
     "./console-tools": "./console-tools.tsx",
     "./dashboard-sidebar-toggle-icon": "./dashboard-sidebar-toggle-icon.tsx",
     "./dialog": "./dialog.tsx",
+    "./edge-beam": "./edge-beam.tsx",
     "./glide-highlight": "./glide-highlight.tsx",
     "./hover-label": "./hover-label.tsx",
     "./language": "./language.tsx",

@@ -1,7 +1,9 @@
 import { Mic, MicOff } from "lucide-react";
 import * as React from "react";
 
+import { EdgeBeam, type EdgeBeamState } from "@kiji-kinetics/ui/edge-beam";
 import { useMessages } from "@kiji-kinetics/ui/language";
+import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
 import {
   voiceIsListening,
   type VoiceSession,
@@ -21,7 +23,10 @@ const VoiceDialog = React.lazy(async () => ({
  * that the microphone is on, and it opens the voice dialog. A ring of light
  * turns around it while voice control is on: soft while it waits for the wake
  * phrase, its glow growing with the voice while it hears a command, and
- * pulsing while the command is transcribed.
+ * pulsing while the command is transcribed. A quiet beam on the bottom edge
+ * of the window follows the same states: a dim light travels left and right
+ * while it waits, the beam spikes up and shimmers with the voice, and the
+ * light travels faster while the command is transcribed.
  */
 export default function VoicePageButton(
   props: Readonly<{ session: VoiceSession; organisationId: string }>,
@@ -45,8 +50,10 @@ export default function VoicePageButton(
     return followGlow(element, session.level);
   }, [hearing, session]);
   const label = labelOf(status, messages);
+  const { theme } = usePortalTheme("appearance", false);
   return (
     <>
+      <EdgeBeam theme={theme} state={edgeState(status)} level={session.level} />
       {label === null ? null : (
         <div className="voice-page-dock" data-state={status.kind}>
           <span className="voice-page-halo" aria-hidden="true">
@@ -103,6 +110,20 @@ function followGlow(element: HTMLElement, level: () => number): () => void {
     element.style.removeProperty("scale");
     element.style.removeProperty("opacity");
   };
+}
+
+/** The edge beam follows the same states as the ring. */
+function edgeState(status: VoiceStatus): EdgeBeamState {
+  switch (status.kind) {
+    case "listening":
+      return "waiting";
+    case "capturing":
+      return "hearing";
+    case "transcribing":
+      return "working";
+    default:
+      return "off";
+  }
 }
 
 function labelOf(status: VoiceStatus, messages: VoiceMessages): string | null {

@@ -601,6 +601,19 @@ The default size is 360 × 340 pixels. `className` and `style` allow a different
 width. Long content increases the height. The `theme` prop controls the card
 and glow together. The preview uses synthetic levels and needs no audio access.
 
+`EdgeBeam` (`@kiji-kinetics/ui/edge-beam`) is the same engine as a quiet glow
+on the bottom edge of the window, in the Kiji colours: apricot at the centre,
+lavender beside it, with no drift through other hues. It is fixed across the
+foot of the page and takes no pointer. Its `state` sets the motion: while
+`waiting`, one dim light travels left and right (2.8 s a pass); while
+`hearing`, the glow spikes up a little with `level` (scaled to 90%) and the
+light under the band shimmers; while `working`, the light travels faster
+(1.1 s a pass); `off` fades it out and stops its frames. The owner chose this quiet
+geometry on 7 December 2026, after a brighter one was "too obvious, and
+distracting". The voice button at the foot of a page
+(`surfaces/voice/ui/features/voice/page-button.tsx`) shows it while voice
+control is on.
+
 The chat composer does not use this engine. Its edge,
 `surfaces/portal/ui/features/chat/composer-glow.tsx`, is plain CSS in the theme
 accent. A ring breathes while voice control listens for the wake phrase. A halo

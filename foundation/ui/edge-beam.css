@@ -1,0 +1,13 @@
+/* The strip at the foot of the window that holds the edge beam. */
+.edge-beam {
+  position: fixed;
+  z-index: 39;
+  inset-inline: 0;
+  bottom: 0;
+  height: 260px;
+  pointer-events: none;
+}
+.edge-beam > *,
+.edge-beam-host {
+  height: 100%;
+}
