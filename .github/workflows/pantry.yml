@@ -397,7 +397,8 @@ jobs:
       - name: Install acceptance dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libclang-dev
+          # xvfb: the Python journeys that draw MuJoCo frames open a GLFW window.
+          sudo apt-get install -y libclang-dev xvfb
           mkdir -p output/bakery-ci
           npm install --prefix output/bakery-ci/tools @playwright/cli@0.1.22 tsx@4.23.15
           "$PLAYWRIGHT_CLI" install-browser chromium --with-deps
@@ -466,7 +467,10 @@ jobs:
           }
           if (!ready) throw new Error("The Portal did not start within 30 seconds.");
           JS
-          node scripts/production-simulation/run-journeys.mjs --set "$SET" --output output/bakery-ci --tsx output/bakery-ci/tools/node_modules/.bin/tsx --python python
+          # A virtual display: mujoco.Renderer needs one on a runner (two-arm-oven-cell,
+          # loose-tin-tray-limits). The browser journeys stay headless.
+          xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" \
+            node scripts/production-simulation/run-journeys.mjs --set "$SET" --output output/bakery-ci --tsx output/bakery-ci/tools/node_modules/.bin/tsx --python python
 
       - name: Retain recordings, traces and acceptance reports
         if: always()

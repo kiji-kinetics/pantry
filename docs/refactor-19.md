@@ -424,7 +424,8 @@ the first step that needs it adds it.
 
 The owner ordered the whole plan on 2026-12-07, with D1 and D2 answered
 "yes". All steps are on `dev` except step 5, which waits on its own branch
-`refactor-19-step-5` for the production gate. Nothing is released.
+`refactor-19-step-5` for the production gate. Steps 1 to 4 and 6 to 12 are
+live since 2026-12-07 14:56 UTC (see "Release").
 
 | Step | State on `dev`                                                                                                                                                                                                     | Deviations from the plan                                                                                                                                                                                |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -445,30 +446,35 @@ The engine upgrades from schema 98 through 99 to 103 in order. The schema
 rehearsal from 98 to 103 passes: the 15 tables that steps 6 to 9 drop were
 empty in its fixture.
 
-### Release steps
+### Release
 
-1. Before the release, read production (read only) for active merchant API
-   keys, for webhook subscriptions other than `pantry` and for Stripe payment
-   accounts: engine schemas 101 and 102 delete them. Run
-   `node scripts/refactor-19-production-read.mjs` from the main clone (it
-   needs `.env.local.production`). It sends GET requests only and exits with 1
-   when the release would delete something. On 2026-12-07 it found nothing to
-   delete for the one shop merchant
-   (`merchant_pantry_c5dc4158_053a_4653_9dc5_244cebc8d728`): no payment
-   account, only the `pantry` app installation and the `pantry` webhook
-   subscription. Wrangler had no sign-in to the production account, so that
-   run did not read the merchant list from D1; run it again without
-   `--merchant` when Wrangler can read production.
-2. Apply each D1 patch of the steps to each bound database, just before the
-   upload of the Platform, in the same script as the upload. Apply
-   `refactor-19-integrations-regional-drop-d1-patch.sql` after the upload:
-   the old Platform reads those tables.
-3. Deploy the engine Worker `pantry-commerce` (schemas 99 to 103), then the
-   Platform.
-4. The owner removes the Shopify app `kiji-pantry-16` (callbacks and
-   webhooks) and the OAuth apps of Dropbox, Airtable and Notion. Delete the
-   Wrangler secrets `SHOPIFY_*`, `AIRTABLE_*`, `NOTION_*`, `DROPBOX_*` and
-   `STRIPE_CONNECT_*`.
-5. The gate of step 5: one real order, one approved governed action and one
+On 2026-12-07 the release ran in this order:
+
+1. The production read found nothing to delete.
+2. The engine `pantry-commerce` went live first. Its one shop merchant then
+   opened at schema 103. The engine cannot go back below 103.
+3. One guarded script applied the seven D1 data patches (19 rows), the
+   capability backfill and the schema check, then uploaded the Platform.
+4. After the upload, the script applied `commerce-lab-d1-patch.sql` and
+   `refactor-19-integrations-regional-drop-d1-patch.sql`. The schema check
+   then matched both databases with no extra object.
+
+The release source was `dev` `20b676eae` plus three commits that other
+sessions had released while this one waited for CI. A Platform rollback is
+not clean, because the drop patches removed tables that the old Platform
+reads. Fix forward instead.
+
+### Release steps that remain
+
+1. The owner removes the Shopify app `kiji-pantry-16` (callbacks and
+   webhooks) and the OAuth apps of Dropbox, Airtable and Notion.
+2. Delete the Wrangler secrets that no code reads now. On `pantry`:
+   `AIRTABLE_OAUTH_CLIENT_SECRET`, `DROPBOX_OAUTH_CLIENT_SECRET`,
+   `NOTION_OAUTH_CLIENT_SECRET`, `SHOPIFY_CLIENT_ID`,
+   `SHOPIFY_CLIENT_SECRET` and the four `STRIPE_CONNECT_*` secrets. On
+   `pantry-commerce`: `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY` and
+   `STRIPE_WEBHOOK_SECRET`.
+3. The gate of step 5: one real order, one approved governed action and one
    low-stock cue pass in production on the new path. Then rebase, check and
-   release `refactor-19-step-5`.
+   release `refactor-19-step-5`. Its two D1 patches run after the Platform
+   upload.
