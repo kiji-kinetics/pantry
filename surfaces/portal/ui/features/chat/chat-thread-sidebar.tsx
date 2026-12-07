@@ -191,26 +191,15 @@ export const chatThreadSidebar = {
     this.setState({ history: "open" });
   },
 
+  /** The drawer keeps its list while it fades out (`syncDialog`). */
   closeHistory(this: ChatPage): void {
-    if (this.state.history !== "open") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      this.setState({ history: "closed" });
-      return;
-    }
-    this.setState({ history: "closing" });
+    if (this.state.history === "open") this.setState({ history: "closing" });
   },
 
-  finishHistoryClose(
-    this: ChatPage,
-    event: React.TransitionEvent<HTMLDialogElement>,
-  ): void {
-    if (
-      event.target === event.currentTarget &&
-      event.propertyName === "opacity" &&
-      this.state.history === "closing"
-    ) {
+  /** The drawer has closed, so its list can go. */
+  finishHistoryClose(this: ChatPage): void {
+    if (this.mounted && this.state.history === "closing")
       this.setState({ history: "closed" });
-    }
   },
 
   dismissHistoryBackdrop(

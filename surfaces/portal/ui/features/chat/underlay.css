@@ -343,10 +343,27 @@
     :is(.chat-header-actions, .chat-main-identity[aria-hidden="false"]) {
     pointer-events: auto;
   }
+  /* The thread list toggle stands before the title, at the edge where the
+     list was, and the title and the context chip stack beside it. In the
+     panel the toggle is not shown, and its column is empty. */
   & > .chat-underlay-header .chat-main-identity {
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 0;
   }
+  & > .chat-underlay-header .chat-underlay-heading {
+    display: contents;
+  }
+  & > .chat-underlay-header .chat-underlay-sidebar-controls {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+    margin-inline-end: 6px;
+  }
+  & > .chat-underlay-header .chat-context-workspace {
+    grid-column: 2;
+  }
   & > .chat-underlay-header h2 {
+    grid-column: 2;
     font-size: 18px;
     font-weight: 600;
     line-height: 1.35;
@@ -377,10 +394,26 @@
     padding-block-start: calc(var(--chat-header-space) + 40px);
   }
 }
-/* Full screen with the thread list open: the header holds only its buttons. */
+/* Full screen with the thread list open: the header holds only its buttons.
+   It shrinks to them, so it covers their corner of the transcript and not
+   the first message. The hidden title leaves the layout. */
 .portal-chat-stage[data-chat-fullscreen="true"]
   .chat-main-panel:has(
     > .chat-underlay-header > .chat-main-identity[aria-hidden="true"]
   ) {
-  --chat-header-space: 16px;
+  --chat-header-space: 24px;
+
+  & > .chat-underlay-header {
+    inset-inline-start: auto;
+    grid-template-columns: auto;
+    padding-block-end: 10px;
+    padding-inline-start: 10px;
+    border-end-start-radius: 16px;
+  }
+  & > .chat-underlay-header > .chat-main-identity {
+    position: absolute;
+  }
+  & > .chat-underlay-header > .chat-header-actions {
+    grid-column: 1;
+  }
 }

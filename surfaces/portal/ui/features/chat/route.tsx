@@ -362,7 +362,11 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     ) {
       this.cancelThreadsResize();
     }
-    syncDialog(this.historyDialog, this.state.history !== "closed");
+    syncDialog(
+      this.historyDialog,
+      this.state.history === "open",
+      this.finishHistoryClose,
+    );
     syncDialog(this.forkDialog, this.state.forkConfirmation !== null);
     this.syncStream();
     publishChatAgentRequest(this.state, this.stop.bind(this));
@@ -1165,7 +1169,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
               {message.text}
               {event?.kind === "user" ? <UserMessageMarks event={event} /> : null}
             </p>
-            {event?.kind === "user" ? (
+            {event?.kind === "user" && event.attachments.length > 0 ? (
               <ul
                 className="chat-retained-files"
                 aria-label={text.page.messageAttachments}
@@ -1299,11 +1303,9 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   closeHistory(...args: Parameters<typeof chatThreadSidebar.closeHistory>) {
     return chatThreadSidebar.closeHistory.apply(this, args);
   }
-  private finishHistoryClose(
-    ...args: Parameters<typeof chatThreadSidebar.finishHistoryClose>
-  ) {
-    return chatThreadSidebar.finishHistoryClose.apply(this, args);
-  }
+  private readonly finishHistoryClose = (): void => {
+    chatThreadSidebar.finishHistoryClose.call(this);
+  };
 
   private dismissHistoryBackdrop(
     ...args: Parameters<typeof chatThreadSidebar.dismissHistoryBackdrop>
@@ -1551,9 +1553,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
           id="chat-history"
           className="chat-history-dialog"
           data-own-motion=""
-          data-state={this.state.history}
           onClick={this.dismissHistoryBackdrop.bind(this)}
-          onTransitionEnd={this.finishHistoryClose.bind(this)}
           aria-labelledby="chat-history-title"
           ref={this.historyDialog}
           onCancel={cancelDialog.bind(null, this.closeHistory.bind(this))}

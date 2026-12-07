@@ -173,7 +173,8 @@
 .chat-message > p {
   white-space: pre-wrap;
   margin: 0;
-  line-height: 1.65;
+  font-size: 0.9375rem;
+  line-height: 1.5;
 }
 .chat-message-actions {
   position: absolute;
@@ -302,8 +303,8 @@
 .chat-user {
   align-self: flex-end;
   background: var(--surface);
-  border-radius: 16px;
-  padding: 15px 20px;
+  border-radius: 18px;
+  padding: 10px 16px;
 }
 :root:not([data-portal-theme="dark"]) .chat-user {
   background: var(--paper);
@@ -819,8 +820,10 @@
   background: rgb(0 0 0 / 12%);
   transition: opacity 100ms ease-out;
 }
-.chat-history-dialog[data-state="closing"],
-.chat-history-dialog[data-state="closing"]::backdrop {
+/* The exit of the shared dialog helper: it closes the drawer when this fade
+   ends. */
+.chat-history-dialog[data-closing],
+.chat-history-dialog[data-closing]::backdrop {
   opacity: 0;
 }
 @starting-style {
@@ -1628,6 +1631,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
