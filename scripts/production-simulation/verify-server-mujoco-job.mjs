@@ -184,7 +184,11 @@ async function runJob(server, jobId, scenario, cells, budgetMs, fault) {
     assert.ok(end !== null, JSON.stringify(answer.raw).slice(0, 300));
     if (end.kind === "refused") {
       // A new process does not hold the run: it continues from the last save.
-      assert.equal(end.refusal.reason, "session_lost");
+      assert.equal(
+        end.refusal.reason,
+        "session_lost",
+        JSON.stringify(answer.raw).slice(0, 600),
+      );
       assert.ok(last !== null, "A lost session has a save to continue from");
       restores += 1;
       start = {
