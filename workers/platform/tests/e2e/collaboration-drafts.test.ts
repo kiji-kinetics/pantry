@@ -52,6 +52,7 @@ import {
 import { requiredPlacement } from "./slack-journey-support";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { runArmedAlarm } from "./durable-object-alarm-support";
+import { PRESENCE_ACCESS_REUSE_MS } from "@kiji-kinetics/collaboration/worker/collaboration-room";
 
 const TEST_PLACEMENT = requiredPlacement();
 
@@ -82,6 +83,11 @@ it(
 it(
   "keeps an agent's menu edit whose person loses access while it commits, and returns no menu text",
   storedAfterAccessEndedJourney,
+);
+it(
+  "refuses menu content at once to a person who loses access, and ends their presence within ten seconds",
+  { timeout: 60_000 },
+  presenceAccessReuseJourney,
 );
 
 /** The owner's open tabs of the menu. The room sends an edit to each in turn. */
@@ -930,6 +936,124 @@ async function menuRoomHibernationJourney(): Promise<void> {
     silentDoc.destroy();
     await Promise.all([owner, editor, silent].map(closeSocket));
   }
+}
+
+/**
+ * The owner moves a pointer over the shared menu, which the editor has open
+ * in two tabs. A moving pointer refreshes presence many times a second, so
+ * the room reuses each peer's last access check for ten seconds and reads D1
+ * again only after that. The editor loses the membership. A sync from one
+ * editor tab is refused at once, with no menu content. The owner's next
+ * pointer frames still reach the other editor tab, which proves that they
+ * checked nothing in D1. The first frame after the ten seconds refuses that
+ * tab, and the owner then sees only itself.
+ */
+async function presenceAccessReuseJourney({
+  task,
+}: TestContext): Promise<void> {
+  const scenario = await installCollaborationScenario("presence-reuse");
+  const url = menuSocketUrl(scenario.organisationId);
+  const owner = await openSocket(url, scenario.owner.session);
+  const contentTab = await openSocket(url, scenario.editor.session);
+  const presenceTab = await openSocket(url, scenario.editor.session);
+  const ownerDoc = requiredMenuDocument();
+  const contentDoc = requiredMenuDocument();
+  const presenceDoc = requiredMenuDocument();
+  try {
+    const ownerSync = await requestMenuSync(owner, ownerDoc);
+    await requestMenuSync(contentTab, contentDoc);
+    // The last live check of the presence tab is its sync.
+    await requestMenuSync(presenceTab, presenceDoc);
+    const checkedAt = Date.now();
+    await revokeMembership(
+      scenario.organisationId,
+      scenario.editor.identity.userId,
+    );
+
+    const contentRefused = nextMenuMessage(contentTab, isMenuFailure);
+    const contentClosed = nextCloseCode(contentTab);
+    contentTab.send(
+      encodeMenuDraftClientMessage({
+        kind: "sync_request",
+        stateVector: requiredMenuVector(contentDoc),
+      }),
+    );
+    await expect(contentRefused).resolves.toMatchObject({
+      kind: "failure",
+      code: "access_revoked",
+    });
+    await contentClosed;
+
+    const pointers = [0.1, 0.2, 0.3];
+    for (const x of pointers) {
+      const seen = nextMenuMessage(presenceTab, (message) =>
+        hasPointerAt(message, ownerSync.sessionId, x),
+      );
+      owner.send(
+        encodeMenuDraftClientMessage({
+          kind: "pointer_update",
+          position: { x, y: 0.5 },
+        }),
+      );
+      await seen;
+    }
+    const reusedFor = Date.now() - checkedAt;
+    expect(
+      reusedFor,
+      "the pointer frames ran inside the reuse window",
+    ).toBeLessThan(PRESENCE_ACCESS_REUSE_MS);
+
+    await new Promise((resolve) =>
+      setTimeout(
+        resolve,
+        Math.max(0, checkedAt + PRESENCE_ACCESS_REUSE_MS + 500 - Date.now()),
+      ),
+    );
+    const presenceRefused = nextMenuMessage(presenceTab, isMenuFailure);
+    const alone = nextMenuMessage(
+      owner,
+      (message) =>
+        message.kind === "presence_changed" &&
+        message.participants.length === 1,
+    );
+    owner.send(
+      encodeMenuDraftClientMessage({
+        kind: "pointer_update",
+        position: { x: 0.9, y: 0.5 },
+      }),
+    );
+    await expect(presenceRefused).resolves.toMatchObject({
+      kind: "failure",
+      code: "access_revoked",
+    });
+    const remaining = await alone;
+    expect(
+      remaining.kind === "presence_changed"
+        ? remaining.participants.map((entry) => entry.sessionId)
+        : [],
+    ).toEqual([ownerSync.sessionId]);
+    Object.assign(task.meta, {
+      presenceAccessReuse: {
+        contentAfterRevocation: "refused at once",
+        pointerFramesInsideWindow: pointers.length,
+        insideWindowMs: reusedFor,
+        presenceRefusedAfterMs: Date.now() - checkedAt,
+      },
+    });
+  } finally {
+    ownerDoc.destroy();
+    contentDoc.destroy();
+    presenceDoc.destroy();
+    await Promise.all([owner, contentTab, presenceTab].map(closeSocket));
+  }
+}
+
+function hasPointerAt(
+  message: MenuDraftServerMessage,
+  sessionId: string,
+  x: number,
+): boolean {
+  return participant(message, sessionId)?.pointer?.position.x === x;
 }
 
 async function readSocketSweep(

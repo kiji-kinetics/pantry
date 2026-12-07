@@ -69,9 +69,15 @@ to the spec of its area.
 - The room also checks access for each `sync_request` and `submit_update`, and for each
   receiver before a broadcast. A presence or pointer frame changes the state of its
   socket at once and does not wait in the queue. At most one presence refresh waits in
-  the queue: it runs the check for each socket of the room, then sends presence with
-  the latest state of each socket. A person who had edit access and now has the viewer
-  role gets `access_revoked`.
+  the queue: it checks each socket of the room, then sends presence with the latest
+  state of each socket. A person who had edit access and now has the viewer role gets
+  `access_revoked`.
+- A presence refresh reuses a socket's last passed check for 10 s
+  (`PRESENCE_ACCESS_REUSE_MS`). A live check reads D1 twice for each socket, and a
+  moving pointer refreshes presence up to 20 times a second. The sweep, each sync, each
+  edit and each broadcast check live. So a person whose access ends gets no more content
+  at once, but can see pointers and selections for up to 10 s. A wake starts with no
+  reused checks.
 - If an access check cannot run, the room closes the socket with no failure frame. The
   client connects again and keeps its unsent changes.
 - When the Organisation moves or its state is erased, the Actor closes each socket with
