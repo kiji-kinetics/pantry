@@ -1,7 +1,7 @@
 import type { OnboardingStepProjection } from "@kiji-kinetics/contracts";
 import React from "react";
 import { Link, useRouteError } from "react-router";
-import { isModuleLoadError, reloadForNewRelease } from "./stale-release";
+import { reloadForNewRelease } from "./stale-release";
 import {
   organisationPath,
   workspacePageDescriptor,
@@ -202,13 +202,25 @@ export function PortalLoading(props: {
   );
 }
 
-/** A page whose code is gone after a release reloads once into the new release. */
+/**
+ * A page that failed. A tab that runs an old release reloads into the new
+ * release. The error page shows when a reload cannot repair the page, and
+ * not before, so that a reload shows no error page first.
+ */
 export function PortalRouteFailure(): React.ReactNode {
   const error = useRouteError();
   const messages = useMessages(PORTAL_MESSAGES);
+  const [reloadRefused, setReloadRefused] = React.useState(false);
   React.useEffect(() => {
-    if (isModuleLoadError(error)) reloadForNewRelease();
+    let current = true;
+    void reloadForNewRelease(error).then((reloads) => {
+      if (current && !reloads) setReloadRefused(true);
+    });
+    return () => {
+      current = false;
+    };
   }, [error]);
+  if (!reloadRefused) return null;
   return (
     <PortalLoadFailure message={messages.pageFailed} retry={reloadPortalPage} />
   );

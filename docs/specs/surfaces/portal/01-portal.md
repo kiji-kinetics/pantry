@@ -469,8 +469,10 @@ shop's own systems access. It is for owners and admins; another person sees one 
   5 s. An archive needs the typed Organisation name (`ArchiveConfirm`).
 - After `configuration_conflict`, the Portal reads the workspace again and says that
   another session changed it.
-- After a release, a tab that asks for an old code file reloads one time for each
-  release (`stale-release.ts`).
+- After a release, a tab still runs the old code. When a page fails in that tab, the
+  tab reads the release that the server serves and reloads into it. It reloads one time
+  for each pair of its release and the server's release (`stale-release.ts`). The error
+  page shows only when a reload cannot repair the page.
 - A review of a page checks its populated, empty, loading, failed and restricted states
   where they exist. It also checks the keyboard, a narrow width, the dark theme and
   reduced motion.
@@ -610,7 +612,7 @@ no value writes nothing. An unknown area answers `404`.
 | `pantry:organisation-id:<handle>`                   | `localStorage`   | The id for early reads                     |
 | `pantry.portal.last-used-workspace:<handle>`        | `localStorage`   | The last workspace                         |
 | `pantry:mutation:<intent>`                          | `sessionStorage` | A write key and its fingerprint            |
-| `pantry:stale-release-reload`                       | `sessionStorage` | The release that already reloaded          |
+| `pantry:stale-release-reload`                       | `sessionStorage` | The two releases of the last reload        |
 
 ### Main files
 

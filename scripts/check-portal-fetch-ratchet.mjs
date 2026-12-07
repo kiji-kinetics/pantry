@@ -36,6 +36,8 @@ const NOT_CONTROL = new Set([
   "surfaces/portal/ui/main.tsx",
   // A paired screen reads the screens API with its own device credential.
   "surfaces/portal/ui/tv/player.tsx",
+  // A failed page reads the Portal's HTML page for the release that the server serves.
+  "surfaces/portal/ui/stale-release.ts",
 ]);
 const CALL = /(?<![\w.$])fetch\s*\(/gu;
 

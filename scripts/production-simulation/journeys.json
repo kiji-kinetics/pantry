@@ -2282,6 +2282,24 @@
       }
     },
     {
+      "id": "stale-release-browser",
+      "file": "scripts/production-simulation/verify-stale-release-browser.js",
+      "tier": "browser",
+      "backend": "browser",
+      "owner": "Portal",
+      "run": {
+        "tool": "browser",
+        "url": "/demo",
+        "portal": "built"
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 24.1,
+        "date": "2026-12-07",
+        "commit": "71a2a319b"
+      }
+    },
+    {
       "id": "factory-canvas-browser",
       "file": "scripts/production-simulation/verify-factory-canvas-browser.js",
       "tier": "browser",

@@ -1,0 +1,265 @@
+// A Portal tab stays open while a release replaces the Portal's code files.
+// The tab then opens a page that it did not open before. The person must see
+// the page, not the error page "Something went wrong": the tab reloads into
+// the new release (surfaces/portal/ui/stale-release.ts).
+//
+// It runs on the built Portal, served by serve-portal-assets.mjs, whose
+// `POST /__release` is the release. The pages are those of the demo, so no
+// backend runs. Each case has its own browser context: its own session
+// storage and HTTP cache.
+//
+//   node scripts/production-simulation/run-journeys.mjs --id stale-release-browser
+//
+// The cases:
+//   release         a release, then a new page.
+//   earlier-reload  one code request of the tab failed and the tab reloaded,
+//                   in the same release; then a release, then a new page.
+//   old-code-error  after a release, the old code of a page loads but cannot
+//                   render.
+//   missing-file    a code file is missing from the current release itself:
+//                   the tab reloads one time, the error page stays, and "Try
+//                   again" loads the page when the file is back.
+const DEMO = "/demo";
+const PAGE_WAIT_MS = 20_000;
+
+/** The pages that the cases open: the sidebar link and a part of the page. */
+const REGISTER = {
+  link: "Register",
+  part: (tab) => tab.getByRole("button", { name: /Maple financier/u }).first(),
+};
+const PRODUCTS = {
+  link: "Products",
+  part: (tab) => tab.getByRole("table").first(),
+};
+
+async function release(page, to) {
+  const response = await page.request.post(
+    `${globalThis.bakeryBase}/__release?to=${to}`,
+  );
+  if (!response.ok())
+    throw new Error(
+      `/__release answered ${response.status()}: serve the built Portal with serve-portal-assets.mjs.`,
+    );
+}
+
+/** A tab on the demo's first page, with the count of its page loads. */
+async function demoTab(page) {
+  const context = await page.context().browser().newContext();
+  const tab = await context.newPage();
+  const state = { loads: 0 };
+  tab.on("load", () => {
+    state.loads += 1;
+  });
+  await tab.setViewportSize({ width: 1440, height: 1000 });
+  await tab.goto(`${globalThis.bakeryBase}${DEMO}`);
+  await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+  return { context, tab, state };
+}
+
+function entryOf(tab) {
+  return tab.evaluate(
+    () =>
+      [...document.querySelectorAll('script[type="module"][src]')]
+        .map((script) => new URL(script.src).pathname)
+        .find((path) => path.startsWith("/assets/")) ?? null,
+  );
+}
+
+async function openPage(tab, target) {
+  await tab
+    .getByRole("navigation")
+    .getByRole("link", { name: target.link, exact: true })
+    .first()
+    .click();
+}
+
+/** What the person sees after the page had time to load. */
+async function seen(tab, target) {
+  const page = await target
+    .part(tab)
+    .waitFor({ timeout: PAGE_WAIT_MS })
+    .then(
+      () => true,
+      () => false,
+    );
+  const errorPage = await tab
+    .getByRole("heading", { name: "Something went wrong" })
+    .isVisible();
+  return { page, errorPage, entry: await entryOf(tab) };
+}
+
+/** The code files that a page asks for when the tab first opens it. */
+async function codeOf(page, target) {
+  const { context, tab } = await demoTab(page);
+  const files = new Set();
+  tab.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/assets\/.+\.(?:js|css)$/u.test(path)) files.add(path);
+  });
+  await openPage(tab, target);
+  await target.part(tab).waitFor();
+  await context.close();
+  if (files.size === 0)
+    throw new Error(`${target.link} asked for no code file of its own.`);
+  return files;
+}
+
+/** Answers the requests for `files` with `answer` until the returned function runs. */
+async function answerCode(tab, files, answer) {
+  const handler = (route) => {
+    const path = new URL(route.request().url()).pathname;
+    return files.has(path) ? answer(route, path) : route.fallback();
+  };
+  await tab.route("**/assets/**", handler);
+  return () => tab.unroute("**/assets/**", handler);
+}
+
+const missingFile = (route) =>
+  route.fulfill({
+    status: 200,
+    contentType: "text/html",
+    body: "<!doctype html><title>Kiji Pantry</title>",
+  });
+
+async function releaseCase(page) {
+  await release(page, 0);
+  const { context, tab, state } = await demoTab(page);
+  const before = await entryOf(tab);
+  await release(page, 1);
+  await openPage(tab, REGISTER);
+  const after = await seen(tab, REGISTER);
+  await tab.screenshot({ path: `${globalThis.bakeryEvidence}/release.png` });
+  await context.close();
+  return { case: "release", before, ...after, loads: state.loads };
+}
+
+async function earlierReloadCase(page, registerCode) {
+  await release(page, 0);
+  const { context, tab, state } = await demoTab(page);
+  const before = await entryOf(tab);
+  // One failed request for the code of the Register, as on a network that
+  // drops. The requests work again from the reload.
+  let fails = true;
+  tab.on("request", (request) => {
+    if (request.isNavigationRequest()) fails = false;
+  });
+  await answerCode(tab, registerCode, (route) =>
+    fails ? route.abort("connectionreset") : route.fallback(),
+  );
+  await openPage(tab, REGISTER);
+  const first = await seen(tab, REGISTER);
+  const loadsBeforeRelease = state.loads;
+  await release(page, 1);
+  await openPage(tab, PRODUCTS);
+  const after = await seen(tab, PRODUCTS);
+  await tab.screenshot({
+    path: `${globalThis.bakeryEvidence}/earlier-reload.png`,
+  });
+  await context.close();
+  return {
+    case: "earlier-reload",
+    before,
+    first,
+    loadsBeforeRelease,
+    ...after,
+    loads: state.loads,
+  };
+}
+
+async function oldCodeErrorCase(page, registerCode) {
+  await release(page, 0);
+  const { context, tab, state } = await demoTab(page);
+  const before = await entryOf(tab);
+  await release(page, 1);
+  // The old files of the Register still load, but the page cannot render.
+  await answerCode(tab, registerCode, (route, path) =>
+    path.endsWith(".css")
+      ? route.fulfill({ status: 200, contentType: "text/css", body: "" })
+      : route.fulfill({
+          status: 200,
+          contentType: "text/javascript",
+          body: "export {};",
+        }),
+  );
+  await openPage(tab, REGISTER);
+  const after = await seen(tab, REGISTER);
+  await tab.screenshot({
+    path: `${globalThis.bakeryEvidence}/old-code-error.png`,
+  });
+  await context.close();
+  return { case: "old-code-error", before, ...after, loads: state.loads };
+}
+
+async function missingFileCase(page, registerCode) {
+  await release(page, 0);
+  const { context, tab, state } = await demoTab(page);
+  const before = await entryOf(tab);
+  const restore = await answerCode(tab, registerCode, missingFile);
+  await openPage(tab, REGISTER);
+  const error = tab.getByRole("heading", { name: "Something went wrong" });
+  const errorPage = await error.waitFor({ timeout: PAGE_WAIT_MS }).then(
+    () => true,
+    () => false,
+  );
+  // The error page stays: the tab does not reload again.
+  await tab.waitForTimeout(4_000);
+  const stays = await error.isVisible();
+  const loadsWithError = state.loads;
+  await tab.screenshot({
+    path: `${globalThis.bakeryEvidence}/missing-file.png`,
+  });
+  await restore();
+  if (stays) await tab.getByRole("button", { name: "Try again" }).click();
+  const after = await seen(tab, REGISTER);
+  await context.close();
+  return {
+    case: "missing-file",
+    before,
+    errorPageShown: errorPage,
+    errorPageStays: stays,
+    loadsWithError,
+    ...after,
+    loads: state.loads,
+  };
+}
+
+async function verifyStaleReleaseBrowser(page) {
+  const registerCode = await codeOf(page, REGISTER);
+  const cases = [
+    await releaseCase(page),
+    await earlierReloadCase(page, registerCode),
+    await oldCodeErrorCase(page, registerCode),
+    await missingFileCase(page, registerCode),
+  ];
+  await release(page, 0);
+  const problems = [];
+  // After a release, the person sees the page, in the new release, after one reload.
+  for (const result of cases.slice(0, 3)) {
+    if (!result.page || result.errorPage)
+      problems.push(
+        `${result.case}: the person sees ${result.errorPage ? "the error page" : "no page"} after the release.`,
+      );
+    else if (result.entry === result.before)
+      problems.push(`${result.case}: the tab still runs the old release.`);
+  }
+  const [fresh, earlier, , missing] = cases;
+  if (fresh.loads !== 2)
+    problems.push(`release: the tab loaded ${fresh.loads} times, not 2.`);
+  if (!earlier.first.page || earlier.loadsBeforeRelease !== 2)
+    problems.push(
+      "earlier-reload: the tab did not reload into the page after the failed request.",
+    );
+  if (!missing.errorPageShown || !missing.errorPageStays)
+    problems.push("missing-file: the error page does not stay.");
+  if (missing.loadsWithError > 2)
+    problems.push(
+      `missing-file: the tab loaded ${missing.loadsWithError} times with the file missing.`,
+    );
+  if (!missing.page || missing.errorPage)
+    problems.push('missing-file: "Try again" did not load the page.');
+  if (problems.length > 0)
+    throw new Error(
+      `${problems.join(" ")} ${JSON.stringify({ cases }, null, 2)}`,
+    );
+  return { result: "passed", registerFiles: registerCode.size, cases };
+}
