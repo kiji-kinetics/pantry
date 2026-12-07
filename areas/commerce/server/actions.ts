@@ -7,7 +7,11 @@ import type { ActionLedgerEntry } from "@kiji-kinetics/authority/actors/action-l
 import type { OrganisationCommerce } from "./actors/organisation/organisation-commerce";
 import type { MerchantActionRejectionEvidence } from "@kiji-kinetics/authority/approval-authentication";
 import { isEngineAction } from "./engine-action";
-import { commerceActionProjectionTarget, parseCommerceActionPath, parseCommerceEntityPlaneActionPath, type CommerceEntityPlaneActionPath } from "./action-model";
+import {
+  parseCommerceActionPath,
+  parseCommerceEntityPlaneActionPath,
+  type CommerceEntityPlaneActionPath,
+} from "./action-model";
 import { parseCommerceProviderReceipt } from "@kiji-kinetics/area-commerce-contract/server/provider-receipts";
 import type {
   CommerceActionError,
@@ -43,7 +47,6 @@ export type CommerceActionFailure =
   | Readonly<{ kind: "reconciliation_pending"; action: CommerceActionRecord }>
   | Readonly<{ kind: "action"; error: CommerceActionError }>
   | Readonly<{ kind: "entity_plane"; error: Readonly<{ code: string }> }>
-  | Readonly<{ kind: "projection"; code: string }>
   | Readonly<{ kind: "provider"; error: CommerceProviderExecutionError }>
   | Readonly<{ kind: "ledger"; error: Readonly<{ code: string }> }>;
 
@@ -141,30 +144,21 @@ export async function executeCommerceAction(
     };
     return { ok: true, value: { body: responseBody } };
   }
-  const preflightTarget = commerceActionProjectionTarget(preflightPath.value);
-  if (
-    preflightTarget === null &&
-    !isEngineAction(preflightPath.value)
-  ) {
-    return { ok: false, error: { kind: "action", error: {
-      code: "commerce_action_path_invalid",
-    } } };
+  // The engine is the authority on each record that an action changes.
+  if (!isEngineAction(preflightPath.value)) {
+    return {
+      ok: false,
+      error: {
+        kind: "action",
+        error: {
+          code: "commerce_action_path_invalid",
+        },
+      },
+    };
   }
-  // A plugin or a menu is configuration in Commerce: no projection to read.
-  const preflightProjection =
-    preflightTarget === null
-      ? ({ ok: true, value: null } as const)
-      : await input.organisation.readCurrentCommerceProjection({
-          organisationId: input.executionScope.organisationId,
-          kind: preflightTarget.kind,
-          canonicalId: preflightTarget.resourceId,
-        });
-  if (!preflightProjection.ok)
-    return { ok: false, error: { kind: "projection", code: preflightProjection.error.code } };
   const authority = await validateCommerceActionAuthorityBeforeExecution({
     scope: input.executionScope,
     action: input.action.action,
-    current: preflightProjection.value,
     now,
   });
   if (!authority.ok)
@@ -175,7 +169,6 @@ export async function executeCommerceAction(
       env,
       scope: input.executionScope,
       action: input.action,
-      current: preflightProjection.value,
       now,
     });
     if (!reconciliation.ok) {
@@ -226,7 +219,6 @@ export async function executeCommerceAction(
       scope: input.executionScope,
       action: input.action.action,
       path: preflightPath.value,
-      current: preflightProjection.value,
     });
     if (!admitted.ok)
       return { ok: false, error: { kind: "provider", error: admitted.error } };
@@ -255,41 +247,10 @@ export async function executeCommerceAction(
       await reportCommerceExecutionFailure({ env, entry: failed.value, now });
     return { ok: false, error: { kind: "action", error: path.error } };
   }
-  const target = commerceActionProjectionTarget(path.value);
-  if (
-    target === null &&
-    !isEngineAction(path.value)
-  ) {
-    return { ok: false, error: { kind: "action", error: {
-      code: "commerce_action_path_invalid",
-    } } };
-  }
-  const current =
-    target === null
-      ? ({ ok: true, value: null } as const)
-      : await input.organisation.readCurrentCommerceProjection({
-          organisationId: input.executionScope.organisationId,
-          kind: target.kind,
-          canonicalId: target.resourceId,
-        });
-  if (!current.ok) {
-    const indeterminate = await input.organisation.completeActionExecution({
-      organisationId: input.executionScope.organisationId,
-      nonce: input.actionNonce,
-      now,
-      executionLeaseId: begun.value.executionLease.leaseId,
-      outcome: "indeterminate",
-      providerResult: JSON.stringify({ code: current.error.code }),
-    });
-    return indeterminate.ok
-      ? { ok: false, error: { kind: "projection", code: current.error.code } }
-      : { ok: false, error: { kind: "ledger", error: indeterminate.error } };
-  }
   const operation = await executeCommerceProviderAction({
     env,
     scope: input.executionScope,
     action: begun.value,
-    current: current.value,
     now,
   });
   if (!operation.ok) {

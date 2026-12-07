@@ -244,8 +244,7 @@ type CommerceCancellationPathFields = Readonly<{
 
 export type CommerceActionError =
   | { readonly code: "commerce_action_invalid"; readonly field: string }
-  | { readonly code: "commerce_action_projection_missing" }
-  | { readonly code: "commerce_action_projection_kind_mismatch" }
+  | { readonly code: "commerce_action_record_missing" }
   | {
       readonly code: "commerce_action_revision_stale";
       readonly expected: number;

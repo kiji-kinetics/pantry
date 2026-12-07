@@ -14,7 +14,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import type { CanonicalActionDraft } from "@kiji-kinetics/authority/actors/action-ledger";
 import type { CaseBinding, CommerceSystemKind } from "@kiji-kinetics/contracts";
 import type { CommerceSystemRevision } from "@kiji-kinetics/connections/data/organisation-commerce-system";
-import type { SourceProvenance } from "@kiji-kinetics/commerce-contracts";
 import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
@@ -78,7 +77,7 @@ export type MerchantProposalAuthority =
     }>;
 
 /** The case of the person's proposal, from its idempotency key. */
-export async function merchantProposalIdentity(
+async function merchantProposalIdentity(
   boundary: UnversionedControlMutationBoundary,
 ): Promise<Readonly<{ caseId: CaseId; proposalId: string }> | null> {
   const digest = await controlMutationDigest(boundary);
@@ -100,7 +99,6 @@ export async function recordMerchantProposal(
     draft: CanonicalActionDraft;
     integrationAccountId: IntegrationAccountId;
     authority: MerchantProposalAuthority;
-    provenance: SourceProvenance | null;
     purpose: string;
     workspaceRevision: string;
     expiresAt: number;
@@ -222,7 +220,7 @@ export async function recordMerchantProposal(
       requestAuthority,
       action: input.action,
       authority: input.authority,
-      provenance: input.provenance,
+      provenance: null,
       origin: {
         kind: "merchant_control",
         userId: authorized.authenticated.session.userId,

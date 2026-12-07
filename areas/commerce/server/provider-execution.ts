@@ -1,17 +1,11 @@
-import { commerceSystemKindOfSource } from "@kiji-kinetics/contracts";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { decideCurrentAuthorityFlowSink } from "@kiji-kinetics/conversation/chat/information-flow";
-import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 
-import {
-  commerceActionExpectedRevision,
-  parseCommerceActionPath,
-} from "./action-model";
+import { parseCommerceActionPath } from "./action-model";
 import type { CommerceActionPath } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
-import { commerceProjectionRevision } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import {
   admitCommerceCapability,
   type CommerceCapability,
@@ -24,19 +18,11 @@ import type {
   LedgerCanonicalAction,
 } from "@kiji-kinetics/authority/actors/action-ledger";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import {
-  commerceProviderUnsupported,
-  type CommerceEffectGatePermit,
-  type CommerceProviderExecuteInput,
-  type CommerceProviderExecutionError,
-  type CommerceProviderOperation,
-  type CommerceProviderReconcileInput,
-  type CommerceProviderReconciliation,
+import type {
+  CommerceProviderExecutionError,
+  CommerceProviderOperation,
+  CommerceProviderReconciliation,
 } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
-import {
-  commerceProvider,
-  commerceProviderOfPermit,
-} from "./commerce-providers";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { assertNever } from "@kiji-kinetics/std";
 import {
@@ -44,18 +30,10 @@ import {
   createCommerceEntityPlaneClient,
 } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
-  cancelOrderThroughCommerce,
-  publishCatalogListingThroughCommerce,
-  updateProductDescriptionThroughCommerce,
-  adjustOfferPriceThroughCommerce,
   reconcileCommerceCafeMenuPublication,
   reconcileCommerceOfferUpdate,
   reconcileCommerceOrderRefund,
-  reconcileCommerceCatalogPublication,
-  reconcileCommerceProductDescriptionUpdate,
-  reconcileCommerceOrderCancellation,
 } from "./provider";
-import { commerceProviderResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
 import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
@@ -65,13 +43,18 @@ import {
   type FlowDecision,
 } from "@kiji-kinetics/authority/policy/index";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
-import type {
-  CommerceAdminClient,
-  CommerceMutationErrorV1,
-} from "@kiji-kinetics/commerce-client";
+import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import type { CommerceEngineProviderReceipt } from "@kiji-kinetics/control-api";
 import { isEngineAction, type EngineActionKind } from "./engine-action";
-import type { EngineChangeOutcome } from "./engine-receipt";
+import {
+  commerceReceipt,
+  type EngineChangeOutcome,
+  type EngineReceiptProjectionKind,
+} from "./engine-receipt";
+import {
+  commerceRefundAttemptId,
+  runGovernedEngineAction,
+} from "./governed-action-execution";
 import {
   orderRefundAllocation,
   submitOrderRefund,
@@ -110,7 +93,6 @@ export async function validateCommerceActionAuthorityBeforeExecution(
   input: Readonly<{
     scope: OrganisationExecutionScope;
     action: LedgerCanonicalAction;
-    current: CommerceProjection | null;
     now: number;
   }>,
 ): Promise<Result<null, CommerceProviderExecutionError>> {
@@ -156,36 +138,7 @@ export async function validateCommerceActionAuthorityBeforeExecution(
       error: { code: "commerce_action_authority_superseded" },
     };
   }
-  if (input.current === null) {
-    const path = parseCommerceActionPath(input.action);
-    return path.ok && isEngineAction(path.value)
-      ? validateEngineActionAuthority(input.scope, input.action)
-      : { ok: false, error: { code: "commerce_action_projection_missing" } };
-  }
-  if (input.action.authority.kind !== "commerce_system") {
-    return authorityRebaseRequired(0, 0);
-  }
-  const authority = await resolveOrganisationCommerceSystemAuthority({
-    db: input.scope.database,
-    organisationId: input.action.organisationId,
-  });
-  if (
-    !authority.ok ||
-    authority.value.commerceSystem.kind !== input.action.authority.system ||
-    authority.value.provider !== input.current.projection.provenance.source ||
-    authority.value.integrationAccountId !==
-      input.action.integrationAccountId ||
-    authority.value.commerceSystem.revision !== input.action.authority.revision
-  ) {
-    return authorityRebaseRequired(
-      input.action.authority.revision,
-      authority.ok ? authority.value.commerceSystem.revision : 0,
-    );
-  }
-  return input.current.projection.provenance.integrationAccountId ===
-    input.action.integrationAccountId
-    ? { ok: true, value: null }
-    : { ok: false, error: { code: "commerce_action_provider_unsupported" } };
+  return validateEngineActionAuthority(input.scope, input.action);
 }
 
 // An engine action has no projection. The commerce system that the proposal
@@ -233,7 +186,6 @@ export async function admitCommerceActionCapability(
     scope: OrganisationExecutionScope;
     action: LedgerCanonicalAction;
     path: CommerceActionPath;
-    current: CommerceProjection | null;
   }>,
 ): Promise<Result<null, CommerceProviderExecutionError>> {
   if (
@@ -244,9 +196,6 @@ export async function admitCommerceActionCapability(
       ok: false,
       error: { code: "commerce_action_authority_superseded" },
     };
-  }
-  if (input.current === null && !isEngineAction(input.path)) {
-    return { ok: false, error: { code: "commerce_action_projection_missing" } };
   }
   const capability = commerceActionPathCapability(input.path);
   if (capability === null) return { ok: true, value: null };
@@ -286,64 +235,11 @@ function commerceActionPathCapability(
   }
 }
 
-async function authorizeCommerceEffectGatePlan(
-  input: Readonly<{
-    scope: OrganisationExecutionScope;
-    action: ApprovedCommerceActionEntry;
-    current: CommerceProjection | null;
-    now: number;
-  }>,
-): Promise<Result<CommerceEffectGatePermit, CommerceProviderExecutionError>> {
-  const authority = await validateCommerceActionAuthorityBeforeExecution({
-    scope: input.scope,
-    action: input.action.action,
-    current: input.current,
-    now: input.now,
-  });
-  if (!authority.ok) return authority;
-  if (input.current === null) {
-    return { ok: false, error: { code: "commerce_action_projection_missing" } };
-  }
-
-  const systemKind = commerceSystemKindOfSource(
-    input.current.projection.provenance.source,
-  );
-  if (systemKind !== null) {
-    const credential = await commerceProvider(
-      systemKind,
-    ).resolveActionCredential({
-      db: input.scope.database,
-      organisationId: input.action.action.organisationId,
-      integrationAccountId: input.action.action.integrationAccountId,
-    });
-    if (!credential.ok) return credential;
-    const flowDecision = await authorizeCommerceEffectSink(
-      input.scope.database,
-      input.scope.accountAccess,
-      input.action.action,
-    );
-    return flowDecision.ok
-      ? {
-          ok: true,
-          value: {
-            ...credential.value,
-            current: input.current,
-            flowDecision: flowDecision.value,
-            approval: input.action.approval,
-          },
-        }
-      : flowDecision;
-  }
-
-  return { ok: false, error: { code: "commerce_action_provider_unsupported" } };
-}
-
 export async function reconcileCommerceProviderAction(
   input: Readonly<{
     env: Env;
     scope: OrganisationExecutionScope;
     action: VariantBy<ActionLedgerEntry, "state", "indeterminate">;
-    current: CommerceProjection | null;
     now: number;
     fetcher?: typeof fetch;
   }>,
@@ -385,385 +281,13 @@ export async function reconcileCommerceProviderAction(
         return { ok: true, value: { kind: "unresolved" } };
     }
   }
-  const gate = await authorizeCommerceEffectGatePlan({
-    scope: input.scope,
-    action: input.action,
-    current: input.current,
-    now: input.now,
-  });
-  if (!gate.ok) {
-    return gate.error.code === "commerce_action_projection_missing"
-      ? { ok: true, value: { kind: "unresolved" } }
-      : gate;
-  }
-  const provider = commerceProviderOfPermit(gate.value);
-  return provider === null
-    ? commerceProviderUnsupported()
-    : provider.reconcileAction({
-        env: input.env,
-        action: input.action,
-        path: path.value,
-        permit: gate.value,
-        now: input.now,
-        fetcher: input.fetcher,
-      });
-}
-
-/** The reconciliation of an action on a record of the built-in engine. */
-export async function reconcileBuiltInCommerceAction(
-  input: CommerceProviderReconcileInput,
-): Promise<
-  Result<CommerceProviderReconciliation, CommerceProviderExecutionError>
-> {
-  const { path, permit } = input;
-  if (permit.kind !== "commerce") return commerceProviderUnsupported();
-  if (
-    path.kind === "attach_tracking" &&
-    permit.current.kind === "fulfillment"
-  ) {
-    const attachment = await attachTrackingThroughCommerce({
-      env: input.env,
-      action: input.action,
-      path: path,
-      permit: permit,
-      fetcher: input.fetcher,
-    });
-    if (attachment.kind === "settled") {
-      return {
-        ok: true,
-        value: { kind: "settled", receipt: attachment.receipt },
-      };
-    }
-    return attachment.kind === "absent"
-      ? {
-          ok: true,
-          value: {
-            kind: "retryable",
-            evidence: {
-              kind: "provider_idempotency_absent",
-              integrationAccountId: input.action.action.integrationAccountId,
-              idempotencyKey: input.action.idempotencyKey,
-              observedAt: input.now,
-            },
-          },
-        }
-      : { ok: true, value: { kind: "unresolved" } };
-  }
-  if (path.kind === "adjust_offer_price" && permit.current.kind === "offer") {
-    // Re-sending is safe: the idempotency key is the action's, so Commerce
-    // replays the receipt rather than moving the price a second time.
-    const adjustment = await applyApprovedOfferPrice({
-      env: input.env,
-      action: input.action,
-      path: path,
-      permit: permit,
-      fetcher: input.fetcher,
-    });
-    if (adjustment.kind === "settled") {
-      return {
-        ok: true,
-        value: { kind: "settled", receipt: adjustment.receipt },
-      };
-    }
-    return adjustment.kind === "absent"
-      ? {
-          ok: true,
-          value: {
-            kind: "retryable",
-            evidence: {
-              kind: "provider_idempotency_absent",
-              integrationAccountId: input.action.action.integrationAccountId,
-              idempotencyKey: input.action.idempotencyKey,
-              observedAt: input.now,
-            },
-          },
-        }
-      : { ok: true, value: { kind: "unresolved" } };
-  }
-  if (
-    path.kind === "publish_catalog_listing" &&
-    permit.current.kind === "offer"
-  ) {
-    return reconcileCommerceAction({
-      env: input.env,
-      action: input.action,
-      path: path,
-      permit: permit,
-      now: input.now,
-      fetcher: input.fetcher,
-    });
-  }
-
-  if (
-    path.kind === "update_product_description" &&
-    permit.current.kind === "product"
-  ) {
-    return reconcileCommerceProductDescriptionAction({
-      env: input.env,
-      action: input.action,
-      current: permit.current,
-      path: path,
-      permit: permit,
-      now: input.now,
-      fetcher: input.fetcher,
-    });
-  }
-  if (
-    isCommerceCancellationPath(path) &&
-    permit.current.kind === "commerce_order"
-  ) {
-    return reconcileCommerceCancellation({
-      env: input.env,
-      action: input.action,
-      current: permit.current,
-      path: path,
-      permit: permit,
-      now: input.now,
-      fetcher: input.fetcher,
-    });
-  }
-  return commerceProviderUnsupported();
-}
-
-async function reconcileCommerceAction(
-  input: Readonly<{
-    env: Env;
-    action: VariantBy<ActionLedgerEntry, "state", "indeterminate">;
-    path: Variant<CommerceActionPath, "publish_catalog_listing">;
-    permit: Variant<CommerceEffectGatePermit, "commerce">;
-    now: number;
-    fetcher: typeof fetch | undefined;
-  }>,
-): Promise<
-  Result<CommerceProviderReconciliation, CommerceProviderExecutionError>
-> {
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
-    actor: String(input.action.approval.principal.personId),
-  });
-  if (client === null) {
-    return { ok: true, value: { kind: "unresolved" } };
-  }
-  const providerIds = commerceProviderIds(
-    input.permit.merchantBinding.merchantId,
-    input.path,
-  );
-  if (providerIds === null) return { ok: true, value: { kind: "unresolved" } };
-  const reconciliation = await reconcileCommerceCatalogPublication({
-    client,
-    organisationId: input.action.action.organisationId,
-    merchantId: input.permit.merchantBinding.merchantId,
-    idempotencyKey: input.action.idempotencyKey,
-    offerId: providerIds.offerId,
-  });
-  switch (reconciliation.kind) {
-    case "committed":
-      return {
-        ok: true,
-        value: {
-          kind: "settled",
-          receipt: commerceReceipt({
-            receipt: reconciliation.receipt,
-            actionNonce: input.action.action.nonce.value,
-            resourceId: providerIds.path.offerId,
-            projectionKind: "offer",
-            flowDecision: input.permit.flowDecision,
-          }),
-        },
-      };
-    case "absent":
-      return {
-        ok: true,
-        value: {
-          kind: "retryable",
-          evidence: {
-            kind: "provider_idempotency_absent",
-            integrationAccountId: input.action.action.integrationAccountId,
-            idempotencyKey: input.action.idempotencyKey,
-            observedAt: input.now,
-          },
-        },
-      };
-    case "indeterminate":
-      return { ok: true, value: { kind: "unresolved" } };
-  }
-}
-
-async function reconcileCommerceProductDescriptionAction(
-  input: Readonly<{
-    env: Env;
-    action: VariantBy<ActionLedgerEntry, "state", "indeterminate">;
-    current: Variant<CommerceProjection, "product">;
-    path: Variant<CommerceActionPath, "update_product_description">;
-    permit: Variant<CommerceEffectGatePermit, "commerce">;
-    now: number;
-    fetcher: typeof fetch | undefined;
-  }>,
-): Promise<
-  Result<CommerceProviderReconciliation, CommerceProviderExecutionError>
-> {
-  if (input.current.projection.provenance.resourceId !== input.path.productId) {
-    return { ok: true, value: { kind: "unresolved" } };
-  }
-  const productId = commerceProviderResourceId(
-    input.permit.merchantBinding.merchantId,
-    input.path.productId,
-  );
-  if (productId === null) return { ok: true, value: { kind: "unresolved" } };
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
-    actor: String(input.action.approval.principal.personId),
-  });
-  if (client === null) return { ok: true, value: { kind: "unresolved" } };
-  const reconciliation = await reconcileCommerceProductDescriptionUpdate({
-    client,
-    organisationId: input.action.action.organisationId,
-    merchantId: input.permit.merchantBinding.merchantId,
-    idempotencyKey: input.action.idempotencyKey,
-    productId,
-  });
-  switch (reconciliation.kind) {
-    case "committed":
-      return {
-        ok: true,
-        value: {
-          kind: "settled",
-          receipt: commerceReceipt({
-            receipt: reconciliation.receipt,
-            actionNonce: input.action.action.nonce.value,
-            resourceId: input.path.productId,
-            projectionKind: "product",
-            flowDecision: input.permit.flowDecision,
-          }),
-        },
-      };
-    case "absent":
-      return {
-        ok: true,
-        value: {
-          kind: "retryable",
-          evidence: {
-            kind: "provider_idempotency_absent",
-            integrationAccountId: input.action.action.integrationAccountId,
-            idempotencyKey: input.action.idempotencyKey,
-            observedAt: input.now,
-          },
-        },
-      };
-    case "indeterminate":
-      return { ok: true, value: { kind: "unresolved" } };
-  }
-}
-
-type CommerceCancellationPath = Extract<
-  CommerceActionPath,
-  {
-    readonly kind: "cancel_order";
-    readonly execution: { readonly kind: "commerce_full_refund" };
-  }
->;
-
-function isCommerceCancellationPath(
-  path: CommerceActionPath,
-): path is CommerceCancellationPath {
-  return (
-    path.kind === "cancel_order" &&
-    path.execution.kind === "commerce_full_refund"
-  );
-}
-
-async function reconcileCommerceCancellation(
-  input: Readonly<{
-    env: Env;
-    action: VariantBy<ActionLedgerEntry, "state", "indeterminate">;
-    current: Variant<CommerceProjection, "commerce_order">;
-    path: CommerceCancellationPath;
-    permit: Variant<CommerceEffectGatePermit, "commerce">;
-    now: number;
-    fetcher: typeof fetch | undefined;
-  }>,
-): Promise<
-  Result<CommerceProviderReconciliation, CommerceProviderExecutionError>
-> {
-  const orderRevision = commerceProjectionRevision(input.current);
-  if (orderRevision !== input.path.expectedRevision) {
-    return { ok: true, value: { kind: "unresolved" } };
-  }
-  const providerIds = commerceCancellationProviderIds(
-    input.permit.merchantBinding.merchantId,
-    input.current,
-    input.path,
-  );
-  if (providerIds === null) return { ok: true, value: { kind: "unresolved" } };
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
-    actor: String(input.action.approval.principal.personId),
-  });
-  if (client === null) return { ok: true, value: { kind: "unresolved" } };
-  const refundAttemptId = commerceRefundAttemptId(
-    input.action.action.nonce.value,
-  );
-  const reconciliation = await reconcileCommerceOrderCancellation({
-    client,
-    organisationId: input.action.action.organisationId,
-    merchantId: input.permit.merchantBinding.merchantId,
-    idempotencyKey: input.action.idempotencyKey,
-    refundAttemptId,
-  });
-  switch (reconciliation.kind) {
-    case "committed":
-      if (
-        !commerceCancellationReceiptMatches(reconciliation.receipt, {
-          merchantId: input.permit.merchantBinding.merchantId,
-          idempotencyKey: input.action.idempotencyKey,
-          refundAttemptId,
-        })
-      ) {
-        return { ok: true, value: { kind: "unresolved" } };
-      }
-      return {
-        ok: true,
-        value: {
-          kind: "settled",
-          receipt: commerceCancellationReceipt({
-            receipt: reconciliation.receipt,
-            actionNonce: input.action.action.nonce.value,
-            resourceId: providerIds.path.resourceId,
-            revision: orderRevision,
-            refundAttemptId,
-            flowDecision: input.permit.flowDecision,
-          }),
-        },
-      };
-    case "absent":
-      return {
-        ok: true,
-        value: {
-          kind: "retryable",
-          evidence: {
-            kind: "provider_idempotency_absent",
-            integrationAccountId: input.action.action.integrationAccountId,
-            idempotencyKey: input.action.idempotencyKey,
-            observedAt: input.now,
-          },
-        },
-      };
-    case "indeterminate":
-      return { ok: true, value: { kind: "unresolved" } };
-  }
+  return { ok: false, error: { code: "commerce_action_path_invalid" } };
 }
 
 export async function executeCommerceProviderAction(input: {
   readonly env: Env;
   scope: OrganisationExecutionScope;
   readonly action: ExecutingActionLedgerEntry;
-  readonly current: CommerceProjection | null;
   readonly now: number;
   readonly fetcher?: typeof fetch;
 }): Promise<Result<CommerceProviderOperation, CommerceProviderExecutionError>> {
@@ -797,148 +321,7 @@ export async function executeCommerceProviderAction(input: {
         };
     }
   }
-  const gate = await authorizeCommerceEffectGatePlan({
-    scope: input.scope,
-    action: input.action,
-    current: input.current,
-    now: input.now,
-  });
-  if (!gate.ok) return gate;
-  const currentRevision = commerceProjectionRevision(gate.value.current);
-  const expectedRevision = commerceActionExpectedRevision(path.value);
-  if (currentRevision !== expectedRevision) {
-    return {
-      ok: false,
-      error: {
-        code: "commerce_action_revision_stale",
-        expected: expectedRevision,
-        actual: currentRevision,
-      },
-    };
-  }
-  const provider = commerceProviderOfPermit(gate.value);
-  return provider === null
-    ? commerceProviderUnsupported()
-    : provider.executeAction({
-        env: input.env,
-        action: input.action,
-        path: path.value,
-        permit: gate.value,
-        currentRevision,
-        now: input.now,
-        fetcher: input.fetcher,
-      });
-}
-
-/** The execution of an action on a record of the built-in engine. */
-export async function executeBuiltInCommerceAction(
-  input: CommerceProviderExecuteInput,
-): Promise<Result<CommerceProviderOperation, CommerceProviderExecutionError>> {
-  const { path, permit } = input;
-  if (permit.kind !== "commerce") return commerceProviderUnsupported();
-  if (
-    path.kind === "publish_catalog_listing" &&
-    permit.current.kind === "offer"
-  ) {
-    return executeCommerceEngineAction({
-      env: input.env,
-      action: input.action,
-      path: path,
-      permit: permit,
-      now: input.now,
-      fetcher: input.fetcher,
-    });
-  }
-
-  if (
-    path.kind === "update_product_description" &&
-    permit.current.kind === "product"
-  ) {
-    const update = await applyApprovedProductDescription({
-      env: input.env,
-      action: input.action,
-      current: permit.current,
-      path: path,
-      permit: permit,
-      now: input.now,
-      fetcher: input.fetcher,
-    });
-    if (update.kind === "settled") {
-      return {
-        ok: true,
-        value: { kind: "provider_receipt", receipt: update.receipt },
-      };
-    }
-    return update.kind === "indeterminate"
-      ? { ok: false, error: { code: "commerce_action_provider_indeterminate" } }
-      : {
-          ok: false,
-          error: { code: "commerce_action_provider_execution_failed" },
-        };
-  }
-
-  if (
-    isCommerceCancellationPath(path) &&
-    permit.current.kind === "commerce_order"
-  ) {
-    return executeCommerceCancellation({
-      env: input.env,
-      action: input.action,
-      current: permit.current,
-      path: path,
-      permit: permit,
-      fetcher: input.fetcher,
-    });
-  }
-
-  if (
-    path.kind === "attach_tracking" &&
-    permit.current.kind === "fulfillment"
-  ) {
-    const attachment = await attachTrackingThroughCommerce({
-      env: input.env,
-      action: input.action,
-      path: path,
-      permit: permit,
-      fetcher: input.fetcher,
-    });
-    if (attachment.kind === "settled") {
-      return {
-        ok: true,
-        value: { kind: "provider_receipt", receipt: attachment.receipt },
-      };
-    }
-    return attachment.kind === "indeterminate"
-      ? { ok: false, error: { code: "commerce_action_provider_indeterminate" } }
-      : {
-          ok: false,
-          error: { code: "commerce_action_provider_execution_failed" },
-        };
-  }
-
-  if (path.kind === "adjust_offer_price" && permit.current.kind === "offer") {
-    const adjustment = await applyApprovedOfferPrice({
-      env: input.env,
-      action: input.action,
-      path: path,
-      permit: permit,
-      fetcher: input.fetcher,
-    });
-    if (adjustment.kind === "settled") {
-      return {
-        ok: true,
-        value: { kind: "provider_receipt", receipt: adjustment.receipt },
-      };
-    }
-    return adjustment.kind === "indeterminate"
-      ? { ok: false, error: { code: "commerce_action_provider_indeterminate" } }
-      : {
-          ok: false,
-          error: { code: "commerce_action_provider_execution_failed" },
-        };
-  }
-
-  return commerceProviderUnsupported();
+  return { ok: false, error: { code: "commerce_action_path_invalid" } };
 }
 
 function authorityRebaseRequired(
@@ -955,404 +338,10 @@ function authorityRebaseRequired(
   };
 }
 
-async function executeCommerceEngineAction(
-  input: Readonly<{
-    env: Env;
-    action: ExecutingActionLedgerEntry;
-    path: Variant<CommerceActionPath, "publish_catalog_listing">;
-    permit: Variant<CommerceEffectGatePermit, "commerce">;
-    now: number;
-    fetcher: typeof fetch | undefined;
-  }>,
-): Promise<Result<CommerceProviderOperation, CommerceProviderExecutionError>> {
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
-    actor: String(input.action.approval.principal.personId),
-  });
-  if (client === null) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_provider_execution_failed" },
-    };
-  }
-  const providerIds = commerceProviderIds(
-    input.permit.merchantBinding.merchantId,
-    input.path,
-  );
-  if (providerIds === null) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_provider_execution_failed" },
-    };
-  }
-  const publication = await publishCatalogListingThroughCommerce({
-    client,
-    command: {
-      merchantId: input.permit.merchantBinding.merchantId,
-      idempotencyKey: input.action.idempotencyKey,
-      productId: providerIds.productId,
-      productRevision: providerIds.path.productRevision,
-      variantId: providerIds.variantId,
-      variantRevision: providerIds.path.variantRevision,
-      offerId: providerIds.offerId,
-      offerRevision: providerIds.path.offerRevision,
-      salesChannelId: providerIds.salesChannelId,
-      salesChannelRevision: providerIds.path.salesChannelRevision,
-    },
-  });
-  if (publication.status === "unavailable") {
-    return {
-      ok: false,
-      error: { code: "commerce_action_provider_indeterminate" },
-    };
-  }
-  if (publication.status === "rejected") {
-    return {
-      ok: false,
-      error: { code: "commerce_action_provider_execution_failed" },
-    };
-  }
-  return {
-    ok: true,
-    value: {
-      kind: "provider_receipt",
-      receipt: commerceReceipt({
-        receipt: publication.receipt,
-        actionNonce: input.action.action.nonce.value,
-        resourceId: providerIds.path.offerId,
-        projectionKind: "offer",
-        flowDecision: input.permit.flowDecision,
-      }),
-    },
-  };
-}
-
-async function executeCommerceCancellation(
-  input: Readonly<{
-    env: Env;
-    action: ExecutingActionLedgerEntry;
-    current: Variant<CommerceProjection, "commerce_order">;
-    path: CommerceCancellationPath;
-    permit: Variant<CommerceEffectGatePermit, "commerce">;
-    fetcher: typeof fetch | undefined;
-  }>,
-): Promise<Result<CommerceProviderOperation, CommerceProviderExecutionError>> {
-  const orderRevision = commerceProjectionRevision(input.current);
-  if (orderRevision !== input.path.expectedRevision) {
-    return {
-      ok: false,
-      error: {
-        code: "commerce_action_revision_stale",
-        expected: input.path.expectedRevision,
-        actual: orderRevision,
-      },
-    };
-  }
-  const providerIds = commerceCancellationProviderIds(
-    input.permit.merchantBinding.merchantId,
-    input.current,
-    input.path,
-  );
-  if (providerIds === null) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_provider_execution_failed" },
-    };
-  }
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
-    actor: String(input.action.approval.principal.personId),
-  });
-  if (client === null) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_provider_execution_failed" },
-    };
-  }
-  const refundAttemptId = commerceRefundAttemptId(
-    input.action.action.nonce.value,
-  );
-  const cancellation = await cancelOrderThroughCommerce({
-    client,
-    command: {
-      merchantId: input.permit.merchantBinding.merchantId,
-      expectedMerchantRevision: input.path.execution.merchantRevision,
-      idempotencyKey: input.action.idempotencyKey,
-      orderId: providerIds.orderId,
-      orderRevision,
-      paymentId: providerIds.paymentId,
-      paymentRevision: input.path.execution.paymentRevision,
-      fulfillmentId: providerIds.fulfillmentId,
-      fulfillmentRevision: input.path.execution.fulfillmentRevision,
-      refundAttemptId,
-      reason: input.path.reason,
-    },
-  });
-  switch (cancellation.status) {
-    case "unavailable":
-      return {
-        ok: false,
-        error: { code: "commerce_action_provider_indeterminate" },
-      };
-    case "rejected":
-      return {
-        ok: false,
-        error: {
-          code: preparationEnded(cancellation.error)
-            ? "commerce_action_order_has_prepared_lines"
-            : "commerce_action_provider_execution_failed",
-        },
-      };
-    case "applied":
-    case "replayed":
-      if (
-        !commerceCancellationReceiptMatches(cancellation.receipt, {
-          merchantId: input.permit.merchantBinding.merchantId,
-          idempotencyKey: input.action.idempotencyKey,
-          refundAttemptId,
-        })
-      ) {
-        return {
-          ok: false,
-          error: { code: "commerce_action_provider_execution_failed" },
-        };
-      }
-      return {
-        ok: true,
-        value: {
-          kind: "provider_receipt",
-          receipt: commerceCancellationReceipt({
-            receipt: cancellation.receipt,
-            actionNonce: input.action.action.nonce.value,
-            resourceId: providerIds.path.resourceId,
-            revision: orderRevision,
-            refundAttemptId,
-            flowDecision: input.permit.flowDecision,
-          }),
-        },
-      };
-  }
-}
-
-/**
- * Commerce cancels a made-to-order order until its preparation ends. A
- * ticket that staff completed refuses the cancellation: its stock was used.
- */
-function preparationEnded(error: CommerceMutationErrorV1): boolean {
-  return (
-    error.code === "invalid_transition" &&
-    error.machine === "preparation_ticket" &&
-    error.event === "cancel"
-  );
-}
-
-function commerceCancellationProviderIds(
-  merchantId: string,
-  current: Variant<CommerceProjection, "commerce_order">,
-  path: CommerceCancellationPath,
-): Readonly<{
-  readonly path: CommerceCancellationPath;
-  readonly orderId: string;
-  readonly paymentId: string;
-  readonly fulfillmentId: string;
-}> | null {
-  if (
-    current.projection.provenance.resourceType !== "commerce_order" ||
-    current.projection.provenance.resourceId !== path.resourceId
-  ) {
-    return null;
-  }
-  const orderId = commerceProviderResourceId(merchantId, path.resourceId);
-  const paymentId = path.execution.paymentId;
-  const fulfillmentId = path.execution.fulfillmentId;
-  if (
-    orderId === null ||
-    paymentId.length === 0 ||
-    fulfillmentId.length === 0
-  ) {
-    return null;
-  }
-  return { path, orderId, paymentId, fulfillmentId };
-}
-
-function commerceRefundAttemptId(actionNonce: string): string {
-  return `refund_attempt_${actionNonce}`;
-}
-
-function commerceCancellationReceiptMatches(
-  receipt: {
-    readonly merchantId: string;
-    readonly idempotencyKey: string;
-    readonly commandKind: string;
-    readonly resource: {
-      readonly kind: string;
-      readonly id: string;
-      readonly revision: number;
-    };
-  },
-  expected: Readonly<{
-    readonly merchantId: string;
-    readonly idempotencyKey: string;
-    readonly refundAttemptId: string;
-  }>,
-): boolean {
-  return (
-    receipt.merchantId === expected.merchantId &&
-    receipt.idempotencyKey === expected.idempotencyKey &&
-    receipt.commandKind === "cancel_order" &&
-    receipt.resource.kind === "refund_attempt" &&
-    receipt.resource.id === expected.refundAttemptId
-  );
-}
-
-function commerceProviderIds(
-  merchantId: string,
-  path: Variant<CommerceActionPath, "publish_catalog_listing">,
-): Readonly<{
-  readonly path: Variant<CommerceActionPath, "publish_catalog_listing">;
-  readonly productId: string;
-  readonly variantId: string;
-  readonly offerId: string;
-  readonly salesChannelId: string;
-}> | null {
-  const productId = commerceProviderResourceId(merchantId, path.productId);
-  const variantId = commerceProviderResourceId(merchantId, path.variantId);
-  const offerId = commerceProviderResourceId(merchantId, path.offerId);
-  const salesChannelId = commerceProviderResourceId(
-    merchantId,
-    path.salesChannelId,
-  );
-  if (
-    productId === null ||
-    variantId === null ||
-    offerId === null ||
-    salesChannelId === null
-  )
-    return null;
-  return { path, productId, variantId, offerId, salesChannelId };
-}
-
 type CommerceTrackingAttachmentResult =
   | Readonly<{ kind: "settled"; receipt: CommerceEngineProviderReceipt }>
   | Readonly<{ kind: "absent" }>
   | Readonly<{ kind: "indeterminate" }>;
-
-async function attachTrackingThroughCommerce(
-  input: Readonly<{
-    env: Env;
-    action: ApprovedCommerceActionEntry;
-    path: Variant<CommerceActionPath, "attach_tracking">;
-    permit: Variant<CommerceEffectGatePermit, "commerce">;
-    fetcher: typeof fetch | undefined;
-  }>,
-): Promise<CommerceTrackingAttachmentResult> {
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
-    actor: String(input.action.approval.principal.personId),
-  });
-  if (client === null) return { kind: "indeterminate" };
-  const orderId = commerceProviderResourceId(
-    input.permit.merchantBinding.merchantId,
-    input.path.orderId,
-  );
-  const fulfillmentId = commerceProviderResourceId(
-    input.permit.merchantBinding.merchantId,
-    input.path.fulfillmentId,
-  );
-  const shipmentId = commerceProviderResourceId(
-    input.permit.merchantBinding.merchantId,
-    input.path.shipmentId,
-  );
-  if (orderId === null || fulfillmentId === null || shipmentId === null)
-    return { kind: "absent" };
-  const attachment = await client.attachFulfillmentTracking({
-    merchantId: input.permit.merchantBinding.merchantId,
-    expectedMerchantRevision: input.path.merchantRevision,
-    idempotencyKey: input.action.idempotencyKey,
-    orderId,
-    fulfillmentId,
-    fulfillmentRevision: input.path.fulfillmentRevision,
-    shipmentId,
-    shipmentRevision: input.path.shipmentRevision,
-    trackingNumber: input.path.trackingNumber,
-  });
-  if (!attachment.ok) {
-    return attachment.error.kind === "rejected"
-      ? { kind: "absent" }
-      : { kind: "indeterminate" };
-  }
-  if (attachment.value.outcome === "rejected") return { kind: "absent" };
-  return {
-    kind: "settled",
-    receipt: commerceReceipt({
-      receipt: attachment.value.receipt,
-      actionNonce: input.action.action.nonce.value,
-      resourceId: input.path.fulfillmentId,
-      projectionKind: "fulfillment",
-      flowDecision: input.permit.flowDecision,
-    }),
-  };
-}
-
-/**
- * Applies one approved Offer price change through Commerce.
- *
- * The approval carries both revisions it was built against. Commerce
- * re-checks them, the allowance, and the listing state at execution, so an
- * approval that has gone stale is refused there rather than applied here.
- */
-async function applyApprovedOfferPrice(
-  input: Readonly<{
-    env: Env;
-    action: ApprovedCommerceActionEntry;
-    path: Variant<CommerceActionPath, "adjust_offer_price">;
-    permit: Variant<CommerceEffectGatePermit, "commerce">;
-    fetcher: typeof fetch | undefined;
-  }>,
-): Promise<CommerceTrackingAttachmentResult> {
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
-    actor: String(input.action.approval.principal.personId),
-  });
-  if (client === null) return { kind: "indeterminate" };
-  const offerId = commerceProviderResourceId(
-    input.permit.merchantBinding.merchantId,
-    input.path.offerId,
-  );
-  if (offerId === null) return { kind: "absent" };
-  const adjustment = await adjustOfferPriceThroughCommerce({
-    client,
-    command: {
-      merchantId: input.permit.merchantBinding.merchantId,
-      idempotencyKey: input.action.idempotencyKey,
-      offerId,
-      expectedOfferRevision: input.path.expectedOfferRevision,
-      expectedPolicyRevision: input.path.expectedPolicyRevision,
-      proposedPriceMinor: input.path.proposedPriceMinor,
-      currency: input.path.currency,
-    },
-  });
-  if (adjustment.status === "unavailable") return { kind: "indeterminate" };
-  if (adjustment.status === "rejected") return { kind: "absent" };
-  return {
-    kind: "settled",
-    receipt: commerceReceipt({
-      receipt: adjustment.receipt,
-      actionNonce: input.action.action.nonce.value,
-      resourceId: input.path.offerId,
-      projectionKind: "offer",
-      flowDecision: input.permit.flowDecision,
-    }),
-  };
-}
 
 /**
  * Publishes the menu that the approval signed. Commerce checks the menu
@@ -1374,7 +363,6 @@ async function publishApprovedCafeMenu(
   const authority = await validateCommerceActionAuthorityBeforeExecution({
     scope: input.scope,
     action: input.action.action,
-    current: null,
     now: input.now,
   });
   if (!authority.ok) return authority;
@@ -1457,7 +445,6 @@ async function changeApprovedMenuPrice(
   const authority = await validateCommerceActionAuthorityBeforeExecution({
     scope: input.scope,
     action: input.action.action,
-    current: null,
     now: input.now,
   });
   if (!authority.ok) return authority;
@@ -1574,7 +561,6 @@ async function refundApprovedOrder(
   const authority = await validateCommerceActionAuthorityBeforeExecution({
     scope: input.scope,
     action: input.action.action,
-    current: null,
     now: input.now,
   });
   if (!authority.ok) return authority;
@@ -1671,7 +657,6 @@ async function runApprovedStockOperation(
   const authority = await validateCommerceActionAuthorityBeforeExecution({
     scope: input.scope,
     action: input.action.action,
-    current: null,
     now: input.now,
   });
   if (!authority.ok) return authority;
@@ -1765,7 +750,6 @@ async function openApprovedEngineCall(input: ApprovedEngineInput): Promise<
   const authority = await validateCommerceActionAuthorityBeforeExecution({
     scope: input.scope,
     action: input.action.action,
-    current: null,
     now: input.now,
   });
   if (!authority.ok) return authority;
@@ -1879,9 +863,37 @@ function runApprovedEngineAction(
           mode,
         }),
       );
+    case "update_product_description":
+    case "publish_catalog_listing":
+    case "adjust_offer_price":
+    case "cancel_order":
+    case "attach_tracking":
+      return runApprovedGovernedAction(input, path, mode);
     default:
       return assertNever(path);
   }
+}
+
+/** One of the five governed actions, under the member who approved it. */
+async function runApprovedGovernedAction(
+  input: ApprovedEngineInput,
+  path: Parameters<typeof runGovernedEngineAction>[1],
+  mode: "execute" | "reconcile",
+): Promise<
+  Result<CommerceTrackingAttachmentResult, CommerceProviderExecutionError>
+> {
+  const call = await openApprovedEngineCall(input);
+  if (!call.ok || call.value === null)
+    return call.ok ? { ok: true, value: { kind: "indeterminate" } } : call;
+  return runGovernedEngineAction(
+    {
+      ...call.value,
+      idempotencyKey: input.action.idempotencyKey,
+      actionNonce: input.action.action.nonce.value,
+      mode,
+    },
+    path,
+  );
 }
 
 async function reconcileApprovedOrderRefund(
@@ -1985,163 +997,6 @@ async function signalCafeMenuScreens(
   } catch {
     return;
   }
-}
-
-async function applyApprovedProductDescription(
-  input: Readonly<{
-    env: Env;
-    action: ApprovedCommerceActionEntry;
-    current: Variant<CommerceProjection, "product">;
-    path: Variant<CommerceActionPath, "update_product_description">;
-    permit: Variant<CommerceEffectGatePermit, "commerce">;
-    now: number;
-    fetcher: typeof fetch | undefined;
-  }>,
-): Promise<CommerceTrackingAttachmentResult> {
-  if (input.current.projection.provenance.resourceId !== input.path.productId) {
-    return { kind: "absent" };
-  }
-  const merchantId = input.permit.merchantBinding.merchantId;
-  const productId = commerceProviderResourceId(
-    merchantId,
-    input.path.productId,
-  );
-  if (productId === null) return { kind: "absent" };
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
-    actor: String(input.action.approval.principal.personId),
-  });
-  if (client === null) return { kind: "indeterminate" };
-  const snapshot = await client.readSnapshot(merchantId);
-  if (
-    !snapshot.ok ||
-    snapshot.value.merchantId !== merchantId ||
-    !Number.isSafeInteger(snapshot.value.merchantRevision) ||
-    snapshot.value.merchantRevision < 1
-  ) {
-    return { kind: "indeterminate" };
-  }
-  const update = await updateProductDescriptionThroughCommerce({
-    client,
-    command: {
-      merchantId,
-      expectedMerchantRevision: snapshot.value.merchantRevision,
-      productId,
-      expectedProductRevision: input.path.productRevision,
-      description: input.path.description,
-      idempotencyKey: input.action.idempotencyKey,
-    },
-  });
-  if (update.status === "unavailable") return { kind: "indeterminate" };
-  if (update.status === "rejected") return { kind: "absent" };
-  return {
-    kind: "settled",
-    receipt: commerceReceipt({
-      receipt: update.receipt,
-      actionNonce: input.action.action.nonce.value,
-      resourceId: input.path.productId,
-      projectionKind: "product",
-      flowDecision: input.permit.flowDecision,
-    }),
-  };
-}
-
-/** The kinds of an engine receipt that names no refund attempt. */
-type EngineReceiptProjectionKind = Exclude<
-  CommerceEngineProviderReceipt["projectionKind"],
-  "commerce_order"
->;
-
-function commerceReceipt(
-  input: Readonly<{
-    receipt: {
-      readonly receiptId: string;
-      readonly effectId: string;
-      readonly deliveryId: string;
-      readonly resource: { readonly revision: number };
-      readonly merchantId: string;
-      readonly merchantRevision: number;
-      readonly committedAt: string;
-    };
-    actionNonce: string;
-    resourceId: string;
-    projectionKind: EngineReceiptProjectionKind;
-    flowDecision: Variant<FlowDecision, "allow">;
-  }>,
-): VariantBy<
-  CommerceEngineProviderReceipt,
-  "projectionKind",
-  EngineReceiptProjectionKind
-> {
-  return {
-    kind: "commerce_provider_receipt",
-    provider: "commerce",
-    receiptId: input.receipt.receiptId,
-    effectId: input.receipt.effectId,
-    actionNonce: input.actionNonce,
-    flowBindingDigest: input.flowDecision.flowBindingDigest,
-    decisionDigest: input.flowDecision.decisionDigest,
-    eventId: input.receipt.deliveryId,
-    resourceId: input.resourceId,
-    projectionKind: input.projectionKind,
-    revision: input.receipt.resource.revision,
-    status: "accepted",
-    merchantId: input.receipt.merchantId,
-    merchantRevision: input.receipt.merchantRevision,
-    observedAt: input.receipt.committedAt,
-  };
-}
-
-function commerceCancellationReceipt(
-  input: Readonly<{
-    receipt: {
-      readonly receiptId: string;
-      readonly effectId: string;
-      readonly deliveryId: string;
-      readonly resource: {
-        readonly kind: string;
-        readonly id: string;
-        readonly revision: number;
-      };
-      readonly merchantId: string;
-      readonly merchantRevision: number;
-      readonly committedAt: string;
-    };
-    actionNonce: string;
-    resourceId: string;
-    revision: number;
-    refundAttemptId: string;
-    flowDecision: Variant<FlowDecision, "allow">;
-  }>,
-): VariantBy<
-  CommerceEngineProviderReceipt,
-  "projectionKind",
-  "commerce_order"
-> {
-  return {
-    kind: "commerce_provider_receipt",
-    provider: "commerce",
-    receiptId: input.receipt.receiptId,
-    effectId: input.receipt.effectId,
-    actionNonce: input.actionNonce,
-    flowBindingDigest: input.flowDecision.flowBindingDigest,
-    decisionDigest: input.flowDecision.decisionDigest,
-    eventId: input.receipt.deliveryId,
-    resourceId: input.resourceId,
-    projectionKind: "commerce_order",
-    revision: input.revision,
-    status: "accepted",
-    merchantId: input.receipt.merchantId,
-    merchantRevision: input.receipt.merchantRevision,
-    providerResource: {
-      kind: "refund_attempt",
-      id: input.refundAttemptId,
-      revision: input.receipt.resource.revision,
-    },
-    observedAt: input.receipt.committedAt,
-  };
 }
 
 async function authorizeCommerceEffectSink(

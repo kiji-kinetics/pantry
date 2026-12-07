@@ -33,14 +33,3 @@ export function commerceSystemSource(
 ): CommerceSystemSource {
   return COMMERCE_SYSTEM_SOURCES[kind];
 }
-
-/** The system whose records have this source, or null (for example `lab`). */
-export function commerceSystemKindOfSource(
-  source: string,
-): CommerceSystemKind | null {
-  return (
-    COMMERCE_SYSTEM_KINDS.find(
-      (kind) => COMMERCE_SYSTEM_SOURCES[kind] === source,
-    ) ?? null
-  );
-}

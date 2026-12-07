@@ -197,13 +197,16 @@ describe("governed Offer price changes", () => {
         "applied",
       );
       // The approval still names Offer revision 1, which no longer exists.
-      expect(
-        refusal(
-          applyPrice(database, {
-            proposedPriceMinor: 980,
-          }),
-        ),
-      ).toBe("offerPrice.offer_revision_stale");
+      expect(applyPrice(database, { proposedPriceMinor: 980 })).toMatchObject({
+        outcome: "rejected",
+        error: {
+          code: "stale_resource_revision",
+          kind: "offer",
+          id: OFFER,
+          expected: 1,
+          actual: 2,
+        },
+      });
     });
   });
 
@@ -220,9 +223,15 @@ describe("governed Offer price changes", () => {
         occurredAt: AT,
       });
       expect(narrowed.ok).toBe(true);
-      expect(refusal(applyPrice(database, { proposedPriceMinor: 950 }))).toBe(
-        "offerPrice.offer_price_policy_stale",
-      );
+      expect(applyPrice(database, { proposedPriceMinor: 950 })).toMatchObject({
+        outcome: "rejected",
+        error: {
+          code: "stale_resource_revision",
+          kind: "offer_price_policy",
+          expected: 1,
+          actual: 2,
+        },
+      });
     });
   });
 

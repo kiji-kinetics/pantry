@@ -172,7 +172,6 @@ export type { AccessSubjectRef } from "./types/AccessSubjectRef";
 export type { AccessTargetRef } from "./types/AccessTargetRef";
 export type { CapabilityDefinition } from "./access-control.ts";
 export {
-  commerceSystemKindOfSource,
   commerceSystemSource,
   isCommerceSystemKind,
   type CommerceSystemKind,

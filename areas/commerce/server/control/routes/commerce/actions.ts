@@ -30,17 +30,18 @@ import {
   buildSupplierPayoutActionDraft,
   buildCommerceCancellationActionDraft,
   commerceActionExpectedRevision,
-  commerceActionProjectionTarget,
-  commerceActionProviderSupported,
-  commerceTrackingAttachmentTargetMatches,
   parseCommerceActionPath,
   parseCommerceActionRequest,
 } from "../../../action-model";
+import {
+  checkGovernedActionTarget,
+  isGovernedActionRequest,
+  type GovernedActionRequest,
+} from "../../../governed-action-targets";
 import type {
   CommerceActionError,
   CommerceActionRequest,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
-import { commerceProjectionRevision } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import { listPublishedCommerceTargets } from "../../../entity-plane/published-resources";
 import type { PermissionRequired } from "@kiji-kinetics/control-api";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
@@ -63,7 +64,6 @@ import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/conne
 import type { CommerceProviderExecutionError } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import {
   parseIntegrationAccountId,
-  parseSessionId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import { resolveCommerceCancellationAuthority } from "../../../provider";
@@ -105,8 +105,8 @@ import {
 } from "../../../actions";
 import { commerceActionLedgerError } from "./support";
 import {
-  merchantProposalIdentity,
   recordMerchantProposal,
+  type MerchantProposalAdmission,
 } from "./merchant-proposal";
 import {
   parseEngineProposalRequest,
@@ -325,8 +325,7 @@ export async function handleCommerceActions(
           engine.value,
           proposeRefusal.bind(null, env, authorized),
         );
-  const target = commerceActionProjectionTarget(parsed.value);
-  if (target === null) {
+  if (!isGovernedActionRequest(parsed.value)) {
     if (
       parsed.value.kind !== "submit_supplier_payout" &&
       parsed.value.kind !== "resume_supplier_payout_funding"
@@ -341,190 +340,72 @@ export async function handleCommerceActions(
       now: Date.now(),
     });
   }
-  const current = await organisation.readCurrentCommerceProjection({
-    organisationId: authorized.organisationId,
-    kind: target.kind,
-    canonicalId: target.resourceId,
-  });
-  if (!current.ok) return commerceActionProjectionError(current.error.code);
-  if (current.value === null)
-    return commerceActionErrorResponse({
-      code: "commerce_action_projection_missing",
-    });
-  if (
-    !commerceActionProviderSupported(
-      current.value.projection.provenance.source,
-      parsed.value.kind,
-    )
-  ) {
-    return commerceActionErrorResponse({
-      code: "commerce_action_provider_unsupported",
-    });
-  }
-  const expectedRevision = commerceActionExpectedRevision(parsed.value);
-  const actualRevision = commerceProjectionRevision(current.value);
-  if (actualRevision !== expectedRevision) {
-    return commerceActionErrorResponse({
-      code: "commerce_action_revision_stale",
-      expected: expectedRevision,
-      actual: actualRevision,
-    });
-  }
-  if (parsed.value.kind === "publish_catalog_listing") {
-    const required = [
-      {
-        kind: "product" as const,
-        id: parsed.value.productId,
-        revision: parsed.value.productRevision,
-      },
-      {
-        kind: "sellable_variant" as const,
-        id: parsed.value.variantId,
-        revision: parsed.value.variantRevision,
-      },
-      {
-        kind: "offer" as const,
-        id: parsed.value.offerId,
-        revision: parsed.value.offerRevision,
-      },
-      {
-        kind: "sales_channel" as const,
-        id: parsed.value.salesChannelId,
-        revision: parsed.value.salesChannelRevision,
-      },
-    ];
-    for (const requirement of required) {
-      const related = await organisation.readCurrentCommerceProjection({
-        organisationId: authorized.organisationId,
-        kind: requirement.kind,
-        canonicalId: requirement.id,
-      });
-      if (
-        !related.ok ||
-        related.value === null ||
-        related.value.projection.provenance.revision !== requirement.revision ||
-        related.value.projection.provenance.integrationAccountId !==
-          current.value.projection.provenance.integrationAccountId
-      ) {
-        return commerceActionErrorResponse({
-          code: "commerce_action_revision_stale",
-          expected: requirement.revision,
-          actual:
-            related.ok && related.value !== null
-              ? commerceProjectionRevision(related.value)
-              : 0,
-        });
-      }
-    }
-  }
-  if (parsed.value.kind === "attach_tracking") {
-    if (current.value.kind !== "fulfillment") {
-      return commerceActionErrorResponse({
-        code: "commerce_action_projection_kind_mismatch",
-      });
-    }
-    const shipment = await organisation.readCurrentCommerceProjection({
-      organisationId: authorized.organisationId,
-      kind: "shipment",
-      canonicalId: parsed.value.shipmentId,
-    });
-    if (
-      !shipment.ok ||
-      shipment.value === null ||
-      shipment.value.kind !== "shipment" ||
-      !commerceTrackingAttachmentTargetMatches({
-        fulfillment: current.value,
-        shipment: shipment.value,
-        request: parsed.value,
-      })
-    ) {
-      return commerceActionErrorResponse({
-        code: "commerce_action_revision_stale",
-        expected: parsed.value.shipmentRevision,
-        actual:
-          shipment.ok && shipment.value !== null
-            ? commerceProjectionRevision(shipment.value)
-            : 0,
-      });
-    }
-  }
-  const sessionId = parseSessionId(
-    authorized.authenticated.session.controlSessionId,
-  );
-  const names = await merchantProposalIdentity(boundary);
-  if (!sessionId.ok || names === null)
-    return controlError("commerce_action_identity_invalid", 500);
-  const integrationAccountId = parseIntegrationAccountId(
-    current.value.projection.provenance.integrationAccountId,
-  );
-  if (!integrationAccountId.ok)
-    return controlError("commerce_action_projection_invalid", 500);
+  return proposeGovernedAction(admission, parsed.value);
+}
+
+/**
+ * A person's proposal of a governed action. The route reads the records from
+ * the commerce engine now, so that the approval signs the revisions that the
+ * engine checks at commit.
+ */
+async function proposeGovernedAction(
+  admission: MerchantProposalAdmission,
+  request: GovernedActionRequest,
+): Promise<Response> {
+  const { env, authorized } = admission;
   const commerceAuthority = await resolveOrganisationCommerceSystemAuthority({
     db: authorized.executionScope.database,
     organisationId: authorized.organisationId,
   });
-  if (
-    !commerceAuthority.ok ||
-    commerceAuthority.value.provider !==
-      current.value.projection.provenance.source ||
-    commerceAuthority.value.integrationAccountId !== integrationAccountId.value
-  ) {
-    return controlError("commerce_action_authority_rebase_required", 409);
+  if (!commerceAuthority.ok || commerceAuthority.value.provider !== "commerce")
+    return controlError("commerce_action_provider_unsupported", 409);
+  const integrationAccountId = commerceAuthority.value.integrationAccountId;
+  const binding = await resolveCommerceMerchantBinding({
+    db: authorized.executionScope.database,
+    organisationId: authorized.organisationId,
+    integrationAccountId,
+  });
+  if (!binding.ok) {
+    return controlError(
+      binding.error.code === "commerce_binding_not_found"
+        ? "commerce_binding_missing"
+        : "commerce_binding_mismatch",
+      503,
+    );
   }
+  if (
+    commerceAuthority.value.commerceSystem.kind !== "builtin_commerce" ||
+    binding.value.bindingId !==
+      commerceAuthority.value.commerceSystem.bindingId ||
+    binding.value.merchantId !==
+      commerceAuthority.value.commerceSystem.merchantId
+  )
+    return controlError("commerce_binding_mismatch", 503);
+  const merchantId = binding.value.merchantId;
+  const client = createCommerceClient(env, undefined, {
+    kind: "organisation",
+    organisationId: String(authorized.organisationId),
+    actor: String(authorized.membership.personId),
+  });
+  if (client === null) return controlError("commerce_unavailable", 503);
+  const snapshot = await client.readSnapshot(merchantId);
+  if (!snapshot.ok) return controlError("commerce_unavailable", 503);
+  const target = checkGovernedActionTarget(snapshot.value, request);
+  if (!target.ok) return commerceActionErrorResponse(target.error);
   const now = Date.now();
   let draft: Awaited<ReturnType<typeof buildCommerceActionDraft>>;
-  if (
-    parsed.value.kind === "cancel_order" &&
-    current.value.projection.provenance.source === "commerce"
-  ) {
-    if (current.value.kind !== "commerce_order") {
-      return commerceActionErrorResponse({
-        code: "commerce_action_projection_kind_mismatch",
-      });
-    }
-    const binding = await resolveCommerceMerchantBinding({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-      integrationAccountId: integrationAccountId.value,
-    });
-    if (!binding.ok) {
-      return controlError(
-        binding.error.code === "commerce_binding_not_found"
-          ? "commerce_binding_missing"
-          : "commerce_binding_mismatch",
-        503,
-      );
-    }
-    if (
-      commerceAuthority.value.provider !== "commerce" ||
-      commerceAuthority.value.commerceSystem.kind !== "builtin_commerce" ||
-      binding.value.organisationId !== authorized.organisationId ||
-      binding.value.integrationAccountId !== integrationAccountId.value ||
-      binding.value.bindingId !==
-        commerceAuthority.value.commerceSystem.bindingId ||
-      binding.value.merchantId !==
-        commerceAuthority.value.commerceSystem.merchantId
-    ) {
-      return controlError("commerce_binding_mismatch", 503);
-    }
-    const client = createCommerceClient(env, undefined, {
-      kind: "organisation",
-      organisationId: String(authorized.organisationId),
-      actor: String(authorized.membership.personId),
-    });
-    if (client === null) return controlError("commerce_unavailable", 503);
-    const orderId = commerceProviderResourceId(
-      binding.value.merchantId,
-      parsed.value.resourceId,
-    );
+  if (request.kind === "cancel_order") {
+    const orderId = commerceProviderResourceId(merchantId, request.resourceId);
     if (orderId === null)
-      return controlError("commerce_action_projection_invalid", 500);
+      return commerceActionErrorResponse({
+        code: "commerce_action_record_missing",
+      });
     const authority = await resolveCommerceCancellationAuthority({
       client,
       organisationId: authorized.organisationId,
-      merchantId: binding.value.merchantId,
+      merchantId,
       orderId,
-      orderRevision: commerceProjectionRevision(current.value),
+      orderRevision: request.expectedRevision,
       requestedAt: new Date(now).toISOString(),
     });
     if (!authority.ok) {
@@ -533,38 +414,27 @@ export async function handleCommerceActions(
         : controlError("commerce_action_invalid", 422);
     }
     draft = await buildCommerceCancellationActionDraft({
-      request: parsed.value,
+      request,
       authority: authority.value,
-      current: current.value,
     });
   } else {
-    draft = await buildCommerceActionDraft({
-      organisationId: authorized.organisationId,
-      integrationAccountId: integrationAccountId.value,
-      sessionId: sessionId.value,
-      threadId: names.caseId,
-      request: parsed.value,
-      current: current.value,
-      exp: now + ACTION_PROPOSAL_EXPIRY_MS,
-      now,
-    });
+    draft = await buildCommerceActionDraft(request);
   }
   if (!draft.ok) return commerceActionErrorResponse(draft.error);
   return recordMerchantProposal(admission, {
-    action: parsed.value,
+    action: request,
     draft: draft.value,
-    integrationAccountId: integrationAccountId.value,
+    integrationAccountId,
     authority: {
       kind: "commerce_system",
       system: commerceAuthority.value.commerceSystem.kind,
       revision: commerceAuthority.value.commerceSystem.revision,
-      integrationAccountId: commerceAuthority.value.integrationAccountId,
+      integrationAccountId,
     },
-    provenance: current.value.projection.provenance,
     purpose: "merchant commerce action",
-    workspaceRevision: `commerce:${integrationAccountId.value}`,
+    workspaceRevision: `commerce:${integrationAccountId}`,
     expiresAt: now + ACTION_PROPOSAL_EXPIRY_MS,
-    sourceRevision: expectedRevision,
+    sourceRevision: commerceActionExpectedRevision(request),
     now,
     refused: proposeRefusal.bind(null, env, authorized),
   });
@@ -649,7 +519,6 @@ async function proposePayoutAction(
       kind: "integration_account",
       integrationAccountId: integrationAccountId.value,
     },
-    provenance: null,
     purpose: "supplier payout approval",
     workspaceRevision: `payout:${payout.payoutId}:${payout.revision}`,
     expiresAt: Math.min(
@@ -1219,8 +1088,6 @@ function commerceActionFailureResponse(
       return commerceActionErrorResponse(failure.error);
     case "entity_plane":
       return commerceEntityPlaneExecutionErrorResponse(failure.error);
-    case "projection":
-      return commerceActionProjectionError(failure.code);
     case "provider":
       return commerceProviderExecutionErrorResponse(failure.error);
     case "ledger":
@@ -1233,9 +1100,8 @@ function commerceActionErrorResponse(error: CommerceActionError): Response {
     case "commerce_action_invalid":
     case "commerce_action_path_invalid":
       return controlError(error.code, 422);
-    case "commerce_action_projection_missing":
+    case "commerce_action_record_missing":
       return controlError(error.code, 404);
-    case "commerce_action_projection_kind_mismatch":
     case "commerce_action_provider_unsupported":
       return controlError(error.code, 409);
     case "commerce_action_authority_rebase_required":
@@ -1305,8 +1171,4 @@ function commerceEntityPlaneExecutionErrorResponse(error: {
     default:
       return controlError("commerce_entity_plane_execution_failed", 502);
   }
-}
-
-function commerceActionProjectionError(code: string): Response {
-  return controlError(code, code === "commerce_projection_corrupt" ? 500 : 409);
 }

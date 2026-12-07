@@ -570,6 +570,25 @@ it("attaches frozen tracking through the ordinary mutation, receipt, and deliver
         receipt: { commandKind: "attach_fulfillment_tracking" },
       },
     });
+    // An approval of the shipment before the attachment is stale.
+    expect(
+      await client.attachFulfillmentTracking({
+        ...clientInput(command),
+        expectedMerchantRevision: 2,
+        idempotencyKey: "attach_tracking_stale",
+      }),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        outcome: "rejected",
+        error: {
+          code: "stale_resource_revision",
+          kind: "shipment",
+          expected: 1,
+          actual: 2,
+        },
+      },
+    });
     expect(
       fixture.authority.readSnapshot("merchant_demo")?.resources,
     ).toMatchObject({

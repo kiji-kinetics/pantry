@@ -34,6 +34,10 @@ the change (FND-06). The kinds are in `CommerceActionRequest`
 | `stock_operation`                                          | `commerce_propose_stock_action`                      | Engine              | No             |
 | `submit_supplier_payout`, `resume_supplier_payout_funding` | The control route                                    | The payout provider | No             |
 
+The first five kinds are the governed actions. They are engine actions, as all the
+other kinds except the payout kinds are (`engine-action.ts`): Pantry reads their records
+from the engine and never from the read copy (COM-03).
+
 `POST …/commerce/actions` accepts the first five kinds and the two payout kinds. No
 Portal page sends `publish_catalog_listing`, `adjust_offer_price` or a payout kind;
 the Portal only shows them. The route refuses the other kinds with
@@ -54,7 +58,12 @@ the same approval and `execute` routes.
 
 1. **Propose.** A Portal proposal makes the Case `case_merchant_action_<digest>`. An
    agent proposal goes to the Case of its turn (`actors/harness-commerce-proposal.ts`).
-   The Case accepts it, and the ledger stores it as `proposed`.
+   The Case accepts it, and the ledger stores it as `proposed`. A governed proposal
+   reads the engine snapshot through `@kiji-kinetics/commerce-client`
+   (`governed-action-targets.ts`). Each record that it names must exist at the
+   revision of the request. If not, the route answers 404
+   `commerce_action_record_missing` or 409 `commerce_action_revision_stale`. Sous Chef
+   can name only the records that it read in its Case.
 2. **Wait.** The Case waits on the approval and refuses a new trigger
    (`case_waiting_for_approval`). An agent proposal in a Slack-bound Case posts a card.
    A Portal proposal posts no card.
@@ -64,9 +73,15 @@ the same approval and `execute` routes.
    (`supplier_payout_approver_forbidden`).
 4. **Run.** The Portal calls `POST …/execute`. A Slack Approve signs and runs in one
    click. A changed record gives 409 `commerce_action_revision_stale` or
-   `commerce_action_authority_rebase_required`, and the person proposes again.
+   `commerce_action_authority_rebase_required`, and the person proposes again. For an
+   engine action, the engine checks the signed revisions at commit and refuses a
+   changed record with `stale_resource_revision` or `stale_merchant_revision`. A
+   cancellation also names the merchant revision of its proposal, so any change in
+   the shop between the proposal and the run refuses it.
 5. **Settle.** A receipt makes the entry `confirmed`, `failed` or `indeterminate`. A
-   payout run records only `confirmed` or `failed`. An `indeterminate` run answers 503,
+   payout run records only `confirmed` or `failed`. The receipt of an engine action
+   comes from the answer of the engine: the command receipt, or at a reconcile the
+   receipt under the idempotency key of the action. An `indeterminate` run answers 503,
    and Pantry does not retry it by itself. **Reconcile approved change** calls
    `execute` again.
 6. **Report.** The Case gets one outcome: `provider_receipt`, `merchant_rejection` or
@@ -212,8 +227,8 @@ the Webhooks page, the site lists of the Checkout page and their actions
 shop's own systems and sites outside Kiji. An old ledger action of these kinds no longer
 renders.
 
-`engine-action.ts` lists the kinds with no commerce projection: their authority is the
-commerce system.
+`engine-action.ts` lists the engine actions: their authority is the commerce system,
+and Pantry reads no commerce projection for them.
 
 **Reports.** `commerce_merchant_report` (COM-03) runs a report that
 `commerce/entity-plane/merchant-reports.ts` defines. `merchant-report-runner.ts` runs

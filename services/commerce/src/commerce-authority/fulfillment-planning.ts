@@ -909,6 +909,26 @@ export function planFulfillmentTrackingAttachment(
   const fulfillment = commandHistory(resources).fulfillment(
     command.fulfillmentId,
   );
+  // A record that moved since the approval is stale, as in every command.
+  const stale = [
+    shipment === undefined
+      ? undefined
+      : checkRevision(
+          "shipment",
+          command.shipmentId,
+          command.shipmentRevision,
+          shipment.revision,
+        ),
+    fulfillment === undefined
+      ? undefined
+      : checkRevision(
+          "fulfillment",
+          command.fulfillmentId,
+          command.fulfillmentRevision,
+          fulfillment.revision,
+        ),
+  ].find(definedMutationError);
+  if (stale !== undefined) return { kind: "rejected", error: stale };
   const shipmentRefusal = {
     kind: "rejected",
     error: {
@@ -918,7 +938,6 @@ export function planFulfillmentTrackingAttachment(
   } as const;
   if (
     shipment?.kind !== "first_party" ||
-    shipment.revision !== command.shipmentRevision ||
     shipment.orderId !== command.orderId ||
     shipment.fulfillmentId !== command.fulfillmentId
   )
@@ -937,7 +956,6 @@ export function planFulfillmentTrackingAttachment(
     return shipmentRefusal;
   if (
     fulfillment?.kind !== "shipping" ||
-    fulfillment.revision !== command.fulfillmentRevision ||
     fulfillment.orderId !== command.orderId
   ) {
     return {

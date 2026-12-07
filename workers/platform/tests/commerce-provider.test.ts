@@ -20,7 +20,6 @@ import { expect, it } from "vitest";
 import { startCommerceWorker } from "./commerce-fixture-worker.ts";
 import {
   normalizeCommerceEngineDelivery,
-  publishCatalogListingThroughCommerce,
   resolveCommerceCancellationAuthority,
   createCommerceEd25519Verifier,
   type CommerceDeliveryVerifier,
@@ -1114,19 +1113,22 @@ async function runCommerceWalkingPath(): Promise<void> {
     );
     expect(seeded).toMatchObject({ ok: true, value: { outcome: "applied" } });
 
-    const publication = await publishCatalogListingThroughCommerce({
-      client: fixture.client,
-      command: commerceCommandInput(PUBLISH_COMMAND),
-    });
-    expect(publication).toMatchObject({
-      status: "applied",
-      receipt: {
-        commandKind: "publish_catalog_listing",
-        resource: { kind: "offer", id: "offer_1", revision: 2 },
+    const published = await fixture.client.publishCatalogListing(
+      commerceCommandInput(PUBLISH_COMMAND),
+    );
+    expect(published).toMatchObject({
+      ok: true,
+      value: {
+        outcome: "applied",
+        receipt: {
+          commandKind: "publish_catalog_listing",
+          resource: { kind: "offer", id: "offer_1", revision: 2 },
+        },
       },
     });
-    if (publication.status !== "applied")
+    if (!published.ok || published.value.outcome !== "applied")
       throw new Error("Expected applied publication");
+    const publication = published.value;
 
     const reader = await fixture.client.readFeedConsumer(
       "merchant_demo",
@@ -1187,11 +1189,13 @@ async function runCommerceWalkingPath(): Promise<void> {
       value: { cursor: publishedEvent.cursor },
     });
     expect(
-      await publishCatalogListingThroughCommerce({
-        client: fixture.client,
-        command: commerceCommandInput(PUBLISH_COMMAND),
-      }),
-    ).toEqual({ status: "replayed", receipt: publication.receipt });
+      await fixture.client.publishCatalogListing(
+        commerceCommandInput(PUBLISH_COMMAND),
+      ),
+    ).toEqual({
+      ok: true,
+      value: { outcome: "replayed", receipt: publication.receipt },
+    });
     const afterReplay = await fixture.client.readEvents("merchant_demo", {
       after: publishedEvent.cursor,
     });

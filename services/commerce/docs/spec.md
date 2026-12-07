@@ -345,7 +345,8 @@ Rules:
    and `price_policy_revision`; an enabled policy adds `price_minimum` and
    `price_maximum`, the range that it allows now. An `adjust_offer_price`
    command binds the offer revision and the policy revision that a read
-   shows. An offer write, a price change and a policy change update these
+   shows; a stale one is refused with `stale_resource_revision` (kind
+   `offer` or `offer_price_policy`). An offer write, a price change and a policy change update these
    values in the same commit.
 
 6. `delete_product` removes the product, its variants, offers, price policies,
@@ -1091,7 +1092,10 @@ shipping zones. Status: **Partial**.
   then `ready_for_pickup`, then `completed`. Ready and completion hand over
   one fulfillment at a time.
 - Shipping: one first-party shipment for an order, with a label rate quote,
-  label purchase, a tracking attachment and carrier tracking events.
+  label purchase, a tracking attachment and carrier tracking events. A
+  tracking attachment names the merchant revision and the revisions of the
+  shipment and its fulfillment; a stale one is refused with
+  `stale_merchant_revision` or `stale_resource_revision`.
 - Shipping from Japan is the `japan_export` built-in plugin (section 21):
   Yamato within Japan,
   Japan Post to Singapore, and zones for Australia, the United States and

@@ -477,23 +477,6 @@ function configurePendingDescriptionAction(state: "signed" | "indeterminate") {
       ok: true,
       value: { ...fixture.entry, state, providerResult: null },
     }),
-    readCurrentCommerceProjection: vi.fn().mockResolvedValue({
-      ok: true,
-      value: {
-        kind: "product",
-        projection: {
-          provenance: {
-            organisationId: ORGANISATION_ID,
-            source: "commerce",
-            integrationAccountId: COMMERCE_INTEGRATION_ACCOUNT_ID,
-            resourceType: "product",
-            resourceId: "product_ginger_cookie",
-            revision: 1,
-            observedAt: OBSERVED_AT,
-          },
-        },
-      },
-    }),
     beginActionExecution: beginExecution,
   });
   return { env: fixture.env, beginExecution };

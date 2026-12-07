@@ -2,7 +2,10 @@
 // take, through the same approvals and receipts. A refund freezes its exact
 // money in the proposal, moves nothing before an owner approves it with a
 // step-up sign-in, and goes back one time. Of two refunds of one order that
-// an owner approved before either ran, the first approved runs first. A price
+// an owner approved before either ran, the first approved runs first. A
+// cancellation reads the order from the engine (Refactor 19, step 3): an
+// operator cannot approve it, the owner's approval cancels and refunds it,
+// and an approval of an order that staff moved since is refused. A price
 // allowance staged in a Portal chat changes nothing until the person who
 // asked confirms it on the card.
 import { env, exports } from "cloudflare:workers";
@@ -35,6 +38,7 @@ import { givePortalHandles } from "./permission-request-support";
 import {
   MERCHANT,
   OWNER,
+  approveCommerceAction,
   installEffectAuthority,
   listingNonce,
   postControl,
@@ -51,6 +55,8 @@ import {
   slackSimulator,
 } from "./slack-journey-support";
 import { mutationHeaders } from "./access-route-support";
+import { advanceOrderQueueEntry } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
+import { fixtureDatabase } from "./organisation-database";
 
 const BASE = `https://localhost/v1/control/organisations/${ORGANISATION_ID}`;
 const LATER_THREAD = "1710000200.000100";
@@ -297,6 +303,187 @@ it("runs two approved refunds of one order in the order of their approvals", asy
     expect(artifact.status).toBe(200);
   });
 }, 120_000);
+
+it("cancels an engine order only after an owner approves it, and refuses an operator and an old revision", async () => {
+  await installSlackActorFixture().then(async (fixture) => {
+    const slack = slackSimulator();
+    const requests: Record<string, unknown>[] = [];
+    const orders: CancelScript = { first: null, later: null };
+    network.use(
+      slack.handler,
+      http.post(
+        "https://openrouter.ai/api/v1/chat/completions",
+        respondCancels.bind(null, requests, orders),
+      ),
+    );
+    const session = await installEffectAuthority(
+      fixture.selectedIntegrationAccountId,
+      "plugin",
+    );
+    await givePortalHandles(ORGANISATION_ID);
+    await discoverSlackChannel("public_channel", Date.now() - 60_000);
+    await provisionShop();
+    await publishCafeMenu(MERCHANT);
+    // Pantry's read copy never receives these orders: the proposals and the
+    // approvals read the engine.
+    const first = await readOrder(
+      await placeCafeOrder(MERCHANT, ["item_cookie"]),
+    );
+    const later = await readOrder(
+      await placeCafeOrder(MERCHANT, ["item_cookie"]),
+    );
+    Object.assign(orders, {
+      first: { id: first.id, revision: first.revision },
+      later: { id: later.id, revision: later.revision },
+    });
+
+    // 1. Sous Chef reads each order and proposes its cancellation, in two
+    //    threads. Nothing changes before an approval.
+    await sendListingMessage(
+      "app_mention",
+      "EvPiCancelFirst",
+      ROOT_TS,
+      "<@U0PANTRY> The customer called. Cancel the cookie order.",
+    );
+    await expect
+      .poll(delivered.bind(null, slack), { timeout: 20_000 })
+      .toContain("PI_CANCEL_WAITING");
+    const nonce = listingNonce(requests);
+    await sendListingMessage(
+      "app_mention",
+      "EvPiCancelLater",
+      LATER_THREAD,
+      "<@U0PANTRY> Cancel the second cookie order too.",
+      LATER_THREAD,
+    );
+    await expect
+      .poll(delivered.bind(null, slack), { timeout: 20_000 })
+      .toContain("PI_LATER_CANCEL_WAITING");
+    const laterNonce = listingNonce(requests);
+    expect(laterNonce).not.toBe(nonce);
+
+    // The card reads what the approval signs: the order at the revision that
+    // the agent read, and its whole money back.
+    const card = parseCommerceActionRecordResponse(
+      await (
+        await exports.default.fetch(`${BASE}/commerce/actions/${nonce}`, {
+          headers: mutationHeaders(session),
+        })
+      ).json(),
+    );
+    if (card.details.kind !== "cancel_order")
+      throw new Error(`Unexpected card ${card.details.kind}`);
+    expect(card.details).toMatchObject({
+      resourceId: commerceCanonicalResourceId(MERCHANT, first.id),
+      expectedRevision: first.revision,
+      execution: {
+        kind: "commerce_full_refund",
+        refundAmountMinor: first.totals.total.amountMinor,
+      },
+    });
+    const early = await postControl(
+      session,
+      `/${nonce}/execute`,
+      {},
+      "pi-cancel-early",
+    );
+    expect(early.status).toBe(409);
+
+    // 2. A person without the right: an operator's approval is refused, and
+    //    no money moves.
+    await setOwnerRole("operator");
+    const refused = await approveCommerceAction({
+      organisationId: ORGANISATION_ID,
+      userId: OWNER,
+      session,
+      nonce,
+      name: "pi-cancel-operator",
+    });
+    await setOwnerRole("owner");
+    const refusal: unknown = await refused.json();
+    expect({ status: refused.status, refusal }).toEqual({
+      status: 404,
+      refusal: { ok: false, error: "organisation_role_insufficient" },
+    });
+    expect((await readPayment(first.id)).lifecycle.state).toBe("captured");
+    expect((await readOrder(first.id)).lifecycle.state).toBe(
+      "fulfillment_pending",
+    );
+
+    // 3. The owner approves: the engine cancels the order and refunds it, and
+    //    the receipt settles the action. A second run answers the same receipt.
+    const result = await approveAndExecute(session, nonce, "cancel");
+    expect(result).toMatchObject({
+      ok: true,
+      action: { state: "confirmed" },
+      receipt: {
+        projectionKind: "commerce_order",
+        resourceId: commerceCanonicalResourceId(MERCHANT, first.id),
+        revision: first.revision,
+        providerResource: { kind: "refund_attempt" },
+      },
+      follow_up: { kind: "complete" },
+    });
+    expect((await readOrder(first.id)).lifecycle.state).toBe("cancelled");
+    const refunded = await readPayment(first.id);
+    expect(refunded.lifecycle.state).toBe("refunded");
+    const replayed = await postControl(
+      session,
+      `/${nonce}/execute`,
+      {},
+      "pi-cancel-execute",
+    );
+    expect(await replayed.json()).toEqual(result);
+
+    // 4. Staff hand the second order to its pickup shelf after the proposal.
+    //    The owner's approval of the old revision is refused by the engine,
+    //    and that order keeps its money.
+    const shelved = await advanceOrderQueueEntry(
+      { client: providerClient(), merchantId: MERCHANT },
+      await pickupFulfillmentId(later.id),
+      "ready",
+      "pi-cancel-later-ready",
+    );
+    expect(shelved).toEqual({ ok: true });
+    await approve(session, laterNonce, "cancel-later");
+    const stale = await postControl(
+      session,
+      `/${laterNonce}/execute`,
+      {},
+      "pi-cancel-later-execute",
+    );
+    expect(stale.status).toBe(409);
+    const staleBody: unknown = await stale.json();
+    expect(staleBody).toMatchObject({
+      ok: false,
+      error: "commerce_action_revision_stale",
+    });
+    expect((await readPayment(later.id)).lifecycle.state).toBe("captured");
+    expect((await readOrder(later.id)).lifecycle.state).not.toBe("cancelled");
+
+    const artifact = await env.JOURNEY_ARTIFACTS.fetch(
+      "http://artifacts/refactor-19/chat-order-cancel.json",
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          early: early.status,
+          operatorApproval: { status: refused.status, refusal },
+          cancelled: {
+            order: (await readOrder(first.id)).lifecycle.state,
+            payment: refunded.lifecycle.state,
+            receipt: isRecord(result) ? result.receipt : null,
+          },
+          oldRevision: {
+            status: stale.status,
+            answer: staleBody,
+            payment: (await readPayment(later.id)).lifecycle.state,
+          },
+        }),
+      },
+    );
+    expect(artifact.status).toBe(200);
+  });
+}, 180_000);
 
 it("stages a price allowance in a Portal chat and applies it only from the asker's card", async () => {
   const offer: { id: string } = { id: "" };
@@ -731,4 +918,105 @@ async function respondTwoRefunds(
     default:
       throw new Error(`Unexpected model request ${requests.length}`);
   }
+}
+
+type CancelScript = {
+  first: Readonly<{ id: string; revision: number }> | null;
+  later: Readonly<{ id: string; revision: number }> | null;
+};
+
+/** The model of the cancellation journey: one order in each thread. */
+async function respondCancels(
+  requests: Record<string, unknown>[],
+  orders: CancelScript,
+  { request }: Parameters<HttpResponseResolver>[0],
+): Promise<Response> {
+  const body: unknown = await request.json();
+  if (!isRecord(body)) throw new Error("Invalid cancellation model request");
+  requests.push(body);
+  const last = toolOutput(body);
+  const thread = requests.length <= 5 ? "first" : "later";
+  const order = orders[thread];
+  if (order === null) throw new Error("No order for the model");
+  switch ((requests.length - 1) % 5) {
+    case 0:
+      return openRouterToolCall(
+        "tool_search",
+        { query: "commerce_entity_context", limit: 1 },
+        `pi_cancel_${thread}_discover_read`,
+      );
+    case 1:
+      return openRouterToolCall(
+        "tool_search",
+        { query: TOOLS, limit: 3 },
+        `pi_cancel_${thread}_discover`,
+      );
+    case 2:
+      return readEntities([["order", order.id]], `pi_cancel_${thread}_read`);
+    case 3:
+      expect(last).toContain("entities=1");
+      return openRouterToolCall(
+        "commerce_propose_action",
+        { request: cancelRequest(order.id, order.revision) },
+        `pi_cancel_${thread}_propose`,
+      );
+    case 4:
+      expect(last).toContain("commerce_action_proposed");
+      return openRouterText(
+        thread === "first" ? "PI_CANCEL_WAITING" : "PI_LATER_CANCEL_WAITING",
+        `pi_cancel_${thread}_waiting`,
+      );
+    default:
+      throw new Error(`Unexpected model request ${requests.length}`);
+  }
+}
+
+/** A cancellation with a full refund, with every other field of the tool null. */
+function cancelRequest(orderId: string, expectedRevision: number) {
+  return {
+    kind: "cancel_order",
+    resourceId: orderId,
+    expectedRevision,
+    reason: "customer_requested",
+    refund: "full",
+    restock: true,
+    notifyCustomer: false,
+    note: null,
+    productId: null,
+    productRevision: null,
+    variantId: null,
+    variantRevision: null,
+    offerId: null,
+    offerRevision: null,
+    salesChannelId: null,
+    salesChannelRevision: null,
+    expectedOfferRevision: null,
+    expectedPolicyRevision: null,
+    proposedPriceMinor: null,
+    currency: null,
+    description: null,
+    fulfillmentId: null,
+    fulfillmentRevision: null,
+    shipmentId: null,
+    shipmentRevision: null,
+    trackingNumber: null,
+  };
+}
+
+async function pickupFulfillmentId(orderId: string): Promise<string> {
+  const queue = await required(providerClient().readPickupQueue(MERCHANT));
+  const entry = queue.entries.find(
+    (candidate) => candidate.orderId === orderId,
+  );
+  if (entry === undefined) throw new Error("The order is not in the queue");
+  return entry.fulfillmentId;
+}
+
+async function setOwnerRole(role: "owner" | "operator"): Promise<void> {
+  await fixtureDatabase()
+    .prepare(
+      "UPDATE service_role_grant SET role = ? WHERE organisation_id = ? AND user_id = ?",
+    )
+    .bind(role, ORGANISATION_ID, OWNER)
+    .run();
 }

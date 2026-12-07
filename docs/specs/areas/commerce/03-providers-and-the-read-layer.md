@@ -36,6 +36,9 @@ engine in two views. Refactor 19 removed the commerce lab and Shopify.
   stamp each record. The `validatedAt` of a record is the later of the two times.
 - Sync state: no record is `syncing`, a last sync older than 15 minutes is `delayed`,
   and otherwise `ready` (COM-01 shows it on the Integrations page).
+- The governed actions of COM-05 and their proposals read the engine, not the read
+  copy. Activity history, the product description and chat configuration drafts, the
+  low-stock cue, the paid receipt and the sync state still read the read copy.
 
 ### Commerce cues
 

@@ -5,7 +5,6 @@ import { requireOrganisationId, requireIntegrationAccountId } from "./test-ids";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
-import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 
 const accountMocks = vi.hoisted(() => ({
   resolveActiveProviderAccountContext: vi.fn(),
@@ -14,9 +13,6 @@ const accountMocks = vi.hoisted(() => ({
 const commerceEngineMocks = vi.hoisted(() => ({
   resolveCommerceMerchantBinding: vi.fn(),
   createCommerceClient: vi.fn(),
-  reconcileCommerceCatalogPublication: vi.fn(),
-  publishCatalogListingThroughCommerce: vi.fn(),
-  adjustOfferPriceThroughCommerce: vi.fn(),
 }));
 const commerceSystemMocks = vi.hoisted(() => ({
   resolveOrganisationCommerceSystemAuthority: vi.fn(),
@@ -43,20 +39,6 @@ vi.mock(
       typeof import("@kiji-kinetics/area-commerce-contract/server/client")
     >()),
     createCommerceClient: commerceEngineMocks.createCommerceClient,
-  }),
-);
-vi.mock(
-  "@kiji-kinetics/area-commerce/server/provider",
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import("@kiji-kinetics/area-commerce/server/provider")
-    >()),
-    reconcileCommerceCatalogPublication:
-      commerceEngineMocks.reconcileCommerceCatalogPublication,
-    publishCatalogListingThroughCommerce:
-      commerceEngineMocks.publishCatalogListingThroughCommerce,
-    adjustOfferPriceThroughCommerce:
-      commerceEngineMocks.adjustOfferPriceThroughCommerce,
   }),
 );
 vi.mock(
@@ -104,7 +86,7 @@ import {
   type FlowAudience,
   type SerializedFlowBinding,
 } from "@kiji-kinetics/authority/policy/index";
-import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 const NOW = Date.parse("2026-08-04T00:00:00.000Z");
 
@@ -124,22 +106,25 @@ describe("commerce provider dispatch", () => {
       ok: true,
       value: { merchantId: "merchant_cafe" },
     });
+    // The engine refuses the price; it answers no receipt.
     commerceEngineMocks.createCommerceClient.mockReturnValue({
-      kind: "commerce_client",
-    });
-    commerceEngineMocks.adjustOfferPriceThroughCommerce.mockResolvedValue({
-      status: "rejected",
-      error: {
-        code: "resource_relationship_invalid",
-        field: "offerPrice.offer_price_movement_exceeded",
-      },
+      adjustOfferPrice: () =>
+        Promise.resolve({
+          ok: true,
+          value: {
+            outcome: "rejected",
+            error: {
+              code: "resource_relationship_invalid",
+              field: "offerPrice.offer_price_movement_exceeded",
+            },
+          },
+        }),
     });
 
     const action = await executingOfferPriceAction();
     const result = await executeCommerceProviderAction({
       ...(await providerFixture(action.action.integrationAccountId)),
       action,
-      current: offerProjection(),
       now: NOW,
       fetcher: fetch,
     });
@@ -150,63 +135,12 @@ describe("commerce provider dispatch", () => {
     });
   });
 
-  it("does not dispatch a provider effect when projection preflight is missing", async () => {
-    const fetcher = vi.fn<typeof fetch>();
-    const action = await executingAction();
-    const result = await executeCommerceProviderAction({
-      ...(await providerFixture(action.action.integrationAccountId)),
-      action,
-      current: null,
-      now: NOW,
-      fetcher,
-    });
-    expect(result).toEqual({
-      ok: false,
-      error: { code: "commerce_action_projection_missing" },
-    });
-    expect(fetcher).not.toHaveBeenCalled();
-    expect(commerceEngineMocks.createCommerceClient).not.toHaveBeenCalled();
-  });
-
-  it("does not dispatch after the projection integration identity changes", async () => {
-    commerceSystemMocks.resolveOrganisationCommerceSystemAuthority.mockResolvedValue(
-      commerceAuthority("commerce", "integration_commerce_dispatch"),
-    );
-    const projection = offerProjection();
-    const action = await executingListingAction();
-    const result = await executeCommerceProviderAction({
-      ...(await providerFixture(action.action.integrationAccountId)),
-      action,
-      current: {
-        ...projection,
-        projection: {
-          ...projection.projection,
-          provenance: {
-            ...projection.projection.provenance,
-            integrationAccountId: "integration_commerce_replaced",
-          },
-        },
-      },
-      now: NOW,
-      fetcher: fetch,
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      error: { code: "commerce_action_provider_unsupported" },
-    });
-    expect(
-      commerceEngineMocks.publishCatalogListingThroughCommerce,
-    ).not.toHaveBeenCalled();
-  });
-
   it("revalidates the live grant set before credentials or provider fetch", async () => {
     const action = await executingAction();
     const fetcher = vi.fn<typeof fetch>();
     const result = await executeCommerceProviderAction({
       ...(await providerFixture(action.action.integrationAccountId, false)),
       action,
-      current: orderProjection(),
       now: NOW,
       fetcher,
     });
@@ -248,7 +182,6 @@ describe("commerce provider dispatch", () => {
     const result = await executeCommerceProviderAction({
       ...(await providerFixture(action.action.integrationAccountId)),
       action: { ...action, action: { ...action.action, flowBinding } },
-      current: offerProjection(),
       now: NOW,
       fetcher: fetch,
     });
@@ -258,9 +191,6 @@ describe("commerce provider dispatch", () => {
       error: { code: "commerce_action_flow_denied" },
     });
     expect(commerceEngineMocks.createCommerceClient).not.toHaveBeenCalled();
-    expect(
-      commerceEngineMocks.publishCatalogListingThroughCommerce,
-    ).not.toHaveBeenCalled();
   });
 
   it("permits a Commerce retry only after the exact idempotency receipt is absent", async () => {
@@ -271,17 +201,14 @@ describe("commerce provider dispatch", () => {
       ok: true,
       value: { merchantId: "merchant_cafe" },
     });
+    // The engine has no receipt under the action's key.
     commerceEngineMocks.createCommerceClient.mockReturnValue({
-      kind: "commerce_client",
-    });
-    commerceEngineMocks.reconcileCommerceCatalogPublication.mockResolvedValue({
-      kind: "absent",
+      readMutationReceipt: () => Promise.resolve({ ok: true, value: null }),
     });
     const action = indeterminateAction(await executingListingAction());
     const result = await reconcileCommerceProviderAction({
       ...(await providerFixture(action.action.integrationAccountId)),
       action,
-      current: offerProjection(),
       now: NOW + 1_000,
       fetcher: fetch,
     });
@@ -565,72 +492,6 @@ function approvalEvidence(): ApprovalEvidence {
         issuedAt: NOW,
         expiresAt: NOW + 600_000,
       },
-    },
-  };
-}
-
-function orderProjection(): Variant<CommerceProjection, "commerce_order"> {
-  return {
-    kind: "commerce_order",
-    projection: {
-      provenance: {
-        organisationId: "organisation_provider_dispatch",
-        integrationAccountId: "integration_commerce_dispatch",
-        source: "commerce",
-        resourceType: "commerce_order",
-        resourceId: "order_42",
-        revision: 3,
-        occurredAt: "2026-08-03T00:00:00.000Z",
-        observedAt: "2026-08-03T00:00:00.000Z",
-      },
-      origin: {
-        kind: "online",
-        salesChannelId: "channel_online",
-        storefrontId: "store_online",
-        checkoutId: "checkout_42",
-        configuration: { kind: "external_authority" },
-      },
-      buyer: { kind: "identified", customerReference: "customer-42" },
-      lineItems: [],
-      totals: {
-        subtotal: { amountMinor: 1000, currency: "USD" },
-        discount: { amountMinor: 0, currency: "USD" },
-        tax: { amountMinor: 0, currency: "USD" },
-        duty: { amountMinor: 0, currency: "USD" },
-        shipping: { amountMinor: 0, currency: "USD" },
-        serviceFee: { amountMinor: 0, currency: "USD" },
-        tip: { amountMinor: 0, currency: "USD" },
-        rounding: { amountMinor: 0, currency: "USD" },
-        total: { amountMinor: 1000, currency: "USD" },
-      },
-      adjustments: [],
-      lifecycle: {
-        state: "confirmed",
-        confirmedAt: "2026-08-03T00:00:00.000Z",
-      },
-    },
-  };
-}
-
-function offerProjection(): Variant<CommerceProjection, "offer"> {
-  return {
-    kind: "offer",
-    projection: {
-      provenance: {
-        organisationId: "organisation_provider_dispatch",
-        integrationAccountId: "integration_commerce_dispatch",
-        source: "commerce",
-        resourceType: "offer",
-        resourceId: "commerce:merchant_cafe:offer_coffee",
-        revision: 1,
-        occurredAt: "2026-08-03T00:00:00.000Z",
-        observedAt: "2026-08-03T00:00:00.000Z",
-      },
-      variantId: "commerce:merchant_cafe:variant_coffee",
-      salesChannelId: "commerce:merchant_cafe:channel_online",
-      price: { amountMinor: 500, currency: "USD" },
-      availability: { state: "available" },
-      lifecycle: { state: "prepared", preparedAt: "2026-08-03T00:00:00.000Z" },
     },
   };
 }

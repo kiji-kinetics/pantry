@@ -1,13 +1,6 @@
-import type {
-  CommerceProjection,
-  CommerceSource,
-} from "@kiji-kinetics/commerce-contracts";
 import { DESCRIPTION_LIMIT } from "@kiji-kinetics/product-description-crdt/limits";
 
-import type {
-  IntegrationAccountId,
-  OrganisationId,
-} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
   CanonicalActionDraft,
   LedgerCanonicalAction,
@@ -59,7 +52,6 @@ import {
 } from "@kiji-kinetics/authority/actors/action-ledger";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
-  assertNever,
   hasExactKeys,
   isPositiveInteger,
   isRecord,
@@ -80,67 +72,13 @@ import type {
   ResolveUnplacedCaptureAction,
   ChangeCheckoutPaymentRoutesAction,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import type { GovernedActionRequest } from "./governed-action-targets";
 
 export type {
   CommerceActionPath,
   CommerceActionRequest,
   CommerceCancellationAuthority,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
-
-/** Whether the provider of a projection runs an action of this kind. */
-export function commerceActionProviderSupported(
-  source: CommerceSource,
-  kind: CommerceActionRequest["kind"],
-): boolean {
-  if (source === "commerce") {
-    return (
-      kind === "update_product_description" ||
-      kind === "publish_catalog_listing" ||
-      kind === "cancel_order" ||
-      kind === "attach_tracking" ||
-      kind === "adjust_offer_price"
-    );
-  }
-  return false;
-}
-
-/** The projection whose revision a commerce action binds, or null. */
-export function commerceActionProjectionTarget(
-  action: CommerceActionRequest | CommerceActionPath,
-): {
-  readonly kind: "product" | "offer" | "commerce_order" | "fulfillment";
-  readonly resourceId: string;
-} | null {
-  switch (action.kind) {
-    case "update_product_description":
-      return { kind: "product", resourceId: action.productId };
-    case "publish_catalog_listing":
-    case "adjust_offer_price":
-      return { kind: "offer", resourceId: action.offerId };
-    case "cancel_order":
-      return { kind: "commerce_order", resourceId: action.resourceId };
-    case "attach_tracking":
-      return { kind: "fulfillment", resourceId: action.fulfillmentId };
-    case "publish_cafe_menu":
-    case "change_menu_price":
-    case "refund_order":
-    case "resolve_unplaced_capture":
-    case "change_checkout_payment_routes":
-    case "stock_operation":
-      // A plugin or a menu is configuration in Commerce, not a projection.
-      // A refund binds the order revision that Commerce checks at commit,
-      // a stock action the revisions that its approval signed, and a menu
-      // price the offer revision.
-      return null;
-    case "submit_supplier_payout":
-    case "resume_supplier_payout_funding":
-      // A payout is not a commerce projection. Its subject is its own row, and
-      // what an approval binds is the economics digest, not an Order revision.
-      return null;
-    default:
-      return assertNever(action);
-  }
-}
 
 export type CommerceEntityPlaneActionPath = {
   readonly kind: "patch_commerce_list_entry";
@@ -353,11 +291,15 @@ export function parseCommerceCancellationAuthority(
   };
 }
 
+/**
+ * A cancellation with a full refund of the order. The authority comes from
+ * the engine's order at the revision that the request names: its payment,
+ * its fulfillment and the whole money of the order.
+ */
 export async function buildCommerceCancellationActionDraft(
   input: Readonly<{
     readonly request: CommerceCancellationRequest;
     readonly authority: CommerceCancellationAuthority;
-    readonly current: Variant<CommerceProjection, "commerce_order">;
   }>,
 ): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
   if (input.request.refund !== "full") return invalid("refund");
@@ -367,43 +309,6 @@ export async function buildCommerceCancellationActionDraft(
 
   const authority = parseCommerceCancellationAuthority(input.authority);
   if (!authority.ok) return authority;
-  if (input.current.kind !== "commerce_order") {
-    return {
-      ok: false,
-      error: { code: "commerce_action_projection_kind_mismatch" },
-    };
-  }
-
-  const order = input.current.projection;
-  const currentRevision = order.provenance.revision;
-  if (
-    !Number.isSafeInteger(currentRevision) ||
-    currentRevision < 1 ||
-    order.provenance.resourceId !== input.request.resourceId ||
-    currentRevision !== input.request.expectedRevision
-  ) {
-    return {
-      ok: false,
-      error: {
-        code: "commerce_action_revision_stale",
-        expected: input.request.expectedRevision,
-        actual: Number.isSafeInteger(currentRevision) ? currentRevision : 0,
-      },
-    };
-  }
-
-  const total = order.totals.total;
-  if (!Number.isSafeInteger(total.amountMinor) || total.amountMinor <= 0) {
-    return invalid("current.totals.total.amountMinor");
-  }
-  if (!currencyCode(total.currency))
-    return invalid("current.totals.total.currency");
-  if (
-    total.amountMinor !== authority.value.refundAmountMinor ||
-    total.currency !== authority.value.refundCurrency
-  ) {
-    return invalid("authority.refundAmount");
-  }
 
   const path: CommerceActionPath = {
     kind: "cancel_order",
@@ -436,17 +341,11 @@ export async function buildCommerceCancellationActionDraft(
   };
 }
 
-export async function buildCommerceActionDraft(input: {
-  readonly organisationId: string;
-  readonly integrationAccountId: IntegrationAccountId;
-  readonly sessionId: string;
-  readonly threadId: string;
-  readonly request: CommerceActionRequest;
-  readonly current: CommerceProjection;
-  readonly exp: number;
-  readonly now: number;
-}): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
-  return buildActionRequestDraft(input.request);
+/** A governed action other than a cancellation moves no money. */
+export function buildCommerceActionDraft(
+  request: Exclude<GovernedActionRequest, CommerceCancellationRequest>,
+): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
+  return buildActionRequestDraft(request);
 }
 
 /** A refund names its money on the ledger, as a cancellation does. */
@@ -1117,32 +1016,6 @@ export function commerceActionExpectedRevision(
   }
 }
 
-export function commerceTrackingAttachmentTargetMatches(
-  input: Readonly<{
-    fulfillment: Variant<CommerceProjection, "fulfillment">;
-    shipment: Variant<CommerceProjection, "shipment">;
-    request: Variant<CommerceActionRequest, "attach_tracking">;
-  }>,
-): boolean {
-  const fulfillment = input.fulfillment.projection;
-  const shipment = input.shipment.projection;
-  return (
-    fulfillment.provenance.revision === input.request.fulfillmentRevision &&
-    fulfillment.kind === "shipping" &&
-    fulfillment.orderId === input.request.orderId &&
-    fulfillment.lifecycle.state === "requested" &&
-    shipment.provenance.revision === input.request.shipmentRevision &&
-    shipment.provenance.source === fulfillment.provenance.source &&
-    shipment.provenance.integrationAccountId ===
-      fulfillment.provenance.integrationAccountId &&
-    shipment.kind === "first_party" &&
-    shipment.orderId === input.request.orderId &&
-    shipment.fulfillmentId === input.request.fulfillmentId &&
-    shipment.lifecycle.state === "label_purchased" &&
-    shipment.lifecycle.trackingNumber === input.request.trackingNumber
-  );
-}
-
 function actionPath(
   request: CommerceActionRequest,
 ): Result<string, CommerceActionError> {
@@ -1352,7 +1225,8 @@ function canonicalAmountValue(
   return Number.isFinite(value) ? { value, currency } : null;
 }
 
-function actionResourceId(
+/** The record of an action, which its resource key names. */
+export function actionResourceId(
   input: CommerceActionRequest | CommerceActionPath,
 ): string {
   switch (input.kind) {

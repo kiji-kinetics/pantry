@@ -137,8 +137,10 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   expect(outbox).toEqual([
     { status: "delivered", reason: null, count: expect.any(Number) },
   ]);
-  const known = await sendForApproval(shop, merchantId, "ginger_cookie");
-  expect(known.error).not.toBe("commerce_action_projection_missing");
+  const productKnown = rowsBeforeIdle.some((row) =>
+    row.includes(`:commerce:${merchantId}:product_ginger_cookie@`),
+  );
+  expect(productKnown).toBe(true);
 
   // 6. One more description change: Pantry writes the rows of that event, and
   //    not the rows that it derives from each other record of the shop again.
@@ -181,7 +183,7 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
       sync: sync.ok ? sync.value.kind : sync,
     },
     outbox,
-    productKnown: known.error !== "commerce_action_projection_missing",
+    productKnown,
     writes: { projectionRows: rowsBeforeIdle.length, oneChange, counted },
     lowStockPolicies: { enough, low, refilled },
   };
@@ -409,22 +411,4 @@ async function fixture(merchantId: string, body: unknown): Promise<unknown> {
   );
   expect(response.status, await response.clone().text()).toBe(200);
   return response.json();
-}
-
-async function sendForApproval(
-  shop: PlanJourney,
-  merchantId: string,
-  slug: string,
-): Promise<Readonly<{ status: number; error: unknown }>> {
-  const response = await shop.send("/actions", {
-    kind: "update_product_description",
-    productId: `commerce:${merchantId}:product_${slug}`,
-    productRevision: 1,
-    description: "Baked each morning in our café.",
-  });
-  const body: unknown = await response.json();
-  return {
-    status: response.status,
-    error: isRecord(body) && "error" in body ? body.error : null,
-  };
 }

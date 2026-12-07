@@ -30,13 +30,8 @@ import type {
 import type { CommerceCancellationAuthority } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
-  type CommerceCommandInput,
   CommerceAdminClient,
   commerceReceivedDeliverySignaturePayload,
-  type CancelCommerceOrderV1,
-  type AdjustCommerceOfferPriceV1,
-  type PublishCommerceCatalogListingV1,
-  type UpdateCommerceProductDescriptionV1,
   type CommerceClientError,
   type CommerceDeliveryV1,
   type CommerceReceivedDeliveryV1,
@@ -49,8 +44,6 @@ import {
   type CommerceFulfillmentV1,
   type CommerceShipmentV1,
   type CommerceFirstPartyShipmentV1,
-  type CommerceMutationErrorV1,
-  type CommerceMutationReceiptV1,
   type CommerceLotAllocationV1,
   type CommerceMenuV1,
   type CommerceModifierGroupRevisionV1,
@@ -64,8 +57,10 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { decodeBase64Url, isPositiveInteger } from "@kiji-kinetics/std";
 import {
-  commerceCanonicalResourceId,
-} from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+  readCommittedCommand,
+  type CommerceMutationReceiptReconciliation,
+} from "./engine-receipt";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 
 export interface CommerceDeliveryVerifier {
   verify(
@@ -107,30 +102,6 @@ type NormalizeCommerceDeliveryResult =
         | "commerce_delivery_mixed_observation_categories";
     }>;
 
-type CommerceCatalogPublicationResult =
-  | Readonly<{
-      status: "applied" | "replayed";
-      receipt: CommerceMutationReceiptV1;
-    }>
-  | Readonly<{ status: "rejected"; error: CommerceMutationErrorV1 }>
-  | Readonly<{ status: "unavailable"; error: CommerceClientError }>;
-
-type CommerceOrderCancellationResult =
-  | Readonly<{
-      status: "applied" | "replayed";
-      receipt: CommerceMutationReceiptV1;
-    }>
-  | Readonly<{ status: "rejected"; error: CommerceMutationErrorV1 }>
-  | Readonly<{ status: "unavailable"; error: CommerceClientError }>;
-
-type CommerceProductDescriptionUpdateResult =
-  | Readonly<{
-      status: "applied" | "replayed";
-      receipt: CommerceMutationReceiptV1;
-    }>
-  | Readonly<{ status: "rejected"; error: CommerceMutationErrorV1 }>
-  | Readonly<{ status: "unavailable"; error: CommerceClientError }>;
-
 type CommerceCancellationAuthorityError =
   | Readonly<{ code: "commerce_unavailable"; cause: CommerceClientError }>
   | Readonly<{
@@ -142,11 +113,6 @@ type CommerceCancellationAuthorityResult = Result<
   CommerceCancellationAuthority,
   CommerceCancellationAuthorityError
 >;
-
-type CommerceMutationReceiptReconciliation =
-  | Readonly<{ kind: "committed"; receipt: CommerceMutationReceiptV1 }>
-  | Readonly<{ kind: "absent" }>
-  | Readonly<{ kind: "indeterminate" }>;
 
 export async function normalizeCommerceEngineDelivery(
   input: Readonly<{
@@ -250,85 +216,6 @@ export function createCommerceEd25519Verifier(
       }
     },
   };
-}
-
-export async function publishCatalogListingThroughCommerce(
-  input: Readonly<{
-    client: CommerceAdminClient;
-    command: CommerceCommandInput<PublishCommerceCatalogListingV1>;
-  }>,
-): Promise<CommerceCatalogPublicationResult> {
-  const result = await input.client.publishCatalogListing(input.command);
-  if (!result.ok) return { status: "unavailable", error: result.error };
-  switch (result.value.outcome) {
-    case "applied":
-    case "replayed":
-      return { status: result.value.outcome, receipt: result.value.receipt };
-    case "rejected":
-      return { status: "rejected", error: result.value.error };
-  }
-}
-
-/**
- * Applies one approved Offer price change.
- *
- * Commerce re-checks the policy, both bound revisions, the currency and the
- * listing state against state read at commit, so an approval that has gone
- * stale is refused there rather than applied here.
- */
-export async function adjustOfferPriceThroughCommerce(
-  input: Readonly<{
-    client: CommerceAdminClient;
-    command: CommerceCommandInput<AdjustCommerceOfferPriceV1>;
-  }>,
-): Promise<CommerceCatalogPublicationResult> {
-  const result = await input.client.adjustOfferPrice(input.command);
-  if (!result.ok) return { status: "unavailable", error: result.error };
-  switch (result.value.outcome) {
-    case "applied":
-    case "replayed":
-      return { status: result.value.outcome, receipt: result.value.receipt };
-    case "rejected":
-      return { status: "rejected", error: result.value.error };
-  }
-}
-
-export async function updateProductDescriptionThroughCommerce(
-  input: Readonly<{
-    client: CommerceAdminClient;
-    command: CommerceCommandInput<UpdateCommerceProductDescriptionV1>;
-  }>,
-): Promise<CommerceProductDescriptionUpdateResult> {
-  const result = await input.client.updateProductDescription(input.command);
-  if (!result.ok) return { status: "unavailable", error: result.error };
-  switch (result.value.outcome) {
-    case "applied":
-    case "replayed":
-      return { status: result.value.outcome, receipt: result.value.receipt };
-    case "rejected":
-      return { status: "rejected", error: result.value.error };
-  }
-}
-
-export async function cancelOrderThroughCommerce(
-  input: Readonly<{
-    client: CommerceAdminClient;
-    command: CommerceCommandInput<CancelCommerceOrderV1>;
-  }>,
-): Promise<CommerceOrderCancellationResult> {
-  const result = await input.client.cancelOrder(input.command);
-  if (!result.ok) {
-    return result.error.kind === "rejected"
-      ? { status: "rejected", error: result.error.error }
-      : { status: "unavailable", error: result.error };
-  }
-  switch (result.value.outcome) {
-    case "applied":
-    case "replayed":
-      return { status: result.value.outcome, receipt: result.value.receipt };
-    case "rejected":
-      return { status: "rejected", error: result.value.error };
-  }
 }
 
 export async function resolveCommerceCancellationAuthority(
@@ -670,58 +557,8 @@ function cancellationAuthorityIncomplete<T>(
   };
 }
 
-export async function reconcileCommerceOrderCancellation(
-  input: Readonly<{
-    client: CommerceAdminClient;
-    organisationId: string;
-    merchantId: string;
-    idempotencyKey: string;
-    refundAttemptId: string;
-  }>,
-): Promise<CommerceMutationReceiptReconciliation> {
-  const result = await input.client.readMutationReceipt(
-    input.merchantId,
-    input.idempotencyKey,
-  );
-  if (!result.ok) return { kind: "indeterminate" };
-  const receipt = result.value;
-  if (receipt === null) return { kind: "absent" };
-  return receipt.merchantId === input.merchantId &&
-    receipt.idempotencyKey === input.idempotencyKey &&
-    receipt.commandKind === "cancel_order" &&
-    receipt.resource.kind === "refund_attempt" &&
-    receipt.resource.id === input.refundAttemptId
-    ? { kind: "committed", receipt }
-    : { kind: "indeterminate" };
-}
-
-export async function reconcileCommerceProductDescriptionUpdate(
-  input: Readonly<{
-    client: CommerceAdminClient;
-    organisationId: string;
-    merchantId: string;
-    idempotencyKey: string;
-    productId: string;
-  }>,
-): Promise<CommerceMutationReceiptReconciliation> {
-  const result = await input.client.readMutationReceipt(
-    input.merchantId,
-    input.idempotencyKey,
-  );
-  if (!result.ok) return { kind: "indeterminate" };
-  const receipt = result.value;
-  if (receipt === null) return { kind: "absent" };
-  return receipt.merchantId === input.merchantId &&
-    receipt.idempotencyKey === input.idempotencyKey &&
-    receipt.commandKind === "update_product_description" &&
-    receipt.resource.kind === "product" &&
-    receipt.resource.id === input.productId
-    ? { kind: "committed", receipt }
-    : { kind: "indeterminate" };
-}
-
 /** Whether the refund of one approved action committed under its key. */
-export async function reconcileCommerceOrderRefund(
+export function reconcileCommerceOrderRefund(
   input: Readonly<{
     client: CommerceAdminClient;
     merchantId: string;
@@ -729,23 +566,16 @@ export async function reconcileCommerceOrderRefund(
     refundAttemptId: string;
   }>,
 ): Promise<CommerceMutationReceiptReconciliation> {
-  const result = await input.client.readMutationReceipt(
-    input.merchantId,
-    input.idempotencyKey,
-  );
-  if (!result.ok) return { kind: "indeterminate" };
-  const receipt = result.value;
-  if (receipt === null) return { kind: "absent" };
-  return receipt.merchantId === input.merchantId &&
-    receipt.idempotencyKey === input.idempotencyKey &&
-    receipt.resource.kind === "refund_attempt" &&
-    receipt.resource.id === input.refundAttemptId
-    ? { kind: "committed", receipt }
-    : { kind: "indeterminate" };
+  return readCommittedCommand(input.client, {
+    merchantId: input.merchantId,
+    idempotencyKey: input.idempotencyKey,
+    commandKind: null,
+    resource: { kind: "refund_attempt", id: input.refundAttemptId },
+  });
 }
 
 /** Whether the publication of one approved menu committed under its key. */
-export async function reconcileCommerceCafeMenuPublication(
+export function reconcileCommerceCafeMenuPublication(
   input: Readonly<{
     client: CommerceAdminClient;
     merchantId: string;
@@ -753,24 +583,16 @@ export async function reconcileCommerceCafeMenuPublication(
     menuId: string;
   }>,
 ): Promise<CommerceMutationReceiptReconciliation> {
-  const result = await input.client.readMutationReceipt(
-    input.merchantId,
-    input.idempotencyKey,
-  );
-  if (!result.ok) return { kind: "indeterminate" };
-  const receipt = result.value;
-  if (receipt === null) return { kind: "absent" };
-  return receipt.merchantId === input.merchantId &&
-    receipt.idempotencyKey === input.idempotencyKey &&
-    receipt.commandKind === "publish_menu" &&
-    receipt.resource.kind === "menu" &&
-    receipt.resource.id === input.menuId
-    ? { kind: "committed", receipt }
-    : { kind: "indeterminate" };
+  return readCommittedCommand(input.client, {
+    merchantId: input.merchantId,
+    idempotencyKey: input.idempotencyKey,
+    commandKind: "publish_menu",
+    resource: { kind: "menu", id: input.menuId },
+  });
 }
 
 /** Whether one approved offer update (a menu price) committed under its key. */
-export async function reconcileCommerceOfferUpdate(
+export function reconcileCommerceOfferUpdate(
   input: Readonly<{
     client: CommerceAdminClient;
     merchantId: string;
@@ -778,45 +600,12 @@ export async function reconcileCommerceOfferUpdate(
     offerId: string;
   }>,
 ): Promise<CommerceMutationReceiptReconciliation> {
-  const result = await input.client.readMutationReceipt(
-    input.merchantId,
-    input.idempotencyKey,
-  );
-  if (!result.ok) return { kind: "indeterminate" };
-  const receipt = result.value;
-  if (receipt === null) return { kind: "absent" };
-  return receipt.merchantId === input.merchantId &&
-    receipt.idempotencyKey === input.idempotencyKey &&
-    receipt.commandKind === "update_offer" &&
-    receipt.resource.kind === "offer" &&
-    receipt.resource.id === input.offerId
-    ? { kind: "committed", receipt }
-    : { kind: "indeterminate" };
-}
-
-export async function reconcileCommerceCatalogPublication(
-  input: Readonly<{
-    client: CommerceAdminClient;
-    organisationId: string;
-    merchantId: string;
-    idempotencyKey: string;
-    offerId: string;
-  }>,
-): Promise<CommerceMutationReceiptReconciliation> {
-  const result = await input.client.readMutationReceipt(
-    input.merchantId,
-    input.idempotencyKey,
-  );
-  if (!result.ok) return { kind: "indeterminate" };
-  const receipt = result.value;
-  if (receipt === null) return { kind: "absent" };
-  return receipt.merchantId === input.merchantId &&
-    receipt.idempotencyKey === input.idempotencyKey &&
-    receipt.commandKind === "publish_catalog_listing" &&
-    receipt.resource.kind === "offer" &&
-    receipt.resource.id === input.offerId
-    ? { kind: "committed", receipt }
-    : { kind: "indeterminate" };
+  return readCommittedCommand(input.client, {
+    merchantId: input.merchantId,
+    idempotencyKey: input.idempotencyKey,
+    commandKind: "update_offer",
+    resource: { kind: "offer", id: input.offerId },
+  });
 }
 
 function readEntityPlaneObservations(

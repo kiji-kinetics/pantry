@@ -1,26 +1,20 @@
-import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import { sessionActionMutationExecution } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 import {
   requireSessionExecution,
   admittedSessionOperation,
 } from "@kiji-kinetics/agent/actors/session-execution-admission";
-import type {
-  CommerceProjection,
-  SourceProvenance,
-} from "@kiji-kinetics/commerce-contracts";
+import type { SourceProvenance } from "@kiji-kinetics/commerce-contracts";
+import type { CommerceMerchantSnapshotV1 } from "@kiji-kinetics/commerce-client";
 import { sha256Hex } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   newRequestId,
   parseCaseId,
-  parseIntegrationAccountId,
   parseSessionId,
   type IntegrationAccountId,
-  type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import {
   ACTION_PROPOSAL_EXPIRY_MS,
@@ -35,7 +29,6 @@ import {
   readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding,
   sessionObservedCommerceEntity,
   sessionObservedCommerceEntityId,
-  type CommerceObservationEntity,
 } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import {
   buildCommerceActionDraft,
@@ -44,13 +37,16 @@ import {
   buildOrderRefundActionDraft,
   buildStockOperationActionDraft,
   buildCommerceCancellationActionDraft,
-  commerceActionExpectedRevision,
-  commerceActionProjectionTarget,
-  commerceActionProviderSupported,
-  commerceTrackingAttachmentTargetMatches,
+  actionResourceId,
   slackMayApproveAction,
 } from "../action-model";
-import { isEngineAction } from "../engine-action";
+import {
+  checkGovernedActionTarget,
+  isGovernedActionRequest,
+  trackingOrderId,
+  type GovernedActionRequest,
+  type GovernedActionTarget,
+} from "../governed-action-targets";
 import { readMenuPriceItem } from "../menu-price-action";
 import type {
   ChangeMenuPriceAction,
@@ -59,7 +55,6 @@ import type {
   OrderRefundAction,
   PublishCafeMenuAction,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
-import { commerceProjectionRevision } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import {
   resolveOrganisationCommerceSystemAuthority,
   type CommerceSystemProviderAuthority,
@@ -108,388 +103,188 @@ import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/contex
 import type { MenuPriceProposalRequest } from "@kiji-kinetics/area-commerce-contract/server/types";
 
 type CommerceCancellationDraftError =
-  | { readonly code: "commerce_projection_mismatch" }
-  | { readonly code: "commerce_binding_unavailable" }
-  | { readonly code: "commerce_binding_identity_mismatch" }
-  | { readonly code: "commerce_client_unavailable" }
-  | { readonly code: "commerce_order_id_invalid" }
   | { readonly code: "commerce_cancellation_authority_unavailable" }
   | CommerceActionError;
 
-async function buildCommerceCancellationActionDraftForAgent(
-  input: Readonly<{
-    readonly env: Env;
-    readonly db: OrganisationDatabase;
-    readonly fetcher: typeof fetch;
-    readonly authorizeRead: () => Promise<void>;
-    readonly organisationId: OrganisationId;
-    readonly integrationAccountId: IntegrationAccountId;
-    readonly request: Variant<CommerceActionRequest, "cancel_order">;
-    readonly current: Variant<CommerceProjection, "commerce_order">;
-    readonly actionNow: number;
-  }>,
-): Promise<Result<CanonicalActionDraft, CommerceCancellationDraftError>> {
-  if (
-    input.current.projection.provenance.source !== "commerce" ||
-    input.current.projection.provenance.integrationAccountId !==
-      input.integrationAccountId ||
-    input.current.projection.provenance.resourceId !==
-      input.request.resourceId ||
-    input.current.projection.provenance.revision !==
-      input.request.expectedRevision
-  ) {
-    return { ok: false, error: { code: "commerce_projection_mismatch" } };
-  }
-  await input.authorizeRead();
-  const binding = await resolveCommerceMerchantBinding({
-    db: input.db,
-    organisationId: input.organisationId,
-    integrationAccountId: input.integrationAccountId,
-  });
-  if (!binding.ok) {
-    return { ok: false, error: { code: "commerce_binding_unavailable" } };
-  }
-  if (
-    binding.value.organisationId !== input.organisationId ||
-    binding.value.integrationAccountId !== input.integrationAccountId
-  ) {
-    return {
-      ok: false,
-      error: { code: "commerce_binding_identity_mismatch" },
-    };
-  }
-  const client = createCommerceClient(input.env, input.fetcher, {
-    kind: "organisation",
-    organisationId: String(input.organisationId),
-  });
-  if (client === null) {
-    return { ok: false, error: { code: "commerce_client_unavailable" } };
-  }
-  const orderId = commerceProviderResourceId(
-    String(binding.value.merchantId),
-    input.request.resourceId,
-  );
-  if (orderId === null) {
-    return { ok: false, error: { code: "commerce_order_id_invalid" } };
-  }
-  await input.authorizeRead();
-  const authority = await resolveCommerceCancellationAuthority({
-    client,
-    organisationId: String(input.organisationId),
-    merchantId: String(binding.value.merchantId),
-    orderId,
-    orderRevision: input.request.expectedRevision,
-    requestedAt: new Date(input.actionNow).toISOString(),
-  });
-  await input.authorizeRead();
-  if (!authority.ok) {
-    return {
-      ok: false,
-      error: { code: "commerce_cancellation_authority_unavailable" },
-    };
-  }
-  return buildCommerceCancellationActionDraft({
-    request: input.request,
-    authority: authority.value,
-    current: input.current,
-  });
-}
-
+/**
+ * Proposes one governed action on records that the session read: a product
+ * description, a listing, an offer price, an order cancellation or a
+ * tracking attachment. It reads the records from the commerce engine now, so
+ * that the approval signs the revisions that the engine checks at commit.
+ */
 export async function proposeCommerceActionForHarness(
   input: SessionToolContext,
   proposed: CommerceActionRequest,
   origin?: CommerceActionProposalOrigin,
 ): Promise<unknown> {
   await requireSessionExecution(input.execution, input.lease);
-  let request = proposed;
-  if (request.kind === "adjust_offer_price") {
-    // The read showed the agent the offer's provider id; the session holds
-    // the canonical id of the offer it read.
-    const offerId = sessionObservedCommerceEntityId({
-      sql: input.storage.sql,
-      organisationId: String(input.execution.scope.organisationId),
-      sessionId: String(input.assignment.sessionId),
-      entityType: "offer",
-      entityId: request.offerId,
-      revision: request.expectedOfferRevision,
-    });
-    if (offerId !== null) request = { ...request, offerId };
-  }
-  if (request.kind === "update_product_description") {
-    const productId = sessionObservedCommerceEntityId({
-      sql: input.storage.sql,
-      organisationId: String(input.execution.scope.organisationId),
-      sessionId: String(input.assignment.sessionId),
-      entityType: "product",
-      entityId: request.productId,
-      revision: request.productRevision,
-    });
-    if (productId !== null) request = { ...request, productId };
-  }
-  if (request.kind === "attach_tracking") {
-    const scope = {
-      sql: input.storage.sql,
-      organisationId: String(input.execution.scope.organisationId),
-      sessionId: String(input.assignment.sessionId),
-    };
-    const fulfillmentId = sessionObservedCommerceEntityId({
-      ...scope,
-      entityType: "fulfillment",
-      entityId: request.fulfillmentId,
-      revision: request.fulfillmentRevision,
-    });
-    const shipmentId = sessionObservedCommerceEntityId({
-      ...scope,
-      entityType: "shipment",
-      entityId: request.shipmentId,
-      revision: request.shipmentRevision,
-    });
-    request = {
-      ...request,
-      fulfillmentId: fulfillmentId ?? request.fulfillmentId,
-      shipmentId: shipmentId ?? request.shipmentId,
-    };
-  }
-  // A proposal may only target records this session read. Checking the
-  // current revision alone would let a plausible identifier through; the
-  // agent must have observed the record it proposes to change.
-  for (const observedTarget of commerceProposalObservedTargets(request)) {
-    if (
-      !sessionObservedCommerceEntity({
-        sql: input.storage.sql,
-        organisationId: String(input.execution.scope.organisationId),
-        sessionId: String(input.assignment.sessionId),
-        entityType: observedTarget.entityType,
-        entityId: observedTarget.entityId,
-        revision: observedTarget.revision,
-      })
-    ) {
-      throw new Error("commerce proposal target was not observed in this Case");
-    }
-  }
-  const organisation = await requireActiveOrganisationActor({
-    env: input.env,
-    organisationId: input.execution.scope.organisationId,
-    now: Date.now(),
-  });
-  const target = commerceActionProjectionTarget(request);
-  if (target === null) {
-    // A supplier payout has no commerce projection to read. Its own store is
-    // the authority on whether the submission may be proposed, and the
-    // control route checks that before an action is drafted.
-    throw new Error("commerce proposal target is not a commerce projection");
-  }
-  const projectionKind = target.kind;
-  const resourceId = target.resourceId;
-  await requireSessionExecution(input.execution, input.lease);
-  const current = await organisation.readCurrentCommerceProjection({
-    organisationId: input.execution.scope.organisationId,
-    kind: projectionKind,
-    canonicalId: resourceId,
-  });
-  await requireSessionExecution(input.execution, input.lease);
-  if (!current.ok || current.value === null) {
-    throw new Error(
-      `commerce proposal projection unavailable: ${current.ok ? "missing" : current.error.code}`,
-    );
-  }
-  if (
-    !commerceActionProviderSupported(
-      current.value.projection.provenance.source,
-      request.kind,
-    )
-  ) {
-    throw new Error("commerce proposal provider is unsupported");
-  }
-  const expectedRevision = commerceActionExpectedRevision(request);
-  if (commerceProjectionRevision(current.value) !== expectedRevision) {
-    throw new Error("commerce proposal projection revision is stale");
-  }
-  if (request.kind === "publish_catalog_listing") {
-    const related = [
-      {
-        kind: "product" as const,
-        id: request.productId,
-        revision: request.productRevision,
-      },
-      {
-        kind: "sellable_variant" as const,
-        id: request.variantId,
-        revision: request.variantRevision,
-      },
-      {
-        kind: "offer" as const,
-        id: request.offerId,
-        revision: request.offerRevision,
-      },
-      {
-        kind: "sales_channel" as const,
-        id: request.salesChannelId,
-        revision: request.salesChannelRevision,
-      },
-    ];
-    for (const requirement of related) {
-      await requireSessionExecution(input.execution, input.lease);
-      const projection = await organisation.readCurrentCommerceProjection({
-        organisationId: input.execution.scope.organisationId,
-        kind: requirement.kind,
-        canonicalId: requirement.id,
-      });
-      await requireSessionExecution(input.execution, input.lease);
-      if (
-        !projection.ok ||
-        projection.value === null ||
-        commerceProjectionRevision(projection.value) !== requirement.revision ||
-        projection.value.projection.provenance.integrationAccountId !==
-          current.value.projection.provenance.integrationAccountId
-      ) {
-        throw new Error("commerce proposal related projection is stale");
-      }
-    }
-  }
-  if (request.kind === "attach_tracking") {
-    if (current.value.kind !== "fulfillment") {
-      throw new Error("commerce proposal fulfillment target is invalid");
-    }
-    request = await agentTrackingRequest(input, request, current.value);
-    await requireSessionExecution(input.execution, input.lease);
-    const shipment = await organisation.readCurrentCommerceProjection({
-      organisationId: input.execution.scope.organisationId,
-      kind: "shipment",
-      canonicalId: request.shipmentId,
-    });
-    await requireSessionExecution(input.execution, input.lease);
-    if (
-      !shipment.ok ||
-      shipment.value === null ||
-      shipment.value.kind !== "shipment" ||
-      !commerceTrackingAttachmentTargetMatches({
-        fulfillment: current.value,
-        shipment: shipment.value,
-        request,
-      })
-    ) {
-      throw new Error("commerce proposal tracking target is stale");
-    }
-  }
-  const integrationAccountId = parseIntegrationAccountId(
-    current.value.projection.provenance.integrationAccountId,
-  );
-  if (!integrationAccountId.ok)
-    throw new Error("commerce proposal integration identity is invalid");
-  const commerceAuthority = await resolveOrganisationCommerceSystemAuthority({
-    db: input.execution.scope.database,
-    organisationId: input.execution.scope.organisationId,
-  });
-  if (
-    !commerceAuthority.ok ||
-    commerceAuthority.value.provider !==
-      current.value.projection.provenance.source ||
-    commerceAuthority.value.integrationAccountId !== integrationAccountId.value
-  ) {
-    throw new Error("commerce proposal authority is stale");
-  }
-  const currentProjection = current.value;
-  const provenance = currentProjection.projection.provenance;
-  const changeFacts = await proposalChangeFacts(
-    input,
+  if (!isGovernedActionRequest(proposed))
+    throw new Error("commerce proposal kind is not a governed action");
+  const observed = observedGovernedRequest(input, proposed);
+  const {
+    organisationId,
     organisation,
-    request,
-    currentProjection,
-  );
+    commerceAuthority,
+    merchantId,
+    client,
+  } = await openMerchantProposal(input, "commerce proposal");
+  await requireSessionExecution(input.execution, input.lease);
+  const snapshot = await client.readSnapshot(merchantId);
+  await requireSessionExecution(input.execution, input.lease);
+  if (!snapshot.ok) throw new Error("commerce proposal snapshot unavailable");
+  const request =
+    observed.kind === "attach_tracking"
+      ? await agentTrackingRequest(observed, snapshot.value)
+      : observed;
+  const target = checkGovernedActionTarget(snapshot.value, request);
+  if (!target.ok)
+    throw new Error(`commerce proposal target is stale: ${target.error.code}`);
+  const changeFacts = await proposalChangeFacts(input, request, target.value);
   return recordCommerceProposal(input, origin, {
     organisation,
     request,
-    integrationAccountId: integrationAccountId.value,
-    commerceAuthority: commerceAuthority.value,
-    provenance,
-    resourceId,
+    integrationAccountId: commerceAuthority.integrationAccountId,
+    commerceAuthority,
+    provenance: null,
+    resourceId: actionResourceId(request),
     changeFacts,
     buildDraft: async (actionNow) => {
-      let draft: Result<CanonicalActionDraft, CommerceCancellationDraftError>;
-      if (
-        request.kind === "cancel_order" &&
-        currentProjection.projection.provenance.source === "commerce"
-      ) {
-        if (currentProjection.kind !== "commerce_order") {
-          throw new Error(
-            "commerce proposal cancellation projection is invalid",
-          );
-        }
-        draft = await buildCommerceCancellationActionDraftForAgent({
-          env: input.env,
-          db: input.execution.scope.database,
-          authorizeRead: requireSessionExecution.bind(
-            null,
-            input.execution,
-            input.lease,
-          ),
-          fetcher: admittedSessionOperation(
-            input.execution,
-            input.lease,
-            input.env.COMMERCE.fetch.bind(input.env.COMMERCE),
-          ),
-          organisationId: input.execution.scope.organisationId,
-          integrationAccountId: integrationAccountId.value,
-          request,
-          current: currentProjection,
-          actionNow,
-        });
-      } else {
-        draft = await buildCommerceActionDraft({
-          organisationId: String(input.execution.scope.organisationId),
-          integrationAccountId: integrationAccountId.value,
-          sessionId: String(input.assignment.sessionId),
-          threadId: String(input.assignment.caseId),
-          request,
-          current: currentProjection,
-          exp: actionNow + ACTION_PROPOSAL_EXPIRY_MS,
-          now: actionNow,
-        });
-      }
-      return draft;
+      if (request.kind !== "cancel_order")
+        return buildCommerceActionDraft(request);
+      const orderId = commerceProviderResourceId(
+        merchantId,
+        request.resourceId,
+      );
+      if (orderId === null)
+        throw new Error("commerce proposal order id is invalid");
+      await requireSessionExecution(input.execution, input.lease);
+      const authority = await resolveCommerceCancellationAuthority({
+        client,
+        organisationId: String(organisationId),
+        merchantId,
+        orderId,
+        orderRevision: request.expectedRevision,
+        requestedAt: new Date(actionNow).toISOString(),
+      });
+      await requireSessionExecution(input.execution, input.lease);
+      return authority.ok
+        ? buildCommerceCancellationActionDraft({
+            request,
+            authority: authority.value,
+          })
+        : {
+            ok: false,
+            error: { code: "commerce_cancellation_authority_unavailable" },
+          };
     },
   });
 }
 
 /**
+ * The request with the canonical id of each record that it names. A
+ * proposal may only target records that this session read at the revision
+ * that it binds: the read showed the agent each record's engine id, and the
+ * session holds the canonical id of the record. Checking the current
+ * revision alone would let a plausible identifier through.
+ */
+function observedGovernedRequest(
+  input: AgentProposalInput,
+  request: GovernedActionRequest,
+): GovernedActionRequest {
+  const observed = (
+    entityType: string,
+    entityId: string,
+    revision: number,
+  ): string => {
+    const id = sessionObservedCommerceEntityId({
+      sql: input.storage.sql,
+      organisationId: String(input.execution.scope.organisationId),
+      sessionId: String(input.assignment.sessionId),
+      entityType,
+      entityId,
+      revision,
+    });
+    if (id === null)
+      throw new Error("commerce proposal target was not observed in this Case");
+    return id;
+  };
+  switch (request.kind) {
+    case "update_product_description":
+      return {
+        ...request,
+        productId: observed(
+          "product",
+          request.productId,
+          request.productRevision,
+        ),
+      };
+    case "publish_catalog_listing":
+      return {
+        ...request,
+        productId: observed(
+          "product",
+          request.productId,
+          request.productRevision,
+        ),
+        variantId: observed(
+          "sellable_variant",
+          request.variantId,
+          request.variantRevision,
+        ),
+        offerId: observed("offer", request.offerId, request.offerRevision),
+        salesChannelId: observed(
+          "sales_channel",
+          request.salesChannelId,
+          request.salesChannelRevision,
+        ),
+      };
+    case "adjust_offer_price":
+      return {
+        ...request,
+        offerId: observed(
+          "offer",
+          request.offerId,
+          request.expectedOfferRevision,
+        ),
+      };
+    case "cancel_order":
+      return {
+        ...request,
+        resourceId: observed(
+          "order",
+          request.resourceId,
+          request.expectedRevision,
+        ),
+      };
+    case "attach_tracking":
+      return {
+        ...request,
+        fulfillmentId: observed(
+          "fulfillment",
+          request.fulfillmentId,
+          request.fulfillmentRevision,
+        ),
+        shipmentId: observed(
+          "shipment",
+          request.shipmentId,
+          request.shipmentRevision,
+        ),
+      };
+  }
+}
+
+/**
  * The agent names the fulfillment and the shipment that it read. The order,
- * the batch and the merchant revision come from current records, as in the
+ * the batch and the merchant revision come from the engine now, as in the
  * person's tracking preview, so the agent cannot name them wrongly.
  */
 async function agentTrackingRequest(
-  input: AgentProposalInput,
   request: Variant<CommerceActionRequest, "attach_tracking">,
-  fulfillment: Variant<CommerceProjection, "fulfillment">,
+  snapshot: CommerceMerchantSnapshotV1,
 ): Promise<Variant<CommerceActionRequest, "attach_tracking">> {
-  const organisationId = input.execution.scope.organisationId;
-  const authority = await resolveOrganisationCommerceSystemAuthority({
-    db: input.execution.scope.database,
-    organisationId,
-  });
-  if (!authority.ok || authority.value.provider !== "commerce")
-    throw new Error("tracking proposal needs Kiji Checkout");
-  const binding = await resolveCommerceMerchantBinding({
-    db: input.execution.scope.database,
-    organisationId,
-    integrationAccountId: authority.value.integrationAccountId,
-  });
-  if (!binding.ok) throw new Error("tracking proposal merchant unavailable");
-  const client = createCommerceClient(
-    input.env,
-    admittedSessionOperation(
-      input.execution,
-      input.lease,
-      input.env.COMMERCE.fetch.bind(input.env.COMMERCE),
-    ),
-    { kind: "organisation", organisationId: String(organisationId) },
-  );
-  if (client === null)
-    throw new Error("tracking proposal Commerce unavailable");
-  await requireSessionExecution(input.execution, input.lease);
-  const snapshot = await client.readSnapshot(binding.value.merchantId);
-  await requireSessionExecution(input.execution, input.lease);
-  if (!snapshot.ok) throw new Error("tracking proposal snapshot unavailable");
+  const orderId = trackingOrderId(snapshot, request.fulfillmentId);
+  if (orderId === null)
+    throw new Error("tracking proposal fulfillment is gone");
   const digest = await sha256Hex(
     JSON.stringify([
       request.fulfillmentId,
@@ -502,8 +297,8 @@ async function agentTrackingRequest(
   return {
     ...request,
     batchId: `tracking_batch_${digest}`,
-    merchantRevision: snapshot.value.merchantRevision,
-    orderId: fulfillment.projection.orderId,
+    merchantRevision: snapshot.merchantRevision,
+    orderId,
   };
 }
 
@@ -893,17 +688,23 @@ export async function proposeStockActionForHarness(
  */
 async function proposalChangeFacts(
   input: AgentProposalInput,
-  organisation: OrganisationActorStub,
-  request: CommerceActionRequest,
-  current: CommerceProjection,
+  request: GovernedActionRequest,
+  target: GovernedActionTarget,
 ): Promise<CommerceChangeFacts> {
-  const title = await proposalProductTitle(
-    input,
-    organisation,
-    request,
-    current,
-  );
-  if (request.kind !== "adjust_offer_price" || current.kind !== "offer")
+  const { product } = target;
+  const title =
+    product !== null &&
+    sessionObservedCommerceEntity({
+      sql: input.storage.sql,
+      organisationId: String(input.execution.scope.organisationId),
+      sessionId: String(input.assignment.sessionId),
+      entityType: "product",
+      entityId: product.id,
+      revision: product.revision,
+    })
+      ? product.title
+      : null;
+  if (request.kind !== "adjust_offer_price")
     return { title, fromPriceMinor: null, allowedRange: null };
   const allowance = await readOfferPriceAllowanceView(
     input.env,
@@ -918,51 +719,9 @@ async function proposalChangeFacts(
   ).catch(() => null);
   return {
     title,
-    fromPriceMinor: current.projection.price.amountMinor,
+    fromPriceMinor: target.fromPriceMinor,
     allowedRange: allowance?.allowedRange ?? null,
   };
-}
-
-async function proposalProductTitle(
-  input: AgentProposalInput,
-  organisation: OrganisationActorStub,
-  request: CommerceActionRequest,
-  current: CommerceProjection,
-): Promise<string | null> {
-  const organisationId = input.execution.scope.organisationId;
-  let productId: string | null = null;
-  if (
-    request.kind === "publish_catalog_listing" ||
-    request.kind === "update_product_description"
-  )
-    productId = request.productId;
-  else if (current.kind === "offer") {
-    const variant = await organisation.readCurrentCommerceProjection({
-      organisationId,
-      kind: "sellable_variant",
-      canonicalId: current.projection.variantId,
-    });
-    if (variant.ok && variant.value?.kind === "sellable_variant")
-      productId = variant.value.projection.productId;
-  }
-  if (productId === null) return null;
-  const product = await organisation.readCurrentCommerceProjection({
-    organisationId,
-    kind: "product",
-    canonicalId: productId,
-  });
-  await requireSessionExecution(input.execution, input.lease);
-  if (!product.ok || product.value?.kind !== "product") return null;
-  return sessionObservedCommerceEntity({
-    sql: input.storage.sql,
-    organisationId: String(organisationId),
-    sessionId: String(input.assignment.sessionId),
-    entityType: "product",
-    entityId: productId,
-    revision: commerceProjectionRevision(product.value),
-  })
-    ? product.value.projection.title
-    : null;
 }
 
 type AgentProposalInput = SessionToolContext;
@@ -1246,87 +1005,4 @@ async function recordCommerceProposal(
               "Tell the person in one or two sentences what the proposal changes, and that an owner or admin approves it under Operations in the Portal. Nothing changes before the approval.",
           },
   };
-}
-
-/**
- * The records a proposal must have observed before it can target them.
- *
- * Each entry is one commerce entity the action will act on, named at the
- * revision the proposal binds. The commerce entity type names match the read
- * surface's, so an observed record and a proposed target are comparable.
- */
-function commerceProposalObservedTargets(
-  request: CommerceActionRequest,
-): readonly CommerceObservationEntity[] {
-  if (
-    isEngineAction(request) ||
-    request.kind === "submit_supplier_payout" ||
-    request.kind === "resume_supplier_payout_funding"
-  ) {
-    // An engine action or a payout observes no commerce entity. A payout
-    // binds its own revision and the digest of the approved economics.
-    return [];
-  }
-  switch (request.kind) {
-    case "publish_catalog_listing":
-      return [
-        {
-          entityType: "product",
-          entityId: request.productId,
-          revision: request.productRevision,
-        },
-        {
-          entityType: "sellable_variant",
-          entityId: request.variantId,
-          revision: request.variantRevision,
-        },
-        {
-          entityType: "offer",
-          entityId: request.offerId,
-          revision: request.offerRevision,
-        },
-        {
-          entityType: "sales_channel",
-          entityId: request.salesChannelId,
-          revision: request.salesChannelRevision,
-        },
-      ];
-    case "update_product_description":
-      return [
-        {
-          entityType: "product",
-          entityId: request.productId,
-          revision: request.productRevision,
-        },
-      ];
-    case "cancel_order":
-      return [
-        {
-          entityType: "order",
-          entityId: request.resourceId,
-          revision: request.expectedRevision,
-        },
-      ];
-    case "attach_tracking":
-      return [
-        {
-          entityType: "fulfillment",
-          entityId: request.fulfillmentId,
-          revision: request.fulfillmentRevision,
-        },
-        {
-          entityType: "shipment",
-          entityId: request.shipmentId,
-          revision: request.shipmentRevision,
-        },
-      ];
-    case "adjust_offer_price":
-      return [
-        {
-          entityType: "offer",
-          entityId: request.offerId,
-          revision: request.expectedOfferRevision,
-        },
-      ];
-  }
 }
