@@ -8,7 +8,14 @@ import {
   upsertUser,
   type IssuedControlSession,
 } from "@kiji-kinetics/tenancy/data/control-plane";
-import { parseIntegrationAccountId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import {
+  parseIntegrationAccountId,
+  parseOrganisationId,
+  parseRequestId,
+} from "@kiji-kinetics/kernel/ids";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
+import { readCommerceSystemSyncStatus } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
 import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import { expect } from "vitest";
@@ -108,7 +115,45 @@ export async function commerceOrganisationActor(organisationId: string) {
   return env.ORGANISATION.getByName(registry.name);
 }
 
-/** The time of the shop's last check with Commerce; zero before the first one. */
+/**
+ * One run of Pantry's reader of the shop's event feed, as the reconcile queue
+ * starts it. `fetcher` stands between Pantry and Commerce when a journey
+ * injects a fault.
+ */
+export async function drainCommerceFeed(
+  organisationId: string,
+  options: Readonly<{ now?: number; fetcher?: typeof fetch }> = {},
+) {
+  const binding = await organisationDatabase(organisationId)
+    .prepare(
+      "SELECT integration_account_id AS integrationAccountId FROM commerce_merchant_binding WHERE organisation_id = ?",
+    )
+    .bind(organisationId)
+    .first<{ integrationAccountId: string }>();
+  const requestId = parseRequestId(
+    `request_feed_${crypto.randomUUID().replaceAll("-", "")}`,
+  );
+  const organisation = parseOrganisationId(organisationId);
+  const account = parseIntegrationAccountId(
+    binding?.integrationAccountId ?? "",
+  );
+  if (!requestId.ok || !organisation.ok || !account.ok)
+    throw new Error("Invalid reconcile message");
+  const now = options.now ?? Date.now();
+  return reconcileCommerceOutbox({
+    env,
+    ...(options.now === undefined ? {} : { now }),
+    message: createCommerceOutboxReconcileQueueMessage({
+      requestId: requestId.value,
+      receivedAt: now,
+      organisationId: organisation.value,
+      integrationAccountId: account.value,
+    }),
+    ...(options.fetcher === undefined ? {} : { fetcher: options.fetcher }),
+  });
+}
+
+/** The time of the shop's last sync with Commerce; zero before the first one. */
 export function lastSyncedAt(
   status: Awaited<ReturnType<typeof commerceSyncStatus>>,
 ): number {
@@ -122,22 +167,11 @@ export async function commerceSyncStatus(
   organisationId: string,
   now = Date.now(),
 ) {
-  const binding = await organisationDatabase(organisationId)
-    .prepare(
-      "SELECT integration_account_id AS integrationAccountId FROM commerce_merchant_binding WHERE organisation_id = ?",
-    )
-    .bind(organisationId)
-    .first<{ integrationAccountId: string }>();
   const organisation = parseOrganisationId(organisationId);
-  const account = parseIntegrationAccountId(
-    binding?.integrationAccountId ?? "",
-  );
-  if (!organisation.ok || !account.ok) throw new Error("Invalid sync scope");
-  return (
-    await commerceOrganisationActor(organisationId)
-  ).readCommerceSystemSyncStatus({
+  if (!organisation.ok) throw new Error("Invalid sync scope");
+  return readCommerceSystemSyncStatus({
+    env,
     organisationId: organisation.value,
-    integrationAccountId: account.value,
     now,
   });
 }

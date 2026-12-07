@@ -56,6 +56,12 @@ import {
 } from "./provider";
 import { touchesOrderQueue } from "./order-queue-events";
 import { recordPaidReceipts } from "./paid-receipt";
+import {
+  lowStockCueFacts,
+  readLowStockRules,
+  stockDecreases,
+  type LowStockRules,
+} from "./low-stock-cues";
 import { assertNever } from "@kiji-kinetics/std";
 import { CUE_CLAIM_ABANDONED_AFTER_MS } from "@kiji-kinetics/agent/actors/cue-delivery.machine";
 
@@ -311,14 +317,9 @@ export async function reconcileCommerceOutbox(
         code: "commerce_system_mismatch",
       };
     }
-    return completeCommerceSync({
-      organisation,
-      message: input.message,
-      validatedAt: now,
-      acknowledged: 0,
-      replayed: 0,
-      rejected: 0,
-    });
+    // A drain that finds no event writes nothing; the engine keeps
+    // Pantry's place in the feed (COM-03).
+    return { kind: "drained", acknowledged: 0, replayed: 0, rejected: 0 };
   }
   const verifier = createCommerceEd25519Verifier({
     expectedKeyId: binding.value.deliverySigningKeyId,
@@ -328,7 +329,8 @@ export async function reconcileCommerceOutbox(
   let acknowledged = 0;
   let replayed = 0;
   let rejected = 0;
-  let requiresProjectionValidation = false;
+  // The shop's stock rules, read once in this run when a decrease needs them.
+  const stockRules = lazyLowStockRules(client, binding.value.merchantId);
   // Commerce's purchasing recipe reads the merchant's current stock, not
   // the delivery. Every delivery of this read committed before the read, so
   // one reconcile, before the first inventory delivery is acknowledged,
@@ -459,7 +461,24 @@ export async function reconcileCommerceOutbox(
         code: "commerce_system_mismatch",
       };
     }
-    requiresProjectionValidation = true;
+    // The low-stock cues and the paid receipts come from the engine's own
+    // records in the delivery, not from the read copy (Refactor 19 step 4).
+    const engineFacts = await recordEngineFacts({
+      env: input.env,
+      scope,
+      organisation,
+      message: input.message,
+      delivery,
+      merchantId: binding.value.merchantId,
+      stockRules,
+      now,
+    });
+    if (!engineFacts.ok)
+      return {
+        kind: "retry",
+        deliveryId: delivery.deliveryId,
+        code: engineFacts.code,
+      };
     const applied = await organisation.applyCommerceDelivery({
       organisationId: input.message.organisationId,
       integrationAccountId: input.message.integrationAccountId,
@@ -548,23 +567,6 @@ export async function reconcileCommerceOutbox(
         code: cues.code,
       };
     }
-    // The Slack receipt of a paid order waits in its own outbox: a Slack
-    // connection that is missing, disabled or refused never holds the
-    // shop's later events (Refactor 15).
-    const receipts = await recordPaidReceipts({
-      env: input.env,
-      scope,
-      delivery: normalized.delivery,
-      addressedAt: input.message.receivedAt,
-      now,
-    });
-    if (!receipts.ok) {
-      return {
-        kind: "retry",
-        deliveryId: delivery.deliveryId,
-        code: receipts.error.code,
-      };
-    }
     const acknowledgement = await acknowledgeCommerceDelivery({
       client,
       cursor,
@@ -611,17 +613,7 @@ export async function reconcileCommerceOutbox(
           : {}),
       })
       .catch(ignoreScreenSignalFailure);
-  if (!requiresProjectionValidation) {
-    return { kind: "drained", acknowledged, replayed, rejected };
-  }
-  return completeCommerceSync({
-    organisation,
-    message: input.message,
-    validatedAt: now,
-    acknowledged,
-    replayed,
-    rejected,
-  });
+  return { kind: "drained", acknowledged, replayed, rejected };
 }
 
 function ignoreScreenSignalFailure(): number {
@@ -681,29 +673,76 @@ async function reconcilePurchasingAfterCommerceDelivery(
   return { ok: true };
 }
 
-async function completeCommerceSync(
+/** Reads the shop's stock rules at most once, and only when asked. */
+function lazyLowStockRules(
+  client: CommerceAdminClient,
+  merchantId: string,
+): () => Promise<LowStockRules | null> {
+  let rules: Promise<LowStockRules | null> | undefined;
+  return () => (rules ??= readLowStockRules(client, merchantId));
+}
+
+/**
+ * Records what one verified feed delivery tells Pantry from the engine's own
+ * records: the low-stock cues of its decreases (COM-01) and the Slack receipt
+ * of a paid online order. Both are kept by their identity, so a replayed
+ * delivery adds nothing.
+ */
+async function recordEngineFacts(
   input: Readonly<{
+    env: Env;
+    scope: OrganisationExecutionScope;
     organisation: DurableObjectStub<OutboxOrganisationActor>;
     message: CommerceOutboxReconcileQueueMessage;
-    validatedAt: number;
-    acknowledged: number;
-    replayed: number;
-    rejected: number;
+    delivery: CommerceReceivedDeliveryV1;
+    merchantId: string;
+    stockRules: () => Promise<LowStockRules | null>;
+    now: number;
   }>,
-): Promise<CommerceOutboxReconcileResult> {
-  const validated = await input.organisation.validateCommerceSystemProjections({
-    organisationId: input.message.organisationId,
-    integrationAccountId: input.message.integrationAccountId,
-    validatedAt: input.validatedAt,
+): Promise<Readonly<{ ok: true }> | Readonly<{ ok: false; code: string }>> {
+  if (stockDecreases(input.delivery).length > 0) {
+    const rules = await input.stockRules();
+    if (rules === null)
+      return { ok: false, code: "commerce_stock_rules_unavailable" };
+    const facts = lowStockCueFacts({
+      delivery: input.delivery,
+      rules,
+      merchantId: input.merchantId,
+    });
+    if (facts.length > 0) {
+      const recorded = await input.organisation.recordCommerceCues({
+        source: {
+          organisationId: input.message.organisationId,
+          integrationAccountId: input.message.integrationAccountId,
+          eventId: input.delivery.deliveryId,
+          occurredAt: input.delivery.observedAt,
+          createdAt: input.now,
+        },
+        facts,
+      });
+      if (!recorded.ok) return { ok: false, code: recorded.error.code };
+      const sent = await enqueueRecoverableCues({
+        env: input.env,
+        message: input.message,
+        organisation: input.organisation,
+        recoverableCues: recorded.value,
+        enqueuedAt: input.now,
+      });
+      if (!sent.ok) return sent;
+    }
+  }
+  // The Slack receipt of a paid order waits in its own outbox: a Slack
+  // connection that is missing, disabled or refused never holds the
+  // shop's later events (Refactor 15).
+  const receipts = await recordPaidReceipts({
+    env: input.env,
+    scope: input.scope,
+    delivery: input.delivery,
+    merchantId: input.merchantId,
+    addressedAt: input.message.receivedAt,
+    now: input.now,
   });
-  return validated.ok
-    ? {
-        kind: "drained",
-        acknowledged: input.acknowledged,
-        replayed: input.replayed,
-        rejected: input.rejected,
-      }
-    : { kind: "retry", deliveryId: null, code: validated.error.code };
+  return receipts.ok ? { ok: true } : { ok: false, code: receipts.error.code };
 }
 
 async function enqueueRecoverableCues(

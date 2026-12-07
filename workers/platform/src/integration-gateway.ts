@@ -149,9 +149,9 @@ export default {
       return;
     }
     // Commerce posts each event as it happens; this read is the backstop
-    // for a lost post. Every five minutes keeps the sync time inside
-    // COMMERCE_PROJECTION_STALE_AFTER_MS, and each read wakes the merchant's
-    // Durable Object.
+    // for a lost post. Every five minutes keeps a waiting event inside the
+    // 15 minutes before the shop reads as behind, and each read wakes the
+    // merchant's Durable Object.
     if (controller.cron === "*/5 * * * *") {
       ctx.waitUntil(
         runScheduledCommerceOutboxReconciliation(env, controller.scheduledTime),

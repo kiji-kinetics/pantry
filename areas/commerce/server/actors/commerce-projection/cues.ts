@@ -9,22 +9,15 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { materializeCommerceRelationText } from "../commerce-query-schema";
-import {
-  isNonNegativeInteger,
-  isPositiveInteger,
-  isRecord,
-  parseJsonOrNull,
-} from "@kiji-kinetics/std";
+import { isNonNegativeInteger, parseJsonOrNull } from "@kiji-kinetics/std";
 import type { CommerceObservationDisposition } from "@kiji-kinetics/commerce-control-api";
 import type {
   CommerceCueFactForProjection,
-  CommerceLowStockCueFact,
   CueRow,
   InspectedCommerceDelete,
   InspectedCommerceDelivery,
   InspectedCommerceObservation,
   ProjectionIdentity,
-  ProjectionRow,
   UpsertProjectionIdentity,
 } from "../commerce-projection";
 import {
@@ -32,17 +25,10 @@ import {
   isNullableNonNegativeInteger,
   projectionBody,
 } from "./records";
-import {
-  projectionSelectSql,
-  readProjection,
-  storedInventoryQuantity,
-} from "./validation";
 import type {
   ApplyCommerceDeliveryInput,
   CommerceProjectionError,
-  CommerceProjectionKind,
   CommerceSystemStorageAuthority,
-  InventoryQuantity,
   PendingCommerceCue,
 } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 
@@ -259,444 +245,76 @@ export function insertObservationReceipt(
   );
 }
 
+/** Where a set of cue facts comes from: one feed delivery. */
+export type CommerceCueFactSource = Readonly<{
+  organisationId: OrganisationId;
+  integrationAccountId: IntegrationAccountId;
+  /** The id of the feed delivery. */
+  eventId: string;
+  /** When the facts happened. */
+  occurredAt: string;
+  createdAt: number;
+}>;
+
+/**
+ * Writes each fact to `commerce_cue_outbox` as `pending`, one time for each
+ * native id, and answers the cues that it wrote now, for the caller to send.
+ */
 export function insertCueFacts(
   sql: SqlStorage,
-  input: ApplyCommerceDeliveryInput,
-  providerDeliveryId: string,
-  identity: ProjectionIdentity,
+  source: CommerceCueFactSource,
   facts: readonly CommerceCueFactForProjection[],
 ): readonly PendingCommerceCue[] {
   const cues: PendingCommerceCue[] = [];
-  for (let index = 0; index < facts.length; index += 1) {
-    const fact = facts[index];
-    if (fact === undefined) {
-      throw new Error("commerce_cue_fact_index_invalid");
-    }
-    const event = commerceCueEvent(
-      input,
-      providerDeliveryId,
-      identity,
-      fact,
-      index,
-    );
-    const nativeId = event.nativeId;
-    sql.exec(
+  for (const [index, fact] of facts.entries()) {
+    const event = commerceCueEvent(source, fact, index);
+    const inserted = sql.exec(
       `INSERT OR IGNORE INTO commerce_cue_outbox (
          organisation_id, native_id, event_id, integration_account_id,
          event_type, fact_json, event_json, state, created_at,
          enqueued_at
        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL)`,
-      input.organisationId,
-      nativeId,
-      providerDeliveryId,
-      input.integrationAccountId,
+      source.organisationId,
+      event.nativeId,
+      source.eventId,
+      source.integrationAccountId,
       event.eventType,
       JSON.stringify(fact),
       JSON.stringify(event),
-      input.processedAt,
+      source.createdAt,
     );
+    // A fact that is already in the outbox is sent again only by the sweep
+    // of pending cues: a replayed delivery adds no message.
+    if (inserted.rowsWritten === 0) continue;
     cues.push({
-      organisationId: input.organisationId,
-      nativeId,
-      eventId: providerDeliveryId,
-      integrationAccountId: input.integrationAccountId,
+      organisationId: source.organisationId,
+      nativeId: event.nativeId,
+      eventId: source.eventId,
+      integrationAccountId: source.integrationAccountId,
       event,
       state: "pending",
-      createdAt: input.processedAt,
+      createdAt: source.createdAt,
       enqueuedAt: null,
     });
   }
   return cues;
 }
 
-export function deriveLowStockCueFacts(
-  sql: SqlStorage,
-  organisationId: OrganisationId,
-  integrationAccountId: IntegrationAccountId,
-  outcomes: readonly {
-    readonly parsed: InspectedCommerceObservation;
-    readonly disposition: CommerceObservationDisposition;
-  }[],
-): readonly CommerceLowStockCueFact[] {
-  const movements: AppliedDecreaseMovement[] = [];
-  for (const outcome of outcomes) {
-    if (
-      outcome.disposition !== "applied" ||
-      outcome.parsed.kind !== "upsert" ||
-      outcome.parsed.identity.kind !== "inventory_movement"
-    )
-      continue;
-    const movement = projectionBody(outcome.parsed.projectionJson);
-    if (
-      movement === null ||
-      !isRecord(movement.change) ||
-      movement.change.kind !== "decrease"
-    )
-      continue;
-    const quantity = storedInventoryQuantity(movement.change.quantity);
-    if (
-      quantity === null ||
-      typeof movement.inventoryItemId !== "string" ||
-      typeof movement.locationId !== "string"
-    )
-      continue;
-    movements.push({
-      canonicalId: outcome.parsed.identity.canonicalId,
-      inventoryItemId: movement.inventoryItemId,
-      locationId: movement.locationId,
-      quantity,
-    });
-  }
-  const facts: CommerceLowStockCueFact[] = [];
-  for (
-    let movementIndex = 0;
-    movementIndex < movements.length;
-    movementIndex += 1
-  ) {
-    const movement = movements[movementIndex];
-    if (movement === undefined) continue;
-    const position = readInventoryPositionForItemLocation(
-      sql,
-      organisationId,
-      integrationAccountId,
-      movement.inventoryItemId,
-      movement.locationId,
-    );
-    if (position === null) continue;
-    const available = readPositionAvailable(position);
-    if (available === null || available.unit !== movement.quantity.unit)
-      continue;
-
-    const resultingAvailable = reconstructMovementResultingAvailable(
-      available,
-      movements,
-      movementIndex,
-    );
-    if (resultingAvailable === null) continue;
-
-    const policies = readStockPoliciesForItemLocation(
-      sql,
-      organisationId,
-      integrationAccountId,
-      movement.inventoryItemId,
-      movement.locationId,
-    );
-    for (const policy of policies) {
-      const replenishment = isRecord(policy.replenishment)
-        ? policy.replenishment
-        : null;
-      if (
-        replenishment === null ||
-        replenishment.kind !== "threshold" ||
-        policy.lifecycle !== "active"
-      )
-        continue;
-      const reorderPoint = storedInventoryQuantity(replenishment.reorderPoint);
-      if (
-        reorderPoint === null ||
-        reorderPoint.unit !== resultingAvailable.unit
-      )
-        continue;
-      const previousAvailable = addInventoryQuantities(
-        resultingAvailable,
-        movement.quantity,
-      );
-      if (
-        previousAvailable === null ||
-        !isGreaterInventoryQuantity(previousAvailable, reorderPoint) ||
-        !isAtOrBelowInventoryQuantity(resultingAvailable, reorderPoint)
-      )
-        continue;
-      if (
-        hasLowStockCueWithoutRecovery(
-          sql,
-          organisationId,
-          policy,
-          movement.inventoryItemId,
-          movement.locationId,
-        )
-      )
-        continue;
-      const item = readProjectionBody(
-        sql,
-        organisationId,
-        "inventory_item",
-        movement.inventoryItemId,
-      );
-      const merchantCode = item?.merchantCode;
-      const itemName = item?.name;
-      if (typeof merchantCode !== "string" || typeof itemName !== "string")
-        continue;
-      facts.push({
-        kind: "inventory_low_stock",
-        stockPolicyId: policy.stockPolicyId,
-        stockPolicyRevision: policy.revision,
-        crossingMovementId: movement.canonicalId,
-        inventoryPositionId: position.canonicalId,
-        inventoryItemId: movement.inventoryItemId,
-        merchantCode,
-        itemName,
-        available: resultingAvailable,
-        reorderPoint,
-        locationId: movement.locationId,
-      });
-    }
-  }
-  return facts;
-}
-
-type AppliedDecreaseMovement = Readonly<{
-  canonicalId: string;
-  inventoryItemId: string;
-  locationId: string;
-  quantity: InventoryQuantity;
-}>;
-
-function reconstructMovementResultingAvailable(
-  finalAvailable: InventoryQuantity,
-  movements: readonly AppliedDecreaseMovement[],
-  movementIndex: number,
-): InventoryQuantity | null {
-  const movement = movements[movementIndex];
-  if (movement === undefined) return null;
-  let resulting = finalAvailable;
-  for (let index = movements.length - 1; index > movementIndex; index -= 1) {
-    const laterMovement = movements[index];
-    if (
-      laterMovement === undefined ||
-      laterMovement.inventoryItemId !== movement.inventoryItemId ||
-      laterMovement.locationId !== movement.locationId
-    )
-      continue;
-    const reconstructed = addInventoryQuantities(
-      resulting,
-      laterMovement.quantity,
-    );
-    if (reconstructed === null) return null;
-    resulting = reconstructed;
-  }
-  return resulting;
-}
-
-type InventoryPositionRecord = Readonly<{
-  canonicalId: string;
-  body: Record<string, unknown>;
-}>;
-
-type StockPolicyRecord = Readonly<{
-  stockPolicyId: string;
-  revision: number;
-  inventoryItemId: string;
-  locationId: string;
-  replenishment: unknown;
-  lifecycle: string;
-}>;
-
-function readPositionAvailable(
-  position: InventoryPositionRecord,
-): InventoryQuantity | null {
-  const balance = isRecord(position.body.balance)
-    ? position.body.balance
-    : null;
-  if (balance === null) return null;
-  return storedInventoryQuantity(balance.available);
-}
-
-function readInventoryPositionForItemLocation(
-  sql: SqlStorage,
-  organisationId: OrganisationId,
-  integrationAccountId: IntegrationAccountId,
-  inventoryItemId: string,
-  locationId: string,
-): InventoryPositionRecord | null {
-  const row = sql
-    .exec<ProjectionRow>(
-      `${projectionSelectSql()}
-     WHERE organisation_id = ? AND integration_account_id = ?
-       AND projection_kind = 'inventory_position'
-       AND json_extract(projection_json, '$.projection.inventoryItemId') = ?
-       AND json_extract(projection_json, '$.projection.locationId') = ?
-     ORDER BY revision DESC
-     LIMIT 1`,
-      organisationId,
-      integrationAccountId,
-      inventoryItemId,
-      locationId,
-    )
-    .toArray()[0];
-  if (row === undefined) return null;
-  const body = projectionBody(row.projectionJson);
-  return body === null ? null : { canonicalId: row.canonicalId, body };
-}
-
-function readStockPoliciesForItemLocation(
-  sql: SqlStorage,
-  organisationId: OrganisationId,
-  integrationAccountId: IntegrationAccountId,
-  inventoryItemId: string,
-  locationId: string,
-): readonly StockPolicyRecord[] {
-  const rows = sql
-    .exec<ProjectionRow>(
-      `${projectionSelectSql()}
-     WHERE organisation_id = ? AND integration_account_id = ?
-       AND projection_kind = 'stock_policy'
-       AND json_extract(projection_json, '$.projection.inventoryItemId') = ?
-       AND json_extract(projection_json, '$.projection.locationId') = ?
-     ORDER BY revision DESC`,
-      organisationId,
-      integrationAccountId,
-      inventoryItemId,
-      locationId,
-    )
-    .toArray();
-  const policies: StockPolicyRecord[] = [];
-  for (const row of rows) {
-    const body = projectionBody(row.projectionJson);
-    if (
-      body === null ||
-      typeof body.stockPolicyId !== "string" ||
-      typeof body.inventoryItemId !== "string" ||
-      typeof body.locationId !== "string" ||
-      !isPositiveInteger(body.revision) ||
-      typeof body.lifecycle !== "string"
-    )
-      continue;
-    policies.push({
-      stockPolicyId: body.stockPolicyId,
-      revision: body.revision,
-      inventoryItemId: body.inventoryItemId,
-      locationId: body.locationId,
-      replenishment: body.replenishment,
-      lifecycle: body.lifecycle,
-    });
-  }
-  return policies;
-}
-
-function hasLowStockCueWithoutRecovery(
-  sql: SqlStorage,
-  organisationId: OrganisationId,
-  policy: StockPolicyRecord,
-  inventoryItemId: string,
-  locationId: string,
-): boolean {
-  const cue = sql
-    .exec<
-      Record<string, SqlStorageValue> & {
-        readonly createdAt: number;
-      }
-    >(
-      `SELECT created_at AS createdAt
-       FROM commerce_cue_outbox
-      WHERE organisation_id = ?
-        AND event_type = 'inventory_low_stock'
-        AND json_extract(fact_json, '$.stockPolicyId') = ?
-        AND json_extract(fact_json, '$.stockPolicyRevision') = ?
-      ORDER BY created_at DESC, native_id DESC
-      LIMIT 1`,
-      organisationId,
-      policy.stockPolicyId,
-      policy.revision,
-    )
-    .toArray()[0];
-  if (cue === undefined || !isNonNegativeInteger(cue.createdAt)) return false;
-
-  const recovery = sql
-    .exec<
-      Record<string, SqlStorageValue> & {
-        readonly present: number;
-      }
-    >(
-      `SELECT 1 AS present
-       FROM commerce_event_receipt
-      WHERE organisation_id = ?
-        AND projection_kind = 'inventory_movement'
-        AND disposition = 'applied'
-        AND processed_at > ?
-        AND json_extract(event_json, '$.projection.projection.inventoryItemId') = ?
-        AND json_extract(event_json, '$.projection.projection.locationId') = ?
-        AND json_extract(event_json, '$.projection.projection.change.kind') = 'increase'
-      LIMIT 1`,
-      organisationId,
-      cue.createdAt,
-      inventoryItemId,
-      locationId,
-    )
-    .toArray()[0];
-  return recovery === undefined;
-}
-
-function addInventoryQuantities(
-  left: InventoryQuantity,
-  right: InventoryQuantity,
-): InventoryQuantity | null {
-  if (left.unit !== right.unit) return null;
-  const scale = Math.max(left.scale, right.scale);
-  const multiplierLeft = 10n ** BigInt(scale - left.scale);
-  const multiplierRight = 10n ** BigInt(scale - right.scale);
-  const amount =
-    BigInt(left.amount) * multiplierLeft +
-    BigInt(right.amount) * multiplierRight;
-  const numericAmount = Number(amount);
-  return Number.isSafeInteger(numericAmount)
-    ? { amount: numericAmount, scale, unit: left.unit }
-    : null;
-}
-
-function compareInventoryQuantities(
-  left: InventoryQuantity,
-  right: InventoryQuantity,
-): number | null {
-  if (left.unit !== right.unit) return null;
-  const scale = Math.max(left.scale, right.scale);
-  const leftAmount = BigInt(left.amount) * 10n ** BigInt(scale - left.scale);
-  const rightAmount = BigInt(right.amount) * 10n ** BigInt(scale - right.scale);
-  return leftAmount < rightAmount ? -1 : leftAmount > rightAmount ? 1 : 0;
-}
-
-function isGreaterInventoryQuantity(
-  left: InventoryQuantity,
-  right: InventoryQuantity,
-): boolean {
-  return compareInventoryQuantities(left, right) === 1;
-}
-
-function isAtOrBelowInventoryQuantity(
-  left: InventoryQuantity,
-  right: InventoryQuantity,
-): boolean {
-  const comparison = compareInventoryQuantities(left, right);
-  return comparison !== null && comparison <= 0;
-}
-
-function readProjectionBody(
-  sql: SqlStorage,
-  organisationId: OrganisationId,
-  kind: CommerceProjectionKind,
-  canonicalId: string,
-): Record<string, unknown> | null {
-  const row = readProjection(sql, organisationId, kind, canonicalId);
-  return row === null ? null : projectionBody(row.projectionJson);
-}
-
 function commerceCueEvent(
-  input: ApplyCommerceDeliveryInput,
-  providerDeliveryId: string,
-  identity: ProjectionIdentity,
+  source: CommerceCueFactSource,
   fact: CommerceCueFactForProjection,
   index: number,
 ): CommerceCueEvent {
   const nativeId =
     fact.kind === "inventory_low_stock"
       ? `commerce:inventory-low-stock:${fact.stockPolicyId}:${fact.stockPolicyRevision}:${fact.crossingMovementId}`
-      : `commerce:${providerDeliveryId}:${fact.kind}:${index + 1}`;
+      : `commerce:${source.eventId}:${fact.kind}:${index + 1}`;
   const common = {
-    organisationId: input.organisationId,
-    integrationAccountId: input.integrationAccountId,
+    organisationId: source.organisationId,
+    integrationAccountId: source.integrationAccountId,
     source: "commerce" as const,
     nativeId,
-    at: Date.parse(identity.occurredAt),
+    at: Date.parse(source.occurredAt),
   };
 
   switch (fact.kind) {

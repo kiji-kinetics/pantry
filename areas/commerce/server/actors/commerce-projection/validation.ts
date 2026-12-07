@@ -1144,7 +1144,7 @@ function isProductionBatchDemand(raw: unknown): boolean {
   );
 }
 
-export function readProjectionLifecycle(
+function readProjectionLifecycle(
   kind: CommerceProjectionKind,
   projection: Record<string, unknown>,
 ): string | null {

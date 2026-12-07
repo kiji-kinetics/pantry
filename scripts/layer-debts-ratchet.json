@@ -17,7 +17,7 @@
       "writes": 9
     },
     "contract-runtime": {
-      "imports": 90
+      "imports": 88
     }
   },
   "kinds": {
@@ -143,8 +143,7 @@
         "imports areas/cafe -> foundation/agent-tools": 1,
         "imports areas/cafe -> foundation/connections": 1,
         "imports areas/cafe -> foundation/tenancy": 1,
-        "imports areas/commerce -> foundation/actor-runtime": 1,
-        "imports areas/commerce -> foundation/agent": 3,
+        "imports areas/commerce -> foundation/agent": 2,
         "imports areas/commerce -> foundation/agent-tools": 1,
         "imports areas/commerce -> foundation/connections": 4,
         "imports areas/commerce -> foundation/control": 3,

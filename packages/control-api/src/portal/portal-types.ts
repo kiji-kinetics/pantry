@@ -82,18 +82,15 @@ export type OrganisationSnapshot = {
 export type CommerceSystemSyncView =
   | {
       readonly kind: "syncing";
-      readonly acceptedResourceCount: number;
       readonly requestedAt: number;
       readonly previousLastSyncedAt: number | null;
     }
   | {
       readonly kind: "delayed";
-      readonly acceptedResourceCount: number;
       readonly lastSyncedAt: number;
     }
   | {
       readonly kind: "ready";
-      readonly acceptedResourceCount: number;
       readonly lastSyncedAt: number;
     };
 

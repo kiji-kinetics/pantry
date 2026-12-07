@@ -32,7 +32,7 @@ export type CommerceActivityResource =
   | Readonly<{ kind: "list_entry"; reference: CommerceListEntryRef }>;
 
 export type CommerceActivitySourceName =
-  | "blotter_history"
+  | "commerce_events"
   | "cases"
   | "proposals"
   | "approvals"

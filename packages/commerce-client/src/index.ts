@@ -303,8 +303,6 @@ export {
 export {
   CommerceAdminClient,
   parseCommerceDemoProfile,
-  parseInventoryReconciliationChange,
-  parseInventoryReconciliationTarget,
   type CommercePaymentCaptureResultV1,
   type ProvisionCommerceMerchantV1,
   type CommerceDemoProfile,
@@ -373,6 +371,8 @@ export {
   parseOpenInventoryPositionCommand,
   parseReceiveInventoryCommand,
   parseReconcileInventoryCommand,
+  parseInventoryReconciliationChange,
+  parseInventoryReconciliationTarget,
 } from "./admin-commands.ts";
 // The online methods and what each needs from the buyer (Plan 98), for a
 // storefront that draws the method list.
@@ -553,6 +553,7 @@ export {
   type CreateCommerceWebhookSubscriptionV1,
   type CommerceEventResourceV1,
   type CommerceEventV1,
+  type CommerceResourceEventV1,
   type CommerceWebhookEventV1,
   type CommerceWebhookSubscriptionCommandV1,
   type CommerceWebhookSubscriptionV1,

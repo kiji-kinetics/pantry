@@ -354,7 +354,9 @@ of the provider, and no script of a provider runs on the page.
 
 - For each paid online order of a feed delivery, Pantry posts one Slack receipt to the
   operations channel (`paid_receipt`): the payment, the order, the total, the lines and
-  the fulfillment. A receipt is `pending`, `sent`, `failed` or `abandoned`. The
+  the fulfillment. The receipt comes from the engine's order event: the order, the
+  captured payment and the requested fulfillment of the delivery, each at revision 1
+  (`paid-placements.ts`). It names them by Pantry's canonical ids. A receipt is `pending`, `sent`, `failed` or `abandoned`. The
   `paid_receipts` pass tries a due receipt again from 1 minute, doubled up to
   15 minutes, for one day. The Connector key gives Slack one message.
 - The **Payments** page lists the card payments of a window, paid and declined. A try

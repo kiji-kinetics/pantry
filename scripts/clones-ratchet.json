@@ -1,5 +1,5 @@
 {
-  "total": {"copies":564,"lines":9308},
+  "total": {"copies":563,"lines":9300},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -25,7 +25,6 @@
     "areas/commerce/contract/server/action-requests.ts = packages/commerce-control-api/src/portal/commerce-actions.ts": {"copies":1,"lines":27},
     "areas/commerce/server/action-model.ts = areas/commerce/server/action-model.ts": {"copies":1,"lines":13},
     "areas/commerce/server/actions.ts = areas/commerce/server/actions.ts": {"copies":1,"lines":13},
-    "areas/commerce/server/actors/commerce-projection/cues.ts = foundation/agent/cues/engine.ts": {"copies":1,"lines":8},
     "areas/commerce/server/actors/harness-commerce-proposal.ts = areas/inbox/server/agent-tools/channels/handlers.ts": {"copies":1,"lines":12},
     "areas/commerce/server/actors/organisation/organisation-commerce.ts = areas/commerce/server/actors/organisation/organisation-commerce.ts": {"copies":4,"lines":75},
     "areas/commerce/server/actors/product-description-draft.ts = areas/inbox/server/actors/email-draft.ts": {"copies":1,"lines":41},

@@ -34,10 +34,14 @@ receipts. Two storefront configurations prove the model through the public API.
   (`select_builtin_commerce`). Its choice of Kiji Checkout calls the demonstration
   route. That route selects with the same rule, so a new selection is possible only
   while the onboarding is `draft` or `configuring`.
-- The card shows a sync state. `syncing` ("Syncing") means that the read copy has no
-  record. `delayed` ("Behind") means that the last sync is older than 15 minutes.
-  Otherwise the state is `ready` ("Up to date"). An admin can select **Sync now** for
-  Kiji Checkout. For an admin, the page also starts a sync when the copy is behind.
+- The card shows a sync state. It comes from the engine: the cursor of Pantry's feed
+  consumer `pantry` and the first event after it (`readCommerceSystemSyncStatus`).
+  `syncing` ("Syncing") means that Pantry has read no event of the shop yet and an event
+  waits. `delayed` ("Behind") means that an event has waited more than 15 minutes; the
+  last sync is then the last move of the cursor. Otherwise the state is `ready` ("Up to
+  date"); with no event waiting, the last sync is the time of the read. An admin can
+  select **Sync now** for Kiji Checkout. For an admin, the page also starts a sync when
+  the shop is behind.
 
 ### Who owns each fact
 
@@ -166,7 +170,9 @@ The contracts and the engine keep these rules:
 - A decrease can take the available stock from above the reorder point to the point or
   below. An active `threshold` stock policy then makes one `inventory_low_stock` cue
   fact. The fact names the policy revision and the movement. No second fact follows
-  until the stock recovers.
+  until the stock recovers. The feed drain applies this rule to the engine's own
+  records (`low-stock-cues.ts`): the decrease movement and the position after it come
+  from the same delivery, and the policies and the item names from the engine.
 
 ### Capability activation
 
@@ -308,17 +314,17 @@ The control routes (`areas/commerce/server/control/routes/commerce/system.ts`) a
 | Propose a governed action through the Portal route           | No     | No       | Yes                                   | `commerce_propose_action`, proposal only                                   |
 | Approve, reject or execute a governed action in the Portal   | No     | No       | Yes. An approval also needs a step-up | No                                                                         |
 
-| Limit                                | Value                           | Constant                                                                                                                                               |
-| ------------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Quantity scale and amount            | 6 places, 9,007,199,254,740,991 | A literal and `MAX_QUANTITY` in `quantity` (`commerce-canonical.ts`)                                                                                   |
-| The read copy is `delayed`           | 15 minutes with no sync         | `COMMERCE_PROJECTION_STALE_AFTER_MS`                                                                                                                   |
-| Scheduled feed read                  | Every 5 minutes                 | The cron `*/5 * * * *`, `runScheduledCommerceOutboxReconciliation`                                                                                     |
-| Age of a webhook signature           | 5 minutes                       | `SIGNATURE_TOLERANCE_MS`                                                                                                                               |
-| Size of a webhook body               | 64 KiB                          | `MAXIMUM_BODY_BYTES`                                                                                                                                   |
-| One queued read includes later posts | 60 s                            | `QUEUED_READ_MS`                                                                                                                                       |
-| One feed read                        | 10 pages of 100 events          | `FEED_PAGES_PER_RUN`, `FEED_PAGE` (`commerce/outbox-worker.ts`)                                                                                        |
-| Age of the session for an approval   | 10 minutes                      | `APPROVAL_STEP_UP_MAX_AGE_MS`                                                                                                                          |
-| Quote of a demonstration storefront  | 600 s (café), 900 s (shipping)  | `quoteTtlSeconds` in `services/commerce/src/plugins/food-service/cafe-scenario.ts` and `services/commerce/scripts/configure-plan22-phase4-shipping.ts` |
+| Limit                                | Value                                       | Constant                                                                                                                                               |
+| ------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Quantity scale and amount            | 6 places, 9,007,199,254,740,991             | A literal and `MAX_QUANTITY` in `quantity` (`commerce-canonical.ts`)                                                                                   |
+| The shop is `delayed`                | An event waits 15 minutes for the feed read | `COMMERCE_SYNC_DELAYED_AFTER_MS` (`system-readiness.ts`)                                                                                               |
+| Scheduled feed read                  | Every 5 minutes                             | The cron `*/5 * * * *`, `runScheduledCommerceOutboxReconciliation`                                                                                     |
+| Age of a webhook signature           | 5 minutes                                   | `SIGNATURE_TOLERANCE_MS`                                                                                                                               |
+| Size of a webhook body               | 64 KiB                                      | `MAXIMUM_BODY_BYTES`                                                                                                                                   |
+| One queued read includes later posts | 60 s                                        | `QUEUED_READ_MS`                                                                                                                                       |
+| One feed read                        | 10 pages of 100 events                      | `FEED_PAGES_PER_RUN`, `FEED_PAGE` (`commerce/outbox-worker.ts`)                                                                                        |
+| Age of the session for an approval   | 10 minutes                                  | `APPROVAL_STEP_UP_MAX_AGE_MS`                                                                                                                          |
+| Quote of a demonstration storefront  | 600 s (café), 900 s (shipping)              | `quoteTtlSeconds` in `services/commerce/src/plugins/food-service/cafe-scenario.ts` and `services/commerce/scripts/configure-plan22-phase4-shipping.ts` |
 
 The records of this spec have no retention limit. The selection, the binding and the
 activations stay until the purge of the Organisation erases them.
@@ -404,7 +410,9 @@ Neighbours:
   archive:
   [production acceptance](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-22-production-acceptance-2026-08-12.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `commerce-feed-catch-up.test.ts`,
-  `commerce-webhook-catch-up.test.ts`, `inventory-operations.test.ts` and `purged-organisation-commerce.test.ts`.
+  `commerce-webhook-catch-up.test.ts`, `inventory-operations.test.ts`,
+  `purged-organisation-commerce.test.ts` and `commerce-low-stock-slack.test.ts` (the
+  low-stock cue).
 - Journeys in `services/commerce/tests/`: `commerce-authority.test.ts` (the typed
   commands), `lapsed-hold-journey.test.ts` and `expired-lot-journey.test.ts`. In
   `apps/storefront/tests/`: `storefront-cart-recovery.test.tsx`.

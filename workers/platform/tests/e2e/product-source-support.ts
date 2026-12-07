@@ -1,16 +1,13 @@
-import { runInDurableObject } from "cloudflare:test";
-import { fixtureDatabase } from "./organisation-database";
 import { env } from "cloudflare:workers";
+import { expect } from "vitest";
 
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { connectCommerceFixture } from "./commerce-support";
 
 /**
  * Pantry Commerce with one product, as a connected shop has it: the Commerce
- * merchant, the Organisation's commerce system and the product's projection.
- * No grant reads its records.
+ * merchant with the product at its first revision, and the Organisation's
+ * commerce system. No grant reads its records.
  */
 export async function installProductSource(
   input: Readonly<{
@@ -26,71 +23,31 @@ export async function installProductSource(
     input.ownerUserId,
     input.merchantId,
   );
-  const binding = await fixtureDatabase()
-    .prepare(
-      "SELECT integration_account_id AS accountId FROM commerce_merchant_binding WHERE organisation_id = ?",
-    )
-    .bind(input.organisationId)
-    .first<{ readonly accountId: string }>();
-  if (binding === null) throw new Error("Commerce binding missing");
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: input.organisationId,
-    now: Date.now(),
-  });
-  await runInDurableObject(
-    organisation,
-    seedProductProjection.bind(null, input, binding.accountId),
-  );
-}
-
-function seedProductProjection(
-  input: Parameters<typeof installProductSource>[0],
-  integrationAccountId: string,
-  _actor: unknown,
-  state: DurableObjectState,
-): void {
-  const canonicalId = commerceCanonicalResourceId(
-    input.merchantId,
-    input.productId,
-  );
-  const occurredAt = new Date(Date.now() - 1_000).toISOString();
-  const projection = {
-    kind: "product",
-    projection: {
-      provenance: {
-        organisationId: input.organisationId,
-        integrationAccountId,
-        source: "commerce",
-        resourceType: "product",
-        resourceId: canonicalId,
-        revision: 1,
-        occurredAt,
-        observedAt: occurredAt,
+  const response = await env.COMMERCE.fetch(
+    `http://commerce.test/v1/admin/merchants/${input.merchantId}/test-fixture`,
+    {
+      method: "POST",
+      headers: {
+        authorization: "Bearer commerce-e2e-token",
+        "content-type": "application/json",
       },
-      title: "E2E Croissant",
-      description: input.description,
+      body: JSON.stringify({
+        kind: "write_commerce_records",
+        advanceRevision: true,
+        records: [
+          {
+            kind: "product",
+            record: {
+              id: input.productId,
+              revision: 1,
+              title: "E2E Croissant",
+              description: input.description,
+              occurredAt: new Date(Date.now() - 1_000).toISOString(),
+            },
+          },
+        ],
+      }),
     },
-  };
-  state.storage.sql.exec(
-    `INSERT INTO commerce_projection (
-       organisation_id, projection_kind, canonical_id, integration_account_id,
-       revision, lifecycle, projection_json, updated_at, validated_at, lab_run_id
-     ) VALUES (?, 'product', ?, ?, 1, 'active', ?, ?, ?, NULL)`,
-    input.organisationId,
-    canonicalId,
-    integrationAccountId,
-    JSON.stringify(projection),
-    Date.now(),
-    Date.now(),
   );
-  state.storage.sql.exec(
-    `INSERT INTO commerce_projection_relation_text (
-       organisation_id, projection_kind, canonical_id, integration_account_id,
-       display_name_folded, search_text_folded
-     ) VALUES (?, 'product', ?, ?, 'e2e croissant', 'e2e croissant')`,
-    input.organisationId,
-    canonicalId,
-    integrationAccountId,
-  );
+  expect(response.status, await response.text()).toBe(200);
 }

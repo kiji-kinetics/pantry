@@ -20,7 +20,6 @@ import type {
   CommerceBoardDragPreview,
   CommerceBoardPresenceEntry,
   CommerceBoardPresenceSelection,
-  CommerceObservationDisposition,
 } from "../commerce.ts";
 
 export type CommerceListEntryPatchApprovalAction = Readonly<{
@@ -45,7 +44,7 @@ export type CommerceListEntryPatchOutcome =
     }>;
 
 type CommerceActivityEventKind =
-  | "blotter_history"
+  | "commerce_event"
   | "case"
   | "proposal"
   | "approval"
@@ -70,14 +69,15 @@ type CommerceActivityReceiptOutcome =
 
 type CommerceActivityEvent =
   | Readonly<{
-      kind: "blotter_history";
+      /** An event of the shop's engine that observed the record. */
+      kind: "commerce_event";
       resource: CommerceActivityResource;
       eventId: string;
-      disposition: CommerceObservationDisposition;
+      /** The engine's event kind, such as `order.created`. */
+      eventKind: string;
       revision: number;
+      merchantRevision: number;
       occurredAt: string;
-      processedAt: number;
-      deliveryCount: number;
     }>
   | Readonly<{
       kind: "case";
@@ -360,22 +360,18 @@ function parseCommerceActivityEvent(value: unknown): CommerceActivityEvent {
   }
   const resource = parseCommerceActivityResource(value.resource);
   switch (value.kind) {
-    case "blotter_history":
+    case "commerce_event":
       return {
         kind: value.kind,
         resource,
         eventId: requiredText(value.eventId, "eventId"),
-        disposition: parseBlotterDisposition(value.disposition),
-        revision: requiredNonNegativeInteger(value.revision, "revision"),
+        eventKind: requiredText(value.eventKind, "eventKind"),
+        revision: requiredPositiveInteger(value.revision, "revision"),
+        merchantRevision: requiredPositiveInteger(
+          value.merchantRevision,
+          "merchantRevision",
+        ),
         occurredAt: value.occurredAt,
-        processedAt: requiredNonNegativeInteger(
-          value.processedAt,
-          "processedAt",
-        ),
-        deliveryCount: requiredNonNegativeInteger(
-          value.deliveryCount,
-          "deliveryCount",
-        ),
       };
     case "case":
       return {
@@ -486,7 +482,7 @@ function parseCommerceActivitySource(
   value: unknown,
 ): CommerceActivitySourceName {
   if (
-    value === "blotter_history" ||
+    value === "commerce_events" ||
     value === "cases" ||
     value === "proposals" ||
     value === "approvals" ||
@@ -502,7 +498,7 @@ function isCommerceActivityEventKind(
   value: unknown,
 ): value is CommerceActivityEventKind {
   return (
-    value === "blotter_history" ||
+    value === "commerce_event" ||
     value === "case" ||
     value === "proposal" ||
     value === "approval" ||
@@ -533,14 +529,6 @@ function requiredPositiveInteger(value: unknown, field: string): number {
   const result = requiredNonNegativeInteger(value, field);
   if (result === 0) throw new Error(`Commerce activity ${field} is invalid.`);
   return result;
-}
-
-function parseBlotterDisposition(
-  value: unknown,
-): CommerceObservationDisposition {
-  if (value === "applied" || value === "duplicate" || value === "out_of_order")
-    return value;
-  throw new Error("Commerce activity blotter disposition is invalid.");
 }
 
 function parseCaseState(value: unknown): CommerceActivityCaseState {

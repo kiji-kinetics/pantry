@@ -91,7 +91,7 @@ export const ENTITY_PLANE_MESSAGES = defineMessages({
       none: "No activity yet.",
       incomplete:
         "Some history could not be loaded, so this list may be incomplete.",
-      received: "Update received from the connected system",
+      shopChange: "Changed in the shop",
       conversation: (state: string) => `Conversation ${state}`,
       caseStates: { open: "opened", waiting: "waiting" },
       change: (state: string) => `Change ${state}`,
@@ -333,7 +333,7 @@ export const ENTITY_PLANE_MESSAGES = defineMessages({
       none: "履歴はまだありません。",
       incomplete:
         "一部の履歴を読み込めなかったため、この一覧は不完全な可能性があります。",
-      received: "接続先のシステムから更新を受信",
+      shopChange: "ショップで変更",
       conversation: (state) => `会話${state}`,
       caseStates: { open: "を開始", waiting: "が返答待ち" },
       change: (state) => `変更${state}`,

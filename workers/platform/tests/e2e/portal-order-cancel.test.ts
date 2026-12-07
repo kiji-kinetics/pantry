@@ -1,7 +1,6 @@
 // An owner cancels a paid order from the Portal's Orders page. The page reads
 // the order from Commerce and sends that order's own id, as a person's click
 // does. No money moves before the approval.
-import { fixtureDatabase } from "./organisation-database";
 import { env, exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
@@ -9,16 +8,13 @@ import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/act
 import { advanceOrderQueueEntry } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
 import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
-import { parseIntegrationAccountId, parseRequestId } from "@kiji-kinetics/kernel/ids";
-import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
-import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import {
   placeCafeOrder,
   publishCafeMenu,
   required,
 } from "./cafe-order-support";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
-import { commerceHeaders } from "./commerce-support";
+import { commerceHeaders, drainCommerceFeed } from "./commerce-support";
 import { network } from "./network";
 import {
   MERCHANT,
@@ -302,28 +298,7 @@ async function orderProvenance(
 }
 
 async function drainFeed(): Promise<void> {
-  const binding = await fixtureDatabase().prepare(
-    "SELECT integration_account_id AS integrationAccountId FROM commerce_merchant_binding WHERE merchant_id = ?",
-  )
-    .bind(MERCHANT)
-    .first<{ integrationAccountId: string }>();
-  const requestId = parseRequestId(
-    `request_cancel_${crypto.randomUUID().replaceAll("-", "")}`,
-  );
-  const account = parseIntegrationAccountId(
-    binding?.integrationAccountId ?? "",
-  );
-  if (!requestId.ok || !account.ok)
-    throw new Error("Invalid reconcile message");
-  const drained = await reconcileCommerceOutbox({
-    env,
-    message: createCommerceOutboxReconcileQueueMessage({
-      requestId: requestId.value,
-      receivedAt: Date.now(),
-      organisationId: ORGANISATION_ID,
-      integrationAccountId: account.value,
-    }),
-  });
+  const drained = await drainCommerceFeed(ORGANISATION_ID);
   expect(drained, JSON.stringify(drained)).toMatchObject({
     kind: "drained",
     rejected: 0,

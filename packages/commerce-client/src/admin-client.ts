@@ -215,6 +215,7 @@ import {
 } from "./archive.ts";
 import {
   parseEventPage,
+  parseResourceEvents,
   parseFeedConsumer,
   parseWebhookSecretRotated,
   parseWebhookSubscriptionCreated,
@@ -225,6 +226,7 @@ import {
   type RotateCommerceWebhookSecretV1,
   type CommerceFeedConsumerV1,
   type CommerceReceivedEventPageV1,
+  type CommerceResourceEventsV1,
   type CommerceWebhookSecretRotatedV1,
   type CommerceWebhookSubscriptionCreatedV1,
   type CommerceWebhookSubscriptionV1,
@@ -272,8 +274,6 @@ import {
 import {
   parseCounterSaleRecord,
   parseDemoProfileRecord,
-  parseInventoryReconciliationChangeRecord,
-  parseInventoryReconciliationTargetRecord,
   parseMerchantProvisioningResultRecord,
   parseOfferPriceResultRecord,
   parseCommerceSquarePaymentAccountV1Record,
@@ -1352,6 +1352,17 @@ export class CommerceAdminClient {
     return this.#read(
       `/v1/admin/merchants/${encodeURIComponent(merchantId)}/events${suffix}`,
       parseEventPage,
+    );
+  }
+
+  /** The live events that observed one record, newest first. */
+  async readResourceEvents(
+    merchantId: string,
+    resource: Readonly<{ kind: string; id: string; limit: number }>,
+  ): Promise<CommerceClientResult<CommerceResourceEventsV1>> {
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/events/${encodeURIComponent(resource.kind)}/${encodeURIComponent(resource.id)}?limit=${resource.limit}`,
+      parseResourceEvents,
     );
   }
 
@@ -2622,18 +2633,6 @@ function parseInPersonCheckoutPaymentCollection(
     parseCommerceInPersonCheckoutPaymentCollectionV1Record,
     value,
   );
-}
-
-export function parseInventoryReconciliationTarget(
-  value: unknown,
-): ReconcileCommerceInventoryV1["target"] {
-  return decodeRecord(parseInventoryReconciliationTargetRecord, value);
-}
-
-export function parseInventoryReconciliationChange(
-  value: unknown,
-): ReconcileCommerceInventoryV1["change"] {
-  return decodeRecord(parseInventoryReconciliationChangeRecord, value);
 }
 
 /**

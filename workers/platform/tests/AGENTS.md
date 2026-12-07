@@ -206,6 +206,13 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   café's Slack connection is disabled: the feed reads every event of the
   shop, the receipts wait as `failed` with their reason, and the retry pass
   posts each one once when Slack works again (Refactor 15).
+- `e2e/commerce-low-stock-slack.test.ts` counts the café's oat milk below its
+  reorder point in Commerce: the feed reader makes the low-stock cue from the
+  engine's records, and the Case posts in the café's Slack channel. A second
+  count below the point posts nothing (COM-01, Refactor 19 step 4).
+- `e2e/description-draft-publish.test.ts` sends a reviewed description for
+  approval and runs it: the draft page and the product's history read the new
+  revision from Commerce at once, with no feed run (Refactor 19 step 4).
 - `e2e/placement-move.test.ts` follows the operator's placement moves
   through the admin routes (Refactor 15): a restore that stops after the
   freeze is abandoned, a recovery relocation makes the Organisation active

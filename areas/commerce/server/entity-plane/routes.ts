@@ -45,7 +45,7 @@ type CommerceActivityRouteError =
   | CommerceEntityPlaneError
   | Readonly<{
       code: "activity_source_unavailable";
-      source: "blotter_history" | "action_ledger";
+      source: "commerce_events" | "action_ledger";
     }>;
 
 type CommerceGraphChangesRequest = Readonly<{

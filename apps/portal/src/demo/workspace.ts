@@ -223,7 +223,6 @@ export const workspaceArea: DemoArea = (request) => {
         },
         sync: {
           kind: "ready",
-          acceptedResourceCount: 64,
           lastSyncedAt: Date.now() - 40_000,
         },
       });

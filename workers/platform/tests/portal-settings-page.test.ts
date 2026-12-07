@@ -336,7 +336,6 @@ describe("Café settings page ownership", () => {
         revision: 1,
         sync: {
           kind: "ready",
-          acceptedResourceCount: 2,
           lastSyncedAt: Date.now(),
         },
       },
@@ -387,7 +386,6 @@ describe("Café settings page ownership", () => {
         revision: 4,
         sync: {
           kind: "delayed",
-          acceptedResourceCount: 3,
           lastSyncedAt: Date.now() - 3 * 60 * 60 * 1000,
         },
       },
@@ -581,7 +579,7 @@ describe("Café settings page ownership", () => {
         bindingId: "binding_1",
         merchantId: "merchant_1",
         revision: 1,
-        sync: { kind: "delayed", acceptedResourceCount: 0, lastSyncedAt: 1 },
+        sync: { kind: "delayed", lastSyncedAt: 1 },
       },
       commerceSyncProblem: "Commerce sync could not be completed. Try again.",
       setupFeedback: SLACK_SAVE_FAILURE,

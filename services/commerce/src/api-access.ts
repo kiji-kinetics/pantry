@@ -90,6 +90,7 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   read_merchant_revision: "catalog:read",
   read_merchant_catalog: "catalog:read",
   read_events: "events:read",
+  read_resource_events: "events:read",
   acknowledge_delivery: "events:read",
   create_webhook_subscription: "webhooks:write",
   restart_webhook_subscription: "webhooks:write",

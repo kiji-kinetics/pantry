@@ -170,10 +170,10 @@ to the spec of its area.
   and records that product revision. Each role does this, also a viewer. An agent edit
   also starts a draft that does not exist. A later open restores the stored draft and
   never starts it again from the product.
-- The room reads the product from the projection in the Organisation Actor, if that
-  record is at most 15 minutes old. If not, it reads the merchant snapshot of the
-  commerce engine. If no source answers, the open fails with `source_unavailable`. The
-  room never makes an empty draft in its place.
+- The room reads the product from the catalog of the commerce engine
+  (`readMerchantCatalog`), never from the read copy. If the engine does not answer, the
+  open fails with `source_unavailable`. The room never makes an empty draft in its
+  place. A published description thus shows its new revision at once.
 - The room reads the product again for each `sync_request` and for each agent edit. A
   reconnect thus fails with `source_unavailable` while no source answers. A product
   that the shop does not have also shows on the socket as `source_unavailable`.

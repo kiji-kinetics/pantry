@@ -6,12 +6,10 @@ import type { CommerceSystemKind } from "@kiji-kinetics/contracts";
 import type {
   CanonicalCommerceDelivery,
   CommerceCueFact,
-  CommerceProjection,
   CommerceSensitivity,
   SystemCommerceEntityKind,
   SystemRelationshipDefinitionKind,
 } from "@kiji-kinetics/commerce-contracts";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import type { CommerceCueEvent } from "@kiji-kinetics/agent/cues/engine";
 import type {
   IntegrationAccountId,
@@ -123,35 +121,6 @@ export type InventoryStockChange = Readonly<{
   before: InventoryQuantity | null;
   after: InventoryQuantity;
 }>;
-
-export type ReadExactCommerceProjectionReferenceInput = {
-  readonly organisationId: OrganisationId;
-  readonly integrationAccountId: IntegrationAccountId;
-  readonly kind: CommerceProjectionKind;
-  readonly canonicalId: string;
-};
-
-type CommerceProjectionRecordBase<
-  TKind extends CommerceProjectionKind,
-  TProjection extends CommerceProjection,
-> = {
-  readonly organisationId: OrganisationId;
-  readonly kind: TKind;
-  readonly canonicalId: string;
-  readonly integrationAccountId: IntegrationAccountId;
-  readonly revision: number;
-  readonly lifecycle: string;
-  readonly projection: TProjection;
-  readonly updatedAt: number;
-  readonly validatedAt: number;
-};
-
-export type CommerceProjectionRecord = {
-  [TKind in CommerceProjectionKind]: CommerceProjectionRecordBase<
-    TKind,
-    Variant<CommerceProjection, TKind>
-  >;
-}[CommerceProjectionKind];
 
 export type CommerceRelationshipRelationRow = Readonly<{
   merchant_id: string;

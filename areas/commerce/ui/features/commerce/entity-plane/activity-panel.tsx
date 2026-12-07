@@ -90,7 +90,7 @@ function commerceActivityEventKey(
   event: CommerceActivityResult["events"][number],
 ): string {
   switch (event.kind) {
-    case "blotter_history":
+    case "commerce_event":
       return `${event.kind}:${event.eventId}`;
     case "case":
       return `${event.kind}:${event.caseId}`;
@@ -120,8 +120,8 @@ function commerceActivityEventLabel(
   event: CommerceActivityResult["events"][number],
 ): string {
   switch (event.kind) {
-    case "blotter_history":
-      return text.received;
+    case "commerce_event":
+      return text.shopChange;
     case "case":
       return text.conversation(commerceCaseStateLabel(text, event.state));
     case "proposal":

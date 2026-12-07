@@ -1,22 +1,14 @@
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
-import { fixtureDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
-import { parseInventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
-import {
-  parseIntegrationAccountId,
-  parseOrganisationId,
-  parseRequestId,
-} from "@kiji-kinetics/kernel/ids";
-import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
-import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import {
   commerceClient,
   commerceOrganisationActor,
   commerceSyncStatus,
   commerceWorkspace,
+  drainCommerceFeed,
   lastSyncedAt,
   connectCommerceFixture,
 } from "./commerce-support";
@@ -44,7 +36,11 @@ it(
  * arrive while it is stopped again. The next run starts from the cursor:
  * every event is applied, the one event read twice is a replay that changes
  * nothing, and a third run finds nothing new. A change with no aggregate
- * observation (a market) is delivered like any other, not refused.
+ * observation (a market) is delivered like any other, not refused. The shop's
+ * sync state follows Pantry's place in the feed: "Syncing" before the first
+ * read, up to date and then behind while events wait, and up to date after
+ * the drain; the drain that finds nothing writes no row of the Organisation
+ * (Refactor 19 step 4).
  */
 async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   const owner = await commerceClient(`feed-owner-${crypto.randomUUID()}`);
@@ -74,6 +70,9 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   const start = await consumer(merchantId);
   const firstBacklog = await eventsAfter(merchantId, start.cursor);
   expect(firstBacklog.length).toBeGreaterThan(4);
+  // Pantry has read no event of the shop yet: the card reads "Syncing".
+  const beforeFirstRead = await commerceSyncStatus(organisationId);
+  expect(beforeFirstRead).toEqual({ ok: true, value: { kind: "syncing" } });
 
   // 2. Pantry starts; the cursor move after its fourth event is lost.
   let moves = 0;
@@ -86,13 +85,34 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
     }
     return env.COMMERCE.fetch(input, init);
   };
-  const interrupted = await reconcile(organisationId, losingFourthMove);
+  const interrupted = await drainCommerceFeed(organisationId, {
+    fetcher: losingFourthMove,
+  });
   expect(interrupted).toMatchObject({
     kind: "retry",
     code: "commerce_feed_cursor_http_503",
   });
   const afterInterruption = await consumer(merchantId);
   expect(afterInterruption.cursor).toBe(firstBacklog[2]);
+  // Events wait after the last drain. The shop reads as up to date while the
+  // oldest has waited less than 15 minutes, and as behind after that, with
+  // the time of the drain that last moved Pantry's place.
+  const interruptedAt = Date.parse(afterInterruption.updatedAt ?? "");
+  const waiting = await commerceSyncStatus(organisationId);
+  const behind = await commerceSyncStatus(
+    organisationId,
+    Date.now() + 20 * 60_000,
+  );
+  expect({ waiting, behind }).toEqual({
+    waiting: {
+      ok: true,
+      value: { kind: "ready", lastSyncedAt: interruptedAt },
+    },
+    behind: {
+      ok: true,
+      value: { kind: "delayed", lastSyncedAt: interruptedAt },
+    },
+  });
 
   // 3. More changes arrive while Pantry is stopped again: staff change two
   //    product descriptions and open a market in Commerce directly.
@@ -104,7 +124,7 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
 
   // 4. Pantry starts again from its cursor: the fourth event is read again
   //    and counts as a replay; every later event is applied once.
-  const resumed = await reconcile(organisationId, undefined);
+  const resumed = await drainCommerceFeed(organisationId);
   expect(resumed, JSON.stringify(resumed)).toMatchObject({
     kind: "drained",
     rejected: 0,
@@ -121,7 +141,15 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   //    sync at the time of that run.
   const rowsBeforeIdle = await projectionStamps(organisationId);
   const idleAt = Date.now();
-  const idle = await reconcile(organisationId, undefined);
+  let idle: unknown;
+  const idleWrites = await new WriteMeter({
+    commerceMerchantId: merchantId,
+  }).during(async () => {
+    idle = await drainCommerceFeed(organisationId);
+  });
+  expect(idleWrites["rows ORGANISATION"] ?? 0, JSON.stringify(idleWrites)).toBe(
+    0,
+  );
   expect(idle).toEqual({
     kind: "drained",
     acknowledged: 0,
@@ -158,11 +186,11 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   //    Organisation's own rows follow too.
   const enough = await lowStockPolicies(shop);
   const counted = await meter.during(async () => {
-    await countOatMilk(shop, 7_000);
+    await shop.countOatMilk(7_000);
     await drained(organisationId);
   });
   const low = await lowStockPolicies(shop);
-  await countOatMilk(shop, 9_000);
+  await shop.countOatMilk(9_000);
   await drained(organisationId);
   const refilled = await lowStockPolicies(shop);
   expect({ enough, low, refilled }).toEqual({
@@ -180,7 +208,13 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
     idleRun: {
       projectionRows: rowsBeforeIdle.length,
       rowsRewritten: 0,
+      organisationRowsWritten: idleWrites["rows ORGANISATION"] ?? 0,
       sync: sync.ok ? sync.value.kind : sync,
+    },
+    syncStates: {
+      beforeFirstRead: beforeFirstRead.ok ? beforeFirstRead.value : null,
+      waiting: waiting.ok ? waiting.value.kind : null,
+      behindAfter20Minutes: behind.ok ? behind.value.kind : null,
     },
     outbox,
     productKnown,
@@ -195,7 +229,7 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
 
 /** One reader run that drains the feed. */
 async function drained(organisationId: string) {
-  const run = await reconcile(organisationId, undefined);
+  const run = await drainCommerceFeed(organisationId);
   expect(run, JSON.stringify(run)).toMatchObject({
     kind: "drained",
     rejected: 0,
@@ -253,36 +287,6 @@ async function lowStockPolicies(
   return { portal: isRecord(count) ? Number(count.value) : answer, ...kept };
 }
 
-/** A physical count of the café's oat milk, as staff record it in the Portal. */
-async function countOatMilk(shop: PlanJourney, amount: number): Promise<void> {
-  const stock = await shop.stock();
-  const position = stock.commerce.resources.inventoryPositions.find(
-    (candidate) =>
-      candidate.inventoryItemId === "inventory_oat_milk" &&
-      candidate.locationId === "location_cafe",
-  );
-  if (position === undefined) throw new Error("Oat milk position missing");
-  const context = parseInventoryReceiptContext(
-    await shop.read(`/inventory/receipts?position=${position.id}`),
-  );
-  const lot = context.lots[0];
-  await shop.write("/inventory/reconciliations", {
-    merchantRevision: context.merchantRevision,
-    inventoryPositionId: context.inventoryPositionId,
-    inventoryPositionRevision: context.inventoryPositionRevision,
-    target:
-      lot === undefined
-        ? { kind: "aggregate" }
-        : { kind: "lot", lotId: lot.id, lotRevision: lot.revision },
-    change: {
-      kind: "count",
-      observedQuantity: { amount, scale: 0, unit: context.unit },
-      explanation: "Physical count of the oat milk",
-    },
-    requestedAt: new Date().toISOString(),
-  });
-}
-
 /** Each projection row with the time its own row was last validated. */
 async function projectionStamps(
   organisationId: string,
@@ -332,38 +336,9 @@ async function openMarket(
   );
 }
 
-async function reconcile(
-  organisationId: string,
-  fetcher: typeof fetch | undefined,
-) {
-  const binding = await fixtureDatabase()
-    .prepare(
-      "SELECT integration_account_id AS integrationAccountId FROM commerce_merchant_binding WHERE organisation_id = ?",
-    )
-    .bind(organisationId)
-    .first<{ integrationAccountId: string }>();
-  const requestId = parseRequestId(
-    `request_feed_${crypto.randomUUID().replaceAll("-", "")}`,
-  );
-  const organisation = parseOrganisationId(organisationId);
-  const account = parseIntegrationAccountId(
-    binding?.integrationAccountId ?? "",
-  );
-  if (!requestId.ok || !organisation.ok || !account.ok)
-    throw new Error("Invalid reconcile message");
-  return reconcileCommerceOutbox({
-    env,
-    message: createCommerceOutboxReconcileQueueMessage({
-      requestId: requestId.value,
-      receivedAt: Date.now(),
-      organisationId: organisation.value,
-      integrationAccountId: account.value,
-    }),
-    ...(fetcher === undefined ? {} : { fetcher }),
-  });
-}
-
-async function consumer(merchantId: string): Promise<{ cursor: string }> {
+async function consumer(
+  merchantId: string,
+): Promise<{ cursor: string; updatedAt: string | null }> {
   const response = await env.COMMERCE.fetch(
     `http://commerce.test/v1/admin/merchants/${merchantId}/feed-consumers/pantry`,
     { headers: { authorization: OPERATOR } },
@@ -371,7 +346,10 @@ async function consumer(merchantId: string): Promise<{ cursor: string }> {
   const body: unknown = await response.json();
   if (!isRecord(body) || typeof body.cursor !== "string")
     throw new Error(`Feed consumer read failed: ${JSON.stringify(body)}`);
-  return { cursor: body.cursor };
+  return {
+    cursor: body.cursor,
+    updatedAt: typeof body.updatedAt === "string" ? body.updatedAt : null,
+  };
 }
 
 /** The cursors of every event after `after`. */

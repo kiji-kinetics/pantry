@@ -8,7 +8,18 @@ import {
   type CommerceMutationResultV1,
   type CommerceReceivedDeliveryV1,
 } from "./mutations.ts";
-import { parseCreateCommerceWebhookSubscriptionV1 as parseCreateCommerceWebhookSubscriptionV1Record, parseCommerceFeedConsumerV1 as parseCommerceFeedConsumerV1Record, parseCommerceReceivedEventPageV1 as parseCommerceReceivedEventPageV1Record, parseCommerceWebhookEventV1 as parseCommerceWebhookEventV1Record, parseCommerceWebhookSecretRotatedV1 as parseCommerceWebhookSecretRotatedV1Record, parseCommerceWebhookSubscriptionCommandV1 as parseCommerceWebhookSubscriptionCommandV1Record, parseCommerceWebhookSubscriptionCreatedV1 as parseCommerceWebhookSubscriptionCreatedV1Record, parseCommerceWebhookSubscriptionsV1 as parseCommerceWebhookSubscriptionsV1Record } from "@kiji-kinetics/commerce-contracts/records/api-events";
+import type { CommerceResourceEventsV1 } from "@kiji-kinetics/commerce-contracts/records/api-events";
+import {
+  parseCreateCommerceWebhookSubscriptionV1 as parseCreateCommerceWebhookSubscriptionV1Record,
+  parseCommerceFeedConsumerV1 as parseCommerceFeedConsumerV1Record,
+  parseCommerceReceivedEventPageV1 as parseCommerceReceivedEventPageV1Record,
+  parseCommerceResourceEventsV1 as parseCommerceResourceEventsV1Record,
+  parseCommerceWebhookEventV1 as parseCommerceWebhookEventV1Record,
+  parseCommerceWebhookSecretRotatedV1 as parseCommerceWebhookSecretRotatedV1Record,
+  parseCommerceWebhookSubscriptionCommandV1 as parseCommerceWebhookSubscriptionCommandV1Record,
+  parseCommerceWebhookSubscriptionCreatedV1 as parseCommerceWebhookSubscriptionCreatedV1Record,
+  parseCommerceWebhookSubscriptionsV1 as parseCommerceWebhookSubscriptionsV1Record,
+} from "@kiji-kinetics/commerce-contracts/records/api-events";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
 export type CommerceEventResourceV1 = Readonly<{
@@ -170,6 +181,15 @@ export function webhookTopicMatches(topic: string, kind: string): boolean {
 
 export function parseEventPage(value: unknown): CommerceReceivedEventPageV1 {
   return decodeRecord(parseCommerceReceivedEventPageV1Record, value);
+}
+
+export type {
+  CommerceResourceEventsV1,
+  CommerceResourceEventV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-events";
+
+export function parseResourceEvents(value: unknown): CommerceResourceEventsV1 {
+  return decodeRecord(parseCommerceResourceEventsV1Record, value);
 }
 
 export function parseWebhookEvent(value: unknown): CommerceWebhookEventV1 {

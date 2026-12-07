@@ -7,19 +7,16 @@ import { expect, it, type TestContext } from "vitest";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   parseIntegrationAccountId,
-  parseRequestId,
   parseSlackInstallationId,
   parseSlackOrganisationConnectionId,
 } from "@kiji-kinetics/kernel/ids";
-import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
   createSlackOrganisationConnection,
   disableSlackOrganisationConnection,
 } from "@kiji-kinetics/authority/slack/installation-store";
-import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import { runScheduledPaidReceiptDelivery } from "@kiji-kinetics/area-commerce/server/paid-receipt";
 import { placeCafeOrder, publishCafeMenu } from "./cafe-order-support";
-import { connectCommerceFixture } from "./commerce-support";
+import { connectCommerceFixture, drainCommerceFeed } from "./commerce-support";
 import {
   PUBLIC_ORIGIN,
   controlReadHeaders,
@@ -72,7 +69,9 @@ async function paidReceiptOutboxJourney({ task }: TestContext): Promise<void> {
   });
   if (!demo.ok) throw new Error(JSON.stringify(demo.error));
   await publishCafeMenu(MERCHANT);
-  expect(await drainFeed(Date.now())).toMatchObject({ kind: "drained" });
+  expect(await drainCommerceFeed(ORGANISATION_ID)).toMatchObject({
+    kind: "drained",
+  });
   const slack = slackSimulator();
   network.use(slack.handler);
   const integrationAccountId = parseIntegrationAccountId(
@@ -91,7 +90,7 @@ async function paidReceiptOutboxJourney({ task }: TestContext): Promise<void> {
 
   // 2. The feed reads every event of the shop, and staff see both orders.
   const paidAt = Date.now();
-  const drained = await drainFeed(paidAt);
+  const drained = await drainCommerceFeed(ORGANISATION_ID, { now: paidAt });
   const unread = await eventsAfter((await feedConsumer()).cursor);
   expect(unread).toEqual([]);
   const queue = await readQueueCodes(owner);
@@ -141,7 +140,9 @@ async function paidReceiptOutboxJourney({ task }: TestContext): Promise<void> {
 
   // 5. A second pass and a replay of the feed post nothing more.
   await runScheduledPaidReceiptDelivery(env, retryAt + 20 * 60_000);
-  expect(await drainFeed(retryAt + 20 * 60_000)).toMatchObject({
+  expect(
+    await drainCommerceFeed(ORGANISATION_ID, { now: retryAt + 20 * 60_000 }),
+  ).toMatchObject({
     kind: "drained",
   });
   expect(slack.messages).toHaveLength(2);
@@ -157,33 +158,6 @@ async function paidReceiptOutboxJourney({ task }: TestContext): Promise<void> {
     slackMessagesAfterRetry: slack.messages.length,
     finalStates: (await receipts()).map((receipt) => receipt.state),
   };
-}
-
-async function drainFeed(now: number): Promise<unknown> {
-  const binding = await fixtureDatabase()
-    .prepare(
-      "SELECT integration_account_id AS integrationAccountId FROM commerce_merchant_binding WHERE merchant_id = ?",
-    )
-    .bind(MERCHANT)
-    .first<{ integrationAccountId: string }>();
-  const requestId = parseRequestId(
-    `request_receipt_${crypto.randomUUID().replaceAll("-", "")}`,
-  );
-  const account = parseIntegrationAccountId(
-    binding?.integrationAccountId ?? "",
-  );
-  if (!requestId.ok || !account.ok)
-    throw new Error("Invalid reconcile message");
-  return reconcileCommerceOutbox({
-    env,
-    now,
-    message: createCommerceOutboxReconcileQueueMessage({
-      requestId: requestId.value,
-      receivedAt: now,
-      organisationId: ORGANISATION_ID,
-      integrationAccountId: account.value,
-    }),
-  });
 }
 
 /** Pantry's place in the shop's event feed, as Commerce stores it. */

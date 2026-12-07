@@ -4,10 +4,7 @@ import type {
   CommerceProjection,
   CommerceSource,
 } from "@kiji-kinetics/commerce-contracts";
-import type {
-  IntegrationAccountId,
-  OrganisationId,
-} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   assertRequiredColumns,
@@ -22,17 +19,12 @@ import {
   createCommerceQuerySchema,
   refreshCommerceRelationsForOwner,
 } from "./commerce-query-schema";
-import {
-  isNonNegativeInteger,
-  isPositiveInteger,
-  parseJsonOrNull,
-} from "@kiji-kinetics/std";
+import { isNonNegativeInteger, parseJsonOrNull } from "@kiji-kinetics/std";
 import type { CommerceObservationDisposition } from "@kiji-kinetics/commerce-control-api";
 import {
   advanceCommerceProjectionWatermark,
   deleteProjection,
   deleteProjectionTombstone,
-  deriveLowStockCueFacts,
   insertCueFacts,
   insertDeliveryReceipt,
   insertObservationReceipt,
@@ -48,10 +40,7 @@ import {
 } from "./commerce-projection/stock-changes";
 import {
   invalidEvent,
-  isProjectionKind,
   isReadLimit,
-  parseCommerceProjectionRecord,
-  projectionCount,
   sameRevisionContent,
   terminalLifecycleOrThrow,
 } from "./commerce-projection/records";
@@ -60,7 +49,6 @@ import {
   matchesCommerceSystemAuthority,
   parseCommerceCueFact,
   parseProjectionIdentity,
-  projectionSelectSql,
   readDeliveryReceipt,
   readObservationResultsForDelivery,
   readProjection,
@@ -72,17 +60,12 @@ import type {
   ApplyCommerceDeliveryInput,
   CommerceProjectionError,
   CommerceProjectionKind,
-  CommerceProjectionRecord,
   CommerceSystemStorageAuthority,
   PendingCommerceCue,
-  ReadExactCommerceProjectionReferenceInput,
 } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
-import type { CommerceSystemSyncStatus } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
 
 export type {
   ApplyCommerceDeliveryInput,
-  CommerceProjectionKind,
-  CommerceProjectionRecord,
   CommerceSystemStorageAuthority,
   PendingCommerceCue,
 } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
@@ -112,38 +95,6 @@ export type ReadCurrentCommerceProjectionInput = {
   readonly organisationId: OrganisationId;
   readonly kind: CommerceProjectionKind;
   readonly canonicalId: string;
-};
-
-export type ReadCommerceProjectionHistoryInput = {
-  readonly organisationId: OrganisationId;
-  readonly kind: CommerceProjectionKind;
-  readonly canonicalId: string;
-  readonly limit: number;
-};
-
-export type CommerceProjectionHistoryEntry = {
-  readonly eventId: string;
-  readonly disposition: CommerceObservationDisposition;
-  readonly projectionKind: CommerceProjectionKind;
-  readonly canonicalId: string;
-  readonly revision: number;
-  readonly occurredAt: string;
-  readonly processedAt: number;
-  readonly lastSeenAt: number;
-  readonly deliveryCount: number;
-};
-
-export type CommerceSystemValidationReceipt = {
-  readonly validatedResourceCount: number;
-  readonly validatedAt: number;
-};
-
-export const COMMERCE_PROJECTION_STALE_AFTER_MS = 15 * 60 * 1_000;
-
-export type ValidateCommerceSystemInput = {
-  readonly organisationId: OrganisationId;
-  readonly integrationAccountId: IntegrationAccountId;
-  readonly validatedAt: number;
 };
 
 export type ProjectionIdentity = {
@@ -224,18 +175,6 @@ export type DeliveryReceiptRow = Record<string, SqlStorageValue> & {
   readonly deliveryCount: number;
   readonly commerceSystemKind: string;
   readonly commerceSystemRevision: number | null;
-};
-
-type ProjectionHistoryRow = Record<string, SqlStorageValue> & {
-  readonly eventId: string;
-  readonly disposition: string;
-  readonly projectionKind: string;
-  readonly canonicalId: string;
-  readonly revision: number;
-  readonly occurredAt: string;
-  readonly processedAt: number;
-  readonly lastSeenAt: number;
-  readonly deliveryCount: number;
 };
 
 export type CueRow = Record<string, SqlStorageValue> & {
@@ -342,16 +281,6 @@ export function parseCanonicalCommerceDelivery(
     return parsed;
   }
   return { ok: true, value: raw as CanonicalCommerceDelivery };
-}
-
-export function parseCommerceProjection(
-  raw: unknown,
-): Result<CommerceProjection, CommerceProjectionError> {
-  const identity = parseProjectionIdentity(raw);
-  if (!identity.ok) {
-    return identity;
-  }
-  return { ok: true, value: raw as CommerceProjection };
 }
 
 export function parseCommerceCueFacts(
@@ -574,20 +503,19 @@ export function applyCommerceDelivery(
     refreshCommerceRelationsForOwner(sql, input.integrationAccountId);
     advanceCommerceProjectionWatermark(sql, input);
   }
-  const lowStockFacts = deriveLowStockCueFacts(
-    sql,
-    input.organisationId,
-    input.integrationAccountId,
-    outcomes,
-  );
+  // The low-stock rule reads the engine feed itself (low-stock-cues.ts).
   const cues =
     firstObservation.kind === "upsert"
       ? insertCueFacts(
           sql,
-          input,
-          parsed.value.providerDeliveryId,
-          firstObservation.identity,
-          [...input.cueFacts, ...lowStockFacts],
+          {
+            organisationId: input.organisationId,
+            integrationAccountId: input.integrationAccountId,
+            eventId: parsed.value.providerDeliveryId,
+            occurredAt: firstObservation.identity.occurredAt,
+            createdAt: input.processedAt,
+          },
+          input.cueFacts,
         )
       : [];
 
@@ -606,30 +534,6 @@ export function applyCommerceDelivery(
       pendingCues: cues,
     },
   };
-}
-
-export function readAcceptedCommerceProjectionSequence(
-  sql: SqlStorage,
-  input: Readonly<{
-    organisationId: OrganisationId;
-    integrationAccountId: IntegrationAccountId;
-  }>,
-): Result<number, CommerceProjectionError> {
-  const row = sql
-    .exec<Readonly<{ acceptedProjectionSequence: SqlStorageValue }>>(
-      `SELECT accepted_projection_sequence AS acceptedProjectionSequence
-       FROM commerce_projection_watermark
-      WHERE organisation_id = ? AND integration_account_id = ?
-      LIMIT 1`,
-      input.organisationId,
-      input.integrationAccountId,
-    )
-    .toArray()[0];
-  if (row === undefined) return { ok: true, value: 0 };
-  if (!isNonNegativeInteger(row.acceptedProjectionSequence)) {
-    return { ok: false, error: { code: "commerce_projection_corrupt" } };
-  }
-  return { ok: true, value: row.acceptedProjectionSequence };
 }
 
 export function readRecoverableCommerceCues(
@@ -706,216 +610,6 @@ export function readCurrentCommerceProjection(
   return { ok: true, value: raw as CommerceProjection };
 }
 
-export function readExactCommerceProjectionReference(
-  sql: SqlStorage,
-  input: ReadExactCommerceProjectionReferenceInput,
-): Result<CommerceProjectionRecord | null, CommerceProjectionError> {
-  if (
-    !isProjectionKind(input.kind) ||
-    input.canonicalId.length === 0 ||
-    input.canonicalId.length > 256
-  ) {
-    return { ok: false, error: { code: "commerce_read_query_invalid" } };
-  }
-  const row = sql
-    .exec<ProjectionRow>(
-      `${projectionSelectSql()}
-     WHERE organisation_id = ?
-       AND integration_account_id = ?
-       AND projection_kind = ?
-       AND canonical_id = ?
-     LIMIT 1`,
-      input.organisationId,
-      input.integrationAccountId,
-      input.kind,
-      input.canonicalId,
-    )
-    .toArray()[0];
-  if (row === undefined) return { ok: true, value: null };
-  const record = parseCommerceProjectionRecord(row, input.organisationId);
-  if (
-    !record.ok ||
-    record.value.integrationAccountId !== input.integrationAccountId ||
-    record.value.kind !== input.kind ||
-    record.value.canonicalId !== input.canonicalId
-  ) {
-    return { ok: false, error: { code: "commerce_projection_corrupt" } };
-  }
-  return record;
-}
-
-export function readCommerceProjectionHistory(
-  sql: SqlStorage,
-  input: ReadCommerceProjectionHistoryInput,
-): Result<readonly CommerceProjectionHistoryEntry[], CommerceProjectionError> {
-  if (!isProjectionKind(input.kind) || !isReadLimit(input.limit, 50)) {
-    return { ok: false, error: { code: "commerce_read_limit_invalid" } };
-  }
-  if (input.canonicalId.length === 0 || input.canonicalId.length > 256) {
-    return { ok: false, error: { code: "commerce_read_query_invalid" } };
-  }
-  const rows = sql
-    .exec<ProjectionHistoryRow>(
-      `SELECT event_id AS eventId,
-            disposition,
-            projection_kind AS projectionKind,
-            canonical_id AS canonicalId,
-            revision,
-            occurred_at AS occurredAt,
-            processed_at AS processedAt,
-            last_seen_at AS lastSeenAt,
-            delivery_count AS deliveryCount
-       FROM commerce_event_receipt
-      WHERE organisation_id = ? AND projection_kind = ? AND canonical_id = ?
-      ORDER BY revision DESC, processed_at DESC, event_id DESC
-      LIMIT ?`,
-      input.organisationId,
-      input.kind,
-      input.canonicalId,
-      input.limit,
-    )
-    .toArray();
-  const entries: CommerceProjectionHistoryEntry[] = [];
-  for (const row of rows) {
-    if (!isProjectionHistoryRow(row, input)) {
-      return { ok: false, error: { code: "commerce_projection_corrupt" } };
-    }
-    entries.push({
-      eventId: row.eventId,
-      disposition: row.disposition,
-      projectionKind: row.projectionKind,
-      canonicalId: row.canonicalId,
-      revision: row.revision,
-      occurredAt: row.occurredAt,
-      processedAt: row.processedAt,
-      lastSeenAt: row.lastSeenAt,
-      deliveryCount: row.deliveryCount,
-    });
-  }
-  return { ok: true, value: entries };
-}
-
-function isProjectionHistoryRow(
-  row: ProjectionHistoryRow,
-  input: ReadCommerceProjectionHistoryInput,
-): row is ProjectionHistoryRow & {
-  readonly disposition: CommerceObservationDisposition;
-  readonly projectionKind: CommerceProjectionKind;
-} {
-  return (
-    row.eventId.length > 0 &&
-    (row.disposition === "applied" ||
-      row.disposition === "duplicate" ||
-      row.disposition === "out_of_order") &&
-    row.projectionKind === input.kind &&
-    row.canonicalId === input.canonicalId &&
-    isPositiveInteger(row.revision) &&
-    typeof row.occurredAt === "string" &&
-    !Number.isNaN(Date.parse(row.occurredAt)) &&
-    isNonNegativeInteger(row.processedAt) &&
-    row.lastSeenAt >= row.processedAt &&
-    isNonNegativeInteger(row.deliveryCount) &&
-    row.deliveryCount >= 1
-  );
-}
-
-export function readCommerceSystemSyncStatus(
-  sql: SqlStorage,
-  input: Readonly<{
-    organisationId: OrganisationId;
-    integrationAccountId: IntegrationAccountId;
-    now: number;
-  }>,
-): Result<CommerceSystemSyncStatus, CommerceProjectionError> {
-  if (!isNonNegativeInteger(input.now)) {
-    return invalidEvent("now");
-  }
-  const row = sql
-    .exec<{
-      readonly acceptedResourceCount: SqlStorageValue;
-      readonly lastSyncedAt: SqlStorageValue;
-    }>(
-      `SELECT COUNT(*) AS acceptedResourceCount,
-            MAX(MAX(validated_at), COALESCE((
-              SELECT validated_at FROM commerce_projection_sync
-              WHERE organisation_id = ? AND integration_account_id = ?
-            ), 0)) AS lastSyncedAt
-     FROM commerce_projection
-     WHERE organisation_id = ? AND integration_account_id = ?`,
-      input.organisationId,
-      input.integrationAccountId,
-      input.organisationId,
-      input.integrationAccountId,
-    )
-    .toArray()[0];
-  const acceptedResourceCount = projectionCount(row?.acceptedResourceCount);
-  if (acceptedResourceCount === null) {
-    return { ok: false, error: { code: "commerce_projection_corrupt" } };
-  }
-  if (acceptedResourceCount === 0) {
-    return { ok: true, value: { kind: "syncing", acceptedResourceCount: 0 } };
-  }
-  if (!isNonNegativeInteger(row?.lastSyncedAt)) {
-    return { ok: false, error: { code: "commerce_projection_corrupt" } };
-  }
-  const kind =
-    input.now - row.lastSyncedAt > COMMERCE_PROJECTION_STALE_AFTER_MS
-      ? "delayed"
-      : "ready";
-  return {
-    ok: true,
-    value: {
-      kind,
-      acceptedResourceCount,
-      lastSyncedAt: row.lastSyncedAt,
-    },
-  };
-}
-
-export function validateCommerceSystemProjections(
-  sql: SqlStorage,
-  input: ValidateCommerceSystemInput,
-): Result<CommerceSystemValidationReceipt, CommerceProjectionError> {
-  if (!isNonNegativeInteger(input.validatedAt)) {
-    return invalidEvent("validatedAt");
-  }
-  const row = sql
-    .exec<
-      Record<string, SqlStorageValue> & { readonly count: SqlStorageValue }
-    >(
-      `SELECT COUNT(*) AS count
-     FROM commerce_projection
-     WHERE organisation_id = ? AND integration_account_id = ?`,
-      input.organisationId,
-      input.integrationAccountId,
-    )
-    .toArray()[0];
-  const validatedResourceCount = projectionCount(row?.count);
-  if (validatedResourceCount === null) {
-    return { ok: false, error: { code: "commerce_projection_corrupt" } };
-  }
-  // One row for the account: a record's validation time is the later of its
-  // own write and this sync (`projectionSelectSql`).
-  sql.exec(
-    `INSERT INTO commerce_projection_sync (
-       organisation_id, integration_account_id, validated_at
-     ) VALUES (?, ?, ?)
-     ON CONFLICT (organisation_id, integration_account_id) DO UPDATE SET
-       validated_at = MAX(validated_at, excluded.validated_at)`,
-    input.organisationId,
-    input.integrationAccountId,
-    input.validatedAt,
-  );
-  return {
-    ok: true,
-    value: { validatedResourceCount, validatedAt: input.validatedAt },
-  };
-}
-
-/**
- * Records that the queue is done with these cues: delivered, ignored or
- * refused for good. Recovery then stops sending them.
- */
 export function settleCommerceCues(
   sql: SqlStorage,
   input: {

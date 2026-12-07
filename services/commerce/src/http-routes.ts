@@ -277,6 +277,12 @@ export type CommerceRoute =
     }>
   | Readonly<{ kind: "list_notifications"; merchantId: string }>
   | Readonly<{ kind: "read_events"; merchantId: string }>
+  | Readonly<{
+      kind: "read_resource_events";
+      merchantId: string;
+      resourceKind: string;
+      resourceId: string;
+    }>
   | Readonly<{ kind: "read_order_record"; merchantId: string; orderId: string }>
   | Readonly<{ kind: "run_archive"; merchantId: string }>
   | Readonly<{
@@ -1022,6 +1028,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "list_notifications",
   ),
   route("GET", "/v1/admin/merchants/:merchantId/events", "read_events"),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/events/:resourceKind/:resourceId",
+    "read_resource_events",
+  ),
   route(
     "GET",
     "/v1/admin/merchants/:merchantId/feed-consumers/:consumerId",

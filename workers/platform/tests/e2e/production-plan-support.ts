@@ -6,6 +6,7 @@ import { isRecord } from "@kiji-kinetics/std";
 import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
 import {
   parseInventoryProductionContext,
+  parseInventoryReceiptContext,
   parseProductionDemand,
   type InventoryProductionRequest,
 } from "@kiji-kinetics/kitchen-control-api";
@@ -95,6 +96,39 @@ export class PlanJourney {
     expect(result.ok && result.value.outcome, JSON.stringify(result)).toBe(
       "applied",
     );
+  }
+
+  /**
+   * A physical count of the café's oat milk, as staff record it in the
+   * Portal. A count below the stock is a decrease movement in Commerce.
+   */
+  async countOatMilk(amount: number): Promise<void> {
+    const stock = await this.stock();
+    const position = stock.commerce.resources.inventoryPositions.find(
+      (candidate) =>
+        candidate.inventoryItemId === "inventory_oat_milk" &&
+        candidate.locationId === LOCATION,
+    );
+    if (position === undefined) throw new Error("Oat milk position missing");
+    const context = parseInventoryReceiptContext(
+      await this.read(`/inventory/receipts?position=${position.id}`),
+    );
+    const lot = context.lots[0];
+    await this.write("/inventory/reconciliations", {
+      merchantRevision: context.merchantRevision,
+      inventoryPositionId: context.inventoryPositionId,
+      inventoryPositionRevision: context.inventoryPositionRevision,
+      target:
+        lot === undefined
+          ? { kind: "aggregate" }
+          : { kind: "lot", lotId: lot.id, lotRevision: lot.revision },
+      change: {
+        kind: "count",
+        observedQuantity: { amount, scale: 0, unit: context.unit },
+        explanation: "Physical count of the oat milk",
+      },
+      requestedAt: new Date().toISOString(),
+    });
   }
 
   /** Creates `count` requests at the café for a stocked recipe's product. */

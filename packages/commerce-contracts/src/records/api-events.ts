@@ -52,6 +52,29 @@ const commerceEventPageV1Schema = ReadonlyStrictObject({
 });
 export type CommerceEventPageV1 = Static<typeof commerceEventPageV1Schema>;
 
+/**
+ * The live events that observed one record, newest first, with the record's
+ * revision in each (`GET …/events/:resourceKind/:resourceId`).
+ */
+const commerceResourceEventsV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.resource-events.v1"),
+  resource: ReadonlyStrictObject({ kind: text, id: text }),
+  events: ImmutableArray(
+    ReadonlyStrictObject({
+      eventId: text,
+      kind: text,
+      merchantRevision: PositiveInteger,
+      occurredAt: utcTimestampSchema,
+      revision: PositiveInteger,
+    }),
+  ),
+});
+export type CommerceResourceEventsV1 = Static<
+  typeof commerceResourceEventsV1Schema
+>;
+export type CommerceResourceEventV1 =
+  CommerceResourceEventsV1["events"][number];
+
 const commerceReceivedEventV1Schema = Type.Intersect(
   [
     ReadonlyOpenObject(eventProperties),
@@ -279,6 +302,9 @@ export const parseCommerceFeedConsumerV1 = wireRecordParser(
 );
 export const parseCommerceReceivedEventPageV1 = wireRecordParser(
   commerceReceivedEventPageV1Schema,
+);
+export const parseCommerceResourceEventsV1 = wireRecordParser(
+  commerceResourceEventsV1Schema,
 );
 export const parseCommerceWebhookEventV1 = wireRecordParser(
   commerceWebhookEventV1Schema,

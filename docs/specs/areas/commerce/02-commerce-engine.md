@@ -135,8 +135,10 @@ schema 101 can still name an API key as its `actor`.
 - Durable Objects `CommerceMerchantDO` and `CommerceShopNameDO` (CAFE-01). R2 `BUCKET`
   (`pantry-commerce-apac`) holds archive files and media.
 - `src/schema.ts` builds the merchant SQLite from the core and each plugin, in a fixed
-  order. `SCHEMA_VERSION` is 101, and a database at 66 or later upgrades in steps. The
-  core keeps `plugin_state`.
+  order. `SCHEMA_VERSION` is 103, and a database at 66 or later upgrades in steps. The
+  core keeps `plugin_state`. Schema 103 adds `event_resource`: each live event by the
+  records that its delivery observed, for the history of one record
+  (`GET …/events/:resourceKind/:resourceId`).
 - Main files: `src/worker.ts`, `src/http-routes.ts`, `src/http/admission.ts`,
   `src/api-access.ts`, and `registry.ts` and `plugin-authority.ts` in `src/plugins/`.
 - Secrets: `COMMERCE_SERVICE_TOKEN`, `COMMERCE_BUYER_SESSION_SECRET`,

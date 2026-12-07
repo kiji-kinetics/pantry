@@ -253,14 +253,13 @@ describe("portal commerce entity-plane presentation", () => {
     const activity = parseCommerceActivityResponse({
       events: [
         {
-          kind: "blotter_history",
+          kind: "commerce_event",
           resource,
           eventId: "event_1",
-          disposition: "applied",
+          eventKind: "order.edited",
           revision: 2,
+          merchantRevision: 9,
           occurredAt: "2026-08-26T00:00:00.000Z",
-          processedAt: 2,
-          deliveryCount: 1,
         },
         {
           kind: "case",
@@ -321,7 +320,7 @@ describe("portal commerce entity-plane presentation", () => {
           providerResult: '{"outcome":"applied"}',
         },
       ],
-      unsupportedSources: ["blotter_history"],
+      unsupportedSources: ["commerce_events"],
     });
     expect(activity.events).toHaveLength(8);
     expect(activity.events[4]).toEqual(
@@ -345,7 +344,7 @@ describe("portal commerce entity-plane presentation", () => {
     expect(activity.events[7]).toEqual(
       expect.objectContaining({ providerResult: '{"outcome":"applied"}' }),
     );
-    expect(activity.unsupportedSources).toEqual(["blotter_history"]);
+    expect(activity.unsupportedSources).toEqual(["commerce_events"]);
     expect(() =>
       parseCommerceActivityResponse({
         events: [

@@ -8,7 +8,6 @@ import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/acto
 import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 import {
   parseRequestId,
-  type IntegrationAccountId,
   type RequestId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
@@ -51,28 +50,22 @@ import {
 import {
   applyCommerceDelivery,
   markCommerceCuesEnqueued,
-  readCommerceProjectionHistory,
-  readCommerceSystemSyncStatus,
   readCurrentCommerceProjection,
-  readExactCommerceProjectionReference,
   readRecoverableCommerceCues,
   settleCommerceCues,
-  validateCommerceSystemProjections,
-  type CommerceProjectionHistoryEntry,
-  type CommerceSystemValidationReceipt,
-  type ReadCommerceProjectionHistoryInput,
+  type CommerceCueFactForProjection,
   type ReadCurrentCommerceProjectionInput,
-  type ValidateCommerceSystemInput,
 } from "../commerce-projection";
+import {
+  insertCueFacts,
+  type CommerceCueFactSource,
+} from "../commerce-projection/cues";
 import type {
   AppliedCommerceDeliveryResult,
   CommerceProjectionError,
-  CommerceProjectionRecord,
   InventoryStockChange,
   PendingCommerceCue,
-  ReadExactCommerceProjectionReferenceInput,
 } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
-import type { CommerceSystemSyncStatus } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
 import {
   abandonCodeModeCapabilityCalls,
   claimCodeModeCapabilityCall,
@@ -895,65 +888,52 @@ export class OrganisationCommerce {
     return readCurrentCommerceProjection(this.host.ctx.storage.sql, input);
   }
 
-  async readCommerceProjectionHistory(
-    input: ReadCommerceProjectionHistoryInput,
+  /**
+   * Records the cue facts that the feed drain read from the engine
+   * (Refactor 19 step 4), one time for each native id, and answers them as
+   * pending for the drain to send.
+   */
+  async recordCommerceCues(
+    input: Readonly<{
+      source: CommerceCueFactSource;
+      facts: readonly CommerceCueFactForProjection[];
+    }>,
   ) {
     return this.host.command(
-      input.organisationId,
-      this.admittedReadCommerceProjectionHistory.bind(this, input),
+      input.source.organisationId,
+      this.admittedRecordCommerceCues.bind(this, input),
     );
   }
 
-  private async admittedReadCommerceProjectionHistory(
-    input: ReadCommerceProjectionHistoryInput,
+  private async admittedRecordCommerceCues(
+    input: Readonly<{
+      source: CommerceCueFactSource;
+      facts: readonly CommerceCueFactForProjection[];
+    }>,
     _scope: OrganisationExecutionScope,
   ): Promise<
     Result<
-      readonly CommerceProjectionHistoryEntry[],
+      readonly PendingCommerceCue[],
       | OrganisationStateError
       | { readonly code: "organisation_placement_conflict" }
-      | CommerceProjectionError
     >
   > {
     const organisation = validateActionOrganisation(
       this.host.ctx.storage.sql,
-      input.organisationId,
-    );
-    if (!organisation.ok) {
-      return organisation;
-    }
-    return readCommerceProjectionHistory(this.host.ctx.storage.sql, input);
-  }
-
-  async readExactCommerceProjectionReference(
-    input: ReadExactCommerceProjectionReferenceInput,
-  ) {
-    return this.host.command(
-      input.organisationId,
-      this.admittedReadExactCommerceProjectionReference.bind(this, input),
-    );
-  }
-
-  private async admittedReadExactCommerceProjectionReference(
-    input: ReadExactCommerceProjectionReferenceInput,
-    _scope: OrganisationExecutionScope,
-  ): Promise<
-    Result<
-      CommerceProjectionRecord | null,
-      | OrganisationStateError
-      | { readonly code: "organisation_placement_conflict" }
-      | CommerceProjectionError
-    >
-  > {
-    const organisation = validateActionOrganisation(
-      this.host.ctx.storage.sql,
-      input.organisationId,
+      input.source.organisationId,
     );
     if (!organisation.ok) return organisation;
-    return readExactCommerceProjectionReference(
-      this.host.ctx.storage.sql,
-      input,
-    );
+    return {
+      ok: true,
+      value: this.host.ctx.storage.transactionSync(
+        insertCueFacts.bind(
+          null,
+          this.host.ctx.storage.sql,
+          input.source,
+          input.facts,
+        ),
+      ),
+    };
   }
 
   async markCommerceCuesEnqueued(input: {
@@ -1029,72 +1009,6 @@ export class OrganisationCommerce {
     }
     return this.host.ctx.storage.transactionSync(
       settleCommerceCues.bind(null, this.host.ctx.storage.sql, input),
-    );
-  }
-
-  async readCommerceSystemSyncStatus(input: {
-    readonly organisationId: OrganisationId;
-    readonly integrationAccountId: IntegrationAccountId;
-    readonly now: number;
-  }) {
-    return this.host.command(
-      input.organisationId,
-      this.admittedReadCommerceSystemSyncStatus.bind(this, input),
-    );
-  }
-
-  private async admittedReadCommerceSystemSyncStatus(
-    input: {
-      readonly organisationId: OrganisationId;
-      readonly integrationAccountId: IntegrationAccountId;
-      readonly now: number;
-    },
-    _scope: OrganisationExecutionScope,
-  ): Promise<
-    Result<
-      CommerceSystemSyncStatus,
-      | OrganisationStateError
-      | { readonly code: "organisation_placement_conflict" }
-      | CommerceProjectionError
-    >
-  > {
-    const organisation = validateActionOrganisation(
-      this.host.ctx.storage.sql,
-      input.organisationId,
-    );
-    if (!organisation.ok) return organisation;
-    return readCommerceSystemSyncStatus(this.host.ctx.storage.sql, input);
-  }
-
-  async validateCommerceSystemProjections(input: ValidateCommerceSystemInput) {
-    return this.host.command(
-      input.organisationId,
-      this.admittedValidateCommerceSystemProjections.bind(this, input),
-    );
-  }
-
-  private async admittedValidateCommerceSystemProjections(
-    input: ValidateCommerceSystemInput,
-    _scope: OrganisationExecutionScope,
-  ): Promise<
-    Result<
-      CommerceSystemValidationReceipt,
-      | OrganisationStateError
-      | { readonly code: "organisation_placement_conflict" }
-      | CommerceProjectionError
-    >
-  > {
-    const organisation = validateActionOrganisation(
-      this.host.ctx.storage.sql,
-      input.organisationId,
-    );
-    if (!organisation.ok) return organisation;
-    return this.host.ctx.storage.transactionSync(
-      validateCommerceSystemProjections.bind(
-        null,
-        this.host.ctx.storage.sql,
-        input,
-      ),
     );
   }
 
@@ -1486,12 +1400,9 @@ export type OrganisationCommerceRpc = Pick<
   | "applyCommerceDelivery"
   | "readRecoverableCommerceCues"
   | "readCurrentCommerceProjection"
-  | "readCommerceProjectionHistory"
-  | "readExactCommerceProjectionReference"
+  | "recordCommerceCues"
   | "markCommerceCuesEnqueued"
   | "settleCommerceCues"
-  | "readCommerceSystemSyncStatus"
-  | "validateCommerceSystemProjections"
   | "armCafeCommerceAcceptanceFault"
   | "inspectCafeCommerceAcceptanceFault"
   | "consumeCafeCommerceAcceptanceFault"

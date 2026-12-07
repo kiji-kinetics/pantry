@@ -26,6 +26,7 @@ import { parsePositiveRevision, parsePositiveText } from "./parsers.ts";
 import { refreshCommerceRelationshipRelation } from "./commerce-relationship-relation.ts";
 import { validateCommerceMutationReceiptWithLexicon } from "./lexicon.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { indexEventResources } from "../event-resources.ts";
 
 export type EntityPlaneMutationRequest = Omit<
   EntityPlaneCommandRequest,
@@ -248,6 +249,7 @@ function insertEntityPlaneDelivery(
       commandJson(delivery),
       delivery.observedAt,
     );
+  indexEventResources(database, delivery.deliveryId);
 }
 
 function entityPlaneDeliveryId(

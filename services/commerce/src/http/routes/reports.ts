@@ -294,6 +294,25 @@ export async function readEventsRoute(
   }
 }
 
+/** The live events of one record, newest first (Refactor 19 step 4). */
+export function readResourceEventsRoute(
+  ctx: HttpRouteContext,
+  url: URL,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_resource_events">,
+): Response {
+  const limit = Number(url.searchParams.get("limit") ?? "100");
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
+    return jsonResponse(400, {
+      message: "limit must be an integer from 1 to 100",
+    });
+  const resource = { kind: route.resourceKind, id: route.resourceId };
+  return jsonResponse(200, {
+    schemaVersion: "commerce.resource-events.v1",
+    resource,
+    events: ctx.authority.readResourceEvents(route.merchantId, resource, limit),
+  });
+}
+
 export async function readOrderRecordRoute(
   ctx: HttpRouteContext,
   route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_order_record">,

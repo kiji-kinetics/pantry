@@ -849,13 +849,11 @@ function previewCommerceSystem(): IntegrationsPageProps["commerceSystem"] {
       commerce === "syncing"
         ? {
             kind: "syncing",
-            acceptedResourceCount: 0,
             requestedAt: Date.now() - 5_000,
             previousLastSyncedAt: null,
           }
         : {
             kind: "ready",
-            acceptedResourceCount: 42,
             lastSyncedAt: Date.now() - 120_000,
           },
   };

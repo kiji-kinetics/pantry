@@ -485,17 +485,10 @@ function capabilityInvalid(
 function commerceSystemSyncWire(sync: CommerceSystemSyncStatus): unknown {
   switch (sync.kind) {
     case "syncing":
-      return {
-        kind: sync.kind,
-        acceptedResourceCount: sync.acceptedResourceCount,
-      };
+      return { kind: sync.kind };
     case "ready":
     case "delayed":
-      return {
-        kind: sync.kind,
-        acceptedResourceCount: sync.acceptedResourceCount,
-        lastSyncedAt: sync.lastSyncedAt,
-      };
+      return { kind: sync.kind, lastSyncedAt: sync.lastSyncedAt };
     default:
       return assertNever(sync);
   }

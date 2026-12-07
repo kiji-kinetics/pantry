@@ -32,29 +32,34 @@ engine in two views. Refactor 19 removed the commerce lab and Shopify.
   (`syncDerivedRelationRows` in `packages/commerce-query-sqlite`, which the engine
   also uses). It also adds 1 to `accepted_projection_sequence` in
   `commerce_projection_watermark`. A query plan names this sequence.
-- A feed drain that ends writes one row in `commerce_projection_sync`; it does not
-  stamp each record. The `validatedAt` of a record is the later of the two times.
-- Sync state: no record is `syncing`, a last sync older than 15 minutes is `delayed`,
-  and otherwise `ready` (COM-01 shows it on the Integrations page).
+- The `validatedAt` of a record is the time of its own write. A feed drain writes no
+  sync row: a drain that finds no event writes nothing. No reader uses the
+  `commerce_projection_sync` table since Refactor 19 step 4.
 - The governed actions of COM-05 and their proposals read the engine, not the read
-  copy. Activity history, the product description and chat configuration drafts, the
-  low-stock cue, the paid receipt and the sync state still read the read copy.
+  copy. Since Refactor 19 step 4, the Activity of a record, the product description
+  draft, the product name on a price allowance card, the low-stock cue, the paid receipt
+  and the sync state read the engine too.
+- Sync state: the engine keeps Pantry's place in the feed (COM-01 gives the states and
+  shows them on the Integrations page).
 
 ### Commerce cues
 
 - A delivery can carry cue facts: `payment_failed`, `inventory_shortage`,
   `order_unshipped`, `tracking_stalled`, `delivery_exception` and
-  `cancellation_refund_proposed`. A delete delivery cannot carry them. The actor makes
-  `inventory_low_stock` itself (COM-01 gives the rule).
+  `cancellation_refund_proposed`. A delete delivery cannot carry them. The feed drain
+  makes `inventory_low_stock` from the engine's records of the delivery, before the
+  copy applies it (COM-01 gives the rule). It reads the stock policies and the items
+  of the shop once in a run, and only for a delivery with a decrease.
 - The actor writes each fact to `commerce_cue_outbox` as `pending`, one time for each
-  native id. The caller sends it to `CUE_Q` and marks it `enqueued`.
+  native id (`recordCommerceCues` for the low-stock facts). The caller sends it to
+  `CUE_Q` and marks it `enqueued`.
 - The five-minute feed read first refreshes the low-stock cue snapshot. A failure is a
   retry (`commerce_cue_snapshot_refresh_failed`). The read then takes at most 100 cues
   of the Organisation that are `pending`, or `enqueued` for more than 20 minutes
   (`COMMERCE_CUE_RESEND_AFTER_MS`). It sends again only the cues of the integration
   account of its feed message. A cue in `commerce_cue_settlement` does not go again.
 - An engine feed delivery carries no cue facts. For Kiji Checkout, only the low-stock
-  rule of the actor makes cues. No delivery carries cue facts since the commerce lab
+  rule of the drain makes cues. No delivery carries cue facts since the commerce lab
   went (Refactor 19): the cue-fact path of a delivery has no producer.
 
 ### Graph reads and queries
@@ -177,7 +182,8 @@ and the description draft).
   - `commerce_projection`, `commerce_projection_tombstone`, `commerce_event_receipt`,
     `commerce_delivery_receipt`, `commerce_projection_watermark` and
     `commerce_projection_relation_text`;
-  - `commerce_projection_sync` and `commerce_cue_settlement` (version 17);
+  - `commerce_projection_sync`, which nothing writes or reads since Refactor 19
+    step 4, and `commerce_cue_settlement` (version 17);
   - `commerce_cue_outbox`, and `commerce_lab_state` and
     `shopify_location_observation`, which no code reads since Refactor 19;
   - `commerce_relationship_relation_index` and `commerce_entity_attribute_relation_index`,
@@ -209,6 +215,12 @@ The control routes are under `/v1/control/organisations/:id/`:
 | `GET commerce/inventory/production-requests`                         | Viewer                           | The requests, 100 for each page                           |
 | `POST commerce/inventory/production-requests`                        | Operator; `setup` needs an admin | `setup`, `create`, `accept`, `schedule`, `link_recipe`    |
 
+The history of a record (Activity) joins the governed actions, Cases, proposals,
+approvals and receipts of the record with the engine's live events that observed it
+(`GET …/events/:resourceKind/:resourceId` of the engine, COM-02). An event shows as
+`commerce_event` with its engine kind and the revision of the record. A resource that
+is not a system entity reads `commerce_events` as an unsupported source.
+
 ## Rules and limits
 
 | Action                                                               | Viewer                         | Operator             | Admin and owner      | Agent         |
@@ -223,7 +235,6 @@ production request `setup` from an operator: it gives 403 `forbidden`.
 
 | Limit                              | Value                | Constant                                                                    |
 | ---------------------------------- | -------------------- | --------------------------------------------------------------------------- |
-| Read copy is stale                 | 15 minutes           | `COMMERCE_PROJECTION_STALE_AFTER_MS`                                        |
 | Cue resend                         | 20 minutes           | `COMMERCE_CUE_RESEND_AFTER_MS` (`CUE_CLAIM_ABANDONED_AFTER_MS` + 5 minutes) |
 | Query page, traversal depth, seeds | 1 to 500, 0 to 8, 64 | `commerceQueryLimitSchema`, `query-limits.ts`, `graph-query-schema.ts`      |
 | Cursor length                      | 16 KiB               | `MAX_COMMERCE_CURSOR_LENGTH`                                                |
@@ -278,6 +289,8 @@ Neighbours:
 - E2E journeys in `workers/platform/tests/e2e/`: `commerce-feed-catch-up.test.ts`, `commerce-webhook-catch-up.test.ts`,
   `inventory-operations.test.ts`, `chat-agent-stock-report.test.ts`,
   `pi-stock-actions.test.ts`, `chat-agent-order-read.test.ts`,
-  `chat-agent-order-lifecycle.test.ts`.
+  `chat-agent-order-lifecycle.test.ts`, `paid-receipt-outbox.test.ts`,
+  `commerce-low-stock-slack.test.ts` and `description-draft-publish.test.ts` (the readers
+  that read the engine, Refactor 19 step 4).
 - Journeys in `services/commerce/tests/`: `expired-lot-journey.test.ts`,
   `purchasing-replenishment.test.ts` and `food-service-entity-plane-journey.test.ts`.

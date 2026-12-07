@@ -625,6 +625,9 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
     requestedByViewer: true,
     actionLabel: "Save price allowance",
   });
+  // The card names the product that Commerce sells under the offer.
+  expect(first[0]?.summary).toContain("Taro Cookie");
+  expect(first[0]?.summary).not.toContain(offer.id);
   expect(await allowance(owner, offer.id)).toMatchObject({ kind: "disabled" });
   expect(
     (await decide(session, String(first[0]?.draftId), "cancel")).status,

@@ -461,18 +461,10 @@ export class OrganisationDO
     return this.commerce.readCurrentCommerceProjection(...input);
   }
 
-  readCommerceProjectionHistory(
-    ...input: Parameters<OrganisationCommerce["readCommerceProjectionHistory"]>
+  recordCommerceCues(
+    ...input: Parameters<OrganisationCommerce["recordCommerceCues"]>
   ) {
-    return this.commerce.readCommerceProjectionHistory(...input);
-  }
-
-  readExactCommerceProjectionReference(
-    ...input: Parameters<
-      OrganisationCommerce["readExactCommerceProjectionReference"]
-    >
-  ) {
-    return this.commerce.readExactCommerceProjectionReference(...input);
+    return this.commerce.recordCommerceCues(...input);
   }
 
   markCommerceCuesEnqueued(
@@ -485,20 +477,6 @@ export class OrganisationDO
     ...input: Parameters<OrganisationCommerce["settleCommerceCues"]>
   ) {
     return this.commerce.settleCommerceCues(...input);
-  }
-
-  readCommerceSystemSyncStatus(
-    ...input: Parameters<OrganisationCommerce["readCommerceSystemSyncStatus"]>
-  ) {
-    return this.commerce.readCommerceSystemSyncStatus(...input);
-  }
-
-  validateCommerceSystemProjections(
-    ...input: Parameters<
-      OrganisationCommerce["validateCommerceSystemProjections"]
-    >
-  ) {
-    return this.commerce.validateCommerceSystemProjections(...input);
   }
 
   activateOnboarding(

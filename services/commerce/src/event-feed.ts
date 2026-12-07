@@ -8,6 +8,7 @@ import {
   type CommerceEventResourceV1,
   type CommerceEventV1,
   type CommerceMutationReceiptV1,
+  type CommerceResourceEventV1,
 } from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "./database.ts";
@@ -146,6 +147,63 @@ export function readEventPage(
     };
   });
   return { events, nextCursor: events.at(-1)?.cursor ?? null };
+}
+
+const MAXIMUM_RESOURCE_EVENTS = 100;
+
+/**
+ * The live events that observed one record, newest first: what happened to
+ * the record, with the record's revision in each event. The archive keeps
+ * older events; this read does not include them.
+ */
+export function readResourceEvents(
+  database: CommerceDatabase,
+  merchantId: string,
+  resource: Readonly<{ kind: string; id: string }>,
+  limit: number,
+): readonly CommerceResourceEventV1[] {
+  const size = Math.max(
+    1,
+    Math.min(MAXIMUM_RESOURCE_EVENTS, Math.trunc(limit)),
+  );
+  const rows = database
+    .prepare(
+      `SELECT indexed.delivery_id AS deliveryId,
+              indexed.merchant_revision AS merchantRevision,
+              indexed.resource_revision AS revision,
+              outbox.delivery_json AS deliveryJson
+       FROM event_resource AS indexed
+       JOIN observation_outbox AS outbox
+         ON outbox.delivery_id = indexed.delivery_id
+       WHERE indexed.merchant_id = ? AND indexed.resource_kind = ?
+         AND indexed.resource_id = ?
+       ORDER BY indexed.merchant_revision DESC, indexed.delivery_id DESC
+       LIMIT ?`,
+    )
+    .all<OutboxRow & Readonly<{ revision: number }>>(
+      merchantId,
+      resource.kind,
+      resource.id,
+      size,
+    );
+  const receipts = receiptsByDelivery(
+    database,
+    merchantId,
+    rows.map((row) => row.deliveryId),
+  );
+  return rows.map((row) => {
+    const delivery = storedDelivery(row.deliveryJson);
+    return {
+      eventId: row.deliveryId,
+      kind: eventKind(
+        receipts.get(row.deliveryId),
+        deliveryResources(delivery.observations),
+      ),
+      merchantRevision: row.merchantRevision,
+      occurredAt: delivery.observedAt,
+      revision: row.revision,
+    };
+  });
 }
 
 /**

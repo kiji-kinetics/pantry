@@ -289,43 +289,20 @@ function parseCommerceSystemView(
 function parseCommerceSystemSyncView(
   raw: Record<string, unknown>,
 ): CommerceSystemSyncView {
-  if (raw.kind === "syncing" && raw.acceptedResourceCount === 0) {
+  if (raw.kind === "syncing") {
     return {
       kind: raw.kind,
-      acceptedResourceCount: 0,
       requestedAt: Date.now(),
       previousLastSyncedAt: null,
     };
   }
   if (
-    raw.kind === "ready" &&
-    typeof raw.acceptedResourceCount === "number" &&
-    Number.isSafeInteger(raw.acceptedResourceCount) &&
-    raw.acceptedResourceCount > 0 &&
+    (raw.kind === "ready" || raw.kind === "delayed") &&
     typeof raw.lastSyncedAt === "number" &&
     Number.isSafeInteger(raw.lastSyncedAt) &&
     raw.lastSyncedAt >= 0
   ) {
-    return {
-      kind: raw.kind,
-      acceptedResourceCount: raw.acceptedResourceCount,
-      lastSyncedAt: raw.lastSyncedAt,
-    };
-  }
-  if (
-    raw.kind === "delayed" &&
-    typeof raw.acceptedResourceCount === "number" &&
-    Number.isSafeInteger(raw.acceptedResourceCount) &&
-    raw.acceptedResourceCount > 0 &&
-    typeof raw.lastSyncedAt === "number" &&
-    Number.isSafeInteger(raw.lastSyncedAt) &&
-    raw.lastSyncedAt >= 0
-  ) {
-    return {
-      kind: raw.kind,
-      acceptedResourceCount: raw.acceptedResourceCount,
-      lastSyncedAt: raw.lastSyncedAt,
-    };
+    return { kind: raw.kind, lastSyncedAt: raw.lastSyncedAt };
   }
   throw new Error("Commerce system sync response is invalid.");
 }

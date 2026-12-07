@@ -66,6 +66,7 @@ import type { CommerceDatabase } from "../database.ts";
 import { invalidCommand } from "./command-guards.ts";
 import type { CommerceSigner } from "./contracts.ts";
 import type { MerchantCommandPorts } from "./merchant-command.ts";
+import { indexEventResources } from "../event-resources.ts";
 
 export type MerchantRow = Readonly<{
   merchantId: string;
@@ -375,6 +376,7 @@ export class CommerceLedger {
         JSON.stringify(delivery),
         delivery.observedAt,
       );
+    indexEventResources(this.#database, delivery.deliveryId);
   }
 }
 
