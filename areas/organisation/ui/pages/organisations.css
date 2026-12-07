@@ -207,12 +207,7 @@
   .organisation-row-workspaces a > svg {
     transition:
       color var(--motion-quick),
-      background-color var(--motion-quick),
-      translate var(--motion-quick);
-  }
-
-  .organisation-row-workspaces a:hover > svg {
-    translate: 3px 0;
+      background-color var(--motion-quick);
   }
 }
 

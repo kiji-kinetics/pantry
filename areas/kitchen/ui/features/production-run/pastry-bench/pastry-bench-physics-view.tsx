@@ -899,7 +899,9 @@ export class PastryBenchWorkspace extends React.Component<
       const { run, status } = this.state;
       const timeS = this.time.get();
       if (run === null || status !== "running") return;
-      const dtS = Math.min(0.08, Math.max(0, (nowMs - this.lastTickMs) / 1000));
+      // Keep recorded playback at 1x wall-clock speed on low-FPS software WebGL
+      // renderers while still capping huge jumps after tab suspension.
+      const dtS = Math.min(2.0, Math.max(0, (nowMs - this.lastTickMs) / 1000));
       this.lastTickMs = nowMs;
       const nextTimeS = timeS + dtS;
       if (nextTimeS >= run.totalDurationS) {

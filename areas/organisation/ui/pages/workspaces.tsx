@@ -7,7 +7,6 @@ import {
 import React from "react";
 import {
   Archive,
-  ArrowRight,
   ImageIcon,
   MoreHorizontal,
   PencilLine,
@@ -28,6 +27,7 @@ import {
 import {
   ActionMenu,
   IdentityTile,
+  KijiArrow,
   type ActionMenuSection,
 } from "@kiji-kinetics/ui/index";
 import { ArchiveConfirm } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/archive-confirm";
@@ -1123,7 +1123,7 @@ function renderOrganisationWorkspace(
         <span className="organisation-row-workspace-name">
           {workspace.name}
         </span>
-        <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+        <KijiArrow size={14} />
       </Link>
     </li>
   );

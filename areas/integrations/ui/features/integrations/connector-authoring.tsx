@@ -1,6 +1,5 @@
 import React from "react";
-import { ArrowRight } from "lucide-react";
-import { Button } from "@kiji-kinetics/ui/index";
+import { Button, KijiArrow } from "@kiji-kinetics/ui/index";
 import { useNavigate } from "react-router";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { CUSTOM_CONNECTOR_MESSAGES } from "./custom-connector-messages";
@@ -30,7 +29,7 @@ export function ConnectorAuthoringAssistant(props: {
       <div className="connector-method-footer">
         <a href={props.basePath}>{shared.cancel}</a>
         <Button type="submit" variant="primary">
-          {messages.continueInChat} <ArrowRight size={16} aria-hidden="true" />
+          {messages.continueInChat} <KijiArrow />
         </Button>
       </div>
     </form>

@@ -1,5 +1,5 @@
 {
-  "total": {"copies":620,"lines":10324},
+  "total": {"copies":619,"lines":10310},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -250,7 +250,6 @@
     "foundation/tenancy/data/control-plane.ts = foundation/tenancy/data/control-plane.ts": {"copies":1,"lines":37},
     "foundation/tenancy/data/organisation-lifecycle.ts = foundation/tenancy/data/organisation-lifecycle.ts": {"copies":11,"lines":184},
     "foundation/tenancy/data/shared-rows/placement-row.ts = foundation/tenancy/data/shared-rows/placement-row.ts": {"copies":1,"lines":21},
-    "foundation/ui/preferences/appearance-controls.tsx = foundation/ui/preferences/appearance-controls.tsx": {"copies":1,"lines":14},
     "packages/bakery-workflow/src/draft.ts = packages/bakery-workflow/src/draft.ts": {"copies":1,"lines":8},
     "packages/collaboration/src/text-collaboration.ts = packages/collaboration/worker/collaboration-room.ts": {"copies":1,"lines":16},
     "packages/collaboration/src/yjs-encoding.ts = packages/collaboration/worker/collaboration-room.ts": {"copies":1,"lines":16},

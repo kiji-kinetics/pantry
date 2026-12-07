@@ -1,8 +1,9 @@
 import React from "react";
-import { ArrowRight, History, Store } from "lucide-react";
+import { History, Store } from "lucide-react";
 import { Link } from "react-router";
 
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { KijiArrow } from "@kiji-kinetics/ui/index";
 import { formatRelativeTime } from "@kiji-kinetics/ui/formatting";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
@@ -123,7 +124,7 @@ export function ResumeRow(
           formatRelativeTime(link.at),
         )}
       </span>
-      <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+      <KijiArrow size={14} />
     </Link>
   );
 }

@@ -205,7 +205,13 @@ async (page) => {
       await this.page
         .getByRole("button", { name: "Account appearance", exact: true })
         .click();
-      await this.page.getByRole("menuitemradio", { name, exact: true }).click();
+      // The panel has a mode toggle in the row of each theme; the journey
+      // keeps Paper. The panel stays open after a choice, so close it.
+      await this.page
+        .getByRole("group", { name: "Paper mode", exact: true })
+        .getByRole("radio", { name, exact: true })
+        .check();
+      await this.page.keyboard.press("Escape");
     }
     async chooseBakery(name) {
       await this.page
@@ -850,12 +856,7 @@ async (page) => {
       await this.page
         .getByRole("button", { name: "Exit fullscreen", exact: true })
         .click();
-      await this.page
-        .getByRole("button", { name: "Account appearance", exact: true })
-        .click();
-      await this.page
-        .getByRole("menuitemradio", { name: "Dark", exact: true })
-        .click();
+      await this.chooseAccount("Dark");
       await this.page.waitForTimeout(300);
       if ((await this.read("appearance")).values.mode !== "dark")
         throw new Error("Theme did not persist");

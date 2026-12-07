@@ -40,6 +40,49 @@
   color: var(--ink-2);
   font-size: 12px;
 }
+/* The account panel: one row for each theme. The name picks the theme, and
+   the toggle at the end of the row picks the theme and its mode. */
+.pantry-popover-popup.preference-theme-panel {
+  min-inline-size: 260px;
+  padding: 5px;
+}
+.preference-theme-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.preference-theme-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-end: 4px;
+}
+.preference-theme-name {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  min-block-size: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.preference-theme-name:hover {
+  background: var(--portal-selected);
+}
+.preference-theme-name:focus-visible {
+  outline: 2px solid var(--ink-2);
+  outline-offset: -2px;
+}
 /* Each swatch shows its theme's primary and accent, whatever theme is on. */
 .preference-palette-swatch {
   inline-size: 16px;
