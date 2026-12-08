@@ -515,8 +515,10 @@ The gate found four faults:
   calls with real checkout ids.
 - Sous Chef could not propose a cancellation: the tool text did not describe
   `cancel_order`, and its `reason` took any text while the engine takes
-  three codes. The codes are one constant now, in the schema and the text,
-  and the text says that Sous Chef cannot cancel a counter sale.
+  three codes. The tool text lists the codes, the server checks them with
+  one constant, and the text says that Sous Chef cannot cancel a counter
+  sale. The reason field stays free text, because a price change can fill it
+  and must get the server's own refusal (`slack-offer-price-change`).
 - The Portal has no way to publish a counter policy or to turn cash on: the
   Register's link "Turn on cash or add a terminal" opens Counters & payments,
   which only adds a Square counter. This gap belongs to Plan 90 and is open.
