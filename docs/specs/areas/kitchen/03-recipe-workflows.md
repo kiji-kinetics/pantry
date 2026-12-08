@@ -358,7 +358,9 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
   its weight and the one that costs the least, when the two shares differ by 10 points
   or more (`shareGaps`).
 - A recipe has a method: the steps that a person follows, under the grid of the sheet
-  (`recipe-method.tsx`). A step is a text and an optional detail, a time or a
+  (`recipe-method.tsx`). The sheet is for the cost of a recipe first, so it hides the
+  method until a person chooses "Show method" in its footer. The choice holds for every
+  recipe and stays on the device (`method-view.ts`). A step is a text and an optional detail, a time or a
   temperature. A person types `@` and the name of an ingredient of the recipe; the
   saved text holds `@{inventoryItemId}`, and the step shows the quantity of that
   ingredient from the grid. A press on a step opens it for an edit, with buttons to move

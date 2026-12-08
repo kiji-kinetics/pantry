@@ -212,6 +212,24 @@
   color: var(--ink-2);
   font-size: 14px;
 }
+/* Shows or hides the method: it reads as the link beside it. */
+.recipe-sheet-footer .recipe-sheet-toggle {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.recipe-sheet-footer .recipe-sheet-toggle:hover {
+  color: var(--ink);
+}
 .recipes-page .recipe-sheet-message {
   flex: 1 1 100%;
   order: 3;

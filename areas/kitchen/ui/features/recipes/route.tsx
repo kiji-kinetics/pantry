@@ -27,6 +27,7 @@ import {
   type RecipeMutation,
 } from "./api";
 import { readEntryUnits, writeEntryUnits } from "./entry-units";
+import { readMethodShown, writeMethodShown } from "./method-view";
 import {
   draftCost,
   draftYield,
@@ -81,6 +82,8 @@ type State =
       /** A sheet for each recipe with changes; a recipe with none has none. */
       sheets: ReadonlyMap<string, Sheet>;
       units: EntryUnits;
+      /** Whether the sheets show the method. */
+      methodShown: boolean;
       notice: string;
     });
 type Ready = Variant<State, "ready">;
@@ -139,6 +142,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           creating: null,
           sheets: new Map(),
           units: readEntryUnits(this.props.organisationId),
+          methodShown: readMethodShown(this.props.organisationId),
           notice: "",
         });
     } catch (error) {
@@ -263,6 +267,11 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       });
       return { units, sheets };
     });
+  }
+  /** Shows or hides the method in every sheet: kept on this device. */
+  private showMethod(shown: boolean): void {
+    writeMethodShown(this.props.organisationId, shown);
+    this.update(() => ({ methodShown: shown }));
   }
   private discard(id: string): void {
     this.update((state) => ({
@@ -449,6 +458,8 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
               made={state.made}
               usedIn={state.users.get(id) ?? NO_RECIPES}
               canEdit={this.props.canEdit}
+              methodShown={state.methodShown}
+              showMethod={this.showMethod.bind(this)}
               {...(this.props.costsHref === undefined
                 ? {}
                 : {

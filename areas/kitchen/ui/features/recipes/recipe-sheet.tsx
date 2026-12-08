@@ -109,6 +109,9 @@ type Props = Readonly<{
   /** The recipes that use the output of this recipe. */
   usedIn: readonly RecipeRevision[];
   canEdit: boolean;
+  /** The sheet hides the method until a person asks for it. */
+  methodShown: boolean;
+  showMethod(shown: boolean): void;
   /** The Costs & margins page on this recipe. */
   costsLink?: string;
   change(draft: RecipeDraft): void;
@@ -730,15 +733,17 @@ export function RecipeSheet(props: Props): React.ReactNode {
           </button>
         ) : null}
       </div>
-      <RecipeMethod
-        words={words}
-        unitNames={props.unitNames}
-        steps={draft.method}
-        lines={draft.lines}
-        items={items}
-        editable={editable}
-        change={(method) => props.change({ ...draft, method })}
-      />
+      {props.methodShown ? (
+        <RecipeMethod
+          words={words}
+          unitNames={props.unitNames}
+          steps={draft.method}
+          lines={draft.lines}
+          items={items}
+          editable={editable}
+          change={(method) => props.change({ ...draft, method })}
+        />
+      ) : null}
       {props.usedIn.length === 0 ? null : (
         <p className="recipe-sheet-used">
           <strong>{words.usedIn}</strong>
@@ -768,6 +773,20 @@ export function RecipeSheet(props: Props): React.ReactNode {
         {props.costsLink !== undefined && props.revision !== null ? (
           <Link to={props.costsLink}>{text.openCosts}</Link>
         ) : null}
+        {draft.method.length === 0 && !props.canEdit ? null : (
+          <button
+            type="button"
+            className="recipe-sheet-toggle"
+            aria-expanded={props.methodShown}
+            onClick={() => props.showMethod(!props.methodShown)}
+          >
+            {props.methodShown
+              ? words.hideMethod
+              : draft.method.length === 0
+                ? words.showMethod
+                : `${words.showMethod} · ${text.steps(draft.method.length)}`}
+          </button>
+        )}
         {props.message === "" ? null : (
           <p className="recipe-sheet-message" role="alert">
             {props.message}

@@ -93,6 +93,8 @@ export const RECIPES_MESSAGES = defineMessages({
       ingredientItem: (name: string, active: boolean) =>
         `${name}${active ? "" : " (inactive)"}`,
       method: "Method",
+      showMethod: "Show method",
+      hideMethod: "Hide method",
       addStep: "Add step",
       emptyStep: "Write this step",
       editStep: (number: number) => `Edit step ${number}`,
@@ -199,6 +201,8 @@ export const RECIPES_MESSAGES = defineMessages({
         `${name} · ${unit}${active ? "" : "（無効）"}`,
       ingredientItem: (name, active) => `${name}${active ? "" : "（無効）"}`,
       method: "作り方",
+      showMethod: "作り方を表示",
+      hideMethod: "作り方を隠す",
       addStep: "手順を追加",
       emptyStep: "この手順を書く",
       editStep: (number) => `手順 ${number} を編集`,
