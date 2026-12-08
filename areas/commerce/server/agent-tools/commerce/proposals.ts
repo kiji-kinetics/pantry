@@ -6,7 +6,6 @@ import {
   type CommerceActionRequest,
 } from "../../action-model";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { COMMERCE_CANCELLATION_REASONS } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type { HarnessConfigurationProposalRequest } from "./services";
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
@@ -121,10 +120,11 @@ export const commerceActionProposal = defineCommerceTool({
           salesChannelRevision: { type: ["integer", "null"], minimum: 1 },
           resourceId: { type: ["string", "null"], minLength: 1 },
           expectedRevision: { type: ["integer", "null"], minimum: 1 },
-          reason: {
+          reason: textLimit({
             type: ["string", "null"],
-            enum: [...COMMERCE_CANCELLATION_REASONS, null],
-          },
+            minLength: 1,
+            maxLength: 256,
+          }),
           refund: { type: ["string", "null"], enum: ["none", "full", null] },
           restock: { type: ["boolean", "null"] },
           notifyCustomer: { type: ["boolean", "null"] },

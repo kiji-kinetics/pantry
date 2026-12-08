@@ -127,7 +127,7 @@ export type PublishCafeMenuAction = Readonly<{
 }>;
 
 /** The reasons that the engine takes for an order cancellation. */
-export const COMMERCE_CANCELLATION_REASONS = [
+const COMMERCE_CANCELLATION_REASONS = [
   "customer_requested",
   "fraud_suspected",
   "inventory_unavailable",
