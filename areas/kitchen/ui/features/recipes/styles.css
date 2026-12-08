@@ -498,7 +498,7 @@
  */
 .recipe-share {
   display: grid;
-  gap: 5px;
+  gap: 2px;
   inline-size: 100%;
 }
 .recipe-share .crm-bar-track {
@@ -510,8 +510,8 @@
 }
 .recipe-share .crm-bar-value {
   min-inline-size: 30px;
-  font-size: 12.5px;
-  line-height: 1.1;
+  font-size: 12px;
+  line-height: 13px;
   text-align: end;
 }
 /* The key of the two bars, in the column heading. */
