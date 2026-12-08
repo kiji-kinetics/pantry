@@ -90,6 +90,8 @@ type ColumnBase<Row> = {
   readonly minWidth?: number;
   readonly align?: "start" | "end";
   readonly headerClassName?: string;
+  /** A short key after the label, for cells that show two things. */
+  readonly headerNote?: React.ReactNode;
   readonly cellProps?: (row: Row, index: number) => CrmCellProps | undefined;
   readonly render: (row: Row, index: number) => React.ReactNode;
 };
@@ -500,6 +502,9 @@ class CrmTableView<Row> extends React.Component<
                 />
               </span>
             </button>
+          )}
+          {column.headerNote === undefined ? null : (
+            <span className="crm-column-note">{column.headerNote}</span>
           )}
           <button
             className="crm-pin"

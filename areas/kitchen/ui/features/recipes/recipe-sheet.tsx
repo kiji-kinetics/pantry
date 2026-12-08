@@ -21,7 +21,11 @@ import {
   type CrmColumn,
   type CrmSummaryRow,
 } from "@kiji-kinetics/ui/index";
-import { compatibleUnitsForBase, formatCostRate } from "../costs/api";
+import {
+  compatibleUnitsForBase,
+  formatCostQuantity,
+  formatCostRate,
+} from "../costs/api";
 import { readonlyGridCell } from "../costs/costs-grid-cells";
 import {
   handleCellBoxMouseDown,
@@ -30,8 +34,10 @@ import {
 import {
   blankLine,
   draftCost,
+  draftWeights,
   draftYield,
   lineBaseQuantity,
+  shareGaps,
   type DraftLine,
   type RecipeDraft,
 } from "./recipe-draft";
@@ -42,6 +48,29 @@ import type { RecipesText } from "./recipes-messages";
 import "../costs/styles.css";
 
 export type SheetStatus = "idle" | "saving" | "uncertain" | "failed";
+
+/** One thin bar of a share, with its percent; a dash for a line with none. */
+function shareBar(
+  share: number | null,
+  tone: "accent" | "second",
+  label: (percent: number) => string,
+  largest: number,
+): React.ReactNode {
+  if (share === null)
+    return (
+      <CrmBar fraction={0} tone={tone}>
+        <span className="costs-cell-muted">–</span>
+      </CrmBar>
+    );
+  const percent = Math.round(share * 100);
+  return (
+    <CrmBar fraction={largest > 0 ? share / largest : 0} tone={tone}>
+      <span className="costs-cell-muted" title={label(percent)}>
+        {percent}%
+      </span>
+    </CrmBar>
+  );
+}
 
 type IngredientChoice = Readonly<{
   value: string;
@@ -106,10 +135,29 @@ export function RecipeSheet(props: Props): React.ReactNode {
   const money = (minor: number): string =>
     formatMoneyMinor(Math.round(minor), currency);
   const cost = rates === null ? null : draftCost(draft, items, rates);
-  const largest =
-    cost === null
-      ? 0
-      : Math.max(0, ...[...cost.lines.values()].map((v) => v ?? 0));
+  const weights = draftWeights(draft, items);
+  /** The share of a line in the cost of one batch, 0 to 1; null with no cost. */
+  const costShare = (line: DraftLine): number | null => {
+    const value = cost?.lines.get(line.key) ?? null;
+    return cost === null || value === null || cost.total <= 0
+      ? null
+      : value / cost.total;
+  };
+  /** The share of a line in the weight of one batch; null with no weight. */
+  const weightShare = (line: DraftLine): number | null => {
+    const grams = weights.lines.get(line.key) ?? null;
+    return grams === null || weights.total <= 0 ? null : grams / weights.total;
+  };
+  // The two bars of a row use one scale: the largest share fills the track.
+  const largestShare = Math.max(
+    0,
+    ...draft.lines.flatMap((line) => [
+      costShare(line) ?? 0,
+      weightShare(line) ?? 0,
+    ]),
+  );
+  const gaps =
+    cost === null ? { costly: null, cheap: null } : shareGaps(cost, weights);
   const batchYield = draftYield(draft);
 
   const setLines = (lines: readonly DraftLine[]): void =>
@@ -197,7 +245,7 @@ export function RecipeSheet(props: Props): React.ReactNode {
       id: "ingredient",
       label: text.ingredient,
       kind: "text",
-      width: 280,
+      width: 222,
       minWidth: 200,
       value: (line) => itemOf(line.itemId)?.name ?? null,
       render: (line, rowIndex) => {
@@ -283,8 +331,8 @@ export function RecipeSheet(props: Props): React.ReactNode {
       id: "quantity",
       label: words.quantity,
       kind: "number",
-      width: 128,
-      minWidth: 96,
+      width: 104,
+      minWidth: 88,
       value: (line) => {
         const amount = Number(line.amount);
         return line.amount !== "" && Number.isFinite(amount) ? amount : null;
@@ -314,8 +362,8 @@ export function RecipeSheet(props: Props): React.ReactNode {
       id: "unit",
       label: words.unit,
       kind: "text",
-      width: 104,
-      minWidth: 88,
+      width: 88,
+      minWidth: 80,
       value: (line) => (line.unit === null ? null : props.unitNames[line.unit]),
       render: (line, rowIndex) => {
         const item = itemOf(line.itemId);
@@ -372,14 +420,62 @@ export function RecipeSheet(props: Props): React.ReactNode {
       },
     },
   ];
+  // Two thin bars for each ingredient: its share of the weight over its
+  // share of the cost. A recipe with no weight shows the cost alone.
+  const showWeight = weights.total > 0;
+  if (cost !== null || showWeight)
+    columns.push({
+      id: "share",
+      label: words.share,
+      kind: "display",
+      width: 250,
+      minWidth: 200,
+      ...(cost !== null && showWeight
+        ? {
+            headerNote: (
+              <>
+                <span className="recipe-share-key" data-tone="second">
+                  {words.weight}
+                </span>
+                <span className="recipe-share-key">{words.cost}</span>
+              </>
+            ),
+          }
+        : {}),
+      render: (line, rowIndex) =>
+        readonlyGridCell(
+          rowIndex,
+          "share",
+          words.shareOf(lineName(line, rowIndex)),
+          line.itemId === "" ? null : (
+            <span className="recipe-share">
+              {showWeight
+                ? shareBar(
+                    weightShare(line),
+                    "second",
+                    words.weightShare,
+                    largestShare,
+                  )
+                : null}
+              {cost === null
+                ? null
+                : shareBar(
+                    costShare(line),
+                    "accent",
+                    words.costShare,
+                    largestShare,
+                  )}
+            </span>
+          ),
+        ),
+    });
   if (cost !== null)
     columns.push({
       id: "cost",
       label: words.cost,
       kind: "number",
-      align: "start",
-      width: 240,
-      minWidth: 168,
+      width: 150,
+      minWidth: 96,
       value: (line) => {
         const value = cost.lines.get(line.key) ?? null;
         return value === null ? null : Math.round(value);
@@ -398,15 +494,9 @@ export function RecipeSheet(props: Props): React.ReactNode {
                 : ""}
             </span>
           ) : (
-            <CrmBar fraction={largest > 0 ? value / largest : 0}>
-              {money(value)}{" "}
-              <span className="costs-cell-muted">
-                {cost.total > 0
-                  ? `${Math.round((value / cost.total) * 100)}%`
-                  : ""}
-              </span>
-            </CrmBar>
+            money(value)
           ),
+          "end",
         );
       },
     });
@@ -432,6 +522,11 @@ export function RecipeSheet(props: Props): React.ReactNode {
       ),
     });
 
+  const gapName = (key: string): string => {
+    const index = draft.lines.findIndex((line) => line.key === key);
+    const line = draft.lines[index];
+    return line === undefined ? "" : lineName(line, index);
+  };
   const total: CrmSummaryRow | null =
     cost === null
       ? null
@@ -444,6 +539,10 @@ export function RecipeSheet(props: Props): React.ReactNode {
               ) : (
                 words.oneServing
               )
+            ) : columnId === "share" && weights.total > 0 ? (
+              <span className="costs-cell-muted">
+                {words.batchWeight(formatCostQuantity(weights.total, "gram"))}
+              </span>
             ) : columnId === "cost" ? (
               <>
                 <strong>{money(cost.total)}</strong>
@@ -603,6 +702,22 @@ export function RecipeSheet(props: Props): React.ReactNode {
           summaryRows={total === null ? [] : [total]}
           hideCalculations
         />
+        {gaps.costly === null && gaps.cheap === null ? null : (
+          <p className="recipe-sheet-insight">
+            {gaps.costly === null ? null : (
+              <span>
+                <strong>{gapName(gaps.costly.key)}</strong>
+                {words.costsMuch(gaps.costly.weight, gaps.costly.cost)}
+              </span>
+            )}{" "}
+            {gaps.cheap === null ? null : (
+              <span>
+                <strong>{gapName(gaps.cheap.key)}</strong>
+                {words.costsLittle(gaps.cheap.weight, gaps.cheap.cost)}
+              </span>
+            )}
+          </p>
+        )}
         {props.canEdit ? (
           <button
             type="button"
@@ -672,7 +787,9 @@ export function RecipeSheet(props: Props): React.ReactNode {
                 ? words.saving
                 : props.status === "uncertain"
                   ? words.retry
-                  : words.save}
+                  : props.revision === null
+                    ? text.create
+                    : words.save}
             </button>
           </span>
         ) : null}

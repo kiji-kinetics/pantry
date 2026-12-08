@@ -53,7 +53,8 @@ export function CrmProgress(props: {
 export function CrmBar(props: {
   readonly fraction: number;
   readonly children: React.ReactNode;
-  readonly tone?: "accent" | "positive" | "warning" | "negative";
+  /** `second` is the second series of a cell that compares two bars. */
+  readonly tone?: "accent" | "second" | "positive" | "warning" | "negative";
 }): React.ReactNode {
   const fraction = Number.isFinite(props.fraction)
     ? Math.min(1, Math.max(0, props.fraction))

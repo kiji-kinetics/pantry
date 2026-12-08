@@ -351,6 +351,12 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
   revision; changes that are not saved stay with their row. A person chooses the unit
   that a line shows (g or kg, ml or L); the choice stays on the device, and the engine
   keeps each quantity in the base unit of its item. The page does not read a workflow.
+- The grid shows two thin bars for each ingredient on one scale: its share of the weight
+  of one batch over its share of the cost (`draftWeights`, `CrmBar` with the tone
+  `second`). A line by volume or by piece has no weight. The total row gives the weight
+  of one batch, and one line under the grid names the ingredient that costs the most for
+  its weight and the one that costs the least, when the two shares differ by 10 points
+  or more (`shareGaps`).
 - A recipe has a method: the steps that a person follows, under the grid of the sheet
   (`recipe-method.tsx`). A step is a text and an optional detail, a time or a
   temperature. A person types `@` and the name of an ingredient of the recipe; the

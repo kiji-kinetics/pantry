@@ -20,6 +20,9 @@
      success (owner, 3 December 2026). */
   --pantry-chart-accent: #f2c3a2;
   --pantry-chart-accent-line: #b4582a;
+  /* The second series of a chart, beside the apricot: lavender. It is not a
+     state and not an agent. */
+  --pantry-chart-second: #cbc3f4;
 
   /* A state: a pastel for a filled segment, a stronger step of the same hue
      for a thin line or a dot, and a step dark enough for a word. Mint, sky,

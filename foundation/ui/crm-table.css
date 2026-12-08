@@ -252,6 +252,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The key of a column whose cells show two things, at the end of its label. */
+.crm-column-heading > .crm-column-note {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin-inline-start: auto;
+  font-weight: 400;
+}
 .crm-table button:not(:where(.pantry-select-trigger)) {
   border: 0;
   background: transparent;
@@ -463,6 +472,9 @@
   block-size: 100%;
   border-radius: 4px;
   background: var(--pantry-chart-accent);
+}
+.crm-bar[data-tone="second"] .crm-bar-fill {
+  background: var(--pantry-chart-second);
 }
 .crm-bar[data-tone="positive"] .crm-bar-fill {
   background: var(--pantry-state-ok);

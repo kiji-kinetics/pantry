@@ -1026,7 +1026,9 @@ danger item, and a disabled item.
 Import `CrmTable`, `CrmColumn<Row>`, and the optional `CrmIdentity`, `CrmTag`,
 `CrmProgress`, `CrmBar` and `CrmSparkline` cells from this entrypoint. `CrmBar`
 draws a value with a bar of its share of the column (Costs & margins uses it
-for the spend of each ingredient), and `crmHeatBackground(fraction)` gives the
+for the spend of each ingredient); its tone `second` is the second series of a
+cell that compares two bars, and a column's `headerNote` holds the key of such
+a cell. `crmHeatBackground(fraction)` gives the
 fill of a heat cell in a grid of numbers. `summaryRows` (`CrmSummaryRow`) adds
 fixed rows under the calculation row, such as the margin of each product under
 an ingredient grid; `hideCalculations` leaves the calculation row out when the

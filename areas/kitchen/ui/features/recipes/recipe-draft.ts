@@ -196,6 +196,82 @@ export function draftCost(
   return { lines, total, complete };
 }
 
+export type DraftWeights = Readonly<{
+  /** The weight of each line in grams, by line key; null with no weight. */
+  lines: ReadonlyMap<string, number | null>;
+  total: number;
+}>;
+
+/**
+ * The weight of each line. A line by volume or by piece has no weight: the
+ * page knows no density and no piece weight.
+ */
+export function draftWeights(
+  draft: RecipeDraft,
+  items: RecipeCollection["items"],
+): DraftWeights {
+  const lines = new Map<string, number | null>();
+  let total = 0;
+  for (const line of draft.lines) {
+    const item = items.find((candidate) => candidate.id === line.itemId);
+    const quantity = lineBaseQuantity(line, items);
+    const grams =
+      item === undefined || quantity === null
+        ? null
+        : convertCostQuantity(quantity, item.baseUnit, "gram");
+    lines.set(line.key, grams);
+    total += grams ?? 0;
+  }
+  return { lines, total };
+}
+
+/** One ingredient whose share of the cost is far from its share of the weight. */
+export type ShareGap = Readonly<{
+  key: string;
+  /** Whole percents of the batch. */
+  weight: number;
+  cost: number;
+}>;
+
+/** The least difference of the two shares that is worth a sentence, in points. */
+const SHARE_GAP_POINTS = 10;
+
+/**
+ * The ingredient that costs the most for its weight, and the one that costs
+ * the least. Null for each when no line is that far from its weight, and for
+ * both when a line has no price.
+ */
+export function shareGaps(
+  cost: DraftCost,
+  weights: DraftWeights,
+): Readonly<{ costly: ShareGap | null; cheap: ShareGap | null }> {
+  let costly: ShareGap | null = null;
+  let cheap: ShareGap | null = null;
+  if (!cost.complete || cost.total <= 0 || weights.total <= 0)
+    return { costly, cheap };
+  for (const [key, grams] of weights.lines) {
+    const lineCost = cost.lines.get(key) ?? null;
+    if (grams === null || lineCost === null) continue;
+    const gap: ShareGap = {
+      key,
+      weight: Math.round((grams / weights.total) * 100),
+      cost: Math.round((lineCost / cost.total) * 100),
+    };
+    const points = gap.cost - gap.weight;
+    if (
+      points >= SHARE_GAP_POINTS &&
+      (costly === null || points > costly.cost - costly.weight)
+    )
+      costly = gap;
+    if (
+      points <= -SHARE_GAP_POINTS &&
+      (cheap === null || points < cheap.cost - cheap.weight)
+    )
+      cheap = gap;
+  }
+  return { costly, cheap };
+}
+
 /** The yield of a stocked draft as a number; null when it makes to order. */
 export function draftYield(draft: RecipeDraft): number | null {
   if (draft.output.kind !== "stocked") return null;
