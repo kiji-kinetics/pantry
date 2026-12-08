@@ -133,7 +133,7 @@ export const COMMERCE_CANCELLATION_REASONS = [
   "inventory_unavailable",
 ] as const;
 
-export type CommerceCancellationReason =
+type CommerceCancellationReason =
   (typeof COMMERCE_CANCELLATION_REASONS)[number];
 
 /** True when the value is one of {@link COMMERCE_CANCELLATION_REASONS}. */

@@ -228,31 +228,18 @@ export async function openRegisterMenuSale(
       quantity: { amount: line.quantity, scale: 0, unit: "each" as const },
     };
   });
-  const raw = await mutate(
-    counterSalesPath(organisationId),
-    "POST",
+  return postCounterSale(
+    organisationId,
+    checkoutId,
     {
       pantryLocationId: request.pantryLocationId,
       checkoutId,
       tenderMode: request.tenderMode,
       lines,
     },
-    await counterRequestKey("open", checkoutId),
+    mutate,
+    read,
   );
-  const envelope = requireObject(raw, "counter sale open response");
-  requireExactKeys(
-    envelope,
-    ["ok", "counterSale"],
-    "counter sale open response",
-  );
-  const result = requireObject(
-    envelope.counterSale,
-    "counter sale open result",
-  );
-  if (envelope.ok !== true || result.outcome !== "applied") {
-    throw new Error(counterSaleMessages().notOpened);
-  }
-  return readCounterSale(organisationId, checkoutId, read);
 }
 
 export async function recordCounterSaleCash(
@@ -410,14 +397,27 @@ export async function openCounterSale(
 ): Promise<CounterSale> {
   const checkoutId = `checkout_counter_${crypto.randomUUID()}`;
   const lines = buildCounterSaleLines(request.lines);
+  return postCounterSale(
+    organisationId,
+    checkoutId,
+    { pantryLocationId: request.pantryLocationId, checkoutId, lines },
+    mutate,
+    read,
+  );
+}
+
+/** Opens one counter sale and reads it back. */
+async function postCounterSale(
+  organisationId: string,
+  checkoutId: string,
+  body: Readonly<Record<string, unknown>>,
+  mutate: CounterSaleMutationTransport,
+  read: CounterSaleReadTransport,
+): Promise<CounterSale> {
   const raw = await mutate(
     counterSalesPath(organisationId),
     "POST",
-    {
-      pantryLocationId: request.pantryLocationId,
-      checkoutId,
-      lines,
-    },
+    body,
     await counterRequestKey("open", checkoutId),
   );
   const envelope = requireObject(raw, "counter sale open response");

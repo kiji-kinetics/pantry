@@ -1,5 +1,5 @@
 {
-  "total": {"copies":512,"lines":8287},
+  "total": {"copies":512,"lines":8282},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -22,7 +22,7 @@
     "areas/cafe/ui/features/menu-boards/board-style-panel.tsx = areas/cafe/ui/features/menu-boards/board-style-panel.tsx": {"copies":1,"lines":6},
     "areas/cafe/ui/features/menu-boards/board-view.tsx = areas/cafe/ui/features/menu-boards/board-view.tsx": {"copies":1,"lines":6},
     "areas/cafe/ui/features/menu-boards/boards-panel.tsx = areas/cafe/ui/features/menu-boards/images-panel.tsx": {"copies":1,"lines":11},
-    "areas/commerce/contract/server/action-requests.ts = packages/commerce-control-api/src/portal/commerce-actions.ts": {"copies":1,"lines":27},
+    "areas/commerce/contract/server/action-requests.ts = packages/commerce-control-api/src/portal/commerce-actions.ts": {"copies":1,"lines":22},
     "areas/commerce/server/action-model.ts = areas/commerce/server/action-model.ts": {"copies":1,"lines":13},
     "areas/commerce/server/actions.ts = areas/commerce/server/actions.ts": {"copies":1,"lines":13},
     "areas/commerce/server/actors/harness-commerce-proposal.ts = areas/inbox/server/agent-tools/channels/handlers.ts": {"copies":1,"lines":12},

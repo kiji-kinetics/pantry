@@ -17,7 +17,7 @@
       "writes": 9
     },
     "contract-runtime": {
-      "imports": 80
+      "imports": 76
     }
   },
   "kinds": {
@@ -154,8 +154,8 @@
         "imports areas/inbox -> foundation/ui": 4,
         "imports areas/integrations -> foundation/actor-runtime": 2,
         "imports areas/integrations -> foundation/agent": 1,
-        "imports areas/integrations -> foundation/authority": 7,
-        "imports areas/integrations -> foundation/connections": 7,
+        "imports areas/integrations -> foundation/authority": 5,
+        "imports areas/integrations -> foundation/connections": 5,
         "imports areas/integrations -> foundation/control": 1,
         "imports areas/integrations -> foundation/tenancy": 2,
         "imports areas/integrations -> foundation/ui": 5,
