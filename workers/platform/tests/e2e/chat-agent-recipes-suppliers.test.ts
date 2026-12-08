@@ -73,6 +73,8 @@ type RecipeArgs = Readonly<{
   name: string;
   inputs: readonly unknown[];
   output: Record<string, unknown>;
+  /** The steps; null keeps the steps that the recipe has. */
+  method: readonly Readonly<{ text: string; detail: string | null }>[] | null;
 }>;
 
 type Journey = {
@@ -261,6 +263,10 @@ it(
       name: `${source.name} (double)`,
       inputs: [doubled, ...source.inputs.slice(1)],
       output,
+      method: [
+        { text: "Preheat the oven.", detail: "170 °C fan" },
+        { text: `Weigh @{${firstInput.inventoryItemId}} twice.`, detail: null },
+      ],
     };
     await chatThrough(fixture, "SAVERECIPE", {
       action: "Create and edit recipes",
@@ -284,6 +290,11 @@ it(
     expect(edited?.inputs[0]?.quantity.amount).toBe(
       firstInput.quantity.amount * 2,
     );
+    // The steps that the agent wrote are the method of the new revision.
+    expect(edited?.method).toEqual([
+      { text: "Preheat the oven.", detail: "170 °C fan" },
+      { text: `Weigh @{${firstInput.inventoryItemId}} twice.` },
+    ]);
 
     // 3. Another edit names the revision that the agent read first. It is
     //    refused in words, and the recipe stays as the first save left it.
@@ -330,6 +341,7 @@ it(
       name: "Agent madeleines",
       inputs: [firstInput],
       output: { kind: "immediate", inventoryItemId: null, yieldQuantity: null },
+      method: null,
     };
     await chatApproved(fixture, "ADDRECIPE");
     expect(lastOutput("ADDRECIPE")).toContain("receiptId");

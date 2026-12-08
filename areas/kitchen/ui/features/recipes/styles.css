@@ -164,14 +164,15 @@
   min-width: 0;
 }
 .recipe-sheet-grid .recipe-sheet-remove,
-.recipe-sheet-grid .recipe-sheet-add {
+.recipe-sheet .recipe-sheet-add {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   border: 0;
   background: none;
-  color: var(--costs-ink-muted);
+  box-shadow: none;
+  color: var(--ink-2);
   cursor: pointer;
 }
 .recipe-sheet-grid .recipe-sheet-remove {
@@ -179,7 +180,7 @@
   min-height: 51px;
   border-radius: 0;
 }
-.recipe-sheet-grid .recipe-sheet-add {
+.recipe-sheet .recipe-sheet-add {
   justify-self: start;
   min-height: 36px;
   padding: 0 10px;
@@ -187,10 +188,10 @@
   font-size: 13px;
   font-weight: 500;
 }
-.recipe-sheet-grid
+.recipe-sheet
   :is(.recipe-sheet-remove, .recipe-sheet-add):hover:not(:disabled) {
-  background: var(--costs-hover);
-  color: var(--costs-ink);
+  background: var(--surface);
+  color: var(--ink);
 }
 .recipe-sheet-footer {
   display: flex;
@@ -298,4 +299,167 @@
 .recipe-sheet-used strong {
   color: var(--ink);
   font-weight: 600;
+}
+
+/* The method: the steps of the recipe, under the grid. */
+.recipe-method {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.recipe-method h3 {
+  margin: 4px 0 0;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.recipe-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--ground);
+}
+.recipe-steps > li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.recipe-steps > li + li {
+  border-top: 1px solid var(--border);
+}
+.recipe-step-number {
+  color: var(--ink-2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+/* A step reads as text; a press opens it for an edit. */
+.recipe-method .recipe-step-view {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  line-height: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.recipe-method button.recipe-step-view {
+  cursor: text;
+}
+.recipe-step-empty {
+  color: var(--ink-2);
+}
+/* An ingredient in a step, with its quantity from the grid. */
+.recipe-step-item {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface);
+  white-space: nowrap;
+}
+.recipe-step-item strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.recipe-step-detail {
+  padding: 1px 9px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.recipe-step-edit {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.recipe-step-edit textarea {
+  width: 100%;
+  min-height: 64px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--pantry-control-border);
+  border-radius: 8px;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+.recipe-step-tools,
+.recipe-step-insert,
+.recipe-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.recipe-step-insert {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.recipes-page .recipe-step-detail-input {
+  flex: 0 1 200px;
+  width: auto;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.recipe-method .recipe-step-insert button {
+  min-height: 0;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.recipe-method .recipe-step-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.recipe-method .recipe-step-actions button:hover:not(:disabled),
+.recipe-method .recipe-step-insert button:hover {
+  background: var(--border);
+  color: var(--ink);
+}
+.recipe-method .recipe-step-actions .recipe-step-done {
+  color: var(--ink);
+}
+@media (max-width: 700px) {
+  .recipe-steps > li {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+  .recipe-step-detail,
+  .recipe-step-actions {
+    grid-column: 2;
+    justify-self: start;
+  }
 }

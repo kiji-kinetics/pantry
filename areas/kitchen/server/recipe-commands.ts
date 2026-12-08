@@ -66,6 +66,7 @@ export async function saveRecipeDraft(
     name: draft.name,
     inputs: draft.inputs,
     output: draft.output,
+    ...(draft.method === undefined ? {} : { method: draft.method }),
   };
   for (let attempt = 0; attempt < SAVE_ATTEMPT_LIMIT; attempt += 1) {
     const snapshot = await context.client.readStockSnapshot(context.merchantId);
@@ -125,7 +126,9 @@ function sameRecipe(current: RecipeRevision, draft: RecipeDraft): boolean {
   return (
     current.name === draft.name &&
     canonicalJson(current.inputs) === canonicalJson(draft.inputs) &&
-    canonicalJson(current.output) === canonicalJson(draft.output)
+    canonicalJson(current.output) === canonicalJson(draft.output) &&
+    (draft.method === undefined ||
+      canonicalJson(current.method ?? []) === canonicalJson(draft.method))
   );
 }
 

@@ -10,4 +10,9 @@ export type RecipeDraft = Readonly<{
   name: string;
   inputs: RecipeRevision["inputs"];
   output: RecipeRevision["output"];
+  /**
+   * The steps that a person follows. Without it, the save keeps the steps
+   * that the recipe has; an empty list removes them.
+   */
+  method?: NonNullable<RecipeRevision["method"]>;
 }>;

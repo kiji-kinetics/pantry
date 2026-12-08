@@ -25,6 +25,13 @@ export type DraftLine = Readonly<{
   /** The entry unit; null until the line has an item. */
   unit: CostUnit | null;
 }>;
+/** One step of the method. Its text names an ingredient as a mention. */
+export type DraftStep = Readonly<{
+  key: string;
+  text: string;
+  /** A time or a temperature; empty for a step with none. */
+  detail: string;
+}>;
 type DraftOutput =
   | Readonly<{ kind: "immediate" }>
   | Readonly<{ kind: "stocked"; itemId: string; amount: string }>;
@@ -32,6 +39,7 @@ export type RecipeDraft = Readonly<{
   name: string;
   lines: readonly DraftLine[];
   output: DraftOutput;
+  method: readonly DraftStep[];
 }>;
 
 /** The entry unit that a person chose, by `entryUnitKey`. */
@@ -43,6 +51,9 @@ export function entryUnitKey(recipeId: string, itemId: string): string {
 
 export function blankLine(): DraftLine {
   return { key: crypto.randomUUID(), itemId: "", amount: "", unit: null };
+}
+export function blankStep(): DraftStep {
+  return { key: crypto.randomUUID(), text: "", detail: "" };
 }
 
 /** The draft of a saved recipe, or of a new one (`source` null). */
@@ -56,6 +67,7 @@ export function recipeDraft(
       // A fixed key: the draft of a new recipe is the same on each render.
       lines: [{ ...blankLine(), key: "new" }],
       output: { kind: "immediate" },
+      method: [],
     };
   return {
     name: source.name,
@@ -87,6 +99,12 @@ export function recipeDraft(
             itemId: source.output.inventoryItemId,
             amount: quantityText(source.output.yieldQuantity),
           },
+    method: (source.method ?? []).map((step, index) => ({
+      // A saved step has no id: its place names it until the next save.
+      key: `saved:${index}`,
+      text: step.text,
+      detail: step.detail ?? "",
+    })),
   };
 }
 
@@ -241,6 +259,14 @@ export function recipeWrite(
       };
     }),
     output,
+    // The sheet always names the method: a step that a person removed must
+    // not come back from the revision before. A step with no text is no step.
+    method: draft.method
+      .filter((step) => step.text.trim() !== "")
+      .map((step) => ({
+        text: step.text.trim(),
+        ...(step.detail.trim() === "" ? {} : { detail: step.detail.trim() }),
+      })),
   };
   const shared = {
     merchantRevision: collection.merchantRevision,

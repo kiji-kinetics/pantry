@@ -45,6 +45,7 @@ import {
   foodProvenance,
   latestFoodServiceRevision,
   readFoodServiceResources,
+  readRecipeRevision,
   readPreparationTicket,
   validateMenuConfiguration,
   validateModifierGroupRevisionInput,
@@ -424,6 +425,18 @@ export class FoodServiceCommandAuthority {
         field: recipeInputError,
       });
     }
+    // A write that does not name the method keeps the steps of the revision
+    // before it, so a change of a quantity does not lose them.
+    const method =
+      command.recipeRevision.method ??
+      (revision === 1
+        ? undefined
+        : readRecipeRevision(
+            this.#options.database,
+            command.merchantId,
+            command.recipeRevision.recipeId,
+            revision - 1,
+          )?.method);
     const committedAt = this.#options.now();
     const resource: RecipeRevision = {
       provenance: foodProvenance(
@@ -440,6 +453,9 @@ export class FoodServiceCommandAuthority {
       inputs: [...command.recipeRevision.inputs],
       output: command.recipeRevision.output,
       lifecycle: { state: "active", activeAt: committedAt },
+      ...(method === undefined || method.length === 0
+        ? {}
+        : { method: [...method] }),
     };
     return this.#options.commit({
       kind: "resource",

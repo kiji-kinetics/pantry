@@ -1595,6 +1595,10 @@ A plugin returns no operations; only the core changes data.
 active revision of the given recipe ID. A new recipe starts at revision 1.
 Each write requires the current merchant revision and an idempotency key.
 A stale merchant revision refuses the write. A retry returns its original receipt.
+A revision can hold a `method`: at most 60 steps, each a `text` of at most 600
+characters and an optional `detail` of at most 60 characters. In a text,
+`@{inventoryItemId}` names an ingredient. A write without `method` keeps the steps
+of the revision before it; an empty list removes them.
 Earlier recipe revisions remain immutable. Snapshots return the latest revision.
 Menus, preparation and production resolve their explicitly selected revision,
 so a recipe edit does not change an existing menu or production request.

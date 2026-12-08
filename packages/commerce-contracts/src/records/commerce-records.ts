@@ -10,6 +10,7 @@ import {
   recordParser,
 } from "@kiji-kinetics/contract-schema";
 import { checkoutProfileReferenceSchema } from "./checkout-profile.ts";
+import { recipeMethodSchema } from "./recipe-method.ts";
 import {
   menuEntryTranslationsSchema,
   menuLanguageSchema,
@@ -1405,6 +1406,8 @@ const recipeRevisionSchema = OpenObject({
   inputs: Type.Array(inventoryRequirementSchema),
   output: recipeOutputSchema,
   lifecycle: recipeRevisionLifecycleSchema,
+  /** The steps that a person follows; a recipe with no steps has none. */
+  method: Type.Optional(recipeMethodSchema),
 });
 export type RecipeRevision = Static<typeof recipeRevisionSchema>;
 

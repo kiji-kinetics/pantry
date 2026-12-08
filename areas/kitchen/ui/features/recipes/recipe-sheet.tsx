@@ -36,6 +36,7 @@ import {
   type RecipeDraft,
 } from "./recipe-draft";
 import { unitCostText } from "./api";
+import { RecipeMethod } from "./recipe-method";
 import type { RecipesText } from "./recipes-messages";
 // The sheet is a Costs & margins grid: the same cells, borders and focus.
 import "../costs/styles.css";
@@ -614,6 +615,15 @@ export function RecipeSheet(props: Props): React.ReactNode {
           </button>
         ) : null}
       </div>
+      <RecipeMethod
+        words={words}
+        unitNames={props.unitNames}
+        steps={draft.method}
+        lines={draft.lines}
+        items={items}
+        editable={editable}
+        change={(method) => props.change({ ...draft, method })}
+      />
       {props.usedIn.length === 0 ? null : (
         <p className="recipe-sheet-used">
           <strong>{words.usedIn}</strong>

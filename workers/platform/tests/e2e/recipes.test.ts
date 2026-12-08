@@ -74,6 +74,13 @@ async function recipeJourney(context: TestContext): Promise<void> {
   const source = initial.recipes.find(stockedRecipe);
   if (source === undefined || source.output.kind !== "stocked")
     throw new Error("Stocked recipe fixture missing");
+  const firstInput = source.inputs[0];
+  if (firstInput === undefined) throw new Error("Recipe fixture has no input");
+  // The method of the recipe: a step names an ingredient of the recipe.
+  const method = [
+    { text: "Preheat the oven.", detail: "170 °C fan" },
+    { text: `Brown @{${firstInput.inventoryItemId}} until golden.` },
+  ];
   const created: RecipeWrite = {
     kind: "create",
     merchantRevision: initial.merchantRevision,
@@ -83,6 +90,7 @@ async function recipeJourney(context: TestContext): Promise<void> {
       name: "Acceptance financiers",
       inputs: source.inputs,
       output: source.output,
+      method,
     },
   };
   const key = crypto.randomUUID();
@@ -103,6 +111,7 @@ async function recipeJourney(context: TestContext): Promise<void> {
   expect(afterCreate.recipes.find(acceptanceRecipe)).toMatchObject({
     name: "Acceptance financiers",
     revision: 1,
+    method,
   });
   const edited: RecipeWrite = {
     kind: "edit",
@@ -120,11 +129,20 @@ async function recipeJourney(context: TestContext): Promise<void> {
   expect((await journey.send(edited)).status).toBe(409);
   const final = await journey.read();
   expect(final.recipes.filter(acceptanceRecipe)).toHaveLength(1);
+  // The edit named no method: the new revision keeps the steps.
   expect(final.recipes.find(acceptanceRecipe)).toMatchObject({
     revision: 2,
     name: "Acceptance financiers — revised",
     output: { kind: "immediate" },
+    method,
   });
+  const tooLong = await journey.send({
+    ...edited,
+    merchantRevision: final.merchantRevision,
+    expectedRecipeRevision: 2,
+    recipe: { ...edited.recipe, method: [{ text: "x".repeat(601) }] },
+  });
+  expect(tooLong.status).toBe(422);
   const invalid = {
     kind: "create",
     merchantRevision: final.merchantRevision,
@@ -230,11 +248,27 @@ async function recipeJourney(context: TestContext): Promise<void> {
     }),
   );
   const parts = await partJourney(journey, source.recipeId);
+  // A save with an empty method removes the steps.
+  const withSteps = await journey.read();
+  const cleared = await journey.send({
+    ...edited,
+    merchantRevision: withSteps.merchantRevision,
+    expectedRecipeRevision: 2,
+    recipe: { ...edited.recipe, method: [] },
+  } satisfies RecipeWrite);
+  expect(cleared.status, await cleared.clone().text()).toBe(200);
+  const withoutSteps = (await journey.read()).recipes.find(acceptanceRecipe);
+  expect(withoutSteps?.revision).toBe(3);
+  expect(withoutSteps?.method).toBeUndefined();
   Object.assign(context.task.meta, {
     recipeLibraryEvidence: {
       collection: final,
       parts,
       checks: [
+        "a recipe keeps its method",
+        "an edit without a method keeps the steps",
+        "an empty method removes the steps",
+        "a step that is too long is refused",
         "a recipe uses the output of another recipe",
         "a part takes the cost of its recipe",
         "the demand for a part uses the ingredients of its recipe",

@@ -190,6 +190,7 @@ export type RecipeToolRead = Readonly<{
     name: string;
     inputs: RecipeDraft["inputs"];
     output: RecipeDraft["output"];
+    method: NonNullable<RecipeDraft["method"]>;
     state: string;
   }>[];
   items: readonly RecipeItem[];

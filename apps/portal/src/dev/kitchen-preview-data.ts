@@ -98,6 +98,8 @@ type Product = Readonly<{
   batchYield: number;
   /** A shop photo; a product with none shows its gradient. */
   photo?: string;
+  /** The steps of the recipe; `@{id}` names an ingredient. */
+  method?: readonly Readonly<{ text: string; detail?: string }>[];
 }>;
 
 /** A photo of the shop's menu, served from the storefront's own files. */
@@ -117,6 +119,32 @@ const PRODUCTS: readonly Product[] = [
       ["item_flour", 80],
     ],
     batchYield: 24,
+    method: [
+      {
+        text: "Preheat the oven. Bake one tray at a time on the middle rack.",
+        detail: "170 °C fan",
+      },
+      {
+        text: "Brown @{item_butter} until the milk solids are golden brown.",
+      },
+      {
+        text: "Mix @{item_almond}, @{item_flour} and @{item_sugar} in a bowl.",
+      },
+      { text: "Add @{item_whites}, not whipped. Whisk until combined." },
+      { text: "Mix in the browned butter slowly, until the batter is smooth." },
+      {
+        text: "Fill each cavity to 75–80% of its depth.",
+        detail: "25 g a cavity",
+      },
+      {
+        text: "Bake. Check from 12 minutes: brown edges and a centre that springs back.",
+        detail: "12–15 min",
+      },
+      {
+        text: "Cool in the tray, then turn out onto a rack.",
+        detail: "2–3 min",
+      },
+    ],
   },
   {
     id: "product_canele",
@@ -180,6 +208,7 @@ function recipe(product: Product): PreviewRecipe {
       yieldQuantity: { amount: product.batchYield, scale: 0, unit: "each" },
     },
     lifecycle: { state: "active", activeAt: OBSERVED_AT },
+    ...(product.method === undefined ? {} : { method: product.method }),
   };
 }
 

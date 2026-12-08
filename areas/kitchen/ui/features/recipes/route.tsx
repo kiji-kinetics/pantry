@@ -360,6 +360,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           ? null
           : text.perBatch(output.amount, units[outputItem.baseUnit]),
       text.ingredients(draft.lines.length),
+      draft.method.length === 0 ? null : text.steps(draft.method.length),
       ...(cost === null || !cost.complete
         ? []
         : output.kind === "immediate"

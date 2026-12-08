@@ -26,6 +26,11 @@ import type {
 } from "./commerce-records.ts";
 import type { ShipmentEntityId } from "./identifiers.ts";
 import { normalizedTextSchema } from "./fields.ts";
+import {
+  RECIPE_METHOD_LIMITS,
+  recipeMethodSchema,
+  recipeStepSchema,
+} from "./recipe-method.ts";
 import { commerceSourceSchema } from "./provenance.ts";
 import {
   menuEntryTranslationsSchema,
@@ -249,6 +254,15 @@ export const recipeRevisionInputSchema = ReadonlyOpenObject({
   name: text,
   inputs: ImmutableArray(requirementSchema),
   output: recipeOutputSchema,
+  /**
+   * The steps of the new revision. Without it, the new revision keeps the
+   * steps of the revision before it; an empty list removes them.
+   */
+  method: Type.Optional(
+    ImmutableArray(recipeStepSchema, {
+      maxItems: RECIPE_METHOD_LIMITS.steps,
+    }),
+  ),
 });
 export type RecipeRevisionInput = Static<typeof recipeRevisionInputSchema>;
 
@@ -577,6 +591,7 @@ export const recipeRevisionResourceSchema = namedResource<RecipeRevision>(
     inputs: ImmutableArray(requirementSchema),
     output: recipeOutputSchema,
     lifecycle: revisionLifecycleSchema,
+    method: Type.Optional(recipeMethodSchema),
   }),
 );
 

@@ -6,6 +6,7 @@ import type { RecipeDraft } from "@kiji-kinetics/area-kitchen-contract/server/re
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineKitchenTool } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
+import { RECIPE_METHOD_LIMITS } from "@kiji-kinetics/commerce-contracts";
 
 type RecipeQuantity = RecipeDraft["inputs"][number]["quantity"];
 
@@ -26,7 +27,7 @@ const RECIPE_QUANTITY_PARAMETER = {
 export const recipeRead = defineKitchenTool({
   name: "recipe_read",
   description:
-    "Read the shop's recipes, as staff see them on the Recipes page: each recipe's recipeId, latest revision, name, ingredients and output, and the stock items that a recipe can use with their ids and base units.",
+    "Read the shop's recipes, as staff see them on the Recipes page: each recipe's recipeId, latest revision, name, ingredients, output and method (the steps that a person follows, in order), and the stock items that a recipe can use with their ids and base units. An ingredient can be the output item of another recipe: a part. In the text of a step, @{inventoryItemId} names an ingredient of the recipe.",
   input: jsonSchema({
     type: "object",
     properties: {},
@@ -51,6 +52,7 @@ export const recipeSave = defineKitchenTool({
     "Add a recipe, or save a new revision of one, as staff do on the Recipes page. Give the whole recipe, because a save replaces it. " +
     "To edit, give recipeId and expectedRecipeRevision from recipe_read. To add, set both to null. " +
     "A quantity uses amount and scale, where the value is amount / 10^scale, and the base unit of its item. An immediate output sets inventoryItemId and yieldQuantity to null. A stocked output gives both. " +
+    "method is the steps that a person follows, in order. A step has a text and a detail: a time or a temperature such as '170 °C fan', or null. In a text, write @{inventoryItemId} for an ingredient of the recipe, so that the page shows its quantity. Set method to null to keep the steps that the recipe has, and to an empty list to remove them. " +
     "Say what you will change before you save, unless the person gave the exact change. A save moves no stock and no money. Earlier production keeps its revision, and new production can use this one.",
   input: jsonSchema({
     type: "object",
@@ -94,6 +96,26 @@ export const recipeSave = defineKitchenTool({
         required: ["kind", "inventoryItemId", "yieldQuantity"],
         additionalProperties: false,
       },
+      method: {
+        type: ["array", "null"],
+        maxItems: RECIPE_METHOD_LIMITS.steps,
+        items: {
+          type: "object",
+          properties: {
+            text: textLimit({
+              type: "string",
+              minLength: 1,
+              maxLength: RECIPE_METHOD_LIMITS.text,
+            }),
+            detail: textLimit({
+              type: ["string", "null"],
+              maxLength: RECIPE_METHOD_LIMITS.detail,
+            }),
+          },
+          required: ["text", "detail"],
+          additionalProperties: false,
+        },
+      },
     },
     required: [
       "recipeId",
@@ -101,6 +123,7 @@ export const recipeSave = defineKitchenTool({
       "name",
       "inputs",
       "output",
+      "method",
     ],
     additionalProperties: false,
   }),
@@ -132,6 +155,7 @@ function parseRecipeSaveArgs(input: unknown): RecipeSaveRequest {
       "name",
       "inputs",
       "output",
+      "method",
     ]) ||
     typeof input.name !== "string" ||
     input.name.trim().length === 0 ||
@@ -170,7 +194,33 @@ function parseRecipeSaveArgs(input: unknown): RecipeSaveRequest {
     name: input.name.trim(),
     inputs,
     output: parseRecipeOutput(input.output),
+    ...(input.method === null
+      ? {}
+      : { method: parseRecipeMethod(input.method) }),
   };
+}
+
+function parseRecipeMethod(
+  method: unknown,
+): NonNullable<RecipeDraft["method"]> {
+  if (!Array.isArray(method))
+    throw new TypeError("recipe_save method is invalid");
+  return method.map((step: unknown) => {
+    if (
+      !isRecord(step) ||
+      !hasExactKeys(step, ["text", "detail"]) ||
+      typeof step.text !== "string" ||
+      step.text.trim().length === 0 ||
+      (step.detail !== null && typeof step.detail !== "string")
+    ) {
+      throw new TypeError("recipe_save method is invalid");
+    }
+    const detail = step.detail === null ? "" : step.detail.trim();
+    return {
+      text: step.text.trim(),
+      ...(detail === "" ? {} : { detail }),
+    };
+  });
 }
 
 function parseRecipeOutput(

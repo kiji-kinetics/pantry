@@ -351,6 +351,15 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
   revision; changes that are not saved stay with their row. A person chooses the unit
   that a line shows (g or kg, ml or L); the choice stays on the device, and the engine
   keeps each quantity in the base unit of its item. The page does not read a workflow.
+- A recipe has a method: the steps that a person follows, under the grid of the sheet
+  (`recipe-method.tsx`). A step is a text and an optional detail, a time or a
+  temperature. A person types `@` and the name of an ingredient of the recipe; the
+  saved text holds `@{inventoryItemId}`, and the step shows the quantity of that
+  ingredient from the grid. A press on a step opens it for an edit, with buttons to move
+  and to remove it. The method is a part of the recipe revision in the commerce engine:
+  at most 60 steps. A save from the sheet names the method. A save that names no method
+  (a quantity change on Costs & margins) keeps the steps of the revision before it.
+  `recipe_read` gives the method to the chat agent, and `recipe_save` takes it.
 - A recipe can use the output of another recipe: the shortcrust and the filling of a
   pie. Such an item is a part. Its row in the sheet links to the recipe that makes it,
   and shows the batches of that recipe that it needs and the cost from that recipe

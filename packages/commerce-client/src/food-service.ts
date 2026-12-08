@@ -17,6 +17,7 @@ import type {
   ProductionBatchDemand,
   RecipeRevision,
   RecipeOutput,
+  RecipeStep,
   ShipmentEntityId,
   StockPolicy,
   QuantityUnit,
@@ -140,6 +141,8 @@ export type RecipeRevisionInput = Readonly<{
   name: string;
   inputs: readonly InventoryRequirement[];
   output: RecipeOutput;
+  /** Without it, the new revision keeps the steps of the revision before it. */
+  method?: readonly RecipeStep[];
 }>;
 export type StockPolicyInput = Readonly<{
   stockPolicyId: string;

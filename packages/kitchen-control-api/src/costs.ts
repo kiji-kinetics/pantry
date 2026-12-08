@@ -15,7 +15,12 @@ import {
 } from "./costs-formulas.ts";
 import { costForecastPlanSchema } from "./costs-forecast.ts";
 import { costProductOptionsSchema } from "./costs-options.ts";
-import { channelFeeOfGrossMinor, includedTaxOfGrossMinor } from "./costs-price.ts";
+import {
+  channelFeeOfGrossMinor,
+  currencyMinorDigits,
+  includedTaxOfGrossMinor,
+} from "./costs-price.ts";
+export { currencyMinorDigits };
 import type { PriceSensitivity } from "./costs-sensitivity.ts";
 import {
   madeItems,
@@ -887,6 +892,17 @@ type CalculatedSupplySkuImpact = Readonly<{
   tenPctHikeUnitDeltaMinor: number;
   tenPctHikeMarginDeltaPct: number;
 }>;
+
+/** What the use of an item in one piece of a product needs from a line. */
+type ProductItemUse = Pick<
+  CalculatedProductBomLine,
+  | "inventoryItemId"
+  | "quantityPerUnit"
+  | "unit"
+  | "baseUnit"
+  | "category"
+  | "costPerUnitMinor"
+>;
 
 export type CalculatedProductBomLine = Readonly<{
   inventoryItemId: string;
@@ -1991,6 +2007,47 @@ export function calculateBakeryCostsAndMargins(
     recipeCostsById.set(recipe.recipeId, calculatedRecipe);
   }
 
+  /** One item in one piece of a product, and the items of its recipe if it is a part. */
+  const usesThroughParts = (line: ProductItemUse, depth = 0): ProductItemUse[] => {
+    const maker = made.get(line.inventoryItemId);
+    const lineInBase = convertCostQuantity(
+      line.quantityPerUnit,
+      line.unit,
+      line.baseUnit,
+    );
+    const batches =
+      maker === undefined || lineInBase === null || depth >= PART_DEPTH_LIMIT
+        ? null
+        : partBatches(maker, lineInBase, quantityInBase);
+    if (maker === undefined || batches === null) {
+      return [line];
+    }
+    return [
+      line,
+      ...maker.inputs.flatMap((input) => {
+        const item = itemsById.get(input.inventoryItemId);
+        const inBase = quantityInBase(input.quantity, input.inventoryItemId);
+        const rate =
+          supplyRates.get(input.inventoryItemId)
+            ?.effectiveCostPerBaseUnitMinor ??
+          partRates.get(input.inventoryItemId) ??
+          null;
+        return usesThroughParts(
+          {
+            inventoryItemId: input.inventoryItemId,
+            quantityPerUnit: scaledQuantityAmount(input.quantity) * batches,
+            unit: input.quantity.unit,
+            baseUnit: item?.baseUnit ?? input.quantity.unit,
+            category: item?.category ?? "ingredient",
+            costPerUnitMinor:
+              inBase === null || rate === null ? 0 : inBase * batches * rate,
+          },
+          depth + 1,
+        );
+      }),
+    ];
+  };
+
   const products: CalculatedProductMargin[] = [];
   const skuImpactsByItemId = new Map<
     string,
@@ -2589,7 +2646,8 @@ export function calculateBakeryCostsAndMargins(
         effectiveSoldBaseQty: number;
       }
     >();
-    for (const bLine of bomLines) {
+    // A product that uses a part also uses the ingredients of the part.
+    for (const bLine of bomLines.flatMap((line) => usesThroughParts(line))) {
       const existing = itemUsageInProduct.get(bLine.inventoryItemId);
       const qtyInBase =
         convertCostQuantity(
@@ -2817,26 +2875,6 @@ export function calculateBakeryCostsAndMargins(
   };
 }
 
-const ZERO_DECIMAL_CURRENCY_CODES: ReadonlySet<string> = new Set([
-  "BIF",
-  "CLP",
-  "DJF",
-  "GNF",
-  "ISK",
-  "JPY",
-  "KMF",
-  "KRW",
-  "MGA",
-  "PYG",
-  "RWF",
-  "UGX",
-  "VND",
-  "VUV",
-  "XAF",
-  "XOF",
-  "XPF",
-]);
-
 /** The depth of parts in parts that the usage follows: a guard for a cycle. */
 const PART_DEPTH_LIMIT = 8;
 
@@ -2914,11 +2952,6 @@ function resolveSupplyActivePack(
     activePackUnit: null,
     activePackPriceMinor: null,
   };
-}
-
-/** The digits of a currency's minor unit: 0 for JPY, 2 for EUR. */
-export function currencyMinorDigits(currency: string): number {
-  return ZERO_DECIMAL_CURRENCY_CODES.has(currency.toUpperCase()) ? 0 : 2;
 }
 
 function clampNumber(value: number, min: number, max: number): number {
