@@ -1,0 +1,248 @@
+import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
+import {
+  convertCostQuantity,
+  parseInventoryQuantityText,
+  parseRecipeWrite,
+  type CostUnit,
+  type RecipeCollection,
+  type RecipeItem,
+  type RecipeWrite,
+} from "@kiji-kinetics/kitchen-control-api";
+import { quantityText } from "./api";
+
+/*
+ * The draft of one recipe sheet: what a person typed, as text. The engine
+ * keeps each quantity in the base unit of its inventory item. A line of the
+ * draft also has an entry unit: the unit that the person types in (kg for an
+ * item in gram, L for an item in milliliter). A save converts the text to the
+ * base unit with a shift of the decimal point, so that no digit changes.
+ */
+
+export type DraftLine = Readonly<{
+  key: string;
+  itemId: string;
+  amount: string;
+  /** The entry unit; null until the line has an item. */
+  unit: CostUnit | null;
+}>;
+type DraftOutput =
+  | Readonly<{ kind: "immediate" }>
+  | Readonly<{ kind: "stocked"; itemId: string; amount: string }>;
+export type RecipeDraft = Readonly<{
+  name: string;
+  lines: readonly DraftLine[];
+  output: DraftOutput;
+}>;
+
+/** The entry unit that a person chose, by `entryUnitKey`. */
+export type EntryUnits = Readonly<Record<string, CostUnit>>;
+
+export function entryUnitKey(recipeId: string, itemId: string): string {
+  return `${recipeId}:${itemId}`;
+}
+
+export function blankLine(): DraftLine {
+  return { key: crypto.randomUUID(), itemId: "", amount: "", unit: null };
+}
+
+/** The draft of a saved recipe, or of a new one (`source` null). */
+export function recipeDraft(
+  source: RecipeRevision | null,
+  units: EntryUnits,
+): RecipeDraft {
+  if (source === null)
+    return {
+      name: "",
+      // A fixed key: the draft of a new recipe is the same on each render.
+      lines: [{ ...blankLine(), key: "new" }],
+      output: { kind: "immediate" },
+    };
+  return {
+    name: source.name,
+    lines: source.inputs.map((input) => {
+      const base = input.quantity.unit;
+      const chosen =
+        units[entryUnitKey(source.recipeId, input.inventoryItemId)];
+      const unit =
+        chosen !== undefined && decimalShift(chosen, base) !== null
+          ? chosen
+          : base;
+      return {
+        // An ingredient appears once in a recipe, so its item names its line.
+        key: `saved:${input.inventoryItemId}`,
+        itemId: input.inventoryItemId,
+        amount:
+          shiftDecimal(
+            quantityText(input.quantity),
+            decimalShift(base, unit) ?? 0,
+          ) ?? quantityText(input.quantity),
+        unit,
+      };
+    }),
+    output:
+      source.output.kind === "immediate"
+        ? { kind: "immediate" }
+        : {
+            kind: "stocked",
+            itemId: source.output.inventoryItemId,
+            amount: quantityText(source.output.yieldQuantity),
+          },
+  };
+}
+
+/**
+ * The places that the decimal point moves when a quantity goes from one unit
+ * to another: 3 from kg to g, -3 from g to kg, 0 for the same unit. Null for
+ * two units that do not convert.
+ */
+function decimalShift(from: CostUnit, to: CostUnit): number | null {
+  const factor = convertCostQuantity(1, from, to);
+  return factor === null ? null : Math.round(Math.log10(factor));
+}
+
+/** A decimal text with its point moved; null for text that is no number. */
+function shiftDecimal(text: string, places: number): string | null {
+  if (!/^(?:\d+\.?\d*|\.\d+)$/u.test(text)) return null;
+  const [whole = "", fraction = ""] = text.split(".");
+  let digits = `${whole}${fraction}`;
+  let point = whole.length + places;
+  if (point < 1) {
+    digits = `${"0".repeat(1 - point)}${digits}`;
+    point = 1;
+  }
+  if (point > digits.length) digits = digits.padEnd(point, "0");
+  const before = digits.slice(0, point).replace(/^0+(?=\d)/u, "");
+  const after = digits.slice(point).replace(/0+$/u, "");
+  return after === "" ? before : `${before}.${after}`;
+}
+
+/** The same quantity of a line in another entry unit. */
+export function lineInUnit(line: DraftLine, unit: CostUnit): DraftLine {
+  const places = line.unit === null ? null : decimalShift(line.unit, unit);
+  return {
+    ...line,
+    unit,
+    amount:
+      places === null
+        ? line.amount
+        : (shiftDecimal(line.amount, places) ?? line.amount),
+  };
+}
+
+/** The amount of a line in the base unit of its item, as text. */
+function baseAmountText(line: DraftLine, item: RecipeItem): string {
+  const places =
+    line.unit === null ? 0 : (decimalShift(line.unit, item.baseUnit) ?? 0);
+  // Text that is no number goes on as it is: the parser names the fault.
+  return shiftDecimal(line.amount, places) ?? line.amount;
+}
+
+export type DraftCost = Readonly<{
+  /** The cost of each line in minor units, by line key; null with no price. */
+  lines: ReadonlyMap<string, number | null>;
+  total: number;
+  /** A line has no item, no number or no price: the total is not complete. */
+  complete: boolean;
+}>;
+
+export function draftCost(
+  draft: RecipeDraft,
+  items: RecipeCollection["items"],
+  rates: ReadonlyMap<string, number | null>,
+): DraftCost {
+  const lines = new Map<string, number | null>();
+  let total = 0;
+  let complete = true;
+  for (const line of draft.lines) {
+    const item = items.find((candidate) => candidate.id === line.itemId);
+    const rate = rates.get(line.itemId) ?? null;
+    const quantity =
+      item === undefined ? Number.NaN : Number(baseAmountText(line, item));
+    const cost =
+      rate === null || !Number.isFinite(quantity) ? null : quantity * rate;
+    lines.set(line.key, cost);
+    if (cost === null) complete = false;
+    else total += cost;
+  }
+  return { lines, total, complete };
+}
+
+/** The yield of a stocked draft as a number; null when it makes to order. */
+export function draftYield(draft: RecipeDraft): number | null {
+  if (draft.output.kind !== "stocked") return null;
+  const amount = Number(draft.output.amount);
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
+function activeItem(
+  items: RecipeCollection["items"],
+  id: string,
+  chooseActive: string,
+): RecipeItem {
+  const item = items.find((candidate) => candidate.id === id);
+  if (item === undefined || item.lifecycle !== "active")
+    throw new Error(chooseActive);
+  return item;
+}
+
+/**
+ * The write of a draft. It throws an error with a message for the person
+ * when the draft is not a complete recipe.
+ */
+export function recipeWrite(
+  input: Readonly<{
+    collection: RecipeCollection;
+    recipeId: string;
+    /** The revision that the draft started from; null for a new recipe. */
+    baseRevision: number | null;
+    draft: RecipeDraft;
+    chooseActive: string;
+  }>,
+): RecipeWrite {
+  const { collection, draft, chooseActive } = input;
+  let output: RecipeRevision["output"] = { kind: "immediate" };
+  if (draft.output.kind === "stocked") {
+    const item = activeItem(
+      collection.items,
+      draft.output.itemId,
+      chooseActive,
+    );
+    output = {
+      kind: "stocked",
+      inventoryItemId: item.id,
+      yieldQuantity: parseInventoryQuantityText(
+        draft.output.amount,
+        item.baseUnit,
+      ),
+    };
+  }
+  const recipe = {
+    recipeId: input.recipeId,
+    name: draft.name.trim(),
+    inputs: draft.lines.map((line) => {
+      const item = activeItem(collection.items, line.itemId, chooseActive);
+      return {
+        inventoryItemId: item.id,
+        quantity: parseInventoryQuantityText(
+          baseAmountText(line, item),
+          item.baseUnit,
+        ),
+      };
+    }),
+    output,
+  };
+  const shared = {
+    merchantRevision: collection.merchantRevision,
+    requestedAt: new Date().toISOString(),
+    recipe,
+  };
+  return parseRecipeWrite(
+    input.baseRevision === null
+      ? { kind: "create", ...shared }
+      : {
+          kind: "edit",
+          expectedRecipeRevision: input.baseRevision,
+          ...shared,
+        },
+  );
+}

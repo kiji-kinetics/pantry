@@ -2,6 +2,7 @@
 // pâtisserie: its supplies, recipes, products, cost plan, stock, production
 // requests and bakes. Every value is sample data.
 
+import type { RecipeWrite } from "@kiji-kinetics/kitchen-control-api";
 import { shopPhoto } from "../demo/shop-photo";
 
 const OBSERVED_AT = "2026-11-23T03:00:00.000Z";
@@ -150,7 +151,10 @@ function provenance(kind: string, id: string, revision: number) {
   };
 }
 
-function recipe(product: Product) {
+type PreviewRecipe = Readonly<{ recipeId: string; revision: number }> &
+  Record<string, unknown>;
+
+function recipe(product: Product): PreviewRecipe {
   return {
     provenance: provenance("recipe_revision", product.recipeId, 3),
     recipeId: product.recipeId,
@@ -169,7 +173,10 @@ function recipe(product: Product) {
   };
 }
 
-const RECIPES = [
+let merchantRevision = 174;
+
+/** The recipes of the preview; a save of the Recipes page changes them. */
+const RECIPES: PreviewRecipe[] = [
   ...PRODUCTS.map(recipe),
   {
     provenance: provenance("recipe_revision", "recipe_ginger_tea", 1),
@@ -187,10 +194,58 @@ const RECIPES = [
   },
 ];
 
+/**
+ * Saves a recipe write of the Recipes page in the preview: the next read has
+ * the new revision. The preview checks nothing; the engine does that.
+ */
+export function saveRecipeInPreview(write: RecipeWrite): unknown {
+  const index = RECIPES.findIndex(
+    (candidate) => candidate.recipeId === write.recipe.recipeId,
+  );
+  const revision = (RECIPES[index]?.revision ?? 0) + 1;
+  const saved = {
+    provenance: provenance("recipe_revision", write.recipe.recipeId, revision),
+    ...write.recipe,
+    revision,
+    lifecycle: { state: "active", activeAt: OBSERVED_AT },
+  };
+  if (index < 0) RECIPES.push(saved);
+  else RECIPES[index] = saved;
+  merchantRevision += 1;
+  return {
+    ok: true,
+    result: {
+      outcome: "applied",
+      receipt: {
+        schemaVersion: "commerce.mutation-receipt.v2",
+        receiptId: `receipt_preview_${merchantRevision}`,
+        effectId: `effect_preview_${merchantRevision}`,
+        commandKind: "create_recipe_revision",
+        merchantId: "merchant_preview",
+        idempotencyKey: `preview-${merchantRevision}`,
+        previousMerchantRevision: merchantRevision - 1,
+        merchantRevision,
+        deliveryId: `delivery_preview_${merchantRevision}`,
+        resource: {
+          kind: "recipe_revision",
+          id: write.recipe.recipeId,
+          revision,
+        },
+        committedAt: OBSERVED_AT,
+        signer: {
+          keyId: "preview",
+          algorithm: "ed25519",
+          signature: "preview",
+        },
+      },
+    },
+  };
+}
+
 export function recipeCollection(): unknown {
   return {
     ok: true,
-    merchantRevision: 174,
+    merchantRevision,
     recipes: RECIPES,
     items: [
       ...SUPPLIES.map((supply) => ({
@@ -212,7 +267,7 @@ export function recipeCollection(): unknown {
 export function costsOverview(): unknown {
   return {
     ok: true,
-    merchantRevision: 174,
+    merchantRevision,
     currency: "JPY",
     canEditPrices: true,
     defaultIncludedTaxBps: 800,
@@ -506,7 +561,7 @@ export function productionDemand(): unknown {
     demand: {
       kind: "ready",
       listRevision: 9,
-      merchantRevision: 174,
+      merchantRevision,
       requests: [
         productionRequest({
           product: product("product_financier"),

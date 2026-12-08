@@ -100,12 +100,14 @@ import {
   type CostFormulaBarColumn,
 } from "./costs-formula-bar";
 import {
-  buildSheetWritePayload,
   handleCellBoxMouseDown,
   handleSheetKeyDown,
-  inspectDirtyCells,
   isCostsUndoRedoTarget,
   selectInputSafely,
+} from "./costs-sheet-focus";
+import {
+  buildSheetWritePayload,
+  inspectDirtyCells,
   type DirtyInspection,
 } from "./costs-sheet-grid";
 import { CostsPageViewSource } from "./costs-page-view";

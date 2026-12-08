@@ -29,7 +29,10 @@ import { CostsCellBar } from "./costs-cell-bar";
 import { COSTS_MESSAGES } from "./costs-messages";
 import { COSTS_RECIPES_MESSAGES } from "./costs-recipes-messages";
 import { changesForSupplyPatch, currencyDigits } from "./costs-sheet-draft";
-import { handleCellBoxMouseDown, handleSheetKeyDown } from "./costs-sheet-grid";
+import {
+  handleCellBoxMouseDown,
+  handleSheetKeyDown,
+} from "./costs-sheet-focus";
 import {
   CellPeerOutline,
   peerCellStyle,

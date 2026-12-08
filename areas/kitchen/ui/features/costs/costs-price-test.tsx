@@ -37,7 +37,10 @@ import {
   changesForPriceTest,
 } from "./costs-sheet-draft";
 import { readonlyGridCell } from "./costs-grid-cells";
-import { handleCellBoxMouseDown, handleSheetKeyDown } from "./costs-sheet-grid";
+import {
+  handleCellBoxMouseDown,
+  handleSheetKeyDown,
+} from "./costs-sheet-focus";
 import {
   CellPeerOutline,
   peerCellStyle,

@@ -369,8 +369,8 @@ needs a swipe or drag gesture, add it to `SideDrawer`.
 `DetailLinks` (`detail-links.tsx` + `detail-links.css`) is the list of links at
 the foot of a record drawer. Each link opens the same record on another page,
 with the record in the address: an ingredient on Stock levels links to its
-price in Costs & margins (`?inventoryItem=`), and a recipe links to its costs
-(`?recipe=`). Pass `links` as `{ label, to }`; an empty list renders nothing.
+price in Costs & margins (`?inventoryItem=`). The recipe sheet of the Recipes
+page has the same kind of link in its footer (`?recipe=`). Pass `links` as `{ label, to }`; an empty list renders nothing.
 
 ### Work list
 

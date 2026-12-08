@@ -1,0 +1,538 @@
+import React from "react";
+import { Link } from "react-router";
+import { Plus, X } from "lucide-react";
+import type {
+  CostUnit,
+  RecipeCollection,
+  RecipeItem,
+} from "@kiji-kinetics/kitchen-control-api";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import {
+  CrmBar,
+  CrmTable,
+  Select,
+  type CrmColumn,
+  type CrmSummaryRow,
+} from "@kiji-kinetics/ui/index";
+import { compatibleUnitsForBase } from "../costs/api";
+import { readonlyGridCell } from "../costs/costs-grid-cells";
+import {
+  handleCellBoxMouseDown,
+  handleSheetKeyDown,
+} from "../costs/costs-sheet-focus";
+import {
+  blankLine,
+  draftCost,
+  draftYield,
+  type DraftLine,
+  type RecipeDraft,
+} from "./recipe-draft";
+import type { RecipesText } from "./recipes-messages";
+// The sheet is a Costs & margins grid: the same cells, borders and focus.
+import "../costs/styles.css";
+
+export type SheetStatus = "idle" | "saving" | "uncertain" | "failed";
+
+type Props = Readonly<{
+  text: RecipesText;
+  unitNames: Readonly<Record<CostUnit, string>>;
+  recipeId: string;
+  /** The saved revision; null for a recipe that is not saved yet. */
+  revision: number | null;
+  draft: RecipeDraft;
+  dirty: boolean;
+  status: SheetStatus;
+  message: string;
+  items: RecipeCollection["items"];
+  rates: ReadonlyMap<string, number | null> | null;
+  currency: string;
+  canEdit: boolean;
+  /** The Costs & margins page on this recipe. */
+  costsLink?: string;
+  change(draft: RecipeDraft): void;
+  chooseUnit(line: DraftLine, unit: CostUnit): void;
+  save(): void;
+  discard(): void;
+}>;
+
+/**
+ * One recipe as a sheet, in its row of the Recipes page: the name and the
+ * output, one grid row for each ingredient with its quantity, its unit and
+ * its cost, and the save of a new revision.
+ */
+export function RecipeSheet(props: Props): React.ReactNode {
+  const { text, draft, items, rates, currency } = props;
+  const words = text.sheet;
+  const locked = props.status === "saving" || props.status === "uncertain";
+  const editable = props.canEdit && !locked;
+  const itemOf = (id: string): RecipeItem | undefined =>
+    items.find((item) => item.id === id);
+  const money = (minor: number): string =>
+    formatMoneyMinor(Math.round(minor), currency);
+  const cost = rates === null ? null : draftCost(draft, items, rates);
+  const largest =
+    cost === null
+      ? 0
+      : Math.max(0, ...[...cost.lines.values()].map((v) => v ?? 0));
+  const batchYield = draftYield(draft);
+
+  const setLines = (lines: readonly DraftLine[]): void =>
+    props.change({ ...draft, lines });
+  const setLine = (key: string, patch: Partial<DraftLine>): void =>
+    setLines(
+      draft.lines.map((line) =>
+        line.key === key ? { ...line, ...patch } : line,
+      ),
+    );
+  const lineName = (line: DraftLine, index: number): string =>
+    itemOf(line.itemId)?.name ?? words.ingredientNumber(index + 1);
+
+  /** The items that a line can take: active, and in no other line. */
+  const ingredientChoices = (
+    line: DraftLine,
+  ): readonly Readonly<{ value: string; label: string; active: boolean }>[] => {
+    const taken = new Set(
+      draft.lines
+        .filter((other) => other.key !== line.key)
+        .map((other) => other.itemId),
+    );
+    return items
+      .filter(
+        (item) =>
+          item.id === line.itemId ||
+          (item.lifecycle === "active" && !taken.has(item.id)),
+      )
+      .map((item) => ({
+        value: item.id,
+        label: words.ingredientItem(item.name, item.lifecycle === "active"),
+        active: item.lifecycle === "active",
+      }));
+  };
+
+  const columns: CrmColumn<DraftLine>[] = [
+    {
+      id: "ingredient",
+      label: text.ingredient,
+      kind: "text",
+      width: 280,
+      minWidth: 200,
+      value: (line) => itemOf(line.itemId)?.name ?? null,
+      render: (line, rowIndex) => {
+        const choices = ingredientChoices(line);
+        return (
+          <div
+            className="costs-cell-box is-select"
+            onMouseDown={handleCellBoxMouseDown}
+          >
+            <Select.Root
+              items={[{ value: "", label: words.chooseIngredient }, ...choices]}
+              disabled={!editable}
+              value={line.itemId}
+              onValueChange={(next) => {
+                if (typeof next !== "string" || next === "") return;
+                setLine(line.key, {
+                  itemId: next,
+                  unit: itemOf(next)?.baseUnit ?? null,
+                });
+              }}
+            >
+              <Select.Trigger
+                variant="ghost"
+                className="costs-cell-select"
+                data-sheet-row={rowIndex}
+                data-sheet-col="ingredient"
+                aria-label={words.ingredientNumber(rowIndex + 1)}
+                onKeyDown={(event) => {
+                  handleSheetKeyDown(event, rowIndex, "ingredient");
+                  if (event.defaultPrevented) event.preventBaseUIHandler();
+                }}
+              >
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Popup align="start" alignItemWithTrigger={false}>
+                {choices.map((choice) => (
+                  <Select.Item
+                    key={choice.value}
+                    value={choice.value}
+                    disabled={!choice.active}
+                  >
+                    {choice.label}
+                  </Select.Item>
+                ))}
+              </Select.Popup>
+            </Select.Root>
+          </div>
+        );
+      },
+    },
+    {
+      id: "quantity",
+      label: words.quantity,
+      kind: "number",
+      width: 128,
+      minWidth: 96,
+      value: (line) => {
+        const amount = Number(line.amount);
+        return line.amount !== "" && Number.isFinite(amount) ? amount : null;
+      },
+      render: (line, rowIndex) => (
+        <div className="costs-cell-box" onMouseDown={handleCellBoxMouseDown}>
+          <input
+            type="text"
+            inputMode="decimal"
+            className="costs-cell-input recipe-sheet-quantity"
+            disabled={!editable}
+            data-sheet-row={rowIndex}
+            data-sheet-col="quantity"
+            aria-label={words.quantityOf(lineName(line, rowIndex))}
+            value={line.amount}
+            onChange={(event) =>
+              setLine(line.key, { amount: event.currentTarget.value })
+            }
+            onKeyDown={(event) =>
+              handleSheetKeyDown(event, rowIndex, "quantity")
+            }
+          />
+        </div>
+      ),
+    },
+    {
+      id: "unit",
+      label: words.unit,
+      kind: "text",
+      width: 104,
+      minWidth: 88,
+      value: (line) => (line.unit === null ? null : props.unitNames[line.unit]),
+      render: (line, rowIndex) => {
+        const item = itemOf(line.itemId);
+        const units =
+          item === undefined ? [] : compatibleUnitsForBase(item.baseUnit);
+        const label = words.unitOf(lineName(line, rowIndex));
+        if (line.unit === null || units.length < 2)
+          return readonlyGridCell(
+            rowIndex,
+            "unit",
+            label,
+            line.unit === null ? "" : props.unitNames[line.unit],
+          );
+        return (
+          <div
+            className="costs-cell-box is-select"
+            onMouseDown={handleCellBoxMouseDown}
+          >
+            <Select.Root
+              items={units.map((unit) => ({
+                value: unit,
+                label: props.unitNames[unit],
+              }))}
+              disabled={!editable}
+              value={line.unit}
+              onValueChange={(next) => {
+                const unit = units.find((candidate) => candidate === next);
+                if (unit !== undefined) props.chooseUnit(line, unit);
+              }}
+            >
+              <Select.Trigger
+                variant="ghost"
+                className="costs-cell-select"
+                data-sheet-row={rowIndex}
+                data-sheet-col="unit"
+                aria-label={label}
+                onKeyDown={(event) => {
+                  handleSheetKeyDown(event, rowIndex, "unit");
+                  if (event.defaultPrevented) event.preventBaseUIHandler();
+                }}
+              >
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Popup>
+                {units.map((unit) => (
+                  <Select.Item key={unit} value={unit}>
+                    {props.unitNames[unit]}
+                  </Select.Item>
+                ))}
+              </Select.Popup>
+            </Select.Root>
+          </div>
+        );
+      },
+    },
+  ];
+  if (cost !== null)
+    columns.push({
+      id: "cost",
+      label: words.cost,
+      kind: "number",
+      align: "start",
+      width: 240,
+      minWidth: 168,
+      value: (line) => {
+        const value = cost.lines.get(line.key) ?? null;
+        return value === null ? null : Math.round(value);
+      },
+      format: money,
+      render: (line, rowIndex) => {
+        const value = cost.lines.get(line.key) ?? null;
+        return readonlyGridCell(
+          rowIndex,
+          "cost",
+          words.costOf(lineName(line, rowIndex)),
+          value === null ? (
+            <span className="costs-cell-muted">
+              {line.itemId !== "" && rates?.get(line.itemId) == null
+                ? text.noPrice
+                : ""}
+            </span>
+          ) : (
+            <CrmBar fraction={largest > 0 ? value / largest : 0}>
+              {money(value)}{" "}
+              <span className="costs-cell-muted">
+                {cost.total > 0
+                  ? `${Math.round((value / cost.total) * 100)}%`
+                  : ""}
+              </span>
+            </CrmBar>
+          ),
+        );
+      },
+    });
+  if (props.canEdit)
+    columns.push({
+      id: "remove",
+      label: "",
+      kind: "display",
+      width: 48,
+      minWidth: 48,
+      render: (line, rowIndex) => (
+        <button
+          type="button"
+          className="recipe-sheet-remove"
+          disabled={!editable}
+          aria-label={words.remove(lineName(line, rowIndex))}
+          onClick={() =>
+            setLines(draft.lines.filter((other) => other.key !== line.key))
+          }
+        >
+          <X size={15} aria-hidden="true" />
+        </button>
+      ),
+    });
+
+  const total: CrmSummaryRow | null =
+    cost === null
+      ? null
+      : {
+          id: "total",
+          cell: (columnId) =>
+            columnId === "ingredient" ? (
+              draft.output.kind === "stocked" ? (
+                words.oneBatch
+              ) : (
+                words.oneServing
+              )
+            ) : columnId === "cost" ? (
+              <>
+                <strong>{money(cost.total)}</strong>
+                {batchYield === null ? null : (
+                  <span className="costs-cell-muted">
+                    {" · "}
+                    {text.each(money(cost.total / batchYield))}
+                  </span>
+                )}
+              </>
+            ) : null,
+        };
+
+  const outputKinds = [
+    { value: "immediate", label: text.madeToOrder },
+    { value: "stocked", label: words.addStock },
+  ];
+  const outputChoices = items.map((item) => ({
+    value: item.id,
+    label: words.item(
+      item.name,
+      props.unitNames[item.baseUnit],
+      item.lifecycle === "active",
+    ),
+    active: item.lifecycle === "active",
+  }));
+  const outputItem =
+    draft.output.kind === "stocked" ? itemOf(draft.output.itemId) : undefined;
+  const showActions = props.canEdit && (props.dirty || props.revision === null);
+  return (
+    <form
+      className="recipe-sheet"
+      onSubmit={(event) => {
+        event.preventDefault();
+        props.save();
+      }}
+    >
+      <fieldset className="recipe-sheet-head" disabled={!editable}>
+        <label className="recipe-sheet-name">
+          {words.name}
+          <input
+            required
+            maxLength={200}
+            autoFocus={props.revision === null}
+            value={draft.name}
+            onChange={(event) =>
+              props.change({ ...draft, name: event.currentTarget.value })
+            }
+          />
+        </label>
+        <label>
+          {words.output}
+          <Select.Root
+            items={outputKinds}
+            value={draft.output.kind}
+            onValueChange={(next) => {
+              if (next === draft.output.kind) return;
+              if (next === "stocked")
+                props.change({
+                  ...draft,
+                  output: { kind: "stocked", itemId: "", amount: "" },
+                });
+              else if (next === "immediate")
+                props.change({ ...draft, output: { kind: "immediate" } });
+            }}
+          >
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Popup>
+              {outputKinds.map((kind) => (
+                <Select.Item key={kind.value} value={kind.value}>
+                  {kind.label}
+                </Select.Item>
+              ))}
+            </Select.Popup>
+          </Select.Root>
+        </label>
+        {draft.output.kind === "stocked" ? (
+          <>
+            <label>
+              {words.outputItem}
+              <Select.Root
+                required
+                items={[
+                  { value: "", label: words.chooseItem },
+                  ...outputChoices,
+                ]}
+                value={draft.output.itemId}
+                onValueChange={(next) => {
+                  if (
+                    typeof next === "string" &&
+                    draft.output.kind === "stocked"
+                  )
+                    props.change({
+                      ...draft,
+                      output: { ...draft.output, itemId: next },
+                    });
+                }}
+              >
+                <Select.Trigger>
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Popup>
+                  <Select.Item value="">{words.chooseItem}</Select.Item>
+                  {outputChoices.map((choice) => (
+                    <Select.Item
+                      key={choice.value}
+                      value={choice.value}
+                      disabled={!choice.active}
+                    >
+                      {choice.label}
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Root>
+            </label>
+            <label className="recipe-sheet-yield">
+              {words.batchYield(
+                outputItem === undefined
+                  ? null
+                  : props.unitNames[outputItem.baseUnit],
+              )}
+              <input
+                required
+                inputMode="decimal"
+                value={draft.output.amount}
+                onChange={(event) => {
+                  if (draft.output.kind === "stocked")
+                    props.change({
+                      ...draft,
+                      output: {
+                        ...draft.output,
+                        amount: event.currentTarget.value,
+                      },
+                    });
+                }}
+              />
+            </label>
+          </>
+        ) : null}
+      </fieldset>
+      <div className="costs-sheet-page recipe-sheet-grid">
+        <CrmTable
+          key={`recipe-sheet:${props.recipeId}`}
+          className="costs-crm-sheet recipe-sheet-table"
+          label={words.linesOf(
+            draft.name.trim() === "" ? words.newRecipe : draft.name,
+          )}
+          rows={draft.lines}
+          columns={columns}
+          rowId={(line) => line.key}
+          rowLabel={(line) => lineName(line, draft.lines.indexOf(line))}
+          summaryRows={total === null ? [] : [total]}
+          hideCalculations
+        />
+        {props.canEdit ? (
+          <button
+            type="button"
+            className="recipe-sheet-add"
+            disabled={!editable}
+            onClick={() => setLines([...draft.lines, blankLine()])}
+          >
+            <Plus size={14} aria-hidden="true" />
+            <span>{words.add}</span>
+          </button>
+        ) : null}
+      </div>
+      <footer className="recipe-sheet-footer">
+        <span className="recipe-sheet-revision">
+          {props.revision === null
+            ? words.notSavedYet
+            : props.dirty
+              ? words.revisionNext(props.revision)
+              : words.revision(props.revision)}
+        </span>
+        {props.costsLink !== undefined && props.revision !== null ? (
+          <Link to={props.costsLink}>{text.openCosts}</Link>
+        ) : null}
+        {props.message === "" ? null : (
+          <p className="recipe-sheet-message" role="alert">
+            {props.message}
+          </p>
+        )}
+        {showActions ? (
+          <span className="recipe-sheet-actions">
+            <button type="button" disabled={locked} onClick={props.discard}>
+              {words.discard}
+            </button>
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={props.status === "saving"}
+            >
+              {props.status === "saving"
+                ? words.saving
+                : props.status === "uncertain"
+                  ? words.retry
+                  : words.save}
+            </button>
+          </span>
+        ) : null}
+      </footer>
+    </form>
+  );
+}

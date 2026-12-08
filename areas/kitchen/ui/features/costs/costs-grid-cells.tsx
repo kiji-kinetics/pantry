@@ -1,5 +1,5 @@
 import React from "react";
-import { handleSheetKeyDown } from "./costs-sheet-grid";
+import { handleSheetKeyDown } from "./costs-sheet-focus";
 
 /**
  * A cell of a Costs & margins grid that the arrow keys reach and that nobody

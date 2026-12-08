@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
+import { parseRecipeWrite } from "@kiji-kinetics/kitchen-control-api";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
 import {
@@ -16,6 +17,7 @@ import {
   inventory,
   productionDemand,
   recipeCollection,
+  saveRecipeInPreview,
 } from "./kitchen-preview-data";
 import { bakePreviewAnswer, installBakePreview } from "./kitchen-preview-bakes";
 
@@ -23,7 +25,8 @@ import { bakePreviewAnswer, installBakePreview } from "./kitchen-preview-bakes";
  * The Kitchen pages with example data, inside the Portal frame:
  *   ?page=recipes | costs | inventory | production-requests | bakes
  * `?theme=dark` sets the dark appearance. The preview answers each read of
- * the page by patching `window.fetch`; a write answers "not in preview".
+ * the page by patching `window.fetch`; a write answers "not in preview",
+ * but a recipe save changes the recipes of the preview.
  * `?page=bakes&scenario=hand` is a shop with no robots, whose hand bakes the
  * preview answers (`kitchen-preview-bakes.ts`).
  */
@@ -88,6 +91,11 @@ function notInPreview(): Promise<unknown> {
   return Promise.reject(new Error("Changes are not saved in the preview."));
 }
 
+/** A recipe save changes the recipes of the preview, for this page visit. */
+function saveRecipe(_path: string, body: unknown): Promise<unknown> {
+  return Promise.resolve(saveRecipeInPreview(parseRecipeWrite(body)));
+}
+
 function pageContent(name: PreviewPage): React.ReactNode {
   switch (name) {
     case "recipes":
@@ -95,7 +103,7 @@ function pageContent(name: PreviewPage): React.ReactNode {
         <RecipesPage
           organisationId={ORGANISATION}
           canEdit
-          mutate={notInPreview}
+          mutate={saveRecipe}
           costsHref="/costs"
         />
       );

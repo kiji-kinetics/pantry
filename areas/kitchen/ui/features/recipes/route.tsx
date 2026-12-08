@@ -1,34 +1,47 @@
+import { isRecord } from "@kiji-kinetics/std";
+import { parseMutationResult } from "@kiji-kinetics/commerce-client";
 import React from "react";
 import { Link, useBlocker } from "react-router";
+import { ChevronDown } from "lucide-react";
 import { DraftLeaveDialog } from "@kiji-kinetics/collaboration/portal/draft-leave-dialog";
 import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
-import {
-  parseRecipeCollection,
-  type RecipeCollection,
+import type {
+  CostUnit,
+  RecipeCollection,
+  RecipeWrite,
 } from "@kiji-kinetics/kitchen-control-api";
-import {
-  calculateBakeryCostsAndMargins,
-  parseCostsOverview,
-  type CalculatedRecipeCost,
-} from "@kiji-kinetics/kitchen-control-api";
-import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import type { Language } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
-import { costsPath } from "../costs/api";
 import { recordHref } from "../costs/costs-address";
 import { COST_UNIT_NAMES } from "../costs/costs-messages";
 import {
+  readRecipeLibrary,
   recipesPath,
-  quantityText,
   recipeError,
+  type RecipeLibrary,
   type RecipeMutation,
 } from "./api";
-import { PageSkeleton, RecoverableError } from "@kiji-kinetics/ui/page-components";
-import { DetailLinks, SideDrawer } from "@kiji-kinetics/ui/index";
-import { RecipeEditor } from "./editor";
+import { readEntryUnits, writeEntryUnits } from "./entry-units";
+import {
+  draftCost,
+  draftYield,
+  entryUnitKey,
+  lineInUnit,
+  recipeDraft,
+  recipeWrite,
+  type DraftLine,
+  type EntryUnits,
+  type RecipeDraft,
+} from "./recipe-draft";
+import { RecipeSheet, type SheetStatus } from "./recipe-sheet";
+import {
+  PageSkeleton,
+  RecoverableError,
+} from "@kiji-kinetics/ui/page-components";
 import { RECIPES_MESSAGES, type RecipesText } from "./recipes-messages";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 import "./styles.css";
@@ -41,21 +54,35 @@ type Props = Readonly<{
   costsHref?: string;
 }>;
 type WorkspaceProps = Props & Readonly<{ language: Language }>;
+type Submission = Readonly<{ body: RecipeWrite; key: string }>;
+type Operation =
+  | { kind: "idle" }
+  | { kind: "saving"; submission: Submission }
+  | { kind: "uncertain"; submission: Submission; message: string }
+  | { kind: "failed"; message: string };
+/** The changes of one recipe that are not saved, and the state of their save. */
+type Sheet = Readonly<{
+  draft: RecipeDraft;
+  /** The revision that the draft changes; null for a new recipe. */
+  baseRevision: number | null;
+  operation: Operation;
+}>;
 type State =
   | { kind: "loading" }
   | { kind: "failed"; message: string }
-  | {
+  | (RecipeLibrary & {
       kind: "ready";
-      collection: RecipeCollection;
-      recipeCosts: ReadonlyMap<string, CalculatedRecipeCost>;
-      /** The photo of the product that a recipe makes, by recipe. */
-      recipePhotos: ReadonlyMap<string, string>;
-      currency: string;
       query: string;
-      selected: RecipeRevision | null;
-      editor: "closed" | "open";
+      /** The recipe whose sheet is open. */
+      open: string | null;
+      /** The ID of a new recipe that is not saved yet. */
+      creating: string | null;
+      /** A sheet for each recipe with changes; a recipe with none has none. */
+      sheets: ReadonlyMap<string, Sheet>;
+      units: EntryUnits;
       notice: string;
-    };
+    });
+type Ready = Variant<State, "ready">;
 
 class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   state: State = { kind: "loading" };
@@ -63,62 +90,48 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     return RECIPES_MESSAGES[this.props.language];
   }
   private mounted = false;
-  readonly editorRef = React.createRef<RecipeEditor>();
+  /** The row of the open sheet. */
+  private readonly openRow = React.createRef<HTMLLIElement>();
   hasUnsavedChanges(): boolean {
-    return this.editorRef.current?.hasUnsavedChanges() ?? false;
+    return this.state.kind === "ready" && this.state.sheets.size > 0;
   }
   componentDidMount(): void {
     this.mounted = true;
+    window.addEventListener("beforeunload", this.beforeUnload);
     void this.load();
+  }
+  componentDidUpdate(_: WorkspaceProps, previous: State): void {
+    // A link to one recipe shows its sheet, also far down the list.
+    if (previous.kind === "loading" && this.state.kind === "ready")
+      this.openRow.current?.scrollIntoView({ block: "nearest" });
   }
   componentWillUnmount(): void {
     this.mounted = false;
+    window.removeEventListener("beforeunload", this.beforeUnload);
+  }
+  private beforeUnload = (event: BeforeUnloadEvent): void => {
+    if (this.hasUnsavedChanges()) event.preventDefault();
+  };
+  /** Changes the ready state from its latest value. */
+  private update(change: (state: Ready) => Partial<Ready>): void {
+    this.setState((state) =>
+      state.kind === "ready" ? { ...state, ...change(state) } : state,
+    );
   }
   private async load(): Promise<void> {
-    // A link from Costs & margins names the recipe of the first view.
-    const first = this.state.kind === "loading";
     this.setState({ kind: "loading" });
     try {
-      const [rawRecipes, rawCosts] = await Promise.all([
-        controlRead(recipesPath(this.props.organisationId)),
-        controlRead(costsPath(this.props.organisationId)).catch(() => null),
-      ]);
-      const collection = parseRecipeCollection(rawRecipes);
-      let currency = "JPY";
-      const recipeCosts = new Map<string, CalculatedRecipeCost>();
-      const recipePhotos = new Map<string, string>();
-      if (rawCosts !== null) {
-        try {
-          const overview = parseCostsOverview(rawCosts);
-          currency = overview.currency;
-          const calculated = calculateBakeryCostsAndMargins({ overview });
-          for (const entry of calculated.recipes) {
-            recipeCosts.set(entry.recipeId, entry);
-          }
-          // A recipe has no photo of its own: it shows its product's photo.
-          for (const product of overview.products) {
-            const photo = product.imageUrl ?? null;
-            if (
-              product.recipeId !== null &&
-              photo !== null &&
-              !recipePhotos.has(product.recipeId)
-            )
-              recipePhotos.set(product.recipeId, photo);
-          }
-        } catch {
-          // Keep recipes available even when cost terms are not ready.
-        }
-      }
+      const library = await readRecipeLibrary(this.props.organisationId);
       if (this.mounted)
         this.setState({
           kind: "ready",
-          collection,
-          recipeCosts,
-          recipePhotos,
-          currency,
+          ...library,
           query: "",
-          selected: first ? recipeFromAddress(collection) : null,
-          editor: "closed",
+          // A link from Costs & margins names the recipe of the first view.
+          open: recipeFromAddress(library.collection),
+          creating: null,
+          sheets: new Map(),
+          units: readEntryUnits(this.props.organisationId),
           notice: "",
         });
     } catch (error) {
@@ -126,198 +139,310 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         this.setState({ kind: "failed", message: recipeError(error) });
     }
   }
-  private search(event: React.ChangeEvent<HTMLInputElement>): void {
-    if (this.state.kind === "ready")
-      this.setState(
-        readyState(
-          this.state,
-          this.state.collection,
-          event.currentTarget.value,
-          this.state.selected,
-          "closed",
-          "",
-        ),
-      );
+  /**
+   * Reads the recipes again and keeps the changes that are not saved. After
+   * a save, `saved` names the recipe whose changes are now a revision.
+   */
+  private async reload(saved: string | null): Promise<void> {
+    let library: RecipeLibrary;
+    try {
+      library = await readRecipeLibrary(this.props.organisationId);
+    } catch (error) {
+      if (!this.mounted) return;
+      this.update((state) => ({
+        sheets: saved === null ? state.sheets : without(state.sheets, saved),
+        creating: state.creating === saved ? null : state.creating,
+        notice:
+          saved === null
+            ? recipeError(error)
+            : this.text.sheet.savedWith(recipeError(error)),
+      }));
+      return;
+    }
+    if (!this.mounted) return;
+    this.update((state) => {
+      const sheets = new Map<string, Sheet>();
+      for (const [id, sheet] of state.sheets) {
+        if (id === saved) continue;
+        const revision =
+          library.collection.recipes.find((recipe) => recipe.recipeId === id)
+            ?.revision ?? null;
+        // Another person saved this recipe: the save now needs a clear yes.
+        sheets.set(
+          id,
+          revision !== null &&
+            sheet.baseRevision !== null &&
+            revision !== sheet.baseRevision
+            ? {
+                draft: sheet.draft,
+                baseRevision: revision,
+                operation: { kind: "failed", message: this.text.sheet.newer },
+              }
+            : sheet,
+        );
+      }
+      return {
+        ...library,
+        sheets,
+        creating: state.creating === saved ? null : state.creating,
+        notice: saved === null ? "" : this.text.saved,
+      };
+    });
   }
-  private select(recipe: RecipeRevision): void {
-    if (this.state.kind === "ready")
-      this.setState(
-        readyState(
-          this.state,
-          this.state.collection,
-          this.state.query,
-          recipe,
-          "closed",
-          "",
-        ),
-      );
+  private refresh(): void {
+    if (this.state.kind === "ready") void this.reload(null);
+    else void this.load();
+  }
+  private search(event: React.ChangeEvent<HTMLInputElement>): void {
+    const query = event.currentTarget.value;
+    this.update(() => ({ query, notice: "" }));
+  }
+  private toggle(id: string): void {
+    this.update((state) => ({
+      open: state.open === id ? null : id,
+      // A new recipe with nothing typed goes away when its sheet closes.
+      creating:
+        state.creating !== null &&
+        state.open === state.creating &&
+        !state.sheets.has(state.creating)
+          ? null
+          : state.creating,
+      notice: "",
+    }));
   }
   private create(): void {
-    if (this.state.kind === "ready")
-      this.setState(
-        readyState(
-          this.state,
-          this.state.collection,
-          this.state.query,
+    this.update((state) => {
+      const id = state.creating ?? `recipe_${crypto.randomUUID()}`;
+      return { creating: id, open: id, notice: "" };
+    });
+  }
+  private change(id: string, draft: RecipeDraft): void {
+    this.update((state) => {
+      const sheets = new Map(state.sheets);
+      sheets.set(id, {
+        draft,
+        baseRevision:
+          state.sheets.get(id)?.baseRevision ??
+          savedRecipe(state, id)?.revision ??
           null,
-          "open",
-          "",
-        ),
+        operation: { kind: "idle" },
+      });
+      return { sheets, notice: "" };
+    });
+  }
+  /** The unit that a person types a line in: kept on this device. */
+  private chooseUnit(id: string, line: DraftLine, unit: CostUnit): void {
+    if (line.itemId === "") return;
+    this.update((state) => {
+      const units = { ...state.units, [entryUnitKey(id, line.itemId)]: unit };
+      writeEntryUnits(this.props.organisationId, units);
+      const sheet = state.sheets.get(id);
+      if (sheet === undefined) return { units };
+      // The same quantity in another unit is no change of the recipe.
+      const sheets = new Map(state.sheets);
+      sheets.set(id, {
+        ...sheet,
+        draft: {
+          ...sheet.draft,
+          lines: sheet.draft.lines.map((other) =>
+            other.key === line.key ? lineInUnit(other, unit) : other,
+          ),
+        },
+      });
+      return { units, sheets };
+    });
+  }
+  private discard(id: string): void {
+    this.update((state) => ({
+      sheets: without(state.sheets, id),
+      creating: state.creating === id ? null : state.creating,
+      open: state.creating === id ? null : state.open,
+    }));
+  }
+  private setOperation(id: string, operation: Operation): void {
+    this.update((state) => {
+      const sheet = state.sheets.get(id);
+      if (sheet === undefined) return {};
+      const sheets = new Map(state.sheets);
+      sheets.set(id, { ...sheet, operation });
+      return { sheets };
+    });
+  }
+  private async save(id: string): Promise<void> {
+    const state = this.state;
+    if (state.kind !== "ready") return;
+    const sheet = state.sheets.get(id) ?? {
+      draft: recipeDraft(null, state.units),
+      baseRevision: null,
+      operation: { kind: "idle" } as const,
+    };
+    if (sheet.operation.kind === "saving") return;
+    if (!state.sheets.has(id)) this.change(id, sheet.draft);
+    const text = this.text.sheet;
+    let submission: Submission;
+    try {
+      submission =
+        sheet.operation.kind === "uncertain"
+          ? sheet.operation.submission
+          : {
+              body: recipeWrite({
+                collection: state.collection,
+                recipeId: id,
+                baseRevision: sheet.baseRevision,
+                draft: sheet.draft,
+                chooseActive: text.chooseActive,
+              }),
+              key: crypto.randomUUID(),
+            };
+    } catch (error) {
+      this.setOperation(id, { kind: "failed", message: recipeError(error) });
+      return;
+    }
+    this.setOperation(id, { kind: "saving", submission });
+    try {
+      const response = await this.props.mutate(
+        recipesPath(this.props.organisationId),
+        submission.body,
+        { kind: "prepared", idempotencyKey: submission.key },
       );
-  }
-  private edit(): void {
-    if (this.state.kind === "ready")
-      this.setState(
-        readyState(
-          this.state,
-          this.state.collection,
-          this.state.query,
-          this.state.selected,
-          "open",
-          "",
-        ),
+      if (!isRecord(response) || response.ok !== true)
+        throw new Error("The save receipt is unavailable.");
+      const result = parseMutationResult(response.result);
+      if (result.outcome === "rejected")
+        throw new Error("The recipe was refused.");
+    } catch (error) {
+      this.setOperation(
+        id,
+        error instanceof ControlApiError &&
+          (error.kind === "commerce_revision_conflict" ||
+            error.kind === "idempotency_key_conflict" ||
+            error.kind === "forbidden")
+          ? { kind: "failed", message: text.refused }
+          : { kind: "uncertain", submission, message: text.unknown },
       );
+      return;
+    }
+    await this.reload(id);
   }
-  private close(): void {
-    if (this.state.kind === "ready")
-      this.setState(
-        readyState(
-          this.state,
-          this.state.collection,
-          this.state.query,
-          this.state.selected,
-          "closed",
-          "",
-        ),
-      );
-  }
-  private saved(collection: RecipeCollection, recipeId: string): void {
-    if (this.state.kind !== "ready") return;
-    const selected =
-      collection.recipes.find(recipeHasId.bind(null, recipeId)) ?? null;
-    this.setState(
-      readyState(
-        this.state,
-        collection,
-        this.state.query,
-        selected,
-        "closed",
-        this.text.saved,
-      ),
-    );
-  }
-  private itemName(id: string): string {
-    if (this.state.kind !== "ready") return id;
-    return (
-      this.state.collection.items.find(itemHasId.bind(null, id))?.name ?? id
-    );
-  }
-  /** One row: the recipe, its batch, its ingredients and its cost. */
-  private row(recipe: RecipeRevision): React.ReactNode {
-    const selected =
-      this.state.kind === "ready" &&
-      this.state.selected?.recipeId === recipe.recipeId;
-    const cost =
-      this.state.kind === "ready"
-        ? this.state.recipeCosts.get(recipe.recipeId)
-        : undefined;
-    const currency = this.state.kind === "ready" ? this.state.currency : "JPY";
+  /** The batch, the ingredients and the cost of a recipe, as one line. */
+  private facts(state: Ready, draft: RecipeDraft): string {
     const text = this.text;
     const units = COST_UNIT_NAMES[this.props.language];
+    const money = (minor: number): string =>
+      formatMoneyMinor(Math.round(minor), state.currency);
+    const output = draft.output;
+    const outputItem =
+      output.kind === "stocked"
+        ? state.collection.items.find((item) => item.id === output.itemId)
+        : undefined;
+    const cost =
+      state.rates === null
+        ? null
+        : draftCost(draft, state.collection.items, state.rates);
+    const batchYield = draftYield(draft);
     const facts = [
-      recipe.output.kind === "stocked"
-        ? text.perBatch(
-            quantityText(recipe.output.yieldQuantity),
-            units[recipe.output.yieldQuantity.unit],
-          )
-        : text.madeToOrder,
-      text.ingredients(recipe.inputs.length),
-      ...(cost !== undefined && cost.missingCostItemIds.length === 0
-        ? [
-            text.aBatch(formatMoneyMinor(cost.totalBatchCostMinor, currency)),
-            text.each(formatMoneyMinor(cost.rawUnitCostMinor, currency)),
-          ]
-        : []),
+      output.kind === "immediate"
+        ? text.madeToOrder
+        : outputItem === undefined || output.amount === ""
+          ? null
+          : text.perBatch(output.amount, units[outputItem.baseUnit]),
+      text.ingredients(draft.lines.length),
+      ...(cost === null || !cost.complete
+        ? []
+        : output.kind === "immediate"
+          ? [text.each(money(cost.total))]
+          : [
+              text.aBatch(money(cost.total)),
+              batchYield === null
+                ? null
+                : text.each(money(cost.total / batchYield)),
+            ]),
     ];
+    return facts.filter((fact) => fact !== null).join(" · ");
+  }
+  /** One row: the recipe and, when it is open, its sheet. */
+  private row(
+    state: Ready,
+    id: string,
+    recipe: RecipeRevision | null,
+  ): React.ReactNode {
+    const text = this.text;
+    const sheet = state.sheets.get(id);
+    const draft = sheet?.draft ?? recipeDraft(recipe, state.units);
+    const open = state.open === id;
+    const name = draft.name.trim() === "" ? text.sheet.newRecipe : draft.name;
+    const status: SheetStatus = sheet?.operation.kind ?? "idle";
+    const operation = sheet?.operation;
+    const panel = `recipe-sheet-${id}`;
     return (
-      <li key={recipe.recipeId}>
+      <li key={id} data-open={open} ref={open ? this.openRow : undefined}>
         <button
           type="button"
           className="recipe-list-item"
-          aria-pressed={selected}
-          aria-haspopup="dialog"
-          onClick={this.select.bind(this, recipe)}
+          aria-expanded={open}
+          aria-controls={panel}
+          onClick={this.toggle.bind(this, id)}
         >
           <ProductThumb
-            title={recipe.name}
-            imageUrl={
-              this.state.kind === "ready"
-                ? this.state.recipePhotos.get(recipe.recipeId)
-                : undefined
-            }
+            title={name}
+            imageUrl={state.recipePhotos.get(id)}
             size="row"
           />
           <span className="recipe-list-main">
-            <strong>{recipe.name}</strong>
-            <span>{facts.join(" · ")}</span>
+            <strong>{name}</strong>
+            <span>{this.facts(state, draft)}</span>
           </span>
-          {recipe.lifecycle.state === "active" ? null : (
+          {recipe === null || recipe.lifecycle.state === "active" ? null : (
             <span className="recipe-list-state">
               {text.lifecycle[recipe.lifecycle.state]}
             </span>
           )}
-        </button>
-      </li>
-    );
-  }
-  private closeDetails(): void {
-    if (this.state.kind === "ready")
-      this.setState(
-        readyState(
-          this.state,
-          this.state.collection,
-          this.state.query,
-          null,
-          "closed",
-          this.state.notice,
-        ),
-      );
-  }
-  /**
-   * One ingredient of the open recipe. With the costs of the recipe, the line
-   * also shows what its quantity costs in a batch.
-   */
-  private ingredient(
-    cost: CalculatedRecipeCost | undefined,
-    currency: string,
-    input: RecipeRevision["inputs"][number],
-  ): React.ReactNode {
-    const line = cost?.lines.find(
-      (candidate) => candidate.inventoryItemId === input.inventoryItemId,
-    );
-    return (
-      <tr key={input.inventoryItemId}>
-        <th scope="row">{this.itemName(input.inventoryItemId)}</th>
-        <td>
-          {this.text.quantity(
-            quantityText(input.quantity),
-            COST_UNIT_NAMES[this.props.language][input.quantity.unit],
+          {sheet === undefined ? null : (
+            <span className="recipe-list-unsaved">{text.unsaved}</span>
           )}
-        </td>
-        {cost === undefined ? null : (
-          <td>
-            {line === undefined || !line.hasCostTerms
-              ? this.text.noPrice
-              : formatMoneyMinor(line.costPerBatchMinor, currency)}
-          </td>
-        )}
-      </tr>
+          <ChevronDown
+            className="recipe-list-chevron"
+            size={18}
+            aria-hidden="true"
+          />
+        </button>
+        {open ? (
+          <div id={panel} className="recipe-sheet-panel">
+            <RecipeSheet
+              text={text}
+              unitNames={COST_UNIT_NAMES[this.props.language]}
+              recipeId={id}
+              revision={recipe?.revision ?? null}
+              draft={draft}
+              dirty={sheet !== undefined}
+              status={status}
+              message={
+                operation?.kind === "failed" || operation?.kind === "uncertain"
+                  ? operation.message
+                  : ""
+              }
+              items={state.collection.items}
+              rates={state.rates}
+              currency={state.currency}
+              canEdit={this.props.canEdit}
+              {...(this.props.costsHref === undefined
+                ? {}
+                : {
+                    costsLink: recordHref(this.props.costsHref, "recipe", id),
+                  })}
+              change={this.change.bind(this, id)}
+              chooseUnit={this.chooseUnit.bind(this, id)}
+              save={this.save.bind(this, id)}
+              discard={this.discard.bind(this, id)}
+            />
+          </div>
+        ) : null}
+      </li>
     );
   }
   render(): React.ReactNode {
     const state = this.state;
     const text = this.text;
-    const units = COST_UNIT_NAMES[this.props.language];
     if (state.kind === "loading") return <PageSkeleton label={text.loading} />;
     if (state.kind === "failed")
       return (
@@ -330,25 +455,9 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           }
         />
       );
-    if (state.editor === "open")
-      return (
-        <RecipeEditor
-          ref={this.editorRef}
-          language={this.props.language}
-          organisationId={this.props.organisationId}
-          collection={state.collection}
-          source={state.selected}
-          mutate={this.props.mutate}
-          saved={this.saved.bind(this)}
-          cancel={this.close.bind(this)}
-        />
-      );
     const visible = state.collection.recipes.filter(
       matchesQuery.bind(null, state.query),
     );
-    const selected = state.selected;
-    const selectedCost =
-      selected === null ? undefined : state.recipeCosts.get(selected.recipeId);
     return (
       <section className="recipes-page" aria-label={text.title}>
         <div className="recipes-toolbar">
@@ -369,161 +478,60 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
                 }
               </Link>
             )}
-            <button type="button" onClick={this.load.bind(this)}>
+            <button type="button" onClick={this.refresh.bind(this)}>
               {text.refresh}
             </button>
             {this.props.canEdit && (
-              <button className="primary-button" onClick={this.create.bind(this)}>
+              <button
+                className="primary-button"
+                onClick={this.create.bind(this)}
+              >
                 {text.create}
               </button>
             )}
           </div>
         </div>
         <p role="status">{state.notice}</p>
-        {visible.length === 0 ? (
+        {visible.length === 0 && state.creating === null ? (
           <p>
             {state.collection.recipes.length === 0 ? text.none : text.noMatch}
           </p>
         ) : (
-          <ul className="recipe-list">{visible.map(this.row.bind(this))}</ul>
+          <ul className="recipe-list">
+            {state.creating === null
+              ? null
+              : this.row(state, state.creating, null)}
+            {visible.map((recipe) => this.row(state, recipe.recipeId, recipe))}
+          </ul>
         )}
-        <SideDrawer
-          open={selected !== null}
-          title={selected?.name ?? ""}
-          close={this.closeDetails.bind(this)}
-          {...(this.props.canEdit
-            ? {
-                footer: (
-                  <button onClick={this.edit.bind(this)}>{text.edit}</button>
-                ),
-              }
-            : {})}
-        >
-          {selected === null ? null : (
-            <div className="side-drawer-body recipe-detail">
-              <dl>
-                <div>
-                  <dt>{text.revision}</dt>
-                  <dd>
-                    {selected.revision}
-                    {selected.lifecycle.state === "active"
-                      ? ""
-                      : ` · ${text.lifecycle[selected.lifecycle.state]}`}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{text.batch}</dt>
-                  <dd>
-                    {selected.output.kind === "stocked"
-                      ? text.batchOf(
-                          quantityText(selected.output.yieldQuantity),
-                          units[selected.output.yieldQuantity.unit],
-                          this.itemName(selected.output.inventoryItemId),
-                        )
-                      : text.madeToOrder}
-                  </dd>
-                </div>
-              </dl>
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">{text.ingredient}</th>
-                    {/* With the cost column, the short names leave the width
-                        to the ingredient; the last row says "One batch". */}
-                    <th scope="col">
-                      {selectedCost === undefined
-                        ? text.quantityPerBatch
-                        : text.quantityColumn}
-                    </th>
-                    {selectedCost === undefined ? null : (
-                      <th scope="col">{text.costColumn}</th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {selected.inputs.map(
-                    this.ingredient.bind(this, selectedCost, state.currency),
-                  )}
-                </tbody>
-                {selectedCost === undefined ? null : (
-                  <tfoot>
-                    <tr>
-                      <th scope="row" colSpan={2}>
-                        {text.batchTotal}
-                      </th>
-                      <td>
-                        {formatMoneyMinor(
-                          selectedCost.totalBatchCostMinor,
-                          state.currency,
-                        )}
-                      </td>
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
-              {this.props.costsHref === undefined ? null : (
-                <DetailLinks
-                  links={[
-                    {
-                      label: text.openCosts,
-                      to: recordHref(
-                        this.props.costsHref,
-                        "recipe",
-                        selected.recipeId,
-                      ),
-                    },
-                  ]}
-                />
-              )}
-            </div>
-          )}
-        </SideDrawer>
       </section>
     );
   }
 }
 
 /** The recipe that the address names (`?recipe=`), or null. */
-function recipeFromAddress(collection: RecipeCollection): RecipeRevision | null {
+function recipeFromAddress(collection: RecipeCollection): string | null {
   const id = new URLSearchParams(window.location.search).get("recipe");
-  return id === null
-    ? null
-    : (collection.recipes.find(recipeHasId.bind(null, id)) ?? null);
+  return id !== null &&
+    collection.recipes.some((recipe) => recipe.recipeId === id)
+    ? id
+    : null;
 }
-function recipeHasId(id: string, recipe: RecipeRevision): boolean {
-  return recipe.recipeId === id;
+function savedRecipe(state: Ready, id: string): RecipeRevision | undefined {
+  return state.collection.recipes.find((recipe) => recipe.recipeId === id);
 }
-function itemHasId(
-  id: string,
-  item: RecipeCollection["items"][number],
-): boolean {
-  return item.id === id;
+function without<Value>(
+  map: ReadonlyMap<string, Value>,
+  key: string,
+): ReadonlyMap<string, Value> {
+  const next = new Map(map);
+  next.delete(key);
+  return next;
 }
 function matchesQuery(query: string, recipe: RecipeRevision): boolean {
   return recipe.name
     .toLocaleLowerCase()
     .includes(query.trim().toLocaleLowerCase());
-}
-
-function readyState(
-  previous: Variant<State, "ready">,
-  collection: RecipeCollection,
-  query: string,
-  selected: RecipeRevision | null,
-  editor: "open" | "closed",
-  notice: string,
-): State {
-  return {
-    kind: "ready",
-    collection,
-    recipeCosts: previous.recipeCosts,
-    recipePhotos: previous.recipePhotos,
-    currency: previous.currency,
-    query,
-    selected,
-    editor,
-    notice,
-  };
 }
 
 export function RecipesPage(props: Props): React.ReactNode {

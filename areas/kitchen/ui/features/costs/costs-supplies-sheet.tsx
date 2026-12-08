@@ -33,8 +33,8 @@ import {
 import {
   handleCellBoxMouseDown,
   handleSheetKeyDown,
-  type DirtyInspection,
-} from "./costs-sheet-grid";
+} from "./costs-sheet-focus";
+import { type DirtyInspection } from "./costs-sheet-grid";
 import {
   CellPeerOutline,
   peerCellStyle,
