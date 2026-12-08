@@ -505,6 +505,7 @@ export function CostsSuppliesSheet(
         if (usage?.effectiveCostPerBaseUnitMinor == null) return text.unpriced;
         if (usage.costSource === "fifo_lot") return words.tiers.fifo;
         if (usage.costSource === "weighted_lot") return words.tiers.weighted;
+        if (usage.costSource === "recipe") return words.tiers.recipe;
         return usage.bulkUnlocked ? words.tiers.bulk : words.tiers.standard;
       },
       cellProps: (item) => ({
@@ -519,6 +520,8 @@ export function CostsSuppliesSheet(
             <CrmTag tone="positive">{words.tiers.fifo}</CrmTag>
           ) : usage.costSource === "weighted_lot" ? (
             <CrmTag tone="positive">{words.tiers.weighted}</CrmTag>
+          ) : usage.costSource === "recipe" ? (
+            <CrmTag>{words.tiers.recipe}</CrmTag>
           ) : usage.bulkUnlocked ? (
             <CrmTag tone="positive">{words.tiers.bulk}</CrmTag>
           ) : (

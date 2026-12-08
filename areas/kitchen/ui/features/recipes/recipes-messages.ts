@@ -26,6 +26,10 @@ export const RECIPES_MESSAGES = defineMessages({
       `${count} ${count === 1 ? "ingredient" : "ingredients"}`,
     aBatch: (money: string) => `${money} a batch`,
     each: (money: string) => `${money} each`,
+    usedIn: (recipe: string, more: number) =>
+      more === 0 ? `in ${recipe}` : `in ${more + 1} recipes`,
+    groupFinished: "Finished products",
+    groupParts: "Parts of other recipes",
     ingredient: "Ingredient",
     openCosts: "Open the costs of this recipe",
     noPrice: "No price yet",
@@ -77,6 +81,17 @@ export const RECIPES_MESSAGES = defineMessages({
         `${name} · ${unit}${active ? "" : " (inactive)"}`,
       ingredientItem: (name: string, active: boolean) =>
         `${name}${active ? "" : " (inactive)"}`,
+      part: "Recipe",
+      openRecipe: (name: string) => `Open the recipe ${name}`,
+      partBatches: (count: string, one: boolean) =>
+        `${count} ${one ? "batch" : "batches"} of its recipe`,
+      madeHere: "Made by a recipe",
+      otherItems: "Other items",
+      usedIn: "Used in",
+      usedInNote: (count: number): string =>
+        count === 1
+          ? "A change here changes the cost of that recipe."
+          : "A change here changes the cost of those recipes.",
     },
   },
   ja: {
@@ -95,6 +110,10 @@ export const RECIPES_MESSAGES = defineMessages({
     ingredients: (count) => `材料${count}種`,
     aBatch: (money) => `1バッチ ${money}`,
     each: (money) => `1個 ${money}`,
+    usedIn: (recipe, more) =>
+      more === 0 ? `${recipe}で使用` : `${more + 1}件のレシピで使用`,
+    groupFinished: "完成品",
+    groupParts: "ほかのレシピで使う仕込み",
     ingredient: "材料",
     openCosts: "このレシピの原価を開く",
     noPrice: "価格が未設定",
@@ -144,6 +163,13 @@ export const RECIPES_MESSAGES = defineMessages({
       item: (name, unit, active) =>
         `${name} · ${unit}${active ? "" : "（無効）"}`,
       ingredientItem: (name, active) => `${name}${active ? "" : "（無効）"}`,
+      part: "レシピ",
+      openRecipe: (name) => `レシピ「${name}」を開く`,
+      partBatches: (count) => `このレシピ ${count} バッチ分`,
+      madeHere: "レシピで作る品目",
+      otherItems: "その他の品目",
+      usedIn: "使用先",
+      usedInNote: () => "ここを変えると、使用先のレシピの原価も変わります。",
     },
   },
 });

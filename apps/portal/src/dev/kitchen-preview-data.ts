@@ -60,6 +60,15 @@ const SUPPLIES: readonly Supply[] = [
     pack: { quantity: 1, unit: "kilogram", priceMinor: 380 },
     onHand: 5_500,
   },
+  // A part: a recipe makes it, so it has no pack price.
+  {
+    id: "item_almond_cream",
+    name: "Almond cream",
+    category: "ingredient",
+    unit: "gram",
+    pack: null,
+    onHand: 450,
+  },
   {
     id: "item_box",
     name: "Gift box, 6 pieces",
@@ -133,6 +142,7 @@ const PRODUCTS: readonly Product[] = [
       ["item_butter", 250],
       ["item_sugar", 150],
       ["item_flour", 300],
+      ["item_almond_cream", 300],
     ],
     batchYield: 30,
   },
@@ -178,6 +188,29 @@ let merchantRevision = 174;
 /** The recipes of the preview; a save of the Recipes page changes them. */
 const RECIPES: PreviewRecipe[] = [
   ...PRODUCTS.map(recipe),
+  {
+    provenance: provenance("recipe_revision", "recipe_almond_cream", 2),
+    recipeId: "recipe_almond_cream",
+    revision: 2,
+    name: "Almond cream",
+    inputs: (
+      [
+        ["item_butter", 250],
+        ["item_almond", 250],
+        ["item_sugar", 250],
+        ["item_whites", 200],
+      ] as const
+    ).map(([inventoryItemId, grams]) => ({
+      inventoryItemId,
+      quantity: { amount: grams, scale: 0, unit: "gram" },
+    })),
+    output: {
+      kind: "stocked",
+      inventoryItemId: "item_almond_cream",
+      yieldQuantity: { amount: 900, scale: 0, unit: "gram" },
+    },
+    lifecycle: { state: "active", activeAt: OBSERVED_AT },
+  },
   {
     provenance: provenance("recipe_revision", "recipe_ginger_tea", 1),
     recipeId: "recipe_ginger_tea",

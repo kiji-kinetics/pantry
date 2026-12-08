@@ -17,6 +17,12 @@ import { costForecastPlanSchema } from "./costs-forecast.ts";
 import { costProductOptionsSchema } from "./costs-options.ts";
 import { channelFeeOfGrossMinor, includedTaxOfGrossMinor } from "./costs-price.ts";
 import type { PriceSensitivity } from "./costs-sensitivity.ts";
+import {
+  madeItems,
+  partBatches,
+  partCostRates,
+  partUsers,
+} from "./recipe-parts.ts";
 export * from "./costs-formulas.ts";
 
 const text = Type.String({ minLength: 1 });
@@ -865,6 +871,8 @@ type SupplyCostSourceKind =
   | "bulk_tier"
   | "fifo_lot"
   | "weighted_lot"
+  /** A part: the cost comes from the recipe that makes the item. */
+  | "recipe"
   | "unpriced";
 
 type CalculatedSupplySkuImpact = Readonly<{
@@ -1045,9 +1053,18 @@ type BakeryCostSummary = Readonly<{
   monthlyOperatingProfitMinor: number;
 }>;
 
+/** An item that a recipe makes for other recipes, with its cost. */
+type CalculatedPart = Readonly<{
+  inventoryItemId: string;
+  recipeId: string;
+  /** Null when an ingredient of the recipe has no price. */
+  costPerBaseUnitMinor: number | null;
+}>;
+
 export type BakeryCostCalculation = Readonly<{
   assumptions: CostScenarioAssumptions;
   supplies: readonly CalculatedSupplyUsage[];
+  parts: readonly CalculatedPart[];
   recipes: readonly CalculatedRecipeCost[];
   products: readonly CalculatedProductMargin[];
   summary: BakeryCostSummary;
@@ -1164,6 +1181,32 @@ export function calculateBakeryCostsAndMargins(
   const activeRecipes = input.overview.recipes.filter(
     (recipe) => recipe.lifecycle.state === "active",
   );
+  // A part: an item that a recipe makes and that has no supplier price. A
+  // lot from a production batch has no invoice: it does not make a part bought.
+  const invoicedItemIds = new Set(
+    (input.overview.lots ?? [])
+      .filter((lot) => lot.invoiceCost !== null)
+      .map((lot) => lot.inventoryItemId),
+  );
+  const made = madeItems(
+    activeRecipes,
+    (itemId) =>
+      invoicedItemIds.has(itemId) || itemsById.get(itemId)?.costTerms != null,
+  );
+  const usersByPartRecipe = partUsers(activeRecipes, made);
+  const quantityInBase = (
+    quantity: Readonly<{ amount: number; scale: number; unit: CostUnit }>,
+    inventoryItemId: string,
+  ): number | null => {
+    const item = itemsById.get(inventoryItemId);
+    return item === undefined
+      ? null
+      : convertCostQuantity(
+          scaledQuantityAmount(quantity),
+          quantity.unit,
+          item.baseUnit,
+        );
+  };
   const productsByRecipeId = new Map<string, CostProductLink[]>();
   for (const product of input.overview.products) {
     if (product.recipeId === null) {
@@ -1377,9 +1420,16 @@ export function calculateBakeryCostsAndMargins(
         });
       }
     } else {
+      // A part with no product has no demand of its own: the recipes that
+      // use it give its demand.
+      const partOnly = usersByPartRecipe.has(recipe.recipeId);
       const dailyTargetUnits = clampInteger(
         explicitRecipeTarget ??
-          (recipe.output.kind === "stocked" ? Math.round(batchYield) : 12),
+          (partOnly
+            ? 0
+            : recipe.output.kind === "stocked"
+              ? Math.round(batchYield)
+              : 12),
         0,
         100_000,
       );
@@ -1429,10 +1479,13 @@ export function calculateBakeryCostsAndMargins(
 
   // Accumulate 7-day usage in each supply item's baseUnit across all recipes & products.
   const sevenDayUsageByItem = new Map<string, number>();
+  /** The batches of each part recipe that the other recipes need. */
+  const partSevenDayBatches = new Map<string, number>();
   const addSevenDayUsage = (
     inventoryItemId: string,
     amountSevenDay: number,
     unit: CostUnit,
+    depth = 0,
   ): void => {
     if (amountSevenDay <= 0) {
       return;
@@ -1449,6 +1502,27 @@ export function calculateBakeryCostsAndMargins(
       inventoryItemId,
       (sevenDayUsageByItem.get(inventoryItemId) ?? 0) + converted,
     );
+    // The use of a part is also the use of the ingredients of its recipe.
+    const maker = made.get(inventoryItemId);
+    const batches =
+      maker === undefined || depth >= PART_DEPTH_LIMIT
+        ? null
+        : partBatches(maker, converted, quantityInBase);
+    if (maker === undefined || batches === null) {
+      return;
+    }
+    partSevenDayBatches.set(
+      maker.recipeId,
+      (partSevenDayBatches.get(maker.recipeId) ?? 0) + batches,
+    );
+    for (const line of maker.inputs) {
+      addSevenDayUsage(
+        line.inventoryItemId,
+        scaledQuantityAmount(line.quantity) * batches,
+        line.quantity.unit,
+        depth + 1,
+      );
+    }
   };
 
   for (const recipe of activeRecipes) {
@@ -1512,6 +1586,23 @@ export function calculateBakeryCostsAndMargins(
         pack.quantity.unit,
       );
     }
+  }
+
+  for (const [recipeId, sevenDayBatches] of partSevenDayBatches) {
+    const demand = recipeDemand.get(recipeId);
+    if (demand === undefined || demand.sevenDayTargetUnits > 0) {
+      continue;
+    }
+    const dailyUnits = (sevenDayBatches * demand.batchYield) / 7;
+    recipeDemand.set(recipeId, {
+      dailyTargetUnits: Math.round(dailyUnits),
+      sevenDayTargetUnits: sevenDayBatches * demand.batchYield,
+      batchYield: demand.batchYield,
+      batchesPerDay: Math.round((sevenDayBatches / 7) * 100) / 100,
+      sevenDayBatches,
+      producedUnits: dailyUnits,
+      unsoldAndRejectedUnits: 0,
+    });
   }
 
   const lotsByItemId = new Map<string, SupplyLotCost[]>();
@@ -1719,7 +1810,11 @@ export function calculateBakeryCostsAndMargins(
       effectiveCostPerBaseUnitMinor !== null
         ? dailyBaseUsage * effectiveCostPerBaseUnitMinor
         : 0;
-    if (effectiveCostPerBaseUnitMinor === null && item.lifecycle === "active") {
+    if (
+      effectiveCostPerBaseUnitMinor === null &&
+      item.lifecycle === "active" &&
+      !made.has(item.id)
+    ) {
       missingSupplyCostCount += 1;
     }
 
@@ -1778,6 +1873,38 @@ export function calculateBakeryCostsAndMargins(
     supplyRates.set(item.id, calculated);
   }
 
+  const partRates = partCostRates({
+    made,
+    supplierRate: (itemId) =>
+      supplyRates.get(itemId)?.effectiveCostPerBaseUnitMinor ?? null,
+    inBase: quantityInBase,
+  });
+  const parts: CalculatedPart[] = [];
+  for (const [inventoryItemId, maker] of made) {
+    const costPerBaseUnitMinor = partRates.get(inventoryItemId) ?? null;
+    parts.push({
+      inventoryItemId,
+      recipeId: maker.recipeId,
+      costPerBaseUnitMinor,
+    });
+    // The row of a part shows the cost from its recipe. It has no spend of
+    // its own: the spend is on the ingredients of its recipe.
+    const index = supplies.findIndex(
+      (supply) => supply.inventoryItemId === inventoryItemId,
+    );
+    const supply = supplies[index];
+    if (supply === undefined || costPerBaseUnitMinor === null) {
+      continue;
+    }
+    const priced: CalculatedSupplyUsage = {
+      ...supply,
+      effectiveCostPerBaseUnitMinor: costPerBaseUnitMinor,
+      costSource: "recipe",
+    };
+    supplies[index] = priced;
+    supplyRates.set(inventoryItemId, priced);
+  }
+
   const recipes: CalculatedRecipeCost[] = [];
   const recipeCostsById = new Map<string, CalculatedRecipeCost>();
 
@@ -1804,14 +1931,13 @@ export function calculateBakeryCostsAndMargins(
         item === undefined
           ? null
           : convertCostQuantity(qtyPerBatch, line.quantity.unit, item.baseUnit);
-      const hasCostTerms =
-        supplyRate?.effectiveCostPerBaseUnitMinor !== null &&
-        supplyRate?.effectiveCostPerBaseUnitMinor !== undefined &&
-        qtyInBase !== null;
-      const costPerBatchMinor =
-        hasCostTerms && supplyRate?.effectiveCostPerBaseUnitMinor != null
-          ? qtyInBase * supplyRate.effectiveCostPerBaseUnitMinor
-          : 0;
+      // A finished good has no supply row: as a part, its recipe prices it.
+      const lineRate =
+        supplyRate?.effectiveCostPerBaseUnitMinor ??
+        partRates.get(line.inventoryItemId) ??
+        null;
+      const hasCostTerms = lineRate !== null && qtyInBase !== null;
+      const costPerBatchMinor = hasCostTerms ? qtyInBase * lineRate : 0;
       if (!hasCostTerms) {
         missingCostItemIds.push(line.inventoryItemId);
       }
@@ -1830,7 +1956,11 @@ export function calculateBakeryCostsAndMargins(
         costPerBatchMinor,
         bulkUnlocked: supplyRate?.bulkUnlocked ?? false,
         hasCostTerms,
-        costSource: supplyRate?.costSource ?? "unpriced",
+        costSource:
+          supplyRate?.costSource ??
+          (lineRate !== null && made.has(line.inventoryItemId)
+            ? "recipe"
+            : "unpriced"),
       });
     }
 
@@ -2389,7 +2519,9 @@ export function calculateBakeryCostsAndMargins(
           activePackUnit: packInfo.activePackUnit,
           activePackPriceMinor: packInfo.activePackPriceMinor,
           effectiveRatePerBaseUnitMinor:
-            sRate?.effectiveCostPerBaseUnitMinor ?? null,
+            sRate?.effectiveCostPerBaseUnitMinor ??
+            partRates.get(rLine.inventoryItemId) ??
+            null,
           costPerBatchMinor: rLine.costPerBatchMinor,
           costPerUnitMinor,
           bulkUnlocked: rLine.bulkUnlocked,
@@ -2648,6 +2780,7 @@ export function calculateBakeryCostsAndMargins(
   return {
     assumptions,
     supplies: enrichedSupplies,
+    parts,
     recipes,
     products,
     summary: {
@@ -2703,6 +2836,9 @@ const ZERO_DECIMAL_CURRENCY_CODES: ReadonlySet<string> = new Set([
   "XOF",
   "XPF",
 ]);
+
+/** The depth of parts in parts that the usage follows: a guard for a cycle. */
+const PART_DEPTH_LIMIT = 8;
 
 function resolveSupplyActivePack(
   item: SupplyCostItem | undefined,

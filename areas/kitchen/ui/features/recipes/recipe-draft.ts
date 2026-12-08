@@ -137,6 +137,20 @@ function baseAmountText(line: DraftLine, item: RecipeItem): string {
   return shiftDecimal(line.amount, places) ?? line.amount;
 }
 
+/**
+ * The quantity of a line in the base unit of its item; null for a line with
+ * no item or no number.
+ */
+export function lineBaseQuantity(
+  line: DraftLine,
+  items: RecipeCollection["items"],
+): number | null {
+  const item = items.find((candidate) => candidate.id === line.itemId);
+  if (item === undefined || line.amount.trim() === "") return null;
+  const quantity = Number(baseAmountText(line, item));
+  return Number.isFinite(quantity) ? quantity : null;
+}
+
 export type DraftCost = Readonly<{
   /** The cost of each line in minor units, by line key; null with no price. */
   lines: ReadonlyMap<string, number | null>;
@@ -154,12 +168,9 @@ export function draftCost(
   let total = 0;
   let complete = true;
   for (const line of draft.lines) {
-    const item = items.find((candidate) => candidate.id === line.itemId);
     const rate = rates.get(line.itemId) ?? null;
-    const quantity =
-      item === undefined ? Number.NaN : Number(baseAmountText(line, item));
-    const cost =
-      rate === null || !Number.isFinite(quantity) ? null : quantity * rate;
+    const quantity = lineBaseQuantity(line, items);
+    const cost = rate === null || quantity === null ? null : quantity * rate;
     lines.set(line.key, cost);
     if (cost === null) complete = false;
     else total += cost;

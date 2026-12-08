@@ -22,6 +22,7 @@ import {
   readRecipeLibrary,
   recipesPath,
   recipeError,
+  unitCostText,
   type RecipeLibrary,
   type RecipeMutation,
 } from "./api";
@@ -92,6 +93,8 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   private mounted = false;
   /** The row of the open sheet. */
   private readonly openRow = React.createRef<HTMLLIElement>();
+  /** A link in a sheet opened another recipe: its row comes into view. */
+  private jumped = false;
   hasUnsavedChanges(): boolean {
     return this.state.kind === "ready" && this.state.sheets.size > 0;
   }
@@ -102,8 +105,12 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   }
   componentDidUpdate(_: WorkspaceProps, previous: State): void {
     // A link to one recipe shows its sheet, also far down the list.
-    if (previous.kind === "loading" && this.state.kind === "ready")
+    if (
+      (previous.kind === "loading" && this.state.kind === "ready") ||
+      this.jumped
+    )
       this.openRow.current?.scrollIntoView({ block: "nearest" });
+    this.jumped = false;
   }
   componentWillUnmount(): void {
     this.mounted = false;
@@ -200,13 +207,18 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   private toggle(id: string): void {
     this.update((state) => ({
       open: state.open === id ? null : id,
-      // A new recipe with nothing typed goes away when its sheet closes.
-      creating:
-        state.creating !== null &&
-        state.open === state.creating &&
-        !state.sheets.has(state.creating)
-          ? null
-          : state.creating,
+      creating: creatingAfterClose(state),
+      notice: "",
+    }));
+  }
+  /** Opens the sheet of a recipe that a link in another sheet names. */
+  private show(id: string): void {
+    this.jumped = true;
+    this.update((state) => ({
+      open: id,
+      // The search may hide the recipe: the link wins.
+      query: "",
+      creating: creatingAfterClose(state),
       notice: "",
     }));
   }
@@ -324,8 +336,8 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     }
     await this.reload(id);
   }
-  /** The batch, the ingredients and the cost of a recipe, as one line. */
-  private facts(state: Ready, draft: RecipeDraft): string {
+  /** The batch, the ingredients, the cost and the use of a recipe, as one line. */
+  private facts(state: Ready, id: string, draft: RecipeDraft): string {
     const text = this.text;
     const units = COST_UNIT_NAMES[this.props.language];
     const money = (minor: number): string =>
@@ -340,6 +352,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         ? null
         : draftCost(draft, state.collection.items, state.rates);
     const batchYield = draftYield(draft);
+    const users = state.users.get(id);
     const facts = [
       output.kind === "immediate"
         ? text.madeToOrder
@@ -355,8 +368,16 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
               text.aBatch(money(cost.total)),
               batchYield === null
                 ? null
-                : text.each(money(cost.total / batchYield)),
+                : unitCostText(
+                    text,
+                    cost.total / batchYield,
+                    outputItem?.baseUnit,
+                    state.currency,
+                  ),
             ]),
+      users === undefined || users[0] === undefined
+        ? null
+        : text.usedIn(users[0].name, users.length - 1),
     ];
     return facts.filter((fact) => fact !== null).join(" · ");
   }
@@ -390,7 +411,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           />
           <span className="recipe-list-main">
             <strong>{name}</strong>
-            <span>{this.facts(state, draft)}</span>
+            <span>{this.facts(state, id, draft)}</span>
           </span>
           {recipe === null || recipe.lifecycle.state === "active" ? null : (
             <span className="recipe-list-state">
@@ -424,6 +445,8 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
               items={state.collection.items}
               rates={state.rates}
               currency={state.currency}
+              made={state.made}
+              usedIn={state.users.get(id) ?? NO_RECIPES}
               canEdit={this.props.canEdit}
               {...(this.props.costsHref === undefined
                 ? {}
@@ -432,12 +455,31 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
                   })}
               change={this.change.bind(this, id)}
               chooseUnit={this.chooseUnit.bind(this, id)}
+              openRecipe={this.show.bind(this)}
               save={this.save.bind(this, id)}
               discard={this.discard.bind(this, id)}
             />
           </div>
         ) : null}
       </li>
+    );
+  }
+  /** One framed list of rows, under a label when the page has two lists. */
+  private list(
+    state: Ready,
+    recipes: readonly RecipeRevision[],
+    creating: string | null,
+    label?: string,
+  ): React.ReactNode {
+    if (recipes.length === 0 && creating === null) return null;
+    return (
+      <>
+        {label === undefined ? null : <h2 className="recipe-group">{label}</h2>}
+        <ul className="recipe-list" aria-label={label}>
+          {creating === null ? null : this.row(state, creating, null)}
+          {recipes.map((recipe) => this.row(state, recipe.recipeId, recipe))}
+        </ul>
+      </>
     );
   }
   render(): React.ReactNode {
@@ -496,13 +538,24 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           <p>
             {state.collection.recipes.length === 0 ? text.none : text.noMatch}
           </p>
+        ) : state.users.size === 0 ? (
+          this.list(state, visible, state.creating)
         ) : (
-          <ul className="recipe-list">
-            {state.creating === null
-              ? null
-              : this.row(state, state.creating, null)}
-            {visible.map((recipe) => this.row(state, recipe.recipeId, recipe))}
-          </ul>
+          // A recipe that another recipe uses is a part: it has its own list.
+          <>
+            {this.list(
+              state,
+              visible.filter((recipe) => !state.users.has(recipe.recipeId)),
+              state.creating,
+              text.groupFinished,
+            )}
+            {this.list(
+              state,
+              visible.filter((recipe) => state.users.has(recipe.recipeId)),
+              null,
+              text.groupParts,
+            )}
+          </>
         )}
       </section>
     );
@@ -516,6 +569,15 @@ function recipeFromAddress(collection: RecipeCollection): string | null {
     collection.recipes.some((recipe) => recipe.recipeId === id)
     ? id
     : null;
+}
+const NO_RECIPES: readonly RecipeRevision[] = [];
+/** A new recipe with nothing typed goes away when its sheet closes. */
+function creatingAfterClose(state: Ready): string | null {
+  return state.creating !== null &&
+    state.open === state.creating &&
+    !state.sheets.has(state.creating)
+    ? null
+    : state.creating;
 }
 function savedRecipe(state: Ready, id: string): RecipeRevision | undefined {
   return state.collection.recipes.find((recipe) => recipe.recipeId === id);

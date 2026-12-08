@@ -351,6 +351,13 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
   revision; changes that are not saved stay with their row. A person chooses the unit
   that a line shows (g or kg, ml or L); the choice stays on the device, and the engine
   keeps each quantity in the base unit of its item. The page does not read a workflow.
+- A recipe can use the output of another recipe: the shortcrust and the filling of a
+  pie. Such an item is a part. Its row in the sheet links to the recipe that makes it,
+  and shows the batches of that recipe that it needs and the cost from that recipe
+  (KIT-04). A recipe that another recipe uses is in a second list, "Parts of other
+  recipes", and its sheet names the recipes that use it. The ingredient choice leaves
+  out an item that is made with the output of the open recipe, and a save refuses a
+  recipe that uses its own output.
 
 ## Open work
 

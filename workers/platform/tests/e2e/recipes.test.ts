@@ -2,7 +2,12 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
 import {
+  calculateBakeryCostsAndMargins,
+  convertCostQuantity,
+  parseCostsOverview,
   parseRecipeCollection,
+  scaledQuantityAmount,
+  type CostsOverview,
   type RecipeCollection,
   type RecipeWrite,
 } from "@kiji-kinetics/kitchen-control-api";
@@ -18,7 +23,7 @@ import {
 } from "./commerce-support";
 
 it(
-  "creates and revises recipes, rejects stale edits and protects the library",
+  "creates and revises recipes, rejects stale edits, protects the library and costs a recipe that uses another recipe",
   { timeout: 180000 },
   recipeJourney,
 );
@@ -224,10 +229,16 @@ async function recipeJourney(context: TestContext): Promise<void> {
       recipeRevision: 1,
     }),
   );
+  const parts = await partJourney(journey, source.recipeId);
   Object.assign(context.task.meta, {
     recipeLibraryEvidence: {
       collection: final,
+      parts,
       checks: [
+        "a recipe uses the output of another recipe",
+        "a part takes the cost of its recipe",
+        "the demand for a part uses the ingredients of its recipe",
+        "a recipe cannot use its own output",
         "create",
         "edit",
         "same-key replay",
@@ -242,6 +253,130 @@ async function recipeJourney(context: TestContext): Promise<void> {
     },
   });
 }
+/**
+ * A part: the gift set uses the pieces that another recipe makes. The owner
+ * gives each ingredient of that recipe a pack price. Costs & margins then
+ * costs the gift set from the recipe of its part, and the demand for gift
+ * sets uses the ingredients of that recipe.
+ */
+async function partJourney(
+  journey: RecipeJourney,
+  sourceId: string,
+): Promise<Record<string, number>> {
+  const before = await journey.read();
+  const source = before.recipes.find((recipe) => recipe.recipeId === sourceId);
+  const first = source?.inputs[0];
+  const output = source?.output;
+  if (source === undefined || output?.kind !== "stocked" || first === undefined)
+    throw new Error("Stocked recipe fixture missing");
+  for (const input of source.inputs) {
+    const overview = await journey.costs();
+    const terms = overview.items.find(
+      (item) => item.id === input.inventoryItemId,
+    )?.costTerms;
+    const priced = await journey.send(
+      {
+        merchantRevision: overview.merchantRevision,
+        requestedAt: new Date().toISOString(),
+        inventoryItemId: input.inventoryItemId,
+        expectedEntryRevision: terms?.entryRevision ?? null,
+        currency: overview.currency,
+        packQuantity: 100,
+        packUnit: input.quantity.unit,
+        packPriceMinor: 300,
+        supplierId: null,
+        bulkTier: null,
+        notes: null,
+      },
+      crypto.randomUUID(),
+      "costs",
+    );
+    expect(priced.status, await priced.clone().text()).toBe(200);
+  }
+  const pieces = (count: number) => ({
+    inventoryItemId: output.inventoryItemId,
+    quantity: {
+      ...output.yieldQuantity,
+      amount: count * 10 ** output.yieldQuantity.scale,
+    },
+  });
+  const created = await journey.send({
+    kind: "create",
+    merchantRevision: (await journey.read()).merchantRevision,
+    requestedAt: new Date().toISOString(),
+    recipe: {
+      recipeId: "recipe_gift_set",
+      name: "Gift set of six",
+      inputs: [pieces(6)],
+      output: { kind: "immediate" },
+    },
+  } satisfies RecipeWrite);
+  expect(created.status, await created.clone().text()).toBe(200);
+  const ownOutput = await journey.send({
+    kind: "create",
+    merchantRevision: (await journey.read()).merchantRevision,
+    requestedAt: new Date().toISOString(),
+    recipe: {
+      recipeId: "recipe_own_output",
+      name: "Uses its own output",
+      inputs: [pieces(1)],
+      output,
+    },
+  });
+  expect(ownOutput.status).toBe(422);
+
+  const overview = await journey.costs();
+  const costs = (giftSetsADay: number) =>
+    calculateBakeryCostsAndMargins({
+      overview,
+      dailyTargets: { recipe_gift_set: giftSetsADay },
+    });
+  const quiet = costs(0);
+  const busy = costs(10);
+  const maker = busy.recipes.find((recipe) => recipe.recipeId === sourceId);
+  const set = busy.recipes.find(
+    (recipe) => recipe.recipeId === "recipe_gift_set",
+  );
+  if (maker === undefined || set === undefined)
+    throw new Error("Costs & margins lacks the recipes of the part");
+  expect(maker.missingCostItemIds).toEqual([]);
+  expect(maker.rawUnitCostMinor).toBeGreaterThan(0);
+  expect(set.missingCostItemIds).toEqual([]);
+  expect(set.lines).toEqual([
+    expect.objectContaining({
+      inventoryItemId: output.inventoryItemId,
+      costSource: "recipe",
+    }),
+  ]);
+  expect(set.totalBatchCostMinor).toBeCloseTo(6 * maker.rawUnitCostMinor, 6);
+
+  // Ten gift sets a day take sixty pieces: the first ingredient of the
+  // pieces is used for the batches that make them.
+  const usage = (calculation: typeof busy) =>
+    calculation.supplies.find(
+      (supply) => supply.inventoryItemId === first.inventoryItemId,
+    );
+  const supply = usage(busy);
+  if (supply === undefined) throw new Error("Ingredient supply row missing");
+  const perBatch = convertCostQuantity(
+    scaledQuantityAmount(first.quantity),
+    first.quantity.unit,
+    supply.baseUnit,
+  );
+  if (perBatch === null) throw new Error("Ingredient unit does not convert");
+  const prepared = 1 / Math.max(0.05, 1 - busy.assumptions.prepRejectPct / 100);
+  const batches =
+    (6 * 10 * 7 * prepared) / scaledQuantityAmount(output.yieldQuantity);
+  const extra =
+    supply.sevenDayBaseUsage - (usage(quiet)?.sevenDayBaseUsage ?? 0);
+  expect(extra).toBeGreaterThan(0);
+  expect(extra).toBeCloseTo(batches * perBatch, 6);
+  return {
+    pieceCostMinor: maker.rawUnitCostMinor,
+    giftSetCostMinor: set.totalBatchCostMinor,
+    extraSevenDayUsage: extra,
+  };
+}
 function stockedRecipe(recipe: RecipeCollection["recipes"][number]): boolean {
   return recipe.output.kind === "stocked";
 }
@@ -255,17 +390,27 @@ class RecipeJourney {
     readonly organisationId: string,
     readonly session: Awaited<ReturnType<typeof commerceClient>>["session"],
   ) {}
-  async send(body?: unknown, key = crypto.randomUUID()): Promise<Response> {
+  async send(
+    body?: unknown,
+    key = crypto.randomUUID(),
+    resource: "recipes" | "costs" = "recipes",
+  ): Promise<Response> {
     const headers = commerceHeaders(this.session);
     headers.set("idempotency-key", key);
     return exports.default.fetch(
-      `https://localhost/v1/control/organisations/${this.organisationId}/commerce/recipes`,
+      `https://localhost/v1/control/organisations/${this.organisationId}/commerce/${resource}`,
       {
         method: body === undefined ? "GET" : "POST",
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
       },
     );
+  }
+  /** Costs & margins, as the page reads it. */
+  async costs(): Promise<CostsOverview> {
+    const response = await this.send(undefined, undefined, "costs");
+    expect(response.status, await response.clone().text()).toBe(200);
+    return parseCostsOverview(await response.json());
   }
   async read(): Promise<RecipeCollection> {
     const response = await this.send();

@@ -224,7 +224,9 @@ export function CostsBomDrawer(
                       ? words.source.fifo
                       : line.costSource === "weighted_lot"
                         ? words.source.weighted
-                        : line.bulkUnlocked
+                        : line.costSource === "recipe"
+                          ? words.source.recipe
+                          : line.bulkUnlocked
                           ? words.source.bulk
                           : words.source.standard;
                   const varianceText =

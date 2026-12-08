@@ -30,7 +30,7 @@ import {
 } from "@kiji-kinetics/ui/features/surface-observation";
 import type { CostsViewCommand } from "@kiji-kinetics/control-api";
 import { COSTS_COMMANDS } from "./costs-view-commands";
-import { formatCostQuantity } from "./api";
+import { formatCostQuantity, formatCostRate } from "./api";
 import type { CostsEngineInput } from "./costs-engine-input";
 import type { PresetId, ProjectedCostsSheet } from "./costs-sheet-draft";
 
@@ -793,12 +793,7 @@ function rateOfLine(
   baseUnit: CostUnit,
   currency: string,
 ): string {
-  if (rate === null) return "no price";
-  if (baseUnit === "gram")
-    return `${formatMoneyMinor(Math.round(rate * 1000), currency)} / kg`;
-  if (baseUnit === "milliliter")
-    return `${formatMoneyMinor(Math.round(rate * 1000), currency)} / L`;
-  return `${formatMoneyMinor(Math.round(rate), currency)} / ${baseUnit}`;
+  return rate === null ? "no price" : formatCostRate(rate, baseUnit, currency);
 }
 
 /** The price test (Plan 109): the best price of each product in view. */

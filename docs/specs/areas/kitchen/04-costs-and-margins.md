@@ -40,6 +40,14 @@ with the person's role checks and receipts. One deterministic engine in
   tier, the lot cost, the stock coverage, the products that use the item, the spend a
   day with its share of all supply spend, and the change of the profit a day when the
   price of the item rises 10%.
+- **Parts.** An item that an active recipe makes, with no pack price and no invoiced
+  lot, is a part (`recipe-parts.ts`). Its cost per base unit is the cost of one batch
+  of its recipe, divided by the yield; a part in a part resolves in the same way, and
+  two recipes that need the output of each other have no cost. A recipe line with a
+  part has the source `recipe`. The demand for a recipe that uses a part is also the
+  use of the ingredients of the part: the 7-day usage, the bulk tiers and the spend
+  count them. A part recipe with no product has no demand of its own. The Ingredients
+  row of a part shows the tier "Recipe" and no spend, and it is not a missing price.
 - **Recipes, one recipe** (`costs-recipes-stage.tsx`) shows one product: a product
   picker, the batch facts, a bar of where the price of one piece goes (ingredients,
   packaging, unsold pieces, tax and fees, margin or loss) and the recipe lines. A line

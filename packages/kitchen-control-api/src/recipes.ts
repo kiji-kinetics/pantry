@@ -75,5 +75,10 @@ export function parseRecipeWrite(value: unknown): RecipeWrite {
     recipe.output.yieldQuantity.amount <= 0
   )
     throw new Error("Enter a positive batch yield.");
+  if (
+    recipe.output.kind === "stocked" &&
+    ids.has(recipe.output.inventoryItemId)
+  )
+    throw new Error("A recipe cannot use its own output as an ingredient.");
   return result.value;
 }

@@ -112,6 +112,13 @@ export {
 } from "./inventory-receipt.ts";
 export * from "./inventory-production.ts";
 export * from "./recipes.ts";
+export {
+  madeItems,
+  partBatches,
+  partContains,
+  partUsers,
+  type MadeItems,
+} from "./recipe-parts.ts";
 export * from "./bakes.ts";
 export * from "./bake-runs.ts";
 export * from "./sell-outs.ts";
