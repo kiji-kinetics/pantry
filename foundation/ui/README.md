@@ -364,6 +364,14 @@ open; wrap plain content in `.side-drawer-body`. `footer` holds the main action
 and stays at the bottom edge. Do not add Vaul or a second drawer. If a drawer
 needs a swipe or drag gesture, add it to `SideDrawer`.
 
+### Detail links
+
+`DetailLinks` (`detail-links.tsx` + `detail-links.css`) is the list of links at
+the foot of a record drawer. Each link opens the same record on another page,
+with the record in the address: an ingredient on Stock levels links to its
+price in Costs & margins (`?inventoryItem=`), and a recipe links to its costs
+(`?recipe=`). Pass `links` as `{ label, to }`; an empty list renders nothing.
+
 ### Work list
 
 `WorkList` is one list of work for a person, as To do on the Today page. Its
