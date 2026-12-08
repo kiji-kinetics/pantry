@@ -26,13 +26,13 @@ function plural(count: number, one: string, many: string): string {
 }
 
 export const COST_UNIT_NAMES = defineMessages({
-  /** The unit as a word, in a unit choice or after a quantity. */
+  /** The unit in a unit choice or after a quantity: its symbol, as on Stock levels. */
   en: {
     each: "each",
-    gram: "gram",
-    kilogram: "kilogram",
-    milliliter: "milliliter",
-    liter: "liter",
+    gram: "g",
+    kilogram: "kg",
+    milliliter: "ml",
+    liter: "L",
   } satisfies Record<CostUnit, string>,
   ja: {
     each: "個",
@@ -505,6 +505,9 @@ export const COSTS_MESSAGES = defineMessages({
         `${item} profit a day if its price rises 10%`,
       priceRiseValue: (money: string) => `${money} a day`,
       sheet: "Supplier pack prices spreadsheet",
+      cellBar: "The selected ingredient cell",
+      packPriceNote: (pack: string) => `The price of one pack of ${pack}`,
+      packQtyNote: (unit: string) => `The quantity in one pack, in ${unit}`,
       none: "No matching supplies",
       noneHint: "Clear the search box to view all stock items.",
       onHand: (quantity: string) => `On hand: ${quantity}`,
@@ -575,6 +578,7 @@ export const COSTS_MESSAGES = defineMessages({
       invoiceReferenceCell: (lot: string) => `${lot} invoice reference`,
       invoiceTotalCell: (lot: string) => `${lot} invoice total`,
       none: "No inventory lots have been received for this item yet.",
+      openStock: "Open stock levels",
     },
     bom: {
       batchYield: (pieces: number, runs: number, baked: number) =>
@@ -1118,6 +1122,9 @@ export const COSTS_MESSAGES = defineMessages({
       priceRiseCell: (item) => `${item}の価格が10%上がった時の1日の利益`,
       priceRiseValue: (money) => `1日 ${money}`,
       sheet: "仕入れパック価格のシート",
+      cellBar: "選択中の材料のセル",
+      packPriceNote: (pack) => `${pack}入り1パックの価格`,
+      packQtyNote: (unit) => `1パックの量（${unit}）`,
       none: "該当する仕入れ品がありません",
       noneHint: "検索を消すと、すべての在庫品目が表示されます。",
       onHand: (quantity) => `在庫: ${quantity}`,
@@ -1177,6 +1184,7 @@ export const COSTS_MESSAGES = defineMessages({
       invoiceReferenceCell: (lot) => `${lot}の請求書番号`,
       invoiceTotalCell: (lot) => `${lot}の請求額`,
       none: "この品目のロットは、まだ受け取っていません。",
+      openStock: "在庫を開く",
     },
     bom: {
       batchYield: (pieces, runs, baked) =>

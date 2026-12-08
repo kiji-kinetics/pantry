@@ -18,6 +18,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { compatibleUnitsForBase, formatCostQuantity } from "./api";
+import { CostsCellBar } from "./costs-cell-bar";
 import {
   COSTS_MESSAGES,
   COST_UNIT_NAMES,
@@ -43,6 +44,17 @@ import { SupplyBadge } from "./costs-ui";
 import { readonlyGridCell } from "./costs-grid-cells";
 
 type SupplyNumberField = Exclude<keyof SupplyRowDraft, "packUnit">;
+
+/** The number cells that the cell bar can show, with their grid column. */
+const BAR_FIELDS = {
+  packQuantity: "B",
+  packPriceMajor: "D",
+} as const satisfies Partial<Record<SupplyNumberField, string>>;
+type BarField = keyof typeof BAR_FIELDS;
+
+function isBarField(field: SupplyNumberField): field is BarField {
+  return Object.hasOwn(BAR_FIELDS, field);
+}
 
 type SheetFocusedCell = Readonly<{
   cellKey: string;
@@ -109,6 +121,32 @@ export function CostsSuppliesSheet(
   const draftFor = (item: SupplyCostItem): SupplyRowDraft =>
     projected.supplyEdits[item.id] ?? supplyDraftFromItem(item, currency);
 
+  // The cell bar follows the last number cell that had the focus. Before a
+  // person selects one, it shows the pack price of the largest spend.
+  const [picked, setPicked] = React.useState<Readonly<{
+    itemId: string;
+    field: BarField;
+  }> | null>(null);
+  const lastPicked =
+    picked === null ? -1 : rows.findIndex((item) => item.id === picked.itemId);
+  const pickedIndex = lastPicked >= 0 ? lastPicked : 0;
+  const pickedItem = rows[pickedIndex];
+  const pickedField: BarField =
+    lastPicked >= 0 && picked !== null ? picked.field : "packPriceMajor";
+
+  const updateNumber = (
+    item: SupplyCostItem,
+    field: SupplyNumberField,
+    raw: string,
+  ): void =>
+    props.onUpdateSupplyField(
+      item,
+      currency,
+      supplyFieldCellKey(item.id, field),
+      raw,
+      { [field]: raw },
+    );
+
   /** One number cell of a supply row, with its peers and an optional prefix. */
   const numberCell = (
     item: SupplyCostItem,
@@ -143,14 +181,14 @@ export function CostsSuppliesSheet(
           data-sheet-col={cell.column}
           aria-label={words.cell(item.name, cell.label)}
           value={cellValue(focusedCell, key, value)}
-          onFocus={(e) => props.onFocusCell(key, value, e.currentTarget)}
-          onBlur={() => props.onBlurCell(key)}
-          onChange={(event) => {
-            const raw = event.currentTarget.value;
-            props.onUpdateSupplyField(item, currency, key, raw, {
-              [field]: raw,
-            });
+          onFocus={(e) => {
+            if (isBarField(field)) setPicked({ itemId: item.id, field });
+            props.onFocusCell(key, value, e.currentTarget);
           }}
+          onBlur={() => props.onBlurCell(key)}
+          onChange={(event) =>
+            updateNumber(item, field, event.currentTarget.value)
+          }
           onKeyDown={(event) =>
             handleSheetKeyDown(event, rowIndex, cell.column)
           }
@@ -502,21 +540,85 @@ export function CostsSuppliesSheet(
   ];
 
   return (
-    <CrmTable
-      key="supplies"
-      className="costs-crm-sheet"
-      label={words.sheet}
-      rows={rows}
-      columns={columns}
-      rowId={(item) => item.id}
-      rowLabel={(item) => item.name}
-      initialPinned={["supply"]}
-      initialCalculations={{
-        packPrice: "average",
-        dailySpend: "sum",
-      }}
-      emptyTitle={words.none}
-      emptyDescription={words.noneHint}
+    <>
+      {pickedItem === undefined ? null : (
+        <SupplyCellBar
+          item={pickedItem}
+          field={pickedField}
+          rowNumber={pickedIndex + 1}
+          draft={draftFor(pickedItem)}
+          focusedCell={focusedCell}
+          canEdit={canEdit}
+          onFocusCell={props.onFocusCell}
+          onBlurCell={props.onBlurCell}
+          onChange={(raw) => updateNumber(pickedItem, pickedField, raw)}
+        />
+      )}
+      <CrmTable
+        key="supplies"
+        className="costs-crm-sheet"
+        label={words.sheet}
+        rows={rows}
+        columns={columns}
+        rowId={(item) => item.id}
+        rowLabel={(item) => item.name}
+        initialPinned={["supply"]}
+        initialCalculations={{
+          packPrice: "average",
+          dailySpend: "sum",
+        }}
+        emptyTitle={words.none}
+        emptyDescription={words.noneHint}
+      />
+    </>
+  );
+}
+
+/** The cell bar of the Ingredients grid: one pack quantity or pack price. */
+function SupplyCellBar(
+  props: Readonly<{
+    item: SupplyCostItem;
+    field: BarField;
+    rowNumber: number;
+    draft: SupplyRowDraft;
+    focusedCell: SheetFocusedCell | null;
+    canEdit: boolean;
+    onFocusCell: (
+      cellKey: string,
+      seed: string,
+      input?: HTMLInputElement,
+    ) => void;
+    onBlurCell: (cellKey: string) => void;
+    onChange: (raw: string) => void;
+  }>,
+): React.ReactNode {
+  const { item, field, draft } = props;
+  const text = useMessages(COSTS_MESSAGES);
+  const words = text.supplies;
+  const key = supplyFieldCellKey(item.id, field);
+  const value = draft[field];
+  const unit = text.unitShort[draft.packUnit];
+  const price = field === "packPriceMajor";
+  return (
+    <CostsCellBar
+      label={words.cellBar}
+      address={`${BAR_FIELDS[field]}${props.rowNumber}`}
+      row={item.name}
+      column={price ? words.packPrice : words.packQty}
+      fieldLabel={words.cell(
+        item.name,
+        price ? words.packPriceCell : words.packQtyCell,
+      )}
+      value={cellValue(props.focusedCell, key, value)}
+      canEdit={props.canEdit}
+      note={
+        price
+          ? words.packPriceNote(`${draft.packQuantity} ${unit}`)
+          : words.packQtyNote(unit)
+      }
+      onFocus={(input) => props.onFocusCell(key, value, input)}
+      onBlur={() => props.onBlurCell(key)}
+      onChange={props.onChange}
     />
   );
 }

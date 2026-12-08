@@ -25,6 +25,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { quantityText } from "../recipes/api";
+import { CostsCellBar } from "./costs-cell-bar";
 import { COSTS_MESSAGES } from "./costs-messages";
 import { COSTS_RECIPES_MESSAGES } from "./costs-recipes-messages";
 import { changesForSupplyPatch, currencyDigits } from "./costs-sheet-draft";
@@ -545,52 +546,24 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
   return (
     <>
       {pickedLine !== undefined && pickedCell !== undefined ? (
-        <div className="costs-fx-bar" role="region" aria-label={text.cellBar}>
-          <div className="costs-fx-top">
-            <div className="costs-fx-coord">
-              <span className="costs-fx-coord-cell">B{pickedIndex + 1}</span>
-              <span className="costs-fx-coord-product">{pickedLine.name}</span>
-              <span className="costs-fx-coord-sep">·</span>
-              <span className="costs-fx-coord-col">{text.column.inBatch}</span>
-            </div>
-            <label className="costs-fx-input-wrap">
-              <span className="costs-fx-badge" aria-hidden="true">
-                fx
-              </span>
-              <input
-                type="text"
-                inputMode="decimal"
-                className="costs-fx-input"
-                disabled={!props.canEdit}
-                aria-label={text.inBatchCell(pickedLine.name)}
-                value={cellValue(pickedCell)}
-                onFocus={(event) =>
-                  props.onFocusCell(
-                    pickedCell.cellKey,
-                    pickedCell.shown,
-                    event.currentTarget,
-                  )
-                }
-                onBlur={() => props.onBlurCell(pickedCell.cellKey)}
-                onChange={(event) =>
-                  change(pickedCell, event.currentTarget.value)
-                }
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === "Escape")
-                    event.currentTarget.blur();
-                }}
-              />
-            </label>
-            <div className="costs-fx-actions">
-              <span className="costs-fx-preview">
-                {text.cellBarHint(
-                  costsText.unitShort[pickedCell.unit],
-                  formatUnits(product.batchYield),
-                )}
-              </span>
-            </div>
-          </div>
-        </div>
+        <CostsCellBar
+          label={text.cellBar}
+          address={`B${pickedIndex + 1}`}
+          row={pickedLine.name}
+          column={text.column.inBatch}
+          fieldLabel={text.inBatchCell(pickedLine.name)}
+          value={cellValue(pickedCell)}
+          canEdit={props.canEdit}
+          note={text.cellBarHint(
+            costsText.unitShort[pickedCell.unit],
+            formatUnits(product.batchYield),
+          )}
+          onFocus={(input) =>
+            props.onFocusCell(pickedCell.cellKey, pickedCell.shown, input)
+          }
+          onBlur={() => props.onBlurCell(pickedCell.cellKey)}
+          onChange={(raw) => change(pickedCell, raw)}
+        />
       ) : null}
       <CrmTable
         key={`recipe-lines:${product.productId}`}
