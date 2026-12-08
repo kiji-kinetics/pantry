@@ -44,7 +44,7 @@ import {
   RecoverableError,
 } from "@kiji-kinetics/ui/page-components";
 import { RECIPES_MESSAGES, type RecipesText } from "./recipes-messages";
-import { ProductThumb, Switch } from "@kiji-kinetics/ui/index";
+import { ProductThumb, SegmentedChoice } from "@kiji-kinetics/ui/index";
 import "./styles.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
@@ -198,6 +198,10 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         notice: this.text.saved,
       };
     });
+  }
+  /** The view of every sheet: the costs alone, or the costs and the method. */
+  private chooseView(view: "costs" | "method"): void {
+    this.props.showMethod(view === "method");
   }
   private search(event: React.ChangeEvent<HTMLInputElement>): void {
     const query = event.currentTarget.value;
@@ -514,13 +518,15 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
               onChange={this.search.bind(this)}
               placeholder={text.search}
             />
-            <label className="recipes-method-switch">
-              <Switch
-                checked={this.props.methodShown}
-                onCheckedChange={this.props.showMethod}
-              />
-              <span>{text.showMethod}</span>
-            </label>
+            <SegmentedChoice
+              label={text.view}
+              options={[
+                { value: "costs", label: text.viewCosts },
+                { value: "method", label: text.viewMethod },
+              ]}
+              value={this.props.methodShown ? "method" : "costs"}
+              onChange={this.chooseView.bind(this)}
+            />
           </div>
           {this.props.canEdit && (
             <button className="primary-button" onClick={this.create.bind(this)}>

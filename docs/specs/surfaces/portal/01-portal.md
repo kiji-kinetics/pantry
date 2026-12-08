@@ -388,7 +388,7 @@ approval with a step-up (COM-04).
   `slate-coral`.
 - Preferences belong to the person and follow the person to another browser. The areas
   are `appearance`, `chat`, `kitchen` (the Kitchen scene), `language` and `recipes`
-  (the "Show method" switch of the Recipes page).
+  (the "Costs" or "With method" view of the Recipes page).
 - Kitchen pages can have their own light or dark mode. The palette stays the account
   palette.
 - A script in `apps/portal/index.html` sets the theme before the first paint, from the

@@ -16,16 +16,11 @@
 /* The search and the view choice stay together when the row wraps. */
 .recipes-toolbar-view {
   flex: 1 1 320px;
-  gap: 12px 20px;
 }
-/* One switch shows the method of every recipe on the page. */
-.recipes-page .recipes-method-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-2);
-  font-size: 14px;
-  cursor: pointer;
+/* The view choice is as tall as the search field beside it. */
+.recipes-toolbar-view .pantry-segmented {
+  flex: none;
+  align-self: stretch;
 }
 /* The link to the costs is a quiet link, also after a visit. */
 .recipe-sheet-footer a {

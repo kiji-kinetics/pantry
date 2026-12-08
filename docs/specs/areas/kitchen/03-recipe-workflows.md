@@ -359,8 +359,9 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
   or more (`shareGaps`).
 - A recipe has a method: the steps that a person follows, under the grid of the sheet
   (`recipe-method.tsx`). The page is for the cost of a recipe first, so it hides the
-  method until a person turns on the "Show method" switch in the page toolbar. One
-  switch holds for every recipe. The choice is an account preference (area `recipes`,
+  method until a person chooses "With method" in the page toolbar: a segmented choice
+  of "Costs" and "With method" beside the search. One choice holds for every recipe. It
+  is an account preference (area `recipes`,
   `method-view.ts`), so it follows the person to each device. A step is a text and an optional detail, a time or a
   temperature. A person types `@` and the name of an ingredient of the recipe; the
   saved text holds `@{inventoryItemId}`, and the step shows the quantity of that
