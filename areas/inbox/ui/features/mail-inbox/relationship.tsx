@@ -25,7 +25,7 @@ const RELATIONSHIP_TEXT = defineMessages({
     choose:
       "Choose a supplier registered to this sender, then enter its purchase request reference. This changes this reply's association.",
     noSupplier:
-      "No authorized supplier matches this sender. Update Supplier Directory before trying again.",
+      "No authorized supplier matches this sender. Add the supplier on the Purchasing page, then try again.",
     supplierRecord: "Supplier record",
     reference: "Purchase request reference",
     preview: "Preview purchasing link",

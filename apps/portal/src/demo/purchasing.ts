@@ -28,8 +28,8 @@ import { ORGANISATION_ID } from "./workspace";
 const TEXT = demoText(
   defineMessages({
     en: {
-      suppliers: "Supplier Directory",
-      queue: "Replenishment Queue",
+      suppliers: "Suppliers",
+      queue: "Supplier orders",
       orderDesk: "Order desk",
       legalName: (name: string) => `${name} (example)`,
       fields: {

@@ -28,7 +28,7 @@ export const ENTITY_PLANE_MESSAGES = defineMessages({
       unauthorizedDetail: "Your role cannot view this commerce graph.",
       suppliers: "Suppliers",
       views: "Views",
-      payouts: "Payouts",
+      payouts: "Supplier payments",
       needAttention: "need attention",
       noViewsTitle: "No views published yet",
       noViewsDetail:
@@ -270,7 +270,7 @@ export const ENTITY_PLANE_MESSAGES = defineMessages({
         "あなたのロールでは、このコマースのデータを表示できません。",
       suppliers: "仕入れ先",
       views: "ビュー",
-      payouts: "支払い",
+      payouts: "仕入れ先への支払い",
       needAttention: "件が要対応",
       noViewsTitle: "公開されたビューはまだありません",
       noViewsDetail:

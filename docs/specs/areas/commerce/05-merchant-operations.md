@@ -249,9 +249,10 @@ that no consistent answer is available. A source with no freshness gives the fre
 ### Purchasing
 
 The Purchasing page (`/portal/<org>/<workspace>/suppliers`, title "Purchasing", Kitchen
-group) has three tabs: the Replenishment Queue, the Supplier Directory and the supplier
-payouts. Add supplier and Recheck stock sit at the end of the tab row. The Payouts tab
-shows a count and a mark when a payout or an evidence conflict waits on someone. The
+group) has three tabs: Supplier orders (the Replenishment Queue list), Suppliers (the
+Supplier Directory list) and Supplier payments. The Portal names the tabs itself; the
+published list names stay. Add supplier and Recheck stock sit at the end of the tab row.
+The Supplier payments tab shows a count and a mark when a payout or an evidence conflict waits on someone. The
 queue is a board view shown as one list: lane filters with counts, one row for each
 entry (the item, its supplier, the amount, the due day, the owner and the lane), and a
 side drawer with the card facts, the lane select and the order fields. The Supplier

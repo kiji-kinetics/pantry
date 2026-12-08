@@ -174,7 +174,7 @@ async function demoJourney(page) {
 
   // Purchasing shows what the shop pays its suppliers.
   await tab.getByRole("link", { name: "Purchasing", exact: true }).click();
-  await tab.getByRole("button", { name: /^Payouts/u }).click();
+  await tab.getByRole("button", { name: /^Supplier payments/u }).click();
   expect(
     (await shows("Needs approval")) && (await shows("Returned")),
     "Purchasing shows no supplier payout.",
