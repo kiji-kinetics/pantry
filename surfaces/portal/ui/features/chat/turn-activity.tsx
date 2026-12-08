@@ -1,0 +1,438 @@
+import React from "react";
+import {
+  ArrowUpRight,
+  CircleAlert,
+  CircleCheck,
+  ListTodo,
+  LoaderCircle,
+} from "lucide-react";
+import { ReasoningSteps, type ReasoningStep } from "@kiji-kinetics/ui/index";
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+  type TraceStatus,
+} from "@kiji-kinetics/ui/trace";
+import type {
+  ChatTimelineView,
+  ChatWork,
+} from "@kiji-kinetics/control-api/portal/chat";
+import type { ConversationId } from "@kiji-kinetics/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { readChatCaseId } from "@kiji-kinetics/area-brain-contract/ui/execution-client";
+import { brainCaseHref } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import {
+  ChatApprovalRow,
+  ChatReceiptRow,
+  receiptNeedsAttention,
+} from "./operation-events";
+
+const TURN_MESSAGES = defineMessages({
+  en: {
+    working: "Working",
+    workedFor: (duration: string) => `Worked for ${duration}`,
+    seconds: (seconds: number) => `${seconds}s`,
+    minutes: (minutes: number, seconds: number) => `${minutes}m ${seconds}s`,
+    steps: (count: number) => `${count} ${count === 1 ? "step" : "steps"}`,
+    activity: "Activity",
+    progressUpdate: "Progress update",
+    activityUpdate: "Activity update",
+    runDetails: "Run details",
+    opensInNewTab: "opens in a new tab",
+  },
+  ja: {
+    working: "作業中",
+    workedFor: (duration) => `作業時間 ${duration}`,
+    seconds: (seconds) => `${seconds}秒`,
+    minutes: (minutes, seconds) => `${minutes}分${seconds}秒`,
+    steps: (count) => `${count}ステップ`,
+    activity: "アクティビティ",
+    progressUpdate: "進捗の更新",
+    activityUpdate: "アクティビティの更新",
+    runDetails: "実行の詳細",
+    opensInNewTab: "新しいタブで開きます",
+  },
+});
+
+function turnText(): (typeof TURN_MESSAGES)["en"] {
+  return TURN_MESSAGES[portalLanguage()];
+}
+
+/** A duration in the Portal's language, such as "6s" or "1m 4s". */
+export function formatWorkDuration(seconds: number): string {
+  const text = turnText();
+  if (seconds < 60) return text.seconds(seconds);
+  return text.minutes(Math.floor(seconds / 60), seconds % 60);
+}
+
+type ToolEvent = Variant<ChatTimelineView, "tool_started" | "tool_settled">;
+type ApprovalEvent = Variant<ChatTimelineView, "approval">;
+type ReceiptEvent = Variant<ChatTimelineView, "receipt">;
+
+type TurnItem =
+  | Readonly<{ kind: "note"; eventId: string; progress: boolean; text: string }>
+  | Readonly<{ kind: "tools"; destination: string; events: ToolEvent[] }>
+  | Readonly<{ kind: "approval"; event: ApprovalEvent }>
+  | Readonly<{ kind: "receipt"; event: ReceiptEvent }>;
+
+/** The work of one turn: the items that its one line above the answer holds. */
+export type TurnActivity = Readonly<{
+  requestId: string;
+  /** The line takes the place of the turn's first folded event. */
+  firstEventId: string;
+  items: readonly TurnItem[];
+  startedAt: number;
+  endedAt: number;
+}>;
+
+export type ChatTurns = Readonly<{
+  turns: ReadonlyMap<string, TurnActivity>;
+  /** The events that the lines hold; the timeline does not show them again. */
+  folded: ReadonlySet<string>;
+}>;
+
+/**
+ * Folds the work of each turn into one line: progress notes, tool steps,
+ * decided approvals and recorded receipts. An approval that still waits and a
+ * receipt with a failed or unknown outcome stay in the timeline, in view.
+ */
+export function collectChatTurns(
+  events: readonly ChatTimelineView[],
+): ChatTurns {
+  const settledTools = new Set<string>();
+  const settledApprovals = new Set<string>();
+  const bounds = new Map<string, { start: number; end: number }>();
+  for (const event of events) {
+    if (event.kind === "tool_settled") settledTools.add(toolKey(event));
+    if (event.kind === "approval" && event.approval.kind === "settled")
+      settledApprovals.add(event.approval.approvalId);
+    const bound = bounds.get(event.requestId);
+    if (bound === undefined)
+      bounds.set(event.requestId, {
+        start: event.createdAt,
+        end: event.createdAt,
+      });
+    else {
+      bound.start = Math.min(bound.start, event.createdAt);
+      bound.end = Math.max(bound.end, event.createdAt);
+    }
+  }
+  const building = new Map<
+    string,
+    { firstEventId: string; items: TurnItem[] }
+  >();
+  const folded = new Set<string>();
+  for (const event of events) {
+    const item = turnItem(event, settledTools, settledApprovals);
+    if (item === undefined) continue;
+    folded.add(event.eventId);
+    if (item === null) continue;
+    let turn = building.get(event.requestId);
+    if (turn === undefined) {
+      turn = { firstEventId: event.eventId, items: [] };
+      building.set(event.requestId, turn);
+    }
+    const last = turn.items.at(-1);
+    if (
+      item.kind === "tools" &&
+      last?.kind === "tools" &&
+      last.destination === item.destination
+    )
+      last.events.push(...item.events);
+    else turn.items.push(item);
+  }
+  const turns = new Map<string, TurnActivity>();
+  for (const [requestId, turn] of building) {
+    const bound = bounds.get(requestId);
+    turns.set(requestId, {
+      requestId,
+      firstEventId: turn.firstEventId,
+      items: turn.items,
+      startedAt: bound?.start ?? 0,
+      endedAt: bound?.end ?? 0,
+    });
+  }
+  return { turns, folded };
+}
+
+/**
+ * The item that an event adds to its turn's line; null for an event that the
+ * line replaces with a later one; undefined for an event that stays in the
+ * timeline.
+ */
+function turnItem(
+  event: ChatTimelineView,
+  settledTools: ReadonlySet<string>,
+  settledApprovals: ReadonlySet<string>,
+): TurnItem | null | undefined {
+  switch (event.kind) {
+    case "progress":
+    case "activity":
+      return {
+        kind: "note",
+        eventId: event.eventId,
+        progress: event.kind === "progress",
+        text: event.text,
+      };
+    case "tool_started":
+      return settledTools.has(toolKey(event))
+        ? null
+        : {
+            kind: "tools",
+            destination: event.tool.destination,
+            events: [event],
+          };
+    case "tool_settled":
+      return {
+        kind: "tools",
+        destination: event.tool.destination,
+        events: [event],
+      };
+    case "approval":
+      if (event.approval.kind === "settled") return { kind: "approval", event };
+      return settledApprovals.has(event.approval.approvalId) ? null : undefined;
+    case "receipt":
+      return receiptNeedsAttention(event.receipt)
+        ? undefined
+        : { kind: "receipt", event };
+    default:
+      return undefined;
+  }
+}
+
+function toolKey(event: ToolEvent): string {
+  return JSON.stringify([event.requestId, event.tool.toolCallId]);
+}
+
+/** Where the line's "Run details" link reads the chat's Case. */
+export type RunDetails = Readonly<{
+  organisationId: string;
+  conversationId: ConversationId;
+  activityPath: string;
+}>;
+
+export function ChatTurnActivity(props: {
+  readonly turn: TurnActivity;
+  readonly work: ChatWork;
+  readonly inherited: (event: ChatTimelineView) => boolean;
+  readonly runDetails: RunDetails | null;
+}): React.ReactNode {
+  const { turn, work } = props;
+  const text = turnText();
+  const running = work.kind === "running" && work.requestId === turn.requestId;
+  const status = running ? "running" : turnStatus(turn, work);
+  const steps = turn.items.reduce(
+    (count, item) =>
+      item.kind === "tools" ? count + toolSteps(item, work).length : count,
+    0,
+  );
+  // A turn takes at least a second; a faster one still reads "1s".
+  const seconds = Math.max(
+    1,
+    Math.round((turn.endedAt - turn.startedAt) / 1000),
+  );
+  return (
+    <Trace className="chat-turn-activity">
+      <TraceCollapsible>
+        <TraceCollapsibleTrigger>
+          <TraceLine status={status}>
+            <TraceIcon spinning={running}>
+              {running ? (
+                <LoaderCircle />
+              ) : status === "error" ? (
+                <CircleAlert />
+              ) : (
+                <CircleCheck />
+              )}
+            </TraceIcon>
+            <TraceTitle>
+              {running
+                ? text.working
+                : text.workedFor(formatWorkDuration(seconds))}
+            </TraceTitle>
+            {steps === 0 ? null : (
+              <TraceDescription>{text.steps(steps)}</TraceDescription>
+            )}
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent keepMounted>
+          <Trace>
+            {turn.items.map((item) => renderItem(item, work, props.inherited))}
+            {props.runDetails === null ? null : (
+              <ChatRunDetailsLink {...props.runDetails} />
+            )}
+          </Trace>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
+  );
+}
+
+function turnStatus(turn: TurnActivity, work: ChatWork): TraceStatus {
+  for (const item of turn.items) {
+    if (
+      item.kind === "tools" &&
+      toolSteps(item, work).some((step) => step.state === "failed")
+    )
+      return "error";
+    if (
+      item.kind === "approval" &&
+      item.event.approval.kind === "settled" &&
+      item.event.approval.outcome === "failed"
+    )
+      return "error";
+  }
+  return "completed";
+}
+
+function renderItem(
+  item: TurnItem,
+  work: ChatWork,
+  inherited: (event: ChatTimelineView) => boolean,
+): React.ReactNode {
+  const text = turnText();
+  switch (item.kind) {
+    case "note":
+      return (
+        <TraceCollapsible key={item.eventId}>
+          <TraceCollapsibleTrigger>
+            <TraceLine status="completed">
+              <TraceIcon>
+                <ListTodo />
+              </TraceIcon>
+              <TraceTitle>
+                {item.progress ? text.progressUpdate : text.activityUpdate}
+              </TraceTitle>
+            </TraceLine>
+          </TraceCollapsibleTrigger>
+          <TraceCollapsibleContent>
+            <p>{item.text}</p>
+          </TraceCollapsibleContent>
+        </TraceCollapsible>
+      );
+    case "tools":
+      return (
+        <ReasoningSteps
+          key={toolKey(item.events[0] as ToolEvent)}
+          summary={item.destination === "" ? text.activity : item.destination}
+          steps={toolSteps(item, work)}
+        />
+      );
+    case "approval":
+      return (
+        <ChatApprovalRow
+          key={item.event.eventId}
+          approval={item.event.approval}
+          inherited={inherited(item.event)}
+        />
+      );
+    case "receipt":
+      return (
+        <ChatReceiptRow key={item.event.eventId} receipt={item.event.receipt} />
+      );
+    default:
+      return assertNever(item, "Unknown turn item");
+  }
+}
+
+function toolSteps(
+  item: Variant<TurnItem, "tools">,
+  work: ChatWork,
+): ReasoningStep[] {
+  const steps = new Map<string, ReasoningStep>();
+  for (const event of item.events)
+    steps.set(event.tool.toolCallId, {
+      id: event.tool.toolCallId,
+      label: event.tool.action,
+      detail:
+        event.kind === "tool_settled"
+          ? [event.summary, event.receipt?.summary].filter(Boolean).join(" · ")
+          : `${event.tool.object} · ${event.tool.destination}`,
+      state: toolStepState(event, work),
+    });
+  return [...steps.values()];
+}
+
+function toolStepState(
+  event: ToolEvent,
+  work: ChatWork,
+): ReasoningStep["state"] {
+  if (event.kind === "tool_started") {
+    return work.kind === "running" && work.requestId === event.requestId
+      ? "running"
+      : "waiting";
+  }
+  switch (event.outcome) {
+    case "succeeded":
+      return "completed";
+    case "failed":
+    case "denied":
+      return "failed";
+    case "indeterminate":
+      return "waiting";
+    default:
+      return assertNever(event.outcome, "Unknown tool outcome");
+  }
+}
+
+/** The Case of each chat that a link has read; a chat keeps its Case. */
+const chatCases = new Map<ConversationId, string>();
+
+/**
+ * Opens the chat's Case in Agents › Activity, where its run record shows each
+ * tool input and output. It reads the Case when the line opens; a person who
+ * may not read the chat's work sees no link.
+ */
+class ChatRunDetailsLink extends React.Component<
+  RunDetails,
+  { readonly caseId: string | null }
+> {
+  state = { caseId: chatCases.get(this.props.conversationId) ?? null };
+  private mounted = false;
+
+  componentDidMount(): void {
+    this.mounted = true;
+    if (this.state.caseId === null) void this.read();
+  }
+  componentWillUnmount(): void {
+    this.mounted = false;
+  }
+  private async read(): Promise<void> {
+    try {
+      const caseId = await readChatCaseId(
+        { read: controlRead },
+        this.props.organisationId,
+        this.props.conversationId,
+      );
+      chatCases.set(this.props.conversationId, caseId);
+      if (this.mounted) this.setState({ caseId });
+    } catch {
+      // No link: the person may not read this chat's work, or it has none.
+    }
+  }
+  render(): React.ReactNode {
+    if (this.state.caseId === null) return null;
+    const text = turnText();
+    return (
+      <a
+        className="chat-run-details"
+        href={brainCaseHref(this.props.activityPath, this.state.caseId)}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`${text.runDetails}, ${text.opensInNewTab}`}
+      >
+        {text.runDetails}
+        <ArrowUpRight aria-hidden="true" />
+      </a>
+    );
+  }
+}

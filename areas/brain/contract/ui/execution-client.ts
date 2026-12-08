@@ -54,15 +54,22 @@ export async function readCaseExecution(
   return readExecutionPages(transport, base, onPages);
 }
 
-export async function readChatExecution(
+/**
+ * The Case that holds a chat's work, read with the access of that chat. A
+ * person who may not read the chat's work gets an error.
+ */
+export async function readChatCaseId(
   transport: ExecutionTransport,
   organisationId: string,
   conversationId: ConversationId,
-): Promise<ReadCaseExecution> {
-  return readExecutionPages(
-    transport,
-    `${organisationPath(organisationId)}/chat/${encodeURIComponent(conversationId)}/execution`,
+): Promise<string> {
+  const raw = await transport.read(
+    `${organisationPath(organisationId)}/chat/${encodeURIComponent(conversationId)}/execution?limit=1`,
   );
+  const page = isRecord(raw) ? parseCaseExecutionPage(raw.page) : null;
+  if (page === null)
+    throw new Error("The server returned a page this view cannot read.");
+  return page.caseId;
 }
 
 async function readExecutionPages(

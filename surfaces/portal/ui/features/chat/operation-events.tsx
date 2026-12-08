@@ -1,6 +1,9 @@
 import type { Variant } from "@kiji-kinetics/type-utils";
 import React from "react";
-import type { ChatApproval, ChatReceiptReference } from "@kiji-kinetics/control-api";
+import type {
+  ChatApproval,
+  ChatReceiptReference,
+} from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
 import { Clock, ShieldCheck } from "lucide-react";
 import {
@@ -24,7 +27,7 @@ type ApprovalOutcome = Variant<ChatApproval, "settled">["outcome"];
 const OPERATION_MESSAGES = defineMessages({
   en: {
     actionApproval: "Action approval",
-    approvalDecision: "Approval decision",
+    approval: "Approval",
     expires: (time: React.ReactNode): React.ReactNode => <>Expires {time}.</>,
     decisionRecorded: (time: React.ReactNode): React.ReactNode => (
       <>Decision recorded {time}.</>
@@ -46,15 +49,15 @@ const OPERATION_MESSAGES = defineMessages({
       failed: "Failed",
     } satisfies Record<ApprovalOutcome, string>,
     receiptState: {
-      pending: "Receipt pending",
-      succeeded: "Action receipt recorded",
+      pending: "Pending",
+      succeeded: "Recorded",
       failed: "Action failed",
       reconciliation_required: "Outcome unknown",
     } satisfies Record<ChatReceiptReference["state"], string>,
   },
   ja: {
     actionApproval: "操作の承認",
-    approvalDecision: "承認の判断",
+    approval: "承認",
     expires: (time) => <>{time}に期限切れになります。</>,
     decisionRecorded: (time) => <>{time}に判断を記録しました。</>,
     inheritedApproval:
@@ -74,15 +77,29 @@ const OPERATION_MESSAGES = defineMessages({
       failed: "失敗",
     },
     receiptState: {
-      pending: "受領記録を待っています",
-      succeeded: "操作の受領記録を保存しました",
+      pending: "保留中",
+      succeeded: "記録済み",
       failed: "操作に失敗しました",
       reconciliation_required: "結果が不明",
     },
   },
 });
 
-export function ChatApprovalTrace({
+/** An approval that waits for a decision, shown open in the chat. */
+export function ChatApprovalTrace(props: {
+  readonly approval: ChatApproval;
+  readonly inherited: boolean;
+}): React.ReactNode {
+  const text = useMessages(OPERATION_MESSAGES);
+  return (
+    <Trace className="operations-trace" aria-label={text.actionApproval}>
+      <ChatApprovalRow {...props} />
+    </Trace>
+  );
+}
+
+/** One approval as a row that opens to its facts. */
+export function ChatApprovalRow({
   approval,
   inherited,
 }: {
@@ -91,96 +108,110 @@ export function ChatApprovalTrace({
 }): React.ReactNode {
   const text = useMessages(OPERATION_MESSAGES);
   return (
-    <Trace className="operations-trace" aria-label={text.actionApproval}>
-      <TraceCollapsible defaultOpen={approval.kind === "requested"}>
-        <TraceCollapsibleTrigger>
-          <TraceLine status={approvalStatus(approval)}>
-            <TraceIcon>
-              <Clock />
-            </TraceIcon>
-            <TraceTitle>
-              {approval.kind === "requested"
-                ? approval.operation
-                : text.approvalDecision}
-            </TraceTitle>
-            <TraceDescription>
-              {approval.kind === "requested"
-                ? text.approvalRequested
-                : text.outcome[approval.outcome]}
-            </TraceDescription>
-          </TraceLine>
-        </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent keepMounted>
-          {approval.kind === "requested" ? (
-            <>
-              <p>
-                {approval.effect} · {approval.destination}
-              </p>
-              <dl className="operations-trace-facts">
-                {Object.entries(approval.fields).map(renderField)}
-              </dl>
-              <p>
-                {text.expires(
-                  <time dateTime={new Date(approval.expiresAt).toISOString()}>
-                    {new Date(approval.expiresAt).toLocaleString(
-                      portalLocale(),
-                    )}
-                  </time>,
-                )}
-              </p>
-            </>
-          ) : (
+    <TraceCollapsible defaultOpen={approval.kind === "requested"}>
+      <TraceCollapsibleTrigger>
+        <TraceLine status={approvalStatus(approval)}>
+          <TraceIcon>
+            <Clock />
+          </TraceIcon>
+          <TraceTitle>
+            {approval.kind === "requested" ? approval.operation : text.approval}
+          </TraceTitle>
+          <TraceDescription>
+            {approval.kind === "requested"
+              ? text.approvalRequested
+              : text.outcome[approval.outcome]}
+          </TraceDescription>
+        </TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent keepMounted>
+        {approval.kind === "requested" ? (
+          <>
             <p>
-              {text.decisionRecorded(
-                <time dateTime={new Date(approval.settledAt).toISOString()}>
-                  {new Date(approval.settledAt).toLocaleString(portalLocale())}
+              {approval.effect} · {approval.destination}
+            </p>
+            <dl className="operations-trace-facts">
+              {Object.entries(approval.fields).map(renderField)}
+            </dl>
+            <p>
+              {text.expires(
+                <time dateTime={new Date(approval.expiresAt).toISOString()}>
+                  {new Date(approval.expiresAt).toLocaleString(portalLocale())}
                 </time>,
               )}
             </p>
-          )}
+          </>
+        ) : (
           <p>
-            {inherited ? text.inheritedApproval : text.reviewInIntegration}
+            {text.decisionRecorded(
+              <time dateTime={new Date(approval.settledAt).toISOString()}>
+                {new Date(approval.settledAt).toLocaleString(portalLocale())}
+              </time>,
+            )}
           </p>
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
-    </Trace>
+        )}
+        <p>{inherited ? text.inheritedApproval : text.reviewInIntegration}</p>
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
   );
 }
 
-export function ChatReceiptTrace({
-  receipt,
-}: {
+/** A receipt whose outcome needs attention, shown open in the chat. */
+export function ChatReceiptTrace(props: {
   readonly receipt: ChatReceiptReference;
 }): React.ReactNode {
   const text = useMessages(OPERATION_MESSAGES);
   return (
     <Trace className="operations-trace" aria-label={text.actionReceipt}>
-      <TraceCollapsible
-        defaultOpen={
-          receipt.state === "failed" ||
-          receipt.state === "reconciliation_required"
-        }
-      >
-        <TraceCollapsibleTrigger>
-          <TraceLine status={receiptStatus(receipt.state)}>
-            <TraceIcon>
-              <ShieldCheck />
-            </TraceIcon>
-            <TraceTitle>{text.receiptState[receipt.state]}</TraceTitle>
-          </TraceLine>
-        </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent keepMounted>
-          <p>{receipt.summary}</p>
+      <ChatReceiptRow {...props} />
+    </Trace>
+  );
+}
+
+/**
+ * One receipt as a row that opens to its summary. A failed or unknown outcome
+ * opens at once and shows the receipt, to reconcile the action.
+ */
+export function ChatReceiptRow({
+  receipt,
+}: {
+  readonly receipt: ChatReceiptReference;
+}): React.ReactNode {
+  const text = useMessages(OPERATION_MESSAGES);
+  const attention = receiptNeedsAttention(receipt);
+  return (
+    <TraceCollapsible defaultOpen={attention}>
+      <TraceCollapsibleTrigger>
+        <TraceLine status={receiptStatus(receipt.state)}>
+          <TraceIcon>
+            <ShieldCheck />
+          </TraceIcon>
+          <TraceTitle>{text.receipt}</TraceTitle>
+          <TraceDescription>
+            {text.receiptState[receipt.state]}
+          </TraceDescription>
+        </TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent keepMounted>
+        <p>{receipt.summary}</p>
+        {attention ? (
           <dl className="operations-trace-facts">
             <dt>{text.receipt}</dt>
             <dd>{receipt.receiptId}</dd>
           </dl>
-          {receipt.state === "reconciliation_required" && (
-            <p>{text.outcomeUnknownDetail}</p>
-          )}
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
-    </Trace>
+        ) : null}
+        {receipt.state === "reconciliation_required" && (
+          <p>{text.outcomeUnknownDetail}</p>
+        )}
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
+  );
+}
+
+/** A failed or unknown outcome stays in view until someone deals with it. */
+export function receiptNeedsAttention(receipt: ChatReceiptReference): boolean {
+  return (
+    receipt.state === "failed" || receipt.state === "reconciliation_required"
   );
 }
 function renderField(entry: readonly [string, string]): React.ReactNode {

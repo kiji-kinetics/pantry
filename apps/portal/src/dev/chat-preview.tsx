@@ -17,7 +17,6 @@ import {
 import { ConnectedChatPage as ChatPage } from "@kiji-kinetics/surface-portal/ui/features/chat/route";
 import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui/features/access/unavailable-access";
 import { installChatPreviewFetch } from "./chat-preview-data";
-import { ChatExecutionPreviewControls } from "./chat-execution-preview";
 
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
@@ -138,6 +137,7 @@ function ChatPreviewContent(): React.ReactNode {
                   basePath="/chat-preview.html"
                   integrationsPath="/integrations-preview.html"
                   accessPath="/access-preview.html"
+                  activityPath="/brain-preview.html?view=activity"
                   sourceLinks={{
                     orderHref: (id) => `/portal/noix/cafe/customer_order/${id}`,
                     supplierHref: (id) => `/portal/noix/cafe/supplier/${id}`,
@@ -158,8 +158,7 @@ function ChatPreviewContent(): React.ReactNode {
   );
 }
 createRoot(root).render(
-  <><ChatExecutionPreviewControls />
   <MemoryRouter initialEntries={["/portal/nuki/cafe/overview"]}>
     <ChatPreview />
-  </MemoryRouter></>,
+  </MemoryRouter>,
 );

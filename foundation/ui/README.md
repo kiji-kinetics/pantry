@@ -447,13 +447,16 @@ Reduced motion removes the shimmer, rotation, and panel motion. Touch pointers
 receive 44px triggers. Desktop rows keep the compact reference spacing.
 The `ReasoningSteps` adapter composes Trace for accepted Portal tool events.
 Tool identity preserves inspected details when an event receives its receipt.
-Chat's **Agent activity** expands the existing Case execution records. It groups
-recorded assignments, turns, tools, proposals, approvals, effects, and deliveries
-by their recorded relationships. Facts, receipts, arguments, and results load
-on expansion through the existing authorized detail
-reader. Open activity refreshes while a chat is active. A failed access check
-removes displayed content and stops automatic reads. Reopening performs a fresh
-read. Actor restart does not remove the saved inputs or outputs.
+Chat shows the work of each turn as one line above its answer, such as
+"Worked for 6s · 2 steps" (`surfaces/portal/ui/features/chat/turn-activity.tsx`).
+The line opens to the turn's progress notes, its tool steps by destination, its
+decided approvals and its recorded receipts, with one Trace gap between them.
+Each item opens to its details. An approval that waits for a decision, and a
+receipt with a failed or unknown outcome, stay open in the chat outside the
+line. For a manager, the open line ends with **Run details**: it reads the
+chat's Case through the chat's own access, and opens that Case in Agents ›
+Activity, where the run record shows each tool input and output. The time of
+an answer holds its model use as a tooltip.
 
 Source references, pending messages, and accepted progress updates also use
 Trace. Streamed progress labels now reach the working indicator. Terminal logs
@@ -467,8 +470,9 @@ tool data, pagination, Actor restart, and denied reads from another member. The
 browser journey is `scripts/frontend-foundation/chat-trace-journey.js`,
 starting from
 `/chat-preview.html?scenario=trace-execution&conversation=conv_00000000-0000-0000-0000-000000000001`.
-Its simulated API events check out-of-order completion, preserved expansion,
-failure output, sources, pending work, and access loss in the actual chat UI.
+Its simulated API events check one line for each turn, its nested items, the
+open approval and the unknown receipt, Run details, the usage tooltip, sources,
+pending work and the phone width in the actual chat UI.
 
 The commerce review uses `CommerceActionTrace` for proposed changes, approval,
 execution, and provider receipts. Its controls retain the existing authority

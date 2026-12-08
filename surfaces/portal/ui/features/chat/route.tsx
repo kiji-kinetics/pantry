@@ -1,7 +1,6 @@
 // Loads here, before the other imports, so that the CSS order stays the same.
 import "./operation-events";
 import { ChatGoalControl } from "./goal";
-import { ChatExecutionTrace } from "./execution-trace";
 import { effortLabel } from "@kiji-kinetics/ui/features/chat/effort-labels";
 import { useUserPreferences } from "@kiji-kinetics/ui/preferences/context";
 import { useLanguage } from "@kiji-kinetics/ui/language";
@@ -117,7 +116,6 @@ import {
   chatWorkIsActive,
   chatWorkIsRetryable,
   focusBranchPoint,
-  formatUsage,
   initialConversationId,
   projectHasId,
   renderChatAttachmentPart,
@@ -139,6 +137,8 @@ type Props = {
   readonly basePath: string;
   readonly integrationsPath: string;
   readonly accessPath: string;
+  /** Agents › Activity, where a turn's "Run details" open its Case. */
+  readonly activityPath?: string;
   /** The pages that an email draft's sources open. */
   readonly sourceLinks?: MailSourceLinks;
   readonly canManage: boolean;
@@ -1153,14 +1153,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
             <div className="chat-message-actions">
               {this.renderResponseActions(message.id, message.text)}
               {this.renderMessageTime(message.id)}
-              {this.usageForMessage(message.id) === null ? null : (
-                <small
-                  className="chat-usage"
-                  title={formatUsage(this.usageForMessage(message.id))}
-                >
-                  {formatUsage(this.usageForMessage(message.id))}
-                </small>
-              )}
             </div>
           </>
         ) : (
@@ -1186,7 +1178,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       </article>
     );
   }
-  private usageForMessage(
+  usageForMessage(
     ...args: Parameters<typeof chatMessageViews.usageForMessage>
   ) {
     return chatMessageViews.usageForMessage.apply(this, args);
@@ -1195,6 +1187,11 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     ...args: Parameters<typeof chatMessageViews.renderMessageTime>
   ) {
     return chatMessageViews.renderMessageTime.apply(this, args);
+  }
+  renderTurnActivity(
+    ...args: Parameters<typeof chatMessageViews.renderTurnActivity>
+  ) {
+    return chatMessageViews.renderTurnActivity.apply(this, args);
   }
   renderResponseActions(
     ...args: Parameters<typeof chatMessageViews.renderResponseActions>
@@ -1737,6 +1734,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                       conversation.timeline,
                       conversation.work,
                       this.renderTimelineEvent.bind(this),
+                      this.renderTurnActivity.bind(this),
                       [
                         ...emailDraftInserts(data.emailReview, {
                           actions: createEmailReviewActions(
@@ -1785,13 +1783,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                         }),
                       ],
                     )}
-                    <ChatExecutionTrace
-                      key={conversation.id}
-                      organisationId={this.props.organisationId}
-                      conversationId={conversation.id}
-                      revision={conversation.revision}
-                      work={conversation.work}
-                    />
                   </VoiceApprovalContext.Provider>
                 )}
                 {conversation === null ? null : (

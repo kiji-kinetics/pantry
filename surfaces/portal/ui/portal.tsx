@@ -1413,6 +1413,11 @@ export class ControlPortalApp extends React.Component<
                           state.workspace.workspaceHandle,
                           "access",
                         )}
+                        activityPath={`${workspacePagePath(
+                          state.organisation.membership.organisationHandle,
+                          state.workspace.workspaceHandle,
+                          "agents",
+                        )}?view=activity`}
                         sourceLinks={{
                           supplierHref: workspaceResourcePath.bind(
                             null,

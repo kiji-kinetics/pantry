@@ -15,13 +15,13 @@ import {
   type AgentOperationsTransport,
   type AgentRevisionTarget,
 } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
-import { commerceActionTitle, commerceActionStateLabel, formatCommerceActionAmount } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
 import {
-  parseCommerceActionRecordResponse,
-} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
-import {
-  parseTrackingBatchPreviewResponse,
-} from "@kiji-kinetics/commerce-control-api/portal/commerce-operations";
+  commerceActionTitle,
+  commerceActionStateLabel,
+  formatCommerceActionAmount,
+} from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
+import { parseCommerceActionRecordResponse } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { parseTrackingBatchPreviewResponse } from "@kiji-kinetics/commerce-control-api/portal/commerce-operations";
 import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
@@ -43,9 +43,9 @@ import {
   AgentsPage,
   AgentsPageHeading,
   AgentsTabs,
-  agentCaseHref,
   SkillsLibraryPage,
 } from "./agent-console";
+import { brainCaseHref } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
 import { OperationalAreasSection } from "./operational-areas";
 import { Button } from "@kiji-kinetics/ui/index";
 import { useLocation, useNavigate } from "react-router";
@@ -452,7 +452,7 @@ export function AgentsRoute(
           onOpenCase={(caseId) => {
             const link = pageLink(
               location,
-              agentCaseHref(props.activityHref, caseId),
+              brainCaseHref(props.activityHref, caseId),
             );
             void navigate(link.to, { state: link.state });
           }}
@@ -1558,7 +1558,9 @@ function OperationsQueue(props: {
               >
                 {commerceActionTitle(item.action.verb, portalLanguage())}
               </Button>
-              <span>{commerceActionStateLabel(item.state, portalLanguage())}</span>
+              <span>
+                {commerceActionStateLabel(item.state, portalLanguage())}
+              </span>
             </li>
           ))}
         </ul>

@@ -4,12 +4,6 @@ import {
   QuestionCard,
   StreamingText,
   ResponseActions,
-  TraceCollapsible,
-  TraceCollapsibleTrigger,
-  TraceCollapsibleContent,
-  TraceLine,
-  TraceIcon,
-  TraceTitle,
 } from "@kiji-kinetics/ui/index";
 import React from "react";
 import { toast } from "sonner";
@@ -17,7 +11,6 @@ import {
   ArrowUp,
   CornerDownRight,
   GitBranch,
-  ListTodo,
   LoaderCircle,
   X,
 } from "lucide-react";
@@ -34,8 +27,10 @@ import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import type { ChatPage } from "./route";
 import {
   focusBranchPoint,
+  formatUsage,
   timelineEventHasId,
 } from "./chat-route-helpers";
+import { ChatTurnActivity, type TurnActivity } from "./turn-activity";
 
 export const chatMessageViews = {
   renderSelectedFile(
@@ -135,11 +130,15 @@ export const chatMessageViews = {
     );
     if (event === undefined) return null;
     const date = new Date(event.createdAt);
+    // The model use of an answer shows when a person points at its time.
+    const usage = formatUsage(this.usageForMessage(messageId));
     return (
       <time
         className="chat-message-time"
         dateTime={date.toISOString()}
-        title={date.toLocaleString(portalLocale())}
+        title={[date.toLocaleString(portalLocale()), usage]
+          .filter(Boolean)
+          .join("\n")}
       >
         {date.toLocaleTimeString(portalLocale(), {
           hour: "numeric",
@@ -175,9 +174,7 @@ export const chatMessageViews = {
           forkDisabled={!conversation.forkableResponseIds.includes(eventId)}
           forking={this.state.forking}
         />
-        {inherited ? (
-          <small>{this.text.message.inheritedHistory}</small>
-        ) : null}
+        {inherited ? <small>{this.text.message.inheritedHistory}</small> : null}
       </div>
     );
   },
@@ -254,10 +251,7 @@ export const chatMessageViews = {
     this.composer.current?.focus({ preventScroll: true });
   },
 
-  renderBranchNavigation(
-    this: ChatPage,
-    conversation: Chat,
-  ): React.ReactNode {
+  renderBranchNavigation(this: ChatPage, conversation: Chat): React.ReactNode {
     const derived =
       this.state.page.kind === "ready"
         ? this.state.page.data.derivedThreads
@@ -378,26 +372,6 @@ export const chatMessageViews = {
     this: ChatPage,
     event: ChatTimelineView,
   ): React.ReactNode {
-    if (event.kind === "progress" || event.kind === "activity")
-      return (
-        <TraceCollapsible key={event.eventId}>
-          <TraceCollapsibleTrigger>
-            <TraceLine status="completed">
-              <TraceIcon>
-                <ListTodo />
-              </TraceIcon>
-              <TraceTitle>
-                {event.kind === "progress"
-                  ? this.text.message.progressUpdate
-                  : this.text.message.activityUpdate}
-              </TraceTitle>
-            </TraceLine>
-          </TraceCollapsibleTrigger>
-          <TraceCollapsibleContent>
-            <p>{event.text}</p>
-          </TraceCollapsibleContent>
-        </TraceCollapsible>
-      );
     if (event.kind === "assistant")
       return (
         <React.Fragment key={event.eventId}>
@@ -455,6 +429,29 @@ export const chatMessageViews = {
     if (event.kind === "receipt")
       return <ChatReceiptTrace key={event.eventId} receipt={event.receipt} />;
     return null;
+  },
+
+  /** One turn's work: one line above its answer, with nested items. */
+  renderTurnActivity(this: ChatPage, turn: TurnActivity): React.ReactNode {
+    if (this.state.page.kind !== "ready") return null;
+    const conversation = this.state.page.data.conversation;
+    if (conversation === null) return null;
+    return (
+      <ChatTurnActivity
+        turn={turn}
+        work={conversation.work}
+        inherited={this.isInheritedEvent.bind(this)}
+        runDetails={
+          this.props.canManage && this.props.activityPath !== undefined
+            ? {
+                organisationId: this.props.organisationId,
+                conversationId: conversation.id,
+                activityPath: this.props.activityPath,
+              }
+            : null
+        }
+      />
+    );
   },
 
   renderStreamingMessage(this: ChatPage): React.ReactNode {

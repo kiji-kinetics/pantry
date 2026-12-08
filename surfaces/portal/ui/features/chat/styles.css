@@ -229,13 +229,32 @@
   justify-content: flex-end;
   background: transparent;
 }
-.chat-usage {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: color-mix(in oklch, var(--ink-3) 30%, transparent);
-  font-size: 11px;
+/* "Used N sources" under an answer. */
+.chat-sources-trace {
+  max-width: 100%;
+  margin-block: 12px;
+}
+/* A turn's work: one line above its answer. Its items keep the Trace gap. */
+.chat-turn-activity {
+  max-width: 560px;
+}
+.chat-run-details {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 20px;
+  text-decoration: none;
+}
+.chat-run-details:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.chat-run-details svg {
+  width: 12px;
+  height: 12px;
 }
 .chat-message-time,
 .chat-working-time {
