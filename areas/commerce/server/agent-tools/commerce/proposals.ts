@@ -6,6 +6,7 @@ import {
   type CommerceActionRequest,
 } from "../../action-model";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { COMMERCE_CANCELLATION_REASONS } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type { HarnessConfigurationProposalRequest } from "./services";
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
@@ -78,6 +79,12 @@ export const commerceActionProposal = defineCommerceTool({
     "use configuration_propose to stage a price allowance for an owner or admin to confirm. " +
     "For update_product_description, give productId, productRevision and description: the full new text, from your latest product_description_draft_read when a draft exists. " +
     "For attach_tracking, give fulfillmentId, fulfillmentRevision, shipmentId, shipmentRevision and trackingNumber from commerce_entity_context. The shipment must already hold that tracking number from its label. " +
+    "For publish_catalog_listing, give productId, productRevision, variantId, variantRevision, offerId, offerRevision, salesChannelId and salesChannelRevision from commerce_entity_context. " +
+    "For cancel_order, give resourceId (the order id) and expectedRevision (its revision) from commerce_entity_context, " +
+    "reason as one code: customer_requested, fraud_suspected or inventory_unavailable, " +
+    "refund ('none' or 'full'), restock, notifyCustomer, and note: the person's words, or null. " +
+    "cancel_order covers an online order that is paid and waits for fulfilment. It does not cover a sale at the counter Register: " +
+    "tell the person that you cannot cancel a counter sale. " +
     "Set every field that the kind does not use to null. " +
     "Call as tools.commerce_propose_action({ request: { ... } }).",
   input: jsonSchema({
@@ -114,11 +121,10 @@ export const commerceActionProposal = defineCommerceTool({
           salesChannelRevision: { type: ["integer", "null"], minimum: 1 },
           resourceId: { type: ["string", "null"], minLength: 1 },
           expectedRevision: { type: ["integer", "null"], minimum: 1 },
-          reason: textLimit({
+          reason: {
             type: ["string", "null"],
-            minLength: 1,
-            maxLength: 256,
-          }),
+            enum: [...COMMERCE_CANCELLATION_REASONS, null],
+          },
           refund: { type: ["string", "null"], enum: ["none", "full", null] },
           restock: { type: ["boolean", "null"] },
           notifyCustomer: { type: ["boolean", "null"] },

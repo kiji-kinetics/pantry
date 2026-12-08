@@ -479,6 +479,55 @@ reads. Fix forward instead.
    release `refactor-19-step-5`. Its two D1 patches run after the Platform
    upload.
 
+State on 2026-12-08:
+
+- Step 1 is the owner's.
+- Step 2 is done: the 12 secrets were deleted at 22:31 to 22:32 UTC on
+  2026-12-07, after a search showed that no code on `dev`, in the live
+  engine source or on `refactor-19-step-5` reads them.
+- Step 3 passed in the café's production shop on 2026-12-08:
+  - The real order passed. The café had no way to take an order (no counter
+    policy, no terminal, no card account), so the owner chose to publish its
+    first counter policy (`pos_configuration_cafe_counter`, cash on) through
+    the control API. One ¥680 cash sale (`order_refactor-19-gate-cash-2`,
+    pickup Z-431) went through the engine, and the Today page read it.
+  - The governed action passed: `cancel_order` covers only an online
+    checkout order, so a counter sale cannot prove it. The owner chose a
+    description change of the Black sesame latte instead. Sous Chef proposed
+    it, the owner approved it after a fresh sign-in, and the engine holds the
+    new text as product revision 2.
+  - The low-stock cue passed: a count of oat milk below its reorder point
+    (7,800 ml) wrote the cue at 01:47 UTC. The owner checks the post in
+    #cafe-ops. The count went back to 8,000 ml.
+  - The clean-up: the test sale is refunded in cash (¥680), and the counter
+    policy is at revision 2 with cash off. The refunded order stays in the
+    pickup queue, because a refund leaves the pickup open (see the fourth
+    fault).
+- Step 5 is no longer blocked by the gate.
+
+The gate found four faults:
+
+- Every Register cash sale failed with 422 `idempotency_key_invalid`: the
+  key `counter-cash:<checkout id>:<quote digest>` had about 138
+  characters, and the control API takes 128. The terminal collection and
+  the Square handoff keys had the same fault. The Register now makes each key
+  from a digest of its parts, and the Register journey sends the Portal's own
+  calls with real checkout ids.
+- Sous Chef could not propose a cancellation: the tool text did not describe
+  `cancel_order`, and its `reason` took any text while the engine takes
+  three codes. The codes are one constant now, in the schema and the text,
+  and the text says that Sous Chef cannot cancel a counter sale.
+- The Portal has no way to publish a counter policy or to turn cash on: the
+  Register's link "Turn on cash or add a terminal" opens Counters & payments,
+  which only adds a Square counter. This gap belongs to Plan 90 and is open.
+- The Portal cannot cancel a counter sale before pickup. The order page
+  offers "Cancel order", but the governed cancel takes only an online order,
+  so it fails with `commerce_action_invalid`. The Register refunds a sale
+  only from the counter sale view, which no Portal page mounts. A refund
+  leaves the pickup open, so the order stays in the barista's queue; the
+  engine's `cancel_order` closes it and releases the stock. This gap belongs
+  to Plan 90 and is open.
+
 ### Follow-up after the release
 
 A sweep of `dev` after the release removed three dead paths:

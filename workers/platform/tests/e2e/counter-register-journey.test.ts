@@ -13,6 +13,10 @@ import {
   type PlatformGatewayMessage,
 } from "@kiji-kinetics/control-api";
 import { parseEnvelope as parseCounterSaleEnvelope } from "@kiji-kinetics/control-api/portal/counter-sale";
+import {
+  openRegisterMenuSale,
+  recordCounterSaleCash,
+} from "@kiji-kinetics/area-cafe/ui/features/terminals/counter-sale-api";
 import { parseTerminalAssignment } from "@kiji-kinetics/commerce-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -29,6 +33,7 @@ import {
   connectSquareSandbox,
   extractRegister,
   menuLine,
+  portalCounterTransports,
   setupRegisterShop,
 } from "./counter-register-support";
 import {
@@ -354,7 +359,7 @@ async function stageFinanciers(
 }
 
 async function operatorCashAndRbacJourney(): Promise<void> {
-  const { merchantId, locationId, base, owner, staff, viewer } =
+  const { organisationId, merchantId, locationId, base, owner, staff, viewer } =
     await setupRegisterShop("reg-cash");
 
   // 1. Viewer is refused on Register read and mutations.
@@ -440,23 +445,34 @@ async function operatorCashAndRbacJourney(): Promise<void> {
       .some((o) => o.modifierOptionId === OAT_MILK_MOD),
   ).toBe(true);
 
-  // 3. Operator opens a cash counter sale with cookie + drink + Oat Milk modifier (no terminal bound).
-  const checkoutId = `chk_cash_${crypto.randomUUID().slice(0, 8)}`;
-  const opened = await send(
-    `${base}/commerce/counter-sales`,
-    staff.session,
-    "POST",
+  // 3. Operator opens a cash counter sale with cookie + drink + Oat Milk
+  // modifier (no terminal bound), through the Register's own calls: a real
+  // checkout id and the request keys that the Portal makes.
+  const portal = portalCounterTransports(staff.session);
+  const opened = await openRegisterMenuSale(
+    organisationId,
     {
       pantryLocationId: locationId,
-      checkoutId,
       tenderMode: "cash",
       lines: [
-        menuLine("l_cookie", COOKIE_ENTRY, [], 1),
-        menuLine("l_drink", DRINK_ENTRY, [OAT_MILK_MOD], 1),
+        {
+          menuId: MENU_ID,
+          menuEntryId: COOKIE_ENTRY,
+          modifierOptionIds: [],
+          quantity: 1,
+        },
+        {
+          menuId: MENU_ID,
+          menuEntryId: DRINK_ENTRY,
+          modifierOptionIds: [OAT_MILK_MOD],
+          quantity: 1,
+        },
       ],
     },
+    portal.mutate,
+    portal.read,
   );
-  expect(opened.status, JSON.stringify(opened.body)).toBe(200);
+  const checkoutId = opened.checkoutId;
 
   const saleBeforeCash = parseCounterSaleEnvelope(
     (
@@ -489,21 +505,14 @@ async function operatorCashAndRbacJourney(): Promise<void> {
     error: "organisation_role_insufficient",
   });
 
-  // 4. Operator settles in cash with ¥2,000; replay with same key returns same receipt.
-  const cashIdemp = `cash_${checkoutId}`;
-  const cashRes = await send(
-    `${base}/commerce/counter-sales/${checkoutId}/cash`,
-    staff.session,
-    "POST",
-    {
-      checkoutRevision: quote.checkoutRevision,
-      quoteDigest: quote.quoteDigest,
-      cashReceived: { amountMinor: 2_000, currency: "JPY" },
-    },
-    cashIdemp,
+  // 4. Operator settles in cash with ¥2,000 through the Register's call; a
+  // second press of the same sale replays the same receipt.
+  const paidSale = await recordCounterSaleCash(
+    organisationId,
+    saleBeforeCash,
+    { amountMinor: 2_000, currency: "JPY" },
+    portal.mutate,
   );
-  expect(cashRes.status, JSON.stringify(cashRes.body)).toBe(200);
-  const paidSale = parseCounterSaleEnvelope(cashRes.body);
   expect(paidSale.state).toBe("complete");
   expect(paidSale.orderId).not.toBeNull();
   expect(paidSale.pickupCode).toMatch(/^[A-Z]-\d{3}$/u);
@@ -513,21 +522,13 @@ async function operatorCashAndRbacJourney(): Promise<void> {
     currency: "JPY",
   });
 
-  const replayCash = await send(
-    `${base}/commerce/counter-sales/${checkoutId}/cash`,
-    staff.session,
-    "POST",
-    {
-      checkoutRevision: quote.checkoutRevision,
-      quoteDigest: quote.quoteDigest,
-      cashReceived: { amountMinor: 2_000, currency: "JPY" },
-    },
-    cashIdemp,
+  const replayCash = await recordCounterSaleCash(
+    organisationId,
+    saleBeforeCash,
+    { amountMinor: 2_000, currency: "JPY" },
+    portal.mutate,
   );
-  expect(replayCash.status).toBe(200);
-  expect(parseCounterSaleEnvelope(replayCash.body).orderId).toBe(
-    paidSale.orderId,
-  );
+  expect(replayCash.orderId).toBe(paidSale.orderId);
 
   // 5. Order appears on Café › Order queue with the same pickup code and operator hands it over.
   const queueRes = await send(

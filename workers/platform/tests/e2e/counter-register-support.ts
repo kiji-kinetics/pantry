@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import {
   CommerceAdminClient,
@@ -13,12 +13,22 @@ import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/dat
 import { persistProviderResourceSnapshot } from "@kiji-kinetics/connections/data/provider-resource";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
+import type {
+  CounterSaleMutationTransport,
+  CounterSaleReadTransport,
+} from "@kiji-kinetics/area-cafe/ui/features/terminals/counter-sale-api";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   commerceClient,
+  commerceHeaders,
   commerceWorkspace,
   connectCommerceFixture,
 } from "./commerce-support";
 import { controlBase } from "./device-fleet-support";
+import {
+  PUBLIC_ORIGIN,
+  controlReadHeaders,
+} from "./hibernatable-socket-support";
 import { organisationDatabase } from "./organisation-database";
 
 /**
@@ -321,4 +331,45 @@ export async function connectSquareSandbox(
     now,
   });
   return { integrationAccountId, providerLocationId };
+}
+
+/**
+ * The Register's own calls, as the Portal sends them: the request key that the
+ * Register makes for each press, the session's cookie and CSRF token, and no
+ * configuration version. A refused call throws with the Platform's answer.
+ */
+export function portalCounterTransports(
+  session: IssuedControlSession,
+): Readonly<{
+  mutate: CounterSaleMutationTransport;
+  read: CounterSaleReadTransport;
+}> {
+  return {
+    mutate: async (path, method, body, key) => {
+      const headers = commerceHeaders(session);
+      headers.set("idempotency-key", key);
+      const response = await exports.default.fetch(`${PUBLIC_ORIGIN}${path}`, {
+        method,
+        headers,
+        body: JSON.stringify(body),
+      });
+      const answer: unknown = await response.json();
+      if (!response.ok)
+        throw new Error(
+          `${method} ${path}: ${response.status} ${JSON.stringify(answer)}`,
+        );
+      return answer;
+    },
+    read: async (path) => {
+      const response = await exports.default.fetch(`${PUBLIC_ORIGIN}${path}`, {
+        headers: controlReadHeaders(session),
+      });
+      const answer: unknown = await response.json();
+      if (!response.ok)
+        throw new Error(
+          `GET ${path}: ${response.status} ${JSON.stringify(answer)}`,
+        );
+      return answer;
+    },
+  };
 }

@@ -72,6 +72,7 @@ import type {
   ResolveUnplacedCaptureAction,
   ChangeCheckoutPaymentRoutesAction,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import { isCommerceCancellationReason } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import type { GovernedActionRequest } from "./governed-action-targets";
 
 export type {
@@ -693,9 +694,7 @@ export function parseCommerceActionPath(
   const notifyCustomer = url.searchParams.get("notify_customer");
   const note = url.searchParams.get("note");
   if (
-    (reason !== "customer_requested" &&
-      reason !== "fraud_suspected" &&
-      reason !== "inventory_unavailable") ||
+    !isCommerceCancellationReason(reason) ||
     (refund !== "none" && refund !== "full") ||
     (restock !== "true" && restock !== "false") ||
     (notifyCustomer !== "true" && notifyCustomer !== "false") ||
@@ -1366,12 +1365,7 @@ function parseCancelRequest(
   if (!text(raw.resourceId)) return invalid("resourceId");
   const expectedRevision = positiveIntegerOrNull(raw.expectedRevision);
   if (expectedRevision === null) return invalid("expectedRevision");
-  if (
-    raw.reason !== "customer_requested" &&
-    raw.reason !== "fraud_suspected" &&
-    raw.reason !== "inventory_unavailable"
-  )
-    return invalid("reason");
+  if (!isCommerceCancellationReason(raw.reason)) return invalid("reason");
   if (raw.refund !== "none" && raw.refund !== "full") return invalid("refund");
   if (typeof raw.restock !== "boolean") return invalid("restock");
   if (typeof raw.notifyCustomer !== "boolean") return invalid("notifyCustomer");

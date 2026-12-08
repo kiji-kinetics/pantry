@@ -126,6 +126,23 @@ export type PublishCafeMenuAction = Readonly<{
   }>[];
 }>;
 
+/** The reasons that the engine takes for an order cancellation. */
+export const COMMERCE_CANCELLATION_REASONS = [
+  "customer_requested",
+  "fraud_suspected",
+  "inventory_unavailable",
+] as const;
+
+export type CommerceCancellationReason =
+  (typeof COMMERCE_CANCELLATION_REASONS)[number];
+
+/** True when the value is one of {@link COMMERCE_CANCELLATION_REASONS}. */
+export function isCommerceCancellationReason(
+  value: unknown,
+): value is CommerceCancellationReason {
+  return (COMMERCE_CANCELLATION_REASONS as readonly unknown[]).includes(value);
+}
+
 export type CommerceActionRequest =
   | PublishCafeMenuAction
   | ChangeMenuPriceAction
@@ -154,8 +171,7 @@ export type CommerceActionRequest =
       readonly kind: "cancel_order";
       readonly resourceId: string;
       readonly expectedRevision: number;
-      readonly reason:
-        "customer_requested" | "fraud_suspected" | "inventory_unavailable";
+      readonly reason: CommerceCancellationReason;
       readonly refund: "none" | "full";
       readonly restock: boolean;
       readonly notifyCustomer: boolean;
