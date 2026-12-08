@@ -74,6 +74,8 @@ export function CostsSuppliesSheet(
     currency: string;
     currencySymbol: string;
     digits: number;
+    /** The ingredient that a link or a drawer selected, or null. */
+    selectedItemId: string | null;
     onFocusCell: (
       cellKey: string,
       seed: string,
@@ -122,17 +124,18 @@ export function CostsSuppliesSheet(
     projected.supplyEdits[item.id] ?? supplyDraftFromItem(item, currency);
 
   // The cell bar follows the last number cell that had the focus. Before a
-  // person selects one, it shows the pack price of the largest spend.
+  // person selects one, it shows the pack price of the selected ingredient,
+  // else of the largest spend.
   const [picked, setPicked] = React.useState<Readonly<{
     itemId: string;
     field: BarField;
   }> | null>(null);
-  const lastPicked =
-    picked === null ? -1 : rows.findIndex((item) => item.id === picked.itemId);
-  const pickedIndex = lastPicked >= 0 ? lastPicked : 0;
+  const barItemId = picked?.itemId ?? props.selectedItemId;
+  const barIndex = rows.findIndex((item) => item.id === barItemId);
+  const pickedIndex = Math.max(0, barIndex);
   const pickedItem = rows[pickedIndex];
   const pickedField: BarField =
-    lastPicked >= 0 && picked !== null ? picked.field : "packPriceMajor";
+    barIndex >= 0 && picked !== null ? picked.field : "packPriceMajor";
 
   const updateNumber = (
     item: SupplyCostItem,

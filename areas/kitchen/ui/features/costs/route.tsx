@@ -1802,6 +1802,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                   currency={currency}
                   currencySymbol={currencySymbol}
                   digits={digits}
+                  selectedItemId={state.selectedSupplyItemId ?? null}
                   onFocusCell={(key, raw, input) =>
                     this.focusCell(key, raw, input)
                   }
