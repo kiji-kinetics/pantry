@@ -101,6 +101,37 @@ async function preferenceJourney(context: TestContext): Promise<void> {
     ).status,
   ).toBe(422);
 
+  // Alice turns on the method of the Recipes page. The switch is off for a
+  // new account, her choice follows her to the new session, and the store
+  // refuses a value that is not on or off.
+  const firstRecipes = await preferenceDocument(
+    await preferenceRequest(alice, "recipes"),
+  );
+  if (firstRecipes.area !== "recipes") throw new Error("Missing recipes");
+  expect(firstRecipes.values).toEqual({ methodShown: false });
+  const methodShown = await saveDocument(
+    await preferenceRequest(alice, "recipes", {
+      expectedRevision: firstRecipes.revision,
+      command: { kind: "set_method_shown", shown: true },
+    }),
+    "saved",
+  );
+  expect(methodShown.values).toEqual({ methodShown: true });
+  expect(
+    await preferenceDocument(await preferenceRequest(signedInAgain, "recipes")),
+  ).toEqual(methodShown);
+  expect(
+    (
+      await preferenceRequest(alice, "recipes", {
+        expectedRevision: methodShown.revision,
+        command: { kind: "set_method_shown", shown: "yes" },
+      })
+    ).status,
+  ).toBe(422);
+  expect(
+    (await preferenceDocument(await preferenceRequest(bob, "recipes"))).values,
+  ).toEqual({ methodShown: false });
+
   // Bob reads only his own preferences, and he cannot change Alice's: not
   // from a tab that still expects Alice's account, and not by naming her.
   const isolated = await preferenceDocument(
@@ -173,6 +204,7 @@ async function preferenceJourney(context: TestContext): Promise<void> {
     mergedRevision: merged.revision,
     values: merged.values,
     language: japanese.values,
+    recipes: methodShown.values,
     unknownLanguageWrite: 422,
     crossUserWrite: 422,
     staleAccountWrite: 409,

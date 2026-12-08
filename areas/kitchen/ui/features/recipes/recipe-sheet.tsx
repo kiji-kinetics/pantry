@@ -110,8 +110,8 @@ type Props = Readonly<{
   usedIn: readonly RecipeRevision[];
   canEdit: boolean;
   /** The sheet hides the method until a person asks for it. */
+  /** The page shows the method of each recipe: an account preference. */
   methodShown: boolean;
-  showMethod(shown: boolean): void;
   /** The Costs & margins page on this recipe. */
   costsLink?: string;
   change(draft: RecipeDraft): void;
@@ -773,20 +773,6 @@ export function RecipeSheet(props: Props): React.ReactNode {
         {props.costsLink !== undefined && props.revision !== null ? (
           <Link to={props.costsLink}>{text.openCosts}</Link>
         ) : null}
-        {draft.method.length === 0 && !props.canEdit ? null : (
-          <button
-            type="button"
-            className="recipe-sheet-toggle"
-            aria-expanded={props.methodShown}
-            onClick={() => props.showMethod(!props.methodShown)}
-          >
-            {props.methodShown
-              ? words.hideMethod
-              : draft.method.length === 0
-                ? words.showMethod
-                : `${words.showMethod} · ${text.steps(draft.method.length)}`}
-          </button>
-        )}
         {props.message === "" ? null : (
           <p className="recipe-sheet-message" role="alert">
             {props.message}

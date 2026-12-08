@@ -27,7 +27,7 @@ import {
   type RecipeMutation,
 } from "./api";
 import { readEntryUnits, writeEntryUnits } from "./entry-units";
-import { readMethodShown, writeMethodShown } from "./method-view";
+import { useMethodShown } from "./method-view";
 import {
   draftCost,
   draftYield,
@@ -45,7 +45,7 @@ import {
   RecoverableError,
 } from "@kiji-kinetics/ui/page-components";
 import { RECIPES_MESSAGES, type RecipesText } from "./recipes-messages";
-import { ProductThumb } from "@kiji-kinetics/ui/index";
+import { ProductThumb, Switch } from "@kiji-kinetics/ui/index";
 import "./styles.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
@@ -55,7 +55,13 @@ type Props = Readonly<{
   mutate: RecipeMutation;
   costsHref?: string;
 }>;
-type WorkspaceProps = Props & Readonly<{ language: Language }>;
+type WorkspaceProps = Props &
+  Readonly<{
+    language: Language;
+    /** Whether the sheets show the method: an account preference. */
+    methodShown: boolean;
+    showMethod(shown: boolean): void;
+  }>;
 type Submission = Readonly<{ body: RecipeWrite; key: string }>;
 type Operation =
   | { kind: "idle" }
@@ -82,8 +88,6 @@ type State =
       /** A sheet for each recipe with changes; a recipe with none has none. */
       sheets: ReadonlyMap<string, Sheet>;
       units: EntryUnits;
-      /** Whether the sheets show the method. */
-      methodShown: boolean;
       notice: string;
     });
 type Ready = Variant<State, "ready">;
@@ -142,7 +146,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           creating: null,
           sheets: new Map(),
           units: readEntryUnits(this.props.organisationId),
-          methodShown: readMethodShown(this.props.organisationId),
           notice: "",
         });
     } catch (error) {
@@ -267,11 +270,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       });
       return { units, sheets };
     });
-  }
-  /** Shows or hides the method in every sheet: kept on this device. */
-  private showMethod(shown: boolean): void {
-    writeMethodShown(this.props.organisationId, shown);
-    this.update(() => ({ methodShown: shown }));
   }
   private discard(id: string): void {
     this.update((state) => ({
@@ -458,8 +456,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
               made={state.made}
               usedIn={state.users.get(id) ?? NO_RECIPES}
               canEdit={this.props.canEdit}
-              methodShown={state.methodShown}
-              showMethod={this.showMethod.bind(this)}
+              methodShown={this.props.methodShown}
               {...(this.props.costsHref === undefined
                 ? {}
                 : {
@@ -524,6 +521,13 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
             placeholder={text.search}
           />
           <div className="recipes-toolbar-actions">
+            <label className="recipes-method-switch">
+              <Switch
+                checked={this.props.methodShown}
+                onCheckedChange={this.props.showMethod}
+              />
+              <span>{text.showMethod}</span>
+            </label>
             {this.props.costsHref !== undefined && (
               <Link to={this.props.costsHref}>
                 {
@@ -612,9 +616,16 @@ export function RecipesPage(props: Props): React.ReactNode {
   const workspace = React.useRef<RecipesWorkspace | null>(null);
   const blocker = useBlocker(hasUnsavedRecipe.bind(null, workspace));
   const language = useLanguage();
+  const [methodShown, showMethod] = useMethodShown();
   return (
     <>
-      <RecipesWorkspace ref={workspace} {...props} language={language} />
+      <RecipesWorkspace
+        ref={workspace}
+        {...props}
+        language={language}
+        methodShown={methodShown}
+        showMethod={showMethod}
+      />
       {blocker.state === "blocked" && (
         <DraftLeaveDialog
           blocker={blocker}

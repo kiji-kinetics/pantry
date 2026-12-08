@@ -29,6 +29,7 @@ const AREAS: readonly PreferenceArea[] = [
   "chat",
   "kitchen",
   "language",
+  "recipes",
 ];
 
 export function UserPreferencesProvider(

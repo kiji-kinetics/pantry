@@ -13,6 +13,15 @@
 .recipes-toolbar {
   justify-content: space-between;
 }
+/* One switch shows the method of every recipe on the page. */
+.recipes-page .recipes-method-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 14px;
+  cursor: pointer;
+}
 /* The link to the next tab is a quiet link, also after a visit. */
 .recipes-toolbar-actions a,
 .recipe-sheet-footer a {
@@ -211,24 +220,6 @@
 .recipe-sheet-revision {
   color: var(--ink-2);
   font-size: 14px;
-}
-/* Shows or hides the method: it reads as the link beside it. */
-.recipe-sheet-footer .recipe-sheet-toggle {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  box-shadow: none;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.recipe-sheet-footer .recipe-sheet-toggle:hover {
-  color: var(--ink);
 }
 .recipes-page .recipe-sheet-message {
   flex: 1 1 100%;
