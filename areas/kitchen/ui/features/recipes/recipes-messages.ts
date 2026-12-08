@@ -34,6 +34,10 @@ export const RECIPES_MESSAGES = defineMessages({
     ingredient: "Ingredient",
     quantityPerBatch: "Quantity a batch",
     openCosts: "Open the costs of this recipe",
+    quantityColumn: "Quantity",
+    costColumn: "Cost",
+    batchTotal: "One batch",
+    noPrice: "No price yet",
     quantity: (quantity: string, unit: string) => `${quantity} ${unit}`,
     lifecycle: {
       draft: "Draft",
@@ -102,6 +106,10 @@ export const RECIPES_MESSAGES = defineMessages({
     ingredient: "材料",
     quantityPerBatch: "1バッチの分量",
     openCosts: "このレシピの原価を開く",
+    quantityColumn: "分量",
+    costColumn: "原価",
+    batchTotal: "1バッチ",
+    noPrice: "価格が未設定",
     quantity: (quantity, unit) => `${quantity}${unit}`,
     lifecycle: {
       draft: "下書き",

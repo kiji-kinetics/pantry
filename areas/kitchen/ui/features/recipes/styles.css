@@ -134,6 +134,20 @@
 .recipe-detail tbody th {
   font-weight: 400;
 }
+.recipe-detail td {
+  padding-inline-start: 16px;
+  white-space: nowrap;
+}
+.recipe-detail thead th:not(:first-child) {
+  padding-inline-start: 16px;
+  text-align: right;
+  white-space: nowrap;
+}
+.recipe-detail tfoot th,
+.recipe-detail tfoot td {
+  border-bottom: 0;
+  font-weight: 500;
+}
 .recipe-detail td,
 .recipe-detail thead th:last-child {
   text-align: right;

@@ -283,7 +283,18 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         ),
       );
   }
-  private ingredient(input: RecipeRevision["inputs"][number]): React.ReactNode {
+  /**
+   * One ingredient of the open recipe. With the costs of the recipe, the line
+   * also shows what its quantity costs in a batch.
+   */
+  private ingredient(
+    cost: CalculatedRecipeCost | undefined,
+    currency: string,
+    input: RecipeRevision["inputs"][number],
+  ): React.ReactNode {
+    const line = cost?.lines.find(
+      (candidate) => candidate.inventoryItemId === input.inventoryItemId,
+    );
     return (
       <tr key={input.inventoryItemId}>
         <th scope="row">{this.itemName(input.inventoryItemId)}</th>
@@ -293,6 +304,13 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
             COST_UNIT_NAMES[this.props.language][input.quantity.unit],
           )}
         </td>
+        {cost === undefined ? null : (
+          <td>
+            {line === undefined || !line.hasCostTerms
+              ? this.text.noPrice
+              : formatMoneyMinor(line.costPerBatchMinor, currency)}
+          </td>
+        )}
       </tr>
     );
   }
@@ -329,6 +347,8 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       matchesQuery.bind(null, state.query),
     );
     const selected = state.selected;
+    const selectedCost =
+      selected === null ? undefined : state.recipeCosts.get(selected.recipeId);
     return (
       <section className="recipes-page" aria-label={text.title}>
         <div className="recipes-toolbar">
@@ -408,10 +428,38 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
                 <thead>
                   <tr>
                     <th scope="col">{text.ingredient}</th>
-                    <th scope="col">{text.quantityPerBatch}</th>
+                    {/* With the cost column, the short names leave the width
+                        to the ingredient; the last row says "One batch". */}
+                    <th scope="col">
+                      {selectedCost === undefined
+                        ? text.quantityPerBatch
+                        : text.quantityColumn}
+                    </th>
+                    {selectedCost === undefined ? null : (
+                      <th scope="col">{text.costColumn}</th>
+                    )}
                   </tr>
                 </thead>
-                <tbody>{selected.inputs.map(this.ingredient.bind(this))}</tbody>
+                <tbody>
+                  {selected.inputs.map(
+                    this.ingredient.bind(this, selectedCost, state.currency),
+                  )}
+                </tbody>
+                {selectedCost === undefined ? null : (
+                  <tfoot>
+                    <tr>
+                      <th scope="row" colSpan={2}>
+                        {text.batchTotal}
+                      </th>
+                      <td>
+                        {formatMoneyMinor(
+                          selectedCost.totalBatchCostMinor,
+                          state.currency,
+                        )}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
               </table>
               {this.props.costsHref === undefined ? null : (
                 <DetailLinks
