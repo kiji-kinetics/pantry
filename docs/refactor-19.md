@@ -554,11 +554,17 @@ on a Mac took 100 to 600 s there. The follow-up fixed the journeys:
 - The sets `ci-5` and `ci-6` took 28 and 35 minutes on a runner. They are now
   four sets, `ci-5`, `ci-6`, `ci-10` and `ci-11`.
 
-Open: with SwiftShader on a Mac, `chat-production-browser` showed a frame of
-the recording scene without its equipment after the door step, and no newer
-frame came. A preview from chat then drew the full scene. The Kitchen scene
-can miss a redraw after its models load on a slow device; this needs its own
-investigation.
+Fixed: with SwiftShader on a Mac, `chat-production-browser` showed a frame of
+the recording scene without its equipment after the door step. The scene did
+not miss a redraw; it drew the frame late. The scene host made each frame wait
+as long as the last frame took. The first frame of a new renderer waits about
+7 s for its shaders to compile, so the frame with the loaded models waited 7 s
+more, and the journey took its two shots in that time. A frame sent while the
+GPU still drew a frame with new shaders blocked the page for 10 to 12 s, and a
+camera change then waited as long. Now a frame waits until the GPU has drawn
+the last one (a WebGL fence), and then as long as the shorter of the last two
+frames took (`FramePace`). The oven view spaces its updates with the same
+module. On the Mac GPU, the playback frame rates did not change.
 
 The follow-up went live on 2026-12-08 (Platform only, without the Menu
 Designer commits of `dev`). After the upload,

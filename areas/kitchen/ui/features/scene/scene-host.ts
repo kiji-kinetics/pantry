@@ -3,6 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CanvasResize } from "./canvas-resize";
 import { disposeObject } from "./dispose";
+import { FramePace } from "./frame-pace";
 
 /** The renderer setup of a recipe station. The simulator's lighting rig sets its own. */
 type StationLook = Readonly<{
@@ -68,9 +69,10 @@ type CameraMove = Readonly<{
  * The one owner of a WebGL renderer in Kitchen (Refactor 18, step 9). It owns
  * the renderer, the environment, the camera controls, the resize and the
  * frames of one 3D view. A scene changes its content and asks for a frame.
- * Frames are drawn on demand: requests coalesce into one frame, and the next
- * frame waits at least as long as the last one took, because one frame can
- * take seconds without a GPU. A paused, unchanged scene draws no frame.
+ * Frames are drawn on demand: requests coalesce into one frame. The next
+ * frame waits until the GPU has drawn the last one, and as long as a usual
+ * frame takes (FramePace), because one frame can take seconds without a GPU.
+ * A paused, unchanged scene draws no frame.
  */
 export class SceneHost {
   readonly scene: THREE.Scene;
@@ -84,8 +86,9 @@ export class SceneHost {
   private cameraMove: CameraMove | null = null;
   private frame = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private lastEnd = 0;
-  private lastCost = 0;
+  private readonly pace = new FramePace();
+  /** Signals when the GPU has drawn the last frame. */
+  private fence: WebGLSync | null = null;
   private size = { width: 0, height: 0 };
   /** A frame was asked for while the view was hidden. */
   private missed = false;
@@ -149,9 +152,9 @@ export class SceneHost {
   /** Asks for one frame. Requests before the frame join it. */
   requestFrame(): void {
     if (this.disposed || this.frame !== 0 || this.timer !== null) return;
-    const wait = Math.max(0, this.lastEnd + this.lastCost - performance.now());
+    const wait = this.pace.wait();
     if (wait === 0) {
-      this.frame = requestAnimationFrame(this.draw);
+      this.frame = requestAnimationFrame(this.animationFrame);
       return;
     }
     this.timer = setTimeout(this.afterWait, wait);
@@ -281,6 +284,7 @@ export class SceneHost {
     this.abort.abort();
     cancelAnimationFrame(this.frame);
     if (this.timer !== null) clearTimeout(this.timer);
+    if (this.fence !== null) this.gl.deleteSync(this.fence);
     this.observer.disconnect();
     this.settle?.dispose();
     this.orbit.dispose();
@@ -317,12 +321,22 @@ export class SceneHost {
 
   private readonly afterWait = (): void => {
     this.timer = null;
-    if (!this.disposed) this.frame = requestAnimationFrame(this.draw);
+    if (!this.disposed) this.frame = requestAnimationFrame(this.animationFrame);
   };
 
-  private readonly draw = (now: number): void => {
+  /**
+   * A frame sent while the GPU still draws the last one waits in its queue
+   * and blocks the page: with SwiftShader, for 10 to 12 s after a frame that
+   * compiled shaders. Requests join this frame until the GPU is free.
+   */
+  private readonly animationFrame = (now: number): void => {
     this.frame = 0;
     if (this.disposed) return;
+    if (this.gpuBusy()) this.frame = requestAnimationFrame(this.animationFrame);
+    else this.draw(now);
+  };
+
+  private draw(now: number): void {
     // A hidden view draws nothing; its resize asks for a frame when it shows.
     if (this.options.view.getClientRects().length === 0) {
       this.missed = true;
@@ -335,10 +349,28 @@ export class SceneHost {
     if (this.orbit.update()) more = true;
     if (this.options.draw !== undefined) this.options.draw();
     else this.renderer.render(this.scene, this.camera);
-    this.lastEnd = performance.now();
-    this.lastCost = this.lastEnd - started;
+    const gl = this.gl;
+    if (this.fence !== null) gl.deleteSync(this.fence);
+    this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    this.pace.ran(started);
     if (more) this.requestFrame();
-  };
+  }
+
+  private get gl(): WebGL2RenderingContext {
+    return this.renderer.getContext() as WebGL2RenderingContext;
+  }
+
+  /** True while the GPU still draws the last frame. A lost context is free. */
+  private gpuBusy(): boolean {
+    if (this.fence === null) return false;
+    const gl = this.gl;
+    if (gl.getSyncParameter(this.fence, gl.SYNC_STATUS) === gl.UNSIGNALED)
+      return true;
+    gl.deleteSync(this.fence);
+    this.fence = null;
+    return false;
+  }
 
   private stepCameraMove(now: number): boolean {
     const move = this.cameraMove;
