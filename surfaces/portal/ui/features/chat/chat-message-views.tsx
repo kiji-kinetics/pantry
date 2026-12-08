@@ -7,13 +7,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import React from "react";
 import { toast } from "sonner";
-import {
-  ArrowUp,
-  CornerDownRight,
-  GitBranch,
-  LoaderCircle,
-  X,
-} from "lucide-react";
+import { ArrowUp, GitBranch, LoaderCircle, Pencil, Trash2 } from "lucide-react";
 import { ChatSources } from "./sources";
 import { ChatSelectedFile } from "./selected-file";
 import { forkChatThread } from "./api";
@@ -58,40 +52,46 @@ export const chatMessageViews = {
   ): React.ReactNode {
     const steering = this.state.steeringQueuedId === item.id;
     const text = this.text.message;
+    const label = item.text.slice(0, 60);
     return (
       <li key={item.id}>
-        <CornerDownRight size={14} aria-hidden="true" />
         <p title={item.text}>{item.text}</p>
         {canSteer ? (
           <button
             type="button"
-            className="chat-queue-steer"
-            title={text.steerHint}
-            aria-label={text.steerNow(item.text.slice(0, 60))}
+            title={text.sendNowHint}
+            aria-label={text.sendNow(label)}
             disabled={this.state.steeringQueuedId !== null}
             onClick={this.steerQueued.bind(this, item.id)}
           >
             {steering ? (
               <LoaderCircle
-                size={13}
+                size={16}
                 className="chat-queue-spinner"
                 aria-hidden="true"
               />
             ) : (
-              <ArrowUp size={13} aria-hidden="true" />
+              <ArrowUp size={16} aria-hidden="true" />
             )}
-            {text.steer}
           </button>
         ) : null}
         <button
           type="button"
-          className="chat-queue-remove"
+          title={text.editQueuedHint}
+          aria-label={text.editQueued(label)}
+          disabled={steering}
+          onClick={this.editQueued.bind(this, item.id)}
+        >
+          <Pencil size={16} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           title={text.removeQueuedHint}
-          aria-label={text.removeQueued(item.text.slice(0, 60))}
+          aria-label={text.removeQueued(label)}
           disabled={steering}
           onClick={this.removeQueued.bind(this, item.id)}
         >
-          <X size={14} aria-hidden="true" />
+          <Trash2 size={16} aria-hidden="true" />
         </button>
       </li>
     );

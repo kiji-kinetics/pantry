@@ -1204,7 +1204,8 @@
   }
 }
 
-/* A tray behind the top edge of the composer, so the two read as one object. */
+/* A tray behind the top edge of the composer, as wide as the field, so the
+   two read as one object. Its header opens and closes the list. */
 .chat-composer:has(> .chat-queue) {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -1213,64 +1214,85 @@
   position: relative;
   z-index: 0;
   min-width: 0;
-  margin: 0 16px -22px;
-  padding: 8px 6px 28px;
+  margin: 0 0 -22px;
+  padding: 0 0 28px;
   border: 1px solid var(--border);
-  border-radius: 14px 14px 0 0;
+  border-radius: 22px 22px 0 0;
   background: var(--surface);
   font-size: 13px;
 }
 .chat-queue h3 {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
   margin: 0;
-  padding: 0 8px 4px;
+  font: inherit;
+}
+.chat-queue h3 > button:not(:where(.pantry-select-trigger)) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--ink);
-  font-size: 12px;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+.chat-queue h3 > button:not(:where(.pantry-select-trigger)):focus-visible {
+  outline: 2px solid var(--pantry-focus);
+  outline-offset: -2px;
+}
+.chat-queue h3 b {
+  flex: none;
   font-weight: 500;
-  line-height: 16px;
 }
 .chat-queue h3 span {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   color: var(--ink-3);
-  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.chat-queue h3 svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.chat-queue[data-open="true"] h3 svg {
+  rotate: 180deg;
 }
 .chat-queue ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1px;
-  max-height: 168px;
+  max-height: 176px;
   margin: 0;
-  padding: 0;
+  padding: 0 4px 2px;
   overflow-y: auto;
   list-style: none;
 }
 .chat-queue li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 2px 4px 2px 8px;
+  gap: 2px;
+  min-height: 34px;
+  padding: 0 4px 0 8px;
   border-radius: 8px;
 }
 .chat-queue li:hover,
 .chat-queue li:focus-within {
   background: color-mix(in oklch, var(--ink) 5%, transparent);
 }
-.chat-queue li > svg {
-  flex: none;
-  color: var(--ink-3);
-}
 .chat-queue li > p {
   flex: 1;
   min-width: 0;
-  margin: 0;
+  margin: 0 8px 0 0;
   overflow: hidden;
   color: var(--ink);
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1279,35 +1301,18 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: auto;
+  width: 28px;
+  height: 28px;
   min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
   box-shadow: none;
-  color: var(--ink-2);
+  color: var(--ink-3);
   cursor: pointer;
-  font: inherit;
 }
-.chat-queue li > .chat-queue-steer {
-  gap: 4px;
-  height: 26px;
-  padding: 0 9px 0 7px;
-  background: color-mix(in oklch, var(--ink) 6%, transparent);
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 500;
-}
-.chat-queue li > .chat-queue-steer:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--ink) 14%, transparent);
-}
-.chat-queue li > .chat-queue-remove {
-  width: 26px;
-  height: 26px;
-}
-.chat-queue li > .chat-queue-remove:hover:not(:disabled) {
+.chat-queue li > button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
   background: color-mix(in oklch, var(--ink) 8%, transparent);
   color: var(--ink);
 }
@@ -1323,27 +1328,23 @@
     transform: rotate(360deg);
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .chat-queue h3 svg {
+    transition: rotate var(--motion-quick);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .chat-queue-spinner {
     animation: none;
   }
 }
 @media (pointer: coarse) {
-  .chat-queue li > .chat-queue-steer {
-    height: 36px;
-    padding-inline: 10px 12px;
+  .chat-queue h3 > button:not(:where(.pantry-select-trigger)) {
+    min-height: 44px;
   }
-  .chat-queue li > .chat-queue-remove {
+  .chat-queue li > button:not(:where(.pantry-select-trigger)) {
     width: 36px;
     height: 36px;
-  }
-}
-@media (width <= 480px) {
-  .chat-queue {
-    margin-inline: 8px;
-  }
-  .chat-queue h3 span {
-    display: none;
   }
 }
 

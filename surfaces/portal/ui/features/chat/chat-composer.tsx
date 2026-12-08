@@ -333,22 +333,53 @@ export const chatComposerMethods = {
     void this.withdrawQueued(id);
   },
 
-  async withdrawQueued(this: ChatPage, inputId: string): Promise<void> {
+  toggleQueue(this: ChatPage): void {
+    this.setState({ queueOpen: !this.state.queueOpen });
+  },
+
+  /**
+   * Takes a queued message back into the message box, to change it and send
+   * it again. The message leaves the queue first, so it cannot also send as
+   * it was; text that is already in the box stays, before the message.
+   */
+  async editQueued(this: ChatPage, inputId: string): Promise<void> {
+    const queued = this.state.queued.find((item) => item.id === inputId);
+    if (queued === undefined || this.editingQueued) return;
+    this.editingQueued = true;
+    try {
+      if (!(await this.withdrawQueued(inputId))) return;
+      const draft = this.state.draft.trim();
+      this.draftDirty = true;
+      this.setState({
+        draft: draft === "" ? queued.text : `${draft}\n${queued.text}`,
+      });
+      this.scheduleDraftSave();
+      this.composer.current?.focus();
+    } finally {
+      this.editingQueued = false;
+    }
+  },
+
+  /** Whether the message left the queue, in the chat that is still open. */
+  async withdrawQueued(this: ChatPage, inputId: string): Promise<boolean> {
     const selectionVersion = this.selectionVersion;
-    if (this.conversationId === null) return;
+    if (this.conversationId === null) return false;
     try {
       const conversation = await sendChat(this.props.organisationId, {
         kind: "withdraw",
         conversationId: this.conversationId,
         inputId,
       });
-      if (this.mounted && selectionVersion === this.selectionVersion)
-        this.acceptConversation(conversation);
+      if (!this.mounted || selectionVersion !== this.selectionVersion)
+        return false;
+      this.acceptConversation(conversation);
+      return true;
     } catch (error) {
       if (this.mounted && selectionVersion === this.selectionVersion)
         this.setState({
           error: errorMessage(error, this.text.somethingWentWrong),
         });
+      return false;
     }
   },
 
@@ -858,10 +889,8 @@ export const chatComposerMethods = {
     this: ChatPage,
     card: ChatSideCaseView,
   ): Promise<void> {
-    if (this.isArchived())
-      throw new Error(this.text.composer.restoreToWork);
-    if (this.isWorking())
-      throw new Error(this.text.composer.finishFirst);
+    if (this.isArchived()) throw new Error(this.text.composer.restoreToWork);
+    if (this.isWorking()) throw new Error(this.text.composer.finishFirst);
     if (
       this.submissions.sending(this.conversationId) ||
       this.state.sending ||
@@ -873,8 +902,7 @@ export const chatComposerMethods = {
       this.state.selectedModel,
       this.state.page.data,
     );
-    if (model === null)
-      throw new Error(this.text.composer.connectAi);
+    if (model === null) throw new Error(this.text.composer.connectAi);
     const selectionVersion = this.selectionVersion;
     const ticket = this.submissions.begin(
       this.conversationId,

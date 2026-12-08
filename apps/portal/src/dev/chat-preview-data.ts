@@ -366,9 +366,9 @@ async function previewFetch(
             lastReadSequence: 0,
             draft: { text: "", updatedAt: null },
             pendingInputs: executionPreviewEnabled() ? [
-              { inputId: "queue_preview", requestId: "queue_request", text: "Prepare the kitchen handoff after the report.", mode: "next", acceptedAt: 6 },
-              { inputId: "queue_preview_long", requestId: "queue_request_long", text: "Also compare this week's butter order with the supplier's last invoice, and list every line where the unit price changed by more than two percent since the previous delivery.", mode: "next", acceptedAt: 7 },
-            ] : [],
+              { inputId: "queue_preview", requestId: "queue_request", text: "Prepare the kitchen handoff after the report.", mode: "next" as const, acceptedAt: 6 },
+              { inputId: "queue_preview_long", requestId: "queue_request_long", text: "Also compare this week's butter order with the supplier's last invoice, and list every line where the unit price changed by more than two percent since the previous delivery.", mode: "next" as const, acceptedAt: 7 },
+            ].filter((input) => !withdrawnPreviewInputs.has(input.inputId)) : [],
             title:
               id === "conv_00000000-0000-0000-0000-000000000001"
                 ? "Connect a shipping service"
@@ -637,11 +637,19 @@ function previewQuestionForScenario(): typeof previewQuestion {
   };
 }
 
+/** The queued messages that the person removed or took back to edit. */
+const withdrawnPreviewInputs = new Set<string>();
+
 async function previewSend(
   url: URL,
   init: RequestInit,
 ): Promise<Response> {
   const command = typeof init.body === "string" ? JSON.parse(init.body) : null;
+  if (command?.kind === "withdraw" && typeof command.inputId === "string") {
+    withdrawnPreviewInputs.add(command.inputId);
+    url.searchParams.set("conversation", command.conversationId);
+    return previewFetch(url);
+  }
   if (
     command?.kind !== "message" ||
     typeof command.text !== "string" ||

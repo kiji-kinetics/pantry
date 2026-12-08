@@ -81,6 +81,42 @@ async function verifyChatTraceJourney(page) {
     fullPage: true,
     animations: "disabled",
   });
+  // The queue: its header closes the list to one line and opens it again.
+  const queue = page.getByRole("region", { name: "Queued messages" });
+  const queueHead = queue.getByRole("button", { name: /^2 queued/ });
+  if ((await queueHead.getAttribute("aria-expanded")) !== "true")
+    throw new Error("The queue did not start open.");
+  await queueHead.click();
+  await queue
+    .getByText("Next: Prepare the kitchen handoff after the report.", {
+      exact: true,
+    })
+    .waitFor();
+  if (await queue.getByRole("listitem").count())
+    throw new Error("The closed queue still lists its messages.");
+  await queueHead.click();
+  await queue.screenshot({
+    path: "output/playwright/trace-runtime/queue.png",
+    animations: "disabled",
+  });
+  // Edit takes a message out of the queue and into the message box.
+  await queue
+    .getByRole("button", {
+      name: "Edit: Prepare the kitchen handoff after the report.",
+      exact: true,
+    })
+    .click();
+  await queue.getByRole("button", { name: /^1 queued/ }).waitFor();
+  const composer = page.getByPlaceholder(/^Ask anything/);
+  if (
+    (await composer.inputValue()) !==
+    "Prepare the kitchen handoff after the report."
+  )
+    throw new Error("Edit did not move the message into the message box.");
+  await composer.fill("");
+  // Remove takes the last message away, and the queue with it.
+  await queue.getByRole("button", { name: /^Remove from the queue: / }).click();
+  await queue.waitFor({ state: "detached" });
   await page.setViewportSize({ width: 390, height: 844 });
   if (await page.evaluate("document.documentElement.scrollWidth > innerWidth"))
     throw new Error("Chat activity overflows the mobile viewport.");
@@ -98,6 +134,9 @@ async function verifyChatTraceJourney(page) {
     usageTooltip: "passed",
     progress: "passed",
     queuedInput: "passed",
+    queueOpenClose: "passed",
+    queueEdit: "passed",
+    queueRemove: "passed",
     sources: "passed",
     mobile: "passed",
   };

@@ -154,6 +154,8 @@ export type State = {
     readonly messageId: string;
   } | null;
   readonly queued: readonly { readonly id: string; readonly text: string }[];
+  /** Whether the queue shows its messages, or only the next one in a line. */
+  readonly queueOpen: boolean;
   readonly steering: boolean;
   /** The queued message that is on its way into the running turn. */
   readonly steeringQueuedId: string | null;
@@ -208,6 +210,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     forking: false,
     forkConfirmation: null,
     queued: [],
+    queueOpen: true,
     steering: false,
     steeringQueuedId: null,
     stopRetryDueFor: null,
@@ -296,6 +299,8 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   private directorySearchTimer: number | null = null;
   directorySearchVersion = 0;
   draftDirty = false;
+  /** A queued message is on its way back into the message box. */
+  editingQueued = false;
   private readonly dismissComposerMenus =
     this.closeComposerMenusOutside.bind(this);
   private unsubscribeBakerySurface: (() => void) | null = null;
@@ -892,6 +897,12 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   }
   steerQueued(...args: Parameters<typeof chatComposerMethods.steerQueued>) {
     return chatComposerMethods.steerQueued.apply(this, args);
+  }
+  editQueued(...args: Parameters<typeof chatComposerMethods.editQueued>) {
+    return chatComposerMethods.editQueued.apply(this, args);
+  }
+  private toggleQueue() {
+    return chatComposerMethods.toggleQueue.apply(this);
   }
   private watchStopRetry(
     ...args: Parameters<typeof chatComposerMethods.watchStopRetry>
@@ -1925,19 +1936,36 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                 <section
                   className="chat-queue"
                   aria-label={text.composer.queuedMessages}
+                  data-open={this.state.queueOpen}
                 >
                   <h3>
-                    {text.composer.queued(this.state.queued.length)}
-                    <span>{text.composer.sendsWhenDone}</span>
+                    <button
+                      type="button"
+                      aria-expanded={this.state.queueOpen}
+                      aria-controls="chat-queue-list"
+                      onClick={this.toggleQueue.bind(this)}
+                    >
+                      <b>{text.composer.queued(this.state.queued.length)}</b>
+                      <span>
+                        {this.state.queueOpen
+                          ? text.composer.sendsWhenDone
+                          : text.composer.nextQueued(
+                              this.state.queued[0]?.text ?? "",
+                            )}
+                      </span>
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </button>
                   </h3>
-                  <ul>
-                    {this.state.queued.map(
-                      this.renderQueued.bind(
-                        this,
-                        !archived && conversation?.work.kind === "running",
-                      ),
-                    )}
-                  </ul>
+                  {this.state.queueOpen ? (
+                    <ul id="chat-queue-list">
+                      {this.state.queued.map(
+                        this.renderQueued.bind(
+                          this,
+                          !archived && conversation?.work.kind === "running",
+                        ),
+                      )}
+                    </ul>
+                  ) : null}
                 </section>
               ) : null}
               <ComposerVoiceBeam voice={this.voice} />
