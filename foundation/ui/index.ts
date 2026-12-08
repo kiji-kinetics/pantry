@@ -2,6 +2,7 @@ export { ActionMenu, type ActionMenuSection } from "./action-menu";
 export { Attachment } from "./attachment";
 export { Button, ButtonLink } from "./button";
 export { ConfirmInPlace, type ConfirmInPlaceProps } from "./confirm-in-place";
+export { DetailLinks, type DetailLink } from "./detail-links";
 export { EmptyState } from "./empty-state";
 export { ProductThumb } from "./product-thumb";
 export { IdentityTile } from "./identity-tile";

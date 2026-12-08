@@ -1,4 +1,4 @@
-import { CrmBar, ProductThumb } from "@kiji-kinetics/ui/index";
+import { CrmBar, DetailLinks, ProductThumb } from "@kiji-kinetics/ui/index";
 import React from "react";
 import { ArrowUpRight, Receipt } from "lucide-react";
 import {
@@ -267,6 +267,8 @@ export function CostsLotsDrawer(
     canEdit: boolean;
     currency: string;
     currencySymbol: string;
+    /** Stock levels with this ingredient open. */
+    stockHref: string;
     onClose: () => void;
     onFocusCell: (
       cellKey: string,
@@ -885,6 +887,9 @@ export function CostsLotsDrawer(
             <p>{words.none}</p>
           </div>
         )}
+        <DetailLinks
+          links={[{ label: words.openStock, to: props.stockHref }]}
+        />
       </div>
     </SideDrawer>
   );

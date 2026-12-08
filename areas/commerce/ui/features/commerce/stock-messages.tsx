@@ -131,6 +131,7 @@ export const STOCK_MESSAGES = defineMessages({
       openProduct: "Open product details",
       openProductionRequests: "Open production requests",
       openPurchasing: "Open purchasing",
+      openCosts: "Open price and costs",
       footnote:
         "Stock changes are recorded in your connected inventory system. Those balances appear here.",
     },
@@ -487,6 +488,7 @@ export const STOCK_MESSAGES = defineMessages({
       openProduct: "商品の詳細を開く",
       openProductionRequests: "製造依頼を開く",
       openPurchasing: "仕入れを開く",
+      openCosts: "価格と原価を開く",
       footnote:
         "在庫の変動は、接続した在庫システムに記録されます。その在庫数がここに表示されます。",
     },

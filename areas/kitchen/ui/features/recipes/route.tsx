@@ -18,6 +18,7 @@ import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { costsPath } from "../costs/api";
+import { recordHref } from "../costs/costs-address";
 import { COST_UNIT_NAMES } from "../costs/costs-messages";
 import {
   recipesPath,
@@ -26,7 +27,7 @@ import {
   type RecipeMutation,
 } from "./api";
 import { PageSkeleton, RecoverableError } from "@kiji-kinetics/ui/page-components";
-import { SideDrawer } from "@kiji-kinetics/ui/index";
+import { DetailLinks, SideDrawer } from "@kiji-kinetics/ui/index";
 import { RecipeEditor } from "./editor";
 import { RECIPES_MESSAGES, type RecipesText } from "./recipes-messages";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
@@ -74,6 +75,8 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     this.mounted = false;
   }
   private async load(): Promise<void> {
+    // A link from Costs & margins names the recipe of the first view.
+    const first = this.state.kind === "loading";
     this.setState({ kind: "loading" });
     try {
       const [rawRecipes, rawCosts] = await Promise.all([
@@ -114,7 +117,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           recipePhotos,
           currency,
           query: "",
-          selected: null,
+          selected: first ? recipeFromAddress(collection) : null,
           editor: "closed",
           notice: "",
         });
@@ -410,6 +413,20 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
                 </thead>
                 <tbody>{selected.inputs.map(this.ingredient.bind(this))}</tbody>
               </table>
+              {this.props.costsHref === undefined ? null : (
+                <DetailLinks
+                  links={[
+                    {
+                      label: text.openCosts,
+                      to: recordHref(
+                        this.props.costsHref,
+                        "recipe",
+                        selected.recipeId,
+                      ),
+                    },
+                  ]}
+                />
+              )}
             </div>
           )}
         </SideDrawer>
@@ -418,6 +435,13 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   }
 }
 
+/** The recipe that the address names (`?recipe=`), or null. */
+function recipeFromAddress(collection: RecipeCollection): RecipeRevision | null {
+  const id = new URLSearchParams(window.location.search).get("recipe");
+  return id === null
+    ? null
+    : (collection.recipes.find(recipeHasId.bind(null, id)) ?? null);
+}
 function recipeHasId(id: string, recipe: RecipeRevision): boolean {
   return recipe.recipeId === id;
 }

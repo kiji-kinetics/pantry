@@ -158,6 +158,7 @@ import {
 } from "./costs-chain";
 import { COSTS_CHAIN_MESSAGES } from "./costs-chain-messages";
 import { calculateSheet, cellsWith, whatIfResult } from "./costs-what-if";
+import { costsViewFromAddress, recordHref } from "./costs-address";
 import {
   dirtyRecipeCellKeys,
   quantityOfText,
@@ -438,6 +439,11 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       const overview = parseCostsOverview(await controlRead(path));
       if (!this.mounted) return;
       const prev = this.state.kind === "ready" ? this.state : null;
+      // A link from Stock levels or Recipes names the record of the first view.
+      const linked =
+        prev === null
+          ? costsViewFromAddress(overview, window.location.search)
+          : null;
       this.setState({
         kind: "ready",
         overview,
@@ -449,6 +455,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         selectedProductId:
           prev?.selectedProductId ?? overview.products[0]?.productId ?? null,
         selectedSupplyItemId: prev?.selectedSupplyItemId ?? null,
+        ...linked,
         activeFormulaColumn: prev?.activeFormulaColumn ?? "margin",
         bomOpen: prev?.bomOpen ?? false,
         assumptionsOpen: prev?.assumptionsOpen ?? false,
@@ -1815,7 +1822,13 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
 
             <div className="costs-bottom-bar">
               <nav className="costs-bottom-links" aria-label={words.related}>
-                <Link to={this.props.recipesHref}>
+                <Link
+                  to={recordHref(
+                    this.props.recipesHref,
+                    "recipe",
+                    selectedProduct?.recipeId,
+                  )}
+                >
                   <span>
                     {
                       workspacePageText("recipes", this.props.language)
@@ -1833,7 +1846,15 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                   </span>
                   <ArrowUpRight size={12} aria-hidden="true" />
                 </Link>
-                <Link to={this.props.suppliesHref}>
+                <Link
+                  to={recordHref(
+                    this.props.suppliesHref,
+                    "inventoryItem",
+                    state.tab === "supplies"
+                      ? state.selectedSupplyItemId
+                      : null,
+                  )}
+                >
                   <span>
                     {
                       workspacePageText("inventory", this.props.language)
@@ -1861,7 +1882,11 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                     calculation,
                   )
             }
-            recipesHref={this.props.recipesHref}
+            recipesHref={recordHref(
+              this.props.recipesHref,
+              "recipe",
+              selectedProduct?.recipeId,
+            )}
             onClose={() => this.setState({ ...state, bomOpen: false })}
             onInspectSupply={(itemId) => this.inspectSupplyFromBom(itemId)}
           />
@@ -1887,6 +1912,11 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
             canEdit={canEdit}
             currency={currency}
             currencySymbol={currencySymbol}
+            stockHref={recordHref(
+              this.props.suppliesHref,
+              "inventoryItem",
+              selectedSupplyItem?.id,
+            )}
             onClose={() => this.setState({ ...state, lotsOpen: false })}
             onFocusCell={(key, raw, input) => this.focusCell(key, raw, input)}
             onBlurCell={(key) => this.blurCell(key)}

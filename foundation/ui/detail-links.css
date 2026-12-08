@@ -1,0 +1,28 @@
+.detail-links {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--hairline);
+}
+.detail-links li {
+  border-block-end: 1px solid var(--hairline);
+}
+.detail-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+}
+.detail-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.detail-links svg {
+  flex: none;
+  color: var(--ink-2);
+}
