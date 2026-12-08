@@ -30,6 +30,7 @@ import {
   quantity,
   supplyHistory,
 } from "./generate/stock";
+import { recipeMethod } from "./recipe-methods";
 import { salesBetween } from "./sales";
 import type { DemoShop } from "./shop";
 import { ORGANISATION_ID } from "./workspace";
@@ -389,6 +390,7 @@ function recipe(item: DemoItem): object {
             yieldQuantity: { amount: makes, scale: 0, unit: "each" },
           }
         : { kind: "immediate" },
+    method: recipeMethod(item.slug),
     lifecycle: { state: "active", activeAt: observedAt },
   };
 }
