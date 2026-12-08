@@ -1,7 +1,7 @@
 import { isRecord } from "@kiji-kinetics/std";
 import { parseMutationResult } from "@kiji-kinetics/commerce-client";
 import React from "react";
-import { Link, useBlocker } from "react-router";
+import { useBlocker } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { DraftLeaveDialog } from "@kiji-kinetics/collaboration/portal/draft-leave-dialog";
 import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
@@ -15,7 +15,6 @@ import type { Language } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { useLanguage } from "@kiji-kinetics/ui/language";
-import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { recordHref } from "../costs/costs-address";
 import { COST_UNIT_NAMES } from "../costs/costs-messages";
 import {
@@ -154,22 +153,19 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     }
   }
   /**
-   * Reads the recipes again and keeps the changes that are not saved. After
-   * a save, `saved` names the recipe whose changes are now a revision.
+   * Reads the recipes again after a save and keeps the changes that are not
+   * saved. `saved` names the recipe whose changes are now a revision.
    */
-  private async reload(saved: string | null): Promise<void> {
+  private async reload(saved: string): Promise<void> {
     let library: RecipeLibrary;
     try {
       library = await readRecipeLibrary(this.props.organisationId);
     } catch (error) {
       if (!this.mounted) return;
       this.update((state) => ({
-        sheets: saved === null ? state.sheets : without(state.sheets, saved),
+        sheets: without(state.sheets, saved),
         creating: state.creating === saved ? null : state.creating,
-        notice:
-          saved === null
-            ? recipeError(error)
-            : this.text.sheet.savedWith(recipeError(error)),
+        notice: this.text.sheet.savedWith(recipeError(error)),
       }));
       return;
     }
@@ -199,13 +195,9 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         ...library,
         sheets,
         creating: state.creating === saved ? null : state.creating,
-        notice: saved === null ? "" : this.text.saved,
+        notice: this.text.saved,
       };
     });
-  }
-  private refresh(): void {
-    if (this.state.kind === "ready") void this.reload(null);
-    else void this.load();
   }
   private search(event: React.ChangeEvent<HTMLInputElement>): void {
     const query = event.currentTarget.value;
@@ -512,15 +504,16 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     return (
       <section className="recipes-page" aria-label={text.title}>
         <div className="recipes-toolbar">
-          <input
-            className="recipes-search"
-            type="search"
-            aria-label={text.search}
-            value={state.query}
-            onChange={this.search.bind(this)}
-            placeholder={text.search}
-          />
-          <div className="recipes-toolbar-actions">
+          {/* What the page shows is on one side, what a person does on the other. */}
+          <div className="recipes-toolbar-view">
+            <input
+              className="recipes-search"
+              type="search"
+              aria-label={text.search}
+              value={state.query}
+              onChange={this.search.bind(this)}
+              placeholder={text.search}
+            />
             <label className="recipes-method-switch">
               <Switch
                 checked={this.props.methodShown}
@@ -528,26 +521,12 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
               />
               <span>{text.showMethod}</span>
             </label>
-            {this.props.costsHref !== undefined && (
-              <Link to={this.props.costsHref}>
-                {
-                  workspacePageText("costs", this.props.language)
-                    .navigationLabel
-                }
-              </Link>
-            )}
-            <button type="button" onClick={this.refresh.bind(this)}>
-              {text.refresh}
-            </button>
-            {this.props.canEdit && (
-              <button
-                className="primary-button"
-                onClick={this.create.bind(this)}
-              >
-                {text.create}
-              </button>
-            )}
           </div>
+          {this.props.canEdit && (
+            <button className="primary-button" onClick={this.create.bind(this)}>
+              {text.create}
+            </button>
+          )}
         </div>
         <p role="status">{state.notice}</p>
         {visible.length === 0 && state.creating === null ? (

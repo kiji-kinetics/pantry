@@ -4,7 +4,7 @@
   color: var(--ink);
 }
 .recipes-toolbar,
-.recipes-toolbar-actions {
+.recipes-toolbar-view {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -12,6 +12,11 @@
 }
 .recipes-toolbar {
   justify-content: space-between;
+}
+/* The search and the view choice stay together when the row wraps. */
+.recipes-toolbar-view {
+  flex: 1 1 320px;
+  gap: 12px 20px;
 }
 /* One switch shows the method of every recipe on the page. */
 .recipes-page .recipes-method-switch {
@@ -22,8 +27,7 @@
   font-size: 14px;
   cursor: pointer;
 }
-/* The link to the next tab is a quiet link, also after a visit. */
-.recipes-toolbar-actions a,
+/* The link to the costs is a quiet link, also after a visit. */
 .recipe-sheet-footer a {
   color: var(--ink-2);
   font-size: 14px;
