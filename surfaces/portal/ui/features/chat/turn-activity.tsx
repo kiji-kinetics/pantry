@@ -23,7 +23,7 @@ import type {
   ChatWork,
 } from "@kiji-kinetics/control-api/portal/chat";
 import type { ConversationId } from "@kiji-kinetics/control-api";
-import { CHAT_TEXTS } from "@kiji-kinetics/control-api";
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";

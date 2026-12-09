@@ -1,4 +1,4 @@
-import { CHAT_TEXTS } from "@kiji-kinetics/control-api";
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import {
   listOrganisationMembers,
   readActiveOrganisationMembershipRevision,

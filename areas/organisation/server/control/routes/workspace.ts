@@ -29,7 +29,7 @@ import type {
   HomeSourceObservation,
   HomeTodayFact,
 } from "@kiji-kinetics/control-api";
-import { HOME_TEXTS } from "@kiji-kinetics/control-api";
+import { HOME_TEXTS } from "@kiji-kinetics/control-api/texts/home";
 
 // Each sentence of the Today read has its Japanese in `HOME_TEXTS` (Plan
 // 101). The mark changes no text: it stops the type check for a sentence

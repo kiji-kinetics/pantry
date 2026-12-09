@@ -1,4 +1,4 @@
-import { CHAT_TEXTS } from "@kiji-kinetics/control-api";
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { missingChatPermissionItems } from "../permission-items";
 import type { AgentPermissionRequest } from "@kiji-kinetics/authority/data/agent-permission-request";

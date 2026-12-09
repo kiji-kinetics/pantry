@@ -1,4 +1,4 @@
-import { CHAT_TEXTS } from "@kiji-kinetics/control-api";
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { sha256Hex, assertNever } from "@kiji-kinetics/std";

@@ -43,7 +43,7 @@ import type {
   HomeDestination,
   HomeSourceObservation,
 } from "@kiji-kinetics/control-api";
-import { HOME_TEXTS } from "@kiji-kinetics/control-api";
+import { HOME_TEXTS } from "@kiji-kinetics/control-api/texts/home";
 import { isPantryHomeAttention } from "./home-attention";
 import "./home.css";
 

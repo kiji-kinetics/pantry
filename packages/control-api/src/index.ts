@@ -40,8 +40,6 @@ export type * from "./commerce-exceptions.ts";
 export * from "./commerce-receipts.ts";
 export * from "./supplier-id.ts";
 export type * from "./home.ts";
-export * from "./home-texts.ts";
-export * from "./chat-texts.ts";
 export type * from "./payouts.ts";
 export type * from "./schedule.ts";
 export type * from "./terminals.ts";

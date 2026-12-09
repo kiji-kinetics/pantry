@@ -9,7 +9,7 @@ import type { Language } from "@kiji-kinetics/std/language";
 import { CHAT_MESSAGES, type ChatText } from "./chat-messages";
 import type { UserPreferenceOwner } from "@kiji-kinetics/ui/preferences/owner";
 import type { ConversationId, VoiceHeard } from "@kiji-kinetics/control-api";
-import { CHAT_TEXTS } from "@kiji-kinetics/control-api";
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import { publishChatAgentRequest } from "./agent-request";
 import {
   ComposerSubmissions,

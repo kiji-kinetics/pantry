@@ -1,4 +1,4 @@
-import { CHAT_TEXTS } from "@kiji-kinetics/control-api";
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import { assertNever } from "@kiji-kinetics/std";
 import type { DirectCaseCommandError } from "@kiji-kinetics/conversation/actors/case-direct-processing";
 import type { RequestId } from "@kiji-kinetics/kernel/ids";
