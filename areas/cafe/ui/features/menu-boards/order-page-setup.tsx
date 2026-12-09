@@ -1,7 +1,7 @@
 import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { OrderQr, qrCells } from "./board-view";
 import "./order-page-setup.css";
 
@@ -106,6 +106,7 @@ export function OrderPageSetup(props: Readonly<{
   onDone: () => void;
 }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
+  const language = useLanguage();
   const text = messages.places[props.place];
   const [copy, setCopy] = React.useState<CopyState>("idle");
   const address = props.orderUrl === null ? null : placeAddress(props.orderUrl, props.place);
@@ -122,7 +123,7 @@ export function OrderPageSetup(props: Readonly<{
       {address === null
         ? <p className="order-page-setup-missing">{messages.noAddress}</p>
         : <div className="order-page-setup-body">
-          <div className="order-page-setup-code"><OrderQr url={address} /></div>
+          <div className="order-page-setup-code"><OrderQr url={address} language={language} /></div>
           <ol>
             {text.steps.map((step) => <li key={step}>{step}</li>)}
           </ol>

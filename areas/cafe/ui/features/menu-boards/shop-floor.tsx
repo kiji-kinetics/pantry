@@ -2,7 +2,7 @@ import React from "react";
 import type { MenuScreenFacts } from "@kiji-kinetics/cafe-control-api";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { OrderQr, money } from "./board-view";
 import "./shop-floor.css";
 
@@ -250,6 +250,7 @@ function MenuScreen(props: Readonly<{
   items: readonly PreviewItem[];
   orderUrl: string | null;
 }>): React.ReactNode {
+  const language = useLanguage();
   const withItems = props.sections
     .map((section, index) => ({ ...section, index, items: props.items.filter((item) => item.sectionId === section.id) }))
     .filter((section) => section.items.length > 0);
@@ -264,7 +265,7 @@ function MenuScreen(props: Readonly<{
   return <span className="shop-screen shop-screen-tv">
     <span className="shop-screen-head">
       <span className="shop-screen-title">{props.title}</span>
-      {props.orderUrl === null ? null : <OrderQr url={props.orderUrl} />}
+      {props.orderUrl === null ? null : <OrderQr url={props.orderUrl} language={language} />}
     </span>
     <span className="shop-screen-columns">
       {columns.map((section) => <span key={section.id} className="shop-screen-column">

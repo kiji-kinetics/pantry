@@ -302,7 +302,7 @@ export function DevicesRoute(
       </div>
       <ShareBar
         parts={fleetParts(devices, words)}
-        label={`The states of the ${devices.length} devices`}
+        label={words.page.statesLabel(devices.length)}
       />
       {notices}
       <div className="devices-tools">
