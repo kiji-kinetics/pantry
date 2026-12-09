@@ -7,6 +7,8 @@ import {
 import {
   buildCustomerScenarioDocument,
   defaultCustomScenarioDraft,
+  draftFromCustomerScenario,
+  isCustomMultiStepWorkflow,
   minutesToTimeString,
   reconcileDraftWithLayout,
   slugifyScenarioId,
@@ -269,5 +271,154 @@ describe("custom-scenario-builder", () => {
     expect(minutesToTimeString(390)).toBe("06:30");
     expect(timeStringToMinutes("06:30", 0)).toBe(390);
     expect(timeStringToMinutes("invalid", 360)).toBe(360);
+  });
+
+  it("hydrates an existing scenario for editing and preserves custom multi-step workflows", async () => {
+    const initial = defaultCustomScenarioDraft(
+      summaryA,
+      layoutA,
+      "Asia/Tokyo",
+      "2026-12-06",
+    );
+    const created = buildCustomerScenarioDocument(
+      initial,
+      summaryA,
+      layoutA,
+      "saturday-rush-existing",
+    );
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    // Simulate a Sous Chef-authored 4-step workflow with an inspect gate and pinned worker.
+    const withCustomSteps = {
+      ...created.document,
+      workflows: [
+        {
+          ...created.document.workflows[0]!,
+          steps: [
+            {
+              stepKey: "mix-batter",
+              label: "Mix batter",
+              kind: "work" as const,
+              semanticRole: "prep" as const,
+              durationSeconds: 600,
+              equipmentIds: ["mixer-1"],
+              stationId: "mixer-1",
+              workerIds: [created.document.staff[0]!.workerId],
+              prerequisites: [],
+            },
+            {
+              stepKey: "bake-trays",
+              label: "Bake trays",
+              kind: "wait" as const,
+              semanticRole: "bake" as const,
+              durationSeconds: 1200,
+              equipmentIds: ["oven-1"],
+              stationId: "oven-1",
+              workerIds: [],
+              prerequisites: ["mix-batter"],
+            },
+            {
+              stepKey: "inspect-crust",
+              label: "Inspect crust",
+              kind: "inspect" as const,
+              semanticRole: "inspect" as const,
+              durationSeconds: 120,
+              equipmentIds: [],
+              stationId: "oven-1",
+              workerIds: [],
+              prerequisites: ["bake-trays"],
+            },
+            {
+              stepKey: "box-order",
+              label: "Box order",
+              kind: "work" as const,
+              semanticRole: "pack" as const,
+              durationSeconds: 300,
+              equipmentIds: ["pack-1"],
+              stationId: "pack-1",
+              workerIds: [],
+              prerequisites: ["inspect-crust"],
+            },
+          ],
+        },
+        created.document.workflows[1]!,
+      ],
+    };
+
+    const hydrated = draftFromCustomerScenario(
+      withCustomSteps,
+      layoutA,
+      "Asia/Tokyo",
+      "2026-12-06",
+    );
+    expect(hydrated.title).toBe(withCustomSteps.title);
+    expect(isCustomMultiStepWorkflow(hydrated.workflows[0]!)).toBe(true);
+    expect(isCustomMultiStepWorkflow(hydrated.workflows[1]!)).toBe(false);
+
+    // Editing title & demand scale without touching workflow steps keeps all 4 custom steps.
+    const edited = {
+      ...hydrated,
+      title: "Saturday Rush Revised",
+      demandScalePct: 125,
+    };
+    const rebuilt = buildCustomerScenarioDocument(
+      edited,
+      summaryA,
+      layoutA,
+      withCustomSteps.scenarioId,
+    );
+    expect(rebuilt.ok).toBe(true);
+    if (!rebuilt.ok) return;
+    expect(rebuilt.document.scenarioId).toBe("saturday-rush-existing");
+    expect(rebuilt.document.workflows[0]?.steps.map((s) => s.stepKey)).toEqual([
+      "mix-batter",
+      "bake-trays",
+      "inspect-crust",
+      "box-order",
+    ]);
+    const compiled = await compileCustomerScenario(rebuilt.document, layoutA);
+    expect(compiled).toMatchObject({ ok: true });
+
+    // Switching floor layout remaps custom step stations and still compiles cleanly.
+    const switched = reconcileDraftWithLayout(edited, layoutB);
+    const rebuiltOnB = buildCustomerScenarioDocument(
+      switched,
+      summaryB,
+      layoutB,
+      withCustomSteps.scenarioId,
+    );
+    expect(rebuiltOnB.ok).toBe(true);
+    if (!rebuiltOnB.ok) return;
+    expect(rebuiltOnB.document.floorLayoutDigest).toBe(DIGEST_B);
+    const compiledB = await compileCustomerScenario(
+      rebuiltOnB.document,
+      layoutB,
+    );
+    expect(compiledB).toMatchObject({ ok: true });
+
+    // Explicitly editing step timings switches to the standard 3-step DAG.
+    const stepEdited = {
+      ...edited,
+      workflows: [
+        { ...edited.workflows[0]!, bakeMinutes: 25, stepsEdited: true },
+        edited.workflows[1]!,
+      ],
+    };
+    expect(isCustomMultiStepWorkflow(stepEdited.workflows[0]!)).toBe(false);
+    const rebuiltStandard = buildCustomerScenarioDocument(
+      stepEdited,
+      summaryA,
+      layoutA,
+      withCustomSteps.scenarioId,
+    );
+    expect(rebuiltStandard.ok).toBe(true);
+    if (!rebuiltStandard.ok) return;
+    expect(
+      rebuiltStandard.document.workflows[0]?.steps.map((s) => s.stepKey),
+    ).toEqual(["prep", "bake", "pack"]);
+    expect(
+      rebuiltStandard.document.workflows[0]?.steps[1]?.durationSeconds,
+    ).toBe(1500);
   });
 });

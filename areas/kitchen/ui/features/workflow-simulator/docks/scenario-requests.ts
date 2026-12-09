@@ -1,4 +1,7 @@
-import type { CustomerScenarioDocument } from "@kiji-kinetics/bakery-model/bakery-customer-scenario";
+import {
+  parseCustomerScenarioDocument,
+  type CustomerScenarioDocument,
+} from "@kiji-kinetics/bakery-model/bakery-customer-scenario";
 import {
   parseFloorLayoutDocument,
   type FloorLayoutDocument,
@@ -14,6 +17,7 @@ import {
   type KitchenFloorLayoutListResponse,
   type KitchenProductWorkflowListResponse,
   type KitchenScenarioListResponse,
+  type KitchenScenarioSummary,
   type KitchenScenarioSweepResponse,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
@@ -177,6 +181,34 @@ export async function readFloorLayoutDetail(
   if (!isRecord(raw)) return null;
   const parsed = parseFloorLayoutDocument(raw.document);
   return parsed.ok ? parsed.value : null;
+}
+
+export type CustomerScenarioDetail = Readonly<{
+  summary: KitchenScenarioSummary;
+  document: CustomerScenarioDocument;
+}>;
+
+export async function readCustomerScenarioDetail(
+  organisationId: string,
+  scenarioId: string,
+  signal?: AbortSignal,
+): Promise<CustomerScenarioDetail | null> {
+  const raw = await controlRead(
+    controlPath(
+      organisationId,
+      `kitchen/scenarios/${encodeURIComponent(scenarioId)}`,
+    ),
+    signal,
+  );
+  if (!isRecord(raw) || !isRecord(raw.summary)) return null;
+  const parsedDoc = parseCustomerScenarioDocument(raw.document);
+  const parsedList = parseKitchenScenarioListResponse({
+    ok: true,
+    scenarios: [raw.summary],
+  });
+  const summary = parsedList?.scenarios[0];
+  if (!parsedDoc.ok || summary === undefined) return null;
+  return { summary, document: parsedDoc.value };
 }
 
 export async function saveCustomerScenarioRequest(

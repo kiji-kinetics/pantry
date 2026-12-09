@@ -9,6 +9,8 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import {
   buildCustomerScenarioDocument,
   defaultCustomScenarioDraft,
+  draftFromCustomerScenario,
+  isCustomMultiStepWorkflow,
   minutesToTimeString,
   pickEquipmentRoles,
   reconcileDraftWithLayout,
@@ -22,8 +24,10 @@ import {
   type WalkSpeedPreset,
 } from "./custom-scenario-builder";
 import {
+  readCustomerScenarioDetail,
   readFloorLayoutDetail,
   saveCustomerScenarioRequest,
+  type CustomerScenarioDetail,
 } from "./scenario-requests";
 
 type FormTab = "basics" | "staff" | "workflows" | "demand" | "calibration";
@@ -38,12 +42,18 @@ const FORM_TABS: readonly FormTab[] = [
 const MESSAGES = defineMessages({
   en: {
     heading: "New custom scenario",
+    editHeading: (revision: number) => `Edit scenario · r${revision}`,
     needLayout:
       "Save a custom floor layout above first so this scenario can place staff and equipment.",
-    adminsOnly: "Workspace admins can create custom scenarios.",
+    adminsOnly: "Workspace admins can create or edit custom scenarios.",
+    loadingScenario: "Loading saved scenario…",
+    scenarioLoadFailed: "Could not load the selected scenario.",
     loadingLayout: "Loading floor layout stations…",
     layoutLoadFailed: "Could not load the selected floor layout stations.",
     retry: "Try again",
+    reloadLatest: "Reload latest revision",
+    customStepsNote: (count: number) =>
+      `Preserving ${count} custom workflow steps unless step timings or stations are changed.`,
     tabs: {
       basics: "1. Basics & floor",
       staff: "2. Staff",
@@ -119,6 +129,7 @@ const MESSAGES = defineMessages({
     next: "Next",
     cancel: "Cancel",
     save: "Save scenario",
+    saveChanges: "Save changes",
     saveAndSweep: "Save & run 4-variant sweep",
     saving: "Saving scenario…",
     saveFailed: "Could not save custom scenario.",
@@ -127,13 +138,19 @@ const MESSAGES = defineMessages({
   },
   ja: {
     heading: "新規カスタムシナリオ",
+    editHeading: (revision: number) => `シナリオを編集 · r${revision}`,
     needLayout:
       "先に上のフォームでカスタム間取りを保存すると、人員と機器を配置したシナリオを作成できます。",
     adminsOnly:
-      "カスタムシナリオを作成できるのはワークスペース管理者のみです。",
+      "カスタムシナリオの作成・編集はワークスペース管理者のみ可能です。",
+    loadingScenario: "保存済みシナリオを読み込み中…",
+    scenarioLoadFailed: "選択したシナリオを読み込めませんでした。",
     loadingLayout: "間取りの機器構成を読み込み中…",
     layoutLoadFailed: "選択した間取りの機器構成を読み込めませんでした。",
     retry: "再試行",
+    reloadLatest: "最新リビジョンを再読み込み",
+    customStepsNote: (count: number) =>
+      `工程の時間や機器を変更しない限り、保存済みの${count}ステップのカスタム工程を保持します。`,
     tabs: {
       basics: "1. 基本と間取り",
       staff: "2. 人員",
@@ -201,6 +218,7 @@ const MESSAGES = defineMessages({
     next: "次へ",
     cancel: "キャンセル",
     save: "シナリオを保存",
+    saveChanges: "変更を保存",
     saveAndSweep: "保存して4条件スウィープを実行",
     saving: "シナリオを保存中…",
     saveFailed: "カスタムシナリオを保存できませんでした。",
@@ -236,14 +254,29 @@ export type CustomScenarioFormProps = Readonly<{
   canManage: boolean;
   layouts: readonly KitchenFloorLayoutSummary[];
   existingScenarioIds: ReadonlySet<string>;
+  editScenarioId?: string;
   onCancel(): void;
-  onSaved(scenarioId: string, runSweepImmediately: boolean): Promise<void>;
+  onSaved(
+    scenarioId: string,
+    runSweepImmediately: boolean,
+    wasEdit: boolean,
+  ): Promise<void>;
 }>;
+
+const WORKFLOW_STEP_FIELDS = new Set<keyof DraftWorkflowRow>([
+  "prepMinutes",
+  "bakeMinutes",
+  "packMinutes",
+  "prepEquipmentId",
+  "bakeEquipmentId",
+  "packEquipmentId",
+]);
 
 export function CustomScenarioForm(
   props: CustomScenarioFormProps,
 ): React.ReactNode {
   const text = useMessages(MESSAGES);
+  const isEditMode = props.editScenarioId !== undefined;
   const [tab, setTab] = React.useState<FormTab>("basics");
   const [selectedLayoutId, setSelectedLayoutId] = React.useState<string>(
     props.layouts[0]?.layoutId ?? "",
@@ -251,6 +284,10 @@ export function CustomScenarioForm(
   const [layoutDoc, setLayoutDoc] = React.useState<FloorLayoutDocument | null>(
     null,
   );
+  const [editingDetail, setEditingDetail] =
+    React.useState<CustomerScenarioDetail | null>(null);
+  const [loadingScenario, setLoadingScenario] = React.useState(isEditMode);
+  const [scenarioError, setScenarioError] = React.useState<string | null>(null);
   const [loadingLayout, setLoadingLayout] = React.useState(false);
   const [layoutError, setLayoutError] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState<CustomScenarioFormDraft | null>(
@@ -258,6 +295,7 @@ export function CustomScenarioForm(
   );
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
+  const [saveStale, setSaveStale] = React.useState(false);
   const layoutCache = React.useRef<Map<string, FloorLayoutDocument>>(new Map());
   const nextCounter = React.useRef(10);
 
@@ -278,38 +316,96 @@ export function CustomScenarioForm(
     }
   }, [activeLayoutSummary, selectedLayoutId]);
 
-  const loadLayout = React.useCallback(
-    async (summary: KitchenFloorLayoutSummary) => {
+  const fetchLayoutDocument = React.useCallback(
+    async (
+      summary: KitchenFloorLayoutSummary,
+    ): Promise<FloorLayoutDocument | null> => {
       const cacheKey = `${summary.layoutId}:${summary.currentDigest}`;
       const cached = layoutCache.current.get(cacheKey);
-      if (cached !== undefined) {
-        setLayoutDoc(cached);
-        setDraft((prev) =>
-          prev === null
-            ? defaultCustomScenarioDraft(
-                summary,
-                cached,
-                browserTimeZone(),
-                defaultLocalDate(),
-              )
-            : reconcileDraftWithLayout(prev, cached),
-        );
-        setLayoutError(null);
+      if (cached !== undefined) return cached;
+      const fetched = await readFloorLayoutDetail(
+        props.organisationId,
+        summary.layoutId,
+      );
+      if (fetched !== null) {
+        layoutCache.current.set(cacheKey, fetched);
+      }
+      return fetched;
+    },
+    [props.organisationId],
+  );
+
+  const loadEditScenario = React.useCallback(async () => {
+    if (props.editScenarioId === undefined) return;
+    setLoadingScenario(true);
+    setScenarioError(null);
+    setSaveError(null);
+    setSaveStale(false);
+    try {
+      const detail = await readCustomerScenarioDetail(
+        props.organisationId,
+        props.editScenarioId,
+      );
+      if (detail === null) {
+        setScenarioError(text.scenarioLoadFailed);
         return;
       }
+      const targetLayout =
+        props.layouts.find(
+          (l) => l.layoutId === detail.document.floorLayoutId,
+        ) ??
+        props.layouts[0] ??
+        null;
+      if (targetLayout === null) {
+        setScenarioError(text.needLayout);
+        return;
+      }
+      const fetchedLayout = await fetchLayoutDocument(targetLayout);
+      if (fetchedLayout === null) {
+        setScenarioError(text.layoutLoadFailed);
+        return;
+      }
+      setEditingDetail(detail);
+      setSelectedLayoutId(targetLayout.layoutId);
+      setLayoutDoc(fetchedLayout);
+      setDraft(
+        draftFromCustomerScenario(
+          detail.document,
+          fetchedLayout,
+          browserTimeZone(),
+          defaultLocalDate(),
+        ),
+      );
+    } catch (error) {
+      setScenarioError(formatError(error, text.scenarioLoadFailed));
+    } finally {
+      setLoadingScenario(false);
+    }
+  }, [
+    fetchLayoutDocument,
+    props.editScenarioId,
+    props.layouts,
+    props.organisationId,
+    text.layoutLoadFailed,
+    text.needLayout,
+    text.scenarioLoadFailed,
+  ]);
 
+  React.useEffect(() => {
+    if (props.editScenarioId === undefined) return;
+    void loadEditScenario();
+  }, [props.editScenarioId, loadEditScenario]);
+
+  const loadLayout = React.useCallback(
+    async (summary: KitchenFloorLayoutSummary) => {
       setLoadingLayout(true);
       setLayoutError(null);
       try {
-        const fetched = await readFloorLayoutDetail(
-          props.organisationId,
-          summary.layoutId,
-        );
+        const fetched = await fetchLayoutDocument(summary);
         if (fetched === null) {
           setLayoutError(text.layoutLoadFailed);
           return;
         }
-        layoutCache.current.set(cacheKey, fetched);
         setLayoutDoc(fetched);
         setDraft((prev) =>
           prev === null
@@ -327,13 +423,15 @@ export function CustomScenarioForm(
         setLoadingLayout(false);
       }
     },
-    [props.organisationId, text.layoutLoadFailed],
+    [fetchLayoutDocument, text.layoutLoadFailed],
   );
 
   React.useEffect(() => {
     if (activeLayoutSummary === null) return;
+    if (isEditMode && draft === null) return;
+    if (layoutDoc?.layoutId === activeLayoutSummary.layoutId) return;
     void loadLayout(activeLayoutSummary);
-  }, [activeLayoutSummary, loadLayout]);
+  }, [activeLayoutSummary, draft, isEditMode, layoutDoc?.layoutId, loadLayout]);
 
   const layoutItems = React.useMemo(
     () =>
@@ -413,8 +511,18 @@ export function CustomScenarioForm(
     if (draft === null || activeLayoutSummary === null || layoutDoc === null) {
       return null;
     }
-    return buildCustomerScenarioDocument(draft, activeLayoutSummary, layoutDoc);
-  }, [activeLayoutSummary, draft, layoutDoc]);
+    return buildCustomerScenarioDocument(
+      draft,
+      activeLayoutSummary,
+      layoutDoc,
+      editingDetail?.summary.scenarioId,
+    );
+  }, [
+    activeLayoutSummary,
+    draft,
+    editingDetail?.summary.scenarioId,
+    layoutDoc,
+  ]);
 
   const handleSave = React.useCallback(
     async (runSweepImmediately: boolean) => {
@@ -426,16 +534,24 @@ export function CustomScenarioForm(
       ) {
         return;
       }
-      const baseSlug = slugifyScenarioId(draft.title, "custom-scenario");
-      let uniqueId = baseSlug;
-      if (props.existingScenarioIds.has(uniqueId)) {
-        uniqueId = `${baseSlug.slice(0, 118)}-${Date.now().toString(36).slice(-4)}`;
+      const isEdit = editingDetail !== null;
+      let targetId: string;
+      let expectedRevision: number | null;
+      if (isEdit) {
+        targetId = editingDetail.summary.scenarioId;
+        expectedRevision = editingDetail.summary.currentRevision;
+      } else {
+        const baseSlug = slugifyScenarioId(draft.title, "custom-scenario");
+        targetId = props.existingScenarioIds.has(baseSlug)
+          ? `${baseSlug.slice(0, 118)}-${Date.now().toString(36).slice(-4)}`
+          : baseSlug;
+        expectedRevision = null;
       }
       const built = buildCustomerScenarioDocument(
         draft,
         activeLayoutSummary,
         layoutDoc,
-        uniqueId,
+        targetId,
       );
       if (!built.ok) {
         setSaveError(built.message);
@@ -443,20 +559,31 @@ export function CustomScenarioForm(
       }
       setSaving(true);
       setSaveError(null);
+      setSaveStale(false);
       try {
         const savedId = await saveCustomerScenarioRequest(
           props.organisationId,
-          { document: built.document, expectedRevision: null },
+          { document: built.document, expectedRevision },
           crypto.randomUUID(),
         );
-        await props.onSaved(savedId, runSweepImmediately);
+        await props.onSaved(savedId, runSweepImmediately, isEdit);
       } catch (error) {
         setSaveError(formatError(error, text.saveFailed));
+        if (error instanceof ControlApiError && error.status === 409) {
+          setSaveStale(true);
+        }
       } finally {
         setSaving(false);
       }
     },
-    [activeLayoutSummary, draft, layoutDoc, props, text.saveFailed],
+    [
+      activeLayoutSummary,
+      draft,
+      editingDetail,
+      layoutDoc,
+      props,
+      text.saveFailed,
+    ],
   );
 
   if (!props.canManage) {
@@ -465,6 +592,26 @@ export function CustomScenarioForm(
 
   if (activeLayoutSummary === null) {
     return <p>{text.needLayout}</p>;
+  }
+
+  if (loadingScenario && draft === null) {
+    return <p role="status">{text.loadingScenario}</p>;
+  }
+
+  if (scenarioError !== null && draft === null) {
+    return (
+      <div role="alert" className="workflow-operation-editor">
+        <p>{scenarioError}</p>
+        <div className="custom-scenario-action-group">
+          <Button type="button" onClick={() => void loadEditScenario()}>
+            {text.retry}
+          </Button>
+          <Button type="button" variant="secondary" onClick={props.onCancel}>
+            {text.cancel}
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   if (loadingLayout && draft === null) {
@@ -505,10 +652,19 @@ export function CustomScenarioForm(
   };
 
   const updateWorkflowRow = (key: string, patch: Partial<DraftWorkflowRow>) => {
+    const touchesSteps = (
+      Object.keys(patch) as (keyof DraftWorkflowRow)[]
+    ).some((field) => WORKFLOW_STEP_FIELDS.has(field));
     updateDraft((curr) => ({
       ...curr,
       workflows: curr.workflows.map((row) =>
-        row.key === key ? { ...row, ...patch } : row,
+        row.key === key
+          ? {
+              ...row,
+              ...patch,
+              ...(touchesSteps ? { stepsEdited: true } : {}),
+            }
+          : row,
       ),
     }));
   };
@@ -525,18 +681,22 @@ export function CustomScenarioForm(
   const roles = pickEquipmentRoles(layoutDoc);
   const tabIndex = FORM_TABS.indexOf(tab);
   const canSubmit = !saving && validation?.ok === true;
+  const headingText =
+    editingDetail !== null
+      ? text.editHeading(editingDetail.summary.currentRevision)
+      : text.heading;
 
   return (
     <form
       className="custom-scenario-form"
-      aria-label={text.heading}
+      aria-label={headingText}
       onSubmit={(event) => {
         event.preventDefault();
         void handleSave(false);
       }}
     >
       <div className="custom-scenario-header-row">
-        <h4>{text.heading}</h4>
+        <h4>{headingText}</h4>
         <Button type="button" variant="secondary" onClick={props.onCancel}>
           {text.cancel}
         </Button>
@@ -545,7 +705,7 @@ export function CustomScenarioForm(
       <div
         className="custom-scenario-tabs"
         role="tablist"
-        aria-label={text.heading}
+        aria-label={headingText}
       >
         {FORM_TABS.map((key) => (
           <button
@@ -904,6 +1064,12 @@ export function CustomScenarioForm(
                   {text.remove}
                 </Button>
               </div>
+              {isCustomMultiStepWorkflow(wf) &&
+                wf.preservedSteps !== undefined && (
+                  <p className="custom-scenario-hint">
+                    {text.customStepsNote(wf.preservedSteps.length)}
+                  </p>
+                )}
               <div className="custom-scenario-grid">
                 <div className="custom-scenario-field">
                   <label htmlFor={`wf-name-${wf.key}`}>
@@ -1478,7 +1644,20 @@ export function CustomScenarioForm(
         )}
       </div>
 
-      {saveError !== null && <p role="alert">{saveError}</p>}
+      {saveError !== null && (
+        <div role="alert" className="workflow-operation-editor">
+          <p>{saveError}</p>
+          {saveStale && isEditMode && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void loadEditScenario()}
+            >
+              {text.reloadLatest}
+            </Button>
+          )}
+        </div>
+      )}
 
       <div className="custom-scenario-actions">
         <div className="custom-scenario-action-group">
@@ -1501,7 +1680,11 @@ export function CustomScenarioForm(
         </div>
         <div className="custom-scenario-action-group">
           <Button type="submit" variant="secondary" disabled={!canSubmit}>
-            {saving ? text.saving : text.save}
+            {saving
+              ? text.saving
+              : editingDetail !== null
+                ? text.saveChanges
+                : text.save}
           </Button>
           <Button
             type="button"

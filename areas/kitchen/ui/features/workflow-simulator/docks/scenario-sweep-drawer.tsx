@@ -65,7 +65,9 @@ const MESSAGES = defineMessages({
     reachLayoutLabel: "Floor layout for the reach check",
     scenariosTitle: "Compare scenarios (what-if sweep)",
     newScenarioButton: "New custom scenario",
+    editScenarioButton: "Edit scenario",
     scenarioSaved: "Custom scenario saved.",
+    scenarioUpdated: "Custom scenario updated.",
     noScenarios:
       "No saved customer scenarios yet. Create one below or via Sous Chef to sweep variants.",
     scenarioLabel: "Scenario",
@@ -124,7 +126,9 @@ const MESSAGES = defineMessages({
     reachLayoutLabel: "到達範囲を確認する間取り",
     scenariosTitle: "シナリオ比較（複数条件スウィープ）",
     newScenarioButton: "新規カスタムシナリオ",
+    editScenarioButton: "シナリオを編集",
     scenarioSaved: "カスタムシナリオを保存しました。",
+    scenarioUpdated: "カスタムシナリオを更新しました。",
     noScenarios:
       "保存済みのカスタムシナリオがありません。下のフォームまたはSous Chefで作成してから比較を実行してください。",
     scenarioLabel: "シナリオ",
@@ -246,7 +250,9 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
   );
 
   const [selectedScenarioId, setSelectedScenarioId] = React.useState("");
-  const [creatingScenario, setCreatingScenario] = React.useState(false);
+  const [scenarioEditor, setScenarioEditor] = React.useState<
+    null | { kind: "create" } | { kind: "edit"; scenarioId: string }
+  >(null);
   const [scenarioNotice, setScenarioNotice] = React.useState<string | null>(
     null,
   );
@@ -449,17 +455,21 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
     [scenarios],
   );
 
-  const handleScenarioCreated = React.useCallback(
-    async (scenarioId: string, runSweepImmediately: boolean) => {
-      setCreatingScenario(false);
+  const handleScenarioSaved = React.useCallback(
+    async (
+      scenarioId: string,
+      runSweepImmediately: boolean,
+      wasEdit: boolean,
+    ) => {
+      setScenarioEditor(null);
       setSelectedScenarioId(scenarioId);
-      setScenarioNotice(text.scenarioSaved);
+      setScenarioNotice(wasEdit ? text.scenarioUpdated : text.scenarioSaved);
       await loadAll(scenarioId);
       if (runSweepImmediately) {
         await handleRunSweep(scenarioId);
       }
     },
-    [handleRunSweep, loadAll, text.scenarioSaved],
+    [handleRunSweep, loadAll, text.scenarioSaved, text.scenarioUpdated],
   );
 
   const scenarioItems = React.useMemo(
@@ -745,28 +755,55 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
         <section className="workflow-scenario-panel">
           <div className="custom-scenario-header-row">
             <h3>{text.scenariosTitle}</h3>
-            {props.canManage && !creatingScenario && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setScenarioNotice(null);
-                  setCreatingScenario(true);
-                }}
-              >
-                {text.newScenarioButton}
-              </Button>
+            {props.canManage && scenarioEditor === null && (
+              <div className="custom-scenario-action-group">
+                {selectedScenarioId.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setScenarioNotice(null);
+                      setScenarioEditor({
+                        kind: "edit",
+                        scenarioId: selectedScenarioId,
+                      });
+                    }}
+                  >
+                    {text.editScenarioButton}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setScenarioNotice(null);
+                    setScenarioEditor({ kind: "create" });
+                  }}
+                >
+                  {text.newScenarioButton}
+                </Button>
+              </div>
             )}
           </div>
           {scenarioNotice !== null && <p role="status">{scenarioNotice}</p>}
-          {creatingScenario && (
+          {scenarioEditor !== null && (
             <CustomScenarioForm
+              key={
+                scenarioEditor.kind === "edit"
+                  ? `edit:${scenarioEditor.scenarioId}`
+                  : "create"
+              }
               organisationId={props.organisationId}
               canManage={props.canManage}
               layouts={layouts}
               existingScenarioIds={existingScenarioIds}
-              onCancel={() => setCreatingScenario(false)}
-              onSaved={handleScenarioCreated}
+              editScenarioId={
+                scenarioEditor.kind === "edit"
+                  ? scenarioEditor.scenarioId
+                  : undefined
+              }
+              onCancel={() => setScenarioEditor(null)}
+              onSaved={handleScenarioSaved}
             />
           )}
           {scenarios.length === 0 ? (
