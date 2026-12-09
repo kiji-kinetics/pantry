@@ -143,6 +143,7 @@ import { removeIntegrationAccount } from "@kiji-kinetics/area-organisation/serve
 import { readOrganisationOperationsDestination } from "@kiji-kinetics/area-organisation/server/data/operations-destination";
 import { operationsDestinationRead } from "@kiji-kinetics/tenancy/data/operations-destination";
 import { prepareEmailWatchReconciliationRun } from "@kiji-kinetics/area-organisation/server/data/onboarding-reconciliation-run";
+import { readPersonLanguage } from "@kiji-kinetics/area-organisation/server/data/user-preferences";
 import {
   cancelOperatorConfigurationDraft,
   confirmOperatorConfigurationDraft,
@@ -460,6 +461,7 @@ organisationServices.register({
   previewCode: (...input) => previewCode(...input),
   prepareEmailWatchReconciliationRun: (...input) =>
     prepareEmailWatchReconciliationRun(...input),
+  readPersonLanguage: (...input) => readPersonLanguage(...input),
 });
 
 operationsDestinationRead.register((...input) =>

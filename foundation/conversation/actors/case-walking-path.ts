@@ -22,6 +22,8 @@ import type {
 } from "@kiji-kinetics/contracts";
 
 import { caseContentAttachments, caseContentInstruction } from "./case-content";
+import { withAnswerLanguage } from "../messages/answer-language";
+import type { Language } from "@kiji-kinetics/std/language";
 import { userMessageLinks } from "@kiji-kinetics/agent/actors/message-tools";
 import {
   parseChannelId,
@@ -170,6 +172,12 @@ export type CaseWalkingPathInput = {
   readonly context: ContextAssemblyResult;
   readonly projectContext: ProjectSnapshot | null;
   readonly thinkingLevel?: EmbeddedHarnessThinkingLevel;
+  /**
+   * The language that the author of the message chose for Kiji Pantry (Plan
+   * 101, D8). The turn's text then carries one line for it. Absent for a
+   * turn without a Pantry person.
+   */
+  readonly answerLanguage?: Language;
   /**
    * The installed agent this turn runs, or null when no installation owns the
    * Case. Its published instructions and pinned skills compose the system
@@ -1195,10 +1203,14 @@ export async function runOngoingCaseTurn(
     });
     if (!begun.ok) return failure(begun.error.code);
   }
-  const instruction = caseContentInstruction(
+  const authored = caseContentInstruction(
     input.ingress.content,
     input.purpose,
   );
+  const instruction =
+    input.answerLanguage === undefined
+      ? authored
+      : withAnswerLanguage(authored, input.answerLanguage);
   traceCaseSessionPreparation(input, "assignment", preparationStartedAt);
   const recovered =
     existing?.kind === "running" && input.attempt > 1

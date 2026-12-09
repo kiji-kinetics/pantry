@@ -91,6 +91,8 @@ import { inboxServices } from "@kiji-kinetics/area-inbox-contract/server/inbox-s
 import { buildSlackEmailReviewNotice } from "./email-review-notice";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
+import { DEFAULT_LANGUAGE } from "@kiji-kinetics/std/language";
+import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
 
 const WITHHELD_DELIVERY =
   "connector_delivery_rejected:connector_stream_withheld";
@@ -559,6 +561,12 @@ async function processAcceptedSlackCaseMessage(
   // change.
   const lastReadsStartedAt = Date.now();
   const authoredText = slackAuthoredText(body.event.authored);
+  // The language that the linked Pantry person chose (Plan 101, D8): one
+  // read of the directory beside the others. English is the default.
+  const answerLanguageRead =
+    body.userId === null
+      ? Promise.resolve(DEFAULT_LANGUAGE)
+      : organisationServices.use().readPersonLanguage(env.DB, body.userId);
   const [served, configuration, context, profile] = await Promise.all([
     timed(
       createdPair !== null
@@ -638,6 +646,7 @@ async function processAcceptedSlackCaseMessage(
       }),
     ),
   ]);
+  const answerLanguage = await answerLanguageRead;
   // A settled change or a setup handoff answers the message. It opens no
   // agent turn, so its context and profile are dropped and nothing is pinned.
   if (configuration.value.kind !== "not_a_configuration_reply") {
@@ -756,6 +765,7 @@ async function processAcceptedSlackCaseMessage(
     binding,
     assignmentId: partitionTarget.assignmentId,
     purpose: views.casePurpose,
+    answerLanguage,
     principalId: body.principalId,
     policy,
     workspaceRevisionReceipt: workspace.value.value,

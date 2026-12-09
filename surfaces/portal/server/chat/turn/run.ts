@@ -65,6 +65,8 @@ import {
   workspaceCanvasPrompt,
 } from "../prompt";
 import { bakerySurfaceReads } from "@kiji-kinetics/area-kitchen-contract/server/bakery-surface-reads";
+import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
+import type { Language } from "@kiji-kinetics/std/language";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   type ConversationExecutionFailure,
@@ -141,6 +143,9 @@ export async function runConversation(
   let revision = initialRevision;
   const work = initial.work;
   let turnUsage = emptyConversationModelUsage();
+  // The language that the person chose for Kiji Pantry (Plan 101, D8). One
+  // read for the request, beside the first step's authorization.
+  let answerLanguageRead: Promise<Language> | null = null;
   try {
     for (
       let step = work.stream.step;
@@ -152,7 +157,7 @@ export async function runConversation(
       const authorityStartedAt = Date.now();
       // These reads share the captured scope and have no dependency on each
       // other. No prompt or Actor work is admitted until authorization succeeds.
-      const [current, membershipRevision] = await Promise.all([
+      const [current, membershipRevision, answerLanguage] = await Promise.all([
         authorizeConversationExecution(
           env,
           placement,
@@ -164,6 +169,9 @@ export async function runConversation(
           db: placement.database,
           organisationId: scope.organisationId,
         }),
+        (answerLanguageRead ??= organisationServices
+          .use()
+          .readPersonLanguage(env.DB, scope.userId)),
       ]);
       traceConversationPreparation(
         requestId.value,
@@ -226,13 +234,19 @@ export async function runConversation(
           ? workspaceCanvasPrompt(
               conversation,
               current.access.access.documentId,
+              answerLanguage,
             )
-          : conversationPrompt(conversation, latestSurface, {
-              surfaceObservation: screenObservationReachesModel(
-                current.access.access,
-                conversation,
-              ),
-            });
+          : conversationPrompt(
+              conversation,
+              latestSurface,
+              {
+                surfaceObservation: screenObservationReachesModel(
+                  current.access.access,
+                  conversation,
+                ),
+              },
+              answerLanguage,
+            );
       // A person outside the Organisation wrote each page that the prompt
       // carries. The Session records each one before inference (Plan 89).
       const promptPages =

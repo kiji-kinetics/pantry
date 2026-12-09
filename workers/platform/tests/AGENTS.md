@@ -105,6 +105,14 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
 - `e2e/case-context-discovery-access.test.ts` is the allowed/denied journey of
   the case context policy route: an administrator publishes the policy, and a
   viewer's read, change and relationship review are refused.
+- `e2e/sous-chef-language.test.ts` is the journey of Sous Chef's language
+  (Plan 101, D8). A person chooses 日本語 with the preference route; their
+  next Portal chat turn and their next Slack reply tell the model the
+  language, and the answer that they read is Japanese. A second person of the
+  shop, and the same person after the way back to English, get a turn with no
+  language line. The model of the journey answers Japanese only when the
+  turn names Japanese. The artifacts are
+  `output/plan-101/sous-chef-language-portal-chat.json` and `-slack.json`.
 - `e2e/chat-side-case.test.ts` follows a side Case (Plan 74) from the agent's
   proposal to the person's start, the limit of open proposals, a dismissal
   and the deletion of the source chat. `e2e/chat-side-case-ifc.test.ts` is

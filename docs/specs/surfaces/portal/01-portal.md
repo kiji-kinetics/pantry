@@ -414,6 +414,13 @@ approval with a step-up (COM-04).
 - A function or a prop that words text for a person takes the language as a required
   parameter: a contract file takes it from its caller, and an agent-only caller
   passes `"en"`.
+- Sous Chef answers a person in their language (Plan 101, D8). A turn of the Portal chat
+  and a turn of a Slack message read the `language` preference of the person
+  (`readPersonLanguage`: one read of global D1, no write) and add one line to the turn's
+  text (`answerLanguageInstruction` in `foundation/conversation/messages/`). English adds
+  no line, so the turn of a person who chose nothing does not change. The line is not
+  part of the system prompt: a Slack thread has several authors, and a Session keeps the
+  instructions that it started with. `e2e/sous-chef-language.test.ts` proves both.
 - The page search finds a page by its name in either language.
 - Dates, numbers and yen use `Intl` with `ja-JP` for Japanese. Japanese uses Inter for
   Latin letters and figures and a Japanese system font for the rest
