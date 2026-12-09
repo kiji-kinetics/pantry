@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { addFigureInkLines, applyFigureCelLook } from "./figure-cel-look";
 import { buildContactShadowPad } from "./floor-plan-fixtures";
 import {
   cloneOwnedLivingSubtree,
@@ -35,8 +36,6 @@ export type ArticulatedHumanWorker = Readonly<{
 }>;
 
 const WORKER_ACCENT_HEX = [0x3f72af, 0xb5543c, 0x4f8a4b] as const;
-const WORKER_SKIN_HEX = [0xe8be9e, 0xd8a47f, 0xf0c8ad] as const;
-const WORKER_HAIR_HEX = [0x241c18, 0x4a2f1d, 0x35281e] as const;
 const CUSTOMER_COAT_HEX = [0xc29b70, 0x4b6358, 0x3b4d6b, 0x8c584c] as const;
 const CUSTOMER_SCARF_HEX = [0xf3ece0, 0xdbe4dd, 0xe8dfd1, 0xf4e3d7] as const;
 
@@ -68,14 +67,19 @@ type BoundBone = Readonly<{
   parentWorldBindQuatInv: THREE.Quaternion;
 }>;
 
+/** Which of the two figure files: 0 is the male one, 1 the female one. */
+type FigureModel = 0 | 1;
+
+/**
+ * A figure keeps the skin and the hair of its file: its brows and lashes are
+ * painted to match them. The accent colours the apron or the scarf. A visitor
+ * also gets a coat colour; a patissier keeps the shirt of the file.
+ */
 type FigureAppearanceSpec = Readonly<{
   role: "patissier" | "visitor";
-  skinColor: number | string;
-  hairColor: number | string;
+  model: FigureModel;
   accentColor: number | string;
-  jacketColor: number | string;
-  jacketRoughness: number;
-  trimColor: number | string;
+  coat?: Readonly<{ color: number | string; trimColor: number | string }>;
 }>;
 
 type RigController = {
@@ -100,7 +104,8 @@ function mountRiggedFigureFromTemplates(
   spec: FigureAppearanceSpec,
   templates: LivingAssetTemplates,
 ): void {
-  const sourceArmature = templates.humanScene.getObjectByName("human_armature");
+  const humanScene = templates.humanScenes[spec.model];
+  const sourceArmature = humanScene.getObjectByName("human_armature");
   if (!sourceArmature) return;
 
   const armature = cloneOwnedLivingSubtree(sourceArmature);
@@ -130,30 +135,12 @@ function mountRiggedFigureFromTemplates(
     if (node instanceof THREE.SkinnedMesh) {
       skinnedMeshes.push(node);
     }
-    if (
-      node instanceof THREE.Mesh &&
-      node.material instanceof THREE.MeshStandardMaterial
-    ) {
-      const mat = node.material;
-      switch (mat.name) {
-        case "mat_skin":
-          mat.color.set(spec.skinColor);
-          break;
-        case "mat_hair":
-          mat.color.set(spec.hairColor);
-          break;
-        case "mat_accent":
-          mat.color.set(spec.accentColor);
-          break;
-        case "mat_jacket":
-          mat.color.set(spec.jacketColor);
-          mat.roughness = spec.jacketRoughness;
-          break;
-        case "mat_jacket_trim":
-          mat.color.set(spec.trimColor);
-          break;
-      }
-    }
+  });
+  const linedMeshes = applyFigureCelLook(armature, {
+    accent: spec.accentColor,
+    ...(spec.coat === undefined
+      ? {}
+      : { jacket: spec.coat.color, trim: spec.coat.trimColor }),
   });
 
   const isChef = spec.role === "patissier";
@@ -165,9 +152,10 @@ function mountRiggedFigureFromTemplates(
     const part = armature.getObjectByName(name);
     if (part) part.visible = !isChef;
   }
+  addFigureInkLines(linedMeshes);
 
   const propName = isChef ? "prop_chef_vessel" : "prop_visitor_ballotin";
-  const propTemplate = templates.humanScene.getObjectByName(propName);
+  const propTemplate = humanScene.getObjectByName(propName);
   if (propTemplate && figure.carriedItemGroup.children.length === 0) {
     const propClone = cloneOwnedLivingSubtree(propTemplate);
     propClone.position.set(0, 0, 0);
@@ -363,10 +351,6 @@ export function buildArticulatedHumanWorker(
     resolvedAccent ??
     WORKER_ACCENT_HEX[safeIndex % WORKER_ACCENT_HEX.length] ??
     0x3f72af;
-  const skinColor =
-    WORKER_SKIN_HEX[safeIndex % WORKER_SKIN_HEX.length] ?? 0xe8be9e;
-  const hairColor =
-    WORKER_HAIR_HEX[safeIndex % WORKER_HAIR_HEX.length] ?? 0x241c18;
 
   return buildRiggedFigure(
     `human-worker-${safeIndex}`,
@@ -376,12 +360,8 @@ export function buildArticulatedHumanWorker(
     },
     {
       role: "patissier",
-      skinColor,
-      hairColor,
+      model: safeIndex % 2 === 0 ? 0 : 1,
       accentColor: accent,
-      jacketColor: 0xf8fafc,
-      jacketRoughness: 0.56,
-      trimColor: 0xcbd5e1,
     },
   );
 }
@@ -511,10 +491,6 @@ export function buildArticulatedCustomerVisitor(
     coatColor ??
     CUSTOMER_COAT_HEX[safeIndex % CUSTOMER_COAT_HEX.length] ??
     0xc29b70;
-  const skinColor =
-    WORKER_SKIN_HEX[(safeIndex + 1) % WORKER_SKIN_HEX.length] ?? 0xe8be9e;
-  const hairColor =
-    WORKER_HAIR_HEX[(safeIndex + 1) % WORKER_HAIR_HEX.length] ?? 0x35281e;
   const trimColor = new THREE.Color(coatHex).multiplyScalar(0.84).getHex();
 
   return buildRiggedFigure(
@@ -525,12 +501,10 @@ export function buildArticulatedCustomerVisitor(
     },
     {
       role: "visitor",
-      skinColor,
-      hairColor,
+      // the other figure first, so a patissier and the first visitor differ
+      model: safeIndex % 2 === 0 ? 1 : 0,
       accentColor: scarfHex,
-      jacketColor: coatHex,
-      jacketRoughness: 0.64,
-      trimColor,
+      coat: { color: coatHex, trimColor },
     },
   );
 }

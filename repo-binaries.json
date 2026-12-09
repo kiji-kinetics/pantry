@@ -1,6 +1,14 @@
 {
   "bucket": "pantry-repo-binaries-apac",
   "files": {
+    "assets/bakery-living/human-patissier-female.glb": {
+      "sha256": "0ca9354e9028f77e298ec594e88470f8ee54f5db864a1d92b223e4512eb0bcf3",
+      "bytes": 1921620
+    },
+    "assets/bakery-living/human-patissier-male.glb": {
+      "sha256": "caed5cd53fc1a45c6ee00f7e782b353e072c4bb0f1af0a2a04d3593d9f2ac20e",
+      "bytes": 1522272
+    },
     "docs/evidence/experiment-1/sdk-adoption/actor-recovery-results.json": {
       "sha256": "2b6ae00ad78cc05e7fe084cbdab396cb08f0ab85d7bf94dae8670c12567a2ab4",
       "bytes": 1126571
