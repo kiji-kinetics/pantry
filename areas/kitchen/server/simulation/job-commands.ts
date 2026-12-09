@@ -1,4 +1,5 @@
 import { lowerWorkflowDocument } from "@kiji-kinetics/bakery-workflow";
+import { KITCHEN_SCENARIO_TEXTS } from "@kiji-kinetics/control-api/texts/kitchen-scenarios";
 import type {
   KitchenSimulationJob,
   KitchenSimulationJobTarget,
@@ -106,6 +107,10 @@ export type SimulationJobError = Readonly<{
   message: string;
 }>;
 
+// Each refusal has its Japanese in `KITCHEN_SCENARIO_TEXTS` (Plan 101): the
+// Simulator shows why a job did not start. The mark changes no text.
+const kitchenScenarioText = KITCHEN_SCENARIO_TEXTS.text;
+
 function refused<T>(
   code: SimulationJobErrorCode,
   message: string,
@@ -146,13 +151,18 @@ async function scheduleTarget(
   if (scenario.cells.length === 0)
     return refused(
       "physics_no_native_cell",
-      "This schedule has no robot cell, so it has no physics to verify.",
+      kitchenScenarioText(
+        "This schedule has no robot cell, so it has no physics to verify.",
+      ),
     );
   const cells = await curatedCellConfigurations(scenario);
   if (!cells.ok)
     return refused(
       "physics_cell_unknown",
-      `The server does not know the model of cell ${cells.error}. Verify this schedule in the browser.`,
+      kitchenScenarioText(
+        "The server does not know the model of cell {cell}. Verify this schedule in the browser.",
+        { cell: cells.error },
+      ),
     );
   // The recorded run gives the expected end of the job for its progress.
   const recorded = await runRecordedSchedule(scenario, {
@@ -161,7 +171,9 @@ async function scheduleTarget(
   if (!recorded.ok)
     return refused(
       "simulation_target_invalid",
-      `The schedule could not run (${recorded.error.kind}).`,
+      kitchenScenarioText("The schedule could not run ({kind}).", {
+        kind: recorded.error.kind,
+      }),
     );
   const untilMicroseconds = Math.min(
     scenario.limits.horizon,
@@ -220,13 +232,16 @@ async function compileTarget(
     if (stored === null)
       return refused(
         "simulation_target_not_found",
-        "No saved floor layout has that id.",
+        kitchenScenarioText("No saved floor layout has that id."),
       );
     const layout = reachCheckLayout(stored.document);
     if (!layout.ok)
       return refused(
         "simulation_target_invalid",
-        `This floor layout gives no workcell for a reach check: ${layout.error}`,
+        kitchenScenarioText(
+          "This floor layout gives no workcell for a reach check: {reason}",
+          { reason: layout.error },
+        ),
       );
     return {
       ok: true,
@@ -251,7 +266,7 @@ async function compileTarget(
   if (current === null)
     return refused(
       "simulation_target_not_found",
-      "That recipe has no applied workflow.",
+      kitchenScenarioText("That recipe has no applied workflow."),
     );
   return scheduleTarget(env, scope, lowerWorkflowDocument(current.document), {
     id: target.workflowId,
@@ -272,7 +287,9 @@ export async function submitKitchenSimulationJob(
   if (env.SIMULATION_JOB === undefined || env.BAKERY_SIMULATION === undefined)
     return refused(
       "simulation_unavailable",
-      "Server physics is not available in this environment.",
+      kitchenScenarioText(
+        "Server physics is not available in this environment.",
+      ),
     );
   const target = await compileTarget(env, scope, input.target);
   if (!target.ok) return target;
@@ -299,8 +316,12 @@ export async function submitKitchenSimulationJob(
     return refused(
       submitted.error,
       submitted.error === "simulation_job_running"
-        ? "Another server physics job of this workspace waits or runs."
-        : "The server physics seconds of this month are used.",
+        ? kitchenScenarioText(
+            "Another server physics job of this workspace waits or runs.",
+          )
+        : kitchenScenarioText(
+            "The server physics seconds of this month are used.",
+          ),
     );
   try {
     await storeSimulationJobInput(env, scope, jobId, {
@@ -323,7 +344,7 @@ export async function submitKitchenSimulationJob(
     );
     return refused(
       "simulation_unavailable",
-      "The server physics job could not start.",
+      kitchenScenarioText("The server physics job could not start."),
     );
   }
   return {
@@ -353,7 +374,10 @@ export async function readKitchenSimulationJob(
     jobId,
   );
   if (job === null)
-    return refused("simulation_job_not_found", "No such server physics job.");
+    return refused(
+      "simulation_job_not_found",
+      kitchenScenarioText("No such server physics job."),
+    );
   if (
     (job.state === "queued" || job.state === "running") &&
     job.lease_expires_at < now &&
@@ -403,7 +427,10 @@ export async function cancelKitchenSimulationJob(
     jobId,
   );
   if (job === null)
-    return refused("simulation_job_not_found", "No such server physics job.");
+    return refused(
+      "simulation_job_not_found",
+      kitchenScenarioText("No such server physics job."),
+    );
   const stub = simulationJobStub(env, scope, jobId);
   const cancelled =
     stub === null
@@ -417,7 +444,7 @@ export async function cancelKitchenSimulationJob(
   if (!cancelled)
     return refused(
       "simulation_job_ended",
-      "The server physics job already ended.",
+      kitchenScenarioText("The server physics job already ended."),
     );
   return readKitchenSimulationJob({ scope, now, jobId });
 }
@@ -454,14 +481,17 @@ export async function readKitchenSimulationRecording(
     jobId,
   );
   if (job === null)
-    return refused("simulation_job_not_found", "No such server physics job.");
+    return refused(
+      "simulation_job_not_found",
+      kitchenScenarioText("No such server physics job."),
+    );
   const object = await env.ARCHIVE.get(simulationRunKey(scope, jobId));
   const document: unknown =
     object === null ? null : JSON.parse(await object.text());
   if (!isRecord(document) || !Array.isArray(document.artifacts))
     return refused(
       "simulation_recording_missing",
-      "This job stored no run yet.",
+      kitchenScenarioText("This job stored no run yet."),
     );
   const artifacts = [];
   for (const entry of document.artifacts as unknown[]) {
@@ -474,7 +504,7 @@ export async function readKitchenSimulationRecording(
     )
       return refused(
         "simulation_recording_missing",
-        "The stored run of this job is not readable.",
+        kitchenScenarioText("The stored run of this job is not readable."),
       );
     artifacts.push({
       digest: entry.digest,
@@ -532,7 +562,7 @@ export async function saveKitchenSimulationRun(
   if (snapshot === null)
     return refused(
       "simulation_recording_missing",
-      "The stored run or its name cannot be saved.",
+      kitchenScenarioText("The stored run or its name cannot be saved."),
     );
   const person = {
     archive: env.ARCHIVE,

@@ -4,9 +4,10 @@ import type {
   KitchenSimulationJobTarget,
 } from "@kiji-kinetics/kitchen-control-api";
 import { refusalMessage } from "@kiji-kinetics/control/portal/control-client";
+import { KITCHEN_SCENARIO_TEXTS } from "@kiji-kinetics/control-api/texts/kitchen-scenarios";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { Button } from "@kiji-kinetics/ui/index";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { useLatestRead } from "@kiji-kinetics/ui/use-latest-read";
 import { useMutation } from "@kiji-kinetics/ui/use-mutation";
 import {
@@ -160,6 +161,7 @@ export function ServerPhysicsVerify(
   }>,
 ): React.ReactNode {
   const text = useMessages(MESSAGES);
+  const language = useLanguage();
   const { organisationId, target } = props;
   const targetId = idOf(target);
   const [polling, setPolling] = React.useState(false);
@@ -228,6 +230,8 @@ export function ServerPhysicsVerify(
   );
 
   const failure = submit.state("submit");
+  const refusal =
+    failure.kind === "failed" ? refusalMessage(failure.error) : null;
   const left =
     list === null
       ? null
@@ -253,7 +257,11 @@ export function ServerPhysicsVerify(
         </Button>
       )}
       {failure.kind === "failed" && (
-        <p role="alert">{refusalMessage(failure.error) ?? text.refused}</p>
+        <p role="alert">
+          {refusal === null
+            ? text.refused
+            : KITCHEN_SCENARIO_TEXTS.in(language, refusal)}
+        </p>
       )}
       {job !== undefined && <p role="status">{statusText(text.state, job)}</p>}
       {running && props.canManage && job !== undefined && (

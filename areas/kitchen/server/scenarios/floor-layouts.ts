@@ -2,6 +2,7 @@ import {
   parseFloorLayoutDocument,
   type FloorLayoutDocument,
 } from "@kiji-kinetics/bakery-model/bakery-floor-layout";
+import { KITCHEN_SCENARIO_TEXTS } from "@kiji-kinetics/control-api/texts/kitchen-scenarios";
 import type { KitchenFloorLayoutSummary } from "@kiji-kinetics/kitchen-control-api";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -14,6 +15,10 @@ import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
  * (`kitchen_floor_layout`) and content-addressed R2 (`bakery-layouts/<orgId>/<digest>`).
  * Registered in `KITCHEN_PURGE_ENTRIES` and `PURGE_R2_PREFIXES`.
  */
+
+// Each refusal that the Simulator shows has its Japanese in
+// `KITCHEN_SCENARIO_TEXTS` (Plan 101). The mark changes no text.
+const kitchenScenarioText = KITCHEN_SCENARIO_TEXTS.text;
 
 const MAX_FLOOR_LAYOUT_BYTES = 512 * 1024;
 const LAYOUT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,127}$/u;
@@ -143,7 +148,9 @@ export async function deleteFloorLayout(
     ok: false,
     error: {
       code: "floor_layout_not_found",
-      message: `Floor layout ${layoutId} was not found.`,
+      message: kitchenScenarioText("Floor layout {layoutId} was not found.", {
+        layoutId,
+      }),
     },
   } as const;
   if (!LAYOUT_ID_PATTERN.test(layoutId)) return notFound;
@@ -161,7 +168,14 @@ export async function deleteFloorLayout(
       ok: false,
       error: {
         code: "floor_layout_stale",
-        message: `Floor layout ${layoutId} changed (expected revision ${String(expectedRevision)}, current ${row.current_revision}).`,
+        message: kitchenScenarioText(
+          "Floor layout {layoutId} changed (expected revision {expected}, current {current}).",
+          {
+            layoutId,
+            expected: String(expectedRevision),
+            current: row.current_revision,
+          },
+        ),
       },
     };
   }
@@ -179,7 +193,14 @@ export async function deleteFloorLayout(
       ok: false,
       error: {
         code: "floor_layout_in_use",
-        message: `Floor layout ${layoutId} is used by the scenario${titles.length > 1 ? "s" : ""} ${titles.join(", ")}${users.results.length > 3 ? " and others" : ""}.`,
+        message: kitchenScenarioText(
+          titles.length === 1
+            ? "Floor layout {layoutId} is used by the scenario {titles}."
+            : users.results.length > 3
+              ? "Floor layout {layoutId} is used by the scenarios {titles} and others."
+              : "Floor layout {layoutId} is used by the scenarios {titles}.",
+          { layoutId, titles: titles.join(", ") },
+        ),
       },
     };
   }
@@ -195,7 +216,10 @@ export async function deleteFloorLayout(
       ok: false,
       error: {
         code: "floor_layout_stale",
-        message: `Floor layout ${layoutId} changed concurrently.`,
+        message: kitchenScenarioText(
+          "Floor layout {layoutId} changed concurrently.",
+          { layoutId },
+        ),
       },
     };
   }
@@ -232,7 +256,9 @@ export async function saveFloorLayout(
       ok: false,
       error: {
         code: "floor_layout_invalid",
-        message: "Floor layout exceeds the 512 KiB size limit.",
+        message: kitchenScenarioText(
+          "Floor layout exceeds the 512 KiB size limit.",
+        ),
       },
     };
   }
@@ -253,7 +279,10 @@ export async function saveFloorLayout(
         ok: false,
         error: {
           code: "floor_layout_stale",
-          message: `Floor layout ${document.layoutId} does not exist yet.`,
+          message: kitchenScenarioText(
+            "Floor layout {layoutId} does not exist yet.",
+            { layoutId: document.layoutId },
+          ),
         },
       };
     }
@@ -286,7 +315,10 @@ export async function saveFloorLayout(
         ok: false,
         error: {
           code: "floor_layout_stale",
-          message: `Floor layout ${document.layoutId} was created concurrently.`,
+          message: kitchenScenarioText(
+            "Floor layout {layoutId} was created concurrently.",
+            { layoutId: document.layoutId },
+          ),
         },
       };
     }
@@ -312,7 +344,14 @@ export async function saveFloorLayout(
       ok: false,
       error: {
         code: "floor_layout_stale",
-        message: `Floor layout ${document.layoutId} changed (expected revision ${String(expectedRevision)}, current ${existing.current_revision}).`,
+        message: kitchenScenarioText(
+          "Floor layout {layoutId} changed (expected revision {expected}, current {current}).",
+          {
+            layoutId: document.layoutId,
+            expected: String(expectedRevision),
+            current: existing.current_revision,
+          },
+        ),
       },
     };
   }
@@ -349,7 +388,10 @@ export async function saveFloorLayout(
       ok: false,
       error: {
         code: "floor_layout_stale",
-        message: `Floor layout ${document.layoutId} changed concurrently.`,
+        message: kitchenScenarioText(
+          "Floor layout {layoutId} changed concurrently.",
+          { layoutId: document.layoutId },
+        ),
       },
     };
   }

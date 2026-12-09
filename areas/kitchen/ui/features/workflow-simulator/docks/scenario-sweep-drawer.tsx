@@ -6,6 +6,7 @@ import type {
   KitchenScenarioSweepVariantResult,
 } from "@kiji-kinetics/kitchen-control-api";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { KITCHEN_SCENARIO_TEXTS } from "@kiji-kinetics/control-api/texts/kitchen-scenarios";
 import { customFloorLayout } from "@kiji-kinetics/bakery-model/bakery-floor-layout";
 import { isRecord } from "@kiji-kinetics/std";
 import {
@@ -18,8 +19,8 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { Select } from "@kiji-kinetics/ui/select";
-import { defineMessages } from "@kiji-kinetics/std/language";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import type { SimulatorConnection } from "../simulator-state";
 import {
   deleteFloorLayoutRequest,
@@ -172,14 +173,17 @@ const LAYOUT_REFUSALS: ReadonlySet<unknown> = new Set([
   "floor_layout_in_use",
 ]);
 
-/** The reason that the server gives when it refuses a floor layout change. */
-function refusedLayout(error: unknown): string | null {
+/**
+ * The reason that the server gives when it refuses a floor layout change, in
+ * the person's language.
+ */
+function refusedLayout(error: unknown, language: Language): string | null {
   if (!(error instanceof ControlApiError)) return null;
   const body = error.details;
   return isRecord(body) &&
     LAYOUT_REFUSALS.has(body.error) &&
     typeof body.message === "string"
-    ? body.message
+    ? KITCHEN_SCENARIO_TEXTS.in(language, body.message)
     : null;
 }
 
@@ -228,6 +232,7 @@ type DrawerProps = Readonly<{
 
 function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
   const text = useMessages(MESSAGES);
+  const language = useLanguage();
   const [layouts, setLayouts] = React.useState<
     readonly KitchenFloorLayoutSummary[]
   >([]);
@@ -327,7 +332,7 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
       setLayoutNotice(text.layoutSaved);
       await loadAll();
     } catch (error) {
-      const refused = refusedLayout(error);
+      const refused = refusedLayout(error, language);
       setLayoutNotice(
         refused === null
           ? errorText(error, text.loadFailed)
@@ -337,6 +342,7 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
       setSavingLayout(false);
     }
   }, [
+    language,
     layoutTitle,
     loadAll,
     ovenCapacity,
@@ -363,7 +369,7 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
         setLayoutNotice(text.layoutDeleted);
         await loadAll();
       } catch (error) {
-        const refused = refusedLayout(error);
+        const refused = refusedLayout(error, language);
         setLayoutNotice(
           refused === null
             ? errorText(error, text.loadFailed)
@@ -374,6 +380,7 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
       }
     },
     [
+      language,
       loadAll,
       props.organisationId,
       text.layoutDeleted,
