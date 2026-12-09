@@ -1,3 +1,4 @@
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api";
 import {
   type SessionId,
   newRequestId,
@@ -77,6 +78,8 @@ import {
 } from "@kiji-kinetics/conversation/chat/conversation-machine";
 import { nextTimelineSequence } from "./turn/timeline";
 
+// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
+const chatText = CHAT_TEXTS.text;
 
 export type ConversationExecutionFailure =
   | { readonly kind: "authority_invalid" }
@@ -535,7 +538,7 @@ export async function settleCancellingConversation(
         sequence: nextTimelineSequence(timeline),
         requestId: cancelling.requestId,
         createdAt: Date.now(),
-        text: "Response stopped.",
+        text: chatText("Response stopped."),
       },
     ],
   });
@@ -618,7 +621,7 @@ async function drainQueuedConversation(
       const blocked = failedConversation(
         stored.conversation,
         pending.requestId,
-        "This chat has reached its storage limit. Start a new chat to continue. Your queued message is preserved.",
+        chatText("This chat has reached its storage limit. Start a new chat to continue. Your queued message is preserved."),
       );
       await saveConversation(
         input.placement,

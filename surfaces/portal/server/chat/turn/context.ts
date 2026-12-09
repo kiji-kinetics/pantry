@@ -1,3 +1,4 @@
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { sha256Hex, assertNever } from "@kiji-kinetics/std";
@@ -28,6 +29,9 @@ import type { BakerySurfaceTimelineEvent } from "@kiji-kinetics/area-kitchen-con
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { timelineEventHasId } from "./admission";
 import { nextTimelineSequence } from "./timeline";
+
+// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
+const chatText = CHAT_TEXTS.text;
 
 export function documentHasUrl(
   url: string,
@@ -129,7 +133,7 @@ export function appendConfirmedBrowserContext(
         sequence: nextTimelineSequence(timeline),
         requestId,
         createdAt: event.createdAt,
-        text: "Kitchen browser context confirmed by command receipt.",
+        text: chatText("Kitchen browser context confirmed by command receipt."),
         contextDetails,
       },
     ];

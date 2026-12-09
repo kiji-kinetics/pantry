@@ -23,6 +23,7 @@ import type {
   ChatWork,
 } from "@kiji-kinetics/control-api/portal/chat";
 import type { ConversationId } from "@kiji-kinetics/control-api";
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
@@ -315,7 +316,7 @@ function renderItem(
             </TraceLine>
           </TraceCollapsibleTrigger>
           <TraceCollapsibleContent>
-            <p>{item.text}</p>
+            <p>{CHAT_TEXTS.in(portalLanguage(), item.text)}</p>
           </TraceCollapsibleContent>
         </TraceCollapsible>
       );

@@ -9,6 +9,7 @@ import type { Language } from "@kiji-kinetics/std/language";
 import { CHAT_MESSAGES, type ChatText } from "./chat-messages";
 import type { UserPreferenceOwner } from "@kiji-kinetics/ui/preferences/owner";
 import type { ConversationId, VoiceHeard } from "@kiji-kinetics/control-api";
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api";
 import { publishChatAgentRequest } from "./agent-request";
 import {
   ComposerSubmissions,
@@ -1146,7 +1147,8 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     if (message.kind === "activity")
       return (
         <p className="chat-activity" key={message.id}>
-          {message.text}
+          {/* A note or a failure that the server words, in the reader's language. */}
+          {CHAT_TEXTS.in(this.props.language, message.text)}
         </p>
       );
     return (

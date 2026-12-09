@@ -1,3 +1,4 @@
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api";
 import {
   listOrganisationMembers,
   readActiveOrganisationMembershipRevision,
@@ -109,6 +110,9 @@ import {
   writtenDocumentationAction,
 } from "./timeline";
 
+// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
+const chatText = CHAT_TEXTS.text;
+
 /**
  * The step was denied only because a workspace capability is off. The run
  * pauses with a permission request instead of failing; a resume runs the step
@@ -192,7 +196,7 @@ export async function runConversation(
       }
       if (membershipRevision === null)
         throw new ConversationGenerationFailure(
-          "The workspace must be active before its AI can run.",
+          chatText("The workspace must be active before its AI can run."),
         );
       const authority = buildControlAuthority({
         organisationId: scope.organisationId,
@@ -329,7 +333,9 @@ export async function runConversation(
       if (!result.ok) throw conversationCommandFailure(result.error);
       if (result.value.kind !== "completed")
         throw new ConversationGenerationFailure(
-          "The selected AI could not finish this response. Check its connection and budget, then retry.",
+          chatText(
+            "The selected AI could not finish this response. Check its connection and budget, then retry.",
+          ),
           `case_path:${result.value.kind}`,
         );
       turnUsage = addConversationModelUsage(
@@ -403,7 +409,9 @@ export async function runConversation(
       );
       if (!binding.ok)
         throw new ConversationGenerationFailure(
-          "The AI response is missing its data-flow receipt. Retry the response.",
+          chatText(
+            "The AI response is missing its data-flow receipt. Retry the response.",
+          ),
         );
       const actionSink = chatActionFlowSink(
         action.ok ? action.value : { kind: "reply", text: action.error },
@@ -437,7 +445,9 @@ export async function runConversation(
         throw new ConversationGenerationFailure(
           sink.kind === "deny" || sink.kind === "approval_required"
             ? chatFlowDenialMessage(action, sink)
-            : "The response’s source access could not be verified. Keep this chat private.",
+            : chatText(
+                "The response’s source access could not be verified. Keep this chat private.",
+              ),
         );
       const messages = [...timelineVisibleMessages(conversation)];
       const documents = [...conversation.documents];
@@ -561,7 +571,9 @@ export async function runConversation(
         messages.push({
           kind: "assistant",
           id: crypto.randomUUID(),
-          text: "I’ve saved the documentation and checks so far. Send a more specific API reference or ask me to continue researching.",
+          text: chatText(
+            "I’ve saved the documentation and checks so far. Send a more specific API reference or ask me to continue researching.",
+          ),
         });
         finished = true;
       }
@@ -638,7 +650,9 @@ export async function runConversation(
               );
         if (members === null)
           throw new ConversationGenerationFailure(
-            "Project access changed before the response could be delivered.",
+            chatText(
+              "Project access changed before the response could be delivered.",
+            ),
           );
         const disclosure = await checkConversationDisclosure(
           env,
@@ -650,7 +664,9 @@ export async function runConversation(
         );
         if (disclosure.kind === "rejected")
           throw new ConversationGenerationFailure(
-            "This response includes context that cannot be shared with every project member. Continue in a private chat.",
+            chatText(
+              "This response includes context that cannot be shared with every project member. Continue in a private chat.",
+            ),
           );
       }
       const persisted = await persistCompletedConversationStep({

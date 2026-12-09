@@ -1,3 +1,4 @@
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { missingChatPermissionItems } from "../permission-items";
 import type { AgentPermissionRequest } from "@kiji-kinetics/authority/data/agent-permission-request";
@@ -38,6 +39,9 @@ import {
 } from "@kiji-kinetics/conversation/chat/store";
 import { conversationStreamIdentity } from "./run";
 import { nextTimelineSequence } from "./timeline";
+
+// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
+const chatText = CHAT_TEXTS.text;
 
 type ConversationPermissionOutcome =
   | {
@@ -116,7 +120,7 @@ export async function decideConversationPermission(input: {
             sequence: nextTimelineSequence(timeline),
             requestId: work.requestId,
             createdAt: Date.now(),
-            text: "Permission allowed. Continuing.",
+            text: chatText("Permission allowed. Continuing."),
           },
         ],
       });
@@ -132,7 +136,7 @@ export async function decideConversationPermission(input: {
             sequence: nextTimelineSequence(timeline),
             requestId: work.requestId,
             createdAt: Date.now(),
-            text: "Permission denied. The response stopped.",
+            text: chatText("Permission denied. The response stopped."),
           },
         ],
       });
