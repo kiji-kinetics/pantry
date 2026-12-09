@@ -80,13 +80,13 @@ Verify the branding (later, a decision of the owner):
 3. Then the consent screen shows the name and the logo. The verified branding
    is also a condition for the verification of the Gmail scopes.
 
-Before "Verify branding", repair these points:
+The home page must link the privacy policy of the consent screen. Since
+9 December 2026 the footer of `https://kiji.sh` (and `/ja/`) links
+`https://pantry.kiji.sh/docs/privacy` and `https://pantry.kiji.sh/docs/terms`
+(repository `kiji-monorepo`, main `9531f91f`).
 
-- The home page must link the privacy policy, with the link of the consent
-  screen. On 9 December 2026 `https://kiji.sh` shows "Kiji Pantry" and
-  describes the product, but it has no link to
-  `https://pantry.kiji.sh/docs/privacy`. The site is in the repository
-  `kiji-monorepo`.
+Before "Verify branding", repair this point:
+
 - A Google account that is an owner or an editor of the project must own each
   authorized domain in the Google Search Console. This was not checked.
   Remove `purin.io` from the list if no redirect URI of the client uses it.

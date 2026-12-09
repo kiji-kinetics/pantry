@@ -182,8 +182,9 @@ some days (Google verification, Meta review).
     "Kiji Pantry". The branding is not verified, so Google shows a person only
     the domain.
     [The Google OAuth document](integrations/google-oauth.md#the-consent-screen-branding)
-    gives the state and the steps for the verification. The home page
-    `kiji.sh` has no link to the privacy policy, which the verification needs.
+    gives the state and the steps for the verification. Since the same day
+    the footer of `kiji.sh` links the privacy policy and the terms, which the
+    verification needs.
 - N4: on 2 December 2026 the owner chose a new mark, the katakana キ turned
   11 degrees to the left, in place of the cat. The Portal, the docs site and
   the icons show it.
