@@ -4,7 +4,9 @@
 // the server's own English sentences: a workspace that has no Slack, and a
 // refund that waits for a review. A person who chose 日本語 reads both rows
 // and their actions in Japanese; a person who chose English reads the
-// sentences as the server sent them. The screenshots are the evidence, in
+// sentences as the server sent them. Then the commerce engine refuses an
+// approval with a control error code, and the review shows the Portal's
+// sentence of the code in each language. The screenshots are the evidence, in
 // output/portal-japanese.
 async function serverTextJourney(page) {
   const currentUrl = page.url();
@@ -83,6 +85,8 @@ async function serverTextJourney(page) {
   let language = "ja";
   const homeRoute = `**/v1/control/organisations/${organisationId}/home`;
   const languageRoute = "**/v1/control/user/preferences/language";
+  const approvalRoute =
+    /\/commerce\/actions\/action_plan21_approval\/approval$/u;
   await page.route(homeRoute, (route) => json(route, home));
   await page.route(languageRoute, (route) =>
     route.request().method() === "GET"
@@ -112,7 +116,7 @@ async function serverTextJourney(page) {
       .first()
       .isVisible()
       .catch(() => false);
-  const open = async () => {
+  const open = async (url = today) => {
     // A new document: the Portal reads the preference and the home again.
     await page.evaluate(() => {
       for (const key of Object.keys(localStorage))
@@ -122,7 +126,7 @@ async function serverTextJourney(page) {
         )
           localStorage.removeItem(key);
     });
-    await page.goto(today);
+    await page.goto(url);
   };
 
   try {
@@ -170,9 +174,66 @@ async function serverTextJourney(page) {
       path: `${artifacts}/desktop-en-today-server-rows.png`,
       animations: "disabled",
     });
+
+    // A control error code (`CONTROL_ERROR_TEXTS`): the commerce engine
+    // refuses an approval because the record changed. The Portal words the
+    // code in its person's language.
+    const review = `${today}&commerceAction=action_plan21_approval`;
+    const refusals = {
+      ja: {
+        approve: "承認して適用",
+        sentence:
+          "この販売の記録は別のセッションで変更されました。最新の値を確認してから、もう一度お試しください。",
+      },
+      en: {
+        approve: "Approve and apply",
+        sentence:
+          "This commerce record changed in another session. Review the latest value before retrying.",
+      },
+    };
+    // A change sends the CSRF cookie of a signed-in session.
+    await page
+      .context()
+      .addCookies([
+        { name: "pantry_csrf", value: "csrf_server_text", url: origin },
+      ]);
+    await page.route(approvalRoute, (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: false, error: "stale_resource_revision" }),
+      }),
+    );
+    for (const next of ["ja", "en"]) {
+      language = next;
+      await open(review);
+      const status = page.locator(".commerce-action-status");
+      await status
+        .getByRole("button", { name: refusals[next].approve, exact: true })
+        .click();
+      expect(
+        await page
+          .getByRole("alert")
+          .filter({ hasText: refusals[next].sentence })
+          .first()
+          .waitFor({ timeout: 10_000 })
+          .then(
+            () => true,
+            () => false,
+          ),
+        `A refused approval in ${next} shows: ${refusals[next].sentence}`,
+      );
+      if (next === "ja")
+        await page.screenshot({
+          path: `${artifacts}/desktop-ja-approval-control-error.png`,
+          animations: "disabled",
+        });
+    }
   } finally {
     await page.unroute(homeRoute);
     await page.unroute(languageRoute);
+    await page.unroute(approvalRoute);
+    await page.context().clearCookies({ name: "pantry_csrf" });
   }
 
   return {

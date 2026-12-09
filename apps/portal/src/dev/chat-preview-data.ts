@@ -33,7 +33,9 @@ const sidebarActivityPreview = new URLSearchParams(window.location.search).get("
 let sidebarPreviewFinishesAt: number | null = null;
 const previewReadSequences = new Map<string, number>();
 let previewFailureAt: number | null = null;
-const previewFailure = "The selected AI could not finish this response.";
+// A sentence of the server (`CHAT_TEXTS`), so that 日本語 shows its Japanese.
+const previewFailure =
+  "The selected AI could not finish this response. Check its connection and budget, then retry.";
 export function installChatPreviewFetch(): void {
   window.fetch = previewFetch;
   if (isUserId(new URL(window.location.href).searchParams.get("preferenceUser"))) {

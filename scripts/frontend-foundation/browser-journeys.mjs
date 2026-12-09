@@ -100,6 +100,10 @@ const serverTextJourney = join(
   root,
   "scripts/frontend-foundation/server-text-journey.js",
 );
+const serverTextPreviewJourney = join(
+  root,
+  "scripts/frontend-foundation/server-text-preview-journey.js",
+);
 const accountSetupBundle = join(artifactDir, "account-setup-journey.js");
 
 mkdirSync(daemonDir, { recursive: true });
@@ -410,9 +414,20 @@ function checkLanguages() {
     process.stdout.write(`  - ${problem}\n`);
   assertCheck(
     serverText.status === "passed",
-    "the server's sentences: Today shows a blocker and a waiting change of the home read in Japanese for 日本語, and as the server sent them for English",
+    "the server's sentences: Today shows a blocker and a waiting change of the home read, and a refused approval shows its control error, in Japanese for 日本語, and in English for English",
   );
-  return { ...languages, serverText };
+  // The sentences that the server words, on the dev previews.
+  const serverTextPreview = runCli("run-code", [
+    "--filename",
+    serverTextPreviewJourney,
+  ]);
+  for (const problem of serverTextPreview.problems)
+    process.stdout.write(`  - ${problem}\n`);
+  assertCheck(
+    serverTextPreview.status === "passed",
+    "the server's sentences on the previews: a capability name on Access, a failed chat turn, a refused bake and a device's activity show in Japanese for 日本語, and as the server sent them for English",
+  );
+  return { ...languages, serverText, serverTextPreview };
 }
 
 function checkPortalNavigation(workspace) {
