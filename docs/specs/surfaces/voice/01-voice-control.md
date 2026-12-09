@@ -42,6 +42,11 @@ short token that lets one member's device call one Mac.
   while the agent works. The mic button shows five bars
   (`features/voice/wave.tsx`). While a person speaks, the bars follow the loudness of the
   microphone stream that is already open. With reduced motion, the states only fade.
+- A live state of the composer (starting, listening, transcribing, **Cloud**, the tap to
+  start) shows to the left of the mic button, over the composer, so the text and the
+  controls never move. A stopped state shows a crossed mic, and the button's label gives
+  the reason, for example that voice control is off for the workspace. The dialog gives
+  the same reason.
 - One device listens in one tab (the Web Lock `pantry-voice-control`). While voice is on,
   the Portal asks the browser to keep the screen awake.
 - The Portal counts wakes, near wakes, key holds, wakes with no command, and the texts

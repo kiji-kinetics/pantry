@@ -20,6 +20,7 @@ import {
   HardDriveDownload,
   Laptop,
   Mic,
+  MicOff,
   Trash2,
   X,
 } from "lucide-react";
@@ -109,17 +110,26 @@ function statusText(
       return messages.transcribing;
     case "needs_tap":
       return null;
+    // A stopped state is the crossed microphone: its label gives the reason.
     case "blocked":
-      switch (status.reason) {
-        case "other_tab":
-          return messages.otherTab;
-        case "microphone":
-          return messages.allowMicrophone;
-        case "voice_disabled":
-          return messages.offForWorkspace;
-        case "failed":
-          return messages.failed;
-      }
+      return null;
+  }
+}
+
+/** Why voice control does not listen, as the label of the microphone button. */
+function blockedReason(
+  status: Extract<VoiceStatus, { kind: "blocked" }>,
+  messages: VoiceMessages,
+): string {
+  switch (status.reason) {
+    case "other_tab":
+      return messages.otherTab;
+    case "microphone":
+      return messages.allowMicrophone;
+    case "voice_disabled":
+      return messages.offForWorkspace;
+    case "failed":
+      return messages.failed;
   }
 }
 
@@ -131,6 +141,7 @@ function talkKeyName(messages: VoiceMessages): string | null {
 
 /** How to give a command, as the label of the microphone button. */
 function toggleLabel(status: VoiceStatus, messages: VoiceMessages): string {
+  if (status.kind === "blocked") return blockedReason(status, messages);
   if (status.kind !== "listening") return messages.voiceControl;
   return messages.onSay(WAKE_PHRASE, talkKeyName(messages));
 }
@@ -254,6 +265,8 @@ export function VoiceControl(props: Props): React.ReactNode {
       >
         {wave !== null ? (
           <VoiceWave state={wave} level={session.level} />
+        ) : status.kind === "blocked" ? (
+          <MicOff aria-hidden="true" size={17} />
         ) : (
           <Mic aria-hidden="true" size={17} />
         )}
@@ -308,7 +321,7 @@ function dialogStatus(
         text:
           status.reason === "failed"
             ? messages.stopped
-            : (statusText(status, messages) ?? ""),
+            : blockedReason(status, messages),
       };
   }
 }
