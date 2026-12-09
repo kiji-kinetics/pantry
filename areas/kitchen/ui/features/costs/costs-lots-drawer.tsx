@@ -1,4 +1,4 @@
-import { ProductThumb } from "@kiji-kinetics/ui/index";
+import { CrmBar, DetailLinks, ProductThumb } from "@kiji-kinetics/ui/index";
 import React from "react";
 import { ArrowUpRight, Receipt } from "lucide-react";
 import {
@@ -254,6 +254,8 @@ export function CostsLotsDrawer(
   props: Readonly<{
     /** The products of the workbook, for the photo of a "used in" row. */
     products: CostsOverview["products"];
+    /** The planned units a day of each product, to rank the "used in" rows by spend. */
+    dailyUnitsByProduct: ReadonlyMap<string, number>;
     open: boolean;
     item: SupplyCostItem | null;
     usage: CalculatedSupplyUsage | null;
@@ -265,6 +267,8 @@ export function CostsLotsDrawer(
     canEdit: boolean;
     currency: string;
     currencySymbol: string;
+    /** Stock levels with this ingredient open. */
+    stockHref: string;
     onClose: () => void;
     onFocusCell: (
       cellKey: string,
@@ -335,6 +339,18 @@ export function CostsLotsDrawer(
           item.baseUnit,
         )
       : null;
+
+  // The products that spend the most on this item first (Plan 109).
+  const impactSpend = (
+    impact: Readonly<{ productId: string; unitCostMinor: number }>,
+  ): number =>
+    impact.unitCostMinor *
+    (props.dailyUnitsByProduct.get(impact.productId) ?? 0);
+  const rankedImpacts = [...(usage?.skuImpacts ?? [])].sort(
+    (a, b) => impactSpend(b) - impactSpend(a),
+  );
+  const largestImpactSpend =
+    rankedImpacts.length > 0 ? impactSpend(rankedImpacts[0]!) : 0;
 
   return (
     <SideDrawer
@@ -556,14 +572,6 @@ export function CostsLotsDrawer(
           <div className="costs-bom-section">
             <div className="costs-bom-list-header">
               <span>{words.downstream(usage.usedInProductCount)}</span>
-              <span>
-                {words.hike(
-                  formatSignedMoneyRounded(
-                    Math.round(usage.tenPctHikeWeeklyImpactMinor),
-                    currency,
-                  ),
-                )}
-              </span>
             </div>
 
             {usage.weeklyLotVarianceImpactMinor !== null &&
@@ -590,7 +598,8 @@ export function CostsLotsDrawer(
             ) : null}
 
             <div className="costs-bom-rows">
-              {usage.skuImpacts.slice(0, 8).map((impact) => {
+              {rankedImpacts.slice(0, 8).map((impact) => {
+                const spend = impactSpend(impact);
                 const hasLotDelta =
                   impact.lotMarginDeltaPct !== null &&
                   Math.abs(impact.lotMarginDeltaPct) >= 0.05;
@@ -613,6 +622,17 @@ export function CostsLotsDrawer(
                       <span className="costs-bom-ing-name">
                         {impact.productTitle}
                       </span>
+                      <CrmBar
+                        fraction={
+                          largestImpactSpend > 0
+                            ? spend / largestImpactSpend
+                            : 0
+                        }
+                      >
+                        {words.spendPerDay(
+                          formatMoneyMinor(Math.round(spend), currency),
+                        )}
+                      </CrmBar>
                       <span className="costs-bom-ing-sub">
                         {words.bomShare(
                           formatCostQuantity(
@@ -661,6 +681,16 @@ export function CostsLotsDrawer(
               <span className="costs-supply-sku-more">
                 {words.more(usage.skuImpacts.length - 8, item.name)}
               </span>
+            ) : null}
+            {usage.tenPctHikeWeeklyImpactMinor <= -7 ? (
+              <p className="costs-supply-hike-note">
+                {words.hikeNote(
+                  formatMoneyMinor(
+                    Math.round(-usage.tenPctHikeWeeklyImpactMinor / 7),
+                    currency,
+                  ),
+                )}
+              </p>
             ) : null}
           </div>
         ) : null}
@@ -857,6 +887,9 @@ export function CostsLotsDrawer(
             <p>{words.none}</p>
           </div>
         )}
+        <DetailLinks
+          links={[{ label: words.openStock, to: props.stockHref }]}
+        />
       </div>
     </SideDrawer>
   );

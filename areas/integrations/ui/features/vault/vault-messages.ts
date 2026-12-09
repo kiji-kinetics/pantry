@@ -206,7 +206,6 @@ export const VAULT_MESSAGES = defineMessages({
         provider_sign_in: "Provider sign-in",
       },
       services: {
-        custom_api: "Custom connector",
         ai_account: "AI account",
       },
       modelKeys: {
@@ -430,7 +429,6 @@ export const VAULT_MESSAGES = defineMessages({
         provider_sign_in: "サービスへのサインイン",
       },
       services: {
-        custom_api: "カスタムコネクタ",
         ai_account: "AI アカウント",
       },
       modelKeys: {

@@ -1,4 +1,5 @@
 import type { BakeRunSeen } from "@kiji-kinetics/kitchen-control-api";
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import { machineTransition } from "@kiji-kinetics/std/state-machine";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { deriveStableCaseId } from "@kiji-kinetics/kernel/case-identity";
@@ -231,6 +232,10 @@ export type HandBakeOutcome = Readonly<{
 
 const REASON_LIMIT = 500;
 
+// Each refusal that a person reads on the Bakes page has its Japanese in
+// `BAKE_TEXTS` (Plan 101); the agent and Slack keep the English.
+const bakeText = BAKE_TEXTS.text;
+
 function randomProposalId(): string {
   return `bake_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
 }
@@ -367,7 +372,10 @@ async function proposalDraft(
   if (recipe === null)
     return refuse(
       "bake_recipe_missing",
-      `The recipe workflow ${level.workflowId} has no applied revision. Apply it in Kitchen first.`,
+      bakeText(
+        "The recipe workflow {workflowId} has no applied revision. Apply it in Kitchen first.",
+        { workflowId: level.workflowId },
+      ),
     );
   const proposalId = randomProposalId();
   const caseId = await deriveStableCaseId(
@@ -419,7 +427,9 @@ async function proposeBake(
   if (level === null)
     return refuse(
       "bake_level_missing",
-      "This product has no stock level. An admin sets one on the Bakes page.",
+      bakeText(
+        "This product has no stock level. An admin sets one on the Bakes page.",
+      ),
     );
   if (!isRobotLevel(level))
     return refuse(
@@ -481,7 +491,7 @@ async function decideBakeProposal(
   )
     return refuse(
       "bake_proposal_missing",
-      "This bake proposal does not exist.",
+      bakeText("This bake proposal does not exist."),
     );
   const reason = command.reason?.trim() ?? "";
   const role = command.decider.role;
@@ -509,24 +519,34 @@ async function decideBakeProposal(
       return proposal.state === "waiting"
         ? refuse(
             "bake_proposal_waiting",
-            "This proposal waits for the product's active proposal to end.",
+            bakeText(
+              "This proposal waits for the product's active proposal to end.",
+            ),
           )
         : { ok: true, value: { kind: "unchanged", proposal } };
     switch (move.refusal.guard) {
       case "decider_may_operate":
         return refuse(
           "bake_role_insufficient",
-          "Only an operator, an admin or the owner may decide a bake.",
+          bakeText(
+            "Only an operator, an admin or the owner may decide a bake.",
+          ),
         );
       case "oven_named":
         return refuse(
           "bake_oven_missing",
-          `No active oven with the bake capability is enrolled at ${proposal.kitchenLocation}. Enroll one on the Devices page, or reject this proposal.`,
+          bakeText(
+            "No active oven with the bake capability is enrolled at {location}. Enroll one on the Devices page, or reject this proposal.",
+            { location: proposal.kitchenLocation },
+          ),
         );
       default:
         return refuse(
           "bake_reason_required",
-          `Give a reason for the rejection, at most ${REASON_LIMIT} characters.`,
+          bakeText(
+            "Give a reason for the rejection, at most {limit} characters.",
+            { limit: REASON_LIMIT },
+          ),
         );
     }
   }
@@ -582,7 +602,7 @@ async function endBakeProposal(
   if (proposal === null)
     return refuse(
       "bake_proposal_missing",
-      "This bake proposal does not exist.",
+      bakeText("This bake proposal does not exist."),
     );
   if (proposal.state === "ended")
     return { ok: true, value: { kind: "unchanged", proposal } };
@@ -661,12 +681,12 @@ async function approvedProposal(
   if (proposal === null)
     return refuse(
       "bake_proposal_missing",
-      "This bake proposal does not exist.",
+      bakeText("This bake proposal does not exist."),
     );
   if (proposal.state !== "approved" && proposal.state !== "ended")
     return refuse(
       "bake_proposal_not_approved",
-      "Only an approved proposal has a bake run.",
+      bakeText("Only an approved proposal has a bake run."),
     );
   return { ok: true, value: proposal };
 }
@@ -682,7 +702,7 @@ async function restartBakeRun(
   if (!mayDecideBakes(command.requester.role))
     return refuse(
       "bake_role_insufficient",
-      "Only an operator, an admin or the owner may start a bake run.",
+      bakeText("Only an operator, an admin or the owner may start a bake run."),
     );
   const proposal = await approvedProposal(
     db,
@@ -715,7 +735,9 @@ async function controlBakeRun(
   if (!mayDecideBakes(requester.role))
     return refuse(
       "bake_role_insufficient",
-      "Only an operator, an admin or the owner may pause, resume, stop or settle a bake run.",
+      bakeText(
+        "Only an operator, an admin or the owner may pause, resume, stop or settle a bake run.",
+      ),
     );
   if (requester.via === "agent" && action.kind !== "pause")
     return refuse(
@@ -731,7 +753,7 @@ async function controlBakeRun(
   if (command.caseId !== undefined && command.caseId !== proposal.value.caseId)
     return refuse(
       "bake_proposal_missing",
-      "This bake proposal does not exist.",
+      bakeText("This bake proposal does not exist."),
     );
   const run = await readBakeRun(
     db,
@@ -741,7 +763,7 @@ async function controlBakeRun(
   if (run === null || run.actorId === null)
     return refuse(
       "bake_run_missing",
-      "This proposal's bake run has not started.",
+      bakeText("This proposal's bake run has not started."),
     );
   const done = await ports.controlRun(run.runId, action, {
     kind: requester.via === "agent" ? "agent" : "person",
@@ -767,7 +789,9 @@ async function checkBakeRun(
   if (!mayDecideBakes(role))
     return refuse(
       "bake_role_insufficient",
-      "Only an operator, an admin or the owner may record the check of a bake.",
+      bakeText(
+        "Only an operator, an admin or the owner may record the check of a bake.",
+      ),
     );
   const proposal = await approvedProposal(
     db,
@@ -790,12 +814,16 @@ async function checkBakeRun(
   if (run?.mode === "shadow")
     return refuse(
       "bake_run_shadow",
-      "A shadow run changes no stock. Count the pieces on the Stock page.",
+      bakeText(
+        "A shadow run changes no stock. Count the pieces on the Products page.",
+      ),
     );
   if (run?.state !== "completed")
     return refuse(
       "bake_run_not_completed",
-      "The bake run has not completed. Check the pieces after the unload.",
+      bakeText(
+        "The bake run has not completed. Check the pieces after the unload.",
+      ),
     );
   if (
     !Number.isInteger(command.goodPieces) ||
@@ -804,7 +832,9 @@ async function checkBakeRun(
   )
     return refuse(
       "bake_quantity_invalid",
-      `Give the good pieces, from 0 to ${proposal.value.quantityPieces}.`,
+      bakeText("Give the good pieces, from 0 to {max}.", {
+        max: proposal.value.quantityPieces,
+      }),
     );
   const raised =
     command.goodPieces === 0

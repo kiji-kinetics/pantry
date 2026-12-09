@@ -38,6 +38,7 @@ import { DEMO_PERSON, DemoShop } from "./shop";
 import { stockArea } from "./stock";
 import { stockDialogsArea } from "./stock-dialogs";
 import { vaultArea } from "./vault";
+import { voiceArea } from "./voice";
 import { workflowRoom, workflowsArea } from "./workflows";
 import { rosterArea, shopHoursArea } from "./shop-hours";
 import { ORGANISATION_ID, session, workspaceArea } from "./workspace";
@@ -69,6 +70,7 @@ const AREAS: readonly DemoArea[] = [
   settingsArea,
   accessArea,
   vaultArea,
+  voiceArea,
   chatArea,
 ];
 

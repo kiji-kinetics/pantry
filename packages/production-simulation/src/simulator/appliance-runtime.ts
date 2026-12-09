@@ -38,7 +38,7 @@ function matchesExecution(build: Build, execution: unknown): boolean {
   );
 }
 
-function retainedBuild(raw: unknown): Build {
+function findRetainedBuild(raw: unknown): Build | null {
   const checkpoint = checkpointBody(raw);
   if (checkpoint === null || !isRecord(checkpoint.execution))
     throw new Error("Invalid appliance checkpoint identity.");
@@ -51,13 +51,21 @@ function retainedBuild(raw: unknown): Build {
     )
       return build;
   }
+  return null;
+}
+
+function retainedBuild(raw: unknown): Build {
+  const build = findRetainedBuild(raw);
+  if (build !== null) return build;
   throw new Error(
     "The exact runtime or visual for this saved appliance is no longer retained (only the current and previous releases are kept). Start a new rehearsal; the saved state was not changed.",
   );
 }
-export function applianceRuntime(
+
+/** Returns the retained runtime bundle for a request, or null when the save predates retained releases. */
+export function findApplianceRuntime(
   request: ApplianceRequest,
-): ApplianceRuntimeBundle {
+): ApplianceRuntimeBundle | null {
   const raw: unknown = JSON.parse(request.file);
   if (!isRecord(raw) || !isRecord(raw.initial))
     throw new Error("Invalid appliance request.");
@@ -70,10 +78,33 @@ export function applianceRuntime(
   for (const build of BAKERY_APPLIANCE_BUILDS) {
     if (matchesExecution(build, checkpoint.execution)) return build.bundle;
   }
+  return null;
+}
+
+export function applianceRuntime(
+  request: ApplianceRequest,
+): ApplianceRuntimeBundle {
+  const bundle = findApplianceRuntime(request);
+  if (bundle !== null) return bundle;
   throw new Error(
     "The exact saved appliance runtime is no longer retained (only the current and previous releases are kept). Start a new rehearsal; the current run is unchanged.",
   );
 }
+
+/** Returns the retained visual for a saved recording, or null when the save predates retained releases. */
+export function findApplianceVisual(
+  result: ApplianceResult,
+): ApplianceVisual | null {
+  const raw: unknown = JSON.parse(result.file);
+  if (!isRecord(raw)) throw new Error("Invalid appliance recording.");
+  const build = findRetainedBuild(raw.continuation);
+  if (build === null) return null;
+  return {
+    url: `/bakery-physics/visuals/${build.visual.file}`,
+    sha256: build.visual.sha256,
+  };
+}
+
 export function applianceVisual(result: ApplianceResult): ApplianceVisual {
   const raw: unknown = JSON.parse(result.file);
   if (!isRecord(raw)) throw new Error("Invalid appliance recording.");

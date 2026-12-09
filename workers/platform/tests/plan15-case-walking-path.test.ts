@@ -698,11 +698,16 @@ async function acceptsCommerceProposal(): Promise<void> {
       salesChannelId: "sales_channel_lab_online",
       salesChannelRevision: 2,
     },
-    authority: { kind: "lab" },
+    authority: {
+      kind: "commerce_system" as const,
+      system: "builtin_commerce" as const,
+      revision: 1,
+      integrationAccountId: "integration_lab",
+    },
     provenance: {
       organisationId: "organisation_plan15",
       integrationAccountId: "integration_lab",
-      source: "lab",
+      source: "commerce",
       resourceType: "offer",
       resourceId: "offer_variant_field_watch_black_lab_online",
       revision: 2,
@@ -742,24 +747,6 @@ async function acceptsCommerceProposal(): Promise<void> {
     ok: true,
     value: { kind: "already_accepted", revision: 1, acceptedAt: 1_001 },
   });
-  expect(
-    await caseActor.acceptCommerceProposal(
-      withCaseMutationExecution("organisation_plan15", {
-        proposal: {
-          ...proposal,
-          proposalId: "proposal_plan15_wrong_authority",
-          authority: {
-            kind: "commerce_system",
-            system: "shopify",
-            revision: 1,
-            integrationAccountId: "integration_lab",
-          },
-        },
-        acceptedAt: 1_002,
-        authorityPartition,
-      }),
-    ),
-  ).toEqual({ ok: false, error: { code: "case_commerce_proposal_invalid" } });
   expect(
     await caseActor.acceptCommerceProposal(
       withCaseMutationExecution("organisation_plan15", {
@@ -887,11 +874,16 @@ async function acceptsCommerceOutcome(): Promise<void> {
       salesChannelId: "sales_channel_outcome",
       salesChannelRevision: 1,
     },
-    authority: { kind: "lab" },
+    authority: {
+      kind: "commerce_system" as const,
+      system: "builtin_commerce" as const,
+      revision: 1,
+      integrationAccountId: "integration_lab",
+    },
     provenance: {
       organisationId: "organisation_plan15",
       integrationAccountId: "integration_lab",
-      source: "lab",
+      source: "commerce",
       resourceType: "offer",
       resourceId: "offer_outcome",
       revision: 1,
@@ -927,7 +919,7 @@ async function acceptsCommerceOutcome(): Promise<void> {
   });
   const outcome = {
     kind: "commerce_provider_receipt" as const,
-    provider: "lab" as const,
+    provider: "commerce" as const,
     receiptId: "receipt_plan15_outcome",
     effectId: "effect_plan15_outcome",
     actionNonce,
@@ -935,7 +927,9 @@ async function acceptsCommerceOutcome(): Promise<void> {
     resourceId: "offer_outcome",
     projectionKind: "offer" as const,
     revision: 1,
-    status: "settled" as const,
+    status: "accepted" as const,
+    merchantId: "merchant_plan15",
+    merchantRevision: 1,
     flowBindingDigest: await digestCanonical(
       proposalAcceptance.value.flowBinding,
     ),
@@ -1410,7 +1404,7 @@ async function retainsRecordMessage(): Promise<void> {
     provenance: {
       organisationId: "organisation_plan15",
       integrationAccountId: "integration_lab",
-      source: "lab",
+      source: "commerce",
       resourceType: "commerce_order",
       resourceId: "order_plan15",
       revision: 1,

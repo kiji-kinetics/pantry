@@ -28,8 +28,8 @@ import { ORGANISATION_ID } from "./workspace";
 const TEXT = demoText(
   defineMessages({
     en: {
-      suppliers: "Supplier Directory",
-      queue: "Replenishment Queue",
+      suppliers: "Suppliers",
+      queue: "Supplier orders",
       orderDesk: "Order desk",
       legalName: (name: string) => `${name} (example)`,
       fields: {
@@ -333,7 +333,9 @@ const ON_BOARD: readonly (readonly [
   ["inventory_candied_citrus", "requested", 1],
   ["inventory_orchard_fruit", "expected", 1],
   ["inventory_espresso_beans", "expected", 3],
-  ["inventory_cup_sleeve", "late", -1],
+  // Due at 08:20 of the demo's day, so that the week of the Stock timeline
+  // shows the late delivery also on a Monday.
+  ["inventory_cup_sleeve", "late", -0.25],
 ];
 
 function boardSupplies(): readonly (readonly [

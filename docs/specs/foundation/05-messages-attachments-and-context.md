@@ -463,9 +463,9 @@ The agent loads more context with its tools, when the task needs it.
   native model input and the continuation of a turn. FND-06 owns the capability policy
   and FND-07 the labels and the exit check. FND-09 owns the tool catalogue, the screen
   chip and the page effect protocol. KIT-01 owns the Kitchen page and its saved runs.
-  BRN-01 owns Memory. INT-01 owns connected files, and its read of connector
-  documentation also uses the link reader. INB-01 owns the files of email and WhatsApp,
-  which do not use this contract.
+  BRN-01 owns Memory. INT-01 owns connected files. The documentation read of a Portal
+  chat also uses the link reader. INB-01 owns the files of email and WhatsApp, which do
+  not use this contract.
 
 ## Open work
 

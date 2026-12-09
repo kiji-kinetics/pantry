@@ -92,8 +92,9 @@ it(
 
 /**
  * An approved change can fail after the approval. The listing moves after the
- * proposal, so the provider refuses the approved publication. The one card
- * then says so, with no second message and no provider ids.
+ * proposal, so the engine refuses the stale revision of the approved
+ * publication. The one card then says so, with no second message and no
+ * provider ids.
  */
 it(
   "shows the failed state on the one Slack card when a change approved in the Portal fails, and settles the card once",
@@ -362,7 +363,8 @@ async function portalApprovalFailureJourney({
   const noticeTs = notice.ts;
   await publishListingOutsideTheAction();
 
-  // The owner approves in the Portal, and the provider refuses the change.
+  // The owner approves in the Portal. The engine refuses the change, because
+  // the listing changed since the proposal.
   const grant = await approvalGrant(nonce);
   const approved = await postControl(
     owner,
@@ -378,9 +380,9 @@ async function portalApprovalFailureJourney({
     {},
     "failed-card-execute",
   );
-  expect(executed.status, await executed.clone().text()).toBe(502);
+  expect(executed.status, await executed.clone().text()).toBe(409);
   expect(await executed.json()).toMatchObject({
-    error: "commerce_action_provider_execution_failed",
+    error: "commerce_action_revision_stale",
   });
   expect(await actionState(nonce)).toBe("failed");
   const refused = await effectEvidence();
@@ -477,7 +479,7 @@ async function failureDuringSlackOutageJourney(): Promise<void> {
     {},
     "outage-card-execute",
   );
-  expect(executed.status, await executed.clone().text()).toBe(502);
+  expect(executed.status, await executed.clone().text()).toBe(409);
   expect(await actionState(nonce)).toBe("failed");
   expect(slack.messages[0]?.text).toContain("Nothing changes until");
 

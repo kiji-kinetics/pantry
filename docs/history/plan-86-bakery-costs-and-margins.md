@@ -1,6 +1,6 @@
 # Plan 86 — Satyr Kitchen Costs and Margins
 
-Status: **Phases 1–8 and UI simplification complete and released** (2026-11-14; UI simplification and unified `CostsBomDrawer` 2026-11-19): spreadsheet, multiplayer, two-way solvers and `fx` formulas, lot costs from purchase invoices, the unified BOM cost drawer, plan vs. actuals, and the 12-week forecast. Only workflow labor and energy costs remain deferred (see Future features).
+Status: **Phases 1–8 and UI simplification complete and released** (2026-11-14; UI simplification and unified `CostsBomDrawer` 2026-11-19): spreadsheet, multiplayer, two-way solvers and `fx` formulas, lot costs from purchase invoices, the unified BOM cost drawer, plan vs. actuals, and the 12-week forecast.
 
 Release (2026-11-14): Phases 1–8 are in production. Phase 6 shipped in satyr-edge
 `70693f99` (release commit `58aad4ef8`, ref `refs/backup/released-2026-11-14-plan-86-phase-6`).
@@ -349,12 +349,3 @@ draft unchanged). The `pantry` Worker logged no error or warning.
    two invalid values skipped), saves with a push, and the agent pulls and pushes; the
    agent's push with no linked Sheet sends nothing. Artifact:
    `output/plan-86/costs-google-sheets-sync.json`.
-
-## Future features
-
-- **Workflow labor and energy costs**: derive per-step staff station minutes
-  and equipment energy (`kWh` across ovens, mixers, proofers, and cold cells)
-  from Satyr Kitchen recipe workflows (Plan 84 / Plan 60A), roll them into
-  per-batch and per-unit product cost alongside ingredients, packaging, and
-  fixed shop overhead, and show the breakdown in `CostsBomDrawer` and
-  `costs_read`.

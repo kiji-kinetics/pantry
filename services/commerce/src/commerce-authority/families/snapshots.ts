@@ -41,6 +41,7 @@ import {
   type ArchiveStore,
 } from "../../archive.ts";
 import { requireIdentity } from "../command-guards.ts";
+import { readResourceEvents } from "../../event-feed.ts";
 import {
   type DeliveryOutboxTable,
   type DeliveryStatusRow,
@@ -141,6 +142,15 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     store: ArchiveStore | undefined,
   ): ReturnType<ArchiveAuthority["readEvents"]> {
     return this.archive.readEvents(merchantId, after, limit, store);
+  }
+
+  /** The live events that observed one record, newest first. */
+  readResourceEvents(
+    merchantId: string,
+    resource: Readonly<{ kind: string; id: string }>,
+    limit: number,
+  ): ReturnType<typeof readResourceEvents> {
+    return readResourceEvents(this.database, merchantId, resource, limit);
   }
 
   readOrderRecord(

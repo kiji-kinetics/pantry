@@ -155,31 +155,6 @@ async function validateCapabilityClaimAuthority(input: {
   ) {
     return rejectedCapabilityClaim("request_authority_invalid");
   }
-  if (
-    input.capability === "custom_connector.read" ||
-    input.capability === "custom_connector.write"
-  ) {
-    const customConnectorCapabilities = partition.capabilityKeys
-      .map(parseCustomConnectorCapabilityScope.bind(null, input.capability))
-      .filter(isCustomConnectorCapabilityScope);
-    for (const requiredCapability of customConnectorCapabilities) {
-      const validated = await authorizeCapabilityUse({
-        db: input.executionScope.database,
-        accountAccess: input.executionScope.accountAccess,
-        userAuthority: acceptedExecutionAuthority(
-          input.lease.session.sessionId,
-          input.lease.turn.turnId,
-        ),
-        action: "execute",
-        organisationId: parsedOrganisationId.value,
-        authority: parsedAuthority.value.requestAuthority,
-        authorityPartition: partition,
-        request: { capabilities: [requiredCapability] },
-      });
-      if (validated.ok) return { ok: true, value: null };
-    }
-    return rejectedCapabilityClaim("capability_outside_partition");
-  }
   const scope = `platform:${input.capability}:1`;
   if (partition.capabilityKeys.includes(scope)) {
     const requiredCapability = platformCapabilityDefinition(input.capability);
@@ -283,29 +258,9 @@ function parseFileCapabilityScope(
     : null;
 }
 
-function parseCustomConnectorCapabilityScope(
-  capabilityId: "custom_connector.read" | "custom_connector.write",
-  scope: string,
-): Variant<CapabilityDefinition, "custom_connector_operation"> | null {
-  const parsed = parseCapabilityKey(scope);
-  return parsed.ok &&
-    parsed.value.kind === "custom_connector_operation" &&
-    parsed.value.capabilityId === capabilityId
-    ? parsed.value
-    : null;
-}
-
 function isFileCapabilityScope(
   scope: ReturnType<typeof parseFileCapabilityScope>,
 ): scope is NonNullable<ReturnType<typeof parseFileCapabilityScope>> {
-  return scope !== null;
-}
-
-function isCustomConnectorCapabilityScope(
-  scope: ReturnType<typeof parseCustomConnectorCapabilityScope>,
-): scope is NonNullable<
-  ReturnType<typeof parseCustomConnectorCapabilityScope>
-> {
   return scope !== null;
 }
 

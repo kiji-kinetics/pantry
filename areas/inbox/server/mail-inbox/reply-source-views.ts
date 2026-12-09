@@ -5,6 +5,7 @@ import type {
   MemoryKind,
   MemoryView,
 } from "@kiji-kinetics/control-api";
+import { INBOX_TEXTS } from "@kiji-kinetics/control-api/texts/inbox";
 import { assertNever, sameJson } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { REPLENISHMENT_QUEUE_LIST_ID } from "@kiji-kinetics/commerce-client";
@@ -27,6 +28,11 @@ import {
   replyFactDisplay,
   type EmailCommerceEvidence,
 } from "./supplier-context";
+
+// Each name of a source has its Japanese in `INBOX_TEXTS` (Plan 101). The
+// mark changes no text: it stops the type check for a name that has no
+// translation.
+const inboxText = INBOX_TEXTS.text;
 
 type ControlAuthority = Variant<RequestAuthority, "control">;
 type Shown = Readonly<{ title: string; detail: string }>;
@@ -112,11 +118,11 @@ function shownMemory(
 function memoryKindTitle(kind: MemoryKind): string {
   switch (kind) {
     case "fact":
-      return "Fact";
+      return inboxText("Fact");
     case "preference":
-      return "Preference";
+      return inboxText("Preference");
     case "lesson":
-      return "Lesson";
+      return inboxText("Lesson");
     default:
       return assertNever(kind);
   }
@@ -170,7 +176,9 @@ async function shownCommerceRecord(
       const entry = entries.length === 1 ? entries[0] : undefined;
       if (entry === undefined) return null;
       return {
-        title: `Purchase request ${record.purchaseRequestId}`,
+        title: inboxText("Purchase request {id}", {
+          id: record.purchaseRequestId,
+        }),
         detail: entry.attributeValues
           .filter(isReplyFact)
           .map(replyFactDisplay)

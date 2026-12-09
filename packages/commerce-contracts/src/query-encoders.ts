@@ -405,23 +405,10 @@ function orderedOrderingValue(value: CommerceOrderingValue): unknown {
 }
 
 function orderedWatermark(watermark: CommerceReadWatermark): unknown {
-  switch (watermark.kind) {
-    case "commerce_native":
-      return {
-        kind: watermark.kind,
-        merchantRevision: watermark.merchantRevision,
-      };
-    case "provider_backed":
-      return {
-        kind: watermark.kind,
-        blotterAcceptedProjectionSequence:
-          watermark.blotterAcceptedProjectionSequence,
-        commerceExtensionMerchantRevision:
-          watermark.commerceExtensionMerchantRevision,
-      };
-    default:
-      return assertNever(watermark);
-  }
+  return {
+    kind: watermark.kind,
+    merchantRevision: watermark.merchantRevision,
+  };
 }
 
 /** Only safe JSON integers can cross the existing JavaScript boundary. */

@@ -1,0 +1,218 @@
+import type { SurfaceKind } from "@kiji-kinetics/contracts";
+import { assertNever } from "@kiji-kinetics/std";
+import {
+  parseSurfaceKind,
+  type FieldError,
+} from "@kiji-kinetics/contracts/boundary";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import {
+  authorizeConfiguredBearer,
+  authorizeFaultInjectionBearer,
+} from "@kiji-kinetics/kernel/fault-injection-auth";
+import {
+  errorResponse,
+  type JsonBodyError,
+  type JsonObject,
+} from "@kiji-kinetics/kernel/http";
+import {
+  parseOrganisationId,
+  parseWorkspaceId,
+  type OrganisationId,
+  type WorkspaceId,
+} from "@kiji-kinetics/kernel/ids";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Result } from "@kiji-kinetics/kernel/result";
+
+/**
+ * The request helpers of a gateway route (Refactor 17): the path segments, the
+ * admin bearer, the body fields and the error answers. Only the routes of the
+ * webhook surface read them since Refactor 19, so they live here; the Slack
+ * ingress keeps its own secret and origin reads.
+ */
+
+export type SegmentDecodeError = { code: "bad_path_encoding"; value: string };
+
+export type RouteParamError =
+  | SegmentDecodeError
+  | { code: "invalid_organisation_id" }
+  | { code: "invalid_surface_kind" }
+  | { code: "invalid_workspace_id" }
+  | { code: "invalid_channel_id" }
+  | { code: "invalid_session_id" }
+  | { code: "invalid_sandbox_id" }
+  | { code: "invalid_region_bucket" };
+
+export function readPositiveSafeIntegerField(
+  body: JsonObject,
+  field: string,
+): Result<number, FieldError> {
+  const value = body[field];
+
+  if (value === undefined) {
+    return { ok: false, error: { code: "missing_field", field } };
+  }
+
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
+    return { ok: false, error: { code: "invalid_field", field } };
+  }
+
+  return { ok: true, value };
+}
+
+export function isAuthorizedFaultInjectionRequest(
+  request: Request,
+  env: Env,
+): boolean {
+  return authorizeFaultInjectionBearer({
+    authorization: request.headers.get("authorization"),
+    configuredToken: env.PANTRY_FAULT_INJECTION_TOKEN,
+  });
+}
+
+export function isAuthorizedOrganisationAdminRequest(
+  request: Request,
+  env: Env,
+): boolean {
+  return authorizeConfiguredBearer({
+    authorization: request.headers.get("authorization"),
+    configuredToken: env.ORGANISATION_ADMIN_TOKEN,
+  });
+}
+
+export function parseOrganisationPath(
+  raw: string,
+): Result<OrganisationId, RouteParamError> {
+  const decoded = decodePathSegment(raw);
+
+  if (!decoded.ok) {
+    return decoded;
+  }
+
+  const parsed = parseOrganisationId(decoded.value);
+
+  if (!parsed.ok) {
+    return { ok: false, error: { code: "invalid_organisation_id" } };
+  }
+
+  return parsed;
+}
+
+export function parseWorkspacePath(
+  raw: string,
+): Result<WorkspaceId, RouteParamError> {
+  const decoded = decodePathSegment(raw);
+
+  if (!decoded.ok) {
+    return decoded;
+  }
+
+  const parsed = parseWorkspaceId(decoded.value);
+
+  if (!parsed.ok) {
+    return { ok: false, error: { code: "invalid_workspace_id" } };
+  }
+
+  return parsed;
+}
+
+export function parseSurfaceKindPath(
+  raw: string,
+): Result<SurfaceKind, RouteParamError> {
+  const decoded = decodePathSegment(raw);
+
+  if (!decoded.ok) {
+    return decoded;
+  }
+
+  const parsed = parseSurfaceKind(decoded.value);
+
+  if (!parsed.ok) {
+    return { ok: false, error: { code: "invalid_surface_kind" } };
+  }
+
+  return parsed;
+}
+
+export function decodePathSegment(
+  raw: string,
+): Result<string, SegmentDecodeError> {
+  try {
+    return { ok: true, value: decodeURIComponent(raw) };
+  } catch {
+    return { ok: false, error: { code: "bad_path_encoding", value: raw } };
+  }
+}
+
+export function jsonBodyErrorResponse(error: JsonBodyError): Response {
+  switch (error.code) {
+    case "invalid_json":
+      return errorResponse(error.code, "Request body is not valid JSON.", 400);
+    case "object_required":
+      return errorResponse(
+        error.code,
+        "Request body must be a JSON object.",
+        400,
+      );
+    default:
+      return assertNever(error);
+  }
+}
+
+export function fieldErrorResponse(error: FieldError): Response {
+  switch (error.code) {
+    case "missing_field":
+      return errorResponse(
+        error.code,
+        `Missing required field: ${error.field}.`,
+        400,
+      );
+    case "invalid_field":
+      return errorResponse(error.code, `Invalid field: ${error.field}.`, 400);
+    default:
+      return assertNever(error);
+  }
+}
+
+export function routeParamErrorResponse(error: RouteParamError): Response {
+  switch (error.code) {
+    case "bad_path_encoding":
+      return errorResponse(
+        error.code,
+        "Path segment is not valid URI encoding.",
+        400,
+      );
+    case "invalid_organisation_id":
+    case "invalid_surface_kind":
+    case "invalid_workspace_id":
+    case "invalid_channel_id":
+    case "invalid_session_id":
+    case "invalid_sandbox_id":
+    case "invalid_region_bucket":
+      return errorResponse(error.code, "Path parameter is invalid.", 400);
+    default:
+      return assertNever(error);
+  }
+}
+
+/**
+ * The execution scope of the Organisation that an admin request names, or the
+ * 503 answer when the Organisation has no active region.
+ */
+export async function resolveAdminOrganisationScope(
+  env: Env,
+  organisationId: OrganisationId,
+): Promise<Result<OrganisationExecutionScope, Response>> {
+  const execution = await OrganisationExecutionScope.resolve(
+    env,
+    organisationId,
+  );
+  if (execution.ok) return execution;
+  return {
+    ok: false,
+    error: errorResponse(
+      execution.error.code,
+      "The organisation region is unavailable.",
+      503,
+    ),
+  };
+}

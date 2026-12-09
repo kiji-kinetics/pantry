@@ -73,6 +73,13 @@ import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-
 const SOURCE_NAME = "Restricted P54B supplier.pdf";
 const SOURCE_ID = "id:p54b-supplier";
 const SOURCE_REVISION = "p54b-revision-1";
+const SOURCE_MODIFIED_TIME = "2026-10-03T00:00:00.000Z";
+const SOURCE_PROVIDER_REVISION = {
+  kind: "gdrive",
+  version: SOURCE_REVISION,
+  modifiedTime: SOURCE_MODIFIED_TIME,
+  headRevisionId: null,
+} as const;
 const BRIEF = "P54B project brief: reserve the violet delivery window.";
 const BASE = `/v1/control/organisations/${ORGANISATION_ID}/chat`;
 const PROJECTS = `/v1/control/organisations/${ORGANISATION_ID}/projects`;
@@ -148,18 +155,11 @@ async function projectInformationFlowJourney(
       "https://openrouter.ai/api/v1/chat/completions",
       reply.bind(null, provider),
     ),
-    http.post("https://api.dropboxapi.com/oauth2/token", refreshToken),
-    http.post(
-      "https://api.dropboxapi.com/2/users/get_current_account",
-      dropboxAccount,
-    ),
-    http.post(
-      "https://api.dropboxapi.com/2/files/get_metadata",
-      dropboxMetadata.bind(null, provider),
-    ),
-    http.post(
-      "https://content.dropboxapi.com/2/files/download",
-      unexpectedBody.bind(null, provider),
+    http.post("https://oauth2.googleapis.com/token", refreshToken),
+    http.get("https://www.googleapis.com/drive/v3/about", driveAccount),
+    http.get(
+      "https://www.googleapis.com/drive/v3/files/:fileId",
+      driveFile.bind(null, provider),
     ),
   );
   const reference = await source(owner);
@@ -185,9 +185,9 @@ async function projectInformationFlowJourney(
       capabilityVersion: 1,
       integrationAccountId: reference.integrationAccountId,
       scope: {
-        kind: "dropbox_file",
+        kind: "gdrive_file",
         providerFileId: "id:other-p54b-file",
-        pathDisplay: "/Other.pdf",
+        name: "Other.pdf",
       },
     },
     now: Date.now(),
@@ -363,7 +363,7 @@ async function projectInformationFlowJourney(
             kind: "integration_resource",
             organisationId: ORGANISATION_ID,
             integrationAccountId: reference.integrationAccountId,
-            resourceScope: `dropbox_file:${SOURCE_ID}`,
+            resourceScope: `gdrive_file:${SOURCE_ID}`,
           },
         }),
       ]),
@@ -478,7 +478,7 @@ async function projectInformationFlowJourney(
             kind: "observed",
             area: "Workspace",
             source: expect.objectContaining({
-              id: `${reference.integrationAccountId}:dropbox_file:${SOURCE_ID}`,
+              id: `${reference.integrationAccountId}:gdrive_file:${SOURCE_ID}`,
               origin: "file",
             }),
           }),
@@ -649,22 +649,22 @@ async function member(
 
 async function source(owner: Member): Promise<CanonicalFileReference> {
   const now = Date.now();
-  const handle = parseVaultHandle("vault:dropbox:p54b");
+  const handle = parseVaultHandle("vault:google-drive:p54b");
   if (!handle.ok) throw new Error(handle.error.code);
   const integration = await createActiveConnectedIntegration(
     fixtureDatabase(),
     {
       organisationId: ORGANISATION_ID,
-      provider: "dropbox",
-      providerSubjectId: "dbid:p54b",
+      provider: "google_drive",
+      providerSubjectId: "drive:p54b",
       environment: "development",
       authMode: "shared_pantry_app",
       authority: { kind: "connection_credential", credentialRef: handle.value },
-      grantedScopes: ["files.metadata.read", "files.content.read"],
+      grantedScopes: ["https://www.googleapis.com/auth/drive.file"],
       createdByUserId: owner.userId,
-      providerAccountId: "dbid:p54b",
+      providerAccountId: "drive:p54b",
       accountKind: "account",
-      displayName: "P54B Dropbox",
+      displayName: "P54B Drive",
       capabilities: ["file.read"],
       audiencePolicy: { kind: "operator" },
       retentionPolicy: { kind: "organisation_default" },
@@ -687,7 +687,7 @@ async function source(owner: Member): Promise<CanonicalFileReference> {
   if (!secret.ok) throw new Error(secret.error.code);
   const reference: CanonicalFileReference = {
     integrationAccountId: integration.account.integrationAccountId,
-    provider: "dropbox",
+    provider: "google_drive",
     providerFileId: SOURCE_ID,
   };
   await createRequiredGrant({
@@ -699,9 +699,9 @@ async function source(owner: Member): Promise<CanonicalFileReference> {
       capabilityVersion: 1,
       integrationAccountId: reference.integrationAccountId,
       scope: {
-        kind: "dropbox_file",
+        kind: "gdrive_file",
         providerFileId: SOURCE_ID,
-        pathDisplay: `/${SOURCE_NAME}`,
+        name: SOURCE_NAME,
       },
     },
     now,
@@ -709,12 +709,12 @@ async function source(owner: Member): Promise<CanonicalFileReference> {
   await fixtureDatabase().batch([
     fixtureDatabase()
       .prepare(
-        "INSERT INTO provider_resource_snapshot (snapshot_revision, organisation_id, integration_account_id, provider, environment, query_hash, created_at) VALUES ('snapshot_p54b', ?, ?, 'dropbox', 'development', 'p54b', ?)",
+        "INSERT INTO provider_resource_snapshot (snapshot_revision, organisation_id, integration_account_id, provider, environment, query_hash, created_at) VALUES ('snapshot_p54b', ?, ?, 'google_drive', 'development', 'p54b', ?)",
       )
       .bind(ORGANISATION_ID, reference.integrationAccountId, now),
     fixtureDatabase()
       .prepare(
-        "INSERT INTO provider_discovered_resource (snapshot_revision, canonical_resource_id, provider_resource_id, provider_account_id, display_label, access_state, provider_revision, resource_kind) VALUES ('snapshot_p54b', 'resource_p54b', ?, 'dbid:p54b', ?, 'accessible', ?, 'dropbox_file')",
+        "INSERT INTO provider_discovered_resource (snapshot_revision, canonical_resource_id, provider_resource_id, provider_account_id, display_label, access_state, provider_revision, resource_kind) VALUES ('snapshot_p54b', 'resource_p54b', ?, 'drive:p54b', ?, 'accessible', ?, 'google_drive_file')",
       )
       .bind(SOURCE_ID, SOURCE_NAME, SOURCE_REVISION),
   ]);
@@ -736,8 +736,8 @@ async function projectSource(
         grantId: "grant_p54b_source",
         grantRevision: 1,
         ...reference,
-        containingScopeKey: `dropbox_file:${SOURCE_ID}`,
-        providerRevision: { kind: "dropbox", rev: SOURCE_REVISION },
+        containingScopeKey: `gdrive_file:${SOURCE_ID}`,
+        providerRevision: SOURCE_PROVIDER_REVISION,
       },
     ],
     admittedAt: now,
@@ -748,7 +748,7 @@ async function projectSource(
     grantRevision: 1,
     ...reference,
     sourceSequence: 1,
-    providerRevision: { kind: "dropbox", rev: SOURCE_REVISION },
+    providerRevision: SOURCE_PROVIDER_REVISION,
     visibilityKey: encodeContextVisibility({
       kind: "person",
       personId: owner.personId,
@@ -757,8 +757,8 @@ async function projectSource(
   const sourceReader = new ProviderFileProjectionSourceReader({
     env: {
       ...env,
-      DROPBOX_OAUTH_CLIENT_ID: "p54b-client",
-      DROPBOX_OAUTH_CLIENT_SECRET: "p54b-secret",
+      GDRIVE_OAUTH_CLIENT_ID: "p54b-client",
+      GDRIVE_OAUTH_CLIENT_SECRET: "p54b-secret",
     },
     db: fixtureDatabase(),
     storeCredential: storeFilePlacementCredential.bind(
@@ -952,31 +952,37 @@ function refreshToken(): Response {
     expires_in: 14400,
   });
 }
-function dropboxAccount(): Response {
+function driveAccount(): Response {
   return HttpResponse.json({
-    account_id: "dbid:p54b",
-    email: "p54b@example.invalid",
-    name: { display_name: "P54B source owner" },
-    root_info: { home_namespace_id: "p54b-home" },
+    user: {
+      permissionId: "drive:p54b",
+      emailAddress: "p54b@example.invalid",
+      displayName: "P54B source owner",
+    },
   });
 }
-function dropboxMetadata(provider: Provider): Response {
+/** Answers a Drive metadata read; the journey must never read a body. */
+function driveFile(
+  provider: Provider,
+  { request }: Parameters<HttpResponseResolver>[0],
+): Response {
+  if (new URL(request.url).searchParams.get("alt") === "media") {
+    provider.bodyReads += 1;
+    return new Response("Source bodies are outside this metadata journey", {
+      status: 500,
+    });
+  }
   provider.metadataReads += 1;
   return HttpResponse.json({
-    ".tag": "file",
     id: SOURCE_ID,
     name: SOURCE_NAME,
-    path_display: `/${SOURCE_NAME}`,
-    rev: SOURCE_REVISION,
-    server_modified: "2026-10-03T00:00:00Z",
-    size: 100,
-    is_downloadable: true,
-  });
-}
-function unexpectedBody(provider: Provider): Response {
-  provider.bodyReads += 1;
-  return new Response("Source bodies are outside this metadata journey", {
-    status: 500,
+    mimeType: "application/pdf",
+    size: "100",
+    version: SOURCE_REVISION,
+    modifiedTime: SOURCE_MODIFIED_TIME,
+    trashed: false,
+    webViewLink: "https://drive.google.com/file/d/p54b/view",
+    parents: [],
   });
 }
 

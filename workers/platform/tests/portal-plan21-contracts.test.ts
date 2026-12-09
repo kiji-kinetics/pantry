@@ -49,10 +49,10 @@ describe("Café Plan 21 contracts", () => {
       ORGANISATION_HANDLE,
       WORKSPACE_HANDLE,
       "product",
-      "gid://shopify/Product/42",
+      "gid://commerce/Product/42",
     );
     expect(productPath).toBe(
-      "/portal/pantry-cafes/cafe-central/products/gid%253A%252F%252Fshopify%252FProduct%252F42",
+      "/portal/pantry-cafes/cafe-central/products/gid%253A%252F%252Fcommerce%252FProduct%252F42",
     );
     expect(readPortalRoute(productPath)).toEqual({
       kind: "workspace",
@@ -61,7 +61,7 @@ describe("Café Plan 21 contracts", () => {
       destination: {
         kind: "resource",
         page: "products",
-        resourceId: "gid://shopify/Product/42",
+        resourceId: "gid://commerce/Product/42",
       },
     });
     expect(

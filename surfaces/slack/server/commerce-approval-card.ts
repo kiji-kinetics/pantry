@@ -19,22 +19,15 @@ import type {
 } from "@kiji-kinetics/authority/actors/action-ledger";
 import { commerceActionApprovals } from "@kiji-kinetics/area-commerce-contract/server/action-approvals";
 import type {
-  ChangeSiteOriginsAction,
   CommerceActionPath,
   CommerceActionRequest,
   MenuPriceSide,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import { menuPriceChangeKind } from "@kiji-kinetics/control-api/portal/menu-price-details";
 import { paymentRoutesText } from "@kiji-kinetics/control-api/portal/payment-accounts";
-import { siteOriginsDifference } from "@kiji-kinetics/control-api/portal/site-origins-change";
-import {
-  webhookChangeTitle,
-  webhookPreviousSecretText,
-  webhookSecretNotice,
-  webhookTopicsText,
-} from "@kiji-kinetics/control-api/portal/webhook-change";
 import type { CommerceChangeFacts } from "@kiji-kinetics/area-commerce/server/contract/approval-card-texts";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { decisionCardBlocks, type DecisionCardButton } from "./decision-card";
 import { assertNever } from "@kiji-kinetics/std";
 
@@ -91,12 +84,7 @@ export function commerceChangeSummary(
     case "attach_tracking":
       return summaryText("Attach a tracking number", change.trackingNumber);
     case "cancel_order":
-      return summaryText("Cancel an order and refund it", null);
-    case "install_merchant_plugin":
-      return summaryText(
-        `Install the "${change.title}" plugin`,
-        `Version ${change.version}`,
-      );
+      return cancellationSummary(change);
     case "refund_order":
       return change.providerRefundReference === undefined
         ? summaryText(
@@ -118,24 +106,6 @@ export function commerceChangeSummary(
       return summaryText(
         `Change the payment methods of the checkout "${change.profileName}"`,
         `${paymentRoutesText(change.before)} → ${paymentRoutesText(change.after)}`,
-      );
-    case "change_webhook_subscription":
-      return summaryText(
-        webhookChangeTitle(change.change.operation),
-        [
-          `${slackCode(change.change.url)} · ${webhookTopicsText(change.change.topics)}`,
-          change.change.operation === "rotate_secret"
-            ? webhookPreviousSecretText(change.change.keepPreviousSecretHours)
-            : null,
-          webhookSecretNotice(change.change),
-        ]
-          .filter((line) => line !== null)
-          .join(" · "),
-      );
-    case "change_storefront_site_origins":
-      return summaryText(
-        `Change the sites of the storefront ${change.storefrontId}`,
-        siteOriginsText(change),
       );
     case "publish_cafe_menu":
       return summaryText(
@@ -172,6 +142,40 @@ export function commerceActionSummary(
   return path.ok
     ? commerceChangeSummary(path.value, NO_FACTS)
     : summaryText("A commerce change", null);
+}
+
+/**
+ * A counter sale's cancellation names its refund way and amount when the
+ * signed path is known; a request alone names no amount.
+ */
+function cancellationSummary(
+  change: Variant<CommerceActionRequest | CommerceActionPath, "cancel_order">,
+): string {
+  if (
+    !("execution" in change) ||
+    change.execution.kind !== "commerce_counter_sale"
+  )
+    return summaryText("Cancel an order and refund it", null);
+  const { refundWay, refundAmountMinor, refundCurrency } = change.execution;
+  const money = formatMoney(refundAmountMinor, refundCurrency);
+  switch (refundWay) {
+    case "none":
+      return summaryText(
+        "Cancel a counter sale",
+        "No refund: the sale is already refunded",
+      );
+    case "provider":
+      return summaryText(
+        "Cancel a counter sale and refund it",
+        `Refund to the payment: ${money}`,
+      );
+    case "cash":
+    case "manual_cash":
+      return summaryText(
+        "Cancel a counter sale and refund it",
+        `Refund in cash: ${money}`,
+      );
+  }
 }
 
 function priceDetail(
@@ -222,19 +226,6 @@ function formatMoney(minor: number, currency: string): string {
     maximumFractionDigits: digits,
   });
   return `${amount} ${currency}`;
-}
-
-/** An address that Slack shows as text: it makes no link and reads no page. */
-function slackCode(address: string): string {
-  return `\`${address.replaceAll("`", "")}\``;
-}
-
-function siteOriginsText(change: ChangeSiteOriginsAction): string {
-  const { added, removed } = siteOriginsDifference(change);
-  return [
-    ...added.map((site) => `Add ${slackCode(site)}`),
-    ...removed.map((site) => `Remove ${slackCode(site)}`),
-  ].join(" · ");
 }
 
 function summaryText(headline: string, detail: string | null): string {

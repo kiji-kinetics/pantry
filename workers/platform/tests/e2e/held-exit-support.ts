@@ -156,13 +156,20 @@ export async function admin(
   return { personId: joining.personId, session: joining.client.session };
 }
 
-function heldPath(requestId: string): string {
-  return `${accessControlPath(ORGANISATION_ID)}/held-outputs/${requestId}`;
+function heldPath(
+  requestId: string,
+  organisationId: string = ORGANISATION_ID,
+): string {
+  return `${accessControlPath(organisationId)}/held-outputs/${requestId}`;
 }
 
 /** The person reads one held output in the Portal. */
-export function readHeld(person: Person, requestId: string): Promise<Response> {
-  return exports.default.fetch(heldPath(requestId), {
+export function readHeld(
+  person: Pick<Person, "session">,
+  requestId: string,
+  organisationId: string = ORGANISATION_ID,
+): Promise<Response> {
+  return exports.default.fetch(heldPath(requestId, organisationId), {
     headers: commerceHeaders(person.session),
   });
 }
@@ -182,10 +189,11 @@ export function decide(
 
 /** The held outputs that wait for this person, as the Portal lists them. */
 export async function pendingOf(
-  person: Person,
+  person: Pick<Person, "session">,
+  organisationId: string = ORGANISATION_ID,
 ): Promise<readonly Record<string, unknown>[]> {
   const response = await exports.default.fetch(
-    `${accessControlPath(ORGANISATION_ID)}/permission-requests`,
+    `${accessControlPath(organisationId)}/permission-requests`,
     { headers: commerceHeaders(person.session) },
   );
   expect(response.status).toBe(200);
@@ -196,7 +204,7 @@ export async function pendingOf(
   // The one read over every store loses no held output and shows each one
   // one time. A turn can add a request between the two reads, so the one
   // read may hold more.
-  const decisions = await pendingDecisionsOf(ORGANISATION_ID, person.session);
+  const decisions = await pendingDecisionsOf(organisationId, person.session);
   const ids = decisions
     .filter((decision) => decision.kind === "held_output")
     .map((decision) => decision.id);

@@ -5,121 +5,9 @@ import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
 } from "@kiji-kinetics/kernel/database-handles";
-import {
-  purgeGuarded,
-  type OrganisationPurgeContext,
-} from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
+import type { OrganisationPurgeContext } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
 
 type Database = OrganisationDatabase | OrganisationDatabaseSession;
-
-/** Adds the active account of a new custom connector connection. */
-export function prepareCustomConnectorAccountInsert(
-  db: Database,
-  input: Readonly<{
-    integrationAccountId: string;
-    organisationId: string;
-    connectorId: string;
-    providerConnectionId: string;
-    providerAccountId: string;
-    displayName: string;
-    capabilitySet: string;
-    now: number;
-    environment: string;
-  }>,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `INSERT INTO integration_account (
-             integration_account_id, organisation_id, source_kind, custom_connector_id,
-             provider_connection_id, provider, provider_account_id, account_kind,
-             display_name, lifecycle, lifecycle_reason_code, capability_set,
-             audience_policy, retention_policy, created_at, updated_at,
-             disabled_by_user_id, disabled_at, revoked_at,
-             environment, is_default_for_provider
-           ) VALUES (
-             ?, ?, 'custom_api', ?, ?, 'custom_api', ?, 'api_account', ?,
-             'active', NULL, ?, '{"kind":"operator"}',
-             '{"kind":"organisation_default"}', ?, ?, NULL, NULL, NULL, ?, 0
-           )`,
-    )
-    .bind(
-      input.integrationAccountId,
-      input.organisationId,
-      input.connectorId,
-      input.providerConnectionId,
-      input.providerAccountId,
-      input.displayName,
-      input.capabilitySet,
-      input.now,
-      input.now,
-      input.environment,
-    );
-}
-
-/** Makes a custom connector account active again after a credential rotation. */
-export function prepareCustomConnectorAccountRotation(
-  db: Database,
-  input: Readonly<{
-    displayName: string;
-    capabilitySet: string;
-    now: number;
-    organisationId: string;
-    integrationAccountId: string;
-    connectorId: string;
-    providerConnectionId: string;
-    providerAccountId: string;
-  }>,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE integration_account
-           SET display_name = ?, lifecycle = 'active', lifecycle_reason_code = NULL,
-               capability_set = ?, updated_at = ?,
-               disabled_by_user_id = NULL, disabled_at = NULL,
-               revoked_at = NULL
-           WHERE organisation_id = ? AND integration_account_id = ?
-             AND source_kind = 'custom_api' AND custom_connector_id = ?
-             AND provider_connection_id = ? AND provider_account_id = ?
-             AND lifecycle != 'revoked'`,
-    )
-    .bind(
-      input.displayName,
-      input.capabilitySet,
-      input.now,
-      input.organisationId,
-      input.integrationAccountId,
-      input.connectorId,
-      input.providerConnectionId,
-      input.providerAccountId,
-    );
-}
-
-/** Disables the live accounts of a custom connector. */
-export function prepareCustomConnectorAccountsDisable(
-  db: Database,
-  input: Readonly<{
-    disabledByUserId: string;
-    now: number;
-    organisationId: string;
-    connectorId: string;
-  }>,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE integration_account
-         SET lifecycle = 'disabled', disabled_by_user_id = ?,
-             disabled_at = ?, updated_at = ?
-         WHERE organisation_id = ? AND custom_connector_id = ? AND source_kind = 'custom_api'
-           AND lifecycle IN ('active', 'degraded', 'reauth_required')`,
-    )
-    .bind(
-      input.disabledByUserId,
-      input.now,
-      input.now,
-      input.organisationId,
-      input.connectorId,
-    );
-}
 
 /**
  * Moves the default of a provider from a revoked account to its replacement:
@@ -468,15 +356,11 @@ export function prepareArchivedOrganisationWebhooksDisable(
     .bind(input.now, input.organisationId, ...input.guard.bindings);
 }
 
-/** The purge deletes the custom accounts and pseudonymizes the others. */
+/** The purge pseudonymizes the accounts. */
 export function prepareOrganisationPurgeAccounts(
   context: OrganisationPurgeContext,
 ): D1PreparedStatement[] {
   return [
-    purgeGuarded(
-      context,
-      "DELETE FROM integration_account WHERE organisation_id = ? AND source_kind = 'custom_api'",
-    ),
     ...context.accounts.map((account) =>
       context.session
         .prepare(

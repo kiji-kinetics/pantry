@@ -45,7 +45,7 @@ type CommerceActivityRouteError =
   | CommerceEntityPlaneError
   | Readonly<{
       code: "activity_source_unavailable";
-      source: "blotter_history" | "action_ledger";
+      source: "commerce_events" | "action_ledger";
     }>;
 
 type CommerceGraphChangesRequest = Readonly<{
@@ -376,7 +376,6 @@ export function commerceGraphErrorStatus(
     case "not_found":
     case "commerce_system_not_found":
       return 404;
-    case "blotter_source_missing":
     case "source_unavailable":
     case "source_invalid":
       return 503;

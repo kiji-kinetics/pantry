@@ -7,13 +7,13 @@ import type {
   CommerceReadWatermark,
 } from "@kiji-kinetics/commerce-contracts";
 
-/** Why a source of the commerce graph (the engine or the blotter) failed. */
+/** Why the source of the commerce graph (the engine) failed. */
 export type CommerceGraphSourceError = Readonly<{
   code:
     | "source_unavailable"
     | "source_invalid"
     | "commerce_query_surface_unsupported";
-  source: "commerce" | "blotter";
+  source: "commerce";
   message: string;
 }>;
 
@@ -22,10 +22,7 @@ export type CommerceGraphReaderError =
   | CommerceEntityPlaneError
   | CommerceGraphSourceError
   | Readonly<{
-      code:
-        | "commerce_system_not_found"
-        | "blotter_source_missing"
-        | "commerce_query_surface_unsupported";
+      code: "commerce_system_not_found" | "commerce_query_surface_unsupported";
     }>
   | Readonly<{
       code: "commerce_cursor_mismatch";

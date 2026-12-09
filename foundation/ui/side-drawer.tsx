@@ -1,7 +1,7 @@
 import React from "react";
 import { X } from "lucide-react";
 import { COMMON_MESSAGES } from "./common-messages";
-import { cancelDialog, syncDialog } from "./dialog";
+import { cancelDialog, useHeldWhileClosed, useSyncedDialog } from "./dialog";
 import { useMessages } from "./language";
 import "./side-drawer.css";
 
@@ -9,8 +9,9 @@ export type SideDrawerProps = {
   readonly open: boolean;
   readonly title: React.ReactNode;
   readonly close: () => void;
-  /** Rendered only while the drawer is open. Wrap plain content in
-   * `.side-drawer-body`; a form that scrolls its own fields may skip it. */
+  /** Rendered while the drawer is open and during its exit. Wrap plain
+   * content in `.side-drawer-body`; a form that scrolls its own fields may
+   * skip it. */
   readonly children?: React.ReactNode;
   /** The main action, pinned to the bottom edge. */
   readonly footer?: React.ReactNode;
@@ -23,30 +24,32 @@ export type SideDrawerProps = {
 /**
  * A full-height panel that opens from the inline end. It is a modal
  * `<dialog>`: Escape and a click on the backdrop call `close`, and focus goes
- * back to the control that opened it. On a phone it fills the screen.
+ * back to the control that opened it. On a phone it fills the screen. It
+ * slides out with what it showed when it closes.
  */
 export function SideDrawer(props: SideDrawerProps): React.ReactNode {
   const ownRef = React.useRef<HTMLDialogElement>(null);
   const dialog = props.dialogRef ?? ownRef;
   const headingId = React.useId();
   const common = useMessages(COMMON_MESSAGES);
-  React.useEffect(() => {
-    syncDialog(dialog, props.open);
-  }, [dialog, props.open]);
+  const present = useSyncedDialog(dialog, props.open);
+  const shown = useHeldWhileClosed(props, props.open);
   return (
     <dialog
       ref={dialog}
       className={`side-drawer ${props.className ?? ""}`}
+      // A drawer slides in from its edge instead of the modal fade.
+      data-own-motion=""
       aria-labelledby={headingId}
       onClick={(event) => {
         if (event.target === event.currentTarget) props.close();
       }}
       onCancel={cancelDialog.bind(null, props.close)}
     >
-      {props.open ? (
+      {present ? (
         <>
           <header className="side-drawer-header">
-            <h2 id={headingId}>{props.title}</h2>
+            <h2 id={headingId}>{shown.title}</h2>
             <button
               type="button"
               className="icon-button"
@@ -56,9 +59,9 @@ export function SideDrawer(props: SideDrawerProps): React.ReactNode {
               <X size={18} aria-hidden="true" />
             </button>
           </header>
-          {props.children}
-          {props.footer === undefined ? null : (
-            <footer className="side-drawer-footer">{props.footer}</footer>
+          {shown.children}
+          {shown.footer === undefined ? null : (
+            <footer className="side-drawer-footer">{shown.footer}</footer>
           )}
         </>
       ) : null}

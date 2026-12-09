@@ -162,6 +162,14 @@ export function brainAddressSearch(
   return text.length === 0 ? "" : `?${text}`;
 }
 
+/** One Case in the Activity view, from the address of that view. */
+export function brainCaseHref(activityHref: string, caseId: string): string {
+  const query = activityHref.indexOf("?");
+  const path = query === -1 ? activityHref : activityHref.slice(0, query);
+  const search = query === -1 ? "" : activityHref.slice(query);
+  return `${path}${brainAddressSearch(brainAddress("activity", { caseId }), search)}`;
+}
+
 /** The Portal pages that hold Brain views; `brain` is the old address. */
 const BRAIN_PAGE_SEGMENTS: ReadonlySet<string> = new Set([
   "brain",

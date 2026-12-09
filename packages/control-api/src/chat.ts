@@ -9,7 +9,9 @@ import {
 
 export type ChatThreadActivity = "idle" | "working" | "approval" | "failed";
 
-export function parseChatThreadActivity(raw: unknown): ChatThreadActivity | null {
+export function parseChatThreadActivity(
+  raw: unknown,
+): ChatThreadActivity | null {
   switch (raw) {
     case "idle":
     case "working":
@@ -23,11 +25,7 @@ export function parseChatThreadActivity(raw: unknown): ChatThreadActivity | null
 
 export function chatThreadActivity(
   workKind:
-    | "ready"
-    | "running"
-    | "awaiting_permission"
-    | "cancelling"
-    | "failed",
+    "ready" | "running" | "awaiting_permission" | "cancelling" | "failed",
 ): ChatThreadActivity {
   switch (workKind) {
     case "ready":
@@ -248,7 +246,44 @@ export type ChatToolView = {
   readonly detailsExpandable: boolean;
 };
 
-export type ChatEffort = "low" | "medium" | "high";
+/**
+ * The reasoning tiers of the model providers, lowest first, by the
+ * providers' own names. A model offers its own part of the list
+ * (`effortOptions`): Claude Opus 5.5 offers each tier, a Gemini model stops
+ * at `high` or `xhigh`.
+ */
+export const CHAT_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+
+export type ChatEffort = (typeof CHAT_EFFORTS)[number];
+
+export function isChatEffort(raw: unknown): raw is ChatEffort {
+  return CHAT_EFFORTS.some(effortIs.bind(null, raw));
+}
+
+function effortIs(raw: unknown, effort: ChatEffort): boolean {
+  return raw === effort;
+}
+
+/**
+ * The tier of a turn on a model that offers `options`. The preferred tier
+ * when the model offers it. A tier above the model's own steps down to the
+ * highest one below it, so a chat that moves to another model keeps its
+ * depth as far as that model goes. With no preference, `medium` when the
+ * model offers it, else the model's first tier.
+ */
+export function chooseChatEffort(
+  preferred: ChatEffort | null,
+  options: readonly ChatEffort[],
+): ChatEffort {
+  if (preferred !== null) {
+    for (let index = CHAT_EFFORTS.indexOf(preferred); index >= 0; index -= 1) {
+      const effort = CHAT_EFFORTS[index];
+      if (effort !== undefined && options.includes(effort)) return effort;
+    }
+  }
+  if (options.includes("medium")) return "medium";
+  return options[0] ?? "medium";
+}
 
 export type ChatModelCapabilities = {
   readonly input: {
@@ -281,8 +316,65 @@ export type ChatTurnUsage = {
   readonly outputTokens: number;
   readonly cachedInputTokens: number | null;
   readonly totalTokens: number;
+  /**
+   * How full the turn's latest model call left the context window: every
+   * token of that call. Null for a turn from before the measure.
+   */
+  readonly contextTokens: number | null;
+  /**
+   * The part of `contextTokens` that the instructions and the tool
+   * definitions took, an estimate from their length. Null with it.
+   */
+  readonly instructionTokens: number | null;
   readonly measuredAt: number;
 };
+
+/**
+ * The usage of a stored or served turn, or null when it is not one. Usage
+ * from before the context measure has no context fields; it reads as null.
+ */
+export function parseChatTurnUsage(raw: unknown): ChatTurnUsage | null {
+  if (
+    !isRecord(raw) ||
+    typeof raw.requestId !== "string" ||
+    !isNonNegativeInteger(raw.inputTokens) ||
+    !isNonNegativeInteger(raw.outputTokens) ||
+    !isNonNegativeInteger(raw.totalTokens) ||
+    (raw.cachedInputTokens !== null &&
+      !isNonNegativeInteger(raw.cachedInputTokens)) ||
+    !isNonNegativeInteger(raw.measuredAt)
+  )
+    return null;
+  const context = parseContextTokens(
+    raw.contextTokens ?? null,
+    raw.instructionTokens ?? null,
+  );
+  if (context === null) return null;
+  const [contextTokens, instructionTokens] = context;
+  return {
+    requestId: raw.requestId,
+    inputTokens: raw.inputTokens,
+    outputTokens: raw.outputTokens,
+    cachedInputTokens: raw.cachedInputTokens,
+    totalTokens: raw.totalTokens,
+    contextTokens,
+    instructionTokens,
+    measuredAt: raw.measuredAt,
+  };
+}
+
+/** Both context figures, or both null; null when they do not agree. */
+function parseContextTokens(
+  contextTokens: unknown,
+  instructionTokens: unknown,
+): readonly [number, number] | readonly [null, null] | null {
+  if (contextTokens === null && instructionTokens === null) return [null, null];
+  return isNonNegativeInteger(contextTokens) &&
+    isNonNegativeInteger(instructionTokens) &&
+    instructionTokens <= contextTokens
+    ? [contextTokens, instructionTokens]
+    : null;
+}
 
 export type ChatApproval =
   | {

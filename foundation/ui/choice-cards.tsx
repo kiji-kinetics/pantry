@@ -10,11 +10,20 @@ export type ChoiceCardOption<Value extends string> = Readonly<{
   name?: string;
 }>;
 
+function visualWidth(text: string): number {
+  let width = 0;
+  for (const ch of text) {
+    width += ch.charCodeAt(0) > 0x7f ? 2 : 1;
+  }
+  return width;
+}
+
 /**
  * One choice of two to four options that need more words than a segment
  * holds, as a list of cards of native radios. The chosen card has a filled
- * mark. Two options sit side by side; more are one column. Use
- * `SegmentedChoice` for short words and `Select` for more options.
+ * mark. Compact two-option groups sit side by side; longer or multi-option
+ * groups stack in one column. Use `SegmentedChoice` for short words and
+ * `Select` for more options.
  */
 export function ChoiceCards<Value extends string>(props: {
   /** The visible name of the choice. */
@@ -30,7 +39,8 @@ export function ChoiceCards<Value extends string>(props: {
   const compactTwoColumn =
     props.options.length === 2 &&
     props.options.every(
-      (option) => option.detail === undefined && option.label.length <= 24,
+      (option) =>
+        option.detail === undefined && visualWidth(option.label) <= 22,
     );
   return (
     <div

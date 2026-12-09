@@ -1,3 +1,4 @@
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { sha256Hex, assertNever } from "@kiji-kinetics/std";
@@ -28,6 +29,9 @@ import type { BakerySurfaceTimelineEvent } from "@kiji-kinetics/area-kitchen-con
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { timelineEventHasId } from "./admission";
 import { nextTimelineSequence } from "./timeline";
+
+// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
+const chatText = CHAT_TEXTS.text;
 
 export function documentHasUrl(
   url: string,
@@ -129,7 +133,7 @@ export function appendConfirmedBrowserContext(
         sequence: nextTimelineSequence(timeline),
         requestId,
         createdAt: event.createdAt,
-        text: "Kitchen browser context confirmed by command receipt.",
+        text: chatText("Kitchen browser context confirmed by command receipt."),
         contextDetails,
       },
     ];
@@ -142,13 +146,13 @@ export function appendConfirmedBrowserContext(
   switch (event.terminal.kind) {
     case "started":
       contextDetails = { ...base, kind: "preparing" };
-      text = "Loading Kitchen…";
+      text = chatText("Loading Kitchen…");
       break;
     case "indeterminate":
       contextDetails = {
         ...base,
         kind: "failed",
-        message: "Browser readiness is unavailable.",
+        message: chatText("Browser readiness is unavailable."),
       };
       text = contextDetails.message;
       break;
@@ -164,12 +168,12 @@ export function appendConfirmedBrowserContext(
           digest: outcome.surface.digest,
           observedAt: outcome.surface.context.capturedAt,
         };
-        text = "Kitchen browser readiness confirmed.";
+        text = chatText("Kitchen browser readiness confirmed.");
       } else {
         const message =
           outcome.kind === "delivery_failed"
             ? outcome.message
-            : "Invalid preparation result.";
+            : chatText("Invalid preparation result.");
         contextDetails = {
           ...base,
           kind:
@@ -234,7 +238,9 @@ export async function appendConfirmedSourceContexts(
         sequence: nextTimelineSequence(timeline),
         requestId: work.requestId,
         createdAt: contextDetails.source.observedAt,
-        text: `Read ${surfaceAreaTitle(contextDetails.area)} context.`,
+        text: chatText("Read {area} context.", {
+          area: surfaceAreaTitle(contextDetails.area),
+        }),
         contextDetails,
       },
     ];

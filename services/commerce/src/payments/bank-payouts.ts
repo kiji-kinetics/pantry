@@ -1,5 +1,4 @@
-// The money that Stripe and Square send to the merchant's bank (spec section
-// 12). The providers decide when a payout moves, so each read asks them and
+// The money that Square sends to the merchant's bank (spec section 12). The providers decide when a payout moves, so each read asks them and
 // keeps what they answer: a provider that does not answer leaves the last record
 // in the view. A paid payout does not change its sales, so those are read once.
 import type {
@@ -12,7 +11,6 @@ import { isRecord } from "@kiji-kinetics/std";
 import type { CommerceDatabase } from "../database.ts";
 import type { SquareConnectionV1 } from "./square/square-connection.ts";
 import type { SquarePaymentAccounts } from "./square/square-payments.ts";
-import type { StripePaymentAccounts } from "./stripe/stripe-payments.ts";
 
 type BankPayoutWindow = Readonly<{ start: string; end: string }>;
 
@@ -20,7 +18,7 @@ type Provider = CommerceBankPayoutV1["provider"];
 type Status = CommerceBankPayoutV1["status"];
 type SourceState = CommerceBankPayoutSourceV1["state"];
 
-/** One Stripe account or one Square location. */
+/** One Square location. */
 type Source = Readonly<{ provider: Provider; account: string }>;
 
 type Listed = Readonly<{
@@ -64,16 +62,13 @@ const PAYOUT_LIMIT = 200;
 /** The payouts whose sales one read looks up; the next read goes on. */
 const SALES_READS = 32;
 const SALES_READS_AT_ONCE = 6;
-/** The pages of one Stripe payout's sales; a longer payout has no known sales. */
-const STRIPE_SALES_PAGES = 20;
 /** The longest window that one read takes. */
 const MAX_WINDOW_DAYS = 370;
 /** Square lists by creation time; a payout arrives within these days of it. */
 const SQUARE_ARRIVAL_DAYS = 14;
 const DAY_MS = 86_400_000;
 
-/** Stripe's and Square's entries that are sales, not refunds or fees. */
-const STRIPE_SALE_TYPES: ReadonlySet<unknown> = new Set(["charge", "payment"]);
+/** Square's entries that are sales, not refunds or fees. */
 const SQUARE_SALE_TYPE = "CHARGE";
 
 /** A half-open window of calendar days; null when it is not one. */
@@ -101,20 +96,17 @@ function isoDay(at: number): string {
 
 export class BankPayouts {
   readonly #database: CommerceDatabase;
-  readonly #stripe: StripePaymentAccounts | undefined;
   readonly #square: SquarePaymentAccounts | undefined;
   readonly #now: () => string;
 
   constructor(
     options: Readonly<{
       database: CommerceDatabase;
-      stripe?: StripePaymentAccounts;
       square?: SquarePaymentAccounts;
       now: () => string;
     }>,
   ) {
     this.#database = options.database;
-    this.#stripe = options.stripe;
     this.#square = options.square;
     this.#now = options.now;
   }
@@ -125,7 +117,9 @@ export class BankPayouts {
   ): Promise<CommerceBankPayoutsV1> {
     const sources = this.#sources(merchantId);
     const answers = await Promise.all(
-      sources.map((source) => this.#list(merchantId, source, window)),
+      sources.map((source) =>
+        this.#listSquare(merchantId, source.account, window),
+      ),
     );
     this.#database.transaction(() => {
       sources.forEach((source, index) => {
@@ -152,63 +146,13 @@ export class BankPayouts {
   }
 
   #sources(merchantId: string): readonly Source[] {
-    const stripe = (this.#stripe?.list(merchantId) ?? []).map(
-      (account) => account.providerAccountId,
-    );
     const square = (this.#square?.list(merchantId) ?? []).map(
       (account) => account.locationId,
     );
-    return [
-      ...[...new Set(stripe)].map((account): Source => ({
-        provider: "stripe",
-        account,
-      })),
-      ...[...new Set(square)].map((account): Source => ({
-        provider: "square",
-        account,
-      })),
-    ];
-  }
-
-  #list(
-    merchantId: string,
-    source: Source,
-    window: BankPayoutWindow,
-  ): Promise<ListAnswer> {
-    return source.provider === "stripe"
-      ? this.#listStripe(source.account, window)
-      : this.#listSquare(merchantId, source.account, window);
-  }
-
-  async #listStripe(
-    account: string,
-    window: BankPayoutWindow,
-  ): Promise<ListAnswer> {
-    const api = this.#stripe?.api;
-    if (api === undefined) return failedList("unavailable");
-    const payouts: Listed[] = [];
-    let after: string | undefined;
-    for (let page = 0; page < LIST_PAGES; page += 1) {
-      const query = new URLSearchParams({
-        limit: String(PAGE_SIZE),
-        "arrival_date[gte]": String(seconds(window.start)),
-        "arrival_date[lt]": String(seconds(window.end)),
-      });
-      if (after !== undefined) query.set("starting_after", after);
-      const answer = await api.request("GET", `/v1/payouts?${query}`, {
-        account,
-      });
-      if (answer.kind !== "ok") return failedList(failure(answer));
-      const data = Array.isArray(answer.body.data) ? answer.body.data : [];
-      payouts.push(...data.flatMap(parseStripePayout));
-      if (answer.body.has_more !== true)
-        return { state: "read", payouts, more: false };
-      const last: unknown = data.at(-1);
-      if (!isRecord(last) || typeof last.id !== "string")
-        return { state: "read", payouts, more: true };
-      after = last.id;
-    }
-    return { state: "read", payouts, more: true };
+    return [...new Set(square)].map((account): Source => ({
+      provider: "square",
+      account,
+    }));
   }
 
   async #listSquare(
@@ -327,10 +271,7 @@ export class BankPayouts {
     for (let index = 0; index < waiting.length; index += SALES_READS_AT_ONCE) {
       await Promise.all(
         waiting.slice(index, index + SALES_READS_AT_ONCE).map(async (row) => {
-          const sales =
-            row.provider === "stripe"
-              ? await this.#stripeSales(row.account, row.payoutId)
-              : await this.#squareSales(merchantId, row.payoutId);
+          const sales = await this.#squareSales(merchantId, row.payoutId);
           if (sales === undefined) return;
           this.#database
             .prepare(
@@ -347,48 +288,6 @@ export class BankPayouts {
         }),
       );
     }
-  }
-
-  /** The sales of a payout; null when it has none; undefined when not read. */
-  async #stripeSales(
-    account: string,
-    payoutId: string,
-  ): Promise<Sales | null | undefined> {
-    const api = this.#stripe?.api;
-    if (api === undefined) return undefined;
-    let first = Number.POSITIVE_INFINITY;
-    let last = Number.NEGATIVE_INFINITY;
-    let after: string | undefined;
-    for (let page = 0; page < STRIPE_SALES_PAGES; page += 1) {
-      const query = new URLSearchParams({
-        payout: payoutId,
-        limit: String(PAGE_SIZE),
-      });
-      if (after !== undefined) query.set("starting_after", after);
-      const answer = await api.request(
-        "GET",
-        `/v1/balance_transactions?${query}`,
-        { account },
-      );
-      if (answer.kind !== "ok") return undefined;
-      const data: readonly unknown[] = Array.isArray(answer.body.data)
-        ? answer.body.data
-        : [];
-      for (const entry of data) {
-        if (!isRecord(entry) || !STRIPE_SALE_TYPES.has(entry.type)) continue;
-        if (typeof entry.created !== "number") continue;
-        first = Math.min(first, entry.created);
-        last = Math.max(last, entry.created);
-      }
-      const end = data.at(-1);
-      if (answer.body.has_more !== true)
-        return first > last
-          ? null
-          : { from: fromSeconds(first), to: fromSeconds(last) };
-      if (!isRecord(end) || typeof end.id !== "string") return null;
-      after = end.id;
-    }
-    return null;
   }
 
   /** Square sorts entries by time, so each end of the list gives one limit. */
@@ -452,7 +351,7 @@ function failedList(state: Exclude<SourceState, "read">): ListAnswer {
 /**
  * Square's connection names why it stopped: a scope that the seller did not
  * grant, a token that Square refused to refresh, or the application removed
- * in Square. Another refusal is read as Stripe's is.
+ * in Square. Another refusal is read by its status.
  */
 function squareFailure(
   connection: SquareConnectionV1 | undefined,
@@ -517,48 +416,6 @@ function toPayout(row: Row): CommerceBankPayoutV1 {
   };
 }
 
-function parseStripePayout(raw: unknown): readonly Listed[] {
-  if (
-    !isRecord(raw) ||
-    typeof raw.id !== "string" ||
-    !Number.isSafeInteger(raw.amount) ||
-    typeof raw.currency !== "string" ||
-    typeof raw.arrival_date !== "number" ||
-    typeof raw.created !== "number"
-  )
-    return [];
-  const status = stripeStatus(raw.status);
-  if (status === null) return [];
-  return [
-    {
-      payoutId: raw.id,
-      amountMinor: raw.amount as number,
-      currency: raw.currency.toUpperCase(),
-      status,
-      arrivalDate: isoDay(raw.arrival_date * 1_000),
-      sentAt: fromSeconds(raw.created),
-      // Stripe lists the sales of the payouts that it starts by itself only.
-      listsSales: raw.automatic === true,
-    },
-  ];
-}
-
-function stripeStatus(raw: unknown): Status | null {
-  switch (raw) {
-    case "pending":
-    case "in_transit":
-      return "on_its_way";
-    case "paid":
-      return "arrived";
-    case "failed":
-      return "failed";
-    case "canceled":
-      return "cancelled";
-    default:
-      return null;
-  }
-}
-
 function parseSquarePayout(raw: unknown): readonly Listed[] {
   if (
     !isRecord(raw) ||
@@ -606,12 +463,4 @@ function squareStatus(raw: unknown): Status | null {
 
 function isInstant(value: unknown): value is string {
   return typeof value === "string" && !Number.isNaN(Date.parse(value));
-}
-
-function seconds(day: string): number {
-  return Date.parse(`${day}T00:00:00.000Z`) / 1_000;
-}
-
-function fromSeconds(at: number): string {
-  return new Date(at * 1_000).toISOString();
 }

@@ -179,9 +179,7 @@ export function parseSourceProvenance(
       `${field}.integrationAccountId`,
     ),
     source: enumValue(object.source, `${field}.source`, [
-      "shopify",
       "stripe",
-      "lab",
       "commerce",
     ] as const),
     resourceType: enumValue(object.resourceType, `${field}.resourceType`, [
@@ -870,9 +868,7 @@ function parseExternalResourceReference(
   const object = objectValue(value, "externalResourceReference");
   return {
     source: enumValue(object.source, "externalResourceReference.source", [
-      "shopify",
       "stripe",
-      "lab",
       "commerce",
     ] as readonly CommerceSource[]),
     resourceId: normalizedText(

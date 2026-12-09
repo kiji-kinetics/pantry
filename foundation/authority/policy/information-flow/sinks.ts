@@ -341,18 +341,17 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.bakeRunPause,
   CAPABILITY_KEYS.kitchenProductWorkflowEdit,
   CAPABILITY_KEYS.kitchenScenarioEdit,
+  CAPABILITY_KEYS.kitchenPhysicsRun,
   // Only the members see a logo, in the Portal.
   CAPABILITY_KEYS.organisationLogoChange,
   // A shift is a record of the roster, which only members read.
   CAPABILITY_KEYS.rosterSave,
-  CAPABILITY_KEYS.customConnectorDraft,
   CAPABILITY_KEYS.marketingEmailDraftEdit,
   CAPABILITY_KEYS.messageLinkRead,
   // A person reads the proposed Slack message before it posts in the
   // Organisation's own workspace.
   CAPABILITY_KEYS.slackMessagePropose,
   "commerce.action.propose",
-  "custom_connector.read",
 ]);
 
 /**
@@ -383,12 +382,9 @@ const PASSES_AFTER_OUTSIDE_TEXT: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.emailOperationalPropose,
   CAPABILITY_KEYS.slackMessagePropose,
   CAPABILITY_KEYS.marketingEmailDraftEdit,
-  // A person confirms a proposal on its card, and reviews a connector write.
+  // A person confirms a proposal on its card.
   "commerce.action.propose",
-  CAPABILITY_KEYS.customConnectorDraft,
-  "custom_connector.write",
   // Reads. A link read fetches only a link that the person's message holds.
-  "custom_connector.read",
   CAPABILITY_KEYS.messageLinkRead,
 ]);
 
@@ -414,11 +410,10 @@ const OUTSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
  * A capability that writes to another company's service. The person who acts
  * does not read it there, so their role passes no internal content to it. A
  * person's own words and their conversation's words still go with the request.
+ * Refactor 19 removed the two capabilities of this class: the Airtable write
+ * and the custom connector write.
  */
-const OTHER_SERVICE_CAPABILITIES: ReadonlySet<string> = new Set([
-  CAPABILITY_KEYS.airtableApiWrite,
-  "custom_connector.write",
-]);
+const OTHER_SERVICE_CAPABILITIES: ReadonlySet<string> = new Set([]);
 
 /** Content that the effect's own resource holds does not leave it. */
 function cameFromDestination(

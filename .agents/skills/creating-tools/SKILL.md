@@ -21,10 +21,6 @@ Inspect the matching code in:
 - `workers/platform/src/integration-gateway.ts` for governed provider execution;
 - `foundation/authority/credential-vault/` for purpose-bound credential resolution.
 
-For a merchant-configured REST or MCP connection, first inspect
-[Integration architecture: custom API connectors (was Spec 14)](../../../docs/architecture/integrations.md#custom-api-connectors) and the existing
-`areas/integrations/server/custom-connectors/` boundary. Reuse that path when it fits.
-
 ## Implement the capability
 
 1. Define the exact bakery, café, or commerce operation and its owning authority.

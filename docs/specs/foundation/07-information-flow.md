@@ -93,12 +93,12 @@ the exit decides.
 4. Any other `internal` policy passes inside the Organisation. A sink that reaches
    outside returns `approval_required` (`aifc.outside_organisation`).
 
-| Class set in `sinks.ts`      | Capabilities                                                                                                                                                                                                                                       | Effect on the rule                                                                                           |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `INSIDE_CAPABILITIES`        | The shared draft edits, the workflow canvas move, the order queue, sold out, recipes, supply costs, suppliers, device pause, bake run pause, custom connector draft and read, the link read, the Slack message proposal, `commerce.action.propose` | Internal content passes                                                                                      |
-| `OUTSIDE_CAPABILITIES`       | `whatsapp.support.reply.send`, `commerce.catalog.publish`, `commerce.catalog.update_description`                                                                                                                                                   | Internal content needs approval                                                                              |
-| `OTHER_SERVICE_CAPABILITIES` | `airtable.api.write`, `custom_connector.write`                                                                                                                                                                                                     | Internal content needs approval, also when the person's role reads it. Content of the target resource passes |
-| `RECIPIENT_CAPABILITIES`     | `email.reply.propose`, `email.operational.propose`, `whatsapp.support.reply.send`                                                                                                                                                                  | A label that is bound to a recipient passes only that recipient                                              |
+| Class set in `sinks.ts`      | Capabilities                                                                                                                                                                                                      | Effect on the rule                                                                                           |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `INSIDE_CAPABILITIES`        | The shared draft edits, the workflow canvas move, the order queue, sold out, recipes, supply costs, suppliers, device pause, bake run pause, the link read, the Slack message proposal, `commerce.action.propose` | Internal content passes                                                                                      |
+| `OUTSIDE_CAPABILITIES`       | `whatsapp.support.reply.send`, `commerce.catalog.publish`, `commerce.catalog.update_description`                                                                                                                  | Internal content needs approval                                                                              |
+| `OTHER_SERVICE_CAPABILITIES` | None today. The set waits for a provider write to another company's service                                                                                                                                       | Internal content needs approval, also when the person's role reads it. Content of the target resource passes |
+| `RECIPIENT_CAPABILITIES`     | `email.reply.propose`, `email.operational.propose`, `whatsapp.support.reply.send`                                                                                                                                 | A label that is bound to a recipient passes only that recipient                                              |
 
 - A Slack Connect channel reaches outside. `slackConversationReachesOutside` reads
   `is_ext_shared` from Slack, only when the label holds internal content from another
@@ -136,12 +136,12 @@ the exit decides.
 - An effect passes when its capability is in `PASSES_AFTER_OUTSIDE_TEXT`, or when its
   approval is satisfied. A new capability asks until a person adds it to that set.
 
-| Effect in a Session with the writer `outside`                                                                                                                                                          | Result                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| The answer to the turn's own conversation                                                                                                                                                              | Passes. The rule reads tool effects only                               |
-| A custom connector read, the link read                                                                                                                                                                 | Passes                                                                 |
-| An email or Slack message proposal, a marketing email draft edit, a commerce proposal, a custom connector draft or write                                                                               | Passes. A person reviews the exact content before it changes something |
-| Each other tool effect with an exit check: the order queue, sold out, recipes, costs, suppliers, device pause, bake run pause, an Airtable write, a WhatsApp reply, a shared draft edit, a canvas move | Asks the person who asked                                              |
+| Effect in a Session with the writer `outside`                                                                                                                                       | Result                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| The answer to the turn's own conversation                                                                                                                                           | Passes. The rule reads tool effects only                               |
+| The link read                                                                                                                                                                       | Passes                                                                 |
+| An email or Slack message proposal, a marketing email draft edit, a commerce proposal                                                                                               | Passes. A person reviews the exact content before it changes something |
+| Each other tool effect with an exit check: the order queue, sold out, recipes, costs, suppliers, device pause, bake run pause, a WhatsApp reply, a shared draft edit, a canvas move | Asks the person who asked                                              |
 
 - The mailbox agent chooses a direct reply, and trusted code decides
   (`mailboxReplyDisposition`). A direct reply goes only when the sender is a verified
@@ -412,8 +412,7 @@ planner and interpreter; a second policy engine.
 - Only a label of `email.mailbox.read`, `whatsapp.support.read`, the link read or a
   documentation read states the writer. A mailbox, WhatsApp or scheduled turn is not marked by its own ingress.
 - A turn of no person cannot ask, so its blocked effect stays refused. Commerce
-  execution after a signed approval and a custom connector read are also refused, with
-  no question.
+  execution after a signed approval is also refused, with no question.
 - Private content of two people has no person who may see both. Such a request expires.
 - Pantry holds no `mpim:read` Slack scope. A group DM stays hidden in the Portal.
 - The exit does not compare Slack members. Content of a private channel needs approval
@@ -427,12 +426,12 @@ planner and interpreter; a second policy engine.
   not built. A handoff sink and an `artifact_export` sink are not built.
 - The nine reader kinds stay in stored labels. `policyLevel` gives a stored policy its
   level at each read, so no background conversion runs.
-- `outside-written-effect.test.ts` adds the outside read to the running turn directly
-  (`raiseLabel` in `tests/e2e/held-exit-support.ts`). `outside-written-link.test.ts`
-  reads a fake public page through the link read of a Slack thread, before an Airtable
-  write and before a WhatsApp reply to a fake Meta. `outside-written-documentation.test.ts` reads one through the documentation read of a
-  Portal chat. All three use fake services, and they read no mailbox. No file in `workers/platform/tests/` holds the
-  reason code `aifc.other_recipient`.
+- `outside-written-link.test.ts` reads a fake public page through the link read of a
+  Slack thread, before a WhatsApp reply to a fake Meta.
+  `outside-written-documentation.test.ts` reads one through the documentation read of a
+  Portal chat, before a change of the order-ahead settings. Both use fake services, and
+  they read no mailbox. No file in `workers/platform/tests/` holds the reason code
+  `aifc.other_recipient`.
 - The Slack stream calls and `chat.update` send no preview flag. Their link preview
   was not checked on real Slack.
 
@@ -450,8 +449,7 @@ planner and interpreter; a second policy engine.
   code, this spec follows the code.
 - E2E journeys in `workers/platform/tests/e2e/`: `slack-held-output.test.ts`,
   `slack-held-effect.test.ts`, `slack-exit-levels.test.ts`,
-  `outside-written-effect.test.ts`, `outside-written-link.test.ts`,
-  `outside-written-documentation.test.ts`, `airtable-exit-approval.test.ts`,
+  `outside-written-link.test.ts`, `outside-written-documentation.test.ts`,
   `slack-streamed-answer-withheld.test.ts`, `slack-context-search-labels.test.ts`,
   `slack-email-draft-label.test.ts`, `project-ifc.test.ts`,
   `chat-side-case-ifc.test.ts`, `pi-menu-board-one-allow.test.ts`,

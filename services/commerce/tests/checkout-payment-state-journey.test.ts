@@ -1,15 +1,15 @@
 // Plan 98, the payment of a checkout as the payment frame runs it, on a fake
-// Stripe and a fake KOMOJU that only record calls and answer them.
+// KOMOJU that only records calls and answers them.
 //
 // 1. Aya starts with card fields, changes to konbini, and back to the card.
-//    Stripe's payment and KOMOJU's voucher end first, and her tins stay hers.
+//    KOMOJU's card session and voucher end first, and her tins stay hers.
 //    Her card is refused once, then the bank asks her for a check, and then
-//    it pays. Stripe's notification is late: the frame's question places the
+//    it pays. KOMOJU's notification is late: the frame's question places the
 //    order, and the late notification changes nothing.
 // 2. Ben's PayPay payment fails in the app. The frame's question ends it, and
 //    the checkout takes another payment. It is a failed payment for staff.
 // 3. Chie's card is charged a moment before she picks konbini in another tab.
-//    Stripe refuses the cancel, and the order is placed.
+//    KOMOJU refuses the cancel, and the order is placed.
 // 4. Dai starts a voucher, and another tab ends the payment while KOMOJU
 //    makes it. Dai gets no codes, and KOMOJU cancels the voucher.
 // 5. A buyer cannot read, ask about or end the payment of another buyer.
@@ -20,7 +20,7 @@ import { expect, it } from "vitest";
 
 import {
   buyerCheckout,
-  notifyStripe,
+  notifyKomoju,
   readPayment,
   refreshPayment,
   startCheckoutCafe,
@@ -43,7 +43,7 @@ it(
   { timeout: 60_000 },
   async () => {
     const cafe = await startCheckoutCafe();
-    const { stripe, komoju, backend } = cafe;
+    const { komoju, backend } = cafe;
     const evidence: Evidence = {};
     const pickup = () => later(cafe, 5 * DAY);
     try {
@@ -56,7 +56,7 @@ it(
         amountDue: { amountMinor: 2640, currency: "JPY" },
         lines: [{ title: expect.any(String), quantity: 2 }],
         methods: [
-          { method: "card", provider: "stripe_online" },
+          { method: "card", provider: "komoju_online" },
           { method: "konbini", provider: "komoju_online" },
           { method: "bank_transfer", provider: "komoju_online" },
           { method: "paypay", provider: "komoju_online" },
@@ -74,13 +74,13 @@ it(
         received: false,
       });
       expect(await started(cafe, aya, "card")).toEqual(first);
-      expect(stripe.posts("/v1/payment_intents")).toBe(1);
+      expect(komoju.posts("/sessions")).toBe(1);
       // Another method cannot start over it.
       expect(await start(cafe, aya, "konbini")).toMatchObject({ ok: false });
       expect(
         (await required(end(cafe, aya, first.paymentAttemptId))).state,
       ).toBe("cancelled");
-      expect(stripe.intentObject(first.reference).status).toBe("canceled");
+      expect(komoju.sessionStatus(first.reference)).toBe("cancelled");
       const voucher = await started(cafe, aya, "konbini");
       expect(
         (await refreshPayment(cafe, aya, voucher.paymentAttemptId)).answer,
@@ -97,15 +97,15 @@ it(
       expect(await available(cafe)).toBe(stock - 2);
 
       const card = await started(cafe, aya, "card");
-      stripe.decline(card.reference);
+      komoju.cardPayment(card.reference, "failed");
       expect(
         await refreshPayment(cafe, aya, card.paymentAttemptId),
       ).toMatchObject({ answer: "no_payment", payment: { state: "paying" } });
-      stripe.challenge(card.reference);
+      const checked = komoju.cardPayment(card.reference, "pending");
       expect(
         (await refreshPayment(cafe, aya, card.paymentAttemptId)).answer,
       ).toBe("waiting");
-      stripe.succeed(card.reference);
+      komoju.capture(checked);
       const placed = await refreshPayment(cafe, aya, card.paymentAttemptId);
       expect(placed).toMatchObject({
         answer: "settled",
@@ -125,12 +125,10 @@ it(
           )
         ).orderId,
       ).toBe(placed.payment.orderId);
-      expect(await notifyStripe(cafe, card.reference)).toBe(200);
-      // So does Stripe's late notification of the payment that ended.
-      expect(await notifyStripe(cafe, first.reference)).toBe(200);
+      expect(await notifyKomoju(cafe, checked)).toBe(200);
       expect((await sales(cafe)).orders).toHaveLength(1);
       evidence.aya = {
-        stripePayments: stripe.posts("/v1/payment_intents"),
+        komojuSessions: komoju.posts("/sessions"),
         orders: 1,
         state: placed.payment.state,
       };
@@ -160,7 +158,7 @@ it(
       // 3. Chie.
       const chie = await buyerCheckout(cafe, "chie", 1, pickup());
       const charged = await started(cafe, chie, "card");
-      stripe.succeed(charged.reference);
+      komoju.cardPayment(charged.reference, "captured");
       expect(
         (await required(end(cafe, chie, charged.paymentAttemptId))).state,
       ).toBe("placed");

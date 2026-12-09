@@ -36,10 +36,14 @@ describe("file context projection", () => {
             displayName: "Supplier contract.pdf",
             displayPath: "/Contracts/Supplier contract.pdf",
             mediaType: "application/pdf",
-            deepLink:
-              "https://www.dropbox.com/home/Contracts/Supplier%20contract.pdf",
+            deepLink: "https://drive.google.com/file/d/id:contract/view",
             sourceBytes: 500,
-            providerRevision: { kind: "dropbox", rev: "015" },
+            providerRevision: {
+              kind: "gdrive",
+              version: "15",
+              modifiedTime: "2026-08-29T00:00:00.000Z",
+              headRevisionId: "head-15",
+            },
             extraction: {
               kind: "metadata_only",
               reason: "unsupported_media_type",
@@ -56,10 +60,15 @@ describe("file context projection", () => {
       grantId: "grant_files",
       grantRevision: 1,
       integrationAccountId: fixture.integrationAccountId,
-      provider: "dropbox",
+      provider: "google_drive",
       providerFileId: "id:contract",
       sourceSequence: 1,
-      providerRevision: { kind: "dropbox", rev: "015" },
+      providerRevision: {
+        kind: "gdrive",
+        version: "15",
+        modifiedTime: "2026-08-29T00:00:00.000Z",
+        headRevisionId: "head-15",
+      },
       visibilityKey: "person:person_a",
     });
 
@@ -115,7 +124,7 @@ describe("file context projection", () => {
       },
       provenance: {
         kind: "integration_file",
-        resourceScope: "dropbox_file:id:contract",
+        resourceScope: "gdrive_file:id:contract",
         displayName: "Supplier contract.pdf",
       },
     });
@@ -152,15 +161,15 @@ describe("file context projection", () => {
         reason, provenance_json, changed_at
       ) VALUES (
         'organisation_files', 'grant_files_role', '{"kind":"organisation_role","role":"operator"}',
-        '{"kind":"file_resource","capabilityId":"file.read","capabilityVersion":1,"integrationAccountId":"ia_files","scope":{"kind":"dropbox_file","providerFileId":"id:contract","pathDisplay":"/Contracts/Supplier contract.pdf"}}',
+        '{"kind":"file_resource","capabilityId":"file.read","capabilityVersion":1,"integrationAccountId":"ia_files","scope":{"kind":"gdrive_file","providerFileId":"id:contract","name":"Supplier contract.pdf"}}',
         'active', 1, NULL, '{"kind":"cutover","migrationId":"file_projection_test","originalChangedAt":${NOW}}', ${NOW}
       );
       INSERT INTO file_grant_admission (
         organisation_id, grant_id, grant_revision, integration_account_id, provider,
         provider_file_id, containing_scope_key, provider_revision_json, admitted_at
       ) VALUES (
-        'organisation_files', 'grant_files_role', 1, 'ia_files', 'dropbox', 'id:contract',
-        'dropbox_file:id:contract', '{"kind":"dropbox","rev":"015"}', ${NOW}
+        'organisation_files', 'grant_files_role', 1, 'ia_files', 'google_drive', 'id:contract',
+        'gdrive_file:id:contract', '{"kind":"gdrive","version":"15","modifiedTime":"2026-08-29T00:00:00.000Z","headRevisionId":"head-15"}', ${NOW}
       );
     `);
     await expect(
@@ -190,15 +199,15 @@ describe("file context projection", () => {
         reason, provenance_json, changed_at
       ) VALUES (
         'organisation_files', 'grant_files_person_overlap', '{"kind":"person","personId":"person_a"}',
-        '{"kind":"file_resource","capabilityId":"file.read","capabilityVersion":1,"integrationAccountId":"ia_files","scope":{"kind":"dropbox_file","providerFileId":"id:contract","pathDisplay":"/Contracts/Supplier contract.pdf"}}',
+        '{"kind":"file_resource","capabilityId":"file.read","capabilityVersion":1,"integrationAccountId":"ia_files","scope":{"kind":"gdrive_file","providerFileId":"id:contract","name":"Supplier contract.pdf"}}',
         'active', 1, NULL, '{"kind":"cutover","migrationId":"file_projection_test","originalChangedAt":${NOW}}', ${NOW}
       );
       INSERT INTO file_grant_admission (
         organisation_id, grant_id, grant_revision, integration_account_id, provider,
         provider_file_id, containing_scope_key, provider_revision_json, admitted_at
       ) VALUES (
-        'organisation_files', 'grant_files_person_overlap', 1, 'ia_files', 'dropbox', 'id:contract',
-        'dropbox_file:id:contract', '{"kind":"dropbox","rev":"015"}', ${NOW}
+        'organisation_files', 'grant_files_person_overlap', 1, 'ia_files', 'google_drive', 'id:contract',
+        'gdrive_file:id:contract', '{"kind":"gdrive","version":"15","modifiedTime":"2026-08-29T00:00:00.000Z","headRevisionId":"head-15"}', ${NOW}
       );
       DELETE FROM file_grant_admission
        WHERE organisation_id = 'organisation_files' AND grant_id = 'grant_files';
@@ -309,10 +318,10 @@ async function createFixture(): Promise<
       created_by_user_id, created_at, updated_at, environment,
       provider_subject_id
     ) VALUES (
-      'connection_files', 'organisation_files', 'dropbox', 'shared_pantry_app',
-      'connection_credential', 1, 'vault:dropbox:files:g1', 'active',
-      '["files.metadata.read","files.content.read"]', 'user_dab01be4-5d2a-5eb0-ad17-377ebd580df4',
-      ${NOW}, ${NOW}, 'development', 'dbid:files'
+      'connection_files', 'organisation_files', 'google_drive', 'shared_pantry_app',
+      'connection_credential', 1, 'vault:google-drive:files:g1', 'active',
+      '["https://www.googleapis.com/auth/drive.file"]', 'user_dab01be4-5d2a-5eb0-ad17-377ebd580df4',
+      ${NOW}, ${NOW}, 'development', 'drive:files'
     );
     INSERT INTO integration_account (
       integration_account_id, organisation_id, provider_connection_id, provider,
@@ -321,8 +330,8 @@ async function createFixture(): Promise<
       created_at, updated_at, disabled_by_user_id, disabled_at,
       revoked_at, environment, is_default_for_provider
     ) VALUES (
-      'ia_files', 'organisation_files', 'connection_files', 'dropbox', 'dbid:files',
-      'resource', 'Dropbox files', 'active', NULL, '["file.read"]',
+      'ia_files', 'organisation_files', 'connection_files', 'google_drive', 'drive:files',
+      'resource', 'Drive files', 'active', NULL, '["file.read"]',
       '{"kind":"operator"}', '{"kind":"organisation_default"}',
       ${NOW}, ${NOW}, NULL, NULL, NULL, 'development', 0
     );
@@ -331,15 +340,15 @@ async function createFixture(): Promise<
       reason, provenance_json, changed_at
     ) VALUES (
       'organisation_files', 'grant_files', '{"kind":"person","personId":"person_a"}',
-      '{"kind":"file_resource","capabilityId":"file.read","capabilityVersion":1,"integrationAccountId":"ia_files","scope":{"kind":"dropbox_file","providerFileId":"id:contract","pathDisplay":"/Contracts/Supplier contract.pdf"}}',
+      '{"kind":"file_resource","capabilityId":"file.read","capabilityVersion":1,"integrationAccountId":"ia_files","scope":{"kind":"gdrive_file","providerFileId":"id:contract","name":"Supplier contract.pdf"}}',
       'active', 1, NULL, '{"kind":"cutover","migrationId":"file_projection_test","originalChangedAt":${NOW}}', ${NOW}
     );
     INSERT INTO file_grant_admission (
       organisation_id, grant_id, grant_revision, integration_account_id, provider,
       provider_file_id, containing_scope_key, provider_revision_json, admitted_at
     ) VALUES (
-      'organisation_files', 'grant_files', 1, 'ia_files', 'dropbox', 'id:contract',
-      'dropbox_file:id:contract', '{"kind":"dropbox","rev":"015"}', ${NOW}
+      'organisation_files', 'grant_files', 1, 'ia_files', 'google_drive', 'id:contract',
+      'gdrive_file:id:contract', '{"kind":"gdrive","version":"15","modifiedTime":"2026-08-29T00:00:00.000Z","headRevisionId":"head-15"}', ${NOW}
     );
     INSERT INTO file_resource_source (
       organisation_id, integration_account_id, provider, provider_file_id,
@@ -347,10 +356,10 @@ async function createFixture(): Promise<
       media_type, deep_link, content_state, content_digest, metadata_only_reason,
       segment_count, observed_at, updated_at
     ) VALUES (
-      'organisation_files', 'ia_files', 'dropbox', 'id:contract', 1,
-      '{"kind":"dropbox","rev":"015"}', 'Supplier contract.pdf',
+      'organisation_files', 'ia_files', 'google_drive', 'id:contract', 1,
+      '{"kind":"gdrive","version":"15","modifiedTime":"2026-08-29T00:00:00.000Z","headRevisionId":"head-15"}', 'Supplier contract.pdf',
       '/Contracts/Supplier contract.pdf', 'application/pdf',
-      'https://www.dropbox.com/home/Contracts/Supplier%20contract.pdf',
+      'https://drive.google.com/file/d/id:contract/view',
       'pending', NULL, NULL, NULL, ${NOW}, ${NOW}
     );
     INSERT INTO policy_snapshot (organisation_id, version, body, created_at, created_by)

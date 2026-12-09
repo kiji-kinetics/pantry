@@ -1,5 +1,6 @@
 import type { CommerceSystemKind } from "@kiji-kinetics/contracts";
 import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
+import type { CommerceActionSlackNotice } from "@kiji-kinetics/commerce-control-api";
 import React from "react";
 import { CommerceActionTrace } from "./commerce-trace";
 import { CafeMenuPublicationDetails } from "./cafe-menu-details";
@@ -10,15 +11,9 @@ import {
 } from "./order-refund-details";
 import { StockOperationCard } from "./stock-operation-details";
 import { CheckoutRoutesDetails } from "./checkout-routes-details";
-import {
-  SiteOriginsDetails,
-  WebhookChangeDetails,
-} from "./engine-setting-details";
 import type {
   CommerceActionDetails,
-  MerchantPluginSettingDetails,
   CommerceActionRecord,
-  MerchantPluginPreview,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import {
   formatCommerceActionAmount,
@@ -47,10 +42,11 @@ import { assertNever } from "@kiji-kinetics/std";
 
 export function CommerceActionStatus(input: {
   readonly action: CommerceActionRecord;
+  /** What the action's Slack notice came to, as the server last said. */
+  readonly notice: CommerceActionSlackNotice;
   readonly approve: () => Promise<void>;
   readonly reject: () => Promise<void>;
   readonly execute: () => Promise<void>;
-  readonly readPluginPreview: () => Promise<MerchantPluginPreview>;
   readonly canAct: boolean;
   readonly disabled: boolean;
 }): React.ReactNode {
@@ -65,8 +61,6 @@ export function CommerceActionStatus(input: {
     input.action.state === "approval_requested";
   const executable = input.action.state === "signed";
   const reconcilable = input.action.state === "indeterminate";
-  const terminal =
-    input.action.state === "confirmed" || input.action.state === "failed";
   return (
     <section className="portal-band commerce-action-status" aria-live="polite">
       <div className="action-status-heading">
@@ -90,18 +84,7 @@ export function CommerceActionStatus(input: {
       <CommerceActionTrace
         key={input.action.nonce}
         action={input.action}
-        change={renderCommerceActionChange(
-          input.action,
-          // Only the members who may approve read the preview, and only
-          // while it can still change their decision.
-          input.canAct && awaitingDecision ? (
-            <MerchantPluginPreviewPanel
-              key={input.action.nonce}
-              read={input.readPluginPreview}
-            />
-          ) : null,
-          language,
-        )}
+        change={renderCommerceActionChange(input.action, language)}
         controls={
           <>
             {!input.canAct && (awaitingDecision || executable) ? (
@@ -137,18 +120,83 @@ export function CommerceActionStatus(input: {
         }
       />
       {renderCommerceReceiptLine(input.action.receipt, messages)}
-      {terminal && input.canAct ? (
-        <button
-          type="button"
-          className="secondary-button"
-          onClick={runAsync.bind(null, input.execute)}
-          disabled={input.disabled}
-        >
-          {messages.status.retrySlack}
-        </button>
-      ) : null}
+      <SlackNoticeLine
+        notice={input.notice}
+        send={input.canAct ? input.execute : null}
+        disabled={input.disabled}
+        messages={messages}
+      />
     </section>
   );
+}
+
+/**
+ * The Slack notice of a decided action: one quiet line when it went out. When
+ * it did not, the reason, what to fix, and a button that sends it again. The
+ * run of the action answers each send again with the same receipt, so a
+ * second click posts no second message.
+ */
+function SlackNoticeLine(props: {
+  readonly notice: CommerceActionSlackNotice;
+  readonly send: (() => Promise<void>) | null;
+  readonly disabled: boolean;
+  readonly messages: GovernedActionText;
+}): React.ReactNode {
+  const slack = props.messages.status.slack;
+  switch (props.notice.state) {
+    case "none":
+      return null;
+    case "sent":
+      return <p className="action-receipt notice-text">{slack.sent}</p>;
+    case "waiting":
+    case "refused":
+      return (
+        <div className="action-slack-notice" role="status">
+          <p className="notice notice-warning">
+            {slack.missing} {slackNoticeReason(props.notice, slack.reasons)}
+          </p>
+          {props.send === null ? null : (
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={runAsync.bind(null, props.send)}
+              disabled={props.disabled}
+            >
+              {slack.send}
+            </button>
+          )}
+        </div>
+      );
+    default:
+      return assertNever(props.notice, "Unexpected portal state");
+  }
+}
+
+/** What to fix, from the reason of Slack or of the Connector. */
+function slackNoticeReason(
+  notice: Extract<CommerceActionSlackNotice, { state: "waiting" | "refused" }>,
+  reasons: GovernedActionText["status"]["slack"]["reasons"],
+): string {
+  switch (notice.reason) {
+    case "not_in_channel":
+      return reasons.notInChannel;
+    case "channel_not_found":
+    case "is_archived":
+    case "operations_destination_invalid":
+      return reasons.channelGone;
+    case "invalid_auth":
+    case "not_authed":
+    case "token_revoked":
+    case "token_expired":
+    case "account_inactive":
+    case "missing_scope":
+    case "connector_credential_unavailable":
+      return reasons.connection;
+    default:
+      return notice.state === "waiting"
+        ? reasons.noAnswer
+        : reasons.other(notice.reason);
+  }
 }
 
 function ActionDecisionControls(props: {
@@ -179,8 +227,6 @@ function commerceSystemName(system: CommerceSystemKind): string {
   switch (system) {
     case "builtin_commerce":
       return "Kiji Checkout";
-    case "shopify":
-      return "Shopify";
     default:
       return assertNever(system, "Unexpected portal state");
   }
@@ -224,10 +270,7 @@ export function commerceActionDetailSummary(
     case "publish_cafe_menu":
     case "change_menu_price":
     case "change_checkout_payment_routes":
-    case "change_webhook_subscription":
-    case "change_storefront_site_origins":
     case "stock_operation":
-    case "install_merchant_plugin":
       return summary[details.kind];
     default:
       return assertNever(details, "Unexpected portal state");
@@ -245,7 +288,6 @@ function focusCommerceAction(
 
 export function renderCommerceActionChange(
   action: CommerceActionRecord,
-  pluginPreview: React.ReactNode,
   language: Language = portalLanguage(),
 ): React.ReactNode {
   const messages = GOVERNED_ACTION_MESSAGES[language];
@@ -294,22 +336,36 @@ export function renderCommerceActionChange(
           </div>
         </dl>
       );
-    case "cancel_order":
+    case "cancel_order": {
+      // A counter sale that is refunded already gets no second refund.
+      const noRefund =
+        details.execution.kind === "commerce_counter_sale" &&
+        details.execution.refundWay === "none";
       return (
         <>
-          <p className="action-summary">
-            <span>{facts.refundAmount}</span>:{" "}
-            <strong>
-              <bdi>{formatCommerceActionAmount(action.amount, language)}</bdi>
-            </strong>
-          </p>
+          {noRefund ? null : (
+            <p className="action-summary">
+              <span>{facts.refundAmount}</span>:{" "}
+              <strong>
+                <bdi>{formatCommerceActionAmount(action.amount, language)}</bdi>
+              </strong>
+            </p>
+          )}
           <p className="action-guidance">
-            {messages.cancellation[details.execution.kind]}
+            {details.execution.kind === "commerce_counter_sale"
+              ? messages.cancellation.counterSale[details.execution.refundWay]
+              : messages.cancellation[details.execution.kind]}
           </p>
           <dl className="action-change-facts">
             <div>
               <dt>{messages.refund}</dt>
-              <dd>{messages.cancellation.refunds[details.refund]}</dd>
+              <dd>
+                {
+                  messages.cancellation.refunds[
+                    noRefund ? "none" : details.refund
+                  ]
+                }
+              </dd>
             </div>
             <div>
               <dt>{facts.restockItems}</dt>
@@ -326,6 +382,7 @@ export function renderCommerceActionChange(
           </dl>
         </>
       );
+    }
     case "attach_tracking":
       return (
         <dl className="action-change-facts">
@@ -390,99 +447,8 @@ export function renderCommerceActionChange(
       return <CaptureResolutionDetails details={details} />;
     case "change_checkout_payment_routes":
       return <CheckoutRoutesDetails details={details} />;
-    case "change_webhook_subscription":
-      return <WebhookChangeDetails details={details} />;
-    case "change_storefront_site_origins":
-      return <SiteOriginsDetails details={details} />;
     case "stock_operation":
       return <StockOperationCard details={details} />;
-    case "install_merchant_plugin":
-      // The rule in the merchant's words leads; the code that enforces it
-      // follows, because the approval signs that exact code.
-      return (
-        <>
-          <p className="action-summary">
-            <strong>
-              <bdi>{details.title}</bdi>
-            </strong>
-            : <bdi>{details.purpose}</bdi>
-          </p>
-          <dl className="action-change-facts">
-            {details.settings.map((setting) => (
-              <div key={setting.key}>
-                <dt>
-                  <bdi>{setting.description}</bdi>
-                </dt>
-                <dd>
-                  <bdi>
-                    {merchantPluginSettingText(setting.value, messages)}
-                  </bdi>
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {details.functionSource === null ? null : (
-            <pre className="action-plugin-source">
-              <code>{details.functionSource}</code>
-            </pre>
-          )}
-          {pluginPreview}
-          {details.entityTypes.map((entityType) => (
-            <p className="action-summary" key={entityType.typeId}>
-              <span>{facts.addsRecords}</span>: <bdi>{entityType.label}</bdi> (
-              <bdi>
-                {entityType.attributes
-                  .map((attribute) => attribute.label)
-                  .join(", ")}
-              </bdi>
-              )
-            </p>
-          ))}
-          {details.fields.map((field) => (
-            <p
-              className="action-summary"
-              key={`${field.entityType}:${field.key}`}
-            >
-              <span>
-                {field.entityType === "customer"
-                  ? facts.keepsOn.customer
-                  : field.entityType === "product"
-                    ? facts.keepsOn.product
-                    : facts.keepsOn.variant}
-              </span>
-              : <bdi>{field.description}</bdi> (<bdi>{field.valueKind}</bdi>)
-            </p>
-          ))}
-          {details.commands.length === 0 ? null : (
-            <p className="action-summary">
-              <span>{facts.maySubmit}</span>:{" "}
-              <bdi>{details.commands.join(", ")}</bdi>
-            </p>
-          )}
-          {details.handlers.map((handler) => (
-            <div key={handler.handlerId}>
-              <p className="action-summary">
-                <span>{facts.on}</span>{" "}
-                <bdi>{handler.eventKinds.join(", ")}</bdi>
-              </p>
-              <pre className="action-plugin-source">
-                <code>{handler.source}</code>
-              </pre>
-            </div>
-          ))}
-          {details.actions.map((action) => (
-            <div key={action.actionId}>
-              <p className="action-summary">
-                <span>{facts.action}</span>: <bdi>{action.title}</bdi> (
-                <bdi>{action.inputs.map((input) => input.key).join(", ")}</bdi>)
-              </p>
-              <pre className="action-plugin-source">
-                <code>{action.source}</code>
-              </pre>
-            </div>
-          ))}
-        </>
-      );
     case "adjust_offer_price":
       // The new price is the whole decision here, so it leads.
       return (
@@ -522,97 +488,6 @@ export function renderCommerceActionChange(
   }
 }
 
-type PluginPreviewState =
-  | Readonly<{ kind: "loading" }>
-  | Readonly<{ kind: "ready"; preview: MerchantPluginPreview }>
-  | Readonly<{ kind: "unavailable" }>;
-
-/**
- * The proposed checkout rule over the shop's recent checkouts, read when the
- * card opens: each refusal message with the number of checkouts it would
- * refuse, and each failure.
- */
-function MerchantPluginPreviewPanel(input: {
-  readonly read: () => Promise<MerchantPluginPreview>;
-}): React.ReactNode {
-  const messages = GOVERNED_ACTION_MESSAGES[useLanguage()].preview;
-  const [state, setState] = React.useState<PluginPreviewState>({
-    kind: "loading",
-  });
-  React.useEffect(readPluginPreviewOnce.bind(null, input.read, setState), [
-    input.read,
-  ]);
-  switch (state.kind) {
-    case "loading":
-      return <p className="notice-text">{messages.checking}</p>;
-    case "unavailable":
-      return <p className="notice-text">{messages.unavailable}</p>;
-    case "ready":
-      break;
-    default:
-      return assertNever(state, "Unexpected portal state");
-  }
-  const preview = state.preview;
-  if (preview.kind === "no_checkout_function") return null;
-  if (preview.checkouts === 0)
-    return <p className="action-summary">{messages.nothing}</p>;
-  return (
-    <div className="action-plugin-preview">
-      <p className="action-summary">
-        <span>{messages.recent}</span>
-        {messages.ranOn(preview.checkouts)}
-        {preview.refusals.length === 0 && preview.failures.length === 0
-          ? messages.refusesNone
-          : null}
-      </p>
-      {preview.refusals.length === 0 && preview.failures.length === 0 ? null : (
-        <ul>
-          {preview.refusals.map((refusal) => (
-            <li key={`refusal:${refusal.message}`}>
-              {messages.refuses(refusal.checkouts)} <bdi>{refusal.message}</bdi>
-            </li>
-          ))}
-          {preview.failures.map((failure) => (
-            <li key={`failure:${failure.reason}`}>
-              {messages.failsOn(failure.checkouts)} <bdi>{failure.reason}</bdi>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function readPluginPreviewOnce(
-  read: () => Promise<MerchantPluginPreview>,
-  setState: (state: PluginPreviewState) => void,
-): () => void {
-  let open = true;
-  read().then(
-    (preview) => {
-      if (open) setState({ kind: "ready", preview });
-    },
-    () => {
-      if (open) setState({ kind: "unavailable" });
-    },
-  );
-  return () => {
-    open = false;
-  };
-}
-
-function merchantPluginSettingText(
-  value: MerchantPluginSettingDetails["value"],
-  messages: GovernedActionText,
-): string {
-  if (Array.isArray(value)) return value.join(", ");
-  return typeof value === "boolean"
-    ? value
-      ? messages.yes
-      : messages.no
-    : String(value);
-}
-
 /** One line for the provider's receipt: who settled the change, and when. */
 function renderCommerceReceiptLine(
   receipt: CommerceProviderReceipt | null,
@@ -621,27 +496,9 @@ function renderCommerceReceiptLine(
   if (receipt === null) return null;
   const provider = commerceSourceLabel(receipt.provider);
   const at = formatCommerceTimestamp(receipt.observedAt);
-  switch (receipt.status) {
-    case "accepted":
-    case "settled":
-      return (
-        <p className="action-receipt">
-          {messages.status.receipt.confirmed(provider, at)}
-        </p>
-      );
-    case "failed":
-      return (
-        <p className="action-receipt">
-          {messages.status.receipt.refused(provider, at)}
-        </p>
-      );
-    case "indeterminate":
-      return (
-        <p className="action-receipt">
-          {messages.status.receipt.sent(provider, at)}
-        </p>
-      );
-    default:
-      return assertNever(receipt, "Unexpected portal state");
-  }
+  return (
+    <p className="action-receipt">
+      {messages.status.receipt.confirmed(provider, at)}
+    </p>
+  );
 }

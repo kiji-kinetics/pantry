@@ -1,4 +1,4 @@
-// One request to a payment provider's JSON API (Stripe, KOMOJU). The request
+// One request to a payment provider's JSON API (KOMOJU). The request
 // holds a secret in its headers, so no error and no log names it.
 import { isRecord } from "@kiji-kinetics/std";
 

@@ -20,9 +20,8 @@ import {
 } from "@kiji-kinetics/contracts";
 import type { JsonRecord } from "@kiji-kinetics/control/worker/http";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { ConnectorCardTarget as ConversationCardTarget } from "./conversation";
-import { parseCustomConnectorId } from "@kiji-kinetics/connections/custom-connectors/identity";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
+import type { ChatEffort } from "@kiji-kinetics/control-api";
 import {
   type ChatApproval,
   type ChatQuestion,
@@ -31,9 +30,9 @@ import {
   type ChatToolView,
   type ChatTurnUsage,
   parseChatQuestion,
+  parseChatTurnUsage,
 } from "@kiji-kinetics/control-api";
 import type { Variant } from "@kiji-kinetics/type-utils";
-type ConnectorCardTarget = ConversationCardTarget;
 
 /** The provider-neutral content that can be accepted into a conversation. */
 export type ChatInputPart =
@@ -97,7 +96,7 @@ export type PendingChatInput = {
   readonly mode: "next" | "steer";
   readonly parts: readonly ChatInputPart[];
   readonly acceptedAt: number;
-  readonly effort?: "low" | "medium" | "high";
+  readonly effort?: ChatEffort;
 };
 
 type TimelineBase = {
@@ -118,19 +117,12 @@ export type ChatTimelineEvent =
       readonly text: string;
       readonly sources: readonly ChatSource[];
       readonly question?: ChatQuestion;
-      readonly rating?: "good" | "bad" | null;
       readonly usage: ChatTurnUsage | null;
     })
   | (TimelineBase & {
       readonly kind: "activity" | "context" | "progress";
       readonly text: string;
       readonly contextDetails?: ChatContextDetails;
-    })
-  | (TimelineBase & {
-      readonly kind: "connector";
-      readonly text: string;
-      readonly document: JsonRecord;
-      readonly target: ConnectorCardTarget;
     })
   | (TimelineBase & {
       readonly kind: "tool_started";
@@ -239,9 +231,6 @@ export function parseChatTimelineEvent(
     Array.isArray(raw.sources)
   ) {
     const sources = parseSources(raw.sources);
-    const rating = raw.rating ?? null;
-    if (rating !== null && rating !== "good" && rating !== "bad")
-      return { ok: false, error: "timeline_rating_invalid" };
     const question =
       raw.question === undefined ? undefined : parseChatQuestion(raw.question);
     if (question === null)
@@ -258,7 +247,6 @@ export function parseChatTimelineEvent(
           kind: "assistant",
           text: raw.text,
           sources: sources.value,
-          rating,
           ...(question === undefined ? {} : { question }),
           usage: usage.value,
         },
@@ -286,24 +274,12 @@ export function parseChatTimelineEvent(
       },
     };
   }
-  if (
-    raw.kind === "connector" &&
-    typeof raw.text === "string" &&
-    isRecord(raw.document)
-  ) {
-    const target = parseConnectorTarget(raw.target);
-    if (target.ok)
-      return {
-        ok: true,
-        value: {
-          ...base.value,
-          kind: "connector",
-          text: raw.text,
-          document: raw.document,
-          target: target.value,
-        },
-      };
-  }
+  // A connector card of a chat from before Refactor 19 reads as its text.
+  if (raw.kind === "connector" && typeof raw.text === "string")
+    return {
+      ok: true,
+      value: { ...base.value, kind: "activity", text: raw.text },
+    };
   if (raw.kind === "tool_started" && isRecord(raw.tool)) {
     const tool = parseToolView(raw.tool);
     if (tool.ok)
@@ -413,7 +389,8 @@ export function parseInputParts(
     if (!isRecord(item)) return { ok: false, error: "timeline_input_invalid" };
     if (item.kind === "project_context") {
       const restored = restoreStoredProjectSnapshot(item.snapshot);
-      if (restored.kind === "evidence_unavailable") return { ok: false, error: "project_evidence_unavailable" };
+      if (restored.kind === "evidence_unavailable")
+        return { ok: false, error: "project_evidence_unavailable" };
       if (restored.kind !== "available" || hasProjectContext)
         return { ok: false, error: "timeline_project_context_invalid" };
       hasProjectContext = true;
@@ -424,7 +401,10 @@ export function parseInputParts(
       parts.push({ kind: "text", text: item.text });
       continue;
     }
-    if (item.kind === "voice" && isChatTranscriptionPath(item.transcriptionPath)) {
+    if (
+      item.kind === "voice" &&
+      isChatTranscriptionPath(item.transcriptionPath)
+    ) {
       parts.push({
         kind: "voice",
         transcriptionPath: item.transcriptionPath,
@@ -612,56 +592,8 @@ function isStringRecord(raw: unknown): raw is Readonly<Record<string, string>> {
 }
 
 function parseUsage(raw: unknown): Result<ChatTurnUsage, string> {
-  if (
-    !isRecord(raw) ||
-    typeof raw.requestId !== "string" ||
-    typeof raw.measuredAt !== "number" ||
-    !Number.isSafeInteger(raw.measuredAt)
-  )
-    return { ok: false, error: "timeline_usage_invalid" };
-  if (
-    !isNonNegativeInteger(raw.inputTokens) ||
-    !isNonNegativeInteger(raw.outputTokens) ||
-    !isNonNegativeInteger(raw.totalTokens) ||
-    (raw.cachedInputTokens !== null &&
-      !isNonNegativeInteger(raw.cachedInputTokens))
-  )
-    return { ok: false, error: "timeline_usage_invalid" };
-  const cachedInputTokens =
-    raw.cachedInputTokens === null ? null : raw.cachedInputTokens;
-  return {
-    ok: true,
-    value: {
-      requestId: raw.requestId,
-      inputTokens: raw.inputTokens,
-      outputTokens: raw.outputTokens,
-      cachedInputTokens,
-      totalTokens: raw.totalTokens,
-      measuredAt: raw.measuredAt,
-    },
-  };
-}
-
-function parseConnectorTarget(
-  raw: unknown,
-): Result<ConnectorCardTarget, string> {
-  if (!isRecord(raw)) return { ok: false, error: "timeline_connector_invalid" };
-  if (raw.kind === "new") return { ok: true, value: { kind: "new" } };
-  const id = parseCustomConnectorId(raw.connectorId);
-  if (
-    raw.kind === "revision" &&
-    id.ok &&
-    typeof raw.expectedHeadRevision === "number" &&
-    Number.isSafeInteger(raw.expectedHeadRevision) &&
-    raw.expectedHeadRevision > 0
-  )
-    return {
-      ok: true,
-      value: {
-        kind: "revision",
-        connectorId: id.value,
-        expectedHeadRevision: raw.expectedHeadRevision,
-      },
-    };
-  return { ok: false, error: "timeline_connector_invalid" };
+  const usage = parseChatTurnUsage(raw);
+  return usage === null
+    ? { ok: false, error: "timeline_usage_invalid" }
+    : { ok: true, value: usage };
 }

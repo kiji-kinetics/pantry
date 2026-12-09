@@ -17,7 +17,6 @@ import {
 } from "./product-photos";
 import {
   handleCommerceActionExecution,
-  handleCommerceActionPluginPreview,
   handleCommerceActions,
 } from "./commerce/actions";
 import {
@@ -119,11 +118,6 @@ export type CommerceControlRoute =
     }>
   | Readonly<{
       kind: "commerceActionExecution";
-      organisationIdRaw: string;
-      actionNonceRaw: string;
-    }>
-  | Readonly<{
-      kind: "commerceActionPluginPreview";
       organisationIdRaw: string;
       actionNonceRaw: string;
     }>;
@@ -314,9 +308,6 @@ export function matchCommerceControlRoute(
   const execution = commerceAction(pathname, "execute");
   if (execution !== null)
     return { kind: "commerceActionExecution", ...execution };
-  const pluginPreview = commerceAction(pathname, "plugin-preview");
-  if (pluginPreview !== null)
-    return { kind: "commerceActionPluginPreview", ...pluginPreview };
   const action = pathCaptures(
     pathname,
     /^\/v1\/control\/organisations\/([^/]+)\/commerce\/actions\/([^/]+)$/u,
@@ -340,7 +331,7 @@ export function matchCommerceControlRoute(
 
 function commerceAction(
   pathname: string,
-  suffix: "approval" | "rejection" | "execute" | "plugin-preview",
+  suffix: "approval" | "rejection" | "execute",
 ): Readonly<{ organisationIdRaw: string; actionNonceRaw: string }> | null {
   const captures = pathCaptures(
     pathname,
@@ -481,13 +472,6 @@ export function handleCommerceControlRoute(
       );
     case "commerceActionExecution":
       return handleCommerceActionExecution(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.actionNonceRaw,
-      );
-    case "commerceActionPluginPreview":
-      return handleCommerceActionPluginPreview(
         request,
         env,
         route.organisationIdRaw,

@@ -75,7 +75,7 @@ a.commerce-count:hover {
   padding-inline: 14px;
   border-radius: 14px;
   background: var(--paper);
-  box-shadow: 0 0 0 1px var(--border) inset;
+  box-shadow: 0 0 0 1px var(--pantry-control-border) inset;
 }
 
 .integration-search-field:focus-within {
@@ -162,8 +162,7 @@ a.commerce-count:hover {
   background: var(--surface);
 }
 
-.connected-app-row .provider-tile,
-.connected-app-row .custom-connector-card-mark {
+.connected-app-row .provider-tile {
   width: 40px;
   height: 40px;
   min-height: 0;
@@ -214,37 +213,6 @@ a.commerce-count:hover {
   font-weight: 400;
 }
 
-.integration-add-other {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  border-radius: 16px;
-  color: var(--ink);
-  background: var(--surface);
-  text-decoration: none;
-}
-
-.integration-add-other:hover {
-  background: var(--ground);
-}
-
-.integration-add-other-mark {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-  background: var(--paper);
-  box-shadow: var(--ring);
-}
-
-.integration-add-other .connected-app-identity > span {
-  white-space: normal;
-}
-
 .integration-detail {
   display: grid;
   gap: 24px;
@@ -269,7 +237,7 @@ a.commerce-count:hover {
     padding-inline: 14px;
   }
 
-  .connected-app-row > :is(.provider-tile, .custom-connector-card-mark) {
+  .connected-app-row > .provider-tile {
     grid-row: 1 / span 2;
   }
 
@@ -283,8 +251,7 @@ a.commerce-count:hover {
     grid-row: 1;
   }
 
-  .connected-app-row
-    > :is(.status-chip, .connection-default-tag, .custom-connector-state) {
+  .connected-app-row > :is(.status-chip, .connection-default-tag) {
     grid-column: 2 / 4;
     grid-row: 2;
     justify-self: start;
@@ -536,63 +503,6 @@ a.commerce-count:hover {
 .integration-setup .provider-connect,
 .integration-setup .connection-actions {
   margin: 0;
-}
-
-/* The shop's Stripe account: its state on one line, and a quiet text
-   action for an owner who already uses Stripe. */
-.stripe-account-state {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.stripe-account-state p {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  font-size: 14px;
-}
-
-.stripe-account-state p span {
-  color: var(--ink-2);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.stripe-account-existing {
-  display: flex;
-  align-items: center;
-  gap: 0 8px;
-  flex-wrap: wrap;
-  color: var(--ink-2);
-  font-size: 13px;
-}
-
-.integration-setup .stripe-account-existing button:not(:where(.pantry-select-trigger)) {
-  min-height: 40px;
-  padding: 0;
-  border-color: transparent;
-  border-radius: 9999px;
-  color: var(--ink);
-  background: transparent;
-  box-shadow: none;
-  font: inherit;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.integration-setup .stripe-account-existing button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
-  background: transparent;
-  text-decoration-thickness: 2px;
-}
-
-.integration-setup .stripe-account-existing button:not(:where(.pantry-select-trigger)):disabled {
-  cursor: wait;
-  opacity: 0.55;
 }
 
 /* Email mailboxes -------------------------------------------------------- */
@@ -1385,7 +1295,7 @@ label.inference-choice-row {
   min-width: 0;
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: 12px;
   color: var(--ink-strong);
   background: var(--paper);
@@ -1574,13 +1484,6 @@ label.inference-choice-row {
   max-width: 62ch;
   margin: 0;
   font-size: 12px;
-}
-
-.connection-card .credential-rotate-form {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-  width: min(100%, 380px);
 }
 
 /* Typeahead resource picker (channels, accounts, catalogs). */
@@ -2061,35 +1964,10 @@ label.inference-choice-row {
   object-fit: contain;
 }
 
-.provider-tile-shopify {
-  --provider-tile-bg: #95bf46;
-
-  color: #fff;
-  box-shadow: none;
-}
-
 .provider-tile-square {
   --provider-tile-bg: #fff;
 
   color: #000;
-}
-
-.provider-tile-stripe {
-  --provider-tile-bg: #635bff;
-
-  color: #fff;
-  box-shadow: none;
-}
-
-.provider-tile-dropbox {
-  --provider-tile-bg: #0061ff;
-
-  color: #fff;
-  box-shadow: none;
-}
-
-.provider-tile-notion {
-  color: #191918;
 }
 
 .provider-tile-whatsapp {

@@ -1,3 +1,4 @@
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import {
   listOrganisationMembers,
   readActiveOrganisationMembershipRevision,
@@ -44,15 +45,13 @@ import {
 import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import type { OrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
 import { createWorkerMessageLinkEgress } from "@kiji-kinetics/agent/messages/link-egress";
-import { customConnectorChat } from "@kiji-kinetics/area-integrations-contract/server/custom-connector-chat";
-import { readChatConnectorStatus } from "../connector-status";
+import { readChatDocumentation } from "../documentation";
 import {
   conversationTimeline,
   timelineVisibleMessages,
   normalizeConversationTimeline,
   type Conversation,
   type ConversationDocument,
-  type ConnectorCardTarget,
 } from "@kiji-kinetics/conversation/chat/conversation";
 import type { ChatDocumentRead } from "@kiji-kinetics/conversation/chat/input-admission";
 import { buildAssistantTimelineEvent } from "@kiji-kinetics/conversation/chat/timeline";
@@ -67,6 +66,8 @@ import {
   workspaceCanvasPrompt,
 } from "../prompt";
 import { bakerySurfaceReads } from "@kiji-kinetics/area-kitchen-contract/server/bakery-surface-reads";
+import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
+import type { Language } from "@kiji-kinetics/std/language";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   type ConversationExecutionFailure,
@@ -86,7 +87,7 @@ import {
   sharedMemberUserId,
 } from "./context";
 import { interruptConversation, settleConversationFailure } from "./failure";
-import { defaultChatEffort } from "@kiji-kinetics/conversation/chat/turn/model";
+import { turnChatEffort } from "@kiji-kinetics/conversation/chat/turn/model";
 import {
   agentChatPermission,
   chatFlowDenialMessage,
@@ -108,6 +109,9 @@ import {
   nextTimelineSequence,
   writtenDocumentationAction,
 } from "./timeline";
+
+// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
+const chatText = CHAT_TEXTS.text;
 
 /**
  * The step was denied only because a workspace capability is off. The run
@@ -143,6 +147,9 @@ export async function runConversation(
   let revision = initialRevision;
   const work = initial.work;
   let turnUsage = emptyConversationModelUsage();
+  // The language that the person chose for Kiji Pantry (Plan 101, D8). One
+  // read for the request, beside the first step's authorization.
+  let answerLanguageRead: Promise<Language> | null = null;
   try {
     for (
       let step = work.stream.step;
@@ -154,7 +161,7 @@ export async function runConversation(
       const authorityStartedAt = Date.now();
       // These reads share the captured scope and have no dependency on each
       // other. No prompt or Actor work is admitted until authorization succeeds.
-      const [current, membershipRevision, connectors] = await Promise.all([
+      const [current, membershipRevision, answerLanguage] = await Promise.all([
         authorizeConversationExecution(
           env,
           placement,
@@ -166,7 +173,9 @@ export async function runConversation(
           db: placement.database,
           organisationId: scope.organisationId,
         }),
-        readChatConnectorStatus(placement, scope),
+        (answerLanguageRead ??= organisationServices
+          .use()
+          .readPersonLanguage(env.DB, scope.userId)),
       ]);
       traceConversationPreparation(
         requestId.value,
@@ -187,7 +196,7 @@ export async function runConversation(
       }
       if (membershipRevision === null)
         throw new ConversationGenerationFailure(
-          "The workspace must be active before its AI can run.",
+          chatText("The workspace must be active before its AI can run."),
         );
       const authority = buildControlAuthority({
         organisationId: scope.organisationId,
@@ -229,13 +238,19 @@ export async function runConversation(
           ? workspaceCanvasPrompt(
               conversation,
               current.access.access.documentId,
+              answerLanguage,
             )
-          : conversationPrompt(conversation, connectors, latestSurface, {
-              surfaceObservation: screenObservationReachesModel(
-                current.access.access,
-                conversation,
-              ),
-            });
+          : conversationPrompt(
+              conversation,
+              latestSurface,
+              {
+                surfaceObservation: screenObservationReachesModel(
+                  current.access.access,
+                  conversation,
+                ),
+              },
+              answerLanguage,
+            );
       // A person outside the Organisation wrote each page that the prompt
       // carries. The Session records each one before inference (Plan 89).
       const promptPages =
@@ -287,7 +302,7 @@ export async function runConversation(
           projectContext: currentProjectSnapshot(conversation),
           delivery: { kind: "none" },
           requiredModelRoute: model,
-          thinkingLevel: conversation.effort ?? defaultChatEffort(model),
+          thinkingLevel: turnChatEffort(model, conversation.effort),
           browserContext: currentUserBrowserContext(conversation),
           surfaceContext: currentUserSurfaceContext(conversation),
           // A turn of a Portal conversation is offered the accepted Memory
@@ -318,7 +333,9 @@ export async function runConversation(
       if (!result.ok) throw conversationCommandFailure(result.error);
       if (result.value.kind !== "completed")
         throw new ConversationGenerationFailure(
-          "The selected AI could not finish this response. Check its connection and budget, then retry.",
+          chatText(
+            "The selected AI could not finish this response. Check its connection and budget, then retry.",
+          ),
           `case_path:${result.value.kind}`,
         );
       turnUsage = addConversationModelUsage(
@@ -392,12 +409,13 @@ export async function runConversation(
       );
       if (!binding.ok)
         throw new ConversationGenerationFailure(
-          "The AI response is missing its data-flow receipt. Retry the response.",
+          chatText(
+            "The AI response is missing its data-flow receipt. Retry the response.",
+          ),
         );
       const actionSink = chatActionFlowSink(
         action.ok ? action.value : { kind: "reply", text: action.error },
         authority,
-        conversation.id,
       );
       if (
         actionSink.kind !== "conversation_delivery" &&
@@ -427,7 +445,9 @@ export async function runConversation(
         throw new ConversationGenerationFailure(
           sink.kind === "deny" || sink.kind === "approval_required"
             ? chatFlowDenialMessage(action, sink)
-            : "The response’s source access could not be verified. Keep this chat private.",
+            : chatText(
+                "The response’s source access could not be verified. Keep this chat private.",
+              ),
         );
       const messages = [...timelineVisibleMessages(conversation)];
       const documents = [...conversation.documents];
@@ -494,24 +514,21 @@ export async function runConversation(
               work.requestId,
               tool,
             );
-            const fetched = await customConnectorChat.use().readDocumentation(
+            const fetched = await readChatDocumentation(
               [action.value.url],
               createWorkerMessageLinkEgress(
                 env.MESSAGE_LINK_FETCH,
                 placement.placement,
               ),
             );
-            const receipt: ChatReceiptReference = fetched.ok
-              ? {
-                  receiptId: `receipt_${work.requestId}_${step}`,
-                  state: "succeeded",
-                  summary: `Read ${action.value.url}`,
-                }
-              : {
-                  receiptId: `receipt_${work.requestId}_${step}`,
-                  state: "failed",
-                  summary: `Could not read ${action.value.url}`,
-                };
+            const summary = fetched.ok
+              ? chatText("Read {url}", { url: action.value.url })
+              : chatText("Could not read {url}", { url: action.value.url });
+            const receipt: ChatReceiptReference = {
+              receiptId: `receipt_${work.requestId}_${step}`,
+              state: fetched.ok ? "succeeded" : "failed",
+              summary,
+            };
             timeline = appendToolSettledTimelineEvent(
               timeline,
               work.requestId,
@@ -523,9 +540,7 @@ export async function runConversation(
             messages.push({
               kind: "activity",
               id: crypto.randomUUID(),
-              text: fetched.ok
-                ? `Read ${action.value.url}`
-                : `Could not read ${action.value.url}`,
+              text: summary,
             });
             if (!fetched.ok)
               messages.push({
@@ -545,68 +560,15 @@ export async function runConversation(
             }
             break;
           }
-          case "revise":
-          case "definition": {
-            let target: ConnectorCardTarget = { kind: "new" };
-            if (action.value.kind === "revise") {
-              const headRevision = await customConnectorChat
-                .use()
-                .readHeadRevision({
-                  db: placement.database,
-                  organisationId: scope.organisationId,
-                  connectorId: action.value.connectorId,
-                });
-              if (headRevision === null) {
-                messages.push({
-                  kind: "context",
-                  id: crypto.randomUUID(),
-                  text: "That connector is unavailable. Use a connector ID from the current server status.",
-                });
-                break;
-              }
-              target = {
-                kind: "revision",
-                connectorId: action.value.connectorId,
-                expectedHeadRevision: headRevision,
-              };
-            }
-            const validated = await customConnectorChat.use().parseAuthoringOutput(
-              JSON.stringify({
-                kind: "definition",
-                document: action.value.document,
-              }),
-              documents,
-            );
-            if (validated.ok) {
-              messages.push({
-                kind: "connector",
-                id: crypto.randomUUID(),
-                text: "Review this connector, then add your key securely. Once connected, continue here with your first request.",
-                document: validated.value,
-                target,
-              });
-              finished = true;
-            } else {
-              messages.push({
-                kind: "context",
-                id: crypto.randomUUID(),
-                text: validated.error.reason,
-              });
-              messages.push({
-                kind: "activity",
-                id: crypto.randomUUID(),
-                text: "Revising the connector after validation.",
-              });
-            }
-            break;
-          }
         }
       }
       if (step === 7 && !finished) {
         messages.push({
           kind: "assistant",
           id: crypto.randomUUID(),
-          text: "I’ve saved the documentation and checks so far. Send a more specific API reference or ask me to continue researching.",
+          text: chatText(
+            "I’ve saved the documentation and checks so far. Send a more specific API reference or ask me to continue researching.",
+          ),
         });
         finished = true;
       }
@@ -683,7 +645,9 @@ export async function runConversation(
               );
         if (members === null)
           throw new ConversationGenerationFailure(
-            "Project access changed before the response could be delivered.",
+            chatText(
+              "Project access changed before the response could be delivered.",
+            ),
           );
         const disclosure = await checkConversationDisclosure(
           env,
@@ -695,7 +659,9 @@ export async function runConversation(
         );
         if (disclosure.kind === "rejected")
           throw new ConversationGenerationFailure(
-            "This response includes context that cannot be shared with every project member. Continue in a private chat.",
+            chatText(
+              "This response includes context that cannot be shared with every project member. Continue in a private chat.",
+            ),
           );
       }
       const persisted = await persistCompletedConversationStep({
@@ -752,8 +718,9 @@ export async function runConversation(
         (connection.value.reason === "account_unavailable" ||
           connection.value.reason === "authorization_expired")
       )
-        message =
-          "Your ChatGPT connection needs to be reconnected. Open Integrations → AI account, reconnect ChatGPT, then retry.";
+        message = chatText(
+          "Your ChatGPT connection needs to be reconnected. Open Integrations → AI account, reconnect ChatGPT, then retry.",
+        );
     }
     const failed = await settleConversationFailure({
       env,
@@ -828,8 +795,9 @@ async function persistCompletedConversationStep(input: {
         work: {
           kind: "failed",
           requestId: active.requestId,
-          error:
+          error: chatText(
             "This chat has reached its storage limit. Your saved response is available to download. Start a new chat to continue.",
+          ),
           recovery: {
             kind: "projection_capacity",
             lease: active.lease,

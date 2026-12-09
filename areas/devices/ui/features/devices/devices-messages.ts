@@ -197,6 +197,8 @@ export const DEVICES_MESSAGES = defineMessages({
       openPage: (page: string) => `Open ${page}`,
       /** The count of devices. The bar below it has the count of each state. */
       count: (total: number) => devicesEnglish(total),
+      /** The name of the bar of states, for a screen reader. */
+      statesLabel: (total: number) => `The states of the ${total} devices`,
       filterByAttention: "Filter by attention",
       all: "All",
       needsAttention: "Needs attention",
@@ -561,6 +563,7 @@ export const DEVICES_MESSAGES = defineMessages({
         "キッチンのデバイスには、ゲートウェイを追加してください。メニュー画面と決済端末は、ペアリングするとここに表示されます。",
       openPage: (page) => `${page}を開く`,
       count: (total) => `デバイス${total}台`,
+      statesLabel: (total) => `デバイス${total}台の状態`,
       filterByAttention: "要確認で絞り込み",
       all: "すべて",
       needsAttention: "要確認",

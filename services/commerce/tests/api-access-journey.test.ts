@@ -1,10 +1,10 @@
-// Plan 76 phase 2: the operator issues API keys and installs an app on one
-// merchant. A partner's key sets up a product through the scopes it holds and
-// is refused on a second merchant, on an operator route and on payment
-// records; a read-only key cannot write; a revoked key and an uninstalled
-// app stop working; the app's token is the one its operator derives again.
-// After the operator token is rotated, the app's old token stops and the
-// token derived from the new operator token works with no new install.
+// Plan 76 phase 2: the operator installs apps on one merchant. A partner app
+// sets up a product through the scopes it holds and is refused on a second
+// merchant, on an operator route and on payment records; a read-only app
+// cannot write; an uninstalled app stops working; the app's token is the one
+// its operator derives again. After the operator token is rotated, the app's
+// old token stops and the token derived from the new operator token works
+// with no new install. Refactor 19 step 8 removed the API keys.
 // Set API_ACCESS_ARTIFACT_DIR to keep the run's evidence; the file repeats
 // byte for byte for the same commit.
 import {
@@ -71,7 +71,7 @@ function status(result: CommerceClientResult<unknown>): number | "ok" {
 
 const merchantPath = (id: string) => `/v1/admin/merchants/${id}`;
 
-it("keeps each API key and app installation to its own merchant and scopes", async () => {
+it("keeps each app installation to its own merchant and scopes", async () => {
   const backend = await startBackend();
   try {
     const evidence: Evidence = {};
@@ -83,37 +83,49 @@ it("keeps each API key and app installation to its own merchant and scopes", asy
         createdAt: NOW,
       }),
     );
+    const install = (appId: string, body: Record<string, unknown>) =>
+      call(
+        backend,
+        SERVICE_TOKEN,
+        "PUT",
+        `${merchantPath(merchantId)}/app-installations/${appId}`,
+        body,
+      );
 
-    // The operator issues a partner key and a read-only reporting key.
-    const partner = await call(
-      backend,
-      SERVICE_TOKEN,
-      "POST",
-      `${merchantPath(merchantId)}/api-keys`,
-      {
-        label: "Storefront partner",
-        scopes: [
-          "catalog:write",
-          "inventory:write",
-          "orders:read",
-          "catalog:read",
-        ],
-      },
-    );
-    const reporting = await call(
-      backend,
-      SERVICE_TOKEN,
-      "POST",
-      `${merchantPath(merchantId)}/api-keys`,
-      {
-        label: "Reporting",
-        scopes: ["catalog:read"],
-      },
-    );
-    expect([partner.status, reporting.status]).toEqual([201, 201]);
-    const partnerKey = String(partner.body.key);
-    const reportingKey = String(reporting.body.key);
-    expect(partnerKey).toMatch(/^uck_[a-f0-9]{24}_[A-Za-z0-9_-]{43}$/u);
+    // The external reference of an installation must be this merchant's
+    // organisation.
+    const wrongReference = await install("partner", {
+      scopes: ["orders:read"],
+      externalReference: SECOND_ORGANISATION,
+    });
+    expect(wrongReference.status).toBe(409);
+
+    // The operator installs a partner app and a read-only reporting app.
+    const partner = await install("partner", {
+      label: "Storefront partner",
+      scopes: [
+        "catalog:write",
+        "inventory:write",
+        "orders:read",
+        "catalog:read",
+      ],
+      externalReference: organisationId,
+    });
+    const reporting = await install("reporting", {
+      label: "Reporting",
+      scopes: ["catalog:read"],
+      externalReference: organisationId,
+    });
+    expect([partner.status, reporting.status]).toEqual([200, 200]);
+    const partnerToken = String(partner.body.token);
+    const reportingToken = String(reporting.body.token);
+    // The token is the one its operator derives.
+    const derived = await commerceAppInstallationToken(SERVICE_TOKEN, {
+      appId: "partner",
+      merchantId,
+      externalReference: organisationId,
+    });
+    expect(partnerToken).toBe(derived);
     // Scopes come back in one canonical order.
     expect(partner.body.scopes).toEqual([
       "catalog:read",
@@ -121,21 +133,10 @@ it("keeps each API key and app installation to its own merchant and scopes", asy
       "inventory:write",
       "orders:read",
     ]);
-    const paymentKey = await call(
-      backend,
-      SERVICE_TOKEN,
-      "POST",
-      `${merchantPath(merchantId)}/api-keys`,
-      {
-        label: "Payments",
-        scopes: ["payments:record"],
-      },
-    );
-    expect(paymentKey.status).toBe(422);
 
     // The partner sets up a product through its own scopes: the commands
     // apply and commit receipts like any staff command.
-    const desk = new StaffDesk(admin(backend, partnerKey), "partner");
+    const desk = new StaffDesk(admin(backend, partnerToken), "partner");
     await desk.createTea();
     const tea = (
       await required(admin(backend, SERVICE_TOKEN).readSnapshot(merchantId))
@@ -144,20 +145,30 @@ it("keeps each API key and app installation to its own merchant and scopes", asy
     );
     expect(tea?.title).toBe("Loose leaf tea");
 
-    // The same key opens nothing on the second merchant.
+    // The same token opens nothing on the second merchant, and the token of
+    // an app that the second merchant has not installed opens nothing there.
     const crossMerchant = await call(
       backend,
-      partnerKey,
+      partnerToken,
       "GET",
       `${merchantPath(SECOND_MERCHANT)}/snapshot`,
     );
-    expect(crossMerchant).toEqual({
-      status: 401,
-      body: { message: "Unauthorized", code: "unauthorized" },
+    const secondShopToken = await commerceAppInstallationToken(SERVICE_TOKEN, {
+      appId: "partner",
+      merchantId: SECOND_MERCHANT,
+      externalReference: SECOND_ORGANISATION,
     });
+    const notInstalled = await call(
+      backend,
+      secondShopToken,
+      "GET",
+      `${merchantPath(SECOND_MERCHANT)}/snapshot`,
+    );
+    expect(crossMerchant.body.code).toBe("app_not_installed");
+    expect(notInstalled.body.code).toBe("app_not_installed");
 
-    // A read-only key reads what it may and cannot write.
-    const reportingClient = admin(backend, reportingKey);
+    // A read-only app reads what it may and cannot write.
+    const reportingClient = admin(backend, reportingToken);
     const collections = await reportingClient.listCollections(merchantId);
     const write = await new StaffDesk(reportingClient, "reporting")
       .createTea()
@@ -167,7 +178,7 @@ it("keeps each API key and app installation to its own merchant and scopes", asy
       );
     const reportingWrite = await call(
       backend,
-      reportingKey,
+      reportingToken,
       "POST",
       `${merchantPath(merchantId)}/locations`,
       {},
@@ -176,141 +187,56 @@ it("keeps each API key and app installation to its own merchant and scopes", asy
     expect(write).toContain("does not allow this route");
     expect(reportingWrite.status).toBe(403);
 
-    // Operator routes and unchecked payment records stay closed to keys.
-    const keyIssue = await call(
+    // Operator routes and unchecked payment records stay closed to apps.
+    const appInstall = await call(
       backend,
-      partnerKey,
-      "POST",
-      `${merchantPath(merchantId)}/api-keys`,
-      {
-        label: "Escalation",
-        scopes: ["orders:write"],
-      },
+      partnerToken,
+      "PUT",
+      `${merchantPath(merchantId)}/app-installations/escalation`,
+      { scopes: ["orders:write"], externalReference: organisationId },
     );
     const capture = await call(
       backend,
-      partnerKey,
+      partnerToken,
       "POST",
       `${merchantPath(merchantId)}/pickup-checkouts/checkout_any/payment-attempts/attempt_any/captures`,
       {},
     );
     const provision = await call(
       backend,
-      partnerKey,
+      partnerToken,
       "PUT",
       merchantPath(merchantId),
       {},
     );
-    expect([keyIssue.status, capture.status, provision.status]).toEqual([
+    expect([appInstall.status, capture.status, provision.status]).toEqual([
       403, 403, 403,
     ]);
 
     // A token with one changed character is refused.
-    const last = partnerKey.at(-1) === "A" ? "B" : "A";
+    const last = partnerToken.at(-1) === "A" ? "B" : "A";
     const tampered = await call(
       backend,
-      `${partnerKey.slice(0, -1)}${last}`,
+      `${partnerToken.slice(0, -1)}${last}`,
       "GET",
       `${merchantPath(merchantId)}/snapshot`,
     );
     expect(tampered.status).toBe(401);
 
-    // An app installation: its token is the one its operator derives, it
-    // opens its scopes on this merchant only, and the external reference
-    // must be this merchant's organisation.
-    const wrongReference = await call(
-      backend,
-      SERVICE_TOKEN,
-      "PUT",
-      `${merchantPath(merchantId)}/app-installations/bookkeeper`,
-      {
-        scopes: ["orders:read"],
-        externalReference: SECOND_ORGANISATION,
-      },
-    );
-    const installed = await call(
-      backend,
-      SERVICE_TOKEN,
-      "PUT",
-      `${merchantPath(merchantId)}/app-installations/bookkeeper`,
-      {
-        scopes: ["orders:read"],
-        externalReference: organisationId,
-        label: "Bookkeeper",
-      },
-    );
-    expect(wrongReference.status).toBe(409);
-    expect(installed.status).toBe(200);
-    const appToken = await commerceAppInstallationToken(SERVICE_TOKEN, {
-      appId: "bookkeeper",
-      merchantId,
-      externalReference: organisationId,
-    });
-    expect(installed.body.token).toBe(appToken);
-    const appRead = await admin(backend, appToken).readSnapshot(merchantId);
-    const appWrite = await call(
-      backend,
-      appToken,
-      "POST",
-      `${merchantPath(merchantId)}/collections`,
-      {},
-    );
-    const appElsewhere = await call(
-      backend,
-      appToken,
-      "GET",
-      `${merchantPath(SECOND_MERCHANT)}/snapshot`,
-    );
-    const secondShopToken = await commerceAppInstallationToken(
-      SERVICE_TOKEN,
-      {
-        appId: "bookkeeper",
-        merchantId: SECOND_MERCHANT,
-        externalReference: SECOND_ORGANISATION,
-      },
-    );
-    const notInstalled = await call(
-      backend,
-      secondShopToken,
-      "GET",
-      `${merchantPath(SECOND_MERCHANT)}/snapshot`,
-    );
-    expect(status(appRead)).toBe("ok");
-    expect(appWrite.status).toBe(403);
-    expect(appElsewhere.body.code).toBe("app_not_installed");
-    expect(notInstalled.body.code).toBe("app_not_installed");
-
-    // Revocation and uninstall stop the credentials at once.
-    const revoked = await call(
-      backend,
-      SERVICE_TOKEN,
-      "POST",
-      `${merchantPath(merchantId)}/api-keys/${String(partner.body.credentialId)}/revocation`,
-    );
-    const afterRevocation = await call(
-      backend,
-      partnerKey,
-      "GET",
-      `${merchantPath(merchantId)}/snapshot`,
-    );
+    // An uninstall stops the token at once.
     const uninstalled = await call(
       backend,
       SERVICE_TOKEN,
       "POST",
-      `${merchantPath(merchantId)}/app-installations/bookkeeper/revocation`,
+      `${merchantPath(merchantId)}/app-installations/partner/revocation`,
     );
     const afterUninstall = await call(
       backend,
-      appToken,
+      partnerToken,
       "GET",
       `${merchantPath(merchantId)}/snapshot`,
     );
-    expect([
-      revoked.status,
-      afterRevocation.status,
-      uninstalled.status,
-      afterUninstall.status,
-    ]).toEqual([200, 401, 200, 401]);
+    expect([uninstalled.status, afterUninstall.status]).toEqual([200, 401]);
     expect(afterUninstall.body.code).toBe("unauthorized");
 
     // The operator token is rotated: Commerce restarts with a new one over
@@ -318,17 +244,11 @@ it("keeps each API key and app installation to its own merchant and scopes", asy
     // at once; the token that the app's operator derives from the new
     // operator token works with no new install. The uninstalled app stays
     // refused.
-    await call(
-      backend,
-      SERVICE_TOKEN,
-      "PUT",
-      `${merchantPath(merchantId)}/app-installations/ledger`,
-      {
-        scopes: ["orders:read"],
-        externalReference: organisationId,
-        label: "Ledger",
-      },
-    );
+    await install("ledger", {
+      label: "Ledger",
+      scopes: ["orders:read"],
+      externalReference: organisationId,
+    });
     const rotated = new ApiAccess({
       database: backend.database,
       operatorToken: ROTATED_TOKEN,
@@ -354,7 +274,7 @@ it("keeps each API key and app installation to its own merchant and scopes", asy
       oldOperatorToken: decision(SERVICE_TOKEN),
       oldAppToken: decision(await appTokenOf(SERVICE_TOKEN, "ledger")),
       newAppToken: decision(await appTokenOf(ROTATED_TOKEN, "ledger")),
-      uninstalledApp: decision(await appTokenOf(ROTATED_TOKEN, "bookkeeper")),
+      uninstalledApp: decision(await appTokenOf(ROTATED_TOKEN, "partner")),
     };
     expect(rotation).toEqual({
       oldOperatorToken: "unauthorized",
@@ -363,58 +283,30 @@ it("keeps each API key and app installation to its own merchant and scopes", asy
       uninstalledApp: "unauthorized",
     });
 
-    // The operator's list shows labels, scopes and states, never a secret.
-    const listed = await call(
-      backend,
-      SERVICE_TOKEN,
-      "GET",
-      `${merchantPath(merchantId)}/api-credentials`,
-    );
-    const credentials = listed.body.credentials as readonly Record<
-      string,
-      unknown
-    >[];
-    expect(JSON.stringify(credentials)).not.toMatch(/uck_|uca_|secret/u);
-
     Object.assign(evidence, {
-      issued: {
+      installed: {
+        wrongExternalReference: wrongReference.status,
         partner: { status: partner.status, scopes: partner.body.scopes },
         reporting: { status: reporting.status, scopes: reporting.body.scopes },
-        paymentsRecordRefused: paymentKey.status,
+        tokenIsDerived: partnerToken === derived,
       },
       partnerSetUpProduct: {
         title: tea?.title,
         receipts: desk.receipts.length,
       },
-      partnerOnSecondMerchant: crossMerchant,
-      reportingKey: { read: status(collections), write: reportingWrite.status },
-      closedToKeys: {
-        issueKey: keyIssue.status,
+      secondMerchant: {
+        partnerToken: crossMerchant.body.code,
+        notInstalled: notInstalled.body.code,
+      },
+      reportingApp: { read: status(collections), write: reportingWrite.status },
+      closedToApps: {
+        installApp: appInstall.status,
         recordCapture: capture.status,
         provisionMerchant: provision.status,
       },
-      tamperedKey: tampered.status,
-      app: {
-        wrongExternalReference: wrongReference.status,
-        installed: installed.status,
-        tokenIsDerived: installed.body.token === appToken,
-        read: status(appRead),
-        write: appWrite.status,
-        otherMerchant: appElsewhere.body.code,
-      },
-      afterRevocation: afterRevocation.status,
+      tamperedToken: tampered.status,
       afterUninstall: afterUninstall.body.code,
       rotation,
-      // Key ids are random, so the evidence lists the credentials by label.
-      credentials: credentials
-        .map((credential) => ({
-          kind: credential.kind,
-          appId: credential.appId,
-          label: String(credential.label),
-          scopes: credential.scopes,
-          revoked: credential.revokedAt !== null,
-        }))
-        .sort((left, right) => left.label.localeCompare(right.label)),
     });
     writeEvidence("API_ACCESS_ARTIFACT_DIR", "api-access", evidence);
   } finally {

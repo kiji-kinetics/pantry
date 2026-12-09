@@ -468,7 +468,7 @@ async function seed(env: Env) {
       `INSERT INTO commerce_merchant_binding (binding_id, organisation_id, integration_account_id, merchant_id, environment, delivery_signing_key_id, delivery_signing_public_key_b64, revision, created_at, updated_at) VALUES (?, ?, ?, ?, 'development', 'key_brain_browser', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 1, ?, ?)`,
     ).bind(bindingId, organisationId, merchantAccountId, merchantId, now, now),
     env.DB.prepare(
-      `INSERT INTO organisation_commerce_system (organisation_id, system_kind, commerce_binding_id, shopify_integration_account_id, revision, selected_at, selected_by_user_id) VALUES (?, 'builtin_commerce', ?, NULL, 1, ?, ?)`,
+      `INSERT INTO organisation_commerce_system (organisation_id, system_kind, commerce_binding_id, revision, selected_at, selected_by_user_id) VALUES (?, 'builtin_commerce', ?, 1, ?, ?)`,
     ).bind(organisationId, bindingId, now, owner.userId),
   ]);
   const target = {

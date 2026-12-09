@@ -13,6 +13,7 @@ import {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
+  isLocalDebugRequest,
   jsonResponse,
   methodNotAllowed,
   notFound,
@@ -49,11 +50,7 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 import { ensureOrganisationObject } from "./support";
-import {
-  isLocalDebugRequest,
-  parsePublicServiceUrl,
-  readRuntimeSecret,
-} from "@kiji-kinetics/control/worker/gateway/request-helpers";
+import { parsePublicServiceUrl, readRuntimeSecret } from "./configuration";
 
 export const SLACK_INSTALL_SCOPES = [
   "app_mentions:read",

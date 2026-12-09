@@ -27,9 +27,12 @@ export const PORTAL_SURFACE = "portal";
 /** The command of the Portal frame. */
 export const PORTAL_NAVIGATION_COMMANDS = ["open_page"] as const;
 
+/** The sheets of Costs & margins; `COSTS_SHEET_TABS` of the sheet package is the same list. */
 export const COSTS_TABS = [
   "margins",
   "weekly",
+  "pricing",
+  "recipes",
   "actuals",
   "forecast",
   "supplies",
@@ -61,13 +64,7 @@ const identifier = textLimit(Type.String({ minLength: 1, maxLength: 200 }));
 const costsViewCommandSchema = Type.Union([
   Type.Object({
     name: Type.Literal("open_tab"),
-    tab: Type.Union([
-      Type.Literal("margins"),
-      Type.Literal("weekly"),
-      Type.Literal("actuals"),
-      Type.Literal("forecast"),
-      Type.Literal("supplies"),
-    ]),
+    tab: Type.Union(COSTS_TABS.map((tab) => Type.Literal(tab))),
   }),
   Type.Object({
     name: Type.Literal("filter_category"),

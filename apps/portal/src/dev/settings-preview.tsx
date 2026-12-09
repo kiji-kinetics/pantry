@@ -6,26 +6,20 @@ import {
   EMPTY_AGENT_OPERATIONS_SNAPSHOT,
   type AgentOperationsSnapshot,
 } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
-import type { CommerceApiKey } from "@kiji-kinetics/control-api/portal/api-keys";
 import type {
   OrganisationInvitation,
   OrganisationMember,
 } from "@kiji-kinetics/control-api/portal/settings";
 import {
   AgentOperationsRoute,
-  CommerceApiKeysRoute,
-  WebhooksRoute,
   WorkspaceSettingsRoute,
 } from "@kiji-kinetics/surface-portal/ui/page-code";
 import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
 import { SignIn } from "@kiji-kinetics/surface-portal/ui/portal-shell";
 import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
-import { previewWebhooks } from "./merchant-settings-preview";
 
 /*
- * API keys, Webhooks, Workspace settings and the sign-in page with example data.
- *   ?page=api-keys   ?scenario=populated (default) | empty | viewer
- *   ?page=webhooks   ?scenario=populated (default) | empty | viewer
+ * Workspace settings and the sign-in page with example data.
  *   ?page=settings   ?scenario=owner (default) | admin | viewer | archived
  *   ?page=sign-in
  * The preview answers the reads of each page; a change answers at once and
@@ -36,7 +30,7 @@ if (root === null || !import.meta.env.DEV)
   throw new Error("Settings preview is development-only.");
 
 const params = new URL(window.location.href).searchParams;
-const page = params.get("page") ?? "api-keys";
+const page = params.get("page") ?? "settings";
 const scenario = params.get("scenario");
 if (params.get("theme") === "dark")
   document.documentElement.dataset.portalTheme = "dark";
@@ -45,30 +39,6 @@ document.cookie = "pantry_csrf=preview; path=/";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 10, 20, 9);
-
-const KEYS: readonly CommerceApiKey[] = [
-  {
-    credentialId: "cred_online_shop",
-    label: "Online shop",
-    scopes: ["catalog:read", "inventory:read", "orders:read", "orders:write"],
-    createdAt: new Date(NOW - 30 * DAY).toISOString(),
-    revokedAt: null,
-  },
-  {
-    credentialId: "cred_stock_sheet",
-    label: "Stock sheet",
-    scopes: ["inventory:read"],
-    createdAt: new Date(NOW - 12 * DAY).toISOString(),
-    revokedAt: null,
-  },
-  {
-    credentialId: "cred_old_pos",
-    label: "Old register",
-    scopes: ["orders:read", "catalog:read"],
-    createdAt: new Date(NOW - 90 * DAY).toISOString(),
-    revokedAt: new Date(NOW - 20 * DAY).toISOString(),
-  },
-];
 
 const MEMBERS: readonly OrganisationMember[] = [
   member("user_pta", "Pta", "pta@nuki.example", "owner"),
@@ -141,50 +111,7 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-let keys = KEYS;
-
-window.fetch = async function previewFetch(
-  input: RequestInfo | URL,
-  init?: RequestInit,
-): Promise<Response> {
-  const url = new URL(
-    input instanceof Request ? input.url : String(input),
-    window.location.origin,
-  );
-  const post = (init?.method ?? "GET") === "POST";
-  const webhooks = previewWebhooks(url.pathname, init, scenario === "empty");
-  if (webhooks !== null) return webhooks;
-  if (url.pathname.endsWith("/commerce/api-keys")) {
-    if (post)
-      return json({
-        ok: true,
-        apiKey: {
-          credentialId: "cred_new",
-          label: "New key",
-          scopes: ["catalog:read"],
-          createdAt: new Date(NOW).toISOString(),
-          revokedAt: null,
-        },
-        key: "pk_live_preview_0123456789abcdef",
-      });
-    return json({ ok: true, apiKeys: scenario === "empty" ? [] : keys });
-  }
-  // A revoke marks the key as revoked, as on the server.
-  const revoked = /\/commerce\/api-keys\/([^/]+)\/revocation$/u.exec(
-    url.pathname,
-  );
-  if (revoked !== null && post) {
-    const credentialId = decodeURIComponent(revoked[1] ?? "");
-    keys = keys.map((key) =>
-      key.credentialId === credentialId
-        ? { ...key, revokedAt: new Date().toISOString() }
-        : key,
-    );
-    return json({
-      ok: true,
-      apiKey: keys.find((key) => key.credentialId === credentialId),
-    });
-  }
+window.fetch = async function previewFetch(): Promise<Response> {
   // The areas section reads the published commerce resources for its drawer.
   return json({
     ok: true,
@@ -230,7 +157,7 @@ const SETTINGS_TRANSPORT = {
 };
 
 function Frame(props: {
-  readonly page: "api-keys" | "webhooks" | "settings";
+  readonly page: "settings";
   readonly children: React.ReactNode;
 }): React.ReactNode {
   return (
@@ -265,7 +192,7 @@ function PreviewPage(): React.ReactNode {
   switch (page) {
     case "sign-in":
       return <SignIn />;
-    case "settings": {
+    default: {
       const role =
         scenario === "admin"
           ? "admin"
@@ -299,24 +226,6 @@ function PreviewPage(): React.ReactNode {
         </Frame>
       );
     }
-    case "webhooks":
-      return (
-        <Frame page="webhooks">
-          <WebhooksRoute
-            organisationId="organisation_preview"
-            canManage={scenario !== "viewer"}
-          />
-        </Frame>
-      );
-    default:
-      return (
-        <Frame page="api-keys">
-          <CommerceApiKeysRoute
-            organisationId="organisation_preview"
-            canManage={scenario !== "viewer"}
-          />
-        </Frame>
-      );
   }
 }
 

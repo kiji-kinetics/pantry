@@ -8,7 +8,14 @@ import {
   upsertUser,
   type IssuedControlSession,
 } from "@kiji-kinetics/tenancy/data/control-plane";
-import { parseIntegrationAccountId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import {
+  parseIntegrationAccountId,
+  parseOrganisationId,
+  parseRequestId,
+} from "@kiji-kinetics/kernel/ids";
+import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
+import { readCommerceSystemSyncStatus } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
 import { parseInitialOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
 import { expect } from "vitest";
@@ -77,38 +84,64 @@ export async function connectCommerceFixture(
       binding_id, organisation_id, integration_account_id, merchant_id, environment,
       delivery_signing_key_id, delivery_signing_public_key_b64, revision, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, 'key_bakery_e2e', ?, 1, ?, ?)`,
-    ).bind(
-      bindingId,
-      organisationId,
-      accountId,
-      merchantId,
-      options.environment ?? "development",
-      signingKey.publicKeyB64,
-      now,
-      now,
-    ),
-    organisationDb.prepare(
-      `INSERT INTO organisation_commerce_system (
-      organisation_id, system_kind, commerce_binding_id, shopify_integration_account_id,
-      revision, selected_at, selected_by_user_id
-    ) VALUES (?, 'builtin_commerce', ?, NULL, 1, ?, ?)`,
-    ).bind(organisationId, bindingId, now, userId),
+      )
+      .bind(
+        bindingId,
+        organisationId,
+        accountId,
+        merchantId,
+        options.environment ?? "development",
+        signingKey.publicKeyB64,
+        now,
+        now,
+      ),
+    organisationDb
+      .prepare(
+        `INSERT INTO organisation_commerce_system (organisation_id, system_kind, commerce_binding_id, revision, selected_at, selected_by_user_id) VALUES (?, 'builtin_commerce', ?, 1, ?, ?)`,
+      )
+      .bind(organisationId, bindingId, now, userId),
   ]);
 }
 
-/** The Organisation's own Actor, by its registered name. */
-export async function commerceOrganisationActor(organisationId: string) {
-  const registry = await organisationDatabase(organisationId)
+/**
+ * One run of Pantry's reader of the shop's event feed, as the reconcile queue
+ * starts it. `fetcher` stands between Pantry and Commerce when a journey
+ * injects a fault.
+ */
+export async function drainCommerceFeed(
+  organisationId: string,
+  options: Readonly<{ now?: number; fetcher?: typeof fetch }> = {},
+) {
+  const binding = await organisationDatabase(organisationId)
     .prepare(
-      "SELECT physical_object_name AS name FROM durable_object_registry WHERE organisation_id = ? AND object_kind = 'organisation' AND lifecycle_status = 'active'",
+      "SELECT integration_account_id AS integrationAccountId FROM commerce_merchant_binding WHERE organisation_id = ?",
     )
     .bind(organisationId)
-    .first<{ name: string }>();
-  if (registry === null) throw new Error("Organisation Actor missing");
-  return env.ORGANISATION.getByName(registry.name);
+    .first<{ integrationAccountId: string }>();
+  const requestId = parseRequestId(
+    `request_feed_${crypto.randomUUID().replaceAll("-", "")}`,
+  );
+  const organisation = parseOrganisationId(organisationId);
+  const account = parseIntegrationAccountId(
+    binding?.integrationAccountId ?? "",
+  );
+  if (!requestId.ok || !organisation.ok || !account.ok)
+    throw new Error("Invalid reconcile message");
+  const now = options.now ?? Date.now();
+  return reconcileCommerceOutbox({
+    env,
+    ...(options.now === undefined ? {} : { now }),
+    message: createCommerceOutboxReconcileQueueMessage({
+      requestId: requestId.value,
+      receivedAt: now,
+      organisationId: organisation.value,
+      integrationAccountId: account.value,
+    }),
+    ...(options.fetcher === undefined ? {} : { fetcher: options.fetcher }),
+  });
 }
 
-/** The time of the shop's last check with Commerce; zero before the first one. */
+/** The time of the shop's last sync with Commerce; zero before the first one. */
 export function lastSyncedAt(
   status: Awaited<ReturnType<typeof commerceSyncStatus>>,
 ): number {
@@ -122,22 +155,11 @@ export async function commerceSyncStatus(
   organisationId: string,
   now = Date.now(),
 ) {
-  const binding = await organisationDatabase(organisationId)
-    .prepare(
-      "SELECT integration_account_id AS integrationAccountId FROM commerce_merchant_binding WHERE organisation_id = ?",
-    )
-    .bind(organisationId)
-    .first<{ integrationAccountId: string }>();
   const organisation = parseOrganisationId(organisationId);
-  const account = parseIntegrationAccountId(
-    binding?.integrationAccountId ?? "",
-  );
-  if (!organisation.ok || !account.ok) throw new Error("Invalid sync scope");
-  return (
-    await commerceOrganisationActor(organisationId)
-  ).readCommerceSystemSyncStatus({
+  if (!organisation.ok) throw new Error("Invalid sync scope");
+  return readCommerceSystemSyncStatus({
+    env,
     organisationId: organisation.value,
-    integrationAccountId: account.value,
     now,
   });
 }

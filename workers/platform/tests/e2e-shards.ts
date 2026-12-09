@@ -38,6 +38,29 @@ export class ShardByTime extends BaseSequencer {
   }
 }
 
+const ALL_JOURNEYS = "tests/e2e/**/*.test.ts";
+
+/**
+ * The files of one CI lane (scripts/ci-scope.mjs), from PANTRY_E2E_LANE:
+ * "robots" runs only the journeys that start MuJoCo (the list robots of the
+ * journey index), "edge" every other journey, and no lane every journey.
+ */
+export function laneFiles(lane: string | undefined): {
+  include: string[];
+  exclude: string[];
+} {
+  const robots = journeyIndex.robots.journeys.map(
+    (name) => `tests/e2e/${name}.test.ts`,
+  );
+  if (lane === undefined || lane === "")
+    return { include: [ALL_JOURNEYS], exclude: [] };
+  if (lane === "robots") return { include: robots, exclude: [] };
+  if (lane === "edge") return { include: [ALL_JOURNEYS], exclude: robots };
+  throw new Error(
+    `PANTRY_E2E_LANE is "robots", "edge" or empty, not "${lane}".`,
+  );
+}
+
 function weigh(spec: TestSpecification): WeighedFile {
   const name = spec.moduleId.split("/").at(-1) ?? spec.moduleId;
   return {

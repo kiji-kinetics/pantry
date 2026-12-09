@@ -13,7 +13,10 @@ import type {
   CommerceMutationResultV1,
   CommerceStorefrontClient,
 } from "@kiji-kinetics/commerce-client";
-import type { CommerceMachineName } from "@kiji-kinetics/commerce-contracts";
+import type {
+  CommerceMachineName,
+  OnlinePaymentBinding,
+} from "@kiji-kinetics/commerce-contracts";
 import { expect, it } from "vitest";
 
 import {
@@ -40,18 +43,18 @@ import {
 import { TransitionMatrix } from "./transition-matrix.ts";
 
 /** The account of the journey backend's deterministic payment gateway. */
-const PAYMENT_BINDING = {
-  provider: "stripe_online",
+const PAYMENT_BINDING: OnlinePaymentBinding = {
+  provider: "komoju_online",
   account: {
-    integrationAccountId: "integration_stripe_deterministic",
-    providerAccountId: "acct_deterministic",
+    integrationAccountId: "integration_deterministic",
+    providerAccountId: "account_deterministic",
     environment: "development",
     capabilityRevision: 1,
     country: "JP",
     currency: "JPY",
   },
-  collection: "embedded_tokenization",
-} as const;
+  methods: ["card"],
+};
 
 /**
  * The cells that this journey does not reach, as `machine state event`
@@ -75,7 +78,7 @@ const NOT_REACHED: Readonly<Record<string, string>> = {
   "checkout * place_with_stored_value":
     "The route takes only a checkout that gift cards pay; gift-card-journey.test.ts drives it",
   "checkout * place_manually":
-    "Only a draft's own checkout takes a manual payment; manual-tender-journey.test.ts drives it",
+    "Only a counter checkout takes cash; counter-register-cash-journey.test.ts drives it",
   "payment_attempt declined *":
     "A decline expires the checkout, so the checkout machine answers first",
   "order partially_fulfilled *":
@@ -96,9 +99,9 @@ const NOT_REACHED: Readonly<Record<string, string>> = {
   "order cancelled pay_balance":
     "A balance checkout opens only while the order waits for fulfilment",
   "payment partially_refunded record_dispute":
-    "stripe-after-sale-journey.test.ts records a dispute of a refunded card payment",
+    "No journey disputes a refunded payment: komoju-dispute-journey.test.ts disputes a captured one",
   "payment refunded record_dispute":
-    "stripe-after-sale-journey.test.ts records a dispute of a refunded card payment",
+    "No journey disputes a refunded payment: komoju-dispute-journey.test.ts disputes a captured one",
   "payment captured refund_part":
     "Commerce moves the payment when the provider answers a refund; this journey refunds through request_refund",
   "payment captured refund_rest":
@@ -112,13 +115,13 @@ const NOT_REACHED: Readonly<Record<string, string>> = {
   "payment refunded refund_rest":
     "Commerce moves the payment only inside a refund, which request_refund already refuses",
   "refund_attempt requested *":
-    "The deterministic gateway answers a refund inside the request; stripe-after-sale-journey.test.ts holds a refund open",
+    "The deterministic gateway and KOMOJU answer a refund inside the request",
   "refund_attempt processing *":
-    "stripe-after-sale-journey.test.ts drives a slow refund answer",
+    "No fake provider reports a pending refund: KOMOJU answers a refund at once",
   "refund_attempt indeterminate *":
-    "stripe-after-sale-journey.test.ts drives a lost refund answer",
+    "komoju-after-sale-journey.test.ts drives a lost refund answer",
   "refund_attempt failed *":
-    "stripe-after-sale-journey.test.ts drives a refused refund",
+    "komoju-after-sale-journey.test.ts drives a refused konbini refund",
   "refund_attempt succeeded *":
     "The merchant's alarm reads only open refunds, and a repeated refund command replays its receipt",
 };
@@ -359,7 +362,7 @@ async function driveStateMachines(): Promise<void> {
       await staff.markReady(ben.orderId),
     );
     matrix.observed("pickup_fulfillment", "requested", "ready", "applied");
-    // A ready pickup takes no edit and no cancellation, and is ready once.
+    // A ready pickup takes no edit, and is ready once.
     matrix.check(
       "pickup_fulfillment",
       "ready_for_pickup",
@@ -371,12 +374,6 @@ async function driveStateMachines(): Promise<void> {
       "ready_for_pickup",
       "ready",
       await staff.markReady(ben.orderId),
-    );
-    matrix.check(
-      "pickup_fulfillment",
-      "ready_for_pickup",
-      "cancel",
-      await staff.cancel(ben.orderId),
     );
     matrix.check(
       "order",
@@ -444,6 +441,38 @@ async function driveStateMachines(): Promise<void> {
         100,
       ),
     );
+
+    // Eve cancels after her pickup is ready: a pickup that is not handed
+    // over can still be cancelled (Plan 90 Phase 6).
+    const eve = await placeAtStorefront(buyer, "eve");
+    expect(await staff.markReady(eve.orderId)).toMatchObject({
+      outcome: "applied",
+    });
+    matrix.check(
+      "pickup_fulfillment",
+      "ready_for_pickup",
+      "cancel",
+      await staff.cancel(eve.orderId),
+    );
+
+    // Staff refund Fay's order in full before its pickup. A cancellation
+    // with no refund closes it; an order that holds money refuses that close
+    // by its guard, and a closed order takes nothing more.
+    const fay = await placeAtStorefront(buyer, "fay");
+    expect(await staff.cancel(fay.orderId, "none")).toMatchObject({
+      outcome: "rejected",
+      error: { field: "cancellation.refundOutstanding" },
+    });
+    expect(await staff.refundAll(fay.orderId, "refund_fay_all")).toMatchObject({
+      outcome: "applied",
+    });
+    matrix.check(
+      "order",
+      "fulfillment_pending",
+      "close_refunded",
+      await staff.cancel(fay.orderId, "none"),
+    );
+    await probeOrder(staff, buyer, matrix, fay, "cancelled");
 
     const report = matrix.report();
     expect(report.unexplained).toEqual([]);
@@ -536,6 +565,7 @@ async function probeOrder(
     ["ready_pickup", () => staff.markReady(orderId)],
     ["complete_pickup", () => staff.completePickup(orderId)],
     ["cancel", () => staff.cancel(orderId)],
+    ["close_refunded", () => staff.cancel(orderId, "none")],
     ["exchange", () => staff.exchange(orderId)],
     ["request_return", () => staff.requestReturn(orderId, line)],
     ["refund", () => staff.refund(orderId, line, `refund_probe_${state}`, 100)],

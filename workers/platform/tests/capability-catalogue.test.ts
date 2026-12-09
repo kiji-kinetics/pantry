@@ -3,7 +3,6 @@ import "../src/worker-ports";
 import type { CapabilityDefinition } from "@kiji-kinetics/contracts";
 import { describe, expect, it } from "vitest";
 
-import { ACTION_REGISTRY } from "../action-registry/registry";
 import { harnessBaseCapabilities } from "@kiji-kinetics/agent-tools/catalog/selection";
 import { TOOL_REGISTRY } from "../src/agent-tools/registry";
 import {
@@ -16,13 +15,12 @@ import {
   compileCapabilityCatalogue,
 } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { PROVIDER_ADAPTERS } from "@kiji-kinetics/area-integrations/server/provider-adapters/catalogue";
-import { CUSTOM_CONNECTOR_CAPABILITY_IDS } from "@kiji-kinetics/area-integrations/server/custom-connectors/index";
 
 describe("capability catalogue", capabilityCatalogueSuite);
 
 function capabilityCatalogueSuite(): void {
   it(
-    "covers executable harness and provider action definitions",
+    "covers executable harness tools and provider adapters",
     coversExecutableDefinitions,
   );
   it(
@@ -51,9 +49,19 @@ function hidesCaseContextCollections(): void {
  * ownership check exhaustive rather than loosening it.
  */
 const COMMERCE_NATIVE_CAPABILITIES: readonly string[] = [
+  CAPABILITY_KEYS.commerceCatalogPublish,
+  CAPABILITY_KEYS.commerceEntityPatch,
+  CAPABILITY_KEYS.commerceEntityRead,
+  CAPABILITY_KEYS.commerceFulfillmentAttachTracking,
+  CAPABILITY_KEYS.commerceListEntryAdd,
+  CAPABILITY_KEYS.commerceListEntryPatch,
+  CAPABILITY_KEYS.commerceListEntryRemove,
+  CAPABILITY_KEYS.commerceOrderCancel,
+  CAPABILITY_KEYS.commerceRelationshipCreate,
+  CAPABILITY_KEYS.commerceRelationshipDelete,
+  CAPABILITY_KEYS.commerceSavedViewPublish,
   CAPABILITY_KEYS.commerceRelationshipReplace,
   CAPABILITY_KEYS.commerceOfferAdjustPrice,
-  CAPABILITY_KEYS.commercePluginInstall,
   CAPABILITY_KEYS.commerceCatalogUpdateDescription,
   // Supplier payables, payouts and destinations are Pantry's own records. No
   // provider carries them, and the two provider-side transfer submissions are
@@ -71,7 +79,6 @@ function coversExecutableDefinitions(): void {
     CONTEXT_CASE_READ_CAPABILITY,
     CASE_CONTEXT_COLLECTION_METADATA_READ_CAPABILITY,
     ...COMMERCE_NATIVE_CAPABILITIES,
-    ...CUSTOM_CONNECTOR_CAPABILITY_IDS,
     // The voice routes check this one; no agent tool runs it.
     CAPABILITY_KEYS.voiceTranscription,
     // Payment setup and the spending limit are for the owner, on the page.
@@ -88,9 +95,6 @@ function coversExecutableDefinitions(): void {
   for (const capabilityId of harnessBaseCapabilities(TOOL_REGISTRY)) {
     expect(catalogueIds.has(capabilityId)).toBe(true);
     ownedIds.add(capabilityId);
-  }
-  for (const action of ACTION_REGISTRY) {
-    expect(catalogueIds.has(action.capabilityId)).toBe(true);
   }
   for (const adapter of Object.values(PROVIDER_ADAPTERS)) {
     for (const capabilityId of adapter.capabilityIds)
@@ -122,30 +126,18 @@ function bindsProviderDependencies(): void {
         break;
       }
       case "commerce_system": {
-        // A capability available on Shopify is advertised by its adapter; one
-        // that only Commerce implements is advertised by no provider.
-        const systems = [...definition.providerDependency.systems].sort();
-        const providers = [...(advertised.get(definition.capabilityId) ?? [])];
-        if (systems.includes("shopify")) {
-          expect(systems).toEqual(["builtin_commerce", "shopify"]);
-          expect(providers).toEqual(["shopify"]);
-        } else {
-          expect(systems).toEqual(["builtin_commerce"]);
-          expect(providers).toEqual([]);
-        }
+        // The built-in engine implements it; no provider adapter
+        // advertises it.
+        expect([...definition.providerDependency.systems]).toEqual([
+          "builtin_commerce",
+        ]);
+        expect([...(advertised.get(definition.capabilityId) ?? [])]).toEqual(
+          [],
+        );
         break;
       }
     }
   }
-  expect(
-    CAPABILITY_CATALOGUE.find(
-      (definition) =>
-        definition.capabilityId === CAPABILITY_KEYS.commerceListEntryPatch,
-    )?.providerDependency,
-  ).toEqual({
-    kind: "commerce_system",
-    systems: ["builtin_commerce", "shopify"],
-  });
 }
 
 function rejectsDuplicateKeys(): void {

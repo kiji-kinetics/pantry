@@ -9,8 +9,11 @@ export type CodexAllowance =
       readonly kind: "available";
       readonly usedPercent: number;
       readonly resetsAt: number | null;
+      /** The length of the window, in minutes. Null when no response said it. */
+      readonly windowMinutes: number | null;
       readonly secondaryUsedPercent: number | null;
       readonly secondaryResetsAt: number | null;
+      readonly secondaryWindowMinutes: number | null;
       readonly credits: "available" | "exhausted";
     };
 
@@ -18,8 +21,10 @@ type NoAllowanceFigures = {
   readonly credits?: never;
   readonly usedPercent?: never;
   readonly resetsAt?: never;
+  readonly windowMinutes?: never;
   readonly secondaryUsedPercent?: never;
   readonly secondaryResetsAt?: never;
+  readonly secondaryWindowMinutes?: never;
 };
 
 /**

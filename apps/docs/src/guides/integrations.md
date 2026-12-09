@@ -32,23 +32,17 @@ plaintext while preserving content-free receipts and lifecycle metadata.
 Follow the [WhatsApp customer support guide](/guides/whatsapp-customer-support)
 to run the complete manual test.
 
-## Commerce: Kiji Checkout or Shopify
+## Commerce: Kiji Checkout
 
-The organisation selects one commerce system:
+Kiji Checkout runs on the built-in commerce engine. It owns the catalog,
+inventory, checkout, order, payment, fulfillment and shipment facts. Pantry
+reads the engine and submits governed actions to it.
 
-- **Kiji Checkout** runs on the built-in commerce engine and owns private
-  catalog, inventory, checkout, order, payment, fulfillment, and shipment
-  facts.
-- **Shopify** remains authoritative for a Shopify-backed organisation while selected.
+## Payment: Square and KOMOJU
 
-Pantry projects normalized observations and submits governed actions. It never
-maintains a dual-write path.
-
-## Payment: Stripe
-
-Stripe is a payment connection, not an organisation commerce authority. Payment
-attempts bind to the selected order or checkout revision and reconcile through
-typed receipts and provider observations.
+Square and KOMOJU are payment connections, not an organisation commerce
+authority. Payment attempts bind to the selected order or checkout revision and
+reconcile through typed receipts and provider observations.
 
 ## Model and workspace execution
 

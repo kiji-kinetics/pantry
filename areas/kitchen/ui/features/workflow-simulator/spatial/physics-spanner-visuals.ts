@@ -45,6 +45,8 @@ const MATERIAL_STYLE: Readonly<
   pedestal_plate: { color: 0xadb6bc, metalness: 0.72, roughness: 0.34 },
 };
 
+const DEFAULT_STYLE = { color: 0x9ca5ac, metalness: 0.5, roughness: 0.45 };
+
 function styleFor(name: string): Readonly<{
   color: number;
   metalness: number;
@@ -58,7 +60,7 @@ function styleFor(name: string): Readonly<{
     return { color: 0x9aa4ac, metalness: 0.68, roughness: 0.38 };
   if (name.startsWith("rack_rail_"))
     return { color: 0xb8c0c6, metalness: 0.76, roughness: 0.3 };
-  return { color: 0x9ca5ac, metalness: 0.5, roughness: 0.45 };
+  return DEFAULT_STYLE;
 }
 
 function geometryFor(item: PhysicsGeometry): THREE.BufferGeometry {
@@ -89,15 +91,26 @@ function geometryFor(item: PhysicsGeometry): THREE.BufferGeometry {
   return cylinder;
 }
 
-function buildMesh(item: PhysicsGeometry, setPose: PoseSetter): THREE.Mesh {
+function buildMesh(
+  item: PhysicsGeometry,
+  setPose: PoseSetter,
+  ownColour: boolean,
+): THREE.Mesh {
   const style = styleFor(item.name);
+  const [red, green, blue, alpha] = item.rgba;
   const mesh = new THREE.Mesh(
     geometryFor(item),
-    new THREE.MeshStandardMaterial({
-      color: style.color,
-      metalness: style.metalness,
-      roughness: style.roughness,
-    }),
+    new THREE.MeshStandardMaterial(
+      ownColour && style === DEFAULT_STYLE
+        ? {
+            color: new THREE.Color().setRGB(red, green, blue),
+            metalness: 0.3,
+            roughness: 0.5,
+            transparent: alpha < 1,
+            opacity: alpha,
+          }
+        : style,
+    ),
   );
   mesh.name = `${item.name}_visual`;
   mesh.castShadow = true;
@@ -106,16 +119,21 @@ function buildMesh(item: PhysicsGeometry, setPose: PoseSetter): THREE.Mesh {
   return mesh;
 }
 
+/**
+ * A group that shows each chosen part as its own solid. With `ownColour`, a
+ * part with no style of its name has the colour that the engine gives it.
+ */
 export function buildSpannerGroup(
   items: readonly PhysicsGeometry[],
   predicate: (item: PhysicsGeometry) => boolean,
   name: string,
   setPose: PoseSetter,
+  ownColour = false,
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = name;
   for (const item of items) {
-    if (predicate(item)) group.add(buildMesh(item, setPose));
+    if (predicate(item)) group.add(buildMesh(item, setPose, ownColour));
   }
   return group;
 }

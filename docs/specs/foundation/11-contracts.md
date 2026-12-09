@@ -136,9 +136,9 @@ The helpers follow the Rust and serde rules that their comments name. For exampl
   views. `attachment-preparation.ts`, `goal.ts` and `access-control.ts` hold their
   parsers.
 - **Commerce.** `commerce-contracts` holds the graph query parser and planner, the query
-  plan, cursors, authority checks, observations, the Shopify and lab normalizers, cue
+  plan, cursors, authority checks, observations, cue
   facts and supplier payouts.
-- The 23 commerce state machines (`commerce-machines.ts`) and the 13 built-in plugins
+- The 22 commerce state machines (`commerce-machines.ts`) and the 11 built-in plugins
   (`commerce-plugins.ts`) are TypeScript data. `commerce-data:check` checks them.
 - `commerce-client` declares the TypeScript types of most API records. A
   `*.schema.type-fixtures.ts` file fails the type check when a client type and its
@@ -295,19 +295,17 @@ Neighbours:
 - **Types with no schema.** 240 types in `packages/contracts/src/types/` are written by
   hand and do not come from a schema. In `control-api`, 16 of the 68 top-level source
   files hold a TypeBox schema, and no file of `src/portal/` does. `commerce-client`
-  keeps a second type beside most record schemas, and 24 `*.schema.type-fixtures.ts`
-  files compare the two types. It takes the types of seven record files from the
-  contract package: companies, shop names, the pickup queue, failed payments,
-  payments, order times and bank payouts.
+  keeps a second type beside most record schemas, and 23 `*.schema.type-fixtures.ts`
+  files compare the two types. It takes the types of six record files from the
+  contract package: shop names, the pickup queue, failed payments, payments, order
+  times and bank payouts.
 - **Parsers with no schema, or with two.** `goal.ts` checks a goal by hand, and no
   parser uses the goal schemas in `record-schemas.ts`. `page-browser-context.ts` has
   no schema. `attachment-preparation.ts` holds two schema sets for one value: the
   exported schemas, and the strict `raw*` schemas that its parser checks.
 - **Tool schemas.** In `agent-tools`, 121 tool inputs use `jsonSchema(...)` with a JSON
   Schema written by hand, 12 use a TypeBox object in the tool file and 3 use
-  `noArguments()`. A custom connector tool builds its `jsonSchema(...)` input at run
-  time (`custom-connectors/catalog-tools.ts`). No tool takes its `input` from a
-  contract package.
+  `noArguments()`. No tool takes its `input` from a contract package.
 - **One open integer.** An integer schema in `production-simulation`
   (`src/native/station-replies.ts`) has a `minimum` and no `maximum`. The file is a
   source of the pinned physics execution bundle, so a change needs a bundle rebuild
@@ -315,10 +313,10 @@ Neighbours:
 - **Lone surrogates in the access decoders.** `jsonInput` in `access-control.ts` tests
   the JSON text for a lone surrogate. `JSON.stringify` writes a lone surrogate as an
   escape, so the test finds none.
-- **Host Unicode tables.** Four places normalize commerce text with
+- **Host Unicode tables.** Three places normalize commerce text with
   `String.prototype.normalize("NFKC")`, which uses the tables of the JavaScript engine.
   They are gift card codes (`normalizeGiftCardCode` in `records/api-stored-value.ts`),
-  catalog search, Stripe dispute text and `normalizeUntrustedText` in the Platform
+  catalog search and `normalizeUntrustedText` in the Platform
   (`context/untrusted-text.ts`).
 - **Timestamps through `Date`.** The record schemas of checkout profiles, shipment
   operations, food service, plugin outputs and the point of sale write a timestamp
@@ -345,12 +343,11 @@ Neighbours:
   `slack-attachment-journey.test.ts` and `slack-attachment-restore.test.ts` (messages
   and attachments), and the `durable-codemode-*.test.ts` journeys (tool calls).
 - Other tests in `workers/platform/tests/`: `workspace-executor-inspection.test.ts`,
-  `workspace-executor-envelope.test.ts`, `commerce-query-schema.test.ts` (the Unicode
-  fold) and `commerce-wasm-query.test.ts` (the planner and the cursor).
+  `workspace-executor-envelope.test.ts` and `commerce-wasm-query.test.ts` (the planner
+  and the cursor).
 - Journeys in `services/commerce/tests/`: `entity-plane.test.ts`,
   `entity-plane-planned-query.test.ts` and `plugin-journey.test.ts`.
-- Scripts: the commerce lab sequence `pnpm lab:reset`, `lab:seed`, `lab:scenario` and
-  `lab:verify`. The Plan 50 evaluator `scripts/plan-50/evaluate-pi-durable.mjs` was
+- Scripts: the Plan 50 evaluator `scripts/plan-50/evaluate-pi-durable.mjs` was
   deleted on 2026-11-28;
   [the last tree](https://github.com/kiji-kinetics/pantry/tree/2ea6b4b3/scripts/plan-50)
   keeps it.

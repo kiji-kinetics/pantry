@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router";
+import { PageLink } from "@kiji-kinetics/ui/page-link";
 import { ChevronRight } from "lucide-react";
 import { SideDrawer } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -213,9 +213,9 @@ export function CommerceBoardEntryDrawer(
         </dl>
         {props.children}
         {props.href === null ? null : (
-          <Link className="commerce-entry-drawer-link" to={props.href}>
+          <PageLink className="commerce-entry-drawer-link" to={props.href}>
             {text.openRecord}
-          </Link>
+          </PageLink>
         )}
       </div>
     </SideDrawer>

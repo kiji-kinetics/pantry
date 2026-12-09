@@ -182,6 +182,8 @@ export async function readRecipesForEmbeddedHarness(
       name: recipe.name,
       inputs: recipe.inputs,
       output: recipe.output,
+      method: recipe.method ?? [],
+      flavour: recipe.flavour ?? null,
       state: recipe.lifecycle.state,
     })),
     items: collection.items,
@@ -240,7 +242,7 @@ export async function saveRecipeForEmbeddedHarness(
             key,
           ),
         ),
-      settled: context.commerce.refreshRecipeProjection.bind(
+      settled: context.commerce.queueCommerceFeedRead.bind(
         null,
         env,
         execution,

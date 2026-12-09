@@ -1,3 +1,10 @@
+import {
+  hasExactKeys,
+  isRecord,
+  isSha256Hex,
+  positiveIntegerOrNull,
+} from "@kiji-kinetics/std";
+
 /**
  * The receipt of a commerce provider effect, as the action ledger, the actor
  * relocation and the Case store it. It names no commerce package, so the
@@ -7,41 +14,6 @@
 type CommerceFlowDecisionReceipt = {
   readonly flowBindingDigest: string;
   readonly decisionDigest: string;
-};
-
-export type CommerceLabProviderReceipt = CommerceFlowDecisionReceipt & {
-  readonly kind: "commerce_provider_receipt";
-  readonly provider: "lab";
-  readonly receiptId: string;
-  readonly effectId: string;
-  readonly actionNonce: string;
-  readonly eventId: string;
-  readonly resourceId: string;
-  readonly projectionKind: "offer" | "commerce_order" | "fulfillment";
-  readonly revision: number;
-  readonly status: "settled";
-  readonly observedAt: string;
-};
-
-export type CommerceShopifyProviderReceipt = CommerceFlowDecisionReceipt & {
-  readonly kind: "commerce_provider_receipt";
-  readonly provider: "shopify";
-  readonly receiptId: string;
-  readonly effectId: string;
-  readonly actionNonce: string;
-  readonly eventId: null;
-  readonly resourceId: string;
-  readonly projectionKind: "commerce_order";
-  readonly revision: number;
-  readonly status: "accepted" | "failed" | "indeterminate";
-  readonly jobId: string | null;
-  readonly jobDone: boolean | null;
-  readonly errors: readonly {
-    readonly field: string | null;
-    readonly code: string | null;
-    readonly message: string;
-  }[];
-  readonly observedAt: string;
 };
 
 type CommerceProviderReceiptFields = CommerceFlowDecisionReceipt & {
@@ -59,28 +31,30 @@ type CommerceProviderReceiptFields = CommerceFlowDecisionReceipt & {
   readonly observedAt: string;
 };
 
-export type CommerceProviderResource = Readonly<{
-  readonly kind: "refund_attempt";
+/**
+ * The engine record that the receipt of an order action names: the refund
+ * attempt that the action started, or the order itself for a cancellation
+ * that returns no money (a counter sale that is refunded already).
+ */
+type CommerceProviderResource = Readonly<{
+  readonly kind: "refund_attempt" | "commerce_order";
   readonly id: string;
   readonly revision: number;
 }>;
 
-/** The records that only the built-in engine keeps; no lab or Shopify receipt names one. */
+/** The records that only the built-in engine keeps. */
 const ENGINE_RECORD_KINDS = [
   "product",
-  "merchant_plugin",
   "cafe_menu",
   "order_refund",
   "unplaced_capture",
   "checkout_profile",
-  "webhook_subscription",
-  "storefront_site_origins",
   "stock_operation",
 ] as const;
 
 type EngineRecordKind = (typeof ENGINE_RECORD_KINDS)[number];
 
-export function isEngineRecordKind(kind: unknown): kind is EngineRecordKind {
+function isEngineRecordKind(kind: unknown): kind is EngineRecordKind {
   return (ENGINE_RECORD_KINDS as readonly unknown[]).includes(kind);
 }
 
@@ -94,7 +68,108 @@ export type CommerceEngineProviderReceipt =
       readonly providerResource: CommerceProviderResource;
     });
 
-export type CommerceProviderReceipt =
-  | CommerceLabProviderReceipt
-  | CommerceShopifyProviderReceipt
-  | CommerceEngineProviderReceipt;
+export type CommerceProviderReceipt = CommerceEngineProviderReceipt;
+
+/**
+ * Reads a stored receipt of a governed commerce action: the action ledger
+ * keeps it as the provider result, and a relocation admin and the Portal read
+ * it back. Null when the value is not a receipt.
+ */
+export function readCommerceProviderReceipt(
+  raw: unknown,
+): CommerceProviderReceipt | null {
+  if (
+    !isRecord(raw) ||
+    raw.kind !== "commerce_provider_receipt" ||
+    typeof raw.provider !== "string" ||
+    typeof raw.receiptId !== "string" ||
+    typeof raw.effectId !== "string" ||
+    typeof raw.actionNonce !== "string" ||
+    typeof raw.eventId !== "string" ||
+    typeof raw.resourceId !== "string" ||
+    (raw.projectionKind !== "offer" &&
+      raw.projectionKind !== "commerce_order" &&
+      raw.projectionKind !== "fulfillment" &&
+      !isEngineRecordKind(raw.projectionKind)) ||
+    typeof raw.revision !== "number" ||
+    !Number.isSafeInteger(raw.revision) ||
+    raw.revision < 1 ||
+    typeof raw.observedAt !== "string" ||
+    !isSha256Hex(raw.flowBindingDigest) ||
+    !isSha256Hex(raw.decisionDigest)
+  ) {
+    return null;
+  }
+  if (
+    raw.provider === "commerce" &&
+    raw.status === "accepted" &&
+    typeof raw.merchantId === "string" &&
+    typeof raw.merchantRevision === "number" &&
+    Number.isSafeInteger(raw.merchantRevision) &&
+    raw.merchantRevision > 0
+  ) {
+    if (
+      (raw.projectionKind === "offer" ||
+        raw.projectionKind === "fulfillment" ||
+        isEngineRecordKind(raw.projectionKind)) &&
+      !Object.prototype.hasOwnProperty.call(raw, "providerResource")
+    ) {
+      return {
+        kind: "commerce_provider_receipt",
+        provider: "commerce",
+        receiptId: raw.receiptId,
+        effectId: raw.effectId,
+        actionNonce: raw.actionNonce,
+        flowBindingDigest: raw.flowBindingDigest,
+        decisionDigest: raw.decisionDigest,
+        eventId: raw.eventId,
+        resourceId: raw.resourceId,
+        projectionKind: raw.projectionKind,
+        revision: raw.revision,
+        status: "accepted",
+        merchantId: raw.merchantId,
+        merchantRevision: raw.merchantRevision,
+        observedAt: raw.observedAt,
+      };
+    }
+    if (
+      raw.projectionKind !== "commerce_order" ||
+      !isCommerceProviderResource(raw.providerResource)
+    ) {
+      return null;
+    }
+    return {
+      kind: "commerce_provider_receipt",
+      provider: "commerce",
+      receiptId: raw.receiptId,
+      effectId: raw.effectId,
+      actionNonce: raw.actionNonce,
+      flowBindingDigest: raw.flowBindingDigest,
+      decisionDigest: raw.decisionDigest,
+      eventId: raw.eventId,
+      resourceId: raw.resourceId,
+      projectionKind: "commerce_order",
+      revision: raw.revision,
+      status: "accepted",
+      merchantId: raw.merchantId,
+      merchantRevision: raw.merchantRevision,
+      providerResource: raw.providerResource,
+      observedAt: raw.observedAt,
+    };
+  }
+  return null;
+}
+
+function isCommerceProviderResource(
+  value: unknown,
+): value is CommerceProviderResource {
+  return (
+    isRecord(value) &&
+    hasExactKeys(value, ["kind", "id", "revision"]) &&
+    (value.kind === "refund_attempt" || value.kind === "commerce_order") &&
+    typeof value.id === "string" &&
+    value.id.trim().length > 0 &&
+    value.id.length <= 256 &&
+    positiveIntegerOrNull(value.revision) !== null
+  );
+}

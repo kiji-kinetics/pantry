@@ -14,7 +14,13 @@
   box-shadow: none;
   color: var(--ink-2);
 }
-.chat-composer-surface:has(.voice-toggle) > textarea {
+/* The toggle sits at the top right of the composer: beside the context row,
+   or beside the text when the composer has no such row. */
+.chat-composer-surface:has(.voice-toggle) > .chat-composer-context,
+.chat-composer-surface:has(.voice-toggle):not(
+    :has(> .chat-composer-context:not(:empty))
+  )
+  > textarea {
   padding-right: 40px;
 }
 .chat-composer .voice-toggle:hover {
@@ -166,6 +172,31 @@
   font: inherit;
   font-size: 14px;
   text-decoration: underline;
+}
+/* A live state ("Listening", "Transcribing…", the cloud mark) and the tap to
+   start sit on the line of the microphone, to its left. They float over the
+   composer, so the text and the controls never move. */
+.chat-composer-surface > .voice-status,
+.chat-composer-surface > .voice-tap {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  right: 46px;
+  max-width: calc(100% - 64px);
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--paper);
+  white-space: nowrap;
+}
+.chat-composer-surface > .voice-tap {
+  font-size: 12px;
+}
+@media (pointer: coarse) {
+  .chat-composer-surface > .voice-tap {
+    min-height: 44px;
+    top: 3px;
+  }
 }
 .voice-header-mark {
   display: inline-grid;
@@ -582,6 +613,12 @@
   left: 50%;
   border-radius: var(--pantry-radius-pill);
   translate: -50% 0;
+}
+/* The phone drawer covers the page, and its foot holds the account menu
+   where the dock stands: the dock waits until the drawer closes. */
+:root:has(.console-sidebar[data-mode="drawer"][data-state="open"])
+  .voice-page-dock {
+  display: none;
 }
 button:not(:where(.pantry-select-trigger)).voice-page-mark {
   position: relative;

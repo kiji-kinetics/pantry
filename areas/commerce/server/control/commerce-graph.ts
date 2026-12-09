@@ -5,7 +5,6 @@ import type {
 } from "@kiji-kinetics/commerce-contracts";
 import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
 
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { buildSavedSelectorCommerceReadAuthority } from "../entity-plane/authority";
 import { createCommerceGraphReader } from "../entity-plane/selected-graph-reader";
 import { CommerceEngineSource } from "../entity-plane/commerce-source";
@@ -82,17 +81,10 @@ export async function openControlCommerceGraph(
     integrationAccountId: binding.value.integrationAccountId,
     client,
   });
-  const reader = await createCommerceGraphReader({
-    commerceSystem: commerceSystem.value,
+  const reader = createCommerceGraphReader({
     organisationId: authorized.organisationId,
     merchantId: binding.value.merchantId,
     commerce: commerceEngine,
-    organisation: () =>
-      requireActiveOrganisationActor({
-        env,
-        organisationId: authorized.organisationId,
-        now: Date.now(),
-      }),
   });
   return { ok: true, value: { reader, merchantId: binding.value.merchantId } };
 }

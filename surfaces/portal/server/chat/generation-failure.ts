@@ -1,8 +1,12 @@
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import { assertNever } from "@kiji-kinetics/std";
 import type { DirectCaseCommandError } from "@kiji-kinetics/conversation/actors/case-direct-processing";
 import type { RequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
+
+// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
+const chatText = CHAT_TEXTS.text;
 
 /**
  * A turn that settles as a failure the person sees. `code` is the internal
@@ -45,24 +49,44 @@ function conversationGenerationError(
 ): string {
   if (error.kind === "budget_exhausted") {
     const { exhaustion, budget } = error;
-    const suffix = ` Budget ${budget.budgetRevision}. An owner or admin can change AI budgets in Access for new sessions. Provider limits still apply.`;
     switch (exhaustion.dimension) {
       case "tokens":
-        return `This session reached its token limit (${exhaustion.observedUsage.tokens} used; ${budget.maxTokens} allowed).${suffix}`;
+        return chatText(
+          "This session reached its token limit ({used} used; {allowed} allowed). Budget {budget}. An owner or admin can change AI budgets in Access for new sessions. Provider limits still apply.",
+          {
+            used: exhaustion.observedUsage.tokens,
+            allowed: budget.maxTokens,
+            budget: budget.budgetRevision,
+          },
+        );
       case "active_wall_ms":
-        return `This session reached its active runtime limit (${Math.ceil(exhaustion.observedUsage.activeWallMs / 1000)} seconds used; ${budget.maxWallMs / 1000} allowed).${suffix}`;
+        return chatText(
+          "This session reached its active runtime limit ({used} seconds used; {allowed} allowed). Budget {budget}. An owner or admin can change AI budgets in Access for new sessions. Provider limits still apply.",
+          {
+            used: Math.ceil(exhaustion.observedUsage.activeWallMs / 1000),
+            allowed: budget.maxWallMs / 1000,
+            budget: budget.budgetRevision,
+          },
+        );
       case "capability_calls":
-        return `This session reached its tool-call limit (${exhaustion.observedUsage.capabilityCalls} used; ${budget.maxToolCalls} allowed).${suffix}`;
+        return chatText(
+          "This session reached its tool-call limit ({used} used; {allowed} allowed). Budget {budget}. An owner or admin can change AI budgets in Access for new sessions. Provider limits still apply.",
+          {
+            used: exhaustion.observedUsage.capabilityCalls,
+            allowed: budget.maxToolCalls,
+            budget: budget.budgetRevision,
+          },
+        );
       default:
         return assertNever(exhaustion.dimension);
     }
   }
   switch (error.code) {
     case "session_turn:budget_exhausted":
-      return "This session reached an AI budget limit. The older result does not identify which limit. An owner or admin can review AI budgets in Access before retrying.";
+      return chatText("This session reached an AI budget limit. The older result does not identify which limit. An owner or admin can review AI budgets in Access before retrying.");
     case "case_waiting_for_approval":
-      return "This chat waits for a decision on its approval card. Approve or reject the card, then send your message again.";
+      return chatText("This chat waits for a decision on its approval card. Approve or reject the card, then send your message again.");
     default:
-      return "The selected AI could not finish this response. Check its connection and budget, then retry.";
+      return chatText("The selected AI could not finish this response. Check its connection and budget, then retry.");
   }
 }

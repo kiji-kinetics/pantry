@@ -41,17 +41,3 @@ export function prepareCueLogEntry(
       input.surfaceThreadId,
     );
 }
-
-/** Deletes the commerce cue entries whose native id starts with `prefix`. */
-export function prepareCommerceCueLogDelete(
-  db: OrganisationDatabase,
-  input: Readonly<{ organisationId: string; prefix: string }>,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `DELETE FROM cue_log
-     WHERE organisation_id = ? AND source = 'commerce'
-       AND substr(native_id, 1, length(?)) = ?`,
-    )
-    .bind(input.organisationId, input.prefix, input.prefix);
-}

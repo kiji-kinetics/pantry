@@ -706,7 +706,7 @@ function parseContextSource(
         "segmentIndex",
       ]) &&
         isNonEmptyString(value.integrationAccountId) &&
-        (value.provider === "dropbox" || value.provider === "google_drive") &&
+        value.provider === "google_drive" &&
         isNonEmptyString(value.providerFileId) &&
         Number.isSafeInteger(value.segmentIndex) &&
         Number(value.segmentIndex) >= 0

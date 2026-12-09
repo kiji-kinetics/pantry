@@ -283,7 +283,7 @@ function composeBoundedShift(
   };
 }
 
-export const SHIFT_LOCATIONS = [
+const SHIFT_LOCATIONS = [
   "prep",
   "hob",
   "sink",

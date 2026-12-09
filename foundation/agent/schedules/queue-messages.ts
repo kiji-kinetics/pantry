@@ -5,9 +5,7 @@
 import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import type { OrganisationId, RequestId } from "@kiji-kinetics/kernel/ids";
 import {
-  readOrganisationId,
-  readRequestId,
-  readRequiredNumber,
+  readOrganisationQueueEnvelope,
   readRequiredString,
   type IngressQueueMessageError,
 } from "@kiji-kinetics/kernel/queue-fields";
@@ -37,18 +35,8 @@ export function createAgentScheduleDispatchQueueMessage(
 export function parseAgentScheduleDispatchQueuePayload(
   body: JsonObject,
 ): Result<AgentScheduleDispatchQueueMessage, IngressQueueMessageError> {
-  const requestId = readRequestId(body);
-  if (!requestId.ok) return requestId;
-  const receivedAt = readRequiredNumber(body, "receivedAt");
-  if (
-    !receivedAt.ok ||
-    !Number.isSafeInteger(receivedAt.value) ||
-    receivedAt.value < 0
-  ) {
-    return { ok: false, error: { code: "invalid_field", field: "receivedAt" } };
-  }
-  const organisationId = readOrganisationId(body);
-  if (!organisationId.ok) return organisationId;
+  const envelope = readOrganisationQueueEnvelope(body);
+  if (!envelope.ok) return envelope;
   const bindingId = readRequiredString(body, "bindingId");
   if (!bindingId.ok || bindingId.value.length > 200) {
     return { ok: false, error: { code: "invalid_field", field: "bindingId" } };
@@ -61,9 +49,7 @@ export function parseAgentScheduleDispatchQueuePayload(
     ok: true,
     value: {
       type: "agent_schedule.dispatch.v1",
-      requestId: requestId.value,
-      receivedAt: receivedAt.value,
-      organisationId: organisationId.value,
+      ...envelope.value,
       bindingId: bindingId.value,
       windowKey: windowKey.value,
     },

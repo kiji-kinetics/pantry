@@ -128,7 +128,7 @@ it(
       );
       expect(cardSession.session).toMatchObject({
         kind: "embedded_public_session",
-        publicConfiguration: { provider: "stripe_online" },
+        publicConfiguration: { publishableKey: "pk_test_deterministic" },
       });
       expect(komoju.calls).toEqual([]);
       expect(

@@ -35,7 +35,7 @@ each source file its module.
 - A new comment in code names a spec id.
 - An old comment names a plan number. The table below gives its spec.
   `pnpm lint:plan-numbers` fails when code names a number that the table lacks.
-- New work gets a plan in `docs/` with the next number: Plan 99, or Refactor 18.
+- New work gets a plan in `docs/` with the next number, for example Plan 110 or Refactor 20.
   When the work is in production, its content goes into a spec.
 
 ## The specs
@@ -53,9 +53,9 @@ each source file its module.
 | FND-09  | [Agent tools and screen context](foundation/09-agent-tools-and-screen-context.md)      | `foundation/`         | Plans 81 and 87                                                                       | Written 2026-11-23 |
 | FND-10  | [Shared drafts](foundation/10-shared-drafts.md)                                        | `foundation/`         | Plans 40 and 40C                                                                      | Written 2026-11-23 |
 | FND-11  | [Contracts](foundation/11-contracts.md)                                                | `foundation/`         | Plan 78                                                                               | Written 2026-11-23 |
-| COM-01  | [Commerce domain](areas/commerce/01-commerce-domain.md)                                | `areas/commerce/`     | `commerce-domain-architecture.md`, `commerce-monorepo.md`, Plan 22                    | Written 2026-11-23 |
+| COM-01  | [Commerce domain](areas/commerce/01-commerce-domain.md)                                | `areas/commerce/`     | `history/commerce-domain-architecture.md`, `history/commerce-monorepo.md`, Plan 22    | Written 2026-11-23 |
 | COM-02  | [Commerce engine](areas/commerce/02-commerce-engine.md)                                | `areas/commerce/`     | Plans 76, 76A, 77 and 80                                                              | Written 2026-11-23 |
-| COM-03  | [Providers and the read layer](areas/commerce/03-providers-and-the-read-layer.md)      | `areas/commerce/`     | Plans 9 and 47, `integrations/shopify.md`                                             | Written 2026-11-23 |
+| COM-03  | [Providers and the read layer](areas/commerce/03-providers-and-the-read-layer.md)      | `areas/commerce/`     | Plans 9 and 47, Refactor 19                                                           | Written 2026-11-23 |
 | COM-04  | [Checkout and payments](areas/commerce/04-checkout-and-payments.md)                    | `areas/commerce/`     | Plans 33, 33C and 33D                                                                 | Written 2026-11-23 |
 | COM-05  | [Merchant operations](areas/commerce/05-merchant-operations.md)                        | `areas/commerce/`     | Plans 16, 23, 31B and 39                                                              | Written 2026-11-23 |
 | CAFE-01 | [Menus, boards and the order queue](areas/cafe/01-menus-boards-and-the-order-queue.md) | `areas/cafe/`         | Plan 40B                                                                              | Written 2026-11-23 |
@@ -69,7 +69,7 @@ each source file its module.
 | INT-01  | [Integrations and connectors](areas/integrations/01-integrations-and-connectors.md)    | `areas/integrations/` | `architecture/integrations.md`, `integrations/google-oauth.md`                        | Written 2026-11-23 |
 | DEV-01  | [Devices](areas/devices/01-devices.md)                                                 | `areas/devices/`      | Plan 85                                                                               | Written 2026-11-22 |
 | ORG-01  | [Onboarding and lifecycle](areas/organisation/01-onboarding-and-lifecycle.md)          | `areas/organisation/` | `architecture/onboarding.md`, `history/organisation-setup-flow.md`                    | Written 2026-11-23 |
-| ORG-02  | [Jev from Seams](areas/organisation/02-jev-from-kiji.md)                               | `areas/organisation/` | Plan 88                                                                               | Written 2026-11-23 |
+| ORG-02  | [Jev from Kiji](areas/organisation/02-jev-from-kiji.md)                                | `areas/organisation/` | Plan 88                                                                               | Written 2026-11-23 |
 | PRT-01  | [The Portal](surfaces/portal/01-portal.md)                                             | `surfaces/portal/`    | Plan 21, `history/portal-ui-inventory.md`, `style-guide.md`                           | Written 2026-11-23 |
 | VOX-01  | [Voice control](surfaces/voice/01-voice-control.md)                                    | `surfaces/voice/`     | Plans 82 and 82C, the voice handover                                                  | Written 2026-11-23 |
 | ENG-01  | [Decision log](engineering/01-decision-log.md)                                         | `engineering/`        | Plan 3                                                                                | Written 2026-11-23 |
@@ -97,7 +97,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 21     | PRT-01      | [plan-21-cafeos-ux-foundation.md](../history/plan-21-cafeos-ux-foundation.md)                                             |       21 |
 | Plan 22     | COM-01      | [plan-22-commerce-capabilities-and-storefront-demos.md](../history/plan-22-commerce-capabilities-and-storefront-demos.md) |       10 |
 | Plan 23     | COM-05      | [plan-23-flavored-export-catalog.md](../history/plan-23-flavored-export-catalog.md)                                       |        4 |
-| Plan 24     | A plan      | [plan-24-cafeos-bakery-automation.md](../plan-24-cafeos-bakery-automation.md)                                             |        6 |
+| Plan 24     | Removed     | —                                                                                                                         |        6 |
 | Plan 25     | The archive | —                                                                                                                         |       31 |
 | Plan 25B    | The archive | —                                                                                                                         |        7 |
 | Plan 27     | FND-07      | [plan-27-ifc.md](../history/plan-27-ifc.md)                                                                               |        0 |
@@ -146,7 +146,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 55F    | The archive | —                                                                                                                         |        6 |
 | Plan 56     | The archive | —                                                                                                                         |        5 |
 | Plan 57     | The archive | —                                                                                                                         |        1 |
-| Plan 60A    | KIT-02      | [plan-60A-bakery-equipment-models.md](../history/plan-60A-bakery-equipment-models.md)                                     |        4 |
+| Plan 60A    | KIT-02      | —                                                                                                                         |        4 |
 | Plan 61     | The archive | —                                                                                                                         |        1 |
 | Plan 61A    | KIT-03      | [plan-61A-financier-workflow.md](../history/plan-61A-financier-workflow.md)                                               |       16 |
 | Plan 61B    | The archive | —                                                                                                                         |        6 |
@@ -199,6 +199,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 106    | KIT-05      | [plan-106-sellout-demand.md](../history/plan-106-sellout-demand.md)                                                       |       38 |
 | Plan 107    | A plan      | [plan-107-customer-scenarios-and-analytics-simulation.md](../plan-107-customer-scenarios-and-analytics-simulation.md)     |        0 |
 | Plan 108    | A plan      | [plan-108-menu-options.md](../plan-108-menu-options.md)                                                                   |        7 |
+| Plan 109    | A plan      | [plan-109-costs-chain.md](../plan-109-costs-chain.md)                                                                     |       16 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |
 | Refactor 3  | The archive | —                                                                                                                         |       11 |
@@ -216,3 +217,4 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Refactor 16 | A plan      | [refactor-16.md](../refactor-16.md)                                                                                       |       92 |
 | Refactor 17 | A plan      | [refactor-17.md](../refactor-17.md)                                                                                       |        0 |
 | Refactor 18 | A plan      | [refactor-18.md](../refactor-18.md)                                                                                       |        0 |
+| Refactor 19 | A plan      | [refactor-19.md](../refactor-19.md)                                                                                       |        0 |

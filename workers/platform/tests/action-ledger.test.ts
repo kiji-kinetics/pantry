@@ -40,7 +40,6 @@ import {
 } from "@kiji-kinetics/authority/approval-authentication";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import {
-  fixtureCustomConnectorActionAuthority,
   fixtureFlowBinding,
   fixtureProviderActionAuthority,
 } from "./fixtures/plan25-turn";
@@ -54,122 +53,6 @@ import {
 } from "./test-ids";
 
 describe("organisation action ledger", function actionLedgerSuite() {
-  it("pins custom connector write authority and reuses the proposal on duplicate delivery", function customConnectorWriteReplay() {
-    const fixture = ledgerFixture();
-    const connectorId = "custom_connector_inventory";
-    const definitionDigest = "a".repeat(64);
-    const operationId = "create_record";
-    const authority = fixtureCustomConnectorActionAuthority({
-      organisationId: fixture.organisationId,
-      integrationAccountId: fixture.firstIntegrationAccountId,
-      connectorId,
-      definitionRevision: 2,
-      definitionDigest,
-      operationId,
-    });
-    const input: ProposeActionInput = {
-      organisationId: fixture.organisationId,
-      integrationAccountId: fixture.firstIntegrationAccountId,
-      requestAuthority: authority.requestAuthority,
-      authorityPartition: authority.authorityPartition,
-      authority: {
-        kind: "custom_connector",
-        connectorId,
-        definitionRevision: 2,
-        definitionDigest,
-        bindingRevision: 3,
-        credentialGeneration: 4,
-        operationId,
-        effect: "external_record_create",
-        retryPolicy: { kind: "single_attempt" },
-        canonicalInputJson: '{"name":"Morning bun"}',
-        canonicalInputDigest: "b".repeat(64),
-        outputContractDigest: "c".repeat(64),
-        resourceIdentity: { kind: "new_record" },
-        providerEffectId: "effect_case_1_call_1",
-      },
-      caseId: requireCaseId("case_custom_connector_write"),
-      proposalId: "proposal_custom_connector_write",
-      sessionId: fixture.firstSessionId,
-      threadId: "slack:T:C:custom-write",
-      draft: {
-        host: "api.inventory.example",
-        verb: "custom_connector.external_record_create",
-        path: "/v1/records",
-        argsHash: "b".repeat(64),
-        amount: null,
-        resourceKey: "custom_connector:inventory:create:effect_case_1_call_1",
-      },
-      flowBinding: fixtureFlowBinding({
-        organisationId: fixture.organisationId,
-        sessionId: fixture.firstSessionId,
-        authorityPartitionDigest: authority.authorityPartition.digest,
-      }),
-      exp: 1_100,
-      now: 100,
-    };
-
-    const proposed = requireEntry(proposeAction(fixture.sql, input));
-    const duplicate = requireEntry(proposeAction(fixture.sql, input));
-    requireEntry(
-      requestActionApproval(fixture.sql, {
-        organisationId: fixture.organisationId,
-        nonce: proposed.action.nonce.value,
-        now: 110,
-      }),
-    );
-    requireEntry(
-      signAction(fixture.sql, {
-        organisationId: fixture.organisationId,
-        nonce: proposed.action.nonce.value,
-        approval: approvalEvidence("operator", 120),
-        now: 120,
-      }),
-    );
-    const executing = requireExecutingEntry(
-      requireEntry(
-        beginActionExecution(fixture.sql, {
-          organisationId: fixture.organisationId,
-          nonce: proposed.action.nonce.value,
-          now: 130,
-        }),
-      ),
-    );
-    const uncertain = requireEntry(
-      completeActionExecution(fixture.sql, {
-        organisationId: fixture.organisationId,
-        nonce: proposed.action.nonce.value,
-        executionLeaseId: executing.executionLease.leaseId,
-        outcome: "indeterminate",
-        providerResult: JSON.stringify({ code: "transport_interrupted" }),
-        now: 140,
-      }),
-    );
-    const receipt = JSON.stringify({
-      kind: "custom_connector_reconciliation",
-      providerEffectId: "effect_case_1_call_1",
-      outcome: "confirmed",
-    });
-    const reconciled = requireEntry(
-      reconcileActionExecution(fixture.sql, {
-        organisationId: fixture.organisationId,
-        nonce: proposed.action.nonce.value,
-        outcome: "confirmed",
-        providerResult: receipt,
-        now: 150,
-      }),
-    );
-
-    expect(duplicate.action.nonce).toEqual(proposed.action.nonce);
-    expect(duplicate.action.authority).toEqual(input.authority);
-    expect(duplicate.idempotencyKey).toBe(proposed.idempotencyKey);
-    expect(uncertain.state).toBe("indeterminate");
-    expect(reconciled).toMatchObject({
-      state: "confirmed",
-      providerResult: receipt,
-    });
-  });
-
   it("reuses one nonce across retries and denies replay after confirmation", function deduplicatesAction() {
     const fixture = ledgerFixture();
     const input = proposalInput(
@@ -523,9 +406,9 @@ describe("organisation action ledger", function actionLedgerSuite() {
     );
     const receipt = JSON.stringify({
       kind: "commerce_provider_receipt",
-      provider: "shopify",
-      receiptId: "shopify_receipt_reconcile",
-      effectId: "shopify_effect_reconcile",
+      provider: "commerce",
+      receiptId: "commerce_receipt_reconcile",
+      effectId: "commerce_effect_reconcile",
       actionNonce: signed.action.nonce.value,
     });
     const settled = requireEntry(

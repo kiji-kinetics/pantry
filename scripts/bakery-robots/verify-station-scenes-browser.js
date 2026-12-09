@@ -9,7 +9,6 @@
 // (transmission), three.js keeps one render target inside the renderer, and
 // only the context loss frees it.
 async function verifyStationScenes(page) {
-  page.setDefaultTimeout(60000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.reload();
   const results = await page.evaluate(async function checkStations() {

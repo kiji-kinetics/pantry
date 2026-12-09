@@ -10,7 +10,6 @@ import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 
 /** The name of each provider that pays out. */
 export const PAYOUT_PROVIDER_NAMES = {
-  stripe: "Stripe",
   square: "Square",
 } as const;
 

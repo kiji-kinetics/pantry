@@ -4,49 +4,11 @@
 // contract.
 import type { StockOperationAction } from "./stock-operations";
 import type {
-  CommercePluginActionV1,
-  CommercePluginEntityTypeV1,
-  CommercePluginFieldV1,
-  CommercePluginHandlerV1,
   CreateModifierGroupRevisionCommand,
   PublishMenuCommand,
 } from "@kiji-kinetics/commerce-client";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import type { SiteOriginsChangeDetails } from "@kiji-kinetics/control-api/portal/site-origins-change";
-import type { WebhookChangeDetails } from "@kiji-kinetics/control-api/portal/webhook-change";
 import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
-
-export type MerchantPluginSettingKind =
-  "integer" | "text" | "boolean" | "text_list";
-
-export type MerchantPluginSettingProposal = Readonly<{
-  key: string;
-  valueKind: MerchantPluginSettingKind;
-  description: string;
-  value: number | string | boolean | readonly string[];
-}>;
-
-/** The commands that a merchant plugin's handlers and actions may submit. */
-export type MerchantPluginCommand =
-  "create_discount" | "set_plugin_field_values" | "credit_store_credit";
-
-export type InstallMerchantPluginAction = Readonly<{
-  kind: "install_merchant_plugin";
-  pluginId: string;
-  version: number;
-  expectedRevision: number | null;
-  title: string;
-  purpose: string;
-  settings: readonly MerchantPluginSettingProposal[];
-  /** The `checkout.validate` function, or null for a plugin without one. */
-  functionSource: string | null;
-  commands: readonly MerchantPluginCommand[];
-  handlers: readonly CommercePluginHandlerV1[];
-  actions: readonly CommercePluginActionV1[];
-  entityTypes: readonly CommercePluginEntityTypeV1[];
-  /** Fields that the plugin keeps on products, variants or customers. */
-  fields: readonly CommercePluginFieldV1[];
-}>;
 
 export type OrderRefundLine = Readonly<{
   orderLineId: string;
@@ -110,15 +72,6 @@ export type ChangeCheckoutPaymentRoutesAction = Readonly<{
   after: readonly CheckoutPaymentMethodRoute[];
 }>;
 
-/**
- * One change of a webhook subscription (Plan 98). An add and a rotation make a
- * secret that no answer of the approval holds: an admin shows it one time.
- */
-export type ChangeWebhookSubscriptionAction = WebhookChangeDetails;
-
-/** A new whole list of the sites that may show a storefront's checkout (Plan 98). */
-export type ChangeSiteOriginsAction = SiteOriginsChangeDetails;
-
 export type MenuPriceMoney = Readonly<{
   amountMinor: number;
   currency: string;
@@ -173,15 +126,29 @@ export type PublishCafeMenuAction = Readonly<{
   }>[];
 }>;
 
+/** The reasons that the engine takes for an order cancellation. */
+const COMMERCE_CANCELLATION_REASONS = [
+  "customer_requested",
+  "fraud_suspected",
+  "inventory_unavailable",
+] as const;
+
+type CommerceCancellationReason =
+  (typeof COMMERCE_CANCELLATION_REASONS)[number];
+
+/** True when the value is one of {@link COMMERCE_CANCELLATION_REASONS}. */
+export function isCommerceCancellationReason(
+  value: unknown,
+): value is CommerceCancellationReason {
+  return (COMMERCE_CANCELLATION_REASONS as readonly unknown[]).includes(value);
+}
+
 export type CommerceActionRequest =
-  | InstallMerchantPluginAction
   | PublishCafeMenuAction
   | ChangeMenuPriceAction
   | OrderRefundAction
   | ResolveUnplacedCaptureAction
   | ChangeCheckoutPaymentRoutesAction
-  | ChangeWebhookSubscriptionAction
-  | ChangeSiteOriginsAction
   | StockOperationAction
   | {
       readonly kind: "publish_catalog_listing";
@@ -204,8 +171,7 @@ export type CommerceActionRequest =
       readonly kind: "cancel_order";
       readonly resourceId: string;
       readonly expectedRevision: number;
-      readonly reason:
-        "customer_requested" | "fraud_suspected" | "inventory_unavailable";
+      readonly reason: CommerceCancellationReason;
       readonly refund: "none" | "full";
       readonly restock: boolean;
       readonly notifyCustomer: boolean;
@@ -267,7 +233,8 @@ export type CommerceCancellationRequest = Variant<
   "cancel_order"
 >;
 
-export type CommerceCancellationAuthority = Readonly<{
+/** The cancellation of an online order: its whole payment goes back. */
+type CommerceOnlineCancellationAuthority = Readonly<{
   readonly kind: "commerce_full_refund";
   readonly merchantRevision: number;
   readonly paymentId: string;
@@ -280,6 +247,41 @@ export type CommerceCancellationAuthority = Readonly<{
   readonly refundAmountMinor: number;
   readonly refundCurrency: string;
 }>;
+
+/**
+ * How the money of a cancelled counter sale goes back (Plan 90 Phase 6):
+ * `provider` through the payment provider, `cash` as the cash of a cash
+ * sale, `manual_cash` as cash for a capture that the provider cannot refund
+ * (FeliCa, transit IC), and `none` for a sale that is refunded in full.
+ */
+export const COMMERCE_COUNTER_REFUND_WAYS = [
+  "provider",
+  "cash",
+  "manual_cash",
+  "none",
+] as const;
+
+type CommerceCounterRefundWay = (typeof COMMERCE_COUNTER_REFUND_WAYS)[number];
+
+/**
+ * The cancellation of a counter sale before its hand-over. The approval
+ * signs the refund way and the amount; the amount is zero only with `none`.
+ */
+type CommerceCounterSaleCancellationAuthority = Readonly<{
+  readonly kind: "commerce_counter_sale";
+  readonly merchantRevision: number;
+  readonly paymentId: string;
+  readonly paymentRevision: number;
+  readonly fulfillmentId: string;
+  readonly fulfillmentRevision: number;
+  readonly refundWay: CommerceCounterRefundWay;
+  readonly refundAmountMinor: number;
+  readonly refundCurrency: string;
+}>;
+
+export type CommerceCancellationAuthority =
+  | CommerceOnlineCancellationAuthority
+  | CommerceCounterSaleCancellationAuthority;
 
 type CommerceCancellationPathFields = Readonly<{
   readonly kind: "cancel_order";
@@ -294,8 +296,7 @@ type CommerceCancellationPathFields = Readonly<{
 
 export type CommerceActionError =
   | { readonly code: "commerce_action_invalid"; readonly field: string }
-  | { readonly code: "commerce_action_projection_missing" }
-  | { readonly code: "commerce_action_projection_kind_mismatch" }
+  | { readonly code: "commerce_action_record_missing" }
   | {
       readonly code: "commerce_action_revision_stale";
       readonly expected: number;

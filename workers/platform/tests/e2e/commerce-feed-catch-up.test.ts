@@ -1,22 +1,12 @@
 import { env } from "cloudflare:workers";
-import { runInDurableObject } from "cloudflare:test";
-import { fixtureDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
-import { parseInventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
-  parseIntegrationAccountId,
-  parseOrganisationId,
-  parseRequestId,
-} from "@kiji-kinetics/kernel/ids";
-import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
-import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
-import {
   commerceClient,
-  commerceOrganisationActor,
   commerceSyncStatus,
   commerceWorkspace,
+  drainCommerceFeed,
   lastSyncedAt,
   connectCommerceFixture,
 } from "./commerce-support";
@@ -44,7 +34,13 @@ it(
  * arrive while it is stopped again. The next run starts from the cursor:
  * every event is applied, the one event read twice is a replay that changes
  * nothing, and a third run finds nothing new. A change with no aggregate
- * observation (a market) is delivered like any other, not refused.
+ * observation (a market) is delivered like any other, not refused. The shop's
+ * sync state follows Pantry's place in the feed: "Syncing" before the first
+ * read, up to date and then behind while events wait, and up to date after
+ * the drain; the drain that finds nothing writes no row of the Organisation
+ * (Refactor 19 step 4). Pantry keeps no copy of the shop's records, so a
+ * change that it does not follow writes no row of the Organisation either
+ * (Refactor 19 step 5).
  */
 async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   const owner = await commerceClient(`feed-owner-${crypto.randomUUID()}`);
@@ -74,6 +70,9 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   const start = await consumer(merchantId);
   const firstBacklog = await eventsAfter(merchantId, start.cursor);
   expect(firstBacklog.length).toBeGreaterThan(4);
+  // Pantry has read no event of the shop yet: the card reads "Syncing".
+  const beforeFirstRead = await commerceSyncStatus(organisationId);
+  expect(beforeFirstRead).toEqual({ ok: true, value: { kind: "syncing" } });
 
   // 2. Pantry starts; the cursor move after its fourth event is lost.
   let moves = 0;
@@ -86,13 +85,34 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
     }
     return env.COMMERCE.fetch(input, init);
   };
-  const interrupted = await reconcile(organisationId, losingFourthMove);
+  const interrupted = await drainCommerceFeed(organisationId, {
+    fetcher: losingFourthMove,
+  });
   expect(interrupted).toMatchObject({
     kind: "retry",
     code: "commerce_feed_cursor_http_503",
   });
   const afterInterruption = await consumer(merchantId);
   expect(afterInterruption.cursor).toBe(firstBacklog[2]);
+  // Events wait after the last drain. The shop reads as up to date while the
+  // oldest has waited less than 15 minutes, and as behind after that, with
+  // the time of the drain that last moved Pantry's place.
+  const interruptedAt = Date.parse(afterInterruption.updatedAt ?? "");
+  const waiting = await commerceSyncStatus(organisationId);
+  const behind = await commerceSyncStatus(
+    organisationId,
+    Date.now() + 20 * 60_000,
+  );
+  expect({ waiting, behind }).toEqual({
+    waiting: {
+      ok: true,
+      value: { kind: "ready", lastSyncedAt: interruptedAt },
+    },
+    behind: {
+      ok: true,
+      value: { kind: "delayed", lastSyncedAt: interruptedAt },
+    },
+  });
 
   // 3. More changes arrive while Pantry is stopped again: staff change two
   //    product descriptions and open a market in Commerce directly.
@@ -104,7 +124,7 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
 
   // 4. Pantry starts again from its cursor: the fourth event is read again
   //    and counts as a replay; every later event is applied once.
-  const resumed = await reconcile(organisationId, undefined);
+  const resumed = await drainCommerceFeed(organisationId);
   expect(resumed, JSON.stringify(resumed)).toMatchObject({
     kind: "drained",
     rejected: 0,
@@ -116,20 +136,24 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   expect(caughtUp.cursor).toBe(backlog.at(-1));
 
   // 5. A third run finds nothing, and Commerce counts every delivery as
-  //    delivered. Pantry knows a product from the setup before the loss.
-  //    The run rewrites no projection row, and the shop still reads as in
-  //    sync at the time of that run.
-  const rowsBeforeIdle = await projectionStamps(organisationId);
+  //    delivered. The run writes no row, and the shop still reads as in sync
+  //    at the time of that run.
   const idleAt = Date.now();
-  const idle = await reconcile(organisationId, undefined);
+  let idle: unknown;
+  const idleWrites = await new WriteMeter({
+    commerceMerchantId: merchantId,
+  }).during(async () => {
+    idle = await drainCommerceFeed(organisationId);
+  });
+  expect(idleWrites["rows ORGANISATION"] ?? 0, JSON.stringify(idleWrites)).toBe(
+    0,
+  );
   expect(idle).toEqual({
     kind: "drained",
     acknowledged: 0,
     replayed: 0,
     rejected: 0,
   });
-  expect(rowsBeforeIdle.length).toBeGreaterThan(0);
-  expect(await projectionStamps(organisationId)).toEqual(rowsBeforeIdle);
   const sync = await commerceSyncStatus(organisationId);
   expect(sync).toMatchObject({ ok: true, value: { kind: "ready" } });
   expect(lastSyncedAt(sync)).toBeGreaterThanOrEqual(idleAt);
@@ -137,36 +161,32 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   expect(outbox).toEqual([
     { status: "delivered", reason: null, count: expect.any(Number) },
   ]);
-  const known = await sendForApproval(shop, merchantId, "ginger_cookie");
-  expect(known.error).not.toBe("commerce_action_projection_missing");
-
-  // 6. One more description change: Pantry writes the rows of that event, and
-  //    not the rows that it derives from each other record of the shop again.
+  // 6. One more description change: Pantry reads the event and writes no row
+  //    of the Organisation, because it keeps no copy of the product.
   const meter = new WriteMeter({ commerceMerchantId: merchantId });
   await shop.describeProduct("ginger_cookie");
   const oneChange = await meter.during(() => drainOne(organisationId));
   expect(
-    oneChange["rows ORGANISATION"],
+    oneChange["rows ORGANISATION"] ?? 0,
     JSON.stringify(oneChange),
-  ).toBeLessThan(rowsBeforeIdle.length / 4);
+  ).toBe(0);
 
   // 7. Staff count the oat milk below its reorder point, and then above it.
   //    The policy's own record stays the same, but the Portal's answer follows
-  //    the stock at once, with no stop of the merchant's object between. The
-  //    Organisation's own rows, which a Shopify shop's queries read, follow too.
+  //    the stock at once, with no stop of the merchant's object between.
   const enough = await lowStockPolicies(shop);
   const counted = await meter.during(async () => {
-    await countOatMilk(shop, 7_000);
+    await shop.countOatMilk(7_000);
     await drained(organisationId);
   });
   const low = await lowStockPolicies(shop);
-  await countOatMilk(shop, 9_000);
+  await shop.countOatMilk(9_000);
   await drained(organisationId);
   const refilled = await lowStockPolicies(shop);
   expect({ enough, low, refilled }).toEqual({
-    enough: { portal: 0, known: 1, low: 0 },
-    low: { portal: 1, known: 1, low: 1 },
-    refilled: { portal: 0, known: 1, low: 0 },
+    enough: 0,
+    low: 1,
+    refilled: 0,
   });
 
   task.meta.commerceFeedCatchUp = {
@@ -176,13 +196,16 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
     resumed,
     idle,
     idleRun: {
-      projectionRows: rowsBeforeIdle.length,
-      rowsRewritten: 0,
+      organisationRowsWritten: idleWrites["rows ORGANISATION"] ?? 0,
       sync: sync.ok ? sync.value.kind : sync,
     },
+    syncStates: {
+      beforeFirstRead: beforeFirstRead.ok ? beforeFirstRead.value : null,
+      waiting: waiting.ok ? waiting.value.kind : null,
+      behindAfter20Minutes: behind.ok ? behind.value.kind : null,
+    },
     outbox,
-    productKnown: known.error !== "commerce_action_projection_missing",
-    writes: { projectionRows: rowsBeforeIdle.length, oneChange, counted },
+    writes: { oneChange, counted },
     lowStockPolicies: { enough, low, refilled },
   };
   await env.JOURNEY_ARTIFACTS.fetch(
@@ -193,7 +216,7 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
 
 /** One reader run that drains the feed. */
 async function drained(organisationId: string) {
-  const run = await reconcile(organisationId, undefined);
+  const run = await drainCommerceFeed(organisationId);
   expect(run, JSON.stringify(run)).toMatchObject({
     kind: "drained",
     rejected: 0,
@@ -209,13 +232,8 @@ async function drainOne(organisationId: string): Promise<void> {
   });
 }
 
-/**
- * How many stock policies the Portal answers as low, and what the Organisation
- * keeps: how many policies, and how many are low.
- */
-async function lowStockPolicies(
-  shop: PlanJourney,
-): Promise<Readonly<Record<string, unknown>>> {
+/** How many stock policies the Portal answers as low. */
+async function lowStockPolicies(shop: PlanJourney): Promise<unknown> {
   const answer = await shop.write("/graph", {
     query: {
       kind: "aggregation",
@@ -237,66 +255,7 @@ async function lowStockPolicies(
   const result =
     isRecord(answer) && isRecord(answer.result) ? answer.result : {};
   const [count] = Array.isArray(result.aggregations) ? result.aggregations : [];
-  const kept = await runInDurableObject(
-    await commerceOrganisationActor(shop.organisationId),
-    (_actor: unknown, state: DurableObjectState) =>
-      state.storage.sql
-        .exec<{ known: number; low: number }>(
-          `SELECT COUNT(*) AS known, SUM(comparable_boolean) AS low
-           FROM commerce_entity_attribute_relation
-           WHERE entity_type = 'stock_policy' AND attribute_id = 'low_stock'`,
-        )
-        .one(),
-  );
-  return { portal: isRecord(count) ? Number(count.value) : answer, ...kept };
-}
-
-/** A physical count of the café's oat milk, as staff record it in the Portal. */
-async function countOatMilk(shop: PlanJourney, amount: number): Promise<void> {
-  const stock = await shop.stock();
-  const position = stock.commerce.resources.inventoryPositions.find(
-    (candidate) =>
-      candidate.inventoryItemId === "inventory_oat_milk" &&
-      candidate.locationId === "location_cafe",
-  );
-  if (position === undefined) throw new Error("Oat milk position missing");
-  const context = parseInventoryReceiptContext(
-    await shop.read(`/inventory/receipts?position=${position.id}`),
-  );
-  const lot = context.lots[0];
-  await shop.write("/inventory/reconciliations", {
-    merchantRevision: context.merchantRevision,
-    inventoryPositionId: context.inventoryPositionId,
-    inventoryPositionRevision: context.inventoryPositionRevision,
-    target:
-      lot === undefined
-        ? { kind: "aggregate" }
-        : { kind: "lot", lotId: lot.id, lotRevision: lot.revision },
-    change: {
-      kind: "count",
-      observedQuantity: { amount, scale: 0, unit: context.unit },
-      explanation: "Physical count of the oat milk",
-    },
-    requestedAt: new Date().toISOString(),
-  });
-}
-
-/** Each projection row with the time its own row was last validated. */
-async function projectionStamps(
-  organisationId: string,
-): Promise<readonly string[]> {
-  return runInDurableObject(
-    await commerceOrganisationActor(organisationId),
-    (_actor: unknown, state: DurableObjectState) =>
-      state.storage.sql
-        .exec<{ id: string; validatedAt: number | null }>(
-          `SELECT projection_kind || ':' || canonical_id AS id,
-                  validated_at AS validatedAt
-           FROM commerce_projection ORDER BY id`,
-        )
-        .toArray()
-        .map((row) => `${row.id}@${String(row.validatedAt)}`),
-  );
+  return isRecord(count) ? Number(count.value) : answer;
 }
 
 /** A staff market, straight to Commerce; its event has no observation. */
@@ -330,38 +289,9 @@ async function openMarket(
   );
 }
 
-async function reconcile(
-  organisationId: string,
-  fetcher: typeof fetch | undefined,
-) {
-  const binding = await fixtureDatabase()
-    .prepare(
-      "SELECT integration_account_id AS integrationAccountId FROM commerce_merchant_binding WHERE organisation_id = ?",
-    )
-    .bind(organisationId)
-    .first<{ integrationAccountId: string }>();
-  const requestId = parseRequestId(
-    `request_feed_${crypto.randomUUID().replaceAll("-", "")}`,
-  );
-  const organisation = parseOrganisationId(organisationId);
-  const account = parseIntegrationAccountId(
-    binding?.integrationAccountId ?? "",
-  );
-  if (!requestId.ok || !organisation.ok || !account.ok)
-    throw new Error("Invalid reconcile message");
-  return reconcileCommerceOutbox({
-    env,
-    message: createCommerceOutboxReconcileQueueMessage({
-      requestId: requestId.value,
-      receivedAt: Date.now(),
-      organisationId: organisation.value,
-      integrationAccountId: account.value,
-    }),
-    ...(fetcher === undefined ? {} : { fetcher }),
-  });
-}
-
-async function consumer(merchantId: string): Promise<{ cursor: string }> {
+async function consumer(
+  merchantId: string,
+): Promise<{ cursor: string; updatedAt: string | null }> {
   const response = await env.COMMERCE.fetch(
     `http://commerce.test/v1/admin/merchants/${merchantId}/feed-consumers/pantry`,
     { headers: { authorization: OPERATOR } },
@@ -369,7 +299,10 @@ async function consumer(merchantId: string): Promise<{ cursor: string }> {
   const body: unknown = await response.json();
   if (!isRecord(body) || typeof body.cursor !== "string")
     throw new Error(`Feed consumer read failed: ${JSON.stringify(body)}`);
-  return { cursor: body.cursor };
+  return {
+    cursor: body.cursor,
+    updatedAt: typeof body.updatedAt === "string" ? body.updatedAt : null,
+  };
 }
 
 /** The cursors of every event after `after`. */
@@ -409,22 +342,4 @@ async function fixture(merchantId: string, body: unknown): Promise<unknown> {
   );
   expect(response.status, await response.clone().text()).toBe(200);
   return response.json();
-}
-
-async function sendForApproval(
-  shop: PlanJourney,
-  merchantId: string,
-  slug: string,
-): Promise<Readonly<{ status: number; error: unknown }>> {
-  const response = await shop.send("/actions", {
-    kind: "update_product_description",
-    productId: `commerce:${merchantId}:product_${slug}`,
-    productRevision: 1,
-    description: "Baked each morning in our café.",
-  });
-  const body: unknown = await response.json();
-  return {
-    status: response.status,
-    error: isRecord(body) && "error" in body ? body.error : null,
-  };
 }

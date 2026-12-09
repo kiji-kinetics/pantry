@@ -17,9 +17,9 @@ show the same run, tasks, equipment, materials, and accepted results.
 | Chat control and shared orchestration, including two independent cells and simulated human transfer | Selected Plan 42E/F local scope complete                                              |
 | Automatic saved context and view control                                                            | Plan 42G production Pi/Codex acceptance passed                                        |
 | Chat forks                                                                                          | Plan 42H local acceptance passed; integrated file and production release gates remain |
-| Equipment models                                                                                    | Plan 60A in progress                                                                  |
-| Full financier preparation, sesame milk, ginger teas, and combined café shift                       | Plans 61A–E draft; implementation and calibration pending                             |
-| Physical robot enrollment and dispatch                                                              | Plan 24 planned; no physical controller or fleet service                              |
+| Equipment models                                                                                    | Simulation models in production (KIT-02); physical qualification removed              |
+| Full financier preparation, sesame milk, ginger teas, and combined café shift                       | Plans 61A–E draft; physical calibration removed while shop hardware is deferred       |
+| Physical robot enrollment and dispatch                                                              | Hardware plans removed while shop hardware is deferred                                |
 
 The release ledger in `docs/evidence/plan-42-release-readiness.md` owns current
 acceptance limits. Successful simulation establishes software behavior only.

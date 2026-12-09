@@ -26,11 +26,13 @@ import {
   sha256Hex,
 } from "@kiji-kinetics/std";
 import createBakeryModule from "bakery-runtime-module";
-import {
-  parsePersistentCell,
-  type PersistentCell,
-} from "@kiji-kinetics/bakery-model/bakery-physics";
+import { parsePersistentCell } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { checkpointBody } from "@kiji-kinetics/bakery-model/bakery-checkpoint";
+import {
+  SCENE_ASSET_LIST,
+  robotVisualAsset,
+  sceneSetupFile,
+} from "@kiji-kinetics/bakery-model/bakery-scene-files";
 import { parseCellConfiguration } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
@@ -371,23 +373,38 @@ async function scene(state: Booted, cellId: unknown): Promise<unknown> {
       setup,
     };
   }
-  const stem =
-    cell.fixture === "persistent-pour-over/1"
-      ? "pour-over-station"
-      : cell.fixture === "persistent-loose-tin/1"
-        ? "spanner-oven-nominal"
-        : `${sceneStem(cell.fixture)}-nominal`;
-  const setup: unknown = JSON.parse(
-    state.runtime.FS.readFile(
-      `/assets/bakery-mujoco/fr10-workcell/native/${cell.robot}/${stem}.json`,
-      { encoding: "utf8" },
-    ),
-  );
+  // A composed cell has no setup file: the controller composes its layout
+  // again and reports what it shows.
+  const composed =
+    cell.fixture === "persistent-composed/1"
+      ? await presentation(state, {
+          fixture: "composed",
+          cell: cell.cellId,
+          layout: cell.workcell,
+          ingredients: cell.ingredients,
+          clampForceN: cell.clampForceN,
+          timestep: cell.timestep,
+        })
+      : cell.fixture === "persistent-pour-over/1" && cell.layout !== undefined
+        ? await presentation(state, {
+            fixture: "pour-over",
+            cell: cell.cellId,
+            ...cell.station,
+            layout: cell.layout,
+          })
+        : undefined;
+  if (composed === null) return refused("scene_unavailable", null);
+  // A composed workcell has no setup file among the model assets.
+  const file = sceneSetupFile(cell);
+  const baked: unknown =
+    file === null
+      ? {}
+      : JSON.parse(state.runtime.FS.readFile(`/${file}`, { encoding: "utf8" }));
+  // A composed station keeps the bench of the station pack, at the robot
+  // base and the ready pose of its layout.
+  const setup = isRecord(baked) ? { ...baked, ...composed } : baked;
   const assets: unknown = JSON.parse(
-    state.runtime.FS.readFile(
-      "/assets/bakery-mujoco/fr10-workcell/native/assets.json",
-      { encoding: "utf8" },
-    ),
+    state.runtime.FS.readFile(`/${SCENE_ASSET_LIST}`, { encoding: "utf8" }),
   );
   if (!isRecord(assets)) return refused("scene_unavailable", null);
   return {
@@ -395,9 +412,24 @@ async function scene(state: Booted, cellId: unknown): Promise<unknown> {
     version: 1,
     cell: cell.cellId,
     modelHash: cell.modelHash,
-    robotGlbSha256: assets[`assets/bakery-robots/${cell.robot}/robot.glb`],
+    robotGlbSha256: assets[robotVisualAsset(cell.robot)],
     setup,
   };
+}
+
+/** What the controller shows of a composed cell; null when it refuses. */
+async function presentation(
+  state: Booted,
+  definition: Readonly<Record<string, unknown>>,
+): Promise<Record<string, unknown> | null> {
+  const reply = parseJson(
+    await state.raw.exchange(JSON.stringify({ op: "define", definition })),
+  );
+  return isRecord(reply) &&
+    reply.kind === "defined" &&
+    isRecord(reply.presentation)
+    ? reply.presentation
+    : null;
 }
 
 /** A robot cell answers directly; a station answers in its own namespace. */
@@ -428,30 +460,6 @@ async function exportCell(
   return robot;
 }
 
-function sceneStem(
-  fixture: Exclude<
-    PersistentCell["fixture"],
-    | "persistent-espresso/1"
-    | "persistent-pour-over/1"
-    | "persistent-gantry-bake/1"
-    | "persistent-two-arm-bake/1"
-    | "persistent-loose-tin/1"
-  >,
-): string {
-  switch (fixture) {
-    case "persistent-oven-rack/1":
-      return "combined";
-    case "persistent-spanner-oven-rack/1":
-      return "spanner-oven-combined";
-    case "persistent-pan-staging/1":
-      return "pan-staging";
-    case "persistent-rack/1":
-      return "table-to-rack";
-    default:
-      return assertNever(fixture);
-  }
-}
-
 // A cell definition as this runtime pins it to its own build. The contract
 // of the bakery model checks the configuration that the controller defines
 // the cell from; a refusal names the field that the schema refuses.
@@ -460,92 +468,110 @@ async function define(state: Booted, request: DefineRequest) {
   const fixture = request.fixture ?? "rack";
   const station = request.station ?? {};
   const configuration = parseCellConfiguration(
-    fixture === "gantry"
+    fixture === "composed"
       ? {
           fixture,
           cell,
-          mount: station.mount,
-          mode: station.mode,
-          fault: station.fault,
-          ...(station.trayCount === undefined
+          layout: request.layout,
+          ...(request.ingredients === undefined
             ? {}
-            : { trayCount: station.trayCount }),
+            : { ingredients: request.ingredients }),
+          ...(request.clampForceN === undefined
+            ? {}
+            : { clampForceN: request.clampForceN }),
+          ...(request.timestep === undefined
+            ? {}
+            : { timestep: request.timestep }),
         }
-      : fixture === "two-arm"
+      : fixture === "gantry"
         ? {
             fixture,
             cell,
+            mount: station.mount,
             mode: station.mode,
+            fault: station.fault,
+            ...(station.trayCount === undefined
+              ? {}
+              : { trayCount: station.trayCount }),
           }
-        : fixture === "loose-tin"
+        : fixture === "two-arm"
           ? {
               fixture,
               cell,
-              robot: request.robot ?? "fairino-fr10",
-              regime: station.regime,
-              tinFriction: station.tinFriction,
-              speedScale: station.speedScale,
+              mode: station.mode,
             }
-          : fixture === "pour-over"
+          : fixture === "loose-tin"
             ? {
                 fixture,
                 cell,
-                ...(request.robot === undefined
-                  ? {}
-                  : { robot: request.robot }),
-                kettleWaterG: station.kettleWaterG,
-                ...(station.kettleWaterC === undefined
-                  ? {}
-                  : { kettleWaterC: station.kettleWaterC }),
-                ...(station.coffeeG === undefined
-                  ? {}
-                  : { coffeeG: station.coffeeG }),
-                drainage: station.drainage,
-                fault: station.fault,
-                ...(station.grinder === undefined &&
-                request.grinder === undefined
-                  ? {}
-                  : { grinder: station.grinder ?? request.grinder }),
-                ...(station.recipe === undefined &&
-                request.recipe === undefined
-                  ? {}
-                  : { recipe: station.recipe ?? request.recipe }),
+                robot: request.robot ?? "fairino-fr10",
+                regime: station.regime,
+                tinFriction: station.tinFriction,
+                speedScale: station.speedScale,
               }
-            : fixture === "espresso"
+            : fixture === "pour-over"
               ? {
                   fixture,
                   cell,
-                  appliance: request.appliance,
-                  ...(request.grinder === undefined
+                  ...(request.robot === undefined
                     ? {}
-                    : { grinder: request.grinder }),
-                  ...(request.recipe === undefined
+                    : { robot: request.robot }),
+                  kettleWaterG: station.kettleWaterG,
+                  ...(station.kettleWaterC === undefined
                     ? {}
-                    : { recipe: request.recipe }),
+                    : { kettleWaterC: station.kettleWaterC }),
+                  ...(station.coffeeG === undefined
+                    ? {}
+                    : { coffeeG: station.coffeeG }),
+                  drainage: station.drainage,
+                  fault: station.fault,
+                  ...(station.grinder === undefined &&
+                  request.grinder === undefined
+                    ? {}
+                    : { grinder: station.grinder ?? request.grinder }),
+                  ...(station.recipe === undefined &&
+                  request.recipe === undefined
+                    ? {}
+                    : { recipe: station.recipe ?? request.recipe }),
+                  ...(request.layout === undefined
+                    ? {}
+                    : { layout: request.layout }),
                 }
-              : {
-                  fixture,
-                  cell,
-                  robot: request.robot ?? "fairino-fr10",
-                  ...(request.ingredients === undefined
-                    ? {}
-                    : { ingredients: request.ingredients }),
-                  ...(request.clampForceN === undefined
-                    ? {}
-                    : { clampForceN: request.clampForceN }),
-                  ...(request.rackXMm === undefined
-                    ? {}
-                    : { rackXMm: request.rackXMm }),
-                  ...(request.rackYMm === undefined
-                    ? {}
-                    : { rackYMm: request.rackYMm }),
-                  ...(request.ovenShelf === undefined
-                    ? {}
-                    : { ovenShelf: request.ovenShelf }),
-                  ...(request.timestep === undefined
-                    ? {}
-                    : { timestep: request.timestep }),
-                },
+              : fixture === "espresso"
+                ? {
+                    fixture,
+                    cell,
+                    appliance: request.appliance,
+                    ...(request.grinder === undefined
+                      ? {}
+                      : { grinder: request.grinder }),
+                    ...(request.recipe === undefined
+                      ? {}
+                      : { recipe: request.recipe }),
+                  }
+                : {
+                    fixture,
+                    cell,
+                    robot: request.robot ?? "fairino-fr10",
+                    ...(request.ingredients === undefined
+                      ? {}
+                      : { ingredients: request.ingredients }),
+                    ...(request.clampForceN === undefined
+                      ? {}
+                      : { clampForceN: request.clampForceN }),
+                    ...(request.rackXMm === undefined
+                      ? {}
+                      : { rackXMm: request.rackXMm }),
+                    ...(request.rackYMm === undefined
+                      ? {}
+                      : { rackYMm: request.rackYMm }),
+                    ...(request.ovenShelf === undefined
+                      ? {}
+                      : { ovenShelf: request.ovenShelf }),
+                    ...(request.timestep === undefined
+                      ? {}
+                      : { timestep: request.timestep }),
+                  },
   );
   if (!configuration.ok)
     return refused("invalid_cell_configuration", configuration.error);
@@ -555,8 +581,20 @@ async function define(state: Booted, request: DefineRequest) {
     ),
   );
   if (!isRecord(reply) || reply.kind !== "defined")
-    return refused("invalid_cell_configuration", null);
-  return { kind: "defined", definition: reply.definition } as const;
+    return refused(
+      "invalid_cell_configuration",
+      isRecord(reply) && typeof reply.message === "string"
+        ? reply.message
+        : null,
+    );
+  // A composed cell has no setup file: the controller reports what it shows.
+  return {
+    kind: "defined",
+    definition: reply.definition,
+    ...(reply.presentation === undefined
+      ? {}
+      : { presentation: reply.presentation }),
+  } as const;
 }
 
 async function runAppliance(

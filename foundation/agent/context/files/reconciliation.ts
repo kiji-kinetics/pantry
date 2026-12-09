@@ -13,13 +13,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import { visibilityForGrantSubject } from "@kiji-kinetics/authority/policy/index";
 import {
-  dropboxDeepLink,
-  listDropboxFolder,
-  readDropboxMetadata,
-  type DropboxFileMetadata,
-  type DropboxProtocolError,
-} from "../../provider-adapters/dropbox";
-import {
   googleDriveDeepLink,
   listGoogleDriveChanges,
   readGoogleDriveFileMetadata,
@@ -70,8 +63,7 @@ const FILE_OUTBOX_DELIVERY_BATCH = 100;
 type ReconciledFile = Readonly<{
   readonly provider: FileContextProvider;
   readonly providerFileId: string;
-  readonly revision:
-    DropboxFileMetadata["revision"] | GoogleDriveFileMetadata["revision"];
+  readonly revision: GoogleDriveFileMetadata["revision"];
   readonly displayName: string;
   readonly displayPath: string;
   readonly mediaType: string;
@@ -227,14 +219,13 @@ async function reconcileClaimedFileGrant(
   if (!integrationAccountId.ok) {
     return failure("file_grant_integration_account_invalid", false);
   }
-  const provider = providerForScope(grant.value.target.scope);
   const access = await resolveFileProviderAccess({
     env,
     db: scope.database,
     storeCredential: storeFilePlacementCredential.bind(null, env, scope),
     organisationId,
     integrationAccountId: integrationAccountId.value,
-    provider,
+    provider: "google_drive",
     fetcher,
     now,
   });
@@ -343,162 +334,12 @@ export async function observeFileGrantScope(
   previousCursor: ProviderFileCursor | null,
   fetcher: typeof fetch,
 ): Promise<Result<ProviderReconciliation, ReconciliationError>> {
-  switch (scope.kind) {
-    case "dropbox_folder":
-      return access.kind === "dropbox"
-        ? observeDropboxFolder(scope, access, previousCursor, fetcher)
-        : failure("file_provider_scope_mismatch", false);
-    case "dropbox_file":
-      return access.kind === "dropbox"
-        ? observeDropboxFile(scope, access, fetcher)
-        : failure("file_provider_scope_mismatch", false);
-    case "gdrive_file":
-      return access.kind === "google_drive"
-        ? observeGoogleDriveFile(scope, access, previousCursor, fetcher)
-        : failure("file_provider_scope_mismatch", false);
-  }
-}
-
-async function observeDropboxFolder(
-  scope: Variant<FileResourceScope, "dropbox_folder">,
-  access: Variant<FileProviderAccess, "dropbox">,
-  previousCursor: ProviderFileCursor | null,
-  fetcher: typeof fetch,
-): Promise<Result<ProviderReconciliation, ReconciliationError>> {
-  if (previousCursor?.kind === "dropbox") {
-    const change = await readDropboxFolderChange(
-      scope,
-      access,
-      previousCursor.cursor,
-      fetcher,
-    );
-    if (!change.ok) return change;
-    if (change.value.kind !== "snapshot") return change;
-  }
-  return readDropboxFolderSnapshot(scope, access, fetcher);
-}
-
-async function readDropboxFolderChange(
-  scope: Variant<FileResourceScope, "dropbox_folder">,
-  access: Variant<FileProviderAccess, "dropbox">,
-  initialCursor: string,
-  fetcher: typeof fetch,
-): Promise<Result<ProviderReconciliation, ReconciliationError>> {
-  let cursor = initialCursor;
-  while (true) {
-    const page = await listDropboxFolder({
-      accessToken: access.accessToken,
-      path: scope.providerFolderId,
-      cursor,
-      recursive: true,
-      limit: 1_000,
-      pathRootNamespaceId: access.homeNamespaceId,
-      fetcher,
-    });
-    if (!page.ok) {
-      return page.error.code === "dropbox_cursor_reset"
-        ? {
-            ok: true,
-            value: {
-              kind: "snapshot",
-              cursor: { kind: "dropbox", cursor },
-              files: [],
-            },
-          }
-        : dropboxResourceUnavailable(page.error)
-          ? { ok: true, value: { kind: "unavailable" } }
-          : dropboxFailure(page.error);
-    }
-    cursor = page.value.cursor;
-    if (page.value.changeCount > 0) {
-      return {
-        ok: true,
-        value: {
-          kind: "snapshot",
-          cursor: { kind: "dropbox", cursor },
-          files: [],
-        },
-      };
-    }
-    if (!page.value.hasMore) {
-      return {
-        ok: true,
-        value: { kind: "unchanged", cursor: { kind: "dropbox", cursor } },
-      };
-    }
-  }
-}
-
-async function readDropboxFolderSnapshot(
-  scope: Variant<FileResourceScope, "dropbox_folder">,
-  access: Variant<FileProviderAccess, "dropbox">,
-  fetcher: typeof fetch,
-): Promise<Result<ProviderReconciliation, ReconciliationError>> {
-  const files: ReconciledFile[] = [];
-  let cursor: string | null = null;
-  while (true) {
-    const page = await listDropboxFolder({
-      accessToken: access.accessToken,
-      path: scope.providerFolderId,
-      cursor,
-      recursive: true,
-      limit: 1_000,
-      pathRootNamespaceId: access.homeNamespaceId,
-      fetcher,
-    });
-    if (!page.ok) {
-      return dropboxResourceUnavailable(page.error)
-        ? { ok: true, value: { kind: "unavailable" } }
-        : dropboxFailure(page.error);
-    }
-    for (const entry of page.value.entries) {
-      if (entry.kind === "file") files.push(dropboxFile(entry));
-    }
-    cursor = page.value.cursor;
-    if (files.length > FILE_GRANT_MAX_FILES || !page.value.hasMore) break;
-  }
-  if (cursor === null) return failure("dropbox_cursor_missing", false);
-  return {
-    ok: true,
-    value: { kind: "snapshot", cursor: { kind: "dropbox", cursor }, files },
-  };
-}
-
-async function observeDropboxFile(
-  scope: Variant<FileResourceScope, "dropbox_file">,
-  access: Variant<FileProviderAccess, "dropbox">,
-  fetcher: typeof fetch,
-): Promise<Result<ProviderReconciliation, ReconciliationError>> {
-  const metadata = await readDropboxMetadata({
-    accessToken: access.accessToken,
-    providerFileId: scope.providerFileId,
-    pathRootNamespaceId: access.homeNamespaceId,
-    fetcher,
-  });
-  if (!metadata.ok) {
-    return dropboxResourceMissing(metadata.error)
-      ? { ok: true, value: emptyDropboxObservation("missing") }
-      : dropboxFailure(metadata.error);
-  }
-  if (metadata.value.kind !== "file") {
-    return failure("dropbox_granted_resource_not_file", false);
-  }
-  return {
-    ok: true,
-    value: {
-      kind: "snapshot",
-      cursor: {
-        kind: "dropbox",
-        cursor: `metadata:${metadata.value.revision.rev}`,
-      },
-      files: [dropboxFile(metadata.value)],
-    },
-  };
+  return observeGoogleDriveFile(scope, access, previousCursor, fetcher);
 }
 
 async function observeGoogleDriveFile(
   scope: Variant<FileResourceScope, "gdrive_file">,
-  access: Variant<FileProviderAccess, "google_drive">,
+  access: FileProviderAccess,
   previousCursor: ProviderFileCursor | null,
   fetcher: typeof fetch,
 ): Promise<Result<ProviderReconciliation, ReconciliationError>> {
@@ -553,7 +394,7 @@ async function observeGoogleDriveFile(
 
 async function readGoogleDriveFileChange(
   providerFileId: string,
-  access: Variant<FileProviderAccess, "google_drive">,
+  access: FileProviderAccess,
   initialPageToken: string,
   fetcher: typeof fetch,
 ): Promise<Result<ProviderReconciliation, ReconciliationError>> {
@@ -662,18 +503,6 @@ function createOutboxCommand(
   };
 }
 
-function dropboxFile(metadata: DropboxFileMetadata): ReconciledFile {
-  return {
-    provider: "dropbox",
-    providerFileId: metadata.providerFileId,
-    revision: metadata.revision,
-    displayName: metadata.name,
-    displayPath: metadata.pathDisplay,
-    mediaType: metadata.mediaType,
-    deepLink: dropboxDeepLink(metadata.pathDisplay),
-  };
-}
-
 function googleDriveFile(metadata: GoogleDriveFileMetadata): ReconciledFile {
   return {
     provider: "google_drive",
@@ -687,42 +516,10 @@ function googleDriveFile(metadata: GoogleDriveFileMetadata): ReconciledFile {
   };
 }
 
-function emptyDropboxObservation(reason: string): ProviderReconciliation {
-  return {
-    kind: "snapshot",
-    cursor: { kind: "dropbox", cursor: `metadata:${reason}` },
-    files: [],
-  };
-}
-
-function providerForScope(scope: FileResourceScope): FileContextProvider {
-  switch (scope.kind) {
-    case "dropbox_folder":
-    case "dropbox_file":
-      return "dropbox";
-    case "gdrive_file":
-      return "google_drive";
-  }
-}
-
 function retryDelayMs(attempt: number): number {
   return Math.min(
     60 * 60 * 1_000,
     5 * 60 * 1_000 * 2 ** Math.min(attempt - 1, 3),
-  );
-}
-
-function dropboxResourceMissing(error: DropboxProtocolError): boolean {
-  return dropboxResourceUnavailable(error);
-}
-
-function dropboxResourceUnavailable(error: DropboxProtocolError): boolean {
-  return (
-    error.code === "dropbox_http_rejected" &&
-    (error.status === 401 ||
-      error.status === 403 ||
-      error.status === 404 ||
-      error.status === 409)
   );
 }
 
@@ -731,12 +528,6 @@ function googleDriveResourceMissing(error: GoogleDriveProtocolError): boolean {
     error.code === "gdrive_http_rejected" &&
     (error.status === 403 || error.status === 404)
   );
-}
-
-function dropboxFailure(
-  error: DropboxProtocolError,
-): Result<never, ReconciliationError> {
-  return failure(error.code, error.retryable);
 }
 
 function googleDriveFailure(

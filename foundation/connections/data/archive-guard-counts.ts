@@ -6,7 +6,4 @@
 export const COMMERCE_LINK_COUNTS_SQL = {
   merchantBindings: `(SELECT COUNT(*) FROM commerce_merchant_binding
             WHERE organisation_id = ?)`,
-  activeShopifyAccounts: `(SELECT COUNT(*) FROM integration_account
-            WHERE organisation_id = ? AND provider = 'shopify'
-              AND lifecycle = 'active' AND is_default_for_provider = 1)`,
 } as const;

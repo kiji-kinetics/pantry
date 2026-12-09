@@ -34,7 +34,6 @@ import {
   parseCommerceBuyerQuotedCheckoutV1 as parseCommerceBuyerQuotedCheckoutV1Record,
   parseCommerceBuyerQuotedShippingCheckoutV1 as parseCommerceBuyerQuotedShippingCheckoutV1Record,
   parseCommerceBuyerShippingAddressValidationV1 as parseCommerceBuyerShippingAddressValidationV1Record,
-  parseCommerceDraftInvoiceCheckoutV1 as parseCommerceDraftInvoiceCheckoutV1Record,
   parseCommerceOrderBalanceCheckoutV1 as parseCommerceOrderBalanceCheckoutV1Record,
 } from "@kiji-kinetics/commerce-contracts/records/api-storefront-responses";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
@@ -126,18 +125,6 @@ import type * as WireStorefront from "@kiji-kinetics/commerce-contracts/records/
 type CreateCommerceBuyerSessionV1 = WireStorefront.CreateCommerceBuyerSessionV1;
 
 export type CommerceBuyerSessionV4 = WireStorefront.CommerceBuyerSessionV4;
-
-type CommerceDraftInvoiceCheckoutV1 = Readonly<{
-  schemaVersion: "commerce.draft-invoice-checkout.v1";
-  session: Readonly<{ token: string; expiresAt: CommerceEngineTimestamp }>;
-  checkout: CommerceBuyerQuotedCheckoutV1;
-}>;
-
-function parseDraftInvoiceCheckout(
-  value: unknown,
-): CommerceDraftInvoiceCheckoutV1 {
-  return decodeRecord(parseCommerceDraftInvoiceCheckoutV1Record, value);
-}
 
 function parseOrderBalanceCheckout(
   value: unknown,
@@ -418,7 +405,7 @@ type CommerceBuyerTaxQuoteV1 = Readonly<{
   lineAllocations: readonly CommerceBuyerShippingChargeAllocationV1[];
 }>;
 
-export type CommerceBuyerDutyQuoteV1 = Readonly<{
+type CommerceBuyerDutyQuoteV1 = Readonly<{
   quoteReference: string;
   incoterm: DutyIncoterm;
   dutyAmount: Readonly<{ amountMinor: number; currency: string }>;
@@ -1115,31 +1102,6 @@ export class CommerceStorefrontClient {
         body: JSON.stringify(parseCreateBuyerPickupCheckoutCommand(command)),
       },
       parseBuyerQuotedCheckout,
-    );
-  }
-
-  /**
-   * Opens a draft order invoice: the invoice token buys a buyer session and a
-   * checkout at the staff prices. Opening it again returns the same checkout.
-   */
-  async openDraftInvoice(
-    merchantId: string,
-    storefrontId: string,
-    draftOrderId: string,
-    invoiceToken: string,
-  ): Promise<CommerceClientResult<CommerceDraftInvoiceCheckoutV1>> {
-    return this.#request(
-      publicStorefrontPath(
-        merchantId,
-        storefrontId,
-        `/draft-orders/${encodeURIComponent(requireText(draftOrderId, "draftOrderId"))}/checkouts`,
-      ),
-      {
-        method: "POST",
-        sessionToken: requireText(invoiceToken, "invoiceToken"),
-        body: "{}",
-      },
-      parseDraftInvoiceCheckout,
     );
   }
 

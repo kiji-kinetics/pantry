@@ -1,4 +1,5 @@
 import { isVoiceTranscriptionEnabled } from "@kiji-kinetics/surface-voice/server/store";
+import type { CodexAllowance } from "@kiji-kinetics/control-api";
 import {
   MESSAGE_ATTACHMENT_POLICY,
   isConversationId,
@@ -34,6 +35,7 @@ import {
   organisationChatModelOptions,
   type OrganisationModelRoute,
 } from "@kiji-kinetics/agent/models/route";
+import { readChatGptAllowance } from "@kiji-kinetics/agent/models/codex-connection";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
@@ -90,7 +92,7 @@ import {
   unreadConversationCount,
 } from "@kiji-kinetics/conversation/chat/conversation-links";
 import { inboxServices } from "@kiji-kinetics/area-inbox-contract/server/inbox-services";
-import { chatError, chatSaveError } from "./chat/errors";
+import { chatError, chatSaveError, requestText } from "./chat/errors";
 
 export type PortalChatExecution = Pick<ExecutionContext, "waitUntil">;
 
@@ -262,6 +264,7 @@ async function handlePortalChatRequest(
       pendingDeletions,
       pinnedConversations,
       [derivedThreads, sideCases, sideCaseSource],
+      chatGptAllowance,
     ] = await Promise.all([
       stored === null
         ? { ok: true as const, value: [] }
@@ -314,6 +317,14 @@ async function handlePortalChatRequest(
             stored,
             readActiveRevision,
           ),
+      // Only a chat on the ChatGPT sign-in has a plan allowance to show.
+      model.ok && model.value.keySource === "organisation_subscription"
+        ? readChatGptAllowance({
+            env,
+            scope: readPlacement,
+            now: Date.now(),
+          })
+        : null,
     ]);
     if (!emailReviews.ok) {
       return controlError("chat_email_reviews_unavailable", 500);
@@ -349,13 +360,21 @@ async function handlePortalChatRequest(
         (configuration?.configurationVersion as number | undefined) ?? 0,
       model:
         model.ok && selectedModel.ok && activeRevision !== null
-          ? publicChatModel(selectedModel.value, model.value)
+          ? publicChatModel(
+              selectedModel.value,
+              model.value,
+              chatGptAllowance,
+            )
           : {
               kind: "unavailable",
               message:
                 activeRevision === null
-                  ? "Activate the workspace in Integrations before starting its AI."
-                  : "Connect the workspace's selected AI provider in Integrations before chatting.",
+                  ? requestText(
+                      "Activate the workspace in Integrations before starting its AI.",
+                    )
+                  : requestText(
+                      "Connect the workspace's selected AI provider in Integrations before chatting.",
+                    ),
             },
       nextActiveCursor: directory.nextActiveCursor,
       nextArchivedCursor: directory.nextArchivedCursor,
@@ -392,7 +411,9 @@ async function handlePortalChatRequest(
   if (!model.ok)
     return chatError(
       "chat_model_unavailable",
-      "Connect your selected AI provider in Integrations before chatting.",
+      requestText(
+        "Connect your selected AI provider in Integrations before chatting.",
+      ),
       409,
     );
   const submission = await readChatSubmission(request);
@@ -400,10 +421,21 @@ async function handlePortalChatRequest(
     return chatError(
       submission.error,
       submission.error === "chat_use_secure_credential_entry"
-        ? "Use the Connect card to enter your API key securely. Remove the key from this message."
+        ? requestText(
+            "Use the Connect card to enter your API key securely. Remove the key from this message.",
+          )
         : submission.error === "chat_attachment_limit"
-          ? `Attach up to ${MESSAGE_ATTACHMENT_POLICY.maxFilesPerMessage} files, with each file up to ${MESSAGE_ATTACHMENT_POLICY.maxFileBytes / (1024 * 1024)} MiB and the message total up to ${MESSAGE_ATTACHMENT_POLICY.maxBatchBytes / (1024 * 1024)} MiB.`
-          : "Enter a message of up to 8,000 characters.",
+          ? requestText(
+              "Attach up to {files} files, with each file up to {fileSize} MiB and the message total up to {totalSize} MiB.",
+              {
+                files: MESSAGE_ATTACHMENT_POLICY.maxFilesPerMessage,
+                fileSize:
+                  MESSAGE_ATTACHMENT_POLICY.maxFileBytes / (1024 * 1024),
+                totalSize:
+                  MESSAGE_ATTACHMENT_POLICY.maxBatchBytes / (1024 * 1024),
+              },
+            )
+          : requestText("Enter a message of up to 8,000 characters."),
       422,
     );
   const command = submission.value.command;
@@ -470,13 +502,15 @@ async function handlePortalChatRequest(
     )
       return chatError(
         "chat_read_only",
-        "Open the current canvas conversation to continue.",
+        requestText("Open the current canvas conversation to continue."),
         409,
       );
     if (access.access.kind !== "private" && access.role === "viewer")
       return chatError(
         "chat_read_only",
-        "Your project role allows viewing this chat. Start a private chat to work with its context.",
+        requestText(
+          "Your project role allows viewing this chat. Start a private chat to work with its context.",
+        ),
         403,
       );
     if (
@@ -485,14 +519,16 @@ async function handlePortalChatRequest(
     )
       return chatError(
         "chat_running",
-        "A teammate is using this chat. Try again when their turn finishes.",
+        requestText(
+          "A teammate is using this chat. Try again when their turn finishes.",
+        ),
         409,
       );
   }
   if (stored?.metadata.lifecycle === "archived")
     return chatError(
       "chat_archived",
-      "Restore this chat before sending another message.",
+      requestText("Restore this chat before sending another message."),
       409,
     );
   if (
@@ -501,7 +537,9 @@ async function handlePortalChatRequest(
   )
     return chatError(
       "chat_model_changed",
-      "This conversation's AI connection has changed. Restore its connection or start a new chat.",
+      requestText(
+        "This conversation's AI connection has changed. Restore its connection or start a new chat.",
+      ),
       409,
     );
   if (command.kind === "withdraw") {
@@ -535,14 +573,16 @@ async function handlePortalChatRequest(
   if (!selectedModel.ok)
     return chatError(
       selectedModel.error.code,
-      "Choose one of the models available for this workspace.",
+      requestText("Choose one of the models available for this workspace."),
       422,
     );
   const effort = validateChatEffort(selectedModel.value, command.effort);
   if (!effort.ok)
     return chatError(
       "chat_effort_invalid",
-      "Choose a reasoning effort supported by the selected AI model.",
+      requestText(
+        "Choose a reasoning effort supported by the selected AI model.",
+      ),
       422,
     );
   if (command.kind === "steer_queued") {
@@ -627,7 +667,7 @@ async function handlePortalChatRequest(
   )
     return chatError(
       "voice_disabled",
-      "Voice control is off for this organisation.",
+      requestText("Voice control is off for this organisation."),
       403,
     );
   const retained = await retainChatFiles(
@@ -639,7 +679,9 @@ async function handlePortalChatRequest(
   if (!retained.ok)
     return chatError(
       retained.error,
-      "These files could not be attached. Check the file size and format, then try again.",
+      requestText(
+        "These files could not be attached. Check the file size and format, then try again.",
+      ),
       422,
     );
   // A page that the chat's readers may not receive leaves the message (Plan 87).
@@ -793,7 +835,7 @@ async function handlePortalChatRequest(
       ? null
       : chatError(
           "chat_goal_unavailable",
-          "The goal could not be set. Send the message again.",
+          requestText("The goal could not be set. Send the message again."),
           409,
         );
   }
@@ -936,6 +978,7 @@ async function steerIntoRunningTurn(
 function publicChatModel(
   selected: OrganisationModelRoute,
   workspace: OrganisationModelRoute,
+  chatGptAllowance: CodexAllowance | null,
 ): unknown {
   const options = organisationChatModelOptions(workspace);
   const selectedOption = options.find(
@@ -948,6 +991,7 @@ function publicChatModel(
     agent: selected.provider === "anthropic" ? "Claude" : "Pi",
     name: selectedOption.name,
     options,
+    chatGptAllowance,
   };
 }
 

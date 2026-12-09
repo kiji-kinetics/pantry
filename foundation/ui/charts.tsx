@@ -422,7 +422,8 @@ type StateTone = "ok" | "busy" | "warn" | "bad" | "muted";
 
 /**
  * One part of a whole. `accent` marks the part that the bar is about. A part
- * with a `tone` has the color of that state, in place of a shade.
+ * with a `tone` has the color of that state, in place of a shade. A `free`
+ * part is the empty rest of the whole: it has the color of the track.
  */
 export type SharePart = Readonly<{
   label: string;
@@ -430,26 +431,41 @@ export type SharePart = Readonly<{
   text: string;
   accent?: boolean;
   tone?: StateTone;
+  free?: boolean;
 }>;
 
 /**
  * The parts of one whole as one bar, with the names below: where each ¥100
- * of sales goes. A part with no value has no segment.
+ * of sales goes. A part with no value has no segment. With `rows`, each name
+ * has its own row and its figure at the end, as in a narrow menu.
  */
 export function ShareBar(
-  props: Readonly<{ parts: readonly SharePart[]; label: string }>,
+  props: Readonly<{
+    parts: readonly SharePart[];
+    label: string;
+    legend?: "inline" | "rows";
+  }>,
 ): React.ReactNode {
   const parts = props.parts.filter((part) => part.value > 0);
-  const shade = (index: number): number =>
-    parts[index]?.accent === true ? 0 : (index % 3) + 1;
+  const shade = (index: number): number | undefined => {
+    const part = parts[index];
+    if (part?.tone !== undefined || part?.free === true) return undefined;
+    return part?.accent === true ? 0 : (index % 3) + 1;
+  };
   return (
-    <div className="pantry-share-bar" role="img" aria-label={props.label}>
+    <div
+      className="pantry-share-bar"
+      data-legend={props.legend ?? "inline"}
+      role="img"
+      aria-label={props.label}
+    >
       <div>
         {parts.map((part, index) => (
           <span
             key={part.label}
-            data-shade={part.tone === undefined ? shade(index) : undefined}
+            data-shade={shade(index)}
             data-tone={part.tone}
+            data-free={part.free === true ? "" : undefined}
             style={{ flexGrow: part.value }}
           />
         ))}
@@ -458,8 +474,9 @@ export function ShareBar(
         {parts.map((part, index) => (
           <span key={part.label}>
             <i
-              data-shade={part.tone === undefined ? shade(index) : undefined}
+              data-shade={shade(index)}
               data-tone={part.tone}
+              data-free={part.free === true ? "" : undefined}
             />
             {part.label} <strong>{part.text}</strong>
           </span>
@@ -1132,6 +1149,232 @@ export function MixChart(
           </Treemap>
         </svg>
       )}
+    </Sized>
+  );
+}
+
+/** One tested price of a `PriceResponseChart`. */
+type PriceResponsePoint = Readonly<{
+  price: number;
+  units: number;
+  /** The units of the low and the high sensitivity at this price. */
+  unitsLow: number;
+  unitsHigh: number;
+  profit: number;
+}>;
+
+/**
+ * How the units sold a day and the profit a day follow a price (Costs &
+ * margins, Plan 109). The upper panel is the units, with a light band where
+ * the units can land; the lower panel is the profit. A dashed line marks the
+ * planned price and a solid line the tested one.
+ */
+export function PriceResponseChart(
+  props: Readonly<{
+    height: number;
+    /** From the lowest price. */
+    points: readonly PriceResponsePoint[];
+    plannedPrice: number;
+    testPrice: number;
+    plannedLabel: string;
+    formatPrice: (price: number) => string;
+    formatUnits: (units: number) => string;
+    formatProfit: (profit: number) => string;
+    unitsTitle: string;
+    profitTitle: string;
+    /** What the chart shows, for a screen reader. */
+    label: string;
+  }>,
+): React.ReactNode {
+  const { points, height } = props;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first === undefined || last === undefined || points.length < 2)
+    return null;
+  const nearest = (price: number): PriceResponsePoint =>
+    points.reduce((best, point) =>
+      Math.abs(point.price - price) < Math.abs(best.price - price)
+        ? point
+        : best,
+    );
+  const tested = nearest(props.testPrice);
+  return (
+    <Sized height={height}>
+      {(width) => {
+        const gutter = 64;
+        const plot = Math.max(40, width - gutter);
+        const gap = 26;
+        const unitsTop = 24;
+        const panel = (height - 22 - gap - unitsTop) / 2;
+        const unitsBase = unitsTop + panel;
+        const profitTop = unitsBase + gap;
+        const profitBase = profitTop + panel;
+        const x = scaleLinear({
+          domain: [first.price, last.price],
+          range: [0, plot],
+        });
+        const unitsMax = Math.max(1, ...points.map((point) => point.unitsHigh));
+        const yUnits = scaleLinear({
+          domain: [0, unitsMax],
+          range: [unitsBase, unitsTop],
+          nice: true,
+        });
+        const profits = points.map((point) => point.profit);
+        const yProfit = scaleLinear({
+          domain: [Math.min(0, ...profits), Math.max(1, ...profits)],
+          range: [profitBase, profitTop],
+          nice: true,
+        });
+        const band = [
+          ...points.map(
+            (point) =>
+              `${x(point.price)},${yUnits(Math.max(point.unitsLow, point.unitsHigh))}`,
+          ),
+          ...[...points]
+            .reverse()
+            .map(
+              (point) =>
+                `${x(point.price)},${yUnits(Math.min(point.unitsLow, point.unitsHigh))}`,
+            ),
+        ].join(" ");
+        const prices = x.ticks(5);
+        const marker = (price: number, dashed: boolean): React.ReactNode => (
+          <line
+            x1={x(price)}
+            x2={x(price)}
+            y1={unitsTop - 4}
+            y2={profitBase}
+            stroke={dashed ? "var(--ink-3)" : "var(--ink)"}
+            strokeWidth={dashed ? 1.2 : 1.5}
+            strokeDasharray={dashed ? "4 4" : undefined}
+          />
+        );
+        return (
+          <svg
+            width={width}
+            height={height}
+            role="img"
+            aria-label={props.label}
+          >
+            <text className="pantry-chart-mark" x={0} y={12}>
+              {props.unitsTitle}
+            </text>
+            <text className="pantry-chart-mark" x={0} y={profitTop - 6}>
+              {props.profitTitle}
+            </text>
+            {yUnits.ticks(2).map((value) => (
+              <g key={`u${value}`}>
+                <line
+                  x1={0}
+                  x2={plot}
+                  y1={yUnits(value)}
+                  y2={yUnits(value)}
+                  stroke="var(--border)"
+                  strokeDasharray="2 4"
+                />
+                <text
+                  className="pantry-chart-tick"
+                  x={width}
+                  y={yUnits(value) + 4}
+                  textAnchor="end"
+                >
+                  {props.formatUnits(value)}
+                </text>
+              </g>
+            ))}
+            {yProfit.ticks(2).map((value) => (
+              <g key={`p${value}`}>
+                <line
+                  x1={0}
+                  x2={plot}
+                  y1={yProfit(value)}
+                  y2={yProfit(value)}
+                  stroke="var(--border)"
+                  strokeDasharray="2 4"
+                />
+                <text
+                  className="pantry-chart-tick"
+                  x={width}
+                  y={yProfit(value) + 4}
+                  textAnchor="end"
+                >
+                  {props.formatProfit(value)}
+                </text>
+              </g>
+            ))}
+            <polygon points={band} fill="var(--pantry-surface)" />
+            <LinePath<PriceResponsePoint>
+              data={[...points]}
+              x={(point) => x(point.price)}
+              y={(point) => yUnits(point.units)}
+              stroke="var(--ink)"
+              strokeWidth={2}
+              strokeLinejoin="round"
+            />
+            <AreaClosed<PriceResponsePoint>
+              data={[...points]}
+              x={(point) => x(point.price)}
+              y={(point) => yProfit(point.profit)}
+              y0={() => yProfit(Math.max(0, yProfit.domain()[0] ?? 0))}
+              yScale={yProfit}
+              fill={ACCENT}
+              fillOpacity={0.45}
+            />
+            <LinePath<PriceResponsePoint>
+              data={[...points]}
+              x={(point) => x(point.price)}
+              y={(point) => yProfit(point.profit)}
+              stroke={ACCENT_LINE}
+              strokeWidth={2}
+              strokeLinejoin="round"
+            />
+            {marker(props.plannedPrice, true)}
+            <text
+              className="pantry-chart-mark"
+              x={x(props.plannedPrice)}
+              y={unitsTop - 8}
+              textAnchor="middle"
+            >
+              {props.plannedLabel}
+            </text>
+            {marker(tested.price, false)}
+            <circle
+              cx={x(tested.price)}
+              cy={yUnits(tested.units)}
+              r={4.5}
+              fill="var(--ink)"
+              stroke="var(--paper)"
+              strokeWidth={2}
+            />
+            <circle
+              cx={x(tested.price)}
+              cy={yProfit(tested.profit)}
+              r={4.5}
+              fill={ACCENT_LINE}
+              stroke="var(--paper)"
+              strokeWidth={2}
+            />
+            <line
+              x1={0}
+              x2={plot}
+              y1={profitBase}
+              y2={profitBase}
+              stroke="var(--border)"
+            />
+            {prices.map((price, index) => (
+              <text
+                key={price}
+                className="pantry-chart-tick"
+                x={x(price)}
+                y={height - 4}
+                textAnchor={index === 0 ? "start" : "middle"}
+              >
+                {props.formatPrice(price)}
+              </text>
+            ))}
+          </svg>
+        );
+      }}
     </Sized>
   );
 }

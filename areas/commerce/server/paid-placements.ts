@@ -1,29 +1,26 @@
 import type { ConnectorDelivery } from "@kiji-kinetics/contracts";
 import type {
-  CanonicalCommerceDelivery,
-  CommerceProjection,
-} from "@kiji-kinetics/commerce-contracts";
-import type { Variant } from "@kiji-kinetics/type-utils";
+  CommerceDeliveryV1,
+  CommerceFulfillmentV1,
+  CommerceOrderV1,
+  CommercePaymentV1,
+  CommerceShipmentV1,
+} from "@kiji-kinetics/commerce-client";
+import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 
 import type { ChannelId, WorkspaceId } from "@kiji-kinetics/kernel/ids";
 
-/** One online order that a feed delivery placed and paid in one commit. */
+/**
+ * One online order that a feed delivery placed and paid in one commit, as the
+ * engine's order event carries it (Refactor 19 step 4). The ids are Pantry's
+ * canonical ids, so a receipt keeps the identity that it had before.
+ */
 type PaidPlacement = Readonly<{
-  order: CommerceOrderProjection;
-  payment: PaymentProjection;
-  fulfillment: FulfillmentProjection;
+  orderId: string;
+  paymentId: string;
+  order: CommerceOrderV1;
+  fulfillment: CommerceFulfillmentV1;
 }>;
-
-type CommerceOrderProjection = Variant<
-  CommerceProjection,
-  "commerce_order"
->["projection"];
-type PaymentProjection = Variant<CommerceProjection, "payment">["projection"];
-type FulfillmentProjection = Variant<
-  CommerceProjection,
-  "fulfillment"
->["projection"];
-type ShipmentProjection = Variant<CommerceProjection, "shipment">["projection"];
 
 /**
  * The Slack receipt of one paid placement. Its identity comes from the feed
@@ -38,8 +35,7 @@ export function paidPlacementConnectorDelivery(
     addressedAt: number;
   }>,
 ): ConnectorDelivery {
-  const orderId = input.placement.order.provenance.resourceId;
-  const identity = `${input.providerDeliveryId}:${orderId}`;
+  const identity = `${input.providerDeliveryId}:${input.placement.orderId}`;
   return {
     deliveryId: `commerce_paid_placement_${identity}`,
     bindingId: `commerce_paid_placement_binding_${identity}`,
@@ -57,117 +53,76 @@ export function paidPlacementConnectorDelivery(
 }
 
 export function paidPlacements(
-  delivery: CanonicalCommerceDelivery,
+  delivery: CommerceDeliveryV1,
+  merchantId: string,
 ): readonly PaidPlacement[] {
-  const orders: CommerceOrderProjection[] = [];
-  const payments: PaymentProjection[] = [];
-  const fulfillments: FulfillmentProjection[] = [];
-  const shipments: ShipmentProjection[] = [];
+  const orders: CommerceOrderV1[] = [];
+  const payments: CommercePaymentV1[] = [];
+  const fulfillments: CommerceFulfillmentV1[] = [];
+  const shipments: CommerceShipmentV1[] = [];
   for (const observation of delivery.observations) {
-    if (observation.kind !== "upsert") return [];
-    switch (observation.projection.kind) {
+    switch (observation.kind) {
       case "commerce_order":
-        orders.push(observation.projection.projection);
+        orders.push(observation.resource);
         break;
       case "payment":
-        payments.push(observation.projection.projection);
+        payments.push(observation.resource);
         break;
       case "fulfillment":
-        fulfillments.push(observation.projection.projection);
+        fulfillments.push(observation.resource);
         break;
       case "shipment":
-        shipments.push(observation.projection.projection);
+        shipments.push(observation.resource);
         break;
       default:
         return [];
     }
   }
+  const [order] = orders;
+  const [payment] = payments;
+  const [fulfillment] = fulfillments;
+  const [shipment] = shipments;
   if (
     orders.length !== 1 ||
     payments.length !== 1 ||
     fulfillments.length !== 1 ||
-    shipments.length > 1
-  ) {
+    shipments.length > 1 ||
+    order === undefined ||
+    payment === undefined ||
+    fulfillment === undefined ||
+    order.revision !== 1 ||
+    order.origin.kind !== "online" ||
+    order.origin.configuration.kind !== "checkout_profile" ||
+    order.lifecycle.state !== "fulfillment_pending" ||
+    payment.revision !== 1 ||
+    payment.orderId !== order.id ||
+    payment.lifecycle.state !== "captured" ||
+    fulfillment.revision !== 1 ||
+    fulfillment.orderId !== order.id ||
+    fulfillment.lifecycle.state !== "requested" ||
+    (shipment !== undefined &&
+      (shipment.revision !== 1 ||
+        shipment.orderId !== order.id ||
+        shipment.fulfillmentId !== fulfillment.id))
+  )
     return [];
-  }
-  const placements: PaidPlacement[] = [];
-  for (const order of orders) {
-    if (
-      order.provenance.revision !== 1 ||
-      order.origin.kind !== "online" ||
-      order.origin.configuration.kind !== "checkout_profile" ||
-      order.lifecycle.state !== "fulfillment_pending"
-    )
-      continue;
-    const orderId = order.provenance.resourceId;
-    const matchingPayments = matchingCapturedPayments(payments, orderId);
-    const matchingFulfillments = matchingRequestedFulfillments(
-      fulfillments,
-      orderId,
-    );
-    const payment = matchingPayments[0];
-    const fulfillment = matchingFulfillments[0];
-    if (
-      matchingPayments.length === 1 &&
-      matchingFulfillments.length === 1 &&
-      payment !== undefined &&
-      fulfillment !== undefined
-    ) {
-      const shipment = shipments[0];
-      if (
-        shipment !== undefined &&
-        (shipment.provenance.revision !== 1 ||
-          shipment.orderId !== orderId ||
-          shipment.fulfillmentId !== fulfillment.provenance.resourceId)
-      )
-        continue;
-      placements.push({ order, payment, fulfillment });
-    }
-  }
-  return placements.length === 1 ? placements : [];
+  return [
+    {
+      orderId: commerceCanonicalResourceId(merchantId, order.id),
+      paymentId: commerceCanonicalResourceId(merchantId, payment.id),
+      order,
+      fulfillment,
+    },
+  ];
 }
 
 function paidPlacementReceiptText(placement: PaidPlacement): string {
   const lines = placement.order.lineItems.map(formatReceiptLine).join(", ");
-  return `Payment captured (${placement.payment.provenance.resourceId}) for order ${placement.order.provenance.resourceId}. Total ${formatMoney(placement.order.totals.total)}. Line items: ${lines}. Fulfillment ${placement.fulfillment.kind}, expected by ${placement.fulfillment.expectedBy}.`;
-}
-
-function matchingCapturedPayments(
-  payments: readonly PaymentProjection[],
-  orderId: string,
-): readonly PaymentProjection[] {
-  const matching: PaymentProjection[] = [];
-  for (const payment of payments) {
-    if (
-      payment.provenance.revision === 1 &&
-      payment.orderId === orderId &&
-      payment.lifecycle.state === "captured"
-    ) {
-      matching.push(payment);
-    }
-  }
-  return matching;
-}
-
-function matchingRequestedFulfillments(
-  fulfillments: readonly FulfillmentProjection[],
-  orderId: string,
-): readonly FulfillmentProjection[] {
-  const matching: FulfillmentProjection[] = [];
-  for (const fulfillment of fulfillments) {
-    if (
-      fulfillment.provenance.revision === 1 &&
-      fulfillment.orderId === orderId &&
-      fulfillment.lifecycle.state === "requested"
-    ) {
-      matching.push(fulfillment);
-    }
-  }
-  return matching;
+  return `Payment captured (${placement.paymentId}) for order ${placement.orderId}. Total ${formatMoney(placement.order.totals.total)}. Line items: ${lines}. Fulfillment ${placement.fulfillment.kind}, expected by ${placement.fulfillment.expectedBy}.`;
 }
 
 function formatReceiptLine(
-  lineItem: CommerceOrderProjection["lineItems"][number],
+  lineItem: CommerceOrderV1["lineItems"][number],
 ): string {
   return `${lineItem.title} (${lineItem.sku}) x ${formatQuantity(lineItem.quantity)}`;
 }

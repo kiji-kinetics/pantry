@@ -108,7 +108,7 @@ it(
         },
         "/portal/cafe/main/menus",
       );
-      // The Menus page on screen, with the board's view, as the Portal sends it.
+      // The Menu Designer page on screen, with the board's view, as the Portal sends it.
       const screen: SurfaceObservationV2 = {
         kind: "surface-observation",
         schemaVersion: 2,

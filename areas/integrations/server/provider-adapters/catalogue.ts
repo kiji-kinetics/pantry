@@ -1,5 +1,4 @@
 import type { OrganisationDatabaseSession } from "@kiji-kinetics/kernel/database-handles";
-import { airtableCleanupAdapter, airtableOnboardingAdapter } from "./airtable";
 import {
   gmailAuthorizationClientId,
   gmailAuthorizationSecretForProduct,
@@ -7,19 +6,16 @@ import {
   gmailConfigurationIsValidForProduct,
   gmailOnboardingAdapter,
 } from "./gmail";
-import { notionCleanupAdapter, notionOnboardingAdapter } from "./notion";
 import { slackCleanupAdapter, slackOnboardingAdapter } from "./slack";
 import {
   readSquareConfiguration,
   squareCleanupAdapter,
   squareOnboardingAdapter,
 } from "./square";
-import { stripeCleanupAdapter, stripeOnboardingAdapter } from "./stripe";
 import { whatsappCleanupAdapter, whatsappOnboardingAdapter } from "./whatsapp";
 import {
   observeUnsupportedConnection,
   observeSlackConnection,
-  observeStripeConnection,
   type ProviderObservationRequest,
 } from "../provider-workflows/observation";
 import {
@@ -32,14 +28,7 @@ import {
 import type { ProviderManifestEvidence } from "@kiji-kinetics/connections/data/provider-attempt";
 import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import type { VaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
-import { connectExternalRecordsOAuth } from "../provider-workflows/external-records-connection";
 import { connectGmail } from "../provider-workflows/gmail-connection";
-import {
-  connectDropbox,
-  dropboxCleanupAdapter,
-  dropboxOnboardingAdapter,
-  observeDropboxConnection,
-} from "../provider-workflows/dropbox-connection";
 import {
   connectGoogleDrive,
   googleDriveCleanupAdapter,
@@ -51,7 +40,6 @@ import {
   connectSquare,
   observeSquareConnection,
 } from "../provider-workflows/square-connection";
-import { connectStripe } from "../provider-workflows/stripe-connection";
 import { connectWhatsApp } from "../provider-workflows/whatsapp-connection";
 import type { ProvisioningProviderConnectionAttempt } from "@kiji-kinetics/connections/data/provider-attempt";
 import type {
@@ -75,7 +63,6 @@ import {
   type ProviderStartContext,
   type ProviderStartContextByProvider,
 } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
-import { providerModules } from "../contract/provider-modules";
 import {
   PROVIDER_DATA_CLASSES,
   type ActiveIntegrationProvider,
@@ -83,31 +70,6 @@ import {
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 
 export const PROVIDER_ADAPTERS = {
-  airtable: {
-    provider: "airtable",
-    dataClasses: PROVIDER_DATA_CLASSES.airtable,
-    capabilityIds: [
-      CAPABILITY_KEYS.airtableApiRead,
-      CAPABILITY_KEYS.airtableApiWrite,
-    ],
-    connectionFamily: { kind: "oauth_connection", pkce: "required" },
-    onboarding: airtableOnboardingAdapter,
-    completeConnection: connectExternalRecordsOAuth,
-    observe: observeUnsupportedConnection,
-    remove: airtableCleanupAdapter.remove,
-    manualActionInstruction: airtableCleanupAdapter.manualActionInstruction,
-  },
-  dropbox: {
-    provider: "dropbox",
-    dataClasses: PROVIDER_DATA_CLASSES.dropbox,
-    capabilityIds: [CAPABILITY_KEYS.fileRead],
-    connectionFamily: { kind: "oauth_connection", pkce: "required" },
-    onboarding: dropboxOnboardingAdapter,
-    completeConnection: connectDropbox,
-    observe: observeDropboxConnection,
-    remove: dropboxCleanupAdapter.remove,
-    manualActionInstruction: dropboxCleanupAdapter.manualActionInstruction,
-  },
   gmail: {
     provider: "gmail",
     dataClasses: PROVIDER_DATA_CLASSES.gmail,
@@ -134,21 +96,6 @@ export const PROVIDER_ADAPTERS = {
     remove: googleDriveCleanupAdapter.remove,
     manualActionInstruction: googleDriveCleanupAdapter.manualActionInstruction,
   },
-  notion: {
-    provider: "notion",
-    dataClasses: PROVIDER_DATA_CLASSES.notion,
-    capabilityIds: [],
-    connectionFamily: { kind: "oauth_connection", pkce: "none" },
-    onboarding: notionOnboardingAdapter,
-    completeConnection: connectExternalRecordsOAuth,
-    observe: observeUnsupportedConnection,
-    remove: notionCleanupAdapter.remove,
-    manualActionInstruction: notionCleanupAdapter.manualActionInstruction,
-  },
-  // The Shopify module gives its entry, and the Worker registers it.
-  get shopify() {
-    return providerModules.use().shopify.adapter;
-  },
   slack: {
     provider: "slack",
     dataClasses: PROVIDER_DATA_CLASSES.slack,
@@ -170,17 +117,6 @@ export const PROVIDER_ADAPTERS = {
     observe: observeSquareConnection,
     remove: squareCleanupAdapter.remove,
     manualActionInstruction: squareCleanupAdapter.manualActionInstruction,
-  },
-  stripe: {
-    provider: "stripe",
-    dataClasses: PROVIDER_DATA_CLASSES.stripe,
-    capabilityIds: [],
-    connectionFamily: { kind: "oauth_connection", pkce: "none" },
-    onboarding: stripeOnboardingAdapter,
-    completeConnection: connectStripe,
-    observe: observeStripeConnection,
-    remove: stripeCleanupAdapter.remove,
-    manualActionInstruction: stripeCleanupAdapter.manualActionInstruction,
   },
   whatsapp: {
     provider: "whatsapp",
@@ -245,24 +181,14 @@ export function parseProviderStartContext(
   raw: unknown,
 ): ProviderStartContext | null {
   switch (provider) {
-    case "airtable":
-      return PROVIDER_ADAPTERS.airtable.onboarding.parseStartContext(raw);
-    case "dropbox":
-      return PROVIDER_ADAPTERS.dropbox.onboarding.parseStartContext(raw);
     case "gmail":
       return PROVIDER_ADAPTERS.gmail.onboarding.parseStartContext(raw);
     case "google_drive":
       return PROVIDER_ADAPTERS.google_drive.onboarding.parseStartContext(raw);
-    case "notion":
-      return PROVIDER_ADAPTERS.notion.onboarding.parseStartContext(raw);
-    case "shopify":
-      return PROVIDER_ADAPTERS.shopify.onboarding.parseStartContext(raw);
     case "slack":
       return PROVIDER_ADAPTERS.slack.onboarding.parseStartContext(raw);
     case "square":
       return PROVIDER_ADAPTERS.square.onboarding.parseStartContext(raw);
-    case "stripe":
-      return PROVIDER_ADAPTERS.stripe.onboarding.parseStartContext(raw);
     case "whatsapp":
       return PROVIDER_ADAPTERS.whatsapp.onboarding.parseStartContext(raw);
   }
@@ -278,22 +204,6 @@ export function providerAuthorizationUrl(
   }>,
 ): Promise<string> {
   switch (input.context.provider) {
-    case "airtable":
-      return PROVIDER_ADAPTERS.airtable.onboarding.authorizationUrl(
-        providerAuthorizationInput(input, input.context, {
-          clientId: requiredProviderConfiguration(
-            input.env.AIRTABLE_OAUTH_CLIENT_ID,
-          ),
-        }),
-      );
-    case "dropbox":
-      return PROVIDER_ADAPTERS.dropbox.onboarding.authorizationUrl(
-        providerAuthorizationInput(input, input.context, {
-          clientId: requiredProviderConfiguration(
-            input.env.DROPBOX_OAUTH_CLIENT_ID,
-          ),
-        }),
-      );
     case "gmail":
       return PROVIDER_ADAPTERS.gmail.onboarding.authorizationUrl(
         providerAuthorizationInput(input, input.context, {
@@ -313,20 +223,6 @@ export function providerAuthorizationUrl(
           ),
         }),
       );
-    case "notion":
-      return PROVIDER_ADAPTERS.notion.onboarding.authorizationUrl(
-        providerAuthorizationInput(input, input.context, {
-          clientId: requiredProviderConfiguration(
-            input.env.NOTION_OAUTH_CLIENT_ID,
-          ),
-        }),
-      );
-    case "shopify":
-      return PROVIDER_ADAPTERS.shopify.onboarding.authorizationUrl(
-        providerAuthorizationInput(input, input.context, {
-          clientId: requiredProviderConfiguration(input.env.SHOPIFY_CLIENT_ID),
-        }),
-      );
     case "slack":
       return PROVIDER_ADAPTERS.slack.onboarding.authorizationUrl(
         providerAuthorizationInput(input, input.context, {
@@ -340,14 +236,6 @@ export function providerAuthorizationUrl(
           input.context,
           requiredSquareConfiguration(input.env),
         ),
-      );
-    case "stripe":
-      return PROVIDER_ADAPTERS.stripe.onboarding.authorizationUrl(
-        providerAuthorizationInput(input, input.context, {
-          clientId: requiredProviderConfiguration(
-            input.env.STRIPE_CONNECT_CLIENT_ID,
-          ),
-        }),
       );
     case "whatsapp":
       return PROVIDER_ADAPTERS.whatsapp.onboarding.authorizationUrl(
@@ -370,36 +258,16 @@ export async function removeProviderConnection(
   }>,
 ): Promise<ProviderCleanupResult> {
   switch (input.cleanup.provider) {
-    case "airtable":
-      return PROVIDER_ADAPTERS.airtable.remove(
-        adapterInput(input, input.cleanup),
-      );
-    case "dropbox":
-      return PROVIDER_ADAPTERS.dropbox.remove(
-        adapterInput(input, input.cleanup),
-      );
     case "gmail":
       return PROVIDER_ADAPTERS.gmail.remove(adapterInput(input, input.cleanup));
     case "google_drive":
       return PROVIDER_ADAPTERS.google_drive.remove(
         adapterInput(input, input.cleanup),
       );
-    case "notion":
-      return PROVIDER_ADAPTERS.notion.remove(
-        adapterInput(input, input.cleanup),
-      );
-    case "shopify":
-      return PROVIDER_ADAPTERS.shopify.remove(
-        adapterInput(input, input.cleanup),
-      );
     case "slack":
       return PROVIDER_ADAPTERS.slack.remove(adapterInput(input, input.cleanup));
     case "square":
       return PROVIDER_ADAPTERS.square.remove(
-        adapterInput(input, input.cleanup),
-      );
-    case "stripe":
-      return PROVIDER_ADAPTERS.stripe.remove(
         adapterInput(input, input.cleanup),
       );
     case "whatsapp":
@@ -431,15 +299,10 @@ export function readProviderCleanupContext(
   }>,
 ): Promise<string | null> {
   switch (input.provider) {
-    case "airtable":
-    case "dropbox":
     case "gmail":
     case "google_drive":
-    case "notion":
-    case "shopify":
     case "slack":
     case "square":
-    case "stripe":
       return readProviderOnlyCleanupContext(input.provider);
     case "whatsapp":
       return readWhatsAppCleanupContext({
@@ -464,18 +327,6 @@ export function parseProviderCleanup(
   }>,
 ): ProviderCleanup | null {
   switch (input.provider) {
-    case "airtable":
-      return parseProviderOnlyCleanup(
-        "airtable",
-        cleanupBase("airtable", input),
-        input.rawContext,
-      );
-    case "dropbox":
-      return parseProviderOnlyCleanup(
-        "dropbox",
-        cleanupBase("dropbox", input),
-        input.rawContext,
-      );
     case "gmail":
       return parseProviderOnlyCleanup(
         "gmail",
@@ -488,18 +339,6 @@ export function parseProviderCleanup(
         cleanupBase("google_drive", input),
         input.rawContext,
       );
-    case "notion":
-      return parseProviderOnlyCleanup(
-        "notion",
-        cleanupBase("notion", input),
-        input.rawContext,
-      );
-    case "shopify":
-      return parseProviderOnlyCleanup(
-        "shopify",
-        cleanupBase("shopify", input),
-        input.rawContext,
-      );
     case "slack":
       return parseProviderOnlyCleanup(
         "slack",
@@ -510,12 +349,6 @@ export function parseProviderCleanup(
       return parseProviderOnlyCleanup(
         "square",
         cleanupBase("square", input),
-        input.rawContext,
-      );
-    case "stripe":
-      return parseProviderOnlyCleanup(
-        "stripe",
-        cleanupBase("stripe", input),
         input.rawContext,
       );
     case "whatsapp":
@@ -533,11 +366,6 @@ export function completeProviderConnection(
   code: string,
 ): Promise<Result<ProviderCompletion, ProviderOnboardingError>> {
   switch (authorization.context.provider) {
-    case "airtable":
-    case "notion":
-      return PROVIDER_ADAPTERS[
-        authorization.context.provider
-      ].completeConnection(input, authorization, provisioning, code);
     case "gmail":
       return PROVIDER_ADAPTERS.gmail.completeConnection(
         input,
@@ -545,22 +373,8 @@ export function completeProviderConnection(
         provisioning,
         code,
       );
-    case "dropbox":
-      return PROVIDER_ADAPTERS.dropbox.completeConnection(
-        input,
-        authorization,
-        provisioning,
-        code,
-      );
     case "google_drive":
       return PROVIDER_ADAPTERS.google_drive.completeConnection(
-        input,
-        authorization,
-        provisioning,
-        code,
-      );
-    case "shopify":
-      return PROVIDER_ADAPTERS.shopify.completeConnection(
         input,
         authorization,
         provisioning,
@@ -575,13 +389,6 @@ export function completeProviderConnection(
       );
     case "square":
       return PROVIDER_ADAPTERS.square.completeConnection(
-        input,
-        authorization,
-        provisioning,
-        code,
-      );
-    case "stripe":
-      return PROVIDER_ADAPTERS.stripe.completeConnection(
         input,
         authorization,
         provisioning,

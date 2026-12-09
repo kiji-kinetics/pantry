@@ -19,6 +19,7 @@ import {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   errorResponse,
+  isLocalDebugRequest,
   jsonResponse,
   methodNotAllowed,
   notFound,
@@ -34,9 +35,8 @@ import {
   decodePathSegment,
   fieldErrorResponse,
   isAuthorizedOrganisationAdminRequest,
-  isLocalDebugRequest,
   jsonBodyErrorResponse,
-} from "@kiji-kinetics/control/worker/gateway/request-helpers";
+} from "./request-helpers";
 
 export async function handleIssueIdentityLink(
   request: Request,

@@ -29,7 +29,7 @@ type IdentityLinkChallengeId = string & {
 type IdentityLinkToken = string & {
   readonly [identityLinkTokenBrand]: "IdentityLinkToken";
 };
-type IdentityVerificationMethod = "google" | "passkey" | "seams";
+type IdentityVerificationMethod = "google" | "passkey";
 
 type IdentityLinkChallenge = {
   readonly challengeId: IdentityLinkChallengeId;
@@ -451,7 +451,6 @@ function parseVerificationMethod(
   if (raw === "https://accounts.google.com" || raw === "accounts.google.com")
     return "google";
   if (raw === "urn:pantry:passkey") return "passkey";
-  if (raw === "urn:pantry:seams") return "seams";
   return null;
 }
 

@@ -27,12 +27,6 @@ export type CommercePaymentMoneyV1 = Readonly<{
 
 export type CommercePaymentPublicConfigurationV1 =
   | Readonly<{
-      provider: "stripe_online";
-      clientSecret: string;
-      publishableKey: string;
-      connectedAccountId: string;
-    }>
-  | Readonly<{
       provider: "gmo_pg_online";
       shopId: string;
     }>

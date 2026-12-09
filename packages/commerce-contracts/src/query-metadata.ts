@@ -7,8 +7,6 @@ import {
   textLimit,
 } from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
-import type { StrictUnion } from "@kiji-kinetics/type-utils";
-import { assertNever } from "@kiji-kinetics/std";
 import type { TLocalizedValidationError } from "typebox/error";
 
 export const commerceSnapshotRevisionSchema = Type.Unsafe<
@@ -23,25 +21,17 @@ export const commerceQueryFingerprintSchema = Type.Unsafe<
 );
 export const commerceQuerySemanticsVersionSchema = Type.Literal("v1");
 export const commerceOrderingVersionSchema = Type.Literal("v1");
-export const commerceReadWatermarkSchema = Type.Union([
-  OpenObject({
-    kind: Type.Literal("commerce_native"),
-    merchantRevision: commerceSnapshotRevisionSchema,
-  }),
-  OpenObject({
-    kind: Type.Literal("provider_backed"),
-    blotterAcceptedProjectionSequence: commerceSnapshotRevisionSchema,
-    commerceExtensionMerchantRevision: commerceSnapshotRevisionSchema,
-  }),
-]);
+/** The snapshot of a read: the merchant revision of the commerce engine. */
+export const commerceReadWatermarkSchema = OpenObject({
+  kind: Type.Literal("commerce_native"),
+  merchantRevision: commerceSnapshotRevisionSchema,
+});
 
 export type CommerceSnapshotRevision = Static<
   typeof commerceSnapshotRevisionSchema
 >;
 type CommerceQueryFingerprint = Static<typeof commerceQueryFingerprintSchema>;
-export type CommerceReadWatermark = StrictUnion<
-  Static<typeof commerceReadWatermarkSchema>
->;
+export type CommerceReadWatermark = Static<typeof commerceReadWatermarkSchema>;
 
 export function parseCommerceReadWatermark(
   value: unknown,
@@ -53,29 +43,13 @@ export function parseCommerceReadWatermark(
   );
   if (!parsed.ok) return parsed;
   const watermark = parsed.value;
-  switch (watermark.kind) {
-    case "commerce_native":
-      return {
-        ok: true,
-        value: {
-          kind: watermark.kind,
-          merchantRevision: watermark.merchantRevision,
-        },
-      };
-    case "provider_backed":
-      return {
-        ok: true,
-        value: {
-          kind: watermark.kind,
-          blotterAcceptedProjectionSequence:
-            watermark.blotterAcceptedProjectionSequence,
-          commerceExtensionMerchantRevision:
-            watermark.commerceExtensionMerchantRevision,
-        },
-      };
-    default:
-      return assertNever(watermark);
-  }
+  return {
+    ok: true,
+    value: {
+      kind: watermark.kind,
+      merchantRevision: watermark.merchantRevision,
+    },
+  };
 }
 
 // Deserialization validates the fingerprint without rewriting its case.

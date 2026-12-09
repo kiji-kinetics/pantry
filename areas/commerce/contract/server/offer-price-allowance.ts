@@ -246,6 +246,40 @@ async function resolveAllowanceContext(
   };
 }
 
+/**
+ * The name of the product that one canonical Offer sells, as the shop has it
+ * now, or null. A card names the product, not the Offer id.
+ */
+export async function readOfferPriceAllowanceProductName(
+  env: Env,
+  organisationId: OrganisationId,
+  canonicalOfferId: string,
+): Promise<string | null> {
+  const execution = await OrganisationExecutionScope.resolve(
+    env,
+    organisationId,
+  );
+  if (!execution.ok) return null;
+  const context = await resolveAllowanceContext(
+    execution.value.database,
+    createCommerceClient(env, undefined, {
+      kind: "organisation",
+      organisationId: String(organisationId),
+    }),
+    organisationId,
+    canonicalOfferId,
+  );
+  if (!context.ok) return null;
+  const catalog = await context.value.client.readMerchantCatalog(
+    context.value.merchantId,
+  );
+  if (!catalog.ok) return null;
+  const { offers, variants, products } = catalog.value.resources;
+  const offer = offers.find(({ id }) => id === context.value.offerId);
+  const variant = variants.find(({ id }) => id === offer?.variantId);
+  return products.find(({ id }) => id === variant?.productId)?.title ?? null;
+}
+
 /** What one Offer's allowance currently is, beside the price it governs. */
 type OfferPriceAllowanceState = Readonly<{
   policy: Readonly<{ kind: string; revision: number; maxMovementBps?: number }>;

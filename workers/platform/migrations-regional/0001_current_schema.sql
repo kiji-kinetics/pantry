@@ -193,38 +193,6 @@ CREATE TABLE cue_log (
 CREATE INDEX idx_cue_dedup ON cue_log (organisation_id, source, native_id);
 CREATE INDEX idx_binding_ext
 ON thread_binding (organisation_id, surface_kind, external_ref);
-CREATE TABLE thread_file_watch (
-  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
-  thread_id TEXT NOT NULL,
-  owner_person_id TEXT NOT NULL,
-  provider TEXT NOT NULL CHECK (provider IN ('gdrive', 'dropbox')),
-  watch_id TEXT NOT NULL,
-  binding_external_ref TEXT NOT NULL,
-  secret_ref TEXT NOT NULL,
-  external_account_id TEXT,
-  cursor TEXT,
-  resource_id TEXT,
-  expires_at INTEGER,
-  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'expired', 'disabled')),
-  created_at INTEGER NOT NULL, integration_account_id TEXT REFERENCES integration_account (integration_account_id),
-  PRIMARY KEY (organisation_id, provider, watch_id)
-);
-CREATE UNIQUE INDEX idx_thread_file_watch_id
-ON thread_file_watch (provider, watch_id);
-CREATE INDEX idx_thread_file_watch_account
-ON thread_file_watch (provider, external_account_id, status);
-CREATE INDEX idx_thread_file_watch_thread
-ON thread_file_watch (organisation_id, thread_id, provider, status);
-CREATE TABLE discord_interaction_install (
-  organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
-  application_id TEXT NOT NULL,
-  guild_id TEXT NOT NULL,
-  public_key_ref TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('active', 'disabled')),
-  installed_at INTEGER NOT NULL
-);
-CREATE UNIQUE INDEX idx_discord_interaction_application
-  ON discord_interaction_install (application_id);
 CREATE INDEX idx_cue_proposal_surface_thread
   ON cue_log (organisation_id, decision, surface_kind, surface_thread_id, at);
 CREATE TABLE person_authz_audit (
@@ -426,6 +394,8 @@ CREATE UNIQUE INDEX idx_integration_account_builtin_identity
   WHERE source_kind = 'built_in';
 CREATE INDEX idx_integration_account_connection
   ON integration_account (provider_connection_id, lifecycle);
+-- Refactor 19 removed the custom connectors. This table stays empty, because
+-- provider_connection and integration_account still name it in a foreign key.
 CREATE TABLE custom_connector (
   connector_id TEXT PRIMARY KEY,
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
@@ -457,154 +427,6 @@ CREATE TABLE custom_connector (
 );
 CREATE INDEX idx_custom_connector_organisation_lifecycle
   ON custom_connector (organisation_id, lifecycle, updated_at DESC);
-CREATE TABLE custom_connector_revision (
-  organisation_id TEXT NOT NULL,
-  connector_id TEXT NOT NULL,
-  revision INTEGER NOT NULL CHECK (revision > 0),
-  authoring_document TEXT NOT NULL CHECK (
-    json_valid(authoring_document) AND
-    json_type(authoring_document) = 'object' AND
-    length(CAST(authoring_document AS BLOB)) <= 262144
-  ),
-  authoring_digest TEXT NOT NULL CHECK (
-    length(authoring_digest) = 64 AND
-    authoring_digest NOT GLOB '*[^0-9a-f]*'
-  ),
-  canonical_definition TEXT CHECK (
-    canonical_definition IS NULL OR
-    (json_valid(canonical_definition) AND
-     json_type(canonical_definition) = 'object' AND
-     length(CAST(canonical_definition AS BLOB)) <= 262144)
-  ),
-  definition_digest TEXT CHECK (
-    definition_digest IS NULL OR
-    (length(definition_digest) = 64 AND
-     definition_digest NOT GLOB '*[^0-9a-f]*')
-  ),
-  review_state TEXT NOT NULL CHECK (
-    review_state IN ('draft', 'validated', 'approved', 'rejected', 'retired')
-  ),
-  validator_version TEXT,
-  validated_at INTEGER,
-  last_validation_error TEXT CHECK (
-    last_validation_error IS NULL OR json_valid(last_validation_error)
-  ),
-  last_validation_attempted_at INTEGER,
-  approved_by_user_id TEXT,
-  approved_at INTEGER,
-  approved_origin TEXT,
-  approved_effects_json TEXT CHECK (
-    approved_effects_json IS NULL OR
-    (json_valid(approved_effects_json) AND json_type(approved_effects_json) = 'array')
-  ),
-  rejected_by_user_id TEXT,
-  rejected_at INTEGER,
-  rejection_reason TEXT,
-  retired_by_user_id TEXT,
-  retired_at INTEGER,
-  created_by_user_id TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  PRIMARY KEY (organisation_id, connector_id, revision),
-  UNIQUE (organisation_id, connector_id, authoring_digest),
-  UNIQUE (organisation_id, connector_id, revision, definition_digest),
-  FOREIGN KEY (connector_id, organisation_id)
-    REFERENCES custom_connector (connector_id, organisation_id),
-  CHECK (
-    (last_validation_error IS NULL AND last_validation_attempted_at IS NULL) OR
-    (last_validation_error IS NOT NULL AND last_validation_attempted_at IS NOT NULL)
-  ),
-  CHECK (
-    (review_state = 'draft' AND
-      canonical_definition IS NULL AND definition_digest IS NULL AND
-      validator_version IS NULL AND validated_at IS NULL AND
-      approved_by_user_id IS NULL AND approved_at IS NULL AND
-      approved_origin IS NULL AND approved_effects_json IS NULL AND
-      rejected_by_user_id IS NULL AND rejected_at IS NULL AND rejection_reason IS NULL AND
-      retired_by_user_id IS NULL AND retired_at IS NULL) OR
-    (review_state = 'validated' AND
-      canonical_definition IS NOT NULL AND definition_digest IS NOT NULL AND
-      validator_version IS NOT NULL AND validated_at IS NOT NULL AND
-      last_validation_error IS NULL AND last_validation_attempted_at IS NULL AND
-      approved_by_user_id IS NULL AND approved_at IS NULL AND
-      approved_origin IS NULL AND approved_effects_json IS NULL AND
-      rejected_by_user_id IS NULL AND rejected_at IS NULL AND rejection_reason IS NULL AND
-      retired_by_user_id IS NULL AND retired_at IS NULL) OR
-    (review_state = 'approved' AND
-      canonical_definition IS NOT NULL AND definition_digest IS NOT NULL AND
-      validator_version IS NOT NULL AND validated_at IS NOT NULL AND
-      last_validation_error IS NULL AND last_validation_attempted_at IS NULL AND
-      approved_by_user_id IS NOT NULL AND approved_at IS NOT NULL AND
-      approved_origin IS NOT NULL AND approved_effects_json IS NOT NULL AND
-      rejected_by_user_id IS NULL AND rejected_at IS NULL AND rejection_reason IS NULL AND
-      retired_by_user_id IS NULL AND retired_at IS NULL) OR
-    (review_state = 'rejected' AND
-      canonical_definition IS NOT NULL AND definition_digest IS NOT NULL AND
-      validator_version IS NOT NULL AND validated_at IS NOT NULL AND
-      last_validation_error IS NULL AND last_validation_attempted_at IS NULL AND
-      approved_by_user_id IS NULL AND approved_at IS NULL AND
-      approved_origin IS NULL AND approved_effects_json IS NULL AND
-      rejected_by_user_id IS NOT NULL AND rejected_at IS NOT NULL AND rejection_reason IS NOT NULL AND
-      retired_by_user_id IS NULL AND retired_at IS NULL) OR
-    (review_state = 'retired' AND
-      canonical_definition IS NOT NULL AND definition_digest IS NOT NULL AND
-      validator_version IS NOT NULL AND validated_at IS NOT NULL AND
-      last_validation_error IS NULL AND last_validation_attempted_at IS NULL AND
-      approved_by_user_id IS NOT NULL AND approved_at IS NOT NULL AND
-      approved_origin IS NOT NULL AND approved_effects_json IS NOT NULL AND
-      rejected_by_user_id IS NULL AND rejected_at IS NULL AND rejection_reason IS NULL AND
-      retired_by_user_id IS NOT NULL AND retired_at IS NOT NULL)
-  )
-);
-CREATE INDEX idx_custom_connector_revision_review
-  ON custom_connector_revision (organisation_id, connector_id, review_state, revision DESC);
-CREATE TRIGGER custom_connector_revision_content_immutable
-BEFORE UPDATE OF organisation_id, connector_id, revision, authoring_document,
-  authoring_digest, created_by_user_id, created_at
-ON custom_connector_revision
-BEGIN
-  SELECT RAISE(ABORT, 'custom_connector_revision_content_immutable');
-END;
-CREATE TRIGGER custom_connector_revision_transition
-BEFORE UPDATE OF review_state ON custom_connector_revision
-WHEN NOT (
-  (OLD.review_state = 'draft' AND NEW.review_state = 'validated') OR
-  (OLD.review_state = 'validated' AND NEW.review_state IN ('approved', 'rejected')) OR
-  (OLD.review_state = 'approved' AND NEW.review_state = 'retired')
-)
-BEGIN
-  SELECT RAISE(ABORT, 'custom_connector_revision_transition_invalid');
-END;
-CREATE TRIGGER custom_connector_revision_validation_immutable
-BEFORE UPDATE OF canonical_definition, definition_digest, validator_version,
-  validated_at
-ON custom_connector_revision
-WHEN OLD.review_state != 'draft' OR NEW.review_state != 'validated'
-BEGIN
-  SELECT RAISE(ABORT, 'custom_connector_revision_validation_immutable');
-END;
-CREATE TRIGGER custom_connector_revision_approval_immutable
-BEFORE UPDATE OF approved_by_user_id, approved_at, approved_origin,
-  approved_effects_json
-ON custom_connector_revision
-WHEN OLD.review_state IN ('approved', 'retired')
-BEGIN
-  SELECT RAISE(ABORT, 'custom_connector_revision_approval_immutable');
-END;
-CREATE TRIGGER custom_connector_revision_terminal_immutable
-BEFORE UPDATE ON custom_connector_revision
-WHEN OLD.review_state IN ('rejected', 'retired')
-BEGIN
-  SELECT RAISE(ABORT, 'custom_connector_revision_terminal_immutable');
-END;
-CREATE TRIGGER custom_connector_revision_sequence
-BEFORE INSERT ON custom_connector_revision
-WHEN (NEW.revision != (
-  SELECT head_revision FROM custom_connector
-  WHERE connector_id = NEW.connector_id AND organisation_id = NEW.organisation_id
-)) AND NOT EXISTS (SELECT 1 FROM organisation_placement import_placement WHERE import_placement.organisation_id = NEW.organisation_id AND import_placement.status = 'reserved' AND NOT EXISTS (SELECT 1 FROM organisation_placement live_placement WHERE live_placement.organisation_id = NEW.organisation_id AND live_placement.status = 'active'))
-BEGIN
-  SELECT RAISE(ABORT, 'custom_connector_revision_head_mismatch');
-END;
 CREATE TRIGGER custom_connector_head_advance
 BEFORE UPDATE OF head_revision ON custom_connector
 WHEN NEW.head_revision != OLD.head_revision + 1 OR OLD.lifecycle = 'removed'
@@ -617,223 +439,6 @@ WHEN OLD.lifecycle = 'removed'
 BEGIN
   SELECT RAISE(ABORT, 'custom_connector_removed_immutable');
 END;
-CREATE TABLE custom_connector_setup_attempt (
-  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
-  attempt_id TEXT NOT NULL,
-  connector_id TEXT NOT NULL,
-  connector_revision INTEGER NOT NULL CHECK (connector_revision > 0),
-  definition_digest TEXT NOT NULL CHECK (
-    length(definition_digest) = 64 AND
-    definition_digest NOT GLOB '*[^0-9a-f]*'
-  ),
-  environment TEXT NOT NULL CHECK (environment IN ('development', 'production')),
-  target_kind TEXT NOT NULL CHECK (
-    target_kind IN (
-      'new_account', 'rotate_account', 'upgrade_account', 'resume_account'
-    )
-  ),
-  target_integration_account_id TEXT,
-  expected_binding_revision INTEGER CHECK (
-    expected_binding_revision IS NULL OR expected_binding_revision > 0
-  ),
-  lifecycle TEXT NOT NULL CHECK (
-    lifecycle IN (
-      'awaiting_credential', 'credential_stored', 'testing', 'verified',
-      'committed', 'failed', 'cancelled', 'expired'
-    )
-  ),
-  attempt_revision INTEGER NOT NULL CHECK (attempt_revision > 0),
-  candidate_generation INTEGER NOT NULL CHECK (candidate_generation IN (0, 1)),
-  candidate_credential_ref TEXT,
-  tested_candidate_generation INTEGER,
-  test_started_at INTEGER,
-  verified_provider_account_id TEXT,
-  verified_display_name TEXT,
-  result_schema_digest TEXT CHECK (
-    result_schema_digest IS NULL OR
-    (length(result_schema_digest) = 64 AND
-     result_schema_digest NOT GLOB '*[^0-9a-f]*')
-  ),
-  tested_at INTEGER,
-  committed_integration_account_id TEXT
-    REFERENCES integration_account (integration_account_id),
-  cancelled_by_user_id TEXT,
-  failure_code TEXT,
-  failure_correlation_id TEXT,
-  created_by_user_id TEXT NOT NULL,
-  expires_at INTEGER NOT NULL,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
-  completed_at INTEGER,
-  PRIMARY KEY (organisation_id, attempt_id),
-  UNIQUE (attempt_id),
-  FOREIGN KEY (organisation_id, connector_id, connector_revision, definition_digest)
-    REFERENCES custom_connector_revision (
-      organisation_id, connector_id, revision, definition_digest
-    ),
-  FOREIGN KEY (organisation_id, candidate_credential_ref)
-    REFERENCES vault_secret (organisation_id, vault_handle),
-  FOREIGN KEY (organisation_id, target_integration_account_id)
-    REFERENCES custom_connector_account_binding (organisation_id, integration_account_id),
-  CHECK (expires_at > created_at),
-  CHECK (updated_at >= created_at),
-  CHECK (
-    (target_kind = 'new_account' AND target_integration_account_id IS NULL AND
-      expected_binding_revision IS NULL) OR
-    (target_kind IN ('rotate_account', 'upgrade_account', 'resume_account') AND
-      target_integration_account_id IS NOT NULL AND
-      expected_binding_revision IS NOT NULL)
-  ),
-  CHECK (
-    (candidate_generation = 0 AND candidate_credential_ref IS NULL) OR
-    (candidate_generation = 1 AND candidate_credential_ref IS NOT NULL)
-  ),
-  CHECK (
-    (tested_candidate_generation IS NULL AND test_started_at IS NULL AND
-      verified_provider_account_id IS NULL AND verified_display_name IS NULL AND
-      result_schema_digest IS NULL AND tested_at IS NULL) OR
-    (tested_candidate_generation = candidate_generation AND test_started_at IS NOT NULL AND
-      verified_provider_account_id IS NULL AND verified_display_name IS NULL AND
-      result_schema_digest IS NULL AND tested_at IS NULL) OR
-    (tested_candidate_generation = candidate_generation AND test_started_at IS NOT NULL AND
-      verified_provider_account_id IS NOT NULL AND verified_display_name IS NOT NULL AND
-      result_schema_digest IS NOT NULL AND tested_at IS NOT NULL)
-  ),
-  CHECK (
-    (lifecycle = 'awaiting_credential' AND candidate_generation = 0 AND
-      tested_candidate_generation IS NULL AND committed_integration_account_id IS NULL AND
-      cancelled_by_user_id IS NULL AND failure_code IS NULL AND
-      failure_correlation_id IS NULL AND completed_at IS NULL) OR
-    (lifecycle = 'credential_stored' AND candidate_generation = 1 AND
-      tested_candidate_generation IS NULL AND committed_integration_account_id IS NULL AND
-      cancelled_by_user_id IS NULL AND failure_code IS NULL AND
-      failure_correlation_id IS NULL AND completed_at IS NULL) OR
-    (lifecycle = 'testing' AND candidate_generation = 1 AND
-      tested_candidate_generation = 1 AND tested_at IS NULL AND
-      committed_integration_account_id IS NULL AND
-      cancelled_by_user_id IS NULL AND failure_code IS NULL AND
-      failure_correlation_id IS NULL AND completed_at IS NULL) OR
-    (lifecycle = 'verified' AND candidate_generation = 1 AND
-      tested_candidate_generation = 1 AND tested_at IS NOT NULL AND
-      committed_integration_account_id IS NULL AND
-      cancelled_by_user_id IS NULL AND failure_code IS NULL AND
-      failure_correlation_id IS NULL AND completed_at IS NULL) OR
-    (lifecycle = 'committed' AND candidate_generation = 1 AND
-      tested_candidate_generation = 1 AND tested_at IS NOT NULL AND
-      committed_integration_account_id IS NOT NULL AND
-      cancelled_by_user_id IS NULL AND failure_code IS NULL AND
-      failure_correlation_id IS NULL AND completed_at IS NOT NULL) OR
-    (lifecycle = 'failed' AND candidate_generation = 1 AND
-      committed_integration_account_id IS NULL AND
-      cancelled_by_user_id IS NULL AND failure_code IS NOT NULL AND
-      failure_correlation_id IS NOT NULL AND completed_at IS NOT NULL) OR
-    (lifecycle = 'cancelled' AND committed_integration_account_id IS NULL AND
-      cancelled_by_user_id IS NOT NULL AND failure_code IS NULL AND
-      failure_correlation_id IS NULL AND completed_at IS NOT NULL) OR
-    (lifecycle = 'expired' AND committed_integration_account_id IS NULL AND
-      cancelled_by_user_id IS NULL AND failure_code IS NULL AND
-      failure_correlation_id IS NULL AND completed_at IS NOT NULL)
-  )
-);
-CREATE UNIQUE INDEX idx_custom_connector_setup_open_new_account
-  ON custom_connector_setup_attempt (organisation_id, connector_id, environment)
-  WHERE target_kind = 'new_account' AND lifecycle IN (
-    'awaiting_credential', 'credential_stored', 'testing', 'verified'
-  );
-CREATE UNIQUE INDEX idx_custom_connector_setup_open_existing_account
-  ON custom_connector_setup_attempt (organisation_id, target_integration_account_id)
-  WHERE lifecycle IN (
-    'awaiting_credential', 'credential_stored', 'testing', 'verified'
-  ) AND target_kind IN ('rotate_account', 'upgrade_account', 'resume_account');
-CREATE INDEX idx_custom_connector_setup_expiry
-  ON custom_connector_setup_attempt (expires_at, lifecycle);
-CREATE TRIGGER custom_connector_setup_identity_immutable
-BEFORE UPDATE OF organisation_id, attempt_id, connector_id, connector_revision,
-  definition_digest, environment, target_kind, target_integration_account_id,
-  expected_binding_revision, created_by_user_id, expires_at, created_at
-ON custom_connector_setup_attempt
-BEGIN
-  SELECT RAISE(ABORT, 'custom_connector_setup_identity_immutable');
-END;
-CREATE TRIGGER custom_connector_setup_revision_advance
-BEFORE UPDATE OF attempt_revision ON custom_connector_setup_attempt
-WHEN NEW.attempt_revision != OLD.attempt_revision + 1
-BEGIN
-  SELECT RAISE(ABORT, 'custom_connector_setup_revision_advance_invalid');
-END;
-CREATE TRIGGER custom_connector_setup_transition
-BEFORE UPDATE OF lifecycle ON custom_connector_setup_attempt
-WHEN NOT (
-  (OLD.lifecycle = 'awaiting_credential' AND
-    NEW.lifecycle IN ('credential_stored', 'cancelled', 'expired')) OR
-  (OLD.lifecycle = 'credential_stored' AND
-    NEW.lifecycle IN ('testing', 'cancelled', 'expired')) OR
-  (OLD.lifecycle = 'testing' AND
-    NEW.lifecycle IN ('verified', 'failed', 'cancelled', 'expired')) OR
-  (OLD.lifecycle = 'verified' AND
-    NEW.lifecycle IN ('testing', 'committed', 'cancelled', 'expired'))
-)
-BEGIN
-  SELECT RAISE(ABORT, 'custom_connector_setup_transition_invalid');
-END;
-CREATE TRIGGER custom_connector_setup_candidate_immutable
-BEFORE UPDATE OF candidate_generation, candidate_credential_ref
-ON custom_connector_setup_attempt
-WHEN OLD.candidate_generation = 1
-BEGIN
-  SELECT RAISE(ABORT, 'custom_connector_setup_candidate_immutable');
-END;
-CREATE TRIGGER custom_connector_setup_terminal_immutable
-BEFORE UPDATE ON custom_connector_setup_attempt
-WHEN OLD.lifecycle IN ('committed', 'failed', 'cancelled', 'expired')
-BEGIN
-  SELECT RAISE(ABORT, 'custom_connector_setup_terminal_immutable');
-END;
-CREATE TABLE custom_connector_account_binding (
-  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
-  integration_account_id TEXT NOT NULL,
-  connector_id TEXT NOT NULL,
-  environment TEXT NOT NULL CHECK (environment IN ('development', 'production')),
-  provider_account_id TEXT NOT NULL,
-  account_kind TEXT NOT NULL,
-  accepted_revision INTEGER NOT NULL CHECK (accepted_revision > 0),
-  accepted_definition_digest TEXT NOT NULL CHECK (
-    length(accepted_definition_digest) = 64 AND
-    accepted_definition_digest NOT GLOB '*[^0-9a-f]*'
-  ),
-  binding_revision INTEGER NOT NULL CHECK (binding_revision > 0),
-  credential_generation INTEGER NOT NULL CHECK (credential_generation > 0),
-  lifecycle TEXT NOT NULL CHECK (lifecycle IN ('active', 'disabled', 'revoked')),
-  is_default_for_connector INTEGER NOT NULL CHECK (is_default_for_connector IN (0, 1)),
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
-  disabled_at INTEGER,
-  revoked_at INTEGER,
-  PRIMARY KEY (organisation_id, integration_account_id),
-  FOREIGN KEY (integration_account_id, organisation_id)
-    REFERENCES integration_account (integration_account_id, organisation_id),
-  FOREIGN KEY (connector_id, organisation_id)
-    REFERENCES custom_connector (connector_id, organisation_id),
-  FOREIGN KEY (
-    organisation_id, connector_id, accepted_revision, accepted_definition_digest
-  ) REFERENCES custom_connector_revision (
-    organisation_id, connector_id, revision, definition_digest
-  ),
-  UNIQUE (organisation_id, environment, connector_id, provider_account_id, account_kind),
-  CHECK (updated_at >= created_at),
-  CHECK (
-    (lifecycle = 'active' AND disabled_at IS NULL AND revoked_at IS NULL) OR
-    (lifecycle = 'disabled' AND disabled_at IS NOT NULL AND revoked_at IS NULL) OR
-    (lifecycle = 'revoked' AND revoked_at IS NOT NULL)
-  )
-);
-CREATE UNIQUE INDEX idx_custom_connector_account_default
-  ON custom_connector_account_binding (organisation_id, environment, connector_id)
-  WHERE lifecycle = 'active' AND is_default_for_connector = 1;
-CREATE INDEX idx_custom_connector_account_revision
-  ON custom_connector_account_binding (
-    organisation_id, connector_id, accepted_revision, lifecycle
-  );
 CREATE TABLE provider_webhook (
   provider_webhook_id TEXT PRIMARY KEY,
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
@@ -924,25 +529,6 @@ CREATE TABLE organisation_activation_receipt (
   activated_at INTEGER NOT NULL
 , environment TEXT NOT NULL DEFAULT 'development'
 CHECK (environment IN ('development', 'production')));
-CREATE TABLE credential_rotation (
-  credential_rotation_id TEXT PRIMARY KEY,
-  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
-  provider_connection_id TEXT NOT NULL REFERENCES provider_connection (provider_connection_id),
-  expected_generation INTEGER NOT NULL CHECK (expected_generation > 0),
-  replacement_credential_ref TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('pending_verification', 'verified', 'committed', 'failed')),
-  failure_code TEXT,
-  created_by_user_id TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  verified_at INTEGER,
-  committed_at INTEGER,
-  CHECK (
-    (status = 'pending_verification' AND failure_code IS NULL AND verified_at IS NULL AND committed_at IS NULL) OR
-    (status = 'verified' AND failure_code IS NULL AND verified_at IS NOT NULL AND committed_at IS NULL) OR
-    (status = 'committed' AND failure_code IS NULL AND verified_at IS NOT NULL AND committed_at IS NOT NULL) OR
-    (status = 'failed' AND failure_code IS NOT NULL AND committed_at IS NULL)
-  )
-);
 CREATE TABLE organisation_readiness_assessment (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   readiness_version INTEGER NOT NULL CHECK (readiness_version > 0),
@@ -1357,76 +943,6 @@ BEGIN
 END;
 CREATE INDEX idx_organisation_activation_attempt_lease
   ON organisation_activation_attempt (organisation_id, status, lease_expires_at);
-CREATE TABLE commerce_lab_organisation (
-  organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
-  lab_namespace TEXT NOT NULL UNIQUE CHECK (
-    length(lab_namespace) BETWEEN 8 AND 128
-    AND lab_namespace GLOB 'lab_*'
-  ),
-  scenario_catalog_version TEXT NOT NULL CHECK (
-    length(scenario_catalog_version) BETWEEN 1 AND 64
-  ),
-  marked_at INTEGER NOT NULL CHECK (marked_at >= 0),
-  UNIQUE (organisation_id, lab_namespace)
-);
-CREATE TABLE commerce_lab_run (
-  run_id TEXT PRIMARY KEY,
-  organisation_id TEXT NOT NULL REFERENCES commerce_lab_organisation (organisation_id),
-  lab_namespace TEXT NOT NULL,
-  scenario_id TEXT NOT NULL CHECK (
-    scenario_id IN (
-      'product-listing',
-      'happy-order',
-      'payment-failed',
-      'inventory-shortage',
-      'shipment-delayed',
-      'cancellation-refund'
-    )
-  ),
-  scenario_version INTEGER NOT NULL CHECK (scenario_version = 1),
-  scenario_catalog_version TEXT NOT NULL,
-  idempotency_key TEXT NOT NULL,
-  lifecycle TEXT NOT NULL CHECK (
-    lifecycle IN ('running', 'completed', 'failed')
-  ),
-  provider_event_ids TEXT NOT NULL CHECK (json_valid(provider_event_ids)),
-  expected_projection TEXT NOT NULL CHECK (json_valid(expected_projection)),
-  expected_slack_effect TEXT NOT NULL CHECK (json_valid(expected_slack_effect)),
-  publication_proposal TEXT NOT NULL CHECK (json_valid(publication_proposal)),
-  failure_stage TEXT,
-  failure_code TEXT,
-  failure_provider_event_id TEXT,
-  failure_projection_id TEXT,
-  failure_slack_effect_id TEXT,
-  started_at INTEGER NOT NULL CHECK (started_at >= 0),
-  completed_at INTEGER,
-  UNIQUE (organisation_id, idempotency_key),
-  FOREIGN KEY (organisation_id, lab_namespace)
-    REFERENCES commerce_lab_organisation (organisation_id, lab_namespace),
-  CHECK (
-    (
-      lifecycle = 'running'
-      AND failure_stage IS NULL
-      AND failure_code IS NULL
-      AND failure_provider_event_id IS NULL
-      AND failure_projection_id IS NULL
-      AND failure_slack_effect_id IS NULL
-      AND completed_at IS NULL
-    ) OR
-    (
-      lifecycle = 'completed'
-      AND failure_stage IS NULL
-      AND failure_code IS NULL
-      AND failure_provider_event_id IS NULL
-      AND failure_projection_id IS NULL
-      AND failure_slack_effect_id IS NULL
-      AND completed_at IS NOT NULL
-    ) OR
-    (lifecycle = 'failed' AND failure_stage IS NOT NULL AND failure_code IS NOT NULL AND completed_at IS NOT NULL)
-  )
-);
-CREATE INDEX idx_commerce_lab_run_organisation_time
-  ON commerce_lab_run (organisation_id, started_at);
 CREATE INDEX idx_vault_secret_key_version_cursor
   ON vault_secret (key_version, organisation_id, vault_handle);
 CREATE TABLE credential_revocation_operation (
@@ -1853,28 +1369,14 @@ CREATE TABLE commerce_webhook_subscription (
 ) STRICT;
 CREATE TABLE organisation_commerce_system (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
-  system_kind TEXT NOT NULL CHECK (system_kind IN ('builtin_commerce', 'shopify')),
-  commerce_binding_id TEXT REFERENCES commerce_merchant_binding (binding_id),
-  shopify_integration_account_id TEXT REFERENCES integration_account (integration_account_id),
+  system_kind TEXT NOT NULL CHECK (system_kind = 'builtin_commerce'),
+  commerce_binding_id TEXT NOT NULL REFERENCES commerce_merchant_binding (binding_id),
   revision INTEGER NOT NULL CHECK (revision > 0),
   selected_at INTEGER NOT NULL,
-  selected_by_user_id TEXT NOT NULL,
-  CHECK (
-    (system_kind = 'builtin_commerce'
-      AND commerce_binding_id IS NOT NULL
-      AND shopify_integration_account_id IS NULL)
-    OR
-    (system_kind = 'shopify'
-      AND commerce_binding_id IS NULL
-      AND shopify_integration_account_id IS NOT NULL)
-  )
+  selected_by_user_id TEXT NOT NULL
 ) STRICT;
 CREATE UNIQUE INDEX organisation_commerce_system_commerce_binding
-ON organisation_commerce_system (commerce_binding_id)
-WHERE commerce_binding_id IS NOT NULL;
-CREATE UNIQUE INDEX organisation_commerce_system_shopify_account
-ON organisation_commerce_system (shopify_integration_account_id)
-WHERE shopify_integration_account_id IS NOT NULL;
+ON organisation_commerce_system (commerce_binding_id);
 CREATE TABLE organisation_communication_destination (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
   integration_account_id TEXT NOT NULL
@@ -1908,6 +1410,20 @@ CREATE TABLE paid_receipt (
 CREATE INDEX paid_receipt_due
 ON paid_receipt (next_attempt_at, organisation_id)
 WHERE state IN ('pending', 'failed');
+CREATE TABLE commerce_action_notice (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  action_nonce TEXT NOT NULL CHECK (length(action_nonce) > 0),
+  state TEXT NOT NULL CHECK (state IN ('sent', 'waiting', 'refused')),
+  attempt INTEGER NOT NULL CHECK (attempt > 0),
+  reason TEXT,
+  message_ts TEXT,
+  retry_at INTEGER,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (organisation_id, action_nonce),
+  CHECK ((state = 'sent') = (message_ts IS NOT NULL)),
+  CHECK ((state = 'sent') = (reason IS NULL)),
+  CHECK ((state = 'waiting') = (retry_at IS NOT NULL))
+) STRICT;
 CREATE TABLE slack_conversation_fact (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   channel_id TEXT NOT NULL,
@@ -2030,9 +1546,7 @@ CREATE TABLE commerce_capability_activation (
   capability TEXT NOT NULL CHECK (capability IN ('core', 'online_commerce')),
   scope_kind TEXT NOT NULL CHECK (scope_kind = 'organisation'),
   location_id TEXT CHECK (location_id IS NULL),
-  authority_kind TEXT NOT NULL CHECK (
-    authority_kind IN ('builtin_commerce', 'shopify')
-  ),
+  authority_kind TEXT NOT NULL CHECK (authority_kind = 'builtin_commerce'),
   integration_account_id TEXT NOT NULL,
   commerce_system_revision INTEGER NOT NULL CHECK (commerce_system_revision > 0),
   contract_revision TEXT NOT NULL,
@@ -2092,25 +1606,12 @@ BEGIN
   SELECT (CASE WHEN NOT EXISTS (
     SELECT 1
     FROM organisation_commerce_system AS selected
-    LEFT JOIN commerce_merchant_binding AS binding
+    JOIN commerce_merchant_binding AS binding
       ON binding.binding_id = selected.commerce_binding_id
      AND binding.organisation_id = selected.organisation_id
-    LEFT JOIN integration_account AS shopify
-      ON shopify.integration_account_id = selected.shopify_integration_account_id
-     AND shopify.organisation_id = selected.organisation_id
-     AND shopify.provider = 'shopify'
-     AND shopify.lifecycle = 'active'
     WHERE selected.organisation_id = NEW.organisation_id
       AND selected.revision = NEW.commerce_system_revision
-      AND (
-        (NEW.authority_kind = 'builtin_commerce'
-          AND selected.system_kind = 'builtin_commerce'
-          AND binding.integration_account_id = NEW.integration_account_id)
-        OR
-        (NEW.authority_kind = 'shopify'
-          AND selected.system_kind = 'shopify'
-          AND shopify.integration_account_id = NEW.integration_account_id)
-      )
+      AND binding.integration_account_id = NEW.integration_account_id
   ) THEN RAISE(ABORT, 'commerce_capability_activation_authority_mismatch') END);
 END;
 CREATE TRIGGER commerce_capability_activation_actor_insert
@@ -2138,25 +1639,12 @@ BEGIN
   SELECT (CASE WHEN NOT EXISTS (
     SELECT 1
     FROM organisation_commerce_system AS selected
-    LEFT JOIN commerce_merchant_binding AS binding
+    JOIN commerce_merchant_binding AS binding
       ON binding.binding_id = selected.commerce_binding_id
      AND binding.organisation_id = selected.organisation_id
-    LEFT JOIN integration_account AS shopify
-      ON shopify.integration_account_id = selected.shopify_integration_account_id
-     AND shopify.organisation_id = selected.organisation_id
-     AND shopify.provider = 'shopify'
-     AND shopify.lifecycle = 'active'
     WHERE selected.organisation_id = NEW.organisation_id
       AND selected.revision = NEW.commerce_system_revision
-      AND (
-        (NEW.authority_kind = 'builtin_commerce'
-          AND selected.system_kind = 'builtin_commerce'
-          AND binding.integration_account_id = NEW.integration_account_id)
-        OR
-        (NEW.authority_kind = 'shopify'
-          AND selected.system_kind = 'shopify'
-          AND shopify.integration_account_id = NEW.integration_account_id)
-      )
+      AND binding.integration_account_id = NEW.integration_account_id
   ) THEN RAISE(ABORT, 'commerce_capability_activation_authority_mismatch') END);
 END;
 CREATE TRIGGER commerce_capability_activation_authority_lifecycle_update
@@ -2167,25 +1655,12 @@ BEGIN
   SELECT (CASE WHEN NOT EXISTS (
     SELECT 1
     FROM organisation_commerce_system AS selected
-    LEFT JOIN commerce_merchant_binding AS binding
+    JOIN commerce_merchant_binding AS binding
       ON binding.binding_id = selected.commerce_binding_id
      AND binding.organisation_id = selected.organisation_id
-    LEFT JOIN integration_account AS shopify
-      ON shopify.integration_account_id = selected.shopify_integration_account_id
-     AND shopify.organisation_id = selected.organisation_id
-     AND shopify.provider = 'shopify'
-     AND shopify.lifecycle = 'active'
     WHERE selected.organisation_id = NEW.organisation_id
       AND selected.revision = NEW.commerce_system_revision
-      AND (
-        (NEW.authority_kind = 'builtin_commerce'
-          AND selected.system_kind = 'builtin_commerce'
-          AND binding.integration_account_id = NEW.integration_account_id)
-        OR
-        (NEW.authority_kind = 'shopify'
-          AND selected.system_kind = 'shopify'
-          AND shopify.integration_account_id = NEW.integration_account_id)
-      )
+      AND binding.integration_account_id = NEW.integration_account_id
   ) THEN RAISE(ABORT, 'commerce_capability_activation_authority_mismatch') END);
 END;
 CREATE TRIGGER commerce_capability_activation_actor_lifecycle_update
@@ -2418,59 +1893,15 @@ CREATE TABLE access_grant (
         json_type(target_json, '$.integrationAccountId') = 'text' AND
         length(trim(json_extract(target_json, '$.integrationAccountId'))) > 0 AND
         json_type(target_json, '$.scope') = 'object' AND
-        json_extract(target_json, '$.scope.kind') IN (
-          'dropbox_folder', 'dropbox_file', 'gdrive_file'
-        ) AND
+        json_extract(target_json, '$.scope.kind') = 'gdrive_file' AND
+        json_type(target_json, '$.scope.providerFileId') = 'text' AND
+        length(trim(json_extract(target_json, '$.scope.providerFileId'))) > 0 AND
+        json_type(target_json, '$.scope.name') = 'text' AND
+        length(trim(json_extract(target_json, '$.scope.name'))) > 0 AND
+        json_type(target_json, '$.scope.providerFolderId') IS NULL AND
+        json_type(target_json, '$.scope.pathDisplay') IS NULL AND
         json_type(target_json, '$.resourceScope') IS NULL AND
-        json_type(target_json, '$.target') IS NULL AND
-        (
-          (
-            json_extract(target_json, '$.scope.kind') = 'dropbox_folder' AND
-            json_type(target_json, '$.scope.providerFolderId') = 'text' AND
-            length(trim(json_extract(target_json, '$.scope.providerFolderId'))) > 0 AND
-            json_type(target_json, '$.scope.pathDisplay') = 'text' AND
-            length(trim(json_extract(target_json, '$.scope.pathDisplay'))) > 0 AND
-            json_type(target_json, '$.scope.providerFileId') IS NULL AND
-            json_type(target_json, '$.scope.name') IS NULL
-          ) OR
-          (
-            json_extract(target_json, '$.scope.kind') = 'dropbox_file' AND
-            json_type(target_json, '$.scope.providerFileId') = 'text' AND
-            length(trim(json_extract(target_json, '$.scope.providerFileId'))) > 0 AND
-            json_type(target_json, '$.scope.pathDisplay') = 'text' AND
-            length(trim(json_extract(target_json, '$.scope.pathDisplay'))) > 0 AND
-            json_type(target_json, '$.scope.providerFolderId') IS NULL AND
-            json_type(target_json, '$.scope.name') IS NULL
-          ) OR
-          (
-            json_extract(target_json, '$.scope.kind') = 'gdrive_file' AND
-            json_type(target_json, '$.scope.providerFileId') = 'text' AND
-            length(trim(json_extract(target_json, '$.scope.providerFileId'))) > 0 AND
-            json_type(target_json, '$.scope.name') = 'text' AND
-            length(trim(json_extract(target_json, '$.scope.name'))) > 0 AND
-            json_type(target_json, '$.scope.providerFolderId') IS NULL AND
-            json_type(target_json, '$.scope.pathDisplay') IS NULL
-          )
-        )
-      ) OR
-      (
-        json_extract(target_json, '$.kind') = 'custom_connector_operation' AND
-        json_extract(target_json, '$.capabilityId') IN ('custom_connector.read', 'custom_connector.write') AND
-        json_extract(target_json, '$.capabilityVersion') = 1 AND
-        json_type(target_json, '$.integrationAccountId') = 'text' AND
-        length(trim(json_extract(target_json, '$.integrationAccountId'))) > 0 AND
-        json_type(target_json, '$.connectorId') = 'text' AND
-        length(trim(json_extract(target_json, '$.connectorId'))) > 0 AND
-        json_type(target_json, '$.definitionRevision') = 'integer' AND
-        json_extract(target_json, '$.definitionRevision') > 0 AND
-        json_type(target_json, '$.definitionDigest') = 'text' AND
-        length(json_extract(target_json, '$.definitionDigest')) = 64 AND
-        json_extract(target_json, '$.definitionDigest') NOT GLOB '*[^0-9a-f]*' AND
-        json_type(target_json, '$.operationId') = 'text' AND
-        length(json_extract(target_json, '$.operationId')) BETWEEN 1 AND 48 AND
-        json_type(target_json, '$.scope') IS NULL AND
-        json_type(target_json, '$.target') IS NULL AND
-        json_type(target_json, '$.resourceScope') IS NULL
+        json_type(target_json, '$.target') IS NULL
       ) OR
       (
         json_extract(target_json, '$.kind') = 'commerce_read' AND
@@ -2511,7 +1942,7 @@ CREATE INDEX idx_access_grant_organisation_changed
 CREATE TABLE file_resource_source (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   integration_account_id TEXT NOT NULL REFERENCES integration_account (integration_account_id),
-  provider TEXT NOT NULL CHECK (provider IN ('dropbox', 'google_drive')),
+  provider TEXT NOT NULL CHECK (provider = 'google_drive'),
   provider_file_id TEXT NOT NULL CHECK (length(trim(provider_file_id)) > 0),
   source_sequence INTEGER NOT NULL CHECK (source_sequence > 0),
   provider_revision_json TEXT NOT NULL CHECK (json_valid(provider_revision_json)),
@@ -2586,7 +2017,7 @@ CREATE TABLE file_grant_admission (
   grant_id TEXT NOT NULL,
   grant_revision INTEGER NOT NULL CHECK (grant_revision > 0),
   integration_account_id TEXT NOT NULL REFERENCES integration_account (integration_account_id),
-  provider TEXT NOT NULL CHECK (provider IN ('dropbox', 'google_drive')),
+  provider TEXT NOT NULL CHECK (provider = 'google_drive'),
   provider_file_id TEXT NOT NULL CHECK (length(trim(provider_file_id)) > 0),
   containing_scope_key TEXT NOT NULL CHECK (length(trim(containing_scope_key)) > 0),
   provider_revision_json TEXT NOT NULL CHECK (json_valid(provider_revision_json)),
@@ -2755,7 +2186,7 @@ CREATE TABLE IF NOT EXISTS "onboarding_support_reference" (
   latest_occurred_at INTEGER NOT NULL,
   occurrence_count INTEGER NOT NULL CHECK (occurrence_count > 0),
   resolved_at INTEGER, provider TEXT CHECK (
-    provider IS NULL OR provider IN ('airtable', 'notion', 'slack', 'shopify', 'stripe', 'gmail', 'whatsapp', 'dropbox', 'google_drive', 'square')
+    provider IS NULL OR provider IN ('slack', 'gmail', 'whatsapp', 'google_drive', 'square')
   ), adapter_operation TEXT, lifecycle_before TEXT, lifecycle_after TEXT, redacted_provider_status TEXT, redacted_provider_request_id TEXT, durable_receipts TEXT CHECK (
     durable_receipts IS NULL OR json_valid(durable_receipts)
   ), last_successful_phase TEXT,
@@ -2765,7 +2196,7 @@ CREATE TABLE IF NOT EXISTS "onboarding_support_reference" (
 CREATE TABLE IF NOT EXISTS "provider_connection_attempt" (
   attempt_id TEXT PRIMARY KEY,
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
-  provider TEXT NOT NULL CHECK (provider IN ('airtable', 'notion', 'slack', 'shopify', 'stripe', 'gmail', 'whatsapp', 'dropbox', 'google_drive', 'square')),
+  provider TEXT NOT NULL CHECK (provider IN ('slack', 'gmail', 'whatsapp', 'google_drive', 'square')),
   environment TEXT NOT NULL CHECK (environment IN ('development', 'production')),
   user_id TEXT NOT NULL,
   existing_integration_account_id TEXT REFERENCES integration_account (integration_account_id),
@@ -2863,7 +2294,7 @@ CREATE TABLE IF NOT EXISTS "provider_authorization_state" (
   state_hash TEXT NOT NULL UNIQUE,
   attempt_id TEXT NOT NULL UNIQUE REFERENCES provider_connection_attempt (attempt_id),
   organisation_id TEXT NOT NULL,
-  provider TEXT NOT NULL CHECK (provider IN ('airtable', 'notion', 'slack', 'shopify', 'stripe', 'gmail', 'whatsapp', 'dropbox', 'google_drive', 'square')),
+  provider TEXT NOT NULL CHECK (provider IN ('slack', 'gmail', 'whatsapp', 'google_drive', 'square')),
   environment TEXT NOT NULL CHECK (environment IN ('development', 'production')),
   user_id TEXT NOT NULL,
   portal_subject_hash TEXT NOT NULL,
@@ -2893,7 +2324,7 @@ CREATE TABLE IF NOT EXISTS "provider_provisioning_attempt" (
   provisioning_attempt_id TEXT PRIMARY KEY,
   attempt_id TEXT NOT NULL UNIQUE REFERENCES provider_connection_attempt (attempt_id),
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
-  provider TEXT NOT NULL CHECK (provider IN ('airtable', 'notion', 'slack', 'shopify', 'stripe', 'gmail', 'whatsapp', 'dropbox', 'google_drive', 'square')),
+  provider TEXT NOT NULL CHECK (provider IN ('slack', 'gmail', 'whatsapp', 'google_drive', 'square')),
   environment TEXT NOT NULL CHECK (environment IN ('development', 'production')),
   lifecycle TEXT NOT NULL CHECK (
     lifecycle IN ('running', 'succeeded', 'failed_retryable', 'failed_terminal')
@@ -4685,6 +4116,7 @@ CREATE TABLE bakery_cost_product_plan (
   waste_override_minor INTEGER CHECK (waste_override_minor IS NULL OR waste_override_minor >= 0),
   formulas_json TEXT,
   updated_at INTEGER NOT NULL CHECK (updated_at >= 0),
+  price_sensitivity TEXT CHECK (price_sensitivity IS NULL OR price_sensitivity IN ('little', 'normal', 'a_lot')),
   PRIMARY KEY (organisation_id, product_id)
 );
 
@@ -4786,6 +4218,71 @@ CREATE TABLE kitchen_scenario_revision (
 
 CREATE INDEX idx_kitchen_scenario_revision_org_digest
   ON kitchen_scenario_revision (organisation_id, digest);
+
+-- Plan 107 phase 4: one server MuJoCo job of the Kitchen simulation. Its Actor
+-- (SimulationJobActor) runs it in chunks in a container. This row is the state
+-- (simulation-job.machine.ts), the lease that ends a lost job, the progress,
+-- and the wall seconds that the job reserved and used. The run document and
+-- its recordings live in R2 under bakery-sim-jobs-ephemeral/<orgId>/<jobId>/.
+CREATE TABLE kitchen_simulation_job (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  job_id TEXT NOT NULL CHECK (length(job_id) BETWEEN 1 AND 64),
+  target_kind TEXT NOT NULL CHECK (target_kind IN ('preset', 'workflow', 'layout')),
+  target_id TEXT NOT NULL CHECK (length(target_id) BETWEEN 1 AND 128),
+  target_title TEXT NOT NULL CHECK (length(target_title) BETWEEN 1 AND 120),
+  scenario_digest TEXT NOT NULL CHECK (length(scenario_digest) = 64),
+  state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'completed', 'failed', 'cancelled', 'expired')),
+  period_key TEXT NOT NULL CHECK (length(period_key) = 7),
+  lease_expires_at INTEGER NOT NULL CHECK (lease_expires_at >= 0),
+  reserved_wall_seconds INTEGER NOT NULL CHECK (reserved_wall_seconds BETWEEN 1 AND 3600),
+  used_wall_seconds INTEGER NOT NULL DEFAULT 0 CHECK (used_wall_seconds >= 0),
+  progress_steps INTEGER NOT NULL DEFAULT 0 CHECK (progress_steps >= 0),
+  expected_steps INTEGER NOT NULL CHECK (expected_steps > 0),
+  chunks INTEGER NOT NULL DEFAULT 0 CHECK (chunks >= 0),
+  snapshot_id TEXT CHECK (snapshot_id IS NULL OR length(snapshot_id) BETWEEN 1 AND 128),
+  run_status TEXT CHECK (run_status IS NULL OR length(run_status) BETWEEN 1 AND 64),
+  stored_summaries INTEGER NOT NULL DEFAULT 0 CHECK (stored_summaries >= 0),
+  error_code TEXT CHECK (error_code IS NULL OR length(error_code) BETWEEN 1 AND 64),
+  error_detail TEXT CHECK (error_detail IS NULL OR length(error_detail) BETWEEN 1 AND 240),
+  failed_task TEXT CHECK (failed_task IS NULL OR length(failed_task) BETWEEN 1 AND 200),
+  requested_by TEXT NOT NULL,
+  created_at INTEGER NOT NULL CHECK (created_at >= 0),
+  started_at INTEGER,
+  ended_at INTEGER,
+  PRIMARY KEY (organisation_id, job_id),
+  CHECK ((state IN ('completed', 'failed', 'cancelled', 'expired')) = (ended_at IS NOT NULL)),
+  CHECK ((state IN ('failed', 'expired')) = (error_code IS NOT NULL))
+);
+
+CREATE INDEX idx_kitchen_simulation_job_org_created
+  ON kitchen_simulation_job (organisation_id, created_at DESC);
+CREATE INDEX idx_kitchen_simulation_job_org_active
+  ON kitchen_simulation_job (organisation_id, lease_expires_at)
+  WHERE state IN ('queued', 'running');
+
+-- Plan 107 phase 4: the limits of one Organisation for server MuJoCo jobs. A
+-- shop with no row has the defaults of the code. The Platform operator sets a
+-- row; no page writes it.
+CREATE TABLE kitchen_simulation_quota (
+  organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
+  max_concurrent_jobs INTEGER NOT NULL CHECK (max_concurrent_jobs BETWEEN 0 AND 8),
+  max_job_wall_seconds INTEGER NOT NULL CHECK (max_job_wall_seconds BETWEEN 20 AND 3600),
+  monthly_wall_seconds_limit INTEGER NOT NULL CHECK (monthly_wall_seconds_limit BETWEEN 0 AND 2592000),
+  set_by TEXT NOT NULL,
+  set_at INTEGER NOT NULL CHECK (set_at >= 0)
+);
+
+-- Plan 107 phase 4: the container wall seconds of one Organisation in one
+-- calendar month (UTC, 'YYYY-MM'). A submit reserves seconds; each end of a
+-- job releases its reservation and adds the seconds that it used.
+CREATE TABLE kitchen_simulation_quota_usage (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  period_key TEXT NOT NULL CHECK (length(period_key) = 7),
+  reserved_wall_seconds INTEGER NOT NULL DEFAULT 0 CHECK (reserved_wall_seconds >= 0),
+  used_wall_seconds INTEGER NOT NULL DEFAULT 0 CHECK (used_wall_seconds >= 0),
+  updated_at INTEGER NOT NULL CHECK (updated_at >= 0),
+  PRIMARY KEY (organisation_id, period_key)
+);
 
 CREATE TABLE bake_stock_level (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),

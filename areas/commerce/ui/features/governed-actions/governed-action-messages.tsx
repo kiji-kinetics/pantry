@@ -1,10 +1,5 @@
 import type React from "react";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import {
-  webhookPreviousSecretText,
-  webhookSecretNotice,
-  webhookTopicsText,
-} from "@kiji-kinetics/control-api/portal/webhook-change";
 
 /*
  * The text of a governed commerce change (Plan 101): the status band, the
@@ -13,10 +8,6 @@ import {
  * labels from `decision-labels.ts`. Dates and amounts come from `Intl` in the
  * Portal's language.
  */
-
-function checkoutsEnglish(count: number): string {
-  return count === 1 ? "1 checkout" : `${count} checkouts`;
-}
 
 export const GOVERNED_ACTION_MESSAGES = defineMessages({
   en: {
@@ -32,15 +23,27 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       authority: (name: string) => `Authority: ${name}`,
       connectedAccount: "Connected commerce account",
       reconcile: "Reconcile approved change",
-      retrySlack: "Retry Slack notification",
+      slack: {
+        sent: "Kiji Pantry posted this result in Slack.",
+        missing: "Kiji Pantry did not post this result in Slack.",
+        send: "Send the Slack notice again",
+        reasons: {
+          notInChannel:
+            "The Kiji Pantry app is not in the operations channel. In Slack, invite the app to the channel with /invite, then send the notice again.",
+          channelGone:
+            "Slack cannot find the operations channel, or the channel is archived. Choose a channel under Integrations, then send the notice again.",
+          connection:
+            "Slack does not accept the app's connection now. Connect Slack again under Integrations, then send the notice again.",
+          noAnswer:
+            "Slack did not answer. Wait one minute, then send the notice again.",
+          other: (reason: string) =>
+            `Slack refused the notice (${reason}). Send it again. If it fails again, check Slack under Integrations.`,
+        },
+      },
       decisionGroup: "Action decision",
       receipt: {
         confirmed: (provider: string, at: string) =>
           `Confirmed by ${provider} at ${at}.`,
-        refused: (provider: string, at: string) =>
-          `Refused by ${provider} at ${at}.`,
-        sent: (provider: string, at: string) =>
-          `Sent to ${provider} at ${at}. The result is not known.`,
       },
     },
     summary: {
@@ -66,12 +69,7 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
         "Record that staff made the order for this payment by hand.",
       change_checkout_payment_routes:
         "Publish and activate a checkout that sends each payment method to this account.",
-      change_webhook_subscription: "Change where the shop posts its events.",
-      change_storefront_site_origins:
-        "Change the sites that may show this storefront's checkout.",
       stock_operation: "Change this stock or purchasing record.",
-      install_merchant_plugin:
-        "Install a plugin that checks every checkout of the shop.",
     },
     facts: {
       product: "Product",
@@ -90,15 +88,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       entry: "Entry",
       entryRevision: "Entry revision",
       listRevision: "List revision",
-      addsRecords: "Adds records",
-      keepsOn: {
-        customer: "Keeps on each customer",
-        product: "Keeps on each product",
-        variant: "Keeps on each variant",
-      },
-      maySubmit: "May submit",
-      on: "On",
-      action: "Action",
       newPrice: "New price",
       offerRevision: "Offer revision",
       allowanceRevision: "Price allowance revision",
@@ -108,22 +97,20 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
         "Merchant approval status is provider-managed; automatic eligibility is not asserted.",
       commerce_full_refund:
         "Merchant approval is required before this full refund can run.",
+      counterSale: {
+        provider:
+          "The refund goes back to the customer's payment. The order leaves the pickup queue and its held stock comes back.",
+        cash: "Hand this amount back to the customer in cash. The order leaves the pickup queue and its held stock comes back.",
+        manual_cash:
+          "The payment provider cannot refund this payment. Hand this amount back to the customer in cash. The order leaves the pickup queue and its held stock comes back.",
+        none: "No refund: this sale is already refunded. The order leaves the pickup queue and its held stock comes back.",
+      },
       reasons: {
         customer_requested: "Customer requested cancellation",
         fraud_suspected: "Suspected fraud",
         inventory_unavailable: "Inventory unavailable",
       },
       refunds: { none: "No refund", full: "Full refund" },
-    },
-    preview: {
-      checking: "Checking recent checkouts…",
-      unavailable: "The check of recent checkouts is unavailable.",
-      nothing: "No recent checkouts to check.",
-      recent: "Recent checkouts",
-      ranOn: (count: number) => `: the rule ran on the last ${count}.`,
-      refusesNone: " It refuses none of them.",
-      refuses: (count: number) => `Refuses ${checkoutsEnglish(count)}:`,
-      failsOn: (count: number) => `Fails on ${checkoutsEnglish(count)}:`,
     },
     trace: {
       label: "Commerce activity",
@@ -169,8 +156,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       provider: "Provider",
       receipt: "Receipt",
       recordedAt: "Recorded",
-      jobPending:
-        "The provider accepted the job. Its completion is still pending.",
       refundAttempt: (id: string) =>
         `Refund attempt ${id} was recorded. Payment settlement follows the provider’s records.`,
     },
@@ -238,23 +223,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       notKnown: "Not known",
       notes: "Notes",
     },
-    webhook: {
-      address: "Address",
-      events: "Events",
-      oldSecret: "Old secret",
-      topics: webhookTopicsText,
-      previousSecret: webhookPreviousSecretText,
-      secretNotice: webhookSecretNotice,
-    },
-    sites: {
-      heading: (storefront: React.ReactNode): React.ReactNode => (
-        <>Sites that may show the checkout of {storefront}</>
-      ),
-      add: "Add",
-      remove: "Remove",
-      after: "Sites after",
-      onlyKiji: "Only Kiji's own pages",
-    },
     menuPrice: {
       was: (price: string) => `Was ${price}`,
       kinds: {
@@ -300,13 +268,26 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       authority: (name) => `適用先: ${name}`,
       connectedAccount: "接続した販売アカウント",
       reconcile: "承認済みの変更を照合",
-      retrySlack: "Slack への通知を再試行",
+      slack: {
+        sent: "この結果を Slack に投稿しました。",
+        missing: "この結果は Slack に投稿されていません。",
+        send: "Slack に通知をもう一度送る",
+        reasons: {
+          notInChannel:
+            "Kiji Pantry のアプリが運用チャンネルに入っていません。Slack で /invite を使ってアプリをチャンネルに招待してから、もう一度送ってください。",
+          channelGone:
+            "Slack で運用チャンネルが見つからないか、チャンネルがアーカイブされています。「連携」でチャンネルを選んでから、もう一度送ってください。",
+          connection:
+            "Slack がアプリの接続を受け付けていません。「連携」で Slack をもう一度接続してから、もう一度送ってください。",
+          noAnswer:
+            "Slack から応答がありません。1 分待ってから、もう一度送ってください。",
+          other: (reason) =>
+            `Slack が通知を受け付けませんでした（${reason}）。もう一度送ってください。また失敗したら、「連携」で Slack を確認してください。`,
+        },
+      },
       decisionGroup: "変更の判断",
       receipt: {
         confirmed: (provider, at) => `${at}に${provider}が確認しました。`,
-        refused: (provider, at) => `${at}に${provider}が拒否しました。`,
-        sent: (provider, at) =>
-          `${at}に${provider}へ送信しました。結果はまだわかりません。`,
       },
     },
     summary: {
@@ -328,12 +309,7 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
         "スタッフがこの決済の注文を手作業で作ったことを記録します。",
       change_checkout_payment_routes:
         "各支払い方法をこのアカウントで受け付けるチェックアウトを公開し、有効にします。",
-      change_webhook_subscription: "お店がイベントを送る先を変更します。",
-      change_storefront_site_origins:
-        "このストアフロントのチェックアウトを表示できるサイトを変更します。",
       stock_operation: "この在庫または仕入れの記録を変更します。",
-      install_merchant_plugin:
-        "お店のすべてのチェックアウトを確認するプラグインをインストールします。",
     },
     facts: {
       product: "商品",
@@ -352,15 +328,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       entry: "項目",
       entryRevision: "項目のリビジョン",
       listRevision: "リストのリビジョン",
-      addsRecords: "追加する記録",
-      keepsOn: {
-        customer: "各お客様に保存",
-        product: "各商品に保存",
-        variant: "各バリエーションに保存",
-      },
-      maySubmit: "送信できるコマンド",
-      on: "実行するイベント:",
-      action: "アクション",
       newPrice: "新しい価格",
       offerRevision: "販売条件のリビジョン",
       allowanceRevision: "価格の許容範囲のリビジョン",
@@ -369,22 +336,20 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       provider_managed:
         "承認の状態は決済サービスが管理します。自動で対象になるとは限りません。",
       commerce_full_refund: "この全額返金を行うには、お店の承認が必要です。",
+      counterSale: {
+        provider:
+          "返金はお客様の支払い方法に戻ります。注文は受け取り待ちから外れ、確保した在庫が戻ります。",
+        cash: "この金額を現金でお客様にお返しください。注文は受け取り待ちから外れ、確保した在庫が戻ります。",
+        manual_cash:
+          "この支払いは決済サービスから返金できません。この金額を現金でお客様にお返しください。注文は受け取り待ちから外れ、確保した在庫が戻ります。",
+        none: "返金はありません。この販売はすでに返金済みです。注文は受け取り待ちから外れ、確保した在庫が戻ります。",
+      },
       reasons: {
         customer_requested: "お客様がキャンセルを希望",
         fraud_suspected: "不正の疑い",
         inventory_unavailable: "在庫切れ",
       },
       refunds: { none: "返金なし", full: "全額返金" },
-    },
-    preview: {
-      checking: "最近のチェックアウトを確認しています…",
-      unavailable: "最近のチェックアウトを確認できません。",
-      nothing: "確認する最近のチェックアウトはありません。",
-      recent: "最近のチェックアウト",
-      ranOn: (count) => `: 直近の${count}件でルールを実行しました。`,
-      refusesNone: "拒否するものはありません。",
-      refuses: (count) => `${count}件を拒否:`,
-      failsOn: (count) => `${count}件で失敗:`,
     },
     trace: {
       label: "販売のアクティビティ",
@@ -427,7 +392,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       provider: "サービス",
       receipt: "受領番号",
       recordedAt: "記録日時",
-      jobPending: "サービスが処理を受け付けました。完了はまだです。",
       refundAttempt: (id) =>
         `返金処理 ${id} を記録しました。決済の確定は決済サービスの記録に従います。`,
     },
@@ -493,30 +457,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       expectedDelivery: "納品予定",
       notKnown: "未定",
       notes: "メモ",
-    },
-    webhook: {
-      address: "送信先",
-      events: "イベント",
-      oldSecret: "以前のシークレット",
-      topics: (topics) =>
-        topics.includes("*") ? "すべてのイベント" : topics.join(", "),
-      previousSecret: (hours) =>
-        hours === 0
-          ? "以前のシークレットはすぐに使えなくなります"
-          : `以前のシークレットも${hours}時間は署名に使われます`,
-      secretNotice: (change) =>
-        webhookSecretNotice(change) === null
-          ? null
-          : "承認後、オーナーまたは管理者が「Webhook」を開き、新しいシークレットを一度だけ表示します。",
-    },
-    sites: {
-      heading: (storefront) => (
-        <>{storefront} のチェックアウトを表示できるサイト</>
-      ),
-      add: "追加",
-      remove: "削除",
-      after: "変更後のサイト",
-      onlyKiji: "Kiji のページのみ",
     },
     menuPrice: {
       was: (price) => `通常価格 ${price}`,

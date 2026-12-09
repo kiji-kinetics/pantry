@@ -39,8 +39,7 @@ through the final destination and replay.
 
 Run `pnpm --filter @kiji-kinetics/platform test:e2e` for the Platform E2E suite. Lifecycle
 changes also require `test:onboarding-closure`. Commerce lifecycle changes
-require `test:commerce-lab` and the lab reset, seed, scenario, and verify sequence
-listed in the repository guide. Confirm the selected local lab before resetting it.
+require the engine tests and the commerce journeys that ENG-04 lists.
 
 A live Slack journey may post only within the target authorized by the task.
 Use local E2E fixtures when no live target is authorized. Do not deploy, purchase

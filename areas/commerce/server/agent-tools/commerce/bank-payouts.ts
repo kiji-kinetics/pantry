@@ -9,7 +9,7 @@ const DAY = "^\\d{4}-\\d{2}-\\d{2}$";
 export const bankPayoutsRead = defineCommerceTool({
   name: "bank_payouts_read",
   description:
-    "Read the money that Stripe and Square send to the shop's bank, as staff see it on the Payouts page and on the Money card of the Today page: each payout with its provider, its amount, its status (on_its_way, arrived, failed, cancelled), the calendar day that it arrives at the bank and the first and last sale that it pays out. " +
+    "Read the money that Square sends to the shop's bank, as staff see it on the Payouts page and on the Money card of the Today page: each payout with its provider, its amount, its status (on_its_way, arrived, failed, cancelled), the calendar day that it arrives at the bank and the first and last sale that it pays out. " +
     "summary adds the payouts that are on their way and the payouts that arrived, one total for each currency. sources says how the read went for each connected provider: a state other than read means that the payouts of that provider are missing, so say so. " +
     "Give start and end as calendar days, YYYY-MM-DD: the read lists the payouts that arrive from start up to the day before end. The window is at most 32 days, and the read lists at most 200 payouts: truncated says when there are more. " +
     "It reads the providers at the call. It names no bank account and no buyer, and it moves no money.",

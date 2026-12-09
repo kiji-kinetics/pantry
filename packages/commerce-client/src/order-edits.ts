@@ -2,14 +2,19 @@
 // lines, or add lines, before fulfilment starts. Each edit and each later
 // payment is an order change; the order record is the current order.
 import type { CommerceEngineTimestamp } from "./commerce-resources.ts";
-import {
-  type CommerceManualTenderV1,
-} from "./draft-orders.ts";
 import type { CommerceBuyerQuotedCheckoutV1 } from "./storefront-client.ts";
 import { parseEditCommerceOrderV1 as parseEditCommerceOrderV1Record, parseExchangeCommerceOrderLinesV1 as parseExchangeCommerceOrderLinesV1Record, parseOpenCommerceBuyerOrderBalanceV1 as parseOpenCommerceBuyerOrderBalanceV1Record, parseRecordCommerceOrderManualPaymentV1 as parseRecordCommerceOrderManualPaymentV1Record, parseCommerceOrderChangeV1 as parseCommerceOrderChangeV1Record, parseCommerceOrderChangesV1 as parseCommerceOrderChangesV1Record } from "@kiji-kinetics/commerce-contracts/records/api-order-edits";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
 type Money = Readonly<{ amountMinor: number; currency: string }>;
+
+/**
+ * Money that staff took outside a payment provider: cash at the counter, or
+ * a bank transfer with the reference on the statement.
+ */
+export type CommerceManualTenderV1 =
+  | Readonly<{ method: "cash" }>
+  | Readonly<{ method: "bank_transfer"; reference: string }>;
 
 /** One order line as an order change accepted it. */
 export type CommerceOrderChangeLineV1 = Readonly<{

@@ -16,6 +16,7 @@ import {
 import { timestampNanoseconds, validTimestamp } from "./commerce-timestamp.ts";
 import { invalidShape } from "./query-parts.ts";
 import { cursorRefusal } from "./cursor-values.ts";
+import { commerceSourceSchema } from "./records/provenance.ts";
 
 export const customCommerceEntityStateSchema = Type.Union([
   OpenObject({ state: Type.Literal("active") }),
@@ -39,7 +40,7 @@ export type CommerceFreshness = StrictUnion<
 export const sourceProvenanceSchema = OpenObject({
   organisationId: trimmedIdentityTextSchema,
   integrationAccountId: trimmedIdentityTextSchema,
-  source: Type.Enum(["shopify", "stripe", "lab", "commerce"]),
+  source: commerceSourceSchema,
   resourceType: Type.Enum([
     "product",
     "sellable_variant",

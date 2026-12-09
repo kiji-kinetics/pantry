@@ -26,9 +26,13 @@ import {
   announceSupportDiagnostics,
   ownSupportDiagnostics,
 } from "../../pages/integration-support-toast";
-import type { ConnectedAppItem, IntegrationCatalogItem } from "./overview";
+import {
+  IntegrationsOverview,
+  type ConnectedAppItem,
+  type IntegrationCatalogItem,
+} from "./overview";
+import { ConnectionDialog } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/connection-dialog";
 import type { IntegrationRouteId } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/route-id";
-import { CustomConnectorsWorkspace } from "./custom-connectors";
 import { assertNever } from "@kiji-kinetics/std";
 import {
   useOnePasswordStatus,
@@ -56,7 +60,7 @@ import {
   connectionAttentionMessage,
 } from "./setup";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   INTEGRATIONS_MESSAGES,
@@ -110,6 +114,7 @@ export function IntegrationsPage(
   props: IntegrationsPageProps,
 ): React.ReactNode {
   const routeMessages = useMessages(INTEGRATIONS_ROUTE_MESSAGES);
+  const language = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const closeConnection = closeIntegrationConnection.bind(
@@ -247,36 +252,9 @@ export function IntegrationsPage(
         <h2 id="connections-title" className="visually-hidden">
           {routeMessages.connectedSystems}
         </h2>
-        <CustomConnectorsWorkspace
-          organisationId={props.organisationId}
-          configurationVersion={props.configurationVersion}
-          canManage={props.canManage}
+        <IntegrationsOverview
           query={query}
-          basePath={basePath}
-          accessPath={workspacePagePath(
-            props.organisationHandle,
-            props.workspaceHandle,
-            "access",
-          )}
-          presentation={{
-            kind: "directory",
-            title: active?.label ?? null,
-            tile:
-              active === null || active.panelShowsMarks === true ? null : (
-                <ProviderTile provider={active.tile} label={active.label} />
-              ),
-            description: active?.description ?? null,
-            close: closeConnection,
-            detail:
-              active === null ? null : (
-                <IntegrationDetail
-                  entry={active}
-                  detailContent={props.detailContent}
-                  retryDetail={props.retryDetail}
-                />
-              ),
-          }}
-          directory={{
+          content={{
             apps: catalog
               .filter(isAppCatalogItem)
               .sort(compareIntegrationCatalogItems),
@@ -284,6 +262,26 @@ export function IntegrationsPage(
             connectedApps,
           }}
         />
+        <ConnectionDialog
+          open={active !== null}
+          title={active?.label ?? ""}
+          tile={
+            active === null || active.panelShowsMarks === true ? null : (
+              <ProviderTile provider={active.tile} label={active.label} />
+            )
+          }
+          description={active?.description ?? null}
+          close={closeConnection}
+          language={language}
+        >
+          {active === null ? null : (
+            <IntegrationDetail
+              entry={active}
+              detailContent={props.detailContent}
+              retryDetail={props.retryDetail}
+            />
+          )}
+        </ConnectionDialog>
       </section>
     </div>
   );
@@ -335,14 +333,7 @@ function closeIntegrationConnection(
   search: string,
 ): void {
   const parameters = new URLSearchParams(search);
-  for (const key of [
-    "integration",
-    "account",
-    "customConnector",
-    "setupAttempt",
-    "customAction",
-    "focus",
-  ]) {
+  for (const key of ["integration", "account", "focus"]) {
     parameters.delete(key);
   }
   void navigate(
@@ -779,8 +770,7 @@ function integrationOverviewAccountAction(
     case "degraded":
       return messages.review;
     case "active":
-      return (account.provider === "dropbox" ||
-        account.provider === "google_drive") &&
+      return account.provider === "google_drive" &&
         account.selectedResources.length === 0
         ? messages.chooseFiles
         : shared.manage;

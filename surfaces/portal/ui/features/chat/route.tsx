@@ -1,7 +1,6 @@
 // Loads here, before the other imports, so that the CSS order stays the same.
 import "./operation-events";
 import { ChatGoalControl } from "./goal";
-import { ChatExecutionTrace } from "./execution-trace";
 import { effortLabel } from "@kiji-kinetics/ui/features/chat/effort-labels";
 import { useUserPreferences } from "@kiji-kinetics/ui/preferences/context";
 import { useLanguage } from "@kiji-kinetics/ui/language";
@@ -10,6 +9,8 @@ import type { Language } from "@kiji-kinetics/std/language";
 import { CHAT_MESSAGES, type ChatText } from "./chat-messages";
 import type { UserPreferenceOwner } from "@kiji-kinetics/ui/preferences/owner";
 import type { ConversationId, VoiceHeard } from "@kiji-kinetics/control-api";
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
+import { CHAT_REQUEST_TEXTS } from "@kiji-kinetics/control-api/texts/chat-requests";
 import { publishChatAgentRequest } from "./agent-request";
 import {
   ComposerSubmissions,
@@ -35,7 +36,6 @@ import {
   Paperclip,
   Plug,
   Plus,
-  ShieldCheck,
   Split,
   SquarePen,
   X,
@@ -46,7 +46,7 @@ import "./organizer";
 import { chatSourceParts } from "./sources";
 import type { ChatWorkspaceContext } from "./context";
 import { ChatResponseIndicator, renderChatTimeline } from "./activity";
-import { ComposerGlow } from "./composer-glow";
+import { ComposerGlow, ComposerVoiceBeam } from "./composer-glow";
 import { ChatPermissionPrompt } from "./permission-prompt";
 import { ChatHeldStepPrompt } from "@kiji-kinetics/area-organisation/ui/features/access/chat-held-step-prompt";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
@@ -60,7 +60,7 @@ import {
 import { VoiceControl, VoiceHeaderMark } from "@kiji-kinetics/surface-voice/ui/features/voice/control";
 import { UserMessageMarks } from "./message-marks";
 import { ScreenChip } from "./screen-chip";
-import { ContextEstimateMenu, WorkspaceAccessMenu } from "./composer-menus";
+import { ContextWindowMenu, WorkspaceAccessMenu } from "./composer-menus";
 import { mergeDirectoryResult, type PageState } from "./page-state";
 import { VoiceApprovalContext } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
 import {
@@ -68,13 +68,6 @@ import {
   noteVoiceConversation,
   voiceSessionFor,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/host";
-import { CustomConnectorsWorkspace } from "@kiji-kinetics/area-integrations/ui/features/integrations/custom-connectors";
-import {
-  customConnectorCollectionPath,
-  customConnectorPath,
-  customConnectorRevisionPath,
-  mutateCustomConnector,
-} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/custom-connector-api";
 import {
   ChatAccessError,
   markChatRead,
@@ -106,7 +99,6 @@ import { configurationDraftInserts } from "./configuration-draft-cards";
 import { createSideCaseActions } from "./side-cases";
 import { sideCaseInserts } from "./side-case-cards"; import { chatCommerceActionCards, withoutCommerceActionLinks } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/chat-commerce-action-card";
 import "./styles.css";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ChatEffort, Project } from "@kiji-kinetics/control-api";
 import { errorMessage } from "@kiji-kinetics/std";
 import {
@@ -120,19 +112,15 @@ import {
   selectedModelFromState,
 } from "./model-choice";
 import {
-  EMPTY_DIRECTORY,
   SIGNAL_READ_DELAY_MS,
   SIGNAL_SAFETY_READ_MS,
   applyConversationRead,
   chatWorkIsActive,
   chatWorkIsRetryable,
   focusBranchPoint,
-  formatUsage,
   initialConversationId,
   projectHasId,
   renderChatAttachmentPart,
-  renderOperation,
-  renderSource,
   streamAfterConversationRefresh,
   threadSidebarStyle,
   timelineEventHasId,
@@ -151,6 +139,8 @@ type Props = {
   readonly basePath: string;
   readonly integrationsPath: string;
   readonly accessPath: string;
+  /** Agents › Activity, where a turn's "Run details" open its Case. */
+  readonly activityPath?: string;
   /** The pages that an email draft's sources open. */
   readonly sourceLinks?: MailSourceLinks;
   readonly canManage: boolean;
@@ -166,6 +156,8 @@ export type State = {
     readonly messageId: string;
   } | null;
   readonly queued: readonly { readonly id: string; readonly text: string }[];
+  /** Whether the queue shows its messages, or only the next one in a line. */
+  readonly queueOpen: boolean;
   readonly steering: boolean;
   /** The queued message that is on its way into the running turn. */
   readonly steeringQueuedId: string | null;
@@ -189,10 +181,8 @@ export type State = {
   readonly draftConflictNotice: {
     readonly conversationId: ConversationId;
   } | null;
-  readonly setupOpen: boolean;
   readonly history: "closed" | "open" | "closing";
   readonly openingConversationId: ConversationId | null;
-  readonly savingCard: string | null;
   readonly stream: ChatStreamState;
   readonly observationVersion: number;
   readonly metadataUpdate: ChatMetadataUpdateState;
@@ -222,6 +212,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     forking: false,
     forkConfirmation: null,
     queued: [],
+    queueOpen: true,
     steering: false,
     steeringQueuedId: null,
     stopRetryDueFor: null,
@@ -236,10 +227,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     draftConflictNotice: null,
     history: "closed",
     openingConversationId: null,
-    setupOpen: new URLSearchParams(window.location.search).has(
-      "customConnector",
-    ),
-    savingCard: null,
     stream: { kind: "idle" },
     observationVersion: 0,
     metadataUpdate: { kind: "idle" },
@@ -250,7 +237,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   };
   private readonly historyDialog = React.createRef<HTMLDialogElement>();
   private readonly forkDialog = React.createRef<HTMLDialogElement>();
-  private readonly dialog = React.createRef<HTMLDialogElement>();
   readonly composer = React.createRef<HTMLTextAreaElement>();
   readonly goal = React.createRef<ChatGoalControl>();
   readonly transcript = React.createRef<MessageScroller>();
@@ -315,6 +301,8 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   private directorySearchTimer: number | null = null;
   directorySearchVersion = 0;
   draftDirty = false;
+  /** A queued message is on its way back into the message box. */
+  editingQueued = false;
   private readonly dismissComposerMenus =
     this.closeComposerMenusOutside.bind(this);
   private unsubscribeBakerySurface: (() => void) | null = null;
@@ -381,8 +369,11 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     ) {
       this.cancelThreadsResize();
     }
-    syncDialog(this.dialog, this.state.setupOpen);
-    syncDialog(this.historyDialog, this.state.history !== "closed");
+    syncDialog(
+      this.historyDialog,
+      this.state.history === "open",
+      this.finishHistoryClose,
+    );
     syncDialog(this.forkDialog, this.state.forkConfirmation !== null);
     this.syncStream();
     publishChatAgentRequest(this.state, this.stop.bind(this));
@@ -717,7 +708,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       steering: false,
       steeringQueuedId: null,
       openingConversationId: null,
-      savingCard: null,
       metadataUpdate: { kind: "idle" },
       stream: { kind: "idle" },
       selectedProject: null,
@@ -727,7 +717,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   }
   private markConversationRead(): void {
     if (
-      this.state.setupOpen ||
       this.state.history !== "closed" ||
       this.state.forkConfirmation !== null ||
       this.state.page.kind !== "ready"
@@ -911,6 +900,12 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   steerQueued(...args: Parameters<typeof chatComposerMethods.steerQueued>) {
     return chatComposerMethods.steerQueued.apply(this, args);
   }
+  editQueued(...args: Parameters<typeof chatComposerMethods.editQueued>) {
+    return chatComposerMethods.editQueued.apply(this, args);
+  }
+  private toggleQueue() {
+    return chatComposerMethods.toggleQueue.apply(this);
+  }
   private watchStopRetry(
     ...args: Parameters<typeof chatComposerMethods.watchStopRetry>
   ) {
@@ -1093,115 +1088,16 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   private retry(...args: Parameters<typeof chatComposerMethods.retry>) {
     return chatComposerMethods.retry.apply(this, args);
   }
-  updateLocation(includeSetup: boolean): void {
+  updateLocation(): void {
     const url = new URL(this.props.basePath, window.location.origin);
     if (this.conversationId !== null)
       url.searchParams.set("conversation", this.conversationId);
-    if (includeSetup) {
-      const current = new URLSearchParams(window.location.search);
-      for (const name of ["customConnector", "setupAttempt"]) {
-        const value = current.get(name);
-        if (value !== null) url.searchParams.set(name, value);
-      }
-    }
     window.history.replaceState(
       window.history.state,
       "",
       `${url.pathname}${url.search}`,
     );
     notifySurfaceListeners();
-  }
-  private async connect(
-    message: Variant<ChatMessage, "connector">,
-  ): Promise<void> {
-    const selectionVersion = this.selectionVersion;
-    if (this.state.savingCard !== null || this.state.page.kind !== "ready")
-      return;
-    this.setState({ savingCard: message.id, error: null });
-    try {
-      const latest = await readChat(
-        this.props.organisationId,
-        this.conversationId,
-      );
-      const path =
-        message.target.kind === "new"
-          ? customConnectorCollectionPath(this.props.organisationId)
-          : `${customConnectorPath(this.props.organisationId, message.target.connectorId)}/revisions`;
-      const body =
-        message.target.kind === "new"
-          ? { document: message.connector.document }
-          : {
-              document: message.connector.document,
-              expectedHeadRevision: message.target.expectedHeadRevision,
-            };
-      const created = await mutateCustomConnector(
-        path,
-        "POST",
-        body,
-        latest.configurationVersion,
-        `chat-${message.id}-create`,
-      );
-      const connectorId =
-        message.target.kind === "revision"
-          ? message.target.connectorId
-          : created.connectorId;
-      if (connectorId === null || created.revision === null)
-        throw new Error(this.text.page.savedConnectorUnavailable);
-      const validated = await mutateCustomConnector(
-        customConnectorRevisionPath(
-          this.props.organisationId,
-          connectorId,
-          created.revision.revision,
-          "validate",
-        ),
-        "POST",
-        { authoringDigest: created.revision.authoringDigest },
-        Math.max(created.configurationVersion, latest.configurationVersion),
-        `chat-${message.id}-validate`,
-      );
-      if (!this.mounted || selectionVersion !== this.selectionVersion) return;
-      const url = new URL(this.props.basePath, window.location.origin);
-      if (this.conversationId !== null)
-        url.searchParams.set("conversation", this.conversationId);
-      url.searchParams.set("customConnector", connectorId);
-      window.history.replaceState(
-        window.history.state,
-        "",
-        `${url.pathname}${url.search}`,
-      );
-      if (this.mounted && selectionVersion === this.selectionVersion)
-        this.setState({
-          setupOpen: true,
-          page: {
-            kind: "ready",
-            data: {
-              ...latest,
-              configurationVersion: Math.max(
-                validated.configurationVersion,
-                latest.configurationVersion,
-                created.configurationVersion,
-              ),
-            },
-          },
-        });
-    } catch (error) {
-      if (this.mounted && selectionVersion === this.selectionVersion)
-        this.setState({
-          error: errorMessage(error, this.text.somethingWentWrong),
-        });
-    } finally {
-      if (this.mounted && selectionVersion === this.selectionVersion)
-        this.setState({ savingCard: null });
-    }
-  }
-  private closeSetup(): void {
-    this.setState({ setupOpen: false });
-    this.updateLocation(false);
-    void this.refresh();
-  }
-  private continueAfterSetup(): void {
-    this.closeSetup();
-    void this.send(this.text.page.checkConnectorSetup, null);
   }
   chatBasePath(): string {
     if (this.conversationId === null) return this.props.basePath;
@@ -1246,65 +1142,15 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     const event = conversation?.timeline.find(
       timelineEventHasId.bind(null, message.id),
     );
-    const inherited =
-      conversation?.lineage.kind === "fork" &&
-      event !== undefined &&
-      event.sequence <= conversation.lineage.throughSequence;
     const sources = chatSourceParts(
       event?.kind === "assistant" ? (event.sources ?? []) : [],
     );
     if (message.kind === "activity")
       return (
         <p className="chat-activity" key={message.id}>
-          {message.text}
+          {/* A note or a failure that the server words, in the reader's language. */}
+          {CHAT_TEXTS.in(this.props.language, message.text)}
         </p>
-      );
-    if (message.kind === "connector")
-      return (
-        <article className="chat-message chat-assistant" key={message.id}>
-          <p>{message.text}</p>
-          <section
-            className="chat-connector-card"
-            aria-label={text.page.connectorCard(message.connector.name)}
-          >
-            <div className="chat-card-title">
-              <Plug size={24} aria-hidden="true" />
-              <div>
-                <h3>{message.connector.name}</h3>
-                <span>{text.page.customConnector}</span>
-              </div>
-            </div>
-            <p>{message.connector.description}</p>
-            <span className="chat-destination">{message.connector.origin}</span>
-            <ul aria-label={text.page.proposedAccess}>
-              {message.connector.operations.map(renderOperation)}
-            </ul>
-            {message.connector.documentationUrls.length === 0 ? null : (
-              <section aria-label={text.sources}>
-                <h4>{text.sources}</h4>
-                <ul>{message.connector.documentationUrls.map(renderSource)}</ul>
-              </section>
-            )}
-            <button
-              type="button"
-              className="primary-button"
-              disabled={inherited || conversation?.lifecycle === "archived"}
-              aria-disabled={this.state.savingCard !== null}
-              aria-busy={this.state.savingCard === message.id}
-              onClick={this.connect.bind(this, message)}
-            >
-              {this.state.savingCard === message.id
-                ? text.page.openingConnector
-                : message.target.kind === "revision"
-                  ? text.page.reviewRevision
-                  : text.page.connect}
-            </button>
-            <small>
-              <ShieldCheck size={14} aria-hidden="true" />
-              {text.page.apiKeyStaysOut}
-            </small>
-          </section>
-        </article>
       );
     return (
       <article
@@ -1321,14 +1167,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
             <div className="chat-message-actions">
               {this.renderResponseActions(message.id, message.text)}
               {this.renderMessageTime(message.id)}
-              {this.usageForMessage(message.id) === null ? null : (
-                <small
-                  className="chat-usage"
-                  title={formatUsage(this.usageForMessage(message.id))}
-                >
-                  {formatUsage(this.usageForMessage(message.id))}
-                </small>
-              )}
             </div>
           </>
         ) : (
@@ -1337,7 +1175,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
               {message.text}
               {event?.kind === "user" ? <UserMessageMarks event={event} /> : null}
             </p>
-            {event?.kind === "user" ? (
+            {event?.kind === "user" && event.attachments.length > 0 ? (
               <ul
                 className="chat-retained-files"
                 aria-label={text.page.messageAttachments}
@@ -1354,7 +1192,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       </article>
     );
   }
-  private usageForMessage(
+  usageForMessage(
     ...args: Parameters<typeof chatMessageViews.usageForMessage>
   ) {
     return chatMessageViews.usageForMessage.apply(this, args);
@@ -1363,6 +1201,11 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     ...args: Parameters<typeof chatMessageViews.renderMessageTime>
   ) {
     return chatMessageViews.renderMessageTime.apply(this, args);
+  }
+  renderTurnActivity(
+    ...args: Parameters<typeof chatMessageViews.renderTurnActivity>
+  ) {
+    return chatMessageViews.renderTurnActivity.apply(this, args);
   }
   renderResponseActions(
     ...args: Parameters<typeof chatMessageViews.renderResponseActions>
@@ -1409,14 +1252,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     ...args: Parameters<typeof chatMessageViews.renderDerivedThread>
   ) {
     return chatMessageViews.renderDerivedThread.apply(this, args);
-  }
-  rateResponse(...args: Parameters<typeof chatMessageViews.rateResponse>) {
-    return chatMessageViews.rateResponse.apply(this, args);
-  }
-  regenerateResponse(
-    ...args: Parameters<typeof chatMessageViews.regenerateResponse>
-  ) {
-    return chatMessageViews.regenerateResponse.apply(this, args);
   }
   isInheritedEvent(
     ...args: Parameters<typeof chatMessageViews.isInheritedEvent>
@@ -1471,11 +1306,9 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   closeHistory(...args: Parameters<typeof chatThreadSidebar.closeHistory>) {
     return chatThreadSidebar.closeHistory.apply(this, args);
   }
-  private finishHistoryClose(
-    ...args: Parameters<typeof chatThreadSidebar.finishHistoryClose>
-  ) {
-    return chatThreadSidebar.finishHistoryClose.apply(this, args);
-  }
+  private readonly finishHistoryClose = (): void => {
+    chatThreadSidebar.finishHistoryClose.call(this);
+  };
 
   private dismissHistoryBackdrop(
     ...args: Parameters<typeof chatThreadSidebar.dismissHistoryBackdrop>
@@ -1722,9 +1555,8 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
         <dialog
           id="chat-history"
           className="chat-history-dialog"
-          data-state={this.state.history}
+          data-own-motion=""
           onClick={this.dismissHistoryBackdrop.bind(this)}
-          onTransitionEnd={this.finishHistoryClose.bind(this)}
           aria-labelledby="chat-history-title"
           ref={this.historyDialog}
           onCancel={cancelDialog.bind(null, this.closeHistory.bind(this))}
@@ -1862,7 +1694,10 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                     }
                     icon={<Plug size={18} />}
                     title={text.page.setUpChat}
-                    description={data.model.message}
+                    description={CHAT_REQUEST_TEXTS.in(
+                      this.props.language,
+                      data.model.message,
+                    )}
                     actions={
                       <a
                         className="primary-button button-link"
@@ -1916,6 +1751,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                       conversation.timeline,
                       conversation.work,
                       this.renderTimelineEvent.bind(this),
+                      this.renderTurnActivity.bind(this),
                       [
                         ...emailDraftInserts(data.emailReview, {
                           actions: createEmailReviewActions(
@@ -1964,13 +1800,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                         }),
                       ],
                     )}
-                    <ChatExecutionTrace
-                      key={conversation.id}
-                      organisationId={this.props.organisationId}
-                      conversationId={conversation.id}
-                      revision={conversation.revision}
-                      work={conversation.work}
-                    />
                   </VoiceApprovalContext.Provider>
                 )}
                 {conversation === null ? null : (
@@ -2006,8 +1835,14 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                   sending={this.state.sending}
                 />
                 {this.renderStreamingMessage()}
+                {/* A failure that the server words, in the reader's language. */}
                 {conversation?.work.kind === "failed" ? (
-                  <p role="alert">{conversation.work.error}</p>
+                  <p role="alert">
+                    {CHAT_TEXTS.in(
+                      this.props.language,
+                      conversation.work.error,
+                    )}
+                  </p>
                 ) : null}
                 {this.state.stream.kind === "failed" &&
                 conversation?.work.kind !== "failed" ? (
@@ -2113,21 +1948,39 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                 <section
                   className="chat-queue"
                   aria-label={text.composer.queuedMessages}
+                  data-open={this.state.queueOpen}
                 >
                   <h3>
-                    {text.composer.queued(this.state.queued.length)}
-                    <span>{text.composer.sendsWhenDone}</span>
+                    <button
+                      type="button"
+                      aria-expanded={this.state.queueOpen}
+                      aria-controls="chat-queue-list"
+                      onClick={this.toggleQueue.bind(this)}
+                    >
+                      <b>{text.composer.queued(this.state.queued.length)}</b>
+                      <span>
+                        {this.state.queueOpen
+                          ? text.composer.sendsWhenDone
+                          : text.composer.nextQueued(
+                              this.state.queued[0]?.text ?? "",
+                            )}
+                      </span>
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </button>
                   </h3>
-                  <ul>
-                    {this.state.queued.map(
-                      this.renderQueued.bind(
-                        this,
-                        !archived && conversation?.work.kind === "running",
-                      ),
-                    )}
-                  </ul>
+                  {this.state.queueOpen ? (
+                    <ul id="chat-queue-list">
+                      {this.state.queued.map(
+                        this.renderQueued.bind(
+                          this,
+                          !archived && conversation?.work.kind === "running",
+                        ),
+                      )}
+                    </ul>
+                  ) : null}
                 </section>
               ) : null}
+              <ComposerVoiceBeam voice={this.voice} />
               <div className="chat-composer-surface">
                 <ComposerGlow
                   work={archived ? null : (conversation?.work ?? null)}
@@ -2143,6 +1996,25 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                   accessPath={this.props.accessPath}
                   access={this.props.access}
                 />
+                {/* What goes with the message, above its text: the page on
+                  screen, then the files. The row keeps its height when the
+                  chip changes, so the text and the controls stay in place. */}
+                <div className="chat-composer-context">
+                  <ScreenChip
+                    chat={data.conversation}
+                    organisationId={this.props.organisationId}
+                    draft={this.state.draft}
+                    onNewChat={this.moveDraftToNewChat.bind(this)}
+                  />
+                  {this.state.files.length > 0 ? (
+                    <ul
+                      className="chat-selected-files"
+                      aria-label={text.composer.attachedFiles}
+                    >
+                      {this.state.files.map(this.renderSelectedFile.bind(this))}
+                    </ul>
+                  ) : null}
+                </div>
                 <textarea
                   id="chat-message"
                   ref={this.composer}
@@ -2165,14 +2037,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                     data.model.kind !== "ready"
                   }
                 />
-                {this.state.files.length > 0 ? (
-                  <ul
-                    className="chat-selected-files"
-                    aria-label={text.composer.attachedFiles}
-                  >
-                    {this.state.files.map(this.renderSelectedFile.bind(this))}
-                  </ul>
-                ) : null}
                 <span role="status">
                   {this.state.sending && this.state.files.length > 0
                     ? text.composer.uploading
@@ -2232,14 +2096,19 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                       </a>
                     </div>
                   </details>
-                  <ScreenChip
-                    chat={data.conversation}
-                    organisationId={this.props.organisationId}
-                    draft={this.state.draft}
-                    onNewChat={this.moveDraftToNewChat.bind(this)}
-                  />
                   <WorkspaceAccessMenu accessPath={this.props.accessPath} />
-                  <ContextEstimateMenu data={data} draft={this.state.draft} />
+                  <ContextWindowMenu
+                    chat={data.conversation}
+                    contextWindowTokens={
+                      selectedModelOption?.capabilities.contextWindowTokens ??
+                      null
+                    }
+                    chatGptAllowance={
+                      data.model.kind === "ready"
+                        ? data.model.chatGptAllowance
+                        : null
+                    }
+                  />
                   <details name="composer-menu" className="chat-model-menu">
                     <summary>
                       {selectedModelName ?? text.composer.chooseModel}
@@ -2321,37 +2190,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
         ) : (
           this.renderProjectOverview()
         )}
-        <dialog
-          ref={this.dialog}
-          className="chat-setup-dialog"
-          aria-labelledby="chat-setup-title"
-          onCancel={cancelDialog.bind(null, this.closeSetup.bind(this))}
-        >
-          <DialogHeading
-            id="chat-setup-title"
-            title={text.page.connectYourApp}
-            close={this.closeSetup.bind(this)}
-          />
-          {this.state.setupOpen ? (
-            <CustomConnectorsWorkspace
-              organisationId={this.props.organisationId}
-              configurationVersion={data.configurationVersion}
-              canManage={true}
-              query=""
-              basePath={this.chatBasePath()}
-              accessPath={this.props.accessPath}
-              directory={EMPTY_DIRECTORY}
-              presentation={{ kind: "embedded" }}
-            />
-          ) : null}
-          <button
-            type="button"
-            className="primary-button"
-            onClick={this.continueAfterSetup.bind(this)}
-          >
-            {text.page.continueInChat}
-          </button>
-        </dialog>
       </>
     );
   }

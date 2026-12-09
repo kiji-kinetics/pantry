@@ -178,10 +178,6 @@ export async function providerAuthorizationUrlForMutation(input: {
   });
 }
 
-export function providerOAuthStateTtlMs(provider: OnboardingProvider): number {
-  return providerStateTtlMs(provider);
-}
-
 async function providerAuthorizationState(
   env: ProviderOAuthStartEnv,
   context: ProviderStartContext,

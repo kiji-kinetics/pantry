@@ -161,7 +161,7 @@ export const PAYOUT_MESSAGES = defineMessages({
       ),
       noProvider: "No card provider is connected",
       noProviderDetail:
-        "Connect Stripe or Square to see when your card sales reach the bank.",
+        "Connect Square to see when your card sales reach the bank.",
       openIntegrations: "Open Integrations",
       empty: (period: string) => `No payouts ${period}`,
       emptyDetail:
@@ -312,7 +312,7 @@ export const PAYOUT_MESSAGES = defineMessages({
       ),
       noProvider: "カード決済サービスが接続されていません",
       noProviderDetail:
-        "Stripe または Square を接続すると、カード売上が銀行に入金される日を確認できます。",
+        "Square を接続すると、カード売上が銀行に入金される日を確認できます。",
       openIntegrations: "連携を開く",
       empty: (period) => `${period}の入金はありません`,
       emptyDetail: "入金は、決済サービスが送金した日からここに表示されます。",

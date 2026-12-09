@@ -432,48 +432,6 @@ export function fixtureProviderActionAuthority(
   };
 }
 
-export function fixtureCustomConnectorActionAuthority(
-  input: Readonly<{
-    organisationId: OrganisationId;
-    integrationAccountId: IntegrationAccountId;
-    connectorId: string;
-    definitionRevision: number;
-    definitionDigest: string;
-    operationId: string;
-  }>,
-): Readonly<{
-  requestAuthority: RequestAuthority;
-  authorityPartition: AuthorityPartition;
-}> {
-  const base = fixtureProviderActionAuthority({
-    organisationId: input.organisationId,
-    integrationAccountId: input.integrationAccountId,
-    providerResourceScope: "*",
-  });
-  const partition: Omit<AuthorityPartition, "digest"> = {
-    ...base.authorityPartition,
-    capabilityKeys: [
-      [
-        "custom_connector",
-        "custom_connector.write",
-        "1",
-        input.integrationAccountId,
-        input.connectorId,
-        String(input.definitionRevision),
-        input.definitionDigest,
-        input.operationId,
-      ].join(":"),
-    ],
-  };
-  const digest = createHash("sha256")
-    .update(JSON.stringify(partition))
-    .digest("hex");
-  return {
-    requestAuthority: base.requestAuthority,
-    authorityPartition: { digest, ...partition },
-  };
-}
-
 function fixtureProviderGrantSetDigest(
   input: Readonly<{
     organisationId: OrganisationId;

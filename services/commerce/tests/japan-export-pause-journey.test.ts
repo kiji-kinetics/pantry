@@ -38,7 +38,6 @@ async function japanExportPause(): Promise<void> {
     await staff.createTea();
     const before = await staff.plugin();
     expect(before).toMatchObject({
-      kind: "built_in",
       state: "active",
       contributions: { routes: [], pipelineSteps: ["shipping"] },
     });

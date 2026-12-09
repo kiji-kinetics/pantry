@@ -376,7 +376,6 @@ export type CanonicalEmbeddedHarnessRunError =
   | EmbeddedHarnessTurnError
   | HarnessToolHostConstructionError
   | { code: "embedded_harness_authority_partition_unavailable" }
-  | { code: "embedded_harness_custom_connector_catalog_unavailable" }
   | SessionBudgetError
   | { code: "embedded_harness_instruction_digest_mismatch" }
   | { code: "embedded_harness_model_route_digest_mismatch" }

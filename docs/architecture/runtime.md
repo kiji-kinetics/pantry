@@ -41,7 +41,6 @@ binds:
 | `CODE_MODE_SANDBOX`                 | `CodeModeSandbox` (own Worker)  | the QuickJS VM of a Pi Code Mode script                             |
 | `WORKSPACE_EXECUTOR`                | `WorkspaceExecutorContainer`    | short-lived Linux-heavy execution                                   |
 | `MESSAGE_LINK_FETCH`                | `MessageLinkFetchContainer`     | reads of links in messages                                          |
-| `CUSTOM_CONNECTOR_FETCH`            | `CustomConnectorFetchContainer` | egress of custom API connectors                                     |
 | `DB`                                | D1, global                      | identity, ingress directory, placement, relocation, restore         |
 | `ORGANISATION_DB_<REGION>`          | D1, one per placement cell      | the Organisation's operational records                              |
 | `POLICY_KV`                         | KV                              | compiled policy and cue snapshots, ignored-cue counters             |
@@ -74,7 +73,8 @@ the binding is missing, a Pi script fails before admission.
 
 Durable Object classes are declared in the `exports` map of `wrangler.jsonc`.
 A removed class stays there with `"state": "deleted"` until the release that
-deletes its namespace.
+deletes its namespace. `CustomConnectorFetchContainer` is such a class: it has
+no binding and no code.
 
 ### Actor routing
 
@@ -178,8 +178,7 @@ recovery work only at its active placement.
   information-flow bindings, Code Mode receipts and the Pi Durable tables.
 - `OrganisationActor`: `organisation_policy_head`, the action ledger (see
   [security.md](./security.md#action-ledger)), commerce projections,
-  `commerce_cue_outbox`, `cue_delivery`, `shopify_location_observation` and
-  collaborative drafts.
+  `commerce_cue_outbox`, `cue_delivery` and collaborative drafts.
 
 Each Actor owns its schema upgrades
 ([`schema-migrations.ts`](../../foundation/actor-runtime/actors/schema-migrations.ts)).
@@ -205,30 +204,24 @@ immutable parent Case and never changes a sibling or shared Case state
 directly. Every Case has one `case_project` row; work with no named Project
 is filed in the default Project ([Refactor 9](../history/refactor-9.md)).
 
-### Commerce projections
+### Commerce facts
 
-`OrganisationActor` stores merchant-safe projections of the records in
-[Commerce Domain Architecture](../commerce-domain-architecture.md). The
-connected system stays authoritative. Each Organisation selects one system
-in `organisation_commerce_system`: `builtin_commerce` (a Commerce binding)
-or `shopify` (an integration account), with a revision. Only the selected
-system updates projections; a mismatch fails with
-`commerce_system_authority_mismatch` before the reducer runs.
+The commerce engine is the only store of the records in
+[the commerce domain spec](../specs/areas/commerce/01-commerce-domain.md).
+`OrganisationActor` keeps no copy of them (Refactor 19 step 5). Each
+Organisation has one system in `organisation_commerce_system`:
+`builtin_commerce` (a Commerce binding), with a revision.
 
-`OrganisationActor.applyCommerceDelivery`
-([`commerce-projection.ts`](../../areas/commerce/server/actors/commerce-projection.ts))
-is the only acceptance point for a `CanonicalCommerceDelivery`. One
-transaction records the receipt, all child observations, all projection
-transitions and the pending cues. An exact replay is a `duplicate`. A
-changed digest is `commerce_delivery_conflict`. Source revisions classify
-each child as accepted, duplicate or out of order. An invalid child rejects
-the whole delivery. A delete writes a tombstone, which a later complete
-upsert clears in the same transaction. A Shopify location stays `pending`
-until a `LocationKind` is assigned
-([`location-observation.ts`](../../areas/integrations/shopify/location-observation.ts));
-code never infers it from a name or address. Merchant reads use the
-Commerce Read Layer
-([`entity-plane/`](../../areas/commerce/server/entity-plane/)).
+The feed drain
+([`outbox-worker.ts`](../../areas/commerce/server/outbox-worker.ts)) checks
+the signature of each engine delivery and keeps only the facts that Pantry
+acts on, each by its identity or its revision: the low-stock cues in
+`commerce_cue_outbox`
+([`commerce-cues.ts`](../../areas/commerce/server/actors/commerce-cues.ts)),
+the counter pieces of Kitchen in `bake_counter_memory`, and the paid
+receipts. A replayed delivery changes nothing, and a change that Pantry does
+not follow writes no row. Merchant reads ask the engine through the Commerce
+Read Layer ([`entity-plane/`](../../areas/commerce/server/entity-plane/)).
 
 ### Objects, reachability and erasure
 
@@ -651,24 +644,21 @@ ledger govern effects. The D1 `cue_log` is an audit projection only.
 ### Event path
 
 ```text
-Stripe or Shopify webhook, or OrganisationActor.applyCommerceDelivery
+commerce feed drain -> OrganisationActor.recordCommerceCues (low stock)
   -> CUE_Q "cue.event.v1" -> compiled snapshot (POLICY_KV) -> match
   -> OrganisationActor.claimCueDelivery
   -> processDirectCaseCommand (trigger source "cue")
   -> assignment and proposal -> Case outbox -> Slack channel
 ```
 
-A commerce delivery writes its cues into `commerce_cue_outbox` with the
-projection. The Worker sends each to `CUE_Q` and marks it enqueued. The
+The feed drain writes each low-stock cue into `commerce_cue_outbox` one
+time. The Worker sends each to `CUE_Q` and marks it enqueued. The
 Commerce outbox reconciliation sends recoverable cues again
 ([`outbox-worker.ts`](../../areas/commerce/server/outbox-worker.ts)).
 A `CueEvent` carries the Organisation, integration account, source, native
 identity, event type, payload and time
 ([`cues/engine.ts`](../../foundation/agent/cues/engine.ts)):
 
-- `stripe`: `charge.failed`, `invoice.payment_failed`, `refund.failed`,
-  `customer.subscription.deleted`;
-- `shopify`: `orders/create`, `inventory_levels/update`;
 - `commerce`: `payment_failed`, `inventory_shortage`, `inventory_low_stock`,
   `order_unshipped`, `tracking_stalled`, `delivery_exception`,
   `cancellation_refund_proposed`, `entity_plane_changed`.

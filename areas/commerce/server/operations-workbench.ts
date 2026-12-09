@@ -26,6 +26,11 @@ import type {
   CommerceExceptionInbox,
   MissingTrackingException,
 } from "@kiji-kinetics/control-api";
+import { ORDER_TEXTS } from "@kiji-kinetics/control-api/texts/orders";
+
+// The reason of a missing-tracking row has its Japanese in `ORDER_TEXTS`:
+// Agent operations shows it in its person's language (Plan 101).
+const orderText = ORDER_TEXTS.text;
 
 const INBOX_PAGE_LIMIT = 100;
 const INBOX_RESULT_LIMIT = 500;
@@ -323,10 +328,12 @@ export function deriveMissingTrackingExceptions(
     items.set(exceptionId, {
       kind: "missing_tracking",
       exceptionId,
-      reason:
+      reason: orderText(
         "This fulfillment has a shipping label and is waiting for its tracking reference to be attached.",
+      ),
       owner: { kind: "unassigned" },
       dueAt,
+      // The contract fixes this label; `ORDER_TEXTS` has its Japanese too.
       recommendedAction: { kind: "attach_tracking", label: "Attach tracking" },
       resolution: {
         kind: "fulfillment_lifecycle",

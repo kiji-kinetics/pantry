@@ -72,7 +72,6 @@ export async function startFixtureMiniflare(
     modules: true,
     scriptPath: join(options.artifact, "worker.js"),
     modulesRoot: options.artifact,
-    modulesRules: [{ type: "CompiledWasm", include: ["**/*.wasm"] }],
     compatibilityDate: settings.compatibilityDate,
     compatibilityFlags: settings.compatibilityFlags,
     durableObjects: {

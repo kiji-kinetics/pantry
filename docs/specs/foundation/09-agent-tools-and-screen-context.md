@@ -18,8 +18,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - The order of the list is the order of the model definitions. A Session pins the
   SHA-256 of the definitions of its turn. So a new tool goes at the end of its group.
-- The mailbox agent and the WhatsApp agent have their own registries (INB-01). A turn
-  can also add tools from data: the operations of a custom connector (INT-01).
+- The mailbox agent and the WhatsApp agent have their own registries (INB-01).
 
 | Selection    | A turn offers the tool when                                                    | Tools in the list                                                                     |
 | ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
@@ -119,13 +118,13 @@ answers with a receipt. An observation grants no authority and proves no saved r
 An agent does the work of a page in one of five ways. Each way keeps the checks, the
 approval and the receipt of the person's own action on that page.
 
-| Way                    | How it works                                                                                                                                                                                            | Tools                                                                                                                                                                                                                                                                                                                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A step of a staff page | The tool reads the role of the person at the call: operator or higher. It writes the receipt of the page, with the route, the operation and a key from the call. A repeated call gets the first receipt | `order_queue_advance`, `sold_out_mark`, `recipe_save`, `supplier_create`, `supply_cost_save`, `lot_cost_save`, `costs_plan_save`                                                                                                                                                                                                                                                             |
-| A read                 | The turn needs the capability and a read grant for the record type. With no grant, a direct call raises the Allow prompt                                                                                | `order_queue_read`, `sold_out_read`, `counter_sale_read`, `payments_read`, `orders_review_read`, `sales_read`, `bank_payouts_read`, `commerce_payment_routes_read`, `commerce_webhooks_read`, `commerce_site_origins_read`, `recipe_read`, `supplier_read`, `costs_read`, `commerce_entity_context`, `commerce_merchant_report`                                                              |
-| A proposal             | The tool stages a governed action or a draft. A person approves or confirms it (FND-06)                                                                                                                 | `commerce_propose_action`, `commerce_propose_refund`, `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, `commerce_propose_payment_routes`, `commerce_propose_webhook`, `commerce_propose_site_origins`, `commerce_propose_stock_action`, `commerce_propose_menu_publication`, `commerce_propose_plugin`, `commerce_propose_campaign_brief`, `configuration_propose` |
-| A shared draft         | The tool edits the draft in the room that people edit (FND-10)                                                                                                                                          | `menu_draft_edit`, `production_plan_edit`, `product_description_draft_edit`, `move_object`, `costs_sheet_edit`                                                                                                                                                                                                                                                                               |
-| A page command         | The command runs in the person's browser (see "Page commands")                                                                                                                                          | The 48 surface tools                                                                                                                                                                                                                                                                                                                                                                         |
+| Way                    | How it works                                                                                                                                                                                            | Tools                                                                                                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A step of a staff page | The tool reads the role of the person at the call: operator or higher. It writes the receipt of the page, with the route, the operation and a key from the call. A repeated call gets the first receipt | `order_queue_advance`, `sold_out_mark`, `recipe_save`, `supplier_create`, `supply_cost_save`, `lot_cost_save`, `costs_plan_save`                                                                                                                                        |
+| A read                 | The turn needs the capability and a read grant for the record type. With no grant, a direct call raises the Allow prompt                                                                                | `order_queue_read`, `sold_out_read`, `counter_sale_read`, `payments_read`, `orders_review_read`, `sales_read`, `bank_payouts_read`, `commerce_payment_routes_read`, `recipe_read`, `supplier_read`, `costs_read`, `commerce_entity_context`, `commerce_merchant_report` |
+| A proposal             | The tool stages a governed action or a draft. A person approves or confirms it (FND-06)                                                                                                                 | `commerce_propose_action`, `commerce_propose_refund`, `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, `commerce_propose_payment_routes`, `commerce_propose_stock_action`, `commerce_propose_menu_publication`, `configuration_propose`       |
+| A shared draft         | The tool edits the draft in the room that people edit (FND-10)                                                                                                                                          | `menu_draft_edit`, `production_plan_edit`, `product_description_draft_edit`, `move_object`, `costs_sheet_edit`                                                                                                                                                          |
+| A page command         | The command runs in the person's browser (see "Page commands")                                                                                                                                          | The 48 surface tools                                                                                                                                                                                                                                                    |
 
 - A step of a staff page has no approval card, as the person has none. The turn must
   also hold the read grant of the records of the page. A turn with no person cannot use
@@ -149,22 +148,6 @@ approval and the receipt of the person's own action on that page.
   `commerce.checkout.change_payment_routes`). An owner or admin approves it with a
   step-up; then Pantry creates, publishes and activates a new revision of that profile
   with the routes, with the checks of the Checkout page (COM-04). No new capability.
-- `commerce_webhooks_read` and `commerce_site_origins_read` (capability
-  `commerce.entity_plane.context`) answer what an admin sees on the Webhooks page and in
-  the Sites of the Checkout page (Plan 98 Slice 4). They need an admin or owner at the
-  call (`prepareStaffPageWork` with the role `admin`). The webhook read names no secret,
-  and no tool reads or answers one. It leaves out `pantry`, the subscription of Pantry
-  itself, and a proposal that names it is refused.
-- `commerce_propose_webhook` (capability `commerce.action.propose`, an admin or owner at
-  the call) adds, restarts, deletes or gives a new secret to a webhook, with the id and
-  the revision that the agent read (`change_webhook_subscription`). An add and a new
-  secret run with `showSecret: "later"`, so the action, its receipt, the chat and Slack
-  hold no secret. The result says that an owner or admin shows the new secret one time
-  on the Webhooks page after the approval. `commerce_propose_site_origins` replaces the
-  whole site list of a storefront at the revision that was read
-  (`change_storefront_site_origins`). A list that another person changed is refused, at
-  the call and at the approval. Both wait for an owner or admin approval with a step-up,
-  also when Slack shows the card. No new capability.
 - `recipe_save`, `supplier_create` and the three costs saves carry words from the chat
   into a record that each member reads. So they also pass the content check of a shared
   draft.
@@ -193,7 +176,7 @@ approval and the receipt of the person's own action on that page.
 - Each Portal page sends a default observation with no page code: the page name, its
   area, its title, its path and the open record. The full chat page sends none.
 - A page that registers a view source adds `view`: titled sections, each with facts
-  and at most one table. Costs & margins, Menus, the Register and the Pastry Bench
+  and at most one table. Costs & margins, Menu Designer, the Register and the Pastry Bench
   register one. The view holds what the person sees, unsaved edits included.
 - The Kitchen page sends its current view as `state`. The server checks the state and
   makes `view` and `commands` from it, so a browser cannot send a view that differs.
@@ -219,8 +202,12 @@ approval and the receipt of the person's own action on that page.
   `Commerce › Orders › #1042`. The thread header does not repeat it: each message says
   where it was sent from. A fork copies the timeline up to the chosen answer. Its origin comes from the
   first user message of that timeline, so it is the origin of the source chat.
-- The composer shows the page on screen as a chip. The chip is on for a new chat, and
-  on the page of the chat origin. A different record on that page counts as the same
+- The composer shows the page on screen as a chip, in a row above the text of the
+  message. The attached files follow on their own line of that row. The row has one
+  height with the chip on or off, and a long name is cut, so the text and the controls
+  never move. The chip names a record as its page names it, for example
+  `Orders › Order J-449`; the observation still carries the record's ID. The chip is on
+  for a new chat, and on the page of the chat origin. A different record on that page counts as the same
   page. On each other page the chip is off, and one click turns it on for one message.
 - With the chip off on the Kitchen page, the message is `excluded`: the saved read and
   the Kitchen tools then refuse (FND-05).
@@ -444,8 +431,8 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
 - Each area owns the commands behind its tools. KIT-01 owns the Kitchen workspace, and
   KIT-04 Costs & margins. CAFE-01 owns menus and the order queue, and COM-01 to COM-05
   commerce. DEV-01, ORG-02, INB-01, INT-01 and BRN-01 own their tools. The Register
-  ([Plan 90](../../plan-90-cafe-pos-checkout.md)) and the bake tools
-  ([Plan 24](../../plan-24-cafeos-bakery-automation.md)) stay with their plans.
+  ([Plan 90](../../plan-90-cafe-pos-checkout.md)) stays with its plan; the bake tools
+  originated in Plan 24 (removed).
 
 ## Open work
 

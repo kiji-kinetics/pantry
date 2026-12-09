@@ -31,10 +31,7 @@ import type {
   CommerceSourceOptions,
 } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 
-export type {
-  CommerceGraphPlannedSourceResult,
-  CommerceGraphSourceResult,
-} from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
+export type { CommerceGraphPlannedSourceResult } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 
 /**
  * Keeps the Commerce client behind the graph reader's source boundary.
@@ -244,20 +241,6 @@ export class CommerceEngineSource implements CommerceEngineGraphSource {
     ) {
       return relationshipStepFailure(
         "Commerce relationship step authority mismatch",
-        "source_invalid",
-      );
-    }
-    if (
-      input.plan.watermark.kind === "provider_backed" &&
-      (response.value.result.entities.some(
-        (entity) => entity.reference.origin === "system",
-      ) ||
-        response.value.result.relationships.some(
-          (relationship) => relationship.origin === "system",
-        ))
-    ) {
-      return relationshipStepFailure(
-        "Provider-backed Commerce relationship step returned system-owned facts",
         "source_invalid",
       );
     }

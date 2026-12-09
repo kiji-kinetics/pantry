@@ -21,6 +21,21 @@
   backdrop-filter: blur(2px);
 }
 
+/* The palette opens many times a day, from the keyboard, so it does not move
+   like other modals (data-own-motion): it only fades in, over 150ms, and it
+   closes at once. Its height follows the results with no motion. */
+.workspace-command-dialog[open],
+.workspace-command-dialog[open]::backdrop {
+  transition: opacity var(--sheet-fade, 150ms ease-out);
+}
+
+@starting-style {
+  .workspace-command-dialog[open],
+  .workspace-command-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
 .workspace-command-search {
   min-height: 60px;
   display: grid;

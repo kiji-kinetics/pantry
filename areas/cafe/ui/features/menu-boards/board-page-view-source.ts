@@ -2,7 +2,7 @@ import type { PortalPageViewV1 } from "@kiji-kinetics/control-api";
 import { registerSurfaceView, type SurfaceViewSource } from "@kiji-kinetics/ui/features/surface-observation";
 import { boardPageView, type BoardPageSnapshot } from "./board-page-view";
 
-/** Registers the Menus page with the chat while the board editor is open. */
+/** Registers the Menu Designer page with the chat while the board editor is open. */
 export class BoardPageViewSource implements SurfaceViewSource {
   snapshot: BoardPageSnapshot | null = null;
   #unregister: (() => void) | null = null;

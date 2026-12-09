@@ -3,7 +3,7 @@
 Status: current · Owners: Specs 11–13 and Plan 16
 
 Use this runbook for the authenticated onboarding control plane: organisation
-creation, Slack/Shopify/Stripe connections, readiness, activation, reconnect,
+creation, Slack connections, readiness, activation, reconnect,
 disable, cleanup, and archival. Use the operator lookup by support reference,
 organisation ID, provider account, or correlation ID before taking action.
 
@@ -27,16 +27,13 @@ deployment environment or changing a portal/provider-ingress hostname.
 
 ## Provider authorization
 
-| Incident                            | Detection                                                        | Safe repair                                    | Manual action                                              | Closure evidence                                        |
-| ----------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
-| Slack distribution disabled         | `provider_distribution_disabled` or blocked manifest             | Reconcile after distribution is restored       | Enable the distributed installation in Slack settings      | Healthy Slack observation and connected-attempt receipt |
-| Shopify scope missing               | `provider_scope_missing`                                         | None; reconciliation cannot broaden permission | Reconnect and grant the manifest scopes                    | New credential generation and scope receipt             |
-| Shopify webhook denied or stale     | Registration failure or unhealthy webhook                        | Reconcile an existing authorized registration  | Restore permission, then retry reconciliation              | Desired and observed versions match                     |
-| Stripe endpoint missing             | `provider_webhook_unhealthy`                                     | Restore a previously configured endpoint       | Configure the correct test/live endpoint and secret        | Healthy platform observation                            |
-| Account ineligible or mode mismatch | `provider_account_ineligible` or `provider_environment_mismatch` | None                                           | Select an eligible account in the organisation environment | Failed attempt followed by a valid connected attempt    |
-| Provider rate limiting              | `provider_rate_limited` / HTTP 429                               | Retry through bounded reconciliation           | Escalate only after bounded retries                        | Successful reconciliation with unchanged scopes         |
-| OAuth replay or expiry              | `provider_state_replayed` / `authorization_expired`              | Expire stale open attempts                     | Start a fresh authorization attempt                        | One terminal attempt; no raw OAuth state or code        |
-| Popup completion lost               | Open or terminal attempt while portal is stale                   | Refresh the canonical projection by polling    | Refresh the organisation page using the same attempt       | Terminal attempt visible without duplicate account      |
+| Incident                            | Detection                                                        | Safe repair                                 | Manual action                                              | Closure evidence                                        |
+| ----------------------------------- | ---------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
+| Slack distribution disabled         | `provider_distribution_disabled` or blocked manifest             | Reconcile after distribution is restored    | Enable the distributed installation in Slack settings      | Healthy Slack observation and connected-attempt receipt |
+| Account ineligible or mode mismatch | `provider_account_ineligible` or `provider_environment_mismatch` | None                                        | Select an eligible account in the organisation environment | Failed attempt followed by a valid connected attempt    |
+| Provider rate limiting              | `provider_rate_limited` / HTTP 429                               | Retry through bounded reconciliation        | Escalate only after bounded retries                        | Successful reconciliation with unchanged scopes         |
+| OAuth replay or expiry              | `provider_state_replayed` / `authorization_expired`              | Expire stale open attempts                  | Start a fresh authorization attempt                        | One terminal attempt; no raw OAuth state or code        |
+| Popup completion lost               | Open or terminal attempt while portal is stale                   | Refresh the canonical projection by polling | Refresh the organisation page using the same attempt       | Terminal attempt visible without duplicate account      |
 
 ## Credential and lifecycle incidents
 

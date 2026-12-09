@@ -69,9 +69,15 @@ to the spec of its area.
 - The room also checks access for each `sync_request` and `submit_update`, and for each
   receiver before a broadcast. A presence or pointer frame changes the state of its
   socket at once and does not wait in the queue. At most one presence refresh waits in
-  the queue: it runs the check for each socket of the room, then sends presence with
-  the latest state of each socket. A person who had edit access and now has the viewer
-  role gets `access_revoked`.
+  the queue: it checks each socket of the room, then sends presence with the latest
+  state of each socket. A person who had edit access and now has the viewer role gets
+  `access_revoked`.
+- A presence refresh reuses a socket's last passed check for 10 s
+  (`PRESENCE_ACCESS_REUSE_MS`). A live check reads D1 twice for each socket, and a
+  moving pointer refreshes presence up to 20 times a second. The sweep, each sync, each
+  edit and each broadcast check live. So a person whose access ends gets no more content
+  at once, but can see pointers and selections for up to 10 s. A wake starts with no
+  reused checks.
 - If an access check cannot run, the room closes the socket with no failure frame. The
   client connects again and keeps its unsent changes.
 - When the Organisation moves or its state is erased, the Actor closes each socket with
@@ -164,10 +170,10 @@ to the spec of its area.
   and records that product revision. Each role does this, also a viewer. An agent edit
   also starts a draft that does not exist. A later open restores the stored draft and
   never starts it again from the product.
-- The room reads the product from the projection in the Organisation Actor, if that
-  record is at most 15 minutes old. If not, it reads the merchant snapshot of the
-  commerce engine. If no source answers, the open fails with `source_unavailable`. The
-  room never makes an empty draft in its place.
+- The room reads the product from the catalog of the commerce engine
+  (`readMerchantCatalog`), never from the read copy. If the engine does not answer, the
+  open fails with `source_unavailable`. The room never makes an empty draft in its
+  place. A published description thus shows its new revision at once.
 - The room reads the product again for each `sync_request` and for each agent edit. A
   reconnect thus fails with `source_unavailable` while no source answers. A product
   that the shop does not have also shows on the socket as `source_unavailable`.
@@ -407,7 +413,7 @@ prompt (`PERMISSION_REQUESTABLE`).
 
 Out of scope: rich text, HTML, Markdown rules and media in a text draft; comments,
 history, named versions and tracked changes in a text draft; product fields other than
-the description; products of Shopify; public API writes to a draft; peer-to-peer,
+the description; public API writes to a draft; peer-to-peer,
 desktop and file sync (ENG-01 keeps that decision).
 
 Boundaries:
@@ -465,10 +471,9 @@ Boundaries:
 - E2E journeys in `workers/platform/tests/e2e/`: `product-description-draft.test.ts`,
   `description-draft-reconnect.test.ts`, `collaboration-drafts.test.ts`,
   `slack-draft-permission.test.ts`, `slack-email-draft-label.test.ts`,
-  `pi-commerce-description.test.ts`, `commerce-propose-permission.test.ts` and
-  `commerce-propose-unbound-channel.test.ts`. In `collaboration-drafts.test.ts`, an
-  agent's menu edit whose person loses the membership while it commits stays stored and
-  returns `stored_access_ended`.
+  `pi-commerce-description.test.ts` and `commerce-propose-permission.test.ts`. In
+  `collaboration-drafts.test.ts`, an agent's menu edit whose person loses the membership
+  while it commits stays stored and returns `stored_access_ended`.
 - Scripts: `scripts/plan40/` (a protocol peer, a browser fixture and a local Worker).
   The Plan 50 draft worker and its browser check were deleted with `scripts/plan-50/`
   on 2026-11-28;

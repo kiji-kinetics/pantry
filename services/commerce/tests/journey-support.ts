@@ -17,6 +17,7 @@ import { join } from "node:path";
 import {
   CommerceAdminClient,
   CommerceStorefrontClient,
+  type CommerceApiScope,
   type CommerceBuyerCartLineV1,
   type CommerceClientResult,
   type CommerceMutationErrorV1,
@@ -25,7 +26,6 @@ import {
 } from "@kiji-kinetics/commerce-client";
 
 import { ApiAccess } from "../src/api-access.ts";
-import { handleMcpRequest, mcpMerchantId } from "../src/mcp-server.ts";
 import { FeedConsumers } from "../src/feed-consumers.ts";
 import { BuyerSessionAuthority } from "../src/buyer-session.ts";
 import { CommerceAuthority } from "../src/commerce-authority.ts";
@@ -41,11 +41,6 @@ import {
   DeterministicPaymentGateway,
   UnavailablePaymentGateway,
 } from "../src/payments/provider.ts";
-import {
-  StripeApi,
-  StripePaymentAccounts,
-  StripePaymentGateway,
-} from "../src/payments/stripe/stripe-payments.ts";
 import { BankPayouts } from "../src/payments/bank-payouts.ts";
 import {
   KomojuApi,
@@ -74,8 +69,6 @@ import {
   LOCAL_COMMERCE_MERCHANT,
   seedLocalCommerce,
 } from "../scripts/seed-local-commerce.ts";
-import { QuickJsFunctionRuntime } from "../src/plugins/function-runtime.ts";
-import quickjsWasm from "./quickjs-wasm-module.ts";
 import { FIXTURE_NOW } from "../scripts/fixture-miniflare.ts";
 
 export const NOW = FIXTURE_NOW;
@@ -589,18 +582,8 @@ export async function startBackend(
     now?: () => string;
     webhooks?: WebhookSender;
     archive?: ArchiveStore;
-    /** The storefront's payment account; the default is Stripe in JPY. */
+    /** The storefront's payment account; the default is a card in JPY. */
     paymentBinding?: OnlinePaymentBinding;
-    /**
-     * Stripe test-mode keys: Commerce runs the payments of connected
-     * accounts itself, and any other payment fails, as with Platform stopped.
-     * `fetch` stands in for api.stripe.com.
-     */
-    stripe?: Readonly<{
-      secretKey: string;
-      publishableKey: string;
-      fetch?: typeof fetch;
-    }>;
     /**
      * Square online inside Commerce: payments of a connected Square
      * location run here, and any other payment fails, as with Platform
@@ -634,19 +617,6 @@ export async function startBackend(
   );
   initializeCommerceSchema(database, NOW);
   const now = options.now ?? (() => NOW);
-  const stripeAccounts =
-    options.stripe === undefined
-      ? undefined
-      : new StripePaymentAccounts({
-          database,
-          api: new StripeApi({
-            secretKey: options.stripe.secretKey,
-            ...(options.stripe.fetch === undefined
-              ? {}
-              : { fetch: options.stripe.fetch }),
-          }),
-          now,
-        });
   const squareAccounts =
     options.square === undefined
       ? undefined
@@ -678,26 +648,18 @@ export async function startBackend(
         });
   // The Worker's chain: each gateway claims only its own bindings, and the
   // journeys with no provider take the test gateway.
-  const stripeGateway =
-    options.stripe !== undefined && stripeAccounts !== undefined
-      ? new StripePaymentGateway({
-          accounts: stripeAccounts,
-          database,
-          publishableKey: options.stripe.publishableKey,
-          fallback: new UnavailablePaymentGateway(),
-          now,
-        })
-      : squareAccounts !== undefined ||
-          (komojuAccounts !== undefined && options.komoju?.testCard !== true)
-        ? new UnavailablePaymentGateway()
-        : new DeterministicPaymentGateway(now, options.paymentBinding);
+  const endGateway =
+    squareAccounts !== undefined ||
+    (komojuAccounts !== undefined && options.komoju?.testCard !== true)
+      ? new UnavailablePaymentGateway()
+      : new DeterministicPaymentGateway(now, options.paymentBinding);
   const providerGateway =
     squareAccounts === undefined
-      ? stripeGateway
+      ? endGateway
       : new SquarePaymentGateway({
           accounts: squareAccounts,
           database,
-          fallback: stripeGateway,
+          fallback: endGateway,
           now,
         });
   const authority = new CommerceAuthority({
@@ -724,7 +686,6 @@ export async function startBackend(
     now,
     shippingGateway: createJapanShippingGateway("catalog-editing-carrier-key"),
     shipping: createJapanExportShipping("catalog-editing-carrier-key"),
-    functionRuntime: new QuickJsFunctionRuntime(quickjsWasm),
     ...(options.customers === true
       ? { customerDataRoot: CUSTOMER_DATA_ROOT }
       : {}),
@@ -751,14 +712,10 @@ export async function startBackend(
     serviceToken: SERVICE_TOKEN,
     access,
     feedConsumers: new FeedConsumers({ database, now }),
-    ...(stripeAccounts === undefined
-      ? {}
-      : { paymentAccounts: stripeAccounts }),
     ...(squareAccounts === undefined ? {} : { squareAccounts }),
     ...(komojuAccounts === undefined ? {} : { komojuAccounts }),
     bankPayouts: new BankPayouts({
       database,
-      ...(stripeAccounts === undefined ? {} : { stripe: stripeAccounts }),
       ...(squareAccounts === undefined ? {} : { square: squareAccounts }),
       now,
     }),
@@ -773,18 +730,7 @@ export async function startBackend(
   // The Worker sends queued email after each response; so does this fetch.
   const databasePath = join(directory, "commerce.sqlite3");
   const fetch: typeof api.fetch = async (input, init) => {
-    // As the merchant object: the MCP server's tools call the same API.
-    const request = new Request(input, init);
-    const mcpMerchant = mcpMerchantId(request);
-    const response =
-      mcpMerchant === undefined
-        ? await api.handle(request)
-        : await handleMcpRequest(request, mcpMerchant, {
-            access,
-            dispatch: (inner) => api.handle(inner),
-          });
-    await api.runPluginHandlers();
-    api.reportPluginFailures();
+    const response = await api.handle(new Request(input, init));
     await api.deliverNotifications();
     await api.deliverWebhooks();
     return response;
@@ -988,6 +934,21 @@ export async function required<T>(
         : result.error.message,
     );
   return result.value;
+}
+
+/** The token of an app that the operator installs on the café. */
+export async function installApp(
+  admin: CommerceAdminClient,
+  appId: string,
+  scopes: readonly CommerceApiScope[],
+): Promise<string> {
+  const installed = await required(
+    admin.installApp(merchantId, appId, {
+      scopes,
+      externalReference: organisationId,
+    }),
+  );
+  return installed.token;
 }
 
 export function writeEvidence(

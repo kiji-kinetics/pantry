@@ -1,4 +1,5 @@
 import { env, exports } from "cloudflare:workers";
+import { workcellModelHash } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { importScenario } from "@kiji-kinetics/bakery-workflow";
 import { PRODUCTION_EXECUTION_MANIFEST } from "@kiji-kinetics/production-simulation/execution-manifest";
 import { compileLatte } from "@kiji-kinetics/production-simulation/recipes/bakery/latte";
@@ -11,15 +12,17 @@ import {
   parseSha256Hex,
 } from "@kiji-kinetics/production-simulation";
 import { SLACK_PERMISSION_RESUME_TEXT } from "@kiji-kinetics/surface-slack/server/actors/connector-slack-case-work";
-import {
-  issueControlSession,
-  type IssuedControlSession,
-} from "@kiji-kinetics/tenancy/data/control-plane";
+import { issueControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { isRecord } from "@kiji-kinetics/std";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
-import { fixtureDatabase } from "./organisation-database";
+import {
+  activateOrganisation,
+  postPhysicsSummaries,
+  setSlackActorRole,
+  toolValue,
+} from "./kitchen-slack-support";
 import { revokeGrant } from "./access-route-support";
 import { lastCalledTool } from "./chat-permission-support";
 import { commerceHeaders } from "./commerce-support";
@@ -78,8 +81,6 @@ it(
   kitchenScheduleSlackJourney,
 );
 
-const PINNED_COLD_CELL_MODEL_HASH =
-  "ef16fb82abdb1d3728a712fdf1828c6f00b2fc5852bbacb63ee0f10726dab34a";
 const WORKFLOW_ID = "latte-step-10";
 const QUESTION_FIRST = "Can we make 60 financiers by 9:00?";
 const QUESTION_VERIFIED =
@@ -223,7 +224,11 @@ async function kitchenScheduleSlackJourney({
   expect(unverifiedCompletedAt).toBeGreaterThan(10_800);
 
   // 4. Owner stores a verified Step 4 physics summary (12.5 s = 6250 steps) via control route.
-  const modelHash = parseSha256Hex(PINNED_COLD_CELL_MODEL_HASH);
+  // The model of the FR10 rack cell, by the rule of the engine: the hash of
+  // the present model assets, as a browser run reports it.
+  const modelHash = parseSha256Hex(
+    await workcellModelHash("fairino-fr10", "separate"),
+  );
   const controllerSourceHash = parseSha256Hex(
     PRODUCTION_EXECUTION_MANIFEST.bundle.controllerSourceHash,
   );
@@ -500,47 +505,6 @@ function runOrSearch(
         { query: "kitchen_schedule_run" },
         `call_${id}`,
       );
-}
-
-async function activateOrganisation(): Promise<void> {
-  await fixtureDatabase()
-    .prepare(
-      "UPDATE organisation_onboarding SET lifecycle = 'active', activation_attempt_id = NULL, readiness_version = NULL, activation_receipt_id = 'receipt_kitchen_sched', activated_at = ? WHERE organisation_id = ?",
-    )
-    .bind(Date.now(), ORGANISATION_ID)
-    .run();
-}
-
-async function setSlackActorRole(role: "operator" | "viewer"): Promise<void> {
-  await fixtureDatabase()
-    .prepare(
-      `UPDATE service_role_grant SET role = ?
-       WHERE organisation_id = ? AND person_id = 'person_e2e-slack-actor'`,
-    )
-    .bind(role, ORGANISATION_ID)
-    .run();
-}
-
-async function postPhysicsSummaries(
-  session: IssuedControlSession,
-  summaries: readonly unknown[],
-): Promise<Readonly<{ status: number; body: unknown }>> {
-  const response = await exports.default.fetch(
-    `https://localhost/v1/control/organisations/${ORGANISATION_ID}/bakery/physics-summaries`,
-    {
-      method: "POST",
-      headers: commerceHeaders(session),
-      body: JSON.stringify({ summaries }),
-    },
-  );
-  return { status: response.status, body: await response.json() };
-}
-
-function toolValue(raw: string): Record<string, unknown> {
-  const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
-  const parsed: unknown = JSON.parse(message.output);
-  if (!isRecord(parsed)) throw new Error("Expected object tool output");
-  return parsed;
 }
 
 function outputsOf(

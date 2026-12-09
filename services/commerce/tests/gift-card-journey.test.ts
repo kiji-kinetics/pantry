@@ -1,11 +1,11 @@
 // Plan 76 phase 8, slice 1: gift cards and store credit, with Commerce's
-// own Stripe payments on a fake that only answers and records calls
-// (`fake-stripe.ts`). Staff issue gift cards with codes their own system
+// own KOMOJU card payments on a fake that only answers and records calls
+// (`fake-komoju.ts`). Staff issue gift cards with codes their own system
 // makes. A card pays a whole order with no payment provider, or part of one
-// while Stripe charges only the rest. An empty card is refused, and a card
+// while KOMOJU charges only the rest. An empty card is refused, and a card
 // held by an abandoned checkout comes back when that quote lapses. A
 // cancelled order returns the card's part to the card and refunds only the
-// rest on Stripe. Staff refund a card payment as store credit with no Stripe
+// rest on KOMOJU. Staff refund a card payment as store credit with no KOMOJU
 // refund, and the customer spends it after signing in. The unused balance
 // at a base date matches the cards and credit, and no stored byte holds a
 // gift card code. Set GIFT_CARD_ARTIFACT_DIR to keep the evidence; it
@@ -22,7 +22,7 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
-import { FakeStripe } from "./fake-stripe.ts";
+import { FakeKomoju } from "./fake-komoju.ts";
 import {
   BASE_URL,
   Buyer,
@@ -41,7 +41,6 @@ import {
   type Quoted,
 } from "./journey-support.ts";
 
-const ACCOUNT = "acct_fakegiftcafe";
 const BINDING = "payment_binding_primary_online";
 const SMALL = catalogLine("variant_tea_small_sencha");
 const LARGE = catalogLine("variant_tea_large_sencha");
@@ -54,22 +53,17 @@ it(
   async () => {
     let clock = Date.parse(NOW);
     const now = () => new Date(clock).toISOString();
-    const stripe = new FakeStripe();
-    stripe.connect(ACCOUNT);
+    const komoju = new FakeKomoju(now);
     const backend = await startBackend({
       now,
       customers: true,
-      stripe: {
-        secretKey: "sk_test_fake_platform",
-        publishableKey: "pk_test_fake_platform",
-        fetch: stripe.fetch,
-      },
+      komoju: { fetch: komoju.fetch },
     });
     const evidence: Evidence = {};
     try {
       const staff = new GiftDesk(backend.admin);
       await staff.createTea();
-      await linkStripe(backend);
+      await linkKomoju(backend);
 
       // 1. Staff issue a ¥5,000 card. A buyer reads its balance with the
       //    code typed in lower case and without hyphens.
@@ -86,7 +80,7 @@ it(
       });
 
       // 2. Ana's tea costs less than the card holds: nothing is due, no
-      //    payment session opens, and Stripe sees no payment.
+      //    payment session opens, and KOMOJU sees no payment.
       ana.giftCardCodes = [spring];
       const anaCheckout = await ana.quote([SMALL]);
       const anaTotal = anaCheckout.quote.totals.total.amountMinor;
@@ -101,7 +95,7 @@ it(
       expect(again.state === "placed" ? again.orderId : again.state).toBe(
         anaPlaced.orderId,
       );
-      expect(stripe.posts("/v1/payment_intents")).toBe(0);
+      expect(komoju.posts("/sessions")).toBe(0);
       expect(
         await required(
           backend.buyer.readOrder(
@@ -122,7 +116,7 @@ it(
       );
 
       // 3. Ben's order costs more than is left: the card pays what is left,
-      //    and Stripe charges only the rest.
+      //    and KOMOJU charges only the rest.
       const ben = await Buyer.start(backend.buyer, "gift_ben");
       ben.giftCardCodes = [spring];
       const benCheckout = await ben.quote([{ ...LARGE, quantity: 3 }]);
@@ -132,8 +126,8 @@ it(
         amount: jpy(afterAna),
         due: jpy(benDue),
       });
-      const benPaid = await payWithStripe(backend, stripe, ben, benCheckout);
-      expect(benPaid.chargedOnStripe).toBe(benDue);
+      const benPaid = await payWithKomoju(backend, komoju, ben, benCheckout);
+      expect(benPaid.chargedOnKomoju).toBe(benDue);
       expect(await staff.paymentAmounts(benPaid.orderId)).toEqual(
         [afterAna, benDue].sort((left, right) => left - right),
       );
@@ -187,13 +181,13 @@ it(
         jpy(3_000 - eveCheckout.quote.totals.total.amountMinor),
       );
 
-      // 6. Staff cancel Ben's order. Stripe refunds only what it charged;
+      // 6. Staff cancel Ben's order. KOMOJU refunds only what it charged;
       //    the card's part returns to the card.
       expect((await staff.cancel(benPaid.orderId, benDue)).outcome).toBe(
         "applied",
       );
       expect(
-        stripe.refundsOf(benPaid.intentId).map((refund) => refund.amount),
+        refundsOf(komoju, benPaid.paymentId).map((refund) => refund.amount),
       ).toEqual([benDue]);
       expect((await balanceOf(backend.buyer, ben, spring)).balance).toEqual(
         jpy(afterAna),
@@ -218,14 +212,14 @@ it(
       });
 
       // 7. Fay pays by card as a guest. Staff refund her order as store
-      //    credit: Stripe refunds nothing. Fay signs in and spends the
+      //    credit: KOMOJU refunds nothing. Fay signs in and spends the
       //    credit; the card pays what the credit does not cover.
       const fay = await Buyer.start(backend.buyer, "fay");
       const fayCheckout = await fay.quote([{ ...LARGE, quantity: 2 }]);
-      const fayPaid = await payWithStripe(backend, stripe, fay, fayCheckout);
+      const fayPaid = await payWithKomoju(backend, komoju, fay, fayCheckout);
       const credit = await staff.refundLineToStoreCredit(fayPaid.orderId);
       expect(credit.result.outcome).toBe("applied");
-      expect(stripe.refundsOf(fayPaid.intentId)).toEqual([]);
+      expect(refundsOf(komoju, fayPaid.paymentId)).toEqual([]);
       const access = await signIn(
         backend.buyer,
         backend.emails,
@@ -241,13 +235,13 @@ it(
       expect(fayAgain.quote.storedValue?.tenders).toMatchObject([
         { kind: "store_credit", amount: jpy(credit.amount) },
       ]);
-      const fayAgainPaid = await payWithStripe(
+      const fayAgainPaid = await payWithKomoju(
         backend,
-        stripe,
+        komoju,
         fayAccount,
         fayAgain,
       );
-      expect(fayAgainPaid.chargedOnStripe).toBe(
+      expect(fayAgainPaid.chargedOnKomoju).toBe(
         fayAgain.quote.totals.total.amountMinor - credit.amount,
       );
 
@@ -293,13 +287,13 @@ it(
         anaTotal,
         benTotal,
         benDue,
-        chargedOnStripe: [
-          benPaid.chargedOnStripe,
-          fayAgainPaid.chargedOnStripe,
+        chargedOnKomoju: [
+          benPaid.chargedOnKomoju,
+          fayAgainPaid.chargedOnKomoju,
         ],
-        stripeRefunds: [
-          ...stripe.refundsOf(benPaid.intentId),
-          ...stripe.refundsOf(fayPaid.intentId),
+        komojuRefunds: [
+          ...refundsOf(komoju, benPaid.paymentId),
+          ...refundsOf(komoju, fayPaid.paymentId),
         ].map((refund) => refund.amount),
         storeCredit: credit.amount,
         accounts: accounts.map((account) => ({
@@ -368,7 +362,7 @@ class GiftDesk extends StaffDesk {
       .map((payment) => payment.lifecycle.state);
   }
 
-  /** Cancels an order through the payment that Stripe took. */
+  /** Cancels an order through the payment that KOMOJU took. */
   async cancel(
     orderId: string,
     cardMinor: number,
@@ -436,9 +430,9 @@ class GiftDesk extends StaffDesk {
   }
 }
 
-async function linkStripe(backend: Backend): Promise<void> {
+async function linkKomoju(backend: Backend): Promise<void> {
   const linked = await backend.fetch(
-    `${BASE_URL}/v1/admin/merchants/${merchantId}/payment-accounts/stripe`,
+    `${BASE_URL}/v1/admin/merchants/${merchantId}/payment-accounts/komoju`,
     {
       method: "PUT",
       headers: {
@@ -447,18 +441,22 @@ async function linkStripe(backend: Backend): Promise<void> {
       },
       body: JSON.stringify({
         paymentProviderBindingId: BINDING,
-        accountId: ACCOUNT,
+        publishableKey: "pk_test_gift_cafe",
+        secretKey: "sk_test_gift_cafe",
+        webhookSecret: "komoju_webhook_secret_gift_cafe",
+        methods: ["card"],
+        offlinePaymentDays: 3,
       }),
     },
   );
   expect(linked.status).toBe(200);
 }
 
-// The buyer opens a payment session, confirms the card as Stripe.js would,
-// and comes back to the shop, which reads the payment on Stripe.
-async function payWithStripe(
+// The buyer opens a payment session, pays by card in KOMOJU's fields, and
+// comes back to the shop, which reads the payment from KOMOJU.
+async function payWithKomoju(
   backend: Backend,
-  stripe: FakeStripe,
+  komoju: FakeKomoju,
   buyer: Buyer,
   checkout: Quoted,
 ) {
@@ -483,8 +481,10 @@ async function payWithStripe(
     session.session.kind !== "embedded_public_session"
   )
     throw new Error(`Payment session is ${session.state}`);
-  const intentId = session.session.providerSessionReference;
-  stripe.succeed(intentId);
+  const paymentId = komoju.cardPayment(
+    session.session.providerSessionReference,
+    "captured",
+  );
   const placed = await required(
     backend.buyer.reconcilePayment(
       merchantId,
@@ -504,9 +504,17 @@ async function payWithStripe(
     throw new Error(`Payment ended ${placed.state}`);
   return {
     orderId: placed.orderId,
-    intentId,
-    chargedOnStripe: Number(stripe.intentObject(intentId).amount),
+    paymentId,
+    chargedOnKomoju: komoju.payment(paymentId).amount,
   };
+}
+
+/** The refunds that KOMOJU made of one payment. */
+function refundsOf(
+  komoju: FakeKomoju,
+  paymentId: string,
+): readonly Readonly<{ amount: number }>[] {
+  return komoju.payment(paymentId).refunds;
 }
 
 async function balanceOf(

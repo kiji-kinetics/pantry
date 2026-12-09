@@ -1,8 +1,18 @@
 import {
+  COSTS_TABS,
   COSTS_VIEW_COMMANDS,
   type CostsViewCommand,
 } from "@kiji-kinetics/control-api";
 import type { CostsSheetTab } from "@kiji-kinetics/costs-sheet-crdt";
+
+// The agent's tab list and the sheet's tab list are one list in two packages.
+type SameTabs<A, B> = [A] extends [B]
+  ? [B] extends [A]
+    ? true
+    : never
+  : never;
+const TABS_MATCH: SameTabs<(typeof COSTS_TABS)[number], CostsSheetTab> = true;
+void TABS_MATCH;
 
 /**
  * The agent's view commands on Costs & margins (Plan 87 phase 4). Each one

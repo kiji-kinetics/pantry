@@ -241,7 +241,7 @@
   padding-inline: 12px;
   border-radius: 12px;
   background: var(--pantry-paper);
-  box-shadow: inset 0 0 0 1px var(--pantry-border);
+  box-shadow: inset 0 0 0 1px var(--pantry-control-border);
   transition: box-shadow 140ms ease;
 }
 :is(.production-menu-subview, .production-panel)
@@ -702,7 +702,7 @@
   min-width: 0;
   margin-top: 12px !important;
   padding: 10px 12px;
-  border: 1px dashed var(--border);
+  border: 1px dashed var(--pantry-control-border);
   border-radius: 10px;
   background: color-mix(in srgb, var(--ground) 45%, var(--paper));
   cursor: pointer;
@@ -1225,4 +1225,41 @@
   .production-panel-resizer-x {
     display: none;
   }
+}
+
+/* Plan 107 Phase 4: "Verify on server" and the recording of a server job. */
+.server-physics-verify,
+.job-recording-player {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.job-recording-player {
+  justify-items: stretch;
+  width: 100%;
+}
+.job-recording-player > .job-recording-viewport {
+  height: 300px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+.job-recording-player canvas {
+  display: block;
+}
+.job-recording-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.job-recording-controls > input[type="range"] {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.job-recording-controls > output {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  font-size: 13px;
 }

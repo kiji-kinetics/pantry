@@ -29,7 +29,9 @@ export {
   sellOutReportRead,
 } from "./bakes";
 export { kitchenScheduleRun } from "./schedule-run";
+export { kitchenPhysicsVerify } from "./physics-verify";
 export {
+  kitchenFloorLayoutDelete,
   kitchenFloorLayoutRead,
   kitchenFloorLayoutSet,
   kitchenProductWorkflowsRead,

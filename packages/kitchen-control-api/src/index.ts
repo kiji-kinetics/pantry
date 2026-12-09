@@ -39,6 +39,7 @@ export {
   type Bakery12WeekForecastCalculation,
   type BakeryCostCalculation,
   type BakeryPlanVsActualsCalculation,
+  type CalculatedProductBomLine,
   type CalculatedProductMargin,
   type CalculatedRecipeCost,
   type CalculatedSupplyUsage,
@@ -64,6 +65,7 @@ export {
   type ForecastWeekColumn,
   type ForecastWeekDemandPct,
   type LotCostLineWrite,
+  type RecipeQuantityWrite,
   type MeasuredWasteSummary,
   type OfferPriceWrite,
   type OrganisationCostPlan,
@@ -84,6 +86,18 @@ export {
   type WeekUnits,
 } from "./costs.ts";
 export {
+  PRICE_SENSITIVITIES,
+  PRICE_SENSITIVITY_ELASTICITY,
+  isPriceSensitivity,
+  priceSensitivityOrDefault,
+  type PriceSensitivity,
+} from "./costs-sensitivity.ts";
+export {
+  calculateProductPriceTest,
+  unitsAtPrice,
+  type ProductPriceTest,
+} from "./costs-pricing.ts";
+export {
   calculateProductOptions,
   type CalculatedProductOption,
   type CostProductOptions,
@@ -98,6 +112,13 @@ export {
 } from "./inventory-receipt.ts";
 export * from "./inventory-production.ts";
 export * from "./recipes.ts";
+export {
+  madeItems,
+  partBatches,
+  partContains,
+  partUsers,
+  type MadeItems,
+} from "./recipe-parts.ts";
 export * from "./bakes.ts";
 export * from "./bake-runs.ts";
 export * from "./sell-outs.ts";
@@ -124,6 +145,19 @@ export {
   type KitchenScenarioSweepVariantResult,
   type SetKitchenProductWorkflowInput,
 } from "./scenarios.ts";
+export {
+  parseKitchenSimulationJobListResponse,
+  parseKitchenSimulationJobRecordingResponse,
+  parseKitchenSimulationJobResponse,
+  parseKitchenSimulationJobSubmitRequest,
+  type KitchenSimulationJob,
+  type KitchenSimulationJobListResponse,
+  type KitchenSimulationJobRecordingResponse,
+  type KitchenSimulationJobResponse,
+  type KitchenSimulationJobState,
+  type KitchenSimulationJobTarget,
+  type KitchenSimulationQuota,
+} from "./simulation-jobs.ts";
 export {
   projectSimulationToCosts,
   type SimulationCostProjection,

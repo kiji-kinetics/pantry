@@ -8,7 +8,9 @@ import {
   calculateBakery12WeekForecast,
   calculateBakeryCostsAndMargins,
   calculateBakeryPlanVsActuals,
+  calculateProductPriceTest,
   defaultCostAssumptions,
+  priceSensitivityOrDefault,
   type CostForecastPlan,
 } from "@kiji-kinetics/kitchen-control-api";
 import { assertNever } from "@kiji-kinetics/std";
@@ -30,6 +32,7 @@ import type {
   CostsSheetEditRequest,
   CostsSheetEditResult,
   CostsSheetEditTool,
+  CostsToolPriceTest,
   CostsToolRead,
   LotCostSaveRequest,
   LotCostSaveTool,
@@ -177,7 +180,7 @@ type SessionCostsHost = Readonly<{
       body: unknown;
       operationId: string;
       result: string;
-      refreshProjection: boolean;
+      readFeedAfter: boolean;
       run: (
         work: SessionCostsStaffWork,
         idempotencyKey: string,
@@ -468,8 +471,8 @@ export function embeddedHarnessCostsTools(
               },
               key,
             ),
-          settled: effect.refreshProjection
-            ? commerce.refreshRecipeProjection.bind(null, env, execution, work)
+          settled: effect.readFeedAfter
+            ? commerce.queueCommerceFeedRead.bind(null, env, execution, work)
             : () => Promise.resolve(),
         },
         content: {
@@ -557,7 +560,7 @@ async function readCostsForSession(
     }
   }
   const hasExplicitDailyTargets = request.dailyTargets !== null;
-  const calculation = calculateBakeryCostsAndMargins({
+  const engineInput = {
     overview: overview.value,
     ...(hasExplicitDailyTargets ? { dailyTargets } : {}),
     assumptions: {
@@ -569,7 +572,36 @@ async function readCostsForSession(
       applyBulkTiers: request.applyBulkTiers ?? defaults.applyBulkTiers,
       lotCostBasis: request.lotCostBasis ?? defaults.lotCostBasis,
     },
-  });
+  };
+  const calculation = calculateBakeryCostsAndMargins(engineInput);
+  const savedSensitivity = new Map(
+    overview.value.costPlan.products.map((entry) => [
+      entry.productId,
+      priceSensitivityOrDefault(entry.priceSensitivity),
+    ]),
+  );
+  const priceTestOf = (productId: string): CostsToolPriceTest | undefined => {
+    if (request.priceTest !== true) return undefined;
+    const test = calculateProductPriceTest({
+      engine: engineInput,
+      base: calculation,
+      productId,
+      sensitivity: savedSensitivity.get(productId) ?? "normal",
+      detail: "best",
+    });
+    return test === null
+      ? undefined
+      : {
+          sensitivity: test.sensitivity,
+          bestPriceMinor: test.best.priceMinor,
+          bestUnits: test.best.dailyUnits,
+          bestDailyProfitMinor: Math.round(test.best.profitMinor),
+          currentDailyProfitMinor: Math.round(test.current.profitMinor),
+          profitChangeMinor: Math.round(test.profitChangeMinor),
+          goodLowMinor: test.goodLowMinor,
+          goodHighMinor: test.goodHighMinor,
+        };
+  };
 
   const round2 = (n: number): number => Math.round(n * 100) / 100;
   const usageByItemId = new Map(
@@ -862,6 +894,7 @@ async function readCostsForSession(
         ? { missingCosts: product.missingCostItemIds }
         : {}),
       ...costReadOptions(overview.value.options, product.productId, calculation),
+      ...withPriceTest(priceTestOf(product.productId)),
     })),
     unlinkedRecipes: calculation.recipes
       .filter((recipe) => !linkedRecipeIds.has(recipe.recipeId))
@@ -925,7 +958,7 @@ async function saveSupplyCostForSession(
     operationId,
     result:
       "The supplier pack price is saved. Stock counts and live menu prices did not change. Call costs_read to see the updated costs and margins.",
-    refreshProjection: true,
+    readFeedAfter: true,
     run: async (work, key) => {
       const entityPlaneClient = host.commerce.entityPlaneClient(work.personId);
       if (entityPlaneClient === null) {
@@ -980,7 +1013,7 @@ async function saveCostsPlanForSession(
     operationId,
     result:
       "The bakery cost plan is saved. Live stock and buyer-facing menu prices did not change. Call costs_read to see the updated daily profit and break-even units.",
-    refreshProjection: false,
+    readFeedAfter: false,
     run: async (work) => {
       const snapshot = await work.client.readStockSnapshot(work.merchantId);
       if (!snapshot.ok) {
@@ -1015,9 +1048,7 @@ async function saveCostsPlanForSession(
             dailyLaborMinor: request.dailyLaborMinor,
             dailyRentMinor: request.dailyRentMinor,
             hasForecast: request.forecast !== undefined,
-            productIds: (request.products ?? []).map(
-              (entry) => entry.productId,
-            ),
+            products: request.products ?? [],
           }),
           nowMs,
         );
@@ -1044,7 +1075,7 @@ async function pushGoogleSheetForSession(
     operationId,
     result:
       "The saved Costs & margins model is in the linked Google Sheet. The draft, stock and live menu prices did not change.",
-    refreshProjection: false,
+    readFeedAfter: false,
     run: async (work) => {
       const entityPlaneClient = host.commerce.entityPlaneClient(work.personId);
       if (entityPlaneClient === null) {
@@ -1190,7 +1221,7 @@ async function saveLotCostForSession(
     operationId,
     result:
       "The received lot's purchase invoice cost is saved. Stock counts and live menu prices did not change. Call costs_read with lotCostBasis 'fifo_lot' or 'weighted_lot' to see the updated costs and margins.",
-    refreshProjection: false,
+    readFeedAfter: false,
     run: async (work) => {
       const snapshot = await work.client.readStockSnapshot(work.merchantId);
       if (!snapshot.ok) {
@@ -1230,4 +1261,10 @@ function lotCostSaveRefusal(saved: LotCostSaveResult): string | null {
     default:
       return assertNever(saved);
   }
+}
+
+function withPriceTest(
+  priceTest: CostsToolPriceTest | undefined,
+): Readonly<{ priceTest?: CostsToolPriceTest }> {
+  return priceTest === undefined ? {} : { priceTest };
 }

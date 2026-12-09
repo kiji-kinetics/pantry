@@ -40,12 +40,6 @@ import {
   providerRefundProposal,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/order-review";
 import {
-  siteOriginsProposal,
-  siteOriginsRead,
-  webhookProposal,
-  webhooksRead,
-} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/webhooks";
-import {
   paymentRoutesProposal,
   paymentRoutesRead,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/payment-routes";
@@ -53,7 +47,6 @@ import {
   commerceActionProposal,
   configurationProposal,
   menuPublicationProposal,
-  merchantPluginProposal,
   orderRefundProposal,
   stockActionProposal,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/proposals";
@@ -85,8 +78,6 @@ import {
   workspaceQuery,
 } from "@kiji-kinetics/agent-tools/files/files";
 import {
-  airtableApiRead,
-  airtableApiWrite,
   googleProfileRead,
   integrationList,
 } from "@kiji-kinetics/area-integrations/server/agent-tools/integrations/integrations";
@@ -116,6 +107,7 @@ import {
   costsRead,
   costsSheetEdit,
   handBakeProposal,
+  kitchenFloorLayoutDelete,
   kitchenFloorLayoutRead,
   kitchenFloorLayoutSet,
   kitchenProductWorkflowsRead,
@@ -123,6 +115,7 @@ import {
   kitchenScenarioFromAnalytics,
   kitchenScenarioSave,
   kitchenScenarioSweep,
+  kitchenPhysicsVerify,
   kitchenScheduleRun,
   lotCostSave,
   sellOutReportRead,
@@ -167,8 +160,6 @@ import {
 export const TOOLS = [
   // The tools that a capability selects.
   savedBakeryRunRead,
-  airtableApiRead,
-  airtableApiWrite,
   integrationList,
   emailMailboxSearch,
   emailReplyProposal,
@@ -187,8 +178,6 @@ export const TOOLS = [
   bankPayoutsRead,
   paymentRoutesRead,
   ordersReviewRead,
-  webhooksRead,
-  siteOriginsRead,
   orderQueueAdvance,
   soldOutRead,
   soldOutMark,
@@ -238,12 +227,9 @@ export const TOOLS = [
   menuPublicationProposal,
   orderRefundProposal,
   stockActionProposal,
-  merchantPluginProposal,
   paymentRoutesProposal,
   captureResolutionProposal,
   providerRefundProposal,
-  webhookProposal,
-  siteOriginsProposal,
   fileSearch,
   fileRead,
   workspaceQuery,
@@ -265,6 +251,8 @@ export const TOOLS = [
   kitchenScenarioFromAnalytics,
   kitchenScenarioSave,
   kitchenScenarioSweep,
+  kitchenPhysicsVerify,
+  kitchenFloorLayoutDelete,
   orderAheadRead,
   orderAheadSet,
   googleProfileRead,

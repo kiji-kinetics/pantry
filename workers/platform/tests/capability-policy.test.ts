@@ -117,7 +117,6 @@ describe("organisation capability policy", function capabilityPolicySuite() {
       policies.value.filter(isEnabledPolicy).map(readCapabilityId),
     ).toEqual([
       CAPABILITY_KEYS.contextCaseRead,
-      CAPABILITY_KEYS.customConnectorDraft,
       CAPABILITY_KEYS.integrationDiscoveryRead,
       CAPABILITY_KEYS.messageAttachmentInspect,
       CAPABILITY_KEYS.messageLinkRead,
@@ -421,7 +420,7 @@ describe("organisation capability policy", function capabilityPolicySuite() {
       CAPABILITY_KEYS.commerceListEntryPatch,
     ]);
     expect(compiled.value.snapshot.authz.deniedTools).toContain(
-      CAPABILITY_KEYS.shopifyOrderCancel,
+      CAPABILITY_KEYS.commerceOrderCancel,
     );
     expect(kv.puts).toEqual([
       `policy:${fixture.organisationId}:v1`,

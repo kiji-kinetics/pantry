@@ -94,10 +94,8 @@ export function CommerceActionTrace({
                 </time>
               </dd>
             </dl>
-            {action.receipt.provider === "shopify" &&
-              action.receipt.jobDone === false && <p>{messages.jobPending}</p>}
-            {action.receipt.provider === "commerce" &&
-              action.receipt.projectionKind === "commerce_order" && (
+            {action.receipt.projectionKind === "commerce_order" &&
+              action.receipt.providerResource.kind === "refund_attempt" && (
                 <p>
                   {messages.refundAttempt(action.receipt.providerResource.id)}
                 </p>
@@ -110,10 +108,7 @@ export function CommerceActionTrace({
 }
 
 function receiptStatus(action: CommerceActionRecord): TraceStatus {
-  if (action.state === "indeterminate") return "pending";
-  if (action.receipt?.status === "failed") return "error";
-  if (action.receipt?.status === "indeterminate") return "pending";
-  return "completed";
+  return action.state === "indeterminate" ? "pending" : "completed";
 }
 function actionStatus(state: CommerceActionRecord["state"]): TraceStatus {
   switch (state) {

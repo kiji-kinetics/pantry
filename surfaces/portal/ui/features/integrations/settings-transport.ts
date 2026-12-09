@@ -17,13 +17,12 @@ import {
 } from "@kiji-kinetics/control/portal/control-paths";
 import { parseWhatsAppSurface, type WhatsAppSurface } from "@kiji-kinetics/control-api/portal/whatsapp";
 import { whatsappAccountActionPath, whatsappAccountsPath } from "@kiji-kinetics/area-inbox-contract/ui/whatsapp";
-import { parseCredentialRotationReceiptResponse } from "@kiji-kinetics/control-api/portal/credential-inventory";
 import {
   assertNever,
   isNonEmptyString,
   isRecord,
 } from "@kiji-kinetics/std";
-import { codexAuthorizationResult, fetchCredentialInventory, fetchOrganisationCodexConnection, fetchOrganisationInferenceSelection, isOrganisationApiKeyInferenceCommand } from "./codex-transport";
+import { codexAuthorizationResult, fetchOrganisationCodexConnection, fetchOrganisationInferenceSelection, isOrganisationApiKeyInferenceCommand } from "./codex-transport";
 import { parseOrganisationCodexConnectionResponse, parseOrganisationInferenceSelectionResponse } from "@kiji-kinetics/control-api/portal/codex";
 import {
   agentMailboxPath,
@@ -32,10 +31,32 @@ import {
   fetchAgentMailboxSurface,
 } from "./mailbox-transport";
 import { setupFormDefaults } from "../../portal-projection";
-import { beginExistingProviderConnection, beginProviderConnection, bindSetupChannel, fetchCommerceSystem, fetchOrganisationInvitations, fetchOrganisationMembers, fetchOrganisationSnapshot, fetchSlackDestinations, fetchSlackRouting, fetchSupportDiagnostics, provisionPantryCommerceDemo, publishExportCoordination, queueCommerceSystemSync, readConfigurationVersionFromMutation, selectShopifyCommerceSystem } from "../../portal-reads";
-import { parseCommerceSystemResponse, parseOrganisationSnapshot } from "@kiji-kinetics/control-api/portal/portal-reads";
+import {
+  beginExistingProviderConnection,
+  beginProviderConnection,
+  bindSetupChannel,
+  fetchCommerceSystem,
+  fetchOrganisationInvitations,
+  fetchOrganisationMembers,
+  fetchOrganisationSnapshot,
+  fetchSlackDestinations,
+  fetchSlackRouting,
+  fetchSupportDiagnostics,
+  provisionPantryCommerceDemo,
+  publishExportCoordination,
+  queueCommerceSystemSync,
+  readConfigurationVersionFromMutation,
+} from "../../portal-reads";
+import {
+  parseCommerceSystemResponse,
+  parseOrganisationSnapshot,
+} from "@kiji-kinetics/control-api/portal/portal-reads";
 import { MAILBOX_SETUP_TRANSPORT } from "../../portal-support";
-import type { CommerceSystemView, OrganisationSnapshot } from "@kiji-kinetics/control-api/portal/portal-types";
+import type {
+  CommerceSystemView,
+  OrganisationSnapshot,
+} from "@kiji-kinetics/control-api/portal/portal-types";
+import type { Provider } from "../../portal-types";
 
 export async function readIntegrationsOverview(
   organisationId: string,
@@ -76,8 +97,8 @@ export function lastIntegrationsOverview(
     return null;
   try {
     return integrationsOverviewData(
-      parseOrganisationSnapshot(snapshot),
-      parseCommerceSystemResponse(commerceSystem),
+      parseOrganisationSnapshot(snapshot, portalLanguage()),
+      parseCommerceSystemResponse(commerceSystem, portalLanguage()),
       parseOrganisationCodexConnectionResponse(codexConnection),
       parseOrganisationInferenceSelectionResponse(inferenceSelection),
     );
@@ -117,33 +138,26 @@ export async function readIntegrationDetail(
   organisationId: string,
   context: IntegrationDetailReadContext,
 ): Promise<IntegrationDetailRouteData> {
-  const credentialInventory = integrationUsesCredentialInventory(
-    context.integrationId,
-  )
-    ? readOptionalCredentialInventory(organisationId)
-    : Promise.resolve(null);
   const supportDiagnostics = readOptionalSupportDiagnostics(
     organisationId,
     context.supportReference,
   );
-  const common = Promise.all([credentialInventory, supportDiagnostics]);
   switch (context.integrationId) {
     case "slack": {
-      const [[credentials, support], destinations, slackRouting] =
-        await Promise.all([
-          common,
-          fetchSlackDestinations(organisationId, context.accounts),
-          fetchSlackRouting(organisationId),
-        ]);
+      const [support, destinations, slackRouting] = await Promise.all([
+        supportDiagnostics,
+        fetchSlackDestinations(organisationId, context.accounts),
+        fetchSlackRouting(organisationId),
+      ]);
       return {
-        ...emptyIntegrationDetailRouteData(credentials, support),
+        ...emptyIntegrationDetailRouteData(support),
         destinations,
         slackRouting,
       };
     }
     case "gmail": {
-      const [[credentials, support], mailboxSurface] = await Promise.all([
-        common,
+      const [support, mailboxSurface] = await Promise.all([
+        supportDiagnostics,
         fetchAgentMailboxSurface(
           organisationId,
           context.accounts,
@@ -151,7 +165,7 @@ export async function readIntegrationDetail(
         ),
       ]);
       return {
-        ...emptyIntegrationDetailRouteData(credentials, support),
+        ...emptyIntegrationDetailRouteData(support),
         agentMailboxes: mailboxSurface.agentMailboxes,
         emailReplies: mailboxSurface.emailReplies,
         emailOperational: mailboxSurface.emailOperational,
@@ -159,44 +173,24 @@ export async function readIntegrationDetail(
       };
     }
     case "whatsapp": {
-      const [[credentials, support], whatsapp] = await Promise.all([
-        common,
+      const [support, whatsapp] = await Promise.all([
+        supportDiagnostics,
         fetchWhatsAppSurface(organisationId),
       ]);
       return {
-        ...emptyIntegrationDetailRouteData(credentials, support),
+        ...emptyIntegrationDetailRouteData(support),
         whatsapp,
       };
     }
-    case "airtable":
-    case "dropbox":
     case "google_drive":
-    case "notion":
-    case "shopify":
     case "square":
-    case "stripe": {
-      const [credentials, support] = await common;
-      return emptyIntegrationDetailRouteData(credentials, support);
-    }
     case "codex":
     case "typesafe":
     case "onepassword":
-    case "commerce": {
-      const [, support] = await common;
-      return emptyIntegrationDetailRouteData(null, support);
-    }
+    case "commerce":
+      return emptyIntegrationDetailRouteData(await supportDiagnostics);
     default:
       return assertNever(context.integrationId, "Unexpected portal state");
-  }
-}
-
-async function readOptionalCredentialInventory(
-  organisationId: string,
-): Promise<IntegrationDetailRouteData["credentialInventory"]> {
-  try {
-    return await fetchCredentialInventory(organisationId);
-  } catch {
-    return null;
   }
 }
 
@@ -212,26 +206,13 @@ async function readOptionalSupportDiagnostics(
   }
 }
 
-function integrationUsesCredentialInventory(
-  integrationId: IntegrationDetailReadContext["integrationId"],
-): boolean {
-  return (
-    integrationId !== "codex" &&
-    integrationId !== "commerce" &&
-    integrationId !== "typesafe" &&
-    integrationId !== "onepassword"
-  );
-}
-
 function emptyIntegrationDetailRouteData(
-  credentialInventory: IntegrationDetailRouteData["credentialInventory"],
   supportDiagnostics: IntegrationDetailRouteData["supportDiagnostics"],
 ): IntegrationDetailRouteData {
   return {
     destinations: [],
     slackRouting: [],
     supportDiagnostics,
-    credentialInventory,
     agentMailboxes: [],
     emailReplies: [],
     emailOperational: [],
@@ -267,6 +248,22 @@ export async function executeIntegrationsRoute(
   configurationVersion: number,
   command: IntegrationsCommand,
 ): Promise<IntegrationsCommandResult> {
+  const connect = async (
+    provider: Provider,
+    context: Record<string, string>,
+  ): Promise<IntegrationsCommandResult> => ({
+    kind: "authorization",
+    authorizationUrl: (
+      await beginProviderConnection(
+        organisationId,
+        organisationHandle,
+        workspaceHandle,
+        provider,
+        context,
+        configurationVersion,
+      )
+    ).authorizationUrl,
+  });
   switch (command.kind) {
     case "sync_commerce":
       await queueCommerceSystemSync(organisationId);
@@ -277,167 +274,18 @@ export async function executeIntegrationsRoute(
     case "publish_export_coordination":
       await publishExportCoordination(organisationId, configurationVersion);
       return { kind: "completed" };
-    case "select_shopify":
-      await selectShopifyCommerceSystem(
-        organisationId,
-        command.integrationAccountId,
-        command.expectedRevision,
-      );
-      return { kind: "completed" };
     case "connect_slack":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "slack",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
-    case "connect_stripe":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "stripe",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
+      return connect("slack", {});
     case "connect_square":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "square",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
-    case "connect_shopify":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "shopify",
-            { shopDomain: command.shopDomain },
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
-    case "connect_airtable":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "airtable",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
-    case "connect_dropbox":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "dropbox",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
+      return connect("square", {});
     case "connect_gmail":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "gmail",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
+      return connect("gmail", {});
     case "connect_gmail_send_only":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "gmail",
-            { authorizationProduct: "send_only" },
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
+      return connect("gmail", { authorizationProduct: "send_only" });
     case "connect_google_drive":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "google_drive",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
+      return connect("google_drive", {});
     case "connect_whatsapp":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "whatsapp",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
-    case "connect_notion":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "notion",
-            {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
+      return connect("whatsapp", {});
     case "connect_codex":
       return codexAuthorizationResult(
         await controlMutation(
@@ -604,18 +452,6 @@ export async function executeIntegrationsRoute(
       );
       return { kind: "completed" };
     }
-    case "rotate_credential":
-      return {
-        kind: "credential_rotation",
-        receipt: parseCredentialRotationReceiptResponse(
-          await controlSecretMutation(
-            `/v1/control/organisations/${encodeURIComponent(organisationId)}/accounts/${encodeURIComponent(command.integrationAccountId)}/credential-rotations`,
-            "POST",
-            { replacementSecret: command.replacementSecret },
-            configurationVersion,
-          ),
-        ),
-      };
     /* Mailbox and reply routes use the unversioned mutation boundary, so no
      * configuration version accompanies them. */
     case "set_up_mailbox": {

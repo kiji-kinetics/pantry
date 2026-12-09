@@ -27,8 +27,6 @@ import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/auth
 import {
   compileAndStoreCueSnapshot,
   writeTierOneCommerceSubscription,
-  writeTierOneShopifySubscription,
-  writeTierOneStripeSubscription,
 } from "@kiji-kinetics/agent/cues/engine";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { errorMessage } from "@kiji-kinetics/std";
@@ -193,46 +191,6 @@ async function materializeCueSelection(
     context.cueSelection.channelId,
     threadKey.value,
   );
-  if (context.cueSelection.presetId === "observe_commerce") {
-    return;
-  }
-  await writeTierOneStripeSubscription({
-    db,
-    organisationId: context.organisationId,
-    subscriptionId: "onboarding-stripe-charge-failed",
-    workspaceId: context.cueSelection.workspaceId,
-    channelId: context.cueSelection.channelId,
-    threadKey: threadKey.value,
-    eventType: "charge.failed",
-    template:
-      "A Stripe charge failed. Review the payment and propose the next safe action.",
-    delivery: { kind: "immediate" },
-    debounceMs: 5 * 60 * 1000,
-    maxPerHour: 4,
-  });
-  await writeTierOneShopifySubscription({
-    db,
-    organisationId: context.organisationId,
-    subscriptionId: "onboarding-shopify-order-created",
-    workspaceId: context.cueSelection.workspaceId,
-    channelId: context.cueSelection.channelId,
-    threadKey: threadKey.value,
-    eventType: "orders/create",
-    template:
-      "A Shopify order was created. Review fulfillment state and surface any exception.",
-    delivery: { kind: "immediate" },
-    debounceMs: 60 * 1000,
-    maxPerHour: 12,
-  });
-  if (context.cueSelection.presetId === "proactive_triage") {
-    await materializeProactiveCues(
-      db,
-      context.organisationId,
-      context.cueSelection.workspaceId,
-      context.cueSelection.channelId,
-      threadKey.value,
-    );
-  }
 }
 
 async function materializeCommerceCues(
@@ -316,43 +274,6 @@ async function materializeCommerceCues(
       maxPerHour: subscription.maxPerHour,
     });
   }
-}
-
-async function materializeProactiveCues(
-  db: OrganisationDatabase,
-  organisationId: OrganisationId,
-  workspaceId: WorkspaceId,
-  channelId: ChannelId,
-  threadKey: ThreadKey,
-): Promise<void> {
-  await writeTierOneStripeSubscription({
-    db,
-    organisationId,
-    subscriptionId: "onboarding-stripe-invoice-payment-failed",
-    workspaceId,
-    channelId,
-    threadKey,
-    eventType: "invoice.payment_failed",
-    template:
-      "A Stripe invoice payment failed. Review collection status and propose the next safe action.",
-    delivery: { kind: "immediate" },
-    debounceMs: 5 * 60 * 1000,
-    maxPerHour: 4,
-  });
-  await writeTierOneShopifySubscription({
-    db,
-    organisationId,
-    subscriptionId: "onboarding-shopify-inventory-updated",
-    workspaceId,
-    channelId,
-    threadKey,
-    eventType: "inventory_levels/update",
-    template:
-      "Shopify inventory changed. Triage low-stock or oversell risk for the operator.",
-    delivery: { kind: "digest", windowMs: 15 * 60 * 1000 },
-    debounceMs: 5 * 60 * 1000,
-    maxPerHour: 12,
-  });
 }
 
 async function ensureActivationAccountsStep(

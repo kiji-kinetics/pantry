@@ -11,6 +11,8 @@ import {
 } from "@kiji-kinetics/control/portal/control-client";
 import { isConversationId } from "@kiji-kinetics/control-api";
 import { chatText } from "./chat-messages";
+import { CHAT_REQUEST_TEXTS } from "@kiji-kinetics/control-api/texts/chat-requests";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { ConversationId, ProjectId } from "@kiji-kinetics/control-api";
 import {
   parseChatSideCaseSource,
@@ -21,6 +23,7 @@ import {
 import { parseProjectDirectory, parseProjectContent, type ProjectReference, parseProjectCaseEntries, parseProjectCatalogue, type ChatDirectoryCommand, type ProjectCaseEntry, type ProjectCommand } from "@kiji-kinetics/control-api";
 import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
 import { parseEmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-review";
+import { parseCodexAllowance } from "@kiji-kinetics/control-api/portal/codex";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import type { ChatEffort } from "@kiji-kinetics/control-api";
 import { type Chat, type ChatConversationSummary, type ChatPageData, type ChatWork, parseChat, parseChatModelOptions, parseChatSummary, parseChatWork, parseDerivedThreads, parsePendingChatDeletions, parsePinnedConversations } from "@kiji-kinetics/control-api/portal/chat";
@@ -120,6 +123,11 @@ export async function readChat(
       agent: raw.model.agent,
       name: raw.model.name,
       options: parseChatModelOptions(raw.model.options),
+      chatGptAllowance:
+        raw.model.chatGptAllowance === undefined ||
+        raw.model.chatGptAllowance === null
+          ? null
+          : parseCodexAllowance(raw.model.chatGptAllowance),
     };
   else if (
     raw.model.kind === "unavailable" &&
@@ -205,25 +213,6 @@ export async function updateChatConversation(
     },
   );
   return parseChatSummary(raw.conversation);
-}
-
-export async function rateChatResponse(
-  organisationId: string,
-  conversationId: ConversationId,
-  eventId: string,
-  rating: "good" | "bad" | null,
-): Promise<void> {
-  const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error(chatText().signInAgain.saveFeedback);
-  const raw = await chatRequest(
-    chatConversationPath(organisationId, conversationId),
-    {
-      method: "PATCH",
-      json: { action: "rate_response", eventId, rating },
-    },
-  );
-  if (raw.rating !== rating)
-    throw new Error(chatText().request.saveFeedback);
 }
 
 export async function saveChatDraft(
@@ -442,11 +431,10 @@ async function chatRequest(
   }
   if (!isRecord(raw)) throw new Error(chatText().request.readResponse);
   if (status !== null) {
+    const refusal = refusalMessage(raw);
     if (status === 401 || status === 403 || status === 404)
       throw new ChatAccessError(
-        typeof raw.message === "string"
-          ? raw.message
-          : chatText().request.noLongerAvailable,
+        refusal ?? chatText().request.noLongerAvailable,
       );
     if (
       raw.error === "chat_revision_conflict" &&
@@ -455,18 +443,24 @@ async function chatRequest(
       (raw.updatedAt === null || isNonNegativeInteger(raw.updatedAt))
     )
       throw new ChatDraftConflictError(raw.draft, raw.revision, raw.updatedAt);
-    if (raw.error === "chat_not_running" && typeof raw.message === "string")
-      throw new ChatNotRunningError(raw.message);
+    if (raw.error === "chat_not_running" && refusal !== null)
+      throw new ChatNotRunningError(refusal);
     throw new Error(
-      typeof raw.message === "string"
-        ? raw.message
-        : chatText().request.loadFailed(
-            status,
-            typeof raw.error === "string" ? raw.error : null,
-          ),
+      refusal ??
+        chatText().request.loadFailed(
+          status,
+          typeof raw.error === "string" ? raw.error : null,
+        ),
     );
   }
   return raw;
+}
+
+/** The sentence of a refused chat request, in the Portal's language. */
+function refusalMessage(raw: Readonly<Record<string, unknown>>): string | null {
+  return typeof raw.message === "string"
+    ? CHAT_REQUEST_TEXTS.in(portalLanguage(), raw.message)
+    : null;
 }
 
 export async function readChatStatus(

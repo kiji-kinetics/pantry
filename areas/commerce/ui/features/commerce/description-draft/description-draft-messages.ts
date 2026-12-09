@@ -75,7 +75,6 @@ export const DESCRIPTION_DRAFT_MESSAGES = defineMessages({
         "Some edits have not been confirmed by the server. If you leave now, unsynced text may be lost.",
       leaveSynced:
         "All edits are now synced. You can leave this product safely.",
-      keepEditing: "Keep editing",
       leaveNow: "Leave without waiting",
       leave: "Leave product",
       synced: "Synced",
@@ -168,7 +167,6 @@ export const DESCRIPTION_DRAFT_MESSAGES = defineMessages({
         "一部の編集は、まだサーバーで確定していません。今移動すると、同期していない文章が失われることがあります。",
       leaveSynced:
         "すべての編集が同期されました。この商品から安全に移動できます。",
-      keepEditing: "編集を続ける",
       leaveNow: "待たずに移動",
       leave: "商品から移動",
       synced: "同期済み",

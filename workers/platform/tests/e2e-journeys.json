@@ -11,7 +11,6 @@
     "portal-chat-finalization": 95,
     "kitchen-order-signal": 92,
     "costs-and-margins": 59,
-    "remote-mcp": 47,
     "pi-sdk-actor": 42,
     "order-queue": 34,
     "session-quarantine-end": 36,
@@ -35,7 +34,6 @@
     "about": "These run in every tier: the idle tenant cost, the money and access guards, and one short journey of each area.",
     "journeys": [
       "idle-tenant-cost",
-      "stripe-in-commerce",
       "square-in-commerce",
       "plan-95-stripe-billing",
       "counter-register-journey",
@@ -44,7 +42,6 @@
       "commerce-app-access",
       "member-removal-access",
       "organisation-archive-access",
-      "provider-removed-access",
       "memory-access",
       "case-context-discovery-access",
       "bakery-procedure-access",
@@ -52,7 +49,7 @@
       "chat-permission-request",
       "slack-permission-request",
       "project-ifc",
-      "outside-written-effect",
+      "outside-written-link",
       "slack-actor-journey",
       "new-organisation-first-chat",
       "chat-execution",
@@ -65,6 +62,19 @@
       "kitchen-order-screen",
       "portal-chat-approval-wait",
       "inbox-whatsapp"
+    ]
+  },
+  "robots": {
+    "about": "The robot lane of CI: the journeys that start MuJoCo, the cobot controller simulator of Plan 24 or the native runner of Plan 107. Only the jobs of this lane install the MuJoCo SDK and build the controller. vitest.e2e.config.ts runs only these journeys with PANTRY_E2E_LANE=robots and every other journey with PANTRY_E2E_LANE=edge. `node scripts/ci-scope.mjs --check` fails when a journey that loads the cobot or simulation container adapters is not in the list.",
+    "journeys": [
+      "bake-approval-gate",
+      "bake-cafe-day",
+      "bake-faults",
+      "bake-pause",
+      "bake-run",
+      "bake-shadow",
+      "cobot-gateway",
+      "server-mujoco-container-job"
     ]
   },
   "everyJourney": {
@@ -140,7 +150,8 @@
         "packages/costs-sheet-crdt/",
         "packages/production-plan-crdt/",
         "packages/workflow-canvas-crdt/",
-        "crates/bakery-native/"
+        "crates/bakery-native/",
+        "services/bakery-simulation/"
       ],
       "journeys": [
         "bake-*",
@@ -165,14 +176,13 @@
         "sell-outs",
         "analytics-scenario-replay",
         "custom-scenario-floor-sweep",
+        "server-mujoco-container-job",
         "scenario-costs-feedback"
       ]
     },
     "commerce": {
       "paths": [
         "areas/commerce/",
-        "areas/integrations/shopify/",
-        "integrations/shopify/",
         "services/commerce/",
         "packages/commerce-client/",
         "packages/commerce-contracts/",
@@ -183,24 +193,20 @@
       "journeys": [
         "commerce-*",
         "pi-commerce-*",
-        "pi-merchant-plugin",
         "product-*",
         "products-page-actions",
         "square-in-commerce",
-        "stripe-in-commerce",
         "slack-commerce-approval",
         "slack-offer-price-change",
         "purged-organisation-commerce",
         "checkout-payment-routes",
         "home-payment-failures",
         "komoju-*",
-        "merchant-webhooks",
         "pi-payment-routes",
-        "pi-webhooks",
-        "storefront-site-origins",
         "portal-supplier-payout-read",
         "slack-supplier-payout-audience",
         "description-draft-reconnect",
+        "description-draft-publish",
         "chat-agent-order-*",
         "portal-order-cancel",
         "paid-receipt-outbox",
@@ -236,17 +242,12 @@
     "integrations": {
       "paths": [
         "areas/integrations/",
-        "services/custom-connector-fetch/",
         "services/message-link-fetch/",
-        "crates/custom-connector-fetch/",
         "crates/message-link-fetch/"
       ],
       "journeys": [
-        "airtable-*",
-        "custom-connector-*",
         "providers-*",
         "provider-*",
-        "remote-mcp",
         "claude-oauth",
         "message-link-*",
         "chat-agent-message-link",
@@ -295,9 +296,11 @@
       "journeys": [
         "slack-*",
         "kitchen-schedule-slack",
+        "server-mujoco-container-job",
         "production-plan-slack",
         "provider-refusal-slack",
-        "chatgpt-subscription-slack"
+        "chatgpt-subscription-slack",
+        "sous-chef-language"
       ]
     },
     "voice": {
@@ -329,6 +332,7 @@
         "projects",
         "proposal-staging-origin",
         "session-*",
+        "sous-chef-language",
         "unregistered-actors",
         "vault-*"
       ]

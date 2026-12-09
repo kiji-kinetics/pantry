@@ -34,12 +34,19 @@ short token that lets one member's device call one Mac.
 - One session for each Organisation works on every Portal page (`features/voice/host.ts`).
   A page mark shows that voice listens, needs a tap or stopped. Leaving the workspace
   closes the microphone, and the setting stays.
-- In the chat, the composer's edge shows the state in the theme accent
-  (`features/chat/composer-glow.tsx`): a thin ring breathes while voice listens for the
-  wake phrase, a halo pulses while a person speaks, and one light crosses the edge while
-  the command is transcribed and while the agent works. The mic button shows five bars
+- In the chat, the composer sits in a clear frame, and a beam of one colour, the theme
+  accent, glows under it while voice is on (`features/chat/composer-glow.tsx`). The
+  beam breathes while voice listens for the wake phrase, grows and brightens with the
+  voice while a person speaks, and stays lit while the command is transcribed. One light
+  in the theme accent crosses the composer's edge while the command is transcribed and
+  while the agent works. The mic button shows five bars
   (`features/voice/wave.tsx`). While a person speaks, the bars follow the loudness of the
   microphone stream that is already open. With reduced motion, the states only fade.
+- A live state of the composer (starting, listening, transcribing, **Cloud**, the tap to
+  start) shows to the left of the mic button, over the composer, so the text and the
+  controls never move. A stopped state shows a crossed mic, and the button's label gives
+  the reason, for example that voice control is off for the workspace. The dialog gives
+  the same reason.
 - One device listens in one tab (the Web Lock `pantry-voice-control`). While voice is on,
   the Portal asks the browser to keep the screen awake.
 - The Portal counts wakes, near wakes, key holds, wakes with no command, and the texts
@@ -254,8 +261,8 @@ microphone is, and the agent has no tool that reaches the browser's storage.
 | `voice_confirmation`      | One phrase: member, chat, `target_kind`, `target_id`, `phrase`, `state` (`open`, `matched`, `spent`), `refused_attempts`, and the host and engine of a match                                                                                               |
 
 The baseline is `workers/platform/migrations-regional/0001_current_schema.sql`. Voice
-has no Actor SQLite table and no event kind. Its patch scripts are
-`workers/platform/scripts/voice-*-d1-patch.sql`.
+has no Actor SQLite table and no event kind. Production holds its tables, and its
+patch scripts (`voice-*-d1-patch.sql`) are in git history.
 
 ### Control routes
 

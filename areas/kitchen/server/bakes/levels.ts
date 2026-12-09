@@ -1,4 +1,5 @@
 import type { BakeStockLevelInput } from "@kiji-kinetics/kitchen-control-api";
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import { readAppliedWorkflowHead } from "../bakery/workflow-revisions";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -25,6 +26,9 @@ export type BakeStockLevelError = Readonly<{
   message: string;
 }>;
 
+// Each refusal of a level has its Japanese in `BAKE_TEXTS` (Plan 101).
+const bakeText = BAKE_TEXTS.text;
+
 export async function setBakeStockLevel(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -44,8 +48,9 @@ export async function setBakeStockLevel(
       ok: false,
       error: {
         code: "bake_level_invalid",
-        message:
+        message: bakeText(
           "One tray or mould group cannot hold more pieces than the level.",
+        ),
       },
     };
   if (
@@ -57,8 +62,9 @@ export async function setBakeStockLevel(
       ok: false,
       error: {
         code: "bake_level_invalid",
-        message:
+        message: bakeText(
           "The limit is the most pieces in one day, so it cannot be below the level.",
+        ),
       },
     };
   if (
@@ -70,7 +76,10 @@ export async function setBakeStockLevel(
       ok: false,
       error: {
         code: "bake_recipe_missing",
-        message: `The recipe workflow ${input.workflowId} has no applied revision. Apply it in Kitchen first.`,
+        message: bakeText(
+          "The recipe workflow {workflowId} has no applied revision. Apply it in Kitchen first.",
+          { workflowId: input.workflowId },
+        ),
       },
     };
   const written = await writeBakeStockLevel(
@@ -103,8 +112,9 @@ export async function setBakeStockLevel(
         ok: false,
         error: {
           code: "bake_level_stale",
-          message:
+          message: bakeText(
             "Someone changed this level after you read it. Read it again.",
+          ),
         },
       }
     : { ok: true, value: written };
@@ -149,8 +159,9 @@ export async function setWeekdayLevel(
       ok: false,
       error: {
         code: "bake_level_invalid",
-        message:
+        message: bakeText(
           "The product has no level yet. Set its one level before the level of a weekday.",
+        ),
       },
     };
   if (
@@ -162,8 +173,9 @@ export async function setWeekdayLevel(
       ok: false,
       error: {
         code: "bake_level_invalid",
-        message:
+        message: bakeText(
           "The first date must be today or later and on that weekday, and a level holds at least one tray.",
+        ),
       },
     };
   const written = await acceptLevelStep(
@@ -190,7 +202,14 @@ export async function setWeekdayLevel(
       ok: false,
       error: {
         code: "bake_level_stale",
-        message: `The level of ${current.productName} on that day is ${written.currentPieces} now, not ${change.fromPieces}. Read it again.`,
+        message: bakeText(
+          "The level of {product} on that day is {current} now, not {from}. Read it again.",
+          {
+            product: current.productName,
+            current: written.currentPieces,
+            from: change.fromPieces,
+          },
+        ),
       },
     };
   const level = await readBakeStockLevel(
@@ -202,7 +221,10 @@ export async function setWeekdayLevel(
   return level === null
     ? {
         ok: false,
-        error: { code: "bake_level_stale", message: "The level was removed." },
+        error: {
+          code: "bake_level_stale",
+          message: bakeText("The level was removed."),
+        },
       }
     : { ok: true, value: { step: written.step, level } };
 }

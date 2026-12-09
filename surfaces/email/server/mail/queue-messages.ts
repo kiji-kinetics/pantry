@@ -9,10 +9,7 @@ import type {
   RequestId,
 } from "@kiji-kinetics/kernel/ids";
 import {
-  readIntegrationAccountId,
-  readOrganisationId,
-  readRequestId,
-  readRequiredNumber,
+  readAccountQueueEnvelope,
   readRequiredString,
   type IngressQueueMessageError,
 } from "@kiji-kinetics/kernel/queue-fields";
@@ -44,20 +41,8 @@ export function createEmailChangeQueueMessage(
 export function parseEmailChangeQueuePayload(
   body: JsonObject,
 ): Result<EmailChangeQueueMessage, IngressQueueMessageError> {
-  const requestId = readRequestId(body);
-  if (!requestId.ok) return requestId;
-  const receivedAt = readRequiredNumber(body, "receivedAt");
-  if (
-    !receivedAt.ok ||
-    !Number.isSafeInteger(receivedAt.value) ||
-    receivedAt.value < 0
-  ) {
-    return { ok: false, error: { code: "invalid_field", field: "receivedAt" } };
-  }
-  const organisationId = readOrganisationId(body);
-  if (!organisationId.ok) return organisationId;
-  const integrationAccountId = readIntegrationAccountId(body);
-  if (!integrationAccountId.ok) return integrationAccountId;
+  const envelope = readAccountQueueEnvelope(body);
+  if (!envelope.ok) return envelope;
   const historyId = readRequiredString(body, "historyId");
   if (!historyId.ok || !/^[0-9]+$/u.test(historyId.value)) {
     return { ok: false, error: { code: "invalid_field", field: "historyId" } };
@@ -73,10 +58,7 @@ export function parseEmailChangeQueuePayload(
     ok: true,
     value: {
       type: "email.change.v1",
-      requestId: requestId.value,
-      receivedAt: receivedAt.value,
-      organisationId: organisationId.value,
-      integrationAccountId: integrationAccountId.value,
+      ...envelope.value,
       historyId: historyId.value,
       notificationId: notificationId.value,
     },

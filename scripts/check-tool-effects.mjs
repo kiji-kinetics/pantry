@@ -21,11 +21,10 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE =
-  /^(services\/platform\/src\/(agent-tools|custom-connectors)|foundation\/agent-tools)\/.+\.ts$/;
+  /^(services\/platform\/src\/agent-tools|foundation\/agent-tools)\/.+\.ts$/;
 // An area package and a surface package keep the folders of the Worker source
 // in server/ (Refactor 17, Stage B), with their tool families.
-const AREA_SOURCE =
-  /^(areas|surfaces)\/[^/]+\/server\/(agent-tools|custom-connectors)\/.+\.ts$/;
+const AREA_SOURCE = /^(areas|surfaces)\/[^/]+\/server\/agent-tools\/.+\.ts$/;
 const DEFINITION = /(define\w+Tool)\(\{\n([\s\S]*?)\n\}\);/g;
 // A factory such as `defineSurfaceTool` makes tools of one kind: the effect,
 // the prepare and the handler of its one definition hold for each call.

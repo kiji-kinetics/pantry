@@ -71,7 +71,6 @@ import {
 } from "./order-changes.ts";
 import { orderBalance } from "../payments/position.ts";
 import { readReturn } from "../plugins/returns/index.ts";
-import { guardMove, orderSubject } from "../plugins/machine-guards.ts";
 import { commandHistory, type CommandHistory } from "./command-history.ts";
 
 type Money = Readonly<{ amountMinor: number; currency: string }>;
@@ -422,17 +421,6 @@ export class OrderEditCommandAuthority {
     if (!pickupEdit.allowed) return pickupEdit.refusal;
     if (handedOverFulfillments(commandHistory(resources), order).length > 0)
       return invalid("orderEdit.fulfillment");
-    // A merchant plugin's guard can refuse the edit.
-    const editGuard = guardMove(database, command.merchantId, {
-      machine: "order",
-      event: "edit",
-      from: order.lifecycle.state,
-      to: editMove.to,
-      subject: orderSubject(order, fulfillment, resources.variants),
-      at: command.requestedAt,
-      attempt: command.idempotencyKey,
-    });
-    if (editGuard !== undefined) return editGuard;
     const storefront = readStorefront(
       database,
       command.merchantId,
@@ -769,17 +757,6 @@ export class OrderEditCommandAuthority {
     const previous = handedOver[0];
     if (previous === undefined || previous.kind !== "pickup")
       return invalid("orderExchange.fulfillment");
-    // A merchant plugin's guard can refuse the exchange.
-    const exchangeGuard = guardMove(database, command.merchantId, {
-      machine: "order",
-      event: "exchange",
-      from: order.lifecycle.state,
-      to: exchangeMove.to,
-      subject: orderSubject(order, previous, resources.variants),
-      at: command.requestedAt,
-      attempt: command.idempotencyKey,
-    });
-    if (exchangeGuard !== undefined) return exchangeGuard;
     const storefront = readStorefront(
       database,
       command.merchantId,

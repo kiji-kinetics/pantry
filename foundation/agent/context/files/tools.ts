@@ -244,18 +244,6 @@ export async function readGrantedFile(
       metadata.ok ? "file_read_revision_changed" : metadata.error.code,
     );
   }
-  if (
-    !(await metadataRemainsInGrant({
-      displayPath: metadata.value.displayPath,
-      command: authority.command,
-      target: grant.value.target,
-      reader,
-    }))
-  ) {
-    await input.authorizeExecution();
-    await hintReconciliation(input.scope, authority.command, input.now);
-    throw new Error("file_read_membership_changed");
-  }
   if (metadata.value.extraction.kind === "metadata_only") {
     return {
       kind: "metadata_only",
@@ -327,20 +315,10 @@ function grantCanAuthorizeCommand(
     target.integrationAccountId !== command.integrationAccountId
   )
     return false;
-  switch (target.scope.kind) {
-    case "dropbox_file":
-      return (
-        command.provider === "dropbox" &&
-        target.scope.providerFileId === command.providerFileId
-      );
-    case "dropbox_folder":
-      return command.provider === "dropbox";
-    case "gdrive_file":
-      return (
-        command.provider === "google_drive" &&
-        target.scope.providerFileId === command.providerFileId
-      );
-  }
+  return (
+    command.provider === "google_drive" &&
+    target.scope.providerFileId === command.providerFileId
+  );
 }
 
 export async function readGrantedFileMetadata(
@@ -617,45 +595,6 @@ function isFileProvenance(
   );
 }
 
-async function metadataRemainsInGrant(
-  input: Readonly<{
-    readonly displayPath: string;
-    readonly command: FileProjectionCommand;
-    readonly target: AccessGrantTarget;
-    readonly reader: ProviderFileProjectionSourceReader;
-  }>,
-): Promise<boolean> {
-  if (
-    input.target.kind !== "file_resource" ||
-    input.target.integrationAccountId !== input.command.integrationAccountId
-  )
-    return false;
-  switch (input.target.scope.kind) {
-    case "dropbox_file":
-      return (
-        input.command.provider === "dropbox" &&
-        input.target.scope.providerFileId === input.command.providerFileId
-      );
-    case "dropbox_folder": {
-      if (input.command.provider !== "dropbox") return false;
-      const folder = await input.reader.readDropboxFolderPath(
-        input.target.scope.providerFolderId,
-      );
-      if (!folder.ok) return false;
-      const folderPath = folder.value.replace(/\/+$/u, "");
-      return (
-        input.displayPath === folderPath ||
-        input.displayPath.startsWith(`${folderPath}/`)
-      );
-    }
-    case "gdrive_file":
-      return (
-        input.command.provider === "google_drive" &&
-        input.target.scope.providerFileId === input.command.providerFileId
-      );
-  }
-}
-
 async function hintReconciliation(
   scope: OrganisationExecutionScope,
   command: FileProjectionCommand,
@@ -730,10 +669,7 @@ function sameProviderRevisionForProvider(
   provider: FileContextProvider,
   revision: ProviderFileRevision,
 ): boolean {
-  return (
-    (provider === "dropbox" && revision.kind === "dropbox") ||
-    (provider === "google_drive" && revision.kind === "gdrive")
-  );
+  return provider === "google_drive" && revision.kind === "gdrive";
 }
 
 function questionMark(): string {

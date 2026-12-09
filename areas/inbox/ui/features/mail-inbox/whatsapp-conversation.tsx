@@ -27,8 +27,7 @@ import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
 } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
-import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
-import "@kiji-kinetics/ui/action-menu.css";
+import { ActionMenuContent } from "@kiji-kinetics/ui/action-menu";
 import {
   closeItem,
   navigationItems,
@@ -320,14 +319,11 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
                           </button>
                         </Menu.Trigger>
                         <Menu.Portal>
-                          <Menu.Content
-                            className="action-menu mail-case-menu"
+                          <ActionMenuContent
+                            className="mail-case-menu"
                             aria-label={words.conversationOptions}
                             align="end"
-                            sideOffset={6}
-                            collisionPadding={12}
                           >
-                            <GlideHighlight target="[data-highlighted]" />
                             {renderOverflowEntries(overflow)}
                             {humanOwned ? (
                               <Menu.Item
@@ -390,7 +386,7 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
                                 <small>{text.closeCaseDetail}</small>
                               </span>
                             </Menu.Item>
-                          </Menu.Content>
+                          </ActionMenuContent>
                         </Menu.Portal>
                       </Menu.Root>
                     ),

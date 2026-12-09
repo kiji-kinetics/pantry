@@ -8,10 +8,8 @@ import {
 import React from "react";
 import { Link, useLocation } from "react-router";
 import { pageLink } from "@kiji-kinetics/ui/page-address";
-import {
-  brainAddress,
-  brainAddressSearch,
-} from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
+import { PageLink } from "@kiji-kinetics/ui/page-link";
+import { brainCaseHref } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
 import { CircleAlert, ShieldCheck, Zap } from "lucide-react";
 
 import type {
@@ -957,7 +955,7 @@ function renderAgentCase(
   return (
     <AgentCaseLink
       key={agentCase.caseId}
-      href={agentCaseHref(activityHref, agentCase.caseId)}
+      href={brainCaseHref(activityHref, agentCase.caseId)}
     >
       {content}
     </AgentCaseLink>
@@ -969,21 +967,12 @@ function AgentCaseLink(props: {
   readonly children: React.ReactNode;
 }): React.ReactNode {
   // With the chat open, a row changes the page beside the chat.
-  const link = pageLink(useLocation(), props.href);
   return (
-    <Link className="agent-work-row" to={link.to} state={link.state}>
+    <PageLink className="agent-work-row" to={props.href}>
       {props.children}
       <KijiArrow className="agent-work-open" />
-    </Link>
+    </PageLink>
   );
-}
-
-/** The Case in the Activity tab, where its Timeline shows the work. */
-export function agentCaseHref(activityHref: string, caseId: string): string {
-  const query = activityHref.indexOf("?");
-  const path = query === -1 ? activityHref : activityHref.slice(0, query);
-  const search = query === -1 ? "" : activityHref.slice(query);
-  return `${path}${brainAddressSearch(brainAddress("activity", { caseId }), search)}`;
 }
 
 function caseStatus(

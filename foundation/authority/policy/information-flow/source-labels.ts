@@ -18,7 +18,6 @@ import {
 } from "../../authorization/capability-catalogue";
 import type {
   AccessGrant,
-  AccessGrantTarget,
   FileResourceAccessGrantTarget,
   ContextVisibility,
   GrantSubject,
@@ -329,8 +328,6 @@ export function integrationResourceScopeForGrant(
       return grant.target.resourceScope;
     case "file_resource":
       return fileGrantResourceScope(grant.target);
-    case "custom_connector_operation":
-      return customConnectorGrantResourceScope(grant.target);
     case "commerce_read":
       return `commerce_read:${encodeURIComponent(JSON.stringify(grant.target.scope))}`;
     case "platform_capability":
@@ -511,33 +508,10 @@ async function currentResourceDependencyMatches(
       return { ok: true, value: true };
     }
     case "none":
-      return input.capability.target === "custom_connector_operation"
-        ? customConnectorAccountIsActive(input)
-        : sourcePolicyInvalid("capabilityProvider");
+      return sourcePolicyInvalid("capabilityProvider");
     default:
       return assertNever(input.capability.providerDependency);
   }
-}
-
-async function customConnectorAccountIsActive(
-  input: Readonly<{
-    readonly db: OrganisationDatabase;
-    readonly organisationId: OrganisationId;
-    readonly integrationAccountId: string;
-  }>,
-): Promise<Result<true, CurrentSourceFlowLabelError>> {
-  const row = await input.db
-    .prepare(
-      `SELECT 1 AS present FROM integration_account
-       WHERE organisation_id = ? AND integration_account_id = ?
-         AND source_kind = 'custom_api' AND lifecycle = 'active'
-       LIMIT 1`,
-    )
-    .bind(input.organisationId, input.integrationAccountId)
-    .first<PresentRow>();
-  return row?.present === 1
-    ? { ok: true, value: true }
-    : sourceResourceInactive(input.integrationAccountId);
 }
 
 type CurrentReaderGrantTarget =
@@ -606,7 +580,6 @@ function grantMatchesReaderTarget(
   switch (grant.target.kind) {
     case "provider_resource":
     case "file_resource":
-    case "custom_connector_operation":
       return (
         grant.target.integrationAccountId === target.integrationAccountId &&
         integrationResourceScopeForGrant(grant) === target.resourceScope
@@ -619,18 +592,6 @@ function grantMatchesReaderTarget(
     default:
       return assertNever(grant.target);
   }
-}
-
-function customConnectorGrantResourceScope(
-  target: Variant<AccessGrantTarget, "custom_connector_operation">,
-): string {
-  return [
-    "custom_connector",
-    target.connectorId,
-    String(target.definitionRevision),
-    target.definitionDigest,
-    target.operationId,
-  ].join(":");
 }
 
 async function readActiveIntegrationAccountPolicy(
@@ -851,16 +812,7 @@ export function visibilityForGrantSubject(
 }
 
 function fileGrantResourceScope(target: FileResourceAccessGrantTarget): string {
-  switch (target.scope.kind) {
-    case "dropbox_folder":
-      return `dropbox_folder:${target.scope.providerFolderId}`;
-    case "dropbox_file":
-      return `dropbox_file:${target.scope.providerFileId}`;
-    case "gdrive_file":
-      return `gdrive_file:${target.scope.providerFileId}`;
-    default:
-      return assertNever(target.scope);
-  }
+  return `gdrive_file:${target.scope.providerFileId}`;
 }
 
 function sourcePolicyInvalid(

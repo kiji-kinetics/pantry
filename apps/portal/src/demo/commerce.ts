@@ -130,42 +130,34 @@ function paymentsDay(request: DemoRequest): PaymentsDay {
 }
 
 /** What the card sales of a day pay out, after the provider's fee. */
-function cardTakings(dayStart: number, share: number): number {
+function cardTakings(dayStart: number): number {
   const total = salesBetween(dayStart, dayStart + DAY, [])
     .filter((sale) => sale.method !== "cash")
     .reduce((sum, sale) => sum + sale.amountMinor, 0);
-  return Math.round(total * share * 0.964);
+  return Math.round(total * 0.964);
 }
 
 function bankPayouts(query: URLSearchParams): BankPayoutsWindow {
   const today = startOfLocalDay(Date.now());
   const payouts: BankPayoutsWindow["payouts"][number][] = [];
-  // Each day's sales arrive three days later at Square, four at Stripe.
+  // Each day's sales arrive three days later at Square.
   for (let back = 45; back >= 1; back -= 1) {
     const day = startOfLocalDay(today - back * DAY + 12 * HOUR);
-    for (const [provider, delay, share] of [
-      ["square", 3, 0.68],
-      ["stripe", 4, 0.32],
-    ] as const) {
-      const arrival = startOfLocalDay(day + delay * DAY + 12 * HOUR);
-      payouts.push({
-        provider,
-        payoutId: `payout_${provider}_${localDay(day)}`,
-        amount: yen(cardTakings(day, share)),
-        status: arrival <= today ? "arrived" : "on_its_way",
-        arrivalDate: localDay(arrival),
-        sentAt: iso(day + (delay - 1) * DAY),
-        sales: { from: iso(day), to: iso(day + DAY) },
-      });
-    }
+    const arrival = startOfLocalDay(day + 3 * DAY + 12 * HOUR);
+    payouts.push({
+      provider: "square",
+      payoutId: `payout_square_${localDay(day)}`,
+      amount: yen(cardTakings(day)),
+      status: arrival <= today ? "arrived" : "on_its_way",
+      arrivalDate: localDay(arrival),
+      sentAt: iso(day + 2 * DAY),
+      sales: { from: iso(day), to: iso(day + DAY) },
+    });
   }
   const from = query.get("from") ?? "";
   const to = query.get("to") ?? "9999";
   return {
-    sources: [
-      { provider: "stripe", state: "read" },
-      { provider: "square", state: "read" },
-    ],
+    sources: [{ provider: "square", state: "read" }],
     truncated: false,
     payouts: payouts.filter(
       (payout) => payout.arrivalDate >= from && payout.arrivalDate < to,

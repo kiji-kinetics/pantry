@@ -2,7 +2,6 @@ import {
   proposeCafeMenuPublicationForHarness,
   proposeCommerceActionForHarness,
   proposeMenuPriceForHarness,
-  proposeMerchantPluginForHarness,
   proposeOrderRefundForHarness,
   proposeStockActionForHarness,
 } from "../../actors/harness-commerce-proposal";
@@ -51,12 +50,6 @@ import {
   proposePaymentRoutesForHarness,
   readPaymentRoutesForEmbeddedHarness,
 } from "./payment-routes-handlers";
-import {
-  proposeSiteOriginsForHarness,
-  proposeWebhookForHarness,
-  readStorefrontSitesForEmbeddedHarness,
-  readWebhooksForEmbeddedHarness,
-} from "./webhooks-handlers";
 import type {
   CommerceToolServices,
   HarnessConfigurationProposalRequest,
@@ -72,7 +65,7 @@ import {
   admitCommerceReadObservation,
   prepareSharedCommerceObservation,
   prepareStaffPageWork,
-  refreshRecipeProjection,
+  queueCommerceFeedRead,
   requestableReportRead,
   selectInternalQuerySourceGrant,
   selectMerchantReportSourceGrant,
@@ -103,7 +96,6 @@ export function commerceToolServices(
     readBankPayouts: tool(readBankPayoutsForEmbeddedHarness),
     readPaymentRoutes: tool(readPaymentRoutesForEmbeddedHarness),
     proposeCommerceAction: tool(proposeCommerceActionForHarness),
-    proposeMerchantPlugin: tool(proposeMerchantPluginForHarness),
     proposeOrderRefund: tool(proposeOrderRefundForHarness),
     readOrdersNeedingReview: tool(readOrdersNeedingReviewForEmbeddedHarness),
     proposeCaptureResolution: tool(proposeCaptureResolutionForHarness),
@@ -111,10 +103,6 @@ export function commerceToolServices(
     proposeStockAction: tool(proposeStockActionForHarness),
     proposeCafeMenuPublication: tool(proposeCafeMenuPublicationForHarness),
     proposePaymentRoutes: tool(proposePaymentRoutesForHarness),
-    readWebhooks: tool(readWebhooksForEmbeddedHarness),
-    proposeWebhook: tool(proposeWebhookForHarness),
-    readStorefrontSites: tool(readStorefrontSitesForEmbeddedHarness),
-    proposeSiteOrigins: tool(proposeSiteOriginsForHarness),
     proposeConfiguration: proposeConfigurationForEmbeddedHarness.bind(
       null,
       turn,
@@ -242,7 +230,7 @@ const COMMERCE_TOOL_READS: CommerceToolReads = {
   admitCommerceReadObservation,
   requestableReportRead,
   prepareStaffPageWork,
-  refreshRecipeProjection,
+  queueCommerceFeedRead,
   selectInternalQuerySourceGrant,
   selectMerchantReportSourceGrant,
   supplierDirectoryQuery,

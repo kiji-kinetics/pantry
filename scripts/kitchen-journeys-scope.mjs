@@ -183,6 +183,9 @@ async function moduleGraph() {
     write: false,
     metafile: true,
     outdir: "unused",
+    // A CSS entry and the CSS of a page entry that imports it would share
+    // one output name; the hash keeps them apart. Nothing is written.
+    entryNames: "[dir]/[name]-[hash]",
     format: "esm",
     platform: "node",
     packages: "bundle",

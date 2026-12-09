@@ -1,14 +1,9 @@
 import { execFileSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rustRemapFlags } from "./build-paths.mjs";
+import { nativePackageFiles } from "./native-package-files.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const destination = resolve(process.argv[2] ?? "");
@@ -58,24 +53,7 @@ cpSync(
   join(root, "scripts/bakery-robots/THIRD_PARTY_NOTICES"),
   join(destination, "THIRD_PARTY_NOTICES"),
 );
-const manifest = "assets/bakery-mujoco/fr10-workcell/native/assets.json";
-const gantryManifest = "assets/bakery-mujoco/gantry-workcell/manifest.json";
-const twoArmManifest = "assets/bakery-mujoco/two-arm-workcell/manifest.json";
-const files = [
-  ...Object.keys(JSON.parse(readFileSync(join(root, manifest), "utf8"))),
-  ...Object.keys(
-    JSON.parse(readFileSync(join(root, gantryManifest), "utf8")),
-  ).filter((file) => !file.endsWith(".glb")),
-  ...Object.keys(
-    JSON.parse(readFileSync(join(root, twoArmManifest), "utf8")),
-  ).filter((file) => !file.endsWith(".glb")),
-];
-for (const file of new Set([
-  manifest,
-  gantryManifest,
-  twoArmManifest,
-  ...files,
-])) {
+for (const file of nativePackageFiles(root)) {
   mkdirSync(dirname(join(destination, file)), { recursive: true });
   cpSync(join(root, file), join(destination, file));
 }

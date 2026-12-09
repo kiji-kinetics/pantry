@@ -9,7 +9,7 @@ import { Package, Search, ShoppingCart } from "lucide-react";
 import "./record.css";
 import "./collection.css";
 import { OfferPriceAllowanceSection } from "../price-allowance";
-import { Link } from "react-router";
+import { PageLink } from "@kiji-kinetics/ui/page-link";
 import type {
   AttributeDefinitionId,
   CommerceEntity,
@@ -1196,7 +1196,7 @@ function renderCommerceEntityName(
       icon={<EntityPicture entity={entity} />}
     />
   );
-  return link === null ? identity : <Link to={link}>{identity}</Link>;
+  return link === null ? identity : <PageLink to={link}>{identity}</PageLink>;
 }
 
 function commerceCollectionAttributeColumn(

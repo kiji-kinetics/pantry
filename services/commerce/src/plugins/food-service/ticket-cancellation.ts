@@ -31,18 +31,23 @@ type TicketCancellationPlan =
 
 /**
  * The order's tickets, each moved to `cancelled`. A ticket that staff
- * already completed refuses the move: its stock was used.
+ * already completed refuses the move: its stock was used. With
+ * `completed: "keep"`, a completed ticket stays as it is: an order that is
+ * refunded in full closes also after its drink was made.
  */
 export function planOrderTicketCancellation(
   database: CommerceDatabase,
   merchantId: string,
   orderId: string,
   cancelledAt: string,
+  completed: "refuse" | "keep" = "refuse",
 ): TicketCancellationPlan {
   const tickets: CommercePreparationTicketV1[] = [];
   for (const ticket of readFoodServiceResources(database, merchantId)
     .preparationTickets) {
     if (ticket.orderId !== orderId) continue;
+    if (completed === "keep" && ticket.lifecycle.state === "completed")
+      continue;
     const cancel = commerceTransition(
       "preparation_ticket",
       ticket.lifecycle,

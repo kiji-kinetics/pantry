@@ -15,6 +15,7 @@ import {
 } from "./worker-environment.mjs";
 import { requireGatewayBuilds } from "../services/shop-gateway/check-pack.mjs";
 import { requirePhysicsBundles } from "./check-physics-dist.mjs";
+import { stageSimulationImage } from "./production-simulation/build-simulation-server.mjs";
 
 const [service, operation, environment, ...extra] = process.argv.slice(2);
 const config = readWorkerEnvironment(service, environment);
@@ -60,6 +61,18 @@ if (
 ) {
   requireGatewayBuilds(resolve(root, "apps/portal/dist/shop-gateway"));
   await requirePhysicsBundles(resolve(root, "apps/portal/dist"));
+}
+// The image of the Kitchen simulation container (Plan 107, Phase 4) takes the
+// job server and the model files of the runner from a staged folder. A deploy
+// stages it from the commit that it deploys. A local run stages it when the
+// model files are there; without them only the container cannot build.
+if (service === "platform" && (operation === "deploy" || operation === "dev")) {
+  try {
+    await stageSimulationImage();
+  } catch (error) {
+    if (operation === "deploy") throw error;
+    console.warn(`The simulation image is not staged: ${error.message}`);
+  }
 }
 // The engine serves the script of the payment frame (Plan 98) as an asset.
 if (service === "commerce" && (operation === "dev" || operation === "deploy")) {

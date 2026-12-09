@@ -14,7 +14,6 @@ import type {
 import type {
   AccessGrant,
   AccessGrantTarget,
-  FileResourceAccessGrantTarget,
   GrantSubject,
 } from "../authorization/access-grants/types";
 import { selectActiveGrants } from "../authorization/access-grants";
@@ -28,10 +27,7 @@ import {
 import { listAccessGrants } from "../data/access-grants";
 import { readOrganisationCapabilityPolicies } from "../data/capability-policy";
 import type { ActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
-import {
-  resolveActiveProviderAccountContext,
-  resolveIntegrationAccount,
-} from "@kiji-kinetics/connections/data/integration-account";
+import { resolveIntegrationAccount } from "@kiji-kinetics/connections/data/integration-account";
 import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -73,40 +69,14 @@ import {
 } from "./references";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
-import type {
-  CustomConnectorId,
-  CustomConnectorRevision,
-} from "@kiji-kinetics/connections/custom-connectors/identity";
+import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
+
+// Each reason and next step has its Japanese in `ACCESS_TEXTS` (Plan 101).
+const accessText = ACCESS_TEXTS.text;
 
 const SUBJECT_RESOLUTION_LIMIT = 1_000;
 
-/**
- * Reads the active custom connector account of an integration account: its
- * connector and the binding that the Organisation accepted. The integrations
- * area gives the read through the Worker.
- */
-export type CustomConnectorAccountRead = (
-  input: Readonly<{
-    db: OrganisationDatabase;
-    organisationId: OrganisationId;
-    integrationAccountId: IntegrationAccountId;
-  }>,
-) => Promise<
-  Result<
-    Readonly<{
-      source: Readonly<{ connectorId: CustomConnectorId }>;
-      binding: Readonly<{
-        acceptedRevision: CustomConnectorRevision;
-        definitionDigest: string;
-      }>;
-    }>,
-    unknown
-  >
->;
-
 type ExplanationInput = Readonly<{
-  /** The read of a custom connector account, from the integrations area. */
-  customConnectorAccount: CustomConnectorAccountRead;
   scope: OrganisationExecutionScope;
   env: Env;
   organisationId: OrganisationId;
@@ -227,7 +197,7 @@ async function explainCapability(
     ? approvalRequired(
         gate.value.grants,
         gate.value.policyMode,
-        "This capability requires approval.",
+        accessText("This capability requires approval."),
       )
     : allowed(gate.value.grants, gate.value.policyMode, []);
 }
@@ -253,15 +223,15 @@ async function explainContextRead(
   if (!selected.ok)
     return unavailable(
       "grant_selection",
-      "Access grants could not be evaluated.",
-      "Refresh and try again.",
+      accessText("Access grants could not be evaluated."),
+      accessText("Refresh and try again."),
     );
   const effective = sourceGrants(selected.value, source.value);
   if (effective.length === 0) {
     return denied(
       "grant_selection",
-      "The selected subject has no current grant for this source.",
-      "Grant access to this exact source.",
+      accessText("The selected subject has no current grant for this source."),
+      accessText("Grant access to this exact source."),
     );
   }
   const policy = await currentPolicyMode(
@@ -274,8 +244,8 @@ async function explainContextRead(
   if (policy.value === "disabled") {
     return denied(
       "organisation_policy",
-      "The source capability is disabled.",
-      "Enable the capability before reading this source.",
+      accessText("The source capability is disabled."),
+      accessText("Enable the capability before reading this source."),
     );
   }
   const currentCase = await resolveCaseReference(
@@ -295,15 +265,15 @@ async function explainContextRead(
   if (admission.kind === "deny") {
     return denied(
       "context_admission",
-      "The source policy does not admit this subject and Case.",
-      "Choose an admitted Case or update the source grant.",
+      accessText("The source policy does not admit this subject and Case."),
+      accessText("Choose an admitted Case or update the source grant."),
     );
   }
   return policy.value === "approval_required"
     ? approvalRequired(
         effective,
         policy.value,
-        "Reading this source requires approval.",
+        accessText("Reading this source requires approval."),
       )
     : allowed(
         effective,
@@ -348,8 +318,8 @@ async function explainConversationDelivery(
   if (decision.kind !== "allow")
     return denied(
       "flow_sink",
-      "The combined source policy forbids this destination.",
-      "Choose a permitted destination or change the source grants.",
+      accessText("The combined source policy forbids this destination."),
+      accessText("Choose a permitted destination or change the source grants."),
     );
   return allowedRefs(
     sourceEffectiveGrantRefs(grants.value, sources.value),
@@ -386,8 +356,8 @@ async function explainToolEffect(
   if (sinkTarget === null) {
     return denied(
       "resource_lifecycle",
-      "The selected target cannot receive a tool effect.",
-      "Choose an effect-capable target.",
+      accessText("The selected target cannot receive a tool effect."),
+      accessText("Choose an effect-capable target."),
     );
   }
   const approvalSatisfied = question.approvalState.kind === "approved";
@@ -406,15 +376,15 @@ async function explainToolEffect(
   if (!check.ok)
     return unavailable(
       "organisation_policy",
-      "The organisation policy could not be read.",
-      "Retry the check.",
+      accessText("The organisation policy could not be read."),
+      accessText("Retry the check."),
     );
   const flowDecision = evaluateFlowLabelSink(check.value);
   if (flowDecision.kind === "deny") {
     return denied(
       "flow_sink",
-      "The combined source policy forbids this effect.",
-      "Choose a permitted target or change the source grants.",
+      accessText("The combined source policy forbids this effect."),
+      accessText("Choose a permitted target or change the source grants."),
     );
   }
   if (
@@ -425,12 +395,11 @@ async function explainToolEffect(
       return approvalRequired(
         gate.value.grants,
         gate.value.policyMode,
-        "This effect requires a current approval.",
+        accessText("This effect requires a current approval."),
       );
     }
   }
   const credential = await credentialIsAdmissible(
-    input.customConnectorAccount,
     input.scope.database,
     input.organisationId,
     gate.value.target,
@@ -470,8 +439,8 @@ async function capabilityGate(
       ok: false,
       error: denied(
         "grant_selection",
-        "The capability and target do not match.",
-        "Choose a compatible target.",
+        accessText("The capability and target do not match."),
+        accessText("Choose a compatible target."),
       ),
     };
   }
@@ -485,8 +454,8 @@ async function capabilityGate(
       ok: false,
       error: unavailable(
         "grant_selection",
-        "Access grants could not be evaluated.",
-        "Refresh and try again.",
+        accessText("Access grants could not be evaluated."),
+        accessText("Refresh and try again."),
       ),
     };
   }
@@ -496,8 +465,10 @@ async function capabilityGate(
       ok: false,
       error: denied(
         "grant_selection",
-        "The selected subject has no current grant for this target.",
-        "Create an exact grant for this subject and target.",
+        accessText(
+          "The selected subject has no current grant for this target.",
+        ),
+        accessText("Create an exact grant for this subject and target."),
       ),
     };
   }
@@ -513,13 +484,12 @@ async function capabilityGate(
       ok: false,
       error: denied(
         "organisation_policy",
-        "The capability is disabled.",
-        "Enable the capability before using this grant.",
+        accessText("The capability is disabled."),
+        accessText("Enable the capability before using this grant."),
       ),
     };
   }
   const available = await targetIsAvailable(
-    input.customConnectorAccount,
     input.scope.database,
     input.organisationId,
     target.value,
@@ -559,13 +529,13 @@ async function resolveCurrentAuthority(
         live.error.code === "request_authority_inactive"
           ? denied(
               "membership",
-              "The selected subject is no longer active.",
-              "Choose a current subject.",
+              accessText("The selected subject is no longer active."),
+              accessText("Choose a current subject."),
             )
           : unavailable(
               "membership",
-              "Current subject authority is unavailable.",
-              "Refresh and try again.",
+              accessText("Current subject authority is unavailable."),
+              accessText("Refresh and try again."),
             ),
     };
   }
@@ -595,8 +565,8 @@ async function resolveSubjectReference(
         ok: false,
         error: unavailable(
           "membership",
-          "The subject directory is too large to resolve safely.",
-          "Use a narrower subject search.",
+          accessText("The subject directory is too large to resolve safely."),
+          accessText("Use a narrower subject search."),
         ),
       };
     }
@@ -615,8 +585,8 @@ async function resolveSubjectReference(
             ok: false,
             error: unavailable(
               "membership",
-              "The subject reference is invalid.",
-              "Choose the subject again.",
+              accessText("The subject reference is invalid."),
+              accessText("Choose the subject again."),
             ),
           };
     }
@@ -624,8 +594,8 @@ async function resolveSubjectReference(
       ok: false,
       error: unavailable(
         "membership",
-        "The subject reference is stale or unavailable.",
-        "Choose a current subject.",
+        accessText("The subject reference is stale or unavailable."),
+        accessText("Choose a current subject."),
       ),
     };
   } catch {
@@ -633,8 +603,8 @@ async function resolveSubjectReference(
       ok: false,
       error: unavailable(
         "membership",
-        "The subject directory is unavailable.",
-        "Refresh and try again.",
+        accessText("The subject directory is unavailable."),
+        accessText("Refresh and try again."),
       ),
     };
   }
@@ -669,8 +639,8 @@ async function deriveRequestAuthority(
           ok: false,
           error: unavailable(
             "membership",
-            "Conversation authority is unavailable.",
-            "Choose a current conversation.",
+            accessText("Conversation authority is unavailable."),
+            accessText("Choose a current conversation."),
           ),
         };
       }
@@ -683,8 +653,8 @@ async function deriveRequestAuthority(
           ok: false,
           error: unavailable(
             "membership",
-            "Membership state is unavailable.",
-            "Refresh and try again.",
+            accessText("Membership state is unavailable."),
+            accessText("Refresh and try again."),
           ),
         };
       }
@@ -772,8 +742,8 @@ async function controlAuthorityForPerson(
         ok: false,
         error: denied(
           "membership",
-          "The selected member is no longer active.",
-          "Choose a current member.",
+          accessText("The selected member is no longer active."),
+          accessText("Choose a current member."),
         ),
       };
 }
@@ -796,8 +766,8 @@ function controlAuthorityFromRow(
       ok: false,
       error: denied(
         "membership",
-        "No active member represents this subject.",
-        "Choose a current member or role.",
+        accessText("No active member represents this subject."),
+        accessText("Choose a current member or role."),
       ),
     };
   }
@@ -887,8 +857,8 @@ async function resolveDestinationAuthority(
       ok: false,
       error: denied(
         "resource_lifecycle",
-        "The destination is not a conversation.",
-        "Choose a conversation destination.",
+        accessText("The destination is not a conversation."),
+        accessText("Choose a conversation destination."),
       ),
     };
   }
@@ -900,8 +870,8 @@ async function resolveDestinationAuthority(
       ok: false,
       error: denied(
         "resource_lifecycle",
-        "The destination is not a workflow.",
-        "Choose a workflow destination.",
+        accessText("The destination is not a workflow."),
+        accessText("Choose a workflow destination."),
       ),
     };
   }
@@ -914,8 +884,8 @@ async function resolveDestinationAuthority(
       ok: false,
       error: denied(
         "resource_lifecycle",
-        "The destination cannot receive this delivery.",
-        "Choose a conversation or workflow.",
+        accessText("The destination cannot receive this delivery."),
+        accessText("Choose a conversation or workflow."),
       ),
     };
   }
@@ -946,8 +916,8 @@ async function resolveTarget(
     ok: false,
     error: unavailable(
       "resource_lifecycle",
-      "The target reference is stale or unavailable.",
-      "Choose a current target.",
+      accessText("The target reference is stale or unavailable."),
+      accessText("Choose a current target."),
     ),
   };
 }
@@ -1000,8 +970,8 @@ async function resolveSource(
     ok: false,
     error: unavailable(
       "resource_lifecycle",
-      "The source reference is stale or unavailable.",
-      "Choose a current source.",
+      accessText("The source reference is stale or unavailable."),
+      accessText("Choose a current source."),
     ),
   };
 }
@@ -1022,8 +992,8 @@ async function sourceGroups(
         ok: false,
         error: unavailable(
           "resource_lifecycle",
-          "The commerce source is unavailable.",
-          "Reconnect the commerce system.",
+          accessText("The commerce source is unavailable."),
+          accessText("Reconnect the commerce system."),
         ),
       };
     }
@@ -1101,8 +1071,8 @@ async function joinedSourceLabel(
         ok: false,
         error: unavailable(
           "flow_sink",
-          "Source policies could not be combined.",
-          "Refresh and try again.",
+          accessText("Source policies could not be combined."),
+          accessText("Refresh and try again."),
         ),
       };
     }
@@ -1126,8 +1096,8 @@ async function currentPolicyMode(
       ok: false,
       error: unavailable(
         "organisation_policy",
-        "Capability policy is unavailable.",
-        "Refresh and try again.",
+        accessText("Capability policy is unavailable."),
+        accessText("Refresh and try again."),
       ),
     };
   }
@@ -1143,14 +1113,13 @@ async function currentPolicyMode(
     ok: false,
     error: unavailable(
       "organisation_policy",
-      "Capability policy is unavailable.",
-      "Choose a current capability.",
+      accessText("Capability policy is unavailable."),
+      accessText("Choose a current capability."),
     ),
   };
 }
 
 async function targetIsAvailable(
-  resolveActiveCustomConnectorAccount: CustomConnectorAccountRead,
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   target: AccessGrantTarget,
@@ -1173,23 +1142,6 @@ async function targetIsAvailable(
         ? { ok: true, value: true }
         : invalidTargetAvailability();
     }
-    case "custom_connector_operation": {
-      const integrationAccountId = parseIntegrationAccountId(
-        target.integrationAccountId,
-      );
-      if (!integrationAccountId.ok) return invalidTargetAvailability();
-      const account = await resolveActiveCustomConnectorAccount({
-        db,
-        organisationId,
-        integrationAccountId: integrationAccountId.value,
-      });
-      return account.ok &&
-        account.value.source.connectorId === target.connectorId &&
-        account.value.binding.acceptedRevision === target.definitionRevision &&
-        account.value.binding.definitionDigest === target.definitionDigest
-        ? { ok: true, value: true }
-        : invalidTargetAvailability();
-    }
     case "commerce_read":
     case "commerce_command": {
       const commerce = await resolveOrganisationCommerceSystemAuthority({
@@ -1206,7 +1158,6 @@ async function targetIsAvailable(
 }
 
 async function credentialIsAdmissible(
-  resolveActiveCustomConnectorAccount: CustomConnectorAccountRead,
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   target: AccessGrantTarget,
@@ -1247,23 +1198,6 @@ async function credentialIsAdmissible(
         ? { ok: true, value: true }
         : credentialUnavailable();
     }
-    case "custom_connector_operation": {
-      const integrationAccountId = parseIntegrationAccountId(
-        target.integrationAccountId,
-      );
-      if (!integrationAccountId.ok) return credentialUnavailable();
-      const account = await resolveActiveCustomConnectorAccount({
-        db,
-        organisationId,
-        integrationAccountId: integrationAccountId.value,
-      });
-      return account.ok &&
-        account.value.source.connectorId === target.connectorId &&
-        account.value.binding.acceptedRevision === target.definitionRevision &&
-        account.value.binding.definitionDigest === target.definitionDigest
-        ? { ok: true, value: true }
-        : credentialUnavailable();
-    }
     case "commerce_read":
     case "commerce_command": {
       const commerce = await resolveOrganisationCommerceSystemAuthority({
@@ -1271,30 +1205,12 @@ async function credentialIsAdmissible(
         organisationId,
       });
       if (!commerce.ok) return credentialUnavailable();
-      switch (commerce.value.provider) {
-        case "shopify": {
-          const account = await resolveActiveProviderAccountContext({
-            db,
-            organisationId,
-            integrationAccountId: commerce.value.integrationAccountId,
-          });
-          return account.ok && account.value.account.provider === "shopify"
-            ? { ok: true, value: true }
-            : credentialUnavailable();
-        }
-        case "commerce": {
-          const binding = await resolveCommerceMerchantBinding({
-            db,
-            organisationId,
-            integrationAccountId: commerce.value.integrationAccountId,
-          });
-          return binding.ok
-            ? { ok: true, value: true }
-            : credentialUnavailable();
-        }
-        default:
-          return assertNever(commerce.value.provider);
-      }
+      const binding = await resolveCommerceMerchantBinding({
+        db,
+        organisationId,
+        integrationAccountId: commerce.value.integrationAccountId,
+      });
+      return binding.ok ? { ok: true, value: true } : credentialUnavailable();
     }
     default:
       return assertNever(target);
@@ -1308,14 +1224,14 @@ function explainCaseReferenceFailure(
     case "case_reference_unavailable":
       return unavailable(
         "context_admission",
-        "Current Cases are unavailable.",
-        "Refresh and try again.",
+        accessText("Current Cases are unavailable."),
+        accessText("Refresh and try again."),
       );
     case "case_reference_stale":
       return unavailable(
         "context_admission",
-        "The Case reference is stale.",
-        "Refresh the Case and try again.",
+        accessText("The Case reference is stale."),
+        accessText("Refresh the Case and try again."),
       );
     default:
       return assertNever(error);
@@ -1333,8 +1249,8 @@ async function readGrants(
         ok: false,
         error: unavailable(
           "grant_selection",
-          "Access grants are unavailable.",
-          "Refresh and try again.",
+          accessText("Access grants are unavailable."),
+          accessText("Refresh and try again."),
         ),
       };
 }
@@ -1454,27 +1370,27 @@ function sourceLabelFailure(code: string): ExplanationFailure {
     case "source_capability_disabled":
       return denied(
         "organisation_policy",
-        "The source capability is disabled.",
-        "Enable the source capability.",
+        accessText("The source capability is disabled."),
+        accessText("Enable the source capability."),
       );
     case "source_resource_inactive":
       return unavailable(
         "resource_lifecycle",
-        "The source connection is unavailable.",
-        "Reconnect the source account.",
+        accessText("The source connection is unavailable."),
+        accessText("Reconnect the source account."),
       );
     case "source_subject_inactive":
     case "source_grant_unavailable":
       return denied(
         "grant_selection",
-        "A source grant is no longer current.",
-        "Refresh or replace the source grant.",
+        accessText("A source grant is no longer current."),
+        accessText("Refresh or replace the source grant."),
       );
     default:
       return unavailable(
         "context_admission",
-        "The current source policy is unavailable.",
-        "Refresh and try again.",
+        accessText("The current source policy is unavailable."),
+        accessText("Refresh and try again."),
       );
   }
 }
@@ -1484,8 +1400,8 @@ function invalidSubjectAuthority(): Result<never, ExplanationFailure> {
     ok: false,
     error: unavailable(
       "membership",
-      "The selected subject authority is unavailable.",
-      "Choose a current subject.",
+      accessText("The selected subject authority is unavailable."),
+      accessText("Choose a current subject."),
     ),
   };
 }
@@ -1495,8 +1411,8 @@ function invalidTargetAvailability(): Result<never, ExplanationFailure> {
     ok: false,
     error: unavailable(
       "resource_lifecycle",
-      "The selected resource is unavailable.",
-      "Reconnect or choose a current resource.",
+      accessText("The selected resource is unavailable."),
+      accessText("Reconnect or choose a current resource."),
     ),
   };
 }
@@ -1506,8 +1422,8 @@ function credentialUnavailable(): Result<never, ExplanationFailure> {
     ok: false,
     error: unavailable(
       "credential_admission",
-      "The target credential is unavailable.",
-      "Reconnect the target account.",
+      accessText("The target credential is unavailable."),
+      accessText("Reconnect the target account."),
     ),
   };
 }
@@ -1525,18 +1441,7 @@ function toolEffectTarget(target: AccessGrantTarget): Readonly<{
     case "file_resource":
       return {
         integrationAccountId: target.integrationAccountId,
-        resourceScope: fileResourceScope(target.scope),
-      };
-    case "custom_connector_operation":
-      return {
-        integrationAccountId: target.integrationAccountId,
-        resourceScope: [
-          "custom_connector",
-          target.connectorId,
-          String(target.definitionRevision),
-          target.definitionDigest,
-          target.operationId,
-        ].join(":"),
+        resourceScope: `gdrive_file:${target.scope.providerFileId}`,
       };
     case "commerce_command":
       return {
@@ -1549,21 +1454,6 @@ function toolEffectTarget(target: AccessGrantTarget): Readonly<{
       return null;
     default:
       return assertNever(target);
-  }
-}
-
-function fileResourceScope(
-  scope: FileResourceAccessGrantTarget["scope"],
-): string {
-  switch (scope.kind) {
-    case "dropbox_folder":
-      return `dropbox_folder:${scope.providerFolderId}`;
-    case "dropbox_file":
-      return `dropbox_file:${scope.providerFileId}`;
-    case "gdrive_file":
-      return `gdrive_file:${scope.providerFileId}`;
-    default:
-      return assertNever(scope);
   }
 }
 
@@ -1581,23 +1471,23 @@ function flowReaderPresentation(
 ): string {
   switch (reader.kind) {
     case "project":
-      return "Project members";
+      return accessText("Project members");
     case "chat_conversation":
-      return "Chat participants";
+      return accessText("Chat participants");
     case "organisation_role":
-      return "Workspace role";
+      return accessText("Workspace role");
     case "person":
-      return "Workspace member";
+      return accessText("Workspace member");
     case "conversation":
-      return "Slack conversation";
+      return accessText("Slack conversation");
     case "workflow":
-      return "Workflow";
+      return accessText("Workflow");
     case "agent_mailbox":
-      return "Agent mailbox";
+      return accessText("Agent mailbox");
     case "whatsapp_support":
-      return "WhatsApp support";
+      return accessText("WhatsApp support");
     case "case":
-      return "Case participants";
+      return accessText("Case participants");
     default:
       return assertNever(reader);
   }
@@ -1670,12 +1560,6 @@ function sourceIntegrationAccountId(
   switch (grant.target.kind) {
     case "provider_resource":
     case "file_resource": {
-      const parsed = parseIntegrationAccountId(
-        grant.target.integrationAccountId,
-      );
-      return parsed.ok ? parsed.value : null;
-    }
-    case "custom_connector_operation": {
       const parsed = parseIntegrationAccountId(
         grant.target.integrationAccountId,
       );

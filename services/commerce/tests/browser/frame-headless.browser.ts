@@ -99,8 +99,8 @@ inEachBrowser("a checkout that the page draws", (browser) => {
           { method: "konbini", fields: ["konbiniStore", "email"] },
         ]),
       });
-      // Nothing is drawn but the provider's fields, and nothing is at Stripe.
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(0);
+      // Nothing is drawn but the provider's fields, and nothing is at KOMOJU.
+      expect(cafe.komoju.posts("/sessions")).toBe(0);
       const frame = frameOf(page);
       expect(await frame.getByRole("button", { name: /Pay/u }).count()).toBe(0);
       // A press with no method.
@@ -117,23 +117,19 @@ inEachBrowser("a checkout that the page draws", (browser) => {
       expect(await next(page, "error")).toEqual({
         kind: "error",
         code: "declined",
-        message: "Your card was declined.",
+        message: "KOMOJU declined the card.",
       });
-      // The bank's check is over the page's own screen, and it fails first.
-      await card.fill(CARD.challenge);
-      await act(page);
-      await frame.getByRole("button", { name: "Fail" }).click();
-      expect((await next(page, "error")).code).toBe("declined");
       await card.fill(CARD.good);
       // Two presses pay one time.
       await act(page);
       await act(page);
       expect(await result(page)).toMatchObject({ kind: "paid" });
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(1);
+      expect(cafe.komoju.posts("/sessions")).toBe(1);
       expect((await sales(cafe)).orders).toHaveLength(1);
       // What comes after the end does nothing.
       await act(page, "konbini");
-      expect((await next(page, "error")).code).toBe("not_open");
+      await page.waitForTimeout(300);
+      expect(cafe.komoju.posts("/payments")).toBe(0);
       const heard = JSON.stringify(await events(page));
       expect(heard).not.toContain(CARD.good);
       expect(heard).not.toContain(aya.token.slice(0, 40));
@@ -236,7 +232,7 @@ inEachBrowser("a checkout that the page draws", (browser) => {
       cafe.komoju.fail("pay_fake_2");
       expect((await next(page, "error")).code).toBe("payment_ended");
       await act(page, "card");
-      await frameOf(page).getByLabel("Card number").fill(CARD.lost);
+      await frameOf(page).getByLabel("Card number").fill(CARD.good);
       shop.settings.notify = false;
       await act(page);
       expect(await result(page)).toMatchObject({ kind: "paid" });
@@ -282,7 +278,7 @@ inEachBrowser("a checkout that the page draws", (browser) => {
     }
   });
 
-  it("draws an order that changed, and goes on when a bank never answers", async () => {
+  it("draws an order that changed, and pays the order that it draws", async () => {
     const shop = await openShop(browser());
     const { cafe, page } = shop;
     try {
@@ -304,27 +300,19 @@ inEachBrowser("a checkout that the page draws", (browser) => {
           .map(({ kind }) => kind)
           .filter((kind) => kind !== "status"),
       ).toEqual(["order", "error"]);
-      expect(cafe.stripe.intentObject("pi_fake_1").status).toBe(
-        "requires_payment_method",
-      );
+      expect(cafe.komoju.sessionStatus("sess_fake_1")).toBe("pending");
       expect(await next(page, "order")).toMatchObject({
         summary: { amountDue: { amountMinor: 3_960 } },
       });
       expect((await next(page, "error")).code).toBe("order_changed");
-      await card.fill(CARD.challenge);
+      await card.fill(CARD.good);
       await act(page);
-      await frameOf(page).getByRole("button", { name: "Complete" }).waitFor();
-      await act(page, "paypay");
-      expect((await next(page, "error")).code).toBe("not_open");
-      // The bank's check never ends. After a while the page can go on.
-      await page.waitForTimeout(9_000);
-      await act(page, "paypay");
-      await act(page);
-      expect((await next(page, "next_step")).step?.kind).toBe("redirect");
-      expect(cafe.stripe.intentObject("pi_fake_1")).toMatchObject({
-        status: "canceled",
-        amount: 3_960,
-      });
+      expect(await result(page)).toMatchObject({ kind: "paid" });
+      expect((await sales(cafe)).payments).toEqual([
+        expect.objectContaining({
+          amount: { amountMinor: 3_960, currency: "JPY" },
+        }),
+      ]);
       // What is unmounted does not come back.
       const refused = await page.evaluate(() => {
         const { mounted } = window as unknown as {

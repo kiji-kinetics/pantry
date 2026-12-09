@@ -1,6 +1,5 @@
 import type { FileContextProvider } from "@kiji-kinetics/contracts";
 import React from "react";
-import { Button } from "@kiji-kinetics/ui/index";
 import { toast } from "sonner";
 import { EmptyState } from "@kiji-kinetics/ui/page-components";
 import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
@@ -19,7 +18,6 @@ import { INTEGRATIONS_MESSAGES } from "./integrations-messages";
 import { connectionNeedsAttention } from "./accounts";
 import {
   integrationAccountIsConnected,
-  mutationFeedbackMessage,
   providerConnectionState,
 } from "./settings-support";
 import type { IntegrationAccount, SupportDiagnostics } from "@kiji-kinetics/control-api/portal/settings";
@@ -35,7 +33,6 @@ const MESSAGES = defineMessages({
     whatPantryAccesses: (service: string) =>
       `What Kiji Pantry can access in ${service}`,
     youChoose: "You choose what to share",
-    dropboxPick: "Agents see only the folders and files you pick.",
     filesPick: "Agents see only the files you pick.",
     readOnly: "Read only",
     neverEdits: "Kiji Pantry never edits, moves or shares your files.",
@@ -55,7 +52,6 @@ const MESSAGES = defineMessages({
     whatPantryAccesses: (service) =>
       `Kiji Pantry が ${service} でアクセスできるもの`,
     youChoose: "共有するものはあなたが選びます",
-    dropboxPick: "エージェントは、選んだフォルダとファイルだけを見ます。",
     filesPick: "エージェントは、選んだファイルだけを見ます。",
     readOnly: "読み取り専用",
     neverEdits:
@@ -110,39 +106,6 @@ export function IntegrationSetup(props: {
     <div className="integration-setup">
       {props.title === null ? null : <h4>{props.title}</h4>}
       {props.children}
-    </div>
-  );
-}
-
-export function ProviderConnectButton(props: {
-  readonly provider: "airtable" | "notion";
-  readonly onClick: () => Promise<void>;
-  readonly busy: boolean;
-  readonly feedback: SettingsMutationFeedback;
-}): React.ReactNode {
-  const error = mutationFeedbackMessage(props.feedback, {
-    kind: "connect_provider",
-    provider: props.provider,
-  });
-  const errorId = `${props.provider}-connection-error`;
-  const shared = useMessages(INTEGRATIONS_MESSAGES);
-  const service = providerLabel(props.provider);
-  return (
-    <div className="provider-connect">
-      <Button
-        variant="primary"
-        aria-label={shared.connectAppInPopup(service)}
-        onClick={props.onClick}
-        disabled={props.busy}
-        aria-describedby={error === null ? undefined : errorId}
-      >
-        {shared.connectApp(service)}
-      </Button>
-      {error === null ? null : (
-        <p id={errorId} className="error-text" role="alert">
-          {error}
-        </p>
-      )}
     </div>
   );
 }
@@ -245,12 +208,7 @@ function FileStorageSetup(props: {
         className="connect-consent-points"
         aria-label={messages.whatPantryAccesses(service)}
       >
-        <ConsentPoint
-          title={messages.youChoose}
-          detail={
-            provider === "dropbox" ? messages.dropboxPick : messages.filesPick
-          }
-        />
+        <ConsentPoint title={messages.youChoose} detail={messages.filesPick} />
         <ConsentPoint title={messages.readOnly} detail={messages.neverEdits} />
         <ConsentPoint
           title={consent.youStayInControl}
@@ -263,11 +221,7 @@ function FileStorageSetup(props: {
         label={messages.continueWith(service)}
         state={state}
         disabled={false}
-        connect={
-          provider === "dropbox"
-            ? props.actions.connectDropbox
-            : props.actions.connectGoogleDrive
-        }
+        connect={props.actions.connectGoogleDrive}
         cancel={props.actions.cancelProviderAuthorization}
         help={messages.opensInWindow(service)}
         waitingHint={messages.finishSigningIn(service)}

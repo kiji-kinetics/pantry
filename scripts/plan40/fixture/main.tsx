@@ -69,10 +69,13 @@ function productEntity(productId: string): CommerceEntity {
 }
 
 function unavailableProductEntity(productId: string): CommerceEntity {
-  return buildProductEntity(productId, "shopify");
+  return buildProductEntity(productId, "stripe");
 }
 
-function buildProductEntity(productId: string, source: "shopify" | "commerce"): CommerceEntity {
+function buildProductEntity(
+  productId: string,
+  source: "stripe" | "commerce",
+): CommerceEntity {
   return validateCommerceEntityShape({
     reference: { origin: "system", typeId: "product", entityId: productId },
     revision: 7,

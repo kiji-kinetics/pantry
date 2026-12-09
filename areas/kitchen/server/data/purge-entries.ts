@@ -51,6 +51,24 @@ export const KITCHEN_PURGE_ENTRIES = [
     statement: "DELETE FROM bake_stock_level",
   },
   {
+    order: 241,
+    table: "kitchen_simulation_job",
+    action: "erase",
+    statement: "DELETE FROM kitchen_simulation_job",
+  },
+  {
+    order: 242,
+    table: "kitchen_simulation_quota_usage",
+    action: "erase",
+    statement: "DELETE FROM kitchen_simulation_quota_usage",
+  },
+  {
+    order: 243,
+    table: "kitchen_simulation_quota",
+    action: "erase",
+    statement: "DELETE FROM kitchen_simulation_quota",
+  },
+  {
     order: 245,
     table: "kitchen_product_workflow",
     action: "erase",

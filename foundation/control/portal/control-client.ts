@@ -1,5 +1,11 @@
 import { isRecord } from "@kiji-kinetics/std";
 import {
+  DEFAULT_LANGUAGE,
+  isLanguage,
+  type Language,
+} from "@kiji-kinetics/std/language";
+import {
+  CONTROL_ERROR_TEXTS,
   controlApiProblemMessage,
   parseControlApiProblem,
   type ControlErrorKind,
@@ -256,6 +262,23 @@ export function refusedBody(error: unknown): unknown {
   return refused.body;
 }
 
+/** The page's document, or null outside a browser, as in a Worker test. */
+function browserDocument(): Record<string, unknown> | null {
+  const found: unknown = Reflect.get(globalThis, "document");
+  return isRecord(found) ? found : null;
+}
+
+/**
+ * The language of the page, for the sentence of a failure. This module
+ * imports no `foundation/ui`, so it reads the `lang` of `<html>`, which the
+ * Portal's `LanguageScope` sets.
+ */
+function documentLanguage(): Language {
+  const root = browserDocument()?.documentElement;
+  const lang = isRecord(root) ? root.lang : null;
+  return isLanguage(lang) ? lang : DEFAULT_LANGUAGE;
+}
+
 export async function responseJson(response: Response): Promise<unknown> {
   let raw: unknown = null;
   try {
@@ -263,10 +286,11 @@ export async function responseJson(response: Response): Promise<unknown> {
   } catch {
     raw = null;
   }
+  const language = documentLanguage();
   if (!response.ok) {
-    const problem = parseControlApiProblem(raw);
+    const problem = parseControlApiProblem(raw, language);
     throw new ControlApiError(
-      controlApiProblemMessage(problem),
+      controlApiProblemMessage(problem, language),
       problem.kind,
       raw,
       response.status,
@@ -274,7 +298,7 @@ export async function responseJson(response: Response): Promise<unknown> {
   }
   if (raw === null) {
     throw new ControlApiError(
-      "The server returned an unexpected response.",
+      CONTROL_ERROR_TEXTS[language].unexpectedResponse,
       "unknown",
     );
   }
@@ -374,7 +398,7 @@ export async function controlMutation(
 ): Promise<unknown> {
   const csrf = readCookie("pantry_csrf");
   if (csrf === null) {
-    throw new Error("Your control session expired. Sign in again.");
+    throw new Error(CONTROL_ERROR_TEXTS[documentLanguage()].sessionExpired);
   }
   // A prepared key keeps nothing of the body: no fingerprint is made or stored.
   const {
@@ -493,10 +517,9 @@ function clearStoredMutationIntent(
 }
 
 export function readCookie(name: string): string | null {
-  const browserDocument: unknown = Reflect.get(globalThis, "document");
-  if (!isRecord(browserDocument) || typeof browserDocument.cookie !== "string")
-    return null;
-  for (const part of browserDocument.cookie.split(";")) {
+  const cookie = browserDocument()?.cookie;
+  if (typeof cookie !== "string") return null;
+  for (const part of cookie.split(";")) {
     const separator = part.indexOf("=");
     if (separator > 0 && part.slice(0, separator).trim() === name) {
       return decodeURIComponent(part.slice(separator + 1).trim());
@@ -516,7 +539,7 @@ export async function controlUpload(
 ): Promise<unknown> {
   const csrf = readCookie("pantry_csrf");
   if (csrf === null) {
-    throw new Error("Your control session expired. Sign in again.");
+    throw new Error(CONTROL_ERROR_TEXTS[documentLanguage()].sessionExpired);
   }
   return writeThenForgetReads(() =>
     fetch(path, {

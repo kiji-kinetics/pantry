@@ -56,7 +56,7 @@ export function chatSourceParts(sources: readonly ChatSource[]): {
       sources.length === 0 ? null : (
         <>
           {citations.length === 0 ? null : (
-            <Trace className="chat-execution-trace">
+            <Trace className="chat-sources-trace">
               <TraceCollapsible>
                 <TraceCollapsibleTrigger>
                   <TraceLine status="completed">

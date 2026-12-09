@@ -5,7 +5,6 @@
  * Slack reply uses, so one draft applies one time on either surface.
  */
 import { isConversationId } from "@kiji-kinetics/control-api";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
 import {
@@ -13,6 +12,7 @@ import {
   type OperatorConfigurationDraft,
 } from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import { readOfferPriceAllowanceProductName } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   presentConfigurationCommand,
@@ -151,39 +151,21 @@ async function draftResponse(
 }
 
 /**
- * The product name of an allowance's offer, for the card. An offer id means
- * nothing to the person who confirms. With no local record, the id stays.
+ * The product name of an allowance's offer, for the card, as the shop has it
+ * now. An offer id means nothing to the person who confirms. With no product,
+ * the id stays.
  */
 async function offerName(
   env: Env,
   scope: ConversationScope,
   draft: OperatorConfigurationDraft,
 ): Promise<string | null> {
-  if (draft.command.family !== "offer_price_allowance") return null;
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: scope.organisationId,
-    now: Date.now(),
-  });
-  const read = (
-    kind: "offer" | "sellable_variant" | "product",
-    canonicalId: string,
-  ) =>
-    organisation.readCurrentCommerceProjection({
-      organisationId: scope.organisationId,
-      kind,
-      canonicalId,
-    });
-  const offer = await read("offer", draft.command.allowance.offerId);
-  if (!offer.ok || offer.value?.kind !== "offer") return null;
-  const variant = await read(
-    "sellable_variant",
-    offer.value.projection.variantId,
-  );
-  if (!variant.ok || variant.value?.kind !== "sellable_variant") return null;
-  const product = await read("product", variant.value.projection.productId);
-  return product.ok && product.value?.kind === "product"
-    ? product.value.projection.title
+  return draft.command.family === "offer_price_allowance"
+    ? readOfferPriceAllowanceProductName(
+        env,
+        scope.organisationId,
+        draft.command.allowance.offerId,
+      )
     : null;
 }
 

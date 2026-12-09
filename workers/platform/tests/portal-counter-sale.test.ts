@@ -130,8 +130,8 @@ describe("Portal counter-sale boundary", function counterSaleBoundarySuite() {
         quoteDigest: DIGEST,
         amount: { amountMinor: 1320, currency: "JPY" },
       });
-      // A re-presented sale whose quote moved is a different attempt.
-      expect(intent).toBe(`counter-collect:${CHECKOUT}:${DIGEST}`);
+      // The control API takes a key of at most 128 characters.
+      expect(intent).toMatch(/^counter-collect:[0-9a-f]{64}$/u);
       return {
         ok: true,
         collection: {
@@ -183,12 +183,20 @@ describe("Portal counter-sale boundary", function counterSaleBoundarySuite() {
     await markCounterSalePickupReady(ORGANISATION, CHECKOUT, mutate);
     await handOverCounterSale(ORGANISATION, CHECKOUT, mutate);
     await refundCounterSale(ORGANISATION, CHECKOUT, mutate);
+    // A second press of the same action is a retry: it repeats its key.
+    await refundCounterSale(ORGANISATION, CHECKOUT, mutate);
 
-    expect(calls).toEqual([
-      { path: `${PATH}/ready`, intent: `counter-ready:${CHECKOUT}` },
-      { path: `${PATH}/handover`, intent: `counter-handover:${CHECKOUT}` },
-      { path: `${PATH}/refund`, intent: `counter-refund:${CHECKOUT}` },
+    expect(calls.map((call) => call.path)).toEqual([
+      `${PATH}/ready`,
+      `${PATH}/handover`,
+      `${PATH}/refund`,
+      `${PATH}/refund`,
     ]);
+    const [ready, handover, refund, retry] = calls.map((call) => call.intent);
+    expect(new Set([ready, handover, refund]).size).toBe(3);
+    expect(retry).toBe(refund);
+    for (const intent of [ready, handover, refund])
+      expect(intent).toMatch(/^counter-[a-z-]+:[0-9a-f]{64}$/u);
   });
 
   it("parses a pending refund as an explicit recoverable after-sale state", async function pendingRefund() {

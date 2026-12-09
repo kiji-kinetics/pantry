@@ -32,15 +32,10 @@ export type VaultKeyView = Readonly<{
 }>;
 
 const ROUTED_PROVIDERS: Readonly<Record<string, IntegrationRouteId>> = {
-  airtable: "airtable",
-  dropbox: "dropbox",
   gmail: "gmail",
   google_drive: "google_drive",
-  notion: "notion",
-  shopify: "shopify",
   slack: "slack",
   square: "square",
-  stripe: "stripe",
   whatsapp: "whatsapp",
 };
 
@@ -71,10 +66,7 @@ function keyOfAccount(record: CredentialAccountRecord): VaultKeyView {
   return {
     keyId: `account:${record.integrationAccountId}`,
     name: record.displayName,
-    service:
-      record.provider === "custom_api"
-        ? KEY_WORDS.services.custom_api
-        : providerLabel(record.provider),
+    service: providerLabel(record.provider),
     kindLabel: authModeLabel(record.connection.authMode),
     status,
     changedAt:

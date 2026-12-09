@@ -6,10 +6,6 @@ import { matchGatewayRoute } from "@kiji-kinetics/surface-webhooks/server/gatewa
 import { handleSlackInteractions } from "@kiji-kinetics/surface-slack/server/interactions";
 import { runScheduledOnboardingReconciliation } from "./onboarding-reconciliation-runner";
 import { retryRevokedVoiceMacNames } from "@kiji-kinetics/surface-voice/server/dns";
-import {
-  handleCommerceLabRoute,
-  matchCommerceLabRoute,
-} from "@kiji-kinetics/area-commerce/server/commerce-lab/router";
 import { processCueQueueBatch } from "@kiji-kinetics/agent/cues/queue-consumer";
 import { runScheduleDispatch } from "@kiji-kinetics/agent/schedules/dispatch";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -58,47 +54,25 @@ import {
   settleQueuedCue,
 } from "@kiji-kinetics/surface-webhooks/server/gateway/cue-delivery";
 import { handleCueStatus } from "@kiji-kinetics/surface-webhooks/server/gateway/cue-status";
-import {
-  handleConfigureDiscordInteraction,
-  handleDiscordInteraction,
-} from "@kiji-kinetics/area-integrations/server/gateway/discord";
-import { handleDropboxWebhook } from "@kiji-kinetics/area-integrations/server/gateway/dropbox-webhook";
 import { handleStripeBillingWebhook } from "@kiji-kinetics/area-organisation/server/gateway/stripe-billing-webhook";
 import { handleEventQueueMessage } from "@kiji-kinetics/surface-webhooks/server/gateway/event-queue";
-import {
-  handleConfigureExternalRecordsCredential,
-  handleReadExternalRecords,
-} from "@kiji-kinetics/area-integrations/server/gateway/external-records";
 import {
   handleCompleteIdentityLink,
   handleIdentityLinkChallenge,
   handleIssueIdentityLink,
 } from "@kiji-kinetics/surface-webhooks/server/gateway/identity-link";
-import { handleListIntegrationAccounts } from "@kiji-kinetics/area-integrations/server/gateway/integration-accounts";
+import { handleListIntegrationAccounts } from "@kiji-kinetics/surface-webhooks/server/gateway/admin/integration-accounts";
 import { handleEmailGoogleWebhook } from "@kiji-kinetics/surface-email/server/gateway/mail-webhooks";
 import {
   EVENT_QUEUE_RETRY_DELAY_SECONDS,
   type HealthBody,
 } from "@kiji-kinetics/surface-webhooks/server/gateway/support";
-import { SHOPIFY_GATEWAY_ROUTES } from "@kiji-kinetics/area-integrations/shopify/gateway-routes";
 import { handleSlackEvents } from "@kiji-kinetics/surface-slack/server/slack-ingress/events";
 import {
   handleSlackInstall,
   handleSlackInstallLiveness,
   handleSlackInstallStart,
 } from "@kiji-kinetics/surface-slack/server/slack-ingress/install";
-import {
-  handleConfigureStripeConnector,
-  handleConfigureStripeFailureCues,
-} from "@kiji-kinetics/area-commerce/server/stripe/admin";
-import {
-  handleConfigureStripeTestCredential,
-  handleTriggerStripeTestFailure,
-} from "@kiji-kinetics/area-commerce/server/stripe/test-admin";
-import {
-  handleStripeConnectWebhook,
-  handleStripeWebhook,
-} from "@kiji-kinetics/area-commerce/server/stripe/webhooks";
 import { handleWhatsAppWebhook } from "@kiji-kinetics/surface-whatsapp/server/webhook-route";
 // The Worker registers the ports of the lower modules (`worker-ports.ts`)
 // before it serves a request or starts an Actor.
@@ -111,6 +85,7 @@ export { ConversationResidencyActor } from "@kiji-kinetics/actor-runtime/actors/
 export { DeviceFleetActor } from "@kiji-kinetics/area-devices/server/actors/device-fleet";
 export { BakeRunActor } from "./actors/bake-run";
 export { BakePlanActor } from "./actors/bake-plan";
+export { SimulationJobActor } from "./actors/simulation-job";
 
 export { SessionDO } from "./actors/agent-session";
 
@@ -124,7 +99,7 @@ export { WorkspaceExecutorContainer } from "@kiji-kinetics/agent/workspace-execu
 
 export { MessageLinkFetchContainer } from "@kiji-kinetics/agent/messages/link-fetch-container";
 
-export { CustomConnectorFetchContainer } from "@kiji-kinetics/area-integrations/server/custom-connectors/fetch-container";
+export { BakerySimulationContainer } from "@kiji-kinetics/area-kitchen/server/simulation/container";
 
 const SUPPORTED_TRACKS = [
   "managed-agents",
@@ -151,9 +126,9 @@ export default {
       return;
     }
     // Commerce posts each event as it happens; this read is the backstop
-    // for a lost post. Every five minutes keeps the sync time inside
-    // COMMERCE_PROJECTION_STALE_AFTER_MS, and each read wakes the merchant's
-    // Durable Object.
+    // for a lost post. Every five minutes keeps a waiting event inside the
+    // 15 minutes before the shop reads as behind, and each read wakes the
+    // merchant's Durable Object.
     if (controller.cron === "*/5 * * * *") {
       ctx.waitUntil(
         runScheduledCommerceOutboxReconciliation(env, controller.scheduledTime),
@@ -200,12 +175,6 @@ async function handleRequest(
   ctx: ExecutionContext,
 ): Promise<Response> {
   const url = new URL(request.url);
-  const commerceLabRoute = matchCommerceLabRoute(url);
-
-  if (commerceLabRoute !== null) {
-    return handleCommerceLabRoute(request, env, commerceLabRoute);
-  }
-
   const route: GatewayRoute = matchGatewayRoute(url.pathname);
 
   try {
@@ -248,59 +217,14 @@ async function handleRequest(
         return handleAdministerActorRelocation(request, env);
       case "administerActorRestore":
         return handleAdministerActorRestore(request, env);
-      case "configureStripeTestCredential":
-        return handleConfigureStripeTestCredential(request, env);
-      case "triggerStripeTestFailure":
-        return handleTriggerStripeTestFailure(request, env);
       case "cueStatus":
         return handleCueStatus(request, env);
-      case "configureShopifyCredential":
-        return SHOPIFY_GATEWAY_ROUTES.admin.configureShopifyCredential(
-          request,
-          env,
-        );
-      case "configureExternalRecordsCredential":
-        return handleConfigureExternalRecordsCredential(request, env);
-      case "readExternalRecords":
-        return handleReadExternalRecords(request, env);
-      case "configureShopifyConnector":
-        return SHOPIFY_GATEWAY_ROUTES.admin.configureShopifyConnector(
-          request,
-          env,
-        );
-      case "configureShopifyCues":
-        return SHOPIFY_GATEWAY_ROUTES.admin.configureShopifyCues(request, env);
-      case "triggerShopifyTestOrder":
-        return SHOPIFY_GATEWAY_ROUTES.admin.triggerShopifyTestOrder(
-          request,
-          env,
-        );
-      case "configureStripeConnector":
-        return handleConfigureStripeConnector(request, env);
-      case "configureStripeFailureCues":
-        return handleConfigureStripeFailureCues(request, env);
       case "listIntegrationAccounts":
         return handleListIntegrationAccounts(request, env);
-      case "configureDiscordInteraction":
-        return handleConfigureDiscordInteraction(request, env);
-      case "stripeConnectWebhook":
-        return handleStripeConnectWebhook(request, env);
       case "commerceWebhook":
         return handleCommerceWebhook(request, env, route.organisationIdRaw);
-      case "stripeWebhook":
-        return handleStripeWebhook(request, env, route.organisationIdRaw);
       case "stripeBillingWebhook":
         return handleStripeBillingWebhook(request, env);
-      case "shopifyWebhook":
-        return SHOPIFY_GATEWAY_ROUTES.webhooks.shopifyWebhook(
-          request,
-          env,
-          route.organisationIdRaw,
-        );
-      case "dropboxWebhook":
-        return handleDropboxWebhook(request, env);
-      case "discordInteraction":
-        return handleDiscordInteraction(request, env, route.organisationIdRaw);
       case "emailGoogleWebhook":
         return handleEmailGoogleWebhook(request, env);
       case "whatsappWebhook":

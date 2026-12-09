@@ -14,34 +14,11 @@ describe("commerce entity-plane activity", () => {
     const activity = composeCommerceActivity({
       resource,
       sources: {
-        blotterHistory: [
-          {
-            resource,
-            entry: {
-              eventId: "event_1",
-              disposition: "applied",
-              projectionKind: "commerce_order",
-              canonicalId: "order_1",
-              revision: 2,
-              occurredAt: "2026-08-25T10:00:00.000Z",
-              processedAt: 1,
-              lastSeenAt: 1,
-              deliveryCount: 1,
-            },
-          },
+        commerceEvents: [
+          { resource, event: engineEvent("event_1", 2, "10:00") },
           {
             resource: entityResource("order", "order_2"),
-            entry: {
-              eventId: "event_2",
-              disposition: "applied",
-              projectionKind: "commerce_order",
-              canonicalId: "order_2",
-              revision: 3,
-              occurredAt: "2026-08-25T11:00:00.000Z",
-              processedAt: 1,
-              lastSeenAt: 1,
-              deliveryCount: 1,
-            },
+            event: engineEvent("event_2", 3, "11:00"),
           },
         ],
         cases: [
@@ -70,7 +47,7 @@ describe("commerce entity-plane activity", () => {
     expect(activity.map((item) => item.kind)).toEqual([
       "proposal",
       "case",
-      "blotter_history",
+      "commerce_event",
     ]);
     expect(
       activity.every(
@@ -86,7 +63,7 @@ describe("commerce entity-plane activity", () => {
     const activity = composeCommerceActivity({
       resource,
       sources: {
-        blotterHistory: [],
+        commerceEvents: [],
         cases: [
           {
             resource,
@@ -114,7 +91,7 @@ describe("commerce entity-plane activity", () => {
     expect(activity[0]?.resource).toEqual(resource);
   });
 
-  it("reads retained history and governed activity by the exact entity reference", async () => {
+  it("reads the engine events and governed activity by the exact entity reference", async () => {
     const organisationId = requireOrganisationId(
       "organisation_entity_activity_reader",
     );
@@ -149,28 +126,17 @@ describe("commerce entity-plane activity", () => {
       commerceEffect: null,
     };
     const organisation = {
-      readCommerceProjectionHistory: async () => ({
-        ok: true,
-        value: [
-          {
-            eventId: "history_1",
-            disposition: "applied",
-            projectionKind: "offer",
-            canonicalId: "offer_1",
-            revision: 2,
-            occurredAt: "2026-08-25T10:00:00.000Z",
-            processedAt: 1,
-            lastSeenAt: 1,
-            deliveryCount: 1,
-          },
-        ],
-      }),
       readActionActivity: async () => ({ ok: true, value: [action] }),
     };
+    const asked: unknown[] = [];
     const result = await readCommerceActivity({
       organisationId,
       resource,
       organisation: organisation as never,
+      recordEvents: async (record) => {
+        asked.push(record);
+        return { ok: true, value: [engineEvent("event_offer", 2, "10:00")] };
+      },
       caseReader: {
         read: async () =>
           ({
@@ -203,9 +169,10 @@ describe("commerce entity-plane activity", () => {
         "case",
         "approval",
         "action_ledger",
-        "blotter_history",
+        "commerce_event",
       ]),
     );
+    expect(asked).toEqual([{ kind: "offer", id: "offer_1" }]);
   });
 
   it("reads exact entity-plane effects and signed receipts for relationships", async () => {
@@ -275,9 +242,9 @@ describe("commerce entity-plane activity", () => {
       organisationId,
       resource,
       organisation: {
-        readCommerceProjectionHistory: async () => ({ ok: true, value: [] }),
         readActionActivity: async () => ({ ok: true, value: [action] }),
       } as never,
+      recordEvents: async () => ({ ok: true, value: [] }),
       caseReader: {
         read: async () =>
           ({
@@ -291,7 +258,7 @@ describe("commerce entity-plane activity", () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.unsupportedSources).toEqual(["blotter_history"]);
+    expect(result.value.unsupportedSources).toEqual(["commerce_events"]);
     expect(result.value.events.map((event) => event.kind)).toEqual(
       expect.arrayContaining([
         "entity_plane_effect",
@@ -340,4 +307,14 @@ function listEntryResource(
     kind: "list_entry",
     reference: { listId, entryId, revision },
   } as CommerceActivityResource;
+}
+
+function engineEvent(eventId: string, revision: number, time: string) {
+  return {
+    eventId,
+    kind: "order.edited",
+    merchantRevision: revision + 10,
+    occurredAt: `2026-08-25T${time}:00.000Z`,
+    revision,
+  };
 }

@@ -95,7 +95,7 @@ const commerceAggregationResultSchema = Type.Union([
     buckets: Type.Array(commerceAgeBucketSchema),
   }),
 ]);
-export type CommerceAggregationResult = StrictUnion<
+type CommerceAggregationResult = StrictUnion<
   StaticDecode<typeof commerceAggregationResultSchema>
 >;
 const cursorSchema = Type.Unsafe<

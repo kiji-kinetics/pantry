@@ -19,9 +19,9 @@ type PayoutCase = VariantBy<
   null
 >;
 declare const payoutCase: PayoutCase;
-// @ts-expect-error Payout proposals cannot borrow commerce-system authority through a spread.
 const payoutWithCommerceAuthority: import("@kiji-kinetics/area-commerce/server/case-proposals").CommerceCaseProposal =
-  { ...payoutCase, authority: { kind: "lab" } };
+  // @ts-expect-error Payout proposals cannot borrow commerce-system authority through a spread.
+  { ...payoutCase, authority: { kind: "commerce_system" } };
 void payoutWithCommerceAuthority;
 
 const approvalPendingWithTransfer: SupplierPayoutState = {

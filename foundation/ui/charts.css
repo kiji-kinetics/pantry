@@ -273,6 +273,24 @@
   font-weight: 500;
 }
 
+/* The empty rest of the whole. */
+.pantry-share-bar [data-free] {
+  background: var(--pantry-chart-track);
+}
+
+/* One row for each name, with its figure at the end. */
+.pantry-share-bar[data-legend="rows"] > p {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.pantry-share-bar[data-legend="rows"] > p strong {
+  margin-inline-start: auto;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ----- the color of a state (packages/frontend-themes/pastels.css) ----- */
 .pantry-share-bar [data-tone],
 .pantry-state-strip [data-tone] {

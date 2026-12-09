@@ -11,6 +11,8 @@ import {
   type AgentPermissionRequestView,
   type PendingPermissionRequest,
 } from "@kiji-kinetics/control-api";
+import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import { opaqueSubjectReference } from "@kiji-kinetics/authority/access-control/references";
 import {
   entityTypeReadAudiences,
@@ -55,6 +57,10 @@ import {
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 import type { AgentPermissionRequestSummary } from "@kiji-kinetics/control-api";
+
+// The names of a grant's holder, which the approval card shows in the
+// person's language (`ACCESS_TEXTS.in`).
+const accessText = ACCESS_TEXTS.text;
 
 export type AgentPermissionRequestRoute =
   | Readonly<{
@@ -452,7 +458,7 @@ async function conversationSubject(
   });
   return {
     subjectRef: { subjectRefId, revision: 1 },
-    subjectLabel: "this Slack channel",
+    subjectLabel: accessText("this Slack channel"),
   };
 }
 
@@ -497,13 +503,13 @@ async function roleSubject(
 function roleLabel(role: AgentPermissionRequest["requesterRole"]): string {
   switch (role) {
     case "owner":
-      return "Owners";
+      return accessText("Owners");
     case "admin":
-      return "Admins";
+      return accessText("Admins");
     case "operator":
-      return "Operators";
+      return accessText("Operators");
     case "viewer":
-      return "Viewers";
+      return accessText("Viewers");
   }
 }
 
@@ -517,8 +523,9 @@ function slackThreadUrl(stored: AgentPermissionRequest): string | null {
   return `https://app.slack.com/client/${workspace}/${channel}/thread/${thread}`;
 }
 
-const SHOP_PROPOSAL_DESCRIPTION =
-  "Prepare a change to a price, a listing, a product description, fulfilment tracking or a merchant plugin in this shop. Kiji Pantry makes no change until an owner or admin approves it, each time.";
+const SHOP_PROPOSAL_DESCRIPTION = CAPABILITY_TEXTS.text(
+  "Prepare a change to a price, a listing, a product description, fulfilment tracking or an order cancellation in this shop. Kiji Pantry makes no change until an owner or admin approves it, each time.",
+);
 
 /**
  * A proposal grant covers every record of the Organisation's shop. A proposal

@@ -333,13 +333,13 @@ and audit evidence.
 
 The focused Punter harness consists of:
 
-- [`scripts/punter/src/pickup-scenario.ts`](../../scripts/punter/src/pickup-scenario.ts)
+- `scripts/punter/src/pickup-scenario.ts`
   for café pickup (its journey runs in
   `services/underclerk/tests/punter-acceptance.test.ts`);
-- [`scripts/punter/src/shipping-scenario.ts`](../../scripts/punter/src/shipping-scenario.ts)
-  and [`scripts/punter/tests/shipping-scenario.test.ts`](../../scripts/punter/tests/shipping-scenario.test.ts)
+- `scripts/punter/src/shipping-scenario.ts`
+  and `scripts/punter/tests/shipping-scenario.test.ts`
   for domestic and export shipping; and
-- [`scripts/punter/src/payment.ts`](../../scripts/punter/src/payment.ts) for
+- `scripts/punter/src/payment.ts` for
   shared payment-session, reconciliation, and replay behavior.
 
 The authoritative contracts and runtime remain in Contracts, Underclerk, Urk,

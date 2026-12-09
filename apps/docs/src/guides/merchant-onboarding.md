@@ -14,17 +14,17 @@ archive, and restore operations.
 ```text
 Organisation
 ├── Commerce system
-│   ├── Kiji Checkout
-│   └── Shopify
+│   └── Kiji Checkout
 ├── Payment connection
-│   └── Stripe
+│   ├── Square
+│   └── KOMOJU
 └── Communication connection
     └── Slack workspace and destination
 ```
 
 The organisation selects one commerce authority. Payment and communication
 connections support the operation; they do not satisfy commerce authority on
-their own. Stripe is optional during onboarding — activation requires only an
+their own. A payment connection is optional during onboarding — activation requires only an
 AI inference source, a commerce authority, and Slack.
 
 ## Activation sequence
@@ -36,8 +36,8 @@ The portal's setup checklist walks these steps in order:
 2. Choose the AI inference source: the owner's ChatGPT subscription, an organisation
    OpenAI API key, or inference provided by Kiji Kinetics. Only an owner can connect the
    ChatGPT subscription.
-3. Choose a commerce authority — set up Kiji Checkout (which seeds a demo
-   café and patisserie catalogue you can replace) or connect a Shopify store.
+3. Set up Kiji Checkout, which seeds a demo café and patisserie catalogue
+   that you can replace.
 4. Connect Slack, invite the Slack app to each channel it should operate in,
    then refresh and choose the channel where updates go.
 5. Save the Slack update settings. This writes the operating profile with the
@@ -58,8 +58,6 @@ does not erase evidence required for the configured retention policy.
 
 - Slack workspace ownership, destination routing, membership, and delivery
   state remain organisation-scoped.
-- Shopify and Kiji Checkout are never dual-written for the same organisation and
-  environment.
 - Raw credentials stay in Kiji Vault. The portal receives lifecycle state and
   reason codes rather than plaintext.
 - Activation fails closed when authority, identity, policy, or required

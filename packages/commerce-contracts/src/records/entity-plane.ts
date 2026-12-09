@@ -35,13 +35,8 @@ import {
 import {
   commerceEntityRefSchema,
   customCommerceEntityRefSchema,
-  systemCommerceEntityRefSchema,
 } from "../entity-reference.ts";
-import {
-  commerceFreshnessSchema,
-  customCommerceEntityStateSchema,
-  sourceProvenanceSchema,
-} from "../entity-state.ts";
+import { customCommerceEntityStateSchema } from "../entity-state.ts";
 import {
   customRelationshipDefinitionRefSchema,
   relationshipDefinitionRefSchema,
@@ -80,9 +75,6 @@ const externalResourceReferenceSchema = OpenObject({
   resourceId: resourceIdSchema,
   label: Type.Union([Type.String(), Type.Null()]),
 });
-export type ExternalResourceReference = Static<
-  typeof externalResourceReferenceSchema
->;
 
 const attributeValueSchema = Type.Union([
   OpenObject({ kind: Type.Literal("short_text"), value: Type.String() }),
@@ -292,16 +284,6 @@ const systemCommerceEntityKindSchema = Type.Union([
 export type SystemCommerceEntityKind = Static<
   typeof systemCommerceEntityKindSchema
 >;
-
-const systemCommerceEntitySchema = OpenObject({
-  reference: systemCommerceEntityRefSchema,
-  revision: commerceEntityRevisionSchema,
-  displayName: Type.String(),
-  attributes: Type.Array(attributeValueAssignmentSchema),
-  provenance: sourceProvenanceSchema,
-  freshness: commerceFreshnessSchema,
-});
-export type SystemCommerceEntity = Static<typeof systemCommerceEntitySchema>;
 
 const systemRelationshipDefinitionKindSchema = Type.Union([
   Type.Literal("order_shipment"),

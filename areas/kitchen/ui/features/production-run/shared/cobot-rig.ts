@@ -92,15 +92,14 @@ export function mountFr10Visual(
   return pivots;
 }
 
-/** Turns the arm toward the tool target and places the gripper mount. */
-export function reachFr10(
+/** Applies a 6-DOF joint vector directly (e.g. from MuJoCo WASM) to the FR10 visual and gripper mount. */
+export function poseFr10Joints(
   arm: Fr10Arm,
   pivots: readonly Fr10Pivot[],
   gripper: THREE.Object3D,
-  tool: Vec3,
-  wristPitch: number,
+  joints: JointVector,
 ): void {
-  const fk = arm.forward(arm.solve(tool, wristPitch));
+  const fk = arm.forward(joints);
   for (const [index, pivot] of pivots.entries()) {
     const angle = fk.joints[index];
     if (angle !== undefined) {
@@ -114,6 +113,17 @@ export function reachFr10(
     fk.gripper[6],
     fk.gripper[3],
   );
+}
+
+/** Turns the arm toward the tool target and places the gripper mount. */
+export function reachFr10(
+  arm: Fr10Arm,
+  pivots: readonly Fr10Pivot[],
+  gripper: THREE.Object3D,
+  tool: Vec3,
+  wristPitch: number,
+): void {
+  poseFr10Joints(arm, pivots, gripper, arm.solve(tool, wristPitch));
 }
 
 /** Opens the parallel fingers: each sits 14 mm off the axis plus the opening. */

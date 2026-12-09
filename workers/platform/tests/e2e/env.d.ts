@@ -13,6 +13,10 @@ declare global {
       VAULT_ROOT_V2: SecretsStoreSecret;
       /** `tests/shop-gateway-adapters.ts`: the real gateway's device adapters. */
       SHOP_GATEWAY_ADAPTERS: Fetcher;
+      /** The job Actors of the Kitchen simulation (Plan 107, Phase 4). */
+      SIMULATION_JOB: DurableObjectNamespace;
+      /** `tests/simulation-container-adapters.ts`: the real job server. */
+      SIMULATION_CONTAINER_ADAPTERS: Fetcher;
       JOURNEY_ARTIFACTS: Fetcher;
       /** `tests/module-pack.ts`: the modules that an earlier file received. */
       MODULE_PACK: Fetcher;

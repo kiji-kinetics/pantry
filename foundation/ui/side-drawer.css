@@ -15,12 +15,37 @@
   color: var(--ink);
   background: var(--ground);
   box-shadow: -16px 0 40px rgb(0 0 0 / 14%);
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .side-drawer::backdrop {
   background: color-mix(in oklch, var(--pantry-shadow-color) 14%, transparent);
+}
+
+/* The drawer moves its own way (data-own-motion), in the timing of the
+   modals (dialog.css): it slides 24px in from its edge as its backdrop fades
+   in, and it slides back out as it fades, over 150ms. Reduced motion keeps
+   only the fades. */
+.side-drawer[open],
+.side-drawer[open]::backdrop {
+  transition: opacity var(--sheet-fade);
+}
+
+@starting-style {
+  .side-drawer[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.side-drawer[data-closing],
+.side-drawer[data-closing]::backdrop {
+  opacity: 0;
+}
+
+.side-drawer[data-closing] {
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -30,6 +55,20 @@
     @starting-style {
       translate: 24px 0;
     }
+  }
+
+  .side-drawer[data-closing] {
+    translate: 24px 0;
+    transition:
+      opacity var(--sheet-exit),
+      translate var(--sheet-exit);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side-drawer[open],
+  .side-drawer[open]::backdrop {
+    transition-duration: var(--sheet-fade-duration) !important;
   }
 }
 
@@ -56,10 +95,15 @@
 
 .side-drawer-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--pantry-space-4);
   margin: 0;
   padding: 8px 24px 32px;
+}
+
+.side-drawer-body > * {
+  min-inline-size: 0;
 }
 
 .side-drawer-footer {

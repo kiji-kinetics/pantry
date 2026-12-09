@@ -39,11 +39,14 @@ async function selectAllAndType(page, locator, text) {
 }
 
 async function verifyCostsUndoRedoBrowser(page) {
-  page.setDefaultTimeout(20000);
   const base =
     globalThis.bakeryBase ?? (await page.evaluate("location.origin"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/kitchen-preview.html?page=costs`);
+  // The page opens on the Ingredients stage; the price, units and margin
+  // cells are on the Prices stage. The stage button and the view tab of the
+  // margins sheet have the same target, so take the stage button.
+  await page.locator('[data-surface-target="tab:margins"]').first().click();
 
   const undoButton = page.getByRole("button", { name: "Undo", exact: true });
   const redoButton = page.getByRole("button", { name: "Redo", exact: true });
@@ -225,6 +228,8 @@ async function verifyCostsUndoRedoBrowser(page) {
   );
 
   // 6. 12w Cash (forecast) tab edits support Ctrl+Z, Ctrl+Shift+Z, and Undo/Redo buttons.
+  // 12w Cash is a view of the Profit stage.
+  await page.locator('[data-surface-target="tab:actuals"]').first().click();
   await page.locator('[data-surface-target="tab:forecast"]').click();
   const openingCashInput = page.getByLabel("Opening bank cash", {
     exact: true,

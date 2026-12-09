@@ -281,6 +281,17 @@ type CollaborationAccess = Result<
   Readonly<{ code: "access_revoked" | "access_unavailable" }>
 >;
 
+/**
+ * How long a presence refresh reuses a socket's last passed access check. A
+ * moving pointer refreshes presence up to 20 times a second, and a live check
+ * reads D1 twice for each peer. A sync, an edit and its broadcast, and the
+ * sweep always check live. A person whose access ends can still see pointers
+ * and selections for up to this long, but no content.
+ */
+export const PRESENCE_ACCESS_REUSE_MS = 10_000;
+
+type CheckedAccess = Readonly<{ access: "read" | "edit"; checkedAt: number }>;
+
 export class CollaborationRoom<
   Update,
   StateVector,
@@ -309,6 +320,9 @@ export class CollaborationRoom<
   // Messages of one socket that wait in the queue. A wake resets the count,
   // because the queue of the earlier activation is gone with it.
   readonly #queued = new WeakMap<WebSocket, number>();
+  // The last live access check of each socket that passed. A wake starts
+  // empty, so the first presence refresh after it checks live.
+  readonly #checkedAccess = new WeakMap<WebSocket, CheckedAccess>();
   // Set while one presence refresh waits in the queue. Pointer and presence
   // frames between them only change their socket's own state.
   #presenceQueued = false;
@@ -443,7 +457,7 @@ export class CollaborationRoom<
 
   async #queuedPresence(): Promise<void> {
     this.#presenceQueued = false;
-    if (!this.#dropped) await this.#refreshPresence();
+    if (!this.#dropped) await this.#refreshPresence("reuse");
   }
 
   /** A socket of this room closed or failed, from the Actor's handler. */
@@ -463,7 +477,7 @@ export class CollaborationRoom<
   }
 
   async #sweep(): Promise<void> {
-    if (!this.#dropped) await this.#refreshPresence();
+    if (!this.#dropped) await this.#refreshPresence("live");
   }
 
   /**
@@ -545,7 +559,7 @@ export class CollaborationRoom<
               this.#holdAgent(appliedActivity(registration.entry.activity));
           }
         }
-        await this.#queue.enqueue(this.#refreshPresence.bind(this));
+        await this.#queue.enqueue(this.#refreshPresence.bind(this, "reuse"));
       }
       this.#mutationFinished();
     }
@@ -768,7 +782,7 @@ export class CollaborationRoom<
   ): Promise<"read" | "edit" | null> {
     const attachment = this.#attachment(socket);
     if (attachment === null) return null;
-    const access = await this.#authorize(attachment, scope);
+    const access = await this.#authorize(socket, attachment, scope);
     if (!(await isOrganisationExecutionActive(this.#storage.sql, scope))) {
       await this.#closeAll();
       return null;
@@ -819,7 +833,7 @@ export class CollaborationRoom<
     } finally {
       stored.value.document.destroy();
     }
-    await this.#refreshPresence();
+    await this.#refreshPresence("reuse");
   }
 
   async #submit(
@@ -945,7 +959,7 @@ export class CollaborationRoom<
     const scope = authority.scope;
     try {
       if (this.#agents.size > 0) {
-        await this.#refreshPresence();
+        await this.#refreshPresence("reuse");
         if (!(await authorizeCollaborationMutation(this.#env, authority)))
           return accessRevoked();
         if (!(await isOrganisationExecutionActive(this.#storage.sql, scope)))
@@ -969,7 +983,7 @@ export class CollaborationRoom<
         return { ok: false, error: { code: "stored_access_ended" } };
       return { ok: true, value: result.value.value };
     } finally {
-      await this.#refreshPresence();
+      await this.#refreshPresence("reuse");
     }
   }
 
@@ -982,7 +996,11 @@ export class CollaborationRoom<
       if (peer.socket === sender) {
         continue;
       }
-      const allowed = await this.#authorize(peer.attachment, scope);
+      const allowed = await this.#authorize(
+        peer.socket,
+        peer.attachment,
+        scope,
+      );
       if (!(await isOrganisationExecutionActive(this.#storage.sql, scope))) {
         await this.#closeAll();
         return;
@@ -995,7 +1013,37 @@ export class CollaborationRoom<
     }
   }
 
+  /** Checks a socket's access live, and keeps a passed result for presence. */
   async #authorize(
+    socket: WebSocket,
+    attachment: CollaborationSocketAttachment<Selection>,
+    scope: OrganisationExecutionScope,
+  ): Promise<CollaborationAccess> {
+    const access = await this.#liveAccess(attachment, scope);
+    if (access.ok)
+      this.#checkedAccess.set(socket, {
+        access: access.value,
+        checkedAt: Date.now(),
+      });
+    else this.#checkedAccess.delete(socket);
+    return access;
+  }
+
+  /** A socket's access for presence: a recent passed check, or a live one. */
+  async #presenceAccess(
+    peer: CollaborationPeer<Selection>,
+    scope: OrganisationExecutionScope,
+  ): Promise<CollaborationAccess> {
+    const checked = this.#checkedAccess.get(peer.socket);
+    if (
+      checked !== undefined &&
+      Date.now() - checked.checkedAt < PRESENCE_ACCESS_REUSE_MS
+    )
+      return { ok: true, value: checked.access };
+    return this.#authorize(peer.socket, peer.attachment, scope);
+  }
+
+  async #liveAccess(
     attachment: CollaborationSocketAttachment<Selection>,
     scope: OrganisationExecutionScope,
   ): Promise<CollaborationAccess> {
@@ -1051,11 +1099,16 @@ export class CollaborationRoom<
   }
 
   async #afterClose(): Promise<void> {
-    if ((await this.#peers()).length > 0) await this.#refreshPresence();
+    if ((await this.#peers()).length > 0) await this.#refreshPresence("reuse");
     this.#cleanup((await this.#peers()).length);
   }
 
-  async #refreshPresence(): Promise<void> {
+  /**
+   * Checks the agents and the peers, then sends presence. The sweep checks
+   * each peer live; a pointer, a presence frame, a sync or a close reuses a
+   * recent check (`PRESENCE_ACCESS_REUSE_MS`).
+   */
+  async #refreshPresence(checks: "live" | "reuse"): Promise<void> {
     const admission = await this.#captureScope();
     if (!admission.ok) {
       await this.#closeAll();
@@ -1089,7 +1142,14 @@ export class CollaborationRoom<
       ) {
         this.#close(peer.socket);
       } else {
-        const access = await this.#authorize(peer.attachment, admission.value);
+        const access =
+          checks === "live"
+            ? await this.#authorize(
+                peer.socket,
+                peer.attachment,
+                admission.value,
+              )
+            : await this.#presenceAccess(peer, admission.value);
         if (!access.ok) this.#refuse(peer.socket, access.error.code);
       }
     }

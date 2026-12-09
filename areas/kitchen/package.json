@@ -25,12 +25,14 @@
     "./ui/features/production-run/latte/latte-physics-view": "./ui/features/production-run/latte/latte-physics-view.tsx",
     "./ui/features/production-run/production-activity-trace": "./ui/features/production-run/production-activity-trace.tsx",
     "./ui/features/recipes/route": "./ui/features/recipes/route.tsx",
+    "./ui/features/workflow-simulator/docks/job-recording-player": "./ui/features/workflow-simulator/docks/job-recording-player.tsx",
     "./ui/features/workflow-simulator/route": "./ui/features/workflow-simulator/route.tsx",
     "./ui/features/workflow-simulator/workspace-runs-panel": "./ui/features/workflow-simulator/workspace-runs-panel.tsx"
   },
   "dependencies": {
     "@kiji-kinetics/contract-schema": "workspace:*",
     "@base-ui/react": "^1.8.0",
+    "@cloudflare/containers": "^0.3.7",
     "@kiji-kinetics/actor-runtime": "workspace:*",
     "@kiji-kinetics/agent": "workspace:*",
     "@kiji-kinetics/agent-tools": "workspace:*",

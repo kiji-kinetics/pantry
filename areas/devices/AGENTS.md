@@ -30,5 +30,5 @@ particular to this area.
 - While the fleet Actor knows a gateway, its alarm wakes it one time a day (DEV-01). Before
   you add an alarm, a poll or a write on a heartbeat, calculate its cost for an idle
   Organisation, as the root guide says.
-- The cobot bake path of [Plan 24](../../docs/plan-24-cafeos-bakery-automation.md) dispatches
+- The cobot bake path (formerly Plan 24) dispatches
   through this fleet. Its journeys need `MUJOCO_DIR`.

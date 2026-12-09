@@ -151,7 +151,6 @@ vi.mock("@kiji-kinetics/authority/slack/installation-store", async (importOrigin
 }));
 
 import { handleControlRequest } from "../src/control-router";
-import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
 import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { fixtureFlowBinding } from "./fixtures/plan25-turn";
 import { isRecord } from "@kiji-kinetics/std";
@@ -159,7 +158,7 @@ import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
 const ORGANISATION_ID = "organisation_commerce_console";
 const OTHER_ORGANISATION_ID = "organisation_commerce_other";
-const INTEGRATION_ACCOUNT_ID = COMMERCE_LAB_INTEGRATION_ACCOUNT_ID;
+const INTEGRATION_ACCOUNT_ID = "integration_account_commerce_router";
 const COMMERCE_INTEGRATION_ACCOUNT_ID = "integration_commerce_console";
 const COMMERCE_BINDING_ID = "commerce_binding_console";
 const COMMERCE_MERCHANT_ID = "merchant_console";
@@ -477,23 +476,6 @@ function configurePendingDescriptionAction(state: "signed" | "indeterminate") {
     getAction: vi.fn().mockResolvedValue({
       ok: true,
       value: { ...fixture.entry, state, providerResult: null },
-    }),
-    readCurrentCommerceProjection: vi.fn().mockResolvedValue({
-      ok: true,
-      value: {
-        kind: "product",
-        projection: {
-          provenance: {
-            organisationId: ORGANISATION_ID,
-            source: "commerce",
-            integrationAccountId: COMMERCE_INTEGRATION_ACCOUNT_ID,
-            resourceType: "product",
-            resourceId: "product_ginger_cookie",
-            revision: 1,
-            observedAt: OBSERVED_AT,
-          },
-        },
-      },
     }),
     beginActionExecution: beginExecution,
   });

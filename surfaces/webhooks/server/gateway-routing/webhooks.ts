@@ -29,17 +29,8 @@ export function matchWebhookRoute(
   }
 
   switch (provider) {
-    case "stripe":
-      if (parameter === "connect") {
-        return { kind: "stripeConnectWebhook" };
-      }
-      return { kind: "stripeWebhook", organisationIdRaw: parameter };
-    case "shopify":
-      return { kind: "shopifyWebhook", organisationIdRaw: parameter };
     case "commerce":
       return { kind: "commerceWebhook", organisationIdRaw: parameter };
-    case "discord":
-      return { kind: "discordInteraction", organisationIdRaw: parameter };
     case "email":
       if (parameter === "google") {
         return { kind: "emailGoogleWebhook" };
@@ -54,8 +45,6 @@ function matchStaticWebhook(
   provider: string | undefined,
 ): GatewayWebhookRoute | null {
   switch (provider) {
-    case "dropbox":
-      return { kind: "dropboxWebhook" };
     case "whatsapp":
       return { kind: "whatsappWebhook" };
     default:

@@ -30,7 +30,7 @@ policy, approvals, Urk and the Commerce Read Layer.
 This plan changes one earlier decision. The
 [Underclerk plan](../../services/underclerk/docs/plan.md) lists "Shopify ecosystem
 parity" as a non-goal, and
-[Commerce Domain Architecture](../commerce-domain-architecture.md) replaced the
+[Commerce Domain Architecture](commerce-domain-architecture.md) replaced the
 Shopify-derived records with merchant-native records. This plan keeps the
 merchant-native domain. It targets Shopify's backend features. It does not
 copy Shopify's API shapes, themes or app store.

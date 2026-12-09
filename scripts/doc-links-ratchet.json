@@ -4,15 +4,11 @@
   "docs/architecture/integrations.md -> ../../workers/platform/src/commerce-actions.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/commerce-provider-execution.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/commerce-webhooks.ts": 1,
-  "docs/architecture/integrations.md -> ../../workers/platform/src/custom-connector-egress.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/message-link-reader.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/provider-credential-cutover.ts": 1,
-  "docs/architecture/integrations.md -> ../../workers/platform/src/shopify-action-execution.ts": 1,
-  "docs/architecture/integrations.md -> ../../workers/platform/src/shopify-connector.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/slack-stream.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/stored-attachment.ts": 1,
   "docs/experiement-1.md -> ../workers/platform/src/actors/harness-tool-catalog.ts": 1,
-  "docs/history/plan-33-merchant-configurable-production-checkout.md -> ../../scripts/punter/tests/shipping-scenario.test.ts": 1,
   "docs/history/plan-39-urk-merchant-agent-parity.md -> ../../workers/platform/src/data/urk-skills.ts": 1,
   "docs/history/plan-39-urk-merchant-agent-parity.md -> ../../workers/platform/src/shopify-connector.ts": 1,
   "docs/history/plan-39-urk-merchant-agent-parity.md -> ../../workers/platform/tests/urk-daily-brief.test.ts": 1,
@@ -20,6 +16,5 @@
   "docs/history/plan-76-standalone-underclerk.md -> ../../services/underclerk/docs/plan.md": 1,
   "docs/history/plan-76-standalone-underclerk.md -> ../../services/underclerk/docs/spec.md": 1,
   "docs/history/plan-76A-shopify-parity.md -> ../../services/underclerk/docs/spec.md": 1,
-  "docs/history/plan-77-underclerk-modular-core.md -> ../../services/underclerk/docs/spec.md": 1,
-  "docs/integrations/shopify.md -> ../../workers/platform/src/shopify-connector.ts": 1
+  "docs/history/plan-77-underclerk-modular-core.md -> ../../services/underclerk/docs/spec.md": 1
 }

@@ -13,6 +13,7 @@ import {
 } from "@kiji-kinetics/ui/page-components";
 import {
   cancelDialog,
+  closeDialogThen,
   DialogHeading,
   syncDialog,
 } from "@kiji-kinetics/ui/dialog";
@@ -384,6 +385,8 @@ function CounterRefundReview(
   const dialog = React.useRef<HTMLDialogElement>(null);
   const cancel = React.useRef<HTMLButtonElement>(null);
   React.useLayoutEffect(openRefundReview.bind(null, dialog, cancel), []);
+  // The caller removes the dialog when it closes: play the exit first.
+  const close = closeDialogThen(dialog, props.close);
   const messages = useMessages(MESSAGES);
   const cafe = useMessages(CAFE_MESSAGES);
   return (
@@ -391,13 +394,13 @@ function CounterRefundReview(
       ref={dialog}
       className="access35-dialog terminal-confirm"
       aria-labelledby="counter-refund-title"
-      onCancel={cancelDialog.bind(null, props.close)}
+      onCancel={cancelDialog.bind(null, close)}
     >
       <div className="terminal-confirm-content">
         <DialogHeading
           id="counter-refund-title"
           title={messages.refundQuestion}
-          close={props.close}
+          close={close}
         />
         <p>{messages.refundConsequence}</p>
         <SaleFacts
@@ -413,7 +416,7 @@ function CounterRefundReview(
           ]}
         />
         <div className="terminal-confirm-actions">
-          <Button ref={cancel} variant="secondary" onClick={props.close}>
+          <Button ref={cancel} variant="secondary" onClick={close}>
             {messages.keepPayment}
           </Button>
           <Button variant="danger" onClick={props.confirm}>

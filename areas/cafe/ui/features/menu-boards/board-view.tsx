@@ -10,7 +10,7 @@ import {
   type MenuScreenFacts,
   type MenuScreenPhoto,
 } from "@kiji-kinetics/cafe-control-api";
-import { defineMessages } from "@kiji-kinetics/std/language";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
 /** Plan 103: the TV shows a release in its screen's languages. */
 export { localizeBoardContent } from "./board-languages";
@@ -47,8 +47,24 @@ export type { BoardContent };
 
 /** The board's own words, in the language of its texts (Plan 103). */
 const BOARD_WORDS = defineMessages({
-  en: { soldOut: "Sold out", notServing: "Not serving now" },
-  ja: { soldOut: "売り切れ", notServing: "ただいま販売時間外です" },
+  en: {
+    soldOut: "Sold out",
+    notServing: "Not serving now",
+    orderQr: "QR code for the order page",
+    sectionMissing: "This section is not in Menu items.",
+    productMissing: "This product is not in Menu items.",
+    featuredMissing: "The featured item is not in Menu items.",
+    wasPrice: (price: string) => `Was ${price}`,
+  },
+  ja: {
+    soldOut: "売り切れ",
+    notServing: "ただいま販売時間外です",
+    orderQr: "注文ページのQRコード",
+    sectionMissing: "このセクションはメニュー項目にありません。",
+    productMissing: "この商品はメニュー項目にありません。",
+    featuredMissing: "おすすめの商品はメニュー項目にありません。",
+    wasPrice: (price) => `以前の価格 ${price}`,
+  },
 });
 
 function boardWords(content: BoardContent): (typeof BOARD_WORDS)["en"] {
@@ -364,7 +380,7 @@ function renderElementBody(context: RenderContext, element: MenuBoardElement): R
       return <div className="menu-board-qr-card">
         {context.orderUrl === null
           ? <div className="menu-board-qr-missing" aria-hidden="true" />
-          : <OrderQr url={context.orderUrl} />}
+          : <OrderQr url={context.orderUrl} language={context.content.language ?? "en"} />}
         <div className="menu-board-qr-copy">
           <strong>{element.title}</strong>
           <span>{element.detail}</span>
@@ -427,7 +443,7 @@ function renderPickupCode(code: string, index: number): React.ReactNode {
 
 function renderSection(context: RenderContext, sectionId: string, note: string, row: MenuBoardItemRow): React.ReactNode {
   const section = context.content.sections.find((candidate) => candidate.sectionId === sectionId);
-  if (section === undefined) return <p className="menu-board-missing">This section is not in Menu items.</p>;
+  if (section === undefined) return <p className="menu-board-missing">{boardWords(context.content).sectionMissing}</p>;
   const items = shownItems(context.content, context.entries, section);
   // A band of photos takes as many cells as the board's longest band, so
   // that every band has the same grid: the cells past its items are empty.
@@ -556,7 +572,7 @@ function renderProduct(context: RenderContext, itemId: string, look: "row" | "ti
   const entry = context.entries?.get(itemId);
   if (context.notServing) return null;
   if (item === undefined || (context.entries !== null && entry === undefined))
-    return <p className="menu-board-missing">This product is not in Menu items.</p>;
+    return <p className="menu-board-missing">{boardWords(context.content).productMissing}</p>;
   if (look !== "price") {
     const row = look === "row" ? "leader" : "tiles";
     return <ul className="menu-board-items menu-board-product-items" data-row={row}>
@@ -582,7 +598,7 @@ function renderFeatured(context: RenderContext, itemId: string, label: string, n
   const entry = context.entries?.get(itemId);
   if (context.notServing) return null;
   if (item === undefined || (context.entries !== null && entry === undefined))
-    return <p className="menu-board-missing">The featured item is not in Menu items.</p>;
+    return <p className="menu-board-missing">{boardWords(context.content).featuredMissing}</p>;
   const soldOut = entry?.availability === "unavailable";
   const photo = entry?.image != null ? renderPhoto(entry.image, item.name) : null;
   return <div
@@ -631,19 +647,22 @@ function renderPrice(context: RenderContext, entry: MenuScreenEntry): React.Reac
   if (entry.compareAtPrice === undefined || entry.compareAtPrice === null)
     return <span className="menu-board-price" data-verified={verified}>{money(entry.price)}</span>;
   return <span className="menu-board-price menu-board-deal" data-verified={verified}>
-    <s className="menu-board-was-price" aria-label={`Was ${money(entry.compareAtPrice)}`}>{money(entry.compareAtPrice)}</s>{" "}
+    <s className="menu-board-was-price" aria-label={boardWords(context.content).wasPrice(money(entry.compareAtPrice))}>{money(entry.compareAtPrice)}</s>{" "}
     <span>{money(entry.price)}</span>
   </span>;
 }
 
-/** The order page's QR code, drawn as SVG cells. */
-function OrderQr(props: Readonly<{ url: string }>): React.ReactNode {
+/**
+ * The order page's QR code, drawn as SVG cells. A board names it in the
+ * language of its texts; a Portal page names it in the person's language.
+ */
+export function OrderQr(props: Readonly<{ url: string; language: Language }>): React.ReactNode {
   const cells = React.useMemo(qrCells.bind(null, props.url), [props.url]);
   return <svg
     className="menu-board-qr"
     viewBox={`0 0 ${cells.size} ${cells.size}`}
     role="img"
-    aria-label="QR code for the order page"
+    aria-label={BOARD_WORDS[props.language].orderQr}
     shapeRendering="crispEdges"
   >
     <rect width={cells.size} height={cells.size} fill="#F2EBDD" />
@@ -651,7 +670,8 @@ function OrderQr(props: Readonly<{ url: string }>): React.ReactNode {
   </svg>;
 }
 
-function qrCells(url: string): Readonly<{ size: number; dark: readonly (readonly [number, number])[] }> {
+/** The dark cells of the QR code of an address, and the number of cells on a side. */
+export function qrCells(url: string): Readonly<{ size: number; dark: readonly (readonly [number, number])[] }> {
   const qr = qrcode(0, "M");
   qr.addData(url);
   qr.make();

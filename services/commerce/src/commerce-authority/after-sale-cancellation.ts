@@ -1,5 +1,3 @@
-import { guardMove, orderSubject } from "../plugins/machine-guards.ts";
-import { paymentAwaitsInvoice } from "../plugins/companies/index.ts";
 import {
   checkoutProfileOf,
   parseCancelOrderCommand,
@@ -123,6 +121,15 @@ export type CancellationReservationPlan = Readonly<{
   refundAttempt: RefundAttempt;
 }>;
 
+/**
+ * The close of an order whose payments are refunded in full: no refund
+ * attempt. A completed ticket and the stock that it used stay as they are.
+ */
+export type RefundedOrderClosePlan = Omit<
+  CancellationReservationPlan,
+  "refundAttempt"
+>;
+
 type CancellationResolutionBase = Readonly<{
   order: CommerceOrderV1;
   refundAttempt: RefundAttempt;
@@ -204,6 +211,11 @@ type AfterSaleCommandAuthorityOptions =
         merchant: MerchantRow,
         plan: CancellationResolutionPlan,
       ) => CommerceMutationResultV1;
+      closeRefundedOrder: (
+        command: CancelCommerceOrderV1,
+        merchant: MerchantRow,
+        plan: RefundedOrderClosePlan,
+      ) => CommerceMutationResultV1;
       reserveRefund: (
         command: RefundCommand,
         merchant: MerchantRow,
@@ -248,6 +260,10 @@ export class AfterSaleCommandAuthority {
       return start.result;
     }
     const { command, merchant } = start;
+    // An order that is refunded in full returns no money: one commit closes
+    // it, with no refund attempt and no provider call.
+    if (command.refund === "none")
+      return this.#closeRefundedOrder(command, merchant);
     const digest = this.#options.commandDigest(command);
     const stored = readRefundAttempt(
       this.#options.database,
@@ -264,8 +280,17 @@ export class AfterSaleCommandAuthority {
       throw new Error("Cancellation reservation lost its merchant snapshot");
     }
     const credit = this.#storedValueCredit(command, undefined);
+    const manualCash = command.refund === "manual_cash";
     let executionResult: CommercePaymentRefundResultV1;
-    if (credit !== undefined) {
+    if (manualCash) {
+      // The reservation checked that the provider cannot refund this counter
+      // capture: staff hand the cash back, and no provider is called.
+      executionResult = internalRefundResult(
+        "manual_cash",
+        attempt,
+        this.#options.now(),
+      );
+    } else if (credit !== undefined) {
       executionResult = internalRefundResult(
         "stored_value",
         attempt,
@@ -315,12 +340,30 @@ export class AfterSaleCommandAuthority {
     const result = this.#options.resolveCancellation(
       command,
       currentMerchant,
-      credit === undefined
-        ? resolution.value
-        : { ...resolution.value, storedValueCredit: credit },
+      manualCash
+        ? { ...resolution.value, manualCashRefund: true }
+        : credit === undefined
+          ? resolution.value
+          : { ...resolution.value, storedValueCredit: credit },
     );
     await this.#refundOtherPayments(command);
     return result;
+  }
+
+  #closeRefundedOrder(
+    command: CancelCommerceOrderV1,
+    merchant: MerchantRow,
+  ): CommerceMutationResultV1 {
+    const resources = this.#currentResources(command.merchantId);
+    if ("code" in resources) return this.#options.rejected(resources);
+    const plan = planRefundedOrderClose(
+      this.#options.database,
+      command,
+      resources,
+    );
+    return plan.kind === "rejected"
+      ? this.#options.rejected(plan.error)
+      : this.#options.closeRefundedOrder(command, merchant, plan.value);
   }
 
   // A cancelled order also refunds what is left of its other payments, such
@@ -817,12 +860,18 @@ export class AfterSaleCommandAuthority {
       : this.#options.resolveRefund(command, currentMerchant, resolution.value);
   }
 
+  // A new cancellation checks the revisions of the records that it changes:
+  // the order, the payment and the fulfillment. It does not compare the
+  // merchant revision of its command, so another change in the shop since
+  // the proposal does not refuse it. The money and the stock that it returns
+  // come from the records as they are now, and the ledger moves the merchant
+  // revision only from the revision that this command read.
   #reserveNewCancellation(
     command: CancelCommerceOrderV1,
     merchant: MerchantRow,
     digest: string,
   ): RefundAttempt | CommerceMutationResultV1 {
-    const resources = this.#reservationResources(command, merchant);
+    const resources = this.#currentResources(command.merchantId);
     if ("code" in resources) {
       return this.#options.rejected(resources);
     }
@@ -866,7 +915,9 @@ export class AfterSaleCommandAuthority {
     merchant: MerchantRow,
     digest: string,
   ): RefundAttempt | CommerceMutationResultV1 {
-    const resources = this.#reservationResources(command, merchant);
+    const resources =
+      staleMerchantRevision(merchant, command) ??
+      this.#currentResources(command.merchantId);
     if ("code" in resources) {
       return this.#options.rejected(resources);
     }
@@ -881,19 +932,13 @@ export class AfterSaleCommandAuthority {
     return reservation.value.refundAttempt;
   }
 
-  // A new reservation plans against the merchant revision that its command
-  // expects.
-  #reservationResources(
-    command: AfterSaleMutationCommand,
-    merchant: MerchantRow,
+  // The records that a new reservation plans against.
+  #currentResources(
+    merchantId: string,
   ): CommerceMerchantSnapshotV1["resources"] | CommerceMutationErrorV1 {
-    const stale = staleMerchantRevision(merchant, command);
-    if (stale !== undefined) {
-      return stale;
-    }
     return (
-      this.#options.readSnapshot(command.merchantId)?.resources ??
-      merchantNotFound(command.merchantId)
+      this.#options.readSnapshot(merchantId)?.resources ??
+      merchantNotFound(merchantId)
     );
   }
 
@@ -944,11 +989,24 @@ function refundReconciliationCommand(
   };
 }
 
-function planCancellationReservation(
+type CancellationRecords = Readonly<{
+  order: CommerceOrderV1;
+  payment: CommercePaymentV1;
+  fulfillment: CommerceFulfillmentV1;
+  accepted: AcceptedOrder;
+}>;
+
+/**
+ * The records that a cancellation changes, at the revisions that the command
+ * names, in states that the machines let it leave. `cancel` returns money
+ * through the named payment; `close_refunded` returns none.
+ */
+function readCancellationRecords(
   database: CommerceDatabase,
   command: CancelCommerceOrderV1,
   resources: CommerceResourcesV1,
-): CancellationPlanResult<CancellationReservationPlan> {
+  orderEvent: "cancel" | "close_refunded",
+): CancellationPlanResult<CancellationRecords> {
   const order = commandHistory(resources).order(command.orderId);
   const payment = commandHistory(resources).payment(command.paymentId);
   const fulfillment = commandHistory(resources).fulfillment(
@@ -970,8 +1028,10 @@ function planCancellationReservation(
     throw new Error("Cancellation revision validation lost a resource");
   }
   const moveRefusal = firstRefusal(
-    commerceTransition("order", order.lifecycle, "cancel"),
-    commerceTransition("payment", payment.lifecycle, "request_refund"),
+    commerceTransition("order", order.lifecycle, orderEvent),
+    ...(orderEvent === "cancel"
+      ? [commerceTransition("payment", payment.lifecycle, "request_refund")]
+      : []),
     ...(fulfillment.kind === "pickup"
       ? [
           commerceTransition(
@@ -992,33 +1052,40 @@ function planCancellationReservation(
   );
   if (moveRefusal !== undefined)
     return { kind: "rejected", error: moveRefusal };
-  // A merchant plugin's guard can refuse the cancellation.
-  const guarded = guardMove(database, command.merchantId, {
-    machine: "order",
-    event: "cancel",
-    from: order.lifecycle.state,
-    to: "cancelled",
-    subject: orderSubject(order, fulfillment, resources.variants),
-    at: command.requestedAt,
-    attempt: command.idempotencyKey,
-  });
-  if (guarded !== undefined) return { kind: "rejected", error: guarded };
   if (
     !cancellationRelationshipsAreValid(command, order, payment, fulfillment)
   ) {
     return cancellationRejected("cancellation.lifecycle");
   }
-  // An order on a company's terms is cancelled after the company paid.
-  if (paymentAwaitsInvoice(database, command.merchantId, payment.id))
-    return cancellationRejected("invoice.unpaid");
   const accepted = readAcceptedOrder(database, command.merchantId, order);
-  if (
-    !paymentIsRefundable(database, command.merchantId, order, payment) ||
-    accepted === undefined ||
-    !orderMatchesAccepted(order, accepted)
-  ) {
+  if (accepted === undefined || !orderMatchesAccepted(order, accepted))
     return cancellationRejected("cancellation.checkoutPayment");
-  }
+  return { kind: "planned", value: { order, payment, fulfillment, accepted } };
+}
+
+function planCancellationReservation(
+  database: CommerceDatabase,
+  command: CancelCommerceOrderV1,
+  resources: CommerceResourcesV1,
+): CancellationPlanResult<CancellationReservationPlan> {
+  const records = readCancellationRecords(
+    database,
+    command,
+    resources,
+    "cancel",
+  );
+  if (records.kind === "rejected") return records;
+  const { order, payment, fulfillment, accepted } = records.value;
+  if (!paymentIsRefundable(database, command.merchantId, order, payment))
+    return cancellationRejected("cancellation.checkoutPayment");
+  const wayRefusal = cancellationRefundWayRefusal(
+    database,
+    command,
+    order,
+    payment,
+    commandHistory(resources).paymentsOf(order.id).length,
+  );
+  if (wayRefusal !== undefined) return cancellationRejected(wayRefusal);
   // The cancellation refunds what is left of the named payment; the order's
   // other payments are refunded after it.
   const remaining = tenderPosition(
@@ -1045,6 +1112,7 @@ function planCancellationReservation(
     order,
     fulfillment.locationId,
     accepted,
+    "refuse",
   );
   if (allocationPlan.kind === "rejected") return allocationPlan;
   const allocation = allocateRefund(
@@ -1069,6 +1137,103 @@ function planCancellationReservation(
       allocations: allocationPlan.value.allocations,
       positions: allocationPlan.value.positions,
       refundAttempt,
+    },
+  };
+}
+
+/**
+ * Why the command's refund way does not fit the payment, or undefined. A
+ * capture that the provider cannot refund (FeliCa, transit IC) goes back
+ * only as cash from the drawer of a counter, and only such a capture does.
+ */
+function cancellationRefundWayRefusal(
+  database: CommerceDatabase,
+  command: CancelCommerceOrderV1,
+  order: CommerceOrderV1,
+  payment: CommercePaymentV1,
+  paymentCount: number,
+): string | undefined {
+  const cashOnly =
+    storedValueRedemption(database, command.merchantId, payment.id) ===
+      undefined &&
+    readManualTender(database, command.merchantId, payment.id) === undefined &&
+    readCapturedCheckoutContext(database, command.merchantId, order, payment)
+      ?.paymentAttempt.lifecycle.providerRefundable === false;
+  // A counter sale has one payment. With another, the refunds that follow
+  // the cancellation could meet a second capture that only cash returns.
+  if (command.refund === "manual_cash")
+    return order.origin.kind === "point_of_sale" &&
+      cashOnly &&
+      paymentCount === 1
+      ? undefined
+      : "payment.manualCashRefund";
+  return cashOnly ? "payment.providerRefundable" : undefined;
+}
+
+/**
+ * The close of an order that is refunded in full (`refund: "none"`): the
+ * order and its fulfillment become cancelled, the open tickets are
+ * cancelled and the stock that the order still holds comes back. Every
+ * payment of the order must have nothing left to refund and no refund that
+ * waits, so this command can never keep a buyer's money.
+ */
+function planRefundedOrderClose(
+  database: CommerceDatabase,
+  command: CancelCommerceOrderV1,
+  resources: CommerceResourcesV1,
+): CancellationPlanResult<RefundedOrderClosePlan> {
+  const records = readCancellationRecords(
+    database,
+    command,
+    resources,
+    "close_refunded",
+  );
+  if (records.kind === "rejected") return records;
+  const { order, fulfillment, accepted } = records.value;
+  const payments = commandHistory(resources).paymentsOf(order.id);
+  if (
+    payments.length === 0 ||
+    !payments.every((payment) => {
+      const position = tenderPosition(
+        database,
+        command.merchantId,
+        order.id,
+        payment,
+      );
+      return (
+        position !== undefined &&
+        position.refundable.amountMinor === 0 &&
+        position.reserved.amountMinor === 0
+      );
+    })
+  ) {
+    return cancellationRejected("cancellation.refundOutstanding");
+  }
+  const ticketPlan = planOrderTicketCancellation(
+    database,
+    command.merchantId,
+    order.id,
+    command.requestedAt,
+    "keep",
+  );
+  if (ticketPlan.kind === "rejected") return ticketPlan;
+  const allocationPlan = planOrderAllocationRelease(
+    database,
+    command,
+    order,
+    fulfillment.locationId,
+    accepted,
+    "keep",
+  );
+  if (allocationPlan.kind === "rejected") return allocationPlan;
+  return {
+    kind: "planned",
+    value: {
+      order: closedRefundedOrder(command, order),
+      fulfillment: cancelledFulfillment(command, fulfillment),
+      tickets: ticketPlan.tickets,
+      allocations: allocationPlan.value.allocations,
+      positions: allocationPlan.value.positions,
     },
   };
 }
@@ -1150,20 +1315,6 @@ function planRefundReservation(
   );
   if (moveRefusal !== undefined)
     return { kind: "rejected", error: moveRefusal };
-  // A merchant plugin's guard can refuse the refund.
-  const guarded = guardMove(database, command.merchantId, {
-    machine: "order",
-    event: "refund",
-    from: order.lifecycle.state,
-    to: order.lifecycle.state,
-    subject: {
-      ...orderSubject(order, undefined, resources.variants),
-      refundMinor: command.amount.amountMinor,
-    },
-    at: command.requestedAt,
-    attempt: command.idempotencyKey,
-  });
-  if (guarded !== undefined) return { kind: "rejected", error: guarded };
   if (
     !refundRelationshipsAreValid(command, order, payment) ||
     !refundAllocationMatchesOrder(
@@ -1175,8 +1326,6 @@ function planRefundReservation(
   ) {
     return cancellationRejected("refund.relationships");
   }
-  if (paymentAwaitsInvoice(database, command.merchantId, payment.id))
-    return cancellationRejected("invoice.unpaid");
   if (
     !paymentIsRefundable(database, command.merchantId, order, payment) ||
     !orderIsAccepted(database, command.merchantId, order) ||
@@ -1707,19 +1856,16 @@ function cancellationRelationshipsAreValid(
 ): boolean {
   // The named payment is the order's first. An edited order may hold more
   // payments and earlier refunds; none of its refunds may still be pending.
+  const openSince = openFulfillmentSince(fulfillment);
   return (
     (payment.lifecycle.state !== "captured" ||
       timestampAtOrBefore(payment.lifecycle.capturedAt, command.requestedAt)) &&
-    (fulfillment.kind === "pickup" || fulfillment.kind === "shipping") &&
-    fulfillment.lifecycle.state === "requested" &&
     payment.orderId === order.id &&
     fulfillment.orderId === order.id &&
     payment.amount.currency === order.totals.total.currency &&
     payment.amount.amountMinor > 0 &&
-    timestampAtOrBefore(
-      fulfillment.lifecycle.requestedAt,
-      command.requestedAt,
-    ) &&
+    openSince !== undefined &&
+    timestampAtOrBefore(openSince, command.requestedAt) &&
     order.adjustments.every(
       (adjustment) =>
         adjustment.kind === "refund" && adjustment.status !== "pending",
@@ -1729,6 +1875,23 @@ function cancellationRelationshipsAreValid(
     exactFulfillmentLines(order, fulfillment) &&
     supportedCancellationTotals(order)
   );
+}
+
+/**
+ * Since when a fulfillment that is not handed over waits: a pickup that is
+ * requested or ready, or a requested shipping fulfillment.
+ */
+function openFulfillmentSince(
+  fulfillment: CommerceFulfillmentV1,
+): string | undefined {
+  if (fulfillment.kind !== "pickup" && fulfillment.kind !== "shipping")
+    return undefined;
+  if (fulfillment.lifecycle.state === "requested")
+    return fulfillment.lifecycle.requestedAt;
+  return fulfillment.kind === "pickup" &&
+    fulfillment.lifecycle.state === "ready_for_pickup"
+    ? fulfillment.lifecycle.readyAt
+    : undefined;
 }
 
 function cancellableOrderLine(
@@ -1972,6 +2135,8 @@ function planOrderAllocationRelease(
   order: CommerceOrderV1,
   fulfillmentLocationId: string,
   accepted: AcceptedOrder,
+  /** `keep`: stock that a completed ticket of this order used stays used. */
+  used: "refuse" | "keep",
 ): CancellationPlanResult<AllocationReleasePlan> {
   const expectedAllocationIds = new Set<string>();
   for (const acceptedLine of accepted.lines) {
@@ -1997,17 +2162,24 @@ function planOrderAllocationRelease(
       allocation.lifecycle.state === "allocated_to_order" &&
       allocation.lifecycle.orderId === order.id,
   );
-  if (ownedAllocations.length !== expectedAllocationIds.size) {
-    return cancellationRejected("cancellation.inventoryAllocations");
-  }
   const allocations: InventoryAllocation[] = [];
   const positions = new Map<string, CommerceInventoryPositionV1>();
+  let kept = 0;
   for (const allocationId of expectedAllocationIds) {
     const allocation = readInventoryAllocation(
       database,
       command.merchantId,
       allocationId,
     );
+    if (
+      used === "keep" &&
+      allocation?.lifecycle.state === "committed" &&
+      allocation.lifecycle.demand.kind === "order" &&
+      allocation.lifecycle.demand.orderId === order.id
+    ) {
+      kept += 1;
+      continue;
+    }
     // A made-to-order line holds its stock until its ticket completes; the
     // ticket's cancellation (planned with this one) gives the stock back.
     if (
@@ -2069,10 +2241,46 @@ function planOrderAllocationRelease(
       }),
     );
   }
+  if (ownedAllocations.length !== expectedAllocationIds.size - kept) {
+    return cancellationRejected("cancellation.inventoryAllocations");
+  }
   return {
     kind: "planned",
     value: { allocations, positions: [...positions.values()] },
   };
+}
+
+/** The order of a no-refund close: cancelled, with one cancellation record. */
+function closedRefundedOrder(
+  command: CancelCommerceOrderV1,
+  order: CommerceOrderV1,
+): CommerceOrderV1 {
+  return parseOrder({
+    id: order.id,
+    revision: order.revision + 1,
+    origin: order.origin,
+    buyer: order.buyer,
+    ...orderFactsKept(order),
+    lineItems: order.lineItems,
+    totals: order.totals,
+    adjustments: [
+      ...order.adjustments,
+      {
+        id: cancellationAdjustmentId(command.refundAttemptId),
+        kind: "cancellation",
+        status: "completed",
+        occurredAt: command.requestedAt,
+        amount: { amountMinor: 0, currency: order.totals.total.currency },
+        reason: command.reason,
+      },
+    ],
+    lifecycle: {
+      state: "cancelled",
+      cancelledAt: command.requestedAt,
+      reason: command.reason,
+    },
+    occurredAt: command.requestedAt,
+  });
 }
 
 function cancelledOrder(

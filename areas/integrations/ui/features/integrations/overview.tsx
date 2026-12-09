@@ -1,7 +1,6 @@
 import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
-import { ChevronRight, Plus, Search } from "lucide-react";
-import type { CustomConnectorSummary } from "@kiji-kinetics/control-api/portal/custom-connectors";
+import { ChevronRight, Search } from "lucide-react";
 import {
   ProviderTile,
   StatusChip,
@@ -16,7 +15,6 @@ import {
   nameBeforeParticle,
   type IntegrationsMessages,
 } from "./integrations-messages";
-import { CUSTOM_CONNECTOR_MESSAGES } from "./custom-connector-messages";
 import "./catalog.css";
 
 const MESSAGES = defineMessages({
@@ -24,18 +22,14 @@ const MESSAGES = defineMessages({
     searchApps: "Search apps",
     noMatch: (query: string) => `No apps match “${query}”.`,
     clearSearch: "Clear search",
-    finishSettingUp: "Finish setting up",
     coreSetup: "Core setup",
     addAnApp: "Add an app",
-    dontSeeYourApp: "Don’t see your app? An agent can help you connect it.",
     appGroups: {
       sell: "Sell and take payments",
       talk: "Talk to customers and your team",
       files: "Files, records and passwords",
       other: "Other apps",
     },
-    notFinished: "Not finished",
-    untitledApp: "Untitled app",
     noAppsConnected:
       "No apps are connected yet. Choose one below to get started.",
     /** The name of a link that acts on an app: "Connect Slack". */
@@ -47,19 +41,14 @@ const MESSAGES = defineMessages({
     searchApps: "アプリを検索",
     noMatch: (query) => `「${query}」に一致するアプリはありません。`,
     clearSearch: "検索をクリア",
-    finishSettingUp: "設定の途中",
     coreSetup: "基本の設定",
     addAnApp: "アプリを追加",
-    dontSeeYourApp:
-      "使いたいアプリが見つかりませんか？エージェントが接続をお手伝いします。",
     appGroups: {
       sell: "販売と決済",
       talk: "お客様やチームとの連絡",
       files: "ファイル、記録、パスワード",
       other: "その他のアプリ",
     },
-    notFinished: "未完了",
-    untitledApp: "名前のないアプリ",
     noAppsConnected:
       "まだアプリを接続していません。下のアプリから選んで始めてください。",
     appAction: (action, app) => `${nameBeforeParticle(app)}を${action}`,
@@ -75,14 +64,6 @@ function overviewMessages(): OverviewMessages {
   const language = portalLanguage();
   return { ...INTEGRATIONS_MESSAGES[language], ...MESSAGES[language] };
 }
-
-type CustomConnectorCatalogState =
-  | { readonly kind: "loading" }
-  | { readonly kind: "failed"; readonly message: string }
-  | {
-      readonly kind: "ready";
-      readonly value: readonly CustomConnectorSummary[];
-    };
 
 export type IntegrationDirectoryContent = Readonly<{
   apps: readonly IntegrationCatalogItem[];
@@ -123,11 +104,11 @@ const APP_GROUPS: readonly Readonly<{
   id: Exclude<AppGroupId, "other">;
   ids: readonly string[];
 }>[] = [
-  { id: "sell", ids: ["shopify", "stripe", "square"] },
+  { id: "sell", ids: ["square"] },
   { id: "talk", ids: ["gmail", "whatsapp", "slack"] },
   {
     id: "files",
-    ids: ["google_drive", "dropbox", "notion", "airtable", "onepassword"],
+    ids: ["google_drive", "onepassword"],
   },
 ];
 
@@ -140,38 +121,23 @@ type AppGroupId = keyof OverviewMessages["appGroups"];
 export function IntegrationsOverview(props: {
   readonly query: string;
   readonly content: IntegrationDirectoryContent;
-  readonly customCatalog: CustomConnectorCatalogState;
-  readonly basePath: string;
-  readonly canManage: boolean;
 }): React.ReactNode {
   const messages = useMessages(MESSAGES);
-  const custom = useMessages(CUSTOM_CONNECTOR_MESSAGES);
   const [search, setSearch] = React.useState(props.query);
   React.useEffect(setSearch.bind(null, props.query), [props.query]);
   const filtering = search.trim().length > 0;
   const connected = props.content.connectedApps.filter(
     matchesConnectedQuery.bind(null, search),
   );
-  const customConnectors =
-    props.customCatalog.kind === "ready"
-      ? props.customCatalog.value.filter(
-          matchesCustomDirectory.bind(null, search),
-        )
-      : [];
-  const unfinished = customConnectors.filter(customConnectorNeedsSetup);
   const available = props.content.apps
     .filter(isAvailableApp)
     .filter(matchesAppQuery.bind(null, search));
   const core = props.content.workspaceSetup.filter(
     matchesAppQuery.bind(null, search),
   );
-  const createHref = props.canManage
-    ? connectorDirectoryHref(props.basePath, "new")
-    : null;
   const nothingMatches =
     filtering &&
     connected.length === 0 &&
-    customConnectors.length === 0 &&
     available.length === 0 &&
     core.length === 0;
   return (
@@ -195,35 +161,7 @@ export function IntegrationsOverview(props: {
           </Button>
         </div>
       ) : null}
-      <ConnectedApps
-        items={connected}
-        customConnectors={customConnectors}
-        basePath={props.basePath}
-        canManage={props.canManage}
-        filtering={filtering}
-      />
-      {props.customCatalog.kind === "failed" ? (
-        <p role="alert">{props.customCatalog.message}</p>
-      ) : null}
-      {unfinished.length === 0 ? null : (
-        <section
-          className="integration-overview-section"
-          aria-labelledby="custom-connections-title"
-        >
-          <div className="integration-overview-section-heading">
-            <h3 id="custom-connections-title">{messages.finishSettingUp}</h3>
-          </div>
-          <div className="connected-app-list">
-            {unfinished.map(
-              renderCustomDirectoryItem.bind(
-                null,
-                props.basePath,
-                props.canManage,
-              ),
-            )}
-          </div>
-        </section>
-      )}
+      <ConnectedApps items={connected} filtering={filtering} />
       <CatalogSection
         id="workspace-setup-title"
         title={messages.coreSetup}
@@ -239,18 +177,6 @@ export function IntegrationsOverview(props: {
         )}
         {appGroups(available).map(renderAppGroup)}
       </div>
-      {createHref === null || filtering ? null : (
-        <a className="integration-add-other" href={createHref}>
-          <span className="integration-add-other-mark" aria-hidden="true">
-            <Plus size={18} />
-          </span>
-          <span className="connected-app-identity">
-            <strong>{custom.connectAnotherApp}</strong>
-            <span>{messages.dontSeeYourApp}</span>
-          </span>
-          <ChevronRight size={16} aria-hidden="true" />
-        </a>
-      )}
     </div>
   );
 }
@@ -322,16 +248,6 @@ function matchesAppQuery(query: string, item: IntegrationCatalogItem): boolean {
   );
 }
 
-function matchesCustomDirectory(
-  query: string,
-  item: CustomConnectorSummary,
-): boolean {
-  return connectorSearchMatches(
-    `${item.name ?? ""} ${item.description ?? ""} ${item.origin ?? ""} ${item.accounts.map(customAccountSearchName).join(" ")}`,
-    query,
-  );
-}
-
 function connectorSearchMatches(searchText: string, query: string): boolean {
   const text = searchText.toLocaleLowerCase();
   const terms = query.trim().toLocaleLowerCase().split(/\s+/u);
@@ -342,89 +258,13 @@ function searchTermAppearsIn(text: string, term: string): boolean {
   return text.includes(term);
 }
 
-function customDirectoryStatus(
-  messages: OverviewMessages,
-  item: CustomConnectorSummary,
-): string {
-  if (item.lifecycle === "disabled") return messages.turnedOff;
-  return messages.notFinished;
-}
-
-function renderCustomDirectoryItem(
-  basePath: string,
-  canManage: boolean,
-  item: CustomConnectorSummary,
-): React.ReactNode {
-  const messages = overviewMessages();
-  const custom = CUSTOM_CONNECTOR_MESSAGES[portalLanguage()];
-  return (
-    <a
-      key={item.connectorId}
-      className="connected-app-row connector-custom-row"
-      href={connectorDirectoryHref(basePath, item.connectorId)}
-    >
-      <CustomConnectorMark />
-      <span className="connected-app-identity">
-        <strong>{item.name ?? messages.untitledApp}</strong>
-        <span>{item.description ?? item.origin ?? custom.anotherApp}</span>
-      </span>
-      <span className="custom-connector-state">
-        {customDirectoryStatus(messages, item)}
-      </span>
-      <span className="connected-app-action">
-        {canManage
-          ? item.lifecycle === "draft"
-            ? messages.continue
-            : messages.manage
-          : messages.view}
-        <ChevronRight size={16} aria-hidden="true" />
-      </span>
-    </a>
-  );
-}
-
-function CustomConnectorMark(): React.ReactNode {
-  return (
-    <span className="custom-connector-card-mark" aria-hidden="true">
-      API
-    </span>
-  );
-}
-
-function connectorDirectoryHref(basePath: string, connectorId: string): string {
-  const url = new URL(basePath, "https://portal.invalid");
-  url.searchParams.set("customConnector", connectorId);
-  return `${url.pathname}${url.search}`;
-}
-
-function customAccountSearchName(
-  account: CustomConnectorSummary["accounts"][number],
-): string {
-  return account.displayName;
-}
-
 function ConnectedApps(props: {
   readonly items: readonly ConnectedAppItem[];
-  readonly customConnectors: readonly CustomConnectorSummary[];
-  readonly basePath: string;
-  readonly canManage: boolean;
   readonly filtering: boolean;
 }): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const shared = useMessages(INTEGRATIONS_MESSAGES);
-  const customRows: React.ReactNode[] = [];
-  for (const connector of props.customConnectors) {
-    for (const account of connector.accounts)
-      customRows.push(
-        renderCustomConnectedAccount(
-          props.basePath,
-          props.canManage,
-          connector,
-          account,
-        ),
-      );
-  }
-  const count = props.items.length + customRows.length;
+  const count = props.items.length;
   if (count === 0 && props.filtering) return null;
   return (
     <section
@@ -439,7 +279,6 @@ function ConnectedApps(props: {
       ) : (
         <div className="connected-app-list">
           {props.items.map(renderConnectedApp.bind(null, props.items))}
-          {customRows}
         </div>
       )}
     </section>
@@ -561,42 +400,4 @@ function catalogAction(
   if (item.kind === "workspace_setup")
     return item.status.kind === "idle" ? messages.setUp : messages.manage;
   return messages.connect;
-}
-
-function customConnectorNeedsSetup(item: CustomConnectorSummary): boolean {
-  return item.accounts.length === 0;
-}
-
-function renderCustomConnectedAccount(
-  basePath: string,
-  canManage: boolean,
-  connector: CustomConnectorSummary,
-  account: CustomConnectorSummary["accounts"][number],
-): React.ReactNode {
-  const connected =
-    connector.lifecycle === "active" && account.lifecycle === "active";
-  const messages = overviewMessages();
-  return (
-    <a
-      key={account.integrationAccountId}
-      className="connected-app-row connector-custom-row"
-      href={`${connectorDirectoryHref(basePath, connector.connectorId)}#custom-account-${encodeURIComponent(account.integrationAccountId)}`}
-    >
-      <CustomConnectorMark />
-      <span className="connected-app-identity">
-        <strong>
-          {connector.name ??
-            CUSTOM_CONNECTOR_MESSAGES[portalLanguage()].anotherApp}
-        </strong>
-        <span>{account.displayName}</span>
-      </span>
-      {connected ? null : (
-        <StatusChip status={{ kind: "warning", label: messages.turnedOff }} />
-      )}
-      <span className="connected-app-action">
-        {canManage ? messages.manage : messages.view}
-        <ChevronRight size={16} aria-hidden="true" />
-      </span>
-    </a>
-  );
 }

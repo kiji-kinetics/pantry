@@ -744,31 +744,9 @@ body:has(.permission-request-dialog[open]) {
   overflow: hidden;
 }
 
-/* The screen moves like a connection sheet: it fades in and out, and with
-   motion allowed it rises from a 4px blur and lifts away as it leaves. A
-   sign-in screen that stands in for a sheet (data-stands-in) shows on that
-   sheet's backdrop and grows from the sheet instead of entering. */
-.permission-request-dialog,
-.permission-request-dialog::backdrop {
-  transition: opacity var(--sheet-fade);
-}
-
-@starting-style {
-  .permission-request-dialog[open],
-  .permission-request-dialog[open]::backdrop {
-    opacity: 0;
-  }
-}
-
-.permission-request-dialog[data-closing],
-.permission-request-dialog[data-closing]::backdrop {
-  opacity: 0;
-}
-
-.permission-request-dialog[data-closing] {
-  pointer-events: none;
-}
-
+/* The screen enters and leaves like every modal (dialog.css). A sign-in
+   screen that stands in for a sheet (data-stands-in) shows on that sheet's
+   backdrop and grows from the sheet instead of entering. */
 .permission-request-dialog[data-stands-in]::backdrop {
   background: transparent;
   backdrop-filter: none;
@@ -776,48 +754,8 @@ body:has(.permission-request-dialog[open]) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .permission-request-dialog {
-    transition:
-      opacity var(--sheet-enter),
-      translate var(--sheet-enter),
-      filter var(--sheet-enter);
-  }
-
-  .permission-request-dialog::backdrop {
-    transition: opacity var(--sheet-enter);
-  }
-
-  @starting-style {
-    .permission-request-dialog[open] {
-      translate: 0 var(--sheet-rise);
-      filter: blur(4px);
-    }
-  }
-
-  .permission-request-dialog[data-closing] {
-    translate: 0 var(--sheet-lift);
-    filter: blur(4px);
-    transition:
-      opacity var(--sheet-exit),
-      translate var(--sheet-exit),
-      filter var(--sheet-exit);
-  }
-
-  .permission-request-dialog[data-closing]::backdrop {
-    transition: opacity var(--sheet-exit);
-  }
-
   .permission-request-dialog[data-stands-in] {
     transition: none;
-  }
-}
-
-/* The Portal stops every transition under reduced motion; the screen keeps
-   its fade, so it cross-fades instead of cutting. */
-@media (prefers-reduced-motion: reduce) {
-  .permission-request-dialog,
-  .permission-request-dialog::backdrop {
-    transition-duration: var(--sheet-fade-duration) !important;
   }
 }
 

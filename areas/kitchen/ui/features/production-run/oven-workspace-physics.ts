@@ -141,6 +141,8 @@ export function sourceDescription(source: OvenRunSource): string {
       return text.spannerRack;
     case "persistent-rack/1":
       return text.rack;
+    case "persistent-composed/1":
+      return text.composed;
     default:
       return assertNever(cell);
   }

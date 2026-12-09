@@ -18,7 +18,7 @@ export const paymentRoutesRead = defineCommerceTool({
   name: "commerce_payment_routes_read",
   description:
     "Read the payment methods of the shop's online checkout, as the Checkout page shows them: for each storefront, its live checkout profile and the payment account that takes each method (card, konbini, bank transfer, PayPay and others). " +
-    "accounts lists the shop's payment accounts (Stripe, Square, KOMOJU): each with its binding id, whether it takes payments now, and the methods that it takes. A route with a problem says why it cannot take a payment now. " +
+    "accounts lists the shop's payment accounts (Square, KOMOJU): each with its binding id, whether it takes payments now, and the methods that it takes. A route with a problem says why it cannot take a payment now. " +
     "It names no key and no buyer.",
   input: jsonSchema({
     type: "object",

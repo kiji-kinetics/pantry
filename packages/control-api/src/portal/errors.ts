@@ -1,4 +1,5 @@
-import { assertNever, isRecord } from "@kiji-kinetics/std";
+import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
 export type ControlErrorKind =
   | "organisation_create_invalid"
@@ -36,15 +37,6 @@ export type ControlErrorKind =
   | "default_account_replacement_required"
   | "default_account_replacement_invalid"
   | "credential_already_revoked"
-  | "replacement_environment_mismatch"
-  | "replacement_identity_mismatch"
-  | "replacement_validation_failed"
-  | "credential_rotation_provider_unsupported"
-  | "credential_rotation_conflict"
-  | "external_records_credential_invalid"
-  | "external_records_access_denied"
-  | "external_records_rate_limited"
-  | "external_records_unavailable"
   | "provider_configuration_missing"
   | "provider_attempt_open"
   | "codex_device_authorization_unavailable"
@@ -79,7 +71,15 @@ type ControlApiProblem = {
   readonly supportReference: string | null;
 };
 
-export function parseControlApiProblem(raw: unknown): ControlApiProblem {
+/**
+ * The kind of a refused control request and its sentence in the person's
+ * language. The server's own words never reach the page: a code that the
+ * Portal does not know gets a general sentence.
+ */
+export function parseControlApiProblem(
+  raw: unknown,
+  language: Language,
+): ControlApiProblem {
   const supportReference =
     isRecord(raw) && typeof raw.support_reference === "string"
       ? raw.support_reference
@@ -91,13 +91,23 @@ export function parseControlApiProblem(raw: unknown): ControlApiProblem {
         ? raw.reason_code
         : null;
   const kind = controlErrorKind(rawCode);
-  return { kind, message: controlErrorMessage(kind), supportReference };
+  return {
+    kind,
+    message: CONTROL_ERROR_TEXTS[language].kinds[kind],
+    supportReference,
+  };
 }
 
-export function controlApiProblemMessage(problem: ControlApiProblem): string {
+export function controlApiProblemMessage(
+  problem: ControlApiProblem,
+  language: Language,
+): string {
   return problem.supportReference === null
     ? problem.message
-    : `${problem.message} Support reference: ${problem.supportReference}`;
+    : CONTROL_ERROR_TEXTS[language].withSupportReference(
+        problem.message,
+        problem.supportReference,
+      );
 }
 
 function controlErrorKind(code: string | null): ControlErrorKind {
@@ -179,29 +189,6 @@ function controlErrorKind(code: string | null): ControlErrorKind {
       return "default_account_replacement_invalid";
     case "credential_already_revoked":
       return "credential_already_revoked";
-    case "replacement_environment_mismatch":
-      return "replacement_environment_mismatch";
-    case "replacement_identity_mismatch":
-      return "replacement_identity_mismatch";
-    case "replacement_validation_failed":
-      return "replacement_validation_failed";
-    case "credential_rotation_provider_unsupported":
-      return "credential_rotation_provider_unsupported";
-    case "credential_rotation_conflict":
-      return "credential_rotation_conflict";
-    case "external_records_connection_invalid":
-    case "external_records_input_invalid":
-    case "external_records_base_required":
-    case "external_records_credential_invalid":
-      return "external_records_credential_invalid";
-    case "external_records_access_denied":
-      return "external_records_access_denied";
-    case "external_records_rate_limited":
-      return "external_records_rate_limited";
-    case "external_records_unavailable":
-    case "external_records_response_invalid":
-    case "external_records_secret_store_failed":
-      return "external_records_unavailable";
     case "provider_configuration_missing":
       return "provider_configuration_missing";
     case "provider_attempt_open":
@@ -267,151 +254,270 @@ function controlErrorKind(code: string | null): ControlErrorKind {
   }
 }
 
-function controlErrorMessage(kind: ControlErrorKind): string {
-  switch (kind) {
-    case "organisation_create_invalid":
-      return "Enter an organisation name of 1 to 120 characters.";
-    case "organisation_owner_unverified":
-      return "Your Google account has no verified email. Sign in with a Google account that has a verified email.";
-    case "organisation_limit_reached":
-      return "You own 5 organisations. A person can own at most 5. Delete one of your organisations, then try again.";
-    case "organisation_invitation_not_found":
-      return "Pantry cannot find this invitation. Ask the sender for a new link.";
-    case "organisation_invitation_email_mismatch":
-      return "This invitation is for a different email. Sign in with the Google account that received the invitation.";
-    case "organisation_invitation_closed":
-      return "This invitation is closed. The sender revoked or replaced it, or another person accepted it. Ask the sender for a new link.";
-    case "organisation_invitation_expired":
-      return "This invitation expired. Ask the sender for a new link.";
-    case "goal_execution_busy":
-      return "Wait for the current turn to finish, then refresh the goal and try again.";
-    case "goal_revision_conflict":
-      return "The goal changed. Review its latest state before saving again.";
-    case "goal_usage_pending":
-      return "Model usage is unresolved. Refresh the goal after usage is settled.";
-    case "production_cursor_stale":
-      return "Requests changed while loading. Refresh requests to continue.";
-    case "production_plan_chat_private":
-      return "This chat is private. Share it in a Project first, then share it with the plan.";
-    case "configuration_conflict":
-      return "This workspace changed in another session. Refresh and try again.";
-    case "session_ended":
-      return "Your session has ended. Sign in and try again.";
-    case "forbidden":
-      return "You do not have permission to do this. Ask an owner or admin of this workspace.";
-    case "workspace_missing":
-      return "This workspace is no longer available.";
-    case "commerce_action_missing":
-      return "This proposed change is no longer available. Refresh Operations.";
-    case "commerce_order_has_prepared_lines":
-      return "An item of this order is already made, so the order cannot be cancelled. No money moved.";
-    case "commerce_system_missing":
-      return "Connect a commerce system before continuing.";
-    case "bakery_workflow_stale":
-      return "Another person applied a newer revision of this workflow.";
-    case "bakery_workflow_human_intervention":
-      return "A person changed the same steps in the draft.";
-    case "bakery_workflow_proposal_closed":
-      return "This proposal is already closed.";
-    case "commerce_revision_conflict":
-      return "This commerce record changed in another session. Review the latest value before retrying.";
-    case "inventory_count_shortage":
-      return "The count is below reserved stock. Resolve the affected reservations before applying this count.";
-    case "inventory_receipt_duplicate":
-      return "This receipt line is already recorded. Close the dialog and review the updated stock.";
-    case "inventory_receipt_invalid":
-      return "Review the receipt quantity, lot and expiry before recording the delivery.";
-    case "bakery_run_not_found":
-      return "This saved run could not be found.";
-    case "bakery_scenario_stale":
-      return "The source procedure changed. Reload it, review your inputs, and prepare a new scenario copy.";
-    case "bakery_scenario_invalid":
-      return "Review the scenario inputs and assignments before preparing a new copy.";
-    case "bakery_agent_save_approval_invalid":
-      return "This save approval is unavailable or expired. Dismiss it and ask the agent to prepare a new copy.";
-    case "idempotency_key_conflict":
-      return "This request has already been handled. Refresh and try again.";
-    case "approval_step_up_required":
-      return "Confirm your identity to continue.";
-    case "default_account_replacement_required":
-      return "Choose a replacement default account before revoking this credential.";
-    case "default_account_replacement_invalid":
-      return "That replacement account cannot take over as the default account. Choose an active account for the same provider.";
-    case "credential_already_revoked":
-      return "This credential has already been revoked.";
-    case "replacement_environment_mismatch":
-      return "The new key belongs to a different environment. Enter a key that matches this account's environment.";
-    case "replacement_identity_mismatch":
-      return "The new key belongs to a different account. Enter a key issued for this connected account.";
-    case "replacement_validation_failed":
-      return "The provider rejected the new key. Check the value and try again.";
-    case "credential_rotation_provider_unsupported":
-      return "This connection does not accept a pasted key. Use Reconnect to refresh its access.";
-    case "credential_rotation_conflict":
-      return "Another key rotation for this account is still in progress. Wait for it to finish, then try again.";
-    case "external_records_credential_invalid":
-      return "The provider rejected these connection details. Check the token and resource ID, then try again.";
-    case "external_records_access_denied":
-      return "This token does not have access to the requested resource. Update its permissions and try again.";
-    case "external_records_rate_limited":
-      return "The provider is receiving too many requests. Wait a moment, then try again.";
-    case "external_records_unavailable":
-      return "The provider could not verify this connection. Try again shortly.";
-    case "provider_attempt_open":
-      return "An earlier connection to this service is still open. Finish it in its window, or wait 10 minutes and try again.";
-    case "provider_configuration_missing":
-      return "This integration is unavailable. Ask your Kiji Pantry administrator to configure it, then try again.";
-    case "codex_device_authorization_unavailable":
-      return "Enable device code login in ChatGPT security settings or ask your OpenAI workspace admin to allow it, then try again.";
-    case "codex_sign_in_address_invalid":
-      return "This is not the address of this ChatGPT sign-in. Copy the full address that starts with http://127.0.0.1:1455/auth/callback, then paste it again.";
-    case "codex_authorization_failed":
-      return "ChatGPT did not complete the sign-in. Select Connect ChatGPT to start again.";
-    case "codex_plan_usage_not_allowed":
-      return "ChatGPT did not allow Kiji Pantry to use your plan. Select Connect ChatGPT and allow plan usage.";
-    case "codex_sign_in_unavailable":
-      return "OpenAI did not answer. Paste the same address again in a moment.";
-    case "agent_mailbox_not_processing":
-      return "This mailbox is off. Turn it on to let its agent read new mail.";
-    case "agent_mailbox_check_failed":
-      return "Pantry could not check Gmail for new mail. Try again.";
-    case "agent_mailbox_missing":
-      return "This mailbox is not connected to the workspace.";
-    case "agent_mailbox_unassigned":
-      return "Assign an agent to this mailbox before enabling processing.";
-    case "agent_mailbox_not_paused":
-      return "Mailbox processing is not paused right now. Refresh to see the current state.";
-    case "mailbox_sender_link_invalid":
-      return "This sender cannot be linked. Its address is not valid or belongs to this mailbox.";
-    case "mailbox_sender_supplier_missing":
-      return "This supplier no longer exists. Choose another supplier.";
-    case "mailbox_sender_link_changed":
-      return "The supplier link changed in another session. Refresh and try again.";
-    case "mailbox_sender_link_conflict":
-      return "Another contact record already verifies this address, so the Inbox cannot change its link.";
-    case "mailbox_sender_link_unavailable":
-      return "Pantry could not read or change the supplier link. Try again.";
-    case "email_reply_missing":
-      return "This reply proposal is no longer available. The draft may have been deleted in Gmail.";
-    case "email_reply_stale":
-      return "This reply changed since you previewed it. Review the latest version and approve again.";
-    case "email_reply_invalidated":
-      return "The draft's recipient, subject, thread, or attachments changed in Gmail, which cancels this proposal.";
-    case "email_reply_expired":
-      return "This reply proposal expired before it was approved.";
-    case "supplier_payout_read_unavailable":
-      return "You do not have permission to read supplier payouts.";
-    case "slack_channel_taken":
-      return "Another Kiji Pantry workspace already posts in this channel. Choose another channel, or remove it from that workspace first.";
-    case "slack_channel_connection_inactive":
-      return "This Slack workspace is not connected. Connect it again, then add the channel.";
-    case "terminal_collection_unresolved":
-      return "This counter has a card collection that is not finished. Finish or cancel the collection on the Register, then retire the counter.";
-    case "terminal_collection_unverifiable":
-      return "Pantry could not read the last card collection of this counter. Try again in a minute.";
-    case "unknown":
-      return "Pantry could not complete this request. Try again.";
-    default:
-      return assertNever(kind, "Unhandled control error kind");
-  }
-}
+type ControlErrorTexts = Readonly<{
+  /** The sentence of each kind of refusal. */
+  kinds: Readonly<Record<ControlErrorKind, string>>;
+  /** A sentence with the reference that support can look up. */
+  withSupportReference: (message: string, reference: string) => string;
+  /** A write with no session cookie: it does not go out. */
+  sessionExpired: string;
+  /** An accepted response with no JSON body. */
+  unexpectedResponse: string;
+}>;
+
+/**
+ * The Portal's words for a refused control request, in each language (Plan
+ * 101). A new kind without its English and its Japanese sentence stops the
+ * build. The control client words its own two failures with this list too.
+ */
+export const CONTROL_ERROR_TEXTS = defineMessages<ControlErrorTexts>({
+  en: {
+    kinds: {
+      organisation_create_invalid:
+        "Enter an organisation name of 1 to 120 characters.",
+      organisation_owner_unverified:
+        "Your Google account has no verified email. Sign in with a Google account that has a verified email.",
+      organisation_limit_reached:
+        "You own 5 organisations. A person can own at most 5. Delete one of your organisations, then try again.",
+      organisation_invitation_not_found:
+        "Pantry cannot find this invitation. Ask the sender for a new link.",
+      organisation_invitation_email_mismatch:
+        "This invitation is for a different email. Sign in with the Google account that received the invitation.",
+      organisation_invitation_closed:
+        "This invitation is closed. The sender revoked or replaced it, or another person accepted it. Ask the sender for a new link.",
+      organisation_invitation_expired:
+        "This invitation expired. Ask the sender for a new link.",
+      goal_execution_busy:
+        "Wait for the current turn to finish, then refresh the goal and try again.",
+      goal_revision_conflict:
+        "The goal changed. Review its latest state before saving again.",
+      goal_usage_pending:
+        "Model usage is unresolved. Refresh the goal after usage is settled.",
+      production_cursor_stale:
+        "Requests changed while loading. Refresh requests to continue.",
+      production_plan_chat_private:
+        "This chat is private. Share it in a Project first, then share it with the plan.",
+      configuration_conflict:
+        "This workspace changed in another session. Refresh and try again.",
+      session_ended: "Your session has ended. Sign in and try again.",
+      forbidden:
+        "You do not have permission to do this. Ask an owner or admin of this workspace.",
+      workspace_missing: "This workspace is no longer available.",
+      commerce_action_missing:
+        "This proposed change is no longer available. Refresh Operations.",
+      commerce_order_has_prepared_lines:
+        "An item of this order is already made, so the order cannot be cancelled. No money moved.",
+      commerce_system_missing: "Connect a commerce system before continuing.",
+      bakery_workflow_stale:
+        "Another person applied a newer revision of this workflow.",
+      bakery_workflow_human_intervention:
+        "A person changed the same steps in the draft.",
+      bakery_workflow_proposal_closed: "This proposal is already closed.",
+      commerce_revision_conflict:
+        "This commerce record changed in another session. Review the latest value before retrying.",
+      inventory_count_shortage:
+        "The count is below reserved stock. Resolve the affected reservations before applying this count.",
+      inventory_receipt_duplicate:
+        "This receipt line is already recorded. Close the dialog and review the updated stock.",
+      inventory_receipt_invalid:
+        "Review the receipt quantity, lot and expiry before recording the delivery.",
+      bakery_run_not_found: "This saved run could not be found.",
+      bakery_scenario_stale:
+        "The source procedure changed. Reload it, review your inputs, and prepare a new scenario copy.",
+      bakery_scenario_invalid:
+        "Review the scenario inputs and assignments before preparing a new copy.",
+      bakery_agent_save_approval_invalid:
+        "This save approval is unavailable or expired. Dismiss it and ask the agent to prepare a new copy.",
+      idempotency_key_conflict:
+        "This request has already been handled. Refresh and try again.",
+      approval_step_up_required: "Confirm your identity to continue.",
+      default_account_replacement_required:
+        "Choose a replacement default account before revoking this credential.",
+      default_account_replacement_invalid:
+        "That replacement account cannot take over as the default account. Choose an active account for the same provider.",
+      credential_already_revoked: "This credential has already been revoked.",
+      provider_attempt_open:
+        "An earlier connection to this service is still open. Finish it in its window, or wait 10 minutes and try again.",
+      provider_configuration_missing:
+        "This integration is unavailable. Ask your Kiji Pantry administrator to configure it, then try again.",
+      codex_device_authorization_unavailable:
+        "Enable device code login in ChatGPT security settings or ask your OpenAI workspace admin to allow it, then try again.",
+      codex_sign_in_address_invalid:
+        "This is not the address of this ChatGPT sign-in. Copy the full address that starts with http://127.0.0.1:1455/auth/callback, then paste it again.",
+      codex_authorization_failed:
+        "ChatGPT did not complete the sign-in. Select Connect ChatGPT to start again.",
+      codex_plan_usage_not_allowed:
+        "ChatGPT did not allow Kiji Pantry to use your plan. Select Connect ChatGPT and allow plan usage.",
+      codex_sign_in_unavailable:
+        "OpenAI did not answer. Paste the same address again in a moment.",
+      agent_mailbox_not_processing:
+        "This mailbox is off. Turn it on to let its agent read new mail.",
+      agent_mailbox_check_failed:
+        "Pantry could not check Gmail for new mail. Try again.",
+      agent_mailbox_missing: "This mailbox is not connected to the workspace.",
+      agent_mailbox_unassigned:
+        "Assign an agent to this mailbox before enabling processing.",
+      agent_mailbox_not_paused:
+        "Mailbox processing is not paused right now. Refresh to see the current state.",
+      mailbox_sender_link_invalid:
+        "This sender cannot be linked. Its address is not valid or belongs to this mailbox.",
+      mailbox_sender_supplier_missing:
+        "This supplier no longer exists. Choose another supplier.",
+      mailbox_sender_link_changed:
+        "The supplier link changed in another session. Refresh and try again.",
+      mailbox_sender_link_conflict:
+        "Another contact record already verifies this address, so the Inbox cannot change its link.",
+      mailbox_sender_link_unavailable:
+        "Pantry could not read or change the supplier link. Try again.",
+      email_reply_missing:
+        "This reply proposal is no longer available. The draft may have been deleted in Gmail.",
+      email_reply_stale:
+        "This reply changed since you previewed it. Review the latest version and approve again.",
+      email_reply_invalidated:
+        "The draft's recipient, subject, thread, or attachments changed in Gmail, which cancels this proposal.",
+      email_reply_expired:
+        "This reply proposal expired before it was approved.",
+      supplier_payout_read_unavailable:
+        "You do not have permission to read supplier payouts.",
+      slack_channel_taken:
+        "Another Kiji Pantry workspace already posts in this channel. Choose another channel, or remove it from that workspace first.",
+      slack_channel_connection_inactive:
+        "This Slack workspace is not connected. Connect it again, then add the channel.",
+      terminal_collection_unresolved:
+        "This counter has a card collection that is not finished. Finish or cancel the collection on the Register, then retire the counter.",
+      terminal_collection_unverifiable:
+        "Pantry could not read the last card collection of this counter. Try again in a minute.",
+      unknown: "Pantry could not complete this request. Try again.",
+    },
+    withSupportReference: (message, reference) =>
+      `${message} Support reference: ${reference}`,
+    sessionExpired: "Your control session expired. Sign in again.",
+    unexpectedResponse: "The server returned an unexpected response.",
+  },
+  ja: {
+    kinds: {
+      organisation_create_invalid:
+        "組織の名前を 1〜120 文字で入力してください。",
+      organisation_owner_unverified:
+        "お使いの Google アカウントには、確認済みのメールアドレスがありません。確認済みのメールアドレスがある Google アカウントでログインしてください。",
+      organisation_limit_reached:
+        "あなたは 5 つの組織を所有しています。1 人が所有できる組織は 5 つまでです。組織を 1 つ削除してから、もう一度お試しください。",
+      organisation_invitation_not_found:
+        "Pantry はこの招待を見つけられません。送信者に新しいリンクを依頼してください。",
+      organisation_invitation_email_mismatch:
+        "この招待は別のメールアドレス宛てです。招待を受け取った Google アカウントでログインしてください。",
+      organisation_invitation_closed:
+        "この招待は終了しています。送信者が取り消したか置き換えたか、別の人が承諾しました。送信者に新しいリンクを依頼してください。",
+      organisation_invitation_expired:
+        "この招待は期限が切れました。送信者に新しいリンクを依頼してください。",
+      goal_execution_busy:
+        "現在のターンが終わるまで待ってから、目標を更新して、もう一度お試しください。",
+      goal_revision_conflict:
+        "目標が変更されました。もう一度保存する前に、最新の状態を確認してください。",
+      goal_usage_pending:
+        "モデルの使用量がまだ確定していません。使用量が確定してから、目標を更新してください。",
+      production_cursor_stale:
+        "読み込み中に依頼が変わりました。続けるには、依頼を更新してください。",
+      production_plan_chat_private:
+        "このチャットは非公開です。先にプロジェクトで共有してから、計画と共有してください。",
+      configuration_conflict:
+        "このワークスペースは別のセッションで変更されました。更新してから、もう一度お試しください。",
+      session_ended:
+        "セッションが終了しました。ログインしてから、もう一度お試しください。",
+      forbidden:
+        "この操作の権限がありません。このワークスペースのオーナーか管理者に依頼してください。",
+      workspace_missing: "このワークスペースはもう利用できません。",
+      commerce_action_missing:
+        "この変更の提案はもう利用できません。ページを更新してください。",
+      commerce_order_has_prepared_lines:
+        "この注文の商品はすでに作られているため、注文をキャンセルできません。お金は動いていません。",
+      commerce_system_missing: "続ける前に、販売システムを接続してください。",
+      bakery_workflow_stale:
+        "別の人が、このワークフローの新しいリビジョンを適用しました。",
+      bakery_workflow_human_intervention:
+        "下書きの同じ工程を、ほかの人が変更しました。",
+      bakery_workflow_proposal_closed: "この提案はすでに終了しています。",
+      commerce_revision_conflict:
+        "この販売の記録は別のセッションで変更されました。最新の値を確認してから、もう一度お試しください。",
+      inventory_count_shortage:
+        "数えた数量が、取り置き中の在庫を下回っています。この棚卸しを適用する前に、該当する取り置きを解決してください。",
+      inventory_receipt_duplicate:
+        "この受領明細の行はすでに記録されています。ダイアログを閉じて、更新された在庫を確認してください。",
+      inventory_receipt_invalid:
+        "入荷を記録する前に、受領の数量、ロット、期限を確認してください。",
+      bakery_run_not_found: "この保存済みの実行が見つかりませんでした。",
+      bakery_scenario_stale:
+        "元の手順が変更されました。読み込み直して入力を確認し、新しいシナリオのコピーを用意してください。",
+      bakery_scenario_invalid:
+        "新しいコピーを用意する前に、シナリオの入力と割り当てを確認してください。",
+      bakery_agent_save_approval_invalid:
+        "この保存の承認は利用できないか、期限が切れています。閉じてから、エージェントに新しいコピーの用意を依頼してください。",
+      idempotency_key_conflict:
+        "このリクエストはすでに処理されています。更新してから、もう一度お試しください。",
+      approval_step_up_required: "続けるには、本人確認をしてください。",
+      default_account_replacement_required:
+        "この認証情報を取り消す前に、代わりの既定のアカウントを選んでください。",
+      default_account_replacement_invalid:
+        "そのアカウントは、既定のアカウントを引き継げません。同じ連携先の有効なアカウントを選んでください。",
+      credential_already_revoked: "この認証情報はすでに取り消されています。",
+      provider_attempt_open:
+        "このサービスへの以前の接続がまだ開いています。そのウィンドウで完了するか、10 分待ってから、もう一度お試しください。",
+      provider_configuration_missing:
+        "この連携は利用できません。Kiji Pantry の管理者に設定を依頼してから、もう一度お試しください。",
+      codex_device_authorization_unavailable:
+        "ChatGPT のセキュリティ設定でデバイスコードによるログインを有効にするか、OpenAI のワークスペースの管理者に許可を依頼してから、もう一度お試しください。",
+      codex_sign_in_address_invalid:
+        "これはこの ChatGPT のログインのアドレスではありません。http://127.0.0.1:1455/auth/callback で始まるアドレス全体をコピーしてから、もう一度貼り付けてください。",
+      codex_authorization_failed:
+        "ChatGPT はログインを完了しませんでした。「ChatGPT を接続」を選んで、最初からやり直してください。",
+      codex_plan_usage_not_allowed:
+        "ChatGPT は、Kiji Pantry によるプランの利用を許可しませんでした。「ChatGPT を接続」を選んで、プランの利用を許可してください。",
+      codex_sign_in_unavailable:
+        "OpenAI から応答がありませんでした。少し待ってから、同じアドレスをもう一度貼り付けてください。",
+      agent_mailbox_not_processing:
+        "このメールボックスはオフです。エージェントが新しいメールを読めるように、オンにしてください。",
+      agent_mailbox_check_failed:
+        "Pantry は Gmail の新しいメールを確認できませんでした。もう一度お試しください。",
+      agent_mailbox_missing:
+        "このメールボックスはワークスペースに接続されていません。",
+      agent_mailbox_unassigned:
+        "処理を有効にする前に、このメールボックスにエージェントを割り当ててください。",
+      agent_mailbox_not_paused:
+        "メールボックスの処理は、現在一時停止していません。更新して、現在の状態を確認してください。",
+      mailbox_sender_link_invalid:
+        "この送信者はリンクできません。アドレスが正しくないか、このメールボックスのアドレスです。",
+      mailbox_sender_supplier_missing:
+        "この仕入れ先はもう存在しません。別の仕入れ先を選んでください。",
+      mailbox_sender_link_changed:
+        "仕入れ先とのリンクが別のセッションで変更されました。更新してから、もう一度お試しください。",
+      mailbox_sender_link_conflict:
+        "別の連絡先の記録がすでにこのアドレスを確認済みのため、受信トレイではリンクを変更できません。",
+      mailbox_sender_link_unavailable:
+        "Pantry は仕入れ先とのリンクを読み込むことも、変更することもできませんでした。もう一度お試しください。",
+      email_reply_missing:
+        "この返信の提案はもう利用できません。下書きが Gmail で削除された可能性があります。",
+      email_reply_stale:
+        "プレビューした後に、この返信が変更されました。最新の版を確認して、もう一度承認してください。",
+      email_reply_invalidated:
+        "Gmail で下書きの宛先、件名、スレッド、または添付ファイルが変更されたため、この提案は取り消されました。",
+      email_reply_expired: "この返信の提案は、承認される前に期限が切れました。",
+      supplier_payout_read_unavailable:
+        "仕入れ先への支払いを表示する権限がありません。",
+      slack_channel_taken:
+        "別の Kiji Pantry のワークスペースが、すでにこのチャンネルに投稿しています。別のチャンネルを選ぶか、先にそのワークスペースからこのチャンネルを外してください。",
+      slack_channel_connection_inactive:
+        "この Slack ワークスペースは接続されていません。もう一度接続してから、チャンネルを追加してください。",
+      terminal_collection_unresolved:
+        "このカウンターには、完了していないカード決済の受け付けがあります。レジで受け付けを完了するか取り消してから、カウンターを停止してください。",
+      terminal_collection_unverifiable:
+        "Pantry はこのカウンターの最後のカード決済の受け付けを読み込めませんでした。1 分後にもう一度お試しください。",
+      unknown:
+        "Pantry はこのリクエストを完了できませんでした。もう一度お試しください。",
+    },
+    withSupportReference: (message, reference) =>
+      `${message}サポート用の参照番号: ${reference}`,
+    sessionExpired:
+      "セッションの期限が切れました。もう一度ログインしてください。",
+    unexpectedResponse: "サーバーから予期しない応答が返されました。",
+  },
+});

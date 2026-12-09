@@ -38,15 +38,15 @@ so that the two levels look different.
 
 ```tsx
 <PageHeader
-  title="Stock"
+  title="Ingredients"
   description={null}
   tabs={
     <PageTabs
-      label="Stock pages"
+      label="Ingredients pages"
       tabs={[
         {
           id: "inventory",
-          label: "Ingredients & supplies",
+          label: "Stock levels",
           href,
           current: true,
         },
@@ -66,7 +66,7 @@ so that the two levels look different.
 ### ViewTabs
 
 `ViewTabs` shows the views inside one page as underlined text tabs, such as
-Bake, Stock levels and Robot bakes on the Bakes page, or the views of
+Today, Tomorrow and Last 7 days on the Bakes page, or the views of
 Purchasing. The open view is state of the page and has no address, so each tab
 is a button with `aria-pressed`. `attention` gives the number of things that
 wait in a view.
@@ -75,12 +75,12 @@ wait in a view.
 <ViewTabs
   label="Bakes views"
   tabs={[
-    { id: "bake", label: "Bake", selected: true, select: openBake },
+    { id: "today", label: "Today", selected: true, select: openToday },
     {
-      id: "levels",
-      label: "Stock levels",
+      id: "tomorrow",
+      label: "Tomorrow",
       selected: false,
-      select: openLevels,
+      select: openTomorrow,
     },
   ]}
 />
@@ -137,6 +137,21 @@ const messages = useMessages(MESSAGES);
 - A fixed value from the server (a status, a unit, a reason) gets its label
   from a client catalogue keyed by the value, with the server's label as the
   fallback.
+- A fixed sentence that the server words (a blocker of Today, a refusal, a
+  capability name) is in a list of `defineServerTexts`
+  (`@kiji-kinetics/std/language`), one file in `packages/control-api/src/texts/`
+  for each subject: `home`, `chat`, `chat-requests`, `chat-tools`, `models`,
+  `capabilities`, `access`, `orders`, `bakes`, `devices`,
+  `kitchen-scenarios`, `inbox`, `brain`. The English sentence is the key. The
+  server marks each sentence with `.text("…")`, which changes no text and
+  stops the type check for a sentence without Japanese. A sentence with
+  values is a template (`"{count} trays are late."`). A component shows
+  `.in(language, text)`; a text that the list does not have stays as it is.
+  Keep one subject in one list: a template such as `"Read {url}"` would also
+  match a capability name that starts with "Read".
+- `packages/control-api/src/portal/errors.ts` words each control error code
+  in both languages (`CONTROL_ERROR_TEXTS`); `control-client.ts` takes the
+  language from `<html lang>`.
 - `common-messages.ts` holds the words that several shared parts show:
   Cancel, Close, Try again, Copy, Unavailable and the states of a task or a
   step. Use it before you add one of these words to a catalogue.
@@ -145,6 +160,13 @@ const messages = useMessages(MESSAGES);
   `duration` gives "12 min" or "12分".
 - `LanguageChoice` (`preferences/language-choice.tsx`) is the choice of the
   account menu.
+- `pnpm lint:portal-text` counts the English text that a component writes
+  itself: JSX text, and a string in `aria-label`, `title`, `placeholder`,
+  `alt` or `label`. `scripts/portal-text-ratchet.json` lists each file with
+  its count: names that stay in each language, the legal pages and the
+  physics evidence of the Simulator. A listed file may not add a text, and a
+  new file may not have one. `node scripts/check-portal-text.mjs --list <file>`
+  prints the texts of one file.
 
 ### Select
 
@@ -263,8 +285,8 @@ button and a row that opens a record are not a `Button`.
 ### Confirm in place
 
 `ConfirmInPlace` (`confirm-in-place.tsx`) is an action that must be checked
-before it runs: a remove of an account, a connector or a grant, or a resume
-after a pause. The first press replaces the button with the question, the
+before it runs: a remove of an account or a grant, or a resume after a pause.
+The first press replaces the button with the question, the
 consequence and two buttons, in place. Only the second press runs
 `onConfirm`. No dialog opens over the page or the drawer. `variant` is
 `danger` by default; use `primary` or `secondary` for an action that removes
@@ -274,7 +296,7 @@ action that reads its record from the button.
 
 ```tsx
 <ConfirmInPlace
-  label="Remove this Stripe account…"
+  label="Remove this Square account…"
   question="Remove Kiji Café?"
   consequence="Kiji Pantry stops using it at once and deletes its access."
   confirmLabel="Remove Kiji Café"
@@ -364,6 +386,14 @@ open; wrap plain content in `.side-drawer-body`. `footer` holds the main action
 and stays at the bottom edge. Do not add Vaul or a second drawer. If a drawer
 needs a swipe or drag gesture, add it to `SideDrawer`.
 
+### Detail links
+
+`DetailLinks` (`detail-links.tsx` + `detail-links.css`) is the list of links at
+the foot of a record drawer. Each link opens the same record on another page,
+with the record in the address: an ingredient on Stock levels links to its
+price in Costs & margins (`?inventoryItem=`). The recipe sheet of the Recipes
+page has the same kind of link in its footer (`?recipe=`). Pass `links` as `{ label, to }`; an empty list renders nothing.
+
 ### Work list
 
 `WorkList` is one list of work for a person, as To do on the Today page. Its
@@ -396,7 +426,9 @@ that the page calculated and reads nothing.
   `bad`.
 - `LevelBar` is a level against a target, with a mark.
 - `ShareBar` is the parts of one whole as one bar, with their names below; the
-  `accent` part is the one that the bar is about.
+  `accent` part is the one that the bar is about, and a `free` part is the empty
+  rest, in the track colour. `legend="rows"` gives each name its own row with its
+  figure at the end, for a narrow menu.
 - `DayBars` is one bar for each day of a week.
 - `MixChart` is the parts of one whole as tiles, each with the size of its
   value; a tile that is too small for its words shows none.
@@ -445,13 +477,16 @@ Reduced motion removes the shimmer, rotation, and panel motion. Touch pointers
 receive 44px triggers. Desktop rows keep the compact reference spacing.
 The `ReasoningSteps` adapter composes Trace for accepted Portal tool events.
 Tool identity preserves inspected details when an event receives its receipt.
-Chat's **Agent activity** expands the existing Case execution records. It groups
-recorded assignments, turns, tools, proposals, approvals, effects, and deliveries
-by their recorded relationships. Facts, receipts, arguments, and results load
-on expansion through the existing authorized detail
-reader. Open activity refreshes while a chat is active. A failed access check
-removes displayed content and stops automatic reads. Reopening performs a fresh
-read. Actor restart does not remove the saved inputs or outputs.
+Chat shows the work of each turn as one line above its answer, such as
+"Worked for 6s · 2 steps" (`surfaces/portal/ui/features/chat/turn-activity.tsx`).
+The line opens to the turn's progress notes, its tool steps by destination, its
+decided approvals and its recorded receipts, with one Trace gap between them.
+Each item opens to its details. An approval that waits for a decision, and a
+receipt with a failed or unknown outcome, stay open in the chat outside the
+line. For a manager, the open line ends with **Run details**: it reads the
+chat's Case through the chat's own access, and opens that Case in Agents ›
+Activity, where the run record shows each tool input and output. The time of
+an answer holds its model use as a tooltip.
 
 Source references, pending messages, and accepted progress updates also use
 Trace. Streamed progress labels now reach the working indicator. Terminal logs
@@ -465,8 +500,9 @@ tool data, pagination, Actor restart, and denied reads from another member. The
 browser journey is `scripts/frontend-foundation/chat-trace-journey.js`,
 starting from
 `/chat-preview.html?scenario=trace-execution&conversation=conv_00000000-0000-0000-0000-000000000001`.
-Its simulated API events check out-of-order completion, preserved expansion,
-failure output, sources, pending work, and access loss in the actual chat UI.
+Its simulated API events check one line for each turn, its nested items, the
+open approval and the unknown receipt, Run details, the usage tooltip, sources,
+pending work and the phone width in the actual chat UI.
 
 The commerce review uses `CommerceActionTrace` for proposed changes, approval,
 execution, and provider receipts. Its controls retain the existing authority
@@ -525,10 +561,8 @@ failure, and approval states. The preview starts expanded through the optional
 The live Chat route uses these components. `activity.tsx` projects tool events
 into reasoning steps; `sources.tsx` maps response sources to citations and file
 attachments. Structured questions submit through Chat's normal message flow.
-`ResponseActions` accepts controlled `rating` and `ratingDisabled` props, while
-its callbacks keep persistence and regeneration in the consuming application.
-Chat stores ratings on assistant timeline entries and requests regeneration as
-a follow-up message, preserving the accepted conversation history.
+`ResponseActions` has two buttons: copy, and an optional branch into a new chat
+(`onFork`). It has no rating and no regenerate button.
 
 `StreamingText` takes `text` and an optional `streaming` flag. Chat uses the same
 renderer for arriving and completed responses. It immediately shows received
@@ -601,13 +635,30 @@ The default size is 360 × 340 pixels. `className` and `style` allow a different
 width. Long content increases the height. The `theme` prop controls the card
 and glow together. The preview uses synthetic levels and needs no audio access.
 
-The chat composer does not use this engine. Its edge,
-`surfaces/portal/ui/features/chat/composer-glow.tsx`, is plain CSS in the theme
-accent. A ring breathes while voice control listens for the wake phrase. A halo
-glows while it hears a command. A light crosses the edge while a command is
-transcribed or the agent works, and it ends after completion, failure, pause,
-cancellation, approval or expiry. It animates only opacity and translate, and
-with reduced motion the states only fade. The composer's voice button shows a
+`EdgeBeam` (`@kiji-kinetics/ui/edge-beam`) is the same engine as a quiet glow
+on the bottom edge of the window, in the Kiji colours: apricot at the centre,
+lavender beside it, with no drift through other hues. It is fixed across the
+foot of the page and takes no pointer. Its `state` sets the motion: while
+`waiting`, one dim light travels left and right (2.8 s a pass); while
+`hearing`, the glow spikes up a little with `level` (scaled to 90%) and the
+light under the band shimmers; while `working`, the light travels faster
+(1.1 s a pass); `off` fades it out and stops its frames. The owner chose this quiet
+geometry on 7 December 2026, after a brighter one was "too obvious, and
+distracting". The voice button at the foot of a page
+(`surfaces/voice/ui/features/voice/page-button.tsx`) shows it while voice
+control is on.
+
+The chat composer does not use this engine. Its glow,
+`surfaces/portal/ui/features/chat/composer-glow.tsx`, is plain CSS. The
+composer sits in a clear 6px frame. `ComposerVoiceBeam` is one oval of the
+theme accent behind the composer, so it shows through the frame and under
+it: it breathes while voice control listens for the wake phrase, grows and
+brightens with the voice while it hears a command, and stays lit while the
+command is transcribed. `ComposerGlow` is a light in the theme accent that
+crosses the composer's edge while a command is transcribed or the agent works,
+and it ends after completion, failure, pause, cancellation, approval or expiry.
+They animate only opacity, translate and scale, and with reduced motion the
+states only fade. The composer's voice button shows a
 microphone while voice control is off, and five bars in a lens shape while it
 is on (`wave.tsx`): they ripple while it waits, follow the voice while it
 hears a command, and pulse while the command is transcribed.
@@ -742,12 +793,12 @@ proves the toast path in a Portal chat; see
 
 `DecisionButtons` shows the buttons of one decision that waits for a person:
 allow, then refuse. Use it for every place that shows such a decision outside
-the `PermissionRequestDialog`: a governed action, a custom connector write and
-an email reply. One kind of decision has one set of labels in every place,
-and each place gives its own classes. The component knows no label: the area
-that owns the decision keeps its labels in a public file. A governed action (a
-commerce change or a custom connector write) takes `GOVERNED_ACTION_ALLOW`
-("Approve and apply", then "Apply change") and `governedActionRefusal`
+the `PermissionRequestDialog`: a governed action and an email reply. One kind
+of decision has one set of labels in every place, and each place gives its own
+classes. The component knows no label: the area that owns the decision keeps
+its labels in a public file. A governed action (a commerce change) takes
+`GOVERNED_ACTION_ALLOW` ("Approve and apply", then "Apply change") and
+`governedActionRefusal`
 ("Reject", then "Reject change" or "Keep proposal") from
 `features/governed-actions/decision-labels.ts`. An email reply takes
 `EMAIL_REPLY_DECISION` ("Approve and send", "Edit", "Reject") and
@@ -869,21 +920,45 @@ layout, `--motion-glide` for shape morphs, and `--motion-exit` for leaving
 elements. They scale with `--agent-motion-factor`, so the preview's 10% speed
 applies to every component. `spring.ts` holds the same springs as closed-form
 step responses; `SpringValue` sums one response per retarget, so an interrupted
-motion keeps its position and velocity.
+motion keeps its position and velocity. A script that plays a theme spring with
+`element.animate` reads it through `themeSpring` (`theme-spring.ts`): the
+production CSS build writes the durations in seconds (`.34s`), so a bare
+`parseFloat` of the token is a thousand times too short there.
 
-Modal sheets (`ConnectionDialog`, the permission and sign-in screens) enter
-over 300ms with an opacity fade, a 4px blur and a 12px rise, and leave over
-150ms with a 12px lift (`--sheet-enter`, `--sheet-exit`). The rise and lift
-stop at the edge of the window. Reduced motion keeps only a 150ms fade
-(`--sheet-fade`); these sheets are the one exception to the Portal rule that
-stops every transition under reduced motion. `closeDialog` in `dialog.tsx`
-sets `data-closing` and closes the dialog when its opacity transition ends;
-a dialog with no exit transition closes at once. `useDialogPresent` and
-`useHeldWhileClosed` keep a closing dialog's content on screen until then.
-A `ConnectionDialog` follows its content height through a ResizeObserver
-on the `--motion-smooth` spring, so a change inside any child resizes it.
-A sheet that opens inside another sheet takes its place and grows from its
-size; the outer sheet grows back when the inner one closes.
+Every modal moves the same way (`dialog.css`, `dialog-size.ts`). Open it
+with `syncDialog` or `showDialog` and close it with `syncDialog` or
+`closeDialog`; then it gets the standard with no CSS of its own:
+
+- It enters over 300ms with an opacity fade, a 4px blur and a 12px rise, and
+  leaves over 150ms with a 12px lift (`--sheet-enter`, `--sheet-exit`). The
+  rise and lift stop at the edge of the window. The backdrop fades with it.
+- When its content changes, it grows or shrinks from the size on screen to
+  the new size on the `--motion-smooth` spring, and a new direct child, such
+  as the next view, fades in while it resizes. A ResizeObserver follows the
+  modal, so a change inside any child resizes it. A new window size moves it
+  at once.
+- Reduced motion keeps only a 150ms fade (`--sheet-fade`), and the size
+  changes at once. Modals are the one exception to the Portal rule that stops
+  every transition under reduced motion.
+
+`closeDialog` sets `data-closing` and closes the dialog when its opacity
+transition ends. Keep the dialog mounted and its content on screen until
+then: `useDialogPresent` and `useHeldWhileClosed` hold a closing dialog's
+content, and the `onClosed` callback of `syncDialog` runs after the exit, for
+a reset such as the first view. A modal that the caller removes when it
+closes, such as `AgentModal`, closes through `closeDialogThen`: it plays the
+exit and then calls `close`. `useSyncedDialog` opens and closes a modal from
+React state and says when to render its content. An Escape during an exit
+belongs to the modal below: the closing modal closes at once, and the modal
+below gets the Escape.
+
+Two attributes opt out. `data-own-motion` is for a dialog that moves its own
+way: `SideDrawer` slides in from its edge, and the workspace search opens
+many times a day, so it only fades in over 150ms. `data-own-resize` is for a
+dialog that sizes itself: a `ConnectionDialog` waits until its size holds
+still before it enters, and a sheet that opens inside another sheet takes its
+place and grows from its size; the permission and sign-in screens grow their
+card from one layout to the other.
 
 `changeView(direction, change)` in `view-change.ts` changes one view for
 another with a cross-fade of the browser (a view transition): the old view
@@ -916,6 +991,10 @@ also take an optional `description`, `icon`, `shortcut` (display text only; the
 menu does not bind the key), `tone: "danger"`, and `disabled`. `side` and `align`
 place the menu against its trigger, and `onOpenChange` runs when it opens or
 closes.
+
+A menu that needs its own Radix items, such as a menu with links or a focus
+step after it closes, puts `ActionMenuContent` in its `Menu.Portal`. It gives
+the same popup: the `action-menu` style and the gliding highlight.
 
 A section with `choice` is a set of choices, such as a playback speed: each
 item's `id` is a value, the item whose `id` equals `choice` has a check, and a
@@ -967,7 +1046,15 @@ danger item, and a disabled item.
 ### CRM tables
 
 Import `CrmTable`, `CrmColumn<Row>`, and the optional `CrmIdentity`, `CrmTag`,
-`CrmProgress`, and `CrmSparkline` cells from this entrypoint. The table is generic:
+`CrmProgress`, `CrmBar` and `CrmSparkline` cells from this entrypoint. `CrmBar`
+draws a value with a bar of its share of the column (Costs & margins uses it
+for the spend of each ingredient); its tone `second` is the second series of a
+cell that compares two bars, and a column's `headerNote` holds the key of such
+a cell. `crmHeatBackground(fraction)` gives the
+fill of a heat cell in a grid of numbers. `summaryRows` (`CrmSummaryRow`) adds
+fixed rows under the calculation row, such as the margin of each product under
+an ingredient grid; `hideCalculations` leaves the calculation row out when the
+summary rows give the totals. The table is generic:
 it has no product, order, customer, or backend dependency. Each column supplies
 a stable `id`, `label`, and `render(row, index)`; the index follows the displayed
 sort order. Text and number columns also supply

@@ -60,8 +60,8 @@ const JAPANESE_PAGES: Readonly<Record<PortalPage, JapanesePage>> = {
     },
   },
   menus: {
-    navigationLabel: "メニュー",
-    title: "メニュー",
+    navigationLabel: "メニューデザイナー",
+    title: "メニューデザイナー",
     description: "店内で提供するメニューを作り、確認します。",
   },
   "order-queue": {
@@ -98,10 +98,10 @@ const JAPANESE_PAGES: Readonly<Record<PortalPage, JapanesePage>> = {
       "毎日の製造バッチ、仕入れ価格、ロス、商品ごとの純利益率を計算します。",
   },
   inventory: {
-    navigationLabel: "材料と備品",
-    title: "材料と備品",
+    navigationLabel: "在庫",
+    title: "在庫",
     description:
-      "在庫があるもの、少なくなっているもの、補充が必要なものを確認します。",
+      "材料と備品のうち、在庫があるもの、少なくなっているもの、補充が必要なものを確認します。",
   },
   payouts: {
     navigationLabel: "入金",
@@ -173,16 +173,6 @@ const JAPANESE_PAGES: Readonly<Record<PortalPage, JapanesePage>> = {
     description:
       "エージェント用のログイン情報と連絡先です。保存したパスワードをエージェントが見ることはありません。",
   },
-  "api-keys": {
-    navigationLabel: "APIキー",
-    title: "APIキー",
-    description: "自社システム用のキーです。変更のたびにキーを記録します。",
-  },
-  webhooks: {
-    navigationLabel: "Webhook",
-    title: "Webhook",
-    description: "お店のイベントを、署名を付けて自社システムに送ります。",
-  },
   jev: {
     navigationLabel: "Jev",
     title: "Jev",
@@ -232,9 +222,9 @@ const JAPANESE_ENTRIES: Readonly<Record<NavigationEntryId, string>> = {
   register: "レジ",
   hours: "営業時間とシフト",
   bakes: "焼成",
-  menus: "メニュー",
+  menus: "メニューデザイナー",
   products: "商品",
-  stock: "在庫",
+  ingredients: "材料",
   simulator: "シミュレーター",
   devices: "デバイス",
   inbox: "受信トレイ",

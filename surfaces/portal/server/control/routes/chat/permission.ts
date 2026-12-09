@@ -15,7 +15,7 @@ import { scheduleConversationExecution } from "../../../chat/application";
 import { decideConversationPermission } from "../../../chat/turn/permission";
 import { assertNever } from "@kiji-kinetics/std";
 import { publicConversation } from "../../../chat/public-conversation";
-import { chatError } from "./errors";
+import { chatError, chatNotFoundError, requestText } from "./errors";
 
 /**
  * Resumes or stops a run that paused for a permission. The caller enables the
@@ -63,19 +63,25 @@ export async function handlePortalChatPermission(
   });
   switch (outcome.kind) {
     case "not_found":
-      return chatError("chat_not_found", "This chat no longer exists.", 404);
+      return chatNotFoundError();
     case "conflict":
       return chatError(
         "chat_permission_conflict",
-        "This permission request is no longer waiting. Refresh the chat.",
+        requestText(
+          "This permission request is no longer waiting. Refresh the chat.",
+        ),
         409,
       );
     case "permission_missing":
       return chatError(
         "chat_permission_missing",
         outcome.items.every((item) => item.kind === "agent_request")
-          ? "An owner or admin has not allowed this request yet. Send them the request link, then select Check again."
-          : `Allow ${outcome.items.map((item) => item.label).join(", ")} in Access, then continue.`,
+          ? requestText(
+              "An owner or admin has not allowed this request yet. Send them the request link, then select Check again.",
+            )
+          : requestText("Allow {capabilities} in Access, then continue.", {
+              capabilities: outcome.items.map((item) => item.label).join(", "),
+            }),
         409,
       );
     case "decided":

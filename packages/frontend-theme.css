@@ -15,6 +15,9 @@
   color-scheme: light;
   --pantry-ring: 0 0 0 1px var(--pantry-hairline) inset;
   --pantry-button-ring: 0 0 0 1px var(--pantry-border) inset;
+  /* The edge of a field or a stepper. A theme may make it stronger than the
+     border of a card or a rule. */
+  --pantry-control-border: var(--pantry-border);
   /* A decorative pattern for large empty panels; a theme may set one. The
      texture is a mask image, and the texture ink is its colour. */
   --pantry-texture: none;

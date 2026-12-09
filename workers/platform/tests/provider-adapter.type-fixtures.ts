@@ -6,12 +6,8 @@ import { PROVIDER_ADAPTERS } from "@kiji-kinetics/area-integrations/server/provi
 
 // @ts-expect-error A compiled catalogue must contain every active provider.
 const incompleteCatalogue: ProviderAdapterByProvider = {
-  airtable: PROVIDER_ADAPTERS.airtable,
   gmail: PROVIDER_ADAPTERS.gmail,
-  notion: PROVIDER_ADAPTERS.notion,
-  shopify: PROVIDER_ADAPTERS.shopify,
   slack: PROVIDER_ADAPTERS.slack,
-  stripe: PROVIDER_ADAPTERS.stripe,
 };
 
 const invalidWhatsAppFamily: ProviderAdapterByProvider["whatsapp"] = {

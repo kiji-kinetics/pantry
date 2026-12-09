@@ -4,19 +4,13 @@ import type { Frame, ListOptions, Submitted } from "./drawn.ts";
 import {
   EngineError,
   contentOf,
-  engineMethod,
   offeredMethods,
   opensAtSelect,
   summaryOf,
   type Payable,
 } from "./engine.ts";
 import { isComplete, payerForm, type PayerForm } from "./fields.ts";
-import {
-  mountCard,
-  mountWallet,
-  type CardAnswer,
-  type ProviderPart,
-} from "./providers.ts";
+import { mountCard, type CardAnswer, type ProviderPart } from "./providers.ts";
 import { el, formatAmount } from "./view.ts";
 
 /** The list follows the checkout: another tab can pay or end it. */
@@ -166,7 +160,7 @@ export function showList(
   }
 
   /**
-   * Puts the screen into the form, so that Enter in Stripe's fields pays.
+   * Puts the screen into the form, so that Enter in the payer fields pays.
    * KOMOJU's fields take over the submit of a form that holds them, so with
    * them the form is empty, and the controls name it.
    */
@@ -198,13 +192,7 @@ export function showList(
     payment.state === "paying" && !waits ? ("card" as const) : undefined;
   const wanted =
     list.select ?? (list.hold === true ? undefined : (resumed ?? only));
-  const first =
-    wanted === undefined
-      ? undefined
-      : (optionOf(wanted) ??
-        options.find(
-          (option) => engineMethod(option.method) === engineMethod(wanted),
-        ));
+  const first = wanted === undefined ? undefined : optionOf(wanted);
   const screen = shell.show([summary, body], {
     // After a refusal the buyer goes on at the method that was refused.
     focus:
@@ -247,7 +235,6 @@ export function showList(
     part?.destroy();
     part = null;
     provider.replaceChildren();
-    button.hidden = false;
     shell.say("");
   }
 
@@ -321,44 +308,13 @@ export function showList(
     if (started.session.kind !== "embedded_public_session")
       return frame.started(payment, method, started);
     const configuration = started.session.publicConfiguration;
-    const common = {
+    let ready = false;
+    // KOMOJU's fields are the only fields that the frame holds.
+    place(false);
+    const mounted = await mountCard(configuration, {
       container: provider,
       theme: open.theme,
       locale: open.locale,
-      returnUrl: frame.returnUrl,
-    };
-    const keep = (mounted: ProviderPart): boolean => {
-      if (isCurrent(own)) part = mounted;
-      else mounted.destroy();
-      return part === mounted;
-    };
-    if (method === "apple_pay" || method === "google_pay") {
-      let pressed: Submitted | null = null;
-      const mounted = await mountWallet(configuration, {
-        ...common,
-        wallet: method,
-        onUnavailable() {
-          if (!isCurrent(own)) return;
-          error.textContent = texts.walletUnavailable(texts.methods[method]);
-          shell.say("");
-        },
-        onConfirm() {
-          if (isCurrent(own)) pressed = submitting();
-        },
-        onAnswer(answer) {
-          void answered(answer, own, pressed);
-        },
-      });
-      if (!keep(mounted)) return;
-      // The wallet's own button replaces the pay button.
-      button.hidden = true;
-      shell.say("");
-      return;
-    }
-    let ready = false;
-    place(configuration.provider !== "komoju_online");
-    const mounted = await mountCard(configuration, {
-      ...common,
       onReady(next) {
         ready = next;
         if (isCurrent(own) && step === "fields" && !busy)
@@ -368,7 +324,9 @@ export function showList(
         if (isCurrent(own)) showStartError(method, null);
       },
     });
-    if (!keep(mounted)) return;
+    if (isCurrent(own)) part = mounted;
+    else mounted.destroy();
+    if (part !== mounted) return;
     step = "fields";
     button.textContent = texts.pay(amount);
     button.disabled = !ready;
@@ -408,7 +366,6 @@ export function showList(
     details = payerForm(needed, payer.current, texts, FORM_ID);
     inputs.replaceChildren(...details.elements);
     step = "details";
-    button.hidden = false;
     button.textContent = action;
     button.disabled = false;
   }
@@ -487,7 +444,7 @@ export function showList(
 
   async function submitFields(): Promise<void> {
     const submit = part?.submit;
-    if (submit === undefined || submit === null) return;
+    if (submit === undefined) return;
     const own = turn;
     error.textContent = "";
     const sent = submitting();

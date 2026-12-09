@@ -10,7 +10,6 @@ import { EntityPlaneService } from "../entity-plane/service.ts";
 import type { ApiAccess } from "../api-access.ts";
 import type { BankPayouts } from "../payments/bank-payouts.ts";
 import type { SquarePaymentAccounts } from "../payments/square/square-payments.ts";
-import type { StripePaymentAccounts } from "../payments/stripe/stripe-payments.ts";
 import type { KomojuPaymentAccounts } from "../payments/komoju/komoju-accounts.ts";
 import type { FeedConsumers } from "../feed-consumers.ts";
 import type { ShopNameRegistry } from "../shop-names.ts";
@@ -22,7 +21,6 @@ export type HttpRouteContext = Readonly<{
   addressValidations: ShippingAddressValidationService | undefined;
   serviceToken: string;
   access: ApiAccess | undefined;
-  paymentAccounts: StripePaymentAccounts | undefined;
   squareAccounts: SquarePaymentAccounts | undefined;
   komojuAccounts: KomojuPaymentAccounts | undefined;
   bankPayouts: BankPayouts | undefined;

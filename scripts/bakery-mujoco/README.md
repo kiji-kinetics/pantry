@@ -60,9 +60,11 @@ workspace saves and shared canvas positions. The
 [execution ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/appliance-rust-browser-execution.md)
 records browser acceptance and remaining recipe scope.
 
-The `build_*_visuals.py` files author Blender surfaces. The `build_*_physics.py`
-files export mechanisms and collision geometry. `prepare_model.py` prepares the
-robot engineering model. `inspect_*.py` files inspect saved Blender assets.
+The `build_*_visuals.py` files author Blender surfaces. `appliance_spec_builder.py`
+compiles the mechanism and the collision geometry of each appliance from its JSON
+file in `specs/`. `--verify-all` compiles every file in MuJoCo and compares it with
+the appliance's `native.xml`. `prepare_model.py` prepares the robot engineering
+model. `inspect_*.py` files inspect saved Blender assets.
 
 All forces and thermal coefficients remain assumptions. Follow the
 [calibration procedure](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/equipment/appliance-calibration-procedure.md)

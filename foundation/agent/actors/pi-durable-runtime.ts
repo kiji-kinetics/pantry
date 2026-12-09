@@ -39,13 +39,19 @@ import {
   type SqliteExecutor,
 } from "@earendil-works/pi-durable/storage/sqlite";
 import { createCancellableTask } from "@kiji-kinetics/async-control/cancellable-task";
-import { canonicalJson, errorMessage, sha256Hex, isRecord } from "@kiji-kinetics/std";
+import {
+  canonicalJson,
+  errorMessage,
+  sha256Hex,
+  isRecord,
+} from "@kiji-kinetics/std";
 import type {
   AgentEvent,
   AcceptedHarnessEventCursor,
   HarnessHistoryCursor,
   HarnessHistoryContent,
   HarnessHistoryEntry,
+  EmbeddedHarnessContextUsage,
   EmbeddedHarnessModelUsage,
 } from "@kiji-kinetics/contracts";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
@@ -577,7 +583,9 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       if (event.type === "done") {
         if (this.route.kind === "openrouter")
           normalizeToolCallIds(event.message);
-        this.recordUsage(event.message);
+        // A compaction summary is no step of the conversation, so it leaves
+        // the context measure of the last real call.
+        this.recordUsage(event.message, false, compaction ? null : context);
         this.providerFailed = false;
       }
       if (event.type === "error") {
@@ -841,7 +849,11 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
     );
     this.eventCursor = accepted.cursor;
   }
-  private recordUsage(message: AssistantMessage, errorStatus = false): void {
+  private recordUsage(
+    message: AssistantMessage,
+    errorStatus = false,
+    context: TranscriptContext | null = null,
+  ): void {
     const usage = message.usage;
     if (!Number.isSafeInteger(usage.totalTokens) || usage.totalTokens < 0)
       return;
@@ -857,6 +869,8 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
     this.modelUsage.outputTokens += usage.output;
     this.modelUsage.reasoningTokens += usage.reasoning ?? 0;
     this.modelUsage.totalTokens += usage.totalTokens;
+    if (context !== null && usage.totalTokens > 0)
+      this.modelUsage.latestContext = contextUsage(usage.totalTokens, context);
     this.saveUsage();
   }
   private saveUsage(): void {
@@ -1118,17 +1132,20 @@ const UNANSWERED_STEERING_NOTICE =
 const PROVIDER_FAILURE_NOTE =
   "The model provider failed, so Sous Chef could not complete this request.";
 
-/** The subscription route keeps its own effort; Portal offers only `high`. */
+/**
+ * The tier of the turn, which the route's model offers (the Portal and the
+ * Slack setting check it). With none, Kiji AI runs at `minimal` and the
+ * other routes at `high`.
+ */
 function piThinkingLevel(
   route: PiInferenceRoute,
   requested: EmbeddedHarnessConstructionInput["thinkingLevel"],
-): "minimal" | "low" | "medium" | "high" | "xhigh" {
+): "minimal" | "low" | "medium" | "high" | "xhigh" | "max" {
   switch (route.kind) {
-    case "openai-codex":
-    case "openai-chatgpt":
-      return route.thinkingLevel;
     case "openrouter":
       return requested ?? "minimal";
+    case "openai-codex":
+    case "openai-chatgpt":
     case "openai":
     case "anthropic":
     case "google":
@@ -1220,6 +1237,32 @@ function initialTool(tool: ToolRegistration): boolean {
 function directTool(tool: ToolRegistration): boolean {
   return !searchTool(tool);
 }
+/** A rough size of an English token, for instructions and tool schemas. */
+const CHARACTERS_PER_TOKEN = 4;
+
+/**
+ * How full one call left the context window: every token of the call, and
+ * the part that the system messages took. Pi carries the instructions and the
+ * tool definitions in the transcript's system messages; their part is an
+ * estimate from their length.
+ */
+function contextUsage(
+  tokens: number,
+  context: TranscriptContext,
+): EmbeddedHarnessContextUsage {
+  let instructionCharacters = 0;
+  for (const message of context.messages)
+    if (message.role === "system")
+      instructionCharacters += JSON.stringify(message).length;
+  return {
+    tokens,
+    instructionTokens: Math.min(
+      tokens,
+      Math.ceil(instructionCharacters / CHARACTERS_PER_TOKEN),
+    ),
+  };
+}
+
 /** The opening of Pi's fixed compaction prompt (pi-durable 1.6.0). */
 const COMPACTION_PROMPT_START = "You are a context summarization assistant.";
 
@@ -1252,7 +1295,10 @@ async function importMessages(
   tx: Tx,
 ): Promise<void> {
   for (const message of messages)
-    await tx.appendEntry(root.id, { kind: "pantry.imported", model: [message] });
+    await tx.appendEntry(root.id, {
+      kind: "pantry.imported",
+      model: [message],
+    });
 }
 
 class TransientStorage extends MemoryStorage {

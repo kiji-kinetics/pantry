@@ -4,20 +4,13 @@
 // time, and the screen never says what the provider did not say.
 import { expect, it } from "vitest";
 
-import {
-  SITE,
-  buyerCheckout,
-  notifyKomoju,
-  notifyStripe,
-  readPayment,
-} from "../checkout-desk.ts";
+import { buyerCheckout, notifyKomoju, readPayment } from "../checkout-desk.ts";
 import { merchantId, required } from "../journey-support.ts";
 import { DAY, MINUTE, available, later, sales } from "../komoju-desk.ts";
 import { expectClean, inEachBrowser, picture } from "./journeys.ts";
 import { CARD } from "./provider-scripts.ts";
 import {
   frameOf,
-  frameWindow,
   openPage,
   openShop,
   pay,
@@ -28,14 +21,21 @@ import {
   type Shop,
 } from "./shop.ts";
 
-/** The payment at Stripe that a checkout waits for now. */
-async function stripePayment(
+/** The card session at KOMOJU that a checkout waits for now. */
+async function cardSession(
   shop: Shop,
   checkout: Parameters<typeof readPayment>[1],
 ): Promise<string> {
   const payment = await readPayment(shop.cafe, checkout);
   if (payment.state !== "paying") throw new Error(payment.state);
-  return `pi_fake_${shop.cafe.stripe.posts("/v1/payment_intents")}`;
+  return `sess_fake_${shop.cafe.komoju.posts("/sessions")}`;
+}
+
+/** The KOMOJU payment that was made last. */
+function lastPayment(shop: Shop): string {
+  const payment = shop.cafe.komoju.all().at(-1);
+  if (payment === undefined) throw new Error("No KOMOJU payment");
+  return payment.id;
 }
 
 inEachBrowser("faults in the payment frame", (browser, engine) => {
@@ -51,10 +51,10 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await frame.getByLabel("Card number").fill(CARD.good);
       await frame.getByRole("button", { name: /^Pay/u }).click();
       await screen(frame, "Payment complete");
-      expect(await notifyStripe(cafe, "pi_fake_1")).toBe(200);
+      expect(await notifyKomoju(cafe, lastPayment(shop))).toBe(200);
       expect((await sales(cafe)).orders).toHaveLength(1);
 
-      // The card is charged, and the browser loses Stripe's answer. The frame
+      // The card is charged, and the browser loses KOMOJU's answer. The frame
       // does not call it a refusal.
       await frame.getByRole("button", { name: "Done" }).click();
       const ben = await buyerCheckout(cafe, "ben");
@@ -64,7 +64,7 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await frame.getByRole("button", { name: /^Pay/u }).click();
       await screen(frame, "Payment complete");
       expect((await sales(cafe)).orders).toHaveLength(2);
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(2);
+      expect(cafe.komoju.posts("/sessions")).toBe(2);
       expectClean(shop);
     } finally {
       await shop.close();
@@ -117,8 +117,9 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
         true,
       );
       await frame.getByRole("button", { name: /^Pay/u }).click();
-      // At the bank's check.
-      await frame.getByRole("button", { name: "Complete" }).waitFor();
+      // At the bank's own page.
+      await page.frameLocator("iframe").getByText("Bank check").waitFor();
+      const checked = lastPayment(shop);
       await page.reload();
       await openPage(page);
       await pay(page, aya);
@@ -126,9 +127,9 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await frame
         .getByText("Use another payment method")
         .waitFor({ timeout: 15_000 });
-      cafe.stripe.succeed("pi_fake_1");
+      cafe.komoju.capture(checked);
       await screen(frame, "Payment complete");
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(1);
+      expect(cafe.komoju.posts("/sessions")).toBe(1);
 
       // After the order was placed.
       await page.reload();
@@ -150,7 +151,7 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await frame.getByRole("link", { name: "Open PayPay" }).waitFor();
       expect(cafe.komoju.posts("/payments")).toBe(1);
       await page.reload();
-      cafe.komoju.capture("pay_fake_1");
+      cafe.komoju.capture(lastPayment(shop));
       await openPage(page);
       await pay(page, ben);
       await screen(frame, "Payment complete");
@@ -180,7 +181,7 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await left.getByLabel("Card number").fill(CARD.good);
       await pay(second, aya);
       await right.getByLabel("Card number").fill(CARD.good);
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(1);
+      expect(cafe.komoju.posts("/sessions")).toBe(1);
       await right.getByRole("button", { name: /^Pay/u }).click();
       await screen(right, "Payment complete");
       const late = left.getByRole("button", { name: /^Pay/u });
@@ -191,18 +192,18 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await right.getByRole("button", { name: "Done" }).click();
 
       // The left tab has card fields. The right one takes a voucher, so the
-      // left card ends at Stripe, and its press pays nothing.
+      // left card ends at KOMOJU, and its press pays nothing.
       const ben = await buyerCheckout(cafe, "ben", 1, pickup);
       await pay(page, ben);
       await left.getByLabel("Card", { exact: true }).check();
       await left.getByLabel("Card number").fill(CARD.good);
-      const intent = await stripePayment(shop, ben);
+      const session = await cardSession(shop, ben);
       await pay(second, ben, { payer: { email: "ben@example.test" } });
       await right.getByLabel("Convenience store").check();
       await right.getByLabel("Store", { exact: true }).selectOption("lawson");
       await right.getByRole("button", { name: /^Pay/u }).click();
       await screen(right, "Pay at the store");
-      expect(cafe.stripe.intentObject(intent).status).toBe("canceled");
+      expect(cafe.komoju.sessionStatus(session)).toBe("cancelled");
       const press = left.getByRole("button", { name: /^Pay ¥/u });
       if ((await press.count()) > 0) await press.click().catch(() => undefined);
       await screen(left, "Pay at the store");
@@ -225,9 +226,9 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
         .filter((payment) => payment.status === "authorized");
       expect(vouchers).toEqual([]);
       const open = Array.from(
-        { length: cafe.stripe.posts("/v1/payment_intents") },
-        (_, index) => cafe.stripe.intentObject(`pi_fake_${index + 1}`).status,
-      ).filter((status) => status === "requires_payment_method");
+        { length: cafe.komoju.posts("/sessions") },
+        (_, index) => cafe.komoju.sessionStatus(`sess_fake_${index + 1}`),
+      ).filter((status) => status === "pending");
       expect(open).toHaveLength(1);
       expect(await available(cafe)).toBe(stock - 2);
       expectClean(shop);
@@ -256,35 +257,6 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await page.mouse.click(5, 5);
       expect(await result(page)).toEqual({ kind: "cancelled" });
 
-      // While the bank asks: a press outside does nothing, and the close
-      // button says that a payment waits.
-      await pay(page, aya);
-      await frame.getByLabel("Card number").fill(CARD.challenge);
-      await frame.getByRole("button", { name: /^Pay/u }).click();
-      await frame.getByRole("button", { name: "Complete" }).waitFor();
-      await page.mouse.click(5, 5);
-      await page.waitForTimeout(200);
-      expect(await resultNow(page)).toBeNull();
-      await frame.getByRole("button", { name: "Close" }).click();
-      expect(await result(page)).toEqual({ kind: "pending" });
-      cafe.stripe.succeed("pi_fake_1");
-      expect(await notifyStripe(cafe, "pi_fake_1")).toBe(200);
-      expect((await readPayment(cafe, aya)).state).toBe("placed");
-
-      // The page removes the frame while the provider takes the payment.
-      const ben = await buyerCheckout(cafe, "ben", 1, pickup);
-      await pay(page, ben, {}, "inline");
-      await frame.getByLabel("Card", { exact: true }).check();
-      await frame.getByLabel("Card number").fill(CARD.challenge);
-      await frame.getByRole("button", { name: /^Pay/u }).click();
-      await frame.getByRole("button", { name: "Complete" }).waitFor();
-      await page.evaluate(() =>
-        (
-          window as unknown as { mounted: { unmount(): void } }
-        ).mounted.unmount(),
-      );
-      expect(await result(page)).toEqual({ kind: "pending" });
-      expect(await page.locator("iframe").count()).toBe(0);
       expectClean(shop);
     } finally {
       await shop.close();
@@ -310,7 +282,7 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await frame.getByLabel("Card number").waitFor();
       await page.waitForTimeout(1_500);
       expect(await frame.getByLabel("Card number").count()).toBe(1);
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(1);
+      expect(cafe.komoju.posts("/sessions")).toBe(1);
       slow = false;
       await frame.getByLabel("Card number").fill(CARD.good);
       const button = frame.getByRole("button", { name: /^Pay/u });
@@ -319,13 +291,10 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
         button.click().catch(() => undefined),
       ]);
       await screen(frame, "Payment complete");
-      const own = await frameWindow(page);
-      const confirms = await own.evaluate(
-        () =>
-          (window as unknown as { fakeStripe: { confirms: number } }).fakeStripe
-            .confirms,
-      );
-      expect(confirms).toBe(1);
+      // Two presses charge the card one time.
+      expect(
+        cafe.komoju.all().filter((payment) => payment.status === "captured"),
+      ).toHaveLength(1);
       expect((await sales(cafe)).orders).toHaveLength(1);
       expectClean(shop);
     } finally {
@@ -428,8 +397,10 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await frame.getByLabel("Card number").waitFor();
       await frame.getByRole("button", { name: "Close" }).click();
 
-      // Stripe.js does not load.
-      await context.route("https://js.stripe.com/**", (route) => route.abort());
+      // KOMOJU Fields do not load.
+      await context.route("https://multipay.komoju.com/**", (route) =>
+        route.abort(),
+      );
       await openPage(page);
       await pay(page, aya);
       await frame.getByText("The payment did not start. Try again.").waitFor();
@@ -437,8 +408,11 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
         context as unknown as {
           unroute(pattern: string): Promise<void>;
         }
-      ).unroute("https://js.stripe.com/**");
-      await frame.getByRole("button", { name: "Try again" }).click();
+      ).unroute("https://multipay.komoju.com/**");
+      // The browser keeps the failure of a module script for the document, so
+      // the buyer opens the checkout again.
+      await openPage(page);
+      await pay(page, aya);
       await frame.getByLabel("Card number").fill(CARD.good);
       await frame.getByRole("button", { name: /^Pay/u }).click();
       await screen(frame, "Payment complete");
@@ -459,8 +433,8 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await page.waitForTimeout(500);
       expect(await page.locator("iframe").count()).toBe(0);
 
-      // The site opens one checkout for two presses.
-      await openPage(page, SITE);
+      // The page opens one checkout for two presses.
+      await openPage(page);
       await pay(page, ben);
       await pay(page, ben);
       expect(await page.locator("iframe").count()).toBe(1);
@@ -485,7 +459,7 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
         .getByText("The order changed. Check the total before you pay.")
         .waitFor();
       await frame.getByRole("button", { name: "Pay ¥3,960" }).waitFor();
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(0);
+      expect(cafe.komoju.posts("/sessions")).toBe(0);
       expect((await readPayment(cafe, aya)).state).toBe("open");
       // The list that waits sees it too.
       await aya.refresh(2);
@@ -496,7 +470,7 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await frame.getByLabel("Card number").fill(CARD.good);
       await frame.getByRole("button", { name: "Pay ¥2,640" }).click();
       await screen(frame, "Payment complete");
-      expect(cafe.stripe.intentObject("pi_fake_1").amount).toBe(2_640);
+      expect(cafe.komoju.payment(lastPayment(shop)).amount).toBe(2_640);
       expectClean(shop);
     } finally {
       await shop.close();
@@ -571,7 +545,7 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       // The tab was in the background, and she presses Pay before it looks.
       await frame.getByRole("button", { name: /^Pay/u }).click();
       await screen(frame, "This order");
-      expect(cafe.stripe.intentObject("pi_fake_1").status).toBe("canceled");
+      expect(cafe.komoju.sessionStatus("sess_fake_1")).toBe("cancelled");
       expect(
         (await required(cafe.backend.admin.listUnplacedCaptures(merchantId)))
           .captures,
@@ -624,84 +598,6 @@ inEachBrowser("faults in the payment frame", (browser, engine) => {
       await choose("family_mart");
       await frame.getByText("R0000000004").waitFor();
       await frame.getByText("FamilyMart").waitFor();
-      expectClean(shop);
-    } finally {
-      await shop.close();
-    }
-  });
-
-  it("says pending while the bank has a payment that the buyer left", async () => {
-    const shop = await openShop(browser());
-    const { cafe, page } = shop;
-    try {
-      const aya = await buyerCheckout(cafe, "aya", 1, later(cafe, 5 * DAY));
-      await pay(page, aya);
-      const frame = frameOf(page);
-      await frame.getByLabel("Card", { exact: true }).check();
-      await frame.getByLabel("Card number").fill(CARD.challenge);
-      await frame.getByRole("button", { name: /^Pay/u }).click();
-      await frame.getByRole("button", { name: "Complete" }).waitFor();
-      // Escape belongs to the bank's check, however often it is pressed, also
-      // when the focus is on the shop's page.
-      await page.mouse.click(5, 5);
-      for (let press = 0; press < 3; press += 1) {
-        await page.keyboard.press("Escape");
-        await page.waitForTimeout(100);
-      }
-      expect(await page.locator("dialog").isVisible()).toBe(true);
-      expect(await resultNow(page)).toBeNull();
-      await frame
-        .getByText("Use another payment method")
-        .click({ timeout: 15_000 });
-      await frame.getByRole("button", { name: "Close" }).click();
-      expect(await result(page)).toEqual({ kind: "pending" });
-      cafe.stripe.succeed("pi_fake_1");
-      expect(await notifyStripe(cafe, "pi_fake_1")).toBe(200);
-      expect((await readPayment(cafe, aya)).state).toBe("placed");
-
-      // The bank refuses a card after the buyer left it: nothing waits.
-      const cho = await buyerCheckout(cafe, "cho", 1, later(cafe, 5 * DAY));
-      await pay(page, cho);
-      await frame.getByLabel("Card", { exact: true }).check();
-      await frame.getByLabel("Card number").fill(CARD.challenge);
-      await frame.getByRole("button", { name: /^Pay/u }).click();
-      await frame.getByRole("button", { name: "Complete" }).waitFor();
-      await frame
-        .getByText("Use another payment method")
-        .click({ timeout: 15_000 });
-      await frame.getByRole("button", { name: "Fail" }).click();
-      await page.waitForTimeout(500);
-      await frame.getByRole("button", { name: "Close" }).click();
-      expect(await result(page)).toEqual({ kind: "cancelled" });
-
-      // He pays again before the bank refuses the first card. Its answer says
-      // nothing of the second one.
-      const dai = await buyerCheckout(cafe, "dai", 1, later(cafe, 5 * DAY));
-      await pay(page, dai);
-      const press = async () => {
-        await frame.getByLabel("Card", { exact: true }).click();
-        await frame.getByLabel("Card number").fill(CARD.challenge);
-        await frame.getByRole("button", { name: /^Pay/u }).click();
-      };
-      await press();
-      await frame
-        .getByText("Use another payment method")
-        .click({ timeout: 15_000 });
-      await press();
-      await until(
-        "the bank asks about both cards",
-        async () =>
-          (await frame.getByRole("button", { name: "Fail" }).count()) === 2,
-      );
-      await frame.getByRole("button", { name: "Fail" }).first().click();
-      await page.waitForTimeout(500);
-      await frame.getByRole("button", { name: "Close" }).click();
-      expect(await result(page)).toEqual({ kind: "pending" });
-
-      // The page can open the checkout again: no dead dialog is left.
-      const ben = await buyerCheckout(cafe, "ben", 1, later(cafe, 5 * DAY));
-      await pay(page, ben);
-      await frame.getByLabel("Card", { exact: true }).waitFor();
       expectClean(shop);
     } finally {
       await shop.close();

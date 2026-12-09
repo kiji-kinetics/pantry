@@ -15,13 +15,15 @@ import {
 import React from "react";
 import { Link } from "react-router";
 import { readCommerceCosts, readInventory } from "./requests";
-import { ArrowUpRight, Package, Search } from "lucide-react";
+import { Package, Search } from "lucide-react";
 import {
   CrmIdentity,
   CrmTable,
   CrmTag,
+  DetailLinks,
   SideDrawer,
   type CrmColumn,
+  type DetailLink,
   type CrmRowAction,
 } from "@kiji-kinetics/ui/index";
 import { assertNever } from "@kiji-kinetics/std";
@@ -571,6 +573,34 @@ export class InventoryPage extends React.Component<Props, State> {
       badge
     );
   }
+  /** The pages that show the selected stock row from another side. */
+  private drawerLinks(selected: StockRow): readonly DetailLink[] {
+    const text = stockText().drawer;
+    const item = encodeURIComponent(selected.inventoryItemId);
+    const products = this.props.view === "products";
+    const links: DetailLink[] = [];
+    if (selected.kind === "product")
+      links.push({
+        label: text.openProduct,
+        to: `${this.props.productsHref}/${encodeURIComponent(selected.product.productId)}`,
+      });
+    if (products)
+      links.push({
+        label: text.openProductionRequests,
+        to: `${this.props.productionHref}?inventoryItem=${item}`,
+      });
+    links.push({
+      label: text.openPurchasing,
+      to: `${this.props.suppliersHref}?inventoryItem=${item}&location=${encodeURIComponent(selected.locationId ?? "")}`,
+    });
+    // The price of an ingredient is in Costs & margins, on the Ingredients stage.
+    if (!products && this.props.costsHref !== undefined)
+      links.push({
+        label: text.openCosts,
+        to: `${this.props.costsHref}?inventoryItem=${item}`,
+      });
+    return links;
+  }
   renderName(row: InventoryTableRow): React.ReactNode {
     const identity = (
       <CrmIdentity
@@ -982,36 +1012,7 @@ export class InventoryPage extends React.Component<Props, State> {
                   />
                 </section>
               )}
-              <ul className="stock-detail-links">
-                {selected.kind === "product" && (
-                  <li>
-                    <Link
-                      to={`${this.props.productsHref}/${encodeURIComponent(selected.product.productId)}`}
-                    >
-                      {text.drawer.openProduct}
-                      <ArrowUpRight size={16} aria-hidden="true" />
-                    </Link>
-                  </li>
-                )}
-                {products && (
-                  <li>
-                    <Link
-                      to={`${this.props.productionHref}?inventoryItem=${encodeURIComponent(selected.inventoryItemId)}`}
-                    >
-                      {text.drawer.openProductionRequests}
-                      <ArrowUpRight size={16} aria-hidden="true" />
-                    </Link>
-                  </li>
-                )}
-                <li>
-                  <Link
-                    to={`${this.props.suppliersHref}?inventoryItem=${encodeURIComponent(selected.inventoryItemId)}&location=${encodeURIComponent(selected.locationId ?? "")}`}
-                  >
-                    {text.drawer.openPurchasing}
-                    <ArrowUpRight size={16} aria-hidden="true" />
-                  </Link>
-                </li>
-              </ul>
+              <DetailLinks links={this.drawerLinks(selected)} />
               {products ? (
                 <p className="stock-footnote">{text.drawer.footnote}</p>
               ) : null}

@@ -6,16 +6,7 @@
 import { assertNever } from "@kiji-kinetics/std";
 
 export type MutationProvider =
-  | "airtable"
-  | "dropbox"
-  | "gmail"
-  | "google_drive"
-  | "notion"
-  | "slack"
-  | "square"
-  | "stripe"
-  | "shopify"
-  | "whatsapp";
+  "gmail" | "google_drive" | "slack" | "square" | "whatsapp";
 
 export type OrganisationMutation =
   | { readonly kind: "select_commerce"; readonly integrationAccountId: string }

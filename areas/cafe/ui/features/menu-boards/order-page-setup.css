@@ -1,0 +1,106 @@
+/* The setup of a place that opens the order page: its code, the steps and
+   the address, then the way back. */
+
+.order-page-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* The code beside its steps; the address and its actions below them. */
+.order-page-setup-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px 24px;
+  padding: 22px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.order-page-setup-code .menu-board-qr {
+  display: block;
+  width: 148px;
+  height: 148px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.order-page-setup-address,
+.order-page-setup-actions {
+  grid-column: 1 / -1;
+}
+
+.order-page-setup-body ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.order-page-setup-address {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.order-page-setup-address input {
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--pantry-control-border, var(--hairline));
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.order-page-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+}
+
+.order-page-setup-actions a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+.order-page-setup-actions [role="status"] {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.order-page-setup-missing {
+  margin: 0;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.order-page-setup-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+@media (max-width: 520px) {
+  .order-page-setup-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

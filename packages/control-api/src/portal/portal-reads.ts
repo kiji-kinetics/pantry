@@ -19,6 +19,7 @@ import {
   parseProjectedSteps,
 } from "./portal-projection.ts";
 import { readApiError } from "./api-error.ts";
+import type { Language } from "@kiji-kinetics/std/language";
 import type {
   CommerceSystemIdentityView,
   CommerceSystemSyncView,
@@ -35,7 +36,11 @@ export function parseSupportRole(raw: unknown): SupportRole | null {
   throw new Error("Control support role is invalid.");
 }
 
-export function parseOrganisationSnapshot(raw: unknown): OrganisationSnapshot {
+/** `language` words the failure of a body that is not a snapshot. */
+export function parseOrganisationSnapshot(
+  raw: unknown,
+  language: Language,
+): OrganisationSnapshot {
   if (
     !isRecord(raw) ||
     raw.schema_version !== 1 ||
@@ -50,7 +55,7 @@ export function parseOrganisationSnapshot(raw: unknown): OrganisationSnapshot {
     !isRecord(raw.next_action) ||
     !(raw.first_task === null || isRecord(raw.first_task))
   ) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, language));
   }
   const organisation = parseProjectedOrganisationSummary(raw.organisation);
   return {
@@ -172,7 +177,10 @@ function parseSlackChannelDefault(
   };
 }
 
-export function parseProviderResourcePage(raw: unknown): {
+export function parseProviderResourcePage(
+  raw: unknown,
+  language: Language,
+): {
   readonly resources: readonly ProviderResource[];
   readonly nextCursor: string;
 } {
@@ -183,7 +191,7 @@ export function parseProviderResourcePage(raw: unknown): {
     !Array.isArray(raw.page.resources) ||
     typeof raw.page.next_cursor !== "string"
   ) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, language));
   }
   return {
     resources: raw.page.resources.map(parseProviderResource),
@@ -236,6 +244,7 @@ export function parseOperatorOrganisationCase(
 
 export function parseCommerceSystemResponse(
   raw: unknown,
+  language: Language,
 ): CommerceSystemView | null {
   if (
     !isRecord(raw) ||
@@ -243,7 +252,7 @@ export function parseCommerceSystemResponse(
     !(raw.commerceSystem === null || isRecord(raw.commerceSystem)) ||
     !(raw.sync === null || isRecord(raw.sync))
   ) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, language));
   }
   if (raw.commerceSystem === null) return null;
   if (!isRecord(raw.sync))
@@ -273,18 +282,6 @@ export function parseCommerceSystemIdentity(
       revision: raw.revision,
     };
   }
-  if (
-    raw.kind === "shopify" &&
-    typeof raw.integrationAccountId === "string" &&
-    typeof raw.shopDomain === "string"
-  ) {
-    return {
-      kind: raw.kind,
-      integrationAccountId: raw.integrationAccountId,
-      shopDomain: raw.shopDomain,
-      revision: raw.revision,
-    };
-  }
   throw new Error("Commerce system response is invalid.");
 }
 
@@ -301,43 +298,20 @@ function parseCommerceSystemView(
 function parseCommerceSystemSyncView(
   raw: Record<string, unknown>,
 ): CommerceSystemSyncView {
-  if (raw.kind === "syncing" && raw.acceptedResourceCount === 0) {
+  if (raw.kind === "syncing") {
     return {
       kind: raw.kind,
-      acceptedResourceCount: 0,
       requestedAt: Date.now(),
       previousLastSyncedAt: null,
     };
   }
   if (
-    raw.kind === "ready" &&
-    typeof raw.acceptedResourceCount === "number" &&
-    Number.isSafeInteger(raw.acceptedResourceCount) &&
-    raw.acceptedResourceCount > 0 &&
+    (raw.kind === "ready" || raw.kind === "delayed") &&
     typeof raw.lastSyncedAt === "number" &&
     Number.isSafeInteger(raw.lastSyncedAt) &&
     raw.lastSyncedAt >= 0
   ) {
-    return {
-      kind: raw.kind,
-      acceptedResourceCount: raw.acceptedResourceCount,
-      lastSyncedAt: raw.lastSyncedAt,
-    };
-  }
-  if (
-    raw.kind === "delayed" &&
-    typeof raw.acceptedResourceCount === "number" &&
-    Number.isSafeInteger(raw.acceptedResourceCount) &&
-    raw.acceptedResourceCount > 0 &&
-    typeof raw.lastSyncedAt === "number" &&
-    Number.isSafeInteger(raw.lastSyncedAt) &&
-    raw.lastSyncedAt >= 0
-  ) {
-    return {
-      kind: raw.kind,
-      acceptedResourceCount: raw.acceptedResourceCount,
-      lastSyncedAt: raw.lastSyncedAt,
-    };
+    return { kind: raw.kind, lastSyncedAt: raw.lastSyncedAt };
   }
   throw new Error("Commerce system sync response is invalid.");
 }

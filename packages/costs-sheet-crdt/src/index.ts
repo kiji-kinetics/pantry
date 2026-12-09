@@ -46,12 +46,22 @@ export const FORECAST_EXTRA_SHIFT_WEEKLY_MINOR_CELL_KEY =
   "forecast:extra_shift_minor";
 export const FORECAST_CAPEX_MINOR_CELL_KEY = "forecast:capex_minor";
 
-export type CostsSheetTab =
-  | "margins"
-  | "weekly"
-  | "actuals"
-  | "forecast"
-  | "supplies";
+/**
+ * The sheets of the workbook (Plan 109): `supplies` is the Ingredients stage,
+ * `recipes` the Recipes stage, `margins`, `weekly` and `pricing` the Prices
+ * stage, and `actuals` and `forecast` the Profit stage.
+ */
+export const COSTS_SHEET_TABS = [
+  "margins",
+  "weekly",
+  "pricing",
+  "recipes",
+  "actuals",
+  "forecast",
+  "supplies",
+] as const;
+
+export type CostsSheetTab = (typeof COSTS_SHEET_TABS)[number];
 
 export type CostsSheetSupplyField =
   | "packQuantity"
@@ -142,6 +152,21 @@ export function productPriceCellKey(productId: string): string {
   return `product:${productId}:price`;
 }
 
+/**
+ * Plan 109: how much the sales of a product fall when its price rises:
+ * `little`, `normal`, `a_lot`, or `default` for the saved level.
+ */
+export function productSensitivityCellKey(productId: string): string {
+  return `product:${productId}:sensitivity`;
+}
+
+const PRODUCT_SENSITIVITY_VALUES: ReadonlySet<string> = new Set([
+  "little",
+  "normal",
+  "a_lot",
+  "default",
+]);
+
 export function productCogsCellKey(productId: string): string {
   return `product:${productId}:cogs`;
 }
@@ -174,6 +199,29 @@ export function supplyFieldCellKey(
   field: CostsSheetSupplyField,
 ): string {
   return `supply:${itemId}:${field}`;
+}
+
+/**
+ * The quantity of one input in one batch of a recipe (Plan 109), in the unit
+ * of that recipe line.
+ */
+export function recipeInputCellKey(recipeId: string, itemId: string): string {
+  return `recipe:${recipeId}:input:${itemId}`;
+}
+
+/** The recipe and the item of a recipe input cell, or null for another key. */
+export function parseRecipeInputCellKey(
+  cellKey: string,
+): Readonly<{ recipeId: string; itemId: string }> | null {
+  const match = /^recipe:(.+):input:(.+)$/u.exec(cellKey);
+  if (match === null) return null;
+  const recipeId = match[1]!;
+  const itemId = match[2]!;
+  return ENTITY_ID_PATTERN.test(recipeId) &&
+    !recipeId.includes(":input:") &&
+    SUPPLY_ID_PATTERN.test(itemId)
+    ? { recipeId, itemId }
+    : null;
 }
 
 export function lotInvoiceFieldCellKey(
@@ -356,13 +404,7 @@ const PRODUCT_FORMULA_COLUMNS: ReadonlySet<string> = new Set([
 ]);
 
 export function isCostsSheetTab(value: unknown): value is CostsSheetTab {
-  return (
-    value === "margins" ||
-    value === "weekly" ||
-    value === "actuals" ||
-    value === "forecast" ||
-    value === "supplies"
-  );
+  return (COSTS_SHEET_TABS as readonly unknown[]).includes(value);
 }
 
 function isIntegerStringInRange(
@@ -414,7 +456,9 @@ export function isCostsSheetCellKey(value: unknown): value is string {
   }
   if (value.startsWith("product:")) {
     const rest = value.slice("product:".length);
-    const fxMatch = /^([A-Za-z0-9_:.-]{1,160}):fx:([a-zA-Z]{2,16})$/u.exec(rest);
+    const fxMatch = /^([A-Za-z0-9_:.-]{1,160}):fx:([a-zA-Z]{2,16})$/u.exec(
+      rest,
+    );
     if (fxMatch !== null) {
       return (
         !fxMatch[1]!.includes(":fx:") &&
@@ -425,12 +469,17 @@ export function isCostsSheetCellKey(value: unknown): value is string {
     if (dayMatch !== null) {
       return !dayMatch[1]!.includes(":fx:");
     }
-    for (const suffix of [":daily", ":spoil", ":price", ":cogs", ":waste"]) {
+    for (const suffix of [
+      ":daily",
+      ":spoil",
+      ":price",
+      ":cogs",
+      ":waste",
+      ":sensitivity",
+    ]) {
       if (rest.endsWith(suffix)) {
         const productId = rest.slice(0, -suffix.length);
-        return (
-          !productId.includes(":fx:") && ENTITY_ID_PATTERN.test(productId)
-        );
+        return !productId.includes(":fx:") && ENTITY_ID_PATTERN.test(productId);
       }
     }
     return false;
@@ -454,6 +503,9 @@ export function isCostsSheetCellKey(value: unknown): value is string {
     const lotId = rest.slice(0, lastColon);
     const field = rest.slice(lastColon + 1);
     return ENTITY_ID_PATTERN.test(lotId) && LOT_INVOICE_FIELDS.has(field);
+  }
+  if (value.startsWith("recipe:")) {
+    return parseRecipeInputCellKey(value) !== null;
   }
   return false;
 }
@@ -541,6 +593,9 @@ export function isCostsSheetCellEntry(
     if (cellKey.endsWith(":spoil")) {
       return value === "default" || isIntegerStringInRange(value, 0, 9_500);
     }
+    if (cellKey.endsWith(":sensitivity")) {
+      return PRODUCT_SENSITIVITY_VALUES.has(value);
+    }
     if (cellKey.endsWith(":price")) {
       return isIntegerStringInRange(value, 0, 1_000_000_000);
     }
@@ -571,11 +626,17 @@ export function isCostsSheetCellEntry(
       );
     }
     if (field === "invoiceTotalMajor") {
-      return (
-        value.length <= 24 && /^[0-9]{0,12}(\.[0-9]{0,4})?$/u.test(value)
-      );
+      return value.length <= 24 && /^[0-9]{0,12}(\.[0-9]{0,4})?$/u.test(value);
     }
     return false;
+  }
+  if (cellKey.startsWith("recipe:")) {
+    // A quantity above zero, with at most six decimals, as a recipe line takes.
+    return (
+      value.length <= 20 &&
+      /^[0-9]{1,9}(\.[0-9]{1,6})?$/u.test(value) &&
+      Number(value) > 0
+    );
   }
   return false;
 }

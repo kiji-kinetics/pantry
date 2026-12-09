@@ -1,0 +1,283 @@
+import { defineServerTexts } from "@kiji-kinetics/std/language";
+
+/**
+ * The names and descriptions of the capabilities that an agent can use (Plan
+ * 101): the catalogue of `foundation/authority` and the record-type reads that
+ * a permission request names. The server sends the English text
+ * (`CAPABILITY_TEXTS.text`); the chat's permission prompt, the approval card
+ * and the Access page show the text of the person's language
+ * (`CAPABILITY_TEXTS.in`). The agent reads the same English.
+ */
+export const CAPABILITY_TEXTS = defineServerTexts({
+  // The catalogue: the name of each capability, then its description.
+  "Read Case context": "ケースのコンテキストを読む",
+  "View accepted Case context available to the current authority.":
+    "現在の権限で使える、受け入れ済みのケースのコンテキストを表示します。",
+  "Read context collection metadata": "関連するケースのメタデータを読む",
+  "View authorized related-Case references and relationship metadata without source content.":
+    "許可された関連するケースの参照と、その関係のメタデータを表示します。元の内容は含みません。",
+  "Discover connected integrations": "接続した連携を確認する",
+  "View bounded connection metadata and the data classes readable by the current authority.":
+    "接続についての限られたメタデータと、現在の権限で読めるデータの種類を表示します。",
+  "Read connected files": "接続したファイルを読む",
+  "Read approved files from an exact connected account and file or folder scope.":
+    "接続した特定のアカウントの、指定したファイルまたはフォルダーの範囲から、承認済みのファイルを読みます。",
+  "Inspect a message attachment": "メッセージの添付ファイルを確認する",
+  "Read bounded text or technical metadata from a file attached to the current message, after re-verifying its digest.":
+    "現在のメッセージに添付されたファイルのダイジェストを再確認してから、そのファイルの限られたテキストまたは技術的なメタデータを読みます。",
+  "Read a public link from a message": "メッセージ内の公開リンクを読む",
+  "Fetch a bounded, credential-free read of one public HTTP(S) link carried by the current message. Private and metadata destinations are refused.":
+    "現在のメッセージにある公開の HTTP(S) リンク1件を、認証情報なしで、限られた範囲で読み込みます。非公開の送り先とメタデータの送り先は拒否します。",
+  "Read a connected mailbox": "接続したメールボックスを読む",
+  "Search and read a bounded page of messages from an exact connected Gmail mailbox.":
+    "接続した特定の Gmail メールボックスでメッセージを検索し、限られた件数を読みます。",
+  "Propose an email reply": "メールの返信を提案する",
+  "Create a visible Gmail reply draft for an exact message and queue it for human approval.":
+    "特定のメッセージへの Gmail の返信の下書きを見える形で作成し、人の承認待ちにします。",
+  "Propose an operational email": "業務メールを提案する",
+  "Prepare one plain-text email to an exact Customer or Supplier contact for human approval.":
+    "特定のお客様または仕入れ先の連絡先に送るプレーンテキストのメールを1通準備し、人の承認を待ちます。",
+  "Draft a Slack message": "Slack のメッセージを下書きする",
+  "Prepare one plain-text message for a connected Slack channel. A person sends it from the chat card.":
+    "接続した Slack チャンネルに送るプレーンテキストのメッセージを1件準備します。送信は人がチャットのカードから行います。",
+  "Read active WhatsApp support Cases":
+    "対応中の WhatsApp サポートのケースを読む",
+  "Read bounded active WhatsApp support messages from an exact connected phone-number account.":
+    "接続した特定の電話番号のアカウントから、対応中の WhatsApp サポートのメッセージを限られた範囲で読みます。",
+  "Send WhatsApp support replies": "WhatsApp サポートの返信を送る",
+  "Send an exact requester-authorized reply to an active WhatsApp support Case.":
+    "依頼者が許可した返信を、そのまま、対応中の WhatsApp サポートのケースに送ります。",
+  "Read scoped commerce context": "販売データを読む",
+  "Read the scoped commerce graph assembled for an agent.":
+    "エージェントのためにまとめた、範囲内の販売データのグラフを読みます。",
+  "Read commerce records": "販売の記録を読む",
+  "Read commerce records within an exact commerce-read scope.":
+    "指定した販売の読み取り範囲の中で、販売の記録を読みます。",
+  "Edit a product description draft": "商品説明の下書きを編集する",
+  "Replace one exact passage in a product description draft.":
+    "商品説明の下書きで、指定した1か所の文章を置き換えます。",
+  "Read the shared menu draft": "共有のメニューの下書きを読む",
+  "Read the current shared menu, its item positions and document revision, and the drafts of its screen boards.":
+    "現在の共有メニュー、その項目の位置と文書のバージョン、画面の下書きを読みます。",
+  "Edit the shared menu draft": "共有のメニューの下書きを編集する",
+  "Change the shared menu's title, sections and items, and the drafts of its screen boards. Publishing the menu or a board stays a separate action, and a price change needs an owner's approval.":
+    "共有メニューのタイトル、セクション、項目と、画面の下書きを変更します。メニューや画面の公開は別の操作です。価格の変更にはオーナーの承認が必要です。",
+  "Move orders through the shop's order queue":
+    "ショップの注文キューで注文を進める",
+  "Start an order, mark it ready and hand it over, as staff do on the order queue page. Only for a person who may do this on the page.":
+    "スタッフが「注文キュー」のページで行うように、注文を開始し、準備完了にして、お渡しします。このページでこの操作ができる人だけが使えます。",
+  "Mark menu items sold out today": "メニュー項目を本日売り切れにする",
+  "Mark a menu item sold out until the shop's next midnight, or clear the mark, as staff do on the order queue page. Only for a person who may do this on the page.":
+    "スタッフが「注文キュー」のページで行うように、メニュー項目をショップの次の深夜0時まで売り切れにするか、その表示を解除します。このページでこの操作ができる人だけが使えます。",
+  "Change the order-ahead settings": "事前注文の設定を変更する",
+  "Turn order ahead on or off, change its days, slots and cut-off, or pause it until the shop's next midnight, as a person does on the Menu items sheet. Only for a person who may do this on the page.":
+    "「メニュー項目」のシートで行うように、事前注文のオンとオフを切り替え、曜日、時間枠、締め切りを変更し、またはショップの次の深夜0時まで一時停止します。このページでこの操作ができる人だけが使えます。",
+  "Create and edit recipes": "レシピを作成・編集する",
+  "Add a recipe, or save a new revision of one, as staff do on the Recipes page. Earlier production keeps its revision. Only for a person who may do this on the page.":
+    "スタッフが「レシピ」のページで行うように、レシピを追加するか、新しいバージョンを保存します。以前の製造は、そのときのバージョンのままです。このページでこの操作ができる人だけが使えます。",
+  "Save supplier pack prices and cost plan":
+    "仕入れ先のパック価格と原価の計画を保存する",
+  "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. Push the saved model to the Google Sheet that a person linked there, and pull the Sheet's edits into the draft. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.":
+    "スタッフが「原価と利益率」のページで行うように、在庫品目の仕入れ先のパック価格、単位、7日間のまとめ買い価格を保存するか、1日の固定の人件費、家賃、月曜から日曜の商品の数量の計画を保存します。保存したモデルを、人がそのページでリンクした Google スプレッドシートに送り、スプレッドシートでの編集を下書きに取り込みます。在庫は動かさず、メニューの価格は変えず、支払いもしません。このページでこの操作ができる人だけが使えます。",
+  "Add suppliers": "仕入れ先を追加する",
+  "Add a supplier to the supplier directory, as staff do on the Suppliers page. It gives no bank details and pays nothing. Only for a person who may do this on the page.":
+    "スタッフが「仕入れ先」のページで行うように、仕入れ先の一覧に仕入れ先を追加します。口座情報は渡さず、支払いもしません。このページでこの操作ができる人だけが使えます。",
+  "Read shop devices": "ショップのデバイスを読む",
+  "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work. An agent can also propose a restriction or a resume, which a person confirms.":
+    "ショップのゲートウェイとキッチンのデバイスを読みます。それぞれが次のタスクを受けられるか、接続、状態、現在の作業がわかります。エージェントは制限または再開を提案することもでき、人がそれを確定します。",
+  "Read recipe workflows": "レシピのワークフローを読む",
+  "Read a recipe's applied workflow in Kitchen: its steps, arrows, revision, the findings of its last run and the proposals that wait for a person.":
+    "Kitchen でレシピに適用したワークフローを読みます。手順、矢印、バージョン、前回の実行でわかったこと、人の判断を待つ提案が対象です。",
+  "Run a Kitchen schedule": "Kitchen のスケジュールを実行する",
+  "Run a Kitchen recipe or workflow schedule on the server using stored physics operation summaries, without an open browser page. Native tasks with no stored summary use declared durations and are marked not verified.":
+    "保存済みの物理シミュレーションの作業の要約を使って、Kitchen のレシピまたはワークフローのスケジュールをサーバーで実行します。ブラウザーのページを開く必要はありません。保存済みの要約がないネイティブのタスクは、宣言された時間を使い、未検証として表示します。",
+  "Read Kitchen scenarios and layouts": "Kitchen のシナリオとレイアウトを読む",
+  "Read Kitchen product-workflow bindings, custom floor layouts and saved customer scenarios for this Organisation.":
+    "この組織の、Kitchen の商品とワークフローの紐付け、カスタムのフロアのレイアウト、保存済みの顧客シナリオを読みます。",
+  "Set Kitchen product-workflow bindings":
+    "Kitchen の商品とワークフローの紐付けを設定する",
+  "Bind or unbind a shop inventory item at a location to an applied Kitchen recipe workflow. Restricted to owners and administrators.":
+    "ある場所のショップの在庫品目を、Kitchen で適用したレシピのワークフローに紐付けるか、紐付けを解除します。オーナーと管理者だけが使えます。",
+  "Run analytics-informed Kitchen scenarios":
+    "分析に基づく Kitchen のシナリオを実行する",
+  "Compile and run Tier-1 Kitchen scenarios and multi-variant sweeps from Kiji Pantry sales, stock, waste and Plan 106 sell-out analytics without mutating live stock or orders.":
+    "Kiji Pantry の売上、在庫、廃棄と Plan 106 の売り切れの分析から、Tier-1 の Kitchen のシナリオと複数の条件の比較を作成して実行します。実際の在庫と注文は変更しません。",
+  "Save Kitchen scenarios and floor layouts":
+    "Kitchen のシナリオとフロアのレイアウトを保存する",
+  "Save tenant floor layouts and customer scenario revisions in Kitchen. Shared with every member after passing the shared-draft exit check.":
+    "Kitchen で、組織のフロアのレイアウトと顧客シナリオのバージョンを保存します。共有の下書きの最終確認に通ると、すべてのメンバーと共有します。",
+  "Propose a recipe workflow change": "レシピのワークフローの変更を提案する",
+  "Store a proposed change to a recipe's workflow for an owner or administrator to approve. It changes nothing that a person or a run uses until they approve it.":
+    "レシピのワークフローへの変更の提案を保存し、オーナーまたは管理者の承認を待ちます。承認されるまで、人や実行が使うものは何も変わりません。",
+  "Pause work on a shop device": "ショップのデバイスの作業を一時停止する",
+  "Stop new work on one kitchen device and ask its gateway to pause, as staff do on the Devices page. A person resumes it. Only for a person who may do this on the page.":
+    "スタッフが「デバイス」のページで行うように、キッチンのデバイス1台で新しい作業を止め、そのゲートウェイに一時停止を依頼します。再開は人が行います。このページでこの操作ができる人だけが使えます。",
+  "See camera snapshots": "カメラのスナップショットを見る",
+  "See when a shop camera took a still image. A person with this access sees the image on the Devices page. An agent reads only the time and the reason, and the image never reaches a model.":
+    "ショップのカメラが静止画を撮った時刻を見ます。このアクセスを持つ人は「デバイス」のページで画像を見られます。エージェントが読むのは時刻と理由だけで、画像はモデルに届きません。",
+  "Read the Jev settings": "Jev の設定を読む",
+  "Read who pays for Jev, if its key works, each Jev switch and the mailboxes that Jev sorts, as on the Settings › Jev page.":
+    "「設定 › Jev」のページと同じように、Jev の支払いをする人、キーが使えるか、Jev の各スイッチ、Jev が仕分けるメールボックスを読みます。",
+  "Propose a change to a Jev switch": "Jev のスイッチの変更を提案する",
+  "Propose to turn a Jev switch on or off. An admin approves each change on a card, because a switch that is on sends new data to TypeSafe.":
+    "Jev のスイッチのオンとオフの切り替えを提案します。オンのスイッチは新しいデータを TypeSafe に送るため、管理者が変更を1件ずつカードで承認します。",
+  "Read the billing state": "請求の状態を読む",
+  "Read the plan, the payment state, the free and paid Jev use of the month and the spending limit, as on the Settings › Billing page. Only for the owner or an admin. It shows no card.":
+    "「設定 › 請求」のページと同じように、プラン、支払いの状態、今月の Jev の無料と有料の利用、上限額を読みます。オーナーまたは管理者だけが使えます。カードの情報は表示しません。",
+  "Set up payment and the spending limit": "支払いと上限額を設定する",
+  "Start payment setup, open the payment page and change the monthly spending limit, as the owner does on the Settings › Billing page. Only the owner does this, on the page. An agent has no tool for it.":
+    "オーナーが「設定 › 請求」のページで行うように、支払いの設定を始め、支払いのページを開き、毎月の上限額を変更します。この操作はオーナーだけが、そのページで行います。エージェントにはこのためのツールはありません。",
+  "Read the shop hours": "ショップの営業時間を読む",
+  "Read when the shop is open, as on the Hours & roster page: the week, the special days such as holidays, and if the shop is open now.":
+    "「営業時間とシフト」のページと同じように、ショップが開いている時間を読みます。1週間の時間、祝日などの特別な日、今開いているかが対象です。",
+  "Propose a change of the shop hours": "ショップの営業時間の変更を提案する",
+  "Propose new hours for one date, such as a holiday, or for one weekday. The person who asked confirms the exact hours on a card. The QR order page and the device alerts then use them.":
+    "祝日などの1日、または1つの曜日の新しい営業時間を提案します。依頼した人が、カードで正確な時間を確定します。その後、QR の注文ページとデバイスの通知がその時間を使います。",
+  "Read the staff roster": "スタッフのシフトを読む",
+  "Read the people of the shop, their shifts in a week and the times when the shop is open and nobody works, as on the Hours & roster page. Only for an operator, an admin or the owner.":
+    "「営業時間とシフト」のページと同じように、ショップの人、1週間のシフト、ショップが開いているのに誰も働いていない時間を読みます。オペレーター、管理者、オーナーだけが使えます。",
+  "Change a shift": "シフトを変更する",
+  "Add, change or remove the shift of one person on one date, as on the Hours & roster page. Only for an operator, an admin or the owner who asked. It does not add, rename or archive a person.":
+    "「営業時間とシフト」のページと同じように、1人の1日のシフトを追加、変更、削除します。依頼したオペレーター、管理者、オーナーだけが使えます。人の追加、名前の変更、アーカイブはしません。",
+  "Change a logo": "ロゴを変更する",
+  "Set the logo of the organisation or of one of its workspaces from an image that the person attached in the chat, or remove a logo, as the owner does on the Organisations page. Only for the owner.":
+    "オーナーが組織のページで行うように、チャットに添付された画像から組織またはワークスペースのロゴを設定するか、ロゴを削除します。オーナーだけが使えます。",
+  "Read bake proposals": "焼成の提案を読む",
+  "Read the stock level of each fresh product on the Bakes page in Kitchen, and the bake proposals that a fall of the counter stock opened, with their decisions.":
+    "Kitchen の「焼成」のページにある、日持ちしない商品ごとの在庫の目安と、店頭の在庫が減って出た焼成の提案を、その判断と一緒に読みます。",
+  "Propose a bake or a stock level": "焼成または在庫の目安を提案する",
+  "Propose a bake run of a fresh product, which an operator, an admin or the owner approves or rejects, or propose a stock level, which an admin confirms. The agent cannot approve a bake.":
+    "日持ちしない商品の焼成の実行を提案し、オペレーター、管理者、またはオーナーが承認か却下をします。または在庫の目安を提案し、管理者が確定します。エージェントは焼成を承認できません。",
+  "Verify Kitchen physics on the server":
+    "Kitchen の物理シミュレーションをサーバーで検証する",
+  "Start, read and cancel a server MuJoCo job that runs a Kitchen schedule with real robot cells and no open page, for an operator, an admin or the owner who asked. A job uses the container seconds of the workspace, inside its monthly limit, and stores verified physics summaries that every member's schedule runs read. It changes no stock, order or device.":
+    "依頼したオペレーター、管理者、オーナーのために、サーバーの MuJoCo ジョブを開始、確認、取り消しします。ジョブは実際のロボットのセルで Kitchen のスケジュールを実行し、ページを開く必要はありません。ジョブはワークスペースのコンテナの秒数を毎月の上限の中で使い、検証済みの物理シミュレーションの要約を保存します。すべてのメンバーのスケジュールの実行がその要約を読みます。在庫、注文、デバイスは変更しません。",
+  "Pause a bake run": "焼成の実行を一時停止する",
+  "Request a pause of an approved bake run for an operator, an admin or the owner who asked: no next task goes to a cobot, and the run's cobots pause. A person resumes, settles or stops the run. The agent cannot approve, dispatch or settle.":
+    "依頼したオペレーター、管理者、オーナーのために、承認済みの焼成の実行の一時停止を依頼します。協働ロボットに次のタスクは送られず、その実行の協働ロボットは一時停止します。実行の再開、結果の確定、停止は人が行います。エージェントは、承認、タスクの送信、結果の確定ができません。",
+  "Plan production in the shared plan": "共有の計画で製造を計画する",
+  "Read a location's shared production plan and change the planned quantity of one production request. A person accepts the plan.":
+    "ある場所の共有の製造計画を読み、製造依頼1件の計画数量を変更します。計画を受け入れるのは人です。",
+  "Move a workflow canvas object": "ワークフローのキャンバスの要素を動かす",
+  "Change one existing workflow object's shared position within the canvas bounds.":
+    "既存のワークフローの要素1つの共有の位置を、キャンバスの範囲内で変更します。",
+  "Edit the shared email draft": "共有のメールの下書きを編集する",
+  "Read and replace one exact passage in the organisation's shared email draft.":
+    "組織の共有のメールの下書きを読み、指定した1か所の文章を置き換えます。",
+  "Propose governed commerce actions": "販売の変更を提案する",
+  "Prepare a governed commerce action without executing its effect.":
+    "承認が必要な販売の操作を準備します。その操作は実行しません。",
+  "Publish a catalogue listing": "カタログの商品を公開する",
+  "Publish an approved catalogue listing to its selected sales channel.":
+    "承認済みのカタログの商品を、選んだ販売チャネルに公開します。",
+  "Update a product description": "商品説明を更新する",
+  "Apply one approved reviewed description to an exact Kiji Checkout product.":
+    "確認して承認した説明1件を、指定した Kiji Checkout の商品に適用します。",
+  "Cancel a customer order": "お客様の注文をキャンセルする",
+  "Cancel an approved customer order at its connected commerce provider.":
+    "承認済みのお客様の注文を、接続した販売サービスでキャンセルします。",
+  "Attach fulfillment tracking": "配送の追跡情報を追加する",
+  "Attach approved tracking details to a fulfillment.":
+    "承認済みの追跡情報を配送に追加します。",
+  "Change a listed price": "掲載中の価格を変更する",
+  "Change the price of one listed offer, within the movement the merchant allowed.":
+    "掲載中の商品1件の価格を、ショップが許可した変動の範囲で変更します。",
+  "Update a commerce record": "販売の記録を更新する",
+  "Update approved fields on an exact commerce record.":
+    "指定した販売の記録で、承認済みのフィールドを更新します。",
+  "Create a commerce relationship": "販売の関係を作成する",
+  "Connect exact commerce records through an approved relationship.":
+    "承認済みの関係で、指定した販売の記録どうしをつなぎます。",
+  "Delete a commerce relationship": "販売の関係を削除する",
+  "Remove an approved relationship between exact commerce records.":
+    "指定した販売の記録のあいだの、承認済みの関係を削除します。",
+  "Replace a commerce relationship endpoint":
+    "販売の関係のつなぎ先を置き換える",
+  "Replace one endpoint of an exact commerce relationship in one governed mutation.":
+    "指定した販売の関係のつなぎ先1つを、承認が必要な1回の変更で置き換えます。",
+  "Add a commerce-list entry": "販売リストに項目を追加する",
+  "Add an approved record to an exact commerce list.":
+    "指定した販売リストに、承認済みの記録を追加します。",
+  "Update a commerce-list entry": "販売リストの項目を更新する",
+  "Update approved fields on an exact commerce-list entry.":
+    "指定した販売リストの項目で、承認済みのフィールドを更新します。",
+  "Remove a commerce-list entry": "販売リストの項目を削除する",
+  "Remove an exact record from an approved commerce list.":
+    "承認済みの販売リストから、指定した記録を削除します。",
+  "Publish a saved commerce view": "保存した販売のビューを公開する",
+  "Publish the current presentation of an exact saved commerce view.":
+    "指定した保存済みの販売のビューの、現在の表示を公開します。",
+  "Read the agent workspace": "エージェントのワークスペースを読む",
+  "Query the immutable workspace revision assigned to the agent turn.":
+    "エージェントのターンに割り当てられた、変更できないワークスペースのバージョンを照会します。",
+  "Read supplier payouts": "仕入れ先への支払いを読む",
+  "Read supplier payables, payouts, and their masked destinations.":
+    "仕入れ先への買掛金、支払い、伏せ字にした振込先を読みます。",
+  "Propose a supplier payout": "仕入れ先への支払いを提案する",
+  "Prepare a supplier payout plan for approval without submitting it.":
+    "仕入れ先への支払いの計画を、承認のために準備します。送信はしません。",
+  "Submit an approved supplier payout":
+    "承認済みの仕入れ先への支払いを送信する",
+  "Send an approved supplier payout to its certified provider rail.":
+    "承認済みの仕入れ先への支払いを、認定された決済サービスの経路に送ります。",
+  "Propose supplier bank details": "仕入れ先の口座情報を提案する",
+  "Record proposed bank details for a supplier without activating them.":
+    "仕入れ先の口座情報の提案を記録します。有効にはしません。",
+  "Activate supplier bank details": "仕入れ先の口座情報を有効にする",
+  "Put proposed supplier bank details into force as the account payouts reach.":
+    "提案された仕入れ先の口座情報を、支払いの振込先として有効にします。",
+  "Transcribe spoken commands": "話したコマンドを文字にする",
+  "Turn a member's spoken command into chat text, on the shop's Mac or on Workers AI.":
+    "メンバーが話したコマンドを、ショップの Mac または Workers AI で、チャットのテキストにします。",
+
+  // The record-type reads of a permission request: a name each.
+  "Read product records": "商品の記録を読む",
+  "Read prices": "価格を読む",
+  "Read stock levels": "在庫量を読む",
+  "Read production requests": "製造依頼を読む",
+  "Read purchase requests": "発注依頼を読む",
+  "Read customer orders": "お客様の注文を読む",
+  "Read payments": "決済を読む",
+  "Read shipments": "配送を読む",
+  "Read stock policies": "在庫のルールを読む",
+  "Read recipes": "レシピを読む",
+  "Read suppliers": "仕入れ先を読む",
+
+  // Their descriptions, for a Slack channel and for a person.
+  "Read product names and descriptions to answer in the Slack channel, where everyone sees the answer.":
+    "Slack チャンネルで答えるために、商品名と説明を読みます。チャンネルの全員が答えを見ます。",
+  "Read product names and descriptions in drafts, Portal chats and direct messages.":
+    "下書き、Portal のチャット、ダイレクトメッセージで、商品名と説明を読みます。",
+  "Read the prices and availability of products to answer in the Slack channel, where everyone sees the answer.":
+    "Slack チャンネルで答えるために、商品の価格と在庫の有無を読みます。チャンネルの全員が答えを見ます。",
+  "Read the prices and availability of products in Portal chats and direct messages.":
+    "Portal のチャットとダイレクトメッセージで、商品の価格と在庫の有無を読みます。",
+  "Read how much stock each location holds to answer in the Slack channel, where everyone sees the answer.":
+    "Slack チャンネルで答えるために、各場所の在庫量を読みます。チャンネルの全員が答えを見ます。",
+  "Read how much stock each location holds in Portal chats and direct messages.":
+    "Portal のチャットとダイレクトメッセージで、各場所の在庫量を読みます。",
+  "Read the items, quantities, suppliers and dates of purchase requests to answer in the Slack channel, where everyone sees the answer.":
+    "Slack チャンネルで答えるために、発注依頼の品目、数量、仕入れ先、日付を読みます。チャンネルの全員が答えを見ます。",
+  "Read the items, quantities, suppliers and dates of purchase requests in Portal chats and direct messages.":
+    "Portal のチャットとダイレクトメッセージで、発注依頼の品目、数量、仕入れ先、日付を読みます。",
+  "Read the products, quantities and dates of production requests to answer in the Slack channel, where everyone sees the answer.":
+    "Slack チャンネルで答えるために、製造依頼の商品、数量、日付を読みます。チャンネルの全員が答えを見ます。",
+  "Read the products, quantities and dates of production requests. Every role sees the shared production plan, so an agent may change the plan only when every role may read the requests.":
+    "製造依頼の商品、数量、日付を読みます。共有の製造計画はすべてのロールが見るため、エージェントが計画を変更できるのは、すべてのロールが依頼を読める場合だけです。",
+  "Read customer orders in Portal chats and direct messages, with any customer details on each order. This does not open them to a Slack channel.":
+    "Portal のチャットとダイレクトメッセージで、各注文のお客様の情報も含めて、お客様の注文を読みます。Slack チャンネルには公開しません。",
+  "Read payments and their results in Portal chats and direct messages, with any customer details on each payment. This does not open them to a Slack channel.":
+    "Portal のチャットとダイレクトメッセージで、各決済のお客様の情報も含めて、決済とその結果を読みます。Slack チャンネルには公開しません。",
+  "Read shipments and their delivery status in Portal chats and direct messages, with any customer details on each shipment. This does not open them to a Slack channel.":
+    "Portal のチャットとダイレクトメッセージで、各配送のお客様の情報も含めて、配送とその状況を読みます。Slack チャンネルには公開しません。",
+  "Read reorder points and low stock flags in Portal chats and direct messages. This does not open them to a Slack channel.":
+    "Portal のチャットとダイレクトメッセージで、発注点と在庫僅少の表示を読みます。Slack チャンネルには公開しません。",
+  "Read recipes, their ingredients and batch yields, and the names of stock items, in Portal chats and direct messages. This does not open them to a Slack channel.":
+    "Portal のチャットとダイレクトメッセージで、レシピ、その材料と1回の仕込みの出来高、在庫品目の名前を読みます。Slack チャンネルには公開しません。",
+  "Read suppliers, their contacts, delivery times and purchasing notes in Portal chats and direct messages. This does not open them to a Slack channel.":
+    "Portal のチャットとダイレクトメッセージで、仕入れ先、その連絡先、納品の時間、仕入れのメモを読みます。Slack チャンネルには公開しません。",
+
+  // A shop proposal in a permission request.
+  "Prepare a change to a price, a listing, a product description, fulfilment tracking or an order cancellation in this shop. Kiji Pantry makes no change until an owner or admin approves it, each time.":
+    "このショップの価格、掲載、商品説明、配送の追跡情報、注文のキャンセルの変更を準備します。オーナーまたは管理者が毎回承認するまで、Kiji Pantry は何も変更しません。",
+});

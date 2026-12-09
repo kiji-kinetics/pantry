@@ -13,12 +13,12 @@ scope. Superseded entries explain historical choices and create no active work.
 - [Architecture](../architecture): subsystem and security contracts (the old
   `spec-*.md` files), including custom connectors (was Spec 14) in
   [integrations](../architecture/integrations.md#custom-api-connectors).
-- [Commerce architecture](../commerce-domain-architecture.md) and
-  [monorepo guide](../commerce-monorepo.md): Contracts, Underclerk, Platform, and Commerce Read Layer ownership.
+- [Commerce architecture](commerce-domain-architecture.md) and
+  [monorepo guide](commerce-monorepo.md): Contracts, Underclerk, Platform, and Commerce Read Layer ownership.
 - [Plan 42](plan-42-bakery-workflow-simulator.md) and its
   [release ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-release-readiness.md): accepted BakeryOS software and remaining gates.
-- [Plan 60A](plan-60A-bakery-equipment-models.md) and Plans 61A–E: equipment and
-  draft recipe workflows. [Plan 24](../plan-24-cafeos-bakery-automation.md) owns planned physical integration.
+- Plan 60A and Plans 61A–E: equipment and
+  draft recipe workflows. Plan 24 owns planned physical integration.
 - [Plans 40](plan-40-product-description-drafting.md) and
   [40B](plan-40B-collaborative-menu-editor.md): accepted drafting and the proposed collaborative menu editor.
 - [Blocked and deferred tasks](../blocked-deferred-tasks.md): external dependencies
@@ -926,7 +926,7 @@ its runtime extractable without coupling its package graph to Satyr's root
 workspace.
 
 The authoritative organization is documented in
-[commerce-monorepo.md](../commerce-monorepo.md). **Active.**
+[commerce-monorepo.md](commerce-monorepo.md). **Active.**
 
 ### AD-038 — Canonical Actor lifecycle and harness boundary (2026-07-28)
 
@@ -1075,7 +1075,7 @@ delivery mechanics remain active. AD-044 supersedes the domain model.**
 Satyr's canonical commerce domain is merchant-native. Shopify remains a
 provider adapter and comparison implementation; its resource graph no longer
 defines the core model. The authoritative target is
-[Commerce Domain Architecture](../commerce-domain-architecture.md), and Plan 22
+[Commerce Domain Architecture](commerce-domain-architecture.md), and Plan 22
 owns its replacement sequence.
 
 Product content, sellable configuration, offers, inventory, checkout, orders,

@@ -24,27 +24,25 @@ the change (FND-06). The kinds are in `CommerceActionRequest`
 | ---------------------------------------------------------- | ---------------------------------------------------- | ------------------- | -------------- |
 | `publish_catalog_listing`                                  | The control route, `commerce_propose_action`         | Engine              | Yes            |
 | `update_product_description`                               | Portal (FND-10), `commerce_propose_action`           | Engine              | Yes            |
-| `cancel_order`                                             | Portal, `commerce_propose_action`                    | Engine or Shopify   | No             |
+| `cancel_order`                                             | Portal, `commerce_propose_action`                    | Engine              | No             |
 | `attach_tracking`                                          | Portal (a tracking batch), `commerce_propose_action` | Engine              | Yes            |
 | `adjust_offer_price`                                       | The control route, `commerce_propose_action`         | Engine              | Yes            |
-| `install_merchant_plugin`                                  | `commerce_propose_plugin`                            | Engine (COM-02)     | Yes            |
 | `publish_cafe_menu`                                        | `commerce_propose_menu_publication`                  | Engine (CAFE-01)    | No             |
 | `change_menu_price`                                        | `menu_board_propose_price`                           | Engine (CAFE-01)    | Yes            |
 | `refund_order`                                             | `commerce_propose_refund`                            | Engine (COM-04)     | No             |
 | `change_checkout_payment_routes`                           | `commerce_propose_payment_routes`                    | Engine (COM-04)     | No             |
-| `change_webhook_subscription`                              | `commerce_propose_webhook`                           | Engine              | No             |
-| `change_storefront_site_origins`                           | `commerce_propose_site_origins`                      | Engine              | No             |
 | `stock_operation`                                          | `commerce_propose_stock_action`                      | Engine              | No             |
 | `submit_supplier_payout`, `resume_supplier_payout_funding` | The control route                                    | The payout provider | No             |
+
+The first five kinds are the governed actions. They are engine actions, as all the
+other kinds except the payout kinds are (`engine-action.ts`): Pantry reads their records
+from the engine and never from the read copy (COM-03).
 
 `POST …/commerce/actions` accepts the first five kinds and the two payout kinds. No
 Portal page sends `publish_catalog_listing`, `adjust_offer_price` or a payout kind;
 the Portal only shows them. The route refuses the other kinds with
 `commerce_action_path_invalid`, so only an agent proposes them. No agent tool proposes
-a payout. "Engine" is the commerce engine of Kiji Checkout. The lab runs only
-`publish_catalog_listing`, `attach_tracking` and `cancel_order` (COM-03), and it
-refuses each other kind with `commerce_action_path_invalid`. Shopify runs only
-`cancel_order`. A `stock_operation` is a delivery, a count, a new production request,
+a payout. "Engine" is the commerce engine of Kiji Checkout. A `stock_operation` is a delivery, a count, a new production request,
 the advance of a production request or a purchase request update. The tool kind
 `adjust_stock` becomes a count (`kitchen/contract/stock-action-plan.ts`).
 
@@ -60,25 +58,52 @@ the same approval and `execute` routes.
 
 1. **Propose.** A Portal proposal makes the Case `case_merchant_action_<digest>`. An
    agent proposal goes to the Case of its turn (`actors/harness-commerce-proposal.ts`).
-   The Case accepts it, and the ledger stores it as `proposed`.
+   The Case accepts it, and the ledger stores it as `proposed`. A governed proposal
+   reads the engine snapshot through `@kiji-kinetics/commerce-client`
+   (`governed-action-targets.ts`). Each record that it names must exist at the
+   revision of the request. If not, the route answers 404
+   `commerce_action_record_missing` or 409 `commerce_action_revision_stale`. Sous Chef
+   can name only the records that it read in its Case.
 2. **Wait.** The Case waits on the approval and refuses a new trigger
    (`case_waiting_for_approval`). An agent proposal in a Slack-bound Case posts a card.
-   A Portal proposal posts no card.
+   A Portal proposal posts no card, and its Case has no Slack binding, so a shop with
+   no Slack can propose too.
 3. **Decide.** An owner or an admin approves, and the entry is `signed` (FND-06). A
    rejection (`{ "reason": "merchant_declined" }`) makes it `rejected`. The person who
    proposed a payout destination may not approve a payout to it
    (`supplier_payout_approver_forbidden`).
 4. **Run.** The Portal calls `POST …/execute`. A Slack Approve signs and runs in one
    click. A changed record gives 409 `commerce_action_revision_stale` or
-   `commerce_action_authority_rebase_required`, and the person proposes again.
+   `commerce_action_authority_rebase_required`, and the person proposes again. For an
+   engine action, the engine checks the signed revisions at commit and refuses a
+   changed record with `stale_resource_revision` or `stale_merchant_revision`. A
+   cancellation checks only its order, payment and fulfillment, so another change in
+   the shop between the proposal and the run does not refuse it. A proposal to cancel
+   an order that was handed over, is cancelled, has a refund that is not complete, or
+   still holds money and has a made item answers 409
+   `commerce_action_order_handed_over`, `commerce_action_order_cancelled`,
+   `commerce_action_order_refund_incomplete` or
+   `commerce_action_order_has_prepared_lines`, and the agent gets the same reason in
+   words. The Register's "Cancel sale" sends the same proposal for a counter sale.
 5. **Settle.** A receipt makes the entry `confirmed`, `failed` or `indeterminate`. A
-   payout run records only `confirmed` or `failed`. An `indeterminate` run answers 503,
+   payout run records only `confirmed` or `failed`. The receipt of an engine action
+   comes from the answer of the engine: the command receipt, or at a reconcile the
+   receipt under the idempotency key of the action. An `indeterminate` run answers 503,
    and Pantry does not retry it by itself. **Reconcile approved change** calls
    `execute` again.
 6. **Report.** The Case gets one outcome: `provider_receipt`, `merchant_rejection` or
    `execution_failure`, as the output `output_commerce_<nonce>`.
    `deliverCommerceCaseOutput` checks the authority and the flow binding again, then
-   the Connector posts it to the Case binding.
+   the Connector posts it to the Case binding. A Portal proposal's outcome is not a
+   Case answer: `portal-action-notice.ts` posts it to the operations channel as one
+   notice, as the Slack receipt of a paid order goes there. The notice holds only the
+   typed facts of the ledger (the change, the refund way and amount, "Approved in the
+   Portal" and the time); no model text and no free text of a person. A confirmed or
+   failed change gets a notice; a decline gets none. A shop with no operations channel
+   gets none. `commerce_action_notice` keeps what the last try came to (`sent`,
+   `waiting` or `refused` with Slack's reason). A notice that Slack refused goes out
+   under a new delivery id at the next try, because the Connector keeps a refusal for
+   good; the channel still gets one message in all.
 
 An entry expires 15 minutes after the proposal if it is still `proposed`,
 `approval_requested` or `signed`. So **Apply change** must run within 15 minutes. An
@@ -106,9 +131,21 @@ The old Operations page is retired: its path opens Home. Home has the section
 Home reads the 50 newest ledger entries of all kinds and keeps the commerce ones. So an
 older pending approval can drop off Home.
 
-The detail panel (`CommerceActionStatus`) shows **Apply change** for a `signed` entry,
-**Reconcile approved change** for an `indeterminate` entry and **Retry Slack
-notification** at the end. A Slack card links to `…/operations?commerceAction=<nonce>`,
+The detail panel (`CommerceActionStatus`) shows **Apply change** for a `signed` entry
+and **Reconcile approved change** for an `indeterminate` entry. The read and the run of
+an action answer `slack_notice`. When the notice went out, one quiet line says so. When
+it did not, the panel says why and what to fix (invite the app to the channel, choose a
+channel, connect Slack again, or wait one minute), with **Send the Slack notice
+again**. That button runs `execute` again: a decided change is not run twice, and only
+the notice is sent.
+
+Decision (2026-12-09, after the first Portal cancellation in production): before this,
+a Portal proposal's outcome went to the operations channel through the Case's
+conversation exit. The flow check refuses a Portal (`control`) authority for a Slack
+conversation (`case_flow_destination_invalid`), so no Portal outcome ever reached
+Slack, and the panel showed **Retry Slack notification** after every decided change.
+Plan 16 meant the outcome to reach the configured Slack destination once, so the
+notice now goes as an operations notice of typed facts. A Slack card links to `…/operations?commerceAction=<nonce>`,
 and the Portal opens that action on Home. A Portal chat shows it as a card.
 
 ### Agents and their configuration
@@ -211,41 +248,15 @@ page. A storefront whose live profile changed after the proposal is refused. A s
 run finds the profile of the first and goes on; the receipt has the kind
 `checkout_profile`.
 
-**Webhooks (Plan 98).** The webhooks of the shop's own systems are subscriptions of the
-engine (engine spec, section 18). `merchant-webhooks.ts` reads and changes them for the
-Webhooks page (PRT-01), for Sous Chef and for an approved proposal.
+**Pantry's webhook.** The engine posts the shop's events to Pantry through the
+subscription `pantry` (`webhooks.ts`, engine spec section 18). Refactor 19 step 8 removed
+the Webhooks page, the site lists of the Checkout page and their actions
+`change_webhook_subscription` and `change_storefront_site_origins`: they served the
+shop's own systems and sites outside Kiji. An old ledger action of these kinds no longer
+renders.
 
-- The subscription `pantry` is Pantry's own (`webhooks.ts`). The list leaves it out, and
-  each change and each secret display of it is refused, whoever asks.
-- The id of a new subscription comes from its address and its events. So the same
-  webhook is added one time, whoever asks.
-- An add and a new secret run with `showSecret: "later"`. No answer of a change holds a
-  secret. Only `POST …/commerce/webhooks/:id/secret-display` reads it, at the revision of
-  the list, and its first answer is the only one with the secret
-  (`cache-control: no-store`). Its receipt keeps `null`, so a replay of the request
-  shows nothing. A second request and an old revision answer `null`.
-- After a lost first answer the secret cannot be shown again. An admin makes a new one.
-- `commerce_propose_webhook` proposes `change_webhook_subscription`
-  (`webhook-subscription-action.ts`): the operation, the address, the events and the
-  revision. The verb names the operation, for example `commerce.webhook.rotate_secret`.
-  The engine keeps the receipt under the key of the action, so a second run changes
-  nothing. A webhook that changed after the proposal is refused. The receipt has the
-  kind `webhook_subscription` and holds no secret.
-
-**Site lists (Plan 98).** `site-origins.ts` reads and replaces the sites that may show a
-storefront's checkout (engine spec, section 4), for the Checkout page, for Sous Chef and
-for an approved proposal. `GET` and `PUT …/commerce/storefronts/:id/site-origins` need
-an owner or admin. A wrong origin answers 422 `site_origins_invalid`, and a list that was
-read at an older revision answers 409 `site_origins_stale`.
-`commerce_propose_site_origins` proposes `change_storefront_site_origins`
-(`site-origins-action.ts`): the whole list before and after, at the revision that the
-agent read. The same list again changes nothing, so a second run of the approved action
-is safe. The receipt has the kind `storefront_site_origins`.
-
-`engine-action.ts` lists the kinds with no commerce projection: their authority is the
-commerce system. `merchant-mutation.ts` is the one path of a setting that an owner or
-admin changes: the API keys, the webhooks and the site lists. Neither kind adds a cron,
-an alarm, a poll, a queue retry or a table, so an idle Organisation costs nothing more.
+`engine-action.ts` lists the engine actions: their authority is the commerce system,
+and Pantry reads no commerce projection for them.
 
 **Reports.** `commerce_merchant_report` (COM-03) runs a report that
 `commerce/entity-plane/merchant-reports.ts` defines. `merchant-report-runner.ts` runs
@@ -266,9 +277,10 @@ that no consistent answer is available. A source with no freshness gives the fre
 ### Purchasing
 
 The Purchasing page (`/portal/<org>/<workspace>/suppliers`, title "Purchasing", Kitchen
-group) has three tabs: the Replenishment Queue, the Supplier Directory and the supplier
-payouts. Add supplier and Recheck stock sit at the end of the tab row. The Payouts tab
-shows a count and a mark when a payout or an evidence conflict waits on someone. The
+group) has three tabs: Supplier orders (the Replenishment Queue list), Suppliers (the
+Supplier Directory list) and Supplier payments. The Portal names the tabs itself; the
+published list names stay. Add supplier and Recheck stock sit at the end of the tab row.
+The Supplier payments tab shows a count and a mark when a payout or an evidence conflict waits on someone. The
 queue is a board view shown as one list: lane filters with counts, one row for each
 entry (the item, its supplier, the amount, the due day, the owner and the lane), and a
 side drawer with the card facts, the lane select and the order fields. The Supplier
@@ -381,7 +393,6 @@ admits an owner.
 | `GET commerce/actions/:nonce`                                     | Viewer   | Read one action                                                             |
 | `POST commerce/actions`                                           | Admin    | Propose a Portal kind or a payout                                           |
 | `POST commerce/actions/:nonce/approval`, `/rejection`, `/execute` | Admin    | Decide and run (FND-06)                                                     |
-| `GET commerce/actions/:nonce/plugin-preview`                      | Admin    | Preview a plugin while it waits                                             |
 | `POST commerce/operations/tracking-batches/preview`               | Viewer   | Freeze a tracking batch                                                     |
 | `GET operations`                                                  | Viewer   | The configuration, the active Cases, the ledger and the commerce exceptions |
 | `POST operations`                                                 | Admin    | One of 17 agent operation commands                                          |
@@ -465,7 +476,7 @@ Neighbours:
   and stock tools and the lab. **COM-04** owns payments, refunds and the cancel
   threshold. **CAFE-01** owns menus and the order queue. **KIT-04** owns supply costs.
 - **INT-01** owns the integrations page. **BRN-01** owns the Activity view and Knowledge.
-  [Plan 24](../../../plan-24-cafeos-bakery-automation.md) owns the cobot bake path.
+  The cobot bake path (formerly Plan 24) stays separate.
 
 ## Open work
 
@@ -473,7 +484,7 @@ Neighbours:
 - No command archives an area, a definition or an installation, changes the grants of
   an installation or adds a second area. A skill binds only to an area.
 - Of the step-up policies, only the Google step-up makes approval evidence. A
-  `webauthn_step_up` or `seams_nep413` policy is always reported as not ready.
+  `webauthn_step_up` policy is always reported as not ready.
 - The commerce query routes `commerce/summary`, `products` and `orders` are not built.
 - Only the mock-shop journey `order-attention` covers the brief. No journey runs it on
   a real shop.
@@ -509,10 +520,11 @@ Neighbours:
     [mock shop](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-39-mock-shop-2026-10-01.md).
 - E2E journeys in `workers/platform/tests/e2e/` (`.test.ts`):
   - Actions: `slack-commerce-approval`, `pi-commerce-actions`, `portal-order-cancel`,
-    `slack-offer-price-change`, `pi-cafe-menu-publication`, `pi-merchant-plugin`,
+    `counter-sale-cancel`,
+    `slack-offer-price-change`, `pi-cafe-menu-publication`,
     `pi-commerce-description`, `commerce-propose-permission`,
-    `commerce-propose-switch-on`, `commerce-propose-unbound-channel`,
-    `commerce-write-permission` and `action-mutation-origin`.
+    `commerce-propose-switch-on`, `commerce-write-permission` and
+    `action-mutation-origin`.
   - Agents: `proposal-staging-origin`, `slack-agent-activation-mid-thread` and
     `schedule-runs`.
   - Brief and reports: `order-attention`, `chat-agent-stock-report` and
@@ -520,8 +532,7 @@ Neighbours:
   - Purchasing: `inventory-operations`, `pi-stock-actions` and
     `chat-agent-recipes-suppliers`.
 - Engine tests in `services/commerce/tests/`: `purchasing-replenishment.test.ts`,
-  `commerce-authority.test.ts` (the flavored placement and quotes),
-  `punter-acceptance.test.ts`, and the fixture
+  `commerce-authority.test.ts` (the flavored placement and quotes), and the fixture
   `fixture-worker/journeys/order-attention-fixture.ts`.
-- Scripts: `pnpm plan9:16:local`, `pnpm frontend:journeys` (the `/store/shipping`
-  journeys) and Punter `scenario:shipping` with `PUNTER_SHIPPING_SCENARIO=matcha_export`.
+- Scripts: `pnpm plan9:16:local` and `pnpm frontend:journeys` (the `/store/shipping`
+  journeys).

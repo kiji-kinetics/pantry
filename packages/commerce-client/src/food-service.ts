@@ -15,9 +15,10 @@ import type {
   PreparationTicket,
   ProductionBatch,
   ProductionBatchDemand,
+  RecipeFlavour,
   RecipeRevision,
   RecipeOutput,
-  ShipmentEntityId,
+  RecipeStep,
   StockPolicy,
   QuantityUnit,
 } from "@kiji-kinetics/commerce-contracts";
@@ -38,7 +39,6 @@ import {
   type RecordSellOutAskCommand as apiRecordSellOutAskCommand,
   parseRecordSellOutAskCommand as parseRecordSellOutAskCommandRecord,
   parseCommerceSoldOutMarksV1 as parseCommerceSoldOutMarksV1Record,
-  parseShipmentEntityId as parseShipmentEntityIdRecord,
   parseCommerceFoodServiceObservationV1 as parseCommerceFoodServiceObservationV1Record,
   parseCommerceFoodServiceSnapshotV1 as parseCommerceFoodServiceSnapshotV1Record,
 } from "@kiji-kinetics/commerce-contracts/records/api-food-service";
@@ -140,6 +140,13 @@ export type RecipeRevisionInput = Readonly<{
   name: string;
   inputs: readonly InventoryRequirement[];
   output: RecipeOutput;
+  /** Without it, the new revision keeps the steps of the revision before it. */
+  method?: readonly RecipeStep[];
+  /**
+   * Without it, the new revision keeps the set of flavours of the revision
+   * before it; null takes the recipe out of its set.
+   */
+  flavour?: RecipeFlavour | null;
 }>;
 export type StockPolicyInput = Readonly<{
   stockPolicyId: string;
@@ -282,13 +289,6 @@ export function parseCompleteProductionBatchCommand(
   value: unknown,
 ): CompleteProductionBatchCommand {
   return decodeRecord(parseCompleteProductionBatchCommandRecord, value);
-}
-
-export function parseShipmentEntityId(
-  value: unknown,
-  field = "shipmentId",
-): ShipmentEntityId {
-  return decodeRecord(parseShipmentEntityIdRecord, value);
 }
 
 export type CommerceFoodServiceObservationV1 =

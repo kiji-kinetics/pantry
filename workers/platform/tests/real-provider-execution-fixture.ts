@@ -146,7 +146,7 @@ export async function realProviderExecutionFixture(
     db,
     input.organisationId,
     input.integrationAccountId,
-    input.integrationAccountId.includes("shopify") ? "shopify" : "commerce",
+    "commerce",
     owner.userId,
   );
   const policy = defaultDenyPolicy({ now: 1 });

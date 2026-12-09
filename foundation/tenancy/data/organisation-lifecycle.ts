@@ -687,22 +687,15 @@ async function resolveArchiveAuthority(
           `SELECT
            (SELECT COUNT(*) FROM service_role_grant
             WHERE organisation_id = ? AND status = 'active') AS activeMembershipCount,
-           ${commerceLinks.merchantBindings} AS commerceBindingCount,
-           ${commerceLinks.activeShopifyAccounts} AS activeShopifyCount`,
+           ${commerceLinks.merchantBindings} AS commerceBindingCount`,
         )
-        .bind(
-          input.execution.organisationId,
-          input.execution.organisationId,
-          input.execution.organisationId,
-        )
+        .bind(input.execution.organisationId, input.execution.organisationId)
         .first<{
           readonly activeMembershipCount: unknown;
           readonly commerceBindingCount: unknown;
-          readonly activeShopifyCount: unknown;
         }>();
       return guard?.activeMembershipCount === 0 &&
-        guard.commerceBindingCount === 0 &&
-        guard.activeShopifyCount === 0
+        guard.commerceBindingCount === 0
         ? {
             ok: true,
             value: {

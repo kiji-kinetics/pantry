@@ -1,19 +1,13 @@
 // Who calls the café's admin routes beside the operator: Pantry's installation
-// and three credentials that are not Pantry's, each with every scope that it
-// may hold. The journeys of Pantry's own records check what each one may write.
+// and another installed app with every scope. The journeys of Pantry's own
+// records check what each one may write.
 import {
   COMMERCE_API_SCOPES,
   CommerceAdminClient,
   type CommerceClientResult,
 } from "@kiji-kinetics/commerce-client";
 
-import {
-  BASE_URL,
-  merchantId,
-  organisationId,
-  required,
-  type startBackend,
-} from "./journey-support.ts";
+import { BASE_URL, installApp, type startBackend } from "./journey-support.ts";
 
 type Backend = Awaited<ReturnType<typeof startBackend>>;
 type Callers = Readonly<Record<string, CommerceAdminClient>>;
@@ -34,38 +28,10 @@ export async function startCallers(backend: Backend) {
       fetch: backend.fetch,
     });
   const install = async (appId: string) =>
-    client(
-      (
-        await required(
-          admin.installApp(merchantId, appId, {
-            scopes: COMMERCE_API_SCOPES,
-            externalReference: organisationId,
-          }),
-        )
-      ).token,
-    );
-  const issue = async (issuer: CommerceAdminClient, label: string) =>
-    client(
-      (
-        await required(
-          issuer.issueApiKey(merchantId, {
-            label,
-            scopes: COMMERCE_API_SCOPES.filter(
-              (scope) =>
-                scope !== "payments:record" && scope !== "credentials:write",
-            ),
-          }),
-        )
-      ).key,
-    );
-  const pantry = await install("pantry");
+    client(await installApp(admin, appId, COMMERCE_API_SCOPES));
   return {
-    pantry,
-    others: {
-      operatorsKey: await issue(admin, "Accounting"),
-      pantrysKey: await issue(pantry, "Shop server"),
-      otherApp: await install("partner_console"),
-    },
+    pantry: await install("pantry"),
+    others: { otherApp: await install("partner_console") },
   };
 }
 

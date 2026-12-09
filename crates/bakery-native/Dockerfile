@@ -5,9 +5,15 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY crates/bakery-native /src/crates/bakery-native
+COPY crates/cobot-protocol /src/crates/cobot-protocol
 COPY assets/bakery-mujoco /src/assets/bakery-mujoco
 COPY assets/bakery-robots /src/assets/bakery-robots
-COPY scripts/bakery-robots/install-native-sdk.mjs scripts/bakery-robots/package-native.mjs /src/scripts/bakery-robots/
+COPY scripts/bakery-robots/install-native-sdk.mjs \
+     scripts/bakery-robots/package-native.mjs \
+     scripts/bakery-robots/native-package-files.mjs \
+     scripts/bakery-robots/build-paths.mjs \
+     scripts/bakery-robots/THIRD_PARTY_NOTICES \
+     /src/scripts/bakery-robots/
 RUN node scripts/bakery-robots/install-native-sdk.mjs /opt/mujoco
 ENV MUJOCO_DIR=/opt/mujoco
 RUN node scripts/bakery-robots/package-native.mjs /opt/bakery-native

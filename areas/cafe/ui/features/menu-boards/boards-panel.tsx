@@ -38,6 +38,7 @@ import { CanvasEditor, CanvasPlacementFields, participantColor, unstackPlacement
 import { BoardViewport } from "./board-viewport";
 import { useDesignTools } from "./design-tools";
 import { StartBoard } from "./start-board";
+import type { ShopPlace } from "./shop-floor";
 import { BoardGallery, parseArchivedBoards, type ArchivedBoard } from "./board-gallery";
 import { CanvasConsole, CanvasMenu } from "./canvas-chrome";
 import { useCanvasChrome } from "@kiji-kinetics/ui/console-tools";
@@ -59,7 +60,7 @@ import "./menu-boards.css";
 import "./board-workspace.css";
 
 /**
- * Menus › Boards (Plan 40B phase 1). A board starts from a fixed layout and
+ * Menu Designer › Boards (Plan 40B phase 1). A board starts from a fixed layout and
  * the shop's menu. People edit it together in its shared draft; the preview
  * shows the live prices and sold-out marks. Publishing sends the board to
  * every screen that plays it. A board holds no price: a new price keeps its
@@ -349,38 +350,39 @@ const EMPTY_MENU: MenuDraftSnapshot = { title: "Café menu", sections: [], items
 export function MenuBoardsPanel(props: Readonly<{
   organisationId: string;
   /**
-   * The buttons that open the Menus sheets, once on the page: at the top of
+   * The buttons that open the Menu Designer sheets, once on the page: at the top of
    * the left panel, or on the start layer while it covers that panel.
    */
   menuLinks?: React.ReactNode;
   /** An open sheet over the canvas: the menu items or the screens. */
   sheet?: React.ReactNode;
+  /** The board that the editor shows, from the address; null shows the home. */
+  boardId: string | null;
+  onBoard: (boardId: string | null) => void;
   /** Whether the gallery of every board shows over the canvas; the address names it. */
   gallery: boolean;
   onGallery: (shown: boolean) => void;
   /** Opens the Screens sheet, for a board that no screen shows yet. */
   onScreens?: () => void;
+  /** Opens the Menu items sheet, from a place of the start that opens the order page. */
+  onMenuItems?: () => void;
 }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const shared = useMessages(MENU_BOARD_MESSAGES);
   const sheetOpen = props.sheet !== undefined && props.sheet !== null;
   const [boards, setBoards] = React.useState<BoardsState>({ kind: "loading" });
-  const [selected, setSelected] = React.useState<string | null>(null);
+  const selected = props.boardId;
+  const setSelected = props.onBoard;
   const [menu, setMenu] = React.useState<MenuDraftSnapshot>(EMPTY_MENU);
   const [facts, setFacts] = React.useState<MenuScreenFacts | null>(null);
-  const [creating, setCreating] = React.useState(false);
+  // The start of a new design: at the shop floor, or at the step of a place.
+  const [creating, setCreating] = React.useState<Readonly<{ place: ShopPlace | null }> | null>(null);
   const { gallery, onGallery: setGallery } = props;
   const [layersHost, setLayersHost] = React.useState<HTMLElement | null>(null);
   // A product that is not on the menu goes into the menu draft first.
   const addToMenu = useMenuDraftAdder(props.organisationId, setMenu);
   const reload = React.useCallback(async () => {
-    const listed = await readBoards(props.organisationId);
-    setBoards(listed);
-    if (listed.kind === "ready")
-      setSelected((current) =>
-        current !== null && listed.boards.some((board) => board.boardId === current)
-          ? current
-          : listed.boards[0]?.boardId ?? null);
+    setBoards(await readBoards(props.organisationId));
   }, [props.organisationId]);
   React.useEffect(() => {
     let current = true;
@@ -401,31 +403,32 @@ export function MenuBoardsPanel(props: Readonly<{
   const board = list.find((candidate) => candidate.boardId === selected) ?? null;
   // The start layer covers the board list, so the sheet links move onto it.
   const archived = boards.kind === "ready" ? boards.archived : [];
-  const starting = !gallery && (creating || (boards.kind === "ready" && list.length === 0));
+  // The start covers the home, so its Close goes back to where it opened.
+  const starting = creating !== null || (!gallery && boards.kind === "ready" && list.length === 0);
+  // The home shows every design: when no board is open, and over an open
+  // board when the address names the gallery.
+  const home = boards.kind === "ready" && !starting && (gallery || board === null);
   const openGallery = (): void => {
-    setCreating(false);
+    setCreating(null);
     setGallery(true);
   };
-  const startBoard = (): void => {
-    setGallery(false);
-    setCreating(true);
-  };
+  const startBoard = (place: ShopPlace | null = null): void => setCreating({ place });
   // On a wide screen the Portal draws no rail and no top bar here: the
   // workspace draws its own menu and the console's tools.
   const chrome = useCanvasChrome();
   return <section className="menu-board-workspace" aria-label={shared.menus} data-canvas-chrome={chrome === null ? undefined : ""}><div className="menu-board-workspace-body">
-    {chrome === null ? null : <CanvasMenu chrome={chrome} title={board?.title ?? null} onNewBoard={startBoard} onAllBoards={openGallery} />}
+    {chrome === null ? null : <CanvasMenu chrome={chrome} title={board?.title ?? null} onNewBoard={() => startBoard()} onAllBoards={openGallery} />}
     {chrome === null ? null : <CanvasConsole chrome={chrome} />}
     <aside className="menu-board-panel menu-board-panel-start" aria-label={messages.menusAndLayers}>
-      {starting ? null : props.menuLinks}
+      {starting || home ? null : props.menuLinks}
       <section className="menu-board-panel-section menu-boards-list" aria-label={messages.menuList}>
         <header>
           <h3>{shared.menus}</h3>
           <button
             type="button"
             className="menu-board-text-button"
-            aria-expanded={creating}
-            onClick={setCreating.bind(null, !creating)}
+            aria-expanded={creating !== null}
+            onClick={() => (creating === null ? startBoard() : setCreating(null))}
           >
             <Plus size={14} aria-hidden="true" />
             {shared.newMenu}
@@ -453,31 +456,34 @@ export function MenuBoardsPanel(props: Readonly<{
       <div className="menu-board-layers-host" ref={setLayersHost} />
     </aside>
     {starting ? <StartBoard
+      key={creating?.place ?? "floor"}
       organisationId={props.organisationId}
+      initialPlace={creating?.place ?? null}
       menuLinks={props.menuLinks}
-      onCancel={list.length === 0 ? null : () => setCreating(false)}
+      {...(props.onMenuItems === undefined ? {} : { onMenuItems: props.onMenuItems })}
+      onCancel={list.length === 0 ? null : () => setCreating(null)}
       menu={menu}
       facts={facts}
+      screens={list.reduce((total, summary) => total + summary.screens, 0)}
       deleted={list.length === 0 && archived.length > 0 ? { count: archived.length, open: openGallery } : null}
       onCreated={async (boardId) => {
-        setCreating(false);
-        setSelected(boardId);
+        // The list has the new board before the editor opens on it.
         await reload();
+        setCreating(null);
+        setSelected(boardId);
       }}
     /> : null}
-    {gallery && boards.kind === "ready" ? <BoardGallery
+    {home ? <BoardGallery
       organisationId={props.organisationId}
       boards={list}
       archived={archived}
       openBoardId={board?.boardId ?? null}
       menu={menu}
       facts={facts}
-      onOpen={(boardId) => {
-        setSelected(boardId);
-        setGallery(false);
-      }}
-      onNewBoard={startBoard}
-      onClose={() => setGallery(false)}
+      menuLinks={props.menuLinks}
+      onOpen={setSelected}
+      onNewDesign={startBoard}
+      onClose={gallery ? () => setGallery(false) : null}
       onChanged={reload}
     /> : null}
     {board === null ? <div className="menu-board-viewport menu-board-viewport-empty" /> : <BoardEditor

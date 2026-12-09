@@ -7,7 +7,7 @@ Satyr platform, and the buyer storefront application · Depends on: Plans 9,
 ## Goal
 
 Replace the Shopify-derived core commerce records with the merchant-native
-domain in [Commerce Domain Architecture](../commerce-domain-architecture.md), then
+domain in [Commerce Domain Architecture](commerce-domain-architecture.md), then
 prove it through two Satyr Commerce configurations:
 
 1. a Cafe / Patisserie model; and

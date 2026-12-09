@@ -4,28 +4,13 @@ import {
   QuestionCard,
   StreamingText,
   ResponseActions,
-  type ResponseRating,
-  type ResponseActionResult,
-  TraceCollapsible,
-  TraceCollapsibleTrigger,
-  TraceCollapsibleContent,
-  TraceLine,
-  TraceIcon,
-  TraceTitle,
 } from "@kiji-kinetics/ui/index";
 import React from "react";
 import { toast } from "sonner";
-import {
-  ArrowUp,
-  CornerDownRight,
-  GitBranch,
-  ListTodo,
-  LoaderCircle,
-  X,
-} from "lucide-react";
+import { ArrowUp, GitBranch, LoaderCircle, Pencil, Trash2 } from "lucide-react";
 import { ChatSources } from "./sources";
 import { ChatSelectedFile } from "./selected-file";
-import { forkChatThread, rateChatResponse } from "./api";
+import { forkChatThread } from "./api";
 import type {
   Chat,
   ChatTimelineView,
@@ -36,9 +21,10 @@ import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import type { ChatPage } from "./route";
 import {
   focusBranchPoint,
-  latestConversationMessage,
+  formatUsage,
   timelineEventHasId,
 } from "./chat-route-helpers";
+import { ChatTurnActivity, type TurnActivity } from "./turn-activity";
 
 export const chatMessageViews = {
   renderSelectedFile(
@@ -66,40 +52,46 @@ export const chatMessageViews = {
   ): React.ReactNode {
     const steering = this.state.steeringQueuedId === item.id;
     const text = this.text.message;
+    const label = item.text.slice(0, 60);
     return (
       <li key={item.id}>
-        <CornerDownRight size={14} aria-hidden="true" />
         <p title={item.text}>{item.text}</p>
         {canSteer ? (
           <button
             type="button"
-            className="chat-queue-steer"
-            title={text.steerHint}
-            aria-label={text.steerNow(item.text.slice(0, 60))}
+            title={text.sendNowHint}
+            aria-label={text.sendNow(label)}
             disabled={this.state.steeringQueuedId !== null}
             onClick={this.steerQueued.bind(this, item.id)}
           >
             {steering ? (
               <LoaderCircle
-                size={13}
+                size={16}
                 className="chat-queue-spinner"
                 aria-hidden="true"
               />
             ) : (
-              <ArrowUp size={13} aria-hidden="true" />
+              <ArrowUp size={16} aria-hidden="true" />
             )}
-            {text.steer}
           </button>
         ) : null}
         <button
           type="button"
-          className="chat-queue-remove"
+          title={text.editQueuedHint}
+          aria-label={text.editQueued(label)}
+          disabled={steering}
+          onClick={this.editQueued.bind(this, item.id)}
+        >
+          <Pencil size={16} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           title={text.removeQueuedHint}
-          aria-label={text.removeQueued(item.text.slice(0, 60))}
+          aria-label={text.removeQueued(label)}
           disabled={steering}
           onClick={this.removeQueued.bind(this, item.id)}
         >
-          <X size={14} aria-hidden="true" />
+          <Trash2 size={16} aria-hidden="true" />
         </button>
       </li>
     );
@@ -138,11 +130,15 @@ export const chatMessageViews = {
     );
     if (event === undefined) return null;
     const date = new Date(event.createdAt);
+    // The model use of an answer shows when a person points at its time.
+    const usage = formatUsage(this.usageForMessage(messageId));
     return (
       <time
         className="chat-message-time"
         dateTime={date.toISOString()}
-        title={date.toLocaleString(portalLocale())}
+        title={[date.toLocaleString(portalLocale()), usage]
+          .filter(Boolean)
+          .join("\n")}
       >
         {date.toLocaleTimeString(portalLocale(), {
           hour: "numeric",
@@ -165,41 +161,20 @@ export const chatMessageViews = {
     const event = conversation.timeline.find(
       timelineEventHasId.bind(null, eventId),
     );
-    const latest = latestConversationMessage(conversation.timeline);
     const inherited =
       conversation.lineage.kind === "fork" &&
       event !== undefined &&
       event.sequence <= conversation.lineage.throughSequence;
-    const readOnly = conversation.lifecycle === "archived" || inherited;
     return (
       <div className="chat-response-actions">
         <ResponseActions
           key={eventId}
           text={text}
-          rating={event?.kind === "assistant" ? (event.rating ?? null) : null}
-          onRate={
-            readOnly
-              ? undefined
-              : this.rateResponse.bind(this, conversation.id, eventId)
-          }
-          ratingDisabled={this.isWorking()}
-          onRegenerate={
-            readOnly || latest?.eventId !== eventId
-              ? undefined
-              : this.regenerateResponse.bind(this, conversation.id, eventId)
-          }
-          regenerateDisabled={
-            this.isWorking() ||
-            this.state.page.kind !== "ready" ||
-            this.state.page.data.model.kind !== "ready"
-          }
           onFork={this.requestFork.bind(this, conversation.id, eventId)}
           forkDisabled={!conversation.forkableResponseIds.includes(eventId)}
           forking={this.state.forking}
         />
-        {inherited ? (
-          <small>{this.text.message.inheritedHistory}</small>
-        ) : null}
+        {inherited ? <small>{this.text.message.inheritedHistory}</small> : null}
       </div>
     );
   },
@@ -276,10 +251,7 @@ export const chatMessageViews = {
     this.composer.current?.focus({ preventScroll: true });
   },
 
-  renderBranchNavigation(
-    this: ChatPage,
-    conversation: Chat,
-  ): React.ReactNode {
+  renderBranchNavigation(this: ChatPage, conversation: Chat): React.ReactNode {
     const derived =
       this.state.page.kind === "ready"
         ? this.state.page.data.derivedThreads
@@ -385,54 +357,6 @@ export const chatMessageViews = {
     );
   },
 
-  async rateResponse(
-    this: ChatPage,
-    conversationId: ConversationId,
-    eventId: string,
-    rating: ResponseRating,
-  ): Promise<ResponseActionResult> {
-    if (this.isWorking())
-      return {
-        kind: "failed",
-        message: this.text.message.waitForResponse,
-      };
-    try {
-      await rateChatResponse(
-        this.props.organisationId,
-        conversationId,
-        eventId,
-        rating,
-      );
-      if (this.mounted && this.conversationId === conversationId)
-        await this.refresh();
-      return { kind: "accepted" };
-    } catch (error) {
-      return {
-        kind: "failed",
-        message:
-          error instanceof Error
-            ? error.message
-            : this.text.message.feedbackFailed,
-      };
-    }
-  },
-
-  async regenerateResponse(
-    this: ChatPage,
-    conversationId: ConversationId,
-    eventId: string,
-  ): Promise<ResponseActionResult> {
-    if (this.conversationId !== conversationId)
-      return {
-        kind: "failed",
-        message: this.text.message.conversationChanged,
-      };
-    const availability = this.questionAvailability(eventId);
-    if (availability !== undefined)
-      return { kind: "failed", message: availability.message };
-    return this.send(this.text.message.regeneratePrompt, null);
-  },
-
   isInheritedEvent(this: ChatPage, event: ChatTimelineView): boolean {
     const conversation =
       this.state.page.kind === "ready"
@@ -448,26 +372,6 @@ export const chatMessageViews = {
     this: ChatPage,
     event: ChatTimelineView,
   ): React.ReactNode {
-    if (event.kind === "progress" || event.kind === "activity")
-      return (
-        <TraceCollapsible key={event.eventId}>
-          <TraceCollapsibleTrigger>
-            <TraceLine status="completed">
-              <TraceIcon>
-                <ListTodo />
-              </TraceIcon>
-              <TraceTitle>
-                {event.kind === "progress"
-                  ? this.text.message.progressUpdate
-                  : this.text.message.activityUpdate}
-              </TraceTitle>
-            </TraceLine>
-          </TraceCollapsibleTrigger>
-          <TraceCollapsibleContent>
-            <p>{event.text}</p>
-          </TraceCollapsibleContent>
-        </TraceCollapsible>
-      );
     if (event.kind === "assistant")
       return (
         <React.Fragment key={event.eventId}>
@@ -514,14 +418,6 @@ export const chatMessageViews = {
         id: event.eventId,
         text: event.text,
       });
-    if (event.kind === "connector")
-      return this.renderMessage({
-        kind: "connector",
-        id: event.eventId,
-        text: event.text,
-        connector: event.connector,
-        target: event.target,
-      });
     if (event.kind === "approval")
       return (
         <ChatApprovalTrace
@@ -533,6 +429,29 @@ export const chatMessageViews = {
     if (event.kind === "receipt")
       return <ChatReceiptTrace key={event.eventId} receipt={event.receipt} />;
     return null;
+  },
+
+  /** One turn's work: one line above its answer, with nested items. */
+  renderTurnActivity(this: ChatPage, turn: TurnActivity): React.ReactNode {
+    if (this.state.page.kind !== "ready") return null;
+    const conversation = this.state.page.data.conversation;
+    if (conversation === null) return null;
+    return (
+      <ChatTurnActivity
+        turn={turn}
+        work={conversation.work}
+        inherited={this.isInheritedEvent.bind(this)}
+        runDetails={
+          this.props.canManage && this.props.activityPath !== undefined
+            ? {
+                organisationId: this.props.organisationId,
+                conversationId: conversation.id,
+                activityPath: this.props.activityPath,
+              }
+            : null
+        }
+      />
+    );
   },
 
   renderStreamingMessage(this: ChatPage): React.ReactNode {

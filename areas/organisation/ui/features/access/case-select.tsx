@@ -2,7 +2,9 @@ import React from "react";
 import type { AccessControlOption } from "@kiji-kinetics/control-api/portal/access-models";
 import { Select } from "@kiji-kinetics/ui/select";
 import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { ACCESS_MESSAGES } from "./access-messages";
+import { serverLabel } from "./presentation";
 
 /**
  * The Case choice of Related Cases and On screen: the Cases that the reader
@@ -43,7 +45,10 @@ export function CaseSelect(props: {
 function caseItem(
   option: AccessControlOption,
 ): Readonly<{ value: string; label: string }> {
-  return { value: option.refId, label: option.label };
+  return {
+    value: option.refId,
+    label: serverLabel(option.label, portalLanguage()),
+  };
 }
 
 function renderCaseOption(option: AccessControlOption): React.ReactNode {
@@ -53,7 +58,7 @@ function renderCaseOption(option: AccessControlOption): React.ReactNode {
       value={option.refId}
       disabled={option.revision === null}
     >
-      {option.label}
+      {serverLabel(option.label, portalLanguage())}
     </Select.Item>
   );
 }

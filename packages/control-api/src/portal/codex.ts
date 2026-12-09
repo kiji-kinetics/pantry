@@ -135,15 +135,23 @@ function parseConnectedCodexFields(
   return allowance === null ? null : { planType: raw.planType, allowance };
 }
 
-function parseCodexAllowance(raw: unknown): CodexAllowance | null {
+/**
+ * A served or stored ChatGPT allowance, or null when it is not one. An
+ * allowance stored before the window lengths has none: they read as null.
+ */
+export function parseCodexAllowance(raw: unknown): CodexAllowance | null {
   if (!isRecord(raw)) return null;
   if (raw.kind === "not_reported") return { kind: "not_reported" };
+  const windowMinutes = raw.windowMinutes ?? null;
+  const secondaryWindowMinutes = raw.secondaryWindowMinutes ?? null;
   if (
     raw.kind !== "available" ||
     !isFiniteNumber(raw.usedPercent) ||
     !isNullableFiniteNumber(raw.resetsAt) ||
+    !isNullableFiniteNumber(windowMinutes) ||
     !isNullableFiniteNumber(raw.secondaryUsedPercent) ||
-    !isNullableFiniteNumber(raw.secondaryResetsAt)
+    !isNullableFiniteNumber(raw.secondaryResetsAt) ||
+    !isNullableFiniteNumber(secondaryWindowMinutes)
   )
     return null;
   if (raw.credits !== "available" && raw.credits !== "exhausted") return null;
@@ -151,8 +159,10 @@ function parseCodexAllowance(raw: unknown): CodexAllowance | null {
     kind: "available",
     usedPercent: raw.usedPercent,
     resetsAt: raw.resetsAt,
+    windowMinutes,
     secondaryUsedPercent: raw.secondaryUsedPercent,
     secondaryResetsAt: raw.secondaryResetsAt,
+    secondaryWindowMinutes,
     credits: raw.credits,
   };
 }

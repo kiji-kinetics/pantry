@@ -15,13 +15,6 @@ export type PendingDecisionCall = Readonly<
       answer: PendingDecisionAnswer;
     }
   | {
-      kind: "governed_action";
-      surface: "custom_connector";
-      connectorIdRaw: string;
-      id: string;
-      answer: PendingDecisionAnswer;
-    }
-  | {
       kind: "email_review";
       message: "gmail_reply" | "operational_new_message";
       id: string;
@@ -61,11 +54,7 @@ export type PendingDecisionDeciders = Readonly<{
   ): Promise<Response>;
   commerceAction(
     proof: PendingDecisionProof,
-    call: Extract<CallOf<"governed_action">, { surface: "commerce" }>,
-  ): Promise<Response>;
-  customConnectorAction(
-    proof: PendingDecisionProof,
-    call: Extract<CallOf<"governed_action">, { surface: "custom_connector" }>,
+    call: CallOf<"governed_action">,
   ): Promise<Response>;
   emailReview(
     proof: PendingDecisionProof,
@@ -95,9 +84,7 @@ export function decidePendingDecision(
     case "permission_request":
       return deciders.permissionRequest(proof, call);
     case "governed_action":
-      return call.surface === "custom_connector"
-        ? deciders.customConnectorAction(proof, call)
-        : deciders.commerceAction(proof, call);
+      return deciders.commerceAction(proof, call);
     case "email_review":
       return deciders.emailReview(proof, call);
     default:

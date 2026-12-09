@@ -24,8 +24,6 @@ import {
   type PaidPlacementCommand,
 } from "./checkout-payment-planning.ts";
 import { writeManualTender } from "../payments/manual-tender.ts";
-import { writeInvoice } from "../plugins/companies/index.ts";
-import { recordFunctionRuns } from "../plugins/merchant-plugins.ts";
 import {
   type BuyerPickupCheckoutCommand,
   type BuyerShippingCheckoutCommand,
@@ -113,22 +111,6 @@ export function inPersonCheckoutMutation(
           plan.discountHolds.expiresAt,
           committedAt,
         );
-      const quote = plan.checkout.lifecycle.quote;
-      if (
-        quote.pluginRuns !== undefined ||
-        (plan.pluginFailures?.length ?? 0) > 0
-      )
-        recordFunctionRuns(
-          database,
-          command.merchantId,
-          {
-            id: plan.checkout.checkoutId,
-            attempt: String(plan.checkout.revision),
-          },
-          quote.pluginRuns ?? [],
-          plan.pluginFailures ?? [],
-          committedAt,
-        );
     },
   };
 }
@@ -166,7 +148,6 @@ export function pickupCheckoutMutation(
             "DELETE FROM checkout_pickup_choice WHERE merchant_id = ? AND checkout_id = ?",
           )
           .run(command.merchantId, plan.checkout.checkoutId);
-      recordQuoteFunctionRuns(database, command.merchantId, plan, committedAt);
     },
   };
 }
@@ -190,7 +171,6 @@ export function shippingCheckoutMutation(
     observations: plan.positions.map(inventoryPositionObservation),
     write: (database) => {
       writeCheckoutHolds(database, command.merchantId, plan, committedAt);
-      recordQuoteFunctionRuns(database, command.merchantId, plan, committedAt);
     },
   };
 }
@@ -240,26 +220,6 @@ function writeCheckoutHolds(
       merchantId,
       plan.checkout.checkoutId,
       plan.storedValueHolds,
-      committedAt,
-    );
-}
-
-function recordQuoteFunctionRuns(
-  database: CommerceDatabase,
-  merchantId: string,
-  plan: PickupCheckoutPlan,
-  committedAt: string,
-): void {
-  if (plan.checkout.lifecycle.state === "quoted")
-    recordFunctionRuns(
-      database,
-      merchantId,
-      {
-        id: plan.checkout.checkoutId,
-        attempt: String(plan.checkout.revision),
-      },
-      plan.checkout.lifecycle.quote.pluginRuns ?? [],
-      plan.pluginFailures ?? [],
       committedAt,
     );
 }
@@ -374,12 +334,7 @@ export function paidCheckoutPlacementMutation(
         ? "place_stored_value_checkout"
         : command.schemaVersion === "commerce.record-counter-cash-payment.v1"
           ? "record_counter_cash_payment"
-          : command.schemaVersion === "commerce.mark-draft-order-paid.v1"
-            ? "mark_draft_order_paid"
-            : command.schemaVersion ===
-                "commerce.place-draft-order-on-terms.v1"
-              ? "place_draft_order_on_terms"
-              : "place_paid_checkout",
+          : "place_paid_checkout",
     resource: {
       kind: "commerce_order",
       id: plan.order.id,
@@ -420,8 +375,6 @@ export function paidCheckoutPlacementMutation(
           writePayment(database, command.merchantId, payment);
         if (plan.manualTender !== undefined)
           writeManualTender(database, command.merchantId, plan.manualTender);
-        if (plan.invoice !== undefined)
-          writeInvoice(database, command.merchantId, plan.invoice, undefined);
         const quote = plan.checkout.lifecycle.quote;
         if (quote.storedValue !== undefined) {
           const refusal = redeemStoredValue(

@@ -8,7 +8,9 @@
 # The job limit is 300 minutes, and the next run on dev waits behind it. The
 # same shard passed on the same commit in a later run, so the cause is not
 # known. This guard ends such a run after <seconds> of silence, prints what
-# the runner was doing, and exits with 124.
+# the runner was doing, and exits with 124. In CI the E2E suite prints the
+# start of each file and test (workers/platform/tests/e2e-start-reporter.ts),
+# so the last "[e2e] … start" line before the stop names what waited.
 set -u
 limit=$1
 shift

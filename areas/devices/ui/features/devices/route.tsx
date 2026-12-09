@@ -7,7 +7,7 @@ import {
   type DeviceView,
 } from "@kiji-kinetics/control-api";
 
-import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
+import { useHeldWhileClosed } from "@kiji-kinetics/ui/dialog";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import {
   Notice,
@@ -31,6 +31,7 @@ import {
 } from "@kiji-kinetics/ui/charts";
 import { Select } from "@kiji-kinetics/ui/select";
 import { AddGatewayDialog } from "./add-gateway";
+import { DevicesDialog } from "./devices-dialog";
 import {
   DEVICES_MESSAGES,
   type DevicesWords,
@@ -301,7 +302,7 @@ export function DevicesRoute(
       </div>
       <ShareBar
         parts={fleetParts(devices, words)}
-        label={`The states of the ${devices.length} devices`}
+        label={words.page.statesLabel(devices.length)}
       />
       {notices}
       <div className="devices-tools">
@@ -590,18 +591,18 @@ function RoleDialog(
     close: () => void;
   }>,
 ): React.ReactNode {
-  const { request, close } = props;
+  const { close } = props;
   const language = useLanguage();
   const words = DEVICES_MESSAGES[language];
-  const dialog = React.useRef<HTMLDialogElement>(null);
-  const open = request !== null;
-  React.useEffect(() => syncDialog(dialog, open), [open]);
+  const open = props.request !== null;
+  // The request stays in view while the dialog fades out.
+  const request = useHeldWhileClosed(props.request, open);
   return (
-    <dialog
-      ref={dialog}
+    <DevicesDialog
+      open={open}
+      close={close}
       className="devices-add devices-add-small"
-      aria-labelledby="device-role-title"
-      onCancel={cancelDialog.bind(null, close)}
+      labelledBy="device-role-title"
     >
       {request === null ? null : (
         <div className="devices-add-body">
@@ -622,7 +623,7 @@ function RoleDialog(
           </div>
         </div>
       )}
-    </dialog>
+    </DevicesDialog>
   );
 }
 
@@ -636,23 +637,19 @@ function AlertSettingsDialog(
   }>,
 ): React.ReactNode {
   const { open, organisationId, close } = props;
-  const dialog = React.useRef<HTMLDialogElement>(null);
-  React.useEffect(() => syncDialog(dialog, open), [open]);
   return (
-    <dialog
-      ref={dialog}
+    <DevicesDialog
+      open={open}
+      close={close}
       className="devices-add devices-add-small"
-      aria-labelledby="device-alert-title"
-      onCancel={cancelDialog.bind(null, close)}
+      labelledBy="device-alert-title"
     >
-      {open ? (
-        <AlertSettingsForm
-          organisationId={organisationId}
-          close={close}
-          saved={props.saved}
-        />
-      ) : null}
-    </dialog>
+      <AlertSettingsForm
+        organisationId={organisationId}
+        close={close}
+        saved={props.saved}
+      />
+    </DevicesDialog>
   );
 }
 

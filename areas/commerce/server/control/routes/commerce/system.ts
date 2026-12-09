@@ -28,7 +28,6 @@ import {
 import { type OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   bindCommerceMerchant,
-  ensureEntityPlaneCommerceMerchantBinding,
   parseCommerceBindingId,
   resolveOrganisationCommerceMerchantBinding,
 } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
@@ -136,64 +135,6 @@ export async function handleCommerceSystem(
   if (admitted instanceof Response) return admitted;
   const { boundary, scope, user: identity } = admitted;
   const now = Date.now();
-  if (selection.value.kind === "select_shopify") {
-    const environment = await readOrganisationEnvironment(
-      authorized.executionScope.database,
-      authorized.organisationId,
-    );
-    if (environment === null)
-      return controlError("organisation_not_found", 404);
-    const integrationAccountId = parseIntegrationAccountId(
-      `integration_commerce_entity_plane_${organisationIdUniquePart(authorized.organisationId)}`,
-    );
-    if (!integrationAccountId.ok)
-      return controlError("commerce_binding_invalid", 422);
-    const commerceEngine = createCommerceClient(env, undefined, {
-      kind: "operator",
-    });
-    if (commerceEngine === null)
-      return controlError("commerce_unavailable", 503);
-    const suffix = organisationIdUniquePart(
-      authorized.organisationId,
-    ).replaceAll("-", "_");
-    const merchantId = `merchant_entity_plane_${suffix}`;
-    const publicKey = crypto.getRandomValues(new Uint8Array(32));
-    const provisioned = await ensureEntityPlaneCommerceMerchantBinding({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-      environment,
-      bindingId: `commerce_binding_entity_plane_${suffix}`,
-      integrationAccountId: integrationAccountId.value,
-      merchantId,
-      deliverySigningKeyId: `key_entity_plane_${suffix}`,
-      deliverySigningPublicKey: publicKey,
-      now,
-      provision: async () => {
-        const result = await commerceEngine.provisionMerchant({
-          schemaVersion: "commerce.provision-merchant.v2",
-          externalReference: authorized.organisationId,
-          merchantId,
-          createdAt: new Date(now).toISOString(),
-        });
-        return (
-          result.ok &&
-          result.value.externalReference === authorized.organisationId &&
-          result.value.merchantId === merchantId &&
-          (await installPantryCommerceApp(
-            commerceEngine,
-            String(authorized.organisationId),
-            merchantId,
-          ))
-        );
-      },
-    });
-    if (!provisioned.ok) {
-      return controlError(
-        provisioned.error.code,
-        provisioned.error.code === "commerce_binding_conflict" ? 409 : 503,
-      );
-    }
-  }
   const selected = await selectOrganisationCommerceSystem({
     db: authorized.executionScope.database,
     organisationId: authorized.organisationId,
@@ -544,17 +485,10 @@ function capabilityInvalid(
 function commerceSystemSyncWire(sync: CommerceSystemSyncStatus): unknown {
   switch (sync.kind) {
     case "syncing":
-      return {
-        kind: sync.kind,
-        acceptedResourceCount: sync.acceptedResourceCount,
-      };
+      return { kind: sync.kind };
     case "ready":
     case "delayed":
-      return {
-        kind: sync.kind,
-        acceptedResourceCount: sync.acceptedResourceCount,
-        lastSyncedAt: sync.lastSyncedAt,
-      };
+      return { kind: sync.kind, lastSyncedAt: sync.lastSyncedAt };
     default:
       return assertNever(sync);
   }
@@ -594,9 +528,6 @@ export async function handleCommerceSystemSync(
     organisationId: authorized.organisationId,
   });
   if (!authority.ok) return commerceSystemErrorResponse(authority.error.code);
-  if (authority.value.provider !== "commerce") {
-    return controlError("commerce_system_sync_managed_by_shopify", 409);
-  }
   const now = Date.now();
   try {
     await env.EVENT_Q.send(
@@ -651,22 +582,6 @@ function parseCommerceSystemSelectionBody(
               kind: "select_builtin_commerce",
               expectedRevision: expectedRevision.value,
               commerceBindingId: bindingId.value,
-            },
-          }
-        : { ok: false, error: { code: "commerce_system_invalid" } };
-    }
-    case "select_shopify": {
-      const integrationAccountId =
-        typeof body.integration_account_id === "string"
-          ? parseIntegrationAccountId(body.integration_account_id)
-          : null;
-      return integrationAccountId !== null && integrationAccountId.ok
-        ? {
-            ok: true,
-            value: {
-              kind: "select_shopify",
-              expectedRevision: expectedRevision.value,
-              integrationAccountId: integrationAccountId.value,
             },
           }
         : { ok: false, error: { code: "commerce_system_invalid" } };

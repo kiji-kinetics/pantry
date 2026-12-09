@@ -1011,7 +1011,7 @@ describe("onboarding reconciliation", () => {
     );
     await regional.batch([
       vaultSecret.bind(organisationId, sharedHandle, NOW),
-      vaultSecret.bind(organisationId, "vault:split-purge:airtable", NOW),
+      vaultSecret.bind(organisationId, "vault:split-purge:google-drive", NOW),
     ]);
 
     expect(
@@ -1198,7 +1198,7 @@ async function seedCredentialErasureRows(
   db: SingleDatabase,
   organisationId: OrganisationId,
 ): Promise<void> {
-  const handle = "vault:purge:airtable";
+  const handle = "vault:purge:google-drive";
   await db.batch([
     db
       .prepare(
@@ -1215,7 +1215,7 @@ async function seedCredentialErasureRows(
         `INSERT INTO credential_ref (
          organisation_id, provider, name, vault_handle, host_pattern,
          inject_as, created_at, revoked_at
-       ) VALUES (?, 'airtable', 'oauth', ?, 'api.airtable.com',
+       ) VALUES (?, 'google_drive', 'oauth', ?, 'www.googleapis.com',
          '{"kind":"header","header":"authorization","scheme":"Bearer"}',
          ?, NULL)`,
       )

@@ -46,108 +46,6 @@ export const entityPlaneObservationParser = definePort<
   (raw: unknown) => CommerceEntityPlaneObservationV1
 >("entity_plane_observation_parser");
 
-type StripeCueEventBase = Omit<
-  CueEvent,
-  "organisationId" | "integrationAccountId" | "eventType" | "payload"
-> & {
-  organisationId: OrganisationId;
-  integrationAccountId: IntegrationAccountId;
-  source: "stripe";
-};
-
-export type StripeChargeFailedCueEvent = StripeCueEventBase & {
-  eventType: "charge.failed";
-  payload: StripeChargeFailedCuePayload;
-};
-
-type StripeChargeFailedCuePayload = {
-  chargeId: string;
-  amountMinor: number;
-  currency: string;
-  failureCode: string | null;
-  failureMessage: string | null;
-};
-
-export type StripeInvoicePaymentFailedCueEvent = StripeCueEventBase & {
-  eventType: "invoice.payment_failed";
-  payload: {
-    invoiceId: string;
-    customerId: string | null;
-    subscriptionId: string | null;
-    amountDueMinor: number;
-    currency: string;
-    attemptCount: number;
-    nextPaymentAttemptAt: number | null;
-  };
-};
-
-export type StripeRefundFailedCueEvent = StripeCueEventBase & {
-  eventType: "refund.failed";
-  payload: {
-    refundId: string;
-    chargeId: string | null;
-    paymentIntentId: string | null;
-    amountMinor: number;
-    currency: string;
-    failureReason: string | null;
-  };
-};
-
-export type StripeSubscriptionDeletedCueEvent = StripeCueEventBase & {
-  eventType: "customer.subscription.deleted";
-  payload: {
-    subscriptionId: string;
-    customerId: string;
-    status: string;
-    cancelAtPeriodEnd: boolean;
-    canceledAt: number | null;
-    endedAt: number | null;
-  };
-};
-
-export type StripeCueEvent =
-  | StripeChargeFailedCueEvent
-  | StripeInvoicePaymentFailedCueEvent
-  | StripeRefundFailedCueEvent
-  | StripeSubscriptionDeletedCueEvent;
-
-export type StripeCueEventType = StripeCueEvent["eventType"];
-
-type ShopifyCueEventBase = Omit<
-  CueEvent,
-  "organisationId" | "integrationAccountId" | "eventType" | "payload"
-> & {
-  organisationId: OrganisationId;
-  integrationAccountId: IntegrationAccountId;
-  source: "shopify";
-};
-
-export type ShopifyOrderCreatedCueEvent = ShopifyCueEventBase & {
-  eventType: "orders/create";
-  payload: {
-    orderId: string;
-    orderName: string;
-    totalPriceMinor: number;
-    currency: string;
-    financialStatus: string | null;
-  };
-};
-
-export type ShopifyInventoryLevelUpdatedCueEvent = ShopifyCueEventBase & {
-  eventType: "inventory_levels/update";
-  payload: {
-    inventoryItemId: string;
-    locationId: string;
-    available: number | null;
-    updatedAt: string | null;
-  };
-};
-
-export type ShopifyCueEvent =
-  ShopifyOrderCreatedCueEvent | ShopifyInventoryLevelUpdatedCueEvent;
-
-export type ShopifyCueEventType = ShopifyCueEvent["eventType"];
-
 type CommerceCueEventBase = Omit<
   CueEvent,
   "organisationId" | "integrationAccountId" | "eventType" | "payload"
@@ -279,8 +177,7 @@ export type CommerceCueEvent =
   | CommerceEntityPlaneCueEvent;
 
 export type CommerceCueEventType = CommerceCueEvent["eventType"];
-export type NormalizedCueEvent =
-  StripeCueEvent | ShopifyCueEvent | CommerceCueEvent;
+export type NormalizedCueEvent = CommerceCueEvent;
 export type CueSource = NormalizedCueEvent["source"];
 export type NormalizedCueEventType = NormalizedCueEvent["eventType"];
 
@@ -311,17 +208,15 @@ type TierOneCueSubscriptionBase = {
   enabled: true;
 };
 
-export type TierOneCueSubscription = TierOneCueSubscriptionBase &
-  (
-    | { source: "stripe"; eventType: StripeCueEventType }
-    | { source: "shopify"; eventType: ShopifyCueEventType }
-    | { source: "commerce"; eventType: CommerceCueEventType }
-  );
+export type TierOneCueSubscription = TierOneCueSubscriptionBase & {
+  source: "commerce";
+  eventType: CommerceCueEventType;
+};
 
-type CueSubscriptionMatch =
-  | { source: "stripe"; eventType: StripeCueEventType }
-  | { source: "shopify"; eventType: ShopifyCueEventType }
-  | { source: "commerce"; eventType: CommerceCueEventType };
+type CueSubscriptionMatch = {
+  source: "commerce";
+  eventType: CommerceCueEventType;
+};
 
 export type CueSnapshot = {
   organisationId: OrganisationId;
@@ -606,64 +501,6 @@ export async function ensureCommerceLowStockCueSnapshot(input: {
   return compileAndStoreCueSnapshot(input);
 }
 
-export async function writeTierOneStripeSubscription(input: {
-  db: OrganisationDatabase;
-  organisationId: OrganisationId;
-  subscriptionId: string;
-  workspaceId: WorkspaceId;
-  channelId: ChannelId;
-  threadKey: ThreadKey;
-  eventType: StripeCueEventType;
-  template: string;
-  delivery: CueDeliveryMode;
-  debounceMs: number;
-  maxPerHour: number;
-}): Promise<void> {
-  return writeTierOneCueSubscription({
-    db: input.db,
-    organisationId: input.organisationId,
-    subscriptionId: input.subscriptionId,
-    workspaceId: input.workspaceId,
-    channelId: input.channelId,
-    threadKey: input.threadKey,
-    source: "stripe",
-    eventType: input.eventType,
-    template: input.template,
-    delivery: input.delivery,
-    debounceMs: input.debounceMs,
-    maxPerHour: input.maxPerHour,
-  });
-}
-
-export async function writeTierOneShopifySubscription(input: {
-  db: OrganisationDatabase;
-  organisationId: OrganisationId;
-  subscriptionId: string;
-  workspaceId: WorkspaceId;
-  channelId: ChannelId;
-  threadKey: ThreadKey;
-  eventType: ShopifyCueEventType;
-  template: string;
-  delivery: CueDeliveryMode;
-  debounceMs: number;
-  maxPerHour: number;
-}): Promise<void> {
-  return writeTierOneCueSubscription({
-    db: input.db,
-    organisationId: input.organisationId,
-    subscriptionId: input.subscriptionId,
-    workspaceId: input.workspaceId,
-    channelId: input.channelId,
-    threadKey: input.threadKey,
-    source: "shopify",
-    eventType: input.eventType,
-    template: input.template,
-    delivery: input.delivery,
-    debounceMs: input.debounceMs,
-    maxPerHour: input.maxPerHour,
-  });
-}
-
 export async function writeTierOneCommerceSubscription(input: {
   db: OrganisationDatabase;
   organisationId: OrganisationId;
@@ -775,48 +612,7 @@ export function renderCueProposal(
   subscription: TierOneCueSubscription,
   event: NormalizedCueEvent,
 ): string {
-  switch (event.source) {
-    case "stripe":
-      return renderStripeCueProposal(subscription, event);
-    case "shopify":
-      return renderShopifyCueProposal(subscription, event);
-    case "commerce":
-      return renderCommerceCueProposal(subscription, event);
-    default:
-      return assertNever(event);
-  }
-}
-
-function renderStripeCueProposal(
-  subscription: TierOneCueSubscription,
-  event: StripeCueEvent,
-): string {
-  switch (event.eventType) {
-    case "charge.failed":
-      return renderChargeFailedProposal(subscription, event);
-    case "invoice.payment_failed":
-      return renderInvoicePaymentFailedProposal(subscription, event);
-    case "refund.failed":
-      return renderRefundFailedProposal(subscription, event);
-    case "customer.subscription.deleted":
-      return renderSubscriptionDeletedProposal(subscription, event);
-    default:
-      return assertNever(event);
-  }
-}
-
-function renderShopifyCueProposal(
-  subscription: TierOneCueSubscription,
-  event: ShopifyCueEvent,
-): string {
-  switch (event.eventType) {
-    case "orders/create":
-      return `${subscription.action.template}\nOrder: ${event.payload.orderName}\nTotal: ${formatMinorAmount(event.payload.totalPriceMinor, event.payload.currency)}\nFinancial status: ${event.payload.financialStatus ?? "Unknown"}`;
-    case "inventory_levels/update":
-      return `${subscription.action.template}\nInventory item: ${event.payload.inventoryItemId}\nLocation: ${event.payload.locationId}\nAvailable: ${event.payload.available ?? "Unknown"}`;
-    default:
-      return assertNever(event);
-  }
+  return renderCommerceCueProposal(subscription, event);
 }
 
 function renderCommerceCueProposal(
@@ -874,63 +670,6 @@ function renderCommerceEntityPlaneSelector(
   }
 }
 
-function renderChargeFailedProposal(
-  subscription: TierOneCueSubscription,
-  event: StripeChargeFailedCueEvent,
-): string {
-  const amount = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: event.payload.currency.toUpperCase(),
-  }).format(event.payload.amountMinor / 100);
-  const failure =
-    event.payload.failureMessage ??
-    event.payload.failureCode ??
-    "Unknown failure";
-  return `${subscription.action.template}\nCharge: ${event.payload.chargeId}\nAmount: ${amount}\nFailure: ${failure}`;
-}
-
-function renderInvoicePaymentFailedProposal(
-  subscription: TierOneCueSubscription,
-  event: StripeInvoicePaymentFailedCueEvent,
-): string {
-  const amount = formatMinorAmount(
-    event.payload.amountDueMinor,
-    event.payload.currency,
-  );
-  const nextAttempt =
-    event.payload.nextPaymentAttemptAt === null
-      ? "No retry scheduled"
-      : new Date(event.payload.nextPaymentAttemptAt).toISOString();
-  return `${subscription.action.template}\nInvoice: ${event.payload.invoiceId}\nAmount due: ${amount}\nAttempt: ${event.payload.attemptCount}\nNext attempt: ${nextAttempt}`;
-}
-
-function renderRefundFailedProposal(
-  subscription: TierOneCueSubscription,
-  event: StripeRefundFailedCueEvent,
-): string {
-  const amount = formatMinorAmount(
-    event.payload.amountMinor,
-    event.payload.currency,
-  );
-  const payment =
-    event.payload.chargeId ??
-    event.payload.paymentIntentId ??
-    "Unknown payment";
-  const reason = event.payload.failureReason ?? "Unknown failure";
-  return `${subscription.action.template}\nRefund: ${event.payload.refundId}\nPayment: ${payment}\nAmount: ${amount}\nFailure: ${reason}`;
-}
-
-function renderSubscriptionDeletedProposal(
-  subscription: TierOneCueSubscription,
-  event: StripeSubscriptionDeletedCueEvent,
-): string {
-  const endedAt =
-    event.payload.endedAt === null
-      ? "Unknown"
-      : new Date(event.payload.endedAt).toISOString();
-  return `${subscription.action.template}\nSubscription: ${event.payload.subscriptionId}\nCustomer: ${event.payload.customerId}\nStatus: ${event.payload.status}\nEnded: ${endedAt}`;
-}
-
 function formatMinorAmount(amountMinor: number, currency: string): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -952,10 +691,6 @@ function parseNormalizedCueEvent(
   }
 
   switch (raw.source) {
-    case "stripe":
-      return parseStripeCueEvent(raw);
-    case "shopify":
-      return parseShopifyCueEvent(raw);
     case "commerce":
       return parseCommerceCueEvent(raw);
     default:
@@ -1399,55 +1134,6 @@ function parseCommerceCancellationRefundProposedCueEvent(
   };
 }
 
-function parseStripeCueEvent(
-  raw: unknown,
-): Result<StripeCueEvent, CueBoundaryError> {
-  if (!isRecord(raw) || !isRecord(raw.payload)) {
-    return { ok: false, error: { code: "object_required" } };
-  }
-
-  const common = parseCueEventCommon(raw, "stripe");
-
-  if (!common.ok) {
-    return common;
-  }
-
-  switch (raw.eventType) {
-    case "charge.failed":
-      return parseChargeFailedCueEvent(raw.payload, common.value);
-    case "invoice.payment_failed":
-      return parseInvoicePaymentFailedCueEvent(raw.payload, common.value);
-    case "refund.failed":
-      return parseRefundFailedCueEvent(raw.payload, common.value);
-    case "customer.subscription.deleted":
-      return parseSubscriptionDeletedCueEvent(raw.payload, common.value);
-    default:
-      return invalidCueField("event.eventType");
-  }
-}
-
-function parseShopifyCueEvent(
-  raw: JsonObject,
-): Result<ShopifyCueEvent, CueBoundaryError> {
-  const common = parseCueEventCommon(raw, "shopify");
-
-  if (!common.ok) {
-    return common;
-  }
-
-  switch (raw.eventType) {
-    case "orders/create":
-      return parseShopifyOrderCreatedCueEvent(raw.payload, common.value);
-    case "inventory_levels/update":
-      return parseShopifyInventoryLevelUpdatedCueEvent(
-        raw.payload,
-        common.value,
-      );
-    default:
-      return invalidCueField("event.eventType");
-  }
-}
-
 type ParsedCueEventCommon<Source extends CueSource> = {
   organisationId: OrganisationId;
   integrationAccountId: IntegrationAccountId;
@@ -1490,218 +1176,6 @@ function parseCueEventCommon<Source extends CueSource>(
       source: expectedSource,
       nativeId: raw.nativeId,
       at: raw.at,
-    },
-  };
-}
-
-function parseShopifyOrderCreatedCueEvent(
-  raw: unknown,
-  common: ParsedCueEventCommon<"shopify">,
-): Result<ShopifyOrderCreatedCueEvent, CueBoundaryError> {
-  if (
-    !isRecord(raw) ||
-    typeof raw.orderId !== "string" ||
-    typeof raw.orderName !== "string" ||
-    !nonNegativeSafeInteger(raw.totalPriceMinor) ||
-    typeof raw.currency !== "string" ||
-    !nullableString(raw.financialStatus)
-  ) {
-    return invalidCueField("event.payload");
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: common.organisationId,
-      integrationAccountId: common.integrationAccountId,
-      source: common.source,
-      nativeId: common.nativeId,
-      eventType: "orders/create",
-      payload: {
-        orderId: raw.orderId,
-        orderName: raw.orderName,
-        totalPriceMinor: raw.totalPriceMinor,
-        currency: raw.currency,
-        financialStatus: raw.financialStatus,
-      },
-      at: common.at,
-    },
-  };
-}
-
-function parseShopifyInventoryLevelUpdatedCueEvent(
-  raw: unknown,
-  common: ParsedCueEventCommon<"shopify">,
-): Result<ShopifyInventoryLevelUpdatedCueEvent, CueBoundaryError> {
-  if (
-    !isRecord(raw) ||
-    typeof raw.inventoryItemId !== "string" ||
-    typeof raw.locationId !== "string" ||
-    !nullableSafeInteger(raw.available) ||
-    !nullableString(raw.updatedAt)
-  ) {
-    return invalidCueField("event.payload");
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: common.organisationId,
-      integrationAccountId: common.integrationAccountId,
-      source: common.source,
-      nativeId: common.nativeId,
-      eventType: "inventory_levels/update",
-      payload: {
-        inventoryItemId: raw.inventoryItemId,
-        locationId: raw.locationId,
-        available: raw.available,
-        updatedAt: raw.updatedAt,
-      },
-      at: common.at,
-    },
-  };
-}
-
-function parseChargeFailedCueEvent(
-  payload: JsonObject,
-  common: ParsedCueEventCommon<"stripe">,
-): Result<StripeChargeFailedCueEvent, CueBoundaryError> {
-  if (
-    typeof payload.chargeId !== "string" ||
-    !safeInteger(payload.amountMinor) ||
-    typeof payload.currency !== "string" ||
-    !nullableString(payload.failureCode) ||
-    !nullableString(payload.failureMessage)
-  ) {
-    return invalidCueField("event.payload");
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: common.organisationId,
-      integrationAccountId: common.integrationAccountId,
-      source: common.source,
-      nativeId: common.nativeId,
-      eventType: "charge.failed",
-      payload: {
-        chargeId: payload.chargeId,
-        amountMinor: payload.amountMinor,
-        currency: payload.currency,
-        failureCode: payload.failureCode,
-        failureMessage: payload.failureMessage,
-      },
-      at: common.at,
-    },
-  };
-}
-
-function parseInvoicePaymentFailedCueEvent(
-  payload: JsonObject,
-  common: ParsedCueEventCommon<"stripe">,
-): Result<StripeInvoicePaymentFailedCueEvent, CueBoundaryError> {
-  if (
-    typeof payload.invoiceId !== "string" ||
-    !nullableString(payload.customerId) ||
-    !nullableString(payload.subscriptionId) ||
-    !safeInteger(payload.amountDueMinor) ||
-    typeof payload.currency !== "string" ||
-    !nonNegativeSafeInteger(payload.attemptCount) ||
-    !nullableSafeInteger(payload.nextPaymentAttemptAt)
-  ) {
-    return invalidCueField("event.payload");
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: common.organisationId,
-      integrationAccountId: common.integrationAccountId,
-      source: common.source,
-      nativeId: common.nativeId,
-      eventType: "invoice.payment_failed",
-      payload: {
-        invoiceId: payload.invoiceId,
-        customerId: payload.customerId,
-        subscriptionId: payload.subscriptionId,
-        amountDueMinor: payload.amountDueMinor,
-        currency: payload.currency,
-        attemptCount: payload.attemptCount,
-        nextPaymentAttemptAt: payload.nextPaymentAttemptAt,
-      },
-      at: common.at,
-    },
-  };
-}
-
-function parseRefundFailedCueEvent(
-  payload: JsonObject,
-  common: ParsedCueEventCommon<"stripe">,
-): Result<StripeRefundFailedCueEvent, CueBoundaryError> {
-  if (
-    typeof payload.refundId !== "string" ||
-    !nullableString(payload.chargeId) ||
-    !nullableString(payload.paymentIntentId) ||
-    !safeInteger(payload.amountMinor) ||
-    typeof payload.currency !== "string" ||
-    !nullableString(payload.failureReason)
-  ) {
-    return invalidCueField("event.payload");
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: common.organisationId,
-      integrationAccountId: common.integrationAccountId,
-      source: common.source,
-      nativeId: common.nativeId,
-      eventType: "refund.failed",
-      payload: {
-        refundId: payload.refundId,
-        chargeId: payload.chargeId,
-        paymentIntentId: payload.paymentIntentId,
-        amountMinor: payload.amountMinor,
-        currency: payload.currency,
-        failureReason: payload.failureReason,
-      },
-      at: common.at,
-    },
-  };
-}
-
-function parseSubscriptionDeletedCueEvent(
-  payload: JsonObject,
-  common: ParsedCueEventCommon<"stripe">,
-): Result<StripeSubscriptionDeletedCueEvent, CueBoundaryError> {
-  if (
-    typeof payload.subscriptionId !== "string" ||
-    typeof payload.customerId !== "string" ||
-    typeof payload.status !== "string" ||
-    typeof payload.cancelAtPeriodEnd !== "boolean" ||
-    !nullableSafeInteger(payload.canceledAt) ||
-    !nullableSafeInteger(payload.endedAt)
-  ) {
-    return invalidCueField("event.payload");
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: common.organisationId,
-      integrationAccountId: common.integrationAccountId,
-      source: common.source,
-      nativeId: common.nativeId,
-      eventType: "customer.subscription.deleted",
-      payload: {
-        subscriptionId: payload.subscriptionId,
-        customerId: payload.customerId,
-        status: payload.status,
-        cancelAtPeriodEnd: payload.cancelAtPeriodEnd,
-        canceledAt: payload.canceledAt,
-        endedAt: payload.endedAt,
-      },
-      at: common.at,
     },
   };
 }
@@ -1820,72 +1294,7 @@ type ParsedTierOneSubscriptionInput = {
 function createTierOneCueSubscription(
   input: ParsedTierOneSubscriptionInput,
 ): TierOneCueSubscription {
-  switch (input.match.source) {
-    case "stripe":
-      return createStripeTierOneCueSubscription(input, input.match);
-    case "shopify":
-      return createShopifyTierOneCueSubscription(input, input.match);
-    case "commerce":
-      return createCommerceTierOneCueSubscription(input, input.match);
-    default:
-      return assertNever(input.match);
-  }
-}
-
-function createStripeTierOneCueSubscription(
-  input: ParsedTierOneSubscriptionInput,
-  match: VariantBy<CueSubscriptionMatch, "source", "stripe">,
-): TierOneCueSubscription {
-  return {
-    subscriptionId: input.subscriptionId,
-    organisationId: input.organisationId,
-    version: input.version,
-    surfaceScope: {
-      kind: "slack",
-      workspaceId: input.workspaceId,
-      channelId: input.channelId,
-      threadKey: input.threadKey,
-    },
-    source: match.source,
-    eventType: match.eventType,
-    action: {
-      kind: "propose",
-      template: input.template,
-      delivery: input.delivery,
-    },
-    tier: 1,
-    debounceMs: input.debounceMs,
-    maxPerHour: input.maxPerHour,
-    enabled: true,
-  };
-}
-
-function createShopifyTierOneCueSubscription(
-  input: ParsedTierOneSubscriptionInput,
-  match: VariantBy<CueSubscriptionMatch, "source", "shopify">,
-): TierOneCueSubscription {
-  return {
-    subscriptionId: input.subscriptionId,
-    organisationId: input.organisationId,
-    version: input.version,
-    surfaceScope: {
-      kind: "slack",
-      workspaceId: input.workspaceId,
-      channelId: input.channelId,
-      threadKey: input.threadKey,
-    },
-    source: match.source,
-    eventType: match.eventType,
-    action: {
-      kind: "propose",
-      template: input.template,
-      delivery: input.delivery,
-    },
-    tier: 1,
-    debounceMs: input.debounceMs,
-    maxPerHour: input.maxPerHour,
-    enabled: true,
-  };
+  return createCommerceTierOneCueSubscription(input, input.match);
 }
 
 function createCommerceTierOneCueSubscription(
@@ -2002,14 +1411,6 @@ function parseCueSubscriptionMatch(
   eventType: unknown,
 ): Result<CueSubscriptionMatch, CueBoundaryError> {
   switch (source) {
-    case "stripe":
-      return isStripeCueEventType(eventType)
-        ? { ok: true, value: { source, eventType } }
-        : invalidCueField("subscription.eventType");
-    case "shopify":
-      return isShopifyCueEventType(eventType)
-        ? { ok: true, value: { source, eventType } }
-        : invalidCueField("subscription.eventType");
     case "commerce":
       return isCommerceCueEventType(eventType)
         ? { ok: true, value: { source, eventType } }
@@ -2017,28 +1418,6 @@ function parseCueSubscriptionMatch(
     default:
       return invalidCueField("subscription.source");
   }
-}
-
-function parseStripeCueEventType(
-  raw: unknown,
-): Result<StripeCueEventType, CueBoundaryError> {
-  switch (raw) {
-    case "charge.failed":
-    case "invoice.payment_failed":
-    case "refund.failed":
-    case "customer.subscription.deleted":
-      return { ok: true, value: raw };
-    default:
-      return invalidCueField("subscription.eventType");
-  }
-}
-
-function isStripeCueEventType(raw: unknown): raw is StripeCueEventType {
-  return parseStripeCueEventType(raw).ok;
-}
-
-function isShopifyCueEventType(raw: unknown): raw is ShopifyCueEventType {
-  return raw === "orders/create" || raw === "inventory_levels/update";
 }
 
 function isCommerceCueEventType(raw: unknown): raw is CommerceCueEventType {
@@ -2077,10 +1456,6 @@ function parseCueDeliveryMode(
   return invalidCueField("subscription.action.delivery");
 }
 
-function nullableString(value: unknown): value is string | null {
-  return value === null || typeof value === "string";
-}
-
 function safeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
 }
@@ -2113,10 +1488,6 @@ function compareCueQuantities(left: CueQuantity, right: CueQuantity): number {
   const leftAmount = BigInt(left.amount) * 10n ** BigInt(scale - left.scale);
   const rightAmount = BigInt(right.amount) * 10n ** BigInt(scale - right.scale);
   return leftAmount < rightAmount ? -1 : leftAmount > rightAmount ? 1 : 0;
-}
-
-function nullableSafeInteger(value: unknown): value is number | null {
-  return value === null || safeInteger(value);
 }
 
 function invalidCueField(field: string): Result<never, CueBoundaryError> {

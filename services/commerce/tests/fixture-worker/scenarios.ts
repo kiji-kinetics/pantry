@@ -8,6 +8,7 @@ import {
   parseLocation,
   parseOrder,
   parsePayment,
+  parseProduct,
   parseSalesChannel,
   parseShipment,
 } from "@kiji-kinetics/commerce-client";
@@ -19,6 +20,7 @@ import {
   writeLocation,
   writeOrder,
   writePayment,
+  writeProduct,
   writeSalesChannel,
   writeShipment,
 } from "../../src/commerce-persistence.ts";
@@ -301,6 +303,8 @@ function writeCommerceRecord(database: CommerceDatabase, merchantId: string, ent
       return writeSalesChannel(database, merchantId, parseSalesChannel(entry.record));
     case "location":
       return writeLocation(database, merchantId, parseLocation(entry.record));
+    case "product":
+      return writeProduct(database, merchantId, parseProduct(entry.record));
     case "order":
       return writeOrder(database, merchantId, parseOrder(entry.record));
     case "payment":

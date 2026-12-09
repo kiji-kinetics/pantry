@@ -173,7 +173,8 @@
 .chat-message > p {
   white-space: pre-wrap;
   margin: 0;
-  line-height: 1.65;
+  font-size: 0.9375rem;
+  line-height: 1.5;
 }
 .chat-message-actions {
   position: absolute;
@@ -207,7 +208,6 @@
   gap: 6px;
 }
 .chat-message-actions .response-actions {
-  --response-action-background: var(--portal-chat-background, var(--surface));
   flex-shrink: 0;
 }
 .chat-message-actions .response-actions-row button:not(:where(.pantry-select-trigger)) {
@@ -229,13 +229,32 @@
   justify-content: flex-end;
   background: transparent;
 }
-.chat-usage {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: color-mix(in oklch, var(--ink-3) 30%, transparent);
-  font-size: 11px;
+/* "Used N sources" under an answer. */
+.chat-sources-trace {
+  max-width: 100%;
+  margin-block: 12px;
+}
+/* A turn's work: one line above its answer. Its items keep the Trace gap. */
+.chat-turn-activity {
+  max-width: 560px;
+}
+.chat-run-details {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 20px;
+  text-decoration: none;
+}
+.chat-run-details:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.chat-run-details svg {
+  width: 12px;
+  height: 12px;
 }
 .chat-message-time,
 .chat-working-time {
@@ -302,8 +321,8 @@
 .chat-user {
   align-self: flex-end;
   background: var(--surface);
-  border-radius: 16px;
-  padding: 15px 20px;
+  border-radius: 18px;
+  padding: 10px 16px;
 }
 :root:not([data-portal-theme="dark"]) .chat-user {
   background: var(--paper);
@@ -344,67 +363,15 @@
   line-height: 1.2;
   margin: 0;
 }
-.chat-connector-card {
-  display: grid;
-  gap: 16px;
-  width: min(430px, 100%);
-  margin-top: 20px;
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--paper);
-}
-.chat-connector-card p {
-  margin: 0;
-  line-height: 1.5;
-}
-.chat-card-title {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-}
-.chat-card-title h3 {
-  margin: 0 0 4px;
-  font-size: 20px;
-}
-.chat-card-title span,
-.chat-destination,
-.chat-connector-card small {
-  font-size: 13px;
-  color: var(--ink-2);
-}
-.chat-connector-card small {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.chat-connector-card ul {
-  padding-inline-start: 20px;
-}
-.chat-connector-card h4 {
-  margin: 0 0 6px;
-  color: var(--ink-2);
-  font-size: 13px;
-  font-weight: 500;
-}
 .chat-composer {
   position: sticky;
   bottom: 0;
   display: grid;
   gap: 8px;
   background: var(--ground);
-  padding-block: 16px 8px;
+  padding-block: 16px 12px;
 }
 
-.chat-composer > div {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  padding: 12px;
-  background: var(--paper);
-}
 .chat-composer textarea {
   flex: 1;
   min-width: 0;
@@ -556,30 +523,9 @@
   box-shadow: none;
   text-decoration: none;
 }
-.chat-setup-dialog {
-  width: min(800px, calc(100vw - 32px));
-  max-height: calc(100dvh - 48px);
-  overflow-y: auto;
-  overscroll-behavior: var(--portal-contained-overscroll);
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: 24px;
-}
-.chat-setup-dialog::backdrop {
-  background: color-mix(in oklch, var(--pantry-shadow-color) 35%, transparent);
-}
-.chat-setup-dialog .custom-connector-detail {
-  margin-block: 24px;
-}
 @media (max-width: 760px) {
   .chat-message {
     max-width: 100%;
-  }
-  .chat-connector-card {
-    padding: 20px;
-  }
-  .chat-setup-dialog {
-    padding: 20px;
   }
 }
 
@@ -721,15 +667,6 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-.chat-composer > div {
-  border-color: var(--border);
-  background: var(--paper);
-  border-radius: 18px;
-  box-shadow: var(--shadow-card);
-}
-.chat-composer > div:focus-within {
-  border-color: var(--ink-3);
 }
 .chat-composer textarea {
   color: var(--ink);
@@ -901,8 +838,10 @@
   background: rgb(0 0 0 / 12%);
   transition: opacity 100ms ease-out;
 }
-.chat-history-dialog[data-state="closing"],
-.chat-history-dialog[data-state="closing"]::backdrop {
+/* The exit of the shared dialog helper: it closes the drawer when this fade
+   ends. */
+.chat-history-dialog[data-closing],
+.chat-history-dialog[data-closing]::backdrop {
   opacity: 0;
 }
 @starting-style {
@@ -982,6 +921,8 @@
 }
 
 .chat-underlay .chat-composer {
+  /* The form has no foot here; the thread's 12px margin is under it. */
+  --composer-beam-drop: -12px;
   position: relative;
   z-index: 1;
   flex-shrink: 0;
@@ -1091,7 +1032,7 @@
   min-width: 0;
   height: 42px;
   padding-inline: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: 10px;
   color: var(--ink-2);
 }
@@ -1263,7 +1204,8 @@
   }
 }
 
-/* A tray behind the top edge of the composer, so the two read as one object. */
+/* A tray behind the top edge of the composer, as wide as the field, so the
+   two read as one object. Its header opens and closes the list. */
 .chat-composer:has(> .chat-queue) {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -1272,64 +1214,85 @@
   position: relative;
   z-index: 0;
   min-width: 0;
-  margin: 0 16px -22px;
-  padding: 8px 6px 28px;
+  margin: 0 0 -22px;
+  padding: 0 0 28px;
   border: 1px solid var(--border);
-  border-radius: 14px 14px 0 0;
+  border-radius: 22px 22px 0 0;
   background: var(--surface);
   font-size: 13px;
 }
 .chat-queue h3 {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
   margin: 0;
-  padding: 0 8px 4px;
+  font: inherit;
+}
+.chat-queue h3 > button:not(:where(.pantry-select-trigger)) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--ink);
-  font-size: 12px;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+.chat-queue h3 > button:not(:where(.pantry-select-trigger)):focus-visible {
+  outline: 2px solid var(--pantry-focus);
+  outline-offset: -2px;
+}
+.chat-queue h3 b {
+  flex: none;
   font-weight: 500;
-  line-height: 16px;
 }
 .chat-queue h3 span {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   color: var(--ink-3);
-  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.chat-queue h3 svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.chat-queue[data-open="true"] h3 svg {
+  rotate: 180deg;
 }
 .chat-queue ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1px;
-  max-height: 168px;
+  max-height: 176px;
   margin: 0;
-  padding: 0;
+  padding: 0 4px 2px;
   overflow-y: auto;
   list-style: none;
 }
 .chat-queue li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 2px 4px 2px 8px;
+  gap: 2px;
+  min-height: 34px;
+  padding: 0 4px 0 8px;
   border-radius: 8px;
 }
 .chat-queue li:hover,
 .chat-queue li:focus-within {
   background: color-mix(in oklch, var(--ink) 5%, transparent);
 }
-.chat-queue li > svg {
-  flex: none;
-  color: var(--ink-3);
-}
 .chat-queue li > p {
   flex: 1;
   min-width: 0;
-  margin: 0;
+  margin: 0 8px 0 0;
   overflow: hidden;
   color: var(--ink);
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1338,35 +1301,18 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: auto;
+  width: 28px;
+  height: 28px;
   min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
   box-shadow: none;
-  color: var(--ink-2);
+  color: var(--ink-3);
   cursor: pointer;
-  font: inherit;
 }
-.chat-queue li > .chat-queue-steer {
-  gap: 4px;
-  height: 26px;
-  padding: 0 9px 0 7px;
-  background: color-mix(in oklch, var(--ink) 6%, transparent);
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 500;
-}
-.chat-queue li > .chat-queue-steer:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--ink) 14%, transparent);
-}
-.chat-queue li > .chat-queue-remove {
-  width: 26px;
-  height: 26px;
-}
-.chat-queue li > .chat-queue-remove:hover:not(:disabled) {
+.chat-queue li > button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
   background: color-mix(in oklch, var(--ink) 8%, transparent);
   color: var(--ink);
 }
@@ -1382,30 +1328,28 @@
     transform: rotate(360deg);
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .chat-queue h3 svg {
+    transition: rotate var(--motion-quick);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .chat-queue-spinner {
     animation: none;
   }
 }
 @media (pointer: coarse) {
-  .chat-queue li > .chat-queue-steer {
-    height: 36px;
-    padding-inline: 10px 12px;
+  .chat-queue h3 > button:not(:where(.pantry-select-trigger)) {
+    min-height: 44px;
   }
-  .chat-queue li > .chat-queue-remove {
+  .chat-queue li > button:not(:where(.pantry-select-trigger)) {
     width: 36px;
     height: 36px;
   }
 }
-@media (width <= 480px) {
-  .chat-queue {
-    margin-inline: 8px;
-  }
-  .chat-queue h3 span {
-    display: none;
-  }
-}
 
+/* The field sits in a clear frame, 6px wide with a hairline outside it. The
+   page and the voice beam (composer-glow.css) show through the frame. */
 .chat-composer > .chat-composer-surface {
   position: relative;
   z-index: 1;
@@ -1414,7 +1358,32 @@
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: 22px;
-  box-shadow: 0 3px 14px rgb(0 0 0 / 4%);
+  background: var(--paper);
+  box-shadow:
+    0 0 0 6px color-mix(in oklch, var(--paper) 45%, transparent),
+    0 0 0 7px color-mix(in oklch, var(--ink) 9%, transparent),
+    0 10px 28px -10px rgb(0 0 0 / 12%);
+}
+.chat-composer > .chat-composer-surface:focus-within {
+  border-color: var(--ink-3);
+}
+/* What goes with the message sits above its text: the page chip, then the
+   files on their own line. The row has one height with the chip on or off and
+   for a name of any length, so the text and the controls below never move. A
+   composer with no page and no file has no row. The row takes the width of
+   the composer and gives it none: a long name is cut, it does not widen the
+   chat. */
+.chat-composer-surface > .chat-composer-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 34px;
+  padding: 5px 4px;
+  contain: inline-size;
+}
+.chat-composer-surface > .chat-composer-context:empty {
+  display: none;
 }
 .chat-composer-surface > textarea {
   display: block;
@@ -1699,6 +1668,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1714,10 +1684,11 @@
    file a chip with its name. Both take a small remove button. */
 .chat-selected-files {
   display: flex;
+  flex: 1 0 100%;
   flex-wrap: wrap;
   gap: 8px;
   margin: 0;
-  padding: 4px 4px 8px;
+  padding: 2px 0;
   list-style: none;
 }
 .chat-selected-file {

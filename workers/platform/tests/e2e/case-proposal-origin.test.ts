@@ -324,7 +324,7 @@ async function caseProposalInput(
   const provenance = {
     organisationId: ORGANISATION_ID,
     integrationAccountId: "integration_lab",
-    source: "lab" as const,
+    source: "commerce" as const,
     resourceType: "commerce_order" as const,
     resourceId: "order_origin",
     revision: 1,
@@ -393,7 +393,12 @@ async function caseProposalInput(
         basedOnRevision: 0,
         requestAuthority: turn.requestAuthority,
         action,
-        authority: { kind: "lab" as const },
+        authority: {
+          kind: "commerce_system" as const,
+          system: "builtin_commerce" as const,
+          revision: 1,
+          integrationAccountId: "integration_lab",
+        },
         provenance,
         origin: {
           kind: "agent_session" as const,
@@ -419,7 +424,12 @@ async function caseProposalInput(
       basedOnRevision: 0,
       requestAuthority: turn.requestAuthority,
       action,
-      authority: { kind: "lab" as const },
+      authority: {
+        kind: "commerce_system" as const,
+        system: "builtin_commerce" as const,
+        revision: 1,
+        integrationAccountId: "integration_lab",
+      },
       provenance,
       origin: {
         kind: "merchant_control" as const,

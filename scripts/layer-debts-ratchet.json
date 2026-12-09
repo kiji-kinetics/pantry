@@ -1,23 +1,23 @@
 {
   "totals": {
     "env-merge": {
-      "merges": 16
+      "merges": 15
     },
     "foundation-misfit": {
-      "links": 10,
+      "links": 9,
       "names": 33
     },
     "table-read": {
       "reads": 6
     },
     "surface-nonpublic": {
-      "imports": 16
+      "imports": 15
     },
     "interpolated-table": {
       "writes": 9
     },
     "contract-runtime": {
-      "imports": 91
+      "imports": 76
     }
   },
   "kinds": {
@@ -28,7 +28,6 @@
         "merges areas/commerce -> foundation/contracts": 1,
         "merges areas/commerce -> foundation/kernel": 1,
         "merges areas/devices -> foundation/kernel": 1,
-        "merges areas/integrations -> foundation/kernel": 1,
         "merges foundation/actor-runtime -> foundation/kernel": 1,
         "merges foundation/agent -> foundation/kernel": 5,
         "merges surfaces/webhooks -> foundation/kernel": 1,
@@ -42,7 +41,7 @@
         "links foundation/connections": 5,
         "links foundation/control": 1,
         "links foundation/conversation": 1,
-        "links foundation/ui": 3,
+        "links foundation/ui": 2,
         "names foundation/agent": 11,
         "names foundation/authority": 8,
         "names foundation/collaboration": 1,
@@ -94,7 +93,6 @@
         "imports surfaces/portal -> areas/brain": 1,
         "imports surfaces/portal -> areas/cafe": 2,
         "imports surfaces/portal -> areas/commerce": 5,
-        "imports surfaces/portal -> areas/integrations": 1,
         "imports surfaces/portal -> areas/kitchen": 2,
         "imports surfaces/portal -> areas/organisation": 5
       }
@@ -143,8 +141,7 @@
         "imports areas/cafe -> foundation/agent-tools": 1,
         "imports areas/cafe -> foundation/connections": 1,
         "imports areas/cafe -> foundation/tenancy": 1,
-        "imports areas/commerce -> foundation/actor-runtime": 1,
-        "imports areas/commerce -> foundation/agent": 3,
+        "imports areas/commerce -> foundation/agent": 2,
         "imports areas/commerce -> foundation/agent-tools": 1,
         "imports areas/commerce -> foundation/connections": 4,
         "imports areas/commerce -> foundation/control": 3,
@@ -157,15 +154,14 @@
         "imports areas/inbox -> foundation/ui": 4,
         "imports areas/integrations -> foundation/actor-runtime": 2,
         "imports areas/integrations -> foundation/agent": 1,
-        "imports areas/integrations -> foundation/authority": 9,
-        "imports areas/integrations -> foundation/connections": 9,
-        "imports areas/integrations -> foundation/control": 3,
-        "imports areas/integrations -> foundation/tenancy": 4,
+        "imports areas/integrations -> foundation/authority": 5,
+        "imports areas/integrations -> foundation/connections": 5,
+        "imports areas/integrations -> foundation/control": 1,
+        "imports areas/integrations -> foundation/tenancy": 2,
         "imports areas/integrations -> foundation/ui": 5,
         "imports areas/kitchen -> foundation/agent-tools": 3,
         "imports areas/kitchen -> foundation/control": 4,
         "imports areas/organisation -> foundation/control": 3,
-        "imports areas/organisation -> foundation/tenancy": 1,
         "imports areas/organisation -> foundation/ui": 3
       }
     }

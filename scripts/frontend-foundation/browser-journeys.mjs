@@ -18,8 +18,9 @@ const portalOnly = process.argv.includes("--portal");
 // `--demo` runs only the demo of a presentation (`apps/portal/src/demo`), on
 // the Portal alone. Run it after a change to the example data.
 const demoOnly = process.argv.includes("--demo");
-// `--languages` runs only the language journey of Plan 101 on the demo: the
-// account menu's 日本語, a reload, a phone and 320 px, and English again.
+// `--languages` runs only the language journeys of Plan 101: on the demo, the
+// account menu's 日本語, a reload, a phone and 320 px, and English again; on
+// the Portal fixture, the sentences that the server words on Today.
 const languagesOnly = process.argv.includes("--languages");
 // `--language-sweep` lists the English that each demo page still shows in
 // Japanese, in output/portal-japanese/sweep.json. It is a measure, not a check.
@@ -94,6 +95,14 @@ const languageJourney = join(
 const languageSweep = join(
   root,
   "scripts/frontend-foundation/language-sweep.js",
+);
+const serverTextJourney = join(
+  root,
+  "scripts/frontend-foundation/server-text-journey.js",
+);
+const serverTextPreviewJourney = join(
+  root,
+  "scripts/frontend-foundation/server-text-preview-journey.js",
 );
 const accountSetupBundle = join(artifactDir, "account-setup-journey.js");
 
@@ -368,7 +377,7 @@ function checkPortal() {
   const ui = runCli("run-code", ["--filename", portalUiJourney]);
   assertCheck(
     ui.status === "passed",
-    "the previews: checkout, access, orders, agents, knowledge, a connector, Today, Bakes and the sidebar",
+    "the previews: checkout, access, orders, agents, knowledge, Today, Bakes and the sidebar",
   );
   for (const check of ui.checks) process.stdout.write(`  - ${check}\n`);
   const demo = checkDemo();
@@ -397,7 +406,28 @@ function checkLanguages() {
     languages.status === "passed",
     "the languages: 日本語 in the account menu turns the shell, Today and Settings Japanese, stays after a reload, fits a phone and 320 px, and English turns it back",
   );
-  return languages;
+  // The sentences that the server words, on the Portal fixture.
+  runCli("run-code", ["--filename", portalFixture]);
+  runCli("goto", [`${portalUrl}/portal?p21_auth=1&p21_provider=1`]);
+  const serverText = runCli("run-code", ["--filename", serverTextJourney]);
+  for (const problem of serverText.problems)
+    process.stdout.write(`  - ${problem}\n`);
+  assertCheck(
+    serverText.status === "passed",
+    "the server's sentences: Today shows a blocker and a waiting change of the home read, and a refused approval shows its control error, in Japanese for 日本語, and in English for English",
+  );
+  // The sentences that the server words, on the dev previews.
+  const serverTextPreview = runCli("run-code", [
+    "--filename",
+    serverTextPreviewJourney,
+  ]);
+  for (const problem of serverTextPreview.problems)
+    process.stdout.write(`  - ${problem}\n`);
+  assertCheck(
+    serverTextPreview.status === "passed",
+    "the server's sentences on the previews: a capability name on Access, a failed chat turn, a refused bake and a device's activity show in Japanese for 日本語, and as the server sent them for English",
+  );
+  return { ...languages, serverText, serverTextPreview };
 }
 
 function checkPortalNavigation(workspace) {

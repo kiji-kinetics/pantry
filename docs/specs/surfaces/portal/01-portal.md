@@ -51,30 +51,32 @@ them out.
 
 `WORKSPACE_PAGE_DESCRIPTORS` in `foundation/ui/route.ts` is the one list of pages. It
 gives each page its segment, navigation label, title, description, surface area (`group`)
-and optional detail record. It has 33 page values. `WORKSPACE_NAVIGATION` in the same file
-puts 29 of them in the twelve entries of the sidebar, in four groups:
+and optional detail record. It has 32 page values. `WORKSPACE_NAVIGATION` in the same file
+puts 28 of them in the thirteen entries of the sidebar, in four groups:
 
-| Group     | Entry          | Pages, with the segment                                                                                                                                                                                                                |
-| --------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Today     | Today          | Today (none)                                                                                                                                                                                                                           |
-| Pantry    | Orders         | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                                     |
-| Pantry    | Register       | Register `register`                                                                                                                                                                                                                    |
-| Pantry    | Hours & roster | Hours & roster `shop-hours`                                                                                                                                                                                                            |
-| Pantry    | Bakes          | Bakes `bakes`                                                                                                                                                                                                                          |
-| Pantry    | Menus          | Menus `menus`                                                                                                                                                                                                                          |
-| Pantry    | Products       | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                                                        |
-| Pantry    | Stock          | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                                                                  |
-| Gantry    | Simulator      | Simulator `workflow-simulator`                                                                                                                                                                                                         |
-| Gantry    | Devices        | Devices `devices`                                                                                                                                                                                                                      |
-| Workspace | Inbox          | Inbox `inbox`                                                                                                                                                                                                                          |
-| Workspace | Agents         | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                                                 |
-| Workspace | Settings       | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Webhooks `webhooks`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
+| Group     | Entry          | Pages, with the segment                                                                                                                                                                      |
+| --------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Today     | Today          | Today (none)                                                                                                                                                                                 |
+| Pantry    | Orders         | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                           |
+| Pantry    | Register       | Register `register`                                                                                                                                                                          |
+| Pantry    | Hours & roster | Hours & roster `shop-hours`                                                                                                                                                                  |
+| Pantry    | Bakes          | Bakes `bakes`, Production requests `production-requests`                                                                                                                                     |
+| Pantry    | Menu Designer  | Menu Designer `menus`                                                                                                                                                                        |
+| Pantry    | Products       | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                              |
+| Pantry    | Ingredients    | Stock levels `inventory`, Purchasing `suppliers`                                                                                                                                             |
+| Gantry    | Simulator      | Simulator `workflow-simulator`                                                                                                                                                               |
+| Gantry    | Devices        | Devices `devices`                                                                                                                                                                            |
+| Workspace | Inbox          | Inbox `inbox`                                                                                                                                                                                |
+| Workspace | Agents         | Agents `agents`, Knowledge `knowledge`                                                                                                                                                       |
+| Workspace | Settings       | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
 
 "Pantry" holds its entries in three sets, one for each job, with a gap between two
-sets: Orders, Register, Hours & roster and Bakes (what people order, when the shop is open and who works, and what the shop still makes), Menus
-(the design of the menu), and Products and Stock (products, recipes, margins, supplies and
-the requests that fill the stock). A production request asks for a batch of a product
-for stock, so it is a tab of Stock beside Purchasing.
+sets: Orders, Register, Hours & roster and Bakes (what people order, when the shop is open and who works, and what the shop still makes), Menu Designer
+(the design of the menu), and Products and Ingredients (what the shop sells, with its
+recipes and margins, and what the shop buys, with its stock levels and purchasing). A
+production request asks for a batch of a product, so it is a tab of Bakes. The stock of
+a product is on Products and Bakes; Ingredients holds the stock of ingredients and
+supplies only.
 
 The sidebar link of an entry opens its first page. No address changed when the entries
 replaced the product tabs. The surface area of a page (Commerce, Café, Kitchen, Workspace,
@@ -176,7 +178,7 @@ The search button in the sidebar head, `⌘K` and `Ctrl+K` open one modal dialog
 (`surfaces/portal/ui/workspace-search.tsx`). It searches the 30 pages of the navigation
 by label, title, segment, description and entry. Each entry with several pages shows one
 time, as a heading over its pages; the entries with one page (Today, Register, Hours & roster,
-Menus, Simulator, Devices and Inbox) share the heading "Pages".
+Menu Designer, Simulator, Devices and Inbox) share the heading "Pages".
 An exact label comes first, then a label that starts with the query; the heading of the
 best match leads. It searches no records and no provider data.
 Arrow keys, Home and End move the active option, and Enter opens it. Escape or the Esc
@@ -186,8 +188,10 @@ search button. A footer shows these keys: ↑ ↓ Navigate, ↵ Open and Esc Clo
 ### Chat beside a page
 
 **Ask** opens the `chat` route and keeps the address of the page in the router state
-(`chatReturnPath`). The page stays on screen. A page link then moves the page beside the
-chat and keeps the chat open. Closing the chat returns to that page. Full-screen chat
+(`chatReturnPath`). The page stays on screen, with the record that it has open, such as an
+order or a product. A page link, a record link (`PageLink` of `foundation/ui`) and the
+back link of a record page then move the page beside the chat and keep the chat open.
+Closing the chat returns to that page. Full-screen chat
 starts with the rail collapsed. An expansion there does not change the stored rail
 choice. FND-03 and FND-09 own the conversation and the screen context.
 
@@ -223,7 +227,7 @@ kinds come in this order.
 4. **Pack**: one row with the number of the customer orders that are not fulfilled and
    not cancelled. Its note names the order that waited longest. With one order the row
    opens that order, and with more it opens Orders. Today reads one page of 50 orders and
-   sorts it, because the Shopify read cannot sort by the placed time. With more than 50
+   sorts it by the placed time. With more than 50
    open orders, the row says "More than 50".
 5. **Problem**: the other attention items (`blocked`, `failed` and `uncertain`), then the
    blockers from the lifecycle, the readiness check and the action ledger, then one row
@@ -243,7 +247,7 @@ of the text, and draws them below. No fact is only in a chart.
 | Sales today     | The sales of the day as they add up (`PaceChart`), against the same weekday of the week before: green where today is ahead, red where it is behind, and a dashed line to the end of the day at the pace of now. A sale is an order that is not cancelled, at its placed time | `GET …/commerce/sales-timeline`: today again each 5 minutes, the 4 weeks before one time    |
 | On the counter  | Each product with a stock level: its photo in a `Ring` that fills with the counter stock against the level, with "Bake N", "Baking", "No bake yet", "Full" or "Good". Eight products at most; the line links to Bakes for the others                                         | The Bakes read of the Bake rows                                                             |
 | Stock to watch  | The five ingredients and supplies with the least stock, each as a `LevelBar` of what is left against the target, with a mark at the reorder point                                                                                                                            | The inventory read of the Order rows                                                        |
-| Money           | The margin of the plan of Costs & margins, as the parts of the planned sales of a day (`ShareBar`): ingredients, packaging, waste, fees and tax, margin. Then the payouts of Stripe and Square that arrive today and in the six days after (`DayBars`)                       | `GET …/commerce/costs` and `GET …/commerce/bank-payouts`, one time when Today opens         |
+| Money           | The margin of the plan of Costs & margins, as the parts of the planned sales of a day (`ShareBar`): ingredients, packaging, waste, fees and tax, margin. Then the payouts of Square that arrive today and in the six days after (`DayBars`)                                  | `GET …/commerce/costs` and `GET …/commerce/bank-payouts`, one time when Today opens         |
 | What sold today | The pieces that the shop sold today, as one tile for each product with the size of its pieces (`MixChart`), from the lines of the orders that are not cancelled. The eleven products with the most pieces have a tile, and the others share one                              | `GET …/commerce/order-times` for today, again each 5 minutes; the 200 newest orders at most |
 | Busy hours      | The orders of each hour of each weekday, on average over the four weeks before today (`HeatGrid`). A darker cell has more orders, and a frame marks the hour of now                                                                                                          | The 4 weeks of the sales timeline of the sales card                                         |
 
@@ -297,11 +301,18 @@ keeps the last answer and shows an updating notice.
 
 ### Bakes
 
-The Bakes page of Kitchen has three views, as underlined text tabs. The open view is state
-of the page, so the page has one address.
+The Bakes page of Kitchen has one view for each time, as underlined text tabs: **Today**,
+**Tomorrow** and **Last 7 days**, and **Robot bakes** for a shop with robots. The open view
+is state of the page, so the page has one address. A level is the count of pieces that the
+shop wants on the counter; the page has no view of its own for the levels.
 
-1. **Bake** is the first view. It has one row for each product with a stock level, and the
-   Platform gives the number to bake (`toBakePieces`). **Baked** records the planned count
+1. **Today** is the first view. It has one row for each product with a stock level, and the
+   Platform gives the number to bake (`toBakePieces`). The detail of each row names the
+   level. The name of a product opens its level in a side drawer, and **Add product**
+   opens a new one; an admin edits there, and every other member reads. A level names a
+   recipe workflow and a kitchen, or neither: then a person bakes the product by hand. A
+   shop with no robot kitchen sees no such choice. A shop with no level sees one sentence
+   on what a level is, and **Add product** for an admin. **Baked** records the planned count
    at once. The row then shows the count with − and +, and **Undo**. One correction goes
    out 1.5 seconds after the last press, or when the page hides. A row reads as baked only
    from a record that the Platform gave. A save that fails stays in its row as an alert
@@ -315,13 +326,12 @@ of the page, so the page has one address.
    proposal links to it and takes no hand bake. The page sends no count while a write of
    the same record runs. Each press keeps the focus in its row or in the list. When a read
    fails, the view says how old its numbers are. A viewer sees the numbers and no control.
-2. **Stock levels** is the table of the levels. An admin sets a level in a side drawer. A
-   level names a recipe workflow and a kitchen, or neither: then a person bakes the
-   product by hand. A shop with no robot kitchen sees no such choice.
+2. **Tomorrow** is the bake plan of the next sale day, and **Last 7 days** gives what the
+   sell-outs and the waste cost, with **Close the day**. KIT-05 gives both.
 3. **Robot bakes** holds the authority of each kitchen and the bake proposals. A shop with
    no active gateway, no kitchen with an authority and no proposal does not see it.
 
-The sizes of Bake are for a tablet on the counter: the name is 32 px, the number 44 px, the
+The sizes of Today are for a tablet on the counter: the name is 32 px, the number 44 px, the
 detail 22 px and the button 96 px high. No number is larger than 44 px, and no weight is
 above 500. The layout follows the width of the list (a container query), so the page
 fits a landscape tablet, a portrait tablet and a phone of 390 px. The page reads again
@@ -350,7 +360,7 @@ approval with a step-up (COM-04).
 
 - **KOMOJU on Integrations** (Plan 98). For a Kiji Checkout shop, an owner or admin
   opens the KOMOJU card (`payment-accounts/komoju-account.tsx`, given to the
-  Integrations page as `komojuSetup`, as Stripe is). A flat form takes the publishable
+  Integrations page as `komojuSetup`). A flat form takes the publishable
   key, the secret key, the webhook secret, the methods (a checkbox for each KOMOJU
   method) and the days to pay a voucher or a bank transfer (1 to 30, default 3). The card
   says that KOMOJU has no restricted key, so the secret key has full access to the KOMOJU
@@ -362,7 +372,7 @@ approval with a step-up (COM-04).
 - **Payment methods on Checkout.** Section 4 of the profile editor
   (`checkout-profiles/payment-routes.tsx`) has a row for each method that an account
   takes: a checkbox turns the method on, and a `Select` names the account that takes it.
-  The page offers only the bindings that take the method (Stripe and Square: a card;
+  The page offers only the bindings that take the method (Square: a card;
   KOMOJU: its methods), from `paymentBindings` of `GET …/commerce/checkout-profiles`
   (viewer). The editor writes only `method_routes`; a draft of the old `external_provider`
   kind opens with a route for each method of its binding. A row flags an account that
@@ -372,39 +382,6 @@ approval with a step-up (COM-04).
   no payment now (`checkout_payment_account_inactive`) or that does not take the method
   (`checkout_payment_route_invalid`), with a `detail` that names the method and the
   account.
-- **Sites on Checkout** (Plan 98, `checkout-profiles/site-origins.tsx`). Under the profile,
-  an owner or admin sees the **Sites** of each storefront: the shop's own sites that may
-  show this checkout. The list is here, and not on another page of Settings, because an
-  admin who asks "where may customers buy with this checkout?" opens Checkout. An add or
-  a remove saves the whole list at the revision that the page read. The field gives the
-  rule of the form before it sends a wrong origin: https and the host, with no path, no
-  final slash and no wildcard. When another person changed the list, the page says
-  "Another person changed the list. Read it again.", takes no change until **Read it
-  again**, and keeps the typed site.
-
-### Webhooks
-
-Settings › Webhooks (`webhooks/route.tsx`) is beside API keys, because both give the
-shop's own systems access. It is for owners and admins; another person sees one sentence.
-
-- The list shows each webhook with its address, its events, the posts that wait or
-  failed, and **Failing** or **Secret not read**. Pantry's own subscription is not in it.
-- A row opens a side drawer with the posts, the state, and how long an old secret still
-  signs. It has **Show the secret** (only while nobody read it), **Restart** (only when
-  it is failing), **New secret…** and **Delete…**, which asks again.
-- **Add webhook** takes an https address and the events. **New secret…** takes how many
-  hours the old secret still signs: 0 to 24, and 24 as the default.
-- After an add or a new secret, the page asks for the secret at once
-  (`…/secret-display` through `controlSecretMutation`) and shows it one time
-  (`ShownOnceSecret` in `foundation/ui`, which API keys also uses): a copy button and
-  "Kiji Pantry cannot show it again." The secret is only in the state of the open
-  drawer. **Done**, Escape, the close button and a page that is left take it out of the
-  page. It is in no store of the browser, no address, no log and no screen observation:
-  the page registers no view source.
-- A failed display leaves the secret unread, and **Show the secret** asks again. When
-  another person read it first, the drawer says so and shows nothing.
-- `drawer-form.tsx` is the form of both pages. Its foot shows a failure above the
-  buttons, in view wherever the fields stand.
 
 ### Appearance and preferences
 
@@ -412,7 +389,8 @@ shop's own systems access. It is for owners and admins; another person sees one 
   (`slate-coral`, shown as Slate, `espresso` or `paper`). The default is `system` and
   `slate-coral`.
 - Preferences belong to the person and follow the person to another browser. The areas
-  are `appearance`, `chat`, `kitchen` (the Kitchen scene) and `language`.
+  are `appearance`, `chat`, `kitchen` (the Kitchen scene), `language` and `recipes`
+  (the "Costs" or "With method" view of the Recipes page).
 - Kitchen pages can have their own light or dark mode. The palette stays the account
   palette.
 - A script in `apps/portal/index.html` sets the theme before the first paint, from the
@@ -433,11 +411,26 @@ shop's own systems access. It is for owners and admins; another person sees one 
   `apps/portal/index.html` use it before the account's choice loads.
 - Each page of the Portal has its text in both languages: the shell, the page bodies,
   their dialogs, drawers and toasts, the chat panel, the sign-in and the error pages.
-  Data (product names, people, server errors, agent answers) stays as it is. Text that
-  the server words stays English (Plan 101, "Known limits").
+  Data (product names, people, server errors, agent answers) stays as it is.
+- A fixed sentence that the server words has its Japanese in a list of
+  `defineServerTexts` in `packages/control-api/src/texts/`: Today, the chat (notes,
+  failures, refusals, tool steps, model descriptions), the capability names, Access, the
+  Orders refusals, Bakes, the device activity, the Kitchen scenarios, the Inbox reply
+  sources and the Activity titles of Brain. The server sends the English sentence and
+  marks it with `.text`, whose type refuses a sentence without Japanese; the Portal
+  shows `.in(language, text)`. The control error codes have their sentence in both
+  languages (`CONTROL_ERROR_TEXTS`). Other text that the server words stays English
+  (Plan 101, "Known limits").
 - A function or a prop that words text for a person takes the language as a required
   parameter: a contract file takes it from its caller, and an agent-only caller
   passes `"en"`.
+- Sous Chef answers a person in their language (Plan 101, D8). A turn of the Portal chat
+  and a turn of a Slack message read the `language` preference of the person
+  (`readPersonLanguage`: one read of global D1, no write) and add one line to the turn's
+  text (`answerLanguageInstruction` in `foundation/conversation/messages/`). English adds
+  no line, so the turn of a person who chose nothing does not change. The line is not
+  part of the system prompt: a Slack thread has several authors, and a Session keeps the
+  instructions that it started with. `e2e/sous-chef-language.test.ts` proves both.
 - The page search finds a page by its name in either language.
 - Dates, numbers and yen use `Intl` with `ja-JP` for Japanese. Japanese uses Inter for
   Latin letters and figures and a Japanese system font for the rest
@@ -449,6 +442,16 @@ shop's own systems access. It is for owners and admins; another person sees one 
   `output/portal-japanese/`. `language-sweep.js` (`--language-sweep`) lists the English
   that each demo page still shows in Japanese (`output/portal-japanese/sweep.json`): a
   measure for a person, not a check.
+- `server-text-journey.js` and `server-text-preview-journey.js` (also in `--languages`)
+  prove the sentences that the server words: on the Portal fixture and the dev previews, a
+  sentence of Today, a control error, a capability name, a failed chat turn, a bake
+  refusal and a device's activity show in Japanese for 日本語 and unchanged for English.
+- `pnpm lint:portal-text` (`scripts/check-portal-text.mjs`) parses each Portal `.tsx` file
+  and counts the English text that a component writes itself, outside a catalogue: JSX
+  text, and a string in an attribute that a person reads or hears. The ratchet
+  `scripts/portal-text-ratchet.json` holds the count of each file: names, the legal pages
+  and the physics evidence of the Simulator. A count may only fall, and a new file starts
+  at zero. The check does not see a string from a variable or from the server.
 
 ### Page states and feedback
 
@@ -469,8 +472,10 @@ shop's own systems access. It is for owners and admins; another person sees one 
   5 s. An archive needs the typed Organisation name (`ArchiveConfirm`).
 - After `configuration_conflict`, the Portal reads the workspace again and says that
   another session changed it.
-- After a release, a tab that asks for an old code file reloads one time for each
-  release (`stale-release.ts`).
+- After a release, a tab still runs the old code. When a page fails in that tab, the
+  tab reads the release that the server serves and reloads into it. It reloads one time
+  for each pair of its release and the server's release (`stale-release.ts`). The error
+  page shows only when a reload cannot repair the page.
 - A review of a page checks its populated, empty, loading, failed and restricted states
   where they exist. It also checks the keyboard, a narrow width, the dark theme and
   reduced motion.
@@ -610,7 +615,7 @@ no value writes nothing. An unknown area answers `404`.
 | `pantry:organisation-id:<handle>`                   | `localStorage`   | The id for early reads                     |
 | `pantry.portal.last-used-workspace:<handle>`        | `localStorage`   | The last workspace                         |
 | `pantry:mutation:<intent>`                          | `sessionStorage` | A write key and its fingerprint            |
-| `pantry:stale-release-reload`                       | `sessionStorage` | The release that already reloaded          |
+| `pantry:stale-release-reload`                       | `sessionStorage` | The two releases of the last reload        |
 
 ### Main files
 

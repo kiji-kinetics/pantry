@@ -4,6 +4,7 @@ import type {
   MerchantRevision,
   CommerceEntityPlaneDeliveryId,
   CommerceMutationReceiptOutcome,
+  SystemCommerceEntityKind,
 } from "@kiji-kinetics/commerce-contracts";
 import { sameRelationshipDefinitionRef } from "@kiji-kinetics/commerce-contracts/commerce-relationship-references";
 import { parseCommerceProviderReceipt } from "@kiji-kinetics/area-commerce-contract/server/provider-receipts";
@@ -16,8 +17,12 @@ import type { ActionLedgerActivity as OrganisationActionLedgerActivity } from "@
 import type { OrganisationCommerce } from "../actors/organisation/organisation-commerce";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { CommerceProjectionHistoryEntry } from "../actors/commerce-projection";
-import { projectionKindForEntityType } from "./blotter-source";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { CommerceResourceEventV1 } from "@kiji-kinetics/commerce-client";
+import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { commerceProviderResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
+import { resolveOrganisationCommerceSystem } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import { assertNever } from "@kiji-kinetics/std";
 import type {
   CommerceActivityResource,
@@ -27,14 +32,13 @@ import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 
 export type CommerceActivityEvent =
   | Readonly<{
-      kind: "blotter_history";
+      kind: "commerce_event";
       resource: CommerceActivityResource;
       eventId: string;
-      disposition: CommerceProjectionHistoryEntry["disposition"];
+      eventKind: string;
       revision: number;
+      merchantRevision: number;
       occurredAt: string;
-      processedAt: number;
-      deliveryCount: number;
     }>
   | Readonly<{
       kind: "case";
@@ -91,7 +95,7 @@ export type CommerceActivityEvent =
     }>;
 
 type CommerceActivitySources = Readonly<{
-  blotterHistory: readonly BlotterHistoryActivity[];
+  commerceEvents: readonly CommerceEventActivity[];
   cases: readonly CaseActivity[];
   proposals: readonly ProposalActivity[];
   approvals: readonly ApprovalActivity[];
@@ -100,9 +104,9 @@ type CommerceActivitySources = Readonly<{
   actionLedger: readonly ActionLedgerActivity[];
 }>;
 
-type BlotterHistoryActivity = Readonly<{
+type CommerceEventActivity = Readonly<{
   resource: CommerceActivityResource;
-  entry: CommerceProjectionHistoryEntry;
+  event: CommerceResourceEventV1;
 }>;
 
 type CaseActivity = Readonly<{
@@ -157,8 +161,17 @@ export type CommerceActivityReadResult = Readonly<{
 
 type CommerceActivityOrganisationReader = Pick<
   OrganisationCommerce,
-  "readCommerceProjectionHistory" | "readActionActivity"
+  "readActionActivity"
 >;
+
+/**
+ * The live events of one engine record, newest first. The id is the
+ * engine's id of the record, or Pantry's `commerce:<merchant>:<id>`.
+ */
+export type CommerceRecordEventReader = (
+  record: Readonly<{ kind: SystemCommerceEntityKind; id: string }>,
+  limit: number,
+) => Promise<Result<readonly CommerceResourceEventV1[], null>>;
 
 type CommerceActivityCaseReader = Readonly<{
   read: (caseId: string) => Promise<CaseSnapshot | null>;
@@ -173,12 +186,13 @@ type CommerceActivityReadInput = CommerceActivityReadRequest &
   Readonly<{
     organisationId: OrganisationId;
     organisation: CommerceActivityOrganisationReader;
+    recordEvents: CommerceRecordEventReader;
     caseReader: CommerceActivityCaseReader | null;
   }>;
 
 type CommerceActivityReadError = Readonly<{
   code: "activity_source_unavailable";
-  source: "blotter_history" | "action_ledger";
+  source: "commerce_events" | "action_ledger";
 }>;
 
 /** Reads retained operational sources and composes them by exact resource reference. */
@@ -186,31 +200,31 @@ export async function readCommerceActivity(
   input: CommerceActivityReadInput,
 ): Promise<Result<CommerceActivityReadResult, CommerceActivityReadError>> {
   const unsupportedSources: CommerceActivitySourceName[] = [];
-  const blotterHistory: BlotterHistoryActivity[] = [];
+  const commerceEvents: CommerceEventActivity[] = [];
   if (
     input.resource.kind === "entity" &&
     input.resource.reference.origin === "system"
   ) {
-    const history = await input.organisation.readCommerceProjectionHistory({
-      organisationId: input.organisationId,
-      kind: projectionKindForEntityType(input.resource.reference.typeId),
-      canonicalId: input.resource.reference.entityId,
-      limit: input.limit,
-    });
-    if (!history.ok) {
+    const events = await input.recordEvents(
+      {
+        kind: input.resource.reference.typeId,
+        id: input.resource.reference.entityId,
+      },
+      input.limit,
+    );
+    if (!events.ok) {
       return {
         ok: false,
         error: {
           code: "activity_source_unavailable",
-          source: "blotter_history",
+          source: "commerce_events",
         },
       };
     }
-    blotterHistory.push(
-      ...history.value.map(historyActivity.bind(null, input.resource)),
-    );
+    for (const event of events.value)
+      commerceEvents.push({ resource: input.resource, event });
   } else {
-    unsupportedSources.push("blotter_history");
+    unsupportedSources.push("commerce_events");
   }
 
   const actionLedger = await input.organisation.readActionActivity({
@@ -279,7 +293,7 @@ export async function readCommerceActivity(
   const composed = composeCommerceActivity({
     resource: input.resource,
     sources: {
-      blotterHistory,
+      commerceEvents,
       cases,
       proposals,
       approvals,
@@ -313,8 +327,8 @@ export function composeCommerceActivity(
   const limit = input.limit ?? 100;
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) return [];
   const events: CommerceActivityEvent[] = [
-    ...input.sources.blotterHistory.flatMap((item) =>
-      historyEvent(item, input.resource),
+    ...input.sources.commerceEvents.flatMap((item) =>
+      commerceEvent(item, input.resource),
     ),
     ...input.sources.cases.flatMap((item) =>
       matches(item.resource, input.resource) ? [caseEvent(item)] : [],
@@ -344,13 +358,6 @@ export function composeCommerceActivity(
         timestampMillis(right.occurredAt) - timestampMillis(left.occurredAt),
     )
     .slice(0, limit);
-}
-
-function historyActivity(
-  resource: CommerceActivityResource,
-  entry: CommerceProjectionHistoryEntry,
-): BlotterHistoryActivity {
-  return { resource, entry };
 }
 
 function actionActivity(
@@ -388,28 +395,25 @@ function approvalActivities(
   );
 }
 
+/** The record that each governed action names in its resource key. */
+const ACTION_RECORD_TYPES = [
+  ["commerce:cancel_order:", "order"],
+  ["commerce:publish_catalog_listing:", "offer"],
+  ["commerce:adjust_offer_price:", "offer"],
+  ["commerce:attach_tracking:", "fulfillment"],
+  ["commerce:update_product_description:", "product"],
+] as const;
+
 function resourceForAction(
   action: OrganisationActionLedgerActivity,
 ): CommerceActivityResource | null {
   if (action.commerceEffect !== null)
     return resourceForEntityPlaneEffect(action.commerceEffect);
-  const resource = actionResource(
-    action.action.resourceKey,
-    "commerce:cancel_order:",
-    "order",
-  );
-  if (resource !== null) return resource;
-  const offer = actionResource(
-    action.action.resourceKey,
-    "commerce:publish_catalog_listing:",
-    "offer",
-  );
-  if (offer !== null) return offer;
-  return actionResource(
-    action.action.resourceKey,
-    "commerce:attach_tracking:",
-    "fulfillment",
-  );
+  for (const [prefix, typeId] of ACTION_RECORD_TYPES) {
+    const resource = actionResource(action.action.resourceKey, prefix, typeId);
+    if (resource !== null) return resource;
+  }
+  return null;
 }
 
 function resourceForEntityPlaneEffect(
@@ -444,10 +448,13 @@ function resourceForEntityPlaneEffect(
 function actionResource(
   resourceKey: string,
   prefix: string,
-  typeId: "order" | "offer" | "fulfillment",
+  typeId: (typeof ACTION_RECORD_TYPES)[number][1],
 ): CommerceActivityResource | null {
   if (!resourceKey.startsWith(prefix)) return null;
-  const entityId = resourceKey.slice(prefix.length);
+  const named = resourceKey.slice(prefix.length);
+  // A proposal names the canonical id `commerce:<merchant>:<id>`; the record
+  // page names the engine's own id.
+  const entityId = /^commerce:[^:]+:([^:]+)$/u.exec(named)?.[1] ?? named;
   if (entityId.length === 0 || entityId.includes(":")) return null;
   try {
     const query: unknown = {
@@ -517,21 +524,20 @@ function uniqueSources(
   return [...new Set(sources)];
 }
 
-function historyEvent(
-  item: BlotterHistoryActivity,
+function commerceEvent(
+  item: CommerceEventActivity,
   resource: CommerceActivityResource,
 ): readonly [CommerceActivityEvent] | readonly [] {
   return matches(item.resource, resource)
     ? [
         {
-          kind: "blotter_history",
+          kind: "commerce_event",
           resource: item.resource,
-          eventId: item.entry.eventId,
-          disposition: item.entry.disposition,
-          revision: item.entry.revision,
-          occurredAt: item.entry.occurredAt,
-          processedAt: item.entry.processedAt,
-          deliveryCount: item.entry.deliveryCount,
+          eventId: item.event.eventId,
+          eventKind: item.event.kind,
+          revision: item.event.revision,
+          merchantRevision: item.event.merchantRevision,
+          occurredAt: item.event.occurredAt,
         },
       ]
     : [];
@@ -618,4 +624,34 @@ function matches(
 function timestampMillis(value: string): number {
   const parsed = Date.parse(value);
   return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+/**
+ * Reads the record events of the Organisation's own shop: the engine's index
+ * of its live events (Refactor 19 step 4).
+ */
+export function commerceRecordEventReader(
+  env: Env,
+  scope: OrganisationExecutionScope,
+): CommerceRecordEventReader {
+  return async (record, limit) => {
+    const system = await resolveOrganisationCommerceSystem({
+      db: scope.database,
+      organisationId: scope.organisationId,
+    });
+    const client = createCommerceClient(env, undefined, {
+      kind: "organisation",
+      organisationId: String(scope.organisationId),
+    });
+    if (!system.ok || client === null) return { ok: false, error: null };
+    const merchantId = system.value.merchantId;
+    const events = await client.readResourceEvents(merchantId, {
+      kind: record.kind,
+      id: commerceProviderResourceId(merchantId, record.id) ?? record.id,
+      limit,
+    });
+    return events.ok
+      ? { ok: true, value: events.value.events }
+      : { ok: false, error: null };
+  };
 }

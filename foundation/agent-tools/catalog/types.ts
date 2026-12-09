@@ -8,7 +8,6 @@ import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { JsonSchema } from "./selection";
-import type { TurnTool } from "./tool-registry";
 
 /** The file that a file tool names: its account, its provider and its id. */
 export type CanonicalFileReference = Readonly<{
@@ -114,8 +113,6 @@ export type HarnessCodeModeAuthority = {
 
 export type HarnessCatalogSelection = {
   readonly allowedCapabilities: readonly HarnessCapabilityName[];
-  /** The tools that this turn adds, for example custom connector operations. */
-  readonly turnTools?: readonly TurnTool[];
   /**
    * The page commands that the turn offers (Plan 87). A surface tool is
    * offered when its command is in this list. The field keeps its first
@@ -211,8 +208,6 @@ export type HarnessSideCaseProposal = (
 ) => Promise<HarnessSideCaseProposalResult>;
 
 export type HarnessCapabilityName =
-  | typeof CAPABILITY_KEYS.airtableApiRead
-  | typeof CAPABILITY_KEYS.airtableApiWrite
   | typeof CAPABILITY_KEYS.integrationDiscoveryRead
   | typeof CAPABILITY_KEYS.emailMailboxRead
   | typeof CAPABILITY_KEYS.emailReplyPropose
@@ -253,13 +248,12 @@ export type HarnessCapabilityName =
   | typeof CAPABILITY_KEYS.kitchenProductWorkflowEdit
   | typeof CAPABILITY_KEYS.kitchenScenarioRun
   | typeof CAPABILITY_KEYS.kitchenScenarioEdit
+  | typeof CAPABILITY_KEYS.kitchenPhysicsRun
   | typeof CAPABILITY_KEYS.marketingEmailDraftEdit
   | typeof CAPABILITY_KEYS.commerceActionPropose
   | typeof CAPABILITY_KEYS.fileRead
   | typeof CAPABILITY_KEYS.messageAttachmentInspect
   | typeof CAPABILITY_KEYS.messageLinkRead
-  | typeof CAPABILITY_KEYS.customConnectorRead
-  | typeof CAPABILITY_KEYS.customConnectorWrite
   | typeof CAPABILITY_KEYS.workspaceQuery;
 
 /** The tool call a proposal comes from, as the accepted history names it. */
@@ -290,7 +284,6 @@ export type HarnessCapabilityClaim = (
 
 export type HarnessCodeModeConstructionError =
   | { readonly code: "embedded_harness_tool_catalog_digest_mismatch" }
-  | { readonly code: "embedded_harness_custom_connector_unavailable" }
   | { readonly code: "embedded_harness_surface_unavailable" };
 
 export type HarnessResourceScopeError = {

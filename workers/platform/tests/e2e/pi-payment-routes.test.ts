@@ -5,8 +5,8 @@
 // Checkout page does. A route to an account that does not take its method is
 // refused in words that the agent can act on. An operator's proposal is
 // refused. A viewer may not command the agent in Slack at all; the Checkout
-// page shows a viewer the routes (`checkout-payment-routes.test.ts`). Stripe
-// is a fake that only answers; no call goes to KOMOJU.
+// page shows a viewer the routes (`checkout-payment-routes.test.ts`). No call
+// goes to KOMOJU.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { HttpResponse, http, type HttpResponseResolver } from "msw";
@@ -41,15 +41,13 @@ import { toolOutput } from "./chat-journey-support";
 import { mutationHeaders } from "./access-route-support";
 
 const BASE = `https://localhost/v1/control/organisations/${ORGANISATION_ID}`;
-const STRIPE_BINDING = "payment_binding_primary_online";
 const KOMOJU_BINDING = "payment_binding_komoju";
-const STRIPE_ACCOUNT = "acct_piroutescafe01";
 const TOOLS = "commerce_payment_routes_read commerce_propose_payment_routes";
 const OPERATOR_THREAD = "1710000300.000100";
 const VIEWER_THREAD = "1710000400.000100";
 
 it(
-  "reads the routes, proposes card to Stripe and konbini to KOMOJU, and changes the live checkout only after an owner approves; an operator and a viewer cannot propose",
+  "reads the routes, proposes card and konbini to KOMOJU, and changes the live checkout only after an owner approves; an operator and a viewer cannot propose",
   { timeout: 180_000 },
   async (): Promise<void> => {
     const fixture = await installSlackActorFixture();
@@ -72,18 +70,6 @@ it(
         "https://openrouter.ai/api/v1/chat/completions",
         respond.bind(null, requests),
       ),
-      http.get(`https://api.stripe.com/v1/accounts/${STRIPE_ACCOUNT}`, () =>
-        HttpResponse.json({
-          object: "account",
-          id: STRIPE_ACCOUNT,
-          country: "JP",
-          default_currency: "jpy",
-          charges_enabled: true,
-          details_submitted: true,
-          capabilities: { card_payments: "active" },
-          business_profile: { name: "Pi routes café" },
-        }),
-      ),
     );
     const session = await installEffectAuthority(
       fixture.selectedIntegrationAccountId,
@@ -102,29 +88,23 @@ it(
       }),
     );
     await required(
-      engine.linkStripeAccount(MERCHANT, {
-        paymentProviderBindingId: STRIPE_BINDING,
-        accountId: STRIPE_ACCOUNT,
-      }),
-    );
-    await required(
       engine.connectKomojuAccount(MERCHANT, {
         paymentProviderBindingId: KOMOJU_BINDING,
         publishableKey: "pk_test_pi_routes",
         secretKey: "sk_test_pi_routes",
         webhookSecret: "whsec_pi_routes",
-        methods: ["konbini", "paypay"],
+        methods: ["card", "konbini", "paypay"],
       }),
     );
     const before = await liveRoutes();
 
     // 1. The owner asks; the agent reads the routes, is refused a route that
-    //    Stripe does not take, and proposes the right one.
+    //    KOMOJU does not take, and proposes the right one.
     await sendListingMessage(
       "app_mention",
       "EvPiRoutesOwner",
       ROOT_TS,
-      "<@U0PANTRY> Take konbini through KOMOJU, and keep cards on Stripe.",
+      "<@U0PANTRY> Take cards and konbini through KOMOJU.",
     );
     await expect
       .poll(delivered.bind(null, slack), { timeout: 30_000 })
@@ -146,7 +126,7 @@ it(
       throw new Error(`Unexpected card ${card.details.kind}`);
     expect(card.details.storefrontId).toBe(CAFE_STOREFRONT_ID);
     expect(card.details.after).toEqual([
-      { method: "card", paymentProviderBindingId: STRIPE_BINDING },
+      { method: "card", paymentProviderBindingId: KOMOJU_BINDING },
       { method: "konbini", paymentProviderBindingId: KOMOJU_BINDING },
     ]);
 
@@ -170,7 +150,7 @@ it(
     });
     const after = await liveRoutes();
     expect(after.routes).toEqual([
-      { method: "card", paymentProviderBindingId: STRIPE_BINDING },
+      { method: "card", paymentProviderBindingId: KOMOJU_BINDING },
       { method: "konbini", paymentProviderBindingId: KOMOJU_BINDING },
     ]);
     expect(after.profile).not.toBe(before.profile);
@@ -273,17 +253,17 @@ async function respond(
       return openRouterToolCall(
         "commerce_propose_payment_routes",
         proposal([
-          ["card", STRIPE_BINDING],
-          ["konbini", STRIPE_BINDING],
+          ["card", KOMOJU_BINDING],
+          ["bank_transfer", KOMOJU_BINDING],
         ]),
         "pi_routes_wrong",
       );
     case 4:
-      expect(last).toContain("does not take Konbini");
+      expect(last).toContain("does not take Bank transfer");
       return openRouterToolCall(
         "commerce_propose_payment_routes",
         proposal([
-          ["card", STRIPE_BINDING],
+          ["card", KOMOJU_BINDING],
           ["konbini", KOMOJU_BINDING],
         ]),
         "pi_routes_propose",
@@ -301,7 +281,7 @@ async function respond(
       return openRouterToolCall(
         "commerce_propose_payment_routes",
         proposal([
-          ["card", STRIPE_BINDING],
+          ["card", KOMOJU_BINDING],
           ["konbini", KOMOJU_BINDING],
           ["paypay", KOMOJU_BINDING],
         ]),

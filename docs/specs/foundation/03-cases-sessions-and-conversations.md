@@ -254,7 +254,7 @@ In Slack:
 ### Cues and schedules
 
 ```text
-Stripe or Shopify webhook, or OrganisationDO.applyCommerceDelivery
+commerce feed drain -> OrganisationDO.recordCommerceCues (low stock)
   -> CUE_Q "cue.event.v1" -> compiled snapshot (POLICY_KV) -> match
   -> OrganisationDO.claimCueDelivery
   -> processDirectCaseCommand (trigger source "cue")
@@ -263,8 +263,6 @@ Stripe or Shopify webhook, or OrganisationDO.applyCommerceDelivery
 
 | Source     | Event types                                                                                                                                                                        |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stripe`   | `charge.failed`, `invoice.payment_failed`, `refund.failed`, `customer.subscription.deleted`                                                                                        |
-| `shopify`  | `orders/create`, `inventory_levels/update`                                                                                                                                         |
 | `commerce` | `payment_failed`, `inventory_shortage`, `inventory_low_stock`, `order_unshipped`, `tracking_stalled`, `delivery_exception`, `cancellation_refund_proposed`, `entity_plane_changed` |
 
 - A `cue_subscription` row is one rule: a source and an event type, a Slack scope, a
@@ -445,7 +443,7 @@ channel; side Cases for email, WhatsApp, canvas chats and scheduled turns.
   channel.
 - `scripts/slack/pantry-public-manifest.json` has no interactions address. Only
   `scripts/slack/pantry-dev-manifest.json` has one.
-- The cue sources are only `stripe`, `shopify` and `commerce` (`CueSource`), so no cue
+- The only cue source is `commerce` (`CueSource`), so no cue
   comes from Case or Session state (stale work, a pending approval). The subscription
   parser accepts only `tier` 1, so ambient scoring (Tier 3) is not built.
 - The information-flow guide does not name the side Case entry points.

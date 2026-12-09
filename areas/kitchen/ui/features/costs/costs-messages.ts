@@ -26,13 +26,13 @@ function plural(count: number, one: string, many: string): string {
 }
 
 export const COST_UNIT_NAMES = defineMessages({
-  /** The unit as a word, in a unit choice or after a quantity. */
+  /** The unit in a unit choice or after a quantity: its symbol, as on Stock levels. */
   en: {
     each: "each",
-    gram: "gram",
-    kilogram: "kilogram",
-    milliliter: "milliliter",
-    liter: "liter",
+    gram: "g",
+    kilogram: "kg",
+    milliliter: "ml",
+    liter: "L",
   } satisfies Record<CostUnit, string>,
   ja: {
     each: "個",
@@ -85,12 +85,6 @@ export const COSTS_MESSAGES = defineMessages({
       margin: "Margin",
       netDay: "Net / day",
     },
-    tab: {
-      menu: "Menu",
-      supplies: "Supplies",
-      actuals: "Actuals",
-      forecast: "12w Cash",
-    },
     withView: (tab: string, view: string) => `${tab} (${view})`,
     days: (count: number) => `${count}d`,
     coverage: {
@@ -105,6 +99,8 @@ export const COSTS_MESSAGES = defineMessages({
         `${count} supplier ${count === 1 ? "pack" : "packs"}`,
       lotInvoices: (count: number) =>
         `${count} lot ${count === 1 ? "invoice" : "invoices"}`,
+      recipes: (count: number) =>
+        `${count} ${count === 1 ? "recipe" : "recipes"}`,
       summary: (parts: readonly string[]) => `Saved ${parts.join(", ")}.`,
       partly: (parts: readonly string[], reason: string) =>
         `Saved ${parts.join(" and ")}. The other changes did not save: ${reason} Save again to send them.`,
@@ -135,12 +131,8 @@ export const COSTS_MESSAGES = defineMessages({
       reset: "Reset",
       save: "Save changes",
       dismiss: "Dismiss",
-      tabs: "Costs workbook tabs",
       leaks: (count: number) => `${count} leak${count === 1 ? "" : "s"}`,
       shortfall: "Shortfall",
-      sheetView: "Menu sheet view",
-      margins: "Margins",
-      sevenDays: "7d",
       searchSupplies: "Search ingredients, codes, or packaging…",
       searchMenu: "Search menu items or SKUs…",
       allCategories: (count: number) => `All categories (${count})`,
@@ -480,7 +472,6 @@ export const COSTS_MESSAGES = defineMessages({
     },
     supplies: {
       supply: "Ingredient or packaging",
-      skus: (count: number) => ` · ${count} ${count === 1 ? "SKU" : "SKUs"}`,
       cell: (item: string, field: string) => `${item} ${field}`,
       packQty: "Pack qty",
       packQtyCell: "pack quantity",
@@ -498,13 +489,26 @@ export const COSTS_MESSAGES = defineMessages({
         weighted: "Weighted lot",
         bulk: "Bulk tier",
         standard: "Standard",
+        recipe: "Recipe",
       },
       tierCell: (item: string) =>
         `${item} active cost tier — edit bulk contract`,
       tierTitle: "Inspect bulk contract tier & received lots",
-      dailySpend: "Daily spend",
-      dailySpendCell: (item: string) => `${item} daily spend`,
+      dailySpend: "Spend a day",
+      dailySpendCell: (item: string) => `${item} spend a day`,
+      usedIn: "Used in",
+      usedInCell: (item: string) => `${item} used in`,
+      products: (count: number) =>
+        `${count} ${count === 1 ? "product" : "products"}`,
+      share: (pct: string) => `${pct}%`,
+      priceRise: "Price +10%",
+      priceRiseCell: (item: string) =>
+        `${item} profit a day if its price rises 10%`,
+      priceRiseValue: (money: string) => `${money} a day`,
       sheet: "Supplier pack prices spreadsheet",
+      cellBar: "The selected ingredient cell",
+      packPriceNote: (pack: string) => `The price of one pack of ${pack}`,
+      packQtyNote: (unit: string) => `The quantity in one pack, in ${unit}`,
       none: "No matching supplies",
       noneHint: "Clear the search box to view all stock items.",
       onHand: (quantity: string) => `On hand: ${quantity}`,
@@ -545,13 +549,15 @@ export const COSTS_MESSAGES = defineMessages({
       bulkPrice: (symbol: string) => `Bulk price (${symbol})`,
       bulkPriceCell: (item: string) => `${item} bulk pack price`,
       downstream: (recipes: number) =>
-        `Downstream SKU impact (${plural(recipes, "recipe", "recipes")})`,
-      hike: (money: string) => `+10% price → ${money}/wk`,
+        `Used in ${plural(recipes, "recipe", "recipes")}`,
+      hikeNote: (money: string) =>
+        `A price rise of 10% takes ${money} a day from the profit.`,
+      spendPerDay: (money: string) => `${money} a day`,
       varianceActive: "active",
       variance: (percent: string) =>
         `Lot invoice variance (${percent}) shifts 7d profit by`,
       bomShare: (quantity: string, money: string) =>
-        `${quantity}/pc · ${money} BOM share`,
+        `${quantity} a piece · ${money}`,
       margin: (percent: string) => `${percent}% margin`,
       lotDelta: (percent: string) => `Lot ${percent}%`,
       more: (count: number, item: string) =>
@@ -573,6 +579,7 @@ export const COSTS_MESSAGES = defineMessages({
       invoiceReferenceCell: (lot: string) => `${lot} invoice reference`,
       invoiceTotalCell: (lot: string) => `${lot} invoice total`,
       none: "No inventory lots have been received for this item yet.",
+      openStock: "Open stock levels",
     },
     bom: {
       batchYield: (pieces: number, runs: number, baked: number) =>
@@ -601,6 +608,7 @@ export const COSTS_MESSAGES = defineMessages({
         missing: "Missing pack price",
         fifo: "FIFO lot invoice",
         weighted: "Weighted lot avg",
+        recipe: "Cost from its recipe",
         bulk: "Bulk tier applied",
         standard: "Standard pack tier",
       },
@@ -733,12 +741,6 @@ export const COSTS_MESSAGES = defineMessages({
       margin: "利益率",
       netDay: "純益/日",
     },
-    tab: {
-      menu: "メニュー",
-      supplies: "仕入れ品",
-      actuals: "実績",
-      forecast: "12週の資金",
-    },
     withView: (tab, view) => `${tab}（${view}）`,
     days: (count) => `${count}日`,
     coverage: {
@@ -751,6 +753,7 @@ export const COSTS_MESSAGES = defineMessages({
       costPlan: "組織の原価計画",
       packs: (count) => `仕入れパック${count}件`,
       lotInvoices: (count) => `ロットの請求書${count}件`,
+      recipes: (count) => `レシピ${count}件`,
       summary: (parts) => `${parts.join("、")}を保存しました。`,
       partly: (parts, reason) =>
         `${parts.join("と")}を保存しました。ほかの変更は保存されませんでした: ${reason} もう一度保存すると送信します。`,
@@ -781,12 +784,8 @@ export const COSTS_MESSAGES = defineMessages({
       reset: "リセット",
       save: "変更を保存",
       dismiss: "閉じる",
-      tabs: "原価ブックのタブ",
       leaks: (count) => `損失${count}件`,
       shortfall: "資金不足",
-      sheetView: "メニューシートの表示",
-      margins: "利益率",
-      sevenDays: "7日",
       searchSupplies: "材料、コード、包材を検索…",
       searchMenu: "メニューや SKU を検索…",
       allCategories: (count) => `すべてのカテゴリー (${count})`,
@@ -1095,7 +1094,6 @@ export const COSTS_MESSAGES = defineMessages({
     },
     supplies: {
       supply: "材料・包材",
-      skus: (count) => ` · SKU ${count}件`,
       cell: (item, field) => `${item}の${field}`,
       packQty: "パック数量",
       packQtyCell: "パック数量",
@@ -1113,12 +1111,23 @@ export const COSTS_MESSAGES = defineMessages({
         weighted: "加重平均ロット",
         bulk: "大口単価",
         standard: "通常",
+        recipe: "レシピ",
       },
       tierCell: (item) => `${item}の適用中の単価 — 大口契約を編集`,
       tierTitle: "大口契約の単価と受け取ったロットを見る",
       dailySpend: "1日の支出",
       dailySpendCell: (item) => `${item}の1日の支出`,
+      usedIn: "使う商品",
+      usedInCell: (item) => `${item}を使う商品`,
+      products: (count) => `${count}品`,
+      share: (pct) => `${pct}%`,
+      priceRise: "価格 +10%",
+      priceRiseCell: (item) => `${item}の価格が10%上がった時の1日の利益`,
+      priceRiseValue: (money) => `1日 ${money}`,
       sheet: "仕入れパック価格のシート",
+      cellBar: "選択中の材料のセル",
+      packPriceNote: (pack) => `${pack}入り1パックの価格`,
+      packQtyNote: (unit) => `1パックの量（${unit}）`,
       none: "該当する仕入れ品がありません",
       noneHint: "検索を消すと、すべての在庫品目が表示されます。",
       onHand: (quantity) => `在庫: ${quantity}`,
@@ -1155,12 +1164,13 @@ export const COSTS_MESSAGES = defineMessages({
       bulkQtyCell: (item) => `${item}の大口パック数量`,
       bulkPrice: (symbol) => `大口価格（${symbol}）`,
       bulkPriceCell: (item) => `${item}の大口パック価格`,
-      downstream: (recipes) => `影響する SKU（レシピ${recipes}件）`,
-      hike: (money) => `価格 +10% → ${money}/週`,
+      downstream: (recipes) => `レシピ${recipes}件で使用`,
+      hikeNote: (money) => `価格が10%上がると、利益が1日 ${money} 減ります。`,
+      spendPerDay: (money) => `1日 ${money}`,
       varianceActive: "適用中",
       variance: (percent) =>
         `ロットの請求額の差異（${percent}）による7日間の利益の変化:`,
-      bomShare: (quantity, money) => `1個 ${quantity} · 原価の内訳 ${money}`,
+      bomShare: (quantity, money) => `1個 ${quantity} · ${money}`,
       margin: (percent) => `利益率 ${percent}%`,
       lotDelta: (percent) => `ロット ${percent}%`,
       more: (count, item) => `ほか${count}件のメニューが${item}を使っています`,
@@ -1177,6 +1187,7 @@ export const COSTS_MESSAGES = defineMessages({
       invoiceReferenceCell: (lot) => `${lot}の請求書番号`,
       invoiceTotalCell: (lot) => `${lot}の請求額`,
       none: "この品目のロットは、まだ受け取っていません。",
+      openStock: "在庫を開く",
     },
     bom: {
       batchYield: (pieces, runs, baked) =>
@@ -1204,6 +1215,7 @@ export const COSTS_MESSAGES = defineMessages({
         missing: "パック価格なし",
         fifo: "FIFO（ロットの請求書）",
         weighted: "ロットの加重平均",
+        recipe: "レシピからの原価",
         bulk: "大口単価を適用",
         standard: "通常のパック単価",
       },

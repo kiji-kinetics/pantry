@@ -25,6 +25,7 @@ import {
   commerceApprovalNoticeDeliveryId,
   commerceApprovalNoticeNonce,
   commerceOutcomeNonce,
+  commercePortalNoticeNonce,
 } from "@kiji-kinetics/conversation/actors/case/commerce-delivery-ids";
 import { readOrganisationDefaultWorkspacePortalAddress } from "@kiji-kinetics/agent/data/organisation-workspace";
 import {
@@ -415,7 +416,10 @@ async function commerceCardDeliveryBlocks(
   text: string,
 ): Promise<readonly Record<string, unknown>[] | null> {
   const noticeNonce = commerceApprovalNoticeNonce(deliveryId);
-  const nonce = noticeNonce ?? commerceOutcomeNonce(deliveryId);
+  const nonce =
+    noticeNonce ??
+    commercePortalNoticeNonce(deliveryId) ??
+    commerceOutcomeNonce(deliveryId);
   if (nonce === null) return null;
   const portalUrl = await commerceCardPortalUrl(
     env,

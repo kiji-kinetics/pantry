@@ -11,7 +11,7 @@ import {
   type VoiceEngineId,
 } from "../index.ts";
 import { isConversationId } from "../index.ts";
-import type { ConversationId } from "../index.ts";
+import type { CodexAllowance, ConversationId } from "../index.ts";
 import {
   parseChatOrigin,
   parseSurfaceArea,
@@ -39,10 +39,6 @@ import type {
   ChatSideCaseView,
   ProjectDirectory,
 } from "../index.ts";
-import {
-  parseAuthoredConnector,
-  type ConnectorAuthoringResult,
-} from "./custom-connectors.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import {
@@ -50,6 +46,7 @@ import {
   type ArchivedConversationMetadata,
   type ChatApproval,
   type ChatEffort,
+  isChatEffort,
   type ChatModelCapabilities,
   type ChatQuestion,
   type ChatReceiptReference,
@@ -57,35 +54,14 @@ import {
   type ChatToolView,
   type ChatTurnUsage,
   parseChatQuestion,
+  parseChatTurnUsage,
 } from "../index.ts";
 
-type ConnectorCardTarget =
-  | {
-      readonly kind: "new";
-      readonly connectorId?: never;
-      readonly expectedHeadRevision?: never;
-    }
-  | {
-      readonly kind: "revision";
-      readonly connectorId: string;
-      readonly expectedHeadRevision: number;
-    };
-
-export type ChatMessage =
-  | {
-      readonly kind: "user" | "assistant" | "activity";
-      readonly id: string;
-      readonly text: string;
-      readonly connector?: never;
-      readonly target?: never;
-    }
-  | {
-      readonly kind: "connector";
-      readonly id: string;
-      readonly text: string;
-      readonly connector: Variant<ConnectorAuthoringResult, "ready">;
-      readonly target: ConnectorCardTarget;
-    };
+export type ChatMessage = {
+  readonly kind: "user" | "assistant" | "activity";
+  readonly id: string;
+  readonly text: string;
+};
 
 type ChatTimelineBase = {
   readonly eventId: string;
@@ -136,15 +112,8 @@ export type ChatTimelineView =
       readonly kind: "assistant";
       readonly text: string;
       readonly question?: ChatQuestion;
-      readonly rating?: "good" | "bad" | null;
       readonly sources?: readonly ChatSource[];
       readonly usage?: ChatTurnUsage | null;
-    })
-  | (ChatTimelineBase & {
-      readonly kind: "connector";
-      readonly text: string;
-      readonly connector: Variant<ConnectorAuthoringResult, "ready">;
-      readonly target: ConnectorCardTarget;
     })
   | (ChatTimelineBase & {
       readonly kind: "tool_started";
@@ -287,6 +256,11 @@ export type ChatPageData = {
         readonly agent: "Pi" | "Claude";
         readonly name: string;
         readonly options: readonly ChatModelOption[];
+        /**
+         * The ChatGPT plan's allowance, when the chat runs on the
+         * Organisation's ChatGPT sign-in. Other routes report none.
+         */
+        readonly chatGptAllowance: CodexAllowance | null;
       }
     | { readonly kind: "unavailable"; readonly message: string };
   readonly configurationVersion: number;
@@ -348,17 +322,6 @@ export function parseChat(raw: unknown): Chat {
           kind: message.kind,
           id: message.id,
           text: message.text,
-        });
-        break;
-      case "connector":
-        if (!isRecord(message.document))
-          throw new Error("Invalid connector card.");
-        messages.push({
-          kind: "connector",
-          id: message.id,
-          text: message.text,
-          connector: parseAuthoredConnector(message.document),
-          target: parseTarget(message.target),
         });
         break;
       default:
@@ -470,14 +433,6 @@ function parseChatTimelineEvent(raw: unknown): ChatTimelineView | null {
       : undefined;
   if (question === null)
     throw new Error("Could not read the assistant’s question.");
-  const rating = raw.rating ?? null;
-  if (
-    raw.kind === "assistant" &&
-    rating !== null &&
-    rating !== "good" &&
-    rating !== "bad"
-  )
-    throw new Error("Could not read response feedback.");
   const base = {
     eventId: raw.eventId,
     sequence: raw.sequence,
@@ -490,9 +445,8 @@ function parseChatTimelineEvent(raw: unknown): ChatTimelineView | null {
       kind: "assistant",
       text: raw.text,
       ...(question === undefined ? {} : { question }),
-      rating: rating === "good" || rating === "bad" ? rating : null,
       sources: parseChatSources(raw.sources),
-      usage: parseChatUsage(raw.usage),
+      usage: parseChatTurnUsage(raw.usage),
     };
   if (raw.kind === "user" && typeof raw.text === "string")
     return {
@@ -523,18 +477,6 @@ function parseChatTimelineEvent(raw: unknown): ChatTimelineView | null {
       ...(contextDetails === undefined ? {} : { contextDetails }),
     };
   }
-  if (
-    raw.kind === "connector" &&
-    typeof raw.text === "string" &&
-    isRecord(raw.document)
-  )
-    return {
-      ...base,
-      kind: "connector",
-      text: raw.text,
-      connector: parseAuthoredConnector(raw.document),
-      target: parseTarget(raw.target),
-    };
   if (raw.kind === "tool_started" && isRecord(raw.tool)) {
     const tool = parseChatTool(raw.tool);
     return tool === null ? null : { ...base, kind: "tool_started", tool };
@@ -676,28 +618,6 @@ function parseChatSources(raw: unknown): readonly ChatSource[] {
   return sources;
 }
 
-function parseChatUsage(raw: unknown): ChatTurnUsage | null {
-  if (
-    !isRecord(raw) ||
-    typeof raw.requestId !== "string" ||
-    !isNonNegativeInteger(raw.inputTokens) ||
-    !isNonNegativeInteger(raw.outputTokens) ||
-    !isNonNegativeInteger(raw.totalTokens) ||
-    (raw.cachedInputTokens !== null &&
-      !isNonNegativeInteger(raw.cachedInputTokens)) ||
-    !isNonNegativeInteger(raw.measuredAt)
-  )
-    return null;
-  return {
-    requestId: raw.requestId,
-    inputTokens: raw.inputTokens,
-    outputTokens: raw.outputTokens,
-    cachedInputTokens: raw.cachedInputTokens,
-    totalTokens: raw.totalTokens,
-    measuredAt: raw.measuredAt,
-  };
-}
-
 function isStringRecord(raw: unknown): raw is Readonly<Record<string, string>> {
   if (!isRecord(raw)) return false;
   return Object.values(raw).every(function isString(value) {
@@ -752,8 +672,7 @@ function readTextPart(value: {
 }
 
 function parseChatEffort(raw: unknown): ChatEffort | null {
-  if (raw === "low" || raw === "medium" || raw === "high") return raw;
-  return null;
+  return isChatEffort(raw) ? raw : null;
 }
 
 function parseChatMetadata(raw: Record<string, unknown>): ChatMetadata {
@@ -844,30 +763,12 @@ function parseChatEfforts(raw: unknown): ChatEffort[] {
   }
   const efforts: ChatEffort[] = [];
   for (const value of raw) {
-    if (value !== "low" && value !== "medium" && value !== "high") {
+    if (!isChatEffort(value)) {
       throw new Error("Could not read the available AI model efforts.");
     }
     efforts.push(value);
   }
   return efforts;
-}
-
-function parseTarget(raw: unknown): ConnectorCardTarget {
-  if (!isRecord(raw)) throw new Error("Invalid connector target.");
-  if (raw.kind === "new") return { kind: "new" };
-  if (
-    raw.kind === "revision" &&
-    typeof raw.connectorId === "string" &&
-    typeof raw.expectedHeadRevision === "number" &&
-    Number.isSafeInteger(raw.expectedHeadRevision) &&
-    raw.expectedHeadRevision > 0
-  )
-    return {
-      kind: "revision",
-      connectorId: raw.connectorId,
-      expectedHeadRevision: raw.expectedHeadRevision,
-    };
-  throw new Error("Invalid connector revision target.");
 }
 
 export function parseChatWork(raw: unknown): ChatWork {

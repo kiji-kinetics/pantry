@@ -135,7 +135,7 @@ business reference is a pâtisserie such as Noix de Beurre or Lenôtre.
 
 The public names are Kiji Pantry ("Pantry" after the first use on a page),
 Sous Chef (the agents), Kitchen, Kiji Checkout (the built-in commerce), Kiji
-Vault, Kiji Gantry (robots; the page stays "Devices") and Seams Pay. Code,
+Vault and Kiji Gantry (robots; the page stays "Devices"). Code,
 Worker names and wire values use these names. Plans, evidence and handoffs
 keep the names of their time: do not rewrite them.
 [ENG-03](docs/specs/engineering/03-names.md) maps each old name.
@@ -159,7 +159,7 @@ in that area.
 | Kitchen      | `areas/kitchen`: views, physics, recipe workflows, costs                          | [KIT-01](docs/specs/areas/kitchen/01-orchestration-views.md) to KIT-05                                     |
 | Inbox        | `areas/inbox`: email and WhatsApp conversations                                   | [INB-01](docs/specs/areas/inbox/01-one-inbox.md)                                                           |
 | Brain        | `areas/brain`: Memory, Evals, Case execution                                      | [BRN-01](docs/specs/areas/brain/01-brain.md)                                                               |
-| Integrations | `areas/integrations`: providers, custom connectors, Shopify                       | [INT-01](docs/specs/areas/integrations/01-integrations-and-connectors.md)                                  |
+| Integrations | `areas/integrations`: providers                                                   | [INT-01](docs/specs/areas/integrations/01-integrations-and-connectors.md)                                  |
 | Devices      | `areas/devices`: the device fleet, the shop gateway                               | [DEV-01](docs/specs/areas/devices/01-devices.md)                                                           |
 | Organisation | `areas/organisation`: onboarding, access, billing, Jev                            | [ORG-01](docs/specs/areas/organisation/01-onboarding-and-lifecycle.md), ORG-02                             |
 | Surfaces     | `surfaces/*`: Slack, email, WhatsApp, voice, the Portal (`apps/portal` builds it) | [PRT-01](docs/specs/surfaces/portal/01-portal.md), [VOX-01](docs/specs/surfaces/voice/01-voice-control.md) |
@@ -219,8 +219,9 @@ full. Do not raise a ratchet count. When one falls, run its lint with `--update`
   in `foundation/ui/` before you build a control, and build a new one there.
 - Text that a person reads goes into a catalogue in English and Japanese
   (`defineMessages`, `useMessages`; see "Languages" in `foundation/ui/README.md`).
-  On a page that has a catalogue, a new string gets both languages. A new
-  page gets its Japanese name in `foundation/ui/page-names.ts`.
+  A new string gets both languages (`pnpm lint:portal-text` counts the English
+  text that a component writes itself). A new page gets its Japanese name in
+  `foundation/ui/page-names.ts`.
 - Charts are in `@kiji-kinetics/ui/charts` (`foundation/ui/charts.tsx`), drawn
   with [visx](https://visx.airbnb.tech/). Build a new chart there. Do not add
   a second chart library.

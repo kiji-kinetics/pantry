@@ -6,9 +6,8 @@ import type {
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { recordCredentialAccessDenial } from "./alerts";
-import type { VaultHandle, VaultResolveError, VaultSecret } from "./domain";
+import type { VaultResolveError, VaultSecret } from "./domain";
 import type { CredentialVaultBindings } from "./keyring";
-import { integrationCredentialReads } from "./integration-reads";
 import { resolveVaultHandle } from "./service";
 
 export type ProviderWebhookResolutionError =
@@ -103,38 +102,5 @@ async function resolveProviderWebhookCredentialInner(input: {
     keys: input.keys,
     organisationId: input.organisationId,
     handle: input.context.signingSecretRef,
-  });
-}
-
-/**
- * What the Vault needs of a Discord installation to give its public key: the
- * identity of the installation and the handle that it must hold. The Discord
- * code gives its installation record, which has these fields.
- */
-type DiscordVerificationBinding = Readonly<{
-  organisationId: OrganisationId;
-  applicationId: string;
-  guildId: string;
-  publicKeyRef: VaultHandle;
-}>;
-
-export async function resolveDiscordInteractionVerificationCredential(input: {
-  readonly db: OrganisationDatabase;
-  readonly keys: CredentialVaultBindings;
-  readonly install: DiscordVerificationBinding;
-}): Promise<Result<VaultSecret, ProviderWebhookResolutionError>> {
-  const active = await integrationCredentialReads
-    .use()
-    .discordInstallHoldsPublicKey(input.db, input.install);
-
-  if (!active) {
-    return { ok: false, error: { code: "webhook_binding_inactive" } };
-  }
-
-  return resolveVaultHandle({
-    db: input.db,
-    keys: input.keys,
-    organisationId: input.install.organisationId,
-    handle: input.install.publicKeyRef,
   });
 }

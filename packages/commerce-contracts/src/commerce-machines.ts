@@ -5,7 +5,6 @@ import type { CheckoutPaymentAttemptLifecycle } from "./records/commerce-records
 import type { CheckoutProfileLifecycle } from "./records/checkout-profile.ts";
 import type { CustomerState } from "./records/lifecycle-states.ts";
 import type { DiscountStatus } from "./records/lifecycle-states.ts";
-import type { DraftOrderState } from "./records/lifecycle-states.ts";
 import type { FirstPartyShipmentLifecycle } from "./records/commerce-records.ts";
 import type { OrderLifecycle } from "./records/commerce-records.ts";
 import type { PaymentDisputeLifecycle } from "./records/after-sale.ts";
@@ -540,6 +539,13 @@ const ORDER_MACHINE = {
       guards: ["preparation_not_completed", "payments_refundable"],
     },
     {
+      event: "close_refunded",
+      from: ["fulfillment_pending"],
+      to: "cancelled",
+      by: ["staff"],
+      guards: ["payments_refunded", "no_handed_over_fulfillment"],
+    },
+    {
       event: "resolve_cancellation",
       from: ["cancelled"],
       to: "cancelled",
@@ -590,58 +596,6 @@ const ORDER_MACHINE = {
     },
   ],
 } as const satisfies CommerceMachineDefinition<OrderLifecycle["state"]>;
-
-const DRAFT_ORDER_MACHINE = {
-  name: "draft_order",
-  lifecycle: "DraftOrderState",
-  stateType: "plain",
-  specSection: 13,
-  states: {
-    open: { kind: "initial", meaning: "Staff can change it." },
-    invoiced: {
-      kind: "intermediate",
-      meaning: "Its invoice link opens this revision until the link expires.",
-    },
-    cancelled: { kind: "terminal", meaning: "No invoice opens it again." },
-  },
-  transitions: [
-    {
-      event: "update",
-      from: ["open", "invoiced"],
-      to: "open",
-      by: ["staff"],
-      guards: ["not_completed"],
-    },
-    {
-      event: "send_invoice",
-      from: ["open", "invoiced"],
-      to: "invoiced",
-      by: ["staff"],
-      guards: ["not_completed"],
-    },
-    {
-      event: "cancel",
-      from: ["open", "invoiced"],
-      to: "cancelled",
-      by: ["staff"],
-      guards: ["not_completed"],
-    },
-    {
-      event: "mark_paid",
-      from: ["open"],
-      to: "open",
-      by: ["staff"],
-      guards: ["not_completed"],
-    },
-    {
-      event: "mark_paid",
-      from: ["invoiced"],
-      to: "invoiced",
-      by: ["staff"],
-      guards: ["not_completed"],
-    },
-  ],
-} as const satisfies CommerceMachineDefinition<DraftOrderState>;
 
 const PICKUP_FULFILLMENT_MACHINE = {
   name: "pickup_fulfillment",
@@ -701,7 +655,7 @@ const PICKUP_FULFILLMENT_MACHINE = {
     },
     {
       event: "cancel",
-      from: ["requested"],
+      from: ["requested", "ready_for_pickup"],
       to: "cancelled",
       by: ["staff"],
       guards: [],
@@ -1087,10 +1041,6 @@ const PLUGIN_MACHINE = {
       meaning:
         "Its routes answer 404 and its pipeline steps are skipped. Its data stays.",
     },
-    removed: {
-      kind: "terminal",
-      meaning: "A merchant plugin that its merchant removed. Its data stays.",
-    },
   },
   transitions: [
     {
@@ -1101,25 +1051,11 @@ const PLUGIN_MACHINE = {
       guards: ["no_active_dependents"],
     },
     {
-      event: "auto_pause",
-      from: ["active"],
-      to: "paused",
-      by: ["system"],
-      guards: ["no_active_dependents"],
-    },
-    {
       event: "resume",
       from: ["paused"],
       to: "active",
       by: ["staff"],
       guards: ["dependencies_active"],
-    },
-    {
-      event: "remove",
-      from: ["active", "paused"],
-      to: "removed",
-      by: ["staff"],
-      guards: ["merchant_plugin"],
     },
   ],
 } as const satisfies CommerceMachineDefinition<PluginState>;
@@ -1163,17 +1099,12 @@ const CREDENTIAL_MACHINE = {
   states: {
     active: {
       kind: "initial",
-      meaning:
-        "Opens the routes of its scopes on its merchant until its `expiresAt`.",
+      meaning: "Opens the routes of its scopes on its merchant.",
     },
     revoked: {
       kind: "terminal",
       meaning:
-        "Refused. A person revoked it, the credential that issued it was revoked, or the merchant closed.",
-    },
-    expired: {
-      kind: "terminal",
-      meaning: "Refused. Its `expiresAt` passed.",
+        "Refused. The operator uninstalled the app, or the merchant closed.",
     },
   },
   transitions: [
@@ -1183,13 +1114,6 @@ const CREDENTIAL_MACHINE = {
       to: "revoked",
       by: ["staff", "system"],
       guards: [],
-    },
-    {
-      event: "expire",
-      from: ["active"],
-      to: "expired",
-      by: ["system"],
-      guards: ["expiry_passed"],
     },
   ],
 } as const satisfies CommerceMachineDefinition<CredentialState>;
@@ -1458,7 +1382,6 @@ export const COMMERCE_MACHINES = {
   payment: PAYMENT_MACHINE,
   payment_dispute: PAYMENT_DISPUTE_MACHINE,
   order: ORDER_MACHINE,
-  draft_order: DRAFT_ORDER_MACHINE,
   pickup_fulfillment: PICKUP_FULFILLMENT_MACHINE,
   shipping_fulfillment: SHIPPING_FULFILLMENT_MACHINE,
   shipment: SHIPMENT_MACHINE,

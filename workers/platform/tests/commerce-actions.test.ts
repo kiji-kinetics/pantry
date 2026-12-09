@@ -1,13 +1,11 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { describe, expect, it } from "vitest";
-import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 
 import {
   buildCommerceActionDraft,
   buildCommerceCancellationActionDraft,
-  buildCommerceLabDelivery,
-  commerceTrackingAttachmentTargetMatches,
+  buildSupplierPayoutActionDraft,
   parseCommerceCancellationAuthority,
   reconcileCommerceProviderReceipt,
   parseCommerceActionPath,
@@ -25,9 +23,7 @@ import {
   proposeAction,
   requestActionApproval,
   signAction,
-  type LedgerCanonicalAction,
 } from "@kiji-kinetics/authority/actors/action-ledger";
-import { COMMERCE_LAB_INTEGRATION_ACCOUNT_ID } from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
 import {
   parseApprovalProofDigest,
   type ApprovalEvidence,
@@ -47,7 +43,6 @@ import {
   fixtureFlowBinding,
   fixtureProviderActionAuthority,
 } from "./fixtures/plan25-turn";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import type { CommerceEngineProviderReceipt } from "@kiji-kinetics/control-api";
 
 const ORGANISATION_ID = "organisation_commerce_actions";
@@ -86,243 +81,6 @@ describe("commerce action contracts", () => {
     ).toEqual({ ok: false, error: { code: "commerce_action_path_invalid" } });
   });
 
-  it("builds a provider-neutral publish action and settles a lab event", async () => {
-    const request = parseCommerceActionRequest({
-      kind: "publish_catalog_listing",
-      productId: "product_field_watch",
-      productRevision: 1,
-      variantId: "variant_field_watch_black",
-      variantRevision: 1,
-      offerId: "offer_field_watch_online",
-      offerRevision: 1,
-      salesChannelId: "sales_channel_online",
-      salesChannelRevision: 1,
-    });
-    expect(request).toEqual({
-      ok: true,
-      value: {
-        kind: "publish_catalog_listing",
-        productId: "product_field_watch",
-        productRevision: 1,
-        variantId: "variant_field_watch_black",
-        variantRevision: 1,
-        offerId: "offer_field_watch_online",
-        offerRevision: 1,
-        salesChannelId: "sales_channel_online",
-        salesChannelRevision: 1,
-      },
-    });
-    if (!request.ok) throw new Error(request.error.code);
-
-    const organisationId = requiredOrganisationId();
-    const integrationAccountId = requiredIntegrationAccountId();
-    const sessionId = requiredSessionId();
-    const draft = await buildCommerceActionDraft({
-      organisationId: ORGANISATION_ID,
-      integrationAccountId,
-      sessionId,
-      threadId: "thread_commerce_actions",
-      request: request.value,
-      current: offerProjection(integrationAccountId),
-      exp: 2_000,
-      now: 1_000,
-    });
-    expect(draft.ok).toBe(true);
-    if (!draft.ok) throw new Error(draft.error.code);
-    const authority = fixtureProviderActionAuthority({
-      organisationId,
-      integrationAccountId,
-      providerResourceScope: draft.value.resourceKey,
-    });
-
-    const action: LedgerCanonicalAction = {
-      organisationId,
-      integrationAccountId,
-      requestAuthority: authority.requestAuthority,
-      authorityPartition: authority.authorityPartition,
-      authority: {
-        kind: "commerce_system",
-        system: "builtin_commerce",
-        revision: requiredCommerceSystemRevision(),
-      },
-      sessionId,
-      threadId: "thread_commerce_actions",
-      host: draft.value.host,
-      verb: draft.value.verb,
-      path: draft.value.path,
-      argsHash: draft.value.argsHash,
-      amount: null,
-      nonce: { value: "00000000-0000-4000-8000-000000000001" },
-      exp: 2_000,
-      resourceKey: draft.value.resourceKey,
-      flowBinding: fixtureFlowBinding({
-        organisationId,
-        sessionId,
-        authorityPartitionDigest: authority.authorityPartition.digest,
-      }),
-    };
-    const parsedPath = parseCommerceActionPath(action);
-    expect(parsedPath).toMatchObject({ ok: true, value: request.value });
-
-    const settled = await buildCommerceLabDelivery({
-      action,
-      current: offerProjection(integrationAccountId),
-      now: Date.parse(OBSERVED_AT),
-    });
-    expect(settled).toMatchObject({
-      ok: true,
-      value: {
-        delivery: {
-          schemaVersion: 1,
-          providerDeliveryId:
-            "commerce_action_00000000-0000-4000-8000-000000000001",
-          observations: [
-            {
-              projection: {
-                kind: "offer",
-                projection: {
-                  lifecycle: { state: "listed", listedAt: OBSERVED_AT },
-                  provenance: { revision: 2 },
-                },
-              },
-            },
-          ],
-        },
-        receipt: {
-          provider: "lab",
-          status: "settled",
-          revision: 2,
-        },
-      },
-    });
-  });
-
-  it("freezes an attach-tracking target and closes its fulfillment with ordinary evidence", async () => {
-    const request = parseCommerceActionRequest({
-      kind: "attach_tracking",
-      batchId: `tracking_batch_${"0".repeat(64)}`,
-      merchantRevision: 12,
-      orderId: "order_1",
-      fulfillmentId: "fulfillment_1",
-      fulfillmentRevision: 4,
-      shipmentId: "shipment_1",
-      shipmentRevision: 7,
-      trackingNumber: "JP123456789",
-    });
-    expect(request.ok).toBe(true);
-    if (!request.ok || request.value.kind !== "attach_tracking") return;
-    const organisationId = requiredOrganisationId();
-    const integrationAccountId = requiredIntegrationAccountId();
-    const sessionId = requiredSessionId();
-    expect(
-      commerceTrackingAttachmentTargetMatches({
-        fulfillment: fulfillmentProjection(integrationAccountId, 4),
-        shipment: shipmentProjection(integrationAccountId, 7, "JP123456789"),
-        request: request.value,
-      }),
-    ).toBe(true);
-    expect(
-      commerceTrackingAttachmentTargetMatches({
-        fulfillment: fulfillmentProjection(integrationAccountId, 4),
-        shipment: shipmentProjection(integrationAccountId, 7, "JP000000000"),
-        request: request.value,
-      }),
-    ).toBe(false);
-    const draft = await buildCommerceActionDraft({
-      organisationId: ORGANISATION_ID,
-      integrationAccountId,
-      sessionId,
-      threadId: "thread_tracking_attachment",
-      request: request.value,
-      current: fulfillmentProjection(integrationAccountId, 4),
-      exp: 2_000,
-      now: 1_000,
-    });
-    expect(draft.ok).toBe(true);
-    if (!draft.ok) return;
-    const authority = fixtureProviderActionAuthority({
-      organisationId,
-      integrationAccountId,
-      providerResourceScope: draft.value.resourceKey,
-    });
-    const action: LedgerCanonicalAction = {
-      organisationId,
-      integrationAccountId,
-      requestAuthority: authority.requestAuthority,
-      authorityPartition: authority.authorityPartition,
-      authority: {
-        kind: "commerce_system",
-        system: "builtin_commerce",
-        revision: requiredCommerceSystemRevision(),
-      },
-      sessionId,
-      threadId: "thread_tracking_attachment",
-      host: draft.value.host,
-      verb: draft.value.verb,
-      path: draft.value.path,
-      argsHash: draft.value.argsHash,
-      amount: null,
-      nonce: { value: "00000000-0000-4000-8000-000000000010" },
-      exp: 2_000,
-      resourceKey: draft.value.resourceKey,
-      flowBinding: fixtureFlowBinding({
-        organisationId,
-        sessionId,
-        authorityPartitionDigest: authority.authorityPartition.digest,
-      }),
-    };
-    expect(parseCommerceActionPath(action)).toEqual({
-      ok: true,
-      value: request.value,
-    });
-
-    const result = await buildCommerceLabDelivery({
-      action,
-      current: fulfillmentProjection(integrationAccountId, 4),
-      now: Date.parse(OBSERVED_AT),
-    });
-    expect(result).toMatchObject({
-      ok: true,
-      value: {
-        delivery: {
-          observations: [
-            {
-              projection: {
-                kind: "fulfillment",
-                projection: {
-                  lifecycle: {
-                    state: "handed_to_carrier",
-                    shipmentId: "shipment_1",
-                    handedOverAt: OBSERVED_AT,
-                  },
-                  provenance: { revision: 5 },
-                },
-              },
-            },
-          ],
-        },
-        receipt: {
-          provider: "lab",
-          resourceId: "fulfillment_1",
-          projectionKind: "fulfillment",
-          revision: 5,
-          status: "settled",
-        },
-      },
-    });
-
-    await expect(
-      buildCommerceLabDelivery({
-        action,
-        current: fulfillmentProjection(integrationAccountId, 5),
-        now: Date.parse(OBSERVED_AT),
-      }),
-    ).resolves.toEqual({
-      ok: false,
-      error: { code: "commerce_action_revision_stale", expected: 4, actual: 5 },
-    });
-  });
-
   it("rejects stale revisions and malformed action requests", async () => {
     expect(
       parseCommerceActionRequest({
@@ -344,81 +102,6 @@ describe("commerce action contracts", () => {
     ).toMatchObject({
       ok: false,
       error: { code: "commerce_action_invalid", field: "expectedRevision" },
-    });
-
-    const organisationId = requiredOrganisationId();
-    const integrationAccountId = requiredIntegrationAccountId();
-    const sessionId = requiredSessionId();
-    const caseId = parseCaseId("case_commerce_recovery");
-    if (!caseId.ok) throw new Error(caseId.error.code);
-    const draft = await buildCommerceActionDraft({
-      organisationId: ORGANISATION_ID,
-      integrationAccountId,
-      sessionId,
-      threadId: "thread_commerce_actions",
-      request: {
-        kind: "publish_catalog_listing",
-        productId: "product_field_watch",
-        productRevision: 1,
-        variantId: "variant_field_watch_black",
-        variantRevision: 1,
-        offerId: "offer_field_watch_online",
-        offerRevision: 1,
-        salesChannelId: "sales_channel_online",
-        salesChannelRevision: 1,
-      },
-      current: offerProjection(integrationAccountId),
-      exp: 2_000,
-      now: 1_000,
-    });
-    if (!draft.ok) throw new Error(draft.error.code);
-    const authority = fixtureProviderActionAuthority({
-      organisationId,
-      integrationAccountId,
-      providerResourceScope: draft.value.resourceKey,
-    });
-    const stale = await buildCommerceLabDelivery({
-      action: {
-        organisationId,
-        integrationAccountId,
-        requestAuthority: authority.requestAuthority,
-        authorityPartition: authority.authorityPartition,
-        authority: {
-          kind: "commerce_system",
-          system: "builtin_commerce",
-          revision: requiredCommerceSystemRevision(),
-        },
-        sessionId,
-        threadId: "thread_commerce_actions",
-        host: draft.value.host,
-        verb: draft.value.verb,
-        path: draft.value.path,
-        argsHash: draft.value.argsHash,
-        amount: null,
-        nonce: { value: "00000000-0000-4000-8000-000000000002" },
-        exp: 2_000,
-        resourceKey: draft.value.resourceKey,
-        flowBinding: fixtureFlowBinding({
-          organisationId,
-          sessionId,
-          authorityPartitionDigest: authority.authorityPartition.digest,
-        }),
-      },
-      current: {
-        ...offerProjection(integrationAccountId),
-        projection: {
-          ...offerProjection(integrationAccountId).projection,
-          provenance: {
-            ...offerProjection(integrationAccountId).projection.provenance,
-            revision: 2,
-          },
-        },
-      },
-      now: Date.parse(OBSERVED_AT),
-    });
-    expect(stale).toEqual({
-      ok: false,
-      error: { code: "commerce_action_revision_stale", expected: 1, actual: 2 },
     });
   });
 
@@ -443,7 +126,6 @@ describe("commerce action contracts", () => {
     const draft = await buildCommerceCancellationActionDraft({
       request: request.value,
       authority,
-      current: orderProjection(requiredIntegrationAccountId()),
     });
     expect(draft.ok).toBe(true);
     if (!draft.ok) throw new Error(draft.error.code);
@@ -506,10 +188,6 @@ describe("commerce action contracts", () => {
         refundAmountMinor: 12_345,
         refundCurrency: "USD",
       }),
-      current: orderProjection(requiredIntegrationAccountId(), {
-        amountMinor: 12_345,
-        currency: "USD",
-      }),
     });
     expect(draft).toMatchObject({
       ok: true,
@@ -548,7 +226,6 @@ describe("commerce action contracts", () => {
         buildCommerceCancellationActionDraft({
           request: request.value,
           authority,
-          current: orderProjection(requiredIntegrationAccountId()),
         }),
       ).resolves.toEqual({
         ok: false,
@@ -557,64 +234,7 @@ describe("commerce action contracts", () => {
     }
   });
 
-  it("rejects stale orders, mismatched identity, and mismatched refund money", async () => {
-    const request = parseCommerceActionRequest({
-      kind: "cancel_order",
-      resourceId: "order_commerce",
-      expectedRevision: 7,
-      reason: "customer_requested",
-      refund: "full",
-      restock: true,
-      notifyCustomer: false,
-      note: null,
-    });
-    if (!request.ok) throw new Error(request.error.code);
-    if (request.value.kind !== "cancel_order")
-      throw new Error("unexpected request kind");
-    const authority = commerceCancellationAuthority({
-      refundAmountMinor: 990,
-      refundCurrency: "JPY",
-    });
-    await expect(
-      buildCommerceCancellationActionDraft({
-        request: request.value,
-        authority,
-        current: orderProjection(requiredIntegrationAccountId(), {
-          revision: 8,
-        }),
-      }),
-    ).resolves.toEqual({
-      ok: false,
-      error: { code: "commerce_action_revision_stale", expected: 7, actual: 8 },
-    });
-    await expect(
-      buildCommerceCancellationActionDraft({
-        request: { ...request.value, resourceId: "order_other" },
-        authority,
-        current: orderProjection(requiredIntegrationAccountId()),
-      }),
-    ).resolves.toEqual({
-      ok: false,
-      error: { code: "commerce_action_revision_stale", expected: 7, actual: 7 },
-    });
-    await expect(
-      buildCommerceCancellationActionDraft({
-        request: request.value,
-        authority,
-        current: orderProjection(requiredIntegrationAccountId(), {
-          amountMinor: 991,
-        }),
-      }),
-    ).resolves.toEqual({
-      ok: false,
-      error: {
-        code: "commerce_action_invalid",
-        field: "authority.refundAmount",
-      },
-    });
-  });
-
-  it("rejects malformed or mixed execution authority and preserves provider-managed cancellation", async () => {
+  it("rejects malformed or mixed execution authority", async () => {
     const authority = commerceCancellationAuthority({
       refundAmountMinor: 990,
       refundCurrency: "JPY",
@@ -719,45 +339,6 @@ describe("commerce action contracts", () => {
       ok: false,
       error: { code: "commerce_action_path_invalid" },
     });
-
-    const request = parseCommerceActionRequest({
-      kind: "cancel_order",
-      resourceId: "order_commerce",
-      expectedRevision: 7,
-      reason: "customer_requested",
-      refund: "full",
-      restock: true,
-      notifyCustomer: true,
-      note: "Customer requested cancellation.",
-    });
-    if (!request.ok) throw new Error(request.error.code);
-    const providerDraft = await buildCommerceActionDraft({
-      organisationId: ORGANISATION_ID,
-      integrationAccountId: requiredIntegrationAccountId(),
-      sessionId: requiredSessionId(),
-      threadId: "thread_provider_cancel",
-      request: request.value,
-      current: orderProjection(requiredIntegrationAccountId()),
-      exp: 2_000,
-      now: 1_000,
-    });
-    expect(providerDraft).toMatchObject({
-      ok: true,
-      value: {
-        amount: null,
-        path: "/orders/order_commerce/cancel?expected_revision=7&reason=customer_requested&refund=full&restock=true&notify_customer=true&note=Customer+requested+cancellation.",
-      },
-    });
-    if (!providerDraft.ok) throw new Error(providerDraft.error.code);
-    expect(
-      parseCommerceActionPath({
-        verb: providerDraft.value.verb,
-        path: providerDraft.value.path,
-      }),
-    ).toMatchObject({
-      ok: true,
-      value: { execution: { kind: "provider_managed" } },
-    });
   });
 
   it("keeps Commerce cancellation receipts separate from projection receipts", () => {
@@ -839,24 +420,15 @@ describe("commerce action contracts", () => {
     const caseId = parseCaseId("case_commerce_recovery");
     if (!caseId.ok) throw new Error(caseId.error.code);
     const draft = await buildCommerceActionDraft({
-      organisationId: ORGANISATION_ID,
-      integrationAccountId,
-      sessionId,
-      threadId: "thread_commerce_recovery",
-      request: {
-        kind: "publish_catalog_listing",
-        productId: "product_field_watch",
-        productRevision: 1,
-        variantId: "variant_field_watch_black",
-        variantRevision: 1,
-        offerId: "offer_field_watch_online",
-        offerRevision: 1,
-        salesChannelId: "sales_channel_online",
-        salesChannelRevision: 1,
-      },
-      current: offerProjection(integrationAccountId),
-      exp: 2_000,
-      now: 1_000,
+      kind: "publish_catalog_listing",
+      productId: "product_field_watch",
+      productRevision: 1,
+      variantId: "variant_field_watch_black",
+      variantRevision: 1,
+      offerId: "offer_field_watch_online",
+      offerRevision: 1,
+      salesChannelId: "sales_channel_online",
+      salesChannelRevision: 1,
     });
     if (!draft.ok) throw new Error(draft.error.code);
     const authority = fixtureProviderActionAuthority({
@@ -913,7 +485,7 @@ describe("commerce action contracts", () => {
     );
     const receipt = {
       kind: "commerce_provider_receipt" as const,
-      provider: "lab" as const,
+      provider: "commerce" as const,
       receiptId: "receipt_commerce_recovery",
       effectId: "effect_commerce_recovery",
       actionNonce: proposed.action.nonce.value,
@@ -923,7 +495,9 @@ describe("commerce action contracts", () => {
       resourceId: "offer_field_watch_online",
       projectionKind: "offer" as const,
       revision: 2,
-      status: "settled" as const,
+      status: "accepted" as const,
+      merchantId: "merchant_commerce_recovery",
+      merchantRevision: 7,
       observedAt: OBSERVED_AT,
     };
     const settled = reconcileCommerceProviderReceipt(sql, {
@@ -954,17 +528,9 @@ describe("commerce action contracts", () => {
       providerTransferId: "transfer_1",
     });
     expect(request.ok).toBe(true);
-    if (!request.ok) return;
-    const draft = await buildCommerceActionDraft({
-      organisationId: ORGANISATION_ID,
-      integrationAccountId: requiredIntegrationAccountId(),
-      sessionId: "session_payout",
-      threadId: "thread_payout",
-      request: request.value,
-      current: offerProjection(requiredIntegrationAccountId()),
-      exp: 2_000,
-      now: 1_000,
-    });
+    if (!request.ok || request.value.kind !== "resume_supplier_payout_funding")
+      return;
+    const draft = await buildSupplierPayoutActionDraft(request.value);
     expect(draft.ok).toBe(true);
     if (!draft.ok) return;
     expect(
@@ -1038,7 +604,9 @@ function requiredOrganisationId() {
 }
 
 function requiredIntegrationAccountId() {
-  const parsed = parseIntegrationAccountId(COMMERCE_LAB_INTEGRATION_ACCOUNT_ID);
+  const parsed = parseIntegrationAccountId(
+    "integration_account_commerce_actions",
+  );
   if (!parsed.ok) throw new Error(parsed.error.code);
   return parsed.value;
 }
@@ -1055,9 +623,14 @@ function requiredCommerceSystemRevision() {
   return parsed.value;
 }
 
+type OnlineCancellationAuthority = Extract<
+  CommerceCancellationAuthority,
+  { kind: "commerce_full_refund" }
+>;
+
 function commerceCancellationAuthority(
-  overrides: Partial<CommerceCancellationAuthority> = {},
-): CommerceCancellationAuthority {
+  overrides: Partial<OnlineCancellationAuthority> = {},
+): OnlineCancellationAuthority {
   return {
     kind: "commerce_full_refund",
     merchantRevision: 12,
@@ -1074,59 +647,6 @@ function commerceCancellationAuthority(
   };
 }
 
-function orderProjection(
-  integrationAccountId: ReturnType<typeof requiredIntegrationAccountId>,
-  options: Readonly<{
-    resourceId?: string;
-    revision?: number;
-    amountMinor?: number;
-    currency?: string;
-  }> = {},
-): Variant<CommerceProjection, "commerce_order"> {
-  const resourceId = options.resourceId ?? "order_commerce";
-  const revision = options.revision ?? 7;
-  const amountMinor = options.amountMinor ?? 990;
-  const currency = options.currency ?? "JPY";
-  const money = { amountMinor, currency };
-  return {
-    kind: "commerce_order",
-    projection: {
-      provenance: {
-        organisationId: requiredOrganisationId(),
-        integrationAccountId,
-        source: "lab",
-        resourceType: "commerce_order",
-        resourceId,
-        revision,
-        occurredAt: OBSERVED_AT,
-        observedAt: OBSERVED_AT,
-      },
-      origin: {
-        kind: "online",
-        salesChannelId: "sales_channel_online",
-        storefrontId: "storefront_commerce",
-        checkoutId: "checkout_commerce",
-        configuration: { kind: "external_authority" },
-      },
-      buyer: { kind: "guest" },
-      lineItems: [],
-      totals: {
-        subtotal: money,
-        discount: { amountMinor: 0, currency },
-        tax: { amountMinor: 0, currency },
-        duty: { amountMinor: 0, currency },
-        shipping: { amountMinor: 0, currency },
-        serviceFee: { amountMinor: 0, currency },
-        tip: { amountMinor: 0, currency },
-        rounding: { amountMinor: 0, currency },
-        total: money,
-      },
-      adjustments: [],
-      lifecycle: { state: "confirmed", confirmedAt: OBSERVED_AT },
-    },
-  };
-}
-
 async function sha256HexForTest(value: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -1135,103 +655,4 @@ async function sha256HexForTest(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
-}
-
-function offerProjection(
-  integrationAccountId: ReturnType<typeof requiredIntegrationAccountId>,
-): Variant<CommerceProjection, "offer"> {
-  return {
-    kind: "offer",
-    projection: {
-      provenance: {
-        organisationId: requiredOrganisationId(),
-        integrationAccountId,
-        source: "lab",
-        resourceType: "offer",
-        resourceId: "offer_field_watch_online",
-        revision: 1,
-        occurredAt: OBSERVED_AT,
-        observedAt: OBSERVED_AT,
-      },
-      variantId: "variant_field_watch_black",
-      salesChannelId: "sales_channel_online",
-      price: { amountMinor: 42_500, currency: "USD" },
-      availability: { state: "available" },
-      lifecycle: { state: "prepared", preparedAt: OBSERVED_AT },
-    },
-  };
-}
-
-function fulfillmentProjection(
-  integrationAccountId: ReturnType<typeof requiredIntegrationAccountId>,
-  revision: number,
-): Variant<CommerceProjection, "fulfillment"> {
-  return {
-    kind: "fulfillment",
-    projection: {
-      kind: "shipping",
-      provenance: {
-        organisationId: requiredOrganisationId(),
-        integrationAccountId,
-        source: "lab",
-        resourceType: "fulfillment",
-        resourceId: "fulfillment_1",
-        revision,
-        occurredAt: OBSERVED_AT,
-        observedAt: OBSERVED_AT,
-      },
-      orderId: "order_1",
-      lineItems: [],
-      locationId: "location_1",
-      expectedBy: "2026-08-05T00:00:00.000Z",
-      binding: { kind: "external", sourceReference: "lab_fulfillment_1" },
-      lifecycle: {
-        state: "requested",
-        requestedAt: "2026-08-03T00:00:00.000Z",
-      },
-    },
-  };
-}
-
-function shipmentProjection(
-  integrationAccountId: ReturnType<typeof requiredIntegrationAccountId>,
-  revision: number,
-  trackingNumber: string,
-): Variant<CommerceProjection, "shipment"> {
-  return {
-    kind: "shipment",
-    projection: {
-      kind: "first_party",
-      provenance: {
-        organisationId: requiredOrganisationId(),
-        integrationAccountId,
-        source: "lab",
-        resourceType: "shipment",
-        resourceId: "shipment_1",
-        revision,
-        occurredAt: OBSERVED_AT,
-        observedAt: OBSERVED_AT,
-      },
-      orderId: "order_1",
-      fulfillmentId: "fulfillment_1",
-      package: {
-        packageId: "package_1",
-        weight: { grams: 100 },
-        dimensions: {
-          lengthMillimeters: 100,
-          widthMillimeters: 100,
-          heightMillimeters: 100,
-        },
-        lineQuantities: [],
-        customsLines: [],
-      },
-      lifecycle: {
-        state: "label_purchased",
-        labelAttemptId: "label_attempt_1",
-        trackingNumber,
-        purchasedAt: "2026-08-03T00:00:00.000Z",
-      },
-      events: [],
-    },
-  };
 }

@@ -17,12 +17,6 @@ import {
   parseSlackInstallation,
   observeSlackProviderIdentity,
 } from "@kiji-kinetics/area-integrations/server/provider-adapters/slack";
-import { parseShopifyIdentityResponse } from "@kiji-kinetics/area-integrations/shopify/provider-adapter";
-import {
-  parseStripeAccountSummary,
-  stripeCredentialEnvironment,
-} from "@kiji-kinetics/area-integrations/server/provider-adapters/stripe";
-import { providerOAuthStateTtlMs } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/authorization";
 import { completeProviderOAuth } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/completion";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
@@ -35,14 +29,9 @@ const SCOPE_ORIGIN = "https://pantry.example.test";
 const SCOPE_ENV = {
   PANTRY_PUBLIC_ORIGIN: SCOPE_ORIGIN,
   PANTRY_DEPLOYMENT_PROFILE: "local",
-  SHOPIFY_CLIENT_ID: "shopify-client-id",
-  SHOPIFY_CLIENT_SECRET: "shopify-client-secret",
   SLACK_APP_ID: "A0SCOPE0001",
   SLACK_CLIENT_ID: "slack-client-id",
   SLACK_CLIENT_SECRET: "slack-client-secret",
-  STRIPE_CONNECT_CLIENT_SECRET: "sk_test_platform",
-  STRIPE_CONNECT_WEBHOOK_ID: "we_scope",
-  STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_scope",
   WHATSAPP_APP_ID: "1000000000000001",
   WHATSAPP_APP_SECRET: "whatsapp-app-secret",
 } as const;
@@ -55,10 +44,6 @@ const WHATSAPP_SCOPES = [
 describe("provider onboarding OAuth state", providerOnboardingOAuthStateSuite);
 
 function providerOnboardingOAuthStateSuite(): void {
-  it(
-    "allows enough time to complete Stripe's hosted onboarding form",
-    providerStateLifetimeTest,
-  );
   it(
     "rejects missing provider scopes and missing Slack bot identity",
     providerScopeTest,
@@ -74,14 +59,6 @@ function providerOnboardingOAuthStateSuite(): void {
   it(
     "verifies Slack bot identity with typed failure states",
     slackIdentityObservationTest,
-  );
-  it(
-    "classifies Stripe mode and validates account eligibility",
-    stripeEligibilityTest,
-  );
-  it(
-    "classifies Shopify development shops from canonical identity",
-    shopifyIdentityTest,
   );
 }
 
@@ -142,23 +119,9 @@ async function mismatchedSlackIdentityFetcher(): Promise<Response> {
   return Response.json({ ok: true, team_id: "T87654321" });
 }
 
-function providerStateLifetimeTest(): void {
-  expect(providerOAuthStateTtlMs("slack")).toBe(10 * 60 * 1_000);
-  expect(providerOAuthStateTtlMs("shopify")).toBe(10 * 60 * 1_000);
-  expect(providerOAuthStateTtlMs("stripe")).toBe(2 * 60 * 60 * 1_000);
-}
-
 // A grant that passes the scope check stops at the next completion step: the
-// live Stripe token mismatches the test-mode platform, Shopify identity
-// discovery is unavailable, and the fixture has no Vault key to store a Slack
-// or WhatsApp credential.
+// fixture has no Vault key to store a Slack or WhatsApp credential.
 async function providerScopeTest(): Promise<void> {
-  await expect(
-    connectionFailure({ provider: "stripe" }, stripeScopeFetcher("read_write")),
-  ).resolves.toBe("provider_environment_mismatch");
-  await expect(
-    connectionFailure({ provider: "stripe" }, stripeScopeFetcher("read_only")),
-  ).resolves.toBe("provider_scope_missing");
   // Google token responses grant "email" only as the canonical
   // userinfo.email identifier, in Google's own order.
   expect(
@@ -205,29 +168,6 @@ async function providerScopeTest(): Promise<void> {
   ).resolves.toBe("provider_scope_missing");
   await expect(
     connectionFailure(
-      SHOPIFY_CONTEXT,
-      shopifyScopeFetcher(["read_inventory", "read_orders", "write_inventory"]),
-    ),
-  ).resolves.toBe("provider_scope_missing");
-  await expect(
-    connectionFailure(
-      SHOPIFY_CONTEXT,
-      shopifyScopeFetcher([
-        "read_products",
-        "read_publications",
-        "write_inventory",
-        "write_orders",
-      ]),
-    ),
-  ).resolves.toBe("provider_temporarily_unavailable");
-  await expect(
-    connectionFailure(
-      SHOPIFY_CONTEXT,
-      shopifyScopeFetcher(["write_inventory", "write_orders"]),
-    ),
-  ).resolves.toBe("provider_scope_missing");
-  await expect(
-    connectionFailure(
       { provider: "whatsapp" },
       createFakeGraph({ grantedScopes: WHATSAPP_SCOPES }).fetcher,
     ),
@@ -266,11 +206,6 @@ async function providerScopeTest(): Promise<void> {
     error: { code: "provider_oauth_response_invalid" },
   });
 }
-
-const SHOPIFY_CONTEXT: ProviderStartContext = {
-  provider: "shopify",
-  shopDomain: "merchant.myshopify.com",
-};
 
 async function connectionFailure(
   context: ProviderStartContext,
@@ -343,9 +278,6 @@ async function connectionFailure(
   );
   url.searchParams.set("code", "scope-code");
   url.searchParams.set("state", "scope-state");
-  if (context.provider === "shopify") {
-    url.searchParams.set("hmac", await shopifyCallbackHmac(url));
-  }
   const env = platformEnv({
     ...SCOPE_ENV,
     DB: db,
@@ -368,28 +300,6 @@ async function connectionFailure(
   return completed.value.attempt.state.reason_code;
 }
 
-function stripeScopeFetcher(scope: string): typeof fetch {
-  return async (input) =>
-    String(input) === "https://connect.stripe.com/oauth/token"
-      ? Response.json({
-          access_token: "sk_live_merchant",
-          stripe_user_id: "acct_merchant",
-          scope,
-        })
-      : Response.json({
-          id: SCOPE_ENV.STRIPE_CONNECT_WEBHOOK_ID,
-          status: "enabled",
-          livemode: false,
-          enabled_events: [
-            "charge.failed",
-            "invoice.payment_failed",
-            "refund.failed",
-            "customer.subscription.deleted",
-            "account.application.deauthorized",
-          ],
-        });
-}
-
 function slackScopeFetcher(scopes: readonly string[]): typeof fetch {
   return async () =>
     Response.json({
@@ -400,39 +310,6 @@ function slackScopeFetcher(scopes: readonly string[]): typeof fetch {
       bot_user_id: "U12345678",
       scope: scopes.join(","),
     });
-}
-
-function shopifyScopeFetcher(scopes: readonly string[]): typeof fetch {
-  return async (input) =>
-    String(input).endsWith("/admin/oauth/access_token")
-      ? Response.json({
-          access_token: "shpat_merchant",
-          scope: scopes.join(","),
-        })
-      : new Response(null, { status: 503 });
-}
-
-async function shopifyCallbackHmac(url: URL): Promise<string> {
-  const message = [...url.searchParams.entries()]
-    .map(
-      ([key, value]) =>
-        `${encodeURIComponent(key)}=${encodeURIComponent(value)}`,
-    )
-    .sort()
-    .join("&");
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(SCOPE_ENV.SHOPIFY_CLIENT_SECRET),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(message),
-  );
-  return Buffer.from(signature).toString("hex");
 }
 
 function slackChannelDiscoveryTest(): void {
@@ -581,99 +458,4 @@ function testWorkspaceId(): WorkspaceId {
     throw new Error(parsed.error.code);
   }
   return parsed.value;
-}
-
-function stripeEligibilityTest(): void {
-  expect(stripeCredentialEnvironment("sk_test_secret")).toBe("development");
-  expect(stripeCredentialEnvironment("sk_live_secret")).toBe("production");
-  expect(stripeCredentialEnvironment("rk_test_secret")).toBeNull();
-  expect(
-    parseStripeAccountSummary(
-      {
-        id: "acct_merchant",
-        country: "US",
-        charges_enabled: true,
-        capabilities: {
-          card_payments: "active",
-          transfers: "active",
-        },
-        business_profile: { name: "Merchant, Inc." },
-        details_submitted: true,
-      },
-      "acct_merchant",
-      "production",
-    ),
-  ).toEqual({
-    ok: true,
-    value: {
-      accountId: "acct_merchant",
-      country: "US",
-      displayName: "Merchant, Inc.",
-      activeCapabilities: ["card_payments", "transfers"],
-    },
-  });
-  expect(
-    parseStripeAccountSummary(
-      {
-        id: "acct_merchant",
-        country: "US",
-        charges_enabled: false,
-        capabilities: { card_payments: "inactive" },
-        details_submitted: true,
-      },
-      "acct_merchant",
-      "development",
-    ),
-  ).toEqual({
-    ok: true,
-    value: {
-      accountId: "acct_merchant",
-      country: "US",
-      displayName: "acct_merchant",
-      activeCapabilities: [],
-    },
-  });
-  expect(
-    parseStripeAccountSummary(
-      {
-        id: "acct_merchant",
-        country: "US",
-        charges_enabled: false,
-        capabilities: { card_payments: "inactive" },
-        details_submitted: true,
-      },
-      "acct_merchant",
-      "production",
-    ),
-  ).toEqual({
-    ok: false,
-    error: { code: "provider_account_ineligible" },
-  });
-}
-
-function shopifyIdentityTest(): void {
-  expect(
-    parseShopifyIdentityResponse({
-      data: {
-        shop: {
-          id: "gid://shopify/Shop/123",
-          name: "Merchant Store",
-          myshopifyDomain: "merchant.myshopify.com",
-          plan: {
-            displayName: "Development",
-            partnerDevelopment: true,
-          },
-        },
-      },
-    }),
-  ).toEqual({
-    ok: true,
-    value: {
-      shopId: "gid://shopify/Shop/123",
-      myshopifyDomain: "merchant.myshopify.com",
-      displayName: "Merchant Store",
-      planDisplayName: "Development",
-      environment: "development",
-    },
-  });
 }

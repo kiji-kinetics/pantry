@@ -8,7 +8,7 @@ owners and the modules that enforce them. Module paths are relative to
 | Replaces                                              | Section                                                                      |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Spec 2 — Trusted Egress and Credential Injection      | [Trusted egress](#trusted-egress)                                            |
-| Spec 6 — Seams Vault, Policy, and Revocation          | [Vault, policy and revocation](#vault-policy-and-revocation)                 |
+| Spec 6 — Kiji Vault, Policy, and Revocation           | [Vault, policy and revocation](#vault-policy-and-revocation)                 |
 | Spec 8 — Identity, Approval, and Action Authorization | [Identity, approval and authorization](#identity-approval-and-authorization) |
 
 The [IFC integration guide](../../foundation/authority/policy/information-flow/README.md)
@@ -29,7 +29,6 @@ bodies, logs or receipts. Agents get no raw network access.
 | Typed capability   | purpose-bound Vault resolution     | Harness Tool Host, accepted catalog, bounded output (`actors/embedded-harness-tool-host.ts`)          |
 | Provider mutation  | provider action resolver           | needs an action ledger entry in state `executing`; see [Action ledger](#action-ledger)                |
 | Connector delivery | installation credential            | immutable Case outbox address; exact account, environment and generation                              |
-| Custom connector   | connector account credential       | fetch container; DoH lookup refuses an address that is not public (`custom-connector-egress.ts`)      |
 | Public link fetch  | none                               | link fetch container; DoH lookup refuses an address that is not public (`message-link-reader.ts`)     |
 | Generated code     | none                               | `CodeModeSandbox` Worker has no binding; the Actor admits each call (`actors/code-mode-admission.ts`) |
 | Heavy execution    | none                               | `WorkspaceExecutorContainer`, `enableInternet = false`; trusted code accepts its changeset            |
@@ -49,7 +48,7 @@ Every route runs Pi.
 
 | `keySource`                 | `provider`          | Credential                                                      |
 | --------------------------- | ------------------- | --------------------------------------------------------------- |
-| `platform`                  | `openai-compatible` | Pantry's `OPENROUTER_API_KEY` Worker secret                      |
+| `platform`                  | `openai-compatible` | Pantry's `OPENROUTER_API_KEY` Worker secret                     |
 | `organisation_byo`          | `openai`            | Organisation OpenAI API key in the Vault                        |
 | `organisation_byo`          | `anthropic`         | Organisation Anthropic API key in the Vault                     |
 | `organisation_oauth`        | `anthropic`         | Claude account sign-in in the Vault                             |
@@ -88,7 +87,7 @@ operator-visible errors.
 
 ## Vault, policy and revocation
 
-Seams Vault (`credential-vault/`) owns encrypted Organisation credentials and
+Kiji Vault (`credential-vault/`) owns encrypted Organisation credentials and
 their lifecycle. Cloudflare Secrets Store owns the Vault roots. Provider
 systems own the provider-side credential. Policy and grants decide which
 operation may resolve a credential. A Vault handle (`vault:...`) grants no
@@ -152,13 +151,12 @@ and account removal: `organisation-model-resolution.ts`,
 `provider-connection-resolution.ts`, `surface-installation-resolution.ts` and
 `account-removal-resolution.ts`.
 
-### Credential rotation and revocation
+### Credential replacement and revocation
 
-A rotation (`integrations/contract/credential-lifecycle.ts`) moves `credential_rotation`
-through `pending_verification`, `verified` and `committed`, or to `failed`. A
-non-mutating provider call verifies the replacement. The commit supersedes the
-old generation and activates a new one. `provider-credential-cutover.ts` then
-activates the new policy and repairs an interrupted cutover.
+A reconnect stages a new credential generation and supersedes the old one.
+`credential-cutover.ts` then activates the new policy and repairs an
+interrupted cutover. No provider takes a supplied replacement secret since
+Refactor 19.
 
 `revokeCredential` (`credential-vault/service.ts`) closes the `vault_secret`
 row and every dependent generation, connection, integration account, webhook
@@ -170,7 +168,7 @@ retries converge on one receipt. Later resolution fails with
 ### Vault items and stores
 
 `vault_item` holds `website_login` and `contact_profile` items
-(`credential-vault/items.ts`). An Organisation keeps them in Seams Vault or in
+(`credential-vault/items.ts`). An Organisation keeps them in Kiji Vault or in
 1Password (`credential-vault/stores.ts`). The `pantry-vault-onepassword` Worker
 runs 1Password SDK calls behind the `VAULT_ONEPASSWORD` binding. It keeps only
 SDK clients in memory and never logs a request, token or item.
@@ -243,13 +241,13 @@ writes to a provider.
 
 ### Action classes
 
-| Class                 | Examples                                                     | Required path                     |
-| --------------------- | ------------------------------------------------------------ | --------------------------------- |
-| Read                  | product, order, inventory, integration health                | granted typed capability          |
-| Proposal              | draft reply, catalog correction, refund recommendation       | Case proposal acceptance          |
-| Notification or draft | operator notice, communication draft                         | Case outbox and Connector receipt |
-| Governed effect       | listing, cancellation, price, payout, custom connector write | action ledger and approval        |
-| Destructive control   | removal, erasure, root rotation                              | authenticated operator route      |
+| Class                 | Examples                                               | Required path                     |
+| --------------------- | ------------------------------------------------------ | --------------------------------- |
+| Read                  | product, order, inventory, integration health          | granted typed capability          |
+| Proposal              | draft reply, catalog correction, refund recommendation | Case proposal acceptance          |
+| Notification or draft | operator notice, communication draft                   | Case outbox and Connector receipt |
+| Governed effect       | listing, cancellation, price, payout                   | action ledger and approval        |
+| Destructive control   | removal, erasure, root rotation                        | authenticated operator route      |
 
 The notification lane never creates a provider mutation.
 `CommerceActionRequest` (`commerce-actions.ts`) binds exact resource

@@ -1,12 +1,11 @@
-//! Plan 24 governed receipts for simulated cobot dispatch and gauntlet runs.
+//! Plan 24 governed receipts for simulated cobot dispatch.
 //!
-//! Shared between `cobot-controller` and `bakery-gauntlet`. Each terminal task
-//! or gauntlet execution seals a canonical sorted-key JSON SHA-256 digest and
-//! links it to the previous receipt emitted by the same `source_key`, forming a
-//! tamper-evident per-device hash chain.
+//! Each terminal task of `cobot-controller` seals a canonical sorted-key JSON
+//! SHA-256 digest and links it to the previous receipt emitted by the same
+//! `source_key`, forming a tamper-evident per-device hash chain.
 //!
-//! Simulated controllers and gauntlet runs have zero physical dispatch
-//! authority (`policyAuthority.physicalAuthority = false`).
+//! Simulated controllers have zero physical dispatch authority
+//! (`policyAuthority.physicalAuthority = false`).
 
 use std::collections::BTreeMap;
 use std::fs::OpenOptions;
@@ -36,8 +35,6 @@ pub struct PhysicsEvidence {
     pub physics_case: Option<String>,
     pub physics_digest: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gauntlet_tier: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub controller_mode: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub safety_violations: Option<Vec<String>>,
@@ -60,7 +57,7 @@ pub struct PhysicsEvidence {
 pub struct PolicyAuthority {
     /// True for governed dispatch requests; false for shadow-mode scripted moves.
     pub dispatch_authorized: bool,
-    /// Always false for simulated controllers and offline gauntlet verification.
+    /// Always false for simulated controllers.
     pub physical_authority: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub policy_ref: Option<String>,
@@ -257,7 +254,6 @@ mod tests {
             physics_evidence: PhysicsEvidence {
                 physics_case: Some("load".to_owned()),
                 physics_digest: Some("abc123".to_owned()),
-                gauntlet_tier: None,
                 controller_mode: Some("cobot-controller".to_owned()),
                 safety_violations: None,
                 safe_pass: None,

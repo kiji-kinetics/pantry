@@ -1,7 +1,7 @@
 import React from "react";
 import { Check } from "lucide-react";
 import { chatText } from "./chat-messages";
-import type { ChatEffort } from "@kiji-kinetics/control-api";
+import { chooseChatEffort, type ChatEffort } from "@kiji-kinetics/control-api";
 import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
 import type { ChatPageData } from "@kiji-kinetics/control-api/portal/chat";
 import {
@@ -28,15 +28,14 @@ export function selectedEffortFromData(data: ChatPageData): ChatEffort {
   const option = data.model.options.find(
     modelOptionHasId.bind(null, data.model.selected),
   );
-  return chooseSupportedEffort(null, option?.capabilities.effortOptions ?? []);
+  return chooseChatEffort(null, option?.capabilities.effortOptions ?? []);
 }
 
 export function selectedEffortFromConversation(
   conversation: Chat,
   data: ChatPageData,
 ): ChatEffort {
-  if (conversation.effort !== null) return conversation.effort;
-  return selectedEffortFromModel(data, conversation.model);
+  return selectedEffortFromModel(data, conversation.model, conversation.effort);
 }
 
 export function selectedEffortFromState(
@@ -47,22 +46,15 @@ export function selectedEffortFromState(
   return selectedEffortFromData(data);
 }
 
+/** The chat's own tier as far as its model goes (`chooseChatEffort`). */
 function selectedEffortFromModel(
   data: ChatPageData,
   model: string,
+  stored: ChatEffort | null,
 ): ChatEffort {
-  if (data.model.kind !== "ready") return "medium";
+  if (data.model.kind !== "ready") return stored ?? "medium";
   const option = data.model.options.find(modelOptionHasId.bind(null, model));
-  return chooseSupportedEffort(null, option?.capabilities.effortOptions ?? []);
-}
-
-export function chooseSupportedEffort(
-  preferred: ChatEffort | null,
-  options: readonly ChatEffort[],
-): ChatEffort {
-  if (preferred !== null && options.includes(preferred)) return preferred;
-  if (options.includes("medium")) return "medium";
-  return options[0] ?? "medium";
+  return chooseChatEffort(stored, option?.capabilities.effortOptions ?? []);
 }
 
 export function renderEffortOption(

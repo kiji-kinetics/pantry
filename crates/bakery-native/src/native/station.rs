@@ -156,7 +156,64 @@ fn id(model: &Model, kind: Object, name: &str) -> Result<usize> {
 
 impl StationEngine {
     pub fn load(path: &Path, robot: &RobotSpec) -> Result<Self> {
-        let model = Model::load(path, "the station model")?;
+        Self::bind(Model::load(path, "the station model")?, robot)
+    }
+
+    /// The station of a composed layout (`compose.rs`), compiled and
+    /// checked.
+    pub fn compose(spec: crate::mj::Spec, robot: &RobotSpec) -> Result<Self> {
+        let model = spec.compile()?;
+        crate::compose::check_model(&model)?;
+        Self::bind(model, robot)
+    }
+
+    /// The ready pose of a composed station (`initialize_ready` of
+    /// `pour_over_station.py`): the tool behind and above the kettle
+    /// handle, with its axes on the world's and the fingers open, clear of
+    /// the station. Writes the pose and gives its arm angles.
+    pub fn make_ready(&mut self, finger_open_m: f64) -> Result<[f64; 6]> {
+        const READY_FROM_HANDLE: [f64; 3] = [-0.22, 0., 0.10];
+        const READY: ik::Limits = ik::Limits {
+            iterations: 500,
+            tolerance: 1e-9,
+            damping: 1e-6,
+        };
+        let target = self.site(StationSite::HandleGrasp).0 + Point::from(READY_FROM_HANDLE);
+        let mut seeds = vec![[0., -1.5, -1.5, -1.5, -1.57, 0.]];
+        for elbow in [-2., 2.] {
+            for wrist in [-1.57, 1.57] {
+                seeds.push([0., -1.5, elbow, -1.5, wrist, -1.57]);
+                seeds.push([0., 1.5, elbow, -1.5, wrist, -1.57]);
+            }
+        }
+        for seed in seeds {
+            let Some(angles) = ik::solve(
+                &self.model,
+                &mut self.ik,
+                &self.arm,
+                self.sites[StationSite::ToolGrasp.index()],
+                target,
+                Orientation::World,
+                seed,
+                &READY,
+                &mut 0,
+            ) else {
+                continue;
+            };
+            self.set_start(&angles, finger_open_m);
+            if self.contacts().is_empty() {
+                return Ok(angles);
+            }
+        }
+        anyhow::bail!("No ready pose reaches the kettle from this robot base")
+    }
+
+    /// The pose of a named body, such as the robot base.
+    pub fn named_body_pose(&self, name: &str) -> Result<[f64; 7]> {
+        Ok(pose(&self.live, id(&self.model, Object::Body, name)?))
+    }
+
+    fn bind(model: Model, robot: &RobotSpec) -> Result<Self> {
         let names = GeomNames::read(&model);
         let (mut live, ik) = (model.make_data()?, model.make_data()?);
         let lookup = |kind, name: &str| id(&model, kind, name);

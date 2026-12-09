@@ -22,8 +22,6 @@
     "areas/kitchen/ui/features/bakery-surface-effect-bridge.tsx": 2,
     "areas/kitchen/ui/features/costs/route.tsx": 1,
     "areas/kitchen/ui/features/production-run/recipe-workspace.ts": 2,
-    "areas/kitchen/ui/features/recipes/editor.tsx": 1,
-    "areas/kitchen/ui/features/recipes/route.tsx": 2,
     "areas/kitchen/ui/features/workflow-simulator/workspace-runs-panel.tsx": 1,
     "areas/organisation/contract/ui/features/access/agent-permission-request.tsx": 2,
     "areas/organisation/ui/features/access/held-output-prompt.tsx": 2,
@@ -33,7 +31,7 @@
     "surfaces/portal/ui/features/chat/project-sharing.tsx": 2,
     "surfaces/portal/ui/features/chat/screen-relevance.ts": 2,
     "surfaces/portal/ui/pages/home.tsx": 1,
-    "surfaces/portal/ui/portal.tsx": 8,
+    "surfaces/portal/ui/portal.tsx": 7,
     "surfaces/voice/ui/features/voice/approvals.tsx": 1,
     "surfaces/voice/ui/features/voice/control.tsx": 2
   }

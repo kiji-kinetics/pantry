@@ -20,7 +20,6 @@ import {
   approveEmailOperational,
   approveEmailReply,
   attestEmailOperational,
-  connectDropbox,
   connectGmail,
   connectGmailSendOnly,
   connectGoogleDrive,
@@ -64,7 +63,6 @@ import {
   settingsMessages,
 } from "./settings-messages";
 import type {
-  CredentialActionOutcome,
   IntegrationsCommand,
   IntegrationsPageActions,
   IntegrationsRouteData,
@@ -116,16 +114,10 @@ export function createIntegrationsPageActions(
       { kind: "provision_commerce" },
       messages.exportToolsReady,
     ),
-    selectShopifyCommerce: selectShopifyCommerce.bind(null, context),
-    connectShopify: connectShopify.bind(null, context),
-    connectAirtable: connectAirtable.bind(null, context),
-    connectDropbox: connectDropbox.bind(null, context),
     connectGmail: connectGmail.bind(null, context),
     connectGmailSendOnly: connectGmailSendOnly.bind(null, context),
     connectGoogleDrive: connectGoogleDrive.bind(null, context),
     connectWhatsApp: connectWhatsApp.bind(null, context),
-    connectNotion: connectNotion.bind(null, context),
-    connectStripe: connectStripe.bind(null, context),
     connectSquare: connectSquare.bind(null, context),
     connectSlack: connectSlack.bind(null, context),
     cancelProviderAuthorization: cancelProviderAuthorization.bind(
@@ -164,7 +156,6 @@ export function createIntegrationsPageActions(
     refreshAccountResources: refreshAccountResources.bind(null, context),
     selectSlackDmOrganisation: selectSlackDmOrganisation.bind(null, context),
     saveSetup: saveIntegrationsSetup.bind(null, context),
-    rotateCredential: rotateAccountCredential.bind(null, context),
     readMailboxSetup: context.props.transport.readMailboxSetup.bind(
       null,
       context.props.organisationId,
@@ -311,26 +302,6 @@ export async function executeIntegrationsCommand(
   }
 }
 
-async function connectShopify(
-  context: IntegrationsRouteMutationContext,
-  event: React.FormEvent<HTMLFormElement>,
-): Promise<void> {
-  event.preventDefault();
-  const shopDomain = new FormData(event.currentTarget).get("shopDomain");
-  if (typeof shopDomain !== "string" || shopDomain.trim().length === 0) {
-    context.setFeedback({
-      mutation: { kind: "connect_provider", provider: "shopify" },
-      message: integrationsRouteMessages().enterShopifyDomain,
-    });
-    return;
-  }
-  await runProviderConnection(
-    context,
-    { kind: "connect_shopify", shopDomain: shopDomain.trim() },
-    { kind: "connect_provider", provider: "shopify" },
-  );
-}
-
 async function runCodexConnection(
   context: IntegrationsRouteMutationContext,
   command: Variant<IntegrationsCommand, "connect_codex" | "reconnect_codex">,
@@ -373,16 +344,6 @@ async function runCodexConnection(
   }
 }
 
-async function connectStripe(
-  context: IntegrationsRouteMutationContext,
-): Promise<void> {
-  await runProviderConnection(
-    context,
-    { kind: "connect_stripe" },
-    { kind: "connect_provider", provider: "stripe" },
-  );
-}
-
 async function connectSquare(
   context: IntegrationsRouteMutationContext,
 ): Promise<void> {
@@ -421,26 +382,6 @@ async function selectSlackDmOrganisation(
     },
     { kind: "integration_account", integrationAccountId },
     integrationsRouteMessages().slackDmOrganisation,
-  );
-}
-
-async function connectAirtable(
-  context: IntegrationsRouteMutationContext,
-): Promise<void> {
-  await runProviderConnection(
-    context,
-    { kind: "connect_airtable" },
-    { kind: "connect_provider", provider: "airtable" },
-  );
-}
-
-async function connectNotion(
-  context: IntegrationsRouteMutationContext,
-): Promise<void> {
-  await runProviderConnection(
-    context,
-    { kind: "connect_notion" },
-    { kind: "connect_provider", provider: "notion" },
   );
 }
 
@@ -554,25 +495,6 @@ export async function startProviderConnection(
   }
 }
 
-async function selectShopifyCommerce(
-  context: IntegrationsRouteMutationContext,
-  event: React.MouseEvent<HTMLButtonElement>,
-): Promise<void> {
-  const data = readyIntegrationsData(context.content);
-  const integrationAccountId = event.currentTarget.dataset.accountId;
-  if (data === null || integrationAccountId === undefined) return;
-  await runIntegrationsCommand(
-    context,
-    {
-      kind: "select_shopify",
-      integrationAccountId,
-      expectedRevision: data.commerceSystem?.revision ?? 0,
-    },
-    { kind: "select_commerce", integrationAccountId },
-    integrationsRouteMessages().shopifySelected,
-  );
-}
-
 async function disableIntegrationAccount(
   context: IntegrationsRouteMutationContext,
   event: React.MouseEvent<HTMLButtonElement>,
@@ -649,71 +571,6 @@ async function runExistingAccountFlow(
     closeProviderAuthorizationSurface(authorizationSurface);
     completeSettingsMutation(context.setMutations, mutation);
     context.setFeedback({ mutation, message: settingsMutationProblem(error) });
-  }
-}
-
-async function rotateAccountCredential(
-  context: IntegrationsRouteMutationContext,
-  integrationAccountId: string,
-  replacementSecret: string,
-): Promise<CredentialActionOutcome> {
-  const outcome = await runCredentialCommand(
-    context,
-    integrationAccountId,
-    { kind: "rotate_credential", integrationAccountId, replacementSecret },
-    integrationsRouteMessages().newKeyActive,
-  );
-  return outcome;
-}
-
-async function runCredentialCommand(
-  context: IntegrationsRouteMutationContext,
-  integrationAccountId: string,
-  command: Variant<IntegrationsCommand, "rotate_credential">,
-  successMessage: string,
-): Promise<CredentialActionOutcome> {
-  const data = readyIntegrationsData(context.content);
-  const mutation: OrganisationMutation = {
-    kind: "integration_account",
-    integrationAccountId,
-  };
-  if (
-    data === null ||
-    !beginSettingsMutation(context.mutations, context.setMutations, mutation)
-  ) {
-    return {
-      kind: "failed",
-      errorKind: "unknown",
-      message: integrationsRouteMessages().connectionBusy,
-    };
-  }
-  try {
-    const result = await context.props.transport.execute(
-      context.props.organisationId,
-      context.props.organisationHandle,
-      context.props.workspaceHandle,
-      data.configurationVersion,
-      command,
-    );
-    if (result.kind !== "credential_rotation") {
-      throw new Error("Credential command did not complete.");
-    }
-    await loadIntegrationsRoute(
-      context.props,
-      context.requestRevision,
-      context.setContent,
-    );
-    completeSettingsMutation(context.setMutations, mutation);
-    context.setFeedback(null);
-    toast.success(successMessage);
-    return { kind: "rotated", receipt: result.receipt };
-  } catch (error) {
-    completeSettingsMutation(context.setMutations, mutation);
-    return {
-      kind: "failed",
-      errorKind: error instanceof ControlApiError ? error.kind : "unknown",
-      message: settingsMutationProblem(error),
-    };
   }
 }
 

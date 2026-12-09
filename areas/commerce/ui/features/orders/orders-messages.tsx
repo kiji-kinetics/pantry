@@ -141,6 +141,17 @@ export const ORDERS_MESSAGES = defineMessages({
         "Sending this cancellation for approval needs a permission that was not allowed.",
       notSent:
         "The cancellation could not be sent for approval. Refresh the order and try again.",
+      refused: {
+        commerce_action_order_handed_over:
+          "This order is already handed over, so it cannot be cancelled. Refund it instead.",
+        commerce_action_order_cancelled: "This order is already cancelled.",
+        commerce_action_order_has_prepared_lines:
+          "An item of this order is already made, so the order cannot be cancelled. Refund it first, then cancel it to close the pickup.",
+        commerce_action_order_refund_incomplete:
+          "A refund of this order is not complete. Refund the rest or wait for the refund, then cancel the order.",
+      },
+      refundRest:
+        "All of the money that the customer has not got back. An order that is refunded already gets no second refund.",
       reasons: {
         customer_requested: "Customer requested",
         fraud_suspected: "Fraud suspected",
@@ -282,6 +293,17 @@ export const ORDERS_MESSAGES = defineMessages({
         "このキャンセルの承認を依頼するには、許可されていない権限が必要です。",
       notSent:
         "キャンセルの承認を依頼できませんでした。注文を読み込み直して、もう一度お試しください。",
+      refused: {
+        commerce_action_order_handed_over:
+          "この注文はすでにお渡し済みのため、キャンセルできません。返金で対応してください。",
+        commerce_action_order_cancelled: "この注文はすでにキャンセル済みです。",
+        commerce_action_order_has_prepared_lines:
+          "この注文の商品はすでに作られているため、キャンセルできません。先に返金し、その後キャンセルして受け取り待ちを閉じてください。",
+        commerce_action_order_refund_incomplete:
+          "この注文の返金が完了していません。残りを返金するか、返金の完了を待ってからキャンセルしてください。",
+      },
+      refundRest:
+        "お客様にまだ返金していない全額。返金済みの注文は、二重に返金されません。",
       reasons: {
         customer_requested: "お客様の希望",
         fraud_suspected: "不正の疑い",

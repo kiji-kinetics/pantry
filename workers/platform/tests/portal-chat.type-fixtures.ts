@@ -1,11 +1,9 @@
 import type { ConversationId } from "@kiji-kinetics/control-api";
 declare const fixtureConversation: ConversationId;
 import type {
-  ChatMessage,
   ChatCommand,
   Conversation,
   ConversationWork,
-  ConnectorCardTarget,
 } from "@kiji-kinetics/conversation/chat/conversation";
 import type { SessionId } from "@kiji-kinetics/kernel/ids";
 
@@ -78,18 +76,6 @@ const cancellingWithoutIdentity: ConversationWork = {
   expiresAt: 100,
   stream: { step: 0, sessionId, turnId: "turn_test" },
 };
-// @ts-expect-error New connector cards cannot target an existing revision.
-const newWithRevision: ConnectorCardTarget = {
-  kind: "new",
-  expectedHeadRevision: 1,
-};
-// @ts-expect-error Text messages cannot smuggle a connector definition.
-const textWithDocument: ChatMessage = {
-  kind: "assistant",
-  id: "message_test",
-  text: "Ready",
-  document: {},
-};
 void [
   readyWithLease,
   runningWithoutStream,
@@ -97,8 +83,6 @@ void [
   failureWithoutRequest,
   cancelling,
   cancellingWithoutIdentity,
-  newWithRevision,
-  textWithDocument,
   partialConversation,
 ];
 

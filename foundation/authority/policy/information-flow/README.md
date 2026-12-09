@@ -42,8 +42,7 @@ may read. Labels decide where the result may go. Keep both at their boundaries.
 3. Any other `private` policy stops the sink.
 4. Any other `internal` policy passes inside the Organisation. A sink that reaches
    outside it returns `approval_required`: a Slack Connect channel
-   (`reachesOutside`), an Airtable write, a custom connector write or a
-   WhatsApp reply (`whatsapp_support_reply_send`).
+   (`reachesOutside`) or a WhatsApp reply (`whatsapp_support_reply_send`).
 
 `OUTSIDE_CAPABILITIES` also names a catalogue publish, but no sink runs rule 4
 for it today. A catalogue change is a commerce proposal
@@ -53,6 +52,8 @@ A write to another company's service (`OTHER_SERVICE_CAPABILITIES`) has no reade
 in the audience, so rule 1 does not pass its internal policies. Private content
 that names the audience still passes, so a person's own words go with the request.
 Internal content that came from the resource that the write targets also passes.
+Refactor 19 removed the two members of this class (the Airtable write and the
+custom connector write), so the set is empty until a new provider write joins it.
 
 An effect with `readByEveryMember` has every role as its audience, not the person
 who acts. A shared draft and a workflow canvas use it, so one person's private

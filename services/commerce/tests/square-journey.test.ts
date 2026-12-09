@@ -29,9 +29,9 @@ import {
   BASE_URL,
   Buyer,
   NOW,
-  SERVICE_TOKEN,
   STOREFRONT,
   catalogLine,
+  installApp,
   merchantId,
   required,
   startBackend,
@@ -95,9 +95,9 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
         outcome: "applied",
       });
 
-      // 1. A partner key with settings:write connects the location; a token
+      // 1. A partner app with settings:write connects the location; a token
       //    that cannot see it is refused.
-      const partnerKey = await issueKey(backend, [
+      const partnerKey = await installApp(backend.admin, "partner", [
         "settings:read",
         "settings:write",
       ]);
@@ -411,19 +411,6 @@ async function paymentsFor(
   return list();
 }
 
-async function issueKey(
-  backend: Backend,
-  scopes: readonly string[],
-): Promise<string> {
-  const issued = await call(backend, SERVICE_TOKEN, "POST", "api-keys", {
-    label: "Payments partner",
-    scopes,
-  });
-  if (issued.status !== 201)
-    throw new Error(`Key issue failed: ${issued.status}`);
-  return String(issued.body.key);
-}
-
 async function call(
   backend: Backend,
   token: string,
@@ -473,7 +460,9 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
         outcome: "applied",
       });
       await counter.publishPolicy(location.currency);
-      const partnerKey = await issueKey(backend, ["settings:write"]);
+      const partnerKey = await installApp(backend.admin, "partner", [
+        "settings:write",
+      ]);
       const connected = await call(
         backend,
         partnerKey,

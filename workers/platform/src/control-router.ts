@@ -64,6 +64,10 @@ import {
   matchKitchenScenarioControlRoute,
 } from "@kiji-kinetics/area-kitchen/server/control/routes/kitchen-scenarios";
 import {
+  handleKitchenSimulationJobRoute,
+  matchKitchenSimulationJobRoute,
+} from "@kiji-kinetics/area-kitchen/server/control/routes/kitchen-simulation-jobs";
+import {
   handleBakeryRunRoute,
   matchBakeryRunRoute,
 } from "@kiji-kinetics/area-kitchen/server/control/routes/bakery-runs";
@@ -193,10 +197,6 @@ import {
   matchCounterPolicyControlRoute,
 } from "@kiji-kinetics/area-cafe/server/control/routes/counter-policy";
 import {
-  handleCommerceApiKeyControlRoute,
-  matchCommerceApiKeyControlRoute,
-} from "@kiji-kinetics/area-commerce/server/control/routes/commerce-api-keys";
-import {
   handleCommercePaymentAccountControlRoute,
   matchCommercePaymentAccountControlRoute,
 } from "@kiji-kinetics/area-commerce/server/control/routes/commerce-payment-accounts";
@@ -216,14 +216,6 @@ import {
   handleCommercePaymentsControlRoute,
   matchCommercePaymentsControlRoute,
 } from "@kiji-kinetics/area-commerce/server/control/routes/payments";
-import {
-  handleMerchantWebhookControlRoute,
-  matchMerchantWebhookControlRoute,
-} from "@kiji-kinetics/area-commerce/server/control/routes/merchant-webhooks";
-import {
-  handleSiteOriginsControlRoute,
-  matchSiteOriginsControlRoute,
-} from "@kiji-kinetics/area-commerce/server/control/routes/site-origins";
 import {
   handleOrderReviewControlRoute,
   matchOrderReviewControlRoute,
@@ -274,10 +266,6 @@ import {
   matchIntegrationControlRoute,
 } from "@kiji-kinetics/area-integrations/server/control/routes/integrations";
 import {
-  handleCustomConnectorControlRoute,
-  matchCustomConnectorControlRoute,
-} from "@kiji-kinetics/area-integrations/server/control/routes/custom-connectors";
-import {
   handlePortalChatControlRoute,
   matchPortalChatControlRoute,
 } from "@kiji-kinetics/surface-portal/server/control/routes/chat/router";
@@ -298,7 +286,6 @@ import {
   handleWorkspaceControlRoute,
   matchWorkspaceControlRoute,
 } from "@kiji-kinetics/area-organisation/server/control/routes/workspace";
-import { ACCESS_CONTROL_PARTS } from "./control/access-control-parts";
 import {
   decidePendingDecisionWith,
   pendingDecisionSources,
@@ -328,6 +315,10 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(
     matchKitchenScenarioControlRoute,
     handleKitchenScenarioControlRoute,
+  ),
+  controlRouteFamily(
+    matchKitchenSimulationJobRoute,
+    handleKitchenSimulationJobRoute,
   ),
   controlRouteFamily(matchBakeryRunRoute, handleBakeryRunRoute),
   controlRouteFamily(matchBakeryRunArtifactRoute, handleBakeryRunArtifactRoute),
@@ -399,13 +390,7 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
     ),
   ),
   controlRouteFamilyWith(matchAccessControlRoute, (call, route) =>
-    handleAccessControlRoute(
-      call.request,
-      call.env,
-      route,
-      call.url,
-      ACCESS_CONTROL_PARTS,
-    ),
+    handleAccessControlRoute(call.request, call.env, route, call.url),
   ),
   controlRouteFamily(matchMailAssistantRoute, handleMailAssistantRoute),
   controlRouteFamily(matchMailOrganizationRoute, handleMailOrganizationRoute),
@@ -440,14 +425,6 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamilyWith(matchPortalChatControlRoute, (call, route) =>
     handlePortalChatControlRoute(call.request, call.env, route, call.execution),
   ),
-  controlRouteFamily(matchCustomConnectorControlRoute, (request, env, route) =>
-    handleCustomConnectorControlRoute(
-      request,
-      env,
-      route,
-      decidePendingDecisionWith(env),
-    ),
-  ),
   // The routes under commerce/ of the Kitchen, the Café and Commerce: the
   // paths of these sixteen families do not overlap.
   controlRouteFamily(matchKitchenCommerceRoute, handleKitchenCommerceRoute),
@@ -462,10 +439,6 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(
     matchCounterPolicyControlRoute,
     handleCounterPolicyControlRoute,
-  ),
-  controlRouteFamily(
-    matchCommerceApiKeyControlRoute,
-    handleCommerceApiKeyControlRoute,
   ),
   controlRouteFamily(
     matchCommercePaymentAccountControlRoute,
@@ -486,14 +459,6 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(
     matchCommercePaymentsControlRoute,
     handleCommercePaymentsControlRoute,
-  ),
-  controlRouteFamily(
-    matchMerchantWebhookControlRoute,
-    handleMerchantWebhookControlRoute,
-  ),
-  controlRouteFamily(
-    matchSiteOriginsControlRoute,
-    handleSiteOriginsControlRoute,
   ),
   controlRouteFamily(
     matchOrderReviewControlRoute,

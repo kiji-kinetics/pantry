@@ -86,7 +86,7 @@ describe("message attachment information-flow denial", function attachmentFlowSu
         destinationAuthority: sharedConversation("channel_other"),
         capabilityId: "commerce.action.propose",
         integrationAccountId: "account_other",
-        resourceScope: "shopify_store:store_1",
+        resourceScope: "commerce_store:store_1",
         approvalSatisfied: false,
       },
     });

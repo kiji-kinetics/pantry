@@ -656,6 +656,8 @@ export class ChatGoalControl extends React.Component<Props, State> {
         <dialog
           ref={this.dialog}
           className="chat-goal-drawer"
+          // A drawer slides in from its edge instead of the modal fade.
+          data-own-motion=""
           aria-labelledby={this.heading}
           onClick={this.closeFromBackdrop.bind(this)}
           onCancel={cancelDialog.bind(null, this.close.bind(this))}

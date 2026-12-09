@@ -7,7 +7,6 @@ export {
 export {
   compileEffectiveGrantSet,
   selectActiveGrants,
-  type EffectiveCapability,
   type EffectiveGrantSet,
   type ImmutableCapabilityDefinition,
 } from "./compiler";
@@ -16,6 +15,5 @@ export { encodeContextVisibility } from "./visibility";
 export {
   authorityPartitionKey,
   authorizeCapabilityUse,
-  compileTurnAuthority,
   parseStoredAuthorityPartition,
 } from "./turn-authority";

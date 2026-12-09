@@ -1,3 +1,4 @@
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { missingChatPermissionItems } from "../permission-items";
 import type { AgentPermissionRequest } from "@kiji-kinetics/authority/data/agent-permission-request";
@@ -38,6 +39,9 @@ import {
 } from "@kiji-kinetics/conversation/chat/store";
 import { conversationStreamIdentity } from "./run";
 import { nextTimelineSequence } from "./timeline";
+
+// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
+const chatText = CHAT_TEXTS.text;
 
 type ConversationPermissionOutcome =
   | {
@@ -116,7 +120,7 @@ export async function decideConversationPermission(input: {
             sequence: nextTimelineSequence(timeline),
             requestId: work.requestId,
             createdAt: Date.now(),
-            text: "Permission allowed. Continuing.",
+            text: chatText("Permission allowed. Continuing."),
           },
         ],
       });
@@ -132,7 +136,7 @@ export async function decideConversationPermission(input: {
             sequence: nextTimelineSequence(timeline),
             requestId: work.requestId,
             createdAt: Date.now(),
-            text: "Permission denied. The response stopped.",
+            text: chatText("Permission denied. The response stopped."),
           },
         ],
       });
@@ -189,7 +193,7 @@ export function agentChatPermission(
     action:
       labels.length <= 200
         ? labels.charAt(0).toUpperCase() + labels.slice(1)
-        : "Use what this request needs",
+        : chatText("Use what this request needs"),
     object: null,
     items,
     requestedAt: request.createdAt,
@@ -243,7 +247,9 @@ export async function settleConversationPermission(input: {
           sequence: nextTimelineSequence(timeline),
           requestId: input.requestId,
           createdAt: Date.now(),
-          text: `Paused: the agent needs permission to ${lowerFirst(input.permission.action)}.`,
+          text: chatText("Paused: the agent needs permission to {action}.", {
+            action: lowerFirst(input.permission.action),
+          }),
         },
       ],
     });
@@ -319,14 +325,7 @@ function chatPermissionAttempt(
 ): { readonly action: string; readonly object: string | null } | null {
   switch (action.kind) {
     case "read_documentation":
-      return { action: "Read a public link", object: action.url };
-    case "definition":
-      return { action: "Draft a custom connector", object: null };
-    case "revise":
-      return {
-        action: "Revise a custom connector",
-        object: action.connectorId,
-      };
+      return { action: chatText("Read a public link"), object: action.url };
     case "question":
     case "reply":
       return null;
@@ -338,17 +337,22 @@ export function chatFlowDenialMessage(
   decision: Exclude<FlowDecision, { readonly kind: "allow" }>,
 ): string {
   if (decision.reason.code === "audience_not_permitted")
-    return "This response includes data that cannot be shown in this portal conversation.";
+    return chatText(
+      "This response includes data that cannot be shown in this portal conversation.",
+    );
   if (!action.ok)
-    return "The workspace's data-flow policy does not allow this response.";
+    return chatText(
+      "The workspace's data-flow policy does not allow this response.",
+    );
   switch (action.value.kind) {
     case "read_documentation":
-      return "Reading API documentation is disabled for this workspace. Enable Read message links in Access, then retry.";
-    case "definition":
-    case "revise":
-      return "AI connector drafting is disabled for this workspace. Enable Draft custom connectors in Access, then retry.";
+      return chatText(
+        "Reading API documentation is disabled for this workspace. Enable Read message links in Access, then retry.",
+      );
     case "question":
     case "reply":
-      return "The workspace's data-flow policy does not allow this response.";
+      return chatText(
+        "The workspace's data-flow policy does not allow this response.",
+      );
   }
 }

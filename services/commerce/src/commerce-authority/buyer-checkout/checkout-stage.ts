@@ -1,16 +1,10 @@
 import { shopOpenState } from "@kiji-kinetics/contract-schema/shop-hours";
 import { buyerSessionDigest } from "../../buyer-session.ts";
 import { readCart, readCheckout } from "../../checkout-persistence.ts";
-import {
-  type BuyerShippingCheckoutCommand,
-  type DraftPriceOverride,
-} from "../checkout-planning.ts";
-import type {
-  CommerceDraftOrderV1,
-  CommerceMutationErrorV1,
-} from "@kiji-kinetics/commerce-client";
+import { type BuyerShippingCheckoutCommand } from "../checkout-planning.ts";
+import type { CommerceMutationErrorV1 } from "@kiji-kinetics/commerce-client";
 import type { Cart } from "@kiji-kinetics/commerce-contracts";
-import { sha256, timestampBefore } from "../checkout-shared.ts";
+import { timestampBefore } from "../checkout-shared.ts";
 import { buyerIdentityRejected } from "./placements.ts";
 import {
   buyerCheckoutCartMissing,
@@ -59,8 +53,7 @@ export abstract class BuyerCheckoutCreationStage extends BuyerQuoteStage {
    * A buyer's new pickup outside the shop's opening hours (Plan 102): at the
    * chosen pickup time (Plan 104), or now for an order as soon as possible.
    * A repeat of a checkout that the shop took while it was open answers as
-   * before. A draft order's invoice is the shop's own sale, so it does not
-   * come here.
+   * before.
    */
   #shopClosed(
     merchantId: string,
@@ -82,65 +75,12 @@ export abstract class BuyerCheckoutCreationStage extends BuyerQuoteStage {
       : { code: "shop_closed", nextOpening: state.nextOpening };
   }
 
-  /**
-   * Makes the checkout for a draft order invoice: a cart from the draft lines
-   * and a quote at the staff prices, for the session the invoice opened.
-   */
-  createDraftPickupCheckout(
-    input: Readonly<{
-      claims: BuyerCheckoutProfileClaims;
-      draft: CommerceDraftOrderV1;
-      buyerEmail: string;
-      checkoutId: string;
-    }>,
-  ): BuyerCheckoutCreation {
-    const cart = this.createBuyerCart({
-      claims: input.claims,
-      command: {
-        schemaVersion: "commerce.create-buyer-cart.v1",
-        idempotencyKey: `${input.checkoutId}_cart`,
-        lines: input.draft.lines.map((line) => ({
-          kind: "catalog" as const,
-          variantId: line.variantId,
-          quantity: line.quantity,
-        })),
-      },
-    });
-    if (cart.kind === "rejected") return cart;
-    const priceOverrides: DraftPriceOverride[] = [];
-    for (const line of input.draft.lines)
-      if (line.priceOverride !== null)
-        priceOverrides.push({
-          variantId: line.variantId,
-          ...line.priceOverride,
-        });
-    return this.createPickupCheckout({
-      claims: input.claims,
-      command: {
-        schemaVersion: "commerce.create-buyer-pickup-checkout.v1",
-        idempotencyKey: input.checkoutId,
-        cartId: cart.cart.cartId,
-        cartRevision: cart.cart.revision,
-        buyer: {
-          kind: "guest",
-          contact: { kind: "email", email: input.buyerEmail },
-        },
-      },
-      identityDigest: sha256(
-        JSON.stringify([input.claims.merchantId, input.checkoutId]),
-      ),
-      checkoutId: input.checkoutId,
-      priceOverrides,
-    });
-  }
-
   protected createPickupCheckout(
     input: Readonly<{
       claims: BuyerCheckoutProfileClaims;
       command: ResolvedCreateBuyerPickupCheckoutV1;
       identityDigest: string;
       checkoutId: string;
-      priceOverrides?: readonly DraftPriceOverride[];
     }>,
   ): BuyerCheckoutCreation {
     const merchant = this.options.readMerchant(input.claims.merchantId);
@@ -172,10 +112,6 @@ export abstract class BuyerCheckoutCreationStage extends BuyerQuoteStage {
       cartRevision: input.command.cartRevision,
       checkoutId,
       lines: pickupCheckoutLinesFromCart(cart, identityDigest),
-      ...(input.priceOverrides === undefined ||
-      input.priceOverrides.length === 0
-        ? {}
-        : { priceOverrides: input.priceOverrides }),
       ...this.#checkoutOffers(input.claims, input.command),
       ...(input.command.pickupAt === undefined
         ? {}

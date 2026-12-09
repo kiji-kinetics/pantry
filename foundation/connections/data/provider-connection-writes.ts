@@ -5,142 +5,10 @@ import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
 } from "@kiji-kinetics/kernel/database-handles";
-import {
-  purgeGuarded,
-  type OrganisationPurgeContext,
-} from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
+import type { OrganisationPurgeContext } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
 import type { RowGuard } from "@kiji-kinetics/tenancy/data/shared-rows/organisation-row";
 
 type Database = OrganisationDatabase | OrganisationDatabaseSession;
-
-/**
- * The rows that a new custom connector connection comes from. The owner of
- * the setup tables writes `sql`: the FROM, JOIN and WHERE clauses of one
- * SELECT. Its alias `setup` gives the columns organisation_id,
- * connector_id, candidate_credential_ref, environment and
- * verified_provider_account_id. The SELECT gives no row unless the setup
- * still agrees with its records.
- */
-export type CustomConnectorConnectionSource = Readonly<{
-  sql: string;
-  bindings: readonly (string | number)[];
-}>;
-
-/**
- * Adds the connection of a new custom connector account from its verified
- * setup attempt. It adds no row unless `source` gives one.
- */
-export function prepareCustomConnectorConnectionInsert(
-  db: Database,
-  input: Readonly<{
-    providerConnectionId: string;
-    createdByUserId: string;
-    now: number;
-    source: CustomConnectorConnectionSource;
-  }>,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `INSERT INTO provider_connection (
-             provider_connection_id, organisation_id, source_kind, custom_connector_id,
-             provider, auth_mode, authority_kind, credential_generation,
-             credential_ref, lifecycle, granted_scopes,
-             created_by_user_id, created_at, updated_at,
-             disabled_at, revoked_at, environment, provider_subject_id
-           )
-           SELECT ?, setup.organisation_id, 'custom_api', setup.connector_id,
-             'custom_api', 'api_key', 'connection_credential', 1,
-             setup.candidate_credential_ref, 'active', '[]', ?, ?, ?,
-             NULL, NULL, setup.environment, setup.verified_provider_account_id
-           ${input.source.sql}`,
-    )
-    .bind(
-      input.providerConnectionId,
-      input.createdByUserId,
-      input.now,
-      input.now,
-      ...input.source.bindings,
-    );
-}
-
-/** Moves a custom connector connection to its next credential generation. */
-export function prepareCustomConnectorConnectionRotation(
-  db: Database,
-  input: Readonly<{
-    nextCredentialGeneration: number;
-    nextCredentialRef: string;
-    now: number;
-    organisationId: string;
-    providerConnectionId: string;
-    connectorId: string;
-    credentialGeneration: number;
-    credentialRef: string;
-  }>,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE provider_connection
-           SET credential_generation = ?, credential_ref = ?, lifecycle = 'active',
-               updated_at = ?, disabled_at = NULL, revoked_at = NULL
-           WHERE organisation_id = ? AND provider_connection_id = ?
-             AND source_kind = 'custom_api' AND custom_connector_id = ?
-             AND credential_generation = ? AND credential_ref = ?
-             AND lifecycle != 'revoked'`,
-    )
-    .bind(
-      input.nextCredentialGeneration,
-      input.nextCredentialRef,
-      input.now,
-      input.organisationId,
-      input.providerConnectionId,
-      input.connectorId,
-      input.credentialGeneration,
-      input.credentialRef,
-    );
-}
-
-/** Disables the live connections of a custom connector. */
-export function prepareCustomConnectorConnectionsDisable(
-  db: Database,
-  input: Readonly<{ now: number; organisationId: string; connectorId: string }>,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE provider_connection
-         SET lifecycle = 'disabled', disabled_at = ?, updated_at = ?
-         WHERE organisation_id = ? AND custom_connector_id = ? AND source_kind = 'custom_api'
-           AND lifecycle IN ('active', 'reauth_required')`,
-    )
-    .bind(input.now, input.now, input.organisationId, input.connectorId);
-}
-
-/** Moves an active connection to the next generation of a rotated credential. */
-export function prepareConnectionCredentialRotation(
-  db: Database,
-  input: Readonly<{
-    replacementHandle: string;
-    now: number;
-    organisationId: string;
-    providerConnectionId: string;
-    credentialGeneration: number;
-  }>,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE provider_connection
-         SET credential_generation = credential_generation + 1,
-             credential_ref = ?, updated_at = ?
-         WHERE organisation_id = ? AND provider_connection_id = ?
-           AND credential_generation = ? AND lifecycle = 'active'`,
-    )
-    .bind(
-      input.replacementHandle,
-      input.now,
-      input.organisationId,
-      input.providerConnectionId,
-      input.credentialGeneration,
-    );
-}
 
 /** Revokes a connection that a provider cleanup ended. */
 export function prepareCleanedConnectionRevocation(
@@ -262,15 +130,11 @@ export function prepareArchivedOrganisationConnectionsDisable(
     );
 }
 
-/** The purge deletes the custom connections and pseudonymizes the others. */
+/** The purge pseudonymizes the connections. */
 export function prepareOrganisationPurgeConnections(
   context: OrganisationPurgeContext,
 ): D1PreparedStatement[] {
   return [
-    purgeGuarded(
-      context,
-      "DELETE FROM provider_connection WHERE organisation_id = ? AND source_kind = 'custom_api'",
-    ),
     ...context.connections.map((connection) =>
       context.session
         .prepare(

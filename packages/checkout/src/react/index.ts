@@ -8,7 +8,7 @@ import type {
   CheckoutResult,
 } from "../client/index.ts";
 
-export type CheckoutHostProps = CheckoutOptions & {
+type CheckoutHostProps = CheckoutOptions & {
   /** The object of `createCheckout`. Make it once, outside of the component. */
   readonly checkout: Checkout;
   /**

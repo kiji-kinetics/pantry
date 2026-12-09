@@ -8,6 +8,7 @@ import {
   type CommerceEventResourceV1,
   type CommerceEventV1,
   type CommerceMutationReceiptV1,
+  type CommerceResourceEventV1,
 } from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "./database.ts";
@@ -16,10 +17,8 @@ import { MEDIA_COMMAND_EVENTS } from "./plugins/media/index.ts";
 import { MARKETS_COMMAND_EVENTS } from "./plugins/markets/index.ts";
 import { DISCOUNTS_COMMAND_EVENTS } from "./plugins/discounts/index.ts";
 import { CUSTOMERS_COMMAND_EVENTS } from "./plugins/customers/index.ts";
-import { DRAFT_ORDERS_COMMAND_EVENTS } from "./plugins/draft-orders/index.ts";
 import { RETURNS_COMMAND_EVENTS } from "./plugins/returns/index.ts";
 import { STORED_VALUE_COMMAND_EVENTS } from "./plugins/stored-value/index.ts";
-import { COMPANIES_COMMAND_EVENTS } from "./plugins/companies/index.ts";
 
 const MAXIMUM_PAGE = 200;
 
@@ -39,12 +38,6 @@ const COMMAND_EVENTS: Readonly<Partial<Record<CommandKind, string>>> = {
   pause_plugin: "plugin.paused",
   resume_plugin: "plugin.resumed",
   configure_plugin: "plugin.configured",
-  remove_plugin: "plugin.removed",
-  report_plugin_function_failure: "plugin.function_failed",
-  pause_failing_plugin: "plugin.paused",
-  install_merchant_plugin: "plugin.installed",
-  set_plugin_field_values: "plugin.fields_updated",
-  run_plugin_action: "plugin.action_run",
   edit_order: "order.edited",
   record_order_manual_payment: "order.paid",
   open_order_balance: "checkout.created",
@@ -52,7 +45,6 @@ const COMMAND_EVENTS: Readonly<Partial<Record<CommandKind, string>>> = {
   restart_webhook_subscription: "webhook_subscription.restarted",
   rotate_webhook_secret: "webhook_subscription.secret_rotated",
   delete_webhook_subscription: "webhook_subscription.deleted",
-  mark_invoice_overdue: "invoice.overdue",
   create_pickup_checkout: "checkout.created",
   create_shipping_checkout: "checkout.created",
   create_in_person_checkout: "checkout.created",
@@ -79,10 +71,8 @@ const COMMAND_EVENTS: Readonly<Partial<Record<CommandKind, string>>> = {
   ...MARKETS_COMMAND_EVENTS,
   ...DISCOUNTS_COMMAND_EVENTS,
   ...CUSTOMERS_COMMAND_EVENTS,
-  ...DRAFT_ORDERS_COMMAND_EVENTS,
   ...RETURNS_COMMAND_EVENTS,
   ...STORED_VALUE_COMMAND_EVENTS,
-  ...COMPANIES_COMMAND_EVENTS,
 };
 
 type OutboxRow = Readonly<{
@@ -134,8 +124,8 @@ export function readEventPage(
     const delivery = storedDelivery(row.deliveryJson);
     const receipt = receipts.get(row.deliveryId);
     const observed = deliveryResources(delivery.observations);
-    // A command with no aggregate observation (a payment step, a draft order,
-    // media) names the resource of its receipt.
+    // A command with no aggregate observation (a payment step, media) names
+    // the resource of its receipt.
     const resources =
       observed.length === 0 && receipt !== undefined
         ? [
@@ -157,6 +147,63 @@ export function readEventPage(
     };
   });
   return { events, nextCursor: events.at(-1)?.cursor ?? null };
+}
+
+const MAXIMUM_RESOURCE_EVENTS = 100;
+
+/**
+ * The live events that observed one record, newest first: what happened to
+ * the record, with the record's revision in each event. The archive keeps
+ * older events; this read does not include them.
+ */
+export function readResourceEvents(
+  database: CommerceDatabase,
+  merchantId: string,
+  resource: Readonly<{ kind: string; id: string }>,
+  limit: number,
+): readonly CommerceResourceEventV1[] {
+  const size = Math.max(
+    1,
+    Math.min(MAXIMUM_RESOURCE_EVENTS, Math.trunc(limit)),
+  );
+  const rows = database
+    .prepare(
+      `SELECT indexed.delivery_id AS deliveryId,
+              indexed.merchant_revision AS merchantRevision,
+              indexed.resource_revision AS revision,
+              outbox.delivery_json AS deliveryJson
+       FROM event_resource AS indexed
+       JOIN observation_outbox AS outbox
+         ON outbox.delivery_id = indexed.delivery_id
+       WHERE indexed.merchant_id = ? AND indexed.resource_kind = ?
+         AND indexed.resource_id = ?
+       ORDER BY indexed.merchant_revision DESC, indexed.delivery_id DESC
+       LIMIT ?`,
+    )
+    .all<OutboxRow & Readonly<{ revision: number }>>(
+      merchantId,
+      resource.kind,
+      resource.id,
+      size,
+    );
+  const receipts = receiptsByDelivery(
+    database,
+    merchantId,
+    rows.map((row) => row.deliveryId),
+  );
+  return rows.map((row) => {
+    const delivery = storedDelivery(row.deliveryJson);
+    return {
+      eventId: row.deliveryId,
+      kind: eventKind(
+        receipts.get(row.deliveryId),
+        deliveryResources(delivery.observations),
+      ),
+      merchantRevision: row.merchantRevision,
+      occurredAt: delivery.observedAt,
+      revision: row.revision,
+    };
+  });
 }
 
 /**
@@ -248,7 +295,7 @@ function deliveryResources(
 
 const RECEIPT_CHUNK = 50;
 
-export function receiptsByDelivery(
+function receiptsByDelivery(
   database: CommerceDatabase,
   merchantId: string,
   deliveryIds: readonly string[],

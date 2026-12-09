@@ -389,3 +389,96 @@ class LegRunner:
             if self.leg_idx >= len(self.legs):
                 self.done = True
         return self.q_cmd, self.jaw_cmd, self.carrying
+
+
+def _solve_standby_q(rig: CoupledArmRig, target: np.ndarray, seed: np.ndarray) -> np.ndarray:
+    """Find a clean collision-free standby configuration at `target`."""
+    candidates = [seed]
+    for j1 in (-2.2, -1.6, -1.1, -0.55, 0.0, 0.55, 1.1, 1.6, 2.2):
+        candidates.append(np.array([j1, -1.25, 1.85, -0.60, 1.57 + j1, 1.57]))
+        candidates.append(np.array([j1, -1.25, 1.85, -0.60, 1.57 - j1, 1.57]))
+    for cand in candidates:
+        try:
+            q = rig.solve_ik(target, cand, iters=400)
+            if abs(q[2]) > 0.35:
+                return q
+        except RuntimeError:
+            continue
+    raise RuntimeError(f"Could not solve standby IK for {rig.prefix} at {target.tolist()}")
+
+
+def _build_legs(mode: str) -> tuple[list[PhaseLeg], list[PhaseLeg], np.ndarray, np.ndarray]:
+    """Return `(cobot1_legs, cobot2_legs, cobot1_standby_xyz, cobot2_standby_xyz)`."""
+    fresh_src = np.array(FRESH_TRAY_POS, dtype=np.float64)
+    rail2_dest = np.array(BAKED_TRAY_RAIL2_POS, dtype=np.float64)
+    rack_dest = np.array([COOLING_RACK_POS[0], COOLING_RACK_POS[1], COOLING_RACK_Z + 0.0005], dtype=np.float64)
+
+    fresh_grasp = fresh_src + np.array([0.0, 0.0, 0.011])
+    rail2_grip = rail2_dest + SPANNER_GRASP_OFFSET
+    rack_grip = rack_dest + SPANNER_GRASP_OFFSET
+    slide_z = max(rail2_dest[2] + 0.042, fresh_src[2] + 0.30)
+
+    c1_standby = np.array([fresh_src[0], fresh_src[1], fresh_src[2] + 0.24])
+    c2_standby = np.array([rack_dest[0], rack_dest[1], slide_z])
+    c1_stage = np.array([0.34, -0.56, slide_z])
+
+    c2_mouth_enter = np.array([rail2_grip[0], rail2_grip[1] - 0.48, rail2_grip[2] + 0.049])
+    c2_enter = np.array([rail2_grip[0], rail2_grip[1], rail2_grip[2] + 0.049])
+    c2_seat = np.array([rail2_grip[0], rail2_grip[1], rail2_grip[2]])
+    c2_lift = np.array([rail2_grip[0], rail2_grip[1], slide_z])
+    c2_extract = np.array([rail2_grip[0], -0.82, slide_z])
+    c2_clear = np.array([-0.96, -1.16, slide_z])
+    c2_over_rack = np.array([rack_grip[0], rack_grip[1], slide_z])
+    c2_place = rack_grip + np.array([0.0, 0.0, 0.004])
+    c2_clear_rear = c2_place + np.array([0.0, 0.004, 0.0])
+    c2_retract = c2_clear_rear + np.array([0.0, 0.0, 0.16])
+
+    cobot2_legs = [
+        PhaseLeg("c2_settle", c2_standby, 0.4, False, False),
+        PhaseLeg("c2_to_clear", c2_clear, 2.0, False, False),
+        PhaseLeg("c2_to_mouth", c2_mouth_enter, 2.0, False, False),
+        PhaseLeg("c2_enter_oven", c2_enter, 2.2, False, False),
+        PhaseLeg("c2_seat", c2_seat, 1.5, False, False),
+        PhaseLeg("c2_grasp", c2_seat, 0.8, True, False),
+        PhaseLeg("c2_hold", c2_seat, 0.4, True, False),
+        PhaseLeg("c2_lift", c2_lift, 1.2, True, True),
+        PhaseLeg("c2_extract", c2_extract, 2.4, True, True),
+        PhaseLeg("c2_clear_mouth", c2_clear, 2.2, True, True),
+        PhaseLeg("c2_over_rack", c2_over_rack, 2.2, True, True),
+        PhaseLeg("c2_place", c2_place, 2.0, True, True),
+        PhaseLeg("c2_release", c2_place, 0.8, False, False),
+        PhaseLeg("c2_clear_rear", c2_clear_rear, 0.6, False, False),
+        PhaseLeg("c2_retract", c2_retract, 1.5, False, False),
+        PhaseLeg("c2_settled", c2_retract, 1.2, False, False),
+    ]
+
+    c1_approach = fresh_src + np.array([0.0, 0.0, 0.16])
+    c1_lifted = np.array([fresh_grasp[0], fresh_grasp[1], slide_z])
+    c1_mouth = np.array([rail2_grip[0], rail2_grip[1] - 0.48, slide_z])
+    c1_insert = np.array([rail2_grip[0], rail2_grip[1], slide_z])
+    c1_place = rail2_grip + np.array([0.0, 0.0, 0.004])
+    c1_clear_rear = c1_place + np.array([0.0, 0.004, 0.0])
+    c1_lift_clear = c1_clear_rear + np.array([0.0, 0.0, 0.049])
+    c1_mouth_out = np.array([rail2_grip[0], rail2_grip[1] - 0.48, c1_lift_clear[2]])
+
+    wait_before_start = mode == "sequential"
+    wait_at_mouth = mode == "overlapped"
+    cobot1_legs = [
+        PhaseLeg("c1_settle", c1_standby, 0.4, False, False, wait_for_mouth=wait_before_start),
+        PhaseLeg("c1_approach", c1_approach, 1.2, False, False),
+        PhaseLeg("c1_seat", fresh_grasp, 2.0, False, False),
+        PhaseLeg("c1_grasp", fresh_grasp, 0.8, True, False),
+        PhaseLeg("c1_hold", fresh_grasp, 0.4, True, False),
+        PhaseLeg("c1_lift", c1_lifted, 2.0, True, True),
+        PhaseLeg("c1_stage", c1_stage, 2.0, True, True),
+        PhaseLeg("c1_align_oven", c1_mouth, 2.4, True, True, wait_for_mouth=wait_at_mouth),
+        PhaseLeg("c1_insert_oven", c1_insert, 2.6, True, True),
+        PhaseLeg("c1_place", c1_place, 1.5, True, True),
+        PhaseLeg("c1_release", c1_place, 0.8, False, False),
+        PhaseLeg("c1_clear_rear", c1_clear_rear, 0.6, False, False),
+        PhaseLeg("c1_lift_clear", c1_lift_clear, 1.2, False, False),
+        PhaseLeg("c1_out", c1_mouth_out, 2.2, False, False),
+        PhaseLeg("c1_return_stage", c1_stage, 2.0, False, False),
+        PhaseLeg("c1_settled", c1_stage, 1.2, False, False),
+    ]
+    return cobot1_legs, cobot2_legs, c1_standby, c2_standby

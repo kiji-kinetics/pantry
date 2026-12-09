@@ -217,6 +217,7 @@ export function chatGptAllowanceFromHeaders(
     headers[`x-codex-${name}`];
   const usedPercent = finiteNumber(header("primary-used-percent"));
   if (usedPercent === null) return null;
+  const primaryWindow = finiteNumber(header("primary-window-minutes"));
   const secondaryWindow = finiteNumber(header("secondary-window-minutes"));
   const hasSecondary = secondaryWindow !== null && secondaryWindow > 0;
   const planType = header("plan-type");
@@ -226,12 +227,15 @@ export function chatGptAllowanceFromHeaders(
       kind: "available",
       usedPercent,
       resetsAt: unixMillis(header("primary-reset-at")),
+      windowMinutes:
+        primaryWindow !== null && primaryWindow > 0 ? primaryWindow : null,
       secondaryUsedPercent: hasSecondary
         ? finiteNumber(header("secondary-used-percent"))
         : null,
       secondaryResetsAt: hasSecondary
         ? unixMillis(header("secondary-reset-at"))
         : null,
+      secondaryWindowMinutes: hasSecondary ? secondaryWindow : null,
       credits:
         headerFlag(header("credits-unlimited")) ||
         headerFlag(header("credits-has-credits"))

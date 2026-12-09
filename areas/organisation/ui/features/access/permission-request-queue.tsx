@@ -11,7 +11,8 @@ import type {
   AgentPermissionRequestSummary,
   HeldOutputSummary,
 } from "@kiji-kinetics/control-api";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { usePermissionRequests } from "./permission-requests-summary";
 import { ACCESS_MESSAGES, type AccessMessages } from "./access-messages";
 
@@ -66,7 +67,11 @@ export function PermissionRequestRows(
 ): React.ReactNode {
   const { list } = props;
   const messages = useMessages(ACCESS_MESSAGES);
+  const language = useLanguage();
   const words = messages.queue;
+  // The server words the names of the capabilities (`CAPABILITY_TEXTS`).
+  const capabilityName = (label: string): string =>
+    CAPABILITY_TEXTS.in(language, label);
   return (
     <ul className="permission-request-queue-list">
       {list.heldOutputs.map((held) => (
@@ -78,7 +83,7 @@ export function PermissionRequestRows(
             <p className="permission-request-queue-items">
               {held.effect === null
                 ? words.answerWaits(heldDestinationText(messages, held))
-                : words.stepWaits(held.effect)}
+                : words.stepWaits(capabilityName(held.effect))}
             </p>
             <p className="permission-request-queue-meta">
               {words.reason[held.reason]} · {ageText(words, held.createdAt)} ·{" "}
@@ -101,7 +106,9 @@ export function PermissionRequestRows(
           </span>
           <div className="permission-request-queue-body">
             <p className="permission-request-queue-items">
-              {request.itemLabels.join(", ")}
+              {request.itemLabels
+                .map(capabilityName)
+                .join(messages.listSeparator)}
             </p>
             <p className="permission-request-queue-meta">
               {requesterText(words, request)} · {originText(words, request)} ·{" "}

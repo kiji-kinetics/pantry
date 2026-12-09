@@ -133,10 +133,6 @@ type SelectedDestinationRow = {
   readonly resourceKind: unknown;
 };
 
-type SelectedShopifyCommerceSystemRow = {
-  readonly integrationAccountId: unknown;
-};
-
 type CommerceSystemStepEvidence = Readonly<{
   revision: number;
   selectedAt: number;
@@ -751,10 +747,6 @@ function buildSteps(
     isUsableCommunicationConnection,
   );
   const slackAttempt = findLatestProviderAttempt(providerAttempts, "slack");
-  const commerceAttempt = findLatestProviderAttempt(
-    providerAttempts,
-    "shopify",
-  );
   return [
     {
       kind: "complete",
@@ -771,12 +763,7 @@ function buildSteps(
           receipt_id: `inference:${inference.selectionKind}`,
         },
     commerceSystem === null
-      ? projectProviderStep(
-          "commerce",
-          "connect_commerce",
-          commerceAttempt,
-          now,
-        )
+      ? { kind: "available", step: "commerce", action: "connect_commerce" }
       : {
           kind: "complete",
           step: "commerce",
@@ -1218,7 +1205,7 @@ async function readProviderAccountProjectionDetails(
   organisationId: OrganisationId,
   accounts: readonly IntegrationAccount[],
 ): Promise<ReadonlyMap<string, ProviderAccountProjectionDetails>> {
-  const [accountRows, destinationRows, bindingRow] = await Promise.all([
+  const [accountRows, destinationRows] = await Promise.all([
     db
       .prepare(
         `SELECT account.integration_account_id AS integrationAccountId,
@@ -1283,14 +1270,6 @@ async function readProviderAccountProjectionDetails(
       )
       .bind(organisationId)
       .all<SelectedDestinationRow>(),
-    db
-      .prepare(
-        `SELECT shopify_integration_account_id AS integrationAccountId
-       FROM organisation_commerce_system
-       WHERE organisation_id = ? AND system_kind = 'shopify'`,
-      )
-      .bind(organisationId)
-      .first<SelectedShopifyCommerceSystemRow>(),
   ]);
 
   const selectedResourcesByAccount = new Map<
@@ -1343,16 +1322,6 @@ async function readProviderAccountProjectionDetails(
     selectedResourcesByAccount.set(accountId, resources);
   }
 
-  const selectedCommerceAccountIds = new Set<string>();
-  if (bindingRow !== null) {
-    selectedCommerceAccountIds.add(
-      requireString(
-        bindingRow.integrationAccountId,
-        "selected Shopify integration account id",
-      ),
-    );
-  }
-
   const detailsByAccount = new Map<string, ProviderAccountProjectionDetails>();
   for (const row of accountRows.results ?? []) {
     const integrationAccountId = requireString(
@@ -1369,16 +1338,6 @@ async function readProviderAccountProjectionDetails(
     }
     const selectedResources =
       selectedResourcesByAccount.get(integrationAccountId) ?? [];
-    if (
-      selectedCommerceAccountIds.has(integrationAccountId) &&
-      account.provider === "shopify"
-    ) {
-      selectedResources.push({
-        resource_kind: "shop",
-        canonical_resource_id: account.providerAccountId,
-        display_label: account.displayName,
-      });
-    }
     detailsByAccount.set(integrationAccountId, {
       scopes: parseProjectionStringArray(
         row.surfaceScopes ?? row.grantedScopes,

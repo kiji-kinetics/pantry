@@ -1,14 +1,9 @@
-import React from "react";
+import type { CaseExecutionPage } from "@kiji-kinetics/control-api";
 import type {
-  CaseExecutionNode,
-  CaseExecutionNodeDetail,
-  CaseExecutionPage,
-  OpenCaseExecutionNode,
-} from "@kiji-kinetics/control-api";
-import type { ChatWork, ChatTimelineView } from "@kiji-kinetics/control-api/portal/chat";
+  ChatWork,
+  ChatTimelineView,
+} from "@kiji-kinetics/control-api/portal/chat";
 
-let pageReads = 0;
-let revoked = false;
 const caseId = "case_trace_preview";
 const sessionId = "session_trace_preview";
 const turnId = "turn_trace_preview";
@@ -65,213 +60,23 @@ export function executionPreviewEvents(): readonly ChatTimelineView[] {
   ];
 }
 
+/** The chat's Case, which the "Run details" link of a turn reads. */
 export function previewExecutionResponse(url: URL): Response | null {
-  if (
-    !url.pathname.endsWith("/execution") &&
-    !url.pathname.includes("/execution/nodes/")
-  )
-    return null;
-  if (!executionPreviewEnabled() || revoked)
+  if (!url.pathname.endsWith("/execution")) return null;
+  if (!executionPreviewEnabled())
     return Response.json(
       { error: "case_execution_not_found" },
       { status: 404 },
     );
-  if (url.pathname.endsWith("/execution")) {
-    pageReads += 1;
-    const page: CaseExecutionPage = {
-      caseId,
-      basis: "preview-case",
-      nextCursor: null,
-      nodes: previewNodes(pageReads > 1),
-      edges: [
-        { from: "assignment", to: "turn", basis: "assignment" },
-        { from: "turn", to: "lookup", basis: "turn" },
-        { from: "turn", to: "command", basis: "turn" },
-        {
-          from: "commerce-proposal",
-          to: "commerce-approval",
-          basis: "proposal",
-        },
-        { from: "commerce-approval", to: "commerce-effect", basis: "action" },
-      ],
-      limitations: [],
-    };
-    return Response.json({ ok: true, page });
-  }
-  const nodeId = url.pathname.split("/").at(-1);
-  let found: OpenCaseExecutionNode | null = null;
-  for (const node of previewNodes(pageReads > 1))
-    if (node.nodeId === nodeId && node.access === "open") found = node;
-  if (found === null)
-    return Response.json(
-      { error: "case_execution_not_found" },
-      { status: 404 },
-    );
-  const detail: CaseExecutionNodeDetail = {
+  const page: CaseExecutionPage = {
     caseId,
-    node: found,
-    content: [],
-    context: [],
+    basis: "preview-case",
+    nextCursor: null,
+    nodes: [],
+    edges: [],
+    limitations: [],
   };
-  if (found.kind === "assignment")
-    return Response.json({
-      ok: true,
-      detail: {
-        ...detail,
-        content: [
-          {
-            role: "input",
-            text: "Inspect shipment A101 and validate its delivery report.",
-            truncated: false,
-          },
-        ],
-      },
-    });
-  if (found.kind !== "tool_operation")
-    return Response.json({ ok: true, detail });
-  const content: CaseExecutionNodeDetail["content"][number][] = [
-    {
-      role: "arguments",
-      text:
-        found.nodeId === "lookup"
-          ? '{"query":"shipment A101"}'
-          : JSON.stringify({ code: 'await validateShipment("A101")' }),
-      truncated: false,
-    },
-  ];
-  if (found.state !== "started")
-    content.push({
-      role: "result",
-      text:
-        found.nodeId === "lookup"
-          ? '{"shipment":"A101","status":"in_transit","privateNote":"fragile pastry gift"}'
-          : "TypeError: Missing delivery window\n  at validateShipment (report.ts:42:7)\nProcess exited with code 1.",
-      truncated: false,
-    });
-  return Response.json({
-    ok: true,
-    detail: {
-      caseId,
-      node: found,
-      content,
-      context: [],
-    } satisfies CaseExecutionNodeDetail,
-  });
-}
-
-function previewNodes(settled: boolean): readonly CaseExecutionNode[] {
-  const assignment: CaseExecutionNode = {
-    access: "open",
-    kind: "assignment",
-    nodeId: "assignment",
-    assignmentId: "assignment_preview",
-    sessionId,
-    role: "specialist",
-    state: settled ? "completed" : "running",
-    caseRevision: 1,
-    startedAt: 1,
-    settledAt: settled ? 4 : null,
-    failureCode: null,
-  };
-  const turn: CaseExecutionNode = {
-    access: "open",
-    kind: "turn",
-    nodeId: "turn",
-    sessionId,
-    turnId,
-    state: settled ? "complete" : "running",
-    startedAt: 1,
-    failureCode: null,
-    memory: { kind: "none" },
-  };
-  const lookup: CaseExecutionNode = {
-    access: "open",
-    kind: "tool_operation",
-    nodeId: "lookup",
-    sessionId,
-    turnId,
-    callId: "lookup_preview",
-    tool: "tool_search",
-    state: settled ? "succeeded" : "started",
-    startedAt: 2,
-    settledAt: settled ? 4 : null,
-    authority: "read",
-    receiptId: null,
-    generation: 1,
-    settledGeneration: settled ? 1 : null,
-  };
-  const command: CaseExecutionNode = {
-    access: "open",
-    kind: "tool_operation",
-    nodeId: "command",
-    sessionId,
-    turnId,
-    callId: "command_preview",
-    tool: "run_code",
-    state: settled ? "failed" : "started",
-    startedAt: 3,
-    settledAt: settled ? 3 : null,
-    authority: "code_execution",
-    receiptId: null,
-    generation: 1,
-    settledGeneration: settled ? 1 : null,
-  };
-  const commerce: readonly CaseExecutionNode[] = [
-    {
-      access: "open",
-      kind: "proposal",
-      nodeId: "commerce-proposal",
-      proposalId: "proposal_preview_refund",
-      proposalKind: "commerce_action",
-      state: "approved",
-      recordedAt: 5,
-      title: "Refund payment",
-    },
-    {
-      access: "open",
-      kind: "approval",
-      nodeId: "commerce-approval",
-      approvalId: "approval_preview_refund",
-      state: "approved",
-      requestedAt: 6,
-      decidedAt: 7,
-    },
-    {
-      access: "open",
-      kind: "effect",
-      nodeId: "commerce-effect",
-      actionId: "action_preview_refund",
-      state: "indeterminate",
-      recordedAt: 8,
-      updatedAt: 9,
-      receipt: {
-        receiptId: "receipt_preview_refund",
-        status: "indeterminate",
-        observedAt: 9,
-      },
-    },
-  ];
-  return settled
-    ? [assignment, turn, command, lookup, ...commerce]
-    : [assignment, turn, lookup, command, ...commerce];
-}
-
-function revokeExecution(): void {
-  revoked = true;
-}
-
-export function ChatExecutionPreviewControls(): React.ReactNode {
-  if (!executionPreviewEnabled()) return null;
-  return (
-    <aside
-      style={{ position: "fixed", top: 8, left: 8, zIndex: 1000 }}
-      aria-label="Execution preview controls"
-    >
-      <button type="button" onClick={revokeExecution}>
-        Revoke activity access
-      </button>
-    </aside>
-  );
+  return Response.json({ ok: true, page });
 }
 
 export function executionPreviewStream(signal: AbortSignal | null): Response {

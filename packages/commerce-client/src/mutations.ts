@@ -38,15 +38,6 @@ import type * as contracts from "@kiji-kinetics/commerce-contracts/records/api-m
 /** Who sent the request of a receipt (Plan 80 step 3). */
 export type CommerceMutationActorV1 = contracts.CommerceMutationActorV1;
 
-export type CommerceMutationPrincipalV1 = Readonly<{
-  kind: "plugin";
-  pluginId: string;
-  version: number;
-  /** The handler or action that returned the command. */
-  source: "handler" | "action";
-  sourceId: string;
-}>;
-
 /**
  * A signed receipt: version 2 (Plan 80 step 2), or version 1, which also
  * named the owner and an action nonce, as it was signed.
@@ -59,7 +50,6 @@ export type ProductDeleteRefusal =
   | "on_menu"
   | "open_checkout"
   | "reserved_stock"
-  | "draft_order"
   | "price_list"
   | "discount"
   | "linked_record";
@@ -113,32 +103,9 @@ export type CommerceMutationErrorV1 =
   | Readonly<{ code: "checkout_quote_mismatch"; checkoutId: string }>
   | Readonly<{ code: "checkout_refresh_required"; checkoutId: string }>
   | Readonly<{
-      /** A merchant plugin's checkout rule refused the checkout. */
-      code: "checkout_refused";
-      pluginId: string;
-      /** The plugin's message for the buyer. */
-      message: string;
-    }>
-  | Readonly<{
-      /** A merchant plugin's action refused to run, with its reason. */
-      code: "action_refused";
-      pluginId: string;
-      actionId: string;
-      message: string;
-    }>
-  | Readonly<{
       code: "product_delete_refused";
       productId: string;
       reason: ProductDeleteRefusal;
-    }>
-  | Readonly<{
-      /** A merchant plugin's guard refused a move of a record's state. */
-      code: "transition_refused";
-      pluginId: string;
-      machine: string;
-      event: string;
-      /** The plugin's message for staff. */
-      message: string;
     }>
   | Readonly<{
       code: "checkout_quote_expired";

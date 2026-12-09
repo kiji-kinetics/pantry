@@ -1,10 +1,4 @@
-import { createMigratedDatabase } from "../sqlite-d1";
-import { platformEnv, type UnitTestEnv } from "../worker-fakes";
-import { prepareInitialOrganisationPlacementInsert } from "@kiji-kinetics/tenancy/data/shared-rows/placement-row";
-import {
-  TEST_INITIAL_ORGANISATION_PLACEMENT,
-  TEST_ORGANISATION_PLACEMENT_PROFILE,
-} from "./organisation-placement";
+import type { UnitTestEnv } from "../worker-fakes";
 import { OrganisationDO } from "../../src/actors/organisation";
 import {
   activateActorRegistryEntry,
@@ -56,14 +50,4 @@ export async function activateOrganisationFixture(
     now: Date.now(),
   });
   if (!published.ok) throw new Error(published.error.code);
-}
-
-export async function createActiveOrganisationFixture(ctx: DurableObjectState, organisationId: OrganisationId): Promise<OrganisationDO> {
-  const db = createMigratedDatabase();
-  await db.prepare("INSERT INTO organisation (organisation_id, name, plan, created_at, status) VALUES (?, 'Commerce fixture', 'beta', 1, 'active')").bind(organisationId).run();
-  await prepareInitialOrganisationPlacementInsert(db, organisationId, "development", TEST_INITIAL_ORGANISATION_PLACEMENT, 1).run();
-  const env = platformEnv({ DB: db, PANTRY_ORGANISATION_PLACEMENT_PROFILE: TEST_ORGANISATION_PLACEMENT_PROFILE });
-  const actor = new OrganisationDO(ctx, env);
-  await activateOrganisationFixture(actor, env, organisationId);
-  return actor;
 }

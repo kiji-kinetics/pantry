@@ -35,8 +35,8 @@ import { credentialPolicyRuleId } from "@kiji-kinetics/authority/policy-rule-id"
 import {
   compilePublishAndActivateOrganisationPolicy,
   type OrganisationPolicySnapshot,
-  writeStripeReadCredentialRef,
 } from "@kiji-kinetics/authority/policy-snapshot";
+import { writeSquareReadCredentialRef } from "./fixtures/credential-ref";
 import { organisationBootstrapMutation } from "./control-mutation-fixture";
 import { TEST_INITIAL_ORGANISATION_PLACEMENT } from "./fixtures/organisation-placement";
 import {
@@ -87,7 +87,7 @@ async function resolvesApprovedAction(): Promise<void> {
   const authorization = await authorizeProviderActionResolution({
     db: fixture.db,
     action,
-    expectedProvider: "stripe",
+    expectedProvider: "square",
   });
 
   expect(authorization).toMatchObject({
@@ -96,7 +96,7 @@ async function resolvesApprovedAction(): Promise<void> {
       kind: "provider_action",
       organisationId: fixture.organisationId,
       integrationAccountId: fixture.connection.account.integrationAccountId,
-      provider: "stripe",
+      provider: "square",
       environment: "development",
       credentialGeneration: 1,
       handle: fixture.handle,
@@ -131,14 +131,14 @@ async function rejectsProviderMismatch(): Promise<void> {
         fixture.connection,
         fixture.sessionId,
       ),
-      expectedProvider: "shopify",
+      expectedProvider: "slack",
     }),
   ).resolves.toEqual({
     ok: false,
     error: {
       code: "provider_scope_mismatch",
-      expected: "shopify",
-      actual: "stripe",
+      expected: "slack",
+      actual: "square",
     },
   });
 }
@@ -160,7 +160,7 @@ async function rejectsCrossOrganisationAction(): Promise<void> {
         fixture.connection,
         fixture.sessionId,
       ),
-      expectedProvider: "stripe",
+      expectedProvider: "square",
     }),
   ).resolves.toEqual({
     ok: false,
@@ -185,7 +185,7 @@ async function rejectsEnvironmentDrift(): Promise<void> {
         fixture.connection,
         fixture.sessionId,
       ),
-      expectedProvider: "stripe",
+      expectedProvider: "square",
     }),
   ).resolves.toEqual({
     ok: false,
@@ -202,7 +202,7 @@ async function rejectsStaleGeneration(): Promise<void> {
       fixture.connection,
       fixture.sessionId,
     ),
-    expectedProvider: "stripe",
+    expectedProvider: "square",
   });
 
   if (!authorization.ok) {
@@ -305,7 +305,7 @@ async function createFixture(): Promise<ProviderActionFixture> {
     now: NOW,
   });
   const handle = requireVaultHandle(
-    "vault:organisation:stripe:acct_action_resolution:oauth:g1",
+    "vault:organisation:square:acct_action_resolution:oauth:g1",
   );
   const keys = {
     PANTRY_VAULT_ACTIVE_KEY_VERSION: "v1" as const,
@@ -326,7 +326,7 @@ async function createFixture(): Promise<ProviderActionFixture> {
 
   const connection = await createConnectedIntegration(
     db,
-    stripeSeed(organisationId, owner.userId, handle),
+    squareSeed(organisationId, owner.userId, handle),
   );
   await setIntegrationAccountLifecycle({
     db,
@@ -378,21 +378,21 @@ async function writeHarnessRule(fixture: ProviderActionFixture): Promise<{
     readonly scheme: string;
   };
 }> {
-  await writeStripeReadCredentialRef({
+  await writeSquareReadCredentialRef({
     db: fixture.db,
     organisationId: fixture.organisationId,
     vaultHandle: fixture.handle,
     now: NOW,
   });
   const source = {
-    provider: "stripe",
+    provider: "square",
     name: "read",
     integrationAccountId: fixture.connection.account.integrationAccountId,
     providerConnectionId: fixture.connection.connection.providerConnectionId,
     environment: "development",
     credentialGeneration: 1,
     vaultHandle: fixture.handle,
-    hostPattern: "api.stripe.com",
+    hostPattern: "connect.squareup.com",
     injectAs: JSON.stringify({
       kind: "header",
       header: "authorization",
@@ -458,14 +458,14 @@ async function createOrganisation(
   return organisation.organisationId;
 }
 
-function stripeSeed(
+function squareSeed(
   organisationId: OrganisationId,
   userId: UserId,
   credentialRef: VaultHandle,
 ): ConnectedIntegrationSeed {
   return {
     organisationId,
-    provider: "stripe",
+    provider: "square",
     providerSubjectId: "acct_action_resolution",
     environment: "development",
     authMode: "shared_pantry_app",
@@ -474,7 +474,7 @@ function stripeSeed(
     createdByUserId: userId,
     providerAccountId: "acct_action_resolution",
     accountKind: "merchant_account",
-    displayName: "Stripe action account",
+    displayName: "Square action account",
     capabilities: ["payments.read", "refunds.propose"],
     audiencePolicy: { kind: "operator" },
     retentionPolicy: { kind: "organisation_default" },
@@ -492,7 +492,7 @@ function signedAction(
   const authority = fixtureProviderActionAuthority({
     organisationId,
     integrationAccountId: connection.account.integrationAccountId,
-    providerResourceScope: "stripe:charge.create",
+    providerResourceScope: "square:charge.create",
   });
   return {
     caseId: caseId.value,
@@ -507,14 +507,14 @@ function signedAction(
       authority: { kind: "integration_account" },
       sessionId,
       threadId: "slack:T:C:provider-action",
-      host: "api.stripe.com",
-      verb: "stripe.charge.create",
+      host: "connect.squareup.com",
+      verb: "square.charge.create",
       path: "/v1/charges",
       argsHash: "provider-action-args",
       amount: { value: 100, currency: "USD" },
       nonce: { value: "provider-action-nonce" },
       exp: NOW + 60_000,
-      resourceKey: "stripe:charge.create",
+      resourceKey: "square:charge.create",
       flowBinding: fixtureFlowBinding({
         organisationId,
         sessionId,

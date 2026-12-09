@@ -43,9 +43,6 @@ PLATFORM_SOURCE.push("areas/kitchen/server");
 PLATFORM_SOURCE.push("surfaces/whatsapp/server");
 // The Worker side of the surface email (Refactor 17, Stage B).
 PLATFORM_SOURCE.push("surfaces/email/server");
-// The Shopify module in the package of the area integrations (Refactor 17,
-// Stage B).
-PLATFORM_SOURCE.push("areas/integrations/shopify");
 // The Worker side of the surface slack (Refactor 17, Stage B).
 PLATFORM_SOURCE.push("surfaces/slack/server");
 // The Worker side of the surface webhooks (Refactor 17, Stage B).

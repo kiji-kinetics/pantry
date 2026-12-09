@@ -19,7 +19,7 @@ import {
   type CrmColumn,
   type CrmRowAction,
 } from "@kiji-kinetics/ui/index";
-import { handleSheetKeyDown } from "./costs-sheet-grid";
+import { handleSheetKeyDown } from "./costs-sheet-focus";
 import {
   CellPeerOutline,
   peerCellStyle,

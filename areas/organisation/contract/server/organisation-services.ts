@@ -8,6 +8,7 @@ import type {
 } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
+import type { Language } from "@kiji-kinetics/std/language";
 import type { IntegrationAccountMutation } from "@kiji-kinetics/connections/data/integration-account";
 import type { AgentOperationsError } from "@kiji-kinetics/agent/data/agent-operations";
 import { definePort } from "@kiji-kinetics/kernel/port";
@@ -114,11 +115,20 @@ type PrepareEmailWatchReconciliationRun = (
 ) => D1PreparedStatement;
 
 /**
+ * The language that a person chose for Kiji Pantry, English when they chose
+ * none. One read of the global directory, no write.
+ */
+type ReadPersonLanguage = (
+  db: GlobalDatabase,
+  userId: UserId,
+) => Promise<Language>;
+
+/**
  * The Organisation records that other areas use: the removal of an
  * integration account, the configuration drafts that a Kitchen workflow
  * change waits on and that a Slack reply or a Portal chat card confirms,
- * and the record of an
- * email watch reconciliation run. The Organisation area owns them, and the
+ * the record of an email watch reconciliation run, and the language of a
+ * person for Sous Chef's answers. The Organisation area owns them, and the
  * Worker registers the implementation (`worker-ports.ts`).
  */
 export type OrganisationServices = Readonly<{
@@ -132,6 +142,7 @@ export type OrganisationServices = Readonly<{
   /** The short code that a person compares before a confirmation. */
   previewCode: (commandDigest: string) => string;
   prepareEmailWatchReconciliationRun: PrepareEmailWatchReconciliationRun;
+  readPersonLanguage: ReadPersonLanguage;
 }>;
 
 export const organisationServices = definePort<OrganisationServices>(

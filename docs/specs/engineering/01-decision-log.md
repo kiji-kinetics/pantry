@@ -18,8 +18,8 @@ reason. A later note in the same entry describes the code today.
 | State         | Meaning                                                                      | Decisions |
 | ------------- | ---------------------------------------------------------------------------- | --------: |
 | Holds         | The code follows the decision                                                |        13 |
-| Holds in part | The code follows the named part. The entry says what changed or is not built |        23 |
-| Superseded    | The code does not follow the decision. The entry names the replacement       |        10 |
+| Holds in part | The code follows the named part. The entry says what changed or is not built |        19 |
+| Superseded    | The code does not follow the decision. The entry names the replacement       |        14 |
 | Not built     | The decision stands, and no code implements it                               |         2 |
 | Closed        | The decision was a one-time action, and the action is complete               |         1 |
 
@@ -136,22 +136,18 @@ reason. A later note in the same entry describes the code today.
   small bounded AST over a CEL interpreter, for determinism and a small attack surface.
   No predicate engine exists. The Cue Engine writes `cue_subscription.condition` as
   `NULL`.
-- **AD-015, 2026-07-07, Holds in part: GraphQL providers are typed only.** GraphQL puts
-  each operation on POST, so a method rule cannot separate reads from writes. The
-  built-in Shopify provider has no raw path. Its one registry action is
-  `shopify_order_cancel`. The registry has no typed read passthrough verb. A custom API
-  connector is a separate path, and its host check does not refuse a Shopify host.
+- **AD-015, 2026-07-07, Superseded: GraphQL providers are typed only.** GraphQL puts
+  each operation on POST, so a method rule cannot separate reads from writes. Refactor 19
+  removed Shopify, the only GraphQL provider, so no provider needs this rule now.
 - **AD-016, 2026-07-07, Holds: Vault envelope encryption.** Plan 3 records that a
   Secrets Store binding is one deploy-time secret, so it cannot hold a secret that an
   Organisation adds at run time. Root keys stay in Secrets Store. Wrangler binds
   `VAULT_ROOT_V1`, and the keyring also accepts an optional `VAULT_ROOT_V2`. Organisation
   ciphertexts stay in regional D1 (`vault_secret`).
-- **AD-017, 2026-07-07, Holds in part: one action registry.** One registry defines the
-  provider actions, because hand-written copies drift. It holds one action,
-  `shopify_order_cancel`, which has a runtime caller. The 8 Stripe actions are removed:
-  no tool ran them. `actions:generate` builds `generated/action-registry.ts`. Other
-  provider effects do not use the registry. The in-container command shims are removed
-  with the raw path.
+- **AD-017, 2026-07-07, Superseded: one action registry.** One registry defined the
+  provider actions, because hand-written copies drift. Its last action was the Shopify
+  order cancel, and Refactor 19 removed the registry with Shopify. Each provider effect
+  is now a typed function of its area, such as the commerce actions of COM-05.
 - **AD-018, 2026-07-07, Holds in part: action ledger and resource serialization.** An
   idempotency key does not stop two different actions on one resource, such as two
   refunds of one order. `action_ledger` in `OrganisationActor` SQLite tracks `proposed`,
@@ -165,9 +161,8 @@ reason. A later note in the same entry describes the code today.
   ledger does not serialize a refund and a cancellation of one order.
 - **AD-019, 2026-07-07, Superseded: split read and write credentials.** The split
   protected the raw path, and that path is removed. A connection holds one provider API
-  credential (`credential_ref`). A Stripe or Shopify webhook signing secret is a separate
-  Vault secret (`provider_webhook.signing_secret_ref`). All 9 registry actions declare
-  the `write` scope.
+  credential (`credential_ref`). A Stripe webhook signing secret is a separate Vault
+  secret (`provider_webhook.signing_secret_ref`).
 - **AD-021, 2026-07-07, Holds in part: conversation-risk guardrails.** Guardrails only
   restrict. Natural-language rules and LLM evaluation of actions stay rejected. The
   output screen is built for Slack: it holds emails, card numbers, credentials and
@@ -185,7 +180,6 @@ reason. A later note in the same entry describes the code today.
 | `google_oidc_step_up` | In use                                                     |
 | `slack_verified_link` | In use for six action kinds that move no money             |
 | `webauthn_step_up`    | Parsed. Readiness is false (`webauthn_credential_missing`) |
-| `seams_nep413`        | Parsed. Readiness is false (`seams_identity_unlinked`)     |
 
 - **AD-034, 2026-07-15, Holds in part: audience and retention policy.** Customer
   messages never grant authority. Each `integration_account` row must carry an
@@ -221,19 +215,19 @@ reason. A later note in the same entry describes the code today.
   waits for a person. If no topic matches, the fixed acknowledgement goes with no agent
   and no approval. In `off`, the fixed acknowledgement also goes with no approval. An
   operator mode is deferred.
-- **AD-031, 2026-07-15, Holds in part: Shopify authority.** Shopify stays the authority
-  for the records of a Shopify shop. The Meta half of this decision is not built: no
-  `catalog_link` record and no Meta catalog code exist.
+- **AD-031, 2026-07-15, Superseded: Shopify authority.** Shopify was the authority for
+  the records of a Shopify shop. Refactor 19 removed Shopify, and the commerce engine is
+  the only commerce authority (AD-036). The Meta half of this decision was never built.
 - **AD-032, 2026-07-15, Not built: TikTok Shop keeps its records.** TikTok would stay
   the authority for its orders, and Pantry would keep projections only. No TikTok code
   exists.
 - **AD-047, 2026-08-29, Holds in part: a compiled provider catalogue.** One closed
   catalogue (`provider-adapters/catalogue.ts`) is compiled into the Worker, and a missing
-  entry is a type error. It has 10 providers: Airtable, Dropbox, Gmail, Google Drive,
-  Notion, Shopify, Slack, Square, Stripe and WhatsApp. Airtable, Gmail, Notion and
-  WhatsApp have no observe step (`observeUnsupportedConnection`). Shared lifecycle code
-  still branches on some provider names. Custom API connectors and the merchant plugins
-  of the commerce engine are later, separate extension paths.
+  entry is a type error. It has 5 providers: Gmail, Google Drive, Slack, Square and
+  WhatsApp. Gmail and WhatsApp have no observe step (`observeUnsupportedConnection`).
+  Shared lifecycle code still branches on some provider names. The merchant plugins of
+  the commerce engine are a later, separate extension path. Refactor 19 removed
+  Airtable, Dropbox, Notion, Shopify, Stripe Connect and the custom API connectors.
 
 ### Commerce
 
@@ -244,21 +238,23 @@ reason. A later note in the same entry describes the code today.
   sandboxed tools now: the shop voice service and the Kitchen scripts use it.
 - **AD-036, 2026-07-27, Holds: commerce authority.** The commerce engine is the only
   writer of its transactional state: catalog, checkout, orders, stock, payments and
-  fulfillment. Shopify and other external systems stay the authority for their records.
+  fulfillment. External systems stay the authority for their own records.
   Pantry owns projections, Cases, policy, approvals and receipts. The old module names
   map to Sous Chef and the Commerce Read Layer. One old module is removed.
 - **AD-037, 2026-07-27, Holds in part: modules and deployments are separate.**
   Repository proximity does not merge authority. Runtimes use versioned APIs and signed
   events, with no shared database and no private imports. The Rust kernel of this
-  decision is gone. The contracts are in `packages/commerce-contracts`, the client is in
-  `packages/commerce-client`, and Punter is in `scripts/punter`.
+  decision is gone. The contracts are in `packages/commerce-contracts` and the client is
+  in `packages/commerce-client`. Refactor 19 step 8 removed Punter.
 - **AD-042, 2026-08-03, Holds in part: cloud application, optional desktop.** The cloud
   records need no local filesystem, and a desktop layer stays optional and deferred.
   AD-043 and AD-044 replaced the kernel model of this decision.
-- **AD-043, 2026-08-08, Holds in part: commerce deliveries.** A provider delivery is one
-  `CanonicalCommerceDelivery`. `OrganisationActor` applies it in one SQLite transaction.
-  An exact repeat is a `duplicate`, and other content under the same id fails with
-  `commerce_delivery_conflict`. AD-044 replaced the Shopify-derived domain model.
+- **AD-043, 2026-08-08, Superseded: commerce deliveries.** A provider delivery was one
+  `CanonicalCommerceDelivery`, and `OrganisationActor` applied it to a read copy in one
+  SQLite transaction. AD-044 replaced the Shopify-derived domain model. Refactor 19 step
+  5 removed the read copy and the canonical delivery: the Platform reads the signed feed
+  of the engine and keeps only the facts that it acts on, each by its identity or its
+  revision (COM-03).
 - **AD-044, 2026-08-11, Holds: merchant-native commerce and a stock ledger.** Product,
   offer, inventory, checkout, order, payment, preparation and fulfillment are separate
   aggregates. Movements, allocations and lots are the stock facts, and positions are
@@ -331,7 +327,7 @@ these records and files, under `workers/platform/src/` unless a path has another
 | Vault         | `vault_secret`                                                                                                           | `credential-vault/`                                                                                   |
 | Connections   | `provider_connection`, `integration_account`, `provider_authorization_state`                                             | `provider-adapters/catalogue.ts`, `provider-workflows/`, `provider-lifecycle/`                        |
 | WhatsApp      | `whatsapp_ingress_policy`, `whatsapp_ingress_policy_revision`                                                            | `whatsapp/`, `actors/connector-whatsapp.ts`                                                           |
-| Commerce      | `CanonicalCommerceDelivery`; engine stock tables                                                                         | `actors/commerce-projection.ts`, `services/commerce/src/`, `packages/commerce-contracts/`             |
+| Commerce      | The engine feed (`CommerceReceivedDeliveryV1`); engine stock tables                                                      | `commerce/outbox-worker.ts`, `services/commerce/src/`, `packages/commerce-contracts/`                 |
 | Drafts        | Yjs documents in the `*-crdt` packages                                                                                   | `packages/collaboration/`, `actors/workflow-draft.ts`                                                 |
 | Names, hosts  | `WORKER_NAMES`, `WORKER_DOMAINS`, `PRODUCTION_ACCOUNT_ID`                                                                | `scripts/worker-environment.mjs`                                                                      |
 
@@ -366,11 +362,11 @@ it records that person as the approver.
 | Limit                                         | Value    | Constant or place                                                                                  |
 | --------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
 | Session schema version                        | 33       | `CANONICAL_SESSION_SCHEMA_VERSION`                                                                 |
-| Organisation, Case, Connector schema versions | 10, 2, 2 | `ORGANISATION_ACTOR_SCHEMA_VERSION`, `CASE_ACTOR_SCHEMA_VERSION`, `CONNECTOR_ACTOR_SCHEMA_VERSION` |
+| Organisation, Case, Connector schema versions | 11, 2, 2 | `ORGANISATION_ACTOR_SCHEMA_VERSION`, `CASE_ACTOR_SCHEMA_VERSION`, `CONNECTOR_ACTOR_SCHEMA_VERSION` |
 | Checkpoint plaintext                          | 16 MiB   | `MAX_CHECKPOINT_PLAINTEXT_BYTES`                                                                   |
 | WhatsApp service window                       | 24 hours | `WHATSAPP_SERVICE_WINDOW_MS`                                                                       |
 | Workspace executor instances                  | 4        | `max_instances`, `workers/platform/wrangler.jsonc`                                                 |
-| Link fetch, custom connector fetch instances  | 1, 10    | `max_instances`, `workers/platform/wrangler.jsonc`                                                 |
+| Link fetch instances                          | 1        | `max_instances`, `workers/platform/wrangler.jsonc`                                                 |
 
 ### Information flow
 
@@ -443,5 +439,5 @@ These questions from the original log stay undecided:
   `chat-model-route-unavailable.test.ts`, `claude-oauth.test.ts`,
   `slack-actor-journey.test.ts`, `slack-commerce-approval.test.ts`,
   `commerce-write-permission.test.ts`, `providers-connection.test.ts`,
-  `inbox-whatsapp.test.ts`, `commerce-lab.test.ts`, `collaboration-drafts.test.ts`,
+  `inbox-whatsapp.test.ts`, `collaboration-drafts.test.ts`,
   `bake-run.test.ts` and `cobot-gateway.test.ts`.

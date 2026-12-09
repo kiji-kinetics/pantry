@@ -4,16 +4,7 @@ import type { ProviderTileName } from "@kiji-kinetics/ui/page-components";
 
 export type Provider = Extract<
   OnboardingProvider,
-  | "airtable"
-  | "dropbox"
-  | "gmail"
-  | "google_drive"
-  | "notion"
-  | "slack"
-  | "stripe"
-  | "square"
-  | "shopify"
-  | "whatsapp"
+  "gmail" | "google_drive" | "slack" | "square" | "whatsapp"
 >;
 
 type ProviderPresentation = {
@@ -37,16 +28,6 @@ const PROVIDER_TEXT = defineMessages<
   Readonly<Record<Provider, ProviderText>> & { unknownConsequence: string }
 >({
   en: {
-    airtable: {
-      description: "Let agents read and update your tables.",
-      disconnectedConsequence:
-        "Agents can no longer read or update this Airtable connection.",
-    },
-    dropbox: {
-      description: "Share folders and files with your agents.",
-      disconnectedConsequence:
-        "Agents can no longer use the Dropbox folders and files you shared.",
-    },
     gmail: {
       description: "Let an agent read a mailbox and answer new mail.",
       disconnectedConsequence:
@@ -56,16 +37,6 @@ const PROVIDER_TEXT = defineMessages<
       description: "Let agents use the files you pick.",
       disconnectedConsequence:
         "Agents can no longer use the Google Drive files you picked.",
-    },
-    notion: {
-      description: "Let agents search your Notion pages.",
-      disconnectedConsequence:
-        "Kiji Pantry can no longer search this source for operational context.",
-    },
-    shopify: {
-      description: "Bring in products, stock and orders from your store.",
-      disconnectedConsequence:
-        "Products, inventory, and customer orders have stopped updating.",
     },
     slack: {
       description: "Get alerts and talk to your agents in Slack.",
@@ -77,10 +48,6 @@ const PROVIDER_TEXT = defineMessages<
       disconnectedConsequence:
         "Square Terminal payments are unavailable until the account is reconnected.",
     },
-    stripe: {
-      description: "Take card payments online.",
-      disconnectedConsequence: "Payments and refunds have stopped updating.",
-    },
     whatsapp: {
       description: "Answer customer messages on your business number.",
       disconnectedConsequence:
@@ -90,16 +57,6 @@ const PROVIDER_TEXT = defineMessages<
       "Kiji Pantry has stopped exchanging data with this connection.",
   },
   ja: {
-    airtable: {
-      description: "エージェントがテーブルを読み、更新できるようにします。",
-      disconnectedConsequence:
-        "エージェントはこの Airtable の接続を読むことも更新することもできません。",
-    },
-    dropbox: {
-      description: "フォルダとファイルをエージェントと共有します。",
-      disconnectedConsequence:
-        "エージェントは共有した Dropbox のフォルダとファイルを使えません。",
-    },
     gmail: {
       description:
         "エージェントがメールボックスを読み、新しいメールに返信します。",
@@ -111,16 +68,6 @@ const PROVIDER_TEXT = defineMessages<
       disconnectedConsequence:
         "エージェントは選んだ Google Drive のファイルを使えません。",
     },
-    notion: {
-      description: "エージェントが Notion のページを検索できるようにします。",
-      disconnectedConsequence:
-        "Kiji Pantry はこの情報源から業務の情報を検索できません。",
-    },
-    shopify: {
-      description: "ストアの商品、在庫、注文を取り込みます。",
-      disconnectedConsequence:
-        "商品、在庫、お客様の注文の更新が止まっています。",
-    },
     slack: {
       description: "Slack で通知を受け取り、エージェントと話します。",
       disconnectedConsequence:
@@ -130,10 +77,6 @@ const PROVIDER_TEXT = defineMessages<
       description: "Square Terminal で店頭の決済を受け付けます。",
       disconnectedConsequence:
         "アカウントを再接続するまで、Square Terminal の決済は使えません。",
-    },
-    stripe: {
-      description: "オンラインでカード決済を受け付けます。",
-      disconnectedConsequence: "決済と返金の更新が止まっています。",
     },
     whatsapp: {
       description: "ビジネス用の番号でお客様のメッセージに返信します。",
@@ -146,16 +89,6 @@ const PROVIDER_TEXT = defineMessages<
 });
 
 export const PROVIDER_PRESENTATION = {
-  airtable: {
-    label: "Airtable",
-    searchAliases: ["records", "tables", "database"],
-    tile: "airtable",
-  },
-  dropbox: {
-    label: "Dropbox",
-    searchAliases: ["files", "folders", "documents", "storage"],
-    tile: "dropbox",
-  },
   gmail: {
     label: "Gmail",
     searchAliases: ["email", "mail", "mailbox", "support", "google"],
@@ -166,16 +99,6 @@ export const PROVIDER_PRESENTATION = {
     searchAliases: ["drive", "google", "files", "documents", "storage"],
     tile: "google_drive",
   },
-  notion: {
-    label: "Notion",
-    searchAliases: ["wiki", "documents", "docs", "knowledge"],
-    tile: "notion",
-  },
-  shopify: {
-    label: "Shopify",
-    searchAliases: ["store", "commerce", "products", "inventory", "orders"],
-    tile: "shopify",
-  },
   slack: {
     label: "Slack",
     searchAliases: ["messages", "communication", "alerts", "approvals"],
@@ -185,11 +108,6 @@ export const PROVIDER_PRESENTATION = {
     label: "Square",
     searchAliases: ["terminal", "payments", "refunds", "point of sale", "pos"],
     tile: "square",
-  },
-  stripe: {
-    label: "Stripe",
-    searchAliases: ["payments", "refunds", "billing"],
-    tile: "stripe",
   },
   whatsapp: {
     label: "WhatsApp",

@@ -51,6 +51,11 @@ import {
   type PourOverStation,
   type TwoArmStation,
 } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
+import {
+  parseWorkcellLayout,
+  workcellSkill,
+  type WorkcellLayout,
+} from "@kiji-kinetics/bakery-model/bakery-workcell-layout";
 
 /**
  * The execution adapter over the shared Rust controller's cell protocol. A
@@ -88,6 +93,8 @@ export type NativeCell = Readonly<{
         robot: string;
         station: PourOverStation;
         grinderModelHash?: Sha256Hex;
+        /** The layout of a composed station: its skill gives the pour curve. */
+        layout?: WorkcellLayout;
         appliance?: never;
       }>
     | Readonly<{
@@ -120,6 +127,14 @@ export type NativeCell = Readonly<{
         appliance?: never;
         station?: never;
       }>
+    | Readonly<{
+        /** A workcell composed from curated packs (Plan 107 Phase 5). */
+        fixture: "persistent-composed/1";
+        /** Its layout: the skill table gives the intents of an operation. */
+        layout: WorkcellLayout;
+        appliance?: never;
+        station?: never;
+      }>
   );
 
 /** Whether a cell is a station cell, not a floor-mounted robot cell. */
@@ -130,6 +145,12 @@ function isStation(definition: NativeCell): boolean {
 function stationOrThrow<Station>(station: Station | null, message: string) {
   if (station === null) throw new TypeError(message);
   return station;
+}
+
+function layoutAt(raw: unknown): WorkcellLayout {
+  const layout = parseWorkcellLayout(raw);
+  if (!layout.ok) throw new TypeError(layout.error);
+  return layout.value;
 }
 
 function digestAt(record: Record<string, unknown>, key: string): Sha256Hex {
@@ -236,6 +257,7 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
         ...(station.grinder === undefined
           ? {}
           : { grinderModelHash: digestAt(raw, "grinderModelHash") }),
+        ...(raw.layout === undefined ? {} : { layout: layoutAt(raw.layout) }),
         ...common,
       });
     }
@@ -289,6 +311,8 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
     }
     if (raw.station !== undefined)
       throw new TypeError("Only a station cell prepares a station");
+    if (fixture === "persistent-composed/1")
+      return ok({ fixture, layout: layoutAt(raw.workcell), ...common });
     return ok({ fixture, ...common });
   } catch (error) {
     return err(error instanceof Error ? error.message : "Invalid definition");
@@ -362,9 +386,29 @@ const DISPOSITIONS: Readonly<Record<string, CarrierDisposition>> = {
   unknown: "unknown",
 };
 
+/**
+ * What a start names for a skill: the task of a baked cell or a station,
+ * or the intents of that skill in the layout of a composed cell (D21).
+ */
+function nativeStart(
+  skill: string,
+  cell: NativeCell,
+): Readonly<Record<string, unknown>> | null {
+  if (cell.fixture === "persistent-composed/1") {
+    const intents = workcellSkill(cell.layout, skill);
+    return intents === null ? null : { intents };
+  }
+  if (cell.fixture === "persistent-pour-over/1" && cell.layout !== undefined) {
+    const intents = workcellSkill(cell.layout, skill);
+    return intents === null ? null : { task: { intents } };
+  }
+  const task = nativeTask(skill, cell.fixture);
+  return task === null ? null : { task };
+}
+
 function nativeTask(
   skill: string,
-  fixture: NativeCell["fixture"],
+  fixture: Exclude<NativeCell["fixture"], "persistent-composed/1">,
 ): string | null {
   const station = stationSpec(fixture);
   if (station !== null) return skill === station.skill ? station.task : null;
@@ -594,13 +638,13 @@ export function cellAdapter(
     async start(dispatch) {
       const state = live(dispatch.cellId);
       if (!state.ok) return state;
-      const task = nativeTask(
+      const operation = nativeStart(
         dispatch.operation.skill,
-        state.value.definition.fixture,
+        state.value.definition,
       );
       if (
         dispatch.purpose.kind === "workflow" &&
-        (task === null ||
+        (operation === null ||
           dispatch.operation.parameters !== state.value.definition.modelHash)
       )
         return failure(
@@ -626,7 +670,12 @@ export function cellAdapter(
               handlingSteps: dispatch.purpose.handling / 2000,
               predecessor: dispatch.startingCheckpoint,
             }
-          : { op: "start", cell: dispatch.cellId, attemptId: native, task },
+          : {
+              op: "start",
+              cell: dispatch.cellId,
+              attemptId: native,
+              ...operation,
+            },
         "started",
         "incompatible_start",
       );

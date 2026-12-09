@@ -23,6 +23,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { createAccessRouteTransport } from "./api";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import {
   createGrants,
@@ -115,6 +116,9 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
   const [authority, setAuthority] = React.useState<Authority>("loading");
   const [pending, setPending] = React.useState<"allow" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  // The caller removes the prompt when it closes: it fades out first.
+  const [open, setOpen] = React.useState(true);
+  const leave = setOpen.bind(null, false);
 
   React.useEffect(() => {
     let current = true;
@@ -162,8 +166,8 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
   }, [access, organisationId, permission, onAllowed, language]);
 
   // English reads the label inside its sentence; Japanese quotes it.
-  const label =
-    language === "en" ? lowerFirst(permission.label) : permission.label;
+  const itemLabel = CAPABILITY_TEXTS.in(language, permission.label);
+  const label = language === "en" ? lowerFirst(itemLabel) : itemLabel;
   const decision: PermissionRequestDecision =
     authority === "explain"
       ? {
@@ -171,7 +175,7 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
           message: messages.askOwner(label),
           pending: null,
           error: null,
-          primary: { label: messages.close, onSelect: props.onClose },
+          primary: { label: messages.close, onSelect: leave },
           secondary: null,
         }
       : {
@@ -179,13 +183,14 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
           pending: authority === "loading" ? "allow" : pending,
           error,
           onAllow: allow,
-          onDeny: props.onClose,
+          onDeny: leave,
           denyLabel: messages.cancel,
         };
   return (
     <PermissionRequestDialog
-      open={true}
-      onClose={props.onClose}
+      open={open}
+      onClose={leave}
+      onClosed={props.onClose}
       requester={{ name: messages.you, icon: <UserRound aria-hidden="true" /> }}
       target={{ name: "Kiji Pantry", icon: <PantryMark /> }}
       title={messages.title(props.action, label)}
@@ -194,8 +199,8 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
       items={[
         {
           id: permission.capabilityId,
-          label: permission.label,
-          description: permission.description,
+          label: itemLabel,
+          description: CAPABILITY_TEXTS.in(language, permission.description),
           required: true,
         },
       ]}

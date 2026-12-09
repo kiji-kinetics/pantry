@@ -48,7 +48,7 @@ bounds when a reply may be sent. It is not a CaseContextCollection.
 ### Commerce authority
 
 The selected transactional system of record for an organisation's commerce facts,
-such as Kiji Checkout or Shopify.
+such as Kiji Checkout.
 
 ### Commerce Read Layer
 
@@ -80,11 +80,6 @@ The customer isolation scope. An Organisation owns membership, roles, shared
 configuration, credentials, budgets, and placement. `OrganisationActor` holds
 its organisation-wide state. Users, merchants, shops, workspaces, provider
 accounts, and Cases are separate concepts within it.
-
-### Punter
-
-The independent buyer and acceptance harness in `scripts/punter` that exercises
-the system through supported storefront and commerce journeys.
 
 ### Kiji Pantry
 

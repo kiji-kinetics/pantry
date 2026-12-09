@@ -22,18 +22,14 @@ import {
   EMAIL_MAILBOX_RESOURCE_SCOPE,
   type ActiveCapabilityId,
 } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { storeVaultSecret } from "@kiji-kinetics/authority/credential-vault/index";
-import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import {
   readOrganisationCapabilityPolicies,
   writeOrganisationCapabilityPolicy,
 } from "@kiji-kinetics/authority/data/capability-policy";
-import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
-import {
-  parseIntegrationAccountId,
-  type IntegrationAccountId,
-  type OrganisationId,
+import type {
+  IntegrationAccountId,
+  OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import { readDefaultProjectId } from "@kiji-kinetics/conversation/projects/case-project";
@@ -91,19 +87,15 @@ const UNREAD_ORDER = "order_9999";
 /** A second mail of the customer, for the chat that may not draft. */
 const REFUSED_MESSAGE_ID = "m_chat_refused";
 const REFUSED_THREAD_ID = "t_chat_refused";
-/** A third mail, for the chat that reads an Airtable base. */
-const AIRTABLE_MESSAGE_ID = "m_chat_airtable";
-const AIRTABLE_THREAD_ID = "t_chat_airtable";
-/** A fourth mail, for the chat filed in a Project. */
+/** A third mail, for the chat filed in a Project. */
 const PROJECT_MESSAGE_ID = "m_chat_project";
 const PROJECT_THREAD_ID = "t_chat_project";
-/** A fifth mail, for the chat that is shown a Memory. */
+/** A fourth mail, for the chat that is shown a Memory. */
 const MEMORY_MESSAGE_ID = "m_chat_memory";
 const MEMORY_THREAD_ID = "t_chat_memory";
 const MAILS = [
   { messageId: MESSAGE_ID, threadId: THREAD_ID },
   { messageId: REFUSED_MESSAGE_ID, threadId: REFUSED_THREAD_ID },
-  { messageId: AIRTABLE_MESSAGE_ID, threadId: AIRTABLE_THREAD_ID },
   { messageId: PROJECT_MESSAGE_ID, threadId: PROJECT_THREAD_ID },
   { messageId: MEMORY_MESSAGE_ID, threadId: MEMORY_THREAD_ID },
 ] as const;
@@ -113,10 +105,6 @@ const PROJECT_REPLY = "Your autumn gift boxes ship on Thursday.";
 const MEMORY_STATEMENT = "Kenji packs every Ginger financier gift box by hand.";
 const MEMORY_WORDS = "Kenji packs your Ginger financier boxes by hand.";
 const MEMORY_REPLY = `${MEMORY_WORDS} They leave the kitchen this week.`;
-const AIRTABLE_BASE_ID = "appChatReplyKitchen";
-const AIRTABLE_TOKEN = "mail-chat-reply-airtable-token";
-const AIRTABLE_TEXT = "Ginger financier boxes leave the kitchen on Friday.";
-const AIRTABLE_REPLY = "Your Ginger financier boxes ship on Friday.";
 
 it(
   "shows the order that a reply drafted in a Portal chat cites only to a person who may read orders, drops a record that the chat never read, gates the reply on every source, Project and Memory that the chat read, and drafts nothing when the chat's label may not reach the reply",
@@ -132,8 +120,7 @@ it(
  * reply. The owner's review shows the order behind its sentence. An
  * administrator who may read the mailbox but not orders may not review the
  * reply. With a grant to orders, the administrator sees the same source.
- * A third chat reads an Airtable base and drafts a reply: the administrator
- * may review it only with a grant to that base. A chat filed in a Project
+ * A chat filed in a Project
  * that the administrator may not read, and a chat shown a Memory that is
  * hidden from them, draft replies that only the owner may review, until the
  * owner shares the Project. Once the owner revokes the Memory, its reply
@@ -152,13 +139,6 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   } = await installMemoryFixture();
   const gmail = new CustomerMailbox();
   gmail.serve();
-  network.use(
-    http.get(`https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/Orders`, () =>
-      HttpResponse.json({
-        records: [{ id: "recChatReply", fields: { Title: AIRTABLE_TEXT } }],
-      }),
-    ),
-  );
   const model = new ChatReplyModel();
   network.use(
     http.post(
@@ -300,66 +280,7 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   const granted = await shownSources(admin, proposalId);
   expect(granted.sources).toEqual(drafted.sources);
 
-  // 6. A third chat of the owner reads an Airtable base, not an order, and
-  //    drafts a reply to the customer's third mail. The Connector keeps the
-  //    base as a source of the reply. The administrator may read the mailbox
-  //    and orders, not the base, so the review is refused and names nothing
-  //    of the reply. With a grant to the base, the administrator may review.
-  const airtable = await connectAirtable(owner);
-  await enableCapabilities(owner, [CAPABILITY_KEYS.airtableApiRead]);
-  model.airtable = airtable;
-  model.reset("airtable", MAILS[2]);
-  const airtableConversationId = newConversationId();
-  const airtableStarted = await post(
-    owner,
-    paths.chat,
-    chatMessage(airtableConversationId, route.model, AIRTABLE_MESSAGE_ID),
-  );
-  expect(airtableStarted.status, await airtableStarted.clone().text()).toBe(
-    200,
-  );
-  await expect
-    .poll(workKind.bind(null, owner, airtableConversationId), {
-      timeout: 90_000,
-    })
-    .toBe("ready");
-  expect(model.sourceRead).toContain(AIRTABLE_TEXT);
-  expect(model.proposed.replaceAll("\\", "")).toContain('"kind":"proposed"');
-  const airtableProposalId = await chatProposalId(
-    organisationId,
-    AIRTABLE_MESSAGE_ID,
-  );
-  const airtableSources = await runInDurableObject(
-    connector,
-    (_actor: unknown, durable: DurableObjectState) =>
-      readEmailProposalChatSources(durable.storage.sql, airtableProposalId),
-  );
-  expect(airtableSources).toEqual([
-    {
-      integrationAccountId: airtable,
-      resourceScope: `base:${AIRTABLE_BASE_ID}`,
-    },
-  ]);
-  const airtableByOwner = await shownSources(owner, airtableProposalId);
-  expect(airtableByOwner.body).toBe(AIRTABLE_REPLY);
-  const airtableDenied = await review(admin, airtableProposalId);
-  expect(airtableDenied.status).toBe(403);
-  expect(airtableDenied.body).toEqual({
-    ok: false,
-    error: "email_source_unavailable",
-  });
-  for (const words of ["Friday", "financier", AIRTABLE_BASE_ID])
-    expect(JSON.stringify(airtableDenied.body)).not.toContain(words);
-  await grantAirtableRead(
-    organisationId,
-    airtable,
-    "grant_chat_admin_airtable",
-    "admin",
-  );
-  const airtableByAdmin = await shownSources(admin, airtableProposalId);
-  expect(airtableByAdmin.body).toBe(AIRTABLE_REPLY);
-
-  // 7. The owner shares a Project, "Kitchen notes", with nobody else, and
+  // 6. The owner shares a Project, "Kitchen notes", with nobody else, and
   //    files a chat in it. The chat's context shows the Project's brief, and
   //    the chat drafts a reply to the customer's fourth mail. The Connector
   //    keeps the Project with the reply. The administrator is not a member,
@@ -399,7 +320,7 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
       },
     ),
   ).toMatchObject({ status: 200, body: { kind: "accepted" } });
-  model.reset("project", MAILS[3]);
+  model.reset("project", MAILS[2]);
   const projectStarted = await post(
     owner,
     paths.chat,
@@ -445,7 +366,7 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   const projectByAdmin = await shownSources(admin, projectProposalId);
   expect(projectByAdmin.body).toBe(PROJECT_REPLY);
 
-  // 8. The owner states a Memory from their first, private chat and accepts
+  // 7. The owner states a Memory from their first, private chat and accepts
   //    it. It applies to Portal chats, so a new chat of the owner is shown
   //    it, and drafts a reply to the customer's fifth mail that cites it.
   //    The administrator may not inspect the Memory: it rests on the
@@ -498,7 +419,7 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   let memoryAttempts = 0;
   do {
     memoryAttempts += 1;
-    model.reset("memory", MAILS[4]);
+    model.reset("memory", MAILS[3]);
     const memoryConversationId = newConversationId();
     const memoryStarted = await post(
       owner,
@@ -559,7 +480,7 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
     error: "email_memory_changed",
   });
 
-  // 9. A second chat of the owner reads the order. Before it drafts a reply
+  // 8. A second chat of the owner reads the order. Before it drafts a reply
   //    to the customer's second mail, the Organisation disconnects its
   //    commerce system. The owner's grants and the policy do not change, so
   //    the turn keeps its authority and may still call the tool. The order
@@ -586,13 +507,8 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   expect(model.proposed.replaceAll("\\", "")).not.toContain(
     '"kind":"proposed"',
   );
-  const draftedIds = [
-    proposalId,
-    airtableProposalId,
-    projectProposalId,
-    memoryProposalId,
-  ].sort();
-  expect(gmail.drafts.size).toBe(4);
+  const draftedIds = [proposalId, projectProposalId, memoryProposalId].sort();
+  expect(gmail.drafts.size).toBe(3);
   expect([...(await chatProposalIds(organisationId))].sort()).toEqual(
     draftedIds,
   );
@@ -631,16 +547,6 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
     reviewByOwner: drafted.sources,
     reviewWithoutOrderGrant: { status: denied.status, body: denied.body },
     reviewAfterOrderGrant: granted.sources,
-    airtableSource: {
-      proposalId: airtableProposalId,
-      chatSources: airtableSources,
-      reviewByOwner: airtableByOwner.body,
-      reviewWithoutBaseGrant: {
-        status: airtableDenied.status,
-        body: airtableDenied.body,
-      },
-      reviewAfterBaseGrant: airtableByAdmin.body,
-    },
     projectSource: {
       proposalId: projectProposalId,
       chatContext: projectContext,
@@ -696,20 +602,18 @@ function chatMessage(
 /** What a chat reads before it drafts, and the tool that reads it. */
 const READERS = {
   order: "commerce_entity_context",
-  airtable: "airtable_api_read",
   project: null,
   memory: null,
 } as const;
 
 /**
  * A chat model that checks a source and drafts the reply. It finds the tools,
- * reads the order or the Airtable base, or relies on the Project or the
+ * reads the order, or relies on the Project or the
  * Memory that its context shows, drafts once, and then answers with the
  * result.
  */
 class ChatReplyModel {
   account: IntegrationAccountId | null = null;
-  airtable: IntegrationAccountId | null = null;
   memoryId: string | null = null;
   /** What this chat relies on before it drafts. */
   read: keyof typeof READERS = "order";
@@ -782,22 +686,6 @@ class ChatReplyModel {
         id,
       );
     }
-    if (reader === "airtable_api_read" && !calls.includes(reader)) {
-      if (this.airtable === null) throw new Error("Airtable is not connected");
-      return openRouterToolCall(
-        reader,
-        {
-          requestJson: JSON.stringify({
-            kind: "request",
-            integrationAccountId: this.airtable,
-            method: "GET",
-            path: `/v0/${AIRTABLE_BASE_ID}/Orders`,
-            body: null,
-          }),
-        },
-        id,
-      );
-    }
     if (reader === "commerce_entity_context" && !calls.includes(reader))
       return openRouterToolCall(
         reader,
@@ -865,8 +753,6 @@ class ChatReplyModel {
             { source: `order:${UNREAD_ORDER}`, text: UNREAD_WORDS },
           ],
         };
-      case "airtable":
-        return { body: AIRTABLE_REPLY, sources: null };
       case "project":
         return { body: PROJECT_REPLY, sources: null };
       case "memory":
@@ -1122,87 +1008,6 @@ async function disconnectCommerceSystem(
   expect(removed.meta.changes).toBe(1);
 }
 
-/**
- * An Airtable base as its connection leaves it, with its credential. The
- * owner role may read it.
- */
-async function connectAirtable(owner: Member): Promise<IntegrationAccountId> {
-  const now = Date.now();
-  const organisationId = owner.organisationId;
-  const handle = parseVaultHandle(
-    `vault:${organisationId.toLowerCase()}:airtable:chatreply`,
-  );
-  if (!handle.ok) throw new Error("Vault handle invalid");
-  const stored = await storeVaultSecret({
-    db: fixtureDatabase(),
-    keys: env,
-    organisationId,
-    handle: handle.value,
-    now,
-    secret: { kind: "bearer", value: AIRTABLE_TOKEN },
-  });
-  if (!stored.ok) throw new Error(stored.error.code);
-  const connected = await createActiveConnectedIntegration(fixtureDatabase(), {
-    organisationId,
-    provider: "airtable",
-    providerSubjectId: "usrChatReply",
-    environment: "development",
-    authMode: "api_key",
-    authority: { kind: "connection_credential", credentialRef: handle.value },
-    grantedScopes: ["data.records:read"],
-    createdByUserId: owner.userId,
-    providerAccountId: "usrChatReply",
-    accountKind: "user_grant",
-    displayName: "Kitchen schedule",
-    capabilities: [CAPABILITY_KEYS.airtableApiRead],
-    audiencePolicy: { kind: "operator" },
-    retentionPolicy: { kind: "organisation_default" },
-    now,
-  });
-  const account = parseIntegrationAccountId(
-    connected.account.integrationAccountId,
-  );
-  if (!account.ok) throw new Error(account.error.code);
-  await grantAirtableRead(
-    organisationId,
-    account.value,
-    "grant_chat_owner_airtable",
-    "owner",
-  );
-  return account.value;
-}
-
-/** Lets one role read the Airtable base. */
-async function grantAirtableRead(
-  organisationId: OrganisationId,
-  account: IntegrationAccountId,
-  grantId: string,
-  role: "owner" | "admin",
-): Promise<void> {
-  const scope = await requireOrganisationExecutionScope(env, organisationId);
-  const created = await createAccessGrant({
-    db: scope.database,
-    organisationId,
-    grantId,
-    subject: { kind: "organisation_role", role },
-    target: {
-      kind: "provider_resource",
-      capabilityId: CAPABILITY_KEYS.airtableApiRead,
-      capabilityVersion: 1,
-      integrationAccountId: account,
-      resourceScope: `base:${AIRTABLE_BASE_ID}`,
-    },
-    provenance: {
-      kind: "baseline",
-      profile: "read_and_propose",
-      profileVersion: 1,
-      materializationReceiptId: `receipt_${grantId}`,
-    },
-    now: Date.now(),
-  });
-  if (!created.ok) throw new Error(created.error.code);
-}
-
 /** Lets the owner role read orders in a chat and draft replies in the mailbox. */
 async function grantOwnerChatTools(
   organisationId: OrganisationId,
@@ -1295,7 +1100,7 @@ async function seedOrder(
       .bind(bindingId, organisationId, accountId, merchantId, now, now),
     fixtureDatabase()
       .prepare(
-        `INSERT INTO organisation_commerce_system (organisation_id, system_kind, commerce_binding_id, shopify_integration_account_id, revision, selected_at, selected_by_user_id) VALUES (?, 'builtin_commerce', ?, NULL, 1, ?, ?)`,
+        `INSERT INTO organisation_commerce_system (organisation_id, system_kind, commerce_binding_id, revision, selected_at, selected_by_user_id) VALUES (?, 'builtin_commerce', ?, 1, ?, ?)`,
       )
       .bind(organisationId, bindingId, now, userId),
   ]);

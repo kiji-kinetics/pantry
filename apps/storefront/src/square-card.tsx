@@ -53,7 +53,7 @@ type SquareCardPaymentState = Readonly<{
 
 /**
  * Square's card fields on the shop's page. The payment frame takes cards of
- * Stripe and KOMOJU only: its policy names no other company's script.
+ * KOMOJU only: its policy names no other company's script.
  */
 export class SquareCardPayment extends React.Component<
   SquareCardPaymentProps,

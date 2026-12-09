@@ -67,7 +67,10 @@ export type { HarnessEventCursor } from "./types/HarnessEventCursor";
 export type { HarnessEventSequence } from "./types/HarnessEventSequence";
 export type { HarnessHistoryCursor } from "./types/HarnessHistoryCursor";
 export type { AuthorizedHarnessToolResult } from "./types/AuthorizedHarnessToolResult";
-export type { EmbeddedHarnessModelUsage } from "./types/EmbeddedHarnessModelUsage";
+export type {
+  EmbeddedHarnessContextUsage,
+  EmbeddedHarnessModelUsage,
+} from "./types/EmbeddedHarnessModelUsage";
 export type { HarnessAssistantContent } from "./types/HarnessAssistantContent";
 export type { HarnessHistoryContent } from "./types/HarnessHistoryContent";
 export type { HarnessHistoryEntry } from "./types/HarnessHistoryEntry";
@@ -109,7 +112,6 @@ export type { VerifiedSessionCheckpoint } from "./types/VerifiedSessionCheckpoin
 export type { WorkspaceRevision } from "./types/WorkspaceRevision";
 export type { WorkspaceRevisionReceipt } from "./types/WorkspaceRevisionReceipt";
 export type { WorkspaceExecutorUsage } from "./types/WorkspaceExecutorUsage";
-export type { ActionDef } from "./types/ActionDef";
 export type { ActionState } from "./types/ActionState";
 export type { AgentEvent } from "./types/AgentEvent";
 export type { AgentEventEnvelope } from "./types/AgentEventEnvelope";
@@ -170,8 +172,6 @@ export type { AccessSubjectRef } from "./types/AccessSubjectRef";
 export type { AccessTargetRef } from "./types/AccessTargetRef";
 export type { CapabilityDefinition } from "./access-control.ts";
 export {
-  commerceSystemKindOfSource,
-  commerceSystemSource,
   isCommerceSystemKind,
   type CommerceSystemKind,
   type CommerceSystemSource,

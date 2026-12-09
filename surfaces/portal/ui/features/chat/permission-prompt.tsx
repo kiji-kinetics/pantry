@@ -31,7 +31,8 @@ import { decideChatPermission } from "./api";
 import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
 import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { defineMessages } from "@kiji-kinetics/std/language";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { roleName } from "@kiji-kinetics/ui/role-names";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
@@ -138,7 +139,10 @@ function ChatAgentPermissionPrompt(props: Props): React.ReactNode {
   return (
     <>
       {open ? null : (
-        <WaitingBanner action={permission.action} onReview={setOpen} />
+        <WaitingBanner
+          action={actionText(permission, language)}
+          onReview={setOpen}
+        />
       )}
       <AgentPermissionRequestPrompt
         organisationId={organisationId}
@@ -232,7 +236,9 @@ function ChatCapabilityPermissionPrompt(props: Props): React.ReactNode {
     [access, conversationId, language, onDecided, organisationId, permission],
   );
 
-  const labels = permission.items.map(itemLabel).join(text.listJoin);
+  const labels = permission.items
+    .map((item) => itemLabel(item, language))
+    .join(text.listJoin);
   const decision: PermissionRequestDecision =
     authority.kind === "explain"
       ? {
@@ -265,14 +271,17 @@ function ChatCapabilityPermissionPrompt(props: Props): React.ReactNode {
   return (
     <>
       {open ? null : (
-        <WaitingBanner action={permission.action} onReview={setOpen} />
+        <WaitingBanner
+          action={actionText(permission, language)}
+          onReview={setOpen}
+        />
       )}
       <PermissionRequestDialog
         open={open}
         onClose={() => setOpen(false)}
         requester={{ name: AGENT_NAME, icon: <PantryMark /> }}
         target={workspaceParty(props.workspaceName)}
-        title={text.title(AGENT_NAME, permission.action)}
+        title={text.title(AGENT_NAME, actionText(permission, language))}
         subtitle={
           permission.object === null
             ? text.expectedOnly
@@ -281,8 +290,8 @@ function ChatCapabilityPermissionPrompt(props: Props): React.ReactNode {
         listHeading={text.listHeading(AGENT_NAME)}
         items={capabilities.map((item) => ({
           id: item.capabilityId,
-          label: item.label,
-          description: item.description,
+          label: itemLabel(item, language),
+          description: CAPABILITY_TEXTS.in(language, item.description),
           required: true,
         }))}
         selectedIds={capabilities.map((item) => item.capabilityId)}
@@ -303,8 +312,27 @@ function ChatCapabilityPermissionPrompt(props: Props): React.ReactNode {
   );
 }
 
-function itemLabel(item: ChatPermissionRequest["items"][number]): string {
-  return item.label;
+/** The server words the name of each item (`CAPABILITY_TEXTS`). */
+function itemLabel(
+  item: ChatPermissionRequest["items"][number],
+  language: Language,
+): string {
+  return CAPABILITY_TEXTS.in(language, item.label);
+}
+
+/**
+ * What the agent tried to do. The server words it in English from the names
+ * of the items; another language joins the names of its own language.
+ */
+function actionText(
+  permission: ChatPermissionRequest,
+  language: Language,
+): string {
+  return language === "en"
+    ? permission.action
+    : permission.items
+        .map((item) => itemLabel(item, language))
+        .join(PERMISSION_MESSAGES[language].listJoin);
 }
 
 function lowerFirst(text: string): string {

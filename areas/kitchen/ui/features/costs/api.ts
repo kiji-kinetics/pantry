@@ -11,6 +11,7 @@ import {
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { isRecord } from "@kiji-kinetics/std";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
 
@@ -45,8 +46,10 @@ export function partlySavedNotice(
   const parts: string[] = [];
   const prices = saved.offerIds.length;
   const packs = saved.inventoryItemIds.length;
+  const recipes = saved.recipeIds?.length ?? 0;
   if (prices > 0) parts.push(words.prices(prices));
   if (packs > 0) parts.push(words.packs(packs));
+  if (recipes > 0) parts.push(words.recipes(recipes));
   return words.partly(parts, reason);
 }
 
@@ -63,6 +66,21 @@ export function formatCostQuantity(amount: number, unit: CostUnit): string {
       ? Math.round(amount * 10) / 10
       : Math.round(amount * 100) / 100;
   return `${rounded.toLocaleString(portalLocale())} ${text().unitShort[unit]}`;
+}
+
+/** The cost of one base unit as a price per kg, per L or each: "¥800 / kg". */
+export function formatCostRate(
+  rate: number,
+  baseUnit: CostUnit,
+  currency: string,
+): string {
+  const [scale, unit]: [number, CostUnit] =
+    baseUnit === "gram"
+      ? [1000, "kilogram"]
+      : baseUnit === "milliliter"
+        ? [1000, "liter"]
+        : [1, baseUnit];
+  return `${formatMoneyMinor(Math.round(rate * scale), currency)} / ${text().unitShort[unit]}`;
 }
 
 export function compatibleUnitsForBase(baseUnit: CostUnit): readonly CostUnit[] {

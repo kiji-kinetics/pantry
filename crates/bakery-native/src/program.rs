@@ -457,7 +457,7 @@ impl Comparison {
         // rests until it offers its hold, the tray enters, and the cell
         // rests again until the hold, then the transfer starts.
         rest_until_hold(&mut cell)?;
-        cell.admit("comparison-tray")?;
+        cell.admit("comparison-tray", None)?;
         rest_until_hold(&mut cell)?;
         match cell.start(&attempt, task)? {
             ActionResult::Started { .. } => Ok(Ok(Self {

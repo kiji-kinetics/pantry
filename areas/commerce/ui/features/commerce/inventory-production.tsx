@@ -28,6 +28,7 @@ import {
 } from "./requests";
 import {
   cancelDialog,
+  closeDialogThen,
   DialogHeading,
   syncDialog,
 } from "@kiji-kinetics/ui/dialog";
@@ -241,7 +242,11 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
       });
       return;
     }
-    this.props.close();
+    this.leave();
+  }
+  /** Plays the exit, then the caller removes the dialog. */
+  leave() {
+    closeDialogThen(this.dialog, this.props.close)();
   }
   async setup() {
     if (this.state.kind !== "editing") {
@@ -693,7 +698,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
             <footer className="stock-dialog-actions">
               <StockDialogCancel
                 discard={state.discard}
-                discardChanges={this.props.close}
+                discardChanges={this.leave.bind(this)}
                 close={this.close.bind(this)}
               />
               {linking ? (

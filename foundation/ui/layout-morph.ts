@@ -18,6 +18,7 @@
  * to fade instead.
  */
 import "./layout-morph.css";
+import { themeSpring } from "./theme-spring";
 
 export type MorphEnd = Readonly<{
   rect: DOMRectReadOnly;
@@ -187,17 +188,11 @@ function layer(end: MorphEnd): HTMLDivElement {
   return wrapper;
 }
 
-/** The glide spring of the Portal theme, as CSS publishes it. */
+/** The glide spring of the Portal theme. A caller with reduced motion does
+ * not morph, so a zero duration takes the source value. */
 function morphTiming(): Readonly<{ duration: number; easing: string }> {
-  const style = getComputedStyle(document.documentElement);
-  const duration = Number.parseFloat(
-    style.getPropertyValue("--pantry-spring-glide-duration"),
-  );
-  const easing = style.getPropertyValue("--pantry-spring-glide-ease").trim();
-  return {
-    duration: duration > 0 ? duration : 390,
-    easing: easing.length > 0 ? easing : "cubic-bezier(0.2, 0.9, 0.3, 1)",
-  };
+  const spring = themeSpring(document.documentElement, "glide");
+  return spring.duration > 0 ? spring : { ...spring, duration: 390 };
 }
 
 function finished(animation: Animation): Promise<Animation> {

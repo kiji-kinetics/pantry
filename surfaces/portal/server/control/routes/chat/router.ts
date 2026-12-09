@@ -32,11 +32,7 @@ import {
   matchPath as match,
 } from "@kiji-kinetics/control/worker/path-match";
 
-/**
- * The routes of the Portal chat (Refactor 17). They were in the route file of
- * the custom connectors; the chat is a surface, and a custom connector is an
- * integration.
- */
+/** The routes of the Portal chat, a surface (Refactor 17). */
 export type PortalChatControlRoute =
   | { readonly kind: "portalChat"; readonly organisationIdRaw: string }
   | { readonly kind: "portalChatCancel"; readonly organisationIdRaw: string }

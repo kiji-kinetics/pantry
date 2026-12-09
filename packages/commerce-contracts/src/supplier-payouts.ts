@@ -1,11 +1,5 @@
 import { assertNever, rustTrim, sha256HexSync } from "@kiji-kinetics/std";
-import {
-  CommerceRejection,
-  commerceTimestamp,
-  ensureNonNegative,
-  money,
-  rejectCommerce,
-} from "./commerce-canonical.ts";
+import { normalizeCommerceTimestamp } from "./commerce-timestamp.ts";
 import type { CommerceBoundaryResponse } from "./commerce-boundary.ts";
 import { encodeSupplierPayoutEconomics } from "./payout-digest.ts";
 import {
@@ -30,6 +24,40 @@ import type { SupplierPayoutExecutionPlan } from "./records/supplier-payout-plan
  * `supplier_payable.rs` and `supplier_payable_command.rs`. Every rule that
  * decides whether money may move keeps its Rust order and its Rust error.
  */
+
+/**
+ * A refused value. Each check below throws it with the code of the value,
+ * and `respond` turns it into the boundary's error.
+ */
+class CommerceRejection extends Error {
+  readonly error: CommerceValidationError;
+
+  constructor(error: CommerceValidationError) {
+    super(error.code);
+    this.error = error;
+    this.name = "CommerceRejection";
+  }
+}
+
+function rejectCommerce(error: CommerceValidationError): never {
+  throw new CommerceRejection(error);
+}
+
+function commerceTimestamp(value: string): string {
+  const normalized = normalizeCommerceTimestamp(value);
+  if (normalized === null) rejectCommerce({ code: "invalid_timestamp" });
+  return normalized;
+}
+
+function money(amountMinor: number, currency: string): Money {
+  if (!/^[A-Z]{3}$/.test(currency)) rejectCommerce({ code: "invalid_currency" });
+  return { amountMinor, currency };
+}
+
+function ensureNonNegative(value: Money): Money {
+  if (value.amountMinor < 0) rejectCommerce({ code: "negative_money" });
+  return value;
+}
 
 function respond(run: () => unknown): CommerceBoundaryResponse {
   try {

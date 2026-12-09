@@ -448,7 +448,7 @@ export class SessionTurnRecovery {
         await this.harnessTurns.runAndCheckpointCanonicalEmbeddedHarnessTextTurn(
           {
             execution,
-            acceptedTurnTools: null,
+            acceptedAuthority: null,
             startReceiptCheck: null,
             startedInheritedHistory: null,
             startedGoalCase: null,

@@ -12,30 +12,20 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   assertNever,
   hasExactKeys,
-  isNonNegativeInteger,
   isPositiveInteger,
   isRecord,
 } from "@kiji-kinetics/std";
 import {
-  isEngineRecordKind,
+  readCommerceProviderReceipt,
   type CommerceProviderReceipt,
-  type CommerceShopifyProviderReceipt,
-  type CommerceEngineProviderReceipt,
 } from "@kiji-kinetics/control-api";
 import {
   parseMenuPriceDetails,
   type MenuPriceDetails,
 } from "@kiji-kinetics/control-api/portal/menu-price-details";
-import {
-  parseSiteOriginsChangeDetails,
-  type SiteOriginsChangeDetails,
-} from "@kiji-kinetics/control-api/portal/site-origins-change";
-import {
-  parseWebhookChangeDetails,
-  type WebhookChangeDetails,
-} from "@kiji-kinetics/control-api/portal/webhook-change";
 import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
 import { isPaymentMethod } from "./checkout-payment-routes.ts";
+import type { CommerceActionSlackNotice } from "../commerce.ts";
 
 type CommerceActionAuthority =
   | {
@@ -183,8 +173,6 @@ export type CommerceActionDetails =
     }
   | StockOperationDetails
   | MenuPriceDetails
-  | WebhookChangeDetails
-  | SiteOriginsChangeDetails
   | {
       readonly kind: "publish_cafe_menu";
       readonly documentRevision: number;
@@ -196,65 +184,7 @@ export type CommerceActionDetails =
       /** Plan 108: the names of the option groups that change with the menu. */
       readonly changedOptionGroups: readonly string[];
       readonly priceChanges: readonly CafeOptionPriceChangeDetails[];
-    }
-  | {
-      readonly kind: "install_merchant_plugin";
-      readonly pluginId: string;
-      readonly version: number;
-      readonly expectedRevision: number | null;
-      readonly title: string;
-      readonly purpose: string;
-      readonly settings: readonly MerchantPluginSettingDetails[];
-      readonly functionSource: string | null;
-      readonly commands: readonly string[];
-      readonly handlers: readonly MerchantPluginHandlerDetails[];
-      readonly actions: readonly MerchantPluginActionDetails[];
-      readonly entityTypes: readonly MerchantPluginEntityTypeDetails[];
-      readonly fields: readonly MerchantPluginFieldDetails[];
     };
-
-type MerchantPluginFieldDetails = Readonly<{
-  entityType: string;
-  key: string;
-  valueKind: string;
-  description: string;
-}>;
-
-type MerchantPluginHandlerDetails = Readonly<{
-  handlerId: string;
-  eventKinds: readonly string[];
-  source: string;
-}>;
-
-type MerchantPluginActionDetails = Readonly<{
-  actionId: string;
-  title: string;
-  inputs: readonly Readonly<{
-    key: string;
-    valueKind: string;
-    description: string;
-  }>[];
-  source: string;
-}>;
-
-type MerchantPluginEntityTypeDetails = Readonly<{
-  typeId: string;
-  label: string;
-  description: string;
-  attributes: readonly Readonly<{
-    key: string;
-    label: string;
-    valueKind: string;
-    required: boolean;
-  }>[];
-}>;
-
-export type MerchantPluginSettingDetails = Readonly<{
-  key: string;
-  valueKind: "integer" | "text" | "boolean" | "text_list";
-  description: string;
-  value: number | string | boolean | readonly string[];
-}>;
 
 export type CommerceActionAmount = Readonly<{
   readonly value: number;
@@ -275,7 +205,28 @@ type CommerceCancellationExecution =
       readonly refundPolicyId: string;
       readonly refundAmountMinor: number;
       readonly refundCurrency: string;
+    }>
+  | Readonly<{
+      /** A counter sale: the way the money goes back, and how much. */
+      readonly kind: "commerce_counter_sale";
+      readonly merchantRevision: number;
+      readonly paymentId: string;
+      readonly paymentRevision: number;
+      readonly fulfillmentId: string;
+      readonly fulfillmentRevision: number;
+      readonly refundWay: CounterSaleRefundWay;
+      readonly refundAmountMinor: number;
+      readonly refundCurrency: string;
     }>;
+
+const COUNTER_SALE_REFUND_WAYS = [
+  "provider",
+  "cash",
+  "manual_cash",
+  "none",
+] as const;
+
+type CounterSaleRefundWay = (typeof COUNTER_SALE_REFUND_WAYS)[number];
 
 export function parseCommerceActionRecordResponse(
   raw: unknown,
@@ -318,55 +269,33 @@ export function parseCommerceActionRecordResponse(
   };
 }
 
-/** A proposed plugin's run over the merchant's recent checkouts, read now. */
-export type MerchantPluginPreview =
-  | Readonly<{ kind: "no_checkout_function" }>
-  | Readonly<{
-      kind: "previewed";
-      checkouts: number;
-      refusals: readonly Readonly<{ message: string; checkouts: number }>[];
-      failures: readonly Readonly<{ reason: string; checkouts: number }>[];
-    }>;
-
-export function parseMerchantPluginPreviewResponse(
+/** A pending reconciliation keeps the same indeterminate action and can be checked again. */
+/**
+ * The Slack notice that an action's read or run answers with. An answer with
+ * no notice, such as a rejection, knows of none.
+ */
+export function parseCommerceActionSlackNotice(
   raw: unknown,
-): MerchantPluginPreview {
-  const preview = isRecord(raw) && raw.ok === true ? raw.preview : undefined;
-  if (isRecord(preview) && preview.kind === "no_checkout_function")
-    return { kind: "no_checkout_function" };
-  if (
-    !isRecord(preview) ||
-    preview.kind !== "previewed" ||
-    !isNonNegativeInteger(preview.checkouts) ||
-    !Array.isArray(preview.refusals) ||
-    !Array.isArray(preview.failures)
-  )
-    throw new Error("Merchant plugin preview is invalid.");
-  return {
-    kind: "previewed",
-    checkouts: preview.checkouts,
-    refusals: preview.refusals.map((item) => {
-      if (
-        !isRecord(item) ||
-        typeof item.message !== "string" ||
-        !isPositiveInteger(item.checkouts)
-      )
-        throw new Error("Merchant plugin preview is invalid.");
-      return { message: item.message, checkouts: item.checkouts };
-    }),
-    failures: preview.failures.map((item) => {
-      if (
-        !isRecord(item) ||
-        typeof item.reason !== "string" ||
-        !isPositiveInteger(item.checkouts)
-      )
-        throw new Error("Merchant plugin preview is invalid.");
-      return { reason: item.reason, checkouts: item.checkouts };
-    }),
-  };
+): CommerceActionSlackNotice {
+  const notice = isRecord(raw) ? raw.slack_notice : undefined;
+  if (!isRecord(notice)) return { state: "none" };
+  switch (notice.state) {
+    case "sent":
+      return { state: "sent" };
+    case "waiting":
+      return typeof notice.reason === "string" &&
+        typeof notice.retryAt === "number"
+        ? { state: "waiting", reason: notice.reason, retryAt: notice.retryAt }
+        : { state: "none" };
+    case "refused":
+      return typeof notice.reason === "string"
+        ? { state: "refused", reason: notice.reason }
+        : { state: "none" };
+    default:
+      return { state: "none" };
+  }
 }
 
-/** A pending reconciliation keeps the same indeterminate action and can be checked again. */
 export function parseCommerceActionExecutionResponse(
   raw: unknown,
 ): CommerceActionRecord {
@@ -583,61 +512,6 @@ function parseCommerceActionDetails(raw: unknown): CommerceActionDetails {
     }
     case "stock_operation":
       return parseStockOperationDetails(raw);
-    case "change_webhook_subscription":
-      return parseWebhookChangeDetails(raw);
-    case "change_storefront_site_origins":
-      return parseSiteOriginsChangeDetails(raw);
-    case "install_merchant_plugin": {
-      if (
-        !hasExactKeys(raw, [
-          "kind",
-          "pluginId",
-          "version",
-          "expectedRevision",
-          "title",
-          "purpose",
-          "settings",
-          "functionSource",
-          "commands",
-          "handlers",
-          "actions",
-          "entityTypes",
-          "fields",
-        ]) ||
-        !nonEmptyText(raw.pluginId) ||
-        !isPositiveInteger(raw.version) ||
-        (raw.expectedRevision !== null &&
-          !isPositiveInteger(raw.expectedRevision)) ||
-        !nonEmptyText(raw.title) ||
-        !nonEmptyText(raw.purpose) ||
-        (raw.functionSource !== null &&
-          typeof raw.functionSource !== "string") ||
-        !Array.isArray(raw.settings) ||
-        !Array.isArray(raw.commands) ||
-        !raw.commands.every(nonEmptyText) ||
-        !Array.isArray(raw.handlers) ||
-        !Array.isArray(raw.actions) ||
-        !Array.isArray(raw.entityTypes) ||
-        !Array.isArray(raw.fields)
-      ) {
-        throw new Error("Merchant plugin details are invalid.");
-      }
-      return {
-        kind: raw.kind,
-        pluginId: raw.pluginId,
-        version: raw.version,
-        expectedRevision: raw.expectedRevision,
-        title: raw.title,
-        purpose: raw.purpose,
-        settings: raw.settings.map(parseMerchantPluginSetting),
-        functionSource: raw.functionSource,
-        commands: raw.commands,
-        handlers: raw.handlers.map(parseMerchantPluginHandler),
-        actions: raw.actions.map(parseMerchantPluginAction),
-        entityTypes: raw.entityTypes.map(parseMerchantPluginEntityType),
-        fields: raw.fields.map(parseMerchantPluginField),
-      };
-    }
     default:
       throw new Error("Commerce action details are invalid.");
   }
@@ -833,166 +707,6 @@ function isMoney(
   );
 }
 
-function parseMerchantPluginHandler(
-  raw: unknown,
-): MerchantPluginHandlerDetails {
-  if (
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["handlerId", "eventKinds", "source"]) ||
-    !nonEmptyText(raw.handlerId) ||
-    !Array.isArray(raw.eventKinds) ||
-    !raw.eventKinds.every(nonEmptyText) ||
-    !nonEmptyText(raw.source)
-  )
-    throw new Error("Merchant plugin handler is invalid.");
-  return {
-    handlerId: raw.handlerId,
-    eventKinds: raw.eventKinds,
-    source: raw.source,
-  };
-}
-
-function parseMerchantPluginAction(raw: unknown): MerchantPluginActionDetails {
-  if (
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["actionId", "title", "inputs", "source"]) ||
-    !nonEmptyText(raw.actionId) ||
-    !nonEmptyText(raw.title) ||
-    !Array.isArray(raw.inputs) ||
-    !nonEmptyText(raw.source)
-  )
-    throw new Error("Merchant plugin action is invalid.");
-  return {
-    actionId: raw.actionId,
-    title: raw.title,
-    inputs: raw.inputs.map((input: unknown) => {
-      if (
-        !isRecord(input) ||
-        !hasExactKeys(input, ["key", "valueKind", "description"]) ||
-        !nonEmptyText(input.key) ||
-        !nonEmptyText(input.valueKind) ||
-        !nonEmptyText(input.description)
-      )
-        throw new Error("Merchant plugin action input is invalid.");
-      return {
-        key: input.key,
-        valueKind: input.valueKind,
-        description: input.description,
-      };
-    }),
-    source: raw.source,
-  };
-}
-
-function parseMerchantPluginField(raw: unknown): MerchantPluginFieldDetails {
-  if (
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["entityType", "key", "valueKind", "description"]) ||
-    !nonEmptyText(raw.entityType) ||
-    !nonEmptyText(raw.key) ||
-    !nonEmptyText(raw.valueKind) ||
-    !nonEmptyText(raw.description)
-  )
-    throw new Error("Merchant plugin field is invalid.");
-  return {
-    entityType: raw.entityType,
-    key: raw.key,
-    valueKind: raw.valueKind,
-    description: raw.description,
-  };
-}
-
-function parseMerchantPluginEntityType(
-  raw: unknown,
-): MerchantPluginEntityTypeDetails {
-  if (
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["typeId", "label", "description", "attributes"]) ||
-    !nonEmptyText(raw.typeId) ||
-    !nonEmptyText(raw.label) ||
-    !nonEmptyText(raw.description) ||
-    !Array.isArray(raw.attributes)
-  )
-    throw new Error("Merchant plugin entity type is invalid.");
-  return {
-    typeId: raw.typeId,
-    label: raw.label,
-    description: raw.description,
-    attributes: raw.attributes.map((attribute: unknown) => {
-      if (
-        !isRecord(attribute) ||
-        !hasExactKeys(attribute, ["key", "label", "valueKind", "required"]) ||
-        !nonEmptyText(attribute.key) ||
-        !nonEmptyText(attribute.label) ||
-        !nonEmptyText(attribute.valueKind) ||
-        typeof attribute.required !== "boolean"
-      )
-        throw new Error("Merchant plugin entity attribute is invalid.");
-      return {
-        key: attribute.key,
-        label: attribute.label,
-        valueKind: attribute.valueKind,
-        required: attribute.required,
-      };
-    }),
-  };
-}
-
-function parseMerchantPluginSetting(
-  raw: unknown,
-): MerchantPluginSettingDetails {
-  if (
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["key", "valueKind", "description", "value"]) ||
-    !nonEmptyText(raw.key) ||
-    typeof raw.description !== "string"
-  )
-    throw new Error("Merchant plugin setting is invalid.");
-  const value = raw.value;
-  switch (raw.valueKind) {
-    case "integer":
-      if (typeof value === "number" && Number.isSafeInteger(value))
-        return {
-          key: raw.key,
-          valueKind: "integer",
-          description: raw.description,
-          value,
-        };
-      break;
-    case "text":
-      if (typeof value === "string")
-        return {
-          key: raw.key,
-          valueKind: "text",
-          description: raw.description,
-          value,
-        };
-      break;
-    case "boolean":
-      if (typeof value === "boolean")
-        return {
-          key: raw.key,
-          valueKind: "boolean",
-          description: raw.description,
-          value,
-        };
-      break;
-    case "text_list":
-      if (
-        Array.isArray(value) &&
-        value.every((item) => typeof item === "string")
-      )
-        return {
-          key: raw.key,
-          valueKind: "text_list",
-          description: raw.description,
-          value: value as string[],
-        };
-      break;
-  }
-  throw new Error("Merchant plugin setting is invalid.");
-}
-
 function parseCommerceActionAuthority(raw: unknown): CommerceActionAuthority {
   if (!isCommerceActionAuthority(raw)) {
     throw new Error("Commerce action authority is invalid.");
@@ -1114,6 +828,53 @@ function parseCommerceCancellationExecution(
         refundAmountMinor: raw.refundAmountMinor,
         refundCurrency: raw.refundCurrency,
       };
+    case "commerce_counter_sale": {
+      const refundWay = COUNTER_SALE_REFUND_WAYS.find(
+        (way) => way === raw.refundWay,
+      );
+      const { refundAmountMinor } = raw;
+      if (
+        !hasExactKeys(raw, [
+          "kind",
+          "merchantRevision",
+          "paymentId",
+          "paymentRevision",
+          "fulfillmentId",
+          "fulfillmentRevision",
+          "refundWay",
+          "refundAmountMinor",
+          "refundCurrency",
+        ]) ||
+        typeof raw.paymentId !== "string" ||
+        raw.paymentId.length === 0 ||
+        typeof raw.fulfillmentId !== "string" ||
+        raw.fulfillmentId.length === 0 ||
+        !isPositiveInteger(raw.merchantRevision) ||
+        !isPositiveInteger(raw.paymentRevision) ||
+        !isPositiveInteger(raw.fulfillmentRevision) ||
+        refundWay === undefined ||
+        typeof refundAmountMinor !== "number" ||
+        // The amount is zero only when no money goes back.
+        (refundWay === "none"
+          ? refundAmountMinor !== 0
+          : !isPositiveInteger(refundAmountMinor)) ||
+        typeof raw.refundCurrency !== "string" ||
+        raw.refundCurrency.length === 0
+      ) {
+        throw new Error("Order cancellation execution is invalid.");
+      }
+      return {
+        kind: raw.kind,
+        merchantRevision: raw.merchantRevision,
+        paymentId: raw.paymentId,
+        paymentRevision: raw.paymentRevision,
+        fulfillmentId: raw.fulfillmentId,
+        fulfillmentRevision: raw.fulfillmentRevision,
+        refundWay,
+        refundAmountMinor,
+        refundCurrency: raw.refundCurrency,
+      };
+    }
     default:
       throw new Error("Order cancellation execution is invalid.");
   }
@@ -1133,228 +894,11 @@ function parseCommerceProviderReceipt(
   raw: unknown,
 ): CommerceProviderReceipt | null {
   if (raw === null || typeof raw !== "string") return null;
-  let decoded: unknown;
   try {
-    decoded = JSON.parse(raw);
+    return readCommerceProviderReceipt(JSON.parse(raw));
   } catch {
     return null;
   }
-  if (
-    !isRecord(decoded) ||
-    decoded.kind !== "commerce_provider_receipt" ||
-    typeof decoded.provider !== "string" ||
-    typeof decoded.receiptId !== "string" ||
-    typeof decoded.effectId !== "string" ||
-    typeof decoded.actionNonce !== "string" ||
-    typeof decoded.resourceId !== "string" ||
-    typeof decoded.revision !== "number" ||
-    !Number.isSafeInteger(decoded.revision) ||
-    decoded.revision < 1 ||
-    typeof decoded.observedAt !== "string" ||
-    typeof decoded.flowBindingDigest !== "string" ||
-    !/^[0-9a-f]{64}$/u.test(decoded.flowBindingDigest) ||
-    typeof decoded.decisionDigest !== "string" ||
-    !/^[0-9a-f]{64}$/u.test(decoded.decisionDigest)
-  ) {
-    return null;
-  }
-  if (
-    decoded.provider === "lab" &&
-    hasExactKeys(decoded, [
-      "kind",
-      "provider",
-      "receiptId",
-      "effectId",
-      "actionNonce",
-      "flowBindingDigest",
-      "decisionDigest",
-      "eventId",
-      "resourceId",
-      "projectionKind",
-      "revision",
-      "status",
-      "observedAt",
-    ]) &&
-    typeof decoded.eventId === "string" &&
-    (decoded.projectionKind === "offer" ||
-      decoded.projectionKind === "commerce_order" ||
-      decoded.projectionKind === "fulfillment") &&
-    decoded.status === "settled"
-  ) {
-    return {
-      kind: "commerce_provider_receipt",
-      provider: "lab",
-      receiptId: decoded.receiptId,
-      effectId: decoded.effectId,
-      actionNonce: decoded.actionNonce,
-      flowBindingDigest: decoded.flowBindingDigest,
-      decisionDigest: decoded.decisionDigest,
-      eventId: decoded.eventId,
-      resourceId: decoded.resourceId,
-      projectionKind: decoded.projectionKind,
-      revision: decoded.revision,
-      status: "settled",
-      observedAt: decoded.observedAt,
-    };
-  }
-  if (
-    decoded.provider === "shopify" &&
-    hasExactKeys(decoded, [
-      "kind",
-      "provider",
-      "receiptId",
-      "effectId",
-      "actionNonce",
-      "flowBindingDigest",
-      "decisionDigest",
-      "eventId",
-      "resourceId",
-      "projectionKind",
-      "revision",
-      "status",
-      "jobId",
-      "jobDone",
-      "errors",
-      "observedAt",
-    ]) &&
-    decoded.eventId === null &&
-    decoded.projectionKind === "commerce_order" &&
-    (decoded.status === "accepted" ||
-      decoded.status === "failed" ||
-      decoded.status === "indeterminate") &&
-    (typeof decoded.jobId === "string" || decoded.jobId === null) &&
-    (typeof decoded.jobDone === "boolean" || decoded.jobDone === null) &&
-    Array.isArray(decoded.errors) &&
-    decoded.errors.every(isCommerceProviderError)
-  ) {
-    return {
-      kind: "commerce_provider_receipt",
-      provider: "shopify",
-      receiptId: decoded.receiptId,
-      effectId: decoded.effectId,
-      actionNonce: decoded.actionNonce,
-      flowBindingDigest: decoded.flowBindingDigest,
-      decisionDigest: decoded.decisionDigest,
-      eventId: null,
-      resourceId: decoded.resourceId,
-      projectionKind: "commerce_order",
-      revision: decoded.revision,
-      status: decoded.status,
-      jobId: decoded.jobId,
-      jobDone: decoded.jobDone,
-      errors: decoded.errors,
-      observedAt: decoded.observedAt,
-    };
-  }
-  if (
-    decoded.provider === "commerce" &&
-    hasExactKeys(decoded, [
-      "kind",
-      "provider",
-      "receiptId",
-      "effectId",
-      "actionNonce",
-      "flowBindingDigest",
-      "decisionDigest",
-      "eventId",
-      "resourceId",
-      "projectionKind",
-      "revision",
-      "status",
-      "merchantId",
-      "merchantRevision",
-      "observedAt",
-    ]) &&
-    typeof decoded.eventId === "string" &&
-    (decoded.projectionKind === "offer" ||
-      decoded.projectionKind === "fulfillment" ||
-      isEngineRecordKind(decoded.projectionKind)) &&
-    decoded.status === "accepted" &&
-    typeof decoded.merchantId === "string" &&
-    typeof decoded.merchantRevision === "number" &&
-    Number.isSafeInteger(decoded.merchantRevision) &&
-    decoded.merchantRevision > 0
-  ) {
-    return {
-      kind: "commerce_provider_receipt",
-      provider: "commerce",
-      receiptId: decoded.receiptId,
-      effectId: decoded.effectId,
-      actionNonce: decoded.actionNonce,
-      flowBindingDigest: decoded.flowBindingDigest,
-      decisionDigest: decoded.decisionDigest,
-      eventId: decoded.eventId,
-      resourceId: decoded.resourceId,
-      projectionKind: decoded.projectionKind,
-      revision: decoded.revision,
-      status: "accepted",
-      merchantId: decoded.merchantId,
-      merchantRevision: decoded.merchantRevision,
-      observedAt: decoded.observedAt,
-    };
-  }
-  if (
-    decoded.provider === "commerce" &&
-    hasExactKeys(decoded, [
-      "kind",
-      "provider",
-      "receiptId",
-      "effectId",
-      "actionNonce",
-      "flowBindingDigest",
-      "decisionDigest",
-      "eventId",
-      "resourceId",
-      "projectionKind",
-      "revision",
-      "status",
-      "merchantId",
-      "merchantRevision",
-      "providerResource",
-      "observedAt",
-    ]) &&
-    typeof decoded.eventId === "string" &&
-    decoded.projectionKind === "commerce_order" &&
-    decoded.status === "accepted" &&
-    typeof decoded.merchantId === "string" &&
-    typeof decoded.merchantRevision === "number" &&
-    Number.isSafeInteger(decoded.merchantRevision) &&
-    decoded.merchantRevision > 0 &&
-    isCommerceProviderResource(decoded.providerResource)
-  ) {
-    return {
-      kind: "commerce_provider_receipt",
-      provider: "commerce",
-      receiptId: decoded.receiptId,
-      effectId: decoded.effectId,
-      actionNonce: decoded.actionNonce,
-      flowBindingDigest: decoded.flowBindingDigest,
-      decisionDigest: decoded.decisionDigest,
-      eventId: decoded.eventId,
-      resourceId: decoded.resourceId,
-      projectionKind: "commerce_order",
-      revision: decoded.revision,
-      status: "accepted",
-      merchantId: decoded.merchantId,
-      merchantRevision: decoded.merchantRevision,
-      providerResource: decoded.providerResource,
-      observedAt: decoded.observedAt,
-    };
-  }
-  return null;
-}
-
-function isCommerceProviderResource(
-  raw: unknown,
-): raw is NonNullable<CommerceEngineProviderReceipt["providerResource"]> {
-  return (
-    isRecord(raw) &&
-    hasExactKeys(raw, ["kind", "id", "revision"]) &&
-    raw.kind === "refund_attempt" &&
-    typeof raw.id === "string" &&
-    raw.id.length > 0 &&
-    isPositiveInteger(raw.revision)
-  );
 }
 
 function isCommerceActionState(
@@ -1374,15 +918,4 @@ function isCommerceActionState(
     default:
       return false;
   }
-}
-
-function isCommerceProviderError(
-  raw: unknown,
-): raw is CommerceShopifyProviderReceipt["errors"][number] {
-  if (!isRecord(raw)) return false;
-  return (
-    (raw.field === null || typeof raw.field === "string") &&
-    (raw.code === null || typeof raw.code === "string") &&
-    typeof raw.message === "string"
-  );
 }

@@ -7,7 +7,7 @@
 // Commerce sends a Terminal checkout to the location's Square Terminal and
 // reads the payment it took, or hands the payment to the Square Point of
 // Sale app on the Register's iPad (square-pos-handoff.ts). A payment of another provider, and a merchant
-// with no Square location, go to the fallback gateway: Stripe, or a refusal
+// with no Square location, go to the fallback gateway, which refuses it
 // as unavailable.
 import { createHash } from "node:crypto";
 
@@ -164,16 +164,7 @@ export class SquarePaymentAccounts {
          WHERE merchant_id = ? AND location_id = ?`,
       )
       .get<Readonly<{ bindingId: string }>>(merchantId, locationId);
-    const stripeOwner = this.#database
-      .prepare(
-        `SELECT 1 AS found FROM payment_provider_account
-         WHERE merchant_id = ? AND payment_provider_binding_id = ?`,
-      )
-      .get<Readonly<{ found: number }>>(merchantId, bindingId);
-    if (
-      stripeOwner !== undefined ||
-      (locationOwner !== undefined && locationOwner.bindingId !== bindingId)
-    )
+    if (locationOwner !== undefined && locationOwner.bindingId !== bindingId)
       return {
         kind: "error",
         status: 409,

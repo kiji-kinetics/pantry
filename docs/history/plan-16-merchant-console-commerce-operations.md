@@ -11,7 +11,7 @@ Depends on:
 [Plan 14 NF9 — Actor-Owned Harness History](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-14-nf9-actor-owned-history.md),
 [Plan 21 — CafeOS UX Foundation](plan-21-cafeos-ux-foundation.md),
 [Plan 22 — Commerce Domain Replacement](plan-22-commerce-capabilities-and-storefront-demos.md), and
-[Plan 24 — CafeOS Bakery Automation](../plan-24-cafeos-bakery-automation.md), and
+Plan 24 — CafeOS Bakery Automation, and
 [Refactor 2 — Statically Compiled Integration Adapters](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/refactor-2.md).
 
 [Plan 19 — Organisation Commerce System](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-19-organisation-commerce-system.md) owns
@@ -33,14 +33,14 @@ proposals with durable receipts. Provider systems remain authoritative for
 transactional state. Satyr owns organisation-scoped projections, Cases, policy
 decisions, proposal records, and delivery evidence.
 
-[Plan 24](../plan-24-cafeos-bakery-automation.md) owns the active operating path:
+Plan 24 owns the active operating path:
 export-oriented bakery commerce, production automation, one measured robotics
 integration, and robot fleet access. Slack carries instructions, approvals,
 exceptions, progress, and final receipts. Plan 16 continues to own the shared
 console, agent, Case, playbook, governance, and approval contracts used by that
 path.
 
-[Commerce Domain Architecture](../commerce-domain-architecture.md) owns the
+[Commerce Domain Architecture](commerce-domain-architecture.md) owns the
 merchant-native aggregates and invariants. Plan 9 owns versioned provider
 adapters, signed delivery, projections, query semantics, and governed command
 mechanics. Plan 22 owns the breaking replacement and the Cafe / Patisserie plus

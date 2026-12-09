@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "pastry-bench",
-  "title": "Seams Pantry pastry bench deformable dough lab",
+  "title": "Kiji Pantry pastry bench deformable dough lab",
   "inertiaMode": "density-from-geometry",
   "option": {"timestep": "0.002", "solver": "Newton", "tolerance": "1e-6", "iterations": "200", "integrator": "discrete"},
   "size": {"nuserdata": "4"},

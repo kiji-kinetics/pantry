@@ -5,35 +5,29 @@ import { fileURLToPath, URL as NodeUrl } from "node:url";
 import { builtinModules } from "node:module";
 
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { unstable_readConfig } from "wrangler";
 
 import { commerceFixtureWorkerArtifact } from "./tests/commerce-fixture-worker";
 import { shopGatewayAdapters } from "./tests/shop-gateway-adapters";
-import { ShardByTime } from "./tests/e2e-shards";
+import { simulationContainerAdapters } from "./tests/simulation-container-adapters";
+import { ShardByTime, laneFiles } from "./tests/e2e-shards";
 import { writeJourneyArtifact } from "./tests/journey-artifacts";
 import { modulePackPlugin, moduleRequest } from "./tests/module-pack";
 
+const lane = laneFiles(process.env.PANTRY_E2E_LANE);
+
 const TEST_SECRET_BINDINGS = {
-  AIRTABLE_OAUTH_CLIENT_SECRET: "airtable-e2e-secret",
-  COMMERCE_LAB_SIGNING_SECRET: "commerce-lab-e2e-secret",
   GMAIL_OAUTH_CLIENT_SECRET: "gmail-e2e-secret",
   GOOGLE_OIDC_CLIENT_SECRET: "google-oidc-e2e-secret",
-  NOTION_OAUTH_CLIENT_SECRET: "notion-e2e-secret",
   OPENROUTER_API_KEY: "openrouter-e2e-key",
   TYPESAFE_API_KEY: "typesafe-pantry-e2e-key-0000000000",
   SESSION_TOKEN_SECRET: "session-token-e2e-secret",
-  SHOPIFY_CLIENT_ID: "shopify-e2e-client",
-  SHOPIFY_CLIENT_SECRET: "shopify-e2e-secret",
   SLACK_CLIENT_ID: "slack-e2e-client",
   SLACK_CLIENT_SECRET: "slack-e2e-secret",
   SLACK_OAUTH_STATE_SECRET: "slack-oauth-state-e2e-secret",
   SLACK_SIGNING_SECRET: "slack-signing-e2e-secret",
   SQUARE_OAUTH_CLIENT_SECRET: "square-e2e-secret",
-  STRIPE_CONNECT_CLIENT_ID: "stripe-e2e-client",
-  STRIPE_CONNECT_CLIENT_SECRET: "sk_test_pantry_platform_e2e",
-  STRIPE_CONNECT_WEBHOOK_ID: "we_e2e",
-  STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_e2e",
   // Pantry's own Stripe account (Plan 95 step 6): test-mode values.
   PANTRY_STRIPE_BILLING_SECRET_KEY: "sk_test_pantry_billing_e2e",
   PANTRY_STRIPE_BILLING_WEBHOOK_SECRET: "whsec_pantrybillinge2e",
@@ -44,11 +38,12 @@ const TEST_SECRET_BINDINGS = {
 } as const;
 
 const TEST_VALUE_BINDINGS = {
-  AIRTABLE_OAUTH_CLIENT_ID: "airtable-e2e-client",
+  // A job of the Kitchen simulation runs in short chunks here, so that a
+  // journey sees a job between two chunks (Plan 107, Phase 4).
+  KITCHEN_SIMULATION_CHUNK_MS: "400",
   GMAIL_OAUTH_CLIENT_ID: "gmail-e2e-client",
   GMAIL_PUBSUB_TOPIC: "projects/mail-e2e/topics/mail-e2e",
   GOOGLE_OIDC_CLIENT_ID: "google-oidc-e2e-client",
-  NOTION_OAUTH_CLIENT_ID: "notion-e2e-client",
   PANTRY_DEPLOYMENT_PROFILE: "local",
   PANTRY_PUBLIC_ORIGIN: "https://localhost",
   PANTRY_STRIPE_BILLING_PRICE_ID: "price_pantryjeve2e",
@@ -146,10 +141,18 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["tests/e2e/**/*.test.ts"],
+    // A CI lane runs the robot journeys or the others (tests/e2e-shards.ts).
+    include: lane.include,
+    exclude: [...configDefaults.exclude, ...lane.exclude],
     // In this order: the module pack serves the imports of the second file.
     setupFiles: ["./tests/e2e/module-pack-client.ts", "./tests/e2e/setup.ts"],
     sequence: { setupFiles: "list", sequencer: ShardByTime },
+    // CI names the start of each file and test, so a stalled shard shows
+    // what waits (tests/e2e-start-reporter.ts).
+    reporters:
+      process.env.CI === undefined
+        ? ["default"]
+        : ["default", "./tests/e2e-start-reporter.ts"],
     fileParallelism: false,
     retry: 0,
     onUnhandledError: isNotLateModuleLoad,
@@ -262,6 +265,8 @@ async function cloudflareOptions() {
         },
         // The real shop gateway's printer and terminal adapters (Plan 90).
         SHOP_GATEWAY_ADAPTERS: shopGatewayAdapters,
+        // The real job server of the Kitchen simulation container (Plan 107).
+        SIMULATION_CONTAINER_ADAPTERS: simulationContainerAdapters,
         // The writer of a journey's artifact under output/.
         JOURNEY_ARTIFACTS: writeJourneyArtifact,
         // The modules of the Worker, kept for the next test file.
@@ -338,8 +343,6 @@ function commerceFixtureWorker() {
       SQUARE_OAUTH_CLIENT_ID: TEST_VALUE_BINDINGS.SQUARE_OAUTH_CLIENT_ID,
       SQUARE_OAUTH_CLIENT_SECRET:
         TEST_SECRET_BINDINGS.SQUARE_OAUTH_CLIENT_SECRET,
-      // Commerce links Pantry merchants' Stripe accounts (Plan 80 step 5).
-      STRIPE_SECRET_KEY: "sk_test_commerce_e2e",
     },
     // Webhook posts to the platform's origin reach the platform Worker.
     outboundService: { name: RUNNER_WORKER, entrypoint: "CommerceNetwork" },

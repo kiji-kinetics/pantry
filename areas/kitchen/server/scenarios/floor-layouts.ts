@@ -2,6 +2,7 @@ import {
   parseFloorLayoutDocument,
   type FloorLayoutDocument,
 } from "@kiji-kinetics/bakery-model/bakery-floor-layout";
+import { KITCHEN_SCENARIO_TEXTS } from "@kiji-kinetics/control-api/texts/kitchen-scenarios";
 import type { KitchenFloorLayoutSummary } from "@kiji-kinetics/kitchen-control-api";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -14,6 +15,10 @@ import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
  * (`kitchen_floor_layout`) and content-addressed R2 (`bakery-layouts/<orgId>/<digest>`).
  * Registered in `KITCHEN_PURGE_ENTRIES` and `PURGE_R2_PREFIXES`.
  */
+
+// Each refusal that the Simulator shows has its Japanese in
+// `KITCHEN_SCENARIO_TEXTS` (Plan 101). The mark changes no text.
+const kitchenScenarioText = KITCHEN_SCENARIO_TEXTS.text;
 
 const MAX_FLOOR_LAYOUT_BYTES = 512 * 1024;
 const LAYOUT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,127}$/u;
@@ -116,6 +121,116 @@ export type FloorLayoutSaveError = Readonly<{
   message: string;
 }>;
 
+export type FloorLayoutDeleteError = Readonly<{
+  code: "floor_layout_not_found" | "floor_layout_stale" | "floor_layout_in_use";
+  message: string;
+}>;
+
+/**
+ * Deletes one floor layout at the revision that the caller saw: its row and
+ * the body of its current revision. A layout that a saved scenario names is
+ * refused, with the titles of those scenarios, so no scenario points at a
+ * floor that is gone. A job that checked the layout keeps its recording.
+ */
+export async function deleteFloorLayout(
+  env: Pick<Env, "ARCHIVE">,
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  layoutId: string,
+  expectedRevision: number,
+): Promise<
+  Result<
+    Readonly<{ summary: KitchenFloorLayoutSummary }>,
+    FloorLayoutDeleteError
+  >
+> {
+  const notFound = {
+    ok: false,
+    error: {
+      code: "floor_layout_not_found",
+      message: kitchenScenarioText("Floor layout {layoutId} was not found.", {
+        layoutId,
+      }),
+    },
+  } as const;
+  if (!LAYOUT_ID_PATTERN.test(layoutId)) return notFound;
+  const row = await db
+    .prepare(
+      `SELECT layout_id, location_id, title, current_revision, current_digest, updated_by, updated_at
+         FROM kitchen_floor_layout
+        WHERE organisation_id = ? AND layout_id = ?`,
+    )
+    .bind(organisationId, layoutId)
+    .first<LayoutRow>();
+  if (row === null) return notFound;
+  if (row.current_revision !== expectedRevision) {
+    return {
+      ok: false,
+      error: {
+        code: "floor_layout_stale",
+        message: kitchenScenarioText(
+          "Floor layout {layoutId} changed (expected revision {expected}, current {current}).",
+          {
+            layoutId,
+            expected: String(expectedRevision),
+            current: row.current_revision,
+          },
+        ),
+      },
+    };
+  }
+  const users = await db
+    .prepare(
+      `SELECT title FROM kitchen_scenario
+        WHERE organisation_id = ? AND layout_id = ?
+        ORDER BY title LIMIT 4`,
+    )
+    .bind(organisationId, layoutId)
+    .all<Readonly<{ title: string }>>();
+  if (users.results.length > 0) {
+    const titles = users.results.slice(0, 3).map((user) => user.title);
+    return {
+      ok: false,
+      error: {
+        code: "floor_layout_in_use",
+        message: kitchenScenarioText(
+          titles.length === 1
+            ? "Floor layout {layoutId} is used by the scenario {titles}."
+            : users.results.length > 3
+              ? "Floor layout {layoutId} is used by the scenarios {titles} and others."
+              : "Floor layout {layoutId} is used by the scenarios {titles}.",
+          { layoutId, titles: titles.join(", ") },
+        ),
+      },
+    };
+  }
+  const deleted = await db
+    .prepare(
+      `DELETE FROM kitchen_floor_layout
+        WHERE organisation_id = ? AND layout_id = ? AND current_revision = ?`,
+    )
+    .bind(organisationId, layoutId, expectedRevision)
+    .run();
+  if ((deleted.meta?.changes ?? 0) === 0) {
+    return {
+      ok: false,
+      error: {
+        code: "floor_layout_stale",
+        message: kitchenScenarioText(
+          "Floor layout {layoutId} changed concurrently.",
+          { layoutId },
+        ),
+      },
+    };
+  }
+  // The body is addressed by its digest, and the digest covers the layout id,
+  // so no other layout names it.
+  await env.ARCHIVE.delete(
+    bakeryLayoutPrefix(organisationId) + row.current_digest,
+  );
+  return { ok: true, value: { summary: mapSummary(row) } };
+}
+
 export async function saveFloorLayout(
   env: Pick<Env, "ARCHIVE">,
   db: OrganisationDatabase,
@@ -134,12 +249,16 @@ export async function saveFloorLayout(
   }
   const document = parsed.value;
   const serialized = canonicalJson(document);
-  if (new TextEncoder().encode(serialized).byteLength > MAX_FLOOR_LAYOUT_BYTES) {
+  if (
+    new TextEncoder().encode(serialized).byteLength > MAX_FLOOR_LAYOUT_BYTES
+  ) {
     return {
       ok: false,
       error: {
         code: "floor_layout_invalid",
-        message: "Floor layout exceeds the 512 KiB size limit.",
+        message: kitchenScenarioText(
+          "Floor layout exceeds the 512 KiB size limit.",
+        ),
       },
     };
   }
@@ -160,13 +279,20 @@ export async function saveFloorLayout(
         ok: false,
         error: {
           code: "floor_layout_stale",
-          message: `Floor layout ${document.layoutId} does not exist yet.`,
+          message: kitchenScenarioText(
+            "Floor layout {layoutId} does not exist yet.",
+            { layoutId: document.layoutId },
+          ),
         },
       };
     }
-    await env.ARCHIVE.put(bakeryLayoutPrefix(organisationId) + digest, serialized, {
-      httpMetadata: { contentType: "application/json; charset=utf-8" },
-    });
+    await env.ARCHIVE.put(
+      bakeryLayoutPrefix(organisationId) + digest,
+      serialized,
+      {
+        httpMetadata: { contentType: "application/json; charset=utf-8" },
+      },
+    );
     const inserted = await db
       .prepare(
         `INSERT OR IGNORE INTO kitchen_floor_layout (
@@ -189,7 +315,10 @@ export async function saveFloorLayout(
         ok: false,
         error: {
           code: "floor_layout_stale",
-          message: `Floor layout ${document.layoutId} was created concurrently.`,
+          message: kitchenScenarioText(
+            "Floor layout {layoutId} was created concurrently.",
+            { layoutId: document.layoutId },
+          ),
         },
       };
     }
@@ -215,14 +344,25 @@ export async function saveFloorLayout(
       ok: false,
       error: {
         code: "floor_layout_stale",
-        message: `Floor layout ${document.layoutId} changed (expected revision ${String(expectedRevision)}, current ${existing.current_revision}).`,
+        message: kitchenScenarioText(
+          "Floor layout {layoutId} changed (expected revision {expected}, current {current}).",
+          {
+            layoutId: document.layoutId,
+            expected: String(expectedRevision),
+            current: existing.current_revision,
+          },
+        ),
       },
     };
   }
 
-  await env.ARCHIVE.put(bakeryLayoutPrefix(organisationId) + digest, serialized, {
-    httpMetadata: { contentType: "application/json; charset=utf-8" },
-  });
+  await env.ARCHIVE.put(
+    bakeryLayoutPrefix(organisationId) + digest,
+    serialized,
+    {
+      httpMetadata: { contentType: "application/json; charset=utf-8" },
+    },
+  );
   const nextRevision = existing.current_revision + 1;
   const updated = await db
     .prepare(
@@ -248,7 +388,10 @@ export async function saveFloorLayout(
       ok: false,
       error: {
         code: "floor_layout_stale",
-        message: `Floor layout ${document.layoutId} changed concurrently.`,
+        message: kitchenScenarioText(
+          "Floor layout {layoutId} changed concurrently.",
+          { layoutId: document.layoutId },
+        ),
       },
     };
   }

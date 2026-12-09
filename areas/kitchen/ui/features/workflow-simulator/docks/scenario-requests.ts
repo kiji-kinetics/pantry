@@ -1,4 +1,12 @@
 import {
+  parseCustomerScenarioDocument,
+  type CustomerScenarioDocument,
+} from "@kiji-kinetics/bakery-model/bakery-customer-scenario";
+import {
+  parseFloorLayoutDocument,
+  type FloorLayoutDocument,
+} from "@kiji-kinetics/bakery-model/bakery-floor-layout";
+import {
   parseAnalyticsScenarioRunResponse,
   parseKitchenFloorLayoutListResponse,
   parseKitchenProductWorkflowListResponse,
@@ -9,6 +17,7 @@ import {
   type KitchenFloorLayoutListResponse,
   type KitchenProductWorkflowListResponse,
   type KitchenScenarioListResponse,
+  type KitchenScenarioSummary,
   type KitchenScenarioSweepResponse,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
@@ -17,6 +26,7 @@ import {
   controlSignal,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { isRecord } from "@kiji-kinetics/std";
 
 /**
  * Plan 107 feature request module for Workflow Simulator scenario docks
@@ -135,6 +145,96 @@ export async function saveFloorLayoutRequest(
     undefined,
     { kind: "prepared", idempotencyKey },
   );
+}
+
+/** Deletes one floor layout at the revision that the list showed. */
+export async function deleteFloorLayoutRequest(
+  organisationId: string,
+  layoutId: string,
+  expectedRevision: number,
+  idempotencyKey: string,
+): Promise<void> {
+  await controlMutation(
+    controlPath(
+      organisationId,
+      `kitchen/floor-layouts/${encodeURIComponent(layoutId)}`,
+    ),
+    "DELETE",
+    { expectedRevision },
+    undefined,
+    { kind: "prepared", idempotencyKey },
+  );
+}
+
+export async function readFloorLayoutDetail(
+  organisationId: string,
+  layoutId: string,
+  signal?: AbortSignal,
+): Promise<FloorLayoutDocument | null> {
+  const raw = await controlRead(
+    controlPath(
+      organisationId,
+      `kitchen/floor-layouts/${encodeURIComponent(layoutId)}`,
+    ),
+    signal,
+  );
+  if (!isRecord(raw)) return null;
+  const parsed = parseFloorLayoutDocument(raw.document);
+  return parsed.ok ? parsed.value : null;
+}
+
+export type CustomerScenarioDetail = Readonly<{
+  summary: KitchenScenarioSummary;
+  document: CustomerScenarioDocument;
+}>;
+
+export async function readCustomerScenarioDetail(
+  organisationId: string,
+  scenarioId: string,
+  signal?: AbortSignal,
+): Promise<CustomerScenarioDetail | null> {
+  const raw = await controlRead(
+    controlPath(
+      organisationId,
+      `kitchen/scenarios/${encodeURIComponent(scenarioId)}`,
+    ),
+    signal,
+  );
+  if (!isRecord(raw) || !isRecord(raw.summary)) return null;
+  const parsedDoc = parseCustomerScenarioDocument(raw.document);
+  const parsedList = parseKitchenScenarioListResponse({
+    ok: true,
+    scenarios: [raw.summary],
+  });
+  const summary = parsedList?.scenarios[0];
+  if (!parsedDoc.ok || summary === undefined) return null;
+  return { summary, document: parsedDoc.value };
+}
+
+export async function saveCustomerScenarioRequest(
+  organisationId: string,
+  body: Readonly<{
+    document: CustomerScenarioDocument;
+    expectedRevision: number | null;
+  }>,
+  idempotencyKey: string,
+): Promise<string> {
+  const raw = await controlMutation(
+    controlPath(organisationId, "kitchen/scenarios"),
+    "POST",
+    body,
+    undefined,
+    { kind: "prepared", idempotencyKey },
+  );
+  if (
+    isRecord(raw) &&
+    isRecord(raw.summary) &&
+    typeof raw.summary.scenarioId === "string" &&
+    raw.summary.scenarioId.length > 0
+  ) {
+    return raw.summary.scenarioId;
+  }
+  return body.document.scenarioId;
 }
 
 export async function runScenarioSweepRequest(

@@ -3,7 +3,6 @@ export {
   parseVaultHandle,
   type VaultHandle,
   type VaultOAuthTokens,
-  type VaultResolveError,
   type VaultSecret,
   type VaultStoredSecret,
 } from "./domain";
@@ -34,12 +33,8 @@ export {
   resolveProviderActionCredential,
   type AuthorizedProviderAction,
   type ProviderActionResolution,
-  type ProviderActionResolutionError,
 } from "./provider-action-resolution";
-export {
-  resolveDiscordInteractionVerificationCredential,
-  resolveProviderWebhookCredential,
-} from "./webhook-resolution";
+export { resolveProviderWebhookCredential } from "./webhook-resolution";
 export {
   resolveActiveProviderConnectionCredential,
   resolveProviderManifestCredential,

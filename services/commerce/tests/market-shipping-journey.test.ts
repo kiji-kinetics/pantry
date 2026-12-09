@@ -1,9 +1,11 @@
 // Plan 77 step 2, markets at shipping checkouts: the Japan shop sells two
-// boxes of cookies to Singapore. Mei, in the Singapore market, pays in SGD:
-// each price, the shipping, the tax and the duty are the shop's yen amounts
-// at the market's rate of 0.0091, rounded to 5 cents, and the carrier, tax
-// and duty quotes stay in yen as their evidence. Her card pays the SGD total
-// and the order ships. A market with a price list has no rate for the
+// boxes of cookies to Singapore. Mei, in the Singapore market, gets a quote
+// in SGD: each price, the shipping, the tax and the duty are the shop's yen
+// amounts at the market's rate of 0.0091, rounded to 5 cents, and the
+// carrier, tax and duty quotes stay in yen as their evidence. No payment
+// account takes SGD (KOMOJU and Square settle in yen), so her payment is
+// refused before any provider call; Ken pays the same parcel in yen, and the
+// order ships to Singapore. A market with a price list has no rate for the
 // carrier's yen, so a shipping checkout refuses it. Set
 // MARKET_SHIPPING_ARTIFACT_DIR to keep the run's evidence; the file repeats
 // byte for byte for the same commit.
@@ -51,13 +53,14 @@ async function marketShipping(): Promise<void> {
     ).toMatchObject({ outcome: "applied" });
 
     // 1. In yen, the same cookies.
-    const yen = await (await ParcelBuyer.start(buyer, "parcel_ken")).quote();
+    const ken = await ParcelBuyer.start(buyer, "parcel_ken");
+    const yen = await ken.quote();
     if (yen.outcome !== "quoted") throw new Error("The yen quote failed");
     const inYen = yen.checkout.quote;
     expect(inYen.totals.total.currency).toBe("JPY");
     expect(inYen.market).toBeUndefined();
 
-    // 2. Mei in the Singapore market pays in SGD.
+    // 2. Mei in the Singapore market gets a quote in SGD.
     const mei = await ParcelBuyer.start(buyer, "parcel_mei");
     const sgd = await mei.quote("market_sg");
     if (sgd.outcome !== "quoted")
@@ -113,16 +116,20 @@ async function marketShipping(): Promise<void> {
       roundingIncrement: 5,
     });
 
-    // 3. Her card pays the SGD total, and the order ships.
-    const placed = await mei.pay(sgd.checkout);
-    if (placed.state !== "placed") throw new Error("Mei has no order");
+    // 3. No account takes SGD, so Mei's payment is refused. Ken's card pays
+    //    the yen total, and the order ships to Singapore.
+    await expect(mei.pay(sgd.checkout)).rejects.toThrow(
+      "checkout_quote_mismatch",
+    );
+    const placed = await ken.pay(yen.checkout);
+    if (placed.state !== "placed") throw new Error("Ken has no order");
     expect(placed).toMatchObject({
       shipmentId: expect.stringMatching(/^shipment_/),
       shipping: { destinationCountry: "SG" },
     });
     const payments = await staff.payments(placed.orderId);
     expect(payments.map((payment) => payment.amount)).toEqual([
-      inSgd.totals.total,
+      inYen.totals.total,
     ]);
 
     // 4. A price list has no rate for the carrier's yen.

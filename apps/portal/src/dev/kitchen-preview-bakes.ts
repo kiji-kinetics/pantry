@@ -3,6 +3,7 @@ import {
   type BakeHandRecordView,
   type HandBakeInput,
 } from "@kiji-kinetics/kitchen-control-api";
+import { oneLevel } from "./kitchen-preview-data";
 
 /*
  * The Bakes page of a shop with no robots, for the Kitchen preview:
@@ -104,16 +105,30 @@ export async function bakePreviewAnswer(
   preview.writes.push({ recordId, input });
   if (down || preview.mode === "offline")
     throw new TypeError("Failed to fetch");
-  if (preview.mode === "sold")
+  // The refusals are the sentences of the Platform (`BAKE_TEXTS`), so that
+  // 日本語 shows their Japanese.
+  const known = records.get(recordId);
+  if (preview.mode === "sold") {
+    const product =
+      known?.productName ??
+      PRODUCTS.find(
+        (item) =>
+          input.action === "record" && item.id === input.inventoryItemId,
+      )?.name ??
+      "";
+    const refusal = `Commerce refused the stock change: some of these ${product} pieces are sold.`;
     return {
       status: 409,
       body: {
         ok: false,
         error: "bake_stock_refused",
         message:
-          "Commerce refused the stock change: some of these pieces are sold. The bake keeps its count.",
+          known === undefined
+            ? `${refusal} The bake was not recorded.`
+            : `${refusal} The bake keeps its count of ${known.goodPieces}.`,
       },
     };
+  }
   const record = write(recordId, input);
   if (record === null)
     return {
@@ -121,8 +136,7 @@ export async function bakePreviewAnswer(
       body: {
         ok: false,
         error: "bake_hand_record_stale",
-        message:
-          "Someone changed this bake after you read it. Nothing changed.",
+        message: `Someone changed this bake after you read it. It had ${records.get(recordId)?.goodPieces ?? 0} good pieces when Pantry looked. Nothing changed.`,
       },
     };
   if (preview.mode === "lose") throw new TypeError("Failed to fetch");
@@ -197,7 +211,7 @@ function board(): unknown {
       return {
         inventoryItemId: product.id,
         productName: product.name,
-        levelPieces: product.level,
+        ...oneLevel(product.level),
         piecesPerGroup: TRAY,
         workflowId: null,
         kitchenLocation: null,

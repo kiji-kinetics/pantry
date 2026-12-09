@@ -102,8 +102,9 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     if (binding.provider !== "komoju_online")
       return this.fallback.createSession(request);
     const account = this.accounts.credentials(request.merchantId, binding);
-    if (account === undefined)
-      return this.unavailableSession("payment_account_unavailable");
+    // A binding whose account KOMOJU does not hold goes on down the chain,
+    // as on Square; its end refuses it.
+    if (account === undefined) return this.fallback.createSession(request);
     if (
       !binding.methods.includes(request.paymentMethod) ||
       !isYen(request.money)
@@ -136,8 +137,7 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     if (binding.provider !== "komoju_online")
       return this.fallback.reconcile(request);
     const account = this.accounts.credentials(request.merchantId, binding);
-    if (account === undefined)
-      return this.indeterminate("payment_account_unavailable");
+    if (account === undefined) return this.fallback.reconcile(request);
     const row = this.#row(request.merchantId, request.paymentAttemptId);
     // The row is written before the first call, so KOMOJU has nothing.
     if (row === undefined) return declined(PAYMENT_NOT_STARTED);
@@ -220,9 +220,9 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     if (row !== undefined && OFFLINE_PAYMENT_METHODS.has(row.method))
       return rejectedRefund("refund_at_provider_only");
     const account = this.accounts.credentials(request.merchantId, binding);
+    if (account === undefined) return this.fallback.refund(request);
     if (
       row === undefined ||
-      account === undefined ||
       !isYen(request.refundMoney) ||
       request.refundMoney.amountMinor > request.money.amountMinor
     )
@@ -447,7 +447,7 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
   }
 
   // A card session: its last payment decides. With none, or after a failed
-  // card, the session waits for a card, as Stripe answers.
+  // card, the session waits for a card.
   #sessionState(
     session: Record<string, unknown>,
     request: MerchantPaymentReconciliationCommand,

@@ -215,7 +215,7 @@ In each order, git follows the rename: the change of the kernel file arrives in
 - `node scripts/list-tests.mjs --of <file>` counts relative imports only. It
   does not see a test that imports a package entry by name.
 - Two lints name folders of the Platform by their old place:
-  `scripts/check-tool-effects.mjs` (`agent-tools/`, `custom-connectors/`) and
+  `scripts/check-tool-effects.mjs` (`agent-tools/`) and
   `scripts/check-runtime-boundary.mjs` (`control/routes/`, `actors/`, `slack/`,
   `chat/`). The kernel has no such folder. A module that holds one needs an
   edit of these lints in its plan.

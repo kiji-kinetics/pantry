@@ -49,6 +49,12 @@ export class ConversationSharingDialog extends React.Component<
   private readonly dialog = React.createRef<HTMLDialogElement>();
   private readonly headingId = `conversation-sharing-${crypto.randomUUID()}`;
   private version = 0;
+  /** The intent that the dialog shows, kept while the dialog fades out. */
+  private shown: ConversationSharingIntent | null = null;
+  private readonly closed = (): void => {
+    this.shown = null;
+    this.forceUpdate();
+  };
 
   componentDidMount(): void {
     if (this.props.intent !== null) void this.load();
@@ -58,7 +64,7 @@ export class ConversationSharingDialog extends React.Component<
       this.version += 1;
       if (this.props.intent !== null) void this.load();
     }
-    syncDialog(this.dialog, this.props.intent !== null);
+    syncDialog(this.dialog, this.props.intent !== null, this.closed);
   }
   componentWillUnmount(): void {
     this.version += 1;
@@ -183,7 +189,8 @@ export class ConversationSharingDialog extends React.Component<
     }
   }
   render(): React.ReactNode {
-    const intent = this.props.intent;
+    if (this.props.intent !== null) this.shown = this.props.intent;
+    const intent = this.shown;
     const panel = this.state.panel;
     const alreadyShared = intent?.conversation.sharing.visibility === "shared";
     const chat = chatText();

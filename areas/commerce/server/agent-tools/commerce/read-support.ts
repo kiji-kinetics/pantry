@@ -265,8 +265,8 @@ function anyRole(): boolean {
   return true;
 }
 
-/** The commerce projection reads the saved recipe now, as after the page's save. */
-export async function refreshRecipeProjection(
+/** Queues a read of the engine feed after a save, as the page does. */
+export async function queueCommerceFeedRead(
   env: Env,
   execution: SessionExecutionAdmission,
   work: StaffPageWork,

@@ -2,15 +2,22 @@ export { ActionMenu, type ActionMenuSection } from "./action-menu";
 export { Attachment } from "./attachment";
 export { Button, ButtonLink } from "./button";
 export { ConfirmInPlace, type ConfirmInPlaceProps } from "./confirm-in-place";
+export { DetailLinks, type DetailLink } from "./detail-links";
 export { EmptyState } from "./empty-state";
-export { ShownOnceSecret } from "./shown-once-secret";
 export { ProductThumb } from "./product-thumb";
 export { IdentityTile } from "./identity-tile";
-export { CrmTable, type CrmColumn, type CrmRowAction } from "./crm-table";
+export {
+  CrmTable,
+  type CrmColumn,
+  type CrmRowAction,
+  type CrmSummaryRow,
+} from "./crm-table";
 export {
   CrmIdentity,
   CrmTag,
+  CrmBar,
   CrmProgress,
+  crmHeatBackground,
   CrmSparkline,
 } from "./crm-table-cells";
 export { StreamingText } from "./streaming-text";
@@ -25,23 +32,11 @@ export {
   type QuestionSubmitResult,
 } from "./question-card";
 export {
-  TraceLine,
-  TraceIcon,
-  TraceTitle,
-  TraceCollapsible,
-  TraceCollapsibleTrigger,
-  TraceCollapsibleContent,
-} from "./trace";
-export {
   ReasoningSteps,
   ResponseIndicator,
   type ReasoningStep,
 } from "./reasoning-steps";
-export {
-  ResponseActions,
-  type ResponseActionResult,
-  type ResponseRating,
-} from "./response-actions";
+export { ResponseActions } from "./response-actions";
 export {
   DraftMessageCard,
   type DraftMessageField,

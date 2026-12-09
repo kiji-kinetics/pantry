@@ -286,6 +286,7 @@ mod cli {
                     grinder: grinder.clone(),
                     recipe: None,
                 },
+                None,
             )?;
             return write_json(&cli.output, &definition);
         }

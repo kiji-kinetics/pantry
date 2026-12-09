@@ -36,11 +36,6 @@ import {
   type CustomersRoute,
 } from "./plugins/customers/index.ts";
 import {
-  DRAFT_ORDERS_BUYER_ROUTE_KINDS,
-  DRAFT_ORDERS_ROUTES,
-  type DraftOrdersRoute,
-} from "./plugins/draft-orders/index.ts";
-import {
   RETURNS_BUYER_ROUTE_KINDS,
   RETURNS_ROUTES,
   type ReturnsRoute,
@@ -65,11 +60,6 @@ import {
   PRODUCTION_DEMAND_ROUTES,
   type ProductionDemandRoute,
 } from "./plugins/production-demand/index.ts";
-import {
-  COMPANIES_BUYER_ROUTE_KINDS,
-  COMPANIES_ROUTES,
-  type CompaniesRoute,
-} from "./plugins/companies/index.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type CheckoutProfileRoute =
@@ -287,6 +277,12 @@ export type CommerceRoute =
     }>
   | Readonly<{ kind: "list_notifications"; merchantId: string }>
   | Readonly<{ kind: "read_events"; merchantId: string }>
+  | Readonly<{
+      kind: "read_resource_events";
+      merchantId: string;
+      resourceKind: string;
+      resourceId: string;
+    }>
   | Readonly<{ kind: "read_order_record"; merchantId: string; orderId: string }>
   | Readonly<{ kind: "run_archive"; merchantId: string }>
   | Readonly<{
@@ -300,7 +296,6 @@ export type CommerceRoute =
       consumerId: string;
     }>
   | Readonly<{ kind: "list_payment_accounts"; merchantId: string }>
-  | Readonly<{ kind: "link_stripe_account"; merchantId: string }>
   | Readonly<{ kind: "link_square_account"; merchantId: string }>
   | Readonly<{ kind: "link_komoju_account"; merchantId: string }>
   | Readonly<{
@@ -319,12 +314,6 @@ export type CommerceRoute =
       merchantId: string;
       deviceCodeId: string;
     }>
-  | Readonly<{ kind: "start_stripe_onboarding"; merchantId: string }>
-  | Readonly<{
-      kind: "settle_online_payment";
-      merchantId: string;
-      paymentAttemptId: string;
-    }>
   | Readonly<{
       kind: "read_catalog_snapshot";
       merchantId: string;
@@ -335,19 +324,7 @@ export type CommerceRoute =
       merchantId: string;
       storefrontId: string;
     }>
-  | Readonly<{
-      kind: "observe_stripe_dispute";
-      merchantId: string;
-      paymentAttemptId: string;
-    }>
-  | Readonly<{ kind: "issue_api_key"; merchantId: string }>
   | Readonly<{ kind: "close_merchant"; merchantId: string }>
-  | Readonly<{ kind: "list_api_credentials"; merchantId: string }>
-  | Readonly<{
-      kind: "revoke_api_key";
-      merchantId: string;
-      credentialId: string;
-    }>
   | Readonly<{ kind: "install_app"; merchantId: string; appId: string }>
   | Readonly<{
       kind: "read_app_installation";
@@ -359,11 +336,6 @@ export type CommerceRoute =
   | Readonly<{ kind: "list_webhook_subscriptions"; merchantId: string }>
   | Readonly<{
       kind: "restart_webhook_subscription";
-      merchantId: string;
-      subscriptionId: string;
-    }>
-  | Readonly<{
-      kind: "show_webhook_secret";
       merchantId: string;
       subscriptionId: string;
     }>
@@ -395,28 +367,6 @@ export type CommerceRoute =
       pluginId: string;
     }>
   | Readonly<{ kind: "pause_plugin"; merchantId: string; pluginId: string }>
-  | Readonly<{ kind: "remove_plugin"; merchantId: string; pluginId: string }>
-  | Readonly<{ kind: "install_merchant_plugin"; merchantId: string }>
-  | Readonly<{
-      kind: "set_plugin_field_values";
-      merchantId: string;
-      pluginId: string;
-      entityType: string;
-      entityId: string;
-    }>
-  | Readonly<{
-      kind: "list_plugin_field_values";
-      merchantId: string;
-      pluginId: string;
-    }>
-  | Readonly<{
-      kind: "run_plugin_action";
-      merchantId: string;
-      pluginId: string;
-      actionId: string;
-    }>
-  | Readonly<{ kind: "run_plugin_function"; merchantId: string }>
-  | Readonly<{ kind: "preview_merchant_plugin"; merchantId: string }>
   | Readonly<{ kind: "resume_plugin"; merchantId: string; pluginId: string }>
   | Readonly<{
       kind: "configure_plugin";
@@ -425,16 +375,6 @@ export type CommerceRoute =
     }>
   | Readonly<{
       kind: "read_storefront_shop_name";
-      merchantId: string;
-      storefrontId: string;
-    }>
-  | Readonly<{
-      kind: "read_storefront_site_origins";
-      merchantId: string;
-      storefrontId: string;
-    }>
-  | Readonly<{
-      kind: "set_storefront_site_origins";
       merchantId: string;
       storefrontId: string;
     }>
@@ -614,13 +554,11 @@ export type CommerceRoute =
   | MarketsRoute
   | DiscountsRoute
   | CustomersRoute
-  | DraftOrdersRoute
   | ReturnsRoute
   | StoredValueRoute
   | FoodServiceRoute
   | PurchasingRoute
-  | ProductionDemandRoute
-  | CompaniesRoute;
+  | ProductionDemandRoute;
 
 const BUYER_ROUTE_KINDS = [
   "create_buyer_session",
@@ -646,13 +584,11 @@ const BUYER_ROUTE_KINDS = [
   ...MARKETS_BUYER_ROUTE_KINDS,
   ...DISCOUNTS_BUYER_ROUTE_KINDS,
   ...CUSTOMERS_BUYER_ROUTE_KINDS,
-  ...DRAFT_ORDERS_BUYER_ROUTE_KINDS,
   ...RETURNS_BUYER_ROUTE_KINDS,
   ...STORED_VALUE_BUYER_ROUTE_KINDS,
   ...FOOD_SERVICE_BUYER_ROUTE_KINDS,
   ...PURCHASING_BUYER_ROUTE_KINDS,
   ...PRODUCTION_DEMAND_BUYER_ROUTE_KINDS,
-  ...COMPANIES_BUYER_ROUTE_KINDS,
 ] as const satisfies readonly CommerceRoute["kind"][];
 
 /** Routes a storefront buyer calls without the service token. */
@@ -826,16 +762,6 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "PUT",
     "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/shop-name",
     "set_storefront_shop_name",
-  ),
-  route(
-    "GET",
-    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins",
-    "read_storefront_site_origins",
-  ),
-  route(
-    "PUT",
-    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins",
-    "set_storefront_site_origins",
   ),
   route(
     "GET",
@@ -1092,6 +1018,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
   route("GET", "/v1/admin/merchants/:merchantId/events", "read_events"),
   route(
     "GET",
+    "/v1/admin/merchants/:merchantId/events/:resourceKind/:resourceId",
+    "read_resource_events",
+  ),
+  route(
+    "GET",
     "/v1/admin/merchants/:merchantId/feed-consumers/:consumerId",
     "read_feed_consumer",
   ),
@@ -1104,16 +1035,6 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "GET",
     "/v1/admin/merchants/:merchantId/payment-accounts",
     "list_payment_accounts",
-  ),
-  route(
-    "PUT",
-    "/v1/admin/merchants/:merchantId/payment-accounts/stripe",
-    "link_stripe_account",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/payment-accounts/stripe/onboarding",
-    "start_stripe_onboarding",
   ),
   route(
     "PUT",
@@ -1162,16 +1083,6 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
   ),
   route(
     "POST",
-    "/v1/internal/merchants/:merchantId/payment-attempts/:paymentAttemptId/settlement",
-    "settle_online_payment",
-  ),
-  route(
-    "POST",
-    "/v1/internal/merchants/:merchantId/payment-attempts/:paymentAttemptId/stripe-disputes",
-    "observe_stripe_dispute",
-  ),
-  route(
-    "POST",
     "/v1/internal/merchants/:merchantId/komoju-webhooks/:paymentProviderBindingId",
     "receive_komoju_webhook",
   ),
@@ -1185,18 +1096,7 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "/v1/internal/merchants/:merchantId/storefronts/:storefrontId/frame-ancestors",
     "read_frame_ancestors",
   ),
-  route("POST", "/v1/admin/merchants/:merchantId/api-keys", "issue_api_key"),
   route("POST", "/v1/admin/merchants/:merchantId/closure", "close_merchant"),
-  route(
-    "GET",
-    "/v1/admin/merchants/:merchantId/api-credentials",
-    "list_api_credentials",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/api-keys/:credentialId/revocation",
-    "revoke_api_key",
-  ),
   route(
     "PUT",
     "/v1/admin/merchants/:merchantId/app-installations/:appId",
@@ -1234,11 +1134,6 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/restart",
     "restart_webhook_subscription",
     "commerce.restart-webhook-subscription.v1",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/secret-display",
-    "show_webhook_secret",
   ),
   route(
     "POST",
@@ -1285,45 +1180,6 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "/v1/admin/merchants/:merchantId/plugins/:pluginId/settings",
     "configure_plugin",
     "commerce.configure-plugin.v1",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/plugins/:pluginId/remove",
-    "remove_plugin",
-    "commerce.remove-plugin.v1",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/merchant-plugins",
-    "install_merchant_plugin",
-    "commerce.install-merchant-plugin.v1",
-  ),
-  route(
-    "PUT",
-    "/v1/admin/merchants/:merchantId/plugins/:pluginId/fields/:entityType/:entityId",
-    "set_plugin_field_values",
-    "commerce.set-plugin-field-values.v1",
-  ),
-  route(
-    "GET",
-    "/v1/admin/merchants/:merchantId/plugins/:pluginId/fields",
-    "list_plugin_field_values",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/plugins/:pluginId/actions/:actionId/runs",
-    "run_plugin_action",
-    "commerce.run-plugin-action.v1",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/merchant-plugins/runs",
-    "run_plugin_function",
-  ),
-  route(
-    "POST",
-    "/v1/admin/merchants/:merchantId/merchant-plugins/previews",
-    "preview_merchant_plugin",
   ),
   route(
     "POST",
@@ -1540,13 +1396,11 @@ export const PLUGIN_ROUTES: Readonly<
   markets: MARKETS_ROUTES,
   discounts: DISCOUNTS_ROUTES,
   customers: CUSTOMERS_ROUTES,
-  draft_orders: DRAFT_ORDERS_ROUTES,
   returns: RETURNS_ROUTES,
   stored_value: STORED_VALUE_ROUTES,
   food_service: FOOD_SERVICE_ROUTES,
   purchasing: PURCHASING_ROUTES,
   production_demand: PRODUCTION_DEMAND_ROUTES,
-  companies: COMPANIES_ROUTES,
 };
 
 /**

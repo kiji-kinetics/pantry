@@ -418,18 +418,10 @@ function providerStartContext(
   body: JsonRecord,
 ): ProviderStartContext | null {
   switch (provider) {
-    case "airtable":
-      return { provider: "airtable" };
-    case "dropbox":
-      return { provider: "dropbox" };
-    case "notion":
-      return { provider: "notion" };
     case "slack":
       return { provider: "slack" };
     case "square":
       return { provider: "square" };
-    case "stripe":
-      return { provider: "stripe" };
     case "gmail":
       if (body.authorizationProduct === undefined) {
         return {
@@ -447,13 +439,6 @@ function providerStartContext(
       return { provider: "google_drive" };
     case "whatsapp":
       return { provider: "whatsapp" };
-    case "shopify":
-      return typeof body.shopDomain === "string"
-        ? {
-            provider: "shopify",
-            shopDomain: body.shopDomain.trim().toLowerCase(),
-          }
-        : null;
   }
 }
 

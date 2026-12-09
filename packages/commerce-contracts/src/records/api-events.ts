@@ -52,6 +52,29 @@ const commerceEventPageV1Schema = ReadonlyStrictObject({
 });
 export type CommerceEventPageV1 = Static<typeof commerceEventPageV1Schema>;
 
+/**
+ * The live events that observed one record, newest first, with the record's
+ * revision in each (`GET …/events/:resourceKind/:resourceId`).
+ */
+const commerceResourceEventsV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.resource-events.v1"),
+  resource: ReadonlyStrictObject({ kind: text, id: text }),
+  events: ImmutableArray(
+    ReadonlyStrictObject({
+      eventId: text,
+      kind: text,
+      merchantRevision: PositiveInteger,
+      occurredAt: utcTimestampSchema,
+      revision: PositiveInteger,
+    }),
+  ),
+});
+export type CommerceResourceEventsV1 = Static<
+  typeof commerceResourceEventsV1Schema
+>;
+export type CommerceResourceEventV1 =
+  CommerceResourceEventsV1["events"][number];
+
 const commerceReceivedEventV1Schema = Type.Intersect(
   [
     ReadonlyOpenObject(eventProperties),
@@ -125,24 +148,15 @@ const webhookUrlSchema = Type.String({
   pattern: "^https://(?:[\\s\\S]*(?<!\\s))?$",
 });
 
-/**
- * When the new secret is shown (Plan 98). `later`: the answer holds no secret,
- * and an admin reads it one time with the secret display.
- */
-const showSecretSchema = Type.Optional(Type.Literal("later"));
-
-const createCommerceWebhookSubscriptionV1Schema = ReadonlyStrictObject(
-  {
-    schemaVersion: Type.Literal("commerce.create-webhook-subscription.v1"),
-    merchantId: text,
-    idempotencyKey: text,
-    requestedAt: utcTimestampSchema,
-    subscriptionId: text,
-    url: webhookUrlSchema,
-    topics: topicsSchema,
-    showSecret: showSecretSchema,
-  },
-);
+const createCommerceWebhookSubscriptionV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.create-webhook-subscription.v1"),
+  merchantId: text,
+  idempotencyKey: text,
+  requestedAt: utcTimestampSchema,
+  subscriptionId: text,
+  url: webhookUrlSchema,
+  topics: topicsSchema,
+});
 export type CreateCommerceWebhookSubscriptionV1 = Static<
   typeof createCommerceWebhookSubscriptionV1Schema
 >;
@@ -174,7 +188,6 @@ const rotateCommerceWebhookSecretV1Schema = Type.Intersect(
     ReadonlyOpenObject({
       schemaVersion: Type.Literal("commerce.rotate-webhook-secret.v1"),
       keepPreviousSecretSeconds: Type.Integer({ minimum: 0, maximum: 86_400 }),
-      showSecret: showSecretSchema,
     }),
   ],
   exactKeys,
@@ -224,21 +237,6 @@ export type CommerceWebhookSecretRotatedV1 = Static<
   typeof commerceWebhookSecretRotatedV1Schema
 >;
 
-/** The body of `POST .../webhook-subscriptions/:subscriptionId/secret-display`. */
-const showCommerceWebhookSecretV1Schema = ReadonlyStrictObject({
-  expectedRevision: PositiveInteger,
-});
-
-/** Null: the secret was shown before, or the subscription changed. */
-const commerceWebhookSecretShownV1Schema = ReadonlyStrictObject({
-  schemaVersion: Type.Literal("commerce.webhook-secret-shown.v1"),
-  subscriptionId: text,
-  secret: Nullable(text),
-});
-export type CommerceWebhookSecretShownV1 = Static<
-  typeof commerceWebhookSecretShownV1Schema
->;
-
 const commerceWebhookSubscriptionV1Schema = ReadonlyStrictObject({
   id: text,
   revision: PositiveInteger,
@@ -249,7 +247,10 @@ const commerceWebhookSubscriptionV1Schema = ReadonlyStrictObject({
   delivered: NonNegativeInteger,
   pending: NonNegativeInteger,
   previousSecretExpiresAt: Nullable(utcTimestampSchema),
-  /** The secret was not shown yet, so an admin can read it one time. */
+  /**
+   * Always false since Refactor 19 step 8, which removed the secret that an
+   * admin read one time. The field stays for the readers before it.
+   */
   secretUnshown: Type.Boolean(),
   createdAt: utcTimestampSchema,
   occurredAt: utcTimestampSchema,
@@ -302,14 +303,11 @@ export const parseCommerceFeedConsumerV1 = wireRecordParser(
 export const parseCommerceReceivedEventPageV1 = wireRecordParser(
   commerceReceivedEventPageV1Schema,
 );
+export const parseCommerceResourceEventsV1 = wireRecordParser(
+  commerceResourceEventsV1Schema,
+);
 export const parseCommerceWebhookEventV1 = wireRecordParser(
   commerceWebhookEventV1Schema,
-);
-export const parseShowCommerceWebhookSecretV1 = wireRecordParser(
-  showCommerceWebhookSecretV1Schema,
-);
-export const parseCommerceWebhookSecretShownV1 = wireRecordParser(
-  commerceWebhookSecretShownV1Schema,
 );
 export const parseCommerceWebhookSecretRotatedV1 = wireRecordParser(
   commerceWebhookSecretRotatedV1Schema,

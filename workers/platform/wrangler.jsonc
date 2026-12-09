@@ -68,6 +68,16 @@
       "type": "durable-object",
       "storage": "sqlite",
     },
+    // Plan 107 phase 4: one server MuJoCo job of the Kitchen simulation, and
+    // the container that runs its physics.
+    "SimulationJobActor": {
+      "type": "durable-object",
+      "storage": "sqlite",
+    },
+    "BakerySimulationContainer": {
+      "type": "durable-object",
+      "storage": "sqlite",
+    },
     "WorkspaceExecutorContainer": {
       "type": "durable-object",
       "storage": "sqlite",
@@ -76,9 +86,11 @@
       "type": "durable-object",
       "storage": "sqlite",
     },
+    // Refactor 19 step 10 removed the custom connectors. The class stays as
+    // a tombstone until the release that deletes its namespace.
     "CustomConnectorFetchContainer": {
       "type": "durable-object",
-      "storage": "sqlite",
+      "state": "deleted",
     },
   },
   "env": {
@@ -96,8 +108,6 @@
         "PANTRY_VAULT_ACTIVE_KEY_VERSION": "v1",
         "SQUARE_OAUTH_ENVIRONMENT": "development",
         "COMMERCE_BASE_URL": "http://127.0.0.1:3102",
-        "AIRTABLE_OAUTH_CLIENT_ID": "55e93b04-5c92-4a8d-b96b-d83e7a4caa32",
-        "DROPBOX_OAUTH_CLIENT_ID": "08go391f1qw6vbd",
         "GDRIVE_OAUTH_CLIENT_ID": "136715459438-i2qutsi27kb4ka9c3qkhvu1v42jvuhdq.apps.googleusercontent.com",
         "GDRIVE_PICKER_APP_ID": "136715459438",
         "GMAIL_OAUTH_CLIENT_ID": "136715459438-i2qutsi27kb4ka9c3qkhvu1v42jvuhdq.apps.googleusercontent.com",
@@ -189,16 +199,20 @@
             "class_name": "BakePlanActor",
           },
           {
+            "name": "SIMULATION_JOB",
+            "class_name": "SimulationJobActor",
+          },
+          {
+            "name": "BAKERY_SIMULATION",
+            "class_name": "BakerySimulationContainer",
+          },
+          {
             "name": "WORKSPACE_EXECUTOR",
             "class_name": "WorkspaceExecutorContainer",
           },
           {
             "name": "MESSAGE_LINK_FETCH",
             "class_name": "MessageLinkFetchContainer",
-          },
-          {
-            "name": "CUSTOM_CONNECTOR_FETCH",
-            "class_name": "CustomConnectorFetchContainer",
           },
         ],
       },
@@ -211,13 +225,6 @@
           "max_instances": 1,
         },
         {
-          "class_name": "CustomConnectorFetchContainer",
-          "image": "../../services/custom-connector-fetch/Dockerfile",
-          "image_build_context": "../..",
-          "instance_type": "lite",
-          "max_instances": 10,
-        },
-        {
           "class_name": "WorkspaceExecutorContainer",
           "image": "../../services/workspace-executor/Dockerfile",
           "image_build_context": "../..",
@@ -226,6 +233,13 @@
           "constraints": {
             "regions": ["ENAM", "WNAM", "EEUR", "WEUR"],
           },
+        },
+        {
+          "class_name": "BakerySimulationContainer",
+          "image": "../../services/bakery-simulation/Dockerfile",
+          "image_build_context": "../..",
+          "instance_type": "standard-2",
+          "max_instances": 2,
         },
       ],
       "d1_databases": [
@@ -313,10 +327,6 @@
         // regional database, the archive bucket and the Actors are in Tokyo.
         "PANTRY_ORGANISATION_PLACEMENT_PROFILE": "{\"kind\":\"affinity\",\"placementCellId\":\"production-apac\",\"locationHint\":\"apac\",\"databaseBinding\":\"ORGANISATION_DB_APAC\"}",
         "PANTRY_VAULT_ACTIVE_KEY_VERSION": "v1",
-        // The Kiji Pantry OAuth integrations at Airtable and Notion (Plan 91).
-        "AIRTABLE_OAUTH_CLIENT_ID": "7abda7cf-c1eb-40f8-b5fa-2efb85d9edc3",
-        "NOTION_OAUTH_CLIENT_ID": "420d872b-594c-8155-af3d-003739e7cf01",
-        "DROPBOX_OAUTH_CLIENT_ID": "08go391f1qw6vbd",
         "GDRIVE_OAUTH_CLIENT_ID": "136715459438-i2qutsi27kb4ka9c3qkhvu1v42jvuhdq.apps.googleusercontent.com",
         "GDRIVE_PICKER_APP_ID": "136715459438",
         "GMAIL_OAUTH_CLIENT_ID": "136715459438-i2qutsi27kb4ka9c3qkhvu1v42jvuhdq.apps.googleusercontent.com",
@@ -363,19 +373,10 @@
           "SLACK_OAUTH_STATE_SECRET",
           "SQUARE_OAUTH_CLIENT_ID",
           "SQUARE_OAUTH_CLIENT_SECRET",
-          "STRIPE_CONNECT_CLIENT_ID",
-          "STRIPE_CONNECT_CLIENT_SECRET",
-          "STRIPE_CONNECT_WEBHOOK_ID",
-          "STRIPE_CONNECT_WEBHOOK_SECRET",
-          "SHOPIFY_CLIENT_ID",
-          "SHOPIFY_CLIENT_SECRET",
           "SESSION_TOKEN_SECRET",
           "ORGANISATION_ADMIN_TOKEN",
           "GOOGLE_OIDC_CLIENT_SECRET",
-          "AIRTABLE_OAUTH_CLIENT_SECRET",
-          "NOTION_OAUTH_CLIENT_SECRET",
           "GMAIL_OAUTH_CLIENT_SECRET",
-          "DROPBOX_OAUTH_CLIENT_SECRET",
           "GDRIVE_OAUTH_CLIENT_SECRET",
           "GDRIVE_PICKER_API_KEY",
           "COMMERCE_SERVICE_TOKEN",
@@ -445,16 +446,20 @@
             "class_name": "BakePlanActor",
           },
           {
+            "name": "SIMULATION_JOB",
+            "class_name": "SimulationJobActor",
+          },
+          {
+            "name": "BAKERY_SIMULATION",
+            "class_name": "BakerySimulationContainer",
+          },
+          {
             "name": "WORKSPACE_EXECUTOR",
             "class_name": "WorkspaceExecutorContainer",
           },
           {
             "name": "MESSAGE_LINK_FETCH",
             "class_name": "MessageLinkFetchContainer",
-          },
-          {
-            "name": "CUSTOM_CONNECTOR_FETCH",
-            "class_name": "CustomConnectorFetchContainer",
           },
         ],
       },
@@ -475,21 +480,6 @@
           "name": "pantry-message-link-fetch",
         },
         {
-          "class_name": "CustomConnectorFetchContainer",
-          "image": "../../services/custom-connector-fetch/Dockerfile",
-          "image_build_context": "../..",
-          "instance_type": "lite",
-          "max_instances": 10,
-          // Each organisation has its own fetch container Actor, asked for
-          // with the location hint of the organisation's placement.
-          // Production has one cell, in Asia Pacific. A cell of another
-          // region needs a class of its own with its own region.
-          "constraints": {
-            "regions": ["APAC"],
-          },
-          "name": "pantry-custom-connector-fetch",
-        },
-        {
           "class_name": "WorkspaceExecutorContainer",
           "image": "../../services/workspace-executor/Dockerfile",
           "image_build_context": "../..",
@@ -499,6 +489,20 @@
             "regions": ["APAC"],
           },
           "name": "pantry-workspace-executor",
+        },
+        {
+          // Plan 107 phase 4 (D15): one container for each running job. MuJoCo
+          // uses one thread, so the job gets one whole vCPU. Two jobs can run
+          // at the same time in the whole deployment; a shop runs one.
+          "class_name": "BakerySimulationContainer",
+          "image": "../../services/bakery-simulation/Dockerfile",
+          "image_build_context": "../..",
+          "instance_type": "standard-2",
+          "max_instances": 2,
+          "constraints": {
+            "regions": ["APAC"],
+          },
+          "name": "pantry-bakery-simulation",
         },
       ],
       "d1_databases": [

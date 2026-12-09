@@ -130,13 +130,7 @@
 }
 
 /* A level's product, with its photo before the name. */
-.bakes-level-product {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Plan 106: the Sell-outs view and Close the day. */
+/* Plan 106: the Last 7 days view and Close the day. */
 .bakes-sell-out-totals {
   margin: 0 0 8px;
   font-weight: 600;
@@ -185,7 +179,7 @@
   color: var(--danger-text);
 }
 
-/* Plan 106 phase 2: the Plan view. One quiet list; the facts of the list are
+/* Plan 106 phase 2: the Tomorrow view. One quiet list; the facts of the list are
    lines in the size of the text above and below it. */
 .bakes-plan-line,
 .bakes-plan-quiet {

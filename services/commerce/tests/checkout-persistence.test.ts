@@ -127,29 +127,29 @@ function isProductionInventoryMovement(
 const PAYMENT_BINDING: VariantBy<
   OnlinePaymentBinding,
   "provider",
-  "stripe_online"
+  "komoju_online"
 > = {
-  provider: "stripe_online",
+  provider: "komoju_online",
   account: {
-    integrationAccountId: "integration_stripe_test",
-    providerAccountId: "acct_stripe_test",
+    integrationAccountId: "integration_komoju_test",
+    providerAccountId: "komoju_account_test",
     environment: "development",
     capabilityRevision: 1,
     country: "JP",
     currency: "JPY",
   },
-  collection: "embedded_tokenization",
+  methods: ["card"],
 };
 
 const ALTERNATE_PAYMENT_BINDING: VariantBy<
   OnlinePaymentBinding,
   "provider",
-  "stripe_online"
+  "komoju_online"
 > = {
   ...PAYMENT_BINDING,
   account: {
     ...PAYMENT_BINDING.account,
-    providerAccountId: "acct_stripe_other",
+    providerAccountId: "komoju_account_other",
   },
 };
 
@@ -185,7 +185,7 @@ class TestPaymentGateway implements PaymentGateway, PaymentRefundGateway {
   #result: CommercePaymentCaptureResultV1 = {
     schemaVersion: "commerce.payment-capture-result.v1",
     kind: "captured",
-    providerPaymentReference: "pi_test_default",
+    providerPaymentReference: "payment_test_default",
     capturedAt: AT,
   };
   #calls = 0;
@@ -251,12 +251,11 @@ class TestPaymentGateway implements PaymentGateway, PaymentRefundGateway {
       paymentAttemptId: request.paymentAttemptId,
       session: {
         kind: "embedded_public_session",
-        providerSessionReference: `pi_test_${request.providerRequestId}`,
+        providerSessionReference: `session_test_${request.providerRequestId}`,
         publicConfiguration: {
-          provider: "stripe_online",
-          clientSecret: `pi_test_${request.providerRequestId}_secret_test`,
+          provider: "komoju_online",
           publishableKey: "pk_test_checkout",
-          connectedAccountId: this.#paymentBinding.account.providerAccountId,
+          sessionId: `session_test_${request.providerRequestId}`,
         },
         expiresAt: request.expiresAt,
       },

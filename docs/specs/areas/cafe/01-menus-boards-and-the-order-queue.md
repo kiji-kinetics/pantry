@@ -44,7 +44,7 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   takes the adjustments of the same option in the latest Commerce revision of its group
   (none when Commerce has no such option), and the flag is set, in one update. A draft
   with the flag never reads for this again.
-- The Menus page opens on the board canvas. **Menu items** and **Screens** open sheets in
+- The Menu Designer page (`menus`) opens on the board canvas. **Menu items** and **Screens** open sheets in
   the `SideDrawer`. The Menu items sheet edits the draft, publishes it, sets the serving
   hours and the shop name, and shows the order page address.
 - An owner or an admin publishes the draft revision that they saw. Pantry checks each
@@ -150,14 +150,34 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 
   The Portal start screen makes only landscape boards.
 
-- The Portal start screen is **Design a menu**. The person chooses where people see the
-  menu: **Above the counter** (Poster, Catalogue, Gallery, Price list, Leaflet) or
-  **Pickup codes** (Night market, and the plain `pickup_board` layout). Each style card
-  draws the board
-  that the choice makes, with the typed name, the menu draft and the live prices, from
-  the same template as the server. **Start from a blank canvas** stays as one choice. The
-  screen does not offer the `template` start or the other fixed layouts; the API and
-  `menu_board_create` keep them, and the design tools change a layout later.
+- The Portal start screen asks **How do customers order in your shop?** A shop floor
+  draws the four places where a customer meets the menu, each device with the menu
+  draft, the first photos and the live prices: the **Order kiosk** at the door, the
+  **Menu screen** at the counter (the first three sections as columns), the **Table
+  tablet** and the **QR order page** on the customer's phone. The chosen place shows
+  what it does and a status: the menu screen counts the paired screens that play a
+  board; the QR order page is on when the shop has an order page address; the kiosk
+  and the table tablet need that address. With an address, **See it as a customer**
+  opens the address of the place. A shop with a board closes the start with the button
+  at its corner. A press on the place's action opens its step, which shows the device
+  of the place alone beside what the person does:
+  - **Menu screen**: the styles of a new board, Poster, Catalogue, Gallery, Price list,
+    Leaflet, Night market and the plain `pickup_board` layout (**Pickup codes**). The
+    device and each style row draw the board that the choice makes, with the typed name,
+    the menu draft and the live prices, from the same template as the server. **Start from a
+    blank canvas** stays as one choice. The screen does not offer the `template` start
+    of the other fixed layouts; the API and `menu_board_create` keep them, and the
+    design tools change a layout later.
+  - **Order kiosk** and **Table tablet**: no board. The step shows the order page
+    address in kiosk mode (`?kiosk=1`), its QR code to open it with the tablet's
+    camera, and the steps to lock the tablet to its browser.
+  - **QR order page**: no board. The step shows the order page address and its QR code
+    for table cards and the window. **Download the code** saves the code as a PNG
+    picture of 1,200 pixels with a quiet edge, which the browser makes.
+
+  A step with no order page address sends the person to Menu items. The agent needs no
+  new tool for a step that makes no board: `google_profile_read` gives the order page
+  address (`orderPageUrl`), and its description names kiosk mode.
 
 ### The board editor
 
@@ -240,9 +260,15 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   `menu_board_limit` when 12 boards are already active. An archived board leaves the
   list, the editor and the screen picker, and its images stop being public. Nothing is
   deleted.
-- The board gallery (**All menus** in the Menus menu and under the board list,
-  `?tab=all-menus`) shows every active board with a picture of its draft, its name, its
-  screens and its publication. A press on a picture opens the board in the editor. The
+- The address names the open board as `?menu=<board id>`. With no open board, a shop
+  with a board sees the home, **Your designs**: every active board as a card with a
+  picture of its draft, its name, its screens, its kind (menu screen or pickup screen)
+  and its publication, then the QR order page as a card, which opens its step of the
+  start. A shop with both kinds of board has a filter. Under the cards, **Start a new
+  design** has the four places of the shop floor, and each opens its step; **New design**
+  opens the shop floor. A press on a picture opens the board in the editor. **All
+  menus** in the Menu Designer menu and under the board list (`?tab=all-menus`) shows
+  the home over the open board, with **Close**. The
   Portal names an archive **Delete** and an archived board a deleted board: **Delete**
   asks a second time in place, the board moves to **Deleted menus** on the same sheet,
   and **Restore** brings it back. A board that a screen shows has a disabled **Delete**.
@@ -369,7 +395,7 @@ time that the buyer chooses. The settings are on or off, how far ahead (today to
 days), the length of a time slot, the orders that one slot takes, and the time when the
 orders for the next day close. The serving hours of the café menu are the pickup hours,
 so a menu with no hours offers no later time. The commerce engine keeps the policy and
-decides each time (COM-02): the order page, an agent and an API key get the same answer.
+decides each time (COM-02): the order page and an agent get the same answer.
 
 - An owner or an admin saves the settings. The save names the revision that the sheet
   showed, and a later revision refuses it (`order_ahead_changed`, 409). The engine
@@ -497,6 +523,12 @@ routes of a storefront (`/v1/public/merchants/<merchant>/storefronts/<storefront
 and the page keys its browser storage by merchant and storefront. An owner or an admin
 sets the shop name through `PUT …/commerce/shop-name`. The commerce engine keeps the
 names (COM-02).
+
+A shop tablet opens the order page in **kiosk mode** with `?kiosk=1`: the order kiosk
+at the door and the table tablet of the Menu Designer start. The device keeps the mode
+in its browser storage until it opens the page with `?kiosk=0`. A kiosk serves many
+buyers, so it keeps no "usual" order, and after an order it asks the buyer to scan the
+order's QR code or save its link, then clear the screen for the next buyer.
 
 The page shows the shop hours of Plan 102. Under the shop's name it says "Open today
 08:00–18:00" while the shop is open, and "Closed now. Opens Monday at 08:00." outside
@@ -706,7 +738,7 @@ comments and the releases, and no person asked for that.
 - **No code on a screen.** A board has no code component. The image route answers with
   `default-src 'none'; sandbox` and `nosniff`.
 - **Product photos.** A product has one first photo, and each place shows that photo: a
-  Menus item row, a Register key, a line of the order queue and of the kitchen screen, and
+  Menu Designer item row, a Register key, a line of the order queue and of the kitchen screen, and
   a row of "Sold out today". The Platform adds the photo to each answer
   (`cafeProductPhotos`, `cafeVariantPhotos`); a failed photo read leaves the rows without
   photos. Other Portal lists (bakes, production requests, the Products table) read the
@@ -716,8 +748,8 @@ comments and the releases, and no person asked for that.
   Register, the terminals or the counter receipt.
 - **COM-02** owns the commerce engine: the menu, its `validity`, the pickup queue, the
   preparation tickets, the sold-out marks (`checkout.soldOut`), the shop hours of the
-  order page (`shop_closed`), the shop names and the MCP server for operators' own sites
-  (`services/commerce/docs/mcp.md`).
+  order page (`shop_closed`) and the shop names. Refactor 19 step 8 removed its MCP
+  server for operators' own sites.
 - **FND-10** owns the shared draft rooms. **FND-09** owns the page view that prompt to
   edit sends. **FND-07** owns the flow check. **DEV-01** reads the screen list.
 - **Out of scope:** merchant websites, a vector pen, code components, several agents from
@@ -727,7 +759,7 @@ comments and the releases, and no person asked for that.
 
 - `purin-shop` serves `menu.purin.io` since 2026-11-25. The Platform sets
   `SHOP_ORDER_PAGE_ORIGIN` (`https://menu.kiji.sh/{name}`) from its next release; until
-  then the Menus page shows no shop name form. The owner chose this path form over
+  then the Menu Designer page shows no shop name form. The owner chose this path form over
   `<shop name>.menu.purin.io` on 2026-11-24: one custom domain needs no wildcard
   certificate (Advanced Certificate Manager).
 - With no order page origin, `hostedShopUrl` names `<COMMERCE_BASE_URL>/shops/<merchant>`
@@ -746,8 +778,8 @@ comments and the releases, and no person asked for that.
   engine API.
 - Not built: shop domains through Cloudflare for SaaS, printed table cards, offline
   editing, several products in one drag, a drop into a fixed frame under the pointer, a
-  collapsible left panel, the MCP address on the API keys page, and an undo of an
-  agent's board edit (a person removes the element).
+  collapsible left panel, and an undo of an agent's board edit (a person removes the
+  element).
 - The board stopped two times in production with `invalid_message` during an agent
   edit; the cause is not known. The room writes `collaboration.socket_refused` with the
   cause, and no later case is recorded.
@@ -774,8 +806,8 @@ comments and the releases, and no person asked for that.
   `chat-agent-order-queue-recovery.test.ts`, the `pi-menu-board-*.test.ts` journeys
   (together, price, style, rows, comments, history, stacks, create, products, image,
   archive, one-allow) and `chat-menu-board-permission-live.test.ts` (a real model).
-- In `services/commerce/tests/`: `sold-out-and-slots-journey.test.ts`,
-  `expired-lot-journey.test.ts` and `mcp-server-journey.test.ts`.
+- In `services/commerce/tests/`: `sold-out-and-slots-journey.test.ts` and
+  `expired-lot-journey.test.ts`.
 - Browser journeys in `scripts/plan-40b/` (`run-browser.py`): the `browser-*.js` files
   for the screen, the start screen, products, images, the image delete, the gallery
   (delete and restore), the chat, the price card

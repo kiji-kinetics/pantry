@@ -29,10 +29,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import {
-  readExactCommerceProjectionReference,
-  COMMERCE_PROJECTION_STALE_AFTER_MS,
-} from "./commerce-projection";
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import {
@@ -192,7 +188,7 @@ export class ProductDescriptionDraftRooms {
     scope: OrganisationExecutionScope,
     productId: string,
   ): Promise<Response> {
-    const result = await this.#read(scope, productId, "authoritative");
+    const result = await this.#read(scope, productId);
     if (result.ok) return Response.json({ ok: true, ...result.value });
     // The shop answered and has no such product: that is not a failure to
     // try again.
@@ -313,7 +309,6 @@ export class ProductDescriptionDraftRooms {
       this.#env,
       scope,
       productId,
-      "projection",
     );
     if (!source.ok) return controlError(source.error.code, 409);
     if (!(await isOrganisationExecutionActive(this.#storage.sql, scope)))
@@ -338,7 +333,7 @@ export class ProductDescriptionDraftRooms {
     scope: OrganisationExecutionScope,
     productId: string,
   ): Promise<DraftAgentResult> {
-    const result = await this.#read(scope, productId, "projection");
+    const result = await this.#read(scope, productId);
     return result.ok
       ? {
           ok: true,
@@ -350,7 +345,6 @@ export class ProductDescriptionDraftRooms {
   async #read(
     scope: OrganisationExecutionScope,
     productId: string,
-    sourceKind: "projection" | "authoritative",
   ): Promise<
     Result<
       DraftAgentSnapshot & Readonly<{ canonicalProductId: string }>,
@@ -362,7 +356,6 @@ export class ProductDescriptionDraftRooms {
       this.#env,
       scope,
       productId,
-      sourceKind,
     );
     if (!source.ok) return source;
     if (!(await isOrganisationExecutionActive(this.#storage.sql, scope)))
@@ -407,7 +400,6 @@ export class ProductDescriptionDraftRooms {
       this.#env,
       scope,
       input.request.productId,
-      "projection",
     );
     if (!source.ok) return source;
     return this.#room(input.organisationId, input.request.productId).mutate(
@@ -495,7 +487,6 @@ class ProductDescriptionRoomBacking implements CollaborationRoomBacking<
       this.#env,
       scope,
       this.#productId,
-      "projection",
     );
     if (!source.ok) return sourceUnavailable();
     if (!(await isOrganisationExecutionActive(this.#storage.sql, scope)))
@@ -531,7 +522,6 @@ class ProductDescriptionRoomBacking implements CollaborationRoomBacking<
       this.#env,
       scope,
       this.#productId,
-      "projection",
     );
     if (!source.ok) return sourceUnavailable();
     const stored = readDraft(this.#storage.sql, this.#productId);
@@ -633,7 +623,6 @@ async function readDraftSource(
   env: Env,
   scope: OrganisationExecutionScope,
   productId: string,
-  sourceKind: "projection" | "authoritative",
 ): Promise<
   Result<
     ResolvedDraftSource,
@@ -657,35 +646,6 @@ async function readDraftSource(
     return sourceUnavailable();
   const merchantId = authority.value.commerceSystem.merchantId;
   const canonicalProductId = commerceCanonicalResourceId(merchantId, productId);
-  if (sourceKind === "projection") {
-    const record = readExactCommerceProjectionReference(sql, {
-      organisationId,
-      integrationAccountId: authority.value.integrationAccountId,
-      kind: "product",
-      canonicalId: canonicalProductId,
-    });
-    if (
-      record.ok &&
-      record.value !== null &&
-      record.value.kind === "product" &&
-      record.value.projection.projection.provenance.source === "commerce" &&
-      Date.now() - record.value.validatedAt <=
-        COMMERCE_PROJECTION_STALE_AFTER_MS
-    ) {
-      return {
-        ok: true,
-        value: {
-          canonicalProductId,
-          product: {
-            productId,
-            title: record.value.projection.projection.title,
-            description: record.value.projection.projection.description,
-            revision: record.value.revision,
-          },
-        },
-      };
-    }
-  }
   const client = createCommerceClient(
     env,
     fetchDraftSource.bind(null, sql, env, scope),
@@ -695,12 +655,14 @@ async function readDraftSource(
     },
   );
   if (client === null) return sourceUnavailable();
-  const snapshot = await client.readSnapshot(merchantId);
+  // The catalog is the product as the shop has it now: the engine is the
+  // one source of the product (Refactor 19 step 4).
+  const catalog = await client.readMerchantCatalog(merchantId);
   if (!(await isOrganisationExecutionActive(sql, scope)))
     return sourceUnavailable();
-  if (!snapshot.ok || snapshot.value.merchantId !== merchantId)
+  if (!catalog.ok || catalog.value.merchantId !== merchantId)
     return sourceUnavailable();
-  for (const product of snapshot.value.resources.products) {
+  for (const product of catalog.value.resources.products) {
     if (product.id === productId)
       return {
         ok: true,

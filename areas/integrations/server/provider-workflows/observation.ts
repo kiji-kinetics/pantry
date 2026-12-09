@@ -6,16 +6,8 @@ import {
   observeSlackProviderIdentity,
   type SlackProviderIdentityObservation,
 } from "../provider-adapters/slack";
-import {
-  stripeConnectWebhookConfiguration,
-  stripeCredentialEnvironment,
-  verifyStripeConnectWebhook,
-} from "../provider-adapters/stripe";
 import type { ProviderObservationRequest } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
-import { blockedEvidence } from "../contract/observation-evidence";
 import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
-import { linkStripePaymentAccount } from "@kiji-kinetics/area-commerce-contract/server/stripe-link";
-import { resolveCommerceMerchant } from "@kiji-kinetics/area-commerce-contract/server/square-link";
 
 export type { ProviderObservationRequest } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 
@@ -40,48 +32,6 @@ export async function observeSlackConnection(
   return blockedEvidence("provider_identity_unverified", [
     "reconnect_provider",
   ]);
-}
-
-export async function observeStripeConnection(
-  input: ProviderObservationRequest,
-): Promise<ProviderManifestEvidence> {
-  const configuration = stripeConnectWebhookConfiguration(input.env);
-  const clientSecret = input.env.STRIPE_CONNECT_CLIENT_SECRET;
-  // The platform key decides the Stripe mode, as at connection.
-  const stripeMode =
-    clientSecret === undefined
-      ? null
-      : stripeCredentialEnvironment(clientSecret);
-  if (!configuration.ok || clientSecret === undefined || stripeMode === null) {
-    return blockedEvidence("provider_configuration_missing", [
-      "configure_stripe_connect_webhook",
-    ]);
-  }
-  const verified = await verifyStripeConnectWebhook({
-    fetcher: input.fetcher,
-    webhook: configuration.value,
-    clientSecret,
-    environment: stripeMode,
-  });
-  if (!verified.ok) {
-    return blockedEvidence("provider_webhook_unhealthy", [
-      "repair_provider_webhook",
-    ]);
-  }
-  // Commerce takes the account's payments (Plan 80 step 5).
-  const merchant = await resolveCommerceMerchant(
-    input.env,
-    input.scope,
-    input.organisationId,
-  );
-  if (merchant !== null) {
-    await linkStripePaymentAccount(
-      merchant,
-      input.organisationId,
-      input.providerAccountId,
-    );
-  }
-  return { kind: "healthy", evidenceCode: "provider_webhook_verified" };
 }
 
 function observationUnsupported(): ProviderManifestEvidence {
@@ -164,4 +114,11 @@ function traceSlackFailure(
         error_name: observation.errorName,
       });
   }
+}
+
+function blockedEvidence(
+  reasonCode: string,
+  repairActions: readonly string[],
+): ProviderManifestEvidence {
+  return { kind: "blocked", reasonCode, repairActions };
 }

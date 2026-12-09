@@ -38,22 +38,15 @@ import {
   OnePasswordIntegrationPanel,
   integrationAccountIsConnected,
   isActiveIntegrationAccount,
-  isAirtableAccount,
-  isDropboxAccount,
   isGmailAccount,
   isGoogleDriveAccount,
-  isNotionAccount,
-  isShopifyAccount,
   isSlackAccount,
   isSquareAccount,
-  isStripeAccount,
   isWhatsAppAccount,
   mutationBlocked,
-  mutationFeedbackMessage,
   providerConnectionBusy,
   renderCommerceConfigurationFeedback,
   renderMutationFeedback,
-  renderShopifyCommerceChoice,
   whatsappConnectionActionState,
 } from "./settings-support";
 import type { IntegrationAccount } from "@kiji-kinetics/control-api/portal/settings";
@@ -61,7 +54,6 @@ import type { IntegrationsPageProps } from "@kiji-kinetics/area-integrations-con
 import {
   FileStorageIntegrationPanel,
   IntegrationSetup,
-  ProviderConnectButton,
   providerAttemptDiagnostics,
 } from "./setup";
 import {
@@ -87,9 +79,6 @@ const MESSAGES = defineMessages({
     checkoutStartsWithDemo:
       "Kiji Checkout starts with a demo café and patisserie catalogue. You can edit or replace its sample products and orders.",
     setUpCheckout: "Set up Kiji Checkout",
-    connectAnotherShopifyStore: "Connect another Shopify store",
-    shopifyAddress: "Your Shopify address",
-    connectAnotherNotionWorkspace: "Connect another Notion workspace",
     komojuDescription: "Take konbini, bank transfer and Japanese app payments.",
     komojuNeedsCheckout:
       "KOMOJU takes payments for Kiji Checkout. Set up Kiji Checkout first.",
@@ -113,9 +102,6 @@ const MESSAGES = defineMessages({
     checkoutStartsWithDemo:
       "Kiji Checkout には、カフェとパティスリーのデモ用カタログが入っています。サンプルの商品と注文は編集や置き換えができます。",
     setUpCheckout: "Kiji Checkout を設定する",
-    connectAnotherShopifyStore: "別の Shopify ストアを接続",
-    shopifyAddress: "Shopify のアドレス",
-    connectAnotherNotionWorkspace: "別の Notion ワークスペースを接続",
     komojuDescription:
       "コンビニ払い、銀行振込、国内のアプリ決済を受け付けます。",
     komojuNeedsCheckout:
@@ -169,34 +155,23 @@ function integrationEntries(
   const messages = MESSAGES[language];
   const shared = INTEGRATIONS_MESSAGES[language];
   const app = providerEntryText.bind(null, language);
-  const shopify = props.accounts.filter(isShopifyAccount);
-  const stripe = props.accounts.filter(isStripeAccount);
   const square = props.accounts.filter(isSquareAccount);
   const slack = props.accounts.filter(isSlackAccount);
-  const airtable = props.accounts.filter(isAirtableAccount);
   const gmail = props.accounts.filter(isGmailAccount);
-  const dropbox = props.accounts.filter(isDropboxAccount);
   const googleDrive = props.accounts.filter(isGoogleDriveAccount);
-  const notion = props.accounts.filter(isNotionAccount);
   const whatsapp = props.accounts.filter(isWhatsAppAccount);
   const whatsappConnectionAction = whatsappConnectionActionState(
     props.mutations,
     props.pendingAuthorization,
     props.feedback,
   );
-  const activeShopify = shopify.filter(isActiveIntegrationAccount);
   const activeSlack = slack.filter(isActiveIntegrationAccount);
-  const shopifyError = mutationFeedbackMessage(props.feedback, {
-    kind: "connect_provider",
-    provider: "shopify",
-  });
   const accountList = renderIntegrationAccounts.bind(null);
   const list = (accounts: readonly IntegrationAccount[]): React.ReactNode =>
     accounts.length === 0 ? null : (
       <div className="account-list">
         {accountList(
           accounts,
-          props.credentialInventory,
           props.actions,
           props.mutations,
           props.pendingAuthorization,
@@ -343,131 +318,8 @@ function integrationEntries(
                 >
                   {messages.setUpCheckout}
                 </Button>
-                {activeShopify.map(
-                  renderShopifyCommerceChoice.bind(
-                    null,
-                    props.actions.selectShopifyCommerce,
-                    props.mutations,
-                  ),
-                )}
               </div>
               {renderCommerceConfigurationFeedback(props.feedback)}
-            </IntegrationSetup>
-          ) : null}
-        </>
-      ),
-    },
-    {
-      id: "shopify",
-      ...app("shopify"),
-      accounts: shopify,
-      connected: shopify.some(integrationAccountIsConnected),
-      panel: (
-        <>
-          {list(shopify)}
-          {props.canManage ? (
-            <IntegrationSetup
-              title={
-                shopify.length === 0
-                  ? null
-                  : messages.connectAnotherShopifyStore
-              }
-            >
-              <form
-                className="provider-connect"
-                onSubmit={props.actions.connectShopify}
-                noValidate
-              >
-                <label>
-                  <span>{messages.shopifyAddress}</span>
-                  <input
-                    name="shopDomain"
-                    placeholder="your-store.myshopify.com"
-                    required
-                    aria-invalid={shopifyError === null ? undefined : true}
-                    aria-describedby={
-                      shopifyError === null ? undefined : "shopify-store-error"
-                    }
-                  />
-                </label>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  aria-label={shared.connectAppInPopup("Shopify")}
-                  disabled={providerConnectionBusy(
-                    props.mutations,
-                    props.pendingAuthorization,
-                    "shopify",
-                  )}
-                >
-                  {shared.connectApp("Shopify")}
-                </Button>
-                {shopifyError === null ? null : (
-                  <p
-                    id="shopify-store-error"
-                    className="error-text"
-                    role="alert"
-                  >
-                    {shopifyError}
-                  </p>
-                )}
-              </form>
-            </IntegrationSetup>
-          ) : null}
-        </>
-      ),
-    },
-    {
-      id: "stripe",
-      ...app("stripe"),
-      accounts: stripe,
-      connected: stripe.some(integrationAccountIsConnected),
-      panel: (
-        <>
-          {list(stripe)}
-          {props.canManage &&
-          props.commerceSystem?.kind === "builtin_commerce" ? (
-            // One section: the shop's payments. A new account is the main
-            // path; an owner who already uses Stripe connects it instead.
-            <IntegrationSetup title={null}>
-              <props.stripeSetup
-                organisationId={props.organisationId}
-                connectExisting={
-                  stripe.some(integrationAccountIsConnected)
-                    ? null
-                    : props.actions.connectStripe
-                }
-                connectBusy={providerConnectionBusy(
-                  props.mutations,
-                  props.pendingAuthorization,
-                  "stripe",
-                )}
-                connectFeedback={renderMutationFeedback(props.feedback, {
-                  kind: "connect_provider",
-                  provider: "stripe",
-                })}
-              />
-            </IntegrationSetup>
-          ) : props.canManage ? (
-            <IntegrationSetup title={null}>
-              <div className="connection-actions">
-                <Button
-                  variant="primary"
-                  aria-label={shared.connectAppInPopup("Stripe")}
-                  onClick={props.actions.connectStripe}
-                  disabled={providerConnectionBusy(
-                    props.mutations,
-                    props.pendingAuthorization,
-                    "stripe",
-                  )}
-                >
-                  {shared.connectApp("Stripe")}
-                </Button>
-                {renderMutationFeedback(props.feedback, {
-                  kind: "connect_provider",
-                  provider: "stripe",
-                })}
-              </div>
             </IntegrationSetup>
           ) : null}
         </>
@@ -575,37 +427,6 @@ function integrationEntries(
       ),
     },
     {
-      id: "airtable",
-      ...app("airtable"),
-      accounts: airtable,
-      connected: airtable.some(integrationAccountIsConnected),
-      panel: (
-        <>
-          {list(airtable)}
-          {props.canManage ? (
-            <IntegrationSetup
-              title={
-                airtable.length === 0
-                  ? null
-                  : shared.connectAnotherAccount("Airtable")
-              }
-            >
-              <ProviderConnectButton
-                provider="airtable"
-                onClick={props.actions.connectAirtable}
-                busy={providerConnectionBusy(
-                  props.mutations,
-                  props.pendingAuthorization,
-                  "airtable",
-                )}
-                feedback={props.feedback}
-              />
-            </IntegrationSetup>
-          ) : null}
-        </>
-      ),
-    },
-    {
       id: "gmail",
       ...app("gmail"),
       accounts: gmail,
@@ -625,27 +446,6 @@ function integrationEntries(
           requestConfirm={props.requestConfirm}
           lastAttempt={providerAttemptDiagnostics(props.supportDiagnostics, [
             "gmail",
-          ])}
-          actions={props.actions}
-          feedback={props.feedback}
-        />
-      ),
-    },
-    {
-      id: "dropbox",
-      ...app("dropbox"),
-      accounts: dropbox,
-      connected: dropbox.some(integrationAccountIsConnected),
-      panel: (
-        <FileStorageIntegrationPanel
-          provider="dropbox"
-          accounts={dropbox}
-          accountList={list}
-          canManage={props.canManage}
-          mutations={props.mutations}
-          pendingAuthorization={props.pendingAuthorization}
-          lastAttempt={providerAttemptDiagnostics(props.supportDiagnostics, [
-            "dropbox",
           ])}
           actions={props.actions}
           feedback={props.feedback}
@@ -696,37 +496,6 @@ function integrationEntries(
             canManage={props.canManage}
             actions={props.whatsappActions}
           />
-        </>
-      ),
-    },
-    {
-      id: "notion",
-      ...app("notion"),
-      accounts: notion,
-      connected: notion.some(integrationAccountIsConnected),
-      panel: (
-        <>
-          {list(notion)}
-          {props.canManage ? (
-            <IntegrationSetup
-              title={
-                notion.length === 0
-                  ? null
-                  : messages.connectAnotherNotionWorkspace
-              }
-            >
-              <ProviderConnectButton
-                provider="notion"
-                onClick={props.actions.connectNotion}
-                busy={providerConnectionBusy(
-                  props.mutations,
-                  props.pendingAuthorization,
-                  "notion",
-                )}
-                feedback={props.feedback}
-              />
-            </IntegrationSetup>
-          ) : null}
         </>
       ),
     },

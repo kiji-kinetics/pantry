@@ -8,7 +8,6 @@ import type { CheckoutPaymentAttemptLifecycle as GeneratedCheckoutPaymentAttempt
 import type { CheckoutPaymentBinding as GeneratedCheckoutPaymentBinding } from "./records/commerce-records.ts";
 import type { CheckoutPaymentProviderBinding as GeneratedCheckoutPaymentProviderBinding } from "./records/commerce-records.ts";
 import type { CheckoutQuoteSnapshot as GeneratedCheckoutQuoteSnapshot } from "./records/commerce-records.ts";
-import type { CommerceOrder as GeneratedCommerceOrder } from "./records/commerce-records.ts";
 import type { CheckoutBuyerPolicy as GeneratedCheckoutBuyerPolicy } from "./records/checkout-profile.ts";
 import type { CheckoutCartPolicy as GeneratedCheckoutCartPolicy } from "./records/checkout-profile.ts";
 import type { CheckoutCurrencyPolicy as GeneratedCheckoutCurrencyPolicy } from "./records/checkout-profile.ts";
@@ -27,11 +26,8 @@ import type { CheckoutPresentationPolicy } from "./records/checkout-profile.ts";
 import type { SavedAddressPolicy } from "./records/checkout-profile.ts";
 import type { CheckoutRefundGovernancePolicy as GeneratedCheckoutRefundGovernancePolicy } from "./records/checkout-profile.ts";
 import type { CheckoutLineSource as GeneratedCheckoutLineSource } from "./records/commerce-records.ts";
-import type { CommerceProjection as GeneratedCommerceProjection } from "./records/commerce-records.ts";
 import type { InventoryAllocation as GeneratedInventoryAllocation } from "./records/commerce-records.ts";
 import type { InventoryAllocationLifecycle as GeneratedInventoryAllocationLifecycle } from "./records/commerce-records.ts";
-import type { InventoryBalance as GeneratedInventoryBalance } from "./records/commerce-records.ts";
-import type { InventoryPosition as GeneratedInventoryPosition } from "./records/commerce-records.ts";
 import type { Storefront as GeneratedStorefront } from "./records/commerce-records.ts";
 import type { StorefrontCheckoutConfiguration as GeneratedStorefrontCheckoutConfiguration } from "./records/commerce-records.ts";
 import type { StorefrontFulfillmentConfiguration as GeneratedStorefrontFulfillmentConfiguration } from "./records/commerce-records.ts";
@@ -42,13 +38,10 @@ import type { InPersonPaymentBinding as GeneratedInPersonPaymentBinding } from "
 import type { MenuScope as GeneratedMenuScope } from "./records/commerce-records.ts";
 import type { MenuValidity as GeneratedMenuValidity } from "./records/commerce-records.ts";
 import type { OrderLineInventory as GeneratedOrderLineInventory } from "./records/commerce-records.ts";
-import type { OrderLineSource as GeneratedOrderLineSource } from "./records/commerce-records.ts";
 import type { OnlinePaymentBinding as GeneratedOnlinePaymentBinding } from "./records/commerce-records.ts";
 import type { OnlineOrderConfiguration as GeneratedOnlineOrderConfiguration } from "./records/commerce-records.ts";
-import type { OrderOrigin as GeneratedOrderOrigin } from "./records/commerce-records.ts";
 import type { PaymentDispute as GeneratedPaymentDispute } from "./records/after-sale.ts";
 import type { PaymentDisputeLifecycle as GeneratedPaymentDisputeLifecycle } from "./records/after-sale.ts";
-import type { PreparationTicketLifecycle as GeneratedPreparationTicketLifecycle } from "./records/commerce-records.ts";
 import type { RecipeOutput as GeneratedRecipeOutput } from "./records/commerce-records.ts";
 import type { RefundAllocation } from "./records/after-sale.ts";
 import type { RefundAttempt as GeneratedRefundAttempt } from "./records/after-sale.ts";
@@ -125,21 +118,6 @@ export type CheckoutProfile = Omit<
 export type OnlineOrderConfiguration =
   StrictUnion<GeneratedOnlineOrderConfiguration>;
 
-type OrderOriginBranch<TBranch> =
-  TBranch extends Readonly<{ kind: "online" }>
-    ? Omit<TBranch, "configuration"> &
-        Readonly<{
-          configuration: OnlineOrderConfiguration;
-        }>
-    : TBranch;
-
-type OrderOrigin = StrictUnion<OrderOriginBranch<GeneratedOrderOrigin>>;
-
-export type CommerceOrder = Omit<GeneratedCommerceOrder, "origin"> &
-  Readonly<{
-    origin: OrderOrigin;
-  }>;
-
 export type CheckoutLineSource = StrictUnion<GeneratedCheckoutLineSource>;
 
 export type InventoryRequirementAdjustment =
@@ -167,23 +145,7 @@ export type MenuValidity = StrictUnion<GeneratedMenuValidity>;
 
 export type OrderLineInventory = StrictUnion<GeneratedOrderLineInventory>;
 
-export type OrderLineSource = StrictUnion<GeneratedOrderLineSource>;
-
-export type PreparationTicketLifecycle =
-  StrictUnion<GeneratedPreparationTicketLifecycle>;
-
 export type RecipeOutput = StrictUnion<GeneratedRecipeOutput>;
-
-type CommerceProjectionBranch<TBranch> =
-  TBranch extends Readonly<{ kind: "commerce_order" }>
-    ? Omit<TBranch, "projection"> & Readonly<{ projection: CommerceOrder }>
-    : TBranch;
-
-export type CommerceProjection = StrictUnion<
-  CommerceProjectionBranch<GeneratedCommerceProjection>
->;
-
-export type InventoryBalance = StrictUnion<GeneratedInventoryBalance>;
 
 type StorefrontLifecycle = StrictUnion<GeneratedStorefrontLifecycle>;
 
@@ -269,9 +231,4 @@ export type InventoryAllocation = Omit<
 > &
   Readonly<{
     lifecycle: InventoryAllocationLifecycle;
-  }>;
-
-export type InventoryPosition = Omit<GeneratedInventoryPosition, "balance"> &
-  Readonly<{
-    balance: InventoryBalance;
   }>;

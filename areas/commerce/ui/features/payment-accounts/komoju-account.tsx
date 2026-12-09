@@ -59,7 +59,7 @@ export function KomojuPaymentAccountSetup(props: {
         if (current) setAccounts(listed);
       },
       (error: unknown) => {
-        if (current) setFailure(paymentAccountErrorMessage(error, "KOMOJU"));
+        if (current) setFailure(paymentAccountErrorMessage(error));
       },
     );
     return () => {
@@ -83,7 +83,7 @@ export function KomojuPaymentAccountSetup(props: {
       // The page keeps no secret after the save.
       setForm(emptyForm(account));
     } catch (error) {
-      setFailure(paymentAccountErrorMessage(error, "KOMOJU"));
+      setFailure(paymentAccountErrorMessage(error));
     } finally {
       setBusy(false);
     }

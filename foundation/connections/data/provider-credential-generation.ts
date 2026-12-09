@@ -5,101 +5,10 @@ import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
 } from "@kiji-kinetics/kernel/database-handles";
-import {
-  purgeGuarded,
-  type OrganisationPurgeContext,
-} from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
+import type { OrganisationPurgeContext } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
 import type { RowGuard } from "@kiji-kinetics/tenancy/data/shared-rows/organisation-row";
 
 type Database = OrganisationDatabase | OrganisationDatabaseSession;
-
-/**
- * Adds an active credential generation of a provider connection. With
- * `ifAbsent`, a generation that exists stays as it is.
- */
-export function prepareActiveCredentialGeneration(
-  db: Database,
-  input: Readonly<{
-    providerConnectionId: string;
-    credentialGeneration: number;
-    organisationId: string;
-    provider: string;
-    environment: string;
-    credentialRef: string;
-    createdAt: number;
-    activatedAt: number;
-    ifAbsent?: boolean;
-  }>,
-): D1PreparedStatement {
-  const conflict =
-    input.ifAbsent === true
-      ? " ON CONFLICT (provider_connection_id, credential_generation) DO NOTHING"
-      : "";
-  return db
-    .prepare(
-      `INSERT INTO provider_credential_generation (
-         provider_connection_id, credential_generation, organisation_id, provider,
-         environment, credential_ref, lifecycle, created_at, activated_at,
-         superseded_at, revoked_at, failed_at, failure_code
-       ) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, NULL, NULL, NULL, NULL)${conflict}`,
-    )
-    .bind(
-      input.providerConnectionId,
-      input.credentialGeneration,
-      input.organisationId,
-      input.provider,
-      input.environment,
-      input.credentialRef,
-      input.createdAt,
-      input.activatedAt,
-    );
-}
-
-/**
- * Supersedes the active generation of a connection. With `credentialRef`,
- * only a generation that holds that credential.
- */
-export function prepareCredentialGenerationSupersession(
-  db: Database,
-  input: Readonly<{
-    now: number;
-    organisationId: string;
-    providerConnectionId: string;
-    credentialGeneration: number;
-    credentialRef?: string;
-  }>,
-): D1PreparedStatement {
-  if (input.credentialRef !== undefined) {
-    return db
-      .prepare(
-        `UPDATE provider_credential_generation
-           SET lifecycle = 'superseded', superseded_at = ?
-           WHERE organisation_id = ? AND provider_connection_id = ?
-             AND credential_generation = ? AND credential_ref = ?
-             AND lifecycle = 'active'`,
-      )
-      .bind(
-        input.now,
-        input.organisationId,
-        input.providerConnectionId,
-        input.credentialGeneration,
-        input.credentialRef,
-      );
-  }
-  return db
-    .prepare(
-      `UPDATE provider_credential_generation
-         SET lifecycle = 'superseded', superseded_at = ?
-         WHERE organisation_id = ? AND provider_connection_id = ?
-           AND credential_generation = ? AND lifecycle = 'active'`,
-    )
-    .bind(
-      input.now,
-      input.organisationId,
-      input.providerConnectionId,
-      input.credentialGeneration,
-    );
-}
 
 /** Revokes the active and superseded generations of a connection that a cleanup ended. */
 export function prepareCleanedConnectionGenerationsRevocation(
@@ -214,19 +123,11 @@ export function prepareDisconnectedAccountGenerationsRevocation(
     );
 }
 
-/** The purge deletes the custom generations and revokes the handle of the others. */
+/** The purge revokes the handle of each credential generation. */
 export function prepareOrganisationPurgeCredentialGenerations(
   context: OrganisationPurgeContext,
 ): D1PreparedStatement[] {
   return [
-    purgeGuarded(
-      context,
-      `DELETE FROM provider_credential_generation
-       WHERE organisation_id = ? AND provider_connection_id IN (
-         SELECT provider_connection_id FROM provider_connection
-         WHERE source_kind = 'custom_api'
-       )`,
-    ),
     ...context.connections.map((connection) =>
       context.session
         .prepare(

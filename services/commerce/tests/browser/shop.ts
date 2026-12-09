@@ -1,5 +1,5 @@
-// A merchant's own site in a real browser, with the packed SDK, the built
-// frame and the engine itself behind the checkout origin. No request leaves the
+// A page of Kiji in a real browser, with the packed SDK, the built frame and
+// the engine itself behind the checkout origin. No request leaves the
 // machine: an address that the journey does not serve fails the journey.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -7,10 +7,8 @@ import { fileURLToPath } from "node:url";
 import {
   CHECKOUT_ORIGIN,
   KIJI_PAGE,
-  SITE,
   STRANGER,
   notifyKomoju,
-  notifyStripe,
   startCheckoutCafe,
   type CheckoutCafe,
 } from "../checkout-desk.ts";
@@ -24,18 +22,13 @@ import type {
   Scope,
 } from "./playwright.ts";
 import { STOREFRONT_DIST } from "./build.ts";
-import {
-  CARD,
-  FAKE_KOMOJU,
-  FAKE_SQUARE,
-  FAKE_STRIPE,
-} from "./provider-scripts.ts";
+import { CARD, FAKE_KOMOJU, FAKE_SQUARE } from "./provider-scripts.ts";
 
 const dist = fileURLToPath(
   new URL("../../../../packages/checkout/dist/", import.meta.url),
 );
 
-const SITE_PAGE = `<!doctype html>
+const SDK_PAGE = `<!doctype html>
 <html lang="en">
   <head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bakery</title>
   <script type="module">import * as sdk from "/client.js"; window.sdk = sdk;</script></head>
@@ -76,8 +69,7 @@ export type Shop = Readonly<{
 export async function openShop(
   browser: Browser,
   options: Readonly<{
-    card?: "stripe" | "komoju" | "square";
-    sites?: readonly string[];
+    card?: "komoju" | "square";
     width?: number;
     contextOptions?: object;
     cafe?: CheckoutCafe;
@@ -90,7 +82,6 @@ export async function openShop(
     options.cafe ??
     (await startCheckoutCafe({
       ...(options.card === undefined ? {} : { card: options.card }),
-      sites: options.sites ?? [SITE],
       script,
     }));
   const context = await browser.newContext({
@@ -130,7 +121,6 @@ export async function openShop(
     const url = new URL(request.url());
     switch (url.origin) {
       case KIJI_PAGE:
-      case SITE:
       case STRANGER: {
         if (
           url.origin === KIJI_PAGE &&
@@ -143,22 +133,15 @@ export async function openShop(
             readFileSync(`${dist}sdk${url.pathname}`, "utf8"),
             "text/javascript",
           );
-        return answer(route, SITE_PAGE, "text/html");
+        return answer(route, SDK_PAGE, "text/html");
       }
       case CHECKOUT_ORIGIN:
         return engineAnswer(route, url);
-      case "https://js.stripe.com":
-        shop.scripts.push({ address: url.href, by: request.frame().url() });
-        return url.pathname === "/clover/stripe.js"
-          ? answer(route, FAKE_STRIPE, "text/javascript")
-          : answer(route, "", "text/javascript");
       case "https://multipay.komoju.com":
         shop.scripts.push({ address: url.href, by: request.frame().url() });
         return answer(route, FAKE_KOMOJU, "text/javascript", {
           "access-control-allow-origin": "*",
         });
-      case "https://api.stripe.com":
-        return stripeAnswer(route, url);
       case "https://komoju.com":
         return komojuAnswer(route);
       case "https://fonts.googleapis.com":
@@ -247,66 +230,31 @@ export async function openShop(
   const json = (route: Route, body: unknown) =>
     answer(route, JSON.stringify(body), "application/json", cors);
 
-  async function stripeAnswer(route: Route, url: URL) {
-    const sent = JSON.parse(route.request().postData() ?? "{}") as Readonly<{
-      clientSecret: string;
-      card?: string;
-      outcome?: string;
-    }>;
-    const intent = sent.clientSecret.replace("_secret_fake", "");
-    const status = cafe.stripe.intentObject(intent).status;
-    const paid = async () => {
-      cafe.stripe.succeed(intent);
-      if (shop.settings.notify) await notifyStripe(cafe, intent);
-    };
-    const refused = (message: string) =>
-      json(route, { error: { type: "card_error", message } });
-    if (url.pathname === "/fake/authenticate") {
-      if (sent.outcome === "pass") {
-        await paid();
-        return json(route, {});
-      }
-      cafe.stripe.decline(intent);
-      return refused("The bank could not check your card.");
-    }
-    if (status === "canceled" || status === "succeeded")
-      return json(route, {
-        error: {
-          type: "invalid_request_error",
-          message: `This payment is ${String(status)}.`,
-        },
-      });
-    switch (sent.card) {
-      case CARD.declined:
-        cafe.stripe.decline(intent);
-        return refused("Your card was declined.");
-      case CARD.challenge:
-        cafe.stripe.challenge(intent);
-        return json(route, { challenge: true });
-      case CARD.lost:
-        await paid();
-        return route.abort();
-      default:
-        await paid();
-        return json(route, {});
-    }
-  }
-
   async function komojuAnswer(route: Route) {
     const sent = JSON.parse(route.request().postData() ?? "{}") as Readonly<{
       session: string;
       card: string;
     }>;
+    // KOMOJU takes no card in a session that ended or that was paid.
+    if (cafe.komoju.sessionStatus(sent.session) !== "pending")
+      return json(route, {
+        error: { message: "This payment session is over." },
+      });
     if (sent.card === CARD.declined) {
       cafe.komoju.cardPayment(sent.session, "failed");
       return json(route, { error: { message: "KOMOJU declined the card." } });
     }
-    if (sent.card === CARD.challenge)
+    if (sent.card === CARD.challenge) {
+      // The payment waits while the bank checks the buyer on its own page.
+      cafe.komoju.cardPayment(sent.session, "pending");
       return json(route, {
         redirect: `https://komoju.test/3ds?session_id=${sent.session}`,
       });
+    }
     const payment = cafe.komoju.cardPayment(sent.session, "captured");
     if (shop.settings.notify) await notifyKomoju(cafe, payment);
+    // The bank charges the card, and the browser loses KOMOJU's answer.
+    if (sent.card === CARD.lost) return route.abort();
     return json(route, {
       redirect: `${CHECKOUT_ORIGIN}/frame/${merchantId}/${STOREFRONT}/return?session_id=${sent.session}`,
     });
@@ -317,8 +265,11 @@ export async function openShop(
   return { ...shop, page };
 }
 
-/** Opens the merchant's page with the packed SDK. */
-export async function openPage(page: Page, site: string = SITE): Promise<void> {
+/** Opens a page with the packed SDK, by default a page of Kiji. */
+export async function openPage(
+  page: Page,
+  site: string = KIJI_PAGE,
+): Promise<void> {
   await page.goto(`${site}/`);
   await page.waitForFunction(() => "sdk" in window);
   await page.evaluate(

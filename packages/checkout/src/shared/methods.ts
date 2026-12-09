@@ -1,11 +1,6 @@
-/**
- * The payment methods of the frame: each method of the engine, and the two
- * wallets of the device that pay through the same card payment.
- */
+/** The payment methods of the frame: each method of the engine. */
 const FRAME_METHODS = [
   "card",
-  "apple_pay",
-  "google_pay",
   "konbini",
   "bank_transfer",
   "pay_easy",

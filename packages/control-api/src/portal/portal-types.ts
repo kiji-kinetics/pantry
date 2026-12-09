@@ -82,35 +82,25 @@ export type OrganisationSnapshot = {
 export type CommerceSystemSyncView =
   | {
       readonly kind: "syncing";
-      readonly acceptedResourceCount: number;
       readonly requestedAt: number;
       readonly previousLastSyncedAt: number | null;
     }
   | {
       readonly kind: "delayed";
-      readonly acceptedResourceCount: number;
       readonly lastSyncedAt: number;
     }
   | {
       readonly kind: "ready";
-      readonly acceptedResourceCount: number;
       readonly lastSyncedAt: number;
     };
 
 /** The selected commerce system, as the control API gives it. */
-export type CommerceSystemIdentityView =
-  | Readonly<{
-      kind: "builtin_commerce";
-      bindingId: string;
-      merchantId: string;
-      revision: number;
-    }>
-  | Readonly<{
-      kind: "shopify";
-      integrationAccountId: string;
-      shopDomain: string;
-      revision: number;
-    }>;
+export type CommerceSystemIdentityView = Readonly<{
+  kind: "builtin_commerce";
+  bindingId: string;
+  merchantId: string;
+  revision: number;
+}>;
 
 export type CommerceSystemView = CommerceSystemIdentityView &
   Readonly<{ sync: CommerceSystemSyncView }>;

@@ -1,0 +1,12 @@
+-- Regional database patch: drops the table credential_rotation.
+-- The command that wrote it took a supplied replacement secret for a provider
+-- connection. Refactor 19 removed the last providers that took one (Shopify,
+-- Airtable and Notion), so every request was refused; the command, its Vault
+-- alerts and the Portal form are gone. The table has no index and no trigger.
+--
+-- The Worker that runs before the release reads this table (the credential
+-- inventory and the Vault alert sweep). Apply this patch to each deployed
+-- REGIONAL database only AFTER the Worker upload:
+--   wrangler d1 execute <regional database> --env production --remote --file workers/platform/scripts/refactor-19-credential-rotation-drop-d1-patch.sql
+-- A second run changes nothing.
+DROP TABLE IF EXISTS credential_rotation;

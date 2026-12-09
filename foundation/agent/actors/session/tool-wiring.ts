@@ -6,7 +6,6 @@ import type { EffectiveGrantSet } from "@kiji-kinetics/authority/authorization/a
 import type {
   ToolRegistry,
   ToolServiceSet,
-  TurnTool,
 } from "@kiji-kinetics/agent-tools/catalog/tool-registry";
 import type { SessionToolContext } from "../../agent-tools/context";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
@@ -106,7 +105,7 @@ export interface ToolTurnContext extends SessionToolContext {
   readonly turnPrompt: string;
   /** What the person's page gave with the message. */
   readonly browserContext: TurnPageContext;
-  /** The grants of the turn's authority partition, for a custom connector. */
+  /** The grants of the turn's authority partition, for a tool that the turn adds. */
   readonly effectiveGrantSet: EffectiveGrantSet;
   /** The files of the turn's own message, for a tool that takes one. */
   readonly attachments: readonly StoredMessageAttachment[];
@@ -173,16 +172,6 @@ export type OwnToolServicesSession = Readonly<{
 export interface SessionToolWiring {
   /** The tools, in the order of the model definitions. */
   readonly registry: ToolRegistry;
-  /**
-   * The tools that a turn adds to the list, for example the operations of a
-   * custom connector that the grants of the turn select.
-   */
-  turnTools(
-    input: Readonly<{
-      database: Pick<OrganisationDatabase, "prepare">;
-      effectiveGrants: EffectiveGrantSet;
-    }>,
-  ): Promise<Result<readonly TurnTool[], Readonly<{ code: string }>>>;
   /** The services of each tool family that an area owns, by family name. */
   areaServices(turn: ToolTurnContext): ToolServiceSet;
   /** The proposal of a side Case in a Slack thread. Slack gives it. */

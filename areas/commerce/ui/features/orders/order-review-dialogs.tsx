@@ -1,16 +1,20 @@
 import React from "react";
 import type { ReviewCapture } from "@kiji-kinetics/control-api";
 import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { ORDER_TEXTS } from "@kiji-kinetics/control-api/texts/orders";
 import { refusalMessage } from "@kiji-kinetics/control/portal/control-client";
+import type { Language } from "@kiji-kinetics/std/language";
 
 import {
   cancelDialog,
+  closeDialogThen,
   DialogHeading,
   syncDialog,
+  useHeldWhileClosed,
 } from "@kiji-kinetics/ui/dialog";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { Select } from "@kiji-kinetics/ui/select";
 import { Button, useMutation } from "@kiji-kinetics/ui/index";
 import {
@@ -51,6 +55,8 @@ export function CaptureResolutionDialog(
       proposeCaptureResolution(organisationId, request, idempotencyKey),
   );
   const capture = props.capture;
+  // The payment stays in view while the dialog fades out.
+  const shown = useHeldWhileClosed(capture, open);
   const state = send.state("resolution");
   const submit = (event: React.FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -85,21 +91,21 @@ export function CaptureResolutionDialog(
           close={props.onClose}
         />
         <p>{text.resolution.intro}</p>
-        {capture === null ? null : (
+        {shown === null ? null : (
           <dl className="access35-dialog-review">
             <div>
               <dt>{text.payment}</dt>
               <dd>
                 {formatMoneyMinor(
-                  capture.amount.amountMinor,
-                  capture.amount.currency,
+                  shown.amount.amountMinor,
+                  shown.amount.currency,
                 )}
               </dd>
             </div>
             <div>
               <dt>{text.review.providerPayment}</dt>
               <dd>
-                <bdi>{capture.providerPaymentReference}</bdi>
+                <bdi>{shown.providerPaymentReference}</bdi>
               </dd>
             </div>
           </dl>
@@ -137,6 +143,9 @@ export function ProviderRefundDialog(
   const text = useMessages(ORDERS_MESSAGES);
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(syncDialog.bind(null, dialog, props.open), [props.open]);
+  // The caller removes this dialog when it closes, so a close by the person
+  // plays the fade-out first.
+  const close = closeDialogThen(dialog, props.onClose);
   const { organisationId } = props;
   const send = useMutation(
     (request: ProviderRefundRecordRequest, idempotencyKey: string) =>
@@ -163,13 +172,13 @@ export function ProviderRefundDialog(
       className="access35-dialog"
       ref={dialog}
       aria-labelledby="orders-provider-refund-title"
-      onCancel={cancelDialog.bind(null, props.onClose)}
+      onCancel={cancelDialog.bind(null, close)}
     >
       <form aria-busy={state.kind === "running"} onSubmit={submit}>
         <DialogHeading
           id="orders-provider-refund-title"
           title={text.recordKomojuRefund}
-          close={props.onClose}
+          close={close}
         />
         <p>{text.providerRefund.intro}</p>
         <label>
@@ -209,7 +218,7 @@ export function ProviderRefundDialog(
             defaultValue={text.providerRefund.defaultReason}
           />
         </label>
-        <ProposalFooter state={state} onClose={props.onClose} />
+        <ProposalFooter state={state} onClose={close} />
       </form>
     </dialog>
   );
@@ -225,11 +234,12 @@ function ProposalFooter(
   const { state } = props;
   const text = useMessages(ORDERS_MESSAGES);
   const common = useMessages(COMMON_MESSAGES);
+  const language = useLanguage();
   return (
     <>
       {state.kind === "failed" ? (
         <p className="error-text" role="alert">
-          {proposalFailure(text, state.error)}
+          {proposalFailure(text, language, state.error)}
         </p>
       ) : null}
       <div className="access35-dialog-actions">
@@ -246,7 +256,15 @@ function ProposalFooter(
   );
 }
 
-/** The words of a refused proposal: the Platform's own sentence, if it gave one. */
-function proposalFailure(text: OrdersText, error: unknown): string {
-  return refusalMessage(error) ?? text.notSent;
+/**
+ * The words of a refused proposal: the Platform's own sentence, if it gave
+ * one, in the person's language (`ORDER_TEXTS`).
+ */
+function proposalFailure(
+  text: OrdersText,
+  language: Language,
+  error: unknown,
+): string {
+  const refusal = refusalMessage(error);
+  return refusal === null ? text.notSent : ORDER_TEXTS.in(language, refusal);
 }

@@ -1,13 +1,12 @@
 // Refactor 15, refactor 11: the credentials of a merchant and its close.
 //
-// 1. A bookkeeping app is installed, gets a wider scope with the same token,
-//    and issues a key for its own sync job. The operator uninstalls the app:
-//    its token and the key it issued stop. The operator installs the app
-//    again: the app gets a new token, the old token stays refused, and the
-//    old key stays revoked.
+// 1. A bookkeeping app is installed and gets a wider scope with the same
+//    token. The operator uninstalls the app: its token stops. The operator
+//    installs the app again: the app gets a new token, and the old token
+//    stays refused.
 // 2. The café's Organisation ends, and the operator closes its merchant. The
-//    app's token and every key stop, the café's order webhook gets no more
-//    posts though buyers still order, and no new key, installation or
+//    token of every installed app stops, the café's order webhook gets no more
+//    posts though buyers still order, and no new installation or
 //    subscription is made. A second close answers the first.
 //
 // Set CREDENTIAL_LIFECYCLE_ARTIFACT_DIR to keep the evidence; it repeats
@@ -71,21 +70,11 @@ it(
         }),
       );
       // A wider scope keeps the token.
-      const widened = await install(backend, [
-        "orders:read",
-        "credentials:write",
-      ]);
+      const widened = await install(backend, ["orders:read", "events:read"]);
       expect(widened.body.token).toBe(firstToken);
-      const issued = await call(backend, firstToken, "POST", "api-keys", {
-        label: "Bookkeeper sync",
-        scopes: ["orders:read"],
-      });
-      expect(issued.status).toBe(201);
-      const syncKey = String(issued.body.key);
       expect(await snapshotStatus(backend, firstToken)).toBe(200);
-      expect(await snapshotStatus(backend, syncKey)).toBe(200);
 
-      // The operator uninstalls the app: its token and its key stop.
+      // The operator uninstalls the app: its token stops.
       const uninstalled = await call(
         backend,
         SERVICE_TOKEN,
@@ -94,54 +83,23 @@ it(
       );
       expect(uninstalled.status).toBe(200);
       expect(await snapshotStatus(backend, firstToken)).toBe(401);
-      expect(await snapshotStatus(backend, syncKey)).toBe(401);
 
       // The operator installs the app again. The app gets a new token; the
-      // revoked token and the revoked key stay refused.
-      const again = await install(backend, [
-        "orders:read",
-        "credentials:write",
-      ]);
-      expect(again.status).toBe(200);
+      // revoked token stays refused.
+      const again = await install(backend, ["orders:read", "events:read"]);
+      expect(again).toMatchObject({
+        status: 200,
+        body: { state: "active", revokedBy: null },
+      });
       const newToken = String(again.body.token);
       expect(newToken).not.toBe(firstToken);
       expect(await snapshotStatus(backend, newToken)).toBe(200);
       expect(await snapshotStatus(backend, firstToken)).toBe(401);
-      expect(await snapshotStatus(backend, syncKey)).toBe(401);
-
-      const listed = await call(
-        backend,
-        SERVICE_TOKEN,
-        "GET",
-        "api-credentials",
-      );
-      const credentials = listed.body.credentials as readonly Record<
-        string,
-        unknown
-      >[];
-      // The list orders by creation time and then by id; both have the
-      // journey's one clock time, so the journey orders by kind.
-      const states = credentials
-        .map((credential) => ({
-          kind: String(credential.kind),
-          state: credential.state,
-          revokedBy: credential.revokedBy,
-        }))
-        .sort((left, right) => left.kind.localeCompare(right.kind));
-      expect(states).toEqual([
-        {
-          kind: "api_key",
-          state: "revoked",
-          revokedBy: `parent:${String(first.body.credentialId)}`,
-        },
-        { kind: "app_installation", state: "active", revokedBy: null },
-      ]);
       Object.assign(evidence, {
         firstInstall: "derived token",
         widenedScope: "same token",
-        afterUninstall: { appToken: 401, issuedKey: 401 },
-        afterReinstall: { newToken: 200, oldToken: 401, issuedKey: 401 },
-        credentials: states,
+        afterUninstall: { appToken: 401 },
+        afterReinstall: { newToken: 200, oldToken: 401 },
       });
       writeEvidence(
         "CREDENTIAL_LIFECYCLE_ARTIFACT_DIR",
@@ -155,7 +113,7 @@ it(
 );
 
 it(
-  "closes a merchant: every credential stops and no webhook reaches its endpoint",
+  "closes a merchant: every app token stops and no webhook reaches its endpoint",
   { timeout: 60_000 },
   async () => {
     const endpoint = new Endpoint();
@@ -163,23 +121,11 @@ it(
     const evidence: Evidence = {};
     try {
       await new StaffDesk(backend.admin, "closure").createTea();
-      const app = await install(backend, ["orders:read", "credentials:write"]);
+      const app = await install(backend, ["orders:read"]);
       const appToken = String(app.body.token);
-      const appKey = String(
-        (
-          await call(backend, appToken, "POST", "api-keys", {
-            label: "Bookkeeper sync",
-            scopes: ["orders:read"],
-          })
-        ).body.key,
-      );
-      const operatorKey = String(
-        (
-          await call(backend, SERVICE_TOKEN, "POST", "api-keys", {
-            label: "Till",
-            scopes: ["orders:read", "webhooks:write"],
-          })
-        ).body.key,
+      const tillToken = String(
+        (await install(backend, ["orders:read", "webhooks:write"], "till")).body
+          .token,
       );
       await subscribe(backend.admin, "orders", "closure_subscribe");
       const ana = await Buyer.start(backend.buyer, "closure_ana");
@@ -195,21 +141,16 @@ it(
         body: {
           schemaVersion: "commerce.merchant-closure.v1",
           merchantId,
-          revokedCredentials: 3,
+          revokedCredentials: 2,
           removedWebhookSubscriptions: 1,
           square: "none",
         },
       });
       const statuses = {
         appToken: await snapshotStatus(backend, appToken),
-        appKey: await snapshotStatus(backend, appKey),
-        operatorKey: await snapshotStatus(backend, operatorKey),
+        tillToken: await snapshotStatus(backend, tillToken),
       };
-      expect(statuses).toEqual({
-        appToken: 401,
-        appKey: 401,
-        operatorKey: 401,
-      });
+      expect(statuses).toEqual({ appToken: 401, tillToken: 401 });
 
       // A buyer still orders, and the café's endpoint gets no post.
       const ben = await Buyer.start(backend.buyer, "closure_ben");
@@ -219,17 +160,9 @@ it(
 
       // Nothing new is linked to the closed merchant.
       const refused = {
-        apiKey: await call(backend, SERVICE_TOKEN, "POST", "api-keys", {
-          label: "Late",
-          scopes: ["orders:read"],
-        }),
-        install: await install(backend, ["orders:read"]),
+        install: await install(backend, ["orders:read"], "late"),
         subscription: await subscribe(backend.admin, "late", "closure_late"),
       };
-      expect(refused.apiKey).toMatchObject({
-        status: 409,
-        body: { code: "merchant_closed" },
-      });
       expect(refused.install).toMatchObject({
         status: 409,
         body: { code: "merchant_closed" },
@@ -245,12 +178,12 @@ it(
       expect(repeated.body).toEqual(closed.body);
       Object.assign(evidence, {
         closure: {
-          revokedCredentials: 3,
+          revokedCredentials: 2,
           removedWebhookSubscriptions: 1,
         },
         afterClosure: statuses,
         webhookPosts: { before: postsBefore, after: endpoint.kinds.length },
-        refusedAfterClosure: ["api_key", "app_installation", "subscription"],
+        refusedAfterClosure: ["app_installation", "subscription"],
         repeatedClose: "same closure",
       });
       writeEvidence(
@@ -267,11 +200,11 @@ it(
 function install(
   backend: Backend,
   scopes: readonly string[],
+  appId = APP,
 ): ReturnType<typeof call> {
-  return call(backend, SERVICE_TOKEN, "PUT", `app-installations/${APP}`, {
+  return call(backend, SERVICE_TOKEN, "PUT", `app-installations/${appId}`, {
     scopes,
     externalReference: organisationId,
-    label: "Bookkeeper",
   });
 }
 

@@ -1,12 +1,19 @@
 import React from "react";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import {
+  cancelDialog,
+  closeDialogNow,
+  closeDialogThen,
+  isBackdropClick,
+  showDialog,
+} from "@kiji-kinetics/ui/dialog";
 import { useMessages } from "@kiji-kinetics/ui/language";
 
 /**
- * Modal dialog for agent console creation flows. Uses the native dialog
- * element with showModal(), so focus trapping, inertness of the page behind,
- * and Escape-to-close come from the platform: the same pattern the workspace
- * command palette uses.
+ * Modal dialog for agent console creation flows, on the shared modal
+ * helpers: it moves like every modal. The caller shows it only while it is
+ * open, so Escape, the close button and the backdrop play the exit first and
+ * then call `close`.
  */
 export function AgentModal(props: {
   readonly title: string;
@@ -20,6 +27,7 @@ export function AgentModal(props: {
   const common = useMessages(COMMON_MESSAGES);
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(openAgentModal.bind(null, dialog), []);
+  const close = closeDialogThen(dialog, props.close);
   return (
     <dialog
       className={
@@ -28,8 +36,8 @@ export function AgentModal(props: {
           : `agent-modal ${props.className}`
       }
       aria-label={props.title}
-      onCancel={cancelAgentModal.bind(null, props.close)}
-      onClick={closeAgentModalFromBackdrop.bind(null, props.close)}
+      onCancel={cancelDialog.bind(null, close)}
+      onClick={closeAgentModalFromBackdrop.bind(null, close)}
       ref={dialog}
     >
       <div className="agent-modal-panel">
@@ -42,7 +50,7 @@ export function AgentModal(props: {
             type="button"
             className="agent-modal-close"
             aria-label={common.close}
-            onClick={closeAgentModal.bind(null, props.close)}
+            onClick={close}
           >
             <CloseIcon />
           </button>
@@ -56,41 +64,19 @@ export function AgentModal(props: {
 
 function openAgentModal(
   dialog: React.RefObject<HTMLDialogElement | null>,
-): () => void {
-  const trigger = document.activeElement;
-  dialog.current?.showModal();
-  return closeOpenAgentModal.bind(null, dialog, trigger);
+): (() => void) | undefined {
+  const element = dialog.current;
+  if (element === null) return;
+  showDialog(element);
+  // A caller that removes the modal at once gets no exit.
+  return closeDialogNow.bind(null, element, undefined);
 }
 
-function closeOpenAgentModal(
-  dialog: React.RefObject<HTMLDialogElement | null>,
-  trigger: Element | null,
-): void {
-  if (dialog.current?.open === true) dialog.current.close();
-  if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
-}
-
-function cancelAgentModal(
-  close: () => void,
-  event: React.SyntheticEvent<HTMLDialogElement>,
-): void {
-  event.preventDefault();
-  close();
-}
-
-function closeAgentModal(close: () => void): void {
-  close();
-}
-
-/**
- * The dialog element fills the viewport, so a click that lands on the dialog
- * itself rather than the panel is a backdrop click.
- */
 function closeAgentModalFromBackdrop(
   close: () => void,
   event: React.MouseEvent<HTMLDialogElement>,
 ): void {
-  if (event.target === event.currentTarget) close();
+  if (isBackdropClick(event)) close();
 }
 
 function CloseIcon(): React.ReactNode {

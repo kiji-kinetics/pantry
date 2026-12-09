@@ -19,7 +19,7 @@ export const REGISTER_MESSAGES = defineMessages({
       "Kiji Pantry could not load the published café menu and counter policy.",
     noMenu: "No published café menu",
     noMenuDetail:
-      "Publish the café menu in Café › Menus before ringing up counter sales.",
+      "Publish the café menu in Menu Designer before ringing up counter sales.",
     cafeMenu: "Café menu",
     /** The line above the menu: cash, the terminal and the queue. */
     facts: (cash: boolean, terminal: string, queue: number) =>
@@ -55,6 +55,8 @@ export const REGISTER_MESSAGES = defineMessages({
       `Take one ${title} out, ${count} in the basket`,
     basketAndPayment: "Counter basket and payment",
     basket: "Basket",
+    viewBasket: (count: number) =>
+      `Basket · ${count} ${count === 1 ? "item" : "items"}`,
     clear: "Clear",
     noItems: "No items yet.",
     each: (price: string) => `${price} each`,
@@ -98,6 +100,12 @@ export const REGISTER_MESSAGES = defineMessages({
     handedOver: "Handed over to customer.",
     newSale: "New sale",
     queueAndNewSale: "Send to queue & new sale",
+    cancelSale: "Cancel sale",
+    sendingCancellation: "Sending…",
+    cancellationWaits:
+      "The cancellation waits for an owner or admin. The refund and the stock change after the approval.",
+    openOrders: "Open Orders to approve it",
+    saleCancelled: "This sale is cancelled.",
     checking: "Checking…",
     checkTerminal: "Check terminal",
     cancelling: "Cancelling…",
@@ -135,7 +143,7 @@ export const REGISTER_MESSAGES = defineMessages({
       "Kiji Pantry で公開中のカフェメニューとカウンターのポリシーを読み込めませんでした。",
     noMenu: "公開中のカフェメニューがありません",
     noMenuDetail:
-      "店頭で会計する前に、カフェ › メニューでカフェメニューを公開してください。",
+      "店頭で会計する前に、メニューデザイナーでカフェメニューを公開してください。",
     cafeMenu: "カフェメニュー",
     facts: (cash, terminal, queue) =>
       `${cash ? "現金 準備完了" : "現金 オフ"} · ${terminal} · 注文キュー ${queue}件`,
@@ -168,6 +176,7 @@ export const REGISTER_MESSAGES = defineMessages({
     takeOne: (title, count) => `${title}を1個減らす（カートに${count}個）`,
     basketAndPayment: "店頭のカートと支払い",
     basket: "カート",
+    viewBasket: (count) => `カート · ${count}個`,
     clear: "クリア",
     noItems: "まだ商品がありません。",
     each: (price) => `単価 ${price}`,
@@ -205,6 +214,12 @@ export const REGISTER_MESSAGES = defineMessages({
     handedOver: "お客様にお渡ししました。",
     newSale: "新しい会計",
     queueAndNewSale: "注文キューに送って新しい会計",
+    cancelSale: "会計をキャンセル",
+    sendingCancellation: "送信中…",
+    cancellationWaits:
+      "キャンセルはオーナーまたは管理者の承認を待っています。返金と在庫の変更は承認の後に行われます。",
+    openOrders: "注文ページで承認する",
+    saleCancelled: "この会計はキャンセル済みです。",
     checking: "確認中…",
     checkTerminal: "決済端末を確認",
     cancelling: "取り消し中…",

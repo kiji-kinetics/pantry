@@ -22,6 +22,11 @@ Organisation, for the demo and for the real Portal.
   the bakes. A sale at the Register changes Today, Orders and the counter.
 - `catalogue.ts` is the menu, the recipes and the supplier prices of
   `PATISSERIE_ITEMS`, the same records that `configure:patisserie-menu` writes.
+- `parts.ts` is the parts of the shop: the shortcrust, a recipe that the five
+  pies use as an ingredient. A real shop gets no part from the menu records.
+  `flavours.ts` makes the eight financiers one set of flavours.
+  `recipe-methods.ts` is the method of each recipe, with the time of a step
+  for the preparation timeline.
 - `generate/` makes the records that nobody writes by hand: the orders of a
   day, and the lots, the movements and the reservations of each stock row.
 - `shop-photo.ts` gives the address of a storefront photo. `media-id.ts` is the
@@ -31,6 +36,10 @@ Organisation, for the demo and for the real Portal.
   revisions and one draft room for each, so the Workflow shows its graph.
 - `preferences.ts` keeps the demo person's preferences in the tab's storage.
   `language.ts` reads the language when the demo starts.
+- `voice.ts` shows the voice button at the foot of each page, with voice
+  control off for the workspace. Each voice request gets Pantry's
+  `voice_disabled` refusal, so the session stops before it opens the
+  microphone or loads a voice file, and no command reaches a speech engine.
 - The other files give the answers of one area each.
 
 ## Languages

@@ -1,17 +1,18 @@
-# Daily & Weekly Store Search Instructions (North Kinshicho + South Skytree)
+# Daily & Weekly Store Search Instructions (North Kinshicho + South Skytree + Main-Road Kameido)
 
-Reusable search playbook for `/schedule` jobs. Always read `/Users/pta/Dev/purin-labs/pantry/docs/store-locations.md` first to load every already-seen listing ID and the current ledger.
+Reusable search playbook for `/schedule` jobs. Always read `/Users/pta/Dev/kiji-kinetics/pantry/docs/store-locations.md` first to load every already-seen listing ID and the current ledger.
 
 ---
 
 ## 1. Absolute Area Boundary (ZERO Exceptions)
 
-Search **ONLY** these two zones in Sumida-ku:
+Search **ONLY** these three zones:
 
-1. **North Kinshicho:** `Kinshi 1–4` (`錦糸1〜4`), `Taihei 1–4` (`太平1〜4`)
-2. **South Skytree:** `Yokogawa 1–5` (`横川1〜5`), `Narihira 1–5` (`業平1〜5`), `Oshiage 1` (`押上1`)
+1. **North Kinshicho (Sumida-ku):** `Kinshi 1–4` (`錦糸1〜4`), `Taihei 1–4` (`太平1〜4`)
+2. **South Skytree (Sumida-ku):** `Yokogawa 1–5` (`横川1〜5`), `Narihira 1–5` (`業平1〜5`), `Oshiage 1` (`押上1`)
+3. **Main-Road Kameido (Koto-ku):** `Kameido 1–7` (`亀戸1〜7`) — strictly along main roads (`明治通り`, `京葉道路/国道14号`, `蔵前橋通り`, `亀戸中央通り商店街`) or within `≤ 6 min` walk of JR Kameido Sta. / Kameido-Suijin Sta. (reject deep residential alleys, love-hotel blocks, and raw garages without toilets).
 
-**Hard reject (NEVER include):** South Kinshicho (`Kotobashi 1–5`), ALL of `Kameido 1–9`, `Kiyosumi-Shirakawa`, `Oshiage 2–3`, and every other Tokyo chome or ward.
+**Hard reject (NEVER include):** South Kinshicho (`Kotobashi 1–5`), `Shin-Koiwa` / across the Arakawa River, `Yahiro`, `Higashi-Mukojima`, `Oshiage 2–3`, and every other outside chome or ward.
 
 ---
 
@@ -20,7 +21,7 @@ Search **ONLY** these two zones in Sumida-ku:
 - **Floor:** Street-level **1F ONLY** (reject B1F, 2F-only, piloti parking setback, and ceilings under `2.4 m`).
 - **Use:** Western pastry, bakery, café, or light F&B permitted or consultable (`洋菓子・パン・カフェ・軽飲食可・飲食相談`). Reject explicit `飲食店不可` and salon-only units.
 - **Size:** `22–65 m²` (flag standout units up to `80 m²` only if rent stays within budget).
-- **Price:** **≤ ¥250,000/mo total** (`¥120k–¥200k` ideal for side streets; up to `¥250k` only for high-foot-traffic blocks). Reject `¥280k+` units.
+- **Price:** **≤ ¥250,000/mo headline total** (`¥120k–¥200k` ideal for side streets; up to `¥250k` only for high-foot-traffic blocks) and **≤ ¥260,000/mo true 3-year effective monthly cost**. Reject `¥280k+` units.
 - **Quality gate:** Reject adjacent love hotels, narrow single-door tubes with no glass potential, and obvious stale occupied listings.
 
 ---
@@ -69,6 +70,6 @@ _(Skip dead/non-Tokyo/empty sites: `tenpoinfo.com`, `inukiya.com`, `inukisokuho.
 For every genuinely **NEW** unseen 1F unit inside North Kinshicho or South Skytree:
 
 1. Open the listing detail page with the `browser` subagent (`Model: "flash"`) to inspect exterior photos, floor plan, ceiling height, frontage width, and neighboring street context.
-2. Append the verified new unit to `/Users/pta/Dev/purin-labs/pantry/docs/store-locations.md` under a dated batch entry.
+2. Append the verified new unit to `/Users/pta/Dev/kiji-kinetics/pantry/docs/store-locations.md` under a dated batch entry.
 3. Report only genuinely new qualifying units in ASD-STE100 Simplified Technical English: exact chome/address, area (`m²` / `坪`), headline monthly total (`rent + mgmt + tax`), **true 3-year effective monthly cost** (`(36 × total monthly rent + all non-refundable upfront & renewal fees + buyout) ÷ 36`), frontage and ceiling notes, F&B status, and direct URL. Flag heavy fee-padding (`企画料`, `2+ mo` key money, `2+ mo` deposit cut) upfront.
-4. If zero new qualifying 1F units appeared, reply with one short line confirming zero new 1F units in North Kinshicho or South Skytree.
+4. If zero new qualifying 1F units appeared, reply with one short line confirming zero new 1F units in North Kinshicho, South Skytree, or Main-Road Kameido.

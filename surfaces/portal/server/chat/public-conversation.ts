@@ -138,16 +138,7 @@ function publicTimelineEvent(event: ChatTimelineEvent): unknown {
         text: event.text,
         sources: event.sources,
         usage: event.usage,
-        rating: event.rating ?? null,
         ...(event.question === undefined ? {} : { question: event.question }),
-      };
-    case "connector":
-      return {
-        ...base,
-        kind: event.kind,
-        text: event.text,
-        document: event.document,
-        target: event.target,
       };
     case "tool_started":
       return { ...base, kind: event.kind, tool: event.tool };

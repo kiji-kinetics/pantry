@@ -1,4 +1,4 @@
-// Plan 78 step 2: the API scopes of Commerce admin credentials and the app
+// Plan 78 step 2: the API scopes of an app installation, and the app
 // installation that packages/commerce-client reads in
 // src/admin-client.ts. `pnpm lint:commerce-spec` reads the scope list here.
 import { Type, type Static } from "typebox";
@@ -8,7 +8,6 @@ import {
   ReadonlyOpenObject,
   wireRecordParser,
 } from "./wire-objects.ts";
-import { Nullable } from "./client-wire-fields.ts";
 
 export const COMMERCE_API_SCOPES = [
   "catalog:read",
@@ -30,13 +29,8 @@ export const COMMERCE_API_SCOPES = [
   "webhooks:write",
   "entity_plane:read",
   "entity_plane:write",
-  // Creates, lists and revokes the merchant's API keys (Plan 80 step 3). A
-  // key may only grant scopes that its creator holds, and no key may hold
-  // this scope or payments:record.
-  "credentials:write",
   // Records provider results (captures, disputes, payment resolutions) that
-  // Commerce does not check with the provider. Only an app installation may
-  // hold it; an API key may not.
+  // Commerce does not check with the provider.
   "payments:record",
 ] as const;
 
@@ -62,63 +56,10 @@ export const parseCommerceAppInstallationV1Record = wireRecordParser(
 );
 
 /**
- * The lifecycle of an API credential (Refactor 15, refactor 11): `active`,
- * then `revoked` by a person, by the revocation of the credential that issued
- * it, or by the merchant's closure, or `expired` at its `expiresAt`.
+ * The lifecycle of an app installation (Refactor 15, refactor 11): `active`,
+ * then `revoked` when the operator uninstalls the app or the merchant closes.
  */
-export type CredentialState = "active" | "revoked" | "expired";
-
-/** One API credential of a merchant: an API key or an app installation. */
-const commerceApiCredentialV1Schema = ReadonlyOpenObject({
-  credentialId: Type.String(),
-  kind: Type.Union([Type.Literal("api_key"), Type.Literal("app_installation")]),
-  appId: Nullable(Type.String()),
-  label: Type.String(),
-  scopes: ImmutableArray(commerceApiScopeSchema),
-  createdAt: Type.String(),
-  revokedAt: Nullable(Type.String()),
-  state: Type.Optional(
-    Type.Union([
-      Type.Literal("active"),
-      Type.Literal("revoked"),
-      Type.Literal("expired"),
-    ]),
-  ),
-  /**
-   * Who revoked it: `operator`, `credential:<id>`, `parent:<id>` when the
-   * credential that issued it was revoked, or `merchant_closure`.
-   */
-  revokedBy: Type.Optional(Nullable(Type.String())),
-  expiresAt: Type.Optional(Nullable(Type.String())),
-  /** The app installation that issued this key; null for the operator. */
-  parentCredentialId: Type.Optional(Nullable(Type.String())),
-});
-
-/** A new API key (Plan 80 step 3); `key` is shown only in this answer. */
-const commerceIssuedApiKeyV1Schema = ReadonlyOpenObject({
-  ...commerceApiCredentialV1Schema.properties,
-  key: Type.String(),
-});
-export type CommerceIssuedApiKeyV1 = Static<
-  typeof commerceIssuedApiKeyV1Schema
->;
-
-const commerceApiCredentialsV1Schema = ReadonlyOpenObject({
-  credentials: ImmutableArray(commerceApiCredentialV1Schema),
-});
-export type CommerceApiCredentialsV1 = Static<
-  typeof commerceApiCredentialsV1Schema
->;
-
-export const parseCommerceApiCredentialV1Record = wireRecordParser(
-  commerceApiCredentialV1Schema,
-);
-export const parseCommerceIssuedApiKeyV1Record = wireRecordParser(
-  commerceIssuedApiKeyV1Schema,
-);
-export const parseCommerceApiCredentialsV1Record = wireRecordParser(
-  commerceApiCredentialsV1Schema,
-);
+export type CredentialState = "active" | "revoked";
 
 /**
  * What a merchant's closure ended (Refactor 15, refactor 11): every
@@ -131,7 +72,6 @@ const commerceMerchantClosureV1Schema = ReadonlyOpenObject({
   closedAt: Type.String(),
   revokedCredentials: NonNegativeInteger,
   removedWebhookSubscriptions: NonNegativeInteger,
-  removedStripeAccounts: NonNegativeInteger,
   /** `revoked` at Square, `forgotten` here only, or `none`. */
   square: Type.Union([
     Type.Literal("revoked"),

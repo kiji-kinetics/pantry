@@ -1,4 +1,5 @@
 import type { DeviceReadiness } from "@kiji-kinetics/control-api";
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type { BakeRunInput } from "@kiji-kinetics/production-simulation/physical";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -74,6 +75,9 @@ const OVEN_TEMPERATURE_C = 180;
  */
 const UNLOAD_GRACE_SECONDS = 60;
 
+// Why a run did not start has its Japanese in `BAKE_TEXTS` (Plan 101).
+const bakeText = BAKE_TEXTS.text;
+
 function problem(
   code: string,
   message: string,
@@ -81,15 +85,25 @@ function problem(
   return { ok: false, error: { code, message } };
 }
 
-function describe(readiness: DeviceReadiness): string {
-  switch (readiness.kind) {
-    case "blocked":
-      return readiness.reason.replaceAll("_", " ");
-    case "busy":
-      return "busy with another task";
-    default:
-      return readiness.kind.replaceAll("_", " ");
-  }
+/** The words of a device that takes no task now, a value of its problem. */
+const NOT_READY = {
+  busy: bakeText("busy with another task"),
+  not_applicable: bakeText("not applicable"),
+  pending: bakeText("pending"),
+  restricted: bakeText("restricted"),
+  revoked: bakeText("revoked"),
+  fault: bakeText("fault"),
+  paused: bakeText("paused"),
+  connection_lost: bakeText("connection lost"),
+  result_unknown: bakeText("result unknown"),
+} as const;
+
+function describe(
+  readiness: Exclude<DeviceReadiness, { kind: "ready" }>,
+): string {
+  return NOT_READY[
+    readiness.kind === "blocked" ? readiness.reason : readiness.kind
+  ];
 }
 
 /** Chooses the run's devices and builds its engine input from the proposal. */
@@ -109,7 +123,10 @@ async function planRun(
   if (proposal.mouldGroups > OVEN_SHELVES)
     return problem(
       "bake_run_too_large",
-      `The oven holds ${OVEN_SHELVES} mould groups, and this proposal has ${proposal.mouldGroups}.`,
+      bakeText(
+        "The oven holds {shelves} mould groups, and this proposal has {groups}.",
+        { shelves: OVEN_SHELVES, groups: proposal.mouldGroups },
+      ),
     );
   const found = await ports.kitchenDevices(proposal.kitchenLocation);
   // The first two by name: a load prefers the first, an unload the second.
@@ -131,24 +148,39 @@ async function planRun(
   if (first === undefined || second === undefined)
     return problem(
       "bake_run_cobot_missing",
-      `The run needs two active cobots with the ${MOVE_CAPABILITY} capability at ${proposal.kitchenLocation}, and ${cobots.length} are enrolled. Confirm them on the Devices page.`,
+      bakeText(
+        "The run needs two active cobots with the {capability} capability at {location}, and {count} are enrolled. Confirm them on the Devices page.",
+        {
+          capability: MOVE_CAPABILITY,
+          location: proposal.kitchenLocation,
+          count: cobots.length,
+        },
+      ),
     );
   if (oven === undefined)
     return problem(
       "bake_run_oven_missing",
-      `No active oven with the bake capability is enrolled at ${proposal.kitchenLocation}.`,
+      bakeText(
+        "No active oven with the bake capability is enrolled at {location}.",
+        { location: proposal.kitchenLocation },
+      ),
     );
   for (const device of [first, second, oven])
     if (device.readiness.kind !== "ready")
       return problem(
         "bake_run_device_not_ready",
-        `${device.name} is not ready: ${describe(device.readiness)}. Check it on the Devices page, then start the run.`,
+        bakeText(
+          "{device} is not ready: {state}. Check it on the Devices page, then start the run.",
+          { device: device.name, state: describe(device.readiness) },
+        ),
       );
   const times = await ports.recipeTimes(proposal);
   if (times === null)
     return problem(
       "bake_run_program_missing",
-      `Recipe revision ${proposal.workflowRevision} has no bake step with a time.`,
+      bakeText("Recipe revision {revision} has no bake step with a time.", {
+        revision: proposal.workflowRevision,
+      }),
     );
   const devices: BakeRunDevice[] = [
     ...[first, second].map((device) => ({
@@ -213,7 +245,7 @@ export async function startProposalRun(
   if (proposal.state !== "approved" || decision === null)
     return problem(
       "bake_proposal_not_approved",
-      "Only an approved proposal starts a bake run.",
+      bakeText("Only an approved proposal starts a bake run."),
     );
   const mode = await readBakeAuthority(
     db,

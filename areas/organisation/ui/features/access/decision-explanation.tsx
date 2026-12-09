@@ -2,7 +2,9 @@ import React from "react";
 import { CircleAlert, CircleCheck, ShieldAlert, X } from "lucide-react";
 
 import type { AccessExplainResult } from "@kiji-kinetics/control-api/portal/access-models";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
+import type { Language } from "@kiji-kinetics/std/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { ACCESS_MESSAGES, type AccessMessages } from "./access-messages";
 import { modeLabel } from "./presentation";
 
@@ -15,8 +17,13 @@ export function ExplanationPanel(
   }>,
 ): React.ReactNode {
   const words = useMessages(ACCESS_MESSAGES).explanation;
+  const language = useLanguage();
   if (props.explanation === null) return null;
-  const presentation = explanationPresentation(words, props.explanation);
+  const presentation = explanationPresentation(
+    words,
+    language,
+    props.explanation,
+  );
   return (
     <aside
       className={`access35-explanation ${props.explanation.kind}`}
@@ -67,8 +74,10 @@ export function ExplanationPanel(
   );
 }
 
+/** The server words a reason and a next step (`ACCESS_TEXTS`). */
 function explanationPresentation(
   words: Words,
+  language: Language,
   explanation: AccessExplainResult,
 ): Readonly<{
   title: string;
@@ -87,22 +96,22 @@ function explanationPresentation(
     case "approval_required":
       return {
         title: words.approvalRequired,
-        reason: explanation.reason,
+        reason: ACCESS_TEXTS.in(language, explanation.reason),
         remediation: words.requestApproval,
         icon: <CircleAlert aria-hidden="true" size={22} />,
       };
     case "denied":
       return {
         title: words.denied,
-        reason: explanation.reason,
-        remediation: explanation.remediation,
+        reason: ACCESS_TEXTS.in(language, explanation.reason),
+        remediation: ACCESS_TEXTS.in(language, explanation.remediation),
         icon: <ShieldAlert aria-hidden="true" size={22} />,
       };
     case "unavailable":
       return {
         title: words.unavailable,
-        reason: explanation.reason,
-        remediation: explanation.remediation,
+        reason: ACCESS_TEXTS.in(language, explanation.reason),
+        remediation: ACCESS_TEXTS.in(language, explanation.remediation),
         icon: <CircleAlert aria-hidden="true" size={22} />,
       };
   }

@@ -1159,7 +1159,7 @@
   font-size: 0.8125rem;
   font-weight: 400;
   background: var(--ground);
-  border: 1px solid var(--border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: var(--pantry-radius-control);
 }
 .recipe-graph-drawer input[type="checkbox"] {

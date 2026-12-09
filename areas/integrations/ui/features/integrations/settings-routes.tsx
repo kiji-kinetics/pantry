@@ -657,7 +657,6 @@ function emptyIntegrationDetailData(): IntegrationDetailRouteData {
     destinations: [],
     slackRouting: [],
     supportDiagnostics: null,
-    credentialInventory: null,
     agentMailboxes: [],
     emailReplies: [],
     emailOperational: [],
@@ -718,7 +717,6 @@ export function IntegrationsRouteView(props: {
           ) : null}
           <IntegrationsPage
             organisationId={props.props.organisationId}
-            stripeSetup={props.props.transport.stripeSetup}
             komojuSetup={props.props.transport.komojuSetup}
             initialIntegrationId={
               props.requestedIntegration.kind === "detail"
@@ -763,7 +761,6 @@ export function IntegrationsRouteView(props: {
             emailReplies={detailData.emailReplies}
             emailOperational={detailData.emailOperational}
             mailboxInstallations={detailData.mailboxInstallations}
-            credentialInventory={detailData.credentialInventory}
             setupDefaults={props.content.data.setupDefaults}
             setupFeedback={props.setupFeedback}
             readiness={props.content.data.readiness}

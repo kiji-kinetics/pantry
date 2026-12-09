@@ -56,10 +56,8 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/connections
 
-- Folders: 7
-  - `foundation/connections/custom-connectors/`
+- Folders: 5
   - `foundation/connections/data/`
-  - `foundation/connections/external-records/`
   - `foundation/connections/mail/`
   - `foundation/connections/provider-adapters/`
   - `foundation/connections/slack/`
@@ -69,7 +67,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/authority
 
-- Folders: 14
+- Folders: 13
   - `foundation/authority/`
   - `foundation/authority/access-control/`
   - `foundation/authority/actors/`
@@ -81,7 +79,6 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/authority/policy/`
   - `foundation/authority/policy/information-flow/`
   - `foundation/authority/request-authority/`
-  - `foundation/authority/seams/`
   - `foundation/authority/slack/`
   - `foundation/authority/vault-onepassword/`
 - Packages: `foundation/authority`
@@ -89,11 +86,10 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/control
 
-- Folders: 5
+- Folders: 4
   - `foundation/control/portal/`
   - `foundation/control/worker/`
   - `foundation/control/worker/admission/`
-  - `foundation/control/worker/gateway/`
   - `foundation/control/worker/routes/`
 - Packages: `foundation/control`
 - Tables (1): `control_oidc_state`
@@ -246,13 +242,11 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/commerce
 
-- Folders: 30
+- Folders: 25
   - `areas/commerce/server/`
   - `areas/commerce/server/actors/`
-  - `areas/commerce/server/actors/commerce-projection/`
   - `areas/commerce/server/actors/organisation/`
   - `areas/commerce/server/agent-tools/commerce/`
-  - `areas/commerce/server/commerce-lab/`
   - `areas/commerce/server/contract/`
   - `areas/commerce/server/control/`
   - `areas/commerce/server/control/admission/`
@@ -262,10 +256,8 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/server/entity-plane/`
   - `areas/commerce/server/payout-providers/`
   - `areas/commerce/server/payouts/`
-  - `areas/commerce/server/stripe/`
   - `areas/commerce/ui/`
   - `areas/commerce/ui/features/`
-  - `areas/commerce/ui/features/api-keys/`
   - `areas/commerce/ui/features/bank-payouts/`
   - `areas/commerce/ui/features/checkout-profiles/`
   - `areas/commerce/ui/features/commerce/`
@@ -276,9 +268,8 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/ui/features/payment-accounts/`
   - `areas/commerce/ui/features/payments/`
   - `areas/commerce/ui/features/payouts/`
-  - `areas/commerce/ui/features/webhooks/`
 - Packages: `areas/commerce`, `packages/checkout`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`, `packages/commerce-query-sqlite`, `packages/product-description-crdt`, `services/commerce`
-- Tables (12): `commerce_capability_activation`, `commerce_export_preset_publication`, `commerce_lab_organisation`, `commerce_lab_run`, `commerce_webhook_subscription`, `paid_receipt`, `supplier_destination_revision`, `supplier_payable`, `supplier_payout`, `supplier_payout_attempt`, `supplier_payout_certification`, `supplier_payout_event`
+- Tables (11): `commerce_action_notice`, `commerce_capability_activation`, `commerce_export_preset_publication`, `commerce_webhook_subscription`, `paid_receipt`, `supplier_destination_revision`, `supplier_payable`, `supplier_payout`, `supplier_payout_attempt`, `supplier_payout_certification`, `supplier_payout_event`
 - Public files: `areas/commerce/server/contract/`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`
 
 ## areas/commerce/contract
@@ -350,19 +341,13 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/integrations
 
-- Folders: 23
-  - `areas/integrations/server/`
-  - `areas/integrations/server/actors/`
+- Folders: 17
   - `areas/integrations/server/agent-tools/integrations/`
   - `areas/integrations/server/agent-tools/jev/`
   - `areas/integrations/server/contract/`
   - `areas/integrations/server/control/routes/`
-  - `areas/integrations/server/control/routes/custom-connectors/`
   - `areas/integrations/server/control/routes/integrations/`
-  - `areas/integrations/server/custom-connectors/`
   - `areas/integrations/server/data/`
-  - `areas/integrations/server/external-records/`
-  - `areas/integrations/server/gateway/`
   - `areas/integrations/server/google-profile/`
   - `areas/integrations/server/jev-features/`
   - `areas/integrations/server/provider-adapters/`
@@ -375,7 +360,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/integrations/ui/features/vault/`
   - `areas/integrations/ui/pages/`
 - Packages: `areas/integrations`
-- Tables (9): `credential_rotation`, `custom_connector`, `custom_connector_account_binding`, `custom_connector_revision`, `custom_connector_setup_attempt`, `discord_interaction_install`, `google_profile_link`, `mail_classification_eligibility`, `provider_account_cleanup`
+- Tables (4): `custom_connector`, `google_profile_link`, `mail_classification_eligibility`, `provider_account_cleanup`
 - Public files: `areas/integrations/server/contract/`, `areas/integrations/ui/features/integrations/connect-consent-dialog.tsx`, `areas/integrations/ui/provider-onboarding.tsx`
 
 ## areas/integrations/contract
@@ -390,7 +375,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen
 
-- Folders: 38
+- Folders: 39
   - `apps/portal/src/espresso/`
   - `areas/kitchen/server/`
   - `areas/kitchen/server/actors/`
@@ -405,6 +390,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/server/data/`
   - `areas/kitchen/server/purchasing/`
   - `areas/kitchen/server/scenarios/`
+  - `areas/kitchen/server/simulation/`
   - `areas/kitchen/ui/features/`
   - `areas/kitchen/ui/features/bakes/`
   - `areas/kitchen/ui/features/costs/`
@@ -430,7 +416,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/ui/features/workflow-simulator/docks/`
   - `areas/kitchen/ui/features/workflow-simulator/spatial/`
 - Packages: `areas/kitchen`, `packages/bakery-model`, `packages/bakery-workflow`, `packages/costs-sheet-crdt`, `packages/kitchen-control-api`, `packages/production-plan-crdt`, `packages/production-simulation`, `packages/workflow-canvas-crdt`
-- Tables (21): `bake_authority`, `bake_hand_record`, `bake_plan_dismissal`, `bake_plan_step`, `bake_proposal`, `bake_run`, `bake_stock_level`, `bake_stock_level_day`, `bakery_agent_run_save`, `bakery_agent_scenario_save`, `bakery_cost_plan`, `bakery_cost_product_plan`, `bakery_lot_invoice_cost`, `bakery_surface_effect_delivery`, `bakery_surface_timeline_event`, `bakery_workflow`, `bakery_workflow_revision`, `kitchen_floor_layout`, `kitchen_product_workflow`, `kitchen_scenario`, `kitchen_scenario_revision`
+- Tables (24): `bake_authority`, `bake_hand_record`, `bake_plan_dismissal`, `bake_plan_step`, `bake_proposal`, `bake_run`, `bake_stock_level`, `bake_stock_level_day`, `bakery_agent_run_save`, `bakery_agent_scenario_save`, `bakery_cost_plan`, `bakery_cost_product_plan`, `bakery_lot_invoice_cost`, `bakery_surface_effect_delivery`, `bakery_surface_timeline_event`, `bakery_workflow`, `bakery_workflow_revision`, `kitchen_floor_layout`, `kitchen_product_workflow`, `kitchen_scenario`, `kitchen_scenario_revision`, `kitchen_simulation_job`, `kitchen_simulation_quota`, `kitchen_simulation_quota_usage`
 - Public files: `packages/kitchen-control-api`, `packages/production-plan-crdt`
 
 ## areas/kitchen/contract
@@ -469,12 +455,6 @@ import each of its files. A module with no line for one of these has none.
   - `areas/organisation/contract/ui/features/access/`
   - `areas/organisation/contract/ui/pages/`
 - Packages: `areas/organisation/contract`
-
-## areas/shopify
-
-- Folders: 2
-  - `areas/integrations/shopify/`
-  - `areas/integrations/shopify/connector/`
 
 ## surfaces/docs-site
 
@@ -565,8 +545,4 @@ import each of its files. A module with no line for one of these has none.
   - `workers/platform/src/slack-ingress/`
   - `workers/platform/src/vault-onepassword/`
 - Packages: `workers/platform`
-- Tables (3): `thread_binding`, `thread_file_watch`, `tool_call`
-
-## workers/punter
-
-- Packages: `scripts/punter`
+- Tables (2): `thread_binding`, `tool_call`

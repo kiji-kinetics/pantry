@@ -1,4 +1,4 @@
-// The money that Stripe and Square send to the merchant's bank: how much, the
+// The money that Square sends to the merchant's bank: how much, the
 // day that it arrives, and the sales that it pays out. It names no bank account.
 import { Type, type Static } from "typebox";
 import { NonNegativeInteger, SafeInteger } from "@kiji-kinetics/contract-schema";
@@ -13,7 +13,7 @@ import {
   wireRecordParser,
 } from "./wire-objects.ts";
 
-const provider = Type.Union([Type.Literal("stripe"), Type.Literal("square")]);
+const provider = Type.Literal("square");
 
 const commerceBankPayoutV1Schema = ReadonlyStrictObject({
   provider,

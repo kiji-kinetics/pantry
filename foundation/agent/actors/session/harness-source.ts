@@ -26,10 +26,7 @@ import type { HarnessHistoryRead } from "../harness-history";
 import type { CanonicalHarnessCheckpointInput } from "../agent-session-harness-checkpoint";
 import { digestModelRoute } from "../../models/route";
 import { harnessToolCatalogDigest } from "../embedded-harness-tool-host";
-import type {
-  ToolRegistry,
-  TurnTool,
-} from "@kiji-kinetics/agent-tools/catalog/tool-registry";
+import type { ToolRegistry } from "@kiji-kinetics/agent-tools/catalog/tool-registry";
 import type { SessionToolWiring } from "./tool-wiring";
 import type {
   EmbeddedHarnessAdapter,
@@ -66,24 +63,18 @@ import type {
 } from "@kiji-kinetics/agent-tools/catalog/types";
 
 /**
- * The tools that a turn adds to the tool list, with the live authority that
- * selected them. The same Actor call decides its other capability questions
- * against this authority and does not read the grants again.
+ * The live authority of a turn. The same Actor call decides each capability
+ * question of the turn against it and does not read the grants again.
  */
-export type AcceptedTurnTools = Readonly<{
-  readonly authority: CurrentEffectiveGrantAuthority;
-  readonly turnTools: readonly TurnTool[];
-}>;
-
-export async function resolveAcceptedTurnTools(input: {
-  /** Gives the tools that the grants of the turn select. */
-  readonly turnTools: SessionToolWiring["turnTools"];
+export async function resolveTurnAuthority(input: {
   readonly scope: OrganisationExecutionScope;
   readonly organisationId: OrganisationId;
   readonly authority: RequestAuthority;
   readonly userAuthority: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationUserAuthority;
   readonly assignment: CaseAssignment;
-}): Promise<Result<AcceptedTurnTools, CanonicalEmbeddedHarnessRunError>> {
+}): Promise<
+  Result<CurrentEffectiveGrantAuthority, CanonicalEmbeddedHarnessRunError>
+> {
   const authority = await resolveEffectiveGrantSetForAuthorityPartition({
     db: input.scope.database,
     accountAccess: input.scope.accountAccess,
@@ -93,26 +84,11 @@ export async function resolveAcceptedTurnTools(input: {
     authority: input.authority,
     authorityPartition: input.assignment.authorityPartition,
   });
-  if (!authority.ok) {
-    return {
-      ok: false,
-      error: { code: "embedded_harness_authority_partition_unavailable" },
-    };
-  }
-  const catalog = await input.turnTools({
-    database: input.scope.database,
-    effectiveGrants: authority.value.effectiveGrantSet,
-  });
-  return catalog.ok
-    ? {
-        ok: true,
-        value: { authority: authority.value, turnTools: catalog.value },
-      }
+  return authority.ok
+    ? { ok: true, value: authority.value }
     : {
         ok: false,
-        error: {
-          code: "embedded_harness_custom_connector_catalog_unavailable",
-        },
+        error: { code: "embedded_harness_authority_partition_unavailable" },
       };
 }
 
@@ -123,8 +99,6 @@ export async function resolveCanonicalEmbeddedHarnessCheckpointBinding(input: {
   runtime: CanonicalEmbeddedHarnessRuntimeSource;
   harnessInstructions: string;
   assignment: CaseAssignment;
-  /** The tools that this turn adds to the tool list. */
-  turnTools: readonly TurnTool[];
   bakerySurfaceCommands: readonly string[];
   memoryProposal: boolean;
   followUp: boolean;
@@ -164,7 +138,6 @@ export async function resolveCanonicalEmbeddedHarnessCheckpointBinding(input: {
   const currentCatalogDigest = await harnessToolCatalogDigest(
     input.registry,
     capabilities.value,
-    input.turnTools,
     input.bakerySurfaceCommands,
     input.memoryProposal,
     input.followUp,

@@ -535,7 +535,7 @@ def record_dimensions(scene, root):
         "interior_nominal_m": interior,
         "door_effective_width_m": 0.352,
         "visual_status": "studio-polished dimensioned visual model with SUS304 HL textures and baked Japanese decals",
-        "physics_status": "Synchronized with build_refrigerator_physics.py MJCF export",
+        "physics_status": "Synchronized with the MJCF export of specs/hoshizaki-rt-120snj.json",
         "assumptions": ["Door axes and 100 degree preview limit", "Shelf wire gauge and shelf positions", "Evaporator vertical extent and hidden internals", "Example 3.0 C display"],
         "object_count": 1 + len(root.children_recursive),
     }

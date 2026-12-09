@@ -1,11 +1,11 @@
 import { isRecord } from "@kiji-kinetics/std";
 
 /**
- * The money that Stripe and Square send to the shop's bank: how much, the day
- * that it arrives and the sales that it pays out. It names no bank account.
+ * The money that Square sends to the shop's bank: how much, the day that it
+ * arrives and the sales that it pays out. It names no bank account.
  */
 export type BankPayout = Readonly<{
-  provider: "stripe" | "square";
+  provider: "square";
   payoutId: string;
   /** The amount is negative when the provider takes money back. */
   amount: Readonly<{ amountMinor: number; currency: string }>;
@@ -18,7 +18,7 @@ export type BankPayout = Readonly<{
 
 /** How this read went for one connected provider. */
 export type BankPayoutSource = Readonly<{
-  provider: "stripe" | "square";
+  provider: "square";
   /**
    * `needs_permission`: the provider refused the key or the token. Square
    * also names its cause: a missing scope, a token that Square refused to
@@ -42,7 +42,7 @@ export type BankPayoutsWindow = Readonly<{
 }>;
 
 function isProvider(value: unknown): value is BankPayout["provider"] {
-  return value === "stripe" || value === "square";
+  return value === "square";
 }
 
 function isBankPayoutSource(value: unknown): value is BankPayoutSource {

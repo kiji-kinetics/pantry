@@ -157,7 +157,7 @@ describe("onboarding activation", () => {
           capabilityProfile: "approved_provider_writes",
           outputScreeningMode: "stream",
           highStakesWrites: "approval_required",
-          approvalAuthentication: { highStakes: "seams_nep413" },
+          approvalAuthentication: { highStakes: "webauthn_step_up" },
         }),
         organisation.organisationId,
       )
@@ -175,9 +175,9 @@ describe("onboarding activation", () => {
     expect(readiness.approvalAuthentication).toEqual([
       {
         action_class: "high_stakes",
-        branch: "seams_nep413",
+        branch: "webauthn_step_up",
         ready: false,
-        reason: "seams_identity_unlinked",
+        reason: "webauthn_credential_missing",
       },
     ]);
 
@@ -188,9 +188,9 @@ describe("onboarding activation", () => {
     expect(persisted?.approvalAuthentication).toEqual([
       {
         action_class: "high_stakes",
-        branch: "seams_nep413",
+        branch: "webauthn_step_up",
         ready: false,
-        reason: "seams_identity_unlinked",
+        reason: "webauthn_credential_missing",
       },
     ]);
   });
@@ -614,11 +614,6 @@ describe("onboarding activation", () => {
       now: NOW,
     });
     await seedReadyOnboarding(db, organisation.organisationId, owner.userId);
-    await replaceShopifyWithPantryCommerce(
-      db,
-      organisation.organisationId,
-      owner.userId,
-    );
 
     const started = await beginOnboardingActivation({
       db,
@@ -666,7 +661,6 @@ describe("onboarding activation", () => {
       systemKind: "builtin_commerce",
       commerceSystemRevision: 1,
       destinationId: "activation-channel",
-      shopifyAccounts: 0,
       stripeAccounts: 0,
       slackAccounts: 1,
     });
@@ -1480,8 +1474,7 @@ async function readReadProposeCapabilityEvidence(
             (SELECT COUNT(*) FROM organisation_capability_policy AS policy
              WHERE policy.organisation_id = onboarding.organisation_id
                AND policy.mode <> 'disabled'
-               AND (policy.capability_id LIKE 'stripe.%'
-                OR policy.capability_id LIKE 'shopify.%')) AS enabledProviderWriteTools
+               AND policy.capability_id LIKE 'stripe.%') AS enabledProviderWriteTools
      FROM organisation_onboarding AS onboarding
      JOIN organisation_setup_snapshot AS policy
        ON policy.organisation_id = onboarding.organisation_id
@@ -1557,12 +1550,9 @@ async function seedReadyOnboarding(
        ) VALUES
          ('activation_slack_connection', ?, 'slack', 'shared_pantry_app', 'connection_credential', 1,
           'vault:activation:slack', 'active', '[]', ?, ?, ?, NULL, NULL,
-          'development', 'activation-workspace'),
-         ('activation_shop_connection', ?, 'shopify', 'shared_pantry_app', 'connection_credential', 1,
-          'vault:activation:shopify', 'active', '[]', ?, ?, ?, NULL, NULL,
-          'development', 'activation-shop')`,
+          'development', 'activation-workspace')`,
       )
-      .bind(organisationId, userId, NOW, NOW, organisationId, userId, NOW, NOW),
+      .bind(organisationId, userId, NOW, NOW),
     session
       .prepare(
         `INSERT INTO integration_account (
@@ -1575,13 +1565,9 @@ async function seedReadyOnboarding(
          ('activation_slack_account', ?, 'activation_slack_connection', 'slack',
           'activation-workspace', 'workspace', 'Activation workspace', 'active',
           NULL, '[]', '{"kind":"operator"}', '{"kind":"organisation_default"}',
-          ?, ?, NULL, NULL, NULL, 'development', 1),
-         ('activation_shop_account', ?, 'activation_shop_connection', 'shopify',
-          'activation-shop', 'store', 'Activation shop', 'active',
-          NULL, '[]', '{"kind":"operator"}', '{"kind":"organisation_default"}',
           ?, ?, NULL, NULL, NULL, 'development', 1)`,
       )
-      .bind(organisationId, NOW, NOW, organisationId, NOW, NOW),
+      .bind(organisationId, NOW, NOW),
     session
       .prepare(
         `INSERT INTO surface_installation (
@@ -1609,10 +1595,9 @@ async function seedReadyOnboarding(
     session
       .prepare(
         `INSERT INTO organisation_commerce_system (
-         organisation_id, system_kind, commerce_binding_id,
-         shopify_integration_account_id, revision, selected_at,
-         selected_by_user_id
-       ) VALUES (?, 'shopify', NULL, 'activation_shop_account', 1, ?, ?)`,
+         organisation_id, system_kind, commerce_binding_id, revision,
+         selected_at, selected_by_user_id
+       ) VALUES (?, 'builtin_commerce', 'commerce_binding_activation', 1, ?, ?)`,
       )
       .bind(organisationId, NOW, userId),
     session
@@ -1660,40 +1645,6 @@ async function seedReadyOnboarding(
   ]);
 }
 
-async function replaceShopifyWithPantryCommerce(
-  db: SingleDatabase,
-  organisationId: string,
-  userId: string,
-): Promise<void> {
-  const session = db.withSession("first-primary");
-  await session.batch([
-    session
-      .prepare(
-        "DELETE FROM organisation_commerce_system WHERE organisation_id = ?",
-      )
-      .bind(organisationId),
-    session
-      .prepare(
-        "DELETE FROM integration_account WHERE organisation_id = ? AND provider = 'shopify'",
-      )
-      .bind(organisationId),
-    session
-      .prepare(
-        "DELETE FROM provider_connection WHERE organisation_id = ? AND provider = 'shopify'",
-      )
-      .bind(organisationId),
-    session
-      .prepare(
-        `INSERT INTO organisation_commerce_system (
-         organisation_id, system_kind, commerce_binding_id,
-         shopify_integration_account_id, revision, selected_at,
-         selected_by_user_id
-       ) VALUES (?, 'builtin_commerce', 'commerce_binding_activation', NULL, 1, ?, ?)`,
-      )
-      .bind(organisationId, NOW, userId),
-  ]);
-}
-
 async function readPantryCommerceActivationEvidence(
   db: SingleDatabase,
   organisationId: OrganisationId,
@@ -1703,7 +1654,6 @@ async function readPantryCommerceActivationEvidence(
     systemKind: string;
     commerceSystemRevision: number;
     destinationId: string;
-    shopifyAccounts: number;
     stripeAccounts: number;
     slackAccounts: number;
   }>
@@ -1714,8 +1664,6 @@ async function readPantryCommerceActivationEvidence(
             system.system_kind AS systemKind,
             task.commerce_system_revision AS commerceSystemRevision,
             task.destination_id AS destinationId,
-            (SELECT COUNT(*) FROM integration_account
-             WHERE organisation_id = onboarding.organisation_id AND provider = 'shopify') AS shopifyAccounts,
             (SELECT COUNT(*) FROM integration_account
              WHERE organisation_id = onboarding.organisation_id AND provider = 'stripe') AS stripeAccounts,
             (SELECT COUNT(*) FROM integration_account
@@ -1731,7 +1679,6 @@ async function readPantryCommerceActivationEvidence(
       systemKind: string;
       commerceSystemRevision: number;
       destinationId: string;
-      shopifyAccounts: number;
       stripeAccounts: number;
       slackAccounts: number;
     }>();
@@ -1779,11 +1726,9 @@ async function seedReadyApprovedProviderWritesOnboarding(
          superseded_at, revoked_at, failed_at, failure_code
        ) VALUES
          ('activation_slack_connection', 1, ?, 'slack', 'development',
-          'vault:activation:slack', 'active', ?, ?, NULL, NULL, NULL, NULL),
-         ('activation_shop_connection', 1, ?, 'shopify', 'development',
-          'vault:activation:shopify', 'active', ?, ?, NULL, NULL, NULL, NULL)`,
+          'vault:activation:slack', 'active', ?, ?, NULL, NULL, NULL, NULL)`,
       )
-      .bind(organisationId, NOW, NOW, organisationId, NOW, NOW),
+      .bind(organisationId, NOW, NOW),
     session
       .prepare(
         `INSERT INTO provider_manifest_observation (
@@ -1792,24 +1737,9 @@ async function seedReadyApprovedProviderWritesOnboarding(
          missing_optional_capabilities, repair_actions, observed_at
        ) VALUES
          ('approved-writes-slack-manifest', ?, 'activation_slack_account', 'slack',
-          'development', 1, 'healthy', 'provider_identity_verified', NULL, NULL, NULL, ?),
-         ('approved-writes-shopify-manifest', ?, 'activation_shop_account', 'shopify',
-          'development', 1, 'healthy', 'provider_webhook_verified', NULL, NULL, NULL, ?)`,
+          'development', 1, 'healthy', 'provider_identity_verified', NULL, NULL, NULL, ?)`,
       )
-      .bind(organisationId, NOW, organisationId, NOW),
-    session
-      .prepare(
-        `INSERT INTO provider_webhook (
-         provider_webhook_id, organisation_id, integration_account_id, provider,
-         provider_native_id, event_type, lifecycle, lifecycle_reason_code,
-         signing_secret_ref, credential_generation, last_verified_at, updated_at,
-         environment
-       ) VALUES (
-         'approved-writes-shopify-webhook', ?, 'activation_shop_account', 'shopify',
-         'approved-writes-shop', 'orders/create', 'live', NULL,
-         'vault:activation:shopify:webhook', 1, ?, ?, 'development')`,
-      )
-      .bind(organisationId, NOW, NOW),
+      .bind(organisationId, NOW),
     session
       .prepare(
         `DELETE FROM organisation_readiness_assessment WHERE organisation_id = ?`,

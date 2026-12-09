@@ -1,6 +1,5 @@
 import type { OnboardingSelectedResource } from "@kiji-kinetics/contracts";
 import React from "react";
-import { Button } from "@kiji-kinetics/ui/index";
 import { type StatusChipStatus } from "@kiji-kinetics/ui/page-components";
 import type { WhatsAppConnectionActionState } from "../../pages/whatsapp";
 import {
@@ -30,7 +29,6 @@ import type {
 } from "@kiji-kinetics/control-api/portal/settings";
 import type {
   PendingProviderAuthorization,
-  SettingsMouseHandler,
   SettingsMutationFeedback,
   SetupFeedback,
   SetupFormDefaults,
@@ -38,12 +36,9 @@ import type {
 
 const MESSAGES = defineMessages({
   en: {
-    /** The button that makes a Shopify store the commerce system. */
-    useStore: (store: string) => `Use ${store}`,
     revoked: "Revoked",
   },
   ja: {
-    useStore: (store) => `${store} を使う`,
     revoked: "取り消し済み",
   },
 });
@@ -104,27 +99,6 @@ export function renderSetupFieldError(
   );
 }
 
-export function renderShopifyCommerceChoice(
-  select: SettingsMouseHandler,
-  mutations: MutationLedger,
-  account: IntegrationAccount,
-): React.ReactNode {
-  const mutation: OrganisationMutation = {
-    kind: "select_commerce",
-    integrationAccountId: account.integrationAccountId,
-  };
-  return (
-    <Button
-      key={account.integrationAccountId}
-      data-account-id={account.integrationAccountId}
-      onClick={select}
-      disabled={mutationBlocked(mutations, mutation)}
-    >
-      {MESSAGES[portalLanguage()].useStore(account.displayName)}
-    </Button>
-  );
-}
-
 function renderSelectedResource(resource: OnboardingSelectedResource): string {
   return resource.display_label;
 }
@@ -169,21 +143,12 @@ export function reconnectableProvider(
   switch (value) {
     case "slack":
     case "square":
-    case "stripe":
-    case "shopify":
-    case "airtable":
-    case "notion":
-    case "dropbox":
     case "google_drive":
     case "gmail":
       return value;
     default:
       return null;
   }
-}
-
-export function isAirtableAccount(account: IntegrationAccount): boolean {
-  return account.provider === "airtable";
 }
 
 export function isGmailAccount(account: IntegrationAccount): boolean {
@@ -206,32 +171,16 @@ export function isSendOnlyGmailAccount(account: IntegrationAccount): boolean {
   );
 }
 
-export function isDropboxAccount(account: IntegrationAccount): boolean {
-  return account.provider === "dropbox";
-}
-
 export function isGoogleDriveAccount(account: IntegrationAccount): boolean {
   return account.provider === "google_drive";
-}
-
-export function isNotionAccount(account: IntegrationAccount): boolean {
-  return account.provider === "notion";
 }
 
 export function isWhatsAppAccount(account: IntegrationAccount): boolean {
   return account.provider === "whatsapp";
 }
 
-export function isShopifyAccount(account: IntegrationAccount): boolean {
-  return account.provider === "shopify";
-}
-
 export function isSquareAccount(account: IntegrationAccount): boolean {
   return account.provider === "square";
-}
-
-export function isStripeAccount(account: IntegrationAccount): boolean {
-  return account.provider === "stripe";
 }
 
 export function isSlackAccount(account: IntegrationAccount): boolean {

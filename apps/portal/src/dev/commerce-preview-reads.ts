@@ -229,11 +229,10 @@ export function previewBankPayouts(url: string, scenario: string): unknown {
     dayOfMonth: number,
     amountMinor: number,
     status: "on_its_way" | "arrived" | "failed" | "cancelled",
-    provider: "stripe" | "square" = "stripe",
   ) => {
     const arrival = first + (dayOfMonth - 1) * DAY;
     return {
-      provider,
+      provider: "square" as const,
       payoutId,
       amount: { amountMinor, currency: "JPY" },
       status,
@@ -248,17 +247,14 @@ export function previewBankPayouts(url: string, scenario: string): unknown {
   if (scenario === "empty")
     return { sources: [], truncated: false, payouts: [] };
   return {
-    sources: [
-      { provider: "stripe", state: "read" },
-      { provider: "square", state: "needs_permission" },
-    ],
+    sources: [{ provider: "square", state: "read" }],
     truncated: false,
     payouts: [
-      payout("po_stripe_1", 4, 48200, "arrived"),
-      payout("po_stripe_2", 11, 31500, "arrived"),
-      payout("po_stripe_3", 18, 52650, "arrived"),
-      payout("po_stripe_4", 21, 12800, "failed"),
-      payout("po_stripe_5", 27, 40300, "on_its_way"),
+      payout("po_square_1", 4, 48200, "arrived"),
+      payout("po_square_2", 11, 31500, "arrived"),
+      payout("po_square_3", 18, 52650, "arrived"),
+      payout("po_square_4", 21, 12800, "failed"),
+      payout("po_square_5", 27, 40300, "on_its_way"),
     ],
   };
 }

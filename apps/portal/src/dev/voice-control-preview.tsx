@@ -12,7 +12,10 @@ import type {
   VoiceSession,
   VoiceStatus,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/session";
-import { ComposerGlow } from "@kiji-kinetics/surface-portal/ui/features/chat/composer-glow";
+import {
+  ComposerGlow,
+  ComposerVoiceBeam,
+} from "@kiji-kinetics/surface-portal/ui/features/chat/composer-glow";
 import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "@kiji-kinetics/surface-portal/ui/features/chat/styles.css";
@@ -41,13 +44,13 @@ const STATUSES: Readonly<Record<string, VoiceStatus>> = {
   other_tab: { kind: "blocked", reason: "other_tab" },
   microphone: { kind: "blocked", reason: "microphone" },
   failed: { kind: "blocked", reason: "failed" },
-  disabled: { kind: "blocked", reason: "voice_disabled" },
+  disabled: { kind: "blocked", reason: "voice_disabled", asked: true },
 };
 
 function mac(fields: Partial<VoiceMacView>): VoiceMacView {
   return {
     macId: "vmac_09040d6b8e664a59943bd001",
-    hostname: "7c3e10ab52d9.voice.seams.sh",
+    hostname: "7c3e10ab52d9.voice.kiji.sh",
     state: "enrolled",
     createdAt: now - 3_600_000,
     lastHeartbeatAt: now - 20_000,
@@ -122,7 +125,7 @@ window.fetch = async (input, init) => {
     ...macs,
     mac({
       macId,
-      hostname: "4f2a91c07de3.voice.seams.sh",
+      hostname: "4f2a91c07de3.voice.kiji.sh",
       state: "pending",
       createdAt: Date.now(),
       lastHeartbeatAt: null,
@@ -180,7 +183,7 @@ function previewSession(): Readonly<{
       localStorage.setItem(key, "on");
       set(
         query.get("policy") === "off"
-          ? { kind: "blocked", reason: "voice_disabled" }
+          ? { kind: "blocked", reason: "voice_disabled", asked: true }
           : { kind: "listening", path: "shop_mac" },
       );
     },
@@ -257,6 +260,7 @@ function VoiceControlPreview(): React.ReactNode {
         className="chat-composer"
         onSubmit={(event) => event.preventDefault()}
       >
+        <ComposerVoiceBeam voice={session} />
         <div className="chat-composer-surface">
           <ComposerGlow
             work={null}

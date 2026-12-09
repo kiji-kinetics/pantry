@@ -287,7 +287,7 @@ function PrivacyPolicy(): React.ReactNode {
           </li>
           <li>
             Services a workspace connects, such as Meta and WhatsApp, Slack,
-            Google, Shopify, or Stripe.
+            Google, or Square.
           </li>
           <li>The inference provider selected for a workflow.</li>
           <li>

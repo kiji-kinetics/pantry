@@ -14,6 +14,10 @@ import {
   type PourOverStation,
   type TwoArmStation,
 } from "./bakery-cell-definition.ts";
+import {
+  parseWorkcellLayout,
+  type WorkcellLayout,
+} from "./bakery-workcell-layout.ts";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 import {
@@ -90,6 +94,13 @@ export type PhysicsSample = Readonly<{
   tool: PhysicsPose;
   jaw: PhysicsPose;
   tray: PhysicsPose;
+  /**
+   * A composed workcell: the pose of each carrier slot, in slot order
+   * (`tray` is the carrier that the operation handles), and the angle of
+   * its articulated door in radians.
+   */
+  carriers?: readonly PhysicsPose[];
+  door?: number;
 }>;
 export type PhysicsEvent = Readonly<{
   step: number;
@@ -309,6 +320,14 @@ export type PersistentRackCell = PersistentCellBase &
     ingredients: IngredientLoad;
     layout?: PhysicsLayout;
   }>;
+/** A workcell composed at runtime from curated packs (Plan 107 Phase 5). */
+type PersistentComposedCell = PersistentCellBase &
+  Readonly<{
+    fixture: "persistent-composed/1";
+    robot: RobotModel;
+    ingredients: IngredientLoad;
+    workcell: WorkcellLayout;
+  }>;
 export type PersistentPanCell = PersistentCellBase &
   Readonly<{
     fixture: "persistent-pan-staging/1";
@@ -356,6 +375,8 @@ export type PersistentPourOverCell = Omit<
     timestep: 0.002;
     station: PourOverStation;
     grinderModelHash?: string;
+    /** The layout of a composed station. */
+    layout?: WorkcellLayout;
     ingredients?: never;
     clampForceN?: never;
     appliance?: never;
@@ -409,11 +430,18 @@ export type PersistentCell =
   | PersistentSpannerOvenCell
   | PersistentPanCell
   | PersistentRackCell
+  | PersistentComposedCell
   | PersistentEspressoCell
   | PersistentPourOverCell
   | PersistentGantryCell
   | PersistentTwoArmCell
   | PersistentLooseTinCell;
+
+function workcellLayout(value: unknown): WorkcellLayout {
+  const layout = parseWorkcellLayout(value);
+  if (!layout.ok) throw new Error(layout.error);
+  return layout.value;
+}
 
 function twoArmStation(value: unknown): TwoArmStation {
   const station = parseTwoArmStation(value);
@@ -559,6 +587,7 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         "modelHash",
         ...(raw.grinderModelHash === undefined ? [] : ["grinderModelHash"]),
         "execution",
+        ...(raw.layout === undefined ? [] : ["layout"]),
       ]);
       const execution = parseExecutionIdentity(raw.execution, 7);
       if (
@@ -569,6 +598,8 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         return null;
       const robot = parseRobotModel(raw.robot);
       const station = pourOverStation(raw.station);
+      const stationLayout =
+        raw.layout === undefined ? undefined : workcellLayout(raw.layout);
       if (
         (station.grinder !== undefined) !==
         (raw.grinderModelHash !== undefined)
@@ -587,6 +618,7 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         ...(raw.grinderModelHash === undefined
           ? {}
           : { grinderModelHash: hash(raw.grinderModelHash) }),
+        ...(stationLayout === undefined ? {} : { layout: stationLayout }),
         execution: Object.freeze({
           backend: execution.backend,
           controllerSourceHash: execution.controllerSourceHash,
@@ -659,14 +691,17 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
       "execution",
       ...(raw.layout === undefined ? [] : ["layout"]),
       ...(raw.ovenShelf === undefined ? [] : ["ovenShelf"]),
+      ...(raw.workcell === undefined ? [] : ["workcell"]),
     ]);
     if (
       raw.schemaVersion !== 1 ||
       (raw.fixture !== "persistent-oven-rack/1" &&
         raw.fixture !== "persistent-spanner-oven-rack/1" &&
         raw.fixture !== "persistent-rack/1" &&
-        raw.fixture !== "persistent-pan-staging/1") ||
-      (raw.timestep !== 0.001 && raw.timestep !== 0.002)
+        raw.fixture !== "persistent-pan-staging/1" &&
+        raw.fixture !== "persistent-composed/1") ||
+      (raw.timestep !== 0.001 && raw.timestep !== 0.002) ||
+      (raw.fixture === "persistent-composed/1") !== (raw.workcell !== undefined)
     )
       return null;
     const execution = parseExecutionIdentity(raw.execution, 7);
@@ -710,7 +745,11 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         }),
       });
     }
-    if (raw.fixture === "persistent-rack/1" && ovenShelf !== undefined)
+    if (
+      (raw.fixture === "persistent-rack/1" ||
+        raw.fixture === "persistent-composed/1") &&
+      ovenShelf !== undefined
+    )
       return null;
     const common = {
       [validatedCell]: true as const,
@@ -730,6 +769,14 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         runtimeHash: execution.runtimeHash,
       }),
     };
+    if (raw.fixture === "persistent-composed/1") {
+      if (layout !== undefined) return null;
+      return Object.freeze<PersistentComposedCell>({
+        fixture: raw.fixture,
+        ...common,
+        workcell: workcellLayout(raw.workcell),
+      });
+    }
     return Object.freeze<
       PersistentOvenCell | PersistentSpannerOvenCell | PersistentRackCell
     >(
@@ -946,10 +993,13 @@ export function parsePersistentPhysicsScene(
   const isOvenCell =
     cell.fixture === "persistent-oven-rack/1" ||
     cell.fixture === "persistent-spanner-oven-rack/1";
-  const fixture = parseFixture(raw.fixture, {
-    bakeryTaskId: isOvenCell ? "table-to-oven" : "table-to-rack",
-    case: "nominal",
-  });
+  const fixture =
+    cell.fixture === "persistent-composed/1"
+      ? parseComposedFixture(raw.fixture)
+      : parseFixture(raw.fixture, {
+          bakeryTaskId: isOvenCell ? "table-to-oven" : "table-to-rack",
+          case: "nominal",
+        });
   if (isOvenCell && fixture.kind !== "oven-and-rack")
     throw new Error("The oven cell requires the combined fixture.");
   const geometry: PhysicsGeometry[] = [];
@@ -1644,13 +1694,8 @@ function parseNativeRequest(value: unknown): NativeRequest {
     modelHash: hash(raw.modelHash),
     timestep: raw.timestep,
   };
-  if (
-    identity.layout.kind === "rack-translation" &&
-    raw.case !== "nominal"
-  )
-    throw new Error(
-      "Layout experiments require a nominal transfer case.",
-    );
+  if (identity.layout.kind === "rack-translation" && raw.case !== "nominal")
+    throw new Error("Layout experiments require a nominal transfer case.");
   const shared = {
     [validatedRequest]: true as const,
     schemaVersion: identity.schemaVersion,
@@ -1819,6 +1864,27 @@ function parseFixture(
   };
 }
 
+/** The fixture of a composed workcell: its door can have each angle. */
+function parseComposedFixture(value: unknown): PhysicsFixture {
+  const raw = object(value);
+  if (raw.kind === "rack") {
+    keys(raw, ["kind"]);
+    return { kind: "rack" };
+  }
+  keys(raw, ["kind", "pose", "doorAngle", "glbSha256"]);
+  if (
+    (raw.kind !== "maruzen-oven" && raw.kind !== "oven-and-rack") ||
+    raw.glbSha256 !== MARUZEN_GLB_SHA256
+  )
+    throw new Error("A composed workcell shows the Maruzen oven or a rack.");
+  return {
+    kind: raw.kind,
+    pose: parsePose(raw.pose),
+    doorAngle: number(raw.doorAngle, 0, 1.92),
+    glbSha256: MARUZEN_GLB_SHA256,
+  };
+}
+
 function parseProvenance(
   value: unknown,
   modelHash: string,
@@ -1904,7 +1970,11 @@ function parseGeometry(value: unknown): PhysicsGeometry {
 
 function parseSample(value: unknown): PhysicsSample {
   const raw = object(value);
-  keys(raw, ["step", "joints", "tool", "jaw", "tray"]);
+  keys(
+    raw,
+    ["step", "joints", "tool", "jaw", "tray", "carriers", "door"],
+    ["carriers", "door"],
+  );
   const joints = numbers(raw.joints, 6, -8, 8);
   const [a, b, c, d, e, f] = joints;
   if (
@@ -1922,6 +1992,10 @@ function parseSample(value: unknown): PhysicsSample {
     tool: parsePose(raw.tool),
     jaw: parsePose(raw.jaw),
     tray: parsePose(raw.tray),
+    ...(raw.carriers === undefined
+      ? {}
+      : { carriers: list(raw.carriers, 0, 6).map(parsePose) }),
+    ...(raw.door === undefined ? {} : { door: number(raw.door, -0.1, 2) }),
   };
 }
 

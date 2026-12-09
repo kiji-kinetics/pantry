@@ -38,10 +38,6 @@ import {
   listUnresolvedSupplierPayouts,
 } from "@kiji-kinetics/area-commerce/server/data/supplier-payout-store";
 import { supplierPayoutLabel } from "@kiji-kinetics/area-commerce/server/payouts/supplier-payout-access";
-import {
-  failCommerceLabRun,
-  listCommerceLabRuns,
-} from "@kiji-kinetics/area-commerce/server/commerce-lab/lab-metadata";
 import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import { parseCommerceEntityPlaneEffect } from "@kiji-kinetics/area-commerce/server/entity-plane/proposals";
 import { commerceGrantSelection } from "@kiji-kinetics/authority/authorization/access-grants/commerce-grant-selection";
@@ -50,7 +46,6 @@ import { RESPONSIBILITY_SCOPE_COMMERCE } from "@kiji-kinetics/area-commerce/serv
 import { responsibilityScopeCommerce } from "@kiji-kinetics/agent/data/agent-operations/scope-commerce";
 import { commerceGrantTargets } from "@kiji-kinetics/authority/authorization/access-grants/commerce-grant-targets";
 import { COMMERCE_GRANT_TARGETS } from "@kiji-kinetics/area-commerce/server/entity-plane/grant-targets";
-import { connectedCommerceProviders } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import { COMMERCE_GRANT_SELECTION } from "@kiji-kinetics/area-commerce/server/entity-plane/grant-selection";
 import { commerceGraphReads } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 import { parseEntityPlaneObservation } from "@kiji-kinetics/commerce-client";
@@ -76,20 +71,11 @@ import {
   openControlCommerceGraph,
 } from "@kiji-kinetics/area-commerce/server/control/commerce-graph";
 import { commerceDeliveryIntake } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
-import {
-  applyCommerceDelivery,
-  parseCanonicalCommerceDelivery,
-  parseCommerceCueFacts,
-} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
 import { buildSavedSelectorCommerceReadAuthority } from "@kiji-kinetics/area-commerce/server/entity-plane/authority";
-import { normalizeCommerceDelivery } from "@kiji-kinetics/area-commerce/server/commerce-wasm";
 import { connectionParts } from "@kiji-kinetics/area-integrations/server/contract/connection-parts";
-import { providerModules } from "@kiji-kinetics/area-integrations/server/contract/provider-modules";
 import { providerServices } from "@kiji-kinetics/area-integrations-contract/server/provider-services";
 import { readProviderCleanupContext } from "@kiji-kinetics/area-integrations/server/provider-adapters/catalogue";
 import { reconcileProviderManifestObservations } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/observation";
-import { shopifyCommerceProvider } from "@kiji-kinetics/area-integrations/shopify/commerce-provider";
-import { SHOPIFY_PROVIDER_MODULE } from "@kiji-kinetics/area-integrations/shopify/provider-module";
 import { tearDownAgentMailboxForRemoval } from "@kiji-kinetics/area-inbox/server/mail-inbox/agent-mailbox-teardown";
 import { verifiedContacts } from "@kiji-kinetics/area-inbox-contract/server/verified-contacts";
 import {
@@ -157,6 +143,7 @@ import { removeIntegrationAccount } from "@kiji-kinetics/area-organisation/serve
 import { readOrganisationOperationsDestination } from "@kiji-kinetics/area-organisation/server/data/operations-destination";
 import { operationsDestinationRead } from "@kiji-kinetics/tenancy/data/operations-destination";
 import { prepareEmailWatchReconciliationRun } from "@kiji-kinetics/area-organisation/server/data/onboarding-reconciliation-run";
+import { readPersonLanguage } from "@kiji-kinetics/area-organisation/server/data/user-preferences";
 import {
   cancelOperatorConfigurationDraft,
   confirmOperatorConfigurationDraft,
@@ -187,11 +174,6 @@ import {
   changeDeviceWork,
   reserveDeviceWork,
 } from "@kiji-kinetics/area-devices/server/work";
-import {
-  listCountedProducts,
-  pieceCount,
-  readInventoryItemStock,
-} from "@kiji-kinetics/area-commerce/server/actors/commerce-projection/stock-changes";
 import { announceBakeProposal } from "@kiji-kinetics/surface-slack/server/bake-proposal-announce";
 import {
   announceBakeRun,
@@ -211,16 +193,6 @@ import {
   readLatestBakerySurfaceOfRequests,
 } from "@kiji-kinetics/area-kitchen/server/actors/bakery-surface-effect";
 import { deviceReads } from "@kiji-kinetics/area-devices-contract/server/device-reads";
-import { customConnectorChat } from "@kiji-kinetics/area-integrations-contract/server/custom-connector-chat";
-import { readChatConnectorSetup } from "@kiji-kinetics/area-integrations/server/custom-connectors/setup";
-import {
-  listCustomConnectorSummaries,
-  readCustomConnectorHeadRevision,
-} from "@kiji-kinetics/area-integrations/server/custom-connectors/projection";
-import {
-  parseConnectorAuthoringOutput,
-  readConnectorDocumentation,
-} from "@kiji-kinetics/area-integrations/server/custom-connectors/authoring";
 import { connectionFlowParts } from "@kiji-kinetics/connections/data/connection-flow-parts";
 import { prepareCredentialRefReplacement } from "@kiji-kinetics/authority/credential-vault/service";
 import { prepareCommunicationDestinationAccount } from "@kiji-kinetics/area-organisation/server/data/onboarding";
@@ -275,8 +247,6 @@ import {
 } from "@kiji-kinetics/actor-runtime/data/placement-move-conditions";
 import { integrationCredentialReads } from "@kiji-kinetics/authority/credential-vault/integration-reads";
 import { INTEGRATION_CREDENTIAL_READS } from "@kiji-kinetics/area-integrations/server/data/vault-reads";
-import { externalRecordsDiscovery } from "@kiji-kinetics/connections/external-records/records";
-import { discoverAirtableBases } from "@kiji-kinetics/area-integrations/server/external-records/records";
 import { organisationConnectionReads } from "@kiji-kinetics/connections/data/organisation-reads";
 import { ORGANISATION_CONNECTION_READS } from "@kiji-kinetics/area-organisation/server/data/connection-reads";
 import { agentInstallationPinReads } from "@kiji-kinetics/control/worker/installation-pins";
@@ -334,19 +304,7 @@ slackDmSelection.register({
   selectOrganisation: (...input) => selectSlackDmOrganisation(...input),
 });
 
-// The Shopify module: its commerce provider and its provider catalogue
-// entry. A removal of Shopify deletes these two lines and the folder
-// `shopify/`.
-connectedCommerceProviders.register({ shopify: shopifyCommerceProvider });
-providerModules.register({ shopify: SHOPIFY_PROVIDER_MODULE });
-
 commerceDeliveryIntake.register({
-  normalizeCommerceDelivery: (...input) => normalizeCommerceDelivery(...input),
-  applyCommerceDelivery: (...input) => applyCommerceDelivery(...input),
-  parseCanonicalCommerceDelivery: (raw) => parseCanonicalCommerceDelivery(raw),
-  parseCommerceCueFacts: (raw) => parseCommerceCueFacts(raw),
-  listCommerceLabRuns: (input) => listCommerceLabRuns(input),
-  failCommerceLabRun: (input) => failCommerceLabRun(input),
   reconcileCommerceOutbox: (input) => reconcileCommerceOutbox(input),
 });
 
@@ -503,6 +461,7 @@ organisationServices.register({
   previewCode: (...input) => previewCode(...input),
   prepareEmailWatchReconciliationRun: (...input) =>
     prepareEmailWatchReconciliationRun(...input),
+  readPersonLanguage: (...input) => readPersonLanguage(...input),
 });
 
 operationsDestinationRead.register((...input) =>
@@ -542,8 +501,8 @@ shopHours.register({
   readAt: (...input) => readShopHoursAt(...input),
 });
 
-// A bake (Plan 24) reads the Devices records, the counter stock of the
-// commerce projection, and posts its Slack cards.
+// A bake (Plan 24) reads the Devices records and posts its Slack cards. The
+// counter stock comes from the engine (bakes/counter-stock.ts).
 bakeParts.register({
   devices: {
     listGateways: (...input) => listGateways(...input),
@@ -554,25 +513,11 @@ bakeParts.register({
     reserveDeviceWork: (...input) => reserveDeviceWork(...input),
     changeDeviceWork: (...input) => changeDeviceWork(...input),
   },
-  counterStock: {
-    readInventoryItemStock: (...input) => readInventoryItemStock(...input),
-    listCountedProducts: (...input) => listCountedProducts(...input),
-    pieceCount: (quantity) => pieceCount(quantity),
-  },
   notices: {
     announceProposal: (...input) => announceBakeProposal(...input),
     announceRun: (...input) => announceBakeRun(...input),
     tellOverBake: (...input) => tellBakeRunOverBake(...input),
   },
-});
-
-// The Portal chat sets up and revises a custom connector.
-customConnectorChat.register({
-  listSummaries: (input) => listCustomConnectorSummaries(input),
-  readSetup: (input) => readChatConnectorSetup(input),
-  readHeadRevision: (input) => readCustomConnectorHeadRevision(input),
-  readDocumentation: (...input) => readConnectorDocumentation(...input),
-  parseAuthoringOutput: (...input) => parseConnectorAuthoringOutput(...input),
 });
 
 deviceReads.register({
@@ -618,11 +563,6 @@ placementMoveConditions.register({
   ...RELOCATION_JOURNAL_CONDITIONS,
 });
 
-// The access model of the control module lists the Airtable bases of an
-// account through the external records client of the integrations area.
-externalRecordsDiscovery.register({
-  discoverAirtableBases: (...input) => discoverAirtableBases(...input),
-});
 // Paid Jev use above the free use (Plan 95 step 6): the ledger of the
 // foundation asks the Jev features of the integrations area.
 typeSafePaidUse.register(admitJevPaidUse);

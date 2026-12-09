@@ -6,7 +6,7 @@
  * empty state can be exercised without the control plane. Scenarios:
  *
  *   ?scenario=fresh      new organisation right after Slack setup (baseline grants only)
- *   ?scenario=populated  Stripe, Drive, Shopify connected with operator grants
+ *   ?scenario=populated  Square, Drive, Kiji Checkout with operator grants
  *   ?scenario=viewer     read-only requester
  *
  * The subview is the same query param the page links use (?view=...).
@@ -23,7 +23,6 @@ import type {
 } from "@kiji-kinetics/control-api";
 
 import "@kiji-kinetics/surface-portal/ui/styles.css";
-import { installCustomConnectorPreview } from "./custom-connector-preview";
 import { installPermissionRequestsPreview } from "./permission-requests-preview-data";
 import { AccessRoute } from "@kiji-kinetics/area-organisation/ui/features/access/route";
 import { WorkspaceLayout } from "@kiji-kinetics/surface-portal/ui/shell";
@@ -42,7 +41,6 @@ import type {
   AccessResult,
   AccessRouteTransport,
   AccessSubview,
-  DropboxResourcePage,
 } from "@kiji-kinetics/control-api/portal/access-models";
 import type { CapabilityDefinition } from "@kiji-kinetics/contracts";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -75,38 +73,14 @@ const seed = (
 const NONE: CapabilityDefinition["providerDependency"] = { kind: "none" };
 const COMMERCE: CapabilityDefinition["providerDependency"] = {
   kind: "commerce_system",
-  systems: ["builtin_commerce", "shopify"],
-};
-const SHOPIFY: CapabilityDefinition["providerDependency"] = {
-  kind: "provider",
-  providers: ["shopify"],
+  systems: ["builtin_commerce"],
 };
 const FILES: CapabilityDefinition["providerDependency"] = {
   kind: "provider",
-  providers: ["dropbox", "google_drive"],
+  providers: ["google_drive"],
 };
 
 const DEFINITIONS: readonly CapabilityDefinition[] = [
-  seed(
-    "custom_connector.read",
-    "Read custom connector data",
-    "Use an approved read operation on an exact custom connector account.",
-    "customer_data",
-    "read",
-    "custom_connector_operation",
-    NONE,
-    "enabled_disabled",
-  ),
-  seed(
-    "custom_connector.write",
-    "Write through custom connectors",
-    "Propose a change through an approved operation; each write requires approval.",
-    "commerce",
-    "external_effect",
-    "custom_connector_operation",
-    NONE,
-    "approval_required_disabled",
-  ),
   seed(
     "context.case.read",
     "Read Case context",
@@ -174,7 +148,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "provider_resource",
-    SHOPIFY,
+    COMMERCE,
     "approval_required_disabled",
   ),
   seed(
@@ -184,7 +158,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "provider_resource",
-    SHOPIFY,
+    COMMERCE,
     "approval_required_disabled",
   ),
   seed(
@@ -194,7 +168,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "provider_resource",
-    SHOPIFY,
+    COMMERCE,
     "approval_required_disabled",
   ),
   seed(
@@ -204,7 +178,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "commerce_command",
-    SHOPIFY,
+    COMMERCE,
     "enabled_approval_required_disabled",
   ),
   seed(
@@ -214,7 +188,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "commerce_command",
-    SHOPIFY,
+    COMMERCE,
     "enabled_approval_required_disabled",
   ),
   seed(
@@ -224,7 +198,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "commerce_command",
-    SHOPIFY,
+    COMMERCE,
     "enabled_approval_required_disabled",
   ),
   seed(
@@ -234,7 +208,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "commerce_command",
-    SHOPIFY,
+    COMMERCE,
     "enabled_approval_required_disabled",
   ),
   seed(
@@ -254,7 +228,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "commerce_command",
-    SHOPIFY,
+    COMMERCE,
     "enabled_approval_required_disabled",
   ),
   seed(
@@ -264,7 +238,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "commerce_command",
-    SHOPIFY,
+    COMMERCE,
     "enabled_disabled",
   ),
   seed(
@@ -278,13 +252,13 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "enabled_disabled",
   ),
   seed(
-    "shopify.order.cancel",
-    "Cancel a Shopify order",
-    "Cancel an approved order on the connected Shopify store.",
+    "commerce.order.cancel",
+    "Cancel an order",
+    "Cancel an approved order in Kiji Checkout.",
     "commerce",
     "external_effect",
     "provider_resource",
-    SHOPIFY,
+    COMMERCE,
     "approval_required_disabled",
   ),
 ];
@@ -309,7 +283,7 @@ function capabilityView(
   const connectedProviders =
     scenario === "fresh"
       ? new Set(["slack"])
-      : new Set(["slack", "stripe", "shopify", "google_drive"]);
+      : new Set(["slack", "square", "google_drive"]);
   const dependencyMet =
     definition.providerDependency.kind === "none" ||
     (definition.providerDependency.kind === "commerce_system"
@@ -492,7 +466,7 @@ function baselineGrants(scenario: Scenario): AccessControlGrantView[] {
 function populatedGrants(scenario: Scenario): AccessControlGrantView[] {
   const fileRead = definitionById("file.read");
   const entityRead = definitionById("commerce.entity.read");
-  const orderCancel = definitionById("shopify.order.cancel");
+  const orderCancel = definitionById("commerce.order.cancel");
   const listPatch = definitionById("commerce.list_entry.patch");
   return [
     ...baselineGrants(scenario),
@@ -531,10 +505,10 @@ function populatedGrants(scenario: Scenario): AccessControlGrantView[] {
       SUBJECTS.ownerRole,
       orderCancel,
       {
-        targetRefId: "target:shopify:nuki-cafe",
+        targetRefId: "target:commerce:nuki-cafe",
         kind: "integration_resource",
-        label: "Shopify · nuki-cafe.myshopify.com",
-        integrationAccountId: "intacc_shopify",
+        label: "Kiji Checkout · Nuki Cafe",
+        integrationAccountId: "intacc_commerce",
         revision: 1,
       },
       OPERATOR_GRANT,
@@ -602,18 +576,18 @@ function sourcePolicies(scenario: Scenario): AccessControlSourcePolicyView[] {
       actions: { kind: "check_destination" },
     },
     {
-      sourceRefId: "source:shopify-shop",
+      sourceRefId: "source:commerce-shop",
       revision: 1,
       capability: {
-        capabilityId: "shopify.order.cancel",
+        capabilityId: "commerce.order.cancel",
         capabilityVersion: 1,
-        label: "Cancel a Shopify order",
+        label: "Cancel an order",
       },
       owner: {
-        integrationAccountId: "intacc_shopify",
-        label: "Shopify · nuki-cafe.myshopify.com",
+        integrationAccountId: "intacc_commerce",
+        label: "Kiji Checkout · Nuki Cafe",
       },
-      resourceLabel: "Shopify · nuki-cafe.myshopify.com",
+      resourceLabel: "Kiji Checkout · Nuki Cafe",
       readers: [SUBJECTS.ownerRole],
       availability: { kind: "unavailable", reason: "resource_unavailable" },
       actions: { kind: "check_destination" },
@@ -666,9 +640,9 @@ function buildView(
             actions: { kind: "none" },
           },
           {
-            integrationAccountId: "intacc_stripe",
-            provider: "stripe",
-            displayName: "Stripe · Nuki Cafe",
+            integrationAccountId: "intacc_square",
+            provider: "square",
+            displayName: "Square · Nuki Cafe",
             availability: "needs_attention",
             updatedAt: NOW,
             actions: { kind: "none" },
@@ -681,28 +655,20 @@ function buildView(
             updatedAt: NOW,
             actions: { kind: "none" },
           },
-          {
-            integrationAccountId: "intacc_shopify",
-            provider: "shopify",
-            displayName: "Shopify · nuki-cafe.myshopify.com",
-            availability: "available",
-            updatedAt: NOW,
-            actions: { kind: "none" },
-          },
         ];
   if (new URLSearchParams(window.location.search).has("filePicker")) {
     integrationResources.push(
       {
-        integrationAccountId: "intacc_dropbox_kitchen",
-        provider: "dropbox",
+        integrationAccountId: "intacc_drive_kitchen",
+        provider: "google_drive",
         displayName: "Kitchen recipes",
         availability: "available",
         updatedAt: NOW,
         actions: { kind: "none" },
       },
       {
-        integrationAccountId: "intacc_dropbox_office",
-        provider: "dropbox",
+        integrationAccountId: "intacc_drive_office",
+        provider: "google_drive",
         displayName: "Office documents",
         availability: "available",
         updatedAt: NOW,
@@ -822,7 +788,6 @@ function previewResource(
       };
     }
     case "file_resource":
-    case "custom_connector_operation":
       return {
         targetRefId: `target:${definition.capabilityId}:${target.integrationRef}`,
         kind: "integration_resource",
@@ -898,18 +863,10 @@ function integrationOptions(
   return [
     {
       kind: "integration_account",
-      refId: "integration:intacc_stripe",
+      refId: "integration:intacc_square",
       revision: 1,
-      label: "Stripe · Nuki Cafe",
-      detail: "Stripe",
-      availability: "available",
-    },
-    {
-      kind: "integration_account",
-      refId: "integration:intacc_shopify",
-      revision: 1,
-      label: "Shopify · nuki-cafe",
-      detail: "Shopify",
+      label: "Square · Nuki Cafe",
+      detail: "Square",
       availability: "available",
     },
     {
@@ -927,25 +884,14 @@ function resourceOptions(
   integrationRef: string | null,
 ): readonly AccessControlOption[] {
   switch (integrationRef) {
-    case "integration:intacc_stripe":
+    case "integration:intacc_square":
       return [
         {
           kind: "provider_resource",
-          refId: "provider_resource:stripe_account",
+          refId: "provider_resource:square_account",
           revision: 1,
-          label: "Stripe account (acct_nuki)",
+          label: "Square account (Nuki Cafe)",
           detail: "Payments account",
-          availability: "available",
-        },
-      ];
-    case "integration:intacc_shopify":
-      return [
-        {
-          kind: "provider_resource",
-          refId: "provider_resource:shopify_store",
-          revision: 1,
-          label: "nuki-cafe.myshopify.com",
-          detail: "Store",
           availability: "available",
         },
       ];
@@ -1042,7 +988,6 @@ async function reviewCaseContextCollectionPreview(
 }
 
 function buildTransport(scenario: Scenario): AccessRouteTransport {
-  const fileReads = { failedPage: false, failedSearch: false };
   const caseContextCollection: CaseContextCollectionPreviewState = {
     revision: 2,
     relationshipKind: "suggested",
@@ -1170,61 +1115,7 @@ function buildTransport(scenario: Scenario): AccessRouteTransport {
       await new Promise((resolve) => setTimeout(resolve, 350));
       return accessSuccess(explainResult(scenario));
     },
-    discoverDropbox: previewDropboxDiscovery.bind(null, fileReads),
     pickGoogleDrive: previewGoogleDriveSelection,
-  };
-}
-
-async function previewDropboxDiscovery(
-  reads: { failedPage: boolean; failedSearch: boolean },
-  _organisationId: string,
-  input: {
-    integrationAccountId: string;
-    path: string;
-    query: string;
-    cursor: string | null;
-  },
-): Promise<DropboxResourcePage> {
-  const mode = new URLSearchParams(window.location.search).get("filePicker");
-  if (
-    mode === "delayed" &&
-    input.integrationAccountId === "intacc_dropbox_kitchen"
-  )
-    await new Promise<void>(delayFilePreview);
-  if (mode === "retry" && !reads.failedSearch) {
-    reads.failedSearch = true;
-    throw new TypeError("Failed to fetch");
-  }
-  if (mode === "page-retry" && input.cursor !== null && !reads.failedPage) {
-    reads.failedPage = true;
-    throw new TypeError("Failed to fetch");
-  }
-  if (mode === "empty")
-    return { provider: "dropbox", entries: [], nextCursor: null };
-  const kitchen = input.integrationAccountId === "intacc_dropbox_kitchen";
-  const entries: DropboxResourcePage["entries"] =
-    input.cursor === null
-      ? [
-          {
-            kind: "dropbox_folder",
-            providerFolderId: kitchen ? "kitchen-recipes" : "office-contracts",
-            name: kitchen ? "Recipes" : "Contracts",
-            pathDisplay: kitchen ? "/Kitchen/Recipes" : "/Office/Contracts",
-          },
-        ]
-      : [
-          {
-            kind: "dropbox_file",
-            providerFileId: "kitchen-financier",
-            name: "Autumn financier production notes and ingredient specifications.pdf",
-            pathDisplay:
-              "/Kitchen/Recipes/Autumn financier production notes and ingredient specifications.pdf",
-          },
-        ];
-  return {
-    provider: "dropbox",
-    entries,
-    nextCursor: kitchen && input.cursor === null ? "page-2" : null,
   };
 }
 
@@ -1324,7 +1215,6 @@ function PreviewApp(): React.ReactNode {
 
 const container = document.getElementById("root");
 if (container !== null) {
-  installCustomConnectorPreview();
   if (new URLSearchParams(window.location.search).has("requests"))
     installPermissionRequestsPreview();
   // `?shell=1` puts the page in the workspace frame, with the account menu

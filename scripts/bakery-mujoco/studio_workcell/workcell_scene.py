@@ -1,7 +1,7 @@
 """Shared MuJoCo 4.0 MjSpec builder for the FR10 + Maruzen MBCO-4ME Bakery Workcell.
 
-Single source of truth imported by both MuJoCo Studio (`sim_plugin.py`) and the
-`robosim_gauntlet` T0-T4 sim-to-real verification task (`gauntlet/bakery_tray_task.py`).
+Single source of truth imported by MuJoCo Studio (`sim_plugin.py`) and the
+two-arm, spanner and loose-tin workcells of `scripts/bakery-robots`.
 Offline preview and verification only (Plan 42B keeps production controllers in Rust).
 """
 
@@ -94,7 +94,7 @@ def _write_rgb_png(path: pathlib.Path, rgb: np.ndarray) -> None:
 
 def ensure_procedural_textures() -> dict[str, pathlib.Path]:
   """Generate cached architectural cubemap IBL and PBR surface PNGs in TMPDIR."""
-  tex_dir = pathlib.Path(tempfile.gettempdir()) / 'seams_pantry_studio_workcell_tex_v2'
+  tex_dir = pathlib.Path(tempfile.gettempdir()) / 'kiji_pantry_studio_workcell_tex_v2'
   tex_dir.mkdir(parents=True, exist_ok=True)
   paths = {
       'ibl': tex_dir / 'bakery_ibl_cube.png',
@@ -584,7 +584,7 @@ def build_workcell_spec(
   tex_paths = ensure_procedural_textures()
 
   spec = mujoco.MjSpec()
-  spec.modelname = 'seams_pantry_bakery_workcell'
+  spec.modelname = 'kiji_pantry_bakery_workcell'
   spec.compiler.degree = False
   spec.compiler.autolimits = True
   spec.option.timestep = 0.002

@@ -21,6 +21,7 @@ import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { ACCESS_MESSAGES, accessMessages } from "./access-messages";
+import { serverLabel } from "./presentation";
 import "./data-flow.css";
 
 export type DataFlowCheck =
@@ -299,7 +300,11 @@ function renderSource(
       : words.readers(
           source.readers.map(subjectLabel).join(messages.listSeparator),
         );
-  const meta = [source.owner.label, source.capability.label, readers];
+  const meta = [
+    source.owner.label,
+    serverLabel(source.capability.label, portalLanguage()),
+    readers,
+  ];
   if (source.availability.kind !== "available")
     meta.push(COMMON_MESSAGES[portalLanguage()].unavailable);
   return (
@@ -392,7 +397,7 @@ function targetGrantItem(
 ): Readonly<{ value: string; label: string }> {
   return {
     value: targetGrantValue(grant),
-    label: `${grant.capability.label} · ${grant.resource.label}`,
+    label: targetGrantText(grant),
   };
 }
 
@@ -405,9 +410,15 @@ function renderTargetGrantOption(
       value={targetGrantValue(grant)}
       disabled={grant.lifecycle.kind !== "active"}
     >
-      {grant.capability.label} · {grant.resource.label}
+      {targetGrantText(grant)}
     </Select.Item>
   );
+}
+
+/** A grant's action and resource, which the server words, in the language. */
+function targetGrantText(grant: AccessControlGrantView): string {
+  const language = portalLanguage();
+  return `${serverLabel(grant.capability.label, language)} · ${serverLabel(grant.resource.label, language)}`;
 }
 
 function targetGrantValue(grant: AccessControlGrantView): string {
@@ -425,5 +436,5 @@ function renderSelectedSource(
 }
 
 function subjectLabel(subject: AccessControlSubjectView): string {
-  return subject.label;
+  return serverLabel(subject.label, portalLanguage());
 }

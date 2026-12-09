@@ -176,22 +176,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "custom-connector-fetch"
-version = "0.1.0"
-dependencies = [
- "base64",
- "bytes",
- "http-body-util",
- "hyper",
- "hyper-util",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
- "url",
-]
-
-[[package]]
 name = "data-encoding"
 version = "2.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -35,6 +35,7 @@ import {
   parseJsonOrNull,
 } from "@kiji-kinetics/std";
 import type { CodexAllowance } from "@kiji-kinetics/control-api";
+import { parseCodexAllowance } from "@kiji-kinetics/control-api/portal/codex";
 import {
   chatGptAccessTokenExpiry,
   chatGptAllowanceFromHeaders,
@@ -228,6 +229,26 @@ export async function readOrganisationCodexConnection(input: {
     now: input.now,
     reconcile: input.reconcile,
   });
+}
+
+/**
+ * The ChatGPT plan's allowance as the latest model response reported it, for
+ * the chat's usage menu. Null when ChatGPT is not signed in.
+ */
+export async function readChatGptAllowance(input: {
+  readonly env: Env;
+  readonly scope: OrganisationExecutionScope;
+  readonly now: number;
+}): Promise<CodexAllowance | null> {
+  const connection = await readOrganisationCodexConnectionAtScope({
+    ...input,
+    reconcile: false,
+  });
+  if (!connection.ok) return null;
+  return connection.value.kind === "connected" ||
+    connection.value.kind === "action_required"
+    ? connection.value.allowance
+    : null;
 }
 
 /**
@@ -1647,27 +1668,7 @@ function parseConnectionRow(
 }
 
 function parseStoredAllowance(raw: string): CodexAllowance | null {
-  const value = parseJsonOrNull(raw);
-  if (!isRecord(value)) return null;
-  if (value.kind === "not_reported") return { kind: "not_reported" };
-  const credits = value.credits;
-  return value.kind === "available" &&
-    typeof value.usedPercent === "number" &&
-    (value.resetsAt === null || typeof value.resetsAt === "number") &&
-    (value.secondaryUsedPercent === null ||
-      typeof value.secondaryUsedPercent === "number") &&
-    (value.secondaryResetsAt === null ||
-      typeof value.secondaryResetsAt === "number") &&
-    (credits === "available" || credits === "exhausted")
-    ? {
-        kind: "available",
-        usedPercent: value.usedPercent,
-        resetsAt: value.resetsAt,
-        secondaryUsedPercent: value.secondaryUsedPercent,
-        secondaryResetsAt: value.secondaryResetsAt,
-        credits,
-      }
-    : null;
+  return parseCodexAllowance(parseJsonOrNull(raw));
 }
 
 async function fenceConnectedProfile(

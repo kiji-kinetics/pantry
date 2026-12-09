@@ -15,7 +15,7 @@ export async function readOrganisationPurgeSubjects(
     .prepare(
       `SELECT integration_account_id AS id, provider_account_id AS providerAccountId
        FROM integration_account
-       WHERE organisation_id = ? AND source_kind != 'custom_api'`,
+       WHERE organisation_id = ?`,
     )
     .bind(organisationId)
     .all<{ readonly id: unknown; readonly providerAccountId: unknown }>();
@@ -23,7 +23,7 @@ export async function readOrganisationPurgeSubjects(
     .prepare(
       `SELECT provider_connection_id AS id, provider_subject_id AS providerSubjectId
        FROM provider_connection
-       WHERE organisation_id = ? AND source_kind != 'custom_api'`,
+       WHERE organisation_id = ?`,
     )
     .bind(organisationId)
     .all<{ readonly id: unknown; readonly providerSubjectId: unknown }>();

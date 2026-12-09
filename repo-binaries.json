@@ -191,7 +191,7 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/bundles/97cbe5ce788efcde9f273af1c6f538258b893bf225d42d55b11022351c7fe96d/": {
+    "apps/portal/public/bakery-physics/bundles/f1b5430e6be7d98c09ded553a50a5d09efebe1695120ff39eeb2a99f22504188/": {
       "files": {
         "LICENSE": {
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -206,36 +206,36 @@
           "bytes": 65863
         },
         "bakery_native.wasm": {
-          "sha256": "e4069b59795271fc4b0223b5f6553ed9818d41640cf72facbd682b1f1f0a6b9d",
-          "bytes": 6797176
+          "sha256": "0fadfca1f22ef8466b2b1f7bf278466f53a9b4284ef3d27b217d9b62ee53b430",
+          "bytes": 7644572
         },
         "bundle.json": {
-          "sha256": "c95b5f5d3755aabb5e1c26e9eb9c4f1c9f3957008007af0f7fc2e81431641095",
-          "bytes": 2892
+          "sha256": "de1a29710214308df2e16c989cf0d128f4bff0e4c0a1ec11e9913cf5c9cbdd0b",
+          "bytes": 2893
         },
         "models-aicoh-ms-30.pack": {
           "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
           "bytes": 4901622
         },
         "models-core.pack": {
-          "sha256": "58778e6ed03d8664996043df30bd89a3226834ee357464760132058687d292e1",
-          "bytes": 913911
+          "sha256": "155dab44c7b9419eda31732e0ab4c45729a2773f79ee3c6e11678d263c4ba153",
+          "bytes": 1227085
         },
         "models-dobot-cr10.pack": {
-          "sha256": "9bac42a6ccf2be720fdf32cb8e79bae46d2d91d7e62c227d2e79f3833c1803f0",
-          "bytes": 3766255
+          "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
+          "bytes": 3979004
         },
         "models-fairino-fr10.pack": {
           "sha256": "3536429e5cd474a9088a30ae947f2fa1a3dec0344fafc366dbb1b1d1efdb4d89",
           "bytes": 5728670
         },
         "models-fairino-fr5.pack": {
-          "sha256": "459ec453d82309a9c658ee9d7e456201be470e3254f181901bdc569d0b2b99a8",
-          "bytes": 3839784
+          "sha256": "68ac39cc4cdf5817154333bb5db8ffd6c8eda2bf2866b5a9de495f7bc7f8248c",
+          "bytes": 4052171
         },
         "models-fanuc-crx10ial.pack": {
-          "sha256": "b539654c6aece1d3ce06d5ed193131cb431baf5073582a60631439a3f7b03143",
-          "bytes": 1595423
+          "sha256": "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
+          "bytes": 1808930
         },
         "models-gantry-workcell.pack": {
           "sha256": "aaadd11b6b3525f929f86be67579f07fc0a9ca3945d9d3a68d49bab698cbf421",
@@ -250,20 +250,20 @@
           "bytes": 93036
         },
         "models-ufactory-xarm6.pack": {
-          "sha256": "92b1475e084d350f323fe3395f3c787d48894d0b97e21af0518d2661c48e60fc",
-          "bytes": 1689125
+          "sha256": "eb488ecace876c6885e2cf51d7919f0b6f78f49e98d6d7e1ea87b8021af5398b",
+          "bytes": 1901149
         },
         "models-universal-robots-ur5e.pack": {
-          "sha256": "fff77ad3dfb63a724df4823e71640acc3fea332606b11e6e7d9a47fbd72d26fd",
-          "bytes": 1852585
+          "sha256": "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
+          "bytes": 2088682
         },
         "models-winterhalter-uc-l.pack": {
           "sha256": "8d8c226efa4877349d864606367d1ac573d2e60c461cb7b5529ca9f67995a51f",
           "bytes": 205158
         },
         "models.json": {
-          "sha256": "b33228a6d8524b442b5c155fdf6d1d9b1e903377d0294f964c20711d36a1cfbf",
-          "bytes": 27394
+          "sha256": "e81b73f379f154e8f6252ddc6f34d35f9b600d25fe8c6f3edf04378075410093",
+          "bytes": 33300
         },
         "package.json": {
           "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
@@ -271,15 +271,15 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/executions/e1f1edd29154f84e560200e0a42a90156f44d1d44f734d4b766f658bb6295dfe/": {
+    "apps/portal/public/bakery-physics/executions/acab7b4bbd85ad8e47cf26314b8284f6083714298cb4e7372cc118e58d690ee6/": {
       "files": {
         "execution.json": {
-          "sha256": "d98081f3c74489c7d30f91a90c46e83c717fcc996b10329bb109f8757044b5a0",
-          "bytes": 3478
+          "sha256": "11774be3e88bcfabe7c66655f9b990a2d723efb41fb84cbf311448226944b2a1",
+          "bytes": 3479
         },
         "production-engine.mjs": {
-          "sha256": "df37584a495e1175d970673fe70b1f8f147eed38ed75f51250d494cb707e6562",
-          "bytes": 861152
+          "sha256": "1a2a29863fe5cb1c37e0286311130a2476f59fa86e0b36c6ca9a5f67625d3eaa",
+          "bytes": 872594
         }
       }
     },

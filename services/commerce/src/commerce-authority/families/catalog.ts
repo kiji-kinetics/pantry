@@ -285,10 +285,21 @@ export abstract class CatalogFamily extends CommerceSnapshotFamily {
       },
     });
     if (!decided.ok) {
-      return rejected({
-        code: "resource_relationship_invalid",
-        field: `offerPrice.${decided.refusal.code}`,
-      });
+      const { stale } = decided.refusal;
+      return rejected(
+        stale === undefined
+          ? {
+              code: "resource_relationship_invalid",
+              field: `offerPrice.${decided.refusal.code}`,
+            }
+          : {
+              code: "stale_resource_revision",
+              kind: stale.kind,
+              id: command.offerId,
+              expected: stale.expected,
+              actual: stale.actual,
+            },
+      );
     }
 
     return this.ledger.commit(

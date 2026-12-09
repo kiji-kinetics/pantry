@@ -10,11 +10,9 @@ const ACTION_READ_LIMIT = 50;
 /**
  * The ledger actions that wait for a person: the reader of the action ledger
  * for `listPendingDecisions`. The Operations page reads the same 50 newest
- * entries of the ledger. Each entry follows the rule of its own read: a
- * commerce action shows as on the Operations page, and a custom connector
- * write shows only to an owner or an admin, who decide it. An entry of
- * another kind has no read here. A ledger that does not answer gives null,
- * so the route answers 503 and not an empty list.
+ * entries of the ledger. A commerce action shows as on the Operations page.
+ * An entry of another kind has no read here. A ledger that does not answer
+ * gives null, so the route answers 503 and not an empty list.
  */
 export async function readPendingGovernedActions(
   env: Env,
@@ -36,18 +34,11 @@ export async function readPendingGovernedActions(
     return null;
   }
   if (!activity.ok) return null;
-  const decides =
-    authorized.membership.role === "owner" ||
-    authorized.membership.role === "admin";
   const waiting: PendingGovernedAction[] = [];
   for (const item of activity.value) {
     if (item.state !== "proposed" && item.state !== "approval_requested")
       continue;
-    const visible =
-      item.action.authority.kind === "custom_connector"
-        ? decides
-        : isCommerceLedgerAction(item.action);
-    if (!visible) continue;
+    if (!isCommerceLedgerAction(item.action)) continue;
     waiting.push({
       kind: "governed_action",
       id: item.action.nonce.value,

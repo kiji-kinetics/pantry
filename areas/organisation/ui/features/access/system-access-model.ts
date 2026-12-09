@@ -10,7 +10,9 @@ import type {
   AccessControlSubjectView,
   AccessControlView,
 } from "@kiji-kinetics/control-api/portal/access-models";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { accessMessages } from "./access-messages";
+import { serverLabel } from "./presentation";
 
 /**
  * The strongest thing a recipient can do in one system, derived from its
@@ -85,7 +87,7 @@ export function buildAccessSystems(
   for (const grant of view.grants.items) {
     const draft = draftForGrant(drafts, accounts, grant);
     if (grant.resource.kind !== "platform")
-      draft.scopes.add(grant.resource.label);
+      draft.scopes.add(serverLabel(grant.resource.label, portalLanguage()));
     if (grant.lifecycle.kind !== "active") {
       draft.revokedGrants.push(grant);
       continue;
@@ -236,7 +238,7 @@ function draftForGrant(
               ? accessMessages().systems.workspace
               : key === COMMERCE_KEY
                 ? accessMessages().systems.commerceRecords
-                : grant.resource.label,
+                : serverLabel(grant.resource.label, portalLanguage()),
           provider: null,
           availability: "available",
           scopes: new Set(),
@@ -267,7 +269,9 @@ function finishSystem(
       capability.availability !== "unavailable" &&
       capabilityBelongsToSystem(draft, capability)
     )
-      approvalActions.push(capability.definition.label);
+      approvalActions.push(
+        serverLabel(capability.definition.label, portalLanguage()),
+      );
   }
   return {
     key: draft.key,
@@ -395,14 +399,25 @@ function compareSystems(left: AccessSystem, right: AccessSystem): number {
   return KIND_RANK[left.kind] - KIND_RANK[right.kind];
 }
 
+/** The words of a system as the person reads them. */
 function systemSearchText(system: AccessSystem): string {
+  const language = portalLanguage();
   const parts: string[] = [system.label, system.detail];
   for (const recipient of system.recipients) {
-    parts.push(recipient.subject.label, levelLabel(recipient.level));
+    parts.push(
+      serverLabel(recipient.subject.label, language),
+      levelLabel(recipient.level),
+    );
     for (const grant of recipient.grants)
-      parts.push(grant.capability.label, grant.resource.label);
+      parts.push(
+        serverLabel(grant.capability.label, language),
+        serverLabel(grant.resource.label, language),
+      );
   }
   for (const grant of system.revokedGrants)
-    parts.push(grant.subject.label, grant.capability.label);
+    parts.push(
+      serverLabel(grant.subject.label, language),
+      serverLabel(grant.capability.label, language),
+    );
   return parts.join(" ").toLowerCase();
 }

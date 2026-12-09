@@ -68,7 +68,7 @@ export const OTHER_SLACK_BOT_TOKEN = "xoxb-e2e-other";
 export const REVOKED_USER_ID = "U0E2EREVOKED";
 export const DISCOVERY_GRANT_ID = "grant_e2e_integration_discovery";
 export const DISCOVERY_ANSWER =
-  "Connected: Dropbox, Gmail, Slack, and Stripe. Only Dropbox files are readable here.";
+  "Connected: Gmail, Google Drive, Slack, and Square. Only Google Drive files are readable here.";
 export const DISCOVERY_UNAVAILABLE =
   "Integration discovery is unavailable for this thread.";
 
@@ -277,8 +277,7 @@ export async function installOperationsChannel(
           now - 800,
         ),
     ),
-    // Onboarding selects the same channel as the cue target, where a
-    // person's Commerce proposal posts its approval card.
+    // Onboarding selects the same channel as the cue target.
     database
       .prepare(
         `INSERT OR IGNORE INTO organisation_onboarding_selection (
@@ -529,21 +528,21 @@ export async function installDiscoveryActorFixture(): Promise<{
   });
   if (!otherPolicy.ok) throw new Error(otherPolicy.error.code);
 
-  const dropbox = await createActiveConnectedIntegration(fixtureDatabase(), {
+  const drive = await createActiveConnectedIntegration(fixtureDatabase(), {
     organisationId: ORGANISATION_ID,
-    provider: "dropbox",
-    providerSubjectId: "dbid:e2e-discovery",
+    provider: "google_drive",
+    providerSubjectId: "drive:e2e-discovery",
     environment: "development",
     authMode: "api_key",
     authority: {
       kind: "connection_credential",
-      credentialRef: requiredVaultHandle("vault:dropbox:e2e-discovery"),
+      credentialRef: requiredVaultHandle("vault:google-drive:e2e-discovery"),
     },
-    grantedScopes: ["files.metadata.read"],
+    grantedScopes: ["https://www.googleapis.com/auth/drive.file"],
     createdByUserId: owner,
-    providerAccountId: "provider-account-dropbox-secret",
+    providerAccountId: "provider-account-drive-secret",
     accountKind: "account",
-    displayName: "Supplier Dropbox",
+    displayName: "Supplier Drive",
     capabilities: ["file.read"],
     audiencePolicy: { kind: "operator" },
     retentionPolicy: { kind: "organisation_default" },
@@ -571,19 +570,19 @@ export async function installDiscoveryActorFixture(): Promise<{
   });
   await createActiveConnectedIntegration(fixtureDatabase(), {
     organisationId: ORGANISATION_ID,
-    provider: "stripe",
-    providerSubjectId: "stripe:e2e-discovery",
+    provider: "square",
+    providerSubjectId: "square:e2e-discovery",
     environment: "development",
     authMode: "api_key",
     authority: {
       kind: "connection_credential",
-      credentialRef: requiredVaultHandle("vault:stripe:e2e-discovery"),
+      credentialRef: requiredVaultHandle("vault:square:e2e-discovery"),
     },
     grantedScopes: ["read_only"],
     createdByUserId: owner,
-    providerAccountId: "provider-account-stripe-secret",
+    providerAccountId: "provider-account-square-secret",
     accountKind: "account",
-    displayName: "Cafe Stripe",
+    displayName: "Cafe Square",
     capabilities: [],
     audiencePolicy: { kind: "operator" },
     retentionPolicy: { kind: "organisation_default" },
@@ -673,11 +672,11 @@ export async function installDiscoveryActorFixture(): Promise<{
       kind: "file_resource",
       capabilityId: CAPABILITY_KEYS.fileRead,
       capabilityVersion: 1,
-      integrationAccountId: dropbox.account.integrationAccountId,
+      integrationAccountId: drive.account.integrationAccountId,
       scope: {
-        kind: "dropbox_file",
+        kind: "gdrive_file",
         providerFileId: "id:supplier-contract",
-        pathDisplay: "/Contracts/Supplier contract.txt",
+        name: "Supplier contract.txt",
       },
     },
     now: now - 100,
@@ -709,11 +708,16 @@ export async function installDiscoveryActorFixture(): Promise<{
       {
         grantId: "grant_e2e_supplier_file",
         grantRevision: 1,
-        integrationAccountId: dropbox.account.integrationAccountId,
-        provider: "dropbox",
+        integrationAccountId: drive.account.integrationAccountId,
+        provider: "google_drive",
         providerFileId: "id:supplier-contract",
-        containingScopeKey: "dropbox_file:id:supplier-contract",
-        providerRevision: { kind: "dropbox", rev: "e2e-1" },
+        containingScopeKey: "gdrive_file:id:supplier-contract",
+        providerRevision: {
+          kind: "gdrive",
+          version: "1",
+          modifiedTime: "2026-08-29T00:00:00.000Z",
+          headRevisionId: "e2e-1",
+        },
       },
     ],
     admittedAt: now,
@@ -724,8 +728,8 @@ export async function installDiscoveryActorFixture(): Promise<{
   const source = await upsertFileResourceSource({
     scope,
     metadata: {
-      integrationAccountId: dropbox.account.integrationAccountId,
-      provider: "dropbox",
+      integrationAccountId: drive.account.integrationAccountId,
+      provider: "google_drive",
       providerFileId: "id:supplier-contract",
       providerRevision: metadata.value.providerRevision,
       displayName: metadata.value.displayName,
@@ -743,11 +747,16 @@ export async function installDiscoveryActorFixture(): Promise<{
       organisationId: ORGANISATION_ID,
       grantId: "grant_e2e_supplier_file",
       grantRevision: 1,
-      integrationAccountId: dropbox.account.integrationAccountId,
-      provider: "dropbox",
+      integrationAccountId: drive.account.integrationAccountId,
+      provider: "google_drive",
       providerFileId: "id:supplier-contract",
       sourceSequence: source.value.sourceSequence,
-      providerRevision: { kind: "dropbox", rev: "e2e-1" },
+      providerRevision: {
+        kind: "gdrive",
+        version: "1",
+        modifiedTime: "2026-08-29T00:00:00.000Z",
+        headRevisionId: "e2e-1",
+      },
       visibilityKey: encodeContextVisibility({
         kind: "conversation",
         integrationAccountId: base.selectedIntegrationAccountId,
@@ -805,8 +814,10 @@ class DiscoveryFileProjectionReader implements FileProjectionSourceReader {
       readonly deepLink: string;
       readonly sourceBytes: number;
       readonly providerRevision: {
-        readonly kind: "dropbox";
-        readonly rev: string;
+        readonly kind: "gdrive";
+        readonly version: string;
+        readonly modifiedTime: string;
+        readonly headRevisionId: string | null;
       };
       readonly extraction: { readonly kind: "text" };
     };
@@ -817,10 +828,14 @@ class DiscoveryFileProjectionReader implements FileProjectionSourceReader {
         displayName: "Supplier contract.txt",
         displayPath: "/Contracts/Supplier contract.txt",
         mediaType: "text/plain",
-        deepLink:
-          "https://www.dropbox.com/home/Contracts/Supplier-contract.txt",
+        deepLink: "https://drive.google.com/file/d/id:supplier-contract/view",
         sourceBytes: 32,
-        providerRevision: { kind: "dropbox", rev: "e2e-1" },
+        providerRevision: {
+          kind: "gdrive",
+          version: "1",
+          modifiedTime: "2026-08-29T00:00:00.000Z",
+          headRevisionId: "e2e-1",
+        },
         extraction: { kind: "text" },
       },
     });
@@ -961,14 +976,11 @@ export function discoveryModelSimulator(): {
             expect(output).toContain("configuredDataClasses");
             expect(output).toContain("readableDataClasses");
             expect(output).toContain("files");
-            expect(output).not.toContain("provider-account-dropbox-secret");
+            expect(output).not.toContain("provider-account-drive-secret");
             expect(output).not.toContain("provider-account-gmail-secret");
-            expect(output).not.toContain("provider-account-stripe-secret");
+            expect(output).not.toContain("provider-account-square-secret");
             expect(output).not.toContain("vault:");
-            return openRouterText(
-              "Connected: Dropbox, Gmail, Slack, and Stripe. Only Dropbox files are readable here.",
-              "chatcmpl_e2e_discovery",
-            );
+            return openRouterText(DISCOVERY_ANSWER, "chatcmpl_e2e_discovery");
           }
           case 3:
             return openRouterToolCall(

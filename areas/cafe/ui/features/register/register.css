@@ -2,19 +2,17 @@
    ticket with the basket, the totals and the payment. Colours are the
    Portal tokens. */
 
-/* The ticket stays beside the keys down to a tablet in portrait, so the
-   basket and its total are in view while a person taps the keys. */
-.register-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 420px);
-  gap: 20px;
-  align-items: start;
+/* The Register measures its own pane, not the window: the sidebar and the
+   chat take width from the page. */
+.register-page {
+  container: register / inline-size;
 }
 
-@media (max-width: 760px) {
-  .register-layout {
-    grid-template-columns: 1fr;
-  }
+/* A narrow pane puts the keys above the ticket. */
+.register-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .register-catalog,
@@ -25,19 +23,74 @@
 }
 
 .register-ticket {
-  position: sticky;
-  top: 16px;
+  /* A tap on the basket bar puts the ticket a little below the top. */
+  scroll-margin-top: 16px;
   padding: 18px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--paper);
 }
 
-/* Beside the keys, the ticket is never taller than the screen: a long basket
-   scrolls in its own list, and the totals and the payment stay in view. */
-@media (min-width: 761px) {
+/* Above the ticket of a narrow pane: the count and the total of the basket.
+   The bar stays at the foot of the screen while the keys scroll, clear of the
+   voice button, and rests above the ticket when the ticket is in view. */
+.register-basket-bar {
+  position: sticky;
+  bottom: 72px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.register-basket-bar:hover,
+.register-basket-bar:active {
+  background: var(--ink-hover);
+}
+
+.register-basket-bar-total {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  .register-basket-bar {
+    border-color: Highlight;
+  }
+}
+
+/* From a tablet in portrait, the ticket stays beside the keys, so the basket
+   and its total are in view while a person taps the keys. The keys keep room
+   for two in a row. */
+@container register (min-width: 700px) {
+  .register-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 40cqi, 420px);
+    align-items: start;
+  }
+
+  .register-basket-bar {
+    display: none;
+  }
+
+  /* The ticket is never taller than the page below the Portal's top bar: a
+     long basket scrolls in its own list, and the totals and the payment stay
+     in view. */
   .register-ticket {
-    max-height: calc(100dvh - 32px);
+    position: sticky;
+    top: 16px;
+    max-height: calc(100dvh - var(--portal-header-height, 0px) - 32px);
     overflow-y: auto;
   }
 
@@ -149,6 +202,14 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
   gap: 12px;
+}
+
+/* A phone shows two keys in a row. */
+@container register (max-width: 400px) {
+  .register-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
 }
 
 .register-tile {
@@ -457,7 +518,7 @@
   min-height: 42px;
   padding: 8px 12px;
   border-radius: 9px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pantry-control-border);
   background: var(--paper);
   color: var(--ink);
   font: inherit;
@@ -551,6 +612,7 @@
    aside, so the rule for the Portal's own asides leaves it. */
 @media print {
   .register-catalog,
+  .register-basket-bar,
   .register-action-row,
   body:has(.register-layout) :is(nav, aside:not(.register-ticket), header) {
     display: none !important;

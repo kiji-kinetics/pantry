@@ -14,6 +14,20 @@ export function modelIds(menu: Record<string, unknown>): unknown[] {
   );
 }
 
+/** The reasoning tiers that the menu offers for each model. */
+export function effortOptionsByModel(
+  menu: Record<string, unknown>,
+): Record<string, unknown> {
+  const options = Array.isArray(menu.options) ? menu.options : [];
+  return Object.fromEntries(
+    options.map((option: unknown) =>
+      isRecord(option) && isRecord(option.capabilities)
+        ? [String(option.id), option.capabilities.effortOptions]
+        : ["invalid", null],
+    ),
+  );
+}
+
 export async function readChat(
   session: IssuedControlSession,
   conversationId: string | null,
@@ -50,7 +64,7 @@ export async function sendMessage(
     readonly conversationId: string;
     readonly requestId: string;
     readonly model: string;
-    readonly effort?: "low" | "medium" | "high";
+    readonly effort?: "low" | "medium" | "high" | "xhigh" | "max";
     readonly text: string;
   },
 ): Promise<{ readonly status: number; readonly body: unknown }> {

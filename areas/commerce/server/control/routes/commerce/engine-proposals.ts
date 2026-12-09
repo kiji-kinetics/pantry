@@ -168,7 +168,6 @@ export async function proposeEngineAction(
       revision: authority.value.commerceSystem.revision,
       integrationAccountId: authority.value.integrationAccountId,
     },
-    provenance: null,
     purpose: "merchant commerce action",
     workspaceRevision: `commerce:${authority.value.integrationAccountId}`,
     expiresAt: now + ACTION_PROPOSAL_EXPIRY_MS,

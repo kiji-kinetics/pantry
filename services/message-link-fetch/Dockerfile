@@ -7,7 +7,6 @@ COPY Cargo.toml Cargo.lock /src/
 COPY crates/workspace-executor /src/crates/workspace-executor
 COPY crates/media-inspect /src/crates/media-inspect
 COPY crates/message-link-fetch /src/crates/message-link-fetch
-COPY crates/custom-connector-fetch /src/crates/custom-connector-fetch
 COPY crates/shop-gateway /src/crates/shop-gateway
 COPY crates/cobot-protocol /src/crates/cobot-protocol
 

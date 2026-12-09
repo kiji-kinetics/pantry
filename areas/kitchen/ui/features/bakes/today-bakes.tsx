@@ -1,6 +1,7 @@
 import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
 import React from "react";
-import { defineMessages } from "@kiji-kinetics/std/language";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type {
   BakeBoard,
   BakeProposalView,
@@ -20,7 +21,6 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { ChartCard, Ring } from "@kiji-kinetics/ui/charts";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
-import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { BAKES_MESSAGES } from "./bakes-messages";
 import { decideBake, readBakes, refusalText } from "./requests";
@@ -64,8 +64,8 @@ const MESSAGES = defineMessages({
     title: "On the counter",
     loading: "Loading…",
     failed: BAKES_MESSAGES.en.failed,
-    noLevel: "No product has a stock level.",
-    setLevels: BAKES_MESSAGES.en.levels.set,
+    noLevel: "No product to bake yet.",
+    setLevels: "Add products",
     /** The pieces baked today, and the products below their level. */
     counter: (pieces: number, below: number) =>
       `${piecesEnglish(pieces)} baked today. ${
@@ -112,8 +112,8 @@ const MESSAGES = defineMessages({
     title: "店頭の商品",
     loading: "読み込み中…",
     failed: BAKES_MESSAGES.ja.failed,
-    noLevel: "店頭在庫の目安がある商品がありません。",
-    setLevels: BAKES_MESSAGES.ja.levels.set,
+    noLevel: "焼く商品がまだありません。",
+    setLevels: "商品を追加",
     counter: (pieces, below) =>
       `今日は${pieces}個を焼成しました。${
         below === 0
@@ -207,11 +207,12 @@ export function TodayBakes(
 ): React.ReactNode {
   const { loaded, approval } = useTodayBoard();
   const text = useMessages(MESSAGES);
+  const language = useLanguage();
   return (
     <WorkRows
       kind={text.kind}
       name={text.name}
-      content={bakeContent(loaded, props.bakesHref, approval, text)}
+      content={bakeContent(loaded, props.bakesHref, approval, text, language)}
     />
   );
 }
@@ -368,12 +369,13 @@ function bakeContent(
   bakesHref: string,
   approval: Approval,
   text: Text,
+  language: Language,
 ): WorkListContent {
   if (loaded.kind === "loading") return { kind: "loading" };
   if (loaded.kind === "failed") return { kind: "unavailable" };
   return {
     kind: "ready",
-    rows: bakeRows(loaded.value, bakesHref, approval, text),
+    rows: bakeRows(loaded.value, bakesHref, approval, text, language),
   };
 }
 
@@ -383,6 +385,7 @@ function bakeRows(
   bakesHref: string,
   approval: Approval,
   text: Text,
+  language: Language,
 ): readonly WorkListRow[] {
   const active = activeProposals(board);
   const now = Date.now();
@@ -391,7 +394,7 @@ function bakeRows(
     const row =
       proposal === undefined
         ? levelRow(level, bakesHref, text)
-        : proposalRow(proposal, board, bakesHref, approval, text);
+        : proposalRow(proposal, board, bakesHref, approval, text, language);
     const deadline = deadlineToday(level, now);
     return deadline === null
       ? row
@@ -452,6 +455,7 @@ function proposalRow(
   bakesHref: string,
   approval: Approval,
   text: Text,
+  language: Language,
 ): WorkListRow {
   const row: WorkListRow = {
     id: proposal.inventoryItemId,
@@ -463,7 +467,7 @@ function proposalRow(
     problem: null,
   };
   if (proposal.state === "approved")
-    return { ...row, note: approvedNote(proposal, board, text) };
+    return { ...row, note: approvedNote(proposal, board, text, language) };
   if (proposal.oven === null)
     return { ...row, note: text.noOven(proposal.kitchenLocation) };
   // A location with no authority of its own is in shadow mode.
@@ -485,7 +489,8 @@ function proposalRow(
       busy: state.kind === "running",
       run: () => void approval.run(proposal.proposalId, null),
     },
-    problem: state.kind === "failed" ? refusalText(state.error) : null,
+    problem:
+      state.kind === "failed" ? refusalText(language, state.error) : null,
   };
 }
 
@@ -494,14 +499,15 @@ function approvedNote(
   proposal: BakeProposalView,
   board: BakeBoard,
   text: Text,
+  language: Language,
 ): string {
   const run = board.runs.find(
     (item) => item.proposalId === proposal.proposalId,
   );
   if (run === undefined) return text.approvedNoRun;
   const name = run.mode === "shadow" ? text.shadowRun : text.bakeRun;
-  const words = text.run(name, runStateWords(run, portalLanguage()));
+  const words = text.run(name, runStateWords(run, language));
   return run.problem === null
     ? words
-    : text.withProblem(words, run.problem.message);
+    : text.withProblem(words, BAKE_TEXTS.in(language, run.problem.message));
 }

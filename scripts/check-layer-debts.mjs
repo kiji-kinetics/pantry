@@ -35,10 +35,6 @@
 //                       not the entry (a default export), not a class shell
 //                       (a class declaration) and not wiring (no `if`, `for`,
 //                       `while` or `switch` statement)
-//   shopify-rule        an import of the Shopify module from outside it. One
-//                       way is allowed: a Worker file imports a value that
-//                       implements a port, which is an exported constant with
-//                       a type from a public file of another area
 //   interpolated-table  a write to a D1 or Actor SQLite table whose name is
 //                       not a literal, so no check can read its owner
 //   portal-default      a file whose module comes only from the rule of a
@@ -105,7 +101,6 @@ const KINDS = [
   "surface-nonpublic",
   "area-package",
   "worker-logic",
-  "shopify-rule",
   "interpolated-table",
   "portal-default",
   "contract-runtime",
@@ -410,13 +405,12 @@ for (const [path, entry] of [...links].sort()) {
 const WORDS = {
   "areas/brain": ["brain", "memory", "evals"],
   "areas/cafe": ["cafe"],
-  "areas/commerce": ["commerce", "stripe", "payout", "payouts", "checkout"],
+  "areas/commerce": ["commerce", "payout", "payouts", "checkout"],
   "areas/devices": ["devices", "device"],
   "areas/inbox": ["inbox", "mailbox"],
   "areas/integrations": ["integrations", "jev", "typesafe"],
   "areas/kitchen": ["kitchen", "bakery", "bake", "recipe", "recipes"],
-  "areas/organisation": ["onboarding", "billing"],
-  "areas/shopify": ["shopify"],
+  "areas/organisation": ["onboarding", "billing", "stripe"],
   "surfaces/email": ["email", "mail", "gmail"],
   "surfaces/slack": ["slack"],
   "surfaces/voice": ["voice"],
@@ -516,64 +510,6 @@ for (const path of tracked) {
   const lines = text.split("\n").length - 1;
   record("worker-logic", `files ${module}`, `${path}: ${lines} lines`);
   record("worker-logic", `lines ${module}`, `${path}: ${lines} lines`, lines);
-}
-
-// shopify-rule: the imports of the Shopify module from outside it.
-const SHOPIFY = "areas/shopify";
-const CLAUSE = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g;
-/** The names of an import clause: [imported, local] */
-function clauseNames(clause) {
-  return clause
-    .split(",")
-    .map((part) => part.trim().replace(/^type\s+/, ""))
-    .filter((part) => part !== "")
-    .map((part) => part.split(/\s+as\s+/));
-}
-const portValues = new Map();
-/** The exported constants of a file with a type from a public file of another area. */
-function portValuesOf(file) {
-  const cached = portValues.get(file);
-  if (cached !== undefined) return cached;
-  const text = texts.get(file);
-  const own = moduleOf(file);
-  const portTypes = new Set();
-  for (const match of text.matchAll(CLAUSE)) {
-    const target = resolveImport(file, match[2]);
-    if (target?.file == null || target.module === own) continue;
-    if (!isPublic(target.file)) continue;
-    for (const names of clauseNames(match[1])) portTypes.add(names.at(-1));
-  }
-  const values = new Set();
-  for (const match of text.matchAll(/^export const (\w+):\s*(\w+)\b/gm)) {
-    if (portTypes.has(match[2])) values.add(match[1]);
-  }
-  portValues.set(file, values);
-  return values;
-}
-for (const [path, list] of imports) {
-  const from = moduleOf(path);
-  if (from === null || from === SHOPIFY) continue;
-  const text = texts.get(path);
-  for (const { specifier, target } of list) {
-    if (target.file === null || target.module !== SHOPIFY) continue;
-    const statements = list.filter((entry) => entry.specifier === specifier);
-    const clauses = [...text.matchAll(CLAUSE)].filter(
-      (match) => match[2] === specifier,
-    );
-    const ports = portValuesOf(target.file);
-    const registration =
-      layerOf(from) === "workers" &&
-      clauses.length === statements.length &&
-      clauses.every((match) =>
-        clauseNames(match[1]).every(([imported]) => ports.has(imported)),
-      );
-    if (registration) continue;
-    record(
-      "shopify-rule",
-      `imports ${from} -> ${SHOPIFY}`,
-      `${path} -> ${target.file}`,
-    );
-  }
 }
 
 // interpolated-table: a write whose table name is `${…}`. No rule tells a

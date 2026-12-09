@@ -11,7 +11,8 @@ import {
 } from "@kiji-kinetics/std/language";
 import { isUserId, type UserId } from "./ids.ts";
 
-export type PreferenceArea = "appearance" | "chat" | "kitchen" | "language";
+export type PreferenceArea =
+  "appearance" | "chat" | "kitchen" | "language" | "recipes";
 /** Each palette is a data-pantry-theme value in packages/frontend-themes. */
 const PORTAL_PALETTES = ["paper", "slate-coral", "espresso"] as const;
 export type PortalPalette = (typeof PORTAL_PALETTES)[number];
@@ -35,6 +36,8 @@ type PreferenceValues = {
   }>;
   /** The language of the Portal and of Sous Chef's answers (Plan 101). */
   language: LanguagePreferences;
+  /** The view of the Recipes page: whether each recipe shows its method. */
+  recipes: Readonly<{ methodShown: boolean }>;
 };
 type PreferenceDocument<A extends PreferenceArea> = Readonly<{
   userId: UserId;
@@ -63,11 +66,15 @@ type BakeryPreferenceCommand =
 type LanguageCommand =
   | Readonly<{ kind: "set_language"; language: Language }>
   | Readonly<{ kind: "reset" }>;
+type RecipesPreferenceCommand =
+  | Readonly<{ kind: "set_method_shown"; shown: boolean }>
+  | Readonly<{ kind: "reset" }>;
 type PreferenceCommands = {
   appearance: AppearanceCommand;
   chat: ChatPreferenceCommand;
   kitchen: BakeryPreferenceCommand;
   language: LanguageCommand;
+  recipes: RecipesPreferenceCommand;
 };
 export type UserPreferenceEdit = {
   [A in PreferenceArea]: Readonly<{ area: A; command: PreferenceCommands[A] }>;
@@ -99,6 +106,11 @@ const DEFAULT_BAKERY_PREFERENCES: PreferenceValues["kitchen"] = {
 const DEFAULT_LANGUAGE_PREFERENCES: LanguagePreferences = {
   language: DEFAULT_LANGUAGE,
 };
+/** The Recipes page is mostly for costs and margins: the method stays hidden
+ * until the person asks for it. */
+const DEFAULT_RECIPES_PREFERENCES: PreferenceValues["recipes"] = {
+  methodShown: false,
+};
 export const MAX_PREFERENCE_BYTES = 8192;
 
 export function isPreferenceArea(raw: unknown): raw is PreferenceArea {
@@ -106,7 +118,8 @@ export function isPreferenceArea(raw: unknown): raw is PreferenceArea {
     raw === "appearance" ||
     raw === "chat" ||
     raw === "kitchen" ||
-    raw === "language"
+    raw === "language" ||
+    raw === "recipes"
   );
 }
 function isDockedChatWidth(raw: unknown): raw is number {
@@ -242,6 +255,23 @@ export function parseUserPreferenceDocument(
         },
       };
     }
+    case "recipes": {
+      const values = raw.values;
+      if (
+        !isRecord(values) ||
+        !hasExactKeys(values, ["methodShown"]) ||
+        typeof values.methodShown !== "boolean"
+      )
+        return { ok: false, code: "preferences_invalid" };
+      return {
+        ok: true,
+        value: {
+          ...envelope,
+          area: "recipes",
+          values: { methodShown: values.methodShown },
+        },
+      };
+    }
     case "kitchen": {
       const values = raw.values;
       if (
@@ -317,6 +347,15 @@ export function defaultPreferenceDocument(
         updatedAt: now,
         values: DEFAULT_LANGUAGE_PREFERENCES,
       };
+    case "recipes":
+      return {
+        userId,
+        area,
+        schemaVersion: 1,
+        revision: 1,
+        updatedAt: now,
+        values: DEFAULT_RECIPES_PREFERENCES,
+      };
     default:
       return assertNever(area);
   }
@@ -379,6 +418,12 @@ export function parsePreferenceEdit(
         hasExactKeys(raw, ["kind", "language"]) &&
         isLanguage(raw.language)
         ? { area, command: { kind: raw.kind, language: raw.language } }
+        : null;
+    case "recipes":
+      return raw.kind === "set_method_shown" &&
+        hasExactKeys(raw, ["kind", "shown"]) &&
+        typeof raw.shown === "boolean"
+        ? { area, command: { kind: raw.kind, shown: raw.shown } }
         : null;
     default:
       return assertNever(area);
@@ -470,6 +515,15 @@ export function applyPreferenceEdit(
         edit.command.kind === "reset"
           ? DEFAULT_LANGUAGE_PREFERENCES
           : { language: edit.command.language };
+      return { ...document, values };
+    }
+    case "recipes": {
+      if (document.area !== "recipes")
+        throw new Error("preferences_area_mismatch");
+      const values =
+        edit.command.kind === "reset"
+          ? DEFAULT_RECIPES_PREFERENCES
+          : { methodShown: edit.command.shown };
       return { ...document, values };
     }
     default:

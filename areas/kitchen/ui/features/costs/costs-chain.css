@@ -1,0 +1,175 @@
+/* The chain strip of Costs & margins (Plan 109): four stage cards from the
+   ingredients to the profit. The selected card is the open stage. */
+
+.costs-chain {
+  min-inline-size: 0;
+  flex: 1 1 560px;
+}
+
+.costs-chain-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.costs-chain-arrow {
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--costs-ink-faint);
+}
+
+.costs-chain-card {
+  flex: 1 1 168px;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--costs-subtle);
+  box-shadow: inset 0 0 0 1px var(--costs-border);
+  color: var(--costs-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.costs-chain-card:hover {
+  background: var(--costs-hover);
+}
+
+.costs-chain-card[aria-selected="true"] {
+  background: var(--costs-bg);
+  box-shadow:
+    inset 0 0 0 1.5px var(--costs-ink),
+    var(--pantry-shadow-card, var(--costs-shadow-xs));
+  cursor: default;
+}
+
+.costs-chain-card:focus-visible {
+  outline: 2px solid var(--pantry-focus);
+  outline-offset: 2px;
+}
+
+.costs-chain-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--costs-ink-muted);
+}
+
+.costs-chain-value {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.costs-chain-note {
+  max-inline-size: 100%;
+  font-size: 12px;
+  color: var(--costs-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.costs-chain-warn {
+  color: var(--costs-warn-ink);
+}
+
+/* The Profit card ends the chain: the ink card, as in the design. */
+.costs-chain-card.is-profit {
+  background: var(--pantry-primary);
+  box-shadow: none;
+  color: var(--pantry-on-primary);
+}
+
+.costs-chain-card.is-profit .costs-chain-step,
+.costs-chain-card.is-profit .costs-chain-note {
+  color: color-mix(in oklch, var(--pantry-on-primary) 78%, transparent);
+}
+
+.costs-chain-card.is-profit:hover {
+  background: var(--pantry-primary-hover);
+}
+
+.costs-chain-card.is-profit[aria-selected="true"] {
+  box-shadow:
+    0 0 0 2px var(--costs-bg),
+    0 0 0 3.5px var(--pantry-primary);
+}
+
+@media (max-width: 720px) {
+  .costs-chain-arrow {
+    display: none;
+  }
+
+  .costs-chain-card {
+    flex-basis: calc(50% - 3px);
+  }
+}
+
+/* The header row keeps the presence, the history and Save changes. */
+.costs-tabs-header-bar.is-chain {
+  justify-content: flex-end;
+  border-bottom: 0;
+  min-height: 0;
+  margin-bottom: 8px;
+}
+
+.costs-stage-views {
+  display: flex;
+  margin-top: 12px;
+}
+
+/* A loss in a read-only grid cell, such as the profit change of a price rise. */
+.costs-cell-negative {
+  color: var(--costs-neg-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The spend bar of a product row in the ingredient drawer. */
+.costs-supply-sku-row .crm-bar {
+  margin-block: 3px 1px;
+  font-size: 12px;
+  color: var(--costs-ink-muted);
+}
+
+.costs-supply-sku-row .crm-bar-track {
+  block-size: 6px;
+}
+
+/* The drawer's lines of the recipes that use an ingredient. */
+.costs-supply-sku-row .costs-bom-ing-name {
+  font-size: 13px;
+}
+
+.costs-supply-hike-note {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--costs-subtle);
+  color: var(--costs-ink);
+  font-size: 13px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* A summary row of a costs sheet lines up with the cells over it. */
+.costs-crm-sheet tfoot .crm-summary-row td {
+  font-size: 13px;
+}
+
+.costs-crm-sheet tfoot .crm-summary-row td[data-numeric="true"] {
+  padding-inline: 11px;
+}

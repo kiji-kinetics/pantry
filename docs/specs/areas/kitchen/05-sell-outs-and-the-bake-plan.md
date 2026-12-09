@@ -84,6 +84,9 @@ Without any priced product the page shows pieces only.
 
 ### The Bakes page
 
+The page has the tabs Today, Tomorrow and Last 7 days (PRT-01). Last 7 days holds the
+table and Close the day; Tomorrow holds the bake plan.
+
 - **Close the day.** A sheet lists each counted product with stock on the counter:
   "Croissant · 4 left", with **Discard 4** and **Keep**. For a lot-tracked product,
   Discard takes the lots that expire first, one stock command for each lot with its own
@@ -255,8 +258,7 @@ The rule meets real data only in a pilot. On 7 December 2026 the one production 
 ## Sources
 
 - [Plan 106](../../../history/plan-106-sellout-demand.md). Where it differs from the code,
-  this spec follows the code. Background:
-  [Plan 24](../../../plan-24-cafeos-bakery-automation.md) for the Bakes page and its
+  this spec follows the code. Background: Plan 24 (removed) for the Bakes page and its
   levels.
 - Engine journey: `services/commerce/tests/sell-out-journey.test.ts` (34 days of orders,
   a Saturday sell-out through Register sales, asks, a mark, new stock, waste).

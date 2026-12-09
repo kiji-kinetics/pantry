@@ -35,7 +35,7 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import type {
   HomeAttentionItem,
@@ -43,6 +43,7 @@ import type {
   HomeDestination,
   HomeSourceObservation,
 } from "@kiji-kinetics/control-api";
+import { HOME_TEXTS } from "@kiji-kinetics/control-api/texts/home";
 import { isPantryHomeAttention } from "./home-attention";
 import "./home.css";
 
@@ -462,6 +463,9 @@ function HomeReady(props: {
   readonly messages: HomeMessages;
 }): React.ReactNode {
   const { messages } = props;
+  // The server words the rows of this read; Today shows them in the
+  // person's language (`HOME_TEXTS`).
+  const language = useLanguage();
   const snapshot = props.content.data;
   const lifecycle = snapshot.workspace.lifecycle;
   const active = lifecycle === "active";
@@ -473,12 +477,12 @@ function HomeReady(props: {
   const problems: readonly WorkListRow[] = [
     ...snapshot.attention
       .filter(isPantryHomeAttention)
-      .map(attentionRow.bind(null, props.links, messages)),
+      .map(attentionRow.bind(null, props.links, messages, language)),
     ...(settingUp
       ? []
       : snapshot.blockers
           .filter(isPantryHomeBlocker)
-          .map(blockerRow.bind(null, props.links))),
+          .map(blockerRow.bind(null, props.links, language))),
     ...(active
       ? commerceProblemRows(props.links, messages, props.commerceProblems)
       : []),
@@ -571,41 +575,49 @@ function isPantryHomeBlocker(blocker: HomeBlocker): boolean {
 function attentionRow(
   links: HomeLinks,
   messages: HomeMessages,
+  language: Language,
   item: HomeAttentionItem,
 ): WorkListRow {
+  const itemReason = HOME_TEXTS.in(language, item.reason);
   /* A row that waits for a review says so with its action. Each other state
    * is a fact that the reason alone does not carry. */
   const reason =
     item.status === "awaiting_review"
-      ? item.reason
+      ? itemReason
       : messages.attentionReason(
           messages.attentionStatus[item.status],
-          item.reason,
+          itemReason,
         );
   return {
     id: `${item.kind}:${item.resource.kind}:${item.observedAt}`,
-    title: item.title,
+    title: HOME_TEXTS.in(language, item.title),
     ...(item.status === "awaiting_review" ? { kind: messages.approve } : {}),
     note: messages.attentionNote(
       reason,
-      item.resource.label,
+      HOME_TEXTS.in(language, item.resource.label),
       formatObservedAt(item.observedAt),
     ),
     amount: null,
     quiet: false,
-    action: homeAction(links, item.nextAction),
+    action: homeAction(links, language, item.nextAction),
     problem: null,
   };
 }
 
-function blockerRow(links: HomeLinks, blocker: HomeBlocker): WorkListRow {
+function blockerRow(
+  links: HomeLinks,
+  language: Language,
+  blocker: HomeBlocker,
+): WorkListRow {
+  // Japanese sentences end with "。" and take no space between them.
+  const separator = language === "ja" ? "" : " ";
   return {
     id: `${blocker.kind}:${blocker.title}`,
-    title: blocker.title,
-    note: `${blocker.reason} ${blocker.consequence}`,
+    title: HOME_TEXTS.in(language, blocker.title),
+    note: `${HOME_TEXTS.in(language, blocker.reason)}${separator}${HOME_TEXTS.in(language, blocker.consequence)}`,
     amount: null,
     quiet: false,
-    action: homeAction(links, blocker.nextAction),
+    action: homeAction(links, language, blocker.nextAction),
     problem: null,
   };
 }
@@ -752,10 +764,13 @@ function renderSourceObservation(
 /** The link of an item's next action, or nothing when its target is not here. */
 function homeAction(
   links: HomeLinks,
+  language: Language,
   action: Readonly<{ label: string; destination: HomeDestination }>,
 ): WorkListAction | null {
   const to = homeDestinationPath(links, action.destination);
-  return to === null ? null : { kind: "open", label: action.label, to };
+  return to === null
+    ? null
+    : { kind: "open", label: HOME_TEXTS.in(language, action.label), to };
 }
 
 function homeDestinationPath(

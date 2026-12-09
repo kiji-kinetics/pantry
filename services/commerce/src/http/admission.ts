@@ -30,14 +30,6 @@ export const FOOD_SERVICE_ROUTES: ReadonlySet<CommerceRoute["kind"]> = new Set([
   "complete_production_batch",
 ]);
 
-/** The route of each command that a merchant plugin can submit (Plan 77). */
-const PLUGIN_COMMAND_ROUTES: Readonly<
-  Record<string, Exclude<CommerceRoute, BuyerRoute>["kind"]>
-> = {
-  create_discount: "create_discount",
-  set_plugin_field_values: "set_plugin_field_values",
-};
-
 /**
  * A write body carries only its command's own fields (Plan 80 step 1).
  * The path names the merchant and the other resources, the
@@ -110,8 +102,8 @@ export function pausedPlugin(
       });
 }
 
-// Plan 76 phase 2: the operator token opens every admin route; an API key
-// or an app installation opens the routes of its scopes on this merchant.
+// Plan 76 phase 2: the operator token opens every admin route; an app
+// installation opens the routes of its scopes on this merchant.
 // Plan 80 step 3: the answer is the actor that receipts name; only an app
 // may name the person it acts for, in `Commerce-Actor`.
 export function admitAdminRequest(
@@ -148,20 +140,17 @@ export function admitAdminRequest(
     });
   if (decision.kind === "allowed") {
     const { caller } = decision;
-    if (caller.kind === "app_installation" && caller.appId !== null) {
-      if (person === undefined) return { kind: "app", appId: caller.appId };
-      const trimmed = person.trim();
-      return trimmed.length === 0 || trimmed.length > 200
-        ? actorRefused("Commerce-Actor has 1 to 200 characters")
-        : { kind: "app", appId: caller.appId, person: trimmed };
-    }
-    if (person !== undefined)
-      return actorRefused(
-        "Only an app installation may name the person it acts for",
-      );
-    return caller.kind === "operator"
-      ? { kind: "operator" }
-      : { kind: "api_key", credentialId: caller.credentialId };
+    if (caller.kind === "operator")
+      return person === undefined
+        ? { kind: "operator" }
+        : actorRefused(
+            "Only an app installation may name the person it acts for",
+          );
+    if (person === undefined) return { kind: "app", appId: caller.appId };
+    const trimmed = person.trim();
+    return trimmed.length === 0 || trimmed.length > 200
+      ? actorRefused("Commerce-Actor has 1 to 200 characters")
+      : { kind: "app", appId: caller.appId, person: trimmed };
   }
   return jsonResponse(decision.status, {
     message:
@@ -172,35 +161,6 @@ export function admitAdminRequest(
   });
 }
 
-// A merchant plugin submits commands with the authority of whoever
-// installs it or runs its action, so they need each command's scope too.
-export function refuseCommandScopes(
-  ctx: HttpRouteContext,
-  request: Request,
-  merchantId: string,
-  commands: readonly unknown[],
-): Response | undefined {
-  if (ctx.access === undefined) return undefined;
-  for (const command of commands) {
-    const route = PLUGIN_COMMAND_ROUTES[String(command)];
-    if (route === undefined) continue;
-    const decision = ctx.access.authorize(
-      request,
-      merchantId,
-      adminRouteAccess(route),
-    );
-    if (decision.kind === "refused")
-      return jsonResponse(decision.status, {
-        message:
-          decision.code === "missing_scope"
-            ? "This credential does not allow the commands of this plugin"
-            : "Unauthorized",
-        code: decision.code,
-      });
-  }
-  return undefined;
-}
-
 /** The writes of a webhook subscription. */
 export type WebhookSubscriptionWrite = Variant<
   Exclude<CommerceRoute, BuyerRoute>,
@@ -208,7 +168,6 @@ export type WebhookSubscriptionWrite = Variant<
   | "restart_webhook_subscription"
   | "rotate_webhook_secret"
   | "delete_webhook_subscription"
-  | "show_webhook_secret"
 >;
 
 /** The writes that can be Pantry's own. */
@@ -250,7 +209,6 @@ function isPantryWrite(route: PantryWrite, body: unknown): boolean {
     case "restart_webhook_subscription":
     case "rotate_webhook_secret":
     case "delete_webhook_subscription":
-    case "show_webhook_secret":
       return isPantryWebhookSubscription(route.subscriptionId);
     case "advance_feed_consumer":
       return route.consumerId === PANTRY_FEED_CONSUMER_ID;

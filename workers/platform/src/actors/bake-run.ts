@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { CobotRunSignal } from "@kiji-kinetics/control-api";
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type { BakeRunRecord } from "@kiji-kinetics/kitchen-control-api";
 
 import type { CobotRunRpc } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
@@ -36,6 +37,10 @@ import {
   bakeRunNotices,
   type BakeRunRpc,
 } from "@kiji-kinetics/area-kitchen/server/bakes/run-ports";
+
+// Each refusal that the Bakes page shows has its Japanese in `BAKE_TEXTS`
+// (Plan 101).
+const bakeText = BAKE_TEXTS.text;
 
 /**
  * The Durable Object of one approved bake run (Plan 24 S4). A physical run
@@ -119,7 +124,7 @@ export class BakeRunActor
           ok: false,
           error: {
             code: "bake_run_missing",
-            message: "The Organisation is not active.",
+            message: bakeText("The Organisation is not active."),
           },
         };
       const started = await startBakeRun(ctx, input.start, Date.now());
@@ -145,7 +150,7 @@ export class BakeRunActor
           ok: false,
           error: {
             code: "bake_run_missing",
-            message: "This bake run has not started.",
+            message: bakeText("This bake run has not started."),
           },
         };
       const now = Date.now();

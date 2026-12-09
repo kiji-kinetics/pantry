@@ -86,10 +86,30 @@ OpenRouter route of Kiji AI goes direct.
 
 - The model menu of a Portal chat comes from `organisationChatModelOptions`. The Kiji
   AI route and the OpenAI key route offer one model. The other routes offer their list.
-- Effort options are `low`, `medium` and `high`. The ChatGPT route offers only `high`.
-  The Portal default is `medium` when the model offers it.
+- Effort options are the reasoning tiers of the model providers, by their own names:
+  `low`, `medium`, `high`, `xhigh` and `max`. Each model offers its own part of the
+  list, which `modelEffortOptions` reads from Pi's model catalog: Claude Opus 5.5 and
+  Sonnet 5.5 offer each tier, Sonnet 4.6 has no `xhigh`, and a Gemini model stops at
+  `high` or `xhigh`. A ChatGPT plan offers the tiers that both of its Pi providers take
+  (Codex and "Sign in with ChatGPT"). Kiji AI offers `low`, `medium` and `high`. The
+  Portal default is `medium` when the model offers it.
+- A chat keeps its tier. On a model that does not offer it, the turn steps down to the
+  highest tier below it that the model offers (`chooseChatEffort`).
+- The Slack setting stores `low`, `medium` or `high`: the CHECK list of
+  `organisation_slack_reasoning_effort` holds these three.
 - When a caller gives no level, Pi runs at `minimal` on OpenRouter and at `high` on the
-  key routes and the Claude account route. The ChatGPT route always runs at `high`.
+  key routes, the Claude account route and the ChatGPT route.
+- Each model call that reports usage, a compaction summary excepted, sets the turn's
+  `latestContext`: every token of the call, and the part that the transcript's system
+  messages took (the instructions and the tool definitions), estimated at 4 characters
+  a token. The usage row of the call holds it, so it costs no write of its own. A Portal
+  answer stores it as `contextTokens` and `instructionTokens`; an answer from before the
+  measure has null.
+- The composer's context menu shows the latest measure against the window of the chat's
+  model (`contextWindowTokens`): instructions and tools, conversation, and free. Under
+  Usage it shows the tokens of every answer of the chat and, on the ChatGPT route, each
+  window of the plan's allowance with what is left and when it resets. The chat page
+  reads the allowance only for a chat on that route.
 - A stored chat on the Kiji AI route follows the model of the route. A message that
   names a model of `PLATFORM_PI_MODELS` runs on the model of the route. Another model
   name is refused with `chat_model_invalid`, before a model request.
@@ -149,7 +169,8 @@ OpenRouter route of Kiji AI goes direct.
   an active Organisation only. One run refreshes at most 50 sign-ins in each database.
   The query does not look at the kind of the sign-in.
 - The allowance comes from the `x-codex-*` headers of a model response. It is
-  `not_reported` or `available`, with the used percentages and the reset times.
+  `not_reported` or `available`, with the used percentages, the reset times and the
+  window lengths in minutes. An allowance stored before the window lengths has none.
 - A 401 answer sets a Codex device-code connection to `account_unavailable`. It does
   not change a "Sign in with ChatGPT" connection.
 - A reconnect fences the connected profile and starts a new attempt. A disconnect

@@ -20,18 +20,10 @@ function existingAccountContext(
   authorizationProduct: string | null = null,
 ): ProviderStartContext | null {
   switch (provider) {
-    case "airtable":
-      return { provider: "airtable" };
     case "square":
       return { provider: "square" };
-    case "dropbox":
-      return { provider: "dropbox" };
-    case "notion":
-      return { provider: "notion" };
     case "slack":
       return { provider: "slack" };
-    case "stripe":
-      return { provider: "stripe" };
     case "gmail": {
       const product = parseGmailAuthorizationProduct(authorizationProduct);
       return product === null
@@ -42,7 +34,5 @@ function existingAccountContext(
       return { provider: "google_drive" };
     case "whatsapp":
       return { provider: "whatsapp" };
-    case "shopify":
-      return { provider: "shopify", shopDomain: providerAccountId };
   }
 }

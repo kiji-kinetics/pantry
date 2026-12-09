@@ -3,6 +3,7 @@ import {
   COST_SCENARIO_LIMITS,
   defaultCostAssumptions,
   defaultWeekUnitsForDaily,
+  isPriceSensitivity,
   isValidCostFormulaString,
   normalizeCostForecastPlan,
   normalizeFormulaExpression,
@@ -20,6 +21,7 @@ import {
   type SupplyCostItem,
   type SupplyLotCost,
   type WeekUnits,
+  type PriceSensitivity,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
   FORECAST_CAPEX_MINOR_CELL_KEY,
@@ -45,6 +47,7 @@ import {
   productDayCellKey,
   productFormulaCellKey,
   productPriceCellKey,
+  productSensitivityCellKey,
   productSpoilCellKey,
   productWasteCellKey,
   supplyFieldCellKey,
@@ -69,34 +72,56 @@ export type LotInvoiceRowDraft = Readonly<{
   invoiceTotalMajor: string;
 }>;
 
-type HydratedPlanState = Readonly<{
-  dailyLaborMinor: number;
-  dailyRentMinor: number;
-  dailyTargets: Readonly<Record<string, number>>;
-  weeklyTargets: Readonly<Record<string, WeekUnits>>;
-  spoilBpsOverrides: Readonly<Record<string, number | null>>;
-  cogsOverridesMinor: Readonly<Record<string, number | null>>;
-  wasteOverridesMinor: Readonly<Record<string, number | null>>;
-  productFormulas: Readonly<Record<string, Readonly<Record<string, string>>>>;
-  forecast: CostForecastPlan;
-}>;
+/** The plan values of each product, by product id. */
+type MutableProductPlanMaps = {
+  dailyTargets: Record<string, number>;
+  weeklyTargets: Record<string, WeekUnits>;
+  spoilBpsOverrides: Record<string, number | null>;
+  cogsOverridesMinor: Record<string, number | null>;
+  wasteOverridesMinor: Record<string, number | null>;
+  productFormulas: Record<string, Readonly<Record<string, string>>>;
+  /** Plan 109: the price sensitivity of each product; null is normal. */
+  priceSensitivities: Record<string, PriceSensitivity | null>;
+};
 
-export type ProjectedCostsSheet = Readonly<{
-  assumptions: CostScenarioAssumptions;
-  dailyLaborMinor: number;
-  dailyRentMinor: number;
-  dailyTargets: Readonly<Record<string, number>>;
-  weeklyTargets: Readonly<Record<string, WeekUnits>>;
-  spoilBpsOverrides: Readonly<Record<string, number | null>>;
-  cogsOverridesMinor: Readonly<Record<string, number | null>>;
-  wasteOverridesMinor: Readonly<Record<string, number | null>>;
-  productFormulas: Readonly<Record<string, Readonly<Record<string, string>>>>;
-  priceOverridesMinor: Readonly<Record<string, number>>;
-  supplyEdits: Readonly<Record<string, SupplyRowDraft>>;
-  lotEdits: Readonly<Record<string, LotInvoiceRowDraft>>;
-  forecast: CostForecastPlan;
-  preset: PresetId;
-}>;
+type ProductPlanMaps = {
+  readonly [Key in keyof MutableProductPlanMaps]: Readonly<
+    MutableProductPlanMaps[Key]
+  >;
+};
+
+function emptyProductPlanMaps(): MutableProductPlanMaps {
+  return {
+    dailyTargets: {},
+    weeklyTargets: {},
+    spoilBpsOverrides: {},
+    cogsOverridesMinor: {},
+    wasteOverridesMinor: {},
+    productFormulas: {},
+    priceSensitivities: {},
+  };
+}
+
+type HydratedPlanState = Readonly<
+  ProductPlanMaps & {
+    dailyLaborMinor: number;
+    dailyRentMinor: number;
+    forecast: CostForecastPlan;
+  }
+>;
+
+export type ProjectedCostsSheet = Readonly<
+  ProductPlanMaps & {
+    assumptions: CostScenarioAssumptions;
+    dailyLaborMinor: number;
+    dailyRentMinor: number;
+    priceOverridesMinor: Readonly<Record<string, number>>;
+    supplyEdits: Readonly<Record<string, SupplyRowDraft>>;
+    lotEdits: Readonly<Record<string, LotInvoiceRowDraft>>;
+    forecast: CostForecastPlan;
+    preset: PresetId;
+  }
+>;
 
 const SUPPLY_DRAFT_FIELDS: readonly CostsSheetSupplyField[] = [
   "packQuantity",
@@ -116,15 +141,20 @@ export function hydrateFromOverview(overview: CostsOverview): HydratedPlanState 
   const savedByProductId = new Map(
     overview.costPlan.products.map((entry) => [entry.productId, entry]),
   );
-  const dailyTargets: Record<string, number> = {};
-  const weeklyTargets: Record<string, WeekUnits> = {};
-  const spoilBpsOverrides: Record<string, number | null> = {};
-  const cogsOverridesMinor: Record<string, number | null> = {};
-  const wasteOverridesMinor: Record<string, number | null> = {};
-  const productFormulas: Record<string, Readonly<Record<string, string>>> = {};
+  const maps = emptyProductPlanMaps();
+  const {
+    dailyTargets,
+    weeklyTargets,
+    spoilBpsOverrides,
+    cogsOverridesMinor,
+    wasteOverridesMinor,
+    productFormulas,
+    priceSensitivities,
+  } = maps;
 
   for (const product of overview.products) {
     const saved = savedByProductId.get(product.productId);
+    priceSensitivities[product.productId] = saved?.priceSensitivity ?? null;
     if (saved !== undefined) {
       weeklyTargets[product.productId] = saved.weekUnits;
       dailyTargets[product.productId] = Math.round(sumWeek(saved.weekUnits) / 7);
@@ -145,14 +175,9 @@ export function hydrateFromOverview(overview: CostsOverview): HydratedPlanState 
   }
 
   return {
+    ...maps,
     dailyLaborMinor: overview.costPlan.dailyLaborMinor,
     dailyRentMinor: overview.costPlan.dailyRentMinor,
-    dailyTargets,
-    weeklyTargets,
-    spoilBpsOverrides,
-    cogsOverridesMinor,
-    wasteOverridesMinor,
-    productFormulas,
     forecast: normalizeCostForecastPlan(
       overview.costPlan.forecast,
       overview.currency,
@@ -228,16 +253,27 @@ export function projectCostsSheetDraft(
       ? presetRaw
       : "saved";
 
-  const dailyTargets: Record<string, number> = {};
-  const weeklyTargets: Record<string, WeekUnits> = {};
-  const spoilBpsOverrides: Record<string, number | null> = {};
-  const cogsOverridesMinor: Record<string, number | null> = {};
-  const wasteOverridesMinor: Record<string, number | null> = {};
-  const productFormulas: Record<string, Readonly<Record<string, string>>> = {};
+  const maps = emptyProductPlanMaps();
+  const {
+    dailyTargets,
+    weeklyTargets,
+    spoilBpsOverrides,
+    cogsOverridesMinor,
+    wasteOverridesMinor,
+    productFormulas,
+    priceSensitivities,
+  } = maps;
   const priceOverridesMinor: Record<string, number> = {};
 
   for (const product of overview.products) {
     const productId = product.productId;
+    const sensitivityRaw = cells[productSensitivityCellKey(productId)];
+    priceSensitivities[productId] =
+      sensitivityRaw === "default"
+        ? null
+        : isPriceSensitivity(sensitivityRaw)
+          ? sensitivityRaw
+          : (baseline.priceSensitivities[productId] ?? null);
     const baseWeek =
       baseline.weeklyTargets[productId] ??
       defaultWeekUnitsForDaily(product.defaultDailyUnits);
@@ -399,21 +435,68 @@ export function projectCostsSheetDraft(
   const forecast = projectForecastDraft(baseline.forecast, cells);
 
   return {
+    ...maps,
     assumptions,
     dailyLaborMinor,
     dailyRentMinor,
-    dailyTargets,
-    weeklyTargets,
-    spoilBpsOverrides,
-    cogsOverridesMinor,
-    wasteOverridesMinor,
-    productFormulas,
     priceOverridesMinor,
     supplyEdits,
     lotEdits,
     forecast,
     preset,
   };
+}
+
+/**
+ * Plan 109: the sensitivity cell of a product. The saved level removes the
+ * cell; another level writes it, and `normal` over a saved level writes
+ * `default`, which clears the saved level on Save changes.
+ */
+export function changesForPriceSensitivity(
+  overview: CostsOverview,
+  productId: string,
+  level: PriceSensitivity,
+): readonly CostsSheetCellChange[] {
+  const saved =
+    hydrateFromOverview(overview).priceSensitivities[productId] ?? null;
+  const value =
+    level === (saved ?? "normal")
+      ? null
+      : level === "normal"
+        ? "default"
+        : level;
+  return [{ cellKey: productSensitivityCellKey(productId), value }];
+}
+
+/**
+ * Plan 109: put a tested price and its units in the plan. A value that
+ * equals the saved one removes its cell.
+ */
+export function changesForPriceTest(
+  overview: CostsOverview,
+  productId: string,
+  priceMinor: number,
+  dailyUnits: number,
+): readonly CostsSheetCellChange[] {
+  const product = overview.products.find(
+    (candidate) => candidate.productId === productId,
+  );
+  if (product === undefined) return [];
+  const savedDaily =
+    hydrateFromOverview(overview).dailyTargets[productId] ??
+    product.defaultDailyUnits;
+  const price = clampNumber(Math.round(priceMinor), 0, 1_000_000_000);
+  const units = clampNumber(Math.round(dailyUnits), 0, 100_000);
+  return [
+    {
+      cellKey: productPriceCellKey(productId),
+      value: price === product.priceMinor ? null : String(price),
+    },
+    {
+      cellKey: productDailyCellKey(productId),
+      value: units === savedDaily ? null : String(units),
+    },
+  ];
 }
 
 export function changesForLaborMinor(

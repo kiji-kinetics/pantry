@@ -2,9 +2,8 @@
 // gift cards and store credit, and pauses it. The preview names the value
 // that stays owed and the checkouts that hold some of it. While the plugin is
 // paused its routes answer 404 and checkout ignores gift card codes; another
-// merchant still issues gift cards. A key that may only read cannot pause, a
-// plugin that another active plugin needs cannot pause, and after the resume
-// the balances are as before. Set PLUGIN_ARTIFACT_DIR to keep the run's
+// merchant still issues gift cards. A key that may only read cannot pause,
+// and after the resume the balances are as before. Set PLUGIN_ARTIFACT_DIR to keep the run's
 // evidence; the file repeats byte for byte for the same commit.
 import { clientInput } from "./command-input.ts";
 import {
@@ -18,9 +17,9 @@ import {
   BASE_URL,
   Buyer,
   NOW,
-  SERVICE_TOKEN,
   STOREFRONT,
   catalogLine,
+  installApp,
   jpy,
   merchantId,
   organisationId,
@@ -46,14 +45,7 @@ it(
 async function pauseAndResume(): Promise<void> {
   const backend = await startBackend({ customers: true });
   const evidence: Evidence = { clock: NOW, merchantId };
-  const matrix = new TransitionMatrix(["plugin"], {
-    "plugin * remove":
-      "merchant-plugin-journey.test.ts removes a merchant plugin and refuses to remove a built-in one",
-    "plugin removed *":
-      "merchant-plugin-journey.test.ts asks a removed plugin for every change",
-    "plugin * auto_pause":
-      "merchant-plugin-journey.test.ts pauses a merchant plugin after three failures; no route asks for it",
-  });
+  const matrix = new TransitionMatrix(["plugin"], {});
   try {
     const { admin, buyer, fetch } = backend;
     const staff = new PluginDesk(admin);
@@ -74,13 +66,11 @@ async function pauseAndResume(): Promise<void> {
         "markets",
         "discounts",
         "customers",
-        "draft_orders",
         "returns",
         "stored_value",
         "food_service",
         "purchasing",
         "production_demand",
-        "companies",
         "japan_export",
       ].map((pluginId) => [pluginId, "active", 1]),
     );
@@ -89,7 +79,6 @@ async function pauseAndResume(): Promise<void> {
     );
     if (storedValue === undefined) throw new Error("No stored value plugin");
     expect(storedValue).toMatchObject({
-      kind: "built_in",
       specSection: 17,
       contributions: {
         pipelineSteps: ["stored_value"],
@@ -100,10 +89,10 @@ async function pauseAndResume(): Promise<void> {
       },
     });
 
-    // A key that may only read settings lists and previews, but cannot pause.
+    // An app that may only read settings lists and previews, but cannot pause.
     const reader = new CommerceAdminClient({
       baseUrl: BASE_URL,
-      serviceToken: await issueKey(fetch, ["settings:read"]),
+      serviceToken: await installApp(admin, "plugin_reader", ["settings:read"]),
       fetch,
     });
     expect((await reader.listPlugins(merchantId)).ok).toBe(true);
@@ -197,9 +186,8 @@ async function pauseAndResume(): Promise<void> {
       ),
     ).toMatchObject({ outcome: "applied" });
 
-    // A paused plugin cannot pause again; a stale revision is refused; draft
-    // orders need customers, so customers cannot pause; an active plugin
-    // cannot resume.
+    // A paused plugin cannot pause again; a stale revision is refused; an
+    // active plugin cannot resume.
     matrix.check(
       "plugin",
       "paused",
@@ -209,19 +197,6 @@ async function pauseAndResume(): Promise<void> {
     expect(await staff.pause("discounts", 5)).toMatchObject(
       rejectedWith({ code: "stale_resource_revision" }),
     );
-    expect(await staff.pause("customers", 1)).toMatchObject(
-      rejectedWith({ field: "plugin.dependents" }),
-    );
-    expect(
-      (
-        await required(
-          admin.previewPluginChange(merchantId, "customers", "pause"),
-        )
-      ).refusal,
-    ).toEqual({
-      code: "resource_relationship_invalid",
-      field: "plugin.dependents",
-    });
     matrix.check(
       "plugin",
       "active",
@@ -266,27 +241,6 @@ async function pauseAndResume(): Promise<void> {
 function status(result: CommerceClientResult<unknown>): number | "ok" {
   if (result.ok) return "ok";
   return "status" in result.error ? result.error.status : 0;
-}
-
-async function issueKey(
-  fetch: (input: string, init?: RequestInit) => Promise<Response>,
-  scopes: readonly string[],
-): Promise<string> {
-  const response = await fetch(
-    `${BASE_URL}/v1/admin/merchants/${merchantId}/api-keys`,
-    {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${SERVICE_TOKEN}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ label: "Plugin reader", scopes }),
-    },
-  );
-  const body = (await response.json()) as { key?: unknown };
-  if (response.status !== 201 || typeof body.key !== "string")
-    throw new Error("The reading key was not issued");
-  return body.key;
 }
 
 class PluginDesk extends OrderDesk {

@@ -1,45 +1,20 @@
 {
   "name": "@kiji-kinetics/checkout",
   "version": "0.1.0",
+  "private": true,
   "type": "module",
   "sideEffects": false,
-  "description": "Kiji Checkout on your own site: the payment frame, React and the Commerce API.",
-  "license": "UNLICENSED",
+  "description": "Kiji Checkout on the pages of Kiji: the payment frame and its React host.",
   "exports": {
     "./client": "./src/client/index.ts",
     "./react": "./src/react/index.ts",
-    "./server": "./src/server/index.ts",
     "./frame-origin": "./src/frame-origin.ts"
-  },
-  "files": [
-    "dist/sdk",
-    "dist/types",
-    "README.md"
-  ],
-  "publishConfig": {
-    "access": "public",
-    "exports": {
-      "./client": {
-        "types": "./dist/types/client/index.d.ts",
-        "import": "./dist/sdk/client.js"
-      },
-      "./react": {
-        "types": "./dist/types/react/index.d.ts",
-        "import": "./dist/sdk/react.js"
-      },
-      "./server": {
-        "types": "./dist/types/server/index.d.ts",
-        "import": "./dist/sdk/server.js"
-      }
-    }
   },
   "scripts": {
     "build": "pnpm build:frame && pnpm build:sdk",
     "build:frame": "vite build --config vite.frame.config.ts",
-    "build:sdk": "vite build --config vite.sdk.config.ts && node scripts/build-types.mjs",
-    "prepack": "pnpm build:sdk",
-    "check:types": "tsrs --noEmit",
-    "check:packed": "node scripts/check-packed.mjs"
+    "build:sdk": "vite build --config vite.sdk.config.ts",
+    "check:types": "tsrs --noEmit"
   },
   "peerDependencies": {
     "react": ">=18"

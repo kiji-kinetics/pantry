@@ -77,7 +77,6 @@ import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { CommerceEngineSource } from "../../entity-plane/commerce-source";
-import type { BlotterOrganisationReader } from "../../entity-plane/blotter-source";
 import { createCommerceGraphReader } from "../../entity-plane/selected-graph-reader";
 import {
   CommerceReadRequestError,
@@ -215,22 +214,10 @@ export async function prepareCommerceReadForEmbeddedHarness(
     integrationAccountId: String(binding.value.integrationAccountId),
     client,
   });
-  const reader = await createCommerceGraphReader({
-    commerceSystem: commerceAuthority.value.commerceSystem,
+  const reader = createCommerceGraphReader({
     organisationId,
     merchantId,
     commerce: commerceEngine,
-    organisation: async () =>
-      admittedBlotterReader(
-        execution,
-        lease,
-        await requireActiveOrganisationActorAtPlacement({
-          env,
-          organisationId,
-          placement: execution.scope.placement,
-          now: Date.now(),
-        }),
-      ),
   });
   await requireSessionExecution(execution, lease);
   return {
@@ -559,8 +546,7 @@ export async function readSalesForEmbeddedHarness(
 
 /**
  * The bank payouts of a window, from the same read as the Payouts page and
- * the Money card of Today. The commerce engine asks Stripe and Square at the
- * call.
+ * the Money card of Today. The commerce engine asks Square at the call.
  */
 export async function readBankPayoutsForEmbeddedHarness(
   context: SessionToolContext,
@@ -1130,33 +1116,4 @@ async function readStockShortagesForEmbeddedHarness(
     "stock shortages",
   );
   return value;
-}
-
-function admittedBlotterReader(
-  execution: SessionExecutionAdmission,
-  lease: HarnessTurnLease,
-  organisation: BlotterOrganisationReader,
-): BlotterOrganisationReader {
-  return {
-    readCommerceQueryPlan: admittedSessionOperation(
-      execution,
-      lease,
-      organisation.readCommerceQueryPlan.bind(organisation),
-    ),
-    readAcceptedCommerceProjectionSequence: admittedSessionOperation(
-      execution,
-      lease,
-      organisation.readAcceptedCommerceProjectionSequence.bind(organisation),
-    ),
-    readCommerceRelationshipStep: admittedSessionOperation(
-      execution,
-      lease,
-      organisation.readCommerceRelationshipStep.bind(organisation),
-    ),
-    readExactCommerceProjectionReference: admittedSessionOperation(
-      execution,
-      lease,
-      organisation.readExactCommerceProjectionReference.bind(organisation),
-    ),
-  };
 }

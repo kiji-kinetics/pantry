@@ -37,6 +37,6 @@ particular to this area.
   (`pnpm lint:kitchen-dom`).
 - The models and the physics bundles that no pin names live in R2. Run `node
 scripts/repo-binaries.mjs fetch` before a Portal build or a Kitchen journey.
-- The cobot journeys of [Plan 24](../../docs/plan-24-cafeos-bakery-automation.md) need
+- The cobot journeys (formerly Plan 24) need
   `MUJOCO_DIR` (see the Testing part of the root guide).
 - Kitchen reads commerce records through `@kiji-kinetics/area-commerce-contract`.

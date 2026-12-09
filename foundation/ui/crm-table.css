@@ -180,6 +180,20 @@
   border-block-start: 1px solid var(--border);
   color: var(--ink-2);
 }
+/* A summary row scrolls with the table; only the calculation row sticks. */
+.crm-table tfoot .crm-summary-row td {
+  position: relative;
+  inset-block-end: auto;
+  z-index: 1;
+  border-block-start: 1px solid var(--border-soft, var(--border));
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.crm-table tfoot .crm-summary-row td[data-pinned="true"] {
+  position: sticky;
+  z-index: 3;
+  font-weight: 500;
+}
 .crm-table td[data-pinned="true"],
 .crm-table .crm-selection {
   z-index: 2;
@@ -237,6 +251,15 @@
 .crm-column-heading > span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* The key of a column whose cells show two things, at the end of its label. */
+.crm-column-heading > .crm-column-note {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin-inline-start: auto;
+  font-weight: 400;
 }
 .crm-table button:not(:where(.pantry-select-trigger)) {
   border: 0;
@@ -427,6 +450,44 @@
   inline-size: 64px;
   block-size: 5px;
   accent-color: var(--pantry-link);
+}
+.crm-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}
+.crm-bar-track {
+  flex: 1 1 48px;
+  min-inline-size: 24px;
+  block-size: 8px;
+  border-radius: 4px;
+  background: var(--pantry-surface);
+  overflow: hidden;
+}
+.crm-bar-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: 4px;
+  background: var(--pantry-chart-accent);
+}
+.crm-bar[data-tone="second"] .crm-bar-fill {
+  background: var(--pantry-chart-second);
+}
+.crm-bar[data-tone="positive"] .crm-bar-fill {
+  background: var(--pantry-state-ok);
+}
+.crm-bar[data-tone="warning"] .crm-bar-fill {
+  background: var(--pantry-state-warn);
+}
+.crm-bar[data-tone="negative"] .crm-bar-fill {
+  background: var(--pantry-state-bad);
+}
+.crm-bar-value {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .crm-trend {
   display: block;

@@ -21,6 +21,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { Select } from "@kiji-kinetics/ui/select";
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import { BAKES_MESSAGES, type BakesText } from "./bakes-messages";
 import { actOnBakeRun, readBakeRun, refusalText } from "./requests";
 import { runStateWords } from "./run-words";
@@ -92,12 +93,12 @@ export function BakeRunPanel(
       {shadow ? <p className="bake-run-note">{text.shadowNote}</p> : null}
       {run.problem === null ? null : (
         <p className="bake-run-alert" role="status">
-          {text.notStarted(run.problem.message)}
+          {text.notStarted(BAKE_TEXTS.in(language, run.problem.message))}
         </p>
       )}
       {run.hold === null ? null : (
         <p className="bake-run-alert" role="status">
-          {run.hold.message}
+          {BAKE_TEXTS.in(language, run.hold.message)}
         </p>
       )}
       {run.unloadRisk === null ? null : (
@@ -113,7 +114,7 @@ export function BakeRunPanel(
         <ul className="bake-run-groups" aria-label={text.settled}>
           {run.settlements.map((settled) => (
             <li key={settled.at}>
-              <span>{settled.holdCode.replaceAll("_", " ")}</span>
+              <span>{text.hold[settled.holdCode]}</span>
               <span>
                 {settled.decision === "stop" ? text.stopped : text.continued}
                 {settled.seen === null
@@ -235,7 +236,7 @@ export function BakeRunPanel(
       )}
       {state.kind === "failed" ? (
         <p className="bakes-refusal" role="alert">
-          {refusalText(state.error)}
+          {refusalText(language, state.error)}
         </p>
       ) : null}
       {run.view === null ? null : (

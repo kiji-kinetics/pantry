@@ -1,3 +1,4 @@
+import { CHAT_REQUEST_TEXTS } from "@kiji-kinetics/control-api/texts/chat-requests";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { chatUserMessage } from "@kiji-kinetics/conversation/chat/attachments";
 import {
@@ -40,6 +41,10 @@ import {
 } from "./admission";
 import { appendMessageTimelineEvents } from "./timeline";
 
+// A refusal of a chat request that has its Japanese in `CHAT_REQUEST_TEXTS`
+// (Plan 101).
+const requestText = CHAT_REQUEST_TEXTS.text;
+
 export function admitSteering(
   stored: StoredConversation | null,
   command: Variant<ChatCommand, "steer">,
@@ -52,7 +57,9 @@ export function admitSteering(
     return {
       ok: false,
       code: "chat_model_changed",
-      message: "Open a conversation using the current workspace model.",
+      message: requestText(
+        "Open a conversation using the current workspace model.",
+      ),
     };
   const conversation = stored.conversation;
   const prior = timelineVisibleMessages(conversation).find(
@@ -70,7 +77,7 @@ export function admitSteering(
     return {
       ok: false,
       code: "idempotency_key_conflict",
-      message: "This message ID was already used.",
+      message: requestText("This message ID was already used."),
     };
   }
   if (
@@ -80,13 +87,15 @@ export function admitSteering(
     return {
       ok: false,
       code: "chat_not_running",
-      message: "The response has finished. Send this as a new message.",
+      message: requestText(
+        "The response has finished. Send this as a new message.",
+      ),
     };
   if (timelineVisibleMessages(conversation).length > 200)
     return {
       ok: false,
       code: "chat_capacity_reached",
-      message: "Start a new chat to continue.",
+      message: requestText("Start a new chat to continue."),
     };
   return {
     ok: true,
@@ -145,7 +154,9 @@ export function admitQueuedSteering(
     return {
       ok: false,
       code: "chat_model_changed",
-      message: "Open a conversation using the current workspace model.",
+      message: requestText(
+        "Open a conversation using the current workspace model.",
+      ),
     };
   const conversation = stored.conversation;
   const pending = conversation.pendingInputs.find(
@@ -166,7 +177,9 @@ export function admitQueuedSteering(
     return {
       ok: false,
       code: "chat_not_running",
-      message: "No response is running now. This message stays in the queue.",
+      message: requestText(
+        "No response is running now. This message stays in the queue.",
+      ),
     };
   return {
     ok: true,

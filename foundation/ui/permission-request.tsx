@@ -40,6 +40,7 @@ import {
   type PromptToastView,
 } from "./prompt-toast";
 import "./permission-request.css";
+import { themeSpring } from "./theme-spring";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 const MESSAGES = defineMessages({
@@ -171,6 +172,12 @@ export type PermissionRequestDialogProps = PermissionRequestCardProps & {
   readonly open: boolean;
   /** Called for Escape and for a click on the backdrop. */
   readonly onClose: () => void;
+  /**
+   * Called when the dialog has closed after `open` turned false, at the end
+   * of its exit. A caller that removes the dialog when it closes sets `open`
+   * to false first and removes it here.
+   */
+  readonly onClosed?: () => void;
 };
 
 type ContentIds = {
@@ -228,7 +235,7 @@ export function PermissionRequestCard(
 export function PermissionRequestDialog(
   props: PermissionRequestDialogProps,
 ): React.ReactNode {
-  const { open, onClose, layout, ...rest } = props;
+  const { open, onClose, onClosed, layout, ...rest } = props;
   const ids = useContentIds();
   const minimizer = useMinimizablePrompt(
     rest.title,
@@ -236,6 +243,10 @@ export function PermissionRequestDialog(
     open,
     onClose,
   );
+  // A prompt that closes while it is a toast has no exit to play.
+  React.useEffect(() => {
+    if (!open && minimizer.minimized) onClosed?.();
+  }, [open]);
   const card = { ...rest, decision: minimizer.decision };
   const chosen = layout ?? (card.items.length <= 3 ? "compact" : "split");
   const decision = card.decision;
@@ -243,6 +254,7 @@ export function PermissionRequestDialog(
     <AuthorizationDialog
       open={open && !minimizer.minimized}
       onClose={onClose}
+      onClosed={onClosed}
       ids={ids}
       hasSubtitle={decision.kind === "result" || card.subtitle !== null}
       className={null}
@@ -658,6 +670,8 @@ function AuthorizationDialog(
   props: Readonly<{
     open: boolean;
     onClose: () => void;
+    /** After the exit of a close; not after a minimize. */
+    onClosed?: () => void;
     ids: ContentIds;
     hasSubtitle: boolean;
     className: string | null;
@@ -691,6 +705,7 @@ function AuthorizationDialog(
       props.open,
       props.standIn === true,
       setPresent,
+      props.onClosed,
     ),
     [props.open],
   );
@@ -712,6 +727,8 @@ function AuthorizationDialog(
           : `permission-request-dialog ${props.className}`
       }
       data-layout={view.layout}
+      // The card grows from one layout to the other itself (resizeFrom).
+      data-own-resize=""
       aria-labelledby={props.ids.title}
       aria-describedby={props.hasSubtitle ? props.ids.subtitle : undefined}
       onCancel={cancelDialog.bind(null, props.onClose)}
@@ -763,6 +780,7 @@ function syncAuthorizationDialog(
   open: boolean,
   standIn: boolean,
   setPresent: React.Dispatch<React.SetStateAction<boolean>>,
+  onClosed: (() => void) | undefined,
 ): void {
   const dialog = parts.dialog.current;
   const card = parts.card.current;
@@ -787,6 +805,7 @@ function syncAuthorizationDialog(
   const closed = (): void => {
     delete dialog.dataset.standsIn;
     setPresent(false);
+    onClosed?.();
   };
   if (sheet === null || reducedMotion()) {
     closeDialog(dialog, closed);
@@ -810,17 +829,11 @@ function growFromSheet(
   if (card === null) return;
   parts.size.current = { width: from.width, height: from.height };
   resizeFrom(parts.card, parts.size);
-  const style = getComputedStyle(card);
-  const duration = Number.parseFloat(
-    style.getPropertyValue("--pantry-spring-smooth-duration"),
-  );
-  if (!(duration > 0)) return;
+  const spring = themeSpring(card, "smooth");
+  if (!(spring.duration > 0)) return;
   for (const child of card.children)
     child.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration,
-      easing:
-        style.getPropertyValue("--pantry-spring-smooth-ease").trim() ||
-        "ease-out",
+      ...spring,
       fill: "backwards",
     });
 }

@@ -135,8 +135,8 @@ export type CommerceToolReads = Readonly<{
   requestableReportRead: (typeId: unknown, error: unknown) => never;
   /** The member, the read and the client of a tool that acts as a staff page. */
   prepareStaffPageWork: PrepareStaffPageWork;
-  /** Asks the commerce projection to read a saved recipe now. */
-  refreshRecipeProjection: (
+  /** Queues a read of the engine feed after a save, as the page does. */
+  queueCommerceFeedRead: (
     env: Env,
     execution: SessionExecutionAdmission,
     work: StaffPageWork,

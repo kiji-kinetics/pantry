@@ -5,10 +5,6 @@ import {
   isProjectIdentifier,
 } from "@kiji-kinetics/control-api";
 import { forkChat } from "@kiji-kinetics/conversation/chat/forks";
-import {
-  parseResponseFeedback,
-  saveResponseFeedback,
-} from "../../../chat/feedback";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
@@ -28,7 +24,12 @@ import {
   type ConversationScope,
 } from "@kiji-kinetics/conversation/chat/store";
 import { deleteArchivedChat } from "@kiji-kinetics/conversation/chat/deletion";
-import { chatError } from "./errors";
+import {
+  chatCapacityError,
+  chatError,
+  chatNotFoundError,
+  requestText,
+} from "./errors";
 
 export async function handlePortalChatConversation(
   request: Request,
@@ -129,25 +130,6 @@ export async function handlePortalChatConversation(
       result,
       result.kind === "deleted" ? 200 : result.kind === "failed" ? 503 : 409,
     );
-  }
-  if (body.value.action === "rate_response") {
-    const feedback = parseResponseFeedback(body.value);
-    if (feedback === null) return controlError("chat_request_invalid", 422);
-    const result = await saveResponseFeedback(
-      env,
-      {
-        organisationId: authorized.organisationId,
-        userId: authorized.authenticated.session.userId,
-      },
-      conversationId,
-      feedback,
-    );
-    if (!result.ok)
-      return controlError(
-        result.code,
-        result.code === "chat_not_found" ? 404 : 409,
-      );
-    return controlJson({ rating: feedback.rating });
   }
   const execution = await OrganisationExecutionScope.resolve(
     env,
@@ -265,7 +247,9 @@ export async function handlePortalChatRead(
   if (!result.ok)
     return chatError(
       result.code,
-      "The conversation read state changed. Refresh and try again.",
+      requestText(
+        "The conversation read state changed. Refresh and try again.",
+      ),
       409,
     );
   return controlJson({ read: result });
@@ -321,23 +305,19 @@ function conversationDraftError(
 ): Response {
   switch (result.code) {
     case "chat_capacity_reached":
-      return chatError(
-        result.code,
-        "This chat has reached its storage limit. Start a new chat to continue.",
-        413,
-      );
+      return chatCapacityError();
     case "chat_not_found":
-      return chatError(result.code, "This chat no longer exists.", 404);
+      return chatNotFoundError();
     case "chat_archived":
       return chatError(
         result.code,
-        "Restore this chat before saving a draft.",
+        requestText("Restore this chat before saving a draft."),
         409,
       );
     case "chat_draft_invalid":
       return chatError(
         result.code,
-        "Drafts are limited to 8,000 characters.",
+        requestText("Drafts are limited to 8,000 characters."),
         422,
       );
     case "chat_revision_conflict":
@@ -363,23 +343,19 @@ function conversationRenameError(
 ): Response {
   switch (code) {
     case "chat_capacity_reached":
-      return chatError(
-        code,
-        "This chat has reached its storage limit. Start a new chat to continue.",
-        413,
-      );
+      return chatCapacityError();
     case "chat_not_found":
-      return chatError(code, "This chat no longer exists.", 404);
+      return chatNotFoundError();
     case "chat_title_invalid":
       return chatError(
         code,
-        "Choose a title between 1 and 120 characters.",
+        requestText("Choose a title between 1 and 120 characters."),
         422,
       );
     case "chat_revision_conflict":
       return chatError(
         code,
-        "This chat changed. Refresh and rename it again.",
+        requestText("This chat changed. Refresh and rename it again."),
         409,
       );
   }
@@ -394,19 +370,25 @@ function conversationMetadataError(
 ): Response {
   switch (code) {
     case "chat_not_found":
-      return chatError(code, "This chat no longer exists.", 404);
+      return chatNotFoundError();
     case "chat_archived":
-      return chatError(code, "Restore this chat before pinning it.", 409);
+      return chatError(
+        code,
+        requestText("Restore this chat before pinning it."),
+        409,
+      );
     case "chat_running":
       return chatError(
         code,
-        "Wait for the current response to finish before archiving this chat.",
+        requestText(
+          "Wait for the current response to finish before archiving this chat.",
+        ),
         409,
       );
     case "chat_metadata_conflict":
       return chatError(
         code,
-        "This chat changed. Refresh the list and try again.",
+        requestText("This chat changed. Refresh the list and try again."),
         409,
       );
   }

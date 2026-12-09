@@ -426,7 +426,7 @@ export const menusArea: DemoArea = ({ path, ...request }) => {
           orderUrl: ORDER_URL,
         },
       });
-    case "/menu-boards/screens":
+    case "/menu-screens":
       return ok({
         screens: MENU_SCREENS.map(({ screenId, name, boardId }) => ({
           screenId,
@@ -435,6 +435,7 @@ export const menusArea: DemoArea = ({ path, ...request }) => {
           pairedAt: Date.now() - 30 * DAY,
           lastSeenAt: Date.now(),
           connected: true,
+          languages: [],
         })),
       });
     case "/collaboration/menu-draft":

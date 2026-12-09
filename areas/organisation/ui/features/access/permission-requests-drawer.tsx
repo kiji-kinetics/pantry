@@ -47,6 +47,8 @@ export default function PermissionRequestsDrawer(
       <dialog
         ref={dialog}
         className="permission-requests-drawer"
+        // A drawer slides in from its edge instead of the modal fade.
+        data-own-motion=""
         aria-labelledby={headingId}
         onClick={(event) => {
           if (event.target === event.currentTarget) props.onClose();

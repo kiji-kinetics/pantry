@@ -40,10 +40,8 @@ import type {
   CommerceListEntryRef,
   CommerceListEntryRevision,
   CommerceListId,
-  CommerceRelationship,
   CommerceViewPresentation,
 } from "@kiji-kinetics/commerce-contracts";
-import { validateCommerceRelationshipShape } from "@kiji-kinetics/commerce-contracts/browser-validators";
 
 import {
   requireUniqueValues,
@@ -162,12 +160,6 @@ export function parseCommerceEntityPlanePlannedQueryResponse(
     queryResultContracts.parseCommerceEntityPlanePlannedQueryResponse,
     value,
   );
-}
-
-export function parseCommerceRelationship(
-  value: unknown,
-): CommerceRelationship {
-  return validateCommerceRelationshipShape(value);
 }
 
 export function parseCommerceListEntryRef(

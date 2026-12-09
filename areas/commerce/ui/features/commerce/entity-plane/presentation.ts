@@ -54,7 +54,12 @@ const PRESENTATION_MESSAGES = defineMessages<PresentationText>({
     no: "No",
     attributes: { placed_at: "Placed" },
     statuses: {},
-    units: {},
+    units: {
+      gram: "g",
+      kilogram: "kg",
+      milliliter: "ml",
+      liter: "L",
+    },
     quantity: (amount, unit) => `${amount} ${unit}`,
     types: {
       trade_partner: { one: "supplier", many: "suppliers" },
@@ -91,7 +96,12 @@ const PRESENTATION_MESSAGES = defineMessages<PresentationText>({
       supplier_inventory_item: "Supplied item",
       shipment_export_document: "Export document",
     },
-    collections: {},
+    // The preset publishes these in Title Case; the Portal uses its own words.
+    collections: {
+      supplier_directory: "Suppliers",
+      suppliers: "Suppliers",
+      replenishment_queue: "Supplier orders",
+    },
   },
   ja: {
     yes: "はい",
@@ -477,12 +487,8 @@ export function commerceSourceLabel(source: string): string {
   switch (source) {
     case "commerce":
       return "Kiji Checkout";
-    case "shopify":
-      return "Shopify";
     case "stripe":
       return "Stripe";
-    case "lab":
-      return "Commerce lab";
     default:
       return humanizeIdentifier(source);
   }

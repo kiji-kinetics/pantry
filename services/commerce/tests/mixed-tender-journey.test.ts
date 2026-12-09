@@ -281,7 +281,7 @@ class MixedDesk extends OrderDesk {
         receivedAt: NOW,
         checkoutId: order.origin.checkoutId,
         paymentAttemptId: `payment_attempt_${identity}`,
-        providerPaymentReference: `pi_test_payment_request_${identity}`,
+        providerPaymentReference: `payment_test_payment_request_${identity}`,
         providerDisputeReference: "dispute_kai",
         amount: card.amount,
         reason: "cardholder_claim",

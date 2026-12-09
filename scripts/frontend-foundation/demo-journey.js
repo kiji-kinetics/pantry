@@ -11,6 +11,18 @@ async function demoJourney(page) {
   const home = "/portal/demo-patisserie/shop";
   const context = await page.context().browser().newContext();
   const tab = await context.newPage();
+  // The demo never opens a microphone (demo/voice.ts): count each attempt.
+  await tab.addInitScript(() => {
+    globalThis.demoMicrophones = 0;
+    if (navigator.mediaDevices === undefined) return;
+    navigator.mediaDevices.getUserMedia = async () => {
+      globalThis.demoMicrophones += 1;
+      throw new DOMException(
+        "The demo opens no microphone.",
+        "NotAllowedError",
+      );
+    };
+  });
   const sent = [];
   tab.on("request", (request) => {
     const path = request.url().replace(/^https?:\/\/[^/]+/u, "");
@@ -139,10 +151,10 @@ async function demoJourney(page) {
   }
   await tab.keyboard.press("Escape");
 
-  // Stock shows where each ingredient went, and what is on its way.
+  // Ingredients shows where each ingredient went, and what is on its way.
   await tab
     .getByRole("navigation")
-    .getByRole("link", { name: "Stock", exact: true })
+    .getByRole("link", { name: "Ingredients", exact: true })
     .first()
     .click();
   await tab
@@ -162,7 +174,7 @@ async function demoJourney(page) {
 
   // Purchasing shows what the shop pays its suppliers.
   await tab.getByRole("link", { name: "Purchasing", exact: true }).click();
-  await tab.getByRole("button", { name: /^Payouts/u }).click();
+  await tab.getByRole("button", { name: /^Supplier payments/u }).click();
   expect(
     (await shows("Needs approval")) && (await shows("Returned")),
     "Purchasing shows no supplier payout.",
@@ -198,9 +210,8 @@ async function demoJourney(page) {
     knowledge: "Waiting for review",
     "knowledge?view=evals&eval=eval_delivery_change":
       "Proposed memory: passed all 2 scenarios.",
-    checkout: "https://demo-patisserie.example",
+    checkout: "Live on 1 storefront",
     vault: "Hinata Dairy orders",
-    webhooks: "Failing",
     access: "Connected systems",
   };
   const pages = [];
@@ -234,8 +245,6 @@ async function demoJourney(page) {
     "checkout",
     "terminals",
     "vault",
-    "api-keys",
-    "webhooks",
     "jev",
     "billing",
     "access",
@@ -256,20 +265,96 @@ async function demoJourney(page) {
         await shows(filled[name]),
         `${name}: the page does not show "${filled[name]}".`,
       );
+    if (name === "recipes") {
+      // The eight financiers are one recipe with eight flavours, a pie uses
+      // the shortcrust recipe as a part and shows its timeline, and the card
+      // of a recipe opens from its sheet.
+      await tab.getByText("With method", { exact: true }).click();
+      const row = (title) =>
+        tab.locator(".recipe-list-item", { hasText: title }).first();
+      const sheet = tab.locator("li[data-open=true]");
+      expect(
+        (await row("Brown butter financier").innerText()).includes(
+          "8 flavours",
+        ),
+        "recipes: the financiers are not one recipe with eight flavours.",
+      );
+      await row("Brown butter financier").click();
+      expect(
+        (await sheet
+          .getByLabel("Quantity of Roasted hazelnut flour & nibs in Hazelnut")
+          .inputValue()) === "40" &&
+          (await sheet.locator(".recipe-step-flavour").count()) > 0,
+        "recipes: the flavour grid or the steps of a flavour are missing.",
+      );
+      await sheet.getByRole("button", { name: "Open the recipe card" }).click();
+      await tab.getByText("2 batches", { exact: true }).click();
+      expect(
+        /Cultured unsalted butter\s+250 g/u.test(
+          await tab.locator(".recipe-card-ingredients").innerText(),
+        ),
+        "recipes: the card does not show two batches.",
+      );
+      await tab.screenshot({ path: `${artifacts}/recipes-card.png` });
+      await tab.getByRole("button", { name: "Back to Recipes" }).click();
+      await row("Steak and pepper pie").click();
+      expect(
+        (await sheet
+          .getByRole("button", { name: "Open the recipe Shortcrust" })
+          .count()) > 0 &&
+          (await sheet.locator(".recipe-timeline-sum").innerText()).includes(
+            "Start Shortcrust first",
+          ),
+        "recipes: the pie shows no part or no timeline.",
+      );
+      await tab.screenshot({ path: `${artifacts}/recipes-timeline.png` });
+    }
     if (name === "bakes") {
       // Plan 106: the bake plan of tomorrow, with a deadline, a step to
       // accept and the result of an accepted step.
-      await tab.getByRole("button", { name: "Plan", exact: true }).click();
+      await tab.getByRole("button", { name: "Tomorrow", exact: true }).click();
       await tab.waitForTimeout(1_000);
       expect(
         (await shows(/Decide by \d{2}:\d{2}/u)) &&
           (await shows("Pear pastry")) &&
           (await tab.getByRole("button", { name: "Accept" }).count()) > 0,
-        "Bakes › Plan shows no deadline, product or Accept.",
+        "Bakes › Tomorrow shows no deadline, product or Accept.",
       );
       await tab.screenshot({ path: `${artifacts}/bakes-plan.png` });
     }
     if (name === "menus") {
+      // The page opens on the home with every design: the first board opens
+      // in the editor.
+      const home = tab.getByRole("region", {
+        name: "Your designs",
+        exact: true,
+      });
+      await home
+        .getByRole("button", { name: /^Open /u })
+        .first()
+        .click();
+      await home.waitFor({ state: "detached", timeout: 15_000 });
+      // The editor draws the board after its room connects, and the photos
+      // load after that.
+      await tab
+        .waitForFunction(
+          () => {
+            const items = [
+              ...document.querySelectorAll(
+                ".menu-board-item:not([data-filler])",
+              ),
+            ];
+            return (
+              items.length > 0 &&
+              items.every(
+                (item) => (item.querySelector("img")?.naturalWidth ?? 0) > 0,
+              )
+            );
+          },
+          undefined,
+          { timeout: 15_000 },
+        )
+        .catch(() => undefined);
       // The board draws each product from the facts of the shop. The build
       // must give each photo an http address, or the facts fail their check.
       const board = await tab
@@ -381,6 +466,47 @@ async function demoJourney(page) {
   // Organisations page, and its session read goes to the server.
   await tab.goto(`${origin}${home}`);
   await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+
+  // The voice button shows at the foot of the page, and voice control is off
+  // for the demo's workspace. A person's new try opens no microphone either.
+  const voiceButton = tab.getByRole("button", {
+    name: /^Voice control stopped/u,
+  });
+  const voiceShows = await voiceButton.waitFor({ timeout: 10_000 }).then(
+    () => true,
+    () => false,
+  );
+  expect(voiceShows, "Today shows no voice button.");
+  if (voiceShows) {
+    await voiceButton.click();
+    const voiceDialog = tab.getByRole("dialog", { name: "Voice control" });
+    expect(
+      await voiceDialog
+        .getByText("Voice control is off for this workspace")
+        .first()
+        .waitFor({ timeout: 5_000 })
+        .then(
+          () => true,
+          () => false,
+        ),
+      "The voice dialog does not say that voice control is off.",
+    );
+    await tab.screenshot({ path: `${artifacts}/voice-control-off.png` });
+    await voiceDialog
+      .getByRole("button", { name: "Try again", exact: true })
+      .click();
+    await tab.waitForTimeout(1_000);
+  }
+  expect(
+    (await tab.evaluate(() => globalThis.demoMicrophones)) === 0,
+    "The demo opened a microphone.",
+  );
+  const voiceMisses = await misses();
+  expect(
+    voiceMisses.length === 0,
+    `voice: no answer for ${voiceMisses.join(", ")}`,
+  );
+
   await tab
     .getByRole("button", { name: /^Switch workspace: Demo Pâtisserie/u })
     .click();

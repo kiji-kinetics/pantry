@@ -7,8 +7,7 @@ export type UnregisteredActorKind =
   | "connector"
   | "organisation"
   | "conversation_residency"
-  | "device_fleet"
-  | "custom_connector_fetch";
+  | "device_fleet";
 
 type UnregisteredActorErasureError =
   { readonly code: "actor_owner_exists" } | { readonly code: "actor_in_use" };
@@ -32,8 +31,7 @@ export function isUnregisteredActorKind(
     value === "connector" ||
     value === "organisation" ||
     value === "conversation_residency" ||
-    value === "device_fleet" ||
-    value === "custom_connector_fetch"
+    value === "device_fleet"
   );
 }
 
@@ -56,20 +54,6 @@ export async function eraseUnregisteredActorState(
   }
   await storage.deleteAlarm();
   await storage.deleteAll();
-  return { ok: true, value: null };
-}
-
-/**
- * Empties the Actor of a fetch container that no Organisation addresses. A
- * container that runs is in use, and it keeps its state.
- */
-export async function eraseIdleContainerState(
-  ctx: DurableObjectState,
-): Promise<Result<null, { readonly code: "actor_in_use" }>> {
-  if (ctx.container?.running === true)
-    return { ok: false, error: { code: "actor_in_use" } };
-  await ctx.storage.deleteAlarm();
-  await ctx.storage.deleteAll();
   return { ok: true, value: null };
 }
 

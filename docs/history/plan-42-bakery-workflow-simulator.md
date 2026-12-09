@@ -15,13 +15,13 @@ Recipe scope review (6 October 2026): Plan 60A owns equipment models in progress
 workflows over the shared scheduler. The existing finishing-shift preset retains
 its named assumptions. Its 24-piece tray and resting placeholders are not the
 current eight-cavity recipe definition. See the
-[calibration worksheet](../plan-42-calibration-worksheet.md).
+calibration worksheet.
 
 The target commerce loop connects demand, preparation, observed yield, quality,
 packing, inventory, sales, and fulfillment. Existing contracts supply lots,
 packaging items, completed batches, and shipments. Integration must preserve
 those authorities. Simulated completion cannot post physical stock or shipment.
-[Plan 24](../plan-24-cafeos-bakery-automation.md#production-packaging-and-commerce)
+Plan 24
 defines the operating boundary and a proposed integrated acceptance scenario.
 
 Workflow simulations use the [browser execution contract](plan-42B-mujoco-workcell-simulation.md#workflow-execution-contract).
@@ -91,7 +91,7 @@ This section and the O1–O4 milestones define the next implementation. The
 21 September review replaces the transport-robot-first proof with the existing
 FR10 cold-tray workcell and makes the missing shared task state explicit.
 The dated MVP sections below record delivered behavior and verification.
-[Plan 24](../plan-24-cafeos-bakery-automation.md) owns physical robot enrollment,
+Plan 24 owns physical robot enrollment,
 authorization, dispatch and receipt reconciliation. This plan owns simulated
 orchestration and its operator views. Plan 40's canvas proposal is now scoped here;
 concurrent authoring later reuses the
@@ -1389,7 +1389,7 @@ minutes, demould 3 minutes, cool before packing 20 minutes and pack 8 minutes.
 Oven load and unload each take 60 seconds per batch plus travel; the loading
 window is 2 minutes. These remain unmeasured. The one-bench scheduler completes
 the sample at 07:43:18. The two-bench worksheet is a different planning layout.
-See [the worksheet](../plan-42-calibration-worksheet.md) and
+See the worksheet and
 [acceptance evidence](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-operating-defaults.md), including saved
 schema revisions and the requirement for fresh workflow-bound native evidence.
 The [Valrhona chocolate financier recipe](https://www.valrhona.com/en/inspiring-you/recipes/all-our-recipes/tonka-flavored-financier-sponges)
@@ -1741,7 +1741,7 @@ authoring, shared oven cycles and persistence remain future work. Validate
 recipe timings and layout with operators before using outcomes for planning.
 
 Date: 2026-09-08 · Owner: CafeOS
-Related: [Plan 24](../plan-24-cafeos-bakery-automation.md),
+Related: Plan 24,
 [Plan 21](plan-21-cafeos-ux-foundation.md),
 [Plan 22](plan-22-commerce-capabilities-and-storefront-demos.md),
 [design system](../style-guide.md)

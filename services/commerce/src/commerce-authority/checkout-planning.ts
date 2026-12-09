@@ -1,5 +1,4 @@
 import { selectInventoryConsumptionPlan } from "@kiji-kinetics/commerce-contracts";
-import { storefrontPercentageTax } from "@kiji-kinetics/commerce-contracts/percentage-tax";
 import {
   convertPrice,
   parseCart,
@@ -35,7 +34,6 @@ import type {
   Checkout,
   CheckoutProfileConfiguration,
   CheckoutProfileReference,
-  CheckoutPluginRun,
   CheckoutQuoteSnapshot,
   CheckoutStoredValueTender,
   ShippingQuoteSnapshot,
@@ -85,16 +83,10 @@ import {
 import { marketUnitPrice, readMarket } from "../plugins/markets/index.ts";
 import type { CheckoutDiscountRequest, DiscountHold } from "../plugins/discounts/index.ts";
 import type { CheckoutStoredValueRequest } from "../plugins/stored-value/index.ts";
-import type { PluginFunctionFailure } from "../plugins/merchant-plugins.ts";
 import {
-  deliveryHookStage,
-  discountHookStage,
-  companyPriceStage,
+  discountAndTaxStage,
   discountStage,
-  linesHookStage,
-  tendersHookStage,
   storedValueStage,
-  validationStage,
 } from "./checkout-pipeline.ts";
 import { pluginActive } from "../plugins/plugin-state.ts";
 import { chosenPickupVerdict } from "../pickup-ahead.ts";
@@ -117,8 +109,6 @@ export type BuyerPickupCheckoutCommand = Readonly<{
   cartRevision: number;
   checkoutId: string;
   lines: readonly CommercePickupCheckoutLineV1[];
-  /** Staff prices from a draft order, keyed by catalog variant. */
-  priceOverrides?: readonly DraftPriceOverride[];
   /** The buyer's discount codes and customer, for the discount evaluator. */
   discount?: CheckoutDiscountRequest;
   /** The buyer's market; prices and the quote are in its currency. */
@@ -131,12 +121,6 @@ export type BuyerPickupCheckoutCommand = Readonly<{
 
 /** The furthest ahead that a buyer can choose a pickup time. */
 const PICKUP_AHEAD_LIMIT_MS = 60 * 24 * 60 * 60 * 1_000;
-
-export type DraftPriceOverride = Readonly<{
-  variantId: string;
-  unitPrice: Money;
-  reason: string;
-}>;
 
 export type BuyerShippingCheckoutCommand = Readonly<{
   schemaVersion: "commerce.create-buyer-shipping-checkout.internal.v1";
@@ -207,8 +191,6 @@ export type PickupCheckoutPlan = Readonly<{
   }>;
   /** Stored value this checkout holds until it is paid or expires. */
   storedValueHolds?: readonly CheckoutStoredValueTender[];
-  /** Merchant plugin functions that failed and were skipped. */
-  pluginFailures?: readonly PluginFunctionFailure[];
 }>;
 
 export type InPersonCheckoutPlan = Readonly<{
@@ -217,8 +199,6 @@ export type InPersonCheckoutPlan = Readonly<{
   positions: readonly CommerceInventoryPositionV1[];
   /** Discount uses this checkout holds until it is paid or expires. */
   discountHolds?: PickupCheckoutPlan["discountHolds"];
-  /** Merchant plugin functions that failed and were skipped. */
-  pluginFailures?: readonly PluginFunctionFailure[];
 }>;
 
 type InPersonCheckoutPlanResult =
@@ -460,19 +440,6 @@ export function planShippingCheckout(
     plannedLines.push(planned.value);
   }
   if (currency === undefined) return checkoutPlanRejected("checkout.currency");
-  const quoteCurrency = currency;
-  const hookRuns: CheckoutPluginRun[] = [];
-  const hookFailures: PluginFunctionFailure[] = [];
-  const hookQuote = (
-    lines: readonly CheckoutQuoteSnapshot["lines"][number][],
-  ) => ({
-    checkoutId: command.checkoutId,
-    kind: "shipping" as const,
-    quotedAt: command.requestedAt,
-    currency: quoteCurrency,
-    lines,
-    variants: resources.variants,
-  });
   const asQuoteLine = (
     planned: ShippingLinePlan,
   ): CheckoutQuoteSnapshot["lines"][number] => ({
@@ -484,41 +451,6 @@ export function planShippingCheckout(
     allocationIds: [],
     title: planned.title,
   });
-  const priced = linesHookStage(
-    database,
-    command.merchantId,
-    hookQuote(
-      companyPriceStage(database, command.merchantId, {
-        // A market checkout keeps the market's prices, as at pickup.
-        customerId:
-          command.marketId === undefined
-            ? (command.discount?.customerId ?? null)
-            : null,
-        currency: quoteCurrency,
-        lines: plannedLines.map(asQuoteLine),
-      }),
-    ),
-  );
-  if (priced.kind === "refused")
-    return { kind: "rejected", error: priced.error };
-  hookRuns.push(...priced.runs);
-  hookFailures.push(...priced.failures);
-  const pricedLines = plannedLines.map((planned, index) => {
-    const line = priced.value[index];
-    return line === undefined ||
-      line.unitPrice.amountMinor === planned.unitPrice.amountMinor
-      ? planned
-      : {
-          ...planned,
-          unitPrice: line.unitPrice,
-          lineTotal: line.lineTotal,
-          quoteLine: { ...planned.quoteLine, itemSubtotal: line.lineTotal },
-        };
-  });
-  subtotal = pricedLines.reduce(
-    (sum, planned) => sum + planned.lineTotal.amountMinor,
-    0,
-  );
   // Discounts come off the lines before the shipping quote, so tax and duty
   // are on what is paid.
   const discounted = discountStage(database, command.merchantId, {
@@ -526,24 +458,14 @@ export function planShippingCheckout(
     request: command.discount,
     at: command.requestedAt,
     currency,
-    lines: pricedLines.map(asQuoteLine),
+    lines: plannedLines.map(asQuoteLine),
     variants: resources.variants,
   });
   if (discounted.kind === "rejected")
     return checkoutPlanRejected(discounted.field);
-  const pluginDiscount = discountHookStage(
-    database,
-    command.merchantId,
-    hookQuote(discounted.value.lines),
-  );
-  if (pluginDiscount.kind === "refused")
-    return { kind: "rejected", error: pluginDiscount.error };
-  hookRuns.push(...pluginDiscount.runs);
-  hookFailures.push(...pluginDiscount.failures);
-  const discountTotal =
-    discounted.value.discountTotal + pluginDiscount.value.discountTotal;
-  const discountedLines = pricedLines.map((planned, index) => {
-    const line = pluginDiscount.value.lines[index];
+  const { discountTotal } = discounted.value;
+  const discountedLines = plannedLines.map((planned, index) => {
+    const line = discounted.value.lines[index];
     if (line === undefined) throw new Error("A discounted line is missing");
     return line.discount === undefined
       ? planned
@@ -584,45 +506,15 @@ export function planShippingCheckout(
     return checkoutPlanRejected("checkout.total");
   }
   // The buyer pays in the market's currency: each price, discount and
-  // charge converted on its own, and the totals summed from them. Plugins
-  // and the shipping quote keep the shop currency.
+  // charge converted on its own, and the totals summed from them. The
+  // shipping quote keeps the shop currency.
   const paid = marketShippingQuote(
     market,
-    pluginDiscount.value.lines,
+    discounted.value.lines,
     shippingQuote,
     currency,
   );
   if (paid === undefined) return checkoutPlanRejected("checkout.market.price");
-  const delivery = deliveryHookStage(
-    database,
-    command.merchantId,
-    hookQuote(pluginDiscount.value.lines),
-    total,
-    {
-      kind: "shipping",
-      serviceCode: command.shippingServiceCode,
-      shippingMinor: shippingQuote.carrierRate.shippingAmount.amountMinor,
-      latestDeliveryAt:
-        shippingQuote.estimatedDelivery.kind === "window"
-          ? shippingQuote.estimatedDelivery.latest
-          : null,
-    },
-  );
-  if (delivery.kind === "refused")
-    return { kind: "rejected", error: delivery.error };
-  hookRuns.push(...delivery.runs);
-  hookFailures.push(...delivery.failures);
-  const tenders = tendersHookStage(
-    database,
-    command.merchantId,
-    hookQuote(pluginDiscount.value.lines),
-    total,
-    command.storedValue,
-  );
-  if (tenders.kind === "refused")
-    return { kind: "rejected", error: tenders.error };
-  hookRuns.push(...tenders.runs);
-  hookFailures.push(...tenders.failures);
   const storedValue = storedValueStage(database, command.merchantId, {
     checkoutId: command.checkoutId,
     request: command.storedValue,
@@ -631,25 +523,6 @@ export function planShippingCheckout(
   });
   if (storedValue.kind === "rejected")
     return checkoutPlanRejected(storedValue.field);
-  const validated = validationStage(database, command.merchantId, {
-    checkoutId: command.checkoutId,
-    kind: "shipping",
-    quotedAt: command.requestedAt,
-    currency,
-    readyBy:
-      shippingQuote.estimatedDelivery.kind === "window"
-        ? shippingQuote.estimatedDelivery.latest
-        : shippingQuote.expiresAt,
-    lines: pluginDiscount.value.lines,
-    variants: resources.variants,
-    subtotalMinor: subtotal,
-    totalMinor: total,
-    customerId: discounted.value.customerId,
-  });
-  if (validated.kind === "refused")
-    return { kind: "rejected", error: validated.error };
-  const pluginRuns = [...hookRuns, ...validated.runs];
-  const pluginFailures = [...hookFailures, ...validated.failures];
   const allocations: InventoryAllocation[] = [];
   const checkoutLines: CheckoutQuoteSnapshot["lines"] = [];
   const nextPositions = context.positions;
@@ -691,7 +564,7 @@ export function planShippingCheckout(
             shopCurrency: currency,
             rate: market.pricing.rate.value,
             shopSubtotal: {
-              amountMinor: pricedLines.reduce(
+              amountMinor: plannedLines.reduce(
                 (sum, planned) => sum + planned.lineTotal.amountMinor,
                 0,
               ),
@@ -703,7 +576,6 @@ export function planShippingCheckout(
     ...(storedValue.value.quote === undefined
       ? {}
       : { storedValue: storedValue.value.quote }),
-    ...(pluginRuns.length === 0 ? {} : { pluginRuns }),
   };
   const quote = buildCheckoutQuote(quoteBase);
   const checkout = parseCheckout({
@@ -738,7 +610,6 @@ export function planShippingCheckout(
   return {
     kind: "planned",
     value: {
-      ...(pluginFailures.length === 0 ? {} : { pluginFailures }),
       cart,
       checkout,
       allocations,
@@ -1031,9 +902,6 @@ export function planInPersonCheckout(
       ...(planned.discountHolds.holds.length === 0
         ? {}
         : { discountHolds: planned.discountHolds }),
-      ...(planned.pluginFailures.length === 0
-        ? {}
-        : { pluginFailures: planned.pluginFailures }),
     },
   };
 }
@@ -1063,7 +931,6 @@ function planPointOfSaleQuote(
       allocations: readonly InventoryAllocation[];
       positions: readonly CommerceInventoryPositionV1[];
       discountHolds: NonNullable<PickupCheckoutPlan["discountHolds"]>;
-      pluginFailures: readonly PluginFunctionFailure[];
     }>
   | Readonly<{ kind: "rejected"; error: CommerceMutationErrorV1 }> {
   const allocationLocationId = configuration.pantryLocationId;
@@ -1075,6 +942,12 @@ function planPointOfSaleQuote(
     configuration.quoteTtlSeconds,
   );
   if (expiresAt === undefined) return checkoutPlanRejected("checkout.policy");
+  const hold: CheckoutLineHold = {
+    locationId: allocationLocationId,
+    positions: nextPositions,
+    expiresAt,
+    allocations,
+  };
   const catalogScope = pointOfSaleCatalogScope(configuration);
   let subtotal = 0;
   for (const line of command.lines) {
@@ -1118,79 +991,27 @@ function planPointOfSaleQuote(
       menus,
     );
     if (selection.kind === "rejected") return selection;
-    const { variant, offer, source, requirements, consumeOn } =
-      selection.value;
-    if (offer.price.currency !== configuration.currency) {
+    if (selection.value.offer.price.currency !== configuration.currency) {
       return checkoutPlanRejected("pointOfSaleConfiguration.currency");
     }
-    const lineTotal = safeMultiply(
-      offer.price.amountMinor,
-      line.quantity.amount,
+    const held = holdCheckoutLine(
+      database,
+      command,
+      line,
+      selection.value,
+      selection.value.offer.price,
+      subtotal,
+      hold,
     );
-    if (lineTotal === undefined)
-      return checkoutPlanRejected("checkout.lineTotal");
-    const nextSubtotal = safeAdd(subtotal, lineTotal);
-    if (nextSubtotal === undefined)
-      return checkoutPlanRejected("checkout.subtotal");
-    subtotal = nextSubtotal;
-    const allocationIds: string[] = [];
-    for (const requirement of requirements) {
-      const positionResult = allocateCheckoutRequirement(
-        database,
-        command,
-        line.checkoutLineId,
-        line.quantity.amount,
-        requirement,
-        allocationLocationId,
-        nextPositions,
-        expiresAt,
-        consumeOn,
-      );
-      if (positionResult.kind === "rejected") return positionResult;
-      allocations.push(positionResult.allocation);
-      allocationIds.push(positionResult.allocation.allocationId);
-    }
-    checkoutLines.push({
-      checkoutLineId: line.checkoutLineId,
-      source,
-      quantity: line.quantity,
-      unitPrice: offer.price,
-      lineTotal: { amountMinor: lineTotal, currency: offer.price.currency },
-      allocationIds,
-      title: variant.title,
-    });
+    if (held.kind === "rejected") return held;
+    subtotal = held.subtotal;
+    checkoutLines.push(held.line);
   }
   const currency = configuration.currency;
   // The counter runs the same stages as an online pickup (Plan 77 step 2):
-  // plugin prices, discounts, tax on what is paid, the delivery hook and
-  // the checkout rules. A basket with no codes and no plugins quotes as
+  // discounts, then tax on what is paid. A basket with no codes quotes as
   // before.
-  const hookRuns: CheckoutPluginRun[] = [];
-  const hookFailures: PluginFunctionFailure[] = [];
-  const hookQuote = (
-    lines: readonly CheckoutQuoteSnapshot["lines"][number][],
-  ) => ({
-    checkoutId: command.checkoutId,
-    kind: "pickup" as const,
-    quotedAt: command.requestedAt,
-    currency,
-    lines,
-    variants: resources.variants,
-  });
-  const priced = linesHookStage(
-    database,
-    command.merchantId,
-    hookQuote(checkoutLines),
-  );
-  if (priced.kind === "refused")
-    return { kind: "rejected", error: priced.error };
-  hookRuns.push(...priced.runs);
-  hookFailures.push(...priced.failures);
-  subtotal = priced.value.reduce(
-    (sum, line) => sum + line.lineTotal.amountMinor,
-    0,
-  );
-  const discounted = discountStage(database, command.merchantId, {
+  const discounted = discountAndTaxStage(database, command.merchantId, {
     checkoutId: command.checkoutId,
     request: {
       codes: command.discountCodes ?? [],
@@ -1201,61 +1022,21 @@ function planPointOfSaleQuote(
     },
     at: command.requestedAt,
     currency,
-    lines: priced.value,
+    lines: checkoutLines,
     variants: resources.variants,
+    subtotal,
+    tax: configuration.tax,
   });
   if (discounted.kind === "rejected")
     return checkoutPlanRejected(discounted.field);
-  const pluginDiscount = discountHookStage(
-    database,
-    command.merchantId,
-    hookQuote(discounted.value.lines),
-  );
-  if (pluginDiscount.kind === "refused")
-    return { kind: "rejected", error: pluginDiscount.error };
-  hookRuns.push(...pluginDiscount.runs);
-  hookFailures.push(...pluginDiscount.failures);
-  const discountTotal =
-    discounted.value.discountTotal + pluginDiscount.value.discountTotal;
-  const discountedLines = [...pluginDiscount.value.lines];
-  subtotal -= discountTotal;
-  const taxed = storefrontPercentageTax(subtotal, configuration.tax);
-  if (taxed === undefined) return checkoutPlanRejected("checkout.tax");
-  const taxAmount = taxed.tax;
-  const total = taxed.total;
-  const proposedReadyAt = timestampAfterSeconds(
+  const { discountTotal, tax: taxAmount, total } = discounted.value;
+  const discountedLines = [...discounted.value.lines];
+  subtotal = discounted.value.subtotal;
+  const readyAt = timestampAfterSeconds(
     command.requestedAt,
     configuration.pickupReadyLeadTimeSeconds,
   );
-  if (proposedReadyAt === undefined)
-    return checkoutPlanRejected("checkout.policy");
-  const delivery = deliveryHookStage(
-    database,
-    command.merchantId,
-    hookQuote(discountedLines),
-    total,
-    { kind: "pickup", readyAt: proposedReadyAt, chosen: false },
-  );
-  if (delivery.kind === "refused")
-    return { kind: "rejected", error: delivery.error };
-  hookRuns.push(...delivery.runs);
-  hookFailures.push(...delivery.failures);
-  const readyAt = delivery.value.readyAt ?? proposedReadyAt;
-  const validated = validationStage(database, command.merchantId, {
-    checkoutId: command.checkoutId,
-    kind: "pickup",
-    quotedAt: command.requestedAt,
-    currency,
-    readyBy: readyAt,
-    lines: discountedLines,
-    variants: resources.variants,
-    subtotalMinor: subtotal,
-    totalMinor: total,
-    customerId: discounted.value.customerId,
-  });
-  if (validated.kind === "refused")
-    return { kind: "rejected", error: validated.error };
-  const pluginRuns = [...hookRuns, ...validated.runs];
+  if (readyAt === undefined) return checkoutPlanRejected("checkout.policy");
   return {
     kind: "planned",
     quote: buildCheckoutQuote({
@@ -1280,7 +1061,6 @@ function planPointOfSaleQuote(
       },
       quotedAt: command.requestedAt,
       expiresAt,
-      ...(pluginRuns.length === 0 ? {} : { pluginRuns }),
     }),
     allocations,
     positions: [...nextPositions.values()],
@@ -1289,7 +1069,6 @@ function planPointOfSaleQuote(
       customerId: discounted.value.customerId,
       expiresAt,
     },
-    pluginFailures: [...hookFailures, ...validated.failures],
   };
 }
 
@@ -1336,6 +1115,12 @@ export function planPickupCheckout(
     storefront.checkout.quoteTtlSeconds,
   );
   if (expiresAt === undefined) return checkoutPlanRejected("checkout.policy");
+  const hold: CheckoutLineHold = {
+    locationId: allocationLocationId,
+    positions: nextPositions,
+    expiresAt,
+    allocations,
+  };
   // A market sells this storefront's offers in its own currency.
   const marketId = "marketId" in command ? command.marketId : undefined;
   const market =
@@ -1370,8 +1155,7 @@ export function planPickupCheckout(
       chosen,
     );
     if (selection.kind === "rejected") return selection;
-    const { variant, offer, source, requirements, consumeOn } =
-      selection.value;
+    const { variant, offer } = selection.value;
     if (
       !checkoutProfileAcceptsCurrency(
         profile.profile.configuration,
@@ -1388,152 +1172,42 @@ export function planPickupCheckout(
     const shopLineTotal = safeMultiply(offer.price.amountMinor, line.quantity.amount);
     if (shopLineTotal === undefined) return checkoutPlanRejected("checkout.lineTotal");
     shopSubtotal += shopLineTotal;
-    const override =
-      "priceOverrides" in command && line.source.kind === "catalog"
-        ? command.priceOverrides?.find(
-            (candidate) => candidate.variantId === variant.id,
-          )
-        : undefined;
-    if (
-      override !== undefined &&
-      (market !== undefined ||
-        override.unitPrice.currency !== offer.price.currency)
-    )
-      return checkoutPlanRejected("checkout.priceOverride");
     const marketPrice =
       market === undefined
         ? undefined
         : marketUnitPrice(market, variant.id, offer.price);
     if (market !== undefined && marketPrice === undefined)
       return checkoutPlanRejected("checkout.market.price");
-    const unitPrice = override?.unitPrice ?? marketPrice ?? offer.price;
-    const lineTotal = safeMultiply(unitPrice.amountMinor, line.quantity.amount);
-    if (lineTotal === undefined)
-      return checkoutPlanRejected("checkout.lineTotal");
-    const nextSubtotal = safeAdd(subtotal, lineTotal);
-    if (nextSubtotal === undefined)
-      return checkoutPlanRejected("checkout.subtotal");
-    subtotal = nextSubtotal;
-    const allocationIds: string[] = [];
-    for (const requirement of requirements) {
-      const positionResult = allocateCheckoutRequirement(
-        database,
-        command,
-        line.checkoutLineId,
-        line.quantity.amount,
-        requirement,
-        allocationLocationId,
-        nextPositions,
-        expiresAt,
-        consumeOn,
-      );
-      if (positionResult.kind === "rejected") return positionResult;
-      allocations.push(positionResult.allocation);
-      allocationIds.push(positionResult.allocation.allocationId);
-    }
-    checkoutLines.push({
-      checkoutLineId: line.checkoutLineId,
-      source,
-      quantity: line.quantity,
-      unitPrice,
-      lineTotal: { amountMinor: lineTotal, currency: unitPrice.currency },
-      allocationIds,
-      title: variant.title,
-      ...(override === undefined
-        ? {}
-        : {
-            priceOverride: {
-              offerPrice: offer.price,
-              reason: override.reason,
-            },
-          }),
-    });
+    const held = holdCheckoutLine(
+      database,
+      command,
+      line,
+      selection.value,
+      marketPrice ?? offer.price,
+      subtotal,
+      hold,
+    );
+    if (held.kind === "rejected") return held;
+    subtotal = held.subtotal;
+    checkoutLines.push(held.line);
   }
   if (currency === undefined) return checkoutPlanRejected("checkout.currency");
-  const quoteCurrency = currency;
-  const hookRuns: CheckoutPluginRun[] = [];
-  const hookFailures: PluginFunctionFailure[] = [];
-  const hookQuote = (
-    lines: readonly CheckoutQuoteSnapshot["lines"][number][],
-  ) => ({
-    checkoutId: command.checkoutId,
-    kind: "pickup" as const,
-    quotedAt: command.requestedAt,
-    currency: quoteCurrency,
-    lines,
-    variants: resources.variants,
-  });
-  // Market and staff prices come from the market and the draft, so the
-  // lines hook runs only on shop prices.
-  let pricedLines: readonly CheckoutQuoteSnapshot["lines"][number][] =
-    checkoutLines;
-  if (
-    market === undefined &&
-    checkoutLines.every((line) => line.priceOverride === undefined)
-  ) {
-    const priced = linesHookStage(
-      database,
-      command.merchantId,
-      hookQuote(
-        companyPriceStage(database, command.merchantId, {
-          customerId:
-            "discount" in command
-              ? (command.discount?.customerId ?? null)
-              : null,
-          currency: quoteCurrency,
-          lines: checkoutLines,
-        }),
-      ),
-    );
-    if (priced.kind === "refused")
-      return { kind: "rejected", error: priced.error };
-    hookRuns.push(...priced.runs);
-    hookFailures.push(...priced.failures);
-    pricedLines = priced.value;
-    subtotal = pricedLines.reduce(
-      (sum, line) => sum + line.lineTotal.amountMinor,
-      0,
-    );
-  }
-  const discounted = discountStage(database, command.merchantId, {
+  const discounted = discountAndTaxStage(database, command.merchantId, {
     checkoutId: command.checkoutId,
     request: "discount" in command ? command.discount : undefined,
     at: command.requestedAt,
     currency,
-    lines: pricedLines,
+    lines: checkoutLines,
     variants: resources.variants,
+    subtotal,
+    tax: storefront.checkout.tax,
   });
   if (discounted.kind === "rejected")
     return checkoutPlanRejected(discounted.field);
-  const pluginDiscount = discountHookStage(
-    database,
-    command.merchantId,
-    hookQuote(discounted.value.lines),
-  );
-  if (pluginDiscount.kind === "refused")
-    return { kind: "rejected", error: pluginDiscount.error };
-  hookRuns.push(...pluginDiscount.runs);
-  hookFailures.push(...pluginDiscount.failures);
-  const discountTotal =
-    discounted.value.discountTotal + pluginDiscount.value.discountTotal;
-  const discountedLines = [...pluginDiscount.value.lines];
-  subtotal -= discountTotal;
-  const taxed = storefrontPercentageTax(subtotal, storefront.checkout.tax);
-  if (taxed === undefined) return checkoutPlanRejected("checkout.tax");
-  const taxAmount = taxed.tax;
-  const tax = { amountMinor: taxAmount, currency };
-  const total = taxed.total;
-  const tenders = tendersHookStage(
-    database,
-    command.merchantId,
-    hookQuote(discountedLines),
-    total,
-    "storedValue" in command ? command.storedValue : undefined,
-  );
-  if (tenders.kind === "refused")
-    return { kind: "rejected", error: tenders.error };
-  hookRuns.push(...tenders.runs);
-  hookFailures.push(...tenders.failures);
+  const { discountTotal, total } = discounted.value;
+  const discountedLines = [...discounted.value.lines];
+  subtotal = discounted.value.subtotal;
+  const tax = { amountMinor: discounted.value.tax, currency };
   const storedValue = storedValueStage(database, command.merchantId, {
     checkoutId: command.checkoutId,
     request: "storedValue" in command ? command.storedValue : undefined,
@@ -1571,38 +1245,10 @@ export function planPickupCheckout(
         );
   if (verdict === "checkout.pickupAt" || verdict === "checkout.pickupFull")
     return checkoutPlanRejected(verdict);
-  const proposedReadyAt =
+  const readyAt =
     chosen === undefined
       ? earliest
       : new Date(Date.parse(chosen)).toISOString();
-  const delivery = deliveryHookStage(
-    database,
-    command.merchantId,
-    hookQuote(discountedLines),
-    total,
-    { kind: "pickup", readyAt: proposedReadyAt, chosen: chosen !== undefined },
-  );
-  if (delivery.kind === "refused")
-    return { kind: "rejected", error: delivery.error };
-  hookRuns.push(...delivery.runs);
-  hookFailures.push(...delivery.failures);
-  const readyAt = delivery.value.readyAt ?? proposedReadyAt;
-  const validated = validationStage(database, command.merchantId, {
-    checkoutId: command.checkoutId,
-    kind: "pickup",
-    quotedAt: command.requestedAt,
-    currency,
-    readyBy: readyAt,
-    lines: discountedLines,
-    variants: resources.variants,
-    subtotalMinor: subtotal,
-    totalMinor: total,
-    customerId: discounted.value.customerId,
-  });
-  if (validated.kind === "refused")
-    return { kind: "rejected", error: validated.error };
-  const pluginRuns = [...hookRuns, ...validated.runs];
-  const pluginFailures = [...hookFailures, ...validated.failures];
   const quoteBase: Omit<CheckoutQuoteSnapshot, "quoteDigest"> = {
     checkoutRevision: context.checkoutRevision,
     lines: discountedLines,
@@ -1640,7 +1286,6 @@ export function planPickupCheckout(
     ...(storedValue.value.quote === undefined
       ? {}
       : { storedValue: storedValue.value.quote }),
-    ...(pluginRuns.length === 0 ? {} : { pluginRuns }),
   };
   const quote = buildCheckoutQuote(quoteBase);
   const checkout = parseCheckout({
@@ -1682,7 +1327,6 @@ export function planPickupCheckout(
   return {
     kind: "planned",
     value: {
-      ...(pluginFailures.length === 0 ? {} : { pluginFailures }),
       cart,
       checkout,
       allocations,
@@ -1751,7 +1395,6 @@ export function buildCheckoutQuote(
     ...(input.storedValue === undefined
       ? {}
       : { storedValue: input.storedValue }),
-    ...(input.pluginRuns === undefined ? {} : { pluginRuns: input.pluginRuns }),
   };
 }
 
@@ -1856,6 +1499,75 @@ export function resolveCheckoutSelection(
         now,
         ...(servedAt === undefined ? {} : { servedAt }),
       });
+}
+
+type CheckoutLineHold = Readonly<{
+  locationId: string;
+  positions: Map<string, CommerceInventoryPositionV1>;
+  expiresAt: string;
+  /** The stock holds of the quote; each line adds its own. */
+  allocations: InventoryAllocation[];
+}>;
+
+/**
+ * One line of a counter or pickup quote at its unit price, with the stock
+ * that it holds. The subtotal grows by the line total.
+ */
+function holdCheckoutLine(
+  database: CommerceDatabase,
+  command: Readonly<{
+    merchantId: string;
+    checkoutId: string;
+    requestedAt: string;
+  }>,
+  line: Readonly<{ checkoutLineId: string; quantity: CommerceQuantityV1 }>,
+  selection: CheckoutSelection,
+  unitPrice: CheckoutQuoteSnapshot["lines"][number]["unitPrice"],
+  subtotal: number,
+  hold: CheckoutLineHold,
+):
+  | Readonly<{
+      kind: "planned";
+      line: CheckoutQuoteSnapshot["lines"][number];
+      subtotal: number;
+    }>
+  | Readonly<{ kind: "rejected"; error: CommerceMutationErrorV1 }> {
+  const lineTotal = safeMultiply(unitPrice.amountMinor, line.quantity.amount);
+  if (lineTotal === undefined)
+    return checkoutPlanRejected("checkout.lineTotal");
+  const nextSubtotal = safeAdd(subtotal, lineTotal);
+  if (nextSubtotal === undefined)
+    return checkoutPlanRejected("checkout.subtotal");
+  const allocationIds: string[] = [];
+  for (const requirement of selection.requirements) {
+    const positionResult = allocateCheckoutRequirement(
+      database,
+      command,
+      line.checkoutLineId,
+      line.quantity.amount,
+      requirement,
+      hold.locationId,
+      hold.positions,
+      hold.expiresAt,
+      selection.consumeOn,
+    );
+    if (positionResult.kind === "rejected") return positionResult;
+    hold.allocations.push(positionResult.allocation);
+    allocationIds.push(positionResult.allocation.allocationId);
+  }
+  return {
+    kind: "planned",
+    subtotal: nextSubtotal,
+    line: {
+      checkoutLineId: line.checkoutLineId,
+      source: selection.source,
+      quantity: line.quantity,
+      unitPrice,
+      lineTotal: { amountMinor: lineTotal, currency: unitPrice.currency },
+      allocationIds,
+      title: selection.variant.title,
+    },
+  };
 }
 
 type CheckoutRequirementAllocationResult =

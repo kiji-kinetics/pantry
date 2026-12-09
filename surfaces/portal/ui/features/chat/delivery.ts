@@ -1,8 +1,14 @@
 import type { ConversationId } from "@kiji-kinetics/control-api";
 import { readChatStatus } from "./api";
 import type { ChatWork } from "@kiji-kinetics/control-api/portal/chat";
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { readChatStream, type ChatStreamRecord } from "./stream";
 
+/**
+ * The state of a response stream. Its `progress` and its failure `message`
+ * are sentences that the server words, in the Portal's language.
+ */
 export type ChatStreamState =
   | { readonly kind: "idle" }
   | {
@@ -106,7 +112,11 @@ export class ChatDelivery {
     const requestId = this.identity.requestId;
     switch (record.kind) {
       case "failed":
-        this.publish({ kind: "failed", requestId, message: record.message });
+        this.publish({
+          kind: "failed",
+          requestId,
+          message: CHAT_TEXTS.in(portalLanguage(), record.message),
+        });
         return;
       case "paused":
         this.publish({ kind: "paused", requestId });
@@ -130,7 +140,9 @@ export class ChatDelivery {
           afterSequence: record.sequence,
           text: current.text,
           progress:
-            record.kind === "progress" ? record.label : current.progress,
+            record.kind === "progress"
+              ? CHAT_TEXTS.in(portalLanguage(), record.label)
+              : current.progress,
         });
         return;
     }

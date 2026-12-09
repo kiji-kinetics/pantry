@@ -1,5 +1,6 @@
 import type {
   BakeProposalView,
+  BakeRunHold,
   BakeRunSeen,
   BakeRunTaskView,
 } from "@kiji-kinetics/kitchen-control-api";
@@ -8,8 +9,9 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 /*
  * The text of the Bakes page (Plan 101): the views, the Bake tab, the stock
  * levels, the robot bakes, the proposal drawer and the bake run. Product
- * names, kitchen locations, oven names and the Platform's reasons are data.
- * Times and dates come from `Intl` in the Portal's language.
+ * names, kitchen locations and oven names are data. The Platform's sentences
+ * (a refusal, a hold, why a run did not start) have their Japanese in
+ * `BAKE_TEXTS`. Times and dates come from `Intl` in the Portal's language.
  */
 
 function minutesEnglish(count: number): string {
@@ -18,6 +20,11 @@ function minutesEnglish(count: number): string {
 
 function daysEnglish(count: number): string {
   return count === 1 ? "1 day" : `${count} days`;
+}
+
+/** "3 on the counter, level 24", or "Level 24" when the stock is not counted. */
+function counterAndLevel(counter: string | null, level: number): string {
+  return counter === null ? `Level ${level}` : `${counter}, level ${level}`;
 }
 
 /** Why a product with a recipe workflow has no oven time (Plan 106 D10). */
@@ -51,10 +58,9 @@ export const BAKES_MESSAGES = defineMessages({
     failed: "The bakes could not be read.",
     views: "Bakes views",
     view: {
-      bake: "Bake",
-      levels: "Stock levels",
-      sellOuts: "Sell-outs",
-      plan: "Plan",
+      today: "Today",
+      tomorrow: "Tomorrow",
+      week: "Last 7 days",
       robots: "Robot bakes",
     },
     plan: {
@@ -70,9 +76,9 @@ export const BAKES_MESSAGES = defineMessages({
       decideBy: (time: string, today: boolean, names: string) =>
         `Decide by ${time} ${today ? "today" : "tomorrow"}: ${names}.`,
       list: (weekday: string) => `The level of each product on ${weekday}`,
-      none: "No stock levels",
+      none: "No products to bake yet",
       noneDetail:
-        "Add a level for each fresh product. The plan then suggests a level for each day of the week.",
+        "Add each fresh product on Today. Then this tab suggests a level for each day of the week.",
       state: {
         soldOut: (at: string, days: number, of: number) =>
           `Sold out ${at} · ${days} of ${of}`,
@@ -206,7 +212,7 @@ export const BAKES_MESSAGES = defineMessages({
       },
     },
     sellOuts: {
-      title: "Last 7 days",
+      title: "Sell-outs and waste",
       loading: "Loading the sell-outs",
       failed: "The sell-outs could not be read.",
       noMenu: "The café has no published menu, so it has no sell-outs yet.",
@@ -243,16 +249,13 @@ export const BAKES_MESSAGES = defineMessages({
       discarded: (name: string, count: number) => `${count} ${name} discarded.`,
     },
     levels: {
-      title: "Stock levels",
-      add: "Add level",
-      none: "No stock levels",
-      addEach: "Add a level for each fresh product.",
-      adminSets: "An admin sets the level of each fresh product.",
-      set: "Set stock levels",
-      setThenBake:
-        "Set a level for each fresh product. Then this page shows how many to bake.",
-      adminSetsThenBake:
-        "An admin sets the level of each fresh product. Then this page shows how many to bake.",
+      add: "Add product",
+      none: "No products to bake yet",
+      addThenBake:
+        "Add each fresh product with its level: the pieces that you want on the counter. Today then shows how many to bake.",
+      adminAddsThenBake:
+        "An admin adds each fresh product with its level: the pieces that you want on the counter. Today then shows how many to bake.",
+      open: (name: string) => `Level of ${name}`,
     },
     authority: {
       title: "Authority",
@@ -279,18 +282,12 @@ export const BAKES_MESSAGES = defineMessages({
     },
     column: {
       product: "Product",
-      level: "Level",
-      counter: "Counter stock",
-      perTray: "Pieces per tray",
-      recipe: "Recipe",
-      bakedBy: "Baked by",
       pieces: "Pieces",
       mouldGroups: "Mould groups",
       oven: "Oven",
       state: "State",
       proposed: "Proposed",
     },
-    notCounted: "Not counted",
     none: "None",
     noWorkflow: "No workflow",
     noRevision: "No applied revision",
@@ -300,10 +297,10 @@ export const BAKES_MESSAGES = defineMessages({
     byRobots: (location: string) => `Robots, ${location}`,
     robotsOfKitchen: "The robots of a kitchen",
     levelDrawer: {
-      add: "Add stock level",
+      add: "Add product",
       save: "Save level",
       product: "Product",
-      levelPieces: "Level in pieces",
+      levelPieces: "Level: pieces on the counter",
       groupPieces: "Pieces in one mould group",
       trayPieces: "Pieces on one tray",
       bakedBy: "Baked by",
@@ -372,16 +369,21 @@ export const BAKES_MESSAGES = defineMessages({
         `A bake of ${pieces} is approved. It ends first.`,
       saving: "Saving…",
       baked: "Baked",
-      todo: (trays: string, minutes: number | null, counter: string | null) =>
+      todo: (
+        trays: string,
+        minutes: number | null,
+        counter: string | null,
+        level: number,
+      ) =>
         `${trays}${
           minutes === null ? "" : `, bakes ${minutesEnglish(minutes)}`
-        }. ${counter ?? ""}.`,
+        }. ${counterAndLevel(counter, level)}.`,
       trays: (trays: number, perTray: number) =>
         trays === 1 ? `1 tray of ${perTray}` : `${trays} trays of ${perTray}`,
       enough: (counter: string | null, level: number) =>
-        `${counter ?? ""}, level ${level}. Enough.`,
-      uncounted:
-        "The counter stock is not counted. Count it on the Stock page first.",
+        `${counterAndLevel(counter, level)}. Enough.`,
+      uncounted: (level: number) =>
+        `Level ${level}. The counter stock is not counted: count it on the Products page first.`,
       notSaved: "Not saved yet",
       withWaste: (words: string, wasted: number) =>
         `${words}${wasted === 0 ? "" : `, ${wasted} to waste`}`,
@@ -411,6 +413,18 @@ export const BAKES_MESSAGES = defineMessages({
       overBake: (step: string, grace: number, late: number) =>
         `Over-bake risk: ${step} did not start within ${grace} s after the bake ended. It was ${late} s late.`,
       settled: "Settled holds",
+      hold: {
+        failed_attempt: "failed attempt",
+        result_unknown: "result unknown",
+        stale_evidence: "stale evidence",
+        evidence_lost: "evidence lost",
+        device_fault: "device fault",
+        device_not_ready: "device not ready",
+        dispatch_unsent: "dispatch unsent",
+        dispatch_refused: "dispatch refused",
+        device_revoked: "device revoked",
+        engine_stop: "engine stop",
+      } satisfies Record<BakeRunHold["code"], string>,
       stopped: "Stopped",
       continued: "Continued",
       groupWas: (seen: string) => `; the mould group was ${seen.toLowerCase()}`,
@@ -480,10 +494,9 @@ export const BAKES_MESSAGES = defineMessages({
     failed: "焼成の情報を読み込めませんでした。",
     views: "焼成の表示",
     view: {
-      bake: "焼成",
-      levels: "店頭在庫の目安",
-      sellOuts: "売り切れ",
-      plan: "計画",
+      today: "今日",
+      tomorrow: "明日",
+      week: "過去7日間",
       robots: "ロボット焼成",
     },
     plan: {
@@ -498,9 +511,9 @@ export const BAKES_MESSAGES = defineMessages({
       decideBy: (time, today, names) =>
         `${today ? "今日" : "明日"}の${time}までに決めてください: ${names}。`,
       list: (weekday) => `${weekday}の各商品の目安`,
-      none: "目安がありません",
+      none: "焼く商品がまだありません",
       noneDetail:
-        "日持ちしない商品ごとに目安を追加してください。追加すると、曜日ごとの目安が提案されます。",
+        "「今日」のタブで日持ちしない商品を追加してください。追加すると、このタブに曜日ごとの目安が提案されます。",
       state: {
         soldOut: (at, days, of) => `${at}に売り切れ · ${of}回中${days}回`,
         onTarget: (at) => `${at}に売り切れ · 狙いどおり`,
@@ -602,7 +615,7 @@ export const BAKES_MESSAGES = defineMessages({
       },
     },
     sellOuts: {
-      title: "過去7日間",
+      title: "売り切れと廃棄",
       loading: "売り切れを読み込み中",
       failed: "売り切れの情報を読み込めませんでした。",
       noMenu:
@@ -639,16 +652,13 @@ export const BAKES_MESSAGES = defineMessages({
       discarded: (name, count) => `${name}を${count}個廃棄しました。`,
     },
     levels: {
-      title: "店頭在庫の目安",
-      add: "目安を追加",
-      none: "目安がありません",
-      addEach: "日持ちしない商品ごとに目安を追加してください。",
-      adminSets: "日持ちしない商品の目安は管理者が設定します。",
-      set: "目安を設定",
-      setThenBake:
-        "日持ちしない商品ごとに目安を設定してください。設定すると、このページに焼く個数が表示されます。",
-      adminSetsThenBake:
-        "日持ちしない商品の目安は管理者が設定します。設定されると、このページに焼く個数が表示されます。",
+      add: "商品を追加",
+      none: "焼く商品がまだありません",
+      addThenBake:
+        "日持ちしない商品を、目安（店頭に置きたい個数）と一緒に追加してください。追加すると、「今日」のタブに焼く個数が表示されます。",
+      adminAddsThenBake:
+        "日持ちしない商品とその目安（店頭に置きたい個数）は管理者が追加します。追加されると、「今日」のタブに焼く個数が表示されます。",
+      open: (name) => `${name}の目安`,
     },
     authority: {
       title: "権限",
@@ -675,18 +685,12 @@ export const BAKES_MESSAGES = defineMessages({
     },
     column: {
       product: "商品",
-      level: "目安",
-      counter: "店頭在庫",
-      perTray: "1トレイの個数",
-      recipe: "レシピ",
-      bakedBy: "焼成担当",
       pieces: "個数",
       mouldGroups: "型のグループ",
       oven: "オーブン",
       state: "状態",
       proposed: "提案日時",
     },
-    notCounted: "未計数",
     none: "なし",
     noWorkflow: "ワークフローなし",
     noRevision: "適用済みの版がありません",
@@ -695,10 +699,10 @@ export const BAKES_MESSAGES = defineMessages({
     byRobots: (location) => `ロボット（${location}）`,
     robotsOfKitchen: "キッチンのロボット",
     levelDrawer: {
-      add: "店頭在庫の目安を追加",
+      add: "商品を追加",
       save: "目安を保存",
       product: "商品",
-      levelPieces: "目安の個数",
+      levelPieces: "目安（店頭に置きたい個数）",
       groupPieces: "1グループの個数",
       trayPieces: "1トレイの個数",
       bakedBy: "焼成担当",
@@ -767,15 +771,15 @@ export const BAKES_MESSAGES = defineMessages({
         `${pieces}個の焼成は承認済みです。終わるまでお待ちください。`,
       saving: "保存中…",
       baked: "焼成完了",
-      todo: (trays, minutes, counter) =>
+      todo: (trays, minutes, counter, level) =>
         `${trays}${minutes === null ? "" : `、焼成${minutes}分`}。${
-          counter === null ? "" : `${counter}。`
-        }`,
+          counter === null ? "" : `${counter}、`
+        }目安${level}個。`,
       trays: (trays, perTray) => `${perTray}個 × ${trays}トレイ`,
       enough: (counter, level) =>
         `${counter === null ? "" : `${counter}、`}目安${level}個。足りています。`,
-      uncounted:
-        "店頭在庫がまだ数えられていません。先に在庫ページで数えてください。",
+      uncounted: (level) =>
+        `目安${level}個。店頭在庫がまだ数えられていません。先に商品ページで数えてください。`,
       notSaved: "未保存",
       withWaste: (words, wasted) =>
         `${words}${wasted === 0 ? "" : `、${wasted}個を廃棄`}`,
@@ -805,6 +809,18 @@ export const BAKES_MESSAGES = defineMessages({
       overBake: (step, grace, late) =>
         `焼きすぎの危険: 焼成の終了から${grace}秒以内に${step}が始まりませんでした。${late}秒遅れました。`,
       settled: "対応済みの保留",
+      hold: {
+        failed_attempt: "タスクの失敗",
+        result_unknown: "結果不明",
+        stale_evidence: "拒否された報告",
+        evidence_lost: "報告の途絶",
+        device_fault: "デバイスの故障",
+        device_not_ready: "デバイスの準備未完了",
+        dispatch_unsent: "タスクの未送信",
+        dispatch_refused: "タスクの送信拒否",
+        device_revoked: "デバイスのアクセス取り消し",
+        engine_stop: "エンジンの停止",
+      },
       stopped: "停止",
       continued: "続行",
       groupWas: (seen) => `。型のグループ: ${seen}`,

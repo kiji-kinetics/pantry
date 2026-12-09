@@ -44,7 +44,7 @@ export type NavigationEntryId =
   | "bakes"
   | "menus"
   | "products"
-  | "stock"
+  | "ingredients"
   | "simulator"
   | "devices"
   | "inbox"
@@ -143,7 +143,7 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     page: "menus",
     segment: "menus",
     navigationLabel: PORTAL_PAGE_LABELS.menus,
-    title: "Menus",
+    title: PORTAL_PAGE_LABELS.menus,
     description: "Build and review the menu for in-store service.",
     titleOnly: true,
     group: "cafe",
@@ -217,9 +217,9 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     page: "inventory",
     segment: "inventory",
     navigationLabel: PORTAL_PAGE_LABELS.inventory,
-    title: "Ingredients & supplies",
+    title: "Stock levels",
     description:
-      "See what’s available, what’s running low, and what needs replenishing.",
+      "See which ingredients and supplies are available, running low or need replenishing.",
     titleOnly: true,
     group: "kitchen",
     resource: { kind: "none" },
@@ -350,25 +350,6 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     group: "Settings",
     resource: { kind: "none" },
   },
-  "api-keys": {
-    page: "api-keys",
-    segment: "api-keys",
-    navigationLabel: PORTAL_PAGE_LABELS["api-keys"],
-    title: "API keys",
-    description: "Keys for your own systems. Each change records its key.",
-    group: "Settings",
-    resource: { kind: "none" },
-  },
-  webhooks: {
-    page: "webhooks",
-    segment: "webhooks",
-    navigationLabel: PORTAL_PAGE_LABELS.webhooks,
-    title: "Webhooks",
-    description:
-      "Posts of the shop's events to your own systems, each with a signature.",
-    group: "Settings",
-    resource: { kind: "none" },
-  },
   jev: {
     page: "jev",
     segment: "jev",
@@ -478,8 +459,8 @@ const WORKSPACE_ROUTE_PATTERN = buildWorkspaceRoutePattern(
  * The sidebar: Today, the pages of the shop under "Pantry", the simulation
  * and the devices under "Gantry", then the pages around them. "Pantry" has
  * two sets: the work of the day (what people order and what the shop still
- * makes), then what the shop sells and holds (the menu, the products and
- * their stock). Every page of the
+ * makes), then what the shop sells and what it buys (the menu, the products,
+ * and the ingredients with their purchasing). Every page of the
  * Portal that a person opens from the sidebar is in one entry. The `group`
  * of a page descriptor is its surface area, not its entry.
  */
@@ -516,23 +497,35 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
           icon: "shop-hours",
           pages: ["shop-hours"],
         },
-        { id: "bakes", label: "Bakes", icon: "bakes", pages: ["bakes"] },
+        // A production request asks for a batch of a product, so it sits
+        // with the bakes: both are what the shop makes.
+        {
+          id: "bakes",
+          label: "Bakes",
+          icon: "bakes",
+          pages: ["bakes", "production-requests"],
+        },
       ],
       [
-        { id: "menus", label: "Menus", icon: "menus", pages: ["menus"] },
+        {
+          id: "menus",
+          label: PORTAL_PAGE_LABELS.menus,
+          icon: "menus",
+          pages: ["menus"],
+        },
         {
           id: "products",
           label: "Products",
           icon: "products",
           pages: ["products", "recipes", "costs"],
         },
-        // A production request asks for a batch of a product for stock, as
-        // a purchase asks for supplies: both are tabs of Stock.
+        // What the shop buys: the stock of each ingredient and supply, and
+        // its purchasing. The stock of a product is on Products and Bakes.
         {
-          id: "stock",
-          label: "Stock",
+          id: "ingredients",
+          label: "Ingredients",
           icon: "inventory",
-          pages: ["inventory", "suppliers", "production-requests"],
+          pages: ["inventory", "suppliers"],
         },
       ],
     ],
@@ -580,8 +573,6 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
             "checkout",
             "terminals",
             "vault",
-            "api-keys",
-            "webhooks",
             "jev",
             "billing",
             "access",

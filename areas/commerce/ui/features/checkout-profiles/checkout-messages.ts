@@ -7,7 +7,7 @@ import {
 
 /*
  * The text of the Checkout page (Plan 101): the profile, how customers buy,
- * the settings form, the checks, the reviews, the versions and the sites.
+ * the settings form, the checks, the reviews and the versions.
  * Names, ids, addresses and server errors stay as they are.
  */
 export const CHECKOUT_MESSAGES = defineMessages({
@@ -160,7 +160,7 @@ export const CHECKOUT_MESSAGES = defineMessages({
     },
     routes: {
       noAccount:
-        "No payment account takes payments yet. Connect Stripe or KOMOJU on the Integrations page.",
+        "No payment account takes payments yet. Connect Square or KOMOJU on the Integrations page.",
       accountFor: (method: string) => `Payment account for ${method}`,
       off: "Off",
       noneOn: "No payment method is on.",
@@ -192,31 +192,6 @@ export const CHECKOUT_MESSAGES = defineMessages({
       idHelp: "Use lowercase letters, numbers, underscores, and hyphens.",
       create: "Create draft",
       active: (count: number) => `${count} active`,
-    },
-    sites: {
-      formRule:
-        "Give https:// and the host, such as https://shop.example. No path, no final slash and no wildcard.",
-      title: "Sites",
-      intro:
-        "Your own sites that may show this checkout. Kiji's own pages always can.",
-      loading: "Loading sites…",
-      duplicate: "This site is already in the list.",
-      limit: (limit: number) =>
-        `A storefront can list ${limit} sites. Remove one first.`,
-      none: "No site of your own yet.",
-      listLabel: (storefrontId: string) => `Sites of ${storefrontId}`,
-      remove: (site: string) => `Remove ${site}`,
-      address: "Site address",
-      add: "Add site",
-      readAgain: "Read it again",
-      errors: {
-        site_origins_stale: "Another person changed the list. Read it again.",
-        site_origins_invalid:
-          "The shop refused this list. Check the form of each site.",
-        storefront_not_found: "This storefront is no longer listed.",
-        organisation_role_insufficient:
-          "Only an owner or an admin can change the sites.",
-      },
     },
   },
   ja: {
@@ -370,7 +345,7 @@ export const CHECKOUT_MESSAGES = defineMessages({
     },
     routes: {
       noAccount:
-        "支払いを受け付ける決済アカウントがまだありません。「連携」ページで Stripe か KOMOJU を接続してください。",
+        "支払いを受け付ける決済アカウントがまだありません。「連携」ページで Square か KOMOJU を接続してください。",
       accountFor: (method) => `${method}の決済アカウント`,
       off: "オフ",
       noneOn: "オンの支払い方法がありません。",
@@ -402,32 +377,6 @@ export const CHECKOUT_MESSAGES = defineMessages({
       idHelp: "英小文字、数字、アンダースコア、ハイフンを使ってください。",
       create: "下書きを作成",
       active: (count) => `${count}件で有効`,
-    },
-    sites: {
-      formRule:
-        "https:// とホスト名を入力してください（例: https://shop.example）。パス、末尾のスラッシュ、ワイルドカードは使えません。",
-      title: "サイト",
-      intro:
-        "このチェックアウトを表示できる自社サイトです。Kiji のページはいつでも表示できます。",
-      loading: "サイトを読み込み中…",
-      duplicate: "このサイトはすでに一覧にあります。",
-      limit: (limit) =>
-        `1つのストアフロントに登録できるサイトは${limit}件までです。先に1件削除してください。`,
-      none: "自社サイトはまだありません。",
-      listLabel: (storefrontId) => `${storefrontId}のサイト`,
-      remove: (site) => `${site}を削除`,
-      address: "サイトのアドレス",
-      add: "サイトを追加",
-      readAgain: "再読み込み",
-      errors: {
-        site_origins_stale:
-          "別の人が一覧を変更しました。再読み込みしてください。",
-        site_origins_invalid:
-          "ショップがこの一覧を受け付けませんでした。各サイトの形式を確認してください。",
-        storefront_not_found: "このストアフロントは一覧にありません。",
-        organisation_role_insufficient:
-          "サイトを変更できるのはオーナーか管理者だけです。",
-      },
     },
   },
 });

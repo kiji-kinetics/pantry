@@ -208,7 +208,7 @@ export type ProviderAttemptFailureCopy = {
  */
 export function ProviderConnectAction(props: {
   readonly id: string;
-  /** The service whose window opens, as the operator knows it (Meta, Google, Dropbox). */
+  /** The service whose window opens, as the operator knows it (Meta, Google). */
   readonly service: string;
   readonly label: string;
   readonly state: ProviderConnectionState;

@@ -13,10 +13,7 @@ import {
 import { deviceToolServices } from "@kiji-kinetics/area-devices/server/agent-tools/devices/turn-services";
 import { createMenuBoardDraftPreview } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/board-draft-preview";
 import { menuToolServices } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/turn-services";
-import {
-  customConnectorTurnTools,
-  integrationToolServices,
-} from "@kiji-kinetics/area-integrations/server/agent-tools/integrations/turn-services";
+import { integrationToolServices } from "@kiji-kinetics/area-integrations/server/agent-tools/integrations/turn-services";
 import { jevToolServices } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/turn-services";
 import { hoursToolServices } from "@kiji-kinetics/area-cafe/server/agent-tools/hours/turn-services";
 import { rosterToolServices } from "@kiji-kinetics/area-cafe/server/agent-tools/roster/turn-services";
@@ -59,7 +56,6 @@ type AreaToolServices = Omit<ToolServices, keyof SessionOwnToolServices>;
  */
 export const SESSION_TOOL_WIRING: SessionToolWiring = {
   registry: TOOL_REGISTRY,
-  turnTools: customConnectorTurnTools,
   areaServices(turn): AreaToolServices {
     // The Organisation area stages a configuration draft. Commerce gives the
     // price reference of an allowance, and Slack gives the words.

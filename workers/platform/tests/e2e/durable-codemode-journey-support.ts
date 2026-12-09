@@ -40,7 +40,7 @@ import { runAlarmHandler } from "./durable-object-alarm-support";
 // model replies are controlled.
 
 /** A name that only the result of an `integration_list` read holds. */
-export const READ_DATA = "Supplier Dropbox";
+export const READ_DATA = "Supplier Drive";
 /** What the Connector posts for a turn that ended without an answer. */
 export const TURN_FAILED_NOTICE =
   "Sous Chef couldn’t complete this request. Please try again.";

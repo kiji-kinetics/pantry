@@ -14,9 +14,8 @@ particular to this area.
 - **Packages:** `@kiji-kinetics/area-commerce` (`server/` for the Worker, `ui/` for the Portal) and
   `@kiji-kinetics/area-commerce-contract` (`contract/`).
 - **Agent tool families** (`server/agent-tools/`): `commerce`.
-- **Portal features** (`ui/features/`): `api-keys`, `bank-payouts`, `checkout-profiles`,
-  `commerce`, `governed-actions`, `orders`, `payment-accounts`, `payments`, `payouts`,
-  `webhooks`.
+- **Portal features** (`ui/features/`): `bank-payouts`, `checkout-profiles`, `commerce`,
+  `governed-actions`, `orders`, `payment-accounts`, `payments`, `payouts`.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas commerce`, or
   [the layers page](../../docs/layers.md).
 
@@ -37,8 +36,9 @@ particular to this area.
   `packages/commerce-client`. It imports no Pantry package (`pnpm lint:runtime-boundary`).
   [Its spec](../../services/commerce/docs/spec.md) changes in the same commit as its API
   (`pnpm lint:commerce-spec`).
-- A file outside the two implementations does not branch on the commerce system kind: it calls
-  the `CommerceProvider` port. Shopify is one implementation, in
-  `areas/integrations/shopify/`.
-- After a change to a commerce lifecycle, run `pnpm --filter @kiji-kinetics/platform
-test:commerce-lab`.
+- Code reaches the engine through the `CommerceProvider` port. The built-in engine is its only
+  implementation since Refactor 19 removed Shopify.
+- Pantry keeps no copy of the shop's records since Refactor 19 step 5. A reader asks the
+  engine. The feed drain keeps only the facts that Pantry acts on (COM-03).
+- After a change to a commerce lifecycle, run `pnpm --filter @kiji-kinetics/commerce-worker
+test` and the commerce journeys that ENG-04 names.

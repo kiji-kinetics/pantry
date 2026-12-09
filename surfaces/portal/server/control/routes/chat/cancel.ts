@@ -29,7 +29,12 @@ import {
 } from "../../../chat/turn/admission";
 import { selectStoredConversationModel } from "@kiji-kinetics/conversation/chat/turn/model";
 import { publicConversation } from "../../../chat/public-conversation";
-import { chatError, chatSaveError } from "./errors";
+import {
+  chatError,
+  chatNotFoundError,
+  chatSaveError,
+  requestText,
+} from "./errors";
 
 export async function handlePortalChatCancel(
   request: Request,
@@ -68,8 +73,7 @@ export async function handlePortalChatCancel(
     scope,
     body.conversationId,
   );
-  if (stored === null)
-    return chatError("chat_not_found", "This chat no longer exists.", 404);
+  if (stored === null) return chatNotFoundError();
   const priorCancellation = conversationTimeline(stored.conversation).find(
     timelineEventHasId.bind(null, body.cancellationId),
   );
@@ -88,7 +92,7 @@ export async function handlePortalChatCancel(
         })
       : chatError(
           "idempotency_key_conflict",
-          "This cancellation ID was already used.",
+          requestText("This cancellation ID was already used."),
           409,
         );
   const work = stored.conversation.work;
@@ -101,7 +105,7 @@ export async function handlePortalChatCancel(
   )
     return chatError(
       "chat_cancel_conflict",
-      "That response is no longer running.",
+      requestText("That response is no longer running."),
       409,
     );
   const cancelling: Conversation =
@@ -141,7 +145,7 @@ export async function handlePortalChatCancel(
   if (settled === null)
     return chatError(
       "chat_cancel_unavailable",
-      "The response could not be stopped. Retry in a moment.",
+      requestText("The response could not be stopped. Retry in a moment."),
       409,
     );
   const workspaceModel = await resolveOrganisationModelRoute({

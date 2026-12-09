@@ -11,7 +11,6 @@ import {
 } from "@kiji-kinetics/commerce-contracts";
 
 import { PLUGIN_ROUTES } from "../http-routes.ts";
-import { settingMatches } from "./merchant-plugins.ts";
 import type { BuiltInPluginSettings } from "./plugin-state.ts";
 import { RETURNS_SETTINGS } from "./returns/index.ts";
 import type { CollectionsCommand } from "./collections/index.ts";
@@ -19,10 +18,8 @@ import type { MediaCommand } from "./media/index.ts";
 import type { MarketsCommand } from "./markets/index.ts";
 import type { DiscountsCommand } from "./discounts/index.ts";
 import type { CustomersCommand } from "./customers/index.ts";
-import type { DraftOrdersCommand } from "./draft-orders/index.ts";
 import type { ReturnsCommand } from "./returns/index.ts";
 import type { StoredValueCommand } from "./stored-value/index.ts";
-import type { CompaniesCommand } from "./companies/index.ts";
 import type { FoodServiceCommand } from "./food-service/index.ts";
 
 export type BuiltInPlugin = PluginDefinition & { pluginId: BuiltInPluginId };
@@ -109,8 +106,24 @@ export type BuiltInPluginCommand =
   | MarketsCommand
   | DiscountsCommand
   | CustomersCommand
-  | DraftOrdersCommand
   | ReturnsCommand
   | StoredValueCommand
-  | CompaniesCommand
   | FoodServiceCommand;
+
+/** Whether a value has a setting's kind. */
+function settingMatches(kind: string, value: unknown): boolean {
+  switch (kind) {
+    case "integer":
+      return typeof value === "number" && Number.isSafeInteger(value);
+    case "text":
+      return typeof value === "string";
+    case "boolean":
+      return typeof value === "boolean";
+    case "text_list":
+      return (
+        Array.isArray(value) && value.every((item) => typeof item === "string")
+      );
+    default:
+      return false;
+  }
+}

@@ -427,7 +427,7 @@ a.agent-attachment:hover {
   resize: vertical;
   min-height: 60px;
   padding: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
   background: var(--paper);
   color: var(--ink);
@@ -528,7 +528,6 @@ a.agent-attachment:hover {
   }
 }
 .response-actions {
-  --response-action-background: var(--ground);
   color: var(--ink-2);
 }
 .response-actions-row {
@@ -552,16 +551,9 @@ a.agent-attachment:hover {
   color: inherit;
 }
 .response-actions-row button:not(:where(.pantry-select-trigger)):hover,
-.response-actions-row button:not(:where(.pantry-select-trigger)):focus-visible,
-.response-actions-row button:not(:where(.pantry-select-trigger))[data-state="open"],
-.response-actions-row button:not(:where(.pantry-select-trigger))[data-rated="true"] {
-  --response-action-background: var(--surface);
+.response-actions-row button:not(:where(.pantry-select-trigger)):focus-visible {
   background: var(--surface);
   color: var(--ink);
-}
-.response-rating-icons[data-rating="good"] svg:first-child,
-.response-rating-icons[data-rating="bad"] svg:last-child {
-  fill: color-mix(in srgb, currentColor 15%, var(--response-action-background));
 }
 .response-actions-row button:not(:where(.pantry-select-trigger))[aria-disabled="true"],
 .response-actions-row button:not(:where(.pantry-select-trigger)):disabled {
@@ -588,41 +580,6 @@ a.agent-attachment:hover {
 .response-copy-icons[data-copied="true"] svg:last-child {
   opacity: 1;
 }
-.response-rating-icons {
-  position: relative;
-  width: 20px;
-  height: 18px;
-}
-.response-rating-icons svg {
-  position: absolute;
-  width: 13px;
-  height: 13px;
-  fill: var(--response-action-background);
-}
-.response-rating-icons svg:first-child {
-  top: -1px;
-  left: 0;
-}
-.response-rating-icons svg:last-child {
-  right: 0;
-  bottom: -1px;
-}
-.response-rating-menu {
-  min-inline-size: 190px;
-  border-radius: 14px;
-  --glide-highlight-radius: 9px;
-}
-.response-rating-menu .action-menu-item {
-  min-block-size: 40px;
-  border-radius: 9px;
-}
-.response-rating-menu .action-menu-item:focus-visible {
-  outline: 2px solid var(--pantry-focus);
-  outline-offset: -2px;
-}
-.response-rating-menu svg {
-  flex-shrink: 0;
-}
 .response-action-tip-positioner {
   z-index: 100;
 }
@@ -643,9 +600,6 @@ a.agent-attachment:hover {
   line-height: 1.5;
 }
 @media (pointer: coarse) {
-  .response-rating-menu .action-menu-item {
-    min-block-size: 44px;
-  }
   .response-actions-row button:not(:where(.pantry-select-trigger)) {
     width: 44px;
     min-height: 44px;
@@ -667,9 +621,6 @@ a.agent-attachment:hover {
       opacity var(--motion-quick),
       scale var(--motion-quick),
       filter var(--motion-quick);
-  }
-  .response-rating-icons svg {
-    transition: fill var(--motion-quick);
   }
   .response-copy-icons svg:last-child,
   .response-copy-icons[data-copied="true"] svg:first-child {

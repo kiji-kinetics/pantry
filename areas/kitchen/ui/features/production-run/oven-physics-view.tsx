@@ -1,4 +1,5 @@
 import { Select } from "@kiji-kinetics/ui/select";
+import { FramePace } from "../scene/frame-pace";
 import type { SceneLife } from "../scene/scene-life";
 import {
   contactsAtStep,
@@ -127,26 +128,23 @@ export class OvenPhysicsView extends React.Component<Props, State> {
   }
   // Each live observation would move the cell model, the floor plan and the
   // contact outlines. That work can block the page and the run behind it, so
-  // updates coalesce, and the next waits at least as long as the last took.
+  // updates coalesce, and the next waits as long as a usual update takes.
   // The scene host spaces the frames themselves by the same rule.
   private updateTimer: ReturnType<typeof setTimeout> | null = null;
-  private lastUpdateEnd = 0;
-  private lastUpdateCost = 0;
+  private readonly updatePace = new FramePace();
   private scheduleScene(): void {
     if (this.updateTimer !== null) return;
-    const wait = Math.max(
-      0,
-      this.lastUpdateEnd + this.lastUpdateCost - performance.now(),
+    this.updateTimer = setTimeout(
+      this.timedUpdate.bind(this),
+      this.updatePace.wait(),
     );
-    this.updateTimer = setTimeout(this.timedUpdate.bind(this), wait);
   }
   private timedUpdate(): void {
     this.updateTimer = null;
     if (!this.mounted) return;
     const started = performance.now();
     this.updateScene();
-    this.lastUpdateEnd = performance.now();
-    this.lastUpdateCost = this.lastUpdateEnd - started;
+    this.updatePace.ran(started);
   }
   private motion() {
     return ovenFrameMotion(this.props.playback, this.state.endpoint);

@@ -21,6 +21,7 @@
     ".": {
       "entry": [
         "scripts/**/*.{js,cjs,mjs,ts}",
+        "services/bakery-simulation/server.mjs",
         "services/chatgpt-exit/server.mjs",
         "services/shop-voice/pack.mjs"
       ],
@@ -44,7 +45,8 @@
         "src/**/*.type-fixtures.ts",
         "tests/cloudflare-workers-module.ts",
         "tests/media-wasm-module.ts",
-        "tests/commerce-fixture-worker-setup.ts"
+        "tests/commerce-fixture-worker-setup.ts",
+        "tests/e2e-start-reporter.ts"
       ],
       "project": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.{ts,mjs}"]
     },

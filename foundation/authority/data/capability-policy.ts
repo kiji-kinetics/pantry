@@ -55,7 +55,6 @@ export const READ_AND_PROPOSE_ORGANISATION_GRANT_IDS = [
 ] as const;
 const BASELINE_ENABLED_CAPABILITIES = new Set<ActiveCapabilityId>([
   CAPABILITY_KEYS.contextCaseRead,
-  CAPABILITY_KEYS.customConnectorDraft,
   CAPABILITY_KEYS.integrationDiscoveryRead,
   CAPABILITY_KEYS.fileRead,
   CAPABILITY_KEYS.messageAttachmentInspect,

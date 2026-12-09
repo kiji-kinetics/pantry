@@ -33,7 +33,9 @@ const sidebarActivityPreview = new URLSearchParams(window.location.search).get("
 let sidebarPreviewFinishesAt: number | null = null;
 const previewReadSequences = new Map<string, number>();
 let previewFailureAt: number | null = null;
-const previewFailure = "The selected AI could not finish this response.";
+// A sentence of the server (`CHAT_TEXTS`), so that 日本語 shows its Japanese.
+const previewFailure =
+  "The selected AI could not finish this response. Check its connection and budget, then retry.";
 export function installChatPreviewFetch(): void {
   window.fetch = previewFetch;
   if (isUserId(new URL(window.location.href).searchParams.get("preferenceUser"))) {
@@ -99,7 +101,8 @@ async function previewFetch(
     return previewProjectsResponse(url, init);
   const pin = await previewPinResponse(url, init, previewFetch);
   if (pin !== null) return pin;
-  if (init?.method === "PATCH") return previewFeedback(init);
+  if (init?.method === "PATCH")
+    return Response.json({ message: "The preview cannot change a chat." }, { status: 422 });
   if (init?.method === "POST" && url.pathname.endsWith("/read")) {
     const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
     const id = url.pathname.split("/").at(-2);
@@ -121,7 +124,7 @@ async function previewFetch(
   }
   if (init?.method === "POST" && questionScenario())
     return previewQuestionSend(url, init);
-  if (init?.method === "POST") return previewRegenerate(url, init);
+  if (init?.method === "POST") return previewSend(url, init);
   const id = previewSelectedId(url);
   if (url.searchParams.get("view") === "state") {
     const work = executionPreviewEnabled() ? executionPreviewWork() : failedStreamScenario(id)
@@ -141,6 +144,16 @@ async function previewFetch(
       selected: "gpt-5.6-luna",
       agent: "Pi",
       name: "GPT-5.6 Luna",
+      chatGptAllowance: {
+        kind: "available",
+        usedPercent: 2,
+        resetsAt: Date.now() + 290 * 60_000,
+        windowMinutes: 300,
+        secondaryUsedPercent: 31,
+        secondaryResetsAt: Date.now() + (5 * 24 + 19) * 3_600_000,
+        secondaryWindowMinutes: 7 * 24 * 60,
+        credits: "available",
+      },
       options: [
         {
           id: "gpt-5.6-luna",
@@ -304,13 +317,14 @@ async function previewFetch(
               {
                 kind: "assistant",
                 eventId: "two",
-                rating: previewRating(),
                 usage: {
                   requestId: "preview_request",
                   inputTokens: 12273,
                   outputTokens: 96,
                   cachedInputTokens: null,
                   totalTokens: 12369,
+                  contextTokens: 12369,
+                  instructionTokens: 7840,
                   measuredAt: 5,
                 },
                 sequence: 5,
@@ -347,16 +361,16 @@ async function previewFetch(
               ...previewQuestionAnswer(),
               ...previewStreamAnswer(),
               ...previewFailedTurn(id),
-              ...previewRegeneratedAnswer(),
+              ...previewSentAnswer(),
               ...executionPreviewEvents(),
             ],
             latestSequence: previewStreamComplete || executionPreviewEnabled() ? 7 : 6,
             lastReadSequence: 0,
             draft: { text: "", updatedAt: null },
             pendingInputs: executionPreviewEnabled() ? [
-              { inputId: "queue_preview", requestId: "queue_request", text: "Prepare the kitchen handoff after the report.", mode: "next", acceptedAt: 6 },
-              { inputId: "queue_preview_long", requestId: "queue_request_long", text: "Also compare this week's butter order with the supplier's last invoice, and list every line where the unit price changed by more than two percent since the previous delivery.", mode: "next", acceptedAt: 7 },
-            ] : [],
+              { inputId: "queue_preview", requestId: "queue_request", text: "Prepare the kitchen handoff after the report.", mode: "next" as const, acceptedAt: 6 },
+              { inputId: "queue_preview_long", requestId: "queue_request_long", text: "Also compare this week's butter order with the supplier's last invoice, and list every line where the unit price changed by more than two percent since the previous delivery.", mode: "next" as const, acceptedAt: 7 },
+            ].filter((input) => !withdrawnPreviewInputs.has(input.inputId)) : [],
             title:
               id === "conv_00000000-0000-0000-0000-000000000001"
                 ? "Connect a shipping service"
@@ -591,8 +605,8 @@ const previewModelCapabilities: ChatModelCapabilities = {
   tools: true,
   progressSummaries: true,
   citations: true,
-  effortOptions: ["low", "medium", "high"],
-  contextWindowTokens: null,
+  effortOptions: ["low", "medium", "high", "xhigh", "max"],
+  contextWindowTokens: 256_000,
 };
 
 const previewQuestion = {
@@ -625,27 +639,19 @@ function previewQuestionForScenario(): typeof previewQuestion {
   };
 }
 
-function previewRating(): "good" | "bad" | null {
-  const rating = sessionStorage.getItem("chat-preview-rating");
-  return rating === "good" || rating === "bad" ? rating : null;
-}
+/** The queued messages that the person removed or took back to edit. */
+const withdrawnPreviewInputs = new Set<string>();
 
-function previewFeedback(init: RequestInit): Response {
-  const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
-  if (
-    body?.action !== "rate_response" ||
-    (body.rating !== null && body.rating !== "good" && body.rating !== "bad")
-  )
-    return Response.json({ message: "Invalid feedback" }, { status: 422 });
-  sessionStorage.setItem("chat-preview-rating", body.rating ?? "");
-  return Response.json({ rating: body.rating });
-}
-
-async function previewRegenerate(
+async function previewSend(
   url: URL,
   init: RequestInit,
 ): Promise<Response> {
   const command = typeof init.body === "string" ? JSON.parse(init.body) : null;
+  if (command?.kind === "withdraw" && typeof command.inputId === "string") {
+    withdrawnPreviewInputs.add(command.inputId);
+    url.searchParams.set("conversation", command.conversationId);
+    return previewFetch(url);
+  }
   if (
     command?.kind !== "message" ||
     typeof command.text !== "string" ||
@@ -657,7 +663,7 @@ async function previewRegenerate(
     url.searchParams.set("conversation", command.conversationId);
     return previewFetch(url);
   }
-  sessionStorage.setItem("chat-preview-regenerate", command.text);
+  sessionStorage.setItem("chat-preview-sent", command.text);
   sessionStorage.setItem("chat-preview-request-id", command.requestId);
   url.searchParams.set("conversation", command.conversationId);
   return previewFetch(url);
@@ -779,15 +785,15 @@ async function previewDraftSave(init: RequestInit): Promise<Response> {
   return Response.json({ draft: { revision: 1, draft, updatedAt: Date.now() } });
 }
 
-function previewRegeneratedAnswer(): import("@kiji-kinetics/control-api/portal/chat").ChatTimelineView[] {
-  const text = sessionStorage.getItem("chat-preview-regenerate");
+function previewSentAnswer(): import("@kiji-kinetics/control-api/portal/chat").ChatTimelineView[] {
+  const text = sessionStorage.getItem("chat-preview-sent");
   const requestId = sessionStorage.getItem("chat-preview-request-id");
   if (questionScenario() || text === null || requestId === null) return [];
   return [
     {
       kind: "user",
       attachments: [],
-      eventId: "revision-request",
+      eventId: "sent-request",
       sequence: 6,
       requestId,
       createdAt: 6,
@@ -795,11 +801,11 @@ function previewRegeneratedAnswer(): import("@kiji-kinetics/control-api/portal/c
     },
     {
       kind: "assistant",
-      eventId: "revised-answer",
+      eventId: "sent-answer",
       sequence: 7,
       requestId,
       createdAt: 7,
-      text: "Start by choosing your shipping provider. Then connect it to review shipments and prepare labels. No shipping actions have been repeated.",
+      text: "Start by choosing your shipping provider. Then connect it to review shipments and prepare labels.",
       sources: [],
     },
   ];

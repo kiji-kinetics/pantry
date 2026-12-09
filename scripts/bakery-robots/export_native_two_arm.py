@@ -44,7 +44,7 @@ from two_arm_workcell import (  # noqa: E402
     CoupledArmRig,
     compose_two_arm_oven_cell,
 )
-from verify_two_arm_cell import _build_legs, _solve_standby_q  # noqa: E402
+from two_arm_workcell import _build_legs, _solve_standby_q  # noqa: E402
 from workcell import ASSETS  # noqa: E402
 
 OUTPUT_DIR = REPO_ROOT / "assets/bakery-mujoco/two-arm-workcell"

@@ -52,6 +52,17 @@ test and any fixture that exists only for the obsolete behavior.
   nothing. `e2e/write-meter.ts` counts the writes and names the D1 statement
   that wrote. Run the journey after a change to a cron, an alarm, a poll or a
   Durable Object constructor.
+- `e2e/server-mujoco-container-job.test.ts` follows server MuJoCo jobs of
+  the Kitchen simulation (Plan 107, Phase 4) from Slack and from the control
+  API: a job in more than one chunk, the verified summaries in the next
+  schedule run, a save of the run, a cancel, a crashed container with the end
+  of its lease, and the monthly limit. The E2E runtime runs no container: the
+  binding `BAKERY_SIMULATION` names `e2e/simulation-container-network.ts`,
+  which carries each chunk request to `tests/simulation-container-adapters.ts`.
+  There the real job server (`services/bakery-simulation/server.mjs`) runs
+  with the native runner. Set `PANTRY_BAKERY_NATIVE_BINARY`, or `MUJOCO_DIR`
+  to build it. The journey moves the lease of a job with one SQL statement
+  where 120 s pass. `KITCHEN_SIMULATION_CHUNK_MS` is 400 in this runtime.
 - `e2e/case-execution-journey.test.ts` is the acceptance journey of the Case
   execution view (Plan 42J, B2), in one Case: two assignments side by side, a
   third that was given both proposals, a Session lost during its catalog read
@@ -72,28 +83,18 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
 - `e2e/message-link-fetch-placement.test.ts` follows a documentation read of
   a Portal chat and a link read of a Session to the link-fetch Actor of the
   Organisation's region.
-- `e2e/custom-connector-fetch-placement.test.ts` follows the Portal setup of a
-  custom connector, from the draft to the test of its key, to the fetch
-  container of the Organisation, asked for in the Organisation's region, and
-  checks that the operator's erase refuses that container.
-- `e2e/outside-written-effect.test.ts` is the allowed/denied journey of the
-  writer rule (Plan 89): a Portal request that read text of an outside person
-  asks before an Airtable write, shows the exact record to the person who
-  asked, refuses another member, writes one time after Allow, and asks again
-  for another record. `e2e/outside-written-link.test.ts` reads a fake public
-  page through the link read of a Slack thread: after the channel's Allow the
-  Airtable write asks again with the exact record, and a thread with no link
-  writes. Its second journey sends a WhatsApp reply to a fake Meta from a
-  thread with no link, and a reply after the page read waits for the member
-  who asked, with the exact Case and text. `e2e/outside-written-documentation.test.ts` reads a fake public
-  page through the documentation read of a Portal chat: the next step's
-  Airtable write asks with the exact record, a later message of that chat asks
-  too, and a chat with no page writes. Step 10 of `e2e/chat-agent-recipes-suppliers.test.ts`
+- `e2e/outside-written-link.test.ts` is the allowed/denied journey of the
+  rule that asks before an effect with a consequence (Plan 89). It sends a
+  WhatsApp reply to a fake Meta from a Slack thread with no link, and a reply
+  after the read of a fake public page waits for the member who asked, with
+  the exact Case and text. `e2e/outside-written-documentation.test.ts` reads
+  a fake public page through the documentation read of a Portal chat: the next
+  step's order-ahead change asks with the exact change, a later message of
+  that chat asks too, and a chat with no page changes the setting. Step 10 of `e2e/chat-agent-recipes-suppliers.test.ts`
   follows the rule in a Portal chat, in a later message of the chat that read
   the text. The supplier Memory journey of `e2e/mail-inbox.test.ts` covers
   the direct reply rule: a stranger's direct reply becomes a draft, and a
-  verified supplier's goes. `e2e/airtable-exit-support.ts` holds the Airtable
-  account that it shares with `e2e/airtable-exit-approval.test.ts`.
+  verified supplier's goes.
 - `e2e/mailbox-model-change.test.ts` follows a mailbox after its model leaves
   the list: new mail waits until the owner accepts the terms of the new
   default, the Inbox says that the agent waits, one card goes to the
@@ -104,6 +105,14 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
 - `e2e/case-context-discovery-access.test.ts` is the allowed/denied journey of
   the case context policy route: an administrator publishes the policy, and a
   viewer's read, change and relationship review are refused.
+- `e2e/sous-chef-language.test.ts` is the journey of Sous Chef's language
+  (Plan 101, D8). A person chooses 日本語 with the preference route; their
+  next Portal chat turn and their next Slack reply tell the model the
+  language, and the answer that they read is Japanese. A second person of the
+  shop, and the same person after the way back to English, get a turn with no
+  language line. The model of the journey answers Japanese only when the
+  turn names Japanese. The artifacts are
+  `output/plan-101/sous-chef-language-portal-chat.json` and `-slack.json`.
 - `e2e/chat-side-case.test.ts` follows a side Case (Plan 74) from the agent's
   proposal to the person's start, the limit of open proposals, a dismissal
   and the deletion of the source chat. `e2e/chat-side-case-ifc.test.ts` is
@@ -161,12 +170,6 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   the thread keeps the answer and says that the reply got none, and the next
   message reads the reply. A journey that steers waits with `replyQueued`: the
   Connector's record of the reply comes before the Session has it.
-- `e2e/provider-removed-access.test.ts` follows Shopify's `app/uninstalled`
-  and Stripe's `account.application.deauthorized` to the credential
-  revocation: the account, its connection, its webhooks and its Vault secret
-  are revoked once. A signed order body with a changed topic, another
-  application's event, an unknown account and a repeated event change
-  nothing (Refactor 15). Run each journey in its own process.
 - `e2e/slack-commerce-approval.test.ts` follows the one approval card of a
   commerce change: Approve, Decline, a refused operator, a lost provider answer,
   a decision in the Portal and an approved change that fails, with no second
@@ -196,6 +199,14 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   café's Slack connection is disabled: the feed reads every event of the
   shop, the receipts wait as `failed` with their reason, and the retry pass
   posts each one once when Slack works again (Refactor 15).
+- `e2e/commerce-low-stock-slack.test.ts` counts the café's oat milk below its
+  reorder point in Commerce: the feed reader makes the low-stock cue from the
+  engine's records, and the Case posts in the café's Slack channel. A second
+  count below the point posts nothing (COM-01, Refactor 19 step 4).
+- `e2e/description-draft-publish.test.ts` sends a reviewed description for
+  approval and runs it: the draft page and the product's history read the new
+  revision from Commerce at once, with no feed run, and the history shows the
+  proposal and its approval (Refactor 19 step 4).
 - `e2e/placement-move.test.ts` follows the operator's placement moves
   through the admin routes (Refactor 15): a restore that stops after the
   freeze is abandoned, a recovery relocation makes the Organisation active
@@ -210,6 +221,13 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
 - `e2e/portal-order-cancel.test.ts` follows a paid order that an owner cancels
   from the Orders page, with the id that the page reads from Commerce: no
   money moves before the approval, and the approval cancels and refunds it.
+- `e2e/counter-sale-cancel.test.ts` follows counter sales that an owner cancels
+  before pickup (Plan 90 Phase 6): a paid cash sale gets its cash back one time,
+  leaves the queue and gives its stock back, only after the approval, and an
+  operator changes nothing; a sale that the Register refunded closes with no second
+  refund; a handed-over sale is refused in words. The fourth thread of
+  `e2e/pi-commerce-actions.test.ts` has Sous Chef propose the same cancellation.
+  The artifacts are `output/plan-90/counter-sale-cancel-*.json`.
 - `e2e/chat-agent-order-queue.test.ts` follows the Portal chat agent through
   the same queue and "sold out today" (Plan 81): a prompt for each missing read
   and capability, an order from start to hand-over, an early hand-over refused,
@@ -390,13 +408,8 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   stored step, the oven load, one deadline card in Slack, Accept and Keep with
   their refusals, and the agent's level card. The artifact is
   `output/plan-106/bake-plan.json`.
-- `e2e/merchant-webhooks.test.ts`, `e2e/storefront-site-origins.test.ts` and
-  `e2e/pi-webhooks.test.ts` are the journeys of the Webhooks page, the site lists and
-  their agent tools (Plan 98 Slice 4): a secret is in exactly one answer, a receiver
-  checks real posts with it, Pantry's own subscription stays hidden and unchanged, and a
-  stale list is refused. `e2e/merchant-settings-support.ts` holds the shop with a person
-  in each role, the receiver, and the search for a secret in the logs and in the rows of
-  the Organisation, Case, Session and connector objects.
+- `e2e/merchant-settings-support.ts` holds the log capture, the record reader and the
+  evidence writer that `e2e/komoju-account-setup.test.ts` uses.
 - `commerce-fixture-worker.ts` runs Commerce's built fixture Worker in
   Miniflare: the production Worker with a deterministic payment gateway, an
   optional fixed clock and named seed scenarios at `/test-fixture`. The E2E

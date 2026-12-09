@@ -28,7 +28,10 @@ import {
 import type { CaseSnapshot } from "@kiji-kinetics/conversation/actors/case/types";
 import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { authorizeCommerceEntityPlaneCommand } from "../../../entity-plane/execution";
-import { readCommerceActivity } from "../../../entity-plane/activity";
+import {
+  commerceRecordEventReader,
+  readCommerceActivity,
+} from "../../../entity-plane/activity";
 import {
   buildCommerceListEntryCommandAuthority,
   buildSavedViewAdministrationAuthority,
@@ -1248,6 +1251,7 @@ export async function handleCommerceGraphActivity(
     ...parsed.value,
     organisationId: authorized.organisationId,
     organisation,
+    recordEvents: commerceRecordEventReader(env, authorized.executionScope),
     caseReader: {
       read: readCaseSnapshotForCommerceActivity.bind(null, {
         env,

@@ -12,6 +12,8 @@ import {
   parseCreateLocationCommandRecord,
   parseCreatePickupCheckoutCommandRecord,
   parseExpireCheckoutCommandRecord,
+  parseInventoryReconciliationChangeRecord,
+  parseInventoryReconciliationTargetRecord,
   parseMarkPickupReadyCommandRecord,
   parseOpenInventoryPositionCommandRecord,
   parsePlaceChannelListingCommandRecord,
@@ -213,4 +215,16 @@ export function parseReconcileInventoryCommand(
   value: unknown,
 ): ReconcileCommerceInventoryV1 {
   return decodeRecord(parseReconcileInventoryCommandRecord, value);
+}
+
+export function parseInventoryReconciliationTarget(
+  value: unknown,
+): ReconcileCommerceInventoryV1["target"] {
+  return decodeRecord(parseInventoryReconciliationTargetRecord, value);
+}
+
+export function parseInventoryReconciliationChange(
+  value: unknown,
+): ReconcileCommerceInventoryV1["change"] {
+  return decodeRecord(parseInventoryReconciliationChangeRecord, value);
 }

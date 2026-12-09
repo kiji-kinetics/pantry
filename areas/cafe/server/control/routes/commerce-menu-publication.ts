@@ -38,7 +38,7 @@ export {
  * storefront's sales channel, with the variant's active consumption plan at
  * the café. A published menu is replaced by its next revision, so the café
  * shows one menu. A read lists the products that the café can sell, for the
- * Menus page's item picker, the revision of the published menu, and the
+ * Menu Designer page's item picker, the revision of the published menu, and the
  * address of the shop's café on Commerce's hosted page.
  */
 export type CommerceMenuPublicationControlRoute = Readonly<{
@@ -301,7 +301,7 @@ async function readCafeMenuOptions(
 }
 
 /**
- * The shop name and the order page address around it, for the Menus page;
+ * The shop name and the order page address around it, for the Menu Designer page;
  * null when this deployment serves no order page domain.
  */
 function shopNameAddress(

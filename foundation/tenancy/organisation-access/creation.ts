@@ -31,8 +31,8 @@ export type OrganisationCreationError = Readonly<{
 
 /**
  * A test organisation lives in the development environment on any
- * deployment, so it takes provider test accounts: a Stripe test account and a
- * Shopify development store (Plan 91 phase 4). Only a person whose verified
+ * deployment, so it takes provider test accounts (Plan 91 phase 4). Only a
+ * person whose verified
  * Google email is on the secret `PANTRY_TEST_ORGANISATION_OWNERS` (emails
  * separated by commas) may make one. Every other organisation follows the
  * deployment profile.

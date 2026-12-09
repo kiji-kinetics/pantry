@@ -16,6 +16,7 @@ import {
   useMutation,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { Select } from "@kiji-kinetics/ui/select";
 import { formatBoardTime } from "../menu-boards/menu-board-messages";
 import {
@@ -26,7 +27,7 @@ import {
 import "./google-profile.css";
 
 /**
- * Menus › Google Maps (Plan 105, phases 0 and 1). The values that the shop
+ * Menu Designer › Google Maps (Plan 105, phases 0 and 1). The values that the shop
  * sets on its Google Business Profile by hand, the state of the connection,
  * and each difference between the profile and Pantry. Pantry changes nothing
  * on the profile here.
@@ -73,13 +74,19 @@ const MESSAGES = defineMessages({
     readAt: (time: string) => `Read from Google: ${time}`,
     stale: "Google did not answer now. This is the saved profile.",
     differences: "Differences",
+    differenceCount: (count: number) =>
+      count === 1 ? "1 difference" : `${count} differences`,
+    groups: {
+      hours: "Opening hours",
+      special: "Special days",
+      profile: "Profile",
+    },
     noDifferences: "The profile matches Pantry.",
     differencesNote:
       "Pantry does not change the profile yet. Change these on Google.",
     openProfile: "Open Google Business Profile",
     onMaps: "See the shop on Google Maps",
     name: "Name",
-    hoursOn: (day: string) => `Hours on ${day}`,
     orderLink: "Order page link",
     pantry: "Pantry",
     google: "Google",
@@ -93,8 +100,7 @@ const MESSAGES = defineMessages({
     noHours:
       "The shop has no saved opening hours. Set them on the Hours & roster page, then copy them to the profile.",
     stepSpecialDays: "Set the special days, such as a holiday.",
-    specialDayOn: (date: string) => `Hours on ${date}`,
-    regularHours: "The hours of its weekday",
+    regularHours: "Regular hours",
     noLink: "The shop has no order page yet. Publish the menu first.",
     timeZone: (zone: string) => `Times are in ${zone}.`,
     copy: "Copy",
@@ -153,13 +159,18 @@ const MESSAGES = defineMessages({
     stale:
       "現在Googleから応答がありません。保存済みのプロフィールを表示しています。",
     differences: "違い",
+    differenceCount: (count: number) => `${count}件の違い`,
+    groups: {
+      hours: "営業時間",
+      special: "特別営業日",
+      profile: "プロフィール",
+    },
     noDifferences: "プロフィールはPantryと一致しています。",
     differencesNote:
       "Pantryはまだプロフィールを変更しません。Googleで変更してください。",
     openProfile: "Google ビジネス プロフィールを開く",
     onMaps: "Google マップで店舗を見る",
     name: "店名",
-    hoursOn: (day: string) => `${day}の営業時間`,
     orderLink: "注文ページのリンク",
     pantry: "Pantry",
     google: "Google",
@@ -173,7 +184,6 @@ const MESSAGES = defineMessages({
     noHours:
       "営業時間が保存されていません。「営業時間とシフト」で設定してから、プロフィールにコピーしてください。",
     stepSpecialDays: "祝日などの特別営業日を設定します。",
-    specialDayOn: (date: string) => `${date}の営業時間`,
     regularHours: "曜日どおりの営業時間",
     noLink: "注文ページがまだありません。先にメニューを公開してください。",
     timeZone: (zone: string) => `時刻は${zone}です。`,
@@ -279,9 +289,13 @@ export function GoogleProfilePanel(
           {messages.state[page.state]}
         </p>
         <p>{messages.detail[page.state]}</p>
-        {page.account === null ? null : <p>{messages.account(page.account)}</p>}
-        {page.readAt === null || page.state !== "connected" ? null : (
-          <p>{messages.readAt(formatBoardTime(page.readAt))}</p>
+        {page.account === null ? null : (
+          <p className="google-profile-meta">
+            <span>{messages.account(page.account)}</span>
+            {page.readAt === null || page.state !== "connected" ? null : (
+              <span>{messages.readAt(formatBoardTime(page.readAt))}</span>
+            )}
+          </p>
         )}
         {page.stale ? <p role="status">{messages.stale}</p> : null}
         {props.signInFailed ? (
@@ -405,14 +419,27 @@ function ConnectionActions(
   );
 }
 
+/** The groups of the differences, in the order of the table. */
+const DIFFERENCE_GROUPS = ["profile", "hours", "special"] as const;
+type DifferenceGroup = (typeof DIFFERENCE_GROUPS)[number];
+
+type DifferenceRow = Readonly<{
+  key: string;
+  group: DifferenceGroup;
+  label: string;
+  pantry: string;
+  google: string;
+}>;
+
 function differenceRow(
   difference: GoogleProfileDifference,
   messages: Messages,
-): Readonly<{ key: string; label: string; pantry: string; google: string }> {
+): DifferenceRow {
   switch (difference.field) {
     case "name":
       return {
         key: "name",
+        group: "profile",
         label: messages.name,
         pantry: difference.pantry,
         google: difference.google,
@@ -420,20 +447,23 @@ function differenceRow(
     case "hours":
       return {
         key: `hours-${difference.day}`,
-        label: messages.hoursOn(messages.days[difference.day]),
+        group: "hours",
+        label: messages.days[difference.day],
         pantry: dayText(difference.pantry, messages),
         google: dayText(difference.google, messages),
       };
     case "special_day":
       return {
         key: `special-${difference.date}`,
-        label: messages.specialDayOn(difference.date),
+        group: "special",
+        label: dateLabel(difference.date),
         pantry: specialDayText(difference.pantry, messages),
         google: specialDayText(difference.google, messages),
       };
     default:
       return {
         key: "order-link",
+        group: "profile",
         label: messages.orderLink,
         pantry: difference.pantry,
         google:
@@ -444,6 +474,24 @@ function differenceRow(
   }
 }
 
+/**
+ * A date of the profile (`2026-12-24`) as a person reads it: the weekday,
+ * the month and the day, and the year when it is not this year.
+ */
+function dateLabel(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  if (year === undefined || month === undefined || day === undefined)
+    return date;
+  const value = new Date(year, month - 1, day);
+  if (Number.isNaN(value.getTime())) return date;
+  return value.toLocaleDateString(portalLocale(), {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    ...(year === new Date().getFullYear() ? {} : { year: "numeric" }),
+  });
+}
+
 function Differences(
   props: Readonly<{ page: GoogleProfilePage; messages: Messages }>,
 ): React.ReactNode {
@@ -452,47 +500,80 @@ function Differences(
     differenceRow(difference, messages),
   );
   const specialDays = page.profile?.specialDays ?? [];
+  const groups = DIFFERENCE_GROUPS.map((group) => ({
+    group,
+    rows: rows.filter((row) => row.group === group),
+  })).filter((entry) => entry.rows.length > 0);
   return (
     <div className="google-profile-block">
-      <h3>{messages.differences}</h3>
+      <div className="google-profile-heading">
+        <h3>{messages.differences}</h3>
+        {rows.length === 0 ? null : (
+          <span className="google-profile-count">
+            {messages.differenceCount(rows.length)}
+          </span>
+        )}
+        <a
+          className="pantry-button"
+          data-variant="secondary"
+          data-size="md"
+          href={BUSINESS_PROFILE_ADDRESS}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {messages.openProfile}
+        </a>
+      </div>
       {rows.length === 0 ? (
         <p>{messages.noDifferences}</p>
       ) : (
         <>
-          <ul className="google-profile-list">
-            {rows.map((row) => (
-              <li key={row.key}>
-                <strong>{row.label}</strong>
-                <span>
-                  {messages.pantry}: {row.pantry}
-                </span>
-                <span>
-                  {messages.google}: {row.google}
-                </span>
-              </li>
-            ))}
-          </ul>
           <p>{messages.differencesNote}</p>
+          <table className="google-profile-table">
+            <thead>
+              <tr>
+                <td />
+                <th scope="col">{messages.pantry}</th>
+                <th scope="col">{messages.google}</th>
+              </tr>
+            </thead>
+            {groups.map((entry) => (
+              <tbody key={entry.group}>
+                <tr className="google-profile-group">
+                  <th scope="rowgroup" colSpan={3}>
+                    {messages.groups[entry.group]}
+                  </th>
+                </tr>
+                {entry.rows.map((row) => (
+                  <tr key={row.key}>
+                    <th scope="row">{row.label}</th>
+                    <td>{row.pantry}</td>
+                    <td>{row.google}</td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
         </>
       )}
       {specialDays.length === 0 ? null : (
         <p>
           {messages.specialDays}:{" "}
           {specialDays
-            .map((day) => `${day.date} ${specialDayText(day, messages)}`)
+            .map(
+              (day) =>
+                `${dateLabel(day.date)} ${specialDayText(day, messages)}`,
+            )
             .join(", ")}
         </p>
       )}
-      <p className="google-profile-links">
-        <a href={BUSINESS_PROFILE_ADDRESS} target="_blank" rel="noreferrer">
-          {messages.openProfile}
-        </a>
-        {page.profile?.mapsUri == null ? null : (
+      {page.profile?.mapsUri == null ? null : (
+        <p className="google-profile-links">
           <a href={page.profile.mapsUri} target="_blank" rel="noreferrer">
             {messages.onMaps}
           </a>
-        )}
-      </p>
+        </p>
+      )}
     </div>
   );
 }

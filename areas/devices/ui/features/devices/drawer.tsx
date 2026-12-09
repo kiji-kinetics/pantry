@@ -9,6 +9,7 @@ import {
   type DeviceView,
   type KitchenDeviceView,
 } from "@kiji-kinetics/control-api";
+import { DEVICE_TEXTS } from "@kiji-kinetics/control-api/texts/devices";
 import { assertNever } from "@kiji-kinetics/std";
 import type { Language } from "@kiji-kinetics/std/language";
 
@@ -859,6 +860,7 @@ function ActivityList(
 ): React.ReactNode {
   const { activity } = props;
   const words = useMessages(DEVICES_MESSAGES);
+  const language = useLanguage();
   if (activity.kind === "loading") return null;
   return (
     <section className="devices-section">
@@ -872,7 +874,7 @@ function ActivityList(
           {activity.value.events.map((event) => (
             <li key={event.eventId}>
               <span className="devices-time">{dateTime(event.createdAt)}</span>
-              <span>{event.text}</span>
+              <span>{DEVICE_TEXTS.in(language, event.text)}</span>
             </li>
           ))}
         </ul>

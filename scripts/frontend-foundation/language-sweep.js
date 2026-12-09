@@ -52,8 +52,6 @@ async function languageSweep(page) {
     "checkout",
     "terminals",
     "vault",
-    "api-keys",
-    "webhooks",
     "jev",
     "billing",
     "access",

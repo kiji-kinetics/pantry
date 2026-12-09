@@ -14,6 +14,15 @@ import starDrawerUrl from "../../../../../assets/bakery-mujoco/star-mjd36m/star-
 import { inductionHobUrl } from "../production-run/appliance-sample-three";
 import type { InductionHob } from "../production-run/shared/induction-hob";
 import type { FinancierMixerTool } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
+import type {
+  FinancierBakeMode,
+  FinancierMouldCount,
+  FinancierRackSlot,
+} from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
+import type {
+  FinancierBoxStyle,
+  FinancierPackLoadPreset,
+} from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
 import { disposeObject } from "../scene/dispose";
 import { ensureLivingAssetsLoaded } from "./spatial/living-asset-loader";
 import type { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
@@ -30,12 +39,34 @@ const COUNTER_Y = 0.85;
 const STAGE_HOB_SCALE = 0.82;
 const STAGE_HOB_SLOT = "stage_hob_slot";
 const STAGE_MIXER_BEATER = "stage_mixer_beater";
+const BAKE_PREVIEW_TRAY = "bake_preview_tray";
+const PACK_GIFT_BOXES = "pack_gift_boxes";
 
 /** Live equipment choices shown on the Batter staging bench. */
-export type StageEquipmentPreview = Readonly<{
+type StageEquipmentPreview = Readonly<{
   hob?: InductionHob;
   tool?: FinancierMixerTool;
 }>;
+
+/** Live equipment choices shown on the Maruzen MBCO-4ME baking station. */
+type BakeEquipmentPreview = Readonly<{
+  mode?: FinancierBakeMode;
+  mouldCount?: FinancierMouldCount;
+  rackSlot?: FinancierRackSlot;
+}>;
+
+/** Live packaging choices shown on the Packaging & dispatch bench. */
+type PackEquipmentPreview = Readonly<{
+  loadPreset?: FinancierPackLoadPreset;
+  boxStyle?: FinancierBoxStyle;
+  crumbSamplePieces?: 0 | 1;
+}>;
+
+/** Live equipment preview routed to the matching 3D kitchen station. */
+export type StationEquipmentPreview =
+  | ({ readonly kind: "stage" } & StageEquipmentPreview)
+  | ({ readonly kind: "bake" } & BakeEquipmentPreview)
+  | ({ readonly kind: "pack" } & PackEquipmentPreview);
 
 function stageHobTopY(hob: InductionHob): number {
   const unscaled =
@@ -280,9 +311,80 @@ function buildPistonDepositorProp(): THREE.Group {
   return group;
 }
 
-function buildGiftBoxPackingStation(): THREE.Group {
+function bakeRailHeightM(rackSlot: FinancierRackSlot): number {
+  if (rackSlot === 2) return 0.265;
+  if (rackSlot === 4) return 0.425;
+  return 0.345;
+}
+
+/** Updates the live 3D Matsunaga mould tray inside the Maruzen oven chamber. */
+export function applyBakeEquipmentPreview(
+  bakeRoot: THREE.Group,
+  preview: Readonly<{
+    mode: FinancierBakeMode;
+    mouldCount: FinancierMouldCount;
+    rackSlot: FinancierRackSlot;
+  }>,
+  inspecting: boolean,
+): void {
+  const existing = bakeRoot.getObjectByName(BAKE_PREVIEW_TRAY);
+  if (existing !== undefined) {
+    bakeRoot.remove(existing);
+    existing.traverse(disposeObject);
+  }
+  if (!inspecting) return;
+
+  const trayGroup = new THREE.Group();
+  trayGroup.name = BAKE_PREVIEW_TRAY;
+  const sheetMat = new THREE.MeshStandardMaterial({
+    color: 0xbcc4cc,
+    roughness: 0.28,
+    metalness: 0.82,
+  });
+  const sheet = new THREE.Mesh(
+    new RoundedBoxGeometry(0.39, 0.008, 0.28, 2, 0.002),
+    sheetMat,
+  );
+  sheet.position.y = 0.004;
+  trayGroup.add(sheet);
+
+  const count = preview.mouldCount;
+  const mouldScale = count === 3 ? 0.56 : count === 2 ? 0.78 : 0.86;
+  const spacing = count === 3 ? 0.128 : count === 2 ? 0.182 : 0;
+  const startX = -((count - 1) * spacing) / 2;
+  const bakedTint = preview.mode === "conventional";
+  for (let i = 0; i < count; i++) {
+    const mould = buildMatsunagaMouldProp(true, bakedTint);
+    mould.scale.setScalar(mouldScale);
+    mould.position.set(startX + i * spacing, 0.008, 0);
+    trayGroup.add(mould);
+  }
+
+  // Pull the preview tray slightly forward toward the open oven door so the
+  // Matsunaga moulds and rail level stay clearly legible in chamber lighting.
+  trayGroup.position.set(
+    -0.09,
+    COUNTER_Y + bakeRailHeightM(preview.rackSlot),
+    0.2,
+  );
+  enableStationShadows(trayGroup);
+  bakeRoot.add(trayGroup);
+  bakeRoot.updateMatrixWorld(true);
+}
+
+function buildGiftBoxPackingStation(
+  preview: Readonly<{
+    loadPreset: FinancierPackLoadPreset;
+    boxStyle: FinancierBoxStyle;
+    crumbSamplePieces: 0 | 1;
+  }> = {
+    loadPreset: "two-accepted-16",
+    boxStyle: "atelier-15",
+    crumbSamplePieces: 1,
+  },
+): THREE.Group {
   const group = new THREE.Group();
-  group.name = "pack_gift_boxes";
+  group.name = PACK_GIFT_BOXES;
   const boxMat = new THREE.MeshStandardMaterial({
     color: 0xf4efe4,
     roughness: 0.55,
@@ -296,39 +398,104 @@ function buildGiftBoxPackingStation(): THREE.Group {
     color: 0xb8651e,
     roughness: 0.36,
   });
+  const crumbMat = new THREE.MeshStandardMaterial({
+    color: 0xe3b360,
+    roughness: 0.48,
+  });
 
-  // Open patisserie gift box being packed with 8 golden financiers
+  const isAtelier = preview.boxStyle === "atelier-15";
+  const demoulded = preview.loadPreset === "two-accepted-16" ? 16 : 8;
+  const maxBoxSlots = isAtelier ? 15 : 8;
+  const packed = Math.min(maxBoxSlots, demoulded - preview.crumbSamplePieces);
+
+  const openW = isAtelier ? 0.3 : 0.22;
+  const openD = isAtelier ? 0.22 : 0.16;
   const openBox = new THREE.Mesh(
-    new RoundedBoxGeometry(0.24, 0.032, 0.18, 2, 0.004),
+    new RoundedBoxGeometry(openW, 0.032, openD, 2, 0.004),
     boxMat,
   );
   openBox.position.set(-0.08, 0.016, 0.02);
   group.add(openBox);
 
-  for (let i = 0; i < 8; i++) {
+  const cols = isAtelier ? 5 : 4;
+  const rows = isAtelier ? 3 : 2;
+  const colStep = isAtelier ? 0.052 : 0.048;
+  const rowStep = isAtelier ? 0.058 : 0.064;
+  const x0 = -0.08 - ((cols - 1) * colStep) / 2;
+  const z0 = 0.02 - ((rows - 1) * rowStep) / 2;
+  for (let i = 0; i < packed; i++) {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
     const fin = new THREE.Mesh(
-      new RoundedBoxGeometry(0.048, 0.016, 0.028, 2, 0.003),
+      new RoundedBoxGeometry(0.044, 0.016, 0.028, 2, 0.003),
       financierMat,
     );
-    fin.position.set(-0.155 + (i % 4) * 0.05, 0.034, i < 4 ? -0.02 : 0.06);
+    fin.position.set(x0 + col * colStep, 0.034, z0 + row * rowStep);
     group.add(fin);
   }
 
-  // Stack of 2 sealed gift boxes with gold satin ribbons
-  for (let k = 0; k < 2; k++) {
+  // Sealed gift boxes with gold satin ribbons reflect single vs two-load output.
+  const sealedCount = preview.loadPreset === "two-accepted-16" ? 2 : 1;
+  const sealedW = isAtelier ? 0.24 : 0.19;
+  const sealedD = isAtelier ? 0.17 : 0.14;
+  for (let k = 0; k < sealedCount; k++) {
     const closedBox = new THREE.Mesh(
-      new RoundedBoxGeometry(0.22, 0.038, 0.16, 2, 0.004),
+      new RoundedBoxGeometry(sealedW, 0.038, sealedD, 2, 0.004),
       boxMat,
     );
-    closedBox.position.set(0.2, 0.019 + k * 0.04, 0.0);
+    closedBox.position.set(0.21, 0.019 + k * 0.04, 0.0);
     const ribbon = new THREE.Mesh(
-      new THREE.BoxGeometry(0.224, 0.04, 0.024),
+      new THREE.BoxGeometry(sealedW + 0.004, 0.04, 0.024),
       trimMat,
     );
     ribbon.position.copy(closedBox.position);
     group.add(closedBox, ribbon);
   }
+
+  // Optional 10-minute internal crumb inspection sample in front of the open box.
+  if (preview.crumbSamplePieces === 1) {
+    const plate = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.052, 0.046, 0.006, 24),
+      new THREE.MeshStandardMaterial({ color: 0xf8f6f0, roughness: 0.28 }),
+    );
+    plate.position.set(-0.08, 0.003, 0.205);
+    const halfLeft = new THREE.Mesh(
+      new RoundedBoxGeometry(0.022, 0.016, 0.028, 2, 0.003),
+      financierMat,
+    );
+    halfLeft.position.set(-0.096, 0.014, 0.205);
+    halfLeft.rotation.y = 0.18;
+    const halfRight = new THREE.Mesh(
+      new RoundedBoxGeometry(0.022, 0.016, 0.028, 2, 0.003),
+      crumbMat,
+    );
+    halfRight.position.set(-0.064, 0.014, 0.205);
+    halfRight.rotation.y = -0.22;
+    group.add(plate, halfLeft, halfRight);
+  }
+
   return group;
+}
+
+/** Swaps the live 3D gift-box format, load count, and crumb sample on the Pack bench. */
+export function applyPackEquipmentPreview(
+  packRoot: THREE.Group,
+  preview: Readonly<{
+    loadPreset: FinancierPackLoadPreset;
+    boxStyle: FinancierBoxStyle;
+    crumbSamplePieces: 0 | 1;
+  }>,
+): void {
+  const existing = packRoot.getObjectByName(PACK_GIFT_BOXES);
+  if (existing !== undefined) {
+    packRoot.remove(existing);
+    existing.traverse(disposeObject);
+  }
+  const giftBoxes = buildGiftBoxPackingStation(preview);
+  giftBoxes.position.set(-0.04, COUNTER_Y, 0.02);
+  enableStationShadows(giftBoxes);
+  packRoot.add(giftBoxes);
+  packRoot.updateMatrixWorld(true);
 }
 
 const STATION_FOOTPRINT = "station_footprint";
@@ -438,13 +605,7 @@ export async function loadBakeryStation(
       mixerBatter.name = "stage_mixer_batter";
       mixerBatter.position.set(0.36, COUNTER_Y + 0.088, 0.098);
 
-      root.add(
-        scaleGltf.scene,
-        hobSlot,
-        pan,
-        mixerGltf.scene,
-        mixerBatter,
-      );
+      root.add(scaleGltf.scene, hobSlot, pan, mixerGltf.scene, mixerBatter);
     } else if (item.id === "portion") {
       const scaleGltf = await loader.loadAsync(scaleUrl);
       scaleGltf.scene.position.set(-0.36, COUNTER_Y, 0.04);

@@ -1,10 +1,13 @@
 import {
+  PRICE_SENSITIVITY_ELASTICITY,
   calculateProductOptions,
+  calculateProductPriceTest,
   type Bakery12WeekForecastCalculation,
   type BakeryCostCalculation,
   type BakeryPlanVsActualsCalculation,
   type CalculatedProductMargin,
   type CostProductOptions,
+  type CostUnit,
   type MeasuredWasteSummary,
   type ProductPlanVsActualRow,
   type SupplyCostItem,
@@ -14,7 +17,11 @@ import type {
   PortalPageViewSection,
   PortalPageViewV1,
 } from "@kiji-kinetics/control-api";
-import type { CostsSheetTab } from "@kiji-kinetics/costs-sheet-crdt";
+import {
+  COSTS_SHEET_TABS,
+  recipeInputCellKey,
+  type CostsSheetTab,
+} from "@kiji-kinetics/costs-sheet-crdt";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
   registerSurfaceView,
@@ -23,13 +30,15 @@ import {
 } from "@kiji-kinetics/ui/features/surface-observation";
 import type { CostsViewCommand } from "@kiji-kinetics/control-api";
 import { COSTS_COMMANDS } from "./costs-view-commands";
-import { formatCostQuantity } from "./api";
+import { formatCostQuantity, formatCostRate } from "./api";
+import type { CostsEngineInput } from "./costs-engine-input";
 import type { PresetId, ProjectedCostsSheet } from "./costs-sheet-draft";
 
 /** The values that the Costs & margins page computes for one render. */
 type CostsPageSnapshot = Readonly<{
   state: Readonly<{
     tab: CostsSheetTab;
+    recipesView?: "one" | "all";
     sectionFilter: string;
     search: string;
     bomOpen: boolean;
@@ -40,6 +49,8 @@ type CostsPageSnapshot = Readonly<{
   }>;
   projected: ProjectedCostsSheet;
   calculation: BakeryCostCalculation;
+  /** The input of `calculation`: the price test runs the model again. */
+  engine: CostsEngineInput;
   selectedProduct: CalculatedProductMargin | null;
   /** True when the sheet holds edits that are not saved. */
   unsaved: boolean;
@@ -103,11 +114,13 @@ export class CostsPageViewSource implements SurfaceViewSource {
 }
 
 const TAB_TITLES: Readonly<Record<CostsSheetTab, string>> = {
-  margins: "1. Product Margins",
-  weekly: "2. Mon–Sun Plan (7d)",
-  actuals: "3. Plan vs Actuals",
-  forecast: "4. 12-Week P&L & Cash",
-  supplies: "5. Supplier Pack Prices",
+  supplies: "1. Ingredients: Supplier Pack Prices",
+  recipes: "2. Recipes: Cost of Each Recipe Line",
+  margins: "3. Prices: Product Margins",
+  weekly: "3. Prices: Mon–Sun Plan (7d)",
+  pricing: "3. Prices: Price Test",
+  actuals: "4. Profit: Plan vs Actuals",
+  forecast: "4. Profit: 12-Week P&L & Cash",
 };
 
 const PRESET_TITLES: Readonly<Record<PresetId, string>> = {
@@ -119,36 +132,32 @@ const PRESET_TITLES: Readonly<Record<PresetId, string>> = {
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
+/** What each tab holds, in the words of a question about it. */
+const TAB_CONTENTS: Readonly<Record<CostsSheetTab, string>> = {
+  supplies:
+    "supplier pack prices, volume tiers, stock coverage, spend a day, SKU reach, price rise impact and lot costs",
+  recipes:
+    "recipe lines with the quantity in a batch, the cost of each line, where the price goes, margin levers, and an ingredient by product grid",
+  margins: "price, COGS, waste, tax and margin for each product",
+  weekly: "units for each weekday, Mon to Sun",
+  pricing: "how the sales change with the price, and the best price",
+  actuals:
+    "7d and 30d margin bridge comparing planned targets against POS + online orders, lot invoices and bake/shelf waste",
+  forecast:
+    "12-week rolling seasonality demand, bulk-tier unlocks, step shift labor, supplier terms, monthly rent, cash trough and equipment capex payback",
+};
+
 /**
  * Every tab of the page, also the ones that are not open. The relevance check
  * of Plan 87 section 3A reads only section titles, so the title names the
  * tabs: a question about supplier packs matches the page from any tab.
  */
 const TABS_SECTION: PortalPageViewSection = {
-  title:
-    "Tabs: Product margins, Weekly plan, Plan vs actuals, 12-week P&L & cash, Supplier packs",
-  facts: [
-    {
-      label: "Product margins",
-      value: "price, COGS, waste, tax and margin for each product",
-    },
-    { label: "Weekly plan", value: "units for each weekday, Mon to Sun" },
-    {
-      label: "Plan vs actuals",
-      value:
-        "7d and 30d margin bridge comparing planned targets against POS + online orders, lot invoices and bake/shelf waste",
-    },
-    {
-      label: "12-week P&L & cash",
-      value:
-        "12-week rolling seasonality demand, bulk-tier unlocks, step shift labor, supplier terms, monthly rent, cash trough and equipment capex payback",
-    },
-    {
-      label: "Supplier packs",
-      value:
-        "supplier pack prices, volume tiers, stock coverage, SKU reach and lot costs",
-    },
-  ],
+  title: `Tabs: ${COSTS_SHEET_TABS.map((tab) => TAB_TITLES[tab]).join(", ")}`,
+  facts: COSTS_SHEET_TABS.map((tab) => ({
+    label: TAB_TITLES[tab],
+    value: TAB_CONTENTS[tab],
+  })),
   table: null,
 };
 
@@ -395,8 +404,14 @@ function summarySection(
 
 function tableSection(snapshot: CostsPageSnapshot): PortalPageViewSection {
   switch (snapshot.state.tab) {
+    case "recipes":
+      return snapshot.state.recipesView === "all"
+        ? allRecipesTable(snapshot)
+        : recipeLinesTable(snapshot);
     case "margins":
       return marginsTable(snapshot);
+    case "pricing":
+      return pricingTable(snapshot);
     case "weekly":
       return weeklyTable(snapshot);
     case "actuals":
@@ -605,6 +620,239 @@ function marginsTable(snapshot: CostsPageSnapshot): PortalPageViewSection {
         "Net margin",
         "Daily net contribution",
         "Supplies with no cost",
+      ],
+      rows,
+      totalRows: rows.length,
+    },
+  };
+}
+
+/**
+ * The Recipes stage with one recipe open: the cost of each line of the
+ * selected product. A recipe line names its draft cell, so the chat can
+ * change the quantity with costs_sheet_edit; Save changes saves a new revision
+ * of the recipe.
+ */
+function recipeLinesTable(snapshot: CostsPageSnapshot): PortalPageViewSection {
+  const product = snapshot.selectedProduct;
+  if (product === null)
+    return {
+      title: "Recipe lines (no product in view)",
+      facts: [],
+      table: null,
+    };
+  const money = (minor: number): string =>
+    formatMoneyMinor(minor, product.currency);
+  const piece = (minor: number): string =>
+    `${money(minor)} (${percent(sharePct(minor, product.grossPriceMinor))})`;
+  const facts: PortalPageViewFact[] = [
+    {
+      label: "Product",
+      value: `${product.productTitle} (${product.productId})`,
+    },
+    {
+      label: "Recipe",
+      value:
+        product.recipeId === null
+          ? "no recipe linked"
+          : `${product.recipeName ?? product.recipeId} (${product.recipeId}, revision ${product.recipeRevision ?? "?"})`,
+    },
+    { label: "Pieces a batch", value: String(product.batchYield) },
+    { label: "Batches a day", value: String(product.batchesPerDay) },
+    { label: "Sold a day", value: String(product.dailyTargetUnits) },
+    { label: "Price", value: money(product.grossPriceMinor) },
+    {
+      label: "Ingredients a piece",
+      value: piece(product.ingredientUnitCostMinor),
+    },
+    {
+      label: "Packaging a piece",
+      value: piece(product.packagingUnitCostMinor),
+    },
+    {
+      label: "Unsold pieces a piece",
+      value: piece(product.wasteAndSurplusUnitMinor),
+    },
+    {
+      label: "Tax and fees a piece",
+      value: piece(product.includedTaxMinor + product.channelFeeMinor),
+    },
+    {
+      label: "Margin a piece",
+      value: `${money(product.netContributionUnitMinor)} (${percent(product.netMarginPct)})`,
+    },
+    { label: "Profit a day", value: money(product.dailyNetContributionMinor) },
+  ];
+  const rows = [...product.bomLines]
+    .sort((first, second) => second.costPerBatchMinor - first.costPerBatchMinor)
+    .map(function recipeLineRow(line) {
+      return [
+        line.inventoryItemId,
+        line.name,
+        line.source === "recipe" ? "Recipe" : "Packaging, not in the recipe",
+        formatCostQuantity(line.quantityPerBatch, line.unit),
+        rateOfLine(
+          line.effectiveRatePerBaseUnitMinor,
+          line.baseUnit,
+          product.currency,
+        ),
+        line.costSource,
+        money(line.costPerBatchMinor),
+        `${line.shareOfBomPct.toFixed(1)}%`,
+        money(line.costPerUnitMinor),
+        line.source === "recipe" && product.recipeId !== null
+          ? recipeInputCellKey(product.recipeId, line.inventoryItemId)
+          : "(not editable here)",
+      ];
+    });
+  return {
+    title: `Recipe lines of ${product.productTitle}`,
+    facts,
+    table: {
+      columns: [
+        "Item id",
+        "Ingredient",
+        "Line",
+        "In a batch",
+        "Price",
+        "Price source",
+        "Cost a batch",
+        "Share of the cost",
+        "Cost a piece",
+        "Quantity cell",
+      ],
+      rows,
+      totalRows: rows.length,
+    },
+  };
+}
+
+/**
+ * The Recipes stage with all recipes: for each product, where its price goes
+ * and its costliest line.
+ */
+function allRecipesTable(snapshot: CostsPageSnapshot): PortalPageViewSection {
+  const rows = snapshot.products.map(function recipeRow(product) {
+    const money = (minor: number): string =>
+      formatMoneyMinor(minor, product.currency);
+    const costliest = product.bomLines.reduce<
+      (typeof product.bomLines)[number] | null
+    >(
+      (best, line) =>
+        best === null || line.costPerUnitMinor > best.costPerUnitMinor
+          ? line
+          : best,
+      null,
+    );
+    return [
+      product.productId,
+      product.productTitle,
+      product.recipeName ?? "no recipe linked",
+      money(product.ingredientUnitCostMinor + product.packagingUnitCostMinor),
+      money(product.wasteAndSurplusUnitMinor),
+      money(product.includedTaxMinor + product.channelFeeMinor),
+      money(product.grossPriceMinor),
+      `${money(product.netContributionUnitMinor)} (${percent(product.netMarginPct)})`,
+      String(product.dailyTargetUnits),
+      money(product.dailyNetContributionMinor),
+      costliest === null
+        ? "none"
+        : `${costliest.name} ${money(costliest.costPerUnitMinor)}`,
+    ];
+  });
+  return {
+    title: "All recipes: where the price of one piece goes",
+    facts: [],
+    table: {
+      columns: [
+        "Product id",
+        "Product",
+        "Recipe",
+        "Cost of one piece",
+        "Unsold pieces a piece",
+        "Tax and fees a piece",
+        "Price",
+        "Margin a piece",
+        "Sold a day",
+        "Profit a day",
+        "Costliest line a piece",
+      ],
+      rows,
+      totalRows: rows.length,
+    },
+  };
+}
+
+function sharePct(part: number, whole: number): number {
+  return whole === 0 ? 0 : (part / whole) * 100;
+}
+
+/** The price of a recipe line per kg, per L or each. */
+function rateOfLine(
+  rate: number | null,
+  baseUnit: CostUnit,
+  currency: string,
+): string {
+  return rate === null ? "no price" : formatCostRate(rate, baseUnit, currency);
+}
+
+/** The price test (Plan 109): the best price of each product in view. */
+function pricingTable(snapshot: CostsPageSnapshot): PortalPageViewSection {
+  const rows = snapshot.products.flatMap(function priceTestRow(product) {
+    const sensitivity =
+      snapshot.projected.priceSensitivities[product.productId] ?? "normal";
+    const test = calculateProductPriceTest({
+      engine: snapshot.engine,
+      base: snapshot.calculation,
+      productId: product.productId,
+      sensitivity,
+      detail: "best",
+    });
+    if (test === null) return [];
+    const money = (minor: number): string =>
+      formatMoneyMinor(Math.round(minor), product.currency);
+    return [
+      [
+        product.productId,
+        product.productTitle,
+        money(test.current.priceMinor),
+        money(test.best.priceMinor),
+        `${money(test.goodLowMinor)} to ${money(test.goodHighMinor)}`,
+        String(test.current.dailyUnits),
+        String(test.best.dailyUnits),
+        sensitivity,
+        money(test.current.profitMinor),
+        money(test.best.profitMinor),
+        money(test.profitChangeMinor),
+      ],
+    ];
+  });
+  return {
+    title: "Price test table (rows in view)",
+    facts: [
+      {
+        label: "Based on",
+        value: `Estimate: units follow a line through the planned price and units. Sales fall levels: little ${PRICE_SENSITIVITY_ELASTICITY.little}, normal ${PRICE_SENSITIVITY_ELASTICITY.normal}, a_lot ${PRICE_SENSITIVITY_ELASTICITY.a_lot}. The profit includes the change to the other products (bulk tiers).`,
+      },
+      {
+        label: "Change a level",
+        value:
+          "costs_sheet_edit the cell product:<productId>:sensitivity to little, normal, a_lot or default",
+      },
+    ],
+    table: {
+      columns: [
+        "Product id",
+        "Product",
+        "Price now",
+        "Best price",
+        "Within 2% of the best profit",
+        "Units per day now",
+        "Units per day at the best price",
+        "Sales fall",
+        "Daily profit now",
+        "Daily profit at the best price",
+        "Daily profit change",
       ],
       rows,
       totalRows: rows.length,

@@ -1,4 +1,4 @@
-// The shop's Google Business Profile on the Menus page (Plan 105, phases 0
+// The shop's Google Business Profile on the Menu Designer page (Plan 105, phases 0
 // and 1). The shop is open Monday to Saturday, 08:00 to 18:00, by its saved
 // opening hours (Plan 102); the café menu serves only at lunch, and those
 // serving hours do not compare. The shop has two special days ahead. Before

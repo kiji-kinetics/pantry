@@ -47,24 +47,7 @@ export function harnessCapabilitiesFromCapabilityKeys(
   const seen = new Set<HarnessCapabilityName>();
   const resourceDerived = new Set<HarnessCapabilityName>();
   for (const scope of capabilityKeys) {
-    if (
-      scope === CONTEXT_CASE_READ_SCOPE ||
-      scope === `platform:${CAPABILITY_KEYS.customConnectorDraft}:1`
-    ) {
-      continue;
-    }
-    if (scope.startsWith("custom_connector:")) {
-      const customCapability = customConnectorCapabilityFromKey(scope);
-      if (customCapability === null) {
-        return {
-          ok: false,
-          error: { code: "embedded_harness_resource_scope_invalid", scope },
-        };
-      }
-      if (!seen.has(customCapability)) {
-        seen.add(customCapability);
-        capabilities.push(customCapability);
-      }
+    if (scope === CONTEXT_CASE_READ_SCOPE) {
       continue;
     }
     if (scope.startsWith("provider:")) {
@@ -159,25 +142,15 @@ export async function createCatalogHarnessCodeMode(input: {
       error: { code: "embedded_harness_tool_catalog_digest_mismatch" },
     };
   }
-  // A catalog that offers a tool with no handler would fail at each call, so
-  // the host refuses it here: the read turn tools, then the surface tools,
-  // then the other turn tools, as the checks were before Refactor 17.
-  const turnTools = (catalogSelection.turnTools ?? []).map(({ tool }) => tool);
-  const unavailable = (tool: (typeof turnTools)[number]): boolean =>
-    !toolAvailable(tool, input.services);
-  if (turnTools.some((tool) => tool.effect === "read" && unavailable(tool))) {
-    return {
-      ok: false,
-      error: { code: "embedded_harness_custom_connector_unavailable" },
-    };
-  }
+  // A catalog that offers a surface tool with no handler would fail at each
+  // call, so the host refuses it here.
   const surfaceCommands = new Set(catalogSelection.bakerySurfaceCommands ?? []);
   if (
     input.registry.tools.some(
       (tool) =>
         tool.selection.kind === "surface" &&
         surfaceCommands.has(tool.selection.command) &&
-        unavailable(tool),
+        !toolAvailable(tool, input.services),
     )
   ) {
     return {
@@ -185,17 +158,10 @@ export async function createCatalogHarnessCodeMode(input: {
       error: { code: "embedded_harness_surface_unavailable" },
     };
   }
-  if (turnTools.some(unavailable)) {
-    return {
-      ok: false,
-      error: { code: "embedded_harness_custom_connector_unavailable" },
-    };
-  }
   const claimedCapabilities: ClaimedCapabilities = new Map();
   const authority: CatalogToolAuthority = {
     registry: input.registry,
     definitions,
-    turnTools,
     services: input.services,
     requestPermission: input.requestPermission,
     ...(input.settleEffect === undefined
@@ -333,6 +299,7 @@ function capabilityFromResourceScope(
     case CAPABILITY_KEYS.kitchenProductWorkflowEdit:
     case CAPABILITY_KEYS.kitchenScenarioRun:
     case CAPABILITY_KEYS.kitchenScenarioEdit:
+    case CAPABILITY_KEYS.kitchenPhysicsRun:
     case CAPABILITY_KEYS.marketingEmailDraftEdit:
     case CAPABILITY_KEYS.commerceActionPropose:
     case CAPABILITY_KEYS.messageAttachmentInspect:
@@ -378,11 +345,6 @@ function capabilityFromProviderResourceScope(
     return null;
   }
   switch (capabilityId) {
-    case CAPABILITY_KEYS.airtableApiRead:
-    case CAPABILITY_KEYS.airtableApiWrite:
-      return /^base:app[A-Za-z0-9]{8,32}$/u.test(resourceScope)
-        ? capabilityId
-        : null;
     case CAPABILITY_KEYS.commerceEntityPlaneContext:
     case CAPABILITY_KEYS.commerceActionPropose:
     case CAPABILITY_KEYS.fileRead:
@@ -427,22 +389,4 @@ function compareCapabilities(
   right: HarnessCapabilityName,
 ): number {
   return left.localeCompare(right);
-}
-
-function customConnectorCapabilityFromKey(
-  scope: string,
-):
-  | typeof CAPABILITY_KEYS.customConnectorRead
-  | typeof CAPABILITY_KEYS.customConnectorWrite
-  | null {
-  const parsed = parseCapabilityKey(scope);
-  if (parsed.ok && parsed.value.kind === "custom_connector_operation") {
-    if (parsed.value.capabilityId === CAPABILITY_KEYS.customConnectorRead) {
-      return CAPABILITY_KEYS.customConnectorRead;
-    }
-    if (parsed.value.capabilityId === CAPABILITY_KEYS.customConnectorWrite) {
-      return CAPABILITY_KEYS.customConnectorWrite;
-    }
-  }
-  return null;
 }

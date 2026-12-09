@@ -29,6 +29,12 @@ import type {
   HomeSourceObservation,
   HomeTodayFact,
 } from "@kiji-kinetics/control-api";
+import { HOME_TEXTS } from "@kiji-kinetics/control-api/texts/home";
+
+// Each sentence of the Today read has its Japanese in `HOME_TEXTS` (Plan
+// 101). The mark changes no text: it stops the type check for a sentence
+// that has no translation.
+const homeText = HOME_TEXTS.text;
 
 /** The Home page and the logos of an organisation and its workspaces. */
 export type WorkspaceControlRoute = Readonly<{
@@ -182,38 +188,42 @@ function buildHomeGovernedWork(item: HomeActionActivity): HomeAttentionItem {
     status: failed ? "failed" : uncertain ? "uncertain" : "awaiting_review",
     title: homeWorkTitle(item.action.resourceKey),
     reason: failed
-      ? "A governed change needs recovery."
+      ? homeText("A governed change needs recovery.")
       : uncertain
-        ? "The provider result needs confirmation."
-        : "A governed change is waiting for review.",
+        ? homeText("The provider result needs confirmation.")
+        : homeText("A governed change is waiting for review."),
     resource,
     observedAt: new Date(item.updatedAt).toISOString(),
     assignee: { kind: "unassigned" },
     nextAction: {
       kind: "review_operations",
-      label: failed || uncertain ? "Review recovery" : "Review change",
+      label:
+        failed || uncertain
+          ? homeText("Review recovery")
+          : homeText("Review change"),
       destination: { kind: "operations" },
     },
   };
 }
 
 function homeWorkTitle(resourceKey: string): string {
-  if (resourceKey.includes(":cancel_order:")) return "Cancel customer order";
+  if (resourceKey.includes(":cancel_order:"))
+    return homeText("Cancel customer order");
   if (resourceKey.includes(":publish_catalog_listing:"))
-    return "Publish catalog listing";
-  if (resourceKey.includes(":publish_cafe_menu:")) return "Publish café menu";
-  if (resourceKey.includes(":change_menu_price:")) return "Change a menu price";
-  if (resourceKey.includes(":refund_order:")) return "Refund customer order";
+    return homeText("Publish catalog listing");
+  if (resourceKey.includes(":publish_cafe_menu:"))
+    return homeText("Publish café menu");
+  if (resourceKey.includes(":change_menu_price:"))
+    return homeText("Change a menu price");
+  if (resourceKey.includes(":refund_order:"))
+    return homeText("Refund customer order");
   if (resourceKey.includes(":resolve_unplaced_capture:"))
-    return "Resolve a payment with no order";
+    return homeText("Resolve a payment with no order");
   if (resourceKey.includes(":change_checkout_payment_routes:"))
-    return "Change the checkout's payment methods";
-  if (resourceKey.includes(":change_webhook_subscription:"))
-    return "Change a webhook";
-  if (resourceKey.includes(":change_storefront_site_origins:"))
-    return "Change the sites of a storefront";
-  if (resourceKey.includes(":stock_operation:")) return "Review stock change";
-  return "Review governed change";
+    return homeText("Change the checkout's payment methods");
+  if (resourceKey.includes(":stock_operation:"))
+    return homeText("Review stock change");
+  return homeText("Review governed change");
 }
 
 function homeWorkResource(resourceKey: string): HomeAttentionItem["resource"] {
@@ -221,21 +231,16 @@ function homeWorkResource(resourceKey: string): HomeAttentionItem["resource"] {
     resourceKey.includes(":cancel_order:") ||
     resourceKey.includes(":refund_order:")
   ) {
-    return { kind: "customer_order", label: "Customer order" };
+    return { kind: "customer_order", label: homeText("Customer order") };
   }
   if (resourceKey.includes(":stock_operation:"))
-    return { kind: "inventory", label: "Inventory" };
+    return { kind: "inventory", label: homeText("Inventory") };
   if (
     resourceKey.includes(":resolve_unplaced_capture:") ||
     resourceKey.includes(":change_checkout_payment_routes:")
   )
-    return { kind: "payment", label: "Payment" };
-  if (
-    resourceKey.includes(":change_webhook_subscription:") ||
-    resourceKey.includes(":change_storefront_site_origins:")
-  )
-    return { kind: "integration", label: "Integration" };
-  return { kind: "catalog", label: "Catalog" };
+    return { kind: "payment", label: homeText("Payment") };
+  return { kind: "catalog", label: homeText("Catalog") };
 }
 
 function actionLedgerNeedsAttention(item: HomeActionActivity): boolean {
@@ -276,27 +281,28 @@ function buildHomeBlockers(input: HomeViewBuildInput): readonly HomeBlocker[] {
   if (input.projection.organisation.lifecycle.kind === "configuring") {
     blockers.push({
       kind: "workspace",
-      title: "Finish setting up this workspace",
-      reason: "Complete setup before using daily operations.",
-      consequence: "Actions that require approval are unavailable.",
+      title: homeText("Finish setting up this workspace"),
+      reason: homeText("Complete setup before using daily operations."),
+      consequence: homeText("Actions that require approval are unavailable."),
       observedAt: new Date(input.projection.updated_at).toISOString(),
       nextAction: {
         kind: "manage_workspace",
-        label: "Open integrations",
+        label: homeText("Open integrations"),
         destination: { kind: "integrations" },
       },
     });
   } else if (input.projection.organisation.lifecycle.kind === "activating") {
     blockers.push({
       kind: "synchronization",
-      title: "Workspace activation is in progress",
-      reason: "Kiji Pantry is still preparing this workspace.",
-      consequence:
+      title: homeText("Workspace activation is in progress"),
+      reason: homeText("Kiji Pantry is still preparing this workspace."),
+      consequence: homeText(
         "Daily operations will be available when activation completes.",
+      ),
       observedAt: new Date(input.projection.updated_at).toISOString(),
       nextAction: {
         kind: "manage_workspace",
-        label: "Open integrations",
+        label: homeText("Open integrations"),
         destination: { kind: "integrations" },
       },
     });
@@ -314,13 +320,15 @@ function buildHomeBlockers(input: HomeViewBuildInput): readonly HomeBlocker[] {
   if (input.projection.organisation.lifecycle.kind === "archived") {
     blockers.push({
       kind: "workspace",
-      title: "Workspace is archived",
-      reason: "An owner or admin needs to review this workspace.",
-      consequence: "Daily work is unavailable until the workspace is restored.",
+      title: homeText("Workspace is archived"),
+      reason: homeText("An owner or admin needs to review this workspace."),
+      consequence: homeText(
+        "Daily work is unavailable until the workspace is restored.",
+      ),
       observedAt: new Date(input.projection.updated_at).toISOString(),
       nextAction: {
         kind: "manage_workspace",
-        label: "Open workspace settings",
+        label: homeText("Open workspace settings"),
         destination: { kind: "settings" },
       },
     });
@@ -328,13 +336,15 @@ function buildHomeBlockers(input: HomeViewBuildInput): readonly HomeBlocker[] {
   if (input.operationsUnavailable) {
     blockers.push({
       kind: "synchronization",
-      title: "Operations are unavailable",
-      reason: "Kiji Pantry cannot load changes that need approval right now.",
-      consequence: "Pending decisions may not be visible.",
+      title: homeText("Operations are unavailable"),
+      reason: homeText(
+        "Kiji Pantry cannot load changes that need approval right now.",
+      ),
+      consequence: homeText("Pending decisions may not be visible."),
       observedAt: null,
       nextAction: {
         kind: "review_operations",
-        label: "Open operations",
+        label: homeText("Open operations"),
         destination: { kind: "operations" },
       },
     });
@@ -379,121 +389,137 @@ function homeReadinessBlockerDetail(
     case "readiness_not_evaluated":
       return {
         kind: "workspace",
-        title: "Kiji Pantry is checking this workspace",
-        reason: "The latest setup check has not finished.",
-        consequence: "Actions that require approval are unavailable.",
+        title: homeText("Kiji Pantry is checking this workspace"),
+        reason: homeText("The latest setup check has not finished."),
+        consequence: homeText("Actions that require approval are unavailable."),
         actionKind: "manage_workspace",
-        actionLabel: "Open integrations",
+        actionLabel: homeText("Open integrations"),
         destination: { kind: "integrations" },
       };
     case "owner_missing":
       return {
         kind: "permission",
-        title: "Workspace owner is missing",
-        reason: "Assign an owner before workspace operations can continue.",
-        consequence: "Administrative decisions cannot be completed.",
+        title: homeText("Workspace owner is missing"),
+        reason: homeText(
+          "Assign an owner before workspace operations can continue.",
+        ),
+        consequence: homeText("Administrative decisions cannot be completed."),
         actionKind: "manage_workspace",
-        actionLabel: "Open workspace settings",
+        actionLabel: homeText("Open workspace settings"),
         destination: { kind: "settings" },
       };
     case "placement_missing":
       return {
         kind: "workspace",
-        title: "Workspace setup needs repair",
-        reason: "Kiji Pantry cannot start this workspace right now.",
-        consequence: "Actions that require approval are unavailable.",
+        title: homeText("Workspace setup needs repair"),
+        reason: homeText("Kiji Pantry cannot start this workspace right now."),
+        consequence: homeText("Actions that require approval are unavailable."),
         actionKind: "manage_workspace",
-        actionLabel: "Open workspace settings",
+        actionLabel: homeText("Open workspace settings"),
         destination: { kind: "settings" },
       };
     case "communication_connection_missing":
       return {
         kind: "authentication",
-        title: "Slack is not connected",
-        reason: "Connect Slack to receive requests and team updates.",
-        consequence: "Kiji Pantry cannot send updates to your team.",
+        title: homeText("Slack is not connected"),
+        reason: homeText("Connect Slack to receive requests and team updates."),
+        consequence: homeText("Kiji Pantry cannot send updates to your team."),
         actionKind: "manage_workspace",
-        actionLabel: "Connect Slack",
+        actionLabel: homeText("Connect Slack"),
         destination: { kind: "integrations" },
       };
     case "communication_destination_missing":
       return {
         kind: "workspace",
-        title: "Choose a Slack channel",
-        reason: "Choose where Kiji Pantry should send team updates.",
-        consequence: "Kiji Pantry cannot send updates to your team.",
+        title: homeText("Choose a Slack channel"),
+        reason: homeText("Choose where Kiji Pantry should send team updates."),
+        consequence: homeText("Kiji Pantry cannot send updates to your team."),
         actionKind: "manage_workspace",
-        actionLabel: "Choose a channel",
+        actionLabel: homeText("Choose a channel"),
         destination: { kind: "integrations" },
       };
     case "commerce_system_missing":
       return {
         kind: "workspace",
-        title: "Commerce system is not connected",
-        reason: "Choose the system that owns products, inventory, and orders.",
-        consequence: "Products, stock, orders, and actions are unavailable.",
+        title: homeText("Commerce system is not connected"),
+        reason: homeText(
+          "Choose the system that owns products, inventory, and orders.",
+        ),
+        consequence: homeText(
+          "Products, stock, orders, and actions are unavailable.",
+        ),
         actionKind: "open_commerce",
-        actionLabel: "Choose a commerce system",
+        actionLabel: homeText("Choose a commerce system"),
         destination: { kind: "integrations" },
       };
     case "credential_unresolved":
       return {
         kind: "authentication",
-        title: "A connected service needs attention",
-        reason: "Reconnect the affected service.",
-        consequence: "Connected data and actions may be unavailable.",
+        title: homeText("A connected service needs attention"),
+        reason: homeText("Reconnect the affected service."),
+        consequence: homeText("Connected data and actions may be unavailable."),
         actionKind: "manage_workspace",
-        actionLabel: "Open integrations",
+        actionLabel: homeText("Open integrations"),
         destination: { kind: "integrations" },
       };
     case "webhook_unhealthy":
       return {
         kind: "synchronization",
-        title: "Connected service updates are delayed",
-        reason: "Reconnect the affected service so updates can resume.",
-        consequence: "New commerce changes may take longer to appear.",
+        title: homeText("Connected service updates are delayed"),
+        reason: homeText(
+          "Reconnect the affected service so updates can resume.",
+        ),
+        consequence: homeText(
+          "New commerce changes may take longer to appear.",
+        ),
         actionKind: "manage_workspace",
-        actionLabel: "Open integrations",
+        actionLabel: homeText("Open integrations"),
         destination: { kind: "integrations" },
       };
     case "policy_snapshot_missing":
       return {
         kind: "permission",
-        title: "Approval settings are not ready",
-        reason: "Finish workspace setup before approving actions.",
-        consequence: "Commerce actions cannot be approved yet.",
+        title: homeText("Approval settings are not ready"),
+        reason: homeText("Finish workspace setup before approving actions."),
+        consequence: homeText("Commerce actions cannot be approved yet."),
         actionKind: "manage_workspace",
-        actionLabel: "Open workspace settings",
+        actionLabel: homeText("Open workspace settings"),
         destination: { kind: "settings" },
       };
     case "cue_snapshot_missing":
       return {
         kind: "synchronization",
-        title: "Alert settings are not ready",
-        reason: "Finish Slack update setup.",
-        consequence: "Time-sensitive updates may not reach your team.",
+        title: homeText("Alert settings are not ready"),
+        reason: homeText("Finish Slack update setup."),
+        consequence: homeText(
+          "Time-sensitive updates may not reach your team.",
+        ),
         actionKind: "manage_workspace",
-        actionLabel: "Open integrations",
+        actionLabel: homeText("Open integrations"),
         destination: { kind: "integrations" },
       };
     case "environment_conflict":
       return {
         kind: "workspace",
-        title: "Workspace environment needs repair",
-        reason: "The workspace and provider environment do not match.",
-        consequence: "Provider data cannot be trusted in this workspace.",
+        title: homeText("Workspace environment needs repair"),
+        reason: homeText(
+          "The workspace and provider environment do not match.",
+        ),
+        consequence: homeText(
+          "Provider data cannot be trusted in this workspace.",
+        ),
         actionKind: "manage_workspace",
-        actionLabel: "Open integrations",
+        actionLabel: homeText("Open integrations"),
         destination: { kind: "integrations" },
       };
     case "runtime_admission_unavailable":
       return {
         kind: "synchronization",
-        title: "Kiji Pantry is temporarily unavailable",
-        reason: "Pantry cannot accept new work right now.",
-        consequence: "Pending work will wait until service resumes.",
+        title: homeText("Kiji Pantry is temporarily unavailable"),
+        reason: homeText("Pantry cannot accept new work right now."),
+        consequence: homeText("Pending work will wait until service resumes."),
         actionKind: "review_operations",
-        actionLabel: "Open operations",
+        actionLabel: homeText("Open operations"),
         destination: { kind: "operations" },
       };
     default:
@@ -525,21 +551,21 @@ function homeAvailableActions(
   if (attention.some(isGovernedAttention)) {
     actions.push({
       kind: "review_operations",
-      label: "Open operations",
+      label: homeText("Open operations"),
       destination: { kind: "operations" },
     });
   }
   if (today.length > 0) {
     actions.push({
       kind: "open_commerce",
-      label: "Open commerce",
+      label: homeText("Open commerce"),
       destination: { kind: "commerce" },
     });
   }
   if (blockers.length > 0) {
     actions.push({
       kind: "resolve_blocker",
-      label: blockers[0]?.nextAction.label ?? "Resolve blocker",
+      label: blockers[0]?.nextAction.label ?? homeText("Resolve blocker"),
       destination: blockers[0]?.nextAction.destination ?? {
         kind: "integrations",
       },
@@ -548,7 +574,7 @@ function homeAvailableActions(
   if (canManageWorkspace) {
     actions.push({
       kind: "manage_workspace",
-      label: "Open workspace settings",
+      label: homeText("Open workspace settings"),
       destination: { kind: "settings" },
     });
   }

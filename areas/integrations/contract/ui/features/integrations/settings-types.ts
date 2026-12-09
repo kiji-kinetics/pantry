@@ -8,11 +8,6 @@ import type {
   CommerceSystemView,
 } from "@kiji-kinetics/control-api/portal/portal-types";
 import React from "react";
-import type { ControlErrorKind } from "@kiji-kinetics/control-api/portal/errors";
-import type {
-  CredentialInventory,
-  CredentialRotationReceipt,
-} from "@kiji-kinetics/control-api/portal/credential-inventory";
 import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
 import type {
   WhatsAppPolicyDraft,
@@ -169,16 +164,10 @@ export type IntegrationsPageActions = EmailReviewActions & {
   readonly syncCommerceSystemQuietly: () => Promise<void>;
   readonly setupBuiltInCommerce: () => Promise<void>;
   readonly publishExportCoordination: () => Promise<void>;
-  readonly selectShopifyCommerce: SettingsMouseHandler;
-  readonly connectShopify: SettingsFormHandler;
-  readonly connectAirtable: () => Promise<void>;
-  readonly connectDropbox: () => Promise<void>;
   readonly connectGmail: () => Promise<void>;
   readonly connectGmailSendOnly: () => Promise<void>;
   readonly connectGoogleDrive: () => Promise<void>;
   readonly connectWhatsApp: () => Promise<void>;
-  readonly connectNotion: () => Promise<void>;
-  readonly connectStripe: () => Promise<void>;
   readonly connectSquare: () => Promise<void>;
   readonly connectSlack: () => Promise<void>;
   /** Closes the provider window the route is waiting on and returns to idle. */
@@ -206,10 +195,6 @@ export type IntegrationsPageActions = EmailReviewActions & {
   readonly refreshAccountResources: SettingsMouseHandler;
   readonly selectSlackDmOrganisation: SettingsMouseHandler;
   readonly saveSetup: SettingsFormHandler;
-  readonly rotateCredential: (
-    integrationAccountId: string,
-    replacementSecret: string,
-  ) => Promise<CredentialActionOutcome>;
   readonly readMailboxSetup: ReadMailboxSetup;
   readonly setUpMailbox: (request: MailboxSetupRequest) => void;
   readonly resumeMailbox: SettingsMouseHandler;
@@ -218,22 +203,6 @@ export type IntegrationsPageActions = EmailReviewActions & {
   readonly disableMailbox: SettingsMouseHandler;
   readonly revokeMailbox: SettingsMouseHandler;
 };
-
-/**
- * Outcome of a credential recovery command, rendered inline beside the
- * account row. The rotate flow never receives the submitted secret back:
- * only receipts and mapped error guidance flow through this type.
- */
-export type CredentialActionOutcome =
-  | {
-      readonly kind: "rotated";
-      readonly receipt: CredentialRotationReceipt | null;
-    }
-  | {
-      readonly kind: "failed";
-      readonly errorKind: ControlErrorKind;
-      readonly message: string;
-    };
 
 export type IntegrationsCommand =
   | {
@@ -244,22 +213,12 @@ export type IntegrationsCommand =
   | { readonly kind: "sync_commerce" }
   | { readonly kind: "provision_commerce" }
   | { readonly kind: "publish_export_coordination" }
-  | {
-      readonly kind: "select_shopify";
-      readonly integrationAccountId: string;
-      readonly expectedRevision: number;
-    }
   | { readonly kind: "connect_slack" }
-  | { readonly kind: "connect_stripe" }
   | { readonly kind: "connect_square" }
-  | { readonly kind: "connect_shopify"; readonly shopDomain: string }
-  | { readonly kind: "connect_airtable" }
-  | { readonly kind: "connect_dropbox" }
   | { readonly kind: "connect_gmail" }
   | { readonly kind: "connect_gmail_send_only" }
   | { readonly kind: "connect_google_drive" }
   | { readonly kind: "connect_whatsapp" }
-  | { readonly kind: "connect_notion" }
   | { readonly kind: "connect_codex" }
   | { readonly kind: "reconnect_codex" }
   | { readonly kind: "cancel_codex_authorization"; readonly attemptId: string }
@@ -299,11 +258,6 @@ export type IntegrationsCommand =
   | {
       readonly kind: "add_slack_channel";
       readonly cueTarget: SetupSelection["cueTarget"];
-    }
-  | {
-      readonly kind: "rotate_credential";
-      readonly integrationAccountId: string;
-      readonly replacementSecret: string;
     }
   | {
       readonly kind: "set_up_mailbox";
@@ -362,32 +316,18 @@ export type IntegrationsCommand =
 
 export type IntegrationsCommandResult =
   | { readonly kind: "completed" }
-  | { readonly kind: "authorization"; readonly authorizationUrl: string }
-  | {
-      readonly kind: "credential_rotation";
-      readonly receipt: CredentialRotationReceipt | null;
-    };
+  | { readonly kind: "authorization"; readonly authorizationUrl: string };
 
 /**
- * The Stripe setup part of the payment accounts. The Portal wiring gives it,
- * so the integrations page imports no commerce file.
+ * The KOMOJU setup part of the payment accounts (Plan 98). The Portal wiring
+ * gives it, so the integrations page imports no commerce file.
  */
-type StripeSetupPart = React.ComponentType<{
-  readonly organisationId: string;
-  /** Null once a Stripe account is connected, or for a member who cannot. */
-  readonly connectExisting: (() => void) | null;
-  readonly connectBusy: boolean;
-  readonly connectFeedback: React.ReactNode;
-}>;
-
-/** The KOMOJU setup part of the payment accounts (Plan 98), given the same way. */
 type KomojuSetupPart = React.ComponentType<{
   readonly organisationId: string;
 }>;
 
 export type IntegrationsPageProps = {
   readonly organisationId: string;
-  readonly stripeSetup: StripeSetupPart;
   readonly komojuSetup: KomojuSetupPart;
   readonly organisationHandle: string;
   readonly workspaceHandle: string;
@@ -396,7 +336,6 @@ export type IntegrationsPageProps = {
   readonly codexConnection: OrganisationCodexConnection;
   readonly inferenceSelection: OrganisationInferenceSelection;
   readonly accounts: readonly IntegrationAccount[];
-  readonly credentialInventory: CredentialInventory | null;
   readonly destinations: readonly SlackWorkspaceCatalog[];
   readonly slackRouting: readonly SlackRoutingConnection[];
   readonly supportDiagnostics: SupportDiagnostics | null;
@@ -456,7 +395,6 @@ export type IntegrationDetailRouteData = {
   readonly destinations: readonly SlackWorkspaceCatalog[];
   readonly slackRouting: readonly SlackRoutingConnection[];
   readonly supportDiagnostics: SupportDiagnostics | null;
-  readonly credentialInventory: CredentialInventory | null;
   readonly agentMailboxes: readonly AgentMailboxView[];
   readonly emailReplies: readonly EmailReplyQueueItem[];
   readonly emailOperational: readonly EmailOperationalQueueItem[];
@@ -520,7 +458,6 @@ export type IntegrationsRouteTransport = {
     proposalId: string,
   ) => Promise<EmailOperationalPreviewResult>;
   readonly whatsapp: WhatsAppRouteTransport;
-  readonly stripeSetup: StripeSetupPart;
   readonly komojuSetup: KomojuSetupPart;
 };
 
@@ -546,7 +483,6 @@ export type IntegrationsRouteProps = Omit<
   | "codexConnection"
   | "inferenceSelection"
   | "accounts"
-  | "credentialInventory"
   | "destinations"
   | "slackRouting"
   | "supportDiagnostics"
@@ -569,7 +505,6 @@ export type IntegrationsRouteProps = Omit<
   | "requestConfirm"
   | "actions"
   | "feedback"
-  | "stripeSetup"
   | "komojuSetup"
 > & {
   readonly organisationId: string;
@@ -697,16 +632,11 @@ export type IntegrationsRouteMutationContext = {
 export type ProviderConnectionCommand = Variant<
   IntegrationsCommand,
   | "connect_slack"
-  | "connect_stripe"
   | "connect_square"
-  | "connect_shopify"
-  | "connect_airtable"
-  | "connect_dropbox"
   | "connect_gmail"
   | "connect_gmail_send_only"
   | "connect_google_drive"
   | "connect_whatsapp"
-  | "connect_notion"
 >;
 
 /** A provider sign-in that waits for the operator to read what it does. */

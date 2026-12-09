@@ -6,22 +6,31 @@ import type {
   KitchenScenarioSweepVariantResult,
 } from "@kiji-kinetics/kitchen-control-api";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { KITCHEN_SCENARIO_TEXTS } from "@kiji-kinetics/control-api/texts/kitchen-scenarios";
+import { customFloorLayout } from "@kiji-kinetics/bakery-model/bakery-floor-layout";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   Button,
+  ConfirmInPlace,
   CrmTable,
   SideDrawer,
+  Switch,
   type CrmColumn,
 } from "@kiji-kinetics/ui/index";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { Select } from "@kiji-kinetics/ui/select";
-import { defineMessages } from "@kiji-kinetics/std/language";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import type { SimulatorConnection } from "../simulator-state";
 import {
+  deleteFloorLayoutRequest,
   readFloorLayoutsAndScenarios,
   runScenarioSweepRequest,
   saveFloorLayoutRequest,
 } from "./scenario-requests";
+import { ServerPhysicsVerify } from "./server-physics-verify";
+import { CustomScenarioForm } from "./custom-scenario-form";
+import "./scenario-drawers.css";
 
 const MESSAGES = defineMessages({
   en: {
@@ -38,11 +47,30 @@ const MESSAGES = defineMessages({
     layoutWidthLabel: "Room width (m)",
     layoutDepthLabel: "Room depth (m)",
     ovenCapacityLabel: "Oven capacity (trays)",
+    robotCellLabel: "Add a robot cell with a table and a cooling rack",
     saveLayoutButton: "Save custom layout",
     layoutSaved: "Floor layout saved.",
+    deleteLayout: (title: string) => `Delete ${title}…`,
+    deleteQuestion: (title: string) => `Delete ${title}?`,
+    deleteConsequence:
+      "The layout goes away for every member. The recordings of earlier reach checks stay until they expire. This cannot be undone.",
+    deleteConfirm: "Delete",
+    layoutDeleted: "Floor layout deleted.",
+    layoutNotDeleted: (reason: string) =>
+      `The floor layout was not deleted: ${reason}`,
+    layoutRefused: (reason: string) =>
+      `The floor layout was not saved: ${reason}`,
+    reachTitle: "Robot reach check",
+    reachIntro:
+      "The server builds the workcell around the robot cell of a saved floor layout. The arm carries a tray from the table to the oven and to the cooling rack, and you can play the recording.",
+    reachLayoutLabel: "Floor layout for the reach check",
     scenariosTitle: "Compare scenarios (what-if sweep)",
+    newScenarioButton: "New custom scenario",
+    editScenarioButton: "Edit scenario",
+    scenarioSaved: "Custom scenario saved.",
+    scenarioUpdated: "Custom scenario updated.",
     noScenarios:
-      "No saved customer scenarios yet. Save a scenario via the API or Sous Chef to sweep variants.",
+      "No saved customer scenarios yet. Create one below or via Sous Chef to sweep variants.",
     scenarioLabel: "Scenario",
     demandSpikeLabel: "Peak demand scale (%)",
     runSweepButton: "Run 4-variant sweep",
@@ -82,11 +110,28 @@ const MESSAGES = defineMessages({
     layoutWidthLabel: "部屋幅 (m)",
     layoutDepthLabel: "部屋奥行 (m)",
     ovenCapacityLabel: "オーブン容量（天板数）",
+    robotCellLabel: "ロボットセル、台、クーリングラックを追加",
     saveLayoutButton: "カスタム間取りを保存",
     layoutSaved: "間取りを保存しました。",
+    deleteLayout: (title) => `${title}を削除…`,
+    deleteQuestion: (title) => `${title}を削除しますか？`,
+    deleteConsequence:
+      "この間取りはすべてのメンバーから見えなくなります。これまでの到達範囲確認の記録は期限まで残ります。元に戻せません。",
+    deleteConfirm: "削除",
+    layoutDeleted: "間取りを削除しました。",
+    layoutNotDeleted: (reason) => `間取りを削除できませんでした: ${reason}`,
+    layoutRefused: (reason) => `間取りを保存できませんでした: ${reason}`,
+    reachTitle: "ロボットの到達範囲の確認",
+    reachIntro:
+      "サーバーが、保存済みの間取りのロボットセルを中心に作業セルを組み立てます。アームが台からオーブンとクーリングラックへトレイを運び、その記録を再生できます。",
+    reachLayoutLabel: "到達範囲を確認する間取り",
     scenariosTitle: "シナリオ比較（複数条件スウィープ）",
+    newScenarioButton: "新規カスタムシナリオ",
+    editScenarioButton: "シナリオを編集",
+    scenarioSaved: "カスタムシナリオを保存しました。",
+    scenarioUpdated: "カスタムシナリオを更新しました。",
     noScenarios:
-      "保存済みのカスタムシナリオがありません。APIまたはSous Chefで保存してから比較を実行してください。",
+      "保存済みのカスタムシナリオがありません。下のフォームまたはSous Chefで作成してから比較を実行してください。",
     scenarioLabel: "シナリオ",
     demandSpikeLabel: "ピーク需要倍率 (%)",
     runSweepButton: "4条件スウィープを実行",
@@ -121,6 +166,27 @@ function formatSecondsCompact(seconds: number): string {
   return `${hours}h ${String(mins).padStart(2, "0")}m`;
 }
 
+const LAYOUT_REFUSALS: ReadonlySet<unknown> = new Set([
+  "floor_layout_invalid",
+  "floor_layout_stale",
+  "floor_layout_not_found",
+  "floor_layout_in_use",
+]);
+
+/**
+ * The reason that the server gives when it refuses a floor layout change, in
+ * the person's language.
+ */
+function refusedLayout(error: unknown, language: Language): string | null {
+  if (!(error instanceof ControlApiError)) return null;
+  const body = error.details;
+  return isRecord(body) &&
+    LAYOUT_REFUSALS.has(body.error) &&
+    typeof body.message === "string"
+    ? KITCHEN_SCENARIO_TEXTS.in(language, body.message)
+    : null;
+}
+
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ControlApiError && error.message.length > 0
     ? error.message
@@ -151,6 +217,7 @@ export function ScenarioSweepTrigger(props: TriggerProps): React.ReactNode {
         open={open}
         close={() => setOpen(false)}
         organisationId={props.connection.organisationId}
+        canManage={props.connection.canManage}
       />
     </section>
   );
@@ -160,10 +227,12 @@ type DrawerProps = Readonly<{
   open: boolean;
   close(): void;
   organisationId: string;
+  canManage: boolean;
 }>;
 
 function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
   const text = useMessages(MESSAGES);
+  const language = useLanguage();
   const [layouts, setLayouts] = React.useState<
     readonly KitchenFloorLayoutSummary[]
   >([]);
@@ -177,40 +246,59 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
   const [roomWidth, setRoomWidth] = React.useState(6);
   const [roomDepth, setRoomDepth] = React.useState(4);
   const [ovenCapacity, setOvenCapacity] = React.useState(2);
+  const [withRobotCell, setWithRobotCell] = React.useState(false);
+  const [reachLayoutId, setReachLayoutId] = React.useState<string | null>(null);
   const [layoutNotice, setLayoutNotice] = React.useState<string | null>(null);
   const [savingLayout, setSavingLayout] = React.useState(false);
+  const [deletingLayoutId, setDeletingLayoutId] = React.useState<string | null>(
+    null,
+  );
 
   const [selectedScenarioId, setSelectedScenarioId] = React.useState("");
+  const [scenarioEditor, setScenarioEditor] = React.useState<
+    null | { kind: "create" } | { kind: "edit"; scenarioId: string }
+  >(null);
+  const [scenarioNotice, setScenarioNotice] = React.useState<string | null>(
+    null,
+  );
   const [peakDemandPct, setPeakDemandPct] = React.useState(150);
   const [runningSweep, setRunningSweep] = React.useState(false);
   const [sweepError, setSweepError] = React.useState<string | null>(null);
   const [sweepResult, setSweepResult] =
     React.useState<KitchenScenarioSweepResponse | null>(null);
 
-  const loadAll = React.useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const { layouts: parsedLayouts, scenarios: parsedScenarios } =
-        await readFloorLayoutsAndScenarios(props.organisationId);
-      if (parsedLayouts === null || parsedScenarios === null) {
-        setLoadError(text.loadFailed);
-        return;
+  const loadAll = React.useCallback(
+    async (preferredScenarioId?: string) => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const { layouts: parsedLayouts, scenarios: parsedScenarios } =
+          await readFloorLayoutsAndScenarios(props.organisationId);
+        if (parsedLayouts === null || parsedScenarios === null) {
+          setLoadError(text.loadFailed);
+          return;
+        }
+        setLayouts(parsedLayouts.layouts);
+        setScenarios(parsedScenarios.scenarios);
+        if (
+          preferredScenarioId !== undefined &&
+          preferredScenarioId.length > 0
+        ) {
+          setSelectedScenarioId(preferredScenarioId);
+        } else if (
+          selectedScenarioId.length === 0 &&
+          parsedScenarios.scenarios[0] !== undefined
+        ) {
+          setSelectedScenarioId(parsedScenarios.scenarios[0].scenarioId);
+        }
+      } catch (error) {
+        setLoadError(errorText(error, text.loadFailed));
+      } finally {
+        setLoading(false);
       }
-      setLayouts(parsedLayouts.layouts);
-      setScenarios(parsedScenarios.scenarios);
-      if (
-        selectedScenarioId.length === 0 &&
-        parsedScenarios.scenarios[0] !== undefined
-      ) {
-        setSelectedScenarioId(parsedScenarios.scenarios[0].scenarioId);
-      }
-    } catch (error) {
-      setLoadError(errorText(error, text.loadFailed));
-    } finally {
-      setLoading(false);
-    }
-  }, [props.organisationId, selectedScenarioId, text.loadFailed]);
+    },
+    [props.organisationId, selectedScenarioId, text.loadFailed],
+  );
 
   React.useEffect(() => {
     if (!props.open) return;
@@ -228,74 +316,14 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
           .replace(/^-+|-+$/gu, "")
           .slice(0, 60) || "custom-floor";
       const layoutId = `${slug}-${Date.now().toString(36).slice(-4)}`;
-      const halfW = roomWidth / 2;
-      const halfD = roomDepth / 2;
-      const document = {
-        schema: "floor_layout.v1",
+      const document = customFloorLayout({
         layoutId,
-        locationId: "location_cafe",
         title: layoutTitle.trim() || "Custom bakery floor",
-        templateRoomId: null,
         widthMeters: roomWidth,
         depthMeters: roomDepth,
-        ceilingHeightMeters: 2.8,
-        polygon: null,
-        zones: [
-          {
-            id: "main-kitchen",
-            label: "Kitchen",
-            kind: "main",
-            x0: -halfW,
-            z0: -halfD,
-            x1: halfW,
-            z1: halfD,
-          },
-        ],
-        walls: [],
-        doors: [],
-        windows: [],
-        equipment: [
-          {
-            instanceId: "mixer-1",
-            modelId: "station-mixer",
-            label: "Mixer",
-            x: -Math.max(0.8, halfW - 0.8),
-            z: 0,
-            rotY: Math.PI / 2,
-            halfWidth: 0.6,
-            halfDepth: 0.325,
-            handoffOffset: [0, 0.76],
-            capacity: 1,
-            ratedKw: 0.75,
-          },
-          {
-            instanceId: "oven-1",
-            modelId: "station-oven",
-            label: "Deck oven",
-            x: Math.max(0.8, halfW - 0.8),
-            z: -0.6,
-            rotY: -Math.PI / 2,
-            halfWidth: 0.55,
-            halfDepth: 0.425,
-            handoffOffset: [0, 0.84],
-            capacity: ovenCapacity,
-            ratedKw: 4.2,
-          },
-          {
-            instanceId: "pack-1",
-            modelId: "pack",
-            label: "Packing bench",
-            x: 0,
-            z: Math.max(0.5, halfD - 0.6),
-            rotY: 0,
-            halfWidth: 0.6,
-            halfDepth: 0.325,
-            handoffOffset: [0, -0.76],
-            capacity: 1,
-            ratedKw: 0,
-          },
-        ],
-      };
+        ovenCapacity,
+        robotCell: withRobotCell,
+      });
       await saveFloorLayoutRequest(
         props.organisationId,
         { document, expectedRevision: null },
@@ -304,84 +332,152 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
       setLayoutNotice(text.layoutSaved);
       await loadAll();
     } catch (error) {
-      setLayoutNotice(errorText(error, text.loadFailed));
+      const refused = refusedLayout(error, language);
+      setLayoutNotice(
+        refused === null
+          ? errorText(error, text.loadFailed)
+          : text.layoutRefused(refused),
+      );
     } finally {
       setSavingLayout(false);
     }
   }, [
+    language,
     layoutTitle,
     loadAll,
     ovenCapacity,
     props.organisationId,
     roomDepth,
     roomWidth,
+    text.layoutRefused,
     text.layoutSaved,
     text.loadFailed,
+    withRobotCell,
   ]);
 
-  const handleRunSweep = React.useCallback(async () => {
-    if (selectedScenarioId.length === 0) return;
-    setRunningSweep(true);
-    setSweepError(null);
-    try {
-      const parsed = await runScenarioSweepRequest(
-        props.organisationId,
-        selectedScenarioId,
-        [
-          {
-            variantId: "baseline",
-            label: text.baselineLabel,
-            staffCount: null,
-            equipmentCapacityOverrides: {},
-            demandScalePct: 100,
-            walkSpeedPreset: null,
-          },
-          {
-            variantId: "peak-current",
-            label: text.peakCurrentLabel,
-            staffCount: null,
-            equipmentCapacityOverrides: {},
-            demandScalePct: peakDemandPct,
-            walkSpeedPreset: null,
-          },
-          {
-            variantId: "peak-staff-2",
-            label: text.peakPlusOneLabel,
-            staffCount: 2,
-            equipmentCapacityOverrides: {},
-            demandScalePct: peakDemandPct,
-            walkSpeedPreset: null,
-          },
-          {
-            variantId: "peak-staff-3",
-            label: text.peakPlusTwoLabel,
-            staffCount: 3,
-            equipmentCapacityOverrides: {},
-            demandScalePct: peakDemandPct,
-            walkSpeedPreset: null,
-          },
-        ],
-      );
-      if (parsed === null) {
-        setSweepError(text.sweepFailed);
-        return;
+  const handleDeleteLayout = React.useCallback(
+    async (layout: KitchenFloorLayoutSummary) => {
+      setDeletingLayoutId(layout.layoutId);
+      setLayoutNotice(null);
+      try {
+        await deleteFloorLayoutRequest(
+          props.organisationId,
+          layout.layoutId,
+          layout.currentRevision,
+          crypto.randomUUID(),
+        );
+        setLayoutNotice(text.layoutDeleted);
+        await loadAll();
+      } catch (error) {
+        const refused = refusedLayout(error, language);
+        setLayoutNotice(
+          refused === null
+            ? errorText(error, text.loadFailed)
+            : text.layoutNotDeleted(refused),
+        );
+      } finally {
+        setDeletingLayoutId(null);
       }
-      setSweepResult(parsed);
-    } catch (error) {
-      setSweepError(errorText(error, text.sweepFailed));
-    } finally {
-      setRunningSweep(false);
-    }
-  }, [
-    peakDemandPct,
-    props.organisationId,
-    selectedScenarioId,
-    text.baselineLabel,
-    text.peakCurrentLabel,
-    text.peakPlusOneLabel,
-    text.peakPlusTwoLabel,
-    text.sweepFailed,
-  ]);
+    },
+    [
+      language,
+      loadAll,
+      props.organisationId,
+      text.layoutDeleted,
+      text.layoutNotDeleted,
+      text.loadFailed,
+    ],
+  );
+
+  const handleRunSweep = React.useCallback(
+    async (scenarioIdOverride?: string) => {
+      const targetScenarioId = scenarioIdOverride ?? selectedScenarioId;
+      if (targetScenarioId.length === 0) return;
+      setRunningSweep(true);
+      setSweepError(null);
+      try {
+        const parsed = await runScenarioSweepRequest(
+          props.organisationId,
+          targetScenarioId,
+          [
+            {
+              variantId: "baseline",
+              label: text.baselineLabel,
+              staffCount: null,
+              equipmentCapacityOverrides: {},
+              demandScalePct: 100,
+              walkSpeedPreset: null,
+            },
+            {
+              variantId: "peak-current",
+              label: text.peakCurrentLabel,
+              staffCount: null,
+              equipmentCapacityOverrides: {},
+              demandScalePct: peakDemandPct,
+              walkSpeedPreset: null,
+            },
+            {
+              variantId: "peak-staff-2",
+              label: text.peakPlusOneLabel,
+              staffCount: 2,
+              equipmentCapacityOverrides: {},
+              demandScalePct: peakDemandPct,
+              walkSpeedPreset: null,
+            },
+            {
+              variantId: "peak-staff-3",
+              label: text.peakPlusTwoLabel,
+              staffCount: 3,
+              equipmentCapacityOverrides: {},
+              demandScalePct: peakDemandPct,
+              walkSpeedPreset: null,
+            },
+          ],
+        );
+        if (parsed === null) {
+          setSweepError(text.sweepFailed);
+          return;
+        }
+        setSweepResult(parsed);
+      } catch (error) {
+        setSweepError(errorText(error, text.sweepFailed));
+      } finally {
+        setRunningSweep(false);
+      }
+    },
+    [
+      peakDemandPct,
+      props.organisationId,
+      selectedScenarioId,
+      text.baselineLabel,
+      text.peakCurrentLabel,
+      text.peakPlusOneLabel,
+      text.peakPlusTwoLabel,
+      text.sweepFailed,
+    ],
+  );
+
+  const existingScenarioIds = React.useMemo(
+    () => new Set(scenarios.map((s) => s.scenarioId)),
+    [scenarios],
+  );
+
+  const handleScenarioSaved = React.useCallback(
+    async (
+      scenarioId: string,
+      runSweepImmediately: boolean,
+      wasEdit: boolean,
+    ) => {
+      setScenarioEditor(null);
+      setSelectedScenarioId(scenarioId);
+      setScenarioNotice(wasEdit ? text.scenarioUpdated : text.scenarioSaved);
+      await loadAll(scenarioId);
+      if (runSweepImmediately) {
+        await handleRunSweep(scenarioId);
+      }
+    },
+    [handleRunSweep, loadAll, text.scenarioSaved, text.scenarioUpdated],
+  );
 
   const scenarioItems = React.useMemo(
     () =>
@@ -486,7 +582,8 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
         kind: "number",
         align: "end",
         value: (row) => row.estimatedImpactMinor,
-        render: (row) => formatMoneyMinor(row.estimatedImpactMinor, row.currency),
+        render: (row) =>
+          formatMoneyMinor(row.estimatedImpactMinor, row.currency),
       },
       {
         id: "physics",
@@ -500,6 +597,20 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
     ],
     [text.columns],
   );
+
+  const reachLayouts = React.useMemo(
+    () =>
+      layouts.map((layout) => ({
+        value: layout.layoutId,
+        label: layout.title,
+      })),
+    [layouts],
+  );
+  // The newest layout, until the person chooses one.
+  const reachLayout =
+    layouts.find((layout) => layout.layoutId === reachLayoutId)?.layoutId ??
+    layouts[0]?.layoutId ??
+    null;
 
   return (
     <SideDrawer
@@ -530,6 +641,17 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
                 <li key={layout.layoutId}>
                   <strong>{layout.title}</strong> ({layout.layoutId} · r
                   {layout.currentRevision})
+                  {props.canManage && (
+                    <ConfirmInPlace
+                      label={text.deleteLayout(layout.title)}
+                      question={text.deleteQuestion(layout.title)}
+                      consequence={text.deleteConsequence}
+                      confirmLabel={text.deleteConfirm}
+                      labelVariant="secondary"
+                      busy={deletingLayoutId !== null}
+                      onConfirm={() => handleDeleteLayout(layout)}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
@@ -583,6 +705,12 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
                   setOvenCapacity(Math.round(v));
               }}
             />
+            <span id="custom-layout-robot-cell">{text.robotCellLabel}</span>
+            <Switch
+              aria-labelledby="custom-layout-robot-cell"
+              checked={withRobotCell}
+              onCheckedChange={setWithRobotCell}
+            />
             <Button
               type="button"
               variant="secondary"
@@ -595,13 +723,103 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
           </div>
         </section>
 
+        {layouts.length > 0 && (
+          <section className="workflow-scenario-panel">
+            <h3>{text.reachTitle}</h3>
+            <p>{text.reachIntro}</p>
+            <div className="workflow-operation-editor">
+              <label htmlFor="reach-check-layout">
+                {text.reachLayoutLabel}
+              </label>
+              <Select.Root
+                items={reachLayouts}
+                value={reachLayout}
+                onValueChange={(value) => {
+                  if (value !== null) setReachLayoutId(value);
+                }}
+              >
+                <Select.Trigger
+                  id="reach-check-layout"
+                  aria-label={text.reachLayoutLabel}
+                >
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.ItemsPopup items={reachLayouts} />
+              </Select.Root>
+            </div>
+            {reachLayout !== null && (
+              <ServerPhysicsVerify
+                key={reachLayout}
+                organisationId={props.organisationId}
+                canManage={props.canManage}
+                target={{ kind: "layout", layoutId: reachLayout }}
+                onVerified={() => undefined}
+              />
+            )}
+          </section>
+        )}
+
         <section className="workflow-scenario-panel">
-          <h3>{text.scenariosTitle}</h3>
+          <div className="custom-scenario-header-row">
+            <h3>{text.scenariosTitle}</h3>
+            {props.canManage && scenarioEditor === null && (
+              <div className="custom-scenario-action-group">
+                {selectedScenarioId.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setScenarioNotice(null);
+                      setScenarioEditor({
+                        kind: "edit",
+                        scenarioId: selectedScenarioId,
+                      });
+                    }}
+                  >
+                    {text.editScenarioButton}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setScenarioNotice(null);
+                    setScenarioEditor({ kind: "create" });
+                  }}
+                >
+                  {text.newScenarioButton}
+                </Button>
+              </div>
+            )}
+          </div>
+          {scenarioNotice !== null && <p role="status">{scenarioNotice}</p>}
+          {scenarioEditor !== null && (
+            <CustomScenarioForm
+              key={
+                scenarioEditor.kind === "edit"
+                  ? `edit:${scenarioEditor.scenarioId}`
+                  : "create"
+              }
+              organisationId={props.organisationId}
+              canManage={props.canManage}
+              layouts={layouts}
+              existingScenarioIds={existingScenarioIds}
+              editScenarioId={
+                scenarioEditor.kind === "edit"
+                  ? scenarioEditor.scenarioId
+                  : undefined
+              }
+              onCancel={() => setScenarioEditor(null)}
+              onSaved={handleScenarioSaved}
+            />
+          )}
           {scenarios.length === 0 ? (
             <p>{text.noScenarios}</p>
           ) : (
             <div className="workflow-operation-editor">
-              <label htmlFor="sweep-scenario-select">{text.scenarioLabel}</label>
+              <label htmlFor="sweep-scenario-select">
+                {text.scenarioLabel}
+              </label>
               <Select.Root
                 items={scenarioItems}
                 value={selectedScenarioId}

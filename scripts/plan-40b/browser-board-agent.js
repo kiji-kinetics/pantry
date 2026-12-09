@@ -5,7 +5,7 @@ async (page) => {
   // arguments in parts, as a real model does: the fields one by one, then
   // the text two letters at a time.
   //
-  // The owner opens the Menus page with the chat beside it, makes a free
+  // The owner opens the Menu Designer page with the chat beside it, makes a free
   // canvas board and asks the chat to change it, one edit for each request:
   // move the heading, resize it, add a note, rewrite the note. A private
   // chat holds each board edit until the owner allows it (Plan 27C): the
@@ -273,8 +273,9 @@ async (page) => {
     await page.addInitScript(designToolsOn);
     const url = `${PORTAL}/menu-chat-preview.html?organisation=${fixtures.organisationId}&preferenceUser=${owner.userId}`;
     await page.goto(url);
-    const start = page.getByRole("form", { name: "Design a menu" });
+    const start = page.locator(".menu-board-start");
     await start.waitFor({ timeout: 60_000 });
+    await start.getByRole("button", { name: "Design a menu screen", exact: true }).click();
     await start.locator(`input[value="canvas_landscape:poster"]`).check();
     await start.getByLabel("Name", { exact: true }).fill("Spring board");
     await start.getByRole("button", { name: "Create menu", exact: true }).click();

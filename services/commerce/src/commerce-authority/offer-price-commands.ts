@@ -31,6 +31,12 @@ type OfferPriceCommandRefusal = Readonly<{
     | "offer_price_unchanged"
     | "offer_price_commit_lost";
   field?: string;
+  /** The record whose revision moved since the approval, when one did. */
+  stale?: Readonly<{
+    kind: "offer" | "offer_price_policy";
+    expected: number;
+    actual: number;
+  }>;
 }>;
 
 export type OfferPriceCommandResult<T> =
@@ -209,8 +215,27 @@ export function adjustOfferPriceDecision(
     currentPriceMinor: offer.priceMinor,
     currentCurrency: offer.currency,
   });
-  if (!decided.ok)
-    return { ok: false, refusal: { code: decided.refusal.code } };
+  if (!decided.ok) {
+    const { code } = decided.refusal;
+    const stale =
+      code === "offer_revision_stale"
+        ? {
+            kind: "offer" as const,
+            expected: command.expectedOfferRevision,
+            actual: offer.revision,
+          }
+        : code === "offer_price_policy_stale"
+          ? {
+              kind: "offer_price_policy" as const,
+              expected: command.expectedPolicyRevision,
+              actual: policy.revision,
+            }
+          : undefined;
+    return {
+      ok: false,
+      refusal: stale === undefined ? { code } : { code, stale },
+    };
+  }
   const resulting = readOfferResource(
     input.database,
     command.merchantId,

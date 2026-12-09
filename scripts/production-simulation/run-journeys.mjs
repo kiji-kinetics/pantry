@@ -40,8 +40,8 @@
 // waits until GET ready answers, runs the journey, and then stops the server.
 // A server that loads TypeScript sources gives tool "tsx" (the --tsx command).
 //
-// CI runs its journeys through this index: one job for each of the sets ci-1 to
-// ci-3 and, for a Kitchen change, kitchen-long-1 to kitchen-long-4
+// CI runs its journeys through this index: one job for each numbered set ci-N
+// and, for a Kitchen change, each set kitchen-long-N
 // (.github/workflows/pantry.yml), so the commands and their time limits have
 // one source. run.timeoutMs of a browser
 // journey (default 600000) limits its one browser call. --check refuses a
@@ -63,6 +63,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import { JOURNEY_WAIT_MS } from "../lib/browser-journey.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const INDEX = "scripts/production-simulation/journeys.json";
@@ -598,6 +599,18 @@ function checkIndex(strict) {
       );
     if (!STATUSES.includes(journey.status))
       found.push(`${where}: status is one of ${STATUSES.join(", ")}`);
+    if (
+      journey.run?.tool === "browser" &&
+      existsSync(join(root, journey.file ?? ""))
+    )
+      for (const [, wait] of readFileSync(
+        join(root, journey.file),
+        "utf8",
+      ).matchAll(/setDefaultTimeout\(([\d_]+)\)/gu))
+        if (Number(wait.replaceAll("_", "")) < JOURNEY_WAIT_MS)
+          found.push(
+            `${where}: setDefaultTimeout(${wait}) is under the ${JOURNEY_WAIT_MS} ms of the browser harness, which a slow runner needs`,
+          );
     if (!strict) continue;
     if (
       journey.status === "passes" &&
@@ -652,6 +665,20 @@ function checkIndex(strict) {
           `set ${name}: ${id} does not pass today (${journey.status})`,
         );
     }
+  // A journey that no CI set runs falls out of date (Refactor 19, step 11).
+  const covered = new Set(
+    Object.keys(index.sets ?? {})
+      .filter((name) => /-\d+$/u.test(name))
+      .flatMap((name) => membersOf(name) ?? []),
+  );
+  for (const id of covered)
+    for (const read of byId.has(id) ? dependencies(byId.get(id)) : [])
+      covered.add(read);
+  for (const journey of index.journeys)
+    if (!covered.has(journey.id))
+      found.push(
+        `${journey.id}: no numbered set runs it; add it to a set ci-N, or delete the journey`,
+      );
   const listed = new Set(index.journeys.map((journey) => journey.file));
   for (const folder of JOURNEY_FOLDERS)
     for (const name of readdirSync(join(root, folder)))

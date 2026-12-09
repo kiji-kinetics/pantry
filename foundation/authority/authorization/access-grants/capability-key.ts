@@ -21,22 +21,10 @@ export type ProviderCapabilityDefinition = Readonly<{
 
 export type FileCapabilityDefinition = Readonly<FileResourceGrantTarget>;
 
-type CustomConnectorCapabilityDefinition = Readonly<{
-  readonly kind: "custom_connector_operation";
-  readonly capabilityId: string;
-  readonly capabilityVersion: number;
-  readonly integrationAccountId: string;
-  readonly connectorId: string;
-  readonly definitionRevision: number;
-  readonly definitionDigest: string;
-  readonly operationId: string;
-}>;
-
 export type CapabilityDefinition =
   | PlatformCapabilityDefinition
   | ProviderCapabilityDefinition
-  | FileCapabilityDefinition
-  | CustomConnectorCapabilityDefinition;
+  | FileCapabilityDefinition;
 
 export type CapabilityKeyParseError =
   | { readonly code: "invalid_capability_key"; readonly value: string }
@@ -50,24 +38,7 @@ export function encodeCapabilityKey(definition: CapabilityDefinition): string {
       return encodeProviderCapabilityKey(definition);
     case "file_resource":
       return encodeFileCapabilityKey(definition);
-    case "custom_connector_operation":
-      return encodeCustomConnectorCapabilityKey(definition);
   }
-}
-
-function encodeCustomConnectorCapabilityKey(
-  definition: CustomConnectorCapabilityDefinition,
-): string {
-  return [
-    "custom_connector",
-    definition.capabilityId,
-    String(definition.capabilityVersion),
-    definition.integrationAccountId,
-    definition.connectorId,
-    String(definition.definitionRevision),
-    definition.definitionDigest,
-    definition.operationId,
-  ].join(":");
 }
 
 function encodeFileCapabilityKey(definition: FileCapabilityDefinition): string {
@@ -181,44 +152,6 @@ export function parseCapabilityKey(
       },
     };
   }
-  if (kind === "custom_connector" && parts.length === 8) {
-    const capabilityId = parts[1];
-    const capabilityVersion = parseCapabilityVersion(parts[2]);
-    const integrationAccountId = parts[3];
-    const connectorId = parts[4];
-    const definitionRevision = parseCapabilityVersion(parts[5]);
-    const definitionDigest = parts[6];
-    const operationId = parts[7];
-    if (
-      (capabilityId !== "custom_connector.read" &&
-        capabilityId !== "custom_connector.write") ||
-      capabilityVersion !== 1 ||
-      integrationAccountId === undefined ||
-      integrationAccountId.length === 0 ||
-      connectorId === undefined ||
-      connectorId.length === 0 ||
-      definitionRevision === null ||
-      definitionDigest === undefined ||
-      !/^[0-9a-f]{64}$/u.test(definitionDigest) ||
-      operationId === undefined ||
-      !/^[a-z][a-z0-9_]{0,47}$/u.test(operationId)
-    ) {
-      return invalidKey(value);
-    }
-    return {
-      ok: true,
-      value: {
-        kind: "custom_connector_operation",
-        capabilityId,
-        capabilityVersion,
-        integrationAccountId,
-        connectorId,
-        definitionRevision,
-        definitionDigest,
-        operationId,
-      },
-    };
-  }
   return invalidKey(value);
 }
 
@@ -240,26 +173,6 @@ export function parseFileResourceScope(
 ): FileResourceScope | null {
   if (!isRecord(value) || typeof value.kind !== "string") return null;
   switch (value.kind) {
-    case "dropbox_folder":
-      return hasExactKeys(value, ["kind", "providerFolderId", "pathDisplay"]) &&
-        isNonBlankString(value.providerFolderId) &&
-        isNonBlankString(value.pathDisplay)
-        ? {
-            kind: value.kind,
-            providerFolderId: value.providerFolderId,
-            pathDisplay: value.pathDisplay,
-          }
-        : null;
-    case "dropbox_file":
-      return hasExactKeys(value, ["kind", "providerFileId", "pathDisplay"]) &&
-        isNonBlankString(value.providerFileId) &&
-        isNonBlankString(value.pathDisplay)
-        ? {
-            kind: value.kind,
-            providerFileId: value.providerFileId,
-            pathDisplay: value.pathDisplay,
-          }
-        : null;
     case "gdrive_file":
       return hasExactKeys(value, ["kind", "providerFileId", "name"]) &&
         isNonBlankString(value.providerFileId) &&

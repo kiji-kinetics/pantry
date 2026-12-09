@@ -19,10 +19,9 @@ import {
   DialogHeading,
   syncDialog,
 } from "@kiji-kinetics/ui/dialog";
-import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage } from "@kiji-kinetics/ui/language";
-import "@kiji-kinetics/ui/action-menu.css";
+import { ActionMenuContent } from "@kiji-kinetics/ui/action-menu";
 import { INBOX_TEXT } from "./inbox-messages";
 
 const PROCESSING_TEXT = defineMessages({
@@ -145,12 +144,10 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
           </button>
         </Menu.Trigger>
         <Menu.Portal>
-          <Menu.Content
-            className="action-menu mail-processing-menu"
+          <ActionMenuContent
+            className="mail-processing-menu"
             aria-label={text.inboxOptions}
             align="end"
-            sideOffset={6}
-            collisionPadding={12}
             onCloseAutoFocus={finishMenuFocus.bind(
               null,
               dialog,
@@ -159,7 +156,6 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
               props,
             )}
           >
-            <GlideHighlight target="[data-highlighted]" />
             <Menu.Group className="action-menu-section">
               <Menu.Label className="action-menu-heading">
                 {text.show}
@@ -248,7 +244,7 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
                 </a>
               </Menu.Item>
             )}
-          </Menu.Content>
+          </ActionMenuContent>
         </Menu.Portal>
       </Menu.Root>
       <dialog

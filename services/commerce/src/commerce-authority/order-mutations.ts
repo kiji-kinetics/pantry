@@ -1,5 +1,4 @@
-// The mutations of draft orders, returns and order edits, as the ledger
-// commits them.
+// The mutations of returns and order edits, as the ledger commits them.
 import {
   orderChangeAllocationWrite,
   writeInventoryAllocation,
@@ -10,10 +9,6 @@ import {
   insertReceiptMovement,
   updateInventoryPosition,
 } from "../inventory-persistence.ts";
-import {
-  type DraftOrderCommitRequest,
-  writeDraftOrder,
-} from "../plugins/draft-orders/index.ts";
 import { inventoryMovementObservations } from "./inventory.ts";
 import {
   fulfillmentObservation,
@@ -30,49 +25,6 @@ import {
   writeReturn,
 } from "../plugins/returns/index.ts";
 import type { CommerceMutation } from "./ledger.ts";
-
-export function draftOrderMutation(
-  request: DraftOrderCommitRequest,
-  committedAt: string,
-  sealBuyerEmail: (merchantId: string, email: string, at: string) => string,
-): CommerceMutation {
-  const { command, merchant, draft } = request;
-  const commandKind =
-    command.schemaVersion === "commerce.create-draft-order.v1"
-      ? ("create_draft_order" as const)
-      : command.schemaVersion === "commerce.update-draft-order.v1"
-        ? ("update_draft_order" as const)
-        : command.schemaVersion === "commerce.send-draft-invoice.v1"
-          ? ("send_draft_invoice" as const)
-          : ("cancel_draft_order" as const);
-  return {
-    command,
-    merchant,
-    committedAt,
-    commandKind,
-    resource: { kind: "draft_order", id: draft.id, revision: draft.revision },
-    observations: [],
-    write: (database) => {
-      writeDraftOrder(
-        database,
-        command.merchantId,
-        request.buyerEmail === undefined
-          ? draft
-          : {
-              ...draft,
-              buyer: {
-                customerId: sealBuyerEmail(
-                  command.merchantId,
-                  request.buyerEmail,
-                  committedAt,
-                ),
-                email: null,
-              },
-            },
-      );
-    },
-  };
-}
 
 export function returnMutation(
   request: ReturnCommitRequest,

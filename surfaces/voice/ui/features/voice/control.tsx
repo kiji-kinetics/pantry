@@ -20,10 +20,12 @@ import {
   HardDriveDownload,
   Laptop,
   Mic,
+  MicOff,
   Trash2,
   X,
 } from "lucide-react";
 import React from "react";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { createPortal } from "react-dom";
 
 import {
@@ -109,17 +111,26 @@ function statusText(
       return messages.transcribing;
     case "needs_tap":
       return null;
+    // A stopped state is the crossed microphone: its label gives the reason.
     case "blocked":
-      switch (status.reason) {
-        case "other_tab":
-          return messages.otherTab;
-        case "microphone":
-          return messages.allowMicrophone;
-        case "voice_disabled":
-          return messages.offForWorkspace;
-        case "failed":
-          return messages.failed;
-      }
+      return null;
+  }
+}
+
+/** Why voice control does not listen, as the label of the microphone button. */
+function blockedReason(
+  status: Variant<VoiceStatus, "blocked">,
+  messages: VoiceMessages,
+): string {
+  switch (status.reason) {
+    case "other_tab":
+      return messages.otherTab;
+    case "microphone":
+      return messages.allowMicrophone;
+    case "voice_disabled":
+      return messages.offForWorkspace;
+    case "failed":
+      return messages.failed;
   }
 }
 
@@ -131,6 +142,7 @@ function talkKeyName(messages: VoiceMessages): string | null {
 
 /** How to give a command, as the label of the microphone button. */
 function toggleLabel(status: VoiceStatus, messages: VoiceMessages): string {
+  if (status.kind === "blocked") return blockedReason(status, messages);
   if (status.kind !== "listening") return messages.voiceControl;
   return messages.onSay(WAKE_PHRASE, talkKeyName(messages));
 }
@@ -196,15 +208,18 @@ export function VoiceControl(props: Props): React.ReactNode {
   const messages = useMessages(VOICE_MESSAGES);
   const [open, setOpen] = React.useState(false);
   const [askAccess, setAskAccess] = React.useState(false);
-  const blockedByPolicy =
-    status.kind === "blocked" && status.reason === "voice_disabled";
+  // Only a person's own start asks. A reload or a chat that opens shows the state.
+  const refusedAfterAsk =
+    status.kind === "blocked" &&
+    status.reason === "voice_disabled" &&
+    status.asked;
 
   React.useEffect(() => {
     void session.resume();
   }, [session]);
   React.useEffect(() => {
-    if (blockedByPolicy) setAskAccess(true);
-  }, [blockedByPolicy]);
+    if (refusedAfterAsk) setAskAccess(true);
+  }, [refusedAfterAsk]);
 
   const text = statusText(status, messages);
   const wave = voiceWaveState(status);
@@ -251,6 +266,8 @@ export function VoiceControl(props: Props): React.ReactNode {
       >
         {wave !== null ? (
           <VoiceWave state={wave} level={session.level} />
+        ) : status.kind === "blocked" ? (
+          <MicOff aria-hidden="true" size={17} />
         ) : (
           <Mic aria-hidden="true" size={17} />
         )}
@@ -305,7 +322,7 @@ function dialogStatus(
         text:
           status.reason === "failed"
             ? messages.stopped
-            : (statusText(status, messages) ?? ""),
+            : blockedReason(status, messages),
       };
   }
 }
@@ -330,13 +347,11 @@ export function VoiceDialog(
   const [host, setHost] = React.useState(() => session.hostChoice);
   const on = status.kind !== "off" && voiceControlIsOn(organisationId);
   const talkKey = talkKeyName(messages);
-  const close = () => {
-    setView("main");
-    props.close();
-  };
+  const close = props.close;
 
   React.useEffect(() => {
-    syncDialog(dialog, open);
+    // The dialog fades out with the view it shows, then opens on the main one.
+    syncDialog(dialog, open, () => setView("main"));
     if (!open) return;
     void navigator.mediaDevices
       ?.enumerateDevices()

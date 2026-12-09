@@ -68,7 +68,7 @@ export type ActionAuthority =
   | Readonly<{ kind: "integration_account" }>
   | CustomConnectorActionAuthority;
 
-export type CustomConnectorActionAuthority = Readonly<{
+type CustomConnectorActionAuthority = Readonly<{
   readonly kind: "custom_connector";
   readonly connectorId: string;
   readonly definitionRevision: number;
@@ -1594,20 +1594,9 @@ function partitionAdmitsAction(
   providerResourceScope: string,
   authority: ActionAuthority,
 ): boolean {
-  if (authority.kind === "custom_connector") {
-    return partition.capabilityKeys.includes(
-      [
-        "custom_connector",
-        "custom_connector.write",
-        "1",
-        integrationAccountId,
-        authority.connectorId,
-        String(authority.definitionRevision),
-        authority.definitionDigest,
-        authority.operationId,
-      ].join(":"),
-    );
-  }
+  // Refactor 19 removed the custom connectors: no partition holds their key,
+  // and a stored action only replays.
+  if (authority.kind === "custom_connector") return false;
   const prefix = `provider:commerce.action.propose:1:${integrationAccountId}:`;
   return (
     partition.capabilityKeys.includes(`${prefix}${providerResourceScope}`) ||

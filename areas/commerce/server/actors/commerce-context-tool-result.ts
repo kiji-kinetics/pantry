@@ -3,6 +3,7 @@ import { StructuredToolResult } from "@kiji-kinetics/agent-tools/structured-resu
 import { isSystemCommerceEntity } from "@kiji-kinetics/commerce-contracts";
 import type { HarnessToolOutput } from "@kiji-kinetics/contracts";
 import type { CommerceGraphQueryResult } from "@kiji-kinetics/commerce-contracts";
+import { commerceSourceSchema } from "@kiji-kinetics/commerce-contracts/records/provenance";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 
@@ -23,12 +24,7 @@ const reference = Type.Object({
 const provenance = Type.Object({
   organisationId: Type.String(),
   integrationAccountId: Type.String(),
-  source: Type.Union([
-    Type.Literal("shopify"),
-    Type.Literal("stripe"),
-    Type.Literal("lab"),
-    Type.Literal("commerce"),
-  ]),
+  source: commerceSourceSchema,
   resourceType: Type.String(),
   resourceId: Type.String(),
   revision,

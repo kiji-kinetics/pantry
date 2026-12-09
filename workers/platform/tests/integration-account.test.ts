@@ -12,7 +12,6 @@ import {
   createConnectedIntegration,
   disableIntegrationAccount,
   finalizeConnectedIntegrationAccount,
-  listActiveProviderAccountTargets,
   listIntegrationAccounts,
   integrationAccountAllowsCredentialMutation,
   providerConnectionAllowsCredentialMutation,
@@ -487,10 +486,10 @@ async function defaultSwitchWithoutDestinationTest(): Promise<void> {
   );
   const commerce = await createConnectedIntegration(
     db,
-    stripeSeed(
+    merchantAccountSeed(
       organisation.organisationId,
       owner.userId,
-      requireVaultHandle("vault:organisation:stripe:acct_primary:oauth:g1"),
+      requireVaultHandle("vault:organisation:square:acct_primary:oauth:g1"),
       NOW + 2,
       "acct_primary",
     ),
@@ -571,20 +570,20 @@ async function defaultDisableReplacementTest(): Promise<void> {
   });
   const first = await createConnectedIntegration(
     db,
-    stripeSeed(
+    merchantAccountSeed(
       organisation.organisationId,
       owner.userId,
-      requireVaultHandle("vault:organisation:stripe:acct_1:oauth:g1"),
+      requireVaultHandle("vault:organisation:square:acct_1:oauth:g1"),
       NOW,
       "acct_1",
     ),
   );
   const replacement = await createConnectedIntegration(
     db,
-    stripeSeed(
+    merchantAccountSeed(
       organisation.organisationId,
       owner.userId,
-      requireVaultHandle("vault:organisation:stripe:acct_2:oauth:g1"),
+      requireVaultHandle("vault:organisation:square:acct_2:oauth:g1"),
       NOW + 1,
       "acct_2",
     ),
@@ -724,21 +723,21 @@ async function reconnectLifecycleTest(): Promise<void> {
     now: NOW,
   });
   const firstCredential = requireVaultHandle(
-    "vault:organisation:stripe:acct_1:oauth:g1",
+    "vault:organisation:square:acct_1:oauth:g1",
   );
   const secondCredential = requireVaultHandle(
-    "vault:organisation:stripe:acct_1:oauth:g2",
+    "vault:organisation:square:acct_1:oauth:g2",
   );
   const thirdCredential = requireVaultHandle(
-    "vault:organisation:stripe:acct_1:oauth:g3",
+    "vault:organisation:square:acct_1:oauth:g3",
   );
   const signingSecret = requireVaultHandle(
-    "vault:organisation:stripe:acct_1:webhook:g1",
+    "vault:organisation:square:acct_1:webhook:g1",
   );
 
   const first = await createConnectedIntegration(
     db,
-    stripeSeed(
+    merchantAccountSeed(
       organisation.organisationId,
       owner.userId,
       firstCredential,
@@ -763,7 +762,7 @@ async function reconnectLifecycleTest(): Promise<void> {
     db,
     organisationId: organisation.organisationId,
     integrationAccountId: first.account.integrationAccountId,
-    provider: "stripe",
+    provider: "square",
     environment: "development",
     providerNativeId: "we_1",
     eventType: "commerce_events",
@@ -775,22 +774,12 @@ async function reconnectLifecycleTest(): Promise<void> {
     now: NOW + 1,
   });
   await expect(
-    listActiveProviderAccountTargets({
-      db,
-      provider: "stripe",
-      providerAccountId: "acct_1",
-      providerNativeId: "we_1",
-    }),
-  ).resolves.toEqual([
-    {
-      organisationId: organisation.organisationId,
-      integrationAccountId: first.account.integrationAccountId,
-    },
-  ]);
+    webhookLifecycle(db, first.account.integrationAccountId),
+  ).resolves.toBe("live");
 
   const second = await createConnectedIntegration(
     db,
-    stripeSeed(
+    merchantAccountSeed(
       organisation.organisationId,
       owner.userId,
       secondCredential,
@@ -862,7 +851,7 @@ async function reconnectLifecycleTest(): Promise<void> {
 
   const third = await createConnectedIntegration(
     db,
-    stripeSeed(
+    merchantAccountSeed(
       organisation.organisationId,
       owner.userId,
       thirdCredential,
@@ -1076,7 +1065,7 @@ async function credentialGenerationLifecycle(
     .first();
 }
 
-function stripeSeed(
+function merchantAccountSeed(
   organisationId: OrganisationId,
   userId: UserId,
   credentialRef: VaultHandle,
@@ -1085,7 +1074,7 @@ function stripeSeed(
 ): ConnectedIntegrationSeed {
   return {
     organisationId,
-    provider: "stripe",
+    provider: "square",
     providerSubjectId: providerAccountId,
     environment: "development",
     authMode: "shared_pantry_app",
@@ -1094,7 +1083,7 @@ function stripeSeed(
     createdByUserId: userId,
     providerAccountId,
     accountKind: "merchant_account",
-    displayName: "Stripe account",
+    displayName: "Square account",
     capabilities: ["payments.read", "refunds.propose"],
     audiencePolicy: { kind: "operator" },
     retentionPolicy: { kind: "organisation_default" },

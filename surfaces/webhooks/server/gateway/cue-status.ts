@@ -1,4 +1,3 @@
-import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   readNumberField,
   readStringField,
@@ -13,7 +12,12 @@ import {
   readJsonObject,
 } from "@kiji-kinetics/kernel/http";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { fieldErrorResponse, isAuthorizedOrganisationAdminRequest, jsonBodyErrorResponse } from "@kiji-kinetics/control/worker/gateway/request-helpers";
+import {
+  fieldErrorResponse,
+  isAuthorizedOrganisationAdminRequest,
+  jsonBodyErrorResponse,
+  resolveAdminOrganisationScope,
+} from "./request-helpers";
 
 type CueStatusRow = {
   cueId: unknown;
@@ -33,7 +37,7 @@ type CueStatusEntry = {
   at: number;
 };
 
-type CueStatusSource = "stripe" | "shopify" | "slack";
+type CueStatusSource = "slack";
 
 export async function handleCueStatus(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") {
@@ -58,17 +62,11 @@ export async function handleCueStatus(request: Request, env: Env): Promise<Respo
     return fieldErrorResponse(organisationId.error);
   }
 
-  const execution = await OrganisationExecutionScope.resolve(
+  const execution = await resolveAdminOrganisationScope(
     env,
     organisationId.value,
   );
-  if (!execution.ok) {
-    return errorResponse(
-      execution.error.code,
-      "The organisation region is unavailable.",
-      503,
-    );
-  }
+  if (!execution.ok) return execution.error;
   const scope = execution.value;
 
   if (!source.ok || !isCueStatusSource(source.value)) {
@@ -153,5 +151,5 @@ function isCueAcceptanceDecision(
 }
 
 function isCueStatusSource(raw: string): raw is CueStatusSource {
-  return raw === "stripe" || raw === "shopify" || raw === "slack";
+  return raw === "slack";
 }

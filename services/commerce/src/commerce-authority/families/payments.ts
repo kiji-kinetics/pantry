@@ -12,8 +12,6 @@ import {
 import type { CommerceCounterSaleHandoffResultV1 } from "@kiji-kinetics/commerce-contracts/records/api-admin";
 import { readPointOfSaleConfigurationForCheckout } from "../../point-of-sale-configuration-persistence.ts";
 import { rejected, sha256, validateMerchant } from "../ledger.ts";
-import { parseStripeDisputeEvent } from "../../payments/stripe/stripe-disputes.ts";
-import { readStripePaymentIntent } from "../../payments/stripe/stripe-payments.ts";
 import {
   listPaymentDisputes,
   listRefundAttemptsForOrder,
@@ -422,40 +420,6 @@ export abstract class PaymentFamily extends CheckoutFamily {
       );
     }
     return requireCounterSale(this.readCounterSale(merchantId, checkoutId));
-  }
-
-  /**
-   * Records a Stripe dispute of a payment that Commerce ran. The event was
-   * verified by the Worker; it must name this attempt's own PaymentIntent on
-   * the same connected account. Stripe's event id keys the receipt.
-   */
-  observeStripeDispute(
-    merchantId: string,
-    paymentAttemptId: string,
-    event: unknown,
-  ): CommerceMutationResultV1 {
-    const dispute = parseStripeDisputeEvent(event);
-    const merchant = this.ledger.readMerchant(merchantId);
-    if (dispute === undefined || merchant === undefined)
-      return rejected({ code: "invalid_command", field: "stripeDispute" });
-    const intent = readStripePaymentIntent(
-      this.database,
-      merchantId,
-      paymentAttemptId,
-    );
-    if (
-      intent === undefined ||
-      intent.paymentIntentId !== dispute.providerPaymentReference ||
-      intent.providerAccountId !== dispute.accountId
-    )
-      return rejected({
-        code: "resource_relationship_invalid",
-        field: "stripeDispute.paymentIntent",
-      });
-    return this.#observeProviderDispute(merchant.organisationId, merchantId, {
-      ...dispute,
-      paymentAttemptId,
-    });
   }
 
   /**

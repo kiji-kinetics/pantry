@@ -337,13 +337,13 @@ async function acceptsSlackActorJourney(context: TestContext): Promise<void> {
       countPreparationPhase(preparationTimings, turnId, "start_stream_sink"),
     ).toBe(1);
     expect(
-      countPreparationPhase(preparationTimings, turnId, "start_custom_catalog"),
+      countPreparationPhase(preparationTimings, turnId, "start_turn_authority"),
     ).toBe(1);
     expect(
       countPreparationPhase(
         preparationTimings,
         turnId,
-        "harness_custom_catalog",
+        "harness_turn_authority",
       ),
     ).toBe(1);
     expect(

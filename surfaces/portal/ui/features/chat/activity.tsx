@@ -1,22 +1,23 @@
 import React from "react";
-import {
-  ReasoningSteps,
-  ResponseIndicator,
-  type ReasoningStep,
-} from "@kiji-kinetics/ui/index";
-import type { ChatTimelineView, ChatWork } from "@kiji-kinetics/control-api/portal/chat";
+import { ResponseIndicator } from "@kiji-kinetics/ui/index";
+import type {
+  ChatTimelineView,
+  ChatWork,
+} from "@kiji-kinetics/control-api/portal/chat";
 import type { ChatStreamState } from "./delivery";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import {
+  collectChatTurns,
+  formatWorkDuration,
+  type TurnActivity,
+} from "./turn-activity";
 
 const ACTIVITY_MESSAGES = defineMessages({
   en: {
     elapsedHint: "Elapsed time in this view",
     workingFor: (duration: string) => `Working for ${duration}`,
-    seconds: (seconds: number) => `${seconds}s`,
-    minutes: (minutes: number, seconds: number) => `${minutes}m ${seconds}s`,
     sending: "Sending message…",
     waitingPermission: "Waiting for permission",
     waitingStop: "Waiting for stop confirmation",
@@ -25,14 +26,10 @@ const ACTIVITY_MESSAGES = defineMessages({
     paused: "Response paused",
     responding: "Responding…",
     working: "Working…",
-    activity: "Activity",
-    trail: (trail: string) => `Activity · ${trail}`,
   },
   ja: {
     elapsedHint: "この画面での経過時間",
     workingFor: (duration) => `作業時間 ${duration}`,
-    seconds: (seconds) => `${seconds}秒`,
-    minutes: (minutes, seconds) => `${minutes}分${seconds}秒`,
     sending: "メッセージを送信しています…",
     waitingPermission: "権限の承認を待っています",
     waitingStop: "停止の確認を待っています",
@@ -41,8 +38,6 @@ const ACTIVITY_MESSAGES = defineMessages({
     paused: "回答を一時停止しました",
     responding: "回答しています…",
     working: "作業しています…",
-    activity: "アクティビティ",
-    trail: (trail) => `アクティビティ · ${trail}`,
   },
 });
 
@@ -50,8 +45,6 @@ const ACTIVITY_MESSAGES = defineMessages({
 function activityText(): (typeof ACTIVITY_MESSAGES)["en"] {
   return ACTIVITY_MESSAGES[portalLanguage()];
 }
-
-type ToolEvent = Variant<ChatTimelineView, "tool_started" | "tool_settled">;
 
 type ChatResponseIndicatorProps = {
   readonly work: ChatWork | null;
@@ -95,18 +88,12 @@ export class ChatResponseIndicator extends React.Component<
             aria-live="off"
             title={text.elapsedHint}
           >
-            {text.workingFor(formatWorkingDuration(this.state.elapsed))}
+            {text.workingFor(formatWorkDuration(this.state.elapsed))}
           </span>
         ) : null}
       </div>
     );
   }
-}
-
-function formatWorkingDuration(seconds: number): string {
-  const text = activityText();
-  if (seconds < 60) return text.seconds(seconds);
-  return text.minutes(Math.floor(seconds / 60), seconds % 60);
 }
 
 function renderResponseIndicator(
@@ -126,9 +113,7 @@ function renderResponseIndicator(
       );
     case "cancelling":
       if (work.expiresAt <= Date.now())
-        return (
-          <ResponseIndicator state="waiting" label={text.waitingStop} />
-        );
+        return <ResponseIndicator state="waiting" label={text.waitingStop} />;
       return <ResponseIndicator state="running" label={text.stopping} />;
     case "running":
       if (work.expiresAt <= Date.now()) return null;
@@ -141,16 +126,16 @@ function renderResponseIndicator(
               <ResponseIndicator state="running" label={text.reconnecting} />
             );
           case "paused":
-            return (
-              <ResponseIndicator state="waiting" label={text.paused} />
-            );
+            return <ResponseIndicator state="waiting" label={text.paused} />;
           case "active":
             if (stream.text.length > 0)
               return (
                 <ResponseIndicator state="running" label={text.responding} />
               );
             if (stream.progress !== null)
-              return <ResponseIndicator state="running" label={stream.progress} />;
+              return (
+                <ResponseIndicator state="running" label={stream.progress} />
+              );
             break;
           default:
             return assertNever(stream, "Unknown response stream state");
@@ -163,14 +148,17 @@ function renderResponseIndicator(
 }
 
 /**
- * Renders the timeline. Each insert, such as a drafted message card, goes in
- * before the first event that came after it, so it shows where the agent made
- * it. Inserts newer than every event follow the timeline.
+ * Renders the timeline. The work of each turn is one line above its answer,
+ * in the place of the turn's first folded event. Each insert, such as a
+ * drafted message card, goes in before the first event that came after it,
+ * so it shows where the agent made it. Inserts newer than every event follow
+ * the timeline.
  */
 export function renderChatTimeline(
   events: readonly ChatTimelineView[],
   work: ChatWork,
   renderEvent: (event: ChatTimelineView) => React.ReactNode,
+  renderTurn: (turn: TurnActivity) => React.ReactNode,
   inserts: readonly ChatTimelineInsert[] = [],
 ): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
@@ -184,19 +172,16 @@ export function renderChatTimeline(
         );
     }
   };
-  const settled = new Set<string>();
   const latestFailure = new Map<string, string>();
   const recoveredRequests = new Set<string>();
   for (const event of events) {
-    if (event.kind === "tool_settled") settled.add(toolEventKey(event));
     if (event.kind === "run_failed") {
       latestFailure.set(event.requestId, event.eventId);
       recoveredRequests.delete(event.requestId);
     }
-    if (event.kind === "assistant" || event.kind === "connector")
-      recoveredRequests.add(event.requestId);
+    if (event.kind === "assistant") recoveredRequests.add(event.requestId);
   }
-  let tools: ToolEvent[] = [];
+  const { turns, folded } = collectChatTurns(events);
   for (const event of events) {
     if (
       event.kind === "run_failed" &&
@@ -205,25 +190,20 @@ export function renderChatTimeline(
         latestFailure.get(event.requestId) !== event.eventId)
     )
       continue;
-    if (event.kind === "tool_started" && settled.has(toolEventKey(event)))
-      continue;
-    const [firstTool] = tools;
-    if (firstTool !== undefined && firstTool.requestId !== event.requestId) {
-      nodes.push(renderToolSteps(tools, work));
-      tools = [];
-    }
-    if (event.kind === "tool_started" || event.kind === "tool_settled") {
-      tools.push(event);
-    } else {
-      if (tools.length > 0) {
-        nodes.push(renderToolSteps(tools, work));
-        tools = [];
-      }
+    if (folded.has(event.eventId)) {
+      const turn = turns.get(event.requestId);
+      if (turn?.firstEventId !== event.eventId) continue;
       placeBefore(event.createdAt);
-      nodes.push(renderEvent(event));
+      nodes.push(
+        <React.Fragment key={`turn:${turn.requestId}`}>
+          {renderTurn(turn)}
+        </React.Fragment>,
+      );
+      continue;
     }
+    placeBefore(event.createdAt);
+    nodes.push(renderEvent(event));
   }
-  if (tools.length > 0) nodes.push(renderToolSteps(tools, work));
   placeBefore(Number.POSITIVE_INFINITY);
   return nodes;
 }
@@ -239,67 +219,4 @@ function byInsertTime(
   right: ChatTimelineInsert,
 ): number {
   return left.createdAt - right.createdAt;
-}
-
-function toolEventKey(event: ToolEvent): string {
-  return JSON.stringify([event.requestId, event.tool.toolCallId]);
-}
-
-function renderToolSteps(
-  events: readonly ToolEvent[],
-  work: ChatWork,
-): React.ReactNode {
-  const steps = new Map<string, ReasoningStep>();
-  for (const event of events) {
-    steps.set(event.tool.toolCallId, {
-      id: event.tool.toolCallId,
-      label: event.tool.action,
-      detail:
-        event.kind === "tool_settled"
-          ? [event.summary, event.receipt?.summary].filter(Boolean).join(" · ")
-          : `${event.tool.object} · ${event.tool.destination}`,
-      state: toolStepState(event, work),
-    });
-  }
-  return (
-    <ReasoningSteps
-      key={events[0] ? toolEventKey(events[0]) : undefined}
-      summary={toolContextTrail(events)}
-      steps={Array.from(steps.values())}
-    />
-  );
-}
-
-function toolContextTrail(events: readonly ToolEvent[]): string {
-  const destinations: string[] = [];
-  for (const event of events) {
-    const destination = event.tool.destination;
-    if (destination && destinations[destinations.length - 1] !== destination)
-      destinations.push(destination);
-  }
-  const text = activityText();
-  if (destinations.length === 0) return text.activity;
-  return text.trail(destinations.join(" → "));
-}
-
-function toolStepState(
-  event: ToolEvent,
-  work: ChatWork,
-): ReasoningStep["state"] {
-  if (event.kind === "tool_started") {
-    return work.kind === "running" && work.requestId === event.requestId
-      ? "running"
-      : "waiting";
-  }
-  switch (event.outcome) {
-    case "succeeded":
-      return "completed";
-    case "failed":
-    case "denied":
-      return "failed";
-    case "indeterminate":
-      return "waiting";
-    default:
-      return assertNever(event.outcome, "Unknown tool outcome");
-  }
 }

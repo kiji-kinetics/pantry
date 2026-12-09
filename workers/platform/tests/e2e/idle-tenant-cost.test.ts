@@ -43,11 +43,7 @@ declare module "vitest" {
  * zero. Before you raise or add a line, calculate its cost for one shop for
  * 30 days and write the reason beside it.
  */
-const IDLE_HOUR_BUDGET: WriteCounts = {
-  // The time of the last check with Commerce, one row each 5 minutes. The
-  // Portal reads the shop as in sync from it. $0.009 for one shop for 30 days.
-  "rows ORGANISATION": 12,
-};
+const IDLE_HOUR_BUDGET: WriteCounts = {};
 
 /**
  * What the daily pass of one idle shop may write. One list of its attachments

@@ -8,10 +8,7 @@ import {
 import { isMerchantId } from "./merchant-id.ts";
 import { DurableObject } from "cloudflare:workers";
 
-import quickjsWasm from "quickjs-wasi/quickjs.wasm?module";
-
 import { CommerceAuthority } from "./commerce-authority.ts";
-import { QuickJsFunctionRuntime } from "./plugins/function-runtime.ts";
 import type { CommerceSigner } from "./commerce-authority/contracts.ts";
 import { DurableObjectCommerceDatabase } from "./durable-object-database.ts";
 import { CommerceHttpApi } from "./http.ts";
@@ -49,11 +46,6 @@ import { FetchWebhookSender, publicHttpsAddress } from "./webhooks.ts";
 import { ApiAccess } from "./api-access.ts";
 import { FeedConsumers } from "./feed-consumers.ts";
 import {
-  StripeApi,
-  StripePaymentAccounts,
-  StripePaymentGateway,
-} from "./payments/stripe/stripe-payments.ts";
-import {
   SquarePaymentAccounts,
   SquarePaymentGateway,
   SquareTerminalGateway,
@@ -67,7 +59,6 @@ import { KomojuPaymentGateway } from "./payments/komoju/komoju-payments.ts";
 import { SquareApi } from "./payments/square/square-api.ts";
 import { SquareConnections } from "./payments/square/square-connection.ts";
 import { CustomerVault } from "./plugins/customers/index.ts";
-import { verifiedStripeNotification } from "./payments/stripe/stripe-webhooks.ts";
 import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 import { R2ArchiveStore, type R2BucketLike } from "./archive.ts";
 import { R2MediaStore, type R2MediaBucket } from "./plugins/media/index.ts";
@@ -77,7 +68,6 @@ import {
   parseShopNameOwner,
   type ShopNameOwner,
 } from "./shop-names.ts";
-import { handleMcpRequest, mcpMerchantId } from "./mcp-server.ts";
 
 const SHOP_NAME_OWNER_KEY = "owner";
 
@@ -156,15 +146,6 @@ export type Env = Readonly<{
    * Unset or `rust` keeps the Rust result; both run and are compared.
    */
   /**
-   * Stripe payments that Commerce runs itself (Plan 76 phase 3), with the
-   * platform's Connect keys and the Connect webhook secret. The secret key
-   * alone lets merchants connect accounts; payments also need the
-   * publishable key, and without it every online payment is unavailable.
-   */
-  STRIPE_SECRET_KEY?: string;
-  STRIPE_PUBLISHABLE_KEY?: string;
-  STRIPE_WEBHOOK_SECRET?: string;
-  /**
    * The Square application that issues merchants' OAuth tokens (Plan 77
    * step 8). Without it a connected Square token is used until it expires.
    */
@@ -176,7 +157,6 @@ export class CommerceMerchantDO extends DurableObject<Env> {
   readonly #database: DurableObjectCommerceDatabase;
   readonly #env: Env;
   readonly #access: ApiAccess;
-  readonly #stripeAccounts: StripePaymentAccounts | undefined;
   #api: Promise<CommerceHttpApi> | undefined;
   #webhookPass: Promise<void> | undefined;
   #webhookPassAgain = false;
@@ -191,44 +171,6 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       operatorToken: env.COMMERCE_SERVICE_TOKEN,
       now: () => this.now(),
     });
-    this.#stripeAccounts = this.#connectStripe(env);
-  }
-
-  // A wrong Stripe key leaves online payments unavailable; it must not stop
-  // the merchant's object.
-  #connectStripe(env: Env): StripePaymentAccounts | undefined {
-    if (env.STRIPE_SECRET_KEY === undefined) return undefined;
-    try {
-      return new StripePaymentAccounts({
-        database: this.#database,
-        api: new StripeApi({ secretKey: env.STRIPE_SECRET_KEY }),
-        now: () => this.now(),
-      });
-    } catch (error) {
-      console.warn("commerce.stripe_unconfigured", errorMessage(error));
-      return undefined;
-    }
-  }
-
-  #stripeGateway(
-    fallback: UnavailablePaymentGateway,
-  ): StripePaymentGateway | undefined {
-    const accounts = this.#stripeAccounts;
-    const publishableKey = this.#env.STRIPE_PUBLISHABLE_KEY;
-    if (accounts === undefined || publishableKey === undefined)
-      return undefined;
-    try {
-      return new StripePaymentGateway({
-        accounts,
-        database: this.#database,
-        publishableKey,
-        fallback,
-        now: () => this.now(),
-      });
-    } catch (error) {
-      console.warn("commerce.stripe_unconfigured", errorMessage(error));
-      return undefined;
-    }
   }
 
   // The routes this object answers before the HTTP API: an API key or an
@@ -261,10 +203,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
   protected paymentGateways(): Readonly<{
     paymentGateway: PaymentProvider;
   }> {
-    const unavailable = new UnavailablePaymentGateway();
-    return {
-      paymentGateway: this.#stripeGateway(unavailable) ?? unavailable,
-    };
+    return { paymentGateway: new UnavailablePaymentGateway() };
   }
 
   async #migrateOutboxSignatures(signer: CommerceSigner): Promise<void> {
@@ -305,15 +244,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
         : jsonResponse(200, inventory);
     }
     const api = await this.#initializedApi();
-    // The MCP server's tools call this same API (Plan 40B phase 6).
-    const mcpMerchant = mcpMerchantId(request);
-    const response =
-      mcpMerchant === undefined
-        ? await api.handle(request)
-        : await handleMcpRequest(request, mcpMerchant, {
-            access: this.#access,
-            dispatch: (inner) => api.handle(inner),
-          });
+    const response = await api.handle(request);
     // Email and webhooks go out after the command committed; a failure
     // leaves them queued for the alarm.
     this.ctx.waitUntil(api.deliverNotifications().catch(() => 0));
@@ -510,8 +441,8 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       now,
     });
     const gateways = this.paymentGateways();
-    // Each gateway claims only its own bindings: KOMOJU, Square, then Stripe,
-    // and the end of the chain refuses the rest as unavailable.
+    // Each gateway claims only its own bindings: KOMOJU, then Square, and
+    // the end of the chain refuses the rest as unavailable.
     const authority = new CommerceAuthority({
       database: this.#database,
       signer,
@@ -536,7 +467,6 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       shippingGateway: shipping.gateway,
       customerDataRoot,
       shipping,
-      functionRuntime: new QuickJsFunctionRuntime(quickjsWasm),
       webhookAddressAllowed: (url) => this.webhookAddressAllowed(url),
     });
     return new CommerceHttpApi({
@@ -554,16 +484,10 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       serviceToken: this.#env.COMMERCE_SERVICE_TOKEN,
       access: this.#access,
       feedConsumers: new FeedConsumers({ database: this.#database, now }),
-      ...(this.#stripeAccounts === undefined
-        ? {}
-        : { paymentAccounts: this.#stripeAccounts }),
       squareAccounts,
       komojuAccounts,
       bankPayouts: new BankPayouts({
         database: this.#database,
-        ...(this.#stripeAccounts === undefined
-          ? {}
-          : { stripe: this.#stripeAccounts }),
         square: squareAccounts,
         now,
       }),
@@ -628,11 +552,6 @@ export default {
         301,
       );
     }
-    if (
-      url.pathname === "/v1/providers/stripe/webhooks" &&
-      request.method === "POST"
-    )
-      return stripeWebhook(request, env);
     if (
       url.pathname.startsWith("/v1/providers/komoju/webhooks/") &&
       request.method === "POST"
@@ -809,62 +728,6 @@ class Ed25519WorkerSigner implements CommerceSigner {
   }
 }
 
-// Stripe's Connect notifications. A notification of a Commerce payment
-// asks that merchant's object to settle the attempt; the object reads the
-// payment from Stripe. Any failure answers 500, so Stripe sends it again.
-export async function stripeWebhook(
-  request: Request,
-  env: Pick<
-    Env,
-    | "STRIPE_WEBHOOK_SECRET"
-    | "STRIPE_SECRET_KEY"
-    | "COMMERCE_MERCHANT"
-    | "COMMERCE_SERVICE_TOKEN"
-  >,
-  // Stripe's API; a journey passes its own.
-  stripeFetch?: typeof fetch,
-): Promise<Response> {
-  const secret = env.STRIPE_WEBHOOK_SECRET;
-  if (secret === undefined)
-    return jsonResponse(404, { message: "Route not found" });
-  const body = await request.text();
-  const notification = verifiedStripeNotification(
-    body,
-    request.headers.get("stripe-signature"),
-    secret,
-    Math.floor(Date.now() / 1_000),
-  );
-  if (notification === undefined)
-    return jsonResponse(400, { message: "Invalid Stripe signature" });
-  if (notification.kind === "ignored")
-    return jsonResponse(200, { received: true });
-  if (notification.kind === "dispute")
-    return stripeDispute(notification, body, env, stripeFetch);
-  const merchant = encodeURIComponent(notification.merchantId);
-  const attempt = encodeURIComponent(notification.paymentAttemptId);
-  try {
-    const settled = await env.COMMERCE_MERCHANT.getByName(
-      merchantObjectName(notification.merchantId),
-    ).fetch(
-      new Request(
-        `https://commerce.internal/v1/internal/merchants/${merchant}/payment-attempts/${attempt}/settlement`,
-        {
-          method: "POST",
-          headers: { authorization: `Bearer ${env.COMMERCE_SERVICE_TOKEN}` },
-        },
-      ),
-    );
-    if (!settled.ok) return jsonResponse(500, { message: "Settlement failed" });
-    const body: unknown = await settled.json();
-    return isRecord(body) && body.state === "conflict"
-      ? jsonResponse(500, { message: "Settlement conflict" })
-      : jsonResponse(200, { received: true });
-  } catch (error) {
-    console.warn("commerce.stripe_webhook_failed", errorMessage(error));
-    return jsonResponse(500, { message: "Settlement failed" });
-  }
-}
-
 // KOMOJU's webhook of one merchant's binding (Plan 98). Each merchant has its
 // own KOMOJU account and webhook secret, so the path names the merchant and
 // the binding, and the merchant's object checks the signature with that
@@ -904,74 +767,6 @@ export async function komojuWebhook(
   } catch (error) {
     console.warn("commerce.komoju_webhook_failed", errorMessage(error));
     return jsonResponse(500, { message: "Settlement failed" });
-  }
-}
-
-// A dispute of a Commerce payment goes to the merchant whose metadata the
-// PaymentIntent carries. A PaymentIntent without it is not Commerce's, and
-// its dispute is acknowledged and left alone. A refused
-// dispute cannot change on a retry, so it is acknowledged with a warning.
-async function stripeDispute(
-  notification: Readonly<{
-    eventId: string;
-    accountId: string;
-    paymentIntentId: string;
-  }>,
-  body: string,
-  env: Pick<
-    Env,
-    "STRIPE_SECRET_KEY" | "COMMERCE_MERCHANT" | "COMMERCE_SERVICE_TOKEN"
-  >,
-  stripeFetch: typeof fetch | undefined,
-): Promise<Response> {
-  if (env.STRIPE_SECRET_KEY === undefined)
-    return jsonResponse(200, { received: true });
-  const intent = await new StripeApi({
-    secretKey: env.STRIPE_SECRET_KEY,
-    ...(stripeFetch === undefined ? {} : { fetch: stripeFetch }),
-  }).request(
-    "GET",
-    `/v1/payment_intents/${encodeURIComponent(notification.paymentIntentId)}`,
-    { account: notification.accountId },
-  );
-  if (intent.kind === "unavailable")
-    return jsonResponse(500, { message: "Stripe is unavailable" });
-  const metadata =
-    intent.kind === "ok" && isRecord(intent.body.metadata)
-      ? intent.body.metadata
-      : {};
-  const merchantId = metadata.commerce_merchant_id;
-  const paymentAttemptId = metadata.commerce_payment_attempt_id;
-  if (typeof merchantId !== "string" || typeof paymentAttemptId !== "string")
-    return jsonResponse(200, { received: true });
-  try {
-    const observed = await env.COMMERCE_MERCHANT.getByName(
-      merchantObjectName(merchantId),
-    ).fetch(
-      new Request(
-        `https://commerce.internal/v1/internal/merchants/${encodeURIComponent(merchantId)}/payment-attempts/${encodeURIComponent(paymentAttemptId)}/stripe-disputes`,
-        {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${env.COMMERCE_SERVICE_TOKEN}`,
-            "content-type": "application/json",
-          },
-          body,
-        },
-      ),
-    );
-    if (!observed.ok) return jsonResponse(500, { message: "Dispute failed" });
-    const result: unknown = await observed.json();
-    if (isRecord(result) && result.outcome === "rejected")
-      console.warn(
-        "commerce.stripe_dispute_refused",
-        notification.eventId,
-        JSON.stringify(result.error),
-      );
-    return jsonResponse(200, { received: true });
-  } catch (error) {
-    console.warn("commerce.stripe_dispute_failed", errorMessage(error));
-    return jsonResponse(500, { message: "Dispute failed" });
   }
 }
 

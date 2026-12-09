@@ -9,7 +9,7 @@ describe("portal chat prompt", function portalChatPromptSuite() {
   it("bounds dynamic context below the harness history entry limit", function boundsDynamicContext() {
     const conversation: Conversation = parseConversation({
       id: "conv_ef6d3122-f88a-5064-a9f0-b3b7b1f64f09",
-      title: "Connect a shipping app",
+      title: "Read the shipping API",
       modelRoute: {
         keySource: "platform",
         provider: "openai-compatible",
@@ -45,13 +45,7 @@ describe("portal chat prompt", function portalChatPromptSuite() {
       draftUpdatedAt: null,
       effort: null,
     });
-    const connectorStatus = Array.from(
-      { length: 200 },
-      function connector(_, index) {
-        return { connectorId: `connector_${index}`, state: "connected" };
-      },
-    );
-    const prompt = conversationPrompt(conversation, connectorStatus);
+    const prompt = conversationPrompt(conversation);
     const encodedPromptBytes = new TextEncoder().encode(
       JSON.stringify(prompt),
     ).byteLength;

@@ -1,4 +1,0 @@
-/* An approver reads a whole address: one fact in one row, with no break. */
-.engine-setting-facts > div {
-  grid-column: 1 / -1;
-}

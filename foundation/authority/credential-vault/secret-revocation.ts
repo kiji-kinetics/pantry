@@ -104,31 +104,6 @@ export function prepareSupersededGenerationSecretsRevocation(
     );
 }
 
-/** Points the live credential reference of a provider at its rotated handle. */
-export function prepareCredentialRefRotation(
-  db: Database,
-  input: Readonly<{
-    replacementHandle: string;
-    organisationId: string;
-    provider: string;
-    handle: string;
-  }>,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE credential_ref
-         SET vault_handle = ?
-         WHERE organisation_id = ? AND provider = ? AND vault_handle = ?
-           AND revoked_at IS NULL`,
-    )
-    .bind(
-      input.replacementHandle,
-      input.organisationId,
-      input.provider,
-      input.handle,
-    );
-}
-
 /** Marks the live credential reference of a handle as revoked. */
 export function prepareCredentialRefRevocation(
   db: Database,

@@ -1,7 +1,4 @@
-import {
-  commerceSystemSource,
-  type CommerceSystemKind,
-} from "@kiji-kinetics/contracts";
+import type { CommerceSystemKind } from "@kiji-kinetics/contracts";
 import {
   commerceSystemAuthoritySchema,
   integrationAccountAuthoritySchema,
@@ -9,7 +6,6 @@ import {
 import { checked } from "@kiji-kinetics/contracts/connector-rpc";
 import type { SourceProvenance } from "@kiji-kinetics/commerce-contracts";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { isRecord } from "@kiji-kinetics/std";
 import type { CaseCommercePart } from "@kiji-kinetics/conversation/actors/case/parts";
 import { parseSourceProvenance } from "@kiji-kinetics/conversation/actors/case/source-provenance";
 import type { CaseCommerceProposal } from "@kiji-kinetics/conversation/actors/case/types";
@@ -23,6 +19,7 @@ import {
 } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import { parseCommerceActionRequest } from "./action-model";
 import { isEngineAction, type EngineActionKind } from "./engine-action";
+import { isGovernedActionRequest } from "./governed-action-targets";
 import { parseCommerceProviderReceipt } from "@kiji-kinetics/area-commerce-contract/server/provider-receipts";
 import type { CommerceActionRequest } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import { parseCommerceEntityPlaneProposal } from "./entity-plane/proposals";
@@ -41,36 +38,22 @@ export const caseCommercePart: CaseCommercePart = {
   },
 };
 
-type CommerceCaseAuthority =
-  | Readonly<{ kind: "lab" }>
-  | Readonly<{
-      kind: "commerce_system";
-      system: CommerceSystemKind;
-      revision: CommerceSystemRevision;
-      integrationAccountId: IntegrationAccountId;
-    }>;
+type CommerceCaseAuthority = Readonly<{
+  kind: "commerce_system";
+  system: CommerceSystemKind;
+  revision: CommerceSystemRevision;
+  integrationAccountId: IntegrationAccountId;
+}>;
 
 /** The body of a commerce proposal: the authority that the action needs. */
 type CommerceCaseProposalBody =
   | Readonly<{
-      action: Exclude<
-        CommerceActionRequest,
-        {
-          kind:
-            | EngineActionKind
-            | "submit_supplier_payout"
-            | "resume_supplier_payout_funding";
-        }
-      >;
-      authority: CommerceCaseAuthority;
-      provenance: SourceProvenance;
-    }>
-  | Readonly<{
-      // A merchant plugin is configuration, not a projection: the commerce
-      // system is the authority, and no source record is its provenance.
+      // An engine action: the commerce system is the authority.
       action: Variant<CommerceActionRequest, EngineActionKind>;
       authority: CommerceCaseAuthority;
-      provenance: null;
+      // A Case that accepted a governed action before Refactor 19 step 3
+      // stored the provenance of the record that it named.
+      provenance: SourceProvenance | null;
     }>
   | Readonly<{
       action: Variant<
@@ -117,24 +100,20 @@ function parseCommerceCaseProposalBody(
       provenance: null,
     };
   }
-  if (isEngineAction(action)) {
-    const authority = parsePluginCaseAuthority(value.authority);
-    if (value.provenance !== null || authority === null) return null;
-    return { action, authority, provenance: null };
-  }
-  const provenance = parseSourceProvenance(value.provenance);
-  const authority =
-    provenance === null
+  if (!isEngineAction(action)) return null;
+  const authority = parseEngineCaseAuthority(value.authority);
+  const provenance =
+    value.provenance === null || !isGovernedActionRequest(action)
       ? null
-      : parseCommerceCaseAuthority(value.authority, provenance);
-  return provenance === null || authority === null
-    ? null
-    : { action, authority, provenance };
+      : parseSourceProvenance(value.provenance);
+  if (authority === null || (value.provenance !== null && provenance === null))
+    return null;
+  return { action, authority, provenance };
 }
 
-// A merchant plugin lives in Pantry Commerce (Commerce); no source record
-// names its integration account, so the authority stands on its own.
-function parsePluginCaseAuthority(
+// An engine action's record lives in Pantry Commerce (Commerce); no source
+// record names its integration account, so the authority stands on its own.
+function parseEngineCaseAuthority(
   value: unknown,
 ): CommerceCaseAuthority | null {
   const authority = checked(commerceSystemAuthoritySchema, value);
@@ -152,34 +131,4 @@ function parsePluginCaseAuthority(
         integrationAccountId: integrationAccountId.value,
       }
     : null;
-}
-
-function parseCommerceCaseAuthority(
-  value: unknown,
-  provenance: SourceProvenance,
-): CommerceCaseAuthority | null {
-  if (!isRecord(value)) return null;
-  if (value.kind === "lab") {
-    return provenance.source === "lab" ? { kind: "lab" } : null;
-  }
-  const authority = checked(commerceSystemAuthoritySchema, value);
-  if (authority === null) return null;
-  const revision = parseCommerceSystemRevision(authority.revision);
-  const integrationAccountId = parseIntegrationAccountId(
-    authority.integrationAccountId,
-  );
-  if (
-    !revision.ok ||
-    !integrationAccountId.ok ||
-    integrationAccountId.value !== provenance.integrationAccountId ||
-    provenance.source !== commerceSystemSource(authority.system)
-  ) {
-    return null;
-  }
-  return {
-    kind: "commerce_system",
-    system: authority.system,
-    revision: revision.value,
-    integrationAccountId: integrationAccountId.value,
-  };
 }

@@ -1,4 +1,3 @@
-import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { listProviderResourcePage } from "@kiji-kinetics/connections/data/provider-resource";
@@ -6,7 +5,6 @@ import {
   EMAIL_OPERATIONAL_RESOURCE_SCOPE,
   SLACK_MESSAGE_RESOURCE_SCOPE,
 } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { discoverAirtableBases } from "@kiji-kinetics/connections/external-records/records";
 import { readActiveCaseOperations } from "@kiji-kinetics/authority/actors/case-operations";
 import { resolveIntegrationAccount } from "@kiji-kinetics/connections/data/integration-account";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -36,7 +34,6 @@ import {
 import {
   handleAccessControlExplainRoute,
   type AccessControlExplainRoute,
-  type AccessControlParts,
 } from "./access-control-explain";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
@@ -47,6 +44,10 @@ import {
   type IntegrationOptionRow,
   type SubjectOptionRow,
 } from "@kiji-kinetics/authority/data/access-control-options";
+import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
+
+// Each label of an option has its Japanese in `ACCESS_TEXTS` (Plan 101).
+const accessText = ACCESS_TEXTS.text;
 
 const OPTIONS_PAGE_LIMIT = 50;
 const OPTIONS_QUERY_LIMIT = 100;
@@ -196,17 +197,16 @@ export async function handleAccessControlRoute(
   env: Env,
   route: AccessControlRoute,
   url: URL,
-  parts: AccessControlParts,
 ): Promise<Response> {
   switch (route.kind) {
     case "accessControlExplain":
-      return handleAccessControlExplainRoute(request, env, route, parts);
+      return handleAccessControlExplainRoute(request, env, route);
     case "accessControlGrantCreate":
     case "accessControlBudget":
     case "accessControlGrantRevoke":
     case "accessControlCapabilityChange":
     case "accessControlDefaultsApply":
-      return handleAccessControlMutationRoute(request, env, route, parts);
+      return handleAccessControlMutationRoute(request, env, route);
   }
   if (request.method !== "GET") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
@@ -226,7 +226,6 @@ export async function handleAccessControlRoute(
       );
     case "accessControlOptions":
       return handleOptionsRead(
-        parts,
         env,
         authorized.executionScope,
         url.searchParams,
@@ -261,7 +260,6 @@ async function handleAggregateRead(
 }
 
 async function handleOptionsRead(
-  parts: AccessControlParts,
   env: Env,
   scope: OrganisationExecutionScope,
   searchParams: URLSearchParams,
@@ -294,7 +292,7 @@ async function handleOptionsRead(
         );
         return optionsPageResponse(page);
       }
-      return readProviderResourceOptions(parts, env, scope, query.value);
+      return readProviderResourceOptions(scope, query.value);
     }
     case "cases": {
       const page = await readCaseOptions(
@@ -646,17 +644,17 @@ function subjectOptionDetail(
 ): string {
   switch (kind) {
     case "organisation_role":
-      return "Workspace role";
+      return accessText("Workspace role");
     case "person":
-      return "Workspace member";
+      return accessText("Workspace member");
     case "conversation":
-      return "Conversation";
+      return accessText("Conversation");
     case "workflow":
-      return "Automation";
+      return accessText("Automation");
     case "agent_mailbox":
-      return "Agent mailbox";
+      return accessText("Agent mailbox");
     case "whatsapp_support":
-      return "WhatsApp support";
+      return accessText("WhatsApp support");
     default:
       return assertNever(kind);
   }
@@ -731,7 +729,9 @@ async function readCaseOptions(
       refId,
       revision: currentCase.revision,
       label,
-      detail: `Current Case · ${currentCase.lifecycle.replaceAll("_", " ")}`,
+      detail: accessText("Current Case · {lifecycle}", {
+        lifecycle: currentCase.lifecycle.replaceAll("_", " "),
+      }),
       availability: "available",
     });
   }
@@ -788,7 +788,9 @@ async function readCommerceTargetOptions(
 }
 
 function caseOptionLabel(caseRefId: string): string {
-  return `Current Case ${caseRefId.slice(-6).toUpperCase()}`;
+  return accessText("Current Case {id}", {
+    id: caseRefId.slice(-6).toUpperCase(),
+  });
 }
 
 function parseIntegrationOptionRows(
@@ -821,8 +823,6 @@ function parseIntegrationOptionRows(
 }
 
 async function readProviderResourceOptions(
-  parts: AccessControlParts,
-  env: Env,
   scope: OrganisationExecutionScope,
   query: Extract<
     OptionsReadQuery,
@@ -838,47 +838,6 @@ async function readProviderResourceOptions(
   if (!account.ok) return controlError("access_control_option_not_found", 404);
   if (account.value.lifecycle.kind !== "active")
     return controlError("access_control_option_unavailable", 409);
-  if (account.value.provider === "airtable") {
-    try {
-      const credential = await parts.airtableAccountToken(
-        env,
-        organisationId,
-        query.integrationAccountId,
-        "read",
-      );
-      const bases = await discoverAirtableBases(credential, runtimeFetch);
-      if (!bases.ok) return controlError(bases.error.code, 503);
-      const items: AccessControlOption[] = [];
-      for (const base of bases.value) {
-        if (
-          query.query.length > 0 &&
-          !base.label.toLowerCase().includes(query.query)
-        )
-          continue;
-        items.push({
-          kind: "provider_resource",
-          refId: `provider_resource:${base.scope}`,
-          revision: null,
-          label: base.label,
-          detail: "Airtable base · includes new tables",
-          availability: "available",
-        });
-      }
-      return controlJson({ ok: true, options: { items, nextCursor: null } });
-    } catch (error) {
-      console.warn(
-        JSON.stringify({
-          event: "airtable.discovery_failed",
-          organisationId,
-          integrationAccountId: query.integrationAccountId,
-          errorType: error instanceof Error ? error.name : "unknown",
-          frames:
-            error instanceof Error ? error.stack?.split("\n").slice(1, 4) : [],
-        }),
-      );
-      return controlError("access_control_option_unavailable", 503);
-    }
-  }
   const page = await listProviderResourcePage({
     db: scope.database,
     organisationId,
@@ -915,8 +874,8 @@ async function readProviderResourceOptions(
       kind: "provider_resource",
       refId: `provider_resource:${SLACK_MESSAGE_RESOURCE_SCOPE}`,
       revision: null,
-      label: "Slack message drafts",
-      detail: "Connected channels · a person sends each message",
+      label: accessText("Slack message drafts"),
+      detail: accessText("Connected channels · a person sends each message"),
       availability: "available",
     });
   }
@@ -930,8 +889,8 @@ async function readProviderResourceOptions(
       kind: "provider_resource",
       refId: `provider_resource:${EMAIL_OPERATIONAL_RESOURCE_SCOPE}`,
       revision: null,
-      label: "Operational email proposals",
-      detail: "Approval required before sending",
+      label: accessText("Operational email proposals"),
+      detail: accessText("Approval required before sending"),
       availability: "available",
     });
   }

@@ -20,16 +20,16 @@ no agent tool.
 - `scripts/plan-92-port.sh` moves open work from an old checkout as one patch. It needs
   a clean tree, follows the moved files and lists changes to paths outside the import.
 
-| Folder                                  | What it holds                                                                                                                                                                                |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/`                                 | `portal`, `storefront` and `docs`                                                                                                                                                            |
-| `services/`                             | `platform` and `commerce`, the two services in the pnpm workspace, and `chatgpt-exit`, `custom-connector-fetch`, `message-link-fetch`, `shop-gateway`, `shop-voice` and `workspace-executor` |
-| `packages/`                             | The shared TypeScript packages, in the scope `@kiji-kinetics/*`                                                                                                                              |
-| `foundation/`                           | The foundation modules in their final folder. It holds only `kernel` (`@kiji-kinetics/kernel`)                                                                                               |
-| `crates/`                               | The Rust crates. `bakery-native` is outside the Cargo workspace, so `cargo test --workspace` does not run it                                                                                 |
-| `scripts/`                              | The lints, the deploy scripts, the journeys, the builders and `punter`                                                                                                                       |
-| `integrations/`, `recipes/`, `patches/` | The Shopify integration files, the Kitchen recipe files and the pnpm dependency patches                                                                                                      |
-| `docs/`                                 | Specs, plans, runbooks and `docs/history/`                                                                                                                                                   |
+| Folder                 | What it holds                                                                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/`                | `portal`, `storefront` and `docs`                                                                                                                                  |
+| `services/`            | `platform` and `commerce`, the two services in the pnpm workspace, and `chatgpt-exit`, `message-link-fetch`, `shop-gateway`, `shop-voice` and `workspace-executor` |
+| `packages/`            | The shared TypeScript packages, in the scope `@kiji-kinetics/*`                                                                                                    |
+| `foundation/`          | The foundation modules in their final folder. It holds only `kernel` (`@kiji-kinetics/kernel`)                                                                     |
+| `crates/`              | The Rust crates. `bakery-native` is outside the Cargo workspace, so `cargo test --workspace` does not run it                                                       |
+| `scripts/`             | The lints, the deploy scripts, the journeys and the builders                                                                                                       |
+| `recipes/`, `patches/` | The Kitchen recipe files and the pnpm dependency patches                                                                                                           |
+| `docs/`                | Specs, plans, runbooks and `docs/history/`                                                                                                                         |
 
 ### Large files in R2
 
@@ -71,19 +71,17 @@ worktree on the same machine copies it.
 path gives the module, and a line in `files` wins over a rule.
 
 ```text
-workers     above the layers: Worker entries, class shells, wiring, and Punter
+workers     above the layers: Worker entries, class shells and wiring
 surfaces    portal, slack, email, whatsapp, webhooks, storefront, shop, voice, docs-site
-areas       commerce, cafe, kitchen, inbox, brain, integrations, shopify, devices,
-            organisation
+areas       commerce, cafe, kitchen, inbox, brain, integrations, devices, organisation
 foundation  std, async-control, kernel, contracts, tenancy, actor-runtime, connections,
             authority, control, ui, agent-tools, agent, conversation, tool-handlers,
             collaboration, testing
 ```
 
 The map stores `workers` as a fourth value of `layers`, but it is the composition root
-and not a fourth layer. `workers/punter` is the private acceptance package in
-`scripts/punter`, and it is not a deployed Worker. The `worker-logic` debt counts the
-logic that stays in `workers/platform`.
+and not a fourth layer. The `worker-logic` debt counts the logic that stays in
+`workers/platform`.
 
 The foundation list is `foundationOrder`, from the bottom up. `pnpm lint:layers` applies
 these rules:
@@ -120,7 +118,7 @@ known crossings is empty. A new entry needs a `reason` and a `fix`.
 `pnpm lint:layer-debts` counts the crossings that `lint:layers` cannot see. A count may
 not grow, and `scripts/layer-debts-ratchet.json` gives the reason and the fix of each
 kind: `env-merge`, `foundation-misfit`, `table-read`, `surface-nonpublic`,
-`area-package`, `worker-logic`, `shopify-rule`, `interpolated-table`, `portal-default`,
+`area-package`, `worker-logic`, `interpolated-table`, `portal-default`,
 `contract-runtime`. The last one counts each import at run time from the contract of an
 area of a foundation module above `contracts`. Each other count reads a contract as a
 part of its area.
@@ -128,7 +126,7 @@ part of its area.
 ### The lints
 
 `pnpm lint` runs `lint:static` and `lint:d1-patch`. `lint:static` runs `lint:source`,
-`lint:physics-bundle` and `lint:appliance-registry`. Only `lint:d1-patch` needs a base
+`lint:physics-bundle`, `lint:appliance-registry` and `lint:component-packs`. Only `lint:d1-patch` needs a base
 revision. These lints guard the repository:
 
 | Command                 | What it refuses                                                                                                                             |
@@ -172,9 +170,9 @@ revision. These lints guard the repository:
 Other lints guard one subsystem. The spec of that subsystem describes these:
 `lint:state-machines` (FND-02), `lint:database-handles` and `lint:d1-patch` (FND-01),
 `lint:ifc-boundaries` (FND-07), `lint:text-limits` (FND-11), `lint:tool-effects` (FND-09), `lint:commerce-spec`
-(COM-02), `lint:physics-bundle`, `lint:appliance-registry` and `lint:journey-index`
-(KIT-02), and `lint:portal-fetch`, `lint:portal-requests` and `lint:portal-select`
-(PRT-01). This spec describes the others:
+(COM-02), `lint:physics-bundle`, `lint:appliance-registry`, `lint:component-packs` and
+`lint:journey-index` (KIT-02), and `lint:portal-fetch`, `lint:portal-requests`, `lint:portal-select` and
+`lint:portal-text` (PRT-01). This spec describes the others:
 
 - `lint:state-writers` refuses an SQL write of a machine's state column outside the
   owner module of that machine. `scripts/state-writers-ratchet.json` lists the known
@@ -195,7 +193,8 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
   `merge_group` and by hand. A draft pull request runs a job only with the label
   `run-ci`. The job `checks` fetches the R2 files and runs `pnpm check:packages`,
   `pnpm lint:static`, the D1 patch check on a pull request, the type checks,
-  `pnpm test:units`. The job `edge-journeys` runs the E2E suite as eight parallel shards.
+  `pnpm test:units`. The jobs `edge-journeys` and `robot-journeys` run the E2E suite in
+  parallel shards; only `robot-journeys` installs MuJoCo.
   The job `bakery-physics` runs the native and browser Kitchen journeys, one parallel job
   for each set that the job `scope` chooses. The jobs share
   `.github/actions/setup-pantry`.

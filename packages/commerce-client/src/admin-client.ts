@@ -10,14 +10,7 @@ import {
   webhookSubscriptionPath,
   type CommerceAppInstallationV1,
 } from "./admin-wire.ts";
-import {
-  parseCommerceApiCredentialV1Record,
-  parseCommerceApiCredentialsV1Record,
-  parseCommerceIssuedApiKeyV1Record,
-  type CommerceApiCredentialsV1,
-  type CommerceIssuedApiKeyV1,
-  type CommerceMerchantClosureV1,
-} from "@kiji-kinetics/commerce-contracts/records/api-access";
+import { type CommerceMerchantClosureV1 } from "@kiji-kinetics/commerce-contracts/records/api-access";
 import { parseCommerceInPersonCheckoutPaymentCollectionV1 as parseCommerceInPersonCheckoutPaymentCollectionV1Record } from "@kiji-kinetics/commerce-contracts/records/api-payment-session";
 import {
   commerceBearerToken,
@@ -56,8 +49,6 @@ import {
 import {
   parseStorefrontShopName,
   parseStorefrontShopNameChange,
-  parseStorefrontSiteOrigins,
-  parseStorefrontSiteOriginsChange,
   parseStorefrontPickupAhead,
   parseStorefrontPickupAheadChange,
   storefrontSettingPath,
@@ -66,9 +57,6 @@ import {
   type SetCommerceStorefrontPickupAheadV1,
   type CommerceStorefrontShopNameChangeV1,
   type CommerceStorefrontShopNameV1,
-  type CommerceStorefrontSiteOriginsChangeV1,
-  type CommerceStorefrontSiteOriginsV1,
-  type SetCommerceStorefrontSiteOriginsV1,
 } from "./storefront-settings.ts";
 import {
   parseBankPayouts,
@@ -161,34 +149,11 @@ import type {
   UpdateCommerceVariantV1,
 } from "./catalog-edits.ts";
 import {
-  parseDraftInvoice,
-  parseDraftOrderView,
-  type CancelCommerceDraftOrderV1,
-  type CreateCommerceDraftOrderV1,
-  type MarkCommerceDraftOrderPaidV1,
-  type SendCommerceDraftInvoiceV1,
-  type CommerceDraftInvoiceV1,
-  type CommerceDraftOrderViewV1,
-  type UpdateCommerceDraftOrderV1,
-} from "./draft-orders.ts";
-import {
-  parseMerchantPluginPreview,
-  parsePluginFieldValueList,
-  parsePluginFunctionRun,
   parsePluginList,
   parsePluginPreview,
-  type InstallCommerceMerchantPluginV1,
   type PauseCommercePluginV1,
   type ConfigureCommercePluginV1,
-  type PreviewCommerceMerchantPluginV1,
-  type RemoveCommercePluginV1,
-  type RunCommercePluginActionV1,
-  type SetCommercePluginFieldValuesV1,
-  type CommercePluginFieldValueListV1,
   type ResumeCommercePluginV1,
-  type RunCommercePluginFunctionV1,
-  type CommerceMerchantPluginPreviewV1,
-  type CommercePluginFunctionRunV1,
   type CommercePluginChangeV1,
   type CommercePluginListV1,
   type CommercePluginPreviewV1,
@@ -221,16 +186,6 @@ import {
   type UpdateCommerceMarketV1,
 } from "./markets.ts";
 import {
-  parseCompanies,
-  parseCompanyInvoices,
-  type CreateCommerceCompanyV1,
-  type PlaceCommerceDraftOrderOnTermsV1,
-  type RecordCommerceInvoicePaymentV1,
-  type CommerceCompanyInvoiceV1,
-  type CommerceCompanyV1,
-  type UpdateCommerceCompanyV1,
-} from "./companies.ts";
-import {
   parseDiscounts,
   type CreateCommerceDiscountV1,
   type DeactivateCommerceDiscountV1,
@@ -260,9 +215,9 @@ import {
 } from "./archive.ts";
 import {
   parseEventPage,
+  parseResourceEvents,
   parseFeedConsumer,
   parseWebhookSecretRotated,
-  parseWebhookSecretShown,
   parseWebhookSubscriptionCreated,
   parseWebhookSubscriptions,
   type CreateCommerceWebhookSubscriptionV1,
@@ -271,8 +226,8 @@ import {
   type RotateCommerceWebhookSecretV1,
   type CommerceFeedConsumerV1,
   type CommerceReceivedEventPageV1,
+  type CommerceResourceEventsV1,
   type CommerceWebhookSecretRotatedV1,
-  type CommerceWebhookSecretShownV1,
   type CommerceWebhookSubscriptionCreatedV1,
   type CommerceWebhookSubscriptionV1,
 } from "./events.ts";
@@ -319,13 +274,9 @@ import {
 import {
   parseCounterSaleRecord,
   parseDemoProfileRecord,
-  parseInventoryReconciliationChangeRecord,
-  parseInventoryReconciliationTargetRecord,
   parseMerchantProvisioningResultRecord,
   parseOfferPriceResultRecord,
   parseCommerceSquarePaymentAccountV1Record,
-  parseCommerceStripePaymentAccountV1Record,
-  parseCommerceStripeOnboardingV1Record,
   parseCommercePaymentAccountsV1Record,
   parseCommerceKomojuPaymentAccountV1Record,
   parseCommerceSquareConnectionV1Record,
@@ -365,8 +316,6 @@ type ConnectCommerceSquareV1 = Readonly<{
       }>;
 }>;
 
-type CommerceStripePaymentAccountV1 = WireAdmin.CommerceStripePaymentAccountV1;
-type CommerceStripeOnboardingV1 = WireAdmin.CommerceStripeOnboardingV1;
 type CommercePaymentAccountsV1 = WireAdmin.CommercePaymentAccountsV1;
 /** The keys and methods of a merchant's own KOMOJU account (Plan 98). */
 export type ConnectCommerceKomojuAccountV1 = Readonly<{
@@ -576,15 +525,11 @@ export type CommerceBuyerContactAuthorityV1 =
 export type CommerceCheckoutBuyerAuthorityV1 =
   WireAdmin.CommerceCheckoutBuyerAuthorityV1;
 
-export type {
-  CommerceApiCredentialsV1,
-  CommerceIssuedApiKeyV1,
-  CommerceMerchantClosureV1,
-};
+export type { CommerceMerchantClosureV1 };
 
 type CommerceAdminClientConfig = Readonly<{
   baseUrl: string;
-  /** The operator token, an API key, or a token for each merchant. */
+  /** The operator token, or an app installation token for each merchant. */
   serviceToken: CommerceCredential;
   fetch?: CommerceFetch;
   /**
@@ -609,43 +554,6 @@ export class CommerceAdminClient {
         : config.serviceToken;
     this.#fetch = (config.fetch ?? globalThis.fetch).bind(globalThis);
     this.#actor = config.actor;
-  }
-
-  /**
-   * Issues an API key of this merchant (Plan 80 step 3). The caller needs
-   * `credentials:write`, and the key gets only scopes that the caller holds.
-   */
-  async issueApiKey(
-    merchantId: string,
-    key: Readonly<{ label: string; scopes: readonly CommerceApiScope[] }>,
-  ): Promise<CommerceClientResult<CommerceIssuedApiKeyV1>> {
-    return this.#request(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/api-keys`,
-      { method: "POST", body: JSON.stringify(key) },
-      (value) => decodeRecord(parseCommerceIssuedApiKeyV1Record, value),
-    );
-  }
-
-  async listApiCredentials(
-    merchantId: string,
-  ): Promise<CommerceClientResult<CommerceApiCredentialsV1>> {
-    return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/api-credentials`,
-      (value) => decodeRecord(parseCommerceApiCredentialsV1Record, value),
-    );
-  }
-
-  async revokeApiKey(
-    merchantId: string,
-    credentialId: string,
-  ): Promise<
-    CommerceClientResult<CommerceApiCredentialsV1["credentials"][number]>
-  > {
-    return this.#request(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/api-keys/${encodeURIComponent(credentialId)}/revocation`,
-      { method: "POST" },
-      (value) => decodeRecord(parseCommerceApiCredentialV1Record, value),
-    );
   }
 
   async provisionMerchant(
@@ -814,30 +722,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The sites that may embed a storefront's payment frame (Plan 98). */
-  async readStorefrontSiteOrigins(
-    merchantId: string,
-    storefrontId: string,
-  ): Promise<CommerceClientResult<CommerceStorefrontSiteOriginsV1>> {
-    return this.#read(
-      storefrontSettingPath(merchantId, storefrontId, "site-origins"),
-      parseStorefrontSiteOrigins,
-    );
-  }
-
-  /** Replaces the list; a list read at an older revision answers `stale`. */
-  async setStorefrontSiteOrigins(
-    merchantId: string,
-    storefrontId: string,
-    input: SetCommerceStorefrontSiteOriginsV1,
-  ): Promise<CommerceClientResult<CommerceStorefrontSiteOriginsChangeV1>> {
-    return this.#request(
-      storefrontSettingPath(merchantId, storefrontId, "site-origins"),
-      { method: "PUT", body: JSON.stringify(input) },
-      parseStorefrontSiteOriginsChange,
-    );
-  }
-
   /** The order-ahead policy of a pickup storefront (Plan 104). */
   async readStorefrontPickupAhead(
     merchantId: string,
@@ -984,74 +868,6 @@ export class CommerceAdminClient {
       "PUT",
       command,
       ["storefrontId"],
-    );
-  }
-
-  async createDraftOrder(
-    command: CommerceCommandInput<CreateCommerceDraftOrderV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/draft-orders`,
-      "POST",
-      command,
-      [],
-    );
-  }
-
-  async updateDraftOrder(
-    command: CommerceCommandInput<UpdateCommerceDraftOrderV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/draft-orders/${encodeURIComponent(command.draftOrderId)}`,
-      "PUT",
-      command,
-      ["draftOrderId"],
-    );
-  }
-
-  async cancelDraftOrder(
-    command: CommerceCommandInput<CancelCommerceDraftOrderV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/draft-orders/${encodeURIComponent(command.draftOrderId)}/cancellation`,
-      "POST",
-      command,
-      ["draftOrderId"],
-    );
-  }
-
-  /** Records cash or a bank transfer for a draft; the draft becomes an order. */
-  async markDraftOrderPaid(
-    command: CommerceCommandInput<MarkCommerceDraftOrderPaidV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/draft-orders/${encodeURIComponent(command.draftOrderId)}/manual-payment`,
-      "POST",
-      command,
-      ["draftOrderId"],
-    );
-  }
-
-  /** Sends the invoice; once applied, the result carries the buyer's link token. */
-  async sendDraftInvoice(
-    command: CommerceCommandInput<SendCommerceDraftInvoiceV1>,
-  ): Promise<CommerceClientResult<CommerceDraftInvoiceV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/draft-orders/${encodeURIComponent(command.draftOrderId)}/invoice`,
-      "POST",
-      command,
-      ["draftOrderId"],
-      parseDraftInvoice,
-    );
-  }
-
-  async readDraftOrder(
-    merchantId: string,
-    draftOrderId: string,
-  ): Promise<CommerceClientResult<CommerceDraftOrderViewV1>> {
-    return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/draft-orders/${encodeURIComponent(draftOrderId)}`,
-      parseDraftOrderView,
     );
   }
 
@@ -1246,69 +1062,6 @@ export class CommerceAdminClient {
     return this.#read(
       `/v1/admin/merchants/${encodeURIComponent(merchantId)}/markets`,
       parseMarkets,
-    );
-  }
-
-  async createCompany(
-    command: CommerceCommandInput<CreateCommerceCompanyV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/companies`,
-      "POST",
-      command,
-      [],
-    );
-  }
-
-  async updateCompany(
-    command: CommerceCommandInput<UpdateCommerceCompanyV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/companies/${encodeURIComponent(command.companyId)}`,
-      "PUT",
-      command,
-      ["companyId"],
-    );
-  }
-
-  /** Places a draft order on its buyer's company invoice terms. */
-  async placeDraftOrderOnTerms(
-    command: CommerceCommandInput<PlaceCommerceDraftOrderOnTermsV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/draft-orders/${encodeURIComponent(command.draftOrderId)}/terms-placement`,
-      "POST",
-      command,
-      ["draftOrderId"],
-    );
-  }
-
-  async recordInvoicePayment(
-    command: CommerceCommandInput<RecordCommerceInvoicePaymentV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/invoices/${encodeURIComponent(command.invoiceId)}/payments`,
-      "POST",
-      command,
-      ["invoiceId"],
-    );
-  }
-
-  async listInvoices(
-    merchantId: string,
-  ): Promise<CommerceClientResult<readonly CommerceCompanyInvoiceV1[]>> {
-    return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/invoices`,
-      parseCompanyInvoices,
-    );
-  }
-
-  async listCompanies(
-    merchantId: string,
-  ): Promise<CommerceClientResult<readonly CommerceCompanyV1[]>> {
-    return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/companies`,
-      parseCompanies,
     );
   }
 
@@ -1598,6 +1351,17 @@ export class CommerceAdminClient {
     );
   }
 
+  /** The live events that observed one record, newest first. */
+  async readResourceEvents(
+    merchantId: string,
+    resource: Readonly<{ kind: string; id: string; limit: number }>,
+  ): Promise<CommerceClientResult<CommerceResourceEventsV1>> {
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/events/${encodeURIComponent(resource.kind)}/${encodeURIComponent(resource.id)}?limit=${resource.limit}`,
+      parseResourceEvents,
+    );
+  }
+
   async createWebhookSubscription(
     command: CommerceCommandInput<CreateCommerceWebhookSubscriptionV1>,
   ): Promise<CommerceClientResult<CommerceWebhookSubscriptionCreatedV1>> {
@@ -1635,27 +1399,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * Shows a secret that was kept for later, one time (Plan 98): null when it
-   * was shown before, or when the subscription changed.
-   */
-  async showWebhookSecret(
-    input: Readonly<{
-      merchantId: string;
-      subscriptionId: string;
-      expectedRevision: number;
-    }>,
-  ): Promise<CommerceClientResult<CommerceWebhookSecretShownV1>> {
-    return this.#request(
-      `${webhookSubscriptionPath(input)}/secret-display`,
-      {
-        method: "POST",
-        body: JSON.stringify({ expectedRevision: input.expectedRevision }),
-      },
-      parseWebhookSecretShown,
-    );
-  }
-
   async deleteWebhookSubscription(
     command: CommerceCommandInput<DeleteCommerceWebhookSubscriptionV1>,
   ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
@@ -1685,35 +1428,6 @@ export class CommerceAdminClient {
     return this.#read(
       `/v1/admin/merchants/${encodeURIComponent(merchantId)}/payment-accounts`,
       (value) => decodeRecord(parseCommercePaymentAccountsV1Record, value),
-    );
-  }
-
-  /** Connects a Stripe account that is connected to the platform. */
-  async linkStripeAccount(
-    merchantId: string,
-    input: Readonly<{ paymentProviderBindingId: string; accountId: string }>,
-  ): Promise<CommerceClientResult<CommerceStripePaymentAccountV1>> {
-    return this.#request(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/payment-accounts/stripe`,
-      { method: "PUT", body: JSON.stringify(input) },
-      (value) => decodeRecord(parseCommerceStripePaymentAccountV1Record, value),
-    );
-  }
-
-  /** Opens Stripe's hosted onboarding for a new account of the merchant. */
-  async startStripeOnboarding(
-    merchantId: string,
-    input: Readonly<{
-      paymentProviderBindingId: string;
-      country: string;
-      returnUrl: string;
-      refreshUrl: string;
-    }>,
-  ): Promise<CommerceClientResult<CommerceStripeOnboardingV1>> {
-    return this.#request(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/payment-accounts/stripe/onboarding`,
-      { method: "POST", body: JSON.stringify(input) },
-      (value) => decodeRecord(parseCommerceStripeOnboardingV1Record, value),
     );
   }
 
@@ -2134,89 +1848,6 @@ export class CommerceAdminClient {
       "POST",
       command,
       ["pluginId"],
-    );
-  }
-
-  /** Installs a merchant plugin, or a new version of it (Plan 77 step 4). */
-  async installMerchantPlugin(
-    command: CommerceCommandInput<InstallCommerceMerchantPluginV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/merchant-plugins`,
-      "POST",
-      command,
-      [],
-    );
-  }
-
-  /** Sets a merchant plugin's field values on one product or variant. */
-  async setPluginFieldValues(
-    command: CommerceCommandInput<SetCommercePluginFieldValuesV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/plugins/${encodeURIComponent(command.pluginId)}/fields/${encodeURIComponent(command.entityType)}/${encodeURIComponent(command.entityId)}`,
-      "PUT",
-      command,
-      ["pluginId", "entityType", "entityId"],
-      parseMutationResult,
-    );
-  }
-
-  /** Runs a merchant plugin's action; a refusal names its reason. */
-  async runPluginAction(
-    command: CommerceCommandInput<RunCommercePluginActionV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/plugins/${encodeURIComponent(command.pluginId)}/actions/${encodeURIComponent(command.actionId)}/runs`,
-      "POST",
-      command,
-      ["pluginId", "actionId"],
-      parseMutationResult,
-    );
-  }
-
-  async listPluginFieldValues(
-    merchantId: string,
-    pluginId: string,
-  ): Promise<CommerceClientResult<CommercePluginFieldValueListV1>> {
-    return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/plugins/${encodeURIComponent(pluginId)}/fields`,
-      parsePluginFieldValueList,
-    );
-  }
-
-  async removePlugin(
-    command: CommerceCommandInput<RemoveCommercePluginV1>,
-  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
-    return this.#command(
-      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/plugins/${encodeURIComponent(command.pluginId)}/remove`,
-      "POST",
-      command,
-      ["pluginId"],
-    );
-  }
-
-  /** Runs one function of a draft definition; it changes nothing. */
-  async runPluginFunction(
-    merchantId: string,
-    command: RunCommercePluginFunctionV1,
-  ): Promise<CommerceClientResult<CommercePluginFunctionRunV1>> {
-    return this.#request(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/merchant-plugins/runs`,
-      { method: "POST", body: JSON.stringify(command) },
-      parsePluginFunctionRun,
-    );
-  }
-
-  /** Runs a draft definition over the merchant's recent checkouts. */
-  async previewMerchantPlugin(
-    merchantId: string,
-    command: PreviewCommerceMerchantPluginV1,
-  ): Promise<CommerceClientResult<CommerceMerchantPluginPreviewV1>> {
-    return this.#request(
-      `/v1/admin/merchants/${encodeURIComponent(merchantId)}/merchant-plugins/previews`,
-      { method: "POST", body: JSON.stringify(command) },
-      parseMerchantPluginPreview,
     );
   }
 
@@ -2969,18 +2600,6 @@ function parseInPersonCheckoutPaymentCollection(
     parseCommerceInPersonCheckoutPaymentCollectionV1Record,
     value,
   );
-}
-
-export function parseInventoryReconciliationTarget(
-  value: unknown,
-): ReconcileCommerceInventoryV1["target"] {
-  return decodeRecord(parseInventoryReconciliationTargetRecord, value);
-}
-
-export function parseInventoryReconciliationChange(
-  value: unknown,
-): ReconcileCommerceInventoryV1["change"] {
-  return decodeRecord(parseInventoryReconciliationChangeRecord, value);
 }
 
 /**

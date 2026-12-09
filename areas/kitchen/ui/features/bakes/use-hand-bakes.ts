@@ -2,7 +2,7 @@ import React from "react";
 import type { BakeHandRecordView } from "@kiji-kinetics/kitchen-control-api";
 
 import { useMutation } from "@kiji-kinetics/ui/index";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { BAKES_MESSAGES } from "./bakes-messages";
 import { newestRecords, type HandBakeWrite } from "./hand-bake-rows";
 import { endIsUnknown, refusalText, saveHandBake } from "./requests";
@@ -45,6 +45,7 @@ export function useHandBakes(
 ): HandBakes {
   // The words for a write that got no answer. It is not known as not saved.
   const unknownEnd = useMessages(BAKES_MESSAGES).unknownEnd;
+  const language = useLanguage();
   const [answers, setAnswers] = React.useState<
     ReadonlyMap<string, BakeHandRecordView>
   >(() => new Map());
@@ -208,7 +209,7 @@ export function useHandBakes(
       const state = save.state(recordId);
       return state.kind === "failed"
         ? {
-            text: refusalText(state.error, unknownEnd),
+            text: refusalText(language, state.error, unknownEnd),
             unknown: endIsUnknown(state.error),
           }
         : null;

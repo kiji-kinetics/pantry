@@ -10,7 +10,6 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
 import {
   OverflowToolbar,
   type ToolbarItem,
@@ -19,7 +18,7 @@ import {
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
-import "@kiji-kinetics/ui/action-menu.css";
+import { ActionMenuContent } from "@kiji-kinetics/ui/action-menu";
 import { MailConversation, type MailDraftDecision } from "./conversation";
 import { conversationSender } from "./thread";
 import { INBOX_TEXT } from "./inbox-messages";
@@ -233,12 +232,10 @@ function CaseMenu(
         </button>
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Content
-          className="action-menu mail-case-menu"
+        <ActionMenuContent
+          className="mail-case-menu"
           aria-label={words.conversationOptions}
           align="end"
-          sideOffset={6}
-          collisionPadding={12}
           onCloseAutoFocus={openChosenJev.bind(
             null,
             jevChosen,
@@ -246,7 +243,6 @@ function CaseMenu(
             props.onJev,
           )}
         >
-          <GlideHighlight target="[data-highlighted]" />
           {renderOverflowEntries(props.overflow)}
           <Menu.Item
             className="action-menu-item"
@@ -275,7 +271,7 @@ function CaseMenu(
             </span>
             {text.refreshConversation}
           </Menu.Item>
-        </Menu.Content>
+        </ActionMenuContent>
       </Menu.Portal>
     </Menu.Root>
   );

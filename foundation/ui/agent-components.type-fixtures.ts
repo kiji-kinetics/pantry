@@ -1,6 +1,5 @@
 import type { AttachmentState } from "./attachment";
 import type { QuestionAnswer, QuestionSubmitResult } from "./question-card";
-import type { ResponseActionResult, ResponseRating } from "./response-actions";
 
 // @ts-expect-error A ready attachment requires an actual destination.
 const missingFile: AttachmentState = { kind: "ready" };
@@ -36,18 +35,6 @@ const skipWithChoice: QuestionAnswer = { ...mixedAnswer, kind: "skipped" };
 // @ts-expect-error A skipped response cannot also supply free text.
 const skipWithText: QuestionAnswer = { kind: "skipped", text: "Yes" };
 void [skipWithChoice, skipWithText];
-
-// @ts-expect-error Failed response actions require a visible error message.
-const unexplainedAction: ResponseActionResult = { kind: "failed" };
-const failedAction = { kind: "failed" as const, message: "Delivery failed." };
-// @ts-expect-error An accepted action cannot retain a failure through a spread.
-const acceptedFailure: ResponseActionResult = {
-  ...failedAction,
-  kind: "accepted",
-};
-// @ts-expect-error A response has one rating at a time.
-const conflictingRating: ResponseRating = ["good", "bad"];
-void [unexplainedAction, acceptedFailure, conflictingRating];
 import type { TaskState } from "./task-list";
 // @ts-expect-error Completed tasks cannot retain running progress.
 const completedWithProgress: TaskState = { kind: "completed", progress: 50 };

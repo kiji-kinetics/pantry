@@ -1,5 +1,5 @@
-// Plan 77 step 1: the draft order, return, customer, discount and stored
-// value account machines, driven over HTTP as the first conformance journey
+// Plan 77 step 1: the return, customer, discount and stored value account
+// machines, driven over HTTP as the first conformance journey
 // (state-machine-journey.test.ts) drives checkouts and orders. In each state
 // that it reaches, it asks for the moves that staff or a buyer can ask for.
 // An allowed move applies; a forbidden move answers `invalid_transition`, or,
@@ -11,7 +11,6 @@
 import {
   generateGiftCardCode,
   type CommerceAdminClient,
-  type CommerceDraftOrderLineV1,
   type CommerceMutationResultV1,
 } from "@kiji-kinetics/commerce-client";
 import type { CommerceMachineName } from "@kiji-kinetics/commerce-contracts";
@@ -33,7 +32,6 @@ import { TransitionMatrix } from "./transition-matrix.ts";
 const MACHINES: readonly CommerceMachineName[] = [
   "checkout_profile",
   "discount",
-  "draft_order",
   "shipping_fulfillment",
   "shipment",
   "return",
@@ -56,7 +54,7 @@ const NOT_REACHED: Readonly<Record<string, string>> = {
 };
 
 it(
-  "moves drafts, returns, customers, discounts and gift cards only as their machines allow",
+  "moves returns, customers, discounts and gift cards only as their machines allow",
   { timeout: 90_000 },
   driveLifecycleMachines,
 );
@@ -68,75 +66,6 @@ async function driveLifecycleMachines(): Promise<void> {
     const { admin, buyer } = backend;
     const staff = new LifecycleDesk(admin);
     await staff.createTea();
-
-    // Draft orders: an open or invoiced draft takes a change, an invoice, a
-    // cancellation or a manual payment; a cancelled draft takes nothing.
-    const lines: readonly CommerceDraftOrderLineV1[] = [
-      {
-        lineId: "line_tea",
-        variantId: SMALL_SENCHA,
-        quantity: 1,
-        priceOverride: null,
-      },
-    ];
-    expect(await staff.createDraft("draft_kai", lines)).toMatchObject({
-      outcome: "applied",
-    });
-    const draftSteps = [
-      ["open", "update", () => staff.updateDraft("draft_kai", 1, lines)],
-      ["open", "send_invoice", () => staff.sendDraftInvoice("draft_kai", 2)],
-      [
-        "invoiced",
-        "send_invoice",
-        () => staff.sendDraftInvoice("draft_kai", 3),
-      ],
-      ["invoiced", "update", () => staff.updateDraft("draft_kai", 4, lines)],
-    ] as const;
-    for (const [state, event, ask] of draftSteps)
-      matrix.check("draft_order", state, event, await ask());
-    await staff.sendDraftInvoice("draft_kai", 5);
-    matrix.check(
-      "draft_order",
-      "invoiced",
-      "cancel",
-      await staff.cancelDraft("draft_kai", 6),
-    );
-    const cancelledAsks = [
-      ["update", () => staff.updateDraft("draft_kai", 7, lines)],
-      ["send_invoice", () => staff.sendDraftInvoice("draft_kai", 7)],
-      ["cancel", () => staff.cancelDraft("draft_kai", 7)],
-      [
-        "mark_paid",
-        () => staff.markDraftPaid("draft_kai", 7, { method: "cash" }),
-      ],
-    ] as const;
-    for (const [event, ask] of cancelledAsks)
-      matrix.check("draft_order", "cancelled", event, await ask());
-    await staff.createDraft("draft_lea", lines);
-    matrix.check(
-      "draft_order",
-      "open",
-      "cancel",
-      await staff.cancelDraft("draft_lea", 1),
-    );
-    await staff.createDraft("draft_uma", lines);
-    matrix.check(
-      "draft_order",
-      "open",
-      "mark_paid",
-      await staff.markDraftPaid("draft_uma", 1, { method: "cash" }),
-    );
-    await staff.createDraft("draft_yui", lines);
-    await staff.sendDraftInvoice("draft_yui", 1);
-    matrix.check(
-      "draft_order",
-      "invoiced",
-      "mark_paid",
-      await staff.markDraftPaid("draft_yui", 2, {
-        method: "bank_transfer",
-        reference: "YUI 0814",
-      }),
-    );
 
     // Customers: an active customer takes a change and an erasure; an
     // erased customer takes nothing.

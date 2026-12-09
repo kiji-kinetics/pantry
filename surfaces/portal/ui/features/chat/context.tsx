@@ -17,6 +17,7 @@ import type {
   ChatContextDetails,
 } from "@kiji-kinetics/control-api";
 import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import { bakerySurfaceForOrganisation } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
 import { useScreenChipDecision } from "./screen-chip";
 import { KITCHEN_SURFACE, type PortalPage } from "@kiji-kinetics/control-api";
@@ -213,7 +214,7 @@ export function ChatContextChip({
               .slice(-8)
               .map(renderSourceObservation.bind(null, language, text))}
             {active?.kind === "failed" || active?.kind === "cancelled" ? (
-              <p role="status">{active.message}</p>
+              <p role="status">{CHAT_TEXTS.in(language, active.message)}</p>
             ) : null}
             <p className="chat-context-source">
               <Box size={14} aria-hidden="true" />

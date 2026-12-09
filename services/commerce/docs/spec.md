@@ -106,7 +106,7 @@ refusal to `invalid_date`.
     `src/plugins/<plugin>/`, and other code reaches it only through its
     `index.ts` (section 21).
 13. **State machines.** Every lifecycle (checkout profiles, discounts,
-    checkouts, payment attempts, payments, disputes, orders, draft orders,
+    checkouts, payment attempts, payments, disputes, orders,
     fulfillments, shipments, refund attempts, returns, customers, stored
     value accounts and webhook subscriptions) is data in the contracts
     (Appendix D). Every planner asks `commerceTransition` before it moves a
@@ -122,8 +122,10 @@ refusal to `invalid_date`.
 Shopify: shops, Admin API access tokens, custom apps and access scopes.
 Status: **Partial**.
 
-Records: `merchant` (one for each Durable Object) and API credentials (API
-keys and app installations, with secrets kept only as SHA-256 hashes). The
+Records: `merchant` (one for each Durable Object) and API credentials (app
+installations, with secrets kept only as SHA-256 hashes). Refactor 19 step 8
+removed the API keys, the MCP server and the sites of a storefront, which
+served operators outside Kiji; schema 101 deleted their rows. The
 operator sets a merchant's `externalReference` once, at provisioning
 (`commerce.provision-merchant.v2`): its own name for the merchant's
 owner, such as a Pantry organisation. Snapshots name the merchant only by
@@ -136,8 +138,6 @@ reference.
   merchant. Only the operator token opens the `operator` routes:
   provisioning, the migration inventory, app installations, archive runs
   and the internal routes.
-- An API key `uck_<id>_<secret>` opens the admin routes of its scopes on one
-  merchant. An API key cannot hold `payments:record`.
 - An app installation token `uca_<id>_<secret>` opens the admin routes of
   its scopes on one merchant. The token is derived from the operator token,
   the app and the installation's external reference, so a new operator token
@@ -151,21 +151,17 @@ reference.
   answers 404. Pantry reads it when its derived token is refused, so an
   operator's install after a revoke lets Pantry in again, and an uninstall
   keeps it out.
-- Each credential has a state (machine `credential`, Appendix D):
-  `active`, then `revoked` or `expired`. A key may have an `expiresAt`; at
-  that time it is refused and ends as `expired`. A key that an app
-  installation issued names it as `parentCredentialId`. A revoke of a
-  credential revokes every active key below it, with `revokedBy`
-  `parent:<id>`; `revokedBy` is otherwise `operator`, `credential:<id>` or
+- Each installation has a state (machine `credential`, Appendix D):
+  `active`, then `revoked`. `revokedBy` is `operator` or
   `merchant_closure`.
 - Merchant closure: `POST …/closure` (operator) closes a merchant whose
   owner ended, such as an Organisation that Pantry purges. It revokes every
   credential, removes every outbound webhook subscription with its pending
-  deliveries, removes the Stripe account links, and revokes the Square
+  deliveries, removes the KOMOJU account, and revokes the Square
   connection at Square or, when Square cannot, forgets its tokens and
-  locations. A closed merchant refuses a new API key, app installation,
-  webhook subscription or provider link with 409 `merchant_closed`. A
-  repeated close answers the first closure.
+  locations. A closed merchant refuses a new app installation, webhook
+  subscription or provider link with 409 `merchant_closed`. A repeated close
+  answers the first closure.
 - The merchant's object checks a credential in its own database, so a
   credential of merchant A never opens merchant B. Every secret compare runs
   in constant time.
@@ -178,48 +174,20 @@ Rules:
    `externalReference` is refused.
 2. A buyer route never takes an admin credential (section 7).
 
-- A credential with `credentials:write` (an app installation, or the
-  operator) creates, lists and revokes the merchant's API keys. A new key
-  gets only scopes that its creator holds, and never `credentials:write` or
-  `payments:record`. A revoked key stops at once.
-- Each receipt of version 2 names its `actor`: the operator, the API key
-  (`credentialId`) or the app (`appId`). An app may add the person it acts
-  for, as its own opaque reference of 1 to 200 characters, in the
-  `Commerce-Actor` header; any other credential that sends it is refused
-  with 400. Work that no request started (the alarm, plugin handlers) names
-  no actor.
+- Each receipt of version 2 names its `actor`: the operator or the app
+  (`appId`). A receipt from before schema 101 can name an API key
+  (`credentialId`). An app may add the person it acts for, as its own opaque
+  reference of 1 to 200 characters, in the `Commerce-Actor` header; the
+  operator token that sends it is refused with 400. Work that no request
+  started (the alarm) names no actor.
 
 Not planned: staff accounts with passwords (the operator keeps its members)
 and a directory across merchants (the operator keeps its own map).
 
-MCP server (Plan 40B phase 6): `POST /v1/admin/merchants/:merchantId/mcp`
-answers the Model Context Protocol, so that an operator's coding agent can
-build a shop site against Commerce (`src/mcp-server.ts`).
-
-- The transport is MCP's Streamable HTTP without a session: each POST holds
-  one JSON-RPC message and gets one JSON answer, and a notification gets 202.
-  The server answers protocol versions `2025-06-18`, `2025-03-26` and
-  `2024-11-05`. `GET` answers 405.
-- It takes the merchant's own credential: an API key, an app installation
-  token or the operator token. Any other bearer, a buyer session among them,
-  is refused with 401 before the JSON-RPC message is read.
-- Each tool needs one scope, and `tools/list` shows only the tools of the
-  caller's scopes: `list_storefronts` (`settings:read`), `read_catalog`
-  (`catalog:read`: the buyer catalog with its menus, or a search),
-  `create_checkout` (`orders:write`: a guest buyer's cart and pickup
-  checkout) and `read_order` (`orders:read`). A tool without its scope
-  answers an error result and calls nothing.
-- A tool calls the same routes that a site calls. Admin calls carry the
-  caller's credential, so each route checks its own scope again. Buyer calls
-  carry a guest buyer session that the tool makes; `create_checkout` returns
-  it, and the site pays the checkout with it through the buyer routes. A
-  buyer's idempotency keys belong to its session, so a retry that sends the
-  same key and the returned `buyerSessionToken` gets the same checkout.
-
-Proof: `api-access-journey.test.ts`, `mcp-server-journey.test.ts`,
+Proof: `api-access-journey.test.ts`,
 `credential-lifecycle-journey.test.ts` (a revoked app token stays refused
-after a reinstall, the app's keys end with it, and a closed merchant refuses
-its credentials and posts no webhook), and on Platform
+after a reinstall, and a closed merchant refuses its installations and posts
+no webhook), and on Platform
 `tests/e2e/purged-organisation-commerce.test.ts` (a purge closes the
 Organisation's merchant).
 
@@ -248,14 +216,14 @@ configuration of a counter.
   refund could run without approval) to `approval_required`.
 - The first storefront of a merchant gets a template profile, published and
   activated by `system_storefront_template`. It routes `card` to the binding
-  of a working account (an active Stripe account, a linked Square location or a
-  KOMOJU account), or to `payment_binding_primary_online` when there is none yet.
+  of a working account (a linked Square location or a KOMOJU account), or to
+  `payment_binding_primary_online` when there is none yet.
 - When a payment account links and is active (`link_square_account`,
-  `link_stripe_account`, `link_komoju_account`), each storefront whose active profile the template
+  `link_komoju_account`), each storefront whose active profile the template
   published, and whose binding no working account charges, moves to a new
   template profile `checkout_profile_<storefront>_<binding>` on the linked
   binding, in one transaction. Only a route of a method that the linked
-  account takes moves (Stripe and Square: `card`; KOMOJU: its `methods`), and
+  account takes moves (Square: `card`; KOMOJU: its `methods`), and
   a profile of the old kind becomes a `card` route. A profile that staff
   published does not move.
 - Publication and activation of a profile with `method_routes` check each
@@ -281,13 +249,10 @@ configuration of a counter.
   reads the current name and the earlier ones. `GET
 /v1/public/shop-names/:name` answers the merchant and storefront of a
   name without a session, or 404 when no shop holds it.
-- A storefront lists its sites (Plan 98): the origins that may embed its
-  payment frame and send buyer requests from a browser.
-  `set_storefront_site_origins` replaces the list at the revision that was
-  read, and `read_storefront_site_origins` reads it. The list is beside the
-  storefront record (table `storefront_site_origin`), so a change ends no
-  buyer session. Kiji's own pages (`KIJI_SITE_ORIGINS`) may embed the frame
-  of every storefront.
+- Only Kiji's own pages (`KIJI_SITE_ORIGINS`) may embed the payment frame
+  of a storefront and send buyer requests from a browser. Refactor 19 step 8
+  removed the sites that a storefront listed for other pages (Plan 98);
+  schema 101 dropped their table.
 - The checkout origin (`CHECKOUT_ORIGIN`, `https://checkout.kiji.sh`) serves
   the payment frame and nothing else of the engine but the buyer routes:
   `/frame/:merchantId/:storefrontId/` and its `return` page, the frame's
@@ -295,9 +260,9 @@ configuration of a counter.
   builds) and the theme of KOMOJU's card fields
   (`/assets/komoju-theme.css?accent&radius&font`, with safe values only). The
   frame's document has a strict Content-Security-Policy: scripts of the
-  checkout origin, Stripe.js and KOMOJU Fields, calls to the engine and the
-  two providers, and `frame-ancestors` with the sites of the storefront, read
-  for each document (`packages/checkout/src/frame-origin.ts`).
+  checkout origin and KOMOJU Fields, calls to the engine and KOMOJU, and
+  `frame-ancestors` with Kiji's own pages, read for each document
+  (`packages/checkout/src/frame-origin.ts`).
 
 Rules:
 
@@ -317,16 +282,11 @@ Rules:
    `outcome: "refused"` and the reason `invalid`, `reserved`, `taken` or
    `limit`.
 
-6. A site is an exact origin: `https`, with a host of letters, digits, dots
-   and hyphens, no path, no wildcard and no capitals (`http` only for `localhost`, `127.0.0.1` and `*.localhost`). A
-   storefront has at most 20. Another form answers 400
-   `site_origins_invalid`. A list that was read at an older revision is an
-   answer (`outcome: "stale"`), and the same list again changes nothing.
-7. A buyer request that names a page is answered only for the engine's own
-   host, a page of Kiji or a site of the storefront: the page in `Origin`,
-   and the page that embeds the frame in `x-kiji-checkout-parent`. Any other
-   page gets 403 `site_origin_refused`. Only an allowed site can read the
-   answer in a browser (CORS), and the preflight allows the buyer routes only.
+6. A buyer request that names a page is answered only for the engine's own
+   host or a page of Kiji: the page in `Origin`, and the page that embeds the
+   frame in `x-kiji-checkout-parent`. Any other page gets 403
+   `site_origin_refused`. Only a page of Kiji can read the answer in a
+   browser (CORS), and the preflight allows the buyer routes only.
    A request with neither header, such as one of a merchant's server, has no
    page. The merchant's own object makes this check, so also a refused request
    of another page is a request of that object. A product image has no session, and any page may show it.
@@ -335,9 +295,9 @@ Gaps (Planned): more than one fulfillment kind for each storefront; a
 shop's own domain for its shop name; giving a name back so another shop may
 take it.
 
-Proof: `checkout-profile-http.test.ts`, `punter-acceptance.test.ts`,
+Proof: `checkout-profile-http.test.ts`,
 `included-tax-journey.test.ts`, `template-payment-follow-journey.test.ts`,
-`komoju-routing-journey.test.ts`, `checkout-sites-journey.test.ts`.
+`komoju-routing-journey.test.ts`, `checkout-origin-journey.test.ts`.
 
 ## 5. Catalog: products, variants, offers and media
 
@@ -385,7 +345,8 @@ Rules:
    and `price_policy_revision`; an enabled policy adds `price_minimum` and
    `price_maximum`, the range that it allows now. An `adjust_offer_price`
    command binds the offer revision and the policy revision that a read
-   shows. An offer write, a price change and a policy change update these
+   shows; a stale one is refused with `stale_resource_revision` (kind
+   `offer` or `offer_price_policy`). An offer write, a price change and a policy change update these
    values in the same commit.
 
 6. `delete_product` removes the product, its variants, offers, price policies,
@@ -398,8 +359,8 @@ Rules:
    moves to the archive; `on_menu` for an active entry of a published menu;
    `open_checkout` for a payment that is pending or a quote that has not
    expired; `reserved_stock` for a held or allocated quantity of a finished good
-   that it retires; `draft_order` for an open or invoiced draft; `price_list` for
-   a market or a company price list; `discount` for a discount rule;
+   that it retires; `price_list` for a market price list; `discount` for a
+   discount rule;
    `linked_record` for an active list entry or relationship. Archive is the end
    for a product with a refusal.
 
@@ -509,7 +470,7 @@ Rules:
    releases the others. Each lot moves through the `stock_lot` machine.
 
 Gaps (Planned): transfers between locations; a return disposition stock
-movement; stock holds for draft orders.
+movement.
 
 Proof: `lapsed-hold-journey.test.ts`, `purchasing-replenishment.test.ts`,
 `expired-lot-journey.test.ts` (a lapsed lot written off as waste; a paid
@@ -529,8 +490,10 @@ Rules:
    and keeps the market revision, the rate and the shop subtotal. An open
    checkout keeps the rate that it quoted.
 2. Refunds are in the order currency.
-3. Stripe charges in the market currency. Square takes only the account
-   currency and refuses another before any payment.
+3. KOMOJU and Square take only the account currency and refuse another
+   before any payment. Since Stripe went (Refactor 19), no binding charges a
+   market currency other than the shop's: a buyer can quote in it, and pays
+   in it only when an account of that currency is linked.
 4. A shipping checkout takes a market with a converted rate (`marketId` on
    `create-buyer-shipping-checkout.v1`); a price list is refused
    (`checkout.market`), because the carrier, tax and duty quote in the
@@ -540,9 +503,9 @@ Rules:
    currency, and the buyer's quote names the market (`market`: id,
    currency, shop currency, rate, rounding increment), so a reader can
    convert each quote and match it with its total. The stored market keeps
-   the rounding increment. Plugins and the shipping quote see shop amounts.
+   the rounding increment. The shipping quote sees shop amounts.
 
-Gaps (Planned): draft orders, edits and balances in a market; prices that include tax in a market currency; a market from the buyer's country; reports
+Gaps (Planned): edits and balances in a market; prices that include tax in a market currency; a market from the buyer's country; reports
 in the shop currency; fixed-amount discounts in a market currency.
 
 Proof: `market-journey.test.ts`, `market-shipping-journey.test.ts`.
@@ -574,8 +537,8 @@ Rules:
 5. An order line keeps its discount, so a refund of the line is capped at
    the discounted amount.
 
-Gaps (Planned): buy X get Y; free shipping; draft orders and edits through
-the evaluator; collection and customer scopes; combination classes. A
+Gaps (Planned): buy X get Y; free shipping; order edits through the
+evaluator; collection and customer scopes; combination classes. A
 counter sale takes discount codes (`discountCodes`) and holds their uses
 like an online checkout.
 
@@ -583,7 +546,7 @@ Proof: `discount-journey.test.ts`, `shipping-tenders-journey.test.ts`.
 
 ## 11. Carts and checkout
 
-Shopify: carts, checkout, draft order invoices and POS checkout. Status:
+Shopify: carts, checkout and POS checkout. Status:
 **Partial**.
 
 Records: `cart` (lines, `active` or `submitted`), `checkout` (lifecycle
@@ -599,8 +562,6 @@ Checkout kinds:
 - Online shipping: the buyer validates an address (or names a saved one);
   Commerce quotes the carrier rate, tax and duty and keeps each quote
   attempt.
-- Draft invoice: a draft order's invoice link opens a checkout at staff
-  prices (section 13).
 - Balance: a checkout with one `order_balance` line pays the outstanding
   balance of an order (section 13).
 - In person: a counter checkout paid on a Square Terminal.
@@ -618,14 +579,14 @@ Rules:
    (`amountDue` in `src/commerce-authority/checkout-shared.ts`).
 4. A buyer route accepts only the buyer session that made the cart or the
    checkout.
-5. Pickup, shipping, draft and counter checkouts run the same stages in
+5. Pickup, shipping and counter checkouts run the same stages in
    the same order (`src/commerce-authority/checkout-pipeline.ts`): the
    lines and their prices, discounts, tax (and for shipping the carrier
    rate and duty), the total, and stored value against the total. Each
    stage returns its part of the quote and the holds that it takes. A
-   draft runs them at its staff prices. A counter sale runs the lines,
-   discount, delivery and validation stages, so discount codes and
-   merchant plugin rules apply at the counter; it takes no stored value.
+   counter sale runs the lines,
+   discount and tax stages, so discount codes apply at the counter; it
+   takes no stored value.
 6. A pickup is ready after the storefront's lead time, or at the time that
    the buyer chooses (`pickupAt`): at least the lead time after the request
    and at most 60 days ahead, else `checkout.pickupAt` is refused. A
@@ -663,17 +624,17 @@ Rules:
    clock after the chosen pickup time (rule 7), or after now for a pickup as
    soon as possible, or null when the shop opens in none of the next 60 days (section
    21). A repeat of a checkout that the shop took while it was open answers
-   as before. A staff pickup checkout, a draft invoice and a shipping
-   checkout are not refused, and a shop with no hours takes every pickup.
+   as before. A staff pickup checkout and a shipping checkout are not
+   refused, and a shop with no hours takes every pickup.
 
 Gaps (Planned): stored value at the counter; a buy-now checkout with its lines inline (one request
 instead of two), when a production sale keeps the merchant's object busy
 more than half the time (Plan 76 phase 7 decision).
 
-Proof: `checkout-persistence.test.ts`, `punter-acceptance.test.ts`,
+Proof: `checkout-persistence.test.ts`,
 `plan33-core-acceptance.test.ts`, `flash-sale-journey.test.ts`,
 `lapsed-hold-journey.test.ts`, `shipping-tenders-journey.test.ts`,
-`merchant-plugin-journey.test.ts` (chosen pickup times),
+`order-ahead-journey.test.ts` (chosen pickup times),
 `shop-hours-journey.test.ts` (opening hours).
 
 ## 12. Payments
@@ -681,11 +642,10 @@ Proof: `checkout-persistence.test.ts`, `punter-acceptance.test.ts`,
 Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
 
 - A checkout profile's payment policy names provider bindings:
-  `stripe_online`, `square_online`, `komoju_online` or `gmo_pg_online`
-  online, and `square_terminal` or `gmo_stera` (`lan_gateway` via the shop
+  `square_online`, `komoju_online` or `gmo_pg_online` online, and `square_terminal` or `gmo_stera` (`lan_gateway` via the shop
   gateway) in person. Since Plan 98 Slice 3 the policy is
   `{kind: "method_routes", routes: [{method, paymentProviderBindingId}]}`:
-  each method has at most one route, so a card can go to Stripe and konbini
+  each method has at most one route, so a card can go to Square and konbini
   to KOMOJU in one checkout. The template and the Portal write only this
   kind. A published revision never changes, so the engine still reads the old
   kind `{kind: "external_provider", paymentProviderBindingId}`, which sends
@@ -704,8 +664,8 @@ Shopify: Shopify Payments, payment apps and disputes. Status: **Partial**.
   `paypay`, `rakuten_pay`, `merpay`, `au_pay`, `d_barai` and `paidy`. The
   buyer's payment session (`commerce.create-buyer-payment-session.v1`) names
   a `method` (default `card`) and, for some methods, a `payer` (family and
-  given name, their kana, email, phone, `konbiniStore`). A Stripe or Square
-  binding takes `card` only; a `komoju_online` binding lists its `methods`.
+  given name, their kana, email, phone, `konbiniStore`). A Square binding
+  takes `card` only; a `komoju_online` binding lists its `methods`.
   The attempt keeps the method, so the same idempotency key with another
   method is an idempotency conflict. Commerce passes the payer to the
   provider on the first start and stores none of it. Before any provider
@@ -754,8 +714,8 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   `payment_cancelled`), and a voucher still unpaid an hour after its deadline
   is declined as `payment_expired`. An app wallet in `pending` waits as
   `payment_authentication_required`, so the one-hour rule below ends an
-  abandoned approval. A failed card in a session is `payment_method_required`,
-  as Stripe answers. The paid amount is KOMOJU's `total` less its
+  abandoned approval. A failed card in a session is `payment_method_required`.
+  The paid amount is KOMOJU's `total` less its
   `payment_method_fee`. No new alarm, cron or poll: a waiting voucher costs
   one read when its quote expires and one at its deadline.
 - KOMOJU's webhook (`POST /v1/providers/komoju/webhooks/:merchantId/:bindingId`,
@@ -769,7 +729,7 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   event records a dispute (Slice 3): the object reads the payment that
   `data.payment_id` names from KOMOJU, and its `external_order_num` must name
   an attempt of this binding. The dispute is recorded on that attempt's
-  payment as a Stripe dispute is (`observe_payment_dispute`, machine
+  payment (`observe_payment_dispute`, machine
   `payment_dispute`), keyed by KOMOJU's event id, so a repeat changes
   nothing. The amount is `data.amount`, else the payment's; the reason is
   `data.reason`, else `chargeback`. A status or event name of `won` closes the
@@ -793,7 +753,7 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   provider to end the payment first; the payment port has an optional
   `cancel`, and a gateway that has none answers `not_supported`
   (`buyerCheckout.paymentMethodChange`). Square ends a payment while no card
-  token came for it, and answers the same afterwards. Stripe cancels the PaymentIntent.
+  token came for it, and answers the same afterwards.
   KOMOJU cancels the payment, or the card session. A refusal is read: a paid
   payment stays paid, and an ended one counts as cancelled; a card session
   that KOMOJU still has open does not. A payment whose start was lost counts
@@ -852,13 +812,6 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   `commerce.payment-disputes.v1`: the merchant's disputes, `action_required`
   and `under_review` first, then the closed ones, the newest first, at most
   200, with `truncated`.
-- Stripe runs inside Commerce. A merchant connects a Stripe account that
-  is connected to the platform, or opens Stripe's hosted onboarding.
-  Commerce makes the PaymentIntent on the connected account with the
-  platform key, reads each payment from Stripe and refunds on Stripe. No
-  merchant secret is stored. The PaymentIntent takes a card only (Plan 98),
-  also through Apple Pay and Google Pay: every other method has its own row
-  and its own provider in the frame.
 - Square runs inside Commerce (Plan 77 step 8, Plan 80 step 4). A partner
   connects the merchant's Square account (`PUT …/square/connection`) with an
   authorization code, which Commerce exchanges with its Square
@@ -917,15 +870,9 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   other handoff. A `payment_canceled` answer declines the attempt. An answer
   with no transaction id (the app's Offline Mode), and a payment that fails a
   check, leave the attempt indeterminate for staff. No alarm reads a handoff.
-- Stripe's Connect webhook (`POST /v1/providers/stripe/webhooks`, outside
-  the route table) is only a prompt. The Worker checks the signature and
-  finds the merchant and the payment attempt in the PaymentIntent's
-  metadata. The merchant's object reads the payment from Stripe and places
-  the order when the buyer does not come back. `charge.dispute.*` events
-  record disputes in the same way. A dispute names the order's checkout and
-  matches its card payment, also after an edit or a later payment (a
-  balance checkout's card or a manual payment, each with its order
-  change).
+- A dispute names the order's checkout and matches its card payment, also
+  after an edit or a later payment (a balance checkout's card or a manual
+  payment, each with its order change).
 - A payment attempt starts for the amount due, is captured, and then placed
   (section 13). A declined attempt expires the checkout and releases its
   holds.
@@ -945,9 +892,9 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   it is at most five minutes, and a buyer who asks is answered by Square at
   any time. A card check that the provider still waits for an hour
   after the quote expired is declined as `payment_authentication_abandoned`;
-  a card that nobody confirmed counts as one. A due payment of the linked
-  Stripe account or of KOMOJU whose start got no answer, and that nobody
-  started again, is declined as `payment_not_started`. After a lost answer of
+  a card that nobody confirmed counts as one. A due payment of KOMOJU whose
+  start got no answer, and that nobody started again, is declined as
+  `payment_not_started`. After a lost answer of
   Square, or a 409, only its refusal of the card is a decline.
   A payment that is at the bank (`payment_processing`) keeps its holds.
 - A capture with no order: when the provider took the money but the capture
@@ -983,9 +930,9 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   null before that read. It names no buyer and no session.
 - A payment (`CommercePaymentV1`) that an online checkout placed has the
   `method` of its attempt (`card` for an attempt from before methods). Cash,
-  an invoice, stored value and a card reader have none.
+  a bank transfer, stored value and a card reader have none.
 - Bank payouts: `GET …/reports/bank-payouts?start=&end=` lists the money that
-  Stripe and Square send to the merchant's bank, with an arrival day in a window
+  Square sends to the merchant's bank, with an arrival day in a window
   of calendar days, the latest first and at most 200. Each read asks each
   connected account and location again and keeps the answer in `bank_payout`,
   because a provider can still fail a payout that it reported as paid. A payout
@@ -993,11 +940,10 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   `merchantRevision` of the read. A payout
   has its amount, which is negative when the provider takes money back, its
   status (`on_its_way`, `arrived`, `failed`, `cancelled`), its arrival day, when
-  the provider sent it, and the first and last sale that it pays out. Stripe's
-  balance transactions and Square's payout entries name those sales, and a
-  refund or a fee does not move them. They are read once, for at most 32 payouts
-  in one read; the next read goes on. A payout that a person started on Stripe,
-  or one with more than 2,000 Stripe transactions, has no known sales. `sources`
+  the provider sent it, and the first and last sale that it pays out. Square's
+  payout entries name those sales, and a refund or a fee does not move them.
+  They are read once, for at most 32 payouts in one read; the next read goes
+  on. `sources`
   says for each provider how the read went: `read`, `needs_permission` when the
   provider refuses the key or the token, or `unavailable`. For Square, a refused
   read names the connection's state instead: `scope_missing`, `refresh_failed`
@@ -1005,15 +951,14 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   the `PAYOUTS_READ` permission, so a connection made before it must connect
   again. No webhook feeds this record.
   It names no bank account.
-- The merchant's alarm reads again a refund that Stripe reports as pending
-  or whose answer was lost. The gateway looks for the earlier refund before
+- The merchant's alarm reads again a refund that a provider reports as
+  pending or whose answer was lost. The gateway looks for the earlier refund before
   it asks for a new one.
 - No payment runs outside Commerce. A `gmo_pg_online` binding, and a
-  merchant with no connected Stripe account, Square location or KOMOJU
-  account, are refused as unavailable: no payment session starts, and a counter sale cannot
+  merchant with no Square location or KOMOJU account, are refused as
+  unavailable: no payment session starts, and a counter sale cannot
   collect. The `payments:record` routes let an app that runs its own
-  provider record captures, resolutions and disputes; an API key cannot
-  hold that scope.
+  provider record captures, resolutions and disputes.
 - A counter policy (`point_of_sale_configuration`, section 4) names its
   `catalogScope` (`supported_items` or `{ kind: "published_menu", menuId,
 maxQuantityPerLine }`) and whether `cashEnabled` is active. When
@@ -1028,7 +973,7 @@ maxQuantityPerLine }`) and whether `cashEnabled` is active. When
   `cashReceivedMinor`, `changeDueMinor`), places the `point_of_sale` order
   with `terminalId: null`, opens pickup fulfillment and emits `order.created`.
 - Manual tender: staff record cash, or a bank transfer with its reference,
-  when they mark a draft order as paid (section 13) or settle a counter cash
+  when they record an order's balance (section 13) or settle a counter cash
   sale. The payment is captured at once, and its `manual_tender` row names
   the method. A refund of a manual payment asks no provider: Commerce
   resolves it in the same request, and staff return the money in the same way.
@@ -1066,12 +1011,11 @@ konbini refund, KOMOJU cards and reloads, the account; fake KOMOJU),
 change of method, KOMOJU disputes; fake KOMOJU),
 `checkout-payment-state-journey.test.ts` and the browser journeys of
 `tests/browser` (Slice 4: the payment frame in Chromium and WebKit, with fake
-Stripe.js and KOMOJU Fields),
-`bank-payouts-journey.test.ts`, `failed-payments-journey.test.ts`, `stripe-journey.test.ts` (real Stripe test mode; it skips without
-keys), `stripe-after-sale-journey.test.ts` (fake Stripe),
+KOMOJU Fields),
+`bank-payouts-journey.test.ts` (fake Square), `failed-payments-journey.test.ts`,
 `online-payment-due-journey.test.ts` (a declined card with no buyer action
 releases its holds after the due time; a capture after the checkout expired
-is a staff item; fake Stripe),
+is a staff item; fake KOMOJU),
 `square-connection-journey.test.ts` (connection, pairing, alarm-read
 Terminal sale, one refresh, revoke; fake Square),
 `square-journey.test.ts` (real Square sandbox, online and Terminal; it
@@ -1081,14 +1025,14 @@ deduction and idempotent cash refund), `square-japan-tenders-journey.test.ts`
 (Square Terminal `CARD_PRESENT`, `FELICA_ALL`, `QR_CODE`, FeliCa manual cash
 refund and cancel-to-cash switch).
 
-## 13. Orders, draft orders and order edits
+## 13. Orders and order edits
 
-Shopify: orders, order editing and draft orders. Status: **Partial**.
+Shopify: orders and order editing. Status: **Partial**.
 
 Records: `commerce_order` (origin, buyer, lines with their tax and discount,
 totals, adjustments, lifecycle and `placedAt`), `payment` (one or more for each order),
 `order_change` (each edit, exchange and later payment; no two changes start
-from the same order revision) and `draft_order`.
+from the same order revision).
 
 - Placement: a captured payment for the amount due, stored value that pays
   everything, or a manual tender that staff record, turns an accepted
@@ -1114,29 +1058,16 @@ from the same order revision) and `draft_order`.
   balance checkout from an earlier order revision cannot start a payment
   (`checkout_refresh_required`). A lower total shows as `refundDue`, and
   staff refund it.
-- Draft orders: create, update, send the invoice and cancel. A staff price
-  keeps its reason. An invoice link is bound to one draft revision and opens
-  a checkout. A drafted quote cannot be refreshed. The draft keeps its
-  buyer as a customer record whose profile is sealed (section 16); staff
-  read the email from it, and an erased buyer leaves the draft with no email
-  and an invoice that cannot open. Draft orders need customer accounts.
-- Mark as paid: staff record cash or a bank transfer for an open or invoiced
-  draft. The draft's open checkout, or a new one at the draft's prices,
-  becomes the order with one captured payment of the total, and the draft
-  view names the tender. A checkout that the buyer is paying by card is
-  refused (`invalid_transition`), so a draft is never paid twice.
 - Reads: the order (live or archived), its changes and its balance
   (`outstanding` and `refundDue`), and the buyer's order view through the
   buyer session or an order recovery token (90 days).
 
 Gaps (Planned): edits of shipping orders and food-service lines; custom
-lines; balance collection in person; stock holds and completion in person
-for draft orders; partial pickups and split shipments (the
+lines; balance collection in person; partial pickups and split shipments (the
 order machine has `partially_fulfilled`, which no flow reaches yet); the
 buyer's view of an order with a balance payment (it answers 404).
 
-Proof: `order-edit-journey.test.ts`, `draft-order-journey.test.ts`,
-`manual-tender-journey.test.ts`.
+Proof: `order-edit-journey.test.ts`, `order-manual-balance-journey.test.ts`.
 
 ## 14. Fulfillment and shipping
 
@@ -1147,7 +1078,10 @@ shipping zones. Status: **Partial**.
   then `ready_for_pickup`, then `completed`. Ready and completion hand over
   one fulfillment at a time.
 - Shipping: one first-party shipment for an order, with a label rate quote,
-  label purchase, a tracking attachment and carrier tracking events.
+  label purchase, a tracking attachment and carrier tracking events. A
+  tracking attachment names the merchant revision and the revisions of the
+  shipment and its fulfillment; a stale one is refused with
+  `stale_merchant_revision` or `stale_resource_revision`.
 - Shipping from Japan is the `japan_export` built-in plugin (section 21):
   Yamato within Japan,
   Japan Post to Singapore, and zones for Australia, the United States and
@@ -1200,12 +1134,45 @@ Proof: `order-times-journey.test.ts`, `sku-demand-timeline-journey.test.ts`,
 Shopify: order cancellation, refunds, returns and exchanges. Status:
 **Partial**.
 
-- Cancellation: for the whole order, before fulfillment. It refunds every
-  payment of the order and releases its stock. A made-to-order order can be
-  cancelled until its preparation ends: its preparation tickets move to
-  `cancelled` in the same commit, and the stock that they held comes back.
-  An order with a completed ticket is refused with `invalid_transition`
-  (`preparation_ticket`, `completed`, `cancel`): its stock was used.
+- Cancellation: for the whole order, before its hand-over. An online order
+  and a counter sale use the same command. A pickup that is `requested` or
+  `ready_for_pickup` can be cancelled; a shipping fulfillment only while it
+  is `requested`. It refunds every payment of the order and releases its
+  stock. A made-to-order order can be cancelled until its preparation ends:
+  its preparation tickets move to `cancelled` in the same commit, and the
+  stock that they held comes back. An order with a completed ticket is
+  refused with `invalid_transition` (`preparation_ticket`, `completed`,
+  `cancel`): its stock was used. An order that was handed over is refused
+  with `invalid_transition` (`order`, `fulfilled`, `cancel`).
+- A cancellation names the revisions of the order, its payment and its
+  fulfillment, and a stale one is refused with `stale_resource_revision`. It
+  does not compare its `expectedMerchantRevision`, so another change in the
+  shop after the proposal does not refuse it. The refund and the stock come
+  from the records as they are at the cancellation.
+- The refund way of a cancellation (Plan 90 Phase 6) is the optional field
+  `refund` of `commerce.cancel-order.v1`:
+  - With no `refund`, what is left of the named payment goes back in the
+    payment's own way: through the provider, to the stored-value account, or
+    as the cash or bank transfer of a manual payment (a counter cash sale).
+    A capture that the provider cannot refund (`providerRefundable: false`,
+    FeliCa and transit IC) is refused with `resource_relationship_invalid`
+    (`payment.providerRefundable`) before anything changes.
+  - `"manual_cash"` is only for a counter sale with one payment, whose
+    capture the provider cannot refund (else `payment.manualCashRefund`). Commerce calls no
+    provider: it records the refund attempt as succeeded with the reference
+    `manual_cash_<refundAttemptId>` and a manual cash refund of the payment,
+    as `record_counter_manual_cash_refund` does.
+  - `"none"` closes an order that is refunded in full. Every payment of the
+    order must have nothing left to refund and no refund that waits (else
+    `cancellation.refundOutstanding`), so this command never keeps a buyer's
+    money. One commit moves the order and its fulfillment to `cancelled`,
+    cancels the open tickets and releases the stock that the order still
+    holds. A completed ticket stays `completed` and its used stock stays
+    used. Commerce makes no refund attempt and calls no provider;
+    `refundAttemptId` only names the order's cancellation record. The
+    receipt names the order (`commerce_order`), where the other ways name
+    the refund attempt. Without this command a refunded pickup order could
+    not leave the pickup queue: a refunded payment refuses the hand-over.
 - Refund: money spread over lines, tax, duty and shipping, through one
   payment. A refund first reserves its attempt, then the provider answers,
   then the resolution records the receipt. A refund to store credit, or of a
@@ -1250,8 +1217,9 @@ shipping orders and exchanges that the buyer chooses; refunds and disputes
 on archived orders.
 
 Proof: `return-journey.test.ts`, `exchange-journey.test.ts`,
-`stripe-after-sale-journey.test.ts`, `tender-refund-journey.test.ts`,
-`plugin-settings-journey.test.ts`, `komoju-provider-refund-journey.test.ts`.
+`komoju-after-sale-journey.test.ts`, `tender-refund-journey.test.ts`,
+`plugin-settings-journey.test.ts`, `komoju-provider-refund-journey.test.ts`,
+`counter-sale-cancel-journey.test.ts`, `square-japan-tenders-journey.test.ts`.
 
 ## 16. Customers and notifications
 
@@ -1274,45 +1242,10 @@ order notifications. Status: **Partial**.
   refunded, sign-in code) go from an outbox after the commit, through a
   `NotificationGateway`. A failed email never rolls back a command.
 
-- B2B companies (the `companies` built-in plugin, which needs `customers`;
-  Shopify: B2B companies and catalogs). A company has a name, the customers
-  who buy for it and a price list in one currency: a unit price for some
-  variants. A customer is in at most one company. Staff create and update a
-  company at its revision (`create_company`, `update_company`, events
-  `company.created` and `company.updated`) and list them
-  (`list_companies`). Each member must be an active customer and each price
-  a known variant.
-- At a pickup or shipping checkout in the company's currency, a signed-in
-  member of an active company pays the company's unit price of each listed
-  catalog line, in place of the shop price. It comes before the
-  `checkout.lines` hook of merchant plugins and before discounts, so a code
-  comes off the company price. A market checkout, a draft price, a counter
-  sale and a guest pay as before. A paused plugin closes the routes and the
-  checkouts use shop prices.
-- A company can have invoice terms (`paymentTerms`: net days, 0 to 120).
-  Staff place a draft order for its buyer on those terms
-  (`place_draft_order_on_terms`, pickup drafts only): the order holds a
-  captured payment of the amount due, as a paid draft does, so it is
-  prepared and handed over before the company pays, and an invoice
-  (`list_invoices`) is due after the net days. A buyer without terms is
-  refused (`company.paymentTerms`).
-- Staff record the company's bank transfer with its reference at the
-  invoice's revision (`record_invoice_payment`, event `invoice.paid`); the
-  payment then has a bank-transfer tender, so a later refund goes back the
-  same way. A second payment is refused (`invoice.paid`). Until then a
-  cancellation or a refund of the order is refused (`invoice.unpaid`).
-- The alarm marks an open invoice whose due date has come as overdue, in a
-  system commit (`mark_invoice_overdue`, event `invoice.overdue`); it can
-  still be paid.
-
 Gaps (Planned): merge of two customers; session refresh; order recovery
-tokens that survive storefront changes; draft orders that keep the buyer
-email in clear text; the production email binding. For companies: terms
-on a buyer's own checkout, partial invoice payments, reminders to the
-company, company locations, and the company on the order record.
+tokens that survive storefront changes; the production email binding.
 
-Proof: `customer-account-journey.test.ts`, `saved-address-journey.test.ts`,
-`company-price-journey.test.ts`, `invoice-terms-journey.test.ts`.
+Proof: `customer-account-journey.test.ts`, `saved-address-journey.test.ts`.
 
 ## 17. Gift cards and store credit
 
@@ -1355,6 +1288,14 @@ Shopify: webhooks and their topics. Status: **Partial**.
   that the client keeps; reading changes nothing. Each event has a kind from
   the command receipt that made it (Appendix C). A delivery with no receipt,
   or a command with no named kind, is `<resource>.updated`.
+- The history of one record (`GET …/events/:resourceKind/:resourceId`)
+  lists, newest first, at most 100 live events whose delivery observed the
+  record, each with its kind and the record's revision. The resource kind is
+  the kind of the feed's `resources` (`order`, `product`, `inventory_position`
+  and the others). Schema 103 indexes each delivery by its records when it is
+  stored (`event_resource`); the index row goes with the delivery to the
+  archive, and this read leaves out archived events. Pantry's Activity
+  section of a record reads it.
 - A feed consumer can keep its cursor in Commerce
   (`…/feed-consumers/:consumerId`). Pantry reads the feed this way, with the
   consumer `pantry`. A delivery counts as acknowledged when the slowest
@@ -1362,9 +1303,11 @@ Shopify: webhooks and their topics. Status: **Partial**.
   cursor yet, Pantry is the slowest, so it starts at the first event that
   nobody acknowledged, whatever other consumers read.
 - A webhook subscription names topics (`*`, `order.*` or exact kinds) and a
-  public HTTPS address; private, loopback and local addresses are refused. A
-  post carries identifiers only, with `x-commerce-signature: v1=`
-  HMAC-SHA256 over the timestamp and the canonical JSON body. A failed post
+  public HTTPS address. Pantry keeps the subscription `pantry`; schema 101
+  deleted the subscriptions of the merchants (Refactor 19 step 8). Private,
+  loopback and local addresses are refused. A post carries identifiers only,
+  with `x-commerce-signature: v1=` HMAC-SHA256 over the timestamp and the
+  canonical JSON body. A failed post
   is tried again after 1, 5, 15 and 30 minutes, then after 1 to 12 hours. The
   first retry after an event has failed for 48 hours makes the event dead,
   and the subscription becomes `failing` (the `fail` move, Appendix D): it
@@ -1388,12 +1331,8 @@ Shopify: webhooks and their topics. Status: **Partial**.
   change its secret without refusing a post. An endpoint accepts a post when
   one signature matches. The list shows `previousSecretExpiresAt` while the
   previous secret signs.
-- A create or a rotation with `showSecret: "later"` answers no secret, and the
-  list shows `secretUnshown` (Plan 98; schema 95). An admin then reads the
-  secret one time, at the revision of the list
-  (`POST …/:subscriptionId/secret-display`); a second read, or an old
-  revision, answers null. So an approved change of an agent carries no
-  secret.
+- The list keeps `secretUnshown`, which is always false since Refactor 19
+  step 8 removed the secret display of Plan 98.
 - Staff delete a subscription (`DELETE …/:subscriptionId`). The record and
   its deliveries go; the feed keeps the events. A new subscription can take
   the same id; it starts after the newest event.
@@ -1403,8 +1342,8 @@ Shopify: webhooks and their topics. Status: **Partial**.
   Only Pantry's app installation and the operator token make them. Any other
   credential gets 403 `reserved_for_pantry`, whatever scopes it holds. The
   check is before the command, so a replay is refused too. They are:
-  - each write of the subscription `pantry` (add, restart, rotation, secret
-    display and delete), also while no such subscription exists;
+  - each write of the subscription `pantry` (add, restart, rotation and
+    delete), also while no such subscription exists;
   - a move of the cursor of the feed consumer `pantry`;
   - an acknowledgement of a delivery, because a delivery is settled once for
     every reader. Other readers move their own consumer's cursor.
@@ -1416,8 +1355,6 @@ Gaps (Planned): delivery through Queues; Pantry as a webhook subscriber.
 Proof: `webhook-journey.test.ts`, `webhook-lifecycle-journey.test.ts`,
 `webhook-owner-journey.test.ts` and `pantry-feed-journey.test.ts` (Pantry's own
 writes),
-`checkout-server-sdk-journey.test.ts` (a shop's server that verifies the posts
-with `@kiji-kinetics/checkout/server`),
 `archive-journey.test.ts` (a `gone` delivery), and
 Platform's `tests/e2e/commerce-feed-catch-up.test.ts`.
 
@@ -1637,17 +1574,15 @@ Proof: `checkout-persistence.test.ts`, `purchasing-replenishment.test.ts`,
 Plugins ([Plan 77](../../../docs/history/plan-77-underclerk-modular-core.md) step 3):
 
 - The plugin contract is TypeScript data (`packages/commerce-contracts/src/plugin-definitions.ts`):
-  identity, requirements (hook points, reads, commands, dependencies),
-  contributions (routes, checkout pipeline steps, entity types, settings,
-  functions) and limits. `src/commerce-plugins.ts` lists the built-in
-  plugins. A route that two plugins own, an unknown dependency or a circular
-  one fails `pnpm --filter @kiji-kinetics/commerce-contracts commerce-data:check`;
-  a plugin route that the route table does not have stops Commerce at
-  start.
+  identity, the plugins that it depends on, and its contributions (routes,
+  checkout pipeline steps and settings). `src/commerce-plugins.ts` lists
+  the built-in plugins. A route that two plugins own, an unknown dependency
+  or a circular one fails
+  `pnpm --filter @kiji-kinetics/commerce-contracts commerce-data:check`; a
+  plugin route that the route table does not have stops Commerce at start.
 - Built-in plugins: collections, media, markets, discounts, customers,
-  draft orders, returns and exchanges, gift cards and store credit, food
-  service, purchasing, production demand, B2B companies and Japan export
-  shipping. Each is active for every
+  returns and exchanges, gift cards and store credit, food service,
+  purchasing, production demand and Japan export shipping. Each is active for every
   merchant until the merchant pauses it.
 - `GET …/plugins` lists them with each merchant's state and revision. A
   preview of a pause or a resume names the routes that close or open, the
@@ -1658,208 +1593,30 @@ Plugins ([Plan 77](../../../docs/history/plan-77-underclerk-modular-core.md) ste
   404 `plugin_paused` and skips its checkout steps: discount codes and gift
   card codes are ignored, and a market is refused. Its data stays, and a
   resume restores it as it was. A plugin that an active plugin depends on
-  cannot pause (`plugin.dependents`; draft orders need customers), and a
-  plugin cannot resume while one that it needs is paused.
+  cannot pause (`plugin.dependents`), and a plugin cannot resume while one
+  that it needs is paused. No built-in plugin depends on another now.
 - A built-in plugin's settings: `PUT …/plugins/:pluginId/settings`
   (`configure_plugin`, `plugin.configured`) sets all of them with the
   plugin's revision; a setting that the command leaves out goes back to
   the plugin's default. A key that the definition does not name, a value of
   another kind or one that the plugin refuses is refused
-  (`plugin.settings.<key>`), and so is a merchant plugin (`plugin.kind`),
-  whose settings come with its installation. The list shows each setting
-  with the defaults filled in, and a pause or a resume keeps them. Schema
-  79 adds the settings to the plugin state. The returns plugin's
-  `returnWindowDays` is the first setting (section 15).
+  (`plugin.settings.<key>`). The list shows each setting with the defaults
+  filled in, and a pause or a resume keeps them. Schema 79 adds the
+  settings to the plugin state. The returns plugin's `returnWindowDays` is
+  the first setting (section 15).
+- Merchant plugins, which an agent wrote for one merchant and which ran in
+  QuickJS, are removed (Refactor 19 step 6). Schema 99 drops their tables
+  (versions, installations, failures, fields, entity type owners, handlers
+  and actions) and the plugin state rows of plugins that are not built in.
+  The entity types that they added stay in the entity plane with their
+  records. A quote from before schema 99 can still name the merchant plugin
+  runs that checked it (`pluginRuns`), and its digest covers them; no new
+  quote has them.
 
-Merchant plugins (step 4):
+Proof: `plugin-journey.test.ts`, `plugin-settings-journey.test.ts`,
+`food-service-pause-journey.test.ts`, `japan-export-pause-journey.test.ts`.
 
-- An agent writes a definition for one merchant: settings with their value
-  kinds (`integer`, `text`, `boolean`, `text_list`) and `checkout.validate`
-  functions in JavaScript, with limits within the core's caps.
-  `install_merchant_plugin` keeps each version (a version never changes and
-  never goes back) and the settings. A first install is active. A new
-  version or new settings keep the plugin's state: an upgrade, also an
-  agent's rewrite, does not resume a plugin that staff or its failures
-  paused, and a paused plugin keeps its failures in a row. Staff resume it.
-  `remove_plugin` removes a merchant plugin; a built-in plugin cannot be
-  removed. Schema 71 holds versions and installations.
-- `…/merchant-plugins/runs` runs one function of a draft on an input, and
-  `…/merchant-plugins/previews` runs a draft over the merchant's recent
-  checkouts (at most 200 runs) and names the ones that it would refuse.
-  Neither changes anything. It also takes draft `handlers` and `actions` and runs the one
-  that `functionId` names: the result lists each command that it would
-  submit, with `accepted` and the reason when the requirements do not name
-  it or its fields are wrong. Nothing is applied.
-- Functions run in QuickJS (`quickjs-wasi`) inside the merchant's object.
-  A request prepares clean VMs before the synchronous commit, and each run
-  takes its own. The clock is the request time, the random source is
-  fixed, there is no network or database, and the budget counts interrupt
-  checks (about 10,000 bytecode steps each).
-- At a pickup or shipping checkout, after stored value, each active merchant
-  plugin's functions read the quote (lines with variant, product, SKU and
-  quantity; totals; when the order is ready or delivered) and the settings,
-  and return `{ refusals: [{ message }] }`. A refusal refuses the checkout
-  with `checkout_refused`, naming the plugin and its message. The quote
-  records each other run (`pluginRuns`: version, code digest, input digest,
-  `passed` or `skipped`), and the quote digest covers them.
-- A function that throws, runs past its budget or returns something else is
-  skipped, or refuses the checkout when it is required. The checkout's
-  transaction counts the plugin's failures in a row and keeps the failure
-  (`plugin_failure`: version, function, reason, message, checkout). After
-  the request, and from the alarm, a system commit reports each failure as
-  a `plugin.function_failed` event (`report_plugin_function_failure`). At
-  the third failure in a row of an active plugin, one more system commit
-  pauses it (`pause_failing_plugin`, a `plugin.paused` event): the
-  `auto_pause` move of the `plugin` machine, with the guard of a staff
-  pause. Only a merchant plugin runs functions, and a merchant plugin can
-  depend only on built-in plugins, so no active plugin depends on a failing
-  one. If the guard ever refuses, the plugin stays active, and its
-  `plugin.function_failed` events are the record. The plugin list names
-  each plugin's last failure (`lastFailure`).
-- Four more checkout hooks run next to the pipeline stages, each with a
-  typed output that the core checks and applies
-  (`src/plugins/checkout-hooks.ts`):
-  - `checkout.lines`, after pricing: `{ prices: [{ checkoutLineId,
-unitPriceMinor }] }` lowers a catalog line's unit price; the lowest
-    price applies. It does not run on market or draft-price checkouts.
-  - `checkout.discount`, after the code discounts: `{ discounts: [{
-checkoutLineId?, amountMinor }] }` takes an amount off one line, or off
-    the order split over the lines by what is left; it is part of the
-    quote's discount, before tax.
-  - `checkout.tenders`, before stored value: `{ refusals: [{ tender:
-"gift_card" | "store_credit", message }] }`; a refused tender that the
-    buyer asked for refuses the checkout with the message.
-  - `checkout.delivery`, when the ready time or the shipping quote is
-    known: `{ refusals?, earliestReadyAt?, message? }`. A refusal refuses
-    the checkout. For a pickup, the latest `earliestReadyAt` (at most 60
-    days ahead) moves the ready time; a buyer's own earlier time is
-    refused with `message`. A refresh keeps only a time that the buyer
-    chose (`checkout_pickup_choice`, schema 73).
-- A price above the line's, a line that is not in the checkout, or another
-  shape is a failure, as for `checkout.validate`. The runs of every hook go
-  on the quote in pipeline order.
-- `machine.guard` runs after a machine allows a staff move in a request:
-  an order's cancellation, refund, edit, exchange and pickup readiness, and
-  a return's authorization or rejection. The function reads the move
-  (`machine`, `event`, `from`, `to`, `at`) and its record (for an order:
-  lines, total, and its fulfillment's kind, state and `expectedBy`; for a
-  return: its order and decisions) and returns `{ refusals: [{ message }] }`.
-  A refusal refuses the command with `transition_refused` (plugin, machine,
-  event, message). A provider's report or an alarm is a fact that no guard
-  refuses. Each failure is kept with its hook point and subject (the
-  checkout or the record).
-- A merchant plugin can add fields to products and variants: its install
-  names them (`fields`: entity type `product` or `sellable_variant`, key,
-  kind `integer`, `text`, `boolean` or `text_list`, description; at most 20).
-  Staff and agents set values on one record with `set_plugin_field_values`
-  (`PUT …/plugins/:pluginId/fields/:entityType/:entityId`, the record's
-  revision; null removes a value, a wrong kind or an unknown field is
-  refused), and read them with `GET …/plugins/:pluginId/fields`. Only that
-  plugin's functions see them, as `productFields` and `variantFields` on
-  each checkout or order line; a plugin without fields gets its input as
-  before. Values stay when a version drops a field or the plugin is
-  removed.
-- Schema 78 adds fields on customers (entity type `customer`, kind
-  `integer` or `boolean` only, so a plugin keeps no free text about a
-  person). Staff set them by customer id. A handler or an action names the
-  customer by an order (`set_plugin_field_values` with `orderId` in place
-  of `entityId`), as store credit does, and reads the values as the order's
-  `customerFields`, so a plugin never holds a customer id. A checkout
-  function reads its values on the signed-in buyer as the checkout's
-  `customerFields` (`{}` for a guest), so a rule can sell an item to
-  regulars only. An erasure of the customer deletes every plugin's values
-  on it.
-- A merchant plugin can add up to eight entity types to the entity plane
-  (`src/plugins/plugin-entity-types.ts`, schema 74
-  `merchant_plugin_entity_type`), each with a different type id. The
-  install names them in
-  `contributions.entityTypes` and describes it (`entityTypes`: type id,
-  label, description, 1 to 20 attributes with key, label, kind
-  `short_text`, `integer`, `boolean`, `date` or `timestamp`, and
-  `required`). The installation publishes the types in the same commit,
-  records the plugin as their owner, and writes each type to the entity
-  plane's change feed at the install's merchant revision. Schema 76 lets
-  one merchant revision hold more than one change, and a page of the change
-  feed always holds whole revisions. A later version with other
-  attributes publishes the type's next revision; the same type publishes
-  nothing. A version without the list keeps the plugin's types, and a
-  version must name exactly the types that it brings. A type that the
-  merchant or another plugin made is refused (`plugin.entityTypes`).
-  Staff and agents add, change and archive records through the entity
-  plane. The plugin's functions, handlers and actions read the active
-  records of the types that its version names as `records` (by type id,
-  up to 200 for each type, in entity id order: entity id, display name and
-  attribute values). A plugin without a type gets its input as before. The
-  type and its records stay when the plugin is removed.
-- A merchant plugin can have event handlers and actions (step 5;
-  `src/plugins/plugin-commands.ts`). The install names them (`handlers`:
-  id, event kinds such as `order.created` or `order.*`, source; `actions`:
-  id, title, typed inputs, source; at most 10 each). A version without a
-  list keeps the one it had. A plugin needs at least one function, handler
-  or action.
-  - A handler runs after the commit, after each request and from the alarm,
-    once for each new event of its kinds, at most 50 runs in one pass. It
-    reads the event and its order (by the order or its fulfillment: lines,
-    total, fulfillment, and the buyer with `placedOrders`, the identified
-    buyer's orders up to this one), with the plugin's own field values on
-    the lines. A new handler starts after the newest
-    event at its installation; one that a new version keeps keeps its
-    cursor. A paused plugin's handlers wait at their cursor. A handler does
-    not run on the events of commands that a handler submitted.
-  - An action runs with `run_plugin_action` (`POST
-…/plugins/:pluginId/actions/:actionId/runs`, the input of each key). An
-    `order` input names an order id and the function reads the order, with
-    the plugin's field values on its lines. An
-    unknown or missing key, a wrong kind or an unknown order is refused
-    before the function runs. A refusal in the output refuses the call with
-    `action_refused` (plugin, action, message).
-  - Each returns `{ refusals?, commands? }` with at most five commands.
-    The core applies them in one transaction, all or none: each gets its
-    own receipt with the plugin as the principal, under the run's key and
-    then `_2`, `_3` and so on. When one is refused, the commands before it
-    are undone and the run is refused; an action answers `action_refused`
-    with `Command <place> (<kind>): <reason>`. An action call that applies
-    its commands gets one more receipt in the same transaction, under the
-    caller's key, with the action as its principal (`run_plugin_action`,
-    `plugin.action_run`), and answers with it; a retry of the call answers
-    with that receipt and runs nothing. The commands:
-    - `create_discount` (`key`, `title`, `code`, `percentOff` or
-      `amountOff`, `usageLimit?`, `oncePerCustomer?`, `endsAt?`): a code
-      off the order. The discount id comes from the plugin and the key.
-    - `set_plugin_field_values` (`entityType`, `entityId`, `values`): the
-      plugin's own values on one product or variant, at the record's
-      current revision; for a customer, `orderId` names the order's
-      customer in place of `entityId`.
-    - `credit_store_credit` (`orderId`, `amountMinor`, `note?`): store
-      credit for the order's customer, in the order's currency; an order
-      with no customer is refused. A guest who gave an email has a
-      customer, and uses the credit after signing in with that email.
-  - The core applies the command through the staff path, and its receipt
-    names the plugin, version, handler or action as its `principal`. A
-    handler's command keeps the key of its event and plugin version; a pass
-    after a lost cursor answers with the first receipt, also when the
-    record has moved on. An action's command keeps the caller's key.
-  - A handler runs after the commit, so a count that it keeps is not a
-    stock hold: two checkouts in the same moment can both pass.
-  - A command that the plugin's requirements do not name, or that the core
-    refuses, is a failure with the reason `refused`. Failures of handlers
-    and actions are reported and count toward the pause as at checkout.
-  - The installer, and the caller of an action, need the scope of each
-    command in the plugin's requirements (`discounts:write` for
-    `create_discount`, `catalog:write` for `set_plugin_field_values`,
-    `stored_value:write` for `credit_store_credit`).
-
-Proof: `plugin-journey.test.ts`, `merchant-plugin-journey.test.ts`,
-`checkout-hooks-journey.test.ts`, `machine-guard-journey.test.ts`,
-`plugin-fields-journey.test.ts`, `plugin-entity-types-journey.test.ts`,
-`plugin-handlers-journey.test.ts`, `plugin-limited-edition-journey.test.ts`,
-`plugin-loyalty-journey.test.ts`.
-
-Planned: a plugin's fields on orders and on records other than products,
-variants and customers; more commands for handlers and actions; the handler
-queue of step 8. Not planned: a delivery hook that changes the carrier rate
-(the shipping quote is stored with its tax and duty), and line prices above
-the catalog's. A plugin returns operations; only the core changes data.
+A plugin returns no operations; only the core changes data.
 
 ### Recipe revisions
 
@@ -1867,6 +1624,10 @@ the catalog's. A plugin returns operations; only the core changes data.
 active revision of the given recipe ID. A new recipe starts at revision 1.
 Each write requires the current merchant revision and an idempotency key.
 A stale merchant revision refuses the write. A retry returns its original receipt.
+A revision can hold a `method`: at most 60 steps, each a `text` of at most 600
+characters and an optional `detail` of at most 60 characters. In a text,
+`@{inventoryItemId}` names an ingredient. A write without `method` keeps the steps
+of the revision before it; an empty list removes them.
 Earlier recipe revisions remain immutable. Snapshots return the latest revision.
 Menus, preparation and production resolve their explicitly selected revision,
 so a recipe edit does not change an existing menu or production request.
@@ -1896,10 +1657,8 @@ so a recipe edit does not change an existing menu or production request.
 Every route of `src/http-routes.ts`, with its access: a scope (Appendix B),
 `operator` (the operator token only), or `buyer` (a storefront route, which
 takes a buyer session where it needs one). The Worker also answers
-`GET /health`, `POST /v1/providers/stripe/webhooks`,
-`GET /v1/public/shop-names/:name` (§4) and
-`POST /v1/admin/merchants/:merchantId/mcp` (the MCP server, §3) outside the
-route table.
+`GET /health`, `POST /v1/providers/komoju/webhooks/:merchantId/:bindingId`,
+and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 
 <!-- commerce-spec:routes:start -->
 
@@ -1936,8 +1695,6 @@ route table.
 | `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId`                                                  | `read_storefront`                          | settings:read      |                                                  | §4      |
 | `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/shop-name`                                        | `read_storefront_shop_name`                | settings:read      |                                                  | §4      |
 | `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/shop-name`                                        | `set_storefront_shop_name`                 | settings:write     |                                                  | §4      |
-| `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins`                                     | `read_storefront_site_origins`             | settings:read      |                                                  | §4      |
-| `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins`                                     | `set_storefront_site_origins`              | settings:write     |                                                  | §4      |
 | `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead`                                     | `read_storefront_pickup_ahead`             | settings:read      |                                                  | §4      |
 | `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead`                                     | `set_storefront_pickup_ahead`              | settings:write     |                                                  | §4      |
 | `PUT`    | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/draft`                                 | `replace_checkout_profile_draft`           | settings:write     |                                                  | §4      |
@@ -1982,11 +1739,10 @@ route table.
 | `POST`   | `/v1/admin/merchants/:merchantId/orders/:orderId/manual-payment`                                             | `record_order_manual_payment`              | orders:write       | `commerce.record-order-manual-payment.v1`        | §13     |
 | `GET`    | `/v1/admin/merchants/:merchantId/notifications`                                                              | `list_notifications`                       | customers:read     |                                                  | §16     |
 | `GET`    | `/v1/admin/merchants/:merchantId/events`                                                                     | `read_events`                              | events:read        |                                                  | §18     |
+| `GET`    | `/v1/admin/merchants/:merchantId/events/:resourceKind/:resourceId`                                           | `read_resource_events`                     | events:read        |                                                  | §18     |
 | `GET`    | `/v1/admin/merchants/:merchantId/feed-consumers/:consumerId`                                                 | `read_feed_consumer`                       | events:read        |                                                  | §18     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/feed-consumers/:consumerId`                                                 | `advance_feed_consumer`                    | events:read        |                                                  | §18     |
 | `GET`    | `/v1/admin/merchants/:merchantId/payment-accounts`                                                           | `list_payment_accounts`                    | settings:read      |                                                  | §12     |
-| `PUT`    | `/v1/admin/merchants/:merchantId/payment-accounts/stripe`                                                    | `link_stripe_account`                      | settings:write     |                                                  | §12     |
-| `POST`   | `/v1/admin/merchants/:merchantId/payment-accounts/stripe/onboarding`                                         | `start_stripe_onboarding`                  | settings:write     |                                                  | §12     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/payment-accounts/square`                                                    | `link_square_account`                      | settings:write     |                                                  | §12     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/payment-accounts/komoju`                                                    | `link_komoju_account`                      | settings:write     |                                                  | §12     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/square/connection`                                                          | `connect_square`                           | settings:write     |                                                  | §12     |
@@ -1996,15 +1752,10 @@ route table.
 | `GET`    | `/v1/admin/merchants/:merchantId/square/devices`                                                             | `list_square_devices`                      | settings:read      |                                                  | §12     |
 | `POST`   | `/v1/admin/merchants/:merchantId/square/device-codes`                                                        | `create_square_device_code`                | settings:write     |                                                  | §12     |
 | `GET`    | `/v1/admin/merchants/:merchantId/square/device-codes/:deviceCodeId`                                          | `read_square_device_code`                  | settings:read      |                                                  | §12     |
-| `POST`   | `/v1/internal/merchants/:merchantId/payment-attempts/:paymentAttemptId/settlement`                           | `settle_online_payment`                    | operator           |                                                  | §12     |
-| `POST`   | `/v1/internal/merchants/:merchantId/payment-attempts/:paymentAttemptId/stripe-disputes`                      | `observe_stripe_dispute`                   | operator           |                                                  | §12     |
 | `POST`   | `/v1/internal/merchants/:merchantId/komoju-webhooks/:paymentProviderBindingId`                               | `receive_komoju_webhook`                   | operator           |                                                  | §12     |
 | `GET`    | `/v1/internal/merchants/:merchantId/storefronts/:storefrontId/catalog-snapshot`                              | `read_catalog_snapshot`                    | operator           |                                                  | §7      |
 | `GET`    | `/v1/internal/merchants/:merchantId/storefronts/:storefrontId/frame-ancestors`                               | `read_frame_ancestors`                     | operator           |                                                  | §4      |
-| `POST`   | `/v1/admin/merchants/:merchantId/api-keys`                                                                   | `issue_api_key`                            | credentials:write  |                                                  | §3      |
 | `POST`   | `/v1/admin/merchants/:merchantId/closure`                                                                    | `close_merchant`                           | operator           |                                                  | §3      |
-| `GET`    | `/v1/admin/merchants/:merchantId/api-credentials`                                                            | `list_api_credentials`                     | credentials:write  |                                                  | §3      |
-| `POST`   | `/v1/admin/merchants/:merchantId/api-keys/:credentialId/revocation`                                          | `revoke_api_key`                           | credentials:write  |                                                  | §3      |
 | `PUT`    | `/v1/admin/merchants/:merchantId/app-installations/:appId`                                                   | `install_app`                              | operator           |                                                  | §3      |
 | `GET`    | `/v1/admin/merchants/:merchantId/app-installations/:appId`                                                   | `read_app_installation`                    | operator           |                                                  | §3      |
 | `POST`   | `/v1/admin/merchants/:merchantId/app-installations/:appId/revocation`                                        | `uninstall_app`                            | operator           |                                                  | §3      |
@@ -2013,7 +1764,6 @@ route table.
 | `POST`   | `/v1/admin/merchants/:merchantId/webhook-subscriptions`                                                      | `create_webhook_subscription`              | webhooks:write     | `commerce.create-webhook-subscription.v1`        | §18     |
 | `GET`    | `/v1/admin/merchants/:merchantId/webhook-subscriptions`                                                      | `list_webhook_subscriptions`               | events:read        |                                                  | §18     |
 | `POST`   | `/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/restart`                              | `restart_webhook_subscription`             | webhooks:write     | `commerce.restart-webhook-subscription.v1`       | §18     |
-| `POST`   | `/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/secret-display`                       | `show_webhook_secret`                      | webhooks:write     |                                                  | §18     |
 | `POST`   | `/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId/secret-rotations`                     | `rotate_webhook_secret`                    | webhooks:write     | `commerce.rotate-webhook-secret.v1`              | §18     |
 | `DELETE` | `/v1/admin/merchants/:merchantId/webhook-subscriptions/:subscriptionId`                                      | `delete_webhook_subscription`              | webhooks:write     | `commerce.delete-webhook-subscription.v1`        | §18     |
 | `GET`    | `/v1/admin/merchants/:merchantId/orders/:orderId/changes`                                                    | `read_order_changes`                       | orders:read        |                                                  | §13     |
@@ -2023,13 +1773,6 @@ route table.
 | `POST`   | `/v1/admin/merchants/:merchantId/plugins/:pluginId/pause`                                                    | `pause_plugin`                             | settings:write     | `commerce.pause-plugin.v1`                       | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/plugins/:pluginId/resume`                                                   | `resume_plugin`                            | settings:write     | `commerce.resume-plugin.v1`                      | §21     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/plugins/:pluginId/settings`                                                 | `configure_plugin`                         | settings:write     | `commerce.configure-plugin.v1`                   | §21     |
-| `POST`   | `/v1/admin/merchants/:merchantId/plugins/:pluginId/remove`                                                   | `remove_plugin`                            | settings:write     | `commerce.remove-plugin.v1`                      | §21     |
-| `POST`   | `/v1/admin/merchants/:merchantId/merchant-plugins`                                                           | `install_merchant_plugin`                  | settings:write     | `commerce.install-merchant-plugin.v1`            | §21     |
-| `PUT`    | `/v1/admin/merchants/:merchantId/plugins/:pluginId/fields/:entityType/:entityId`                             | `set_plugin_field_values`                  | catalog:write      | `commerce.set-plugin-field-values.v1`            | §21     |
-| `GET`    | `/v1/admin/merchants/:merchantId/plugins/:pluginId/fields`                                                   | `list_plugin_field_values`                 | catalog:read       |                                                  | §21     |
-| `POST`   | `/v1/admin/merchants/:merchantId/plugins/:pluginId/actions/:actionId/runs`                                   | `run_plugin_action`                        | settings:read      | `commerce.run-plugin-action.v1`                  | §21     |
-| `POST`   | `/v1/admin/merchants/:merchantId/merchant-plugins/runs`                                                      | `run_plugin_function`                      | settings:read      |                                                  | §21     |
-| `POST`   | `/v1/admin/merchants/:merchantId/merchant-plugins/previews`                                                  | `preview_merchant_plugin`                  | settings:read      |                                                  | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/channel-listings`                                                           | `place_channel_listing`                    | catalog:write      | `commerce.place-channel-listing.v1`              | §5      |
 | `POST`   | `/v1/admin/merchants/:merchantId/pickup-storefronts`                                                         | `configure_pickup_storefront`              | settings:write     | `commerce.configure-pickup-storefront.v1`        | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/shipping-storefronts`                                                       | `configure_shipping_storefront`            | settings:write     | `commerce.configure-shipping-storefront.v1`      | §4      |
@@ -2071,12 +1814,6 @@ route table.
 | `POST`   | `/v1/admin/merchants/:merchantId/collections/:collectionId/deletion`                                         | `delete_collection`                        | catalog:write      | `commerce.delete-collection.v1`                  | §6      |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/collections`                                     | `list_buyer_collections`                   | buyer              |                                                  | §6      |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/collections/:handle`                             | `read_buyer_collection`                    | buyer              |                                                  | §6      |
-| `POST`   | `/v1/admin/merchants/:merchantId/companies`                                                                  | `create_company`                           | customers:write    | `commerce.create-company.v1`                     | §16     |
-| `GET`    | `/v1/admin/merchants/:merchantId/companies`                                                                  | `list_companies`                           | customers:read     |                                                  | §16     |
-| `PUT`    | `/v1/admin/merchants/:merchantId/companies/:companyId`                                                       | `update_company`                           | customers:write    | `commerce.update-company.v1`                     | §16     |
-| `POST`   | `/v1/admin/merchants/:merchantId/draft-orders/:draftOrderId/terms-placement`                                 | `place_draft_order_on_terms`               | orders:write       | `commerce.place-draft-order-on-terms.v1`         | §16     |
-| `POST`   | `/v1/admin/merchants/:merchantId/invoices/:invoiceId/payments`                                               | `record_invoice_payment`                   | orders:write       | `commerce.record-invoice-payment.v1`             | §16     |
-| `GET`    | `/v1/admin/merchants/:merchantId/invoices`                                                                   | `list_invoices`                            | orders:read        |                                                  | §16     |
 | `POST`   | `/v1/admin/merchants/:merchantId/customers`                                                                  | `create_customer`                          | customers:write    | `commerce.create-customer.v1`                    | §16     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/customers/:customerId`                                                      | `update_customer`                          | customers:write    | `commerce.update-customer.v1`                    | §16     |
 | `POST`   | `/v1/admin/merchants/:merchantId/customers/:customerId/erasure`                                              | `erase_customer`                           | customers:write    | `commerce.erase-customer.v1`                     | §16     |
@@ -2089,13 +1826,6 @@ route table.
 | `POST`   | `/v1/admin/merchants/:merchantId/discounts`                                                                  | `create_discount`                          | discounts:write    | `commerce.create-discount.v1`                    | §10     |
 | `GET`    | `/v1/admin/merchants/:merchantId/discounts`                                                                  | `list_discounts`                           | discounts:read     |                                                  | §10     |
 | `POST`   | `/v1/admin/merchants/:merchantId/discounts/:discountId/deactivation`                                         | `deactivate_discount`                      | discounts:write    | `commerce.deactivate-discount.v1`                | §10     |
-| `POST`   | `/v1/admin/merchants/:merchantId/draft-orders`                                                               | `create_draft_order`                       | orders:write       | `commerce.create-draft-order.v1`                 | §13     |
-| `GET`    | `/v1/admin/merchants/:merchantId/draft-orders/:draftOrderId`                                                 | `read_draft_order`                         | orders:read        |                                                  | §13     |
-| `PUT`    | `/v1/admin/merchants/:merchantId/draft-orders/:draftOrderId`                                                 | `update_draft_order`                       | orders:write       | `commerce.update-draft-order.v1`                 | §13     |
-| `POST`   | `/v1/admin/merchants/:merchantId/draft-orders/:draftOrderId/invoice`                                         | `send_draft_invoice`                       | orders:write       | `commerce.send-draft-invoice.v1`                 | §13     |
-| `POST`   | `/v1/admin/merchants/:merchantId/draft-orders/:draftOrderId/cancellation`                                    | `cancel_draft_order`                       | orders:write       | `commerce.cancel-draft-order.v1`                 | §13     |
-| `POST`   | `/v1/admin/merchants/:merchantId/draft-orders/:draftOrderId/manual-payment`                                  | `mark_draft_order_paid`                    | orders:write       | `commerce.mark-draft-order-paid.v1`              | §13     |
-| `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/draft-orders/:draftOrderId/checkouts`            | `open_draft_invoice`                       | buyer              |                                                  | §13     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/preparation-stations`                                          | `create_preparation_station`               | orders:write       | `commerce.create-preparation-station.v1`         | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/modifier-groups`                                               | `create_modifier_group_revision`           | catalog:write      | `commerce.create-modifier-group-revision.v1`     | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/recipes`                                                       | `create_recipe_revision`                   | inventory:write    | `commerce.create-recipe-revision.v1`             | §21     |
@@ -2153,7 +1883,7 @@ route table.
 | `catalog:write`      | Change the catalog: listings, products, variants, offers, prices, media, collections, menus and modifier groups.                |
 | `inventory:read`     | Read the stock snapshot.                                                                                                        |
 | `inventory:write`    | Change stock: items, positions, receipts, counts, recipes, stock policies and production batches.                               |
-| `orders:read`        | Read orders, their changes and returns, draft orders, counter sales, the snapshot and the product sales report.                 |
+| `orders:read`        | Read orders, their changes and returns, counter sales, the snapshot and the product sales report.                               |
 | `orders:write`       | Make checkouts for staff, place, edit, exchange, cancel and refund orders, and run fulfillment and returns.                     |
 | `customers:read`     | Read and export customers, and read the notification outbox.                                                                    |
 | `customers:write`    | Create, update and erase customers.                                                                                             |
@@ -2167,7 +1897,6 @@ route table.
 | `webhooks:write`     | Create, restart and delete webhook subscriptions, rotate and show their secrets; not Pantry's own (section 18).                 |
 | `entity_plane:read`  | Query the entity plane and read its changes.                                                                                    |
 | `entity_plane:write` | Run entity-plane commands and publish presets.                                                                                  |
-| `credentials:write`  | Create, list and revoke the merchant's API keys, with only scopes that the caller holds. No API key may hold it.                |
 | `payments:record`    | Record provider results that Commerce does not check: captures, resolutions and disputes. Only an app installation may hold it. |
 
 <!-- commerce-spec:scopes:end -->
@@ -2190,18 +1919,12 @@ The kind of each event comes from the command that made it.
 | `collection.created`                  | `create_collection`                 | §6      |
 | `collection.deleted`                  | `delete_collection`                 | §6      |
 | `collection.updated`                  | `update_collection`                 | §6      |
-| `company.created`                     | `create_company`                    | §16     |
-| `company.updated`                     | `update_company`                    | §16     |
 | `customer.created`                    | `create_customer`                   | §16     |
 | `customer.erased`                     | `erase_customer`                    | §16     |
 | `customer.updated`                    | `update_customer`                   | §16     |
 | `discount.created`                    | `create_discount`                   | §10     |
 | `discount.updated`                    | `deactivate_discount`               | §10     |
 | `dispute.updated`                     | `observe_payment_dispute`           | §12     |
-| `draft_order.cancelled`               | `cancel_draft_order`                | §13     |
-| `draft_order.created`                 | `create_draft_order`                | §13     |
-| `draft_order.invoiced`                | `send_draft_invoice`                | §13     |
-| `draft_order.updated`                 | `update_draft_order`                | §13     |
 | `fulfillment.completed`               | `complete_pickup`                   | §14     |
 | `fulfillment.label_purchased`         | `purchase_shipping_label`           | §14     |
 | `fulfillment.ready`                   | `mark_pickup_ready`                 | §14     |
@@ -2210,8 +1933,6 @@ The kind of each event comes from the command that made it.
 | `inventory.updated`                   | `open_inventory_position`           | §8      |
 | `inventory.updated`                   | `receive_inventory`                 | §8      |
 | `inventory.updated`                   | `reconcile_inventory`               | §8      |
-| `invoice.overdue`                     | `mark_invoice_overdue`              | §16     |
-| `invoice.paid`                        | `record_invoice_payment`            | §16     |
 | `location.created`                    | `create_location`                   | §4      |
 | `market.created`                      | `create_market`                     | §9      |
 | `market.updated`                      | `update_market`                     | §9      |
@@ -2221,8 +1942,6 @@ The kind of each event comes from the command that made it.
 | `offer.updated`                       | `adjust_offer_price`                | §5      |
 | `offer.updated`                       | `update_offer`                      | §5      |
 | `order.cancelled`                     | `cancel_order`                      | §15     |
-| `order.created`                       | `mark_draft_order_paid`             | §13     |
-| `order.created`                       | `place_draft_order_on_terms`        | §16     |
 | `order.created`                       | `place_paid_checkout`               | §13     |
 | `order.created`                       | `place_stored_value_checkout`       | §17     |
 | `order.created`                       | `record_counter_cash_payment`       | §12     |
@@ -2231,14 +1950,8 @@ The kind of each event comes from the command that made it.
 | `order.paid`                          | `place_paid_checkout`               | §13     |
 | `order.paid`                          | `record_order_manual_payment`       | §13     |
 | `payment.captured`                    | `record_checkout_payment_capture`   | §12     |
-| `plugin.action_run`                   | `run_plugin_action`                 | §21     |
 | `plugin.configured`                   | `configure_plugin`                  | §21     |
-| `plugin.fields_updated`               | `set_plugin_field_values`           | §21     |
-| `plugin.function_failed`              | `report_plugin_function_failure`    | §21     |
-| `plugin.installed`                    | `install_merchant_plugin`           | §21     |
-| `plugin.paused`                       | `pause_failing_plugin`              | §21     |
 | `plugin.paused`                       | `pause_plugin`                      | §21     |
-| `plugin.removed`                      | `remove_plugin`                     | §21     |
 | `plugin.resumed`                      | `resume_plugin`                     | §21     |
 | `product.deleted`                     | `delete_product`                    | §5      |
 | `product.listed`                      | `place_channel_listing`             | §5      |
@@ -2286,8 +1999,8 @@ equals the generated tables.
 
 Proof: `state-machine-journey.test.ts` (checkouts, payment attempts,
 payments, disputes, orders, pickup fulfillments and refund attempts) and
-`lifecycle-machine-journey.test.ts` (draft orders, returns, customers,
-discounts and stored value accounts) ask for every move that a buyer or staff
+`lifecycle-machine-journey.test.ts` (returns, customers, discounts and
+stored value accounts) ask for every move that a buyer or staff
 can ask for in each state that they reach, and list the cells that they do
 not reach with the journey that drives them; `plugin-journey.test.ts` does
 the same for plugins, and `online-payment-due-journey.test.ts` resolves an
@@ -2513,6 +2226,7 @@ States of `OrderLifecycle`:
 | `deliver`              | `fulfillment_pending` | `fulfilled`           | provider         | `handed_to_carrier`, `last_open_fulfillment`       |
 | `deliver_part`         | `fulfillment_pending` | `partially_fulfilled` | provider         | `handed_to_carrier`                                |
 | `cancel`               | `fulfillment_pending` | `cancelled`           | staff            | `preparation_not_completed`, `payments_refundable` |
+| `close_refunded`       | `fulfillment_pending` | `cancelled`           | staff            | `payments_refunded`, `no_handed_over_fulfillment`  |
 | `resolve_cancellation` | `cancelled`           | `cancelled`           | provider, system | none                                               |
 | `exchange`             | `fulfilled`           | `fulfillment_pending` | staff            | `return_received`                                  |
 | `request_return`       | `fulfilled`           | `fulfilled`           | buyer, staff     | none                                               |
@@ -2529,39 +2243,12 @@ stateDiagram-v2
   fulfillment_pending --> fulfilled: deliver
   fulfillment_pending --> partially_fulfilled: deliver_part
   fulfillment_pending --> cancelled: cancel
+  fulfillment_pending --> cancelled: close_refunded
   fulfilled --> fulfillment_pending: exchange
   cancelled --> [*]
 ```
 
-### D.8 `draft_order` (§13)
-
-States of `DraftOrderState`:
-
-| State       | Kind         | Meaning                                                      |
-| ----------- | ------------ | ------------------------------------------------------------ |
-| `open`      | initial      | Staff can change it.                                         |
-| `invoiced`  | intermediate | Its invoice link opens this revision until the link expires. |
-| `cancelled` | terminal     | No invoice opens it again.                                   |
-
-| Event          | From               | To          | By    | Guards          |
-| -------------- | ------------------ | ----------- | ----- | --------------- |
-| `update`       | `open`, `invoiced` | `open`      | staff | `not_completed` |
-| `send_invoice` | `open`, `invoiced` | `invoiced`  | staff | `not_completed` |
-| `cancel`       | `open`, `invoiced` | `cancelled` | staff | `not_completed` |
-| `mark_paid`    | `open`             | `open`      | staff | `not_completed` |
-| `mark_paid`    | `invoiced`         | `invoiced`  | staff | `not_completed` |
-
-```mermaid
-stateDiagram-v2
-  [*] --> open
-  invoiced --> open: update
-  open --> invoiced: send_invoice
-  open --> cancelled: cancel
-  invoiced --> cancelled: cancel
-  cancelled --> [*]
-```
-
-### D.9 `pickup_fulfillment` (§14)
+### D.8 `pickup_fulfillment` (§14)
 
 States of `PickupFulfillmentLifecycle`:
 
@@ -2574,13 +2261,13 @@ States of `PickupFulfillmentLifecycle`:
 | `completed`        | terminal     | Handed to the buyer.                                                          |
 | `cancelled`        | terminal     | Cancelled with its order.                                                     |
 
-| Event      | From               | To                 | By    | Guards                       |
-| ---------- | ------------------ | ------------------ | ----- | ---------------------------- |
-| `edit`     | `requested`        | `requested`        | staff | `no_handed_over_fulfillment` |
-| `prepare`  | `requested`        | `requested`        | staff | none                         |
-| `ready`    | `requested`        | `ready_for_pickup` | staff | `balance_paid`               |
-| `complete` | `ready_for_pickup` | `completed`        | staff | `payments_paid`              |
-| `cancel`   | `requested`        | `cancelled`        | staff | none                         |
+| Event      | From                            | To                 | By    | Guards                       |
+| ---------- | ------------------------------- | ------------------ | ----- | ---------------------------- |
+| `edit`     | `requested`                     | `requested`        | staff | `no_handed_over_fulfillment` |
+| `prepare`  | `requested`                     | `requested`        | staff | none                         |
+| `ready`    | `requested`                     | `ready_for_pickup` | staff | `balance_paid`               |
+| `complete` | `ready_for_pickup`              | `completed`        | staff | `payments_paid`              |
+| `cancel`   | `requested`, `ready_for_pickup` | `cancelled`        | staff | none                         |
 
 ```mermaid
 stateDiagram-v2
@@ -2588,11 +2275,12 @@ stateDiagram-v2
   requested --> ready_for_pickup: ready
   ready_for_pickup --> completed: complete
   requested --> cancelled: cancel
+  ready_for_pickup --> cancelled: cancel
   completed --> [*]
   cancelled --> [*]
 ```
 
-### D.10 `shipping_fulfillment` (§14)
+### D.9 `shipping_fulfillment` (§14)
 
 States of `ShippingFulfillmentLifecycle`:
 
@@ -2619,7 +2307,7 @@ stateDiagram-v2
   cancelled --> [*]
 ```
 
-### D.11 `shipment` (§14)
+### D.10 `shipment` (§14)
 
 States of `FirstPartyShipmentLifecycle`:
 
@@ -2646,7 +2334,7 @@ stateDiagram-v2
   delivered --> [*]
 ```
 
-### D.12 `refund_attempt` (§15)
+### D.11 `refund_attempt` (§15)
 
 States of `RefundAttemptLifecycle`:
 
@@ -2685,7 +2373,7 @@ stateDiagram-v2
   failed --> [*]
 ```
 
-### D.13 `return` (§15)
+### D.12 `return` (§15)
 
 States of `ReturnState`:
 
@@ -2717,7 +2405,7 @@ stateDiagram-v2
   closed --> [*]
 ```
 
-### D.14 `customer` (§16)
+### D.13 `customer` (§16)
 
 States of `CustomerState`:
 
@@ -2738,7 +2426,7 @@ stateDiagram-v2
   erased --> [*]
 ```
 
-### D.15 `stored_value_account` (§17)
+### D.14 `stored_value_account` (§17)
 
 States of `StoredValueAccountStatus`:
 
@@ -2761,7 +2449,7 @@ stateDiagram-v2
   disabled --> [*]
 ```
 
-### D.16 `webhook_subscription` (§18)
+### D.15 `webhook_subscription` (§18)
 
 States of `WebhookSubscriptionState`:
 
@@ -2784,35 +2472,28 @@ stateDiagram-v2
   failing --> active: restart
 ```
 
-### D.17 `plugin` (§21)
+### D.16 `plugin` (§21)
 
 States of `PluginState`:
 
-| State     | Kind         | Meaning                                                                   |
-| --------- | ------------ | ------------------------------------------------------------------------- |
-| `active`  | initial      | Its routes answer and its pipeline steps run.                             |
-| `paused`  | intermediate | Its routes answer 404 and its pipeline steps are skipped. Its data stays. |
-| `removed` | terminal     | A merchant plugin that its merchant removed. Its data stays.              |
+| State    | Kind         | Meaning                                                                   |
+| -------- | ------------ | ------------------------------------------------------------------------- |
+| `active` | initial      | Its routes answer and its pipeline steps run.                             |
+| `paused` | intermediate | Its routes answer 404 and its pipeline steps are skipped. Its data stays. |
 
-| Event        | From               | To        | By     | Guards                 |
-| ------------ | ------------------ | --------- | ------ | ---------------------- |
-| `pause`      | `active`           | `paused`  | staff  | `no_active_dependents` |
-| `auto_pause` | `active`           | `paused`  | system | `no_active_dependents` |
-| `resume`     | `paused`           | `active`  | staff  | `dependencies_active`  |
-| `remove`     | `active`, `paused` | `removed` | staff  | `merchant_plugin`      |
+| Event    | From     | To       | By    | Guards                 |
+| -------- | -------- | -------- | ----- | ---------------------- |
+| `pause`  | `active` | `paused` | staff | `no_active_dependents` |
+| `resume` | `paused` | `active` | staff | `dependencies_active`  |
 
 ```mermaid
 stateDiagram-v2
   [*] --> active
   active --> paused: pause
-  active --> paused: auto_pause
   paused --> active: resume
-  active --> removed: remove
-  paused --> removed: remove
-  removed --> [*]
 ```
 
-### D.18 `unplaced_capture` (§12)
+### D.17 `unplaced_capture` (§12)
 
 States of `UnplacedCaptureLifecycle`:
 
@@ -2832,31 +2513,27 @@ stateDiagram-v2
   resolved --> [*]
 ```
 
-### D.19 `credential` (§3)
+### D.18 `credential` (§3)
 
 States of `CredentialState`:
 
-| State     | Kind     | Meaning                                                                                          |
-| --------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `active`  | initial  | Opens the routes of its scopes on its merchant until its `expiresAt`.                            |
-| `revoked` | terminal | Refused. A person revoked it, the credential that issued it was revoked, or the merchant closed. |
-| `expired` | terminal | Refused. Its `expiresAt` passed.                                                                 |
+| State     | Kind     | Meaning                                                            |
+| --------- | -------- | ------------------------------------------------------------------ |
+| `active`  | initial  | Opens the routes of its scopes on its merchant.                    |
+| `revoked` | terminal | Refused. The operator uninstalled the app, or the merchant closed. |
 
-| Event    | From     | To        | By            | Guards          |
-| -------- | -------- | --------- | ------------- | --------------- |
-| `revoke` | `active` | `revoked` | staff, system | none            |
-| `expire` | `active` | `expired` | system        | `expiry_passed` |
+| Event    | From     | To        | By            | Guards |
+| -------- | -------- | --------- | ------------- | ------ |
+| `revoke` | `active` | `revoked` | staff, system | none   |
 
 ```mermaid
 stateDiagram-v2
   [*] --> active
   active --> revoked: revoke
-  active --> expired: expire
   revoked --> [*]
-  expired --> [*]
 ```
 
-### D.20 `preparation_ticket` (§21)
+### D.19 `preparation_ticket` (§21)
 
 States of `PreparationTicketLifecycle`:
 
@@ -2884,7 +2561,7 @@ stateDiagram-v2
   cancelled --> [*]
 ```
 
-### D.21 `inventory_allocation` (§8)
+### D.20 `inventory_allocation` (§8)
 
 States of `InventoryAllocationLifecycle`:
 
@@ -2915,7 +2592,7 @@ stateDiagram-v2
   released --> [*]
 ```
 
-### D.22 `stock_lot` (§8)
+### D.21 `stock_lot` (§8)
 
 States of `InventoryLotLifecycle`:
 
@@ -2943,7 +2620,7 @@ stateDiagram-v2
   expired --> [*]
 ```
 
-### D.23 `purchase_request` (§21)
+### D.22 `purchase_request` (§21)
 
 States of `PurchaseRequestStatus`:
 

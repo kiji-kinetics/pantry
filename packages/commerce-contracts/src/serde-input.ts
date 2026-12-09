@@ -44,23 +44,8 @@ export function required(
   return object[key];
 }
 
-/** `Option<T>`: missing and `null` are `None`. */
-export function optional<T>(
-  object: Record<string, unknown>,
-  key: string,
-  read: (value: unknown, path: string) => T,
-): T | null {
-  const value = object[key];
-  return value === undefined || value === null ? null : read(value, key);
-}
-
 export function text(value: unknown, path: string): string {
   if (typeof value !== "string" || hasLoneSurrogate(value)) reject(path);
-  return value;
-}
-
-export function boolean(value: unknown, path: string): boolean {
-  if (typeof value !== "boolean") reject(path);
   return value;
 }
 
@@ -88,25 +73,6 @@ export function i64(value: unknown, path: string): number {
   return number;
 }
 
-export function list<T>(
-  value: unknown,
-  path: string,
-  read: (item: unknown, path: string) => T,
-): T[] {
-  if (!Array.isArray(value)) reject(path);
-  return value.map((item, index) => read(item, `${path}[${index}]`));
-}
-
-/** A unit-only enum, written as one of its names. */
-export function name<T extends string>(
-  value: unknown,
-  path: string,
-  names: readonly T[],
-): T {
-  if (typeof value !== "string" || !names.includes(value as T)) reject(path);
-  return value as T;
-}
-
 /**
  * Where serde reads from. Bytes and a `serde_json::Value` read a variant tag
  * as a name only. Content that serde buffered, such as the variant fields
@@ -131,6 +97,16 @@ export function buffered<T>(read: () => T): T {
   return fromSource("buffered", read);
 }
 
+/** A unit-only enum, written as one of its names. */
+function name<T extends string>(
+  value: unknown,
+  path: string,
+  names: readonly T[],
+): T {
+  if (typeof value !== "string" || !names.includes(value as T)) reject(path);
+  return value as T;
+}
+
 /**
  * The tag of an internally tagged enum, in the Rust declaration order of
  * `names`. Call `buffered` for the variant fields that follow it.
@@ -147,13 +123,4 @@ export function tag<T extends string>(
     return names[index]!;
   }
   return name(value, key, names);
-}
-
-/** The tag of an adjacently tagged enum, which serde reads as a variant name only. */
-export function adjacentTag<T extends string>(
-  object: Record<string, unknown>,
-  key: string,
-  names: readonly T[],
-): T {
-  return name(required(object, key), key, names);
 }

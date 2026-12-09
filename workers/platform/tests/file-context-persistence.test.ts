@@ -121,10 +121,15 @@ describe("file context persistence", () => {
           grantId: "grant_files",
           grantRevision: 1,
           integrationAccountId: fixture.integrationAccountId,
-          provider: "dropbox",
+          provider: "google_drive",
           providerFileId: "id:recipe",
-          containingScopeKey: "dropbox_folder:id:recipes",
-          providerRevision: { kind: "dropbox", rev: "015" },
+          containingScopeKey: "gdrive_file:id:recipe",
+          providerRevision: {
+            kind: "gdrive",
+            version: "15",
+            modifiedTime: "2026-08-29T00:00:00.000Z",
+            headRevisionId: "head-15",
+          },
         },
       ],
       admittedAt: NOW,
@@ -134,17 +139,22 @@ describe("file context persistence", () => {
       grantId: "grant_files",
       grantRevision: 1,
       integrationAccountId: fixture.integrationAccountId,
-      provider: "dropbox",
+      provider: "google_drive",
       providerFileId: "id:recipe",
       sourceSequence: 1,
-      providerRevision: { kind: "dropbox", rev: "015" },
+      providerRevision: {
+        kind: "gdrive",
+        version: "15",
+        modifiedTime: "2026-08-29T00:00:00.000Z",
+        headRevisionId: "head-15",
+      },
       visibilityKey: "conversation:ia_files:C123",
     });
     await commitFileCursorAndOutbox({
       scope: await requireFileFixtureScope(fixture),
       integrationAccountId: fixture.integrationAccountId,
-      scopeKey: "dropbox_folder:id:recipes",
-      cursor: { kind: "dropbox", cursor: "cursor-1" },
+      scopeKey: "gdrive_file:id:recipe",
+      cursor: { kind: "gdrive", pageToken: "page-1" },
       commands: [{ outboxId: "outbox-1", command }],
       now: NOW,
     });
@@ -154,9 +164,9 @@ describe("file context persistence", () => {
         db: fixture.db,
         organisationId: fixture.organisationId,
         integrationAccountId: fixture.integrationAccountId,
-        scopeKey: "dropbox_folder:id:recipes",
+        scopeKey: "gdrive_file:id:recipe",
       }),
-    ).resolves.toEqual({ kind: "dropbox", cursor: "cursor-1" });
+    ).resolves.toEqual({ kind: "gdrive", pageToken: "page-1" });
     expect(
       fixture.sqlite
         .prepare(
@@ -348,10 +358,15 @@ describe("file context persistence", () => {
       grantId: "grant_files",
       grantRevision: 1,
       integrationAccountId: fixture.integrationAccountId,
-      provider: "dropbox",
+      provider: "google_drive",
       providerFileId: "id:recipe",
       sourceSequence: 1,
-      providerRevision: { kind: "dropbox", rev: "016" },
+      providerRevision: {
+        kind: "gdrive",
+        version: "16",
+        modifiedTime: "2026-08-29T00:00:00.000Z",
+        headRevisionId: "head-16",
+      },
       visibilityKey: "conversation:ia_files:C123",
     });
     await commitFileGrantReconciliation({
@@ -359,17 +374,22 @@ describe("file context persistence", () => {
       grantId: "grant_files",
       grantRevision: 1,
       integrationAccountId: fixture.integrationAccountId,
-      scopeKey: "dropbox_folder:id:recipes",
-      cursor: { kind: "dropbox", cursor: "cursor-2" },
+      scopeKey: "gdrive_file:id:recipe",
+      cursor: { kind: "gdrive", pageToken: "page-2" },
       admissions: [
         {
           grantId: "grant_files",
           grantRevision: 1,
           integrationAccountId: fixture.integrationAccountId,
-          provider: "dropbox",
+          provider: "google_drive",
           providerFileId: "id:recipe",
-          containingScopeKey: "dropbox_folder:id:recipes",
-          providerRevision: { kind: "dropbox", rev: "016" },
+          containingScopeKey: "gdrive_file:id:recipe",
+          providerRevision: {
+            kind: "gdrive",
+            version: "16",
+            modifiedTime: "2026-08-29T00:00:00.000Z",
+            headRevisionId: "head-16",
+          },
         },
       ],
       commands: [{ outboxId: "outbox-2", command }],
@@ -394,7 +414,14 @@ describe("file context persistence", () => {
           "SELECT provider_revision_json AS revision FROM file_grant_admission",
         )
         .get(),
-    ).toEqual({ revision: JSON.stringify({ kind: "dropbox", rev: "016" }) });
+    ).toEqual({
+      revision: JSON.stringify({
+        kind: "gdrive",
+        version: "16",
+        modifiedTime: "2026-08-29T00:00:00.000Z",
+        headRevisionId: "head-16",
+      }),
+    });
 
     insertReadyFileProjection(fixture);
     await commitFileGrantReconciliation({
@@ -402,8 +429,8 @@ describe("file context persistence", () => {
       grantId: "grant_files",
       grantRevision: 1,
       integrationAccountId: fixture.integrationAccountId,
-      scopeKey: "dropbox_folder:id:recipes",
-      cursor: { kind: "dropbox", cursor: "cursor-3" },
+      scopeKey: "gdrive_file:id:recipe",
+      cursor: { kind: "gdrive", pageToken: "page-3" },
       admissions: [],
       commands: [],
       now: NOW + 1,
@@ -478,10 +505,10 @@ function createFixture(): Readonly<{
       created_by_user_id, created_at, updated_at, environment,
       provider_subject_id
     ) VALUES (
-      'connection_files', 'organisation_files', 'dropbox', 'shared_pantry_app',
-      'connection_credential', 1, 'vault:dropbox:files:g1', 'active',
-      '["files.metadata.read","files.content.read"]', 'user_dab01be4-5d2a-5eb0-ad17-377ebd580df4',
-      ${NOW}, ${NOW}, 'development', 'dbid:files'
+      'connection_files', 'organisation_files', 'google_drive', 'shared_pantry_app',
+      'connection_credential', 1, 'vault:google-drive:files:g1', 'active',
+      '["https://www.googleapis.com/auth/drive.file"]', 'user_dab01be4-5d2a-5eb0-ad17-377ebd580df4',
+      ${NOW}, ${NOW}, 'development', 'drive:files'
     );
     INSERT INTO integration_account (
       integration_account_id, organisation_id, provider_connection_id, provider,
@@ -490,8 +517,8 @@ function createFixture(): Readonly<{
       created_at, updated_at, disabled_by_user_id, disabled_at,
       revoked_at, environment, is_default_for_provider
     ) VALUES (
-      'ia_files', 'organisation_files', 'connection_files', 'dropbox', 'dbid:files',
-      'resource', 'Dropbox files', 'active', NULL, '["file.read"]',
+      'ia_files', 'organisation_files', 'connection_files', 'google_drive', 'drive:files',
+      'resource', 'Drive files', 'active', NULL, '["file.read"]',
       '{"kind":"operator"}', '{"kind":"organisation_default"}',
       ${NOW}, ${NOW}, NULL, NULL, NULL, 'development', 0
     );
@@ -501,7 +528,7 @@ function createFixture(): Readonly<{
     ) VALUES (
       'organisation_files', 'grant_files',
       '{"kind":"conversation","integrationAccountId":"ia_files","conversationId":"C123"}',
-      '{"kind":"file_resource","capabilityId":"file.read","capabilityVersion":1,"integrationAccountId":"ia_files","scope":{"kind":"dropbox_folder","providerFolderId":"id:recipes","pathDisplay":"/Recipes"}}',
+      '{"kind":"file_resource","capabilityId":"file.read","capabilityVersion":1,"integrationAccountId":"ia_files","scope":{"kind":"gdrive_file","providerFileId":"id:recipe","name":"recipe.md"}}',
       'active', 1, NULL,
       '{"kind":"operator","userId":"user_dab01be4-5d2a-5eb0-ad17-377ebd580df4","mutationReceiptId":"receipt_files"}',
       ${NOW}
@@ -530,18 +557,23 @@ function insertReadyFileProjection(
     )
     .run(
       fixture.organisationId,
-      "ia_files\u0000dropbox\u0000id:recipe\u00000",
+      "ia_files\u0000google_drive\u0000id:recipe\u00000",
       JSON.stringify({
         kind: "file_segment",
         integrationAccountId: fixture.integrationAccountId,
-        provider: "dropbox",
+        provider: "google_drive",
         providerFileId: "id:recipe",
         segmentIndex: 0,
       }),
       JSON.stringify({
         kind: "file",
         sequence: 1,
-        providerRevision: { kind: "dropbox", rev: "016" },
+        providerRevision: {
+          kind: "gdrive",
+          version: "16",
+          modifiedTime: "2026-08-29T00:00:00.000Z",
+          headRevisionId: "head-16",
+        },
       }),
       "digest",
       JSON.stringify({

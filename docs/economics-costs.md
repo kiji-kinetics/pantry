@@ -30,7 +30,7 @@ and provider effects as larger costs than storage. Its break-even calculations
 below depend on the recorded prices, write counts, and placement assumptions.
 
 Current cost accounting distinguishes organisation ChatGPT allowance, organisation OpenAI
-API usage, and Seams-funded OpenRouter usage. Compare measured cost per successful
+API usage, and Kiji-funded OpenRouter usage. Compare measured cost per successful
 task before changing placement or subscription pricing.
 
 ## Historical pricing snapshot (2026-07; not revalidated)
@@ -65,7 +65,7 @@ Assumptions used throughout (tune these as real telemetry arrives):
 ## Worked Comparison
 
 Monthly platform bill for the persistence layer (excludes containers,
-provider-effect spend, and Seams-funded Pi model usage; organisation Codex usage
+provider-effect spend, and Kiji-funded Pi model usage; organisation Codex usage
 consumes the organisation's allowance):
 
 | Scale                   | Row writes/mo | Cloudflare                                 | Supabase equivalent                              |
@@ -214,7 +214,7 @@ Enforcement maps onto mechanisms the fork plan already defines:
 - `AgentSessionActor` reserves the turn token budget against the pinned model
   route. Organisation-subscription Codex checks the provider-reported allowance.
   Platform-funded Pi uses `OPENROUTER_API_KEY` and settles usage against the
-  Seams-funded budget.
+  Kiji-funded budget.
 - The Policy Engine gates plan-tier features (Cue Engine mode, raw DB
   access, surface count) as ordinary policy rules, so plan changes are
   policy snapshot changes rather than special-cased code.

@@ -20,10 +20,8 @@ import type {
   OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
-import {
-  writeStripeReadCredentialRef,
-  type OrganisationPolicySnapshot,
-} from "@kiji-kinetics/authority/policy-snapshot";
+import { type OrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
+import { writeSquareReadCredentialRef } from "./fixtures/credential-ref";
 import {
   activateProviderCredentialCutover,
   reconcileInterruptedProviderCredentialCutovers,
@@ -197,10 +195,10 @@ async function createCutoverFixture(): Promise<CutoverFixture> {
   });
   await activateOrganisationOnboarding(db, organisation.organisationId);
   const oldHandle = requireVaultHandle(
-    "vault:organisation:stripe:acct_cutover:oauth:g1",
+    "vault:organisation:square:acct_cutover:oauth:g1",
   );
   const newHandle = requireVaultHandle(
-    "vault:organisation:stripe:acct_cutover:oauth:g2",
+    "vault:organisation:square:acct_cutover:oauth:g2",
   );
   const keys = {
     PANTRY_VAULT_ACTIVE_KEY_VERSION: "v1" as const,
@@ -216,7 +214,7 @@ async function createCutoverFixture(): Promise<CutoverFixture> {
   );
   const first = await createConnectedIntegration(
     db,
-    stripeSeed(organisation.organisationId, owner.userId, oldHandle, NOW),
+    squareSeed(organisation.organisationId, owner.userId, oldHandle, NOW),
   );
   await setIntegrationAccountLifecycle({
     db,
@@ -225,7 +223,7 @@ async function createCutoverFixture(): Promise<CutoverFixture> {
     lifecycle: { kind: "active" },
     now: NOW,
   });
-  await writeStripeReadCredentialRef({
+  await writeSquareReadCredentialRef({
     db,
     organisationId: organisation.organisationId,
     vaultHandle: oldHandle,
@@ -241,7 +239,7 @@ async function createCutoverFixture(): Promise<CutoverFixture> {
   );
   const replacement = await createConnectedIntegration(
     db,
-    stripeSeed(organisation.organisationId, owner.userId, newHandle, NOW + 1),
+    squareSeed(organisation.organisationId, owner.userId, newHandle, NOW + 1),
   );
   return {
     db,
@@ -307,7 +305,7 @@ async function storeCredential(
   }
 }
 
-function stripeSeed(
+function squareSeed(
   organisationId: OrganisationId,
   userId: UserId,
   credentialRef: VaultHandle,
@@ -315,7 +313,7 @@ function stripeSeed(
 ): ConnectedIntegrationSeed {
   return {
     organisationId,
-    provider: "stripe",
+    provider: "square",
     providerSubjectId: "acct_cutover",
     environment: "development",
     authMode: "shared_pantry_app",
@@ -340,7 +338,7 @@ async function activeCredentialRef(
     .prepare(
       `SELECT vault_handle AS vaultHandle
        FROM credential_ref
-       WHERE organisation_id = ? AND provider = 'stripe' AND name = 'read'`,
+       WHERE organisation_id = ? AND provider = 'square' AND name = 'read'`,
     )
     .bind(organisationId)
     .first<{ readonly vaultHandle: unknown }>();

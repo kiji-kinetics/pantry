@@ -18,6 +18,7 @@ import {
   productDailyCellKey,
   productDayCellKey,
   productFormulaCellKey,
+  productSensitivityCellKey,
   productSpoilCellKey,
   productWasteCellKey,
   supplyFieldCellKey,
@@ -47,14 +48,18 @@ export function lotInvoiceCellKeys(lotId: string): string[] {
 /**
  * The cells of a saved cost plan: the scenario preset, labor and rent when the
  * save set them, the forecast when the save carried one, and the cells of each
- * product of the save.
+ * product of the save. The sales fall level of a product is one of them only
+ * when the save carried it: a save without it keeps the saved level.
  */
 export function costPlanCellKeys(
   plan: Readonly<{
     dailyLaborMinor: number | null;
     dailyRentMinor: number | null;
     hasForecast: boolean;
-    productIds: readonly string[];
+    products: readonly Readonly<{
+      productId: string;
+      priceSensitivity?: unknown;
+    }>[];
   }>,
 ): string[] {
   const keys: string[] = [SCENARIO_PRESET_CELL_KEY];
@@ -77,7 +82,10 @@ export function costPlanCellKeys(
       keys.push(forecastWeekIndexCellKey(week));
     }
   }
-  for (const productId of plan.productIds) {
+  for (const { productId, priceSensitivity } of plan.products) {
+    if (priceSensitivity !== undefined) {
+      keys.push(productSensitivityCellKey(productId));
+    }
     keys.push(
       productDailyCellKey(productId),
       productSpoilCellKey(productId),

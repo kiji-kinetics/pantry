@@ -6,6 +6,7 @@ import type {
   CaseTimelineDay,
   CaseTimelineOutcomeKind,
 } from "@kiji-kinetics/control-api";
+import { BRAIN_TEXTS } from "@kiji-kinetics/control-api/texts/brain";
 
 import {
   TimeLanesFrame,
@@ -258,7 +259,10 @@ function caseItem(
     section,
     start: event.startedAt,
     end: endOf(event, now),
-    title: event.title ?? messages.untitled(origin),
+    title:
+      event.title === null
+        ? messages.untitled(origin)
+        : BRAIN_TEXTS.in(language, event.title),
     untitled: event.title === null,
     suffix: suffixOf(event, now, language),
     suffixTone:

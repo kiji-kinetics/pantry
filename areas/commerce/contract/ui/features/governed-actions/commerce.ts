@@ -4,23 +4,10 @@ import {
   intlLocale,
   type Language,
 } from "@kiji-kinetics/std/language";
-import {
-  webhookChangeTitle,
-  type WebhookSubscriptionChange,
-} from "@kiji-kinetics/control-api/portal/webhook-change";
 import type {
   CommerceActionAmount,
   CommerceActionRecord,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
-
-const WEBHOOK_TITLES_JA: Readonly<
-  Record<WebhookSubscriptionChange["operation"], string>
-> = {
-  add: "Webhook を追加",
-  restart: "Webhook を再開",
-  rotate_secret: "Webhook のシークレットを変更",
-  delete: "Webhook を削除",
-};
 
 /*
  * The title and the state of a governed commerce change, in each place that
@@ -39,8 +26,6 @@ const MESSAGES = defineMessages({
       "commerce.unplaced_capture.resolve": "Resolve a payment with no order",
       "commerce.checkout.change_payment_routes":
         "Change the checkout's payment methods",
-      "commerce.storefront.change_site_origins":
-        "Change the sites of a storefront",
       "commerce.stock.receive": "Receive stock",
       "commerce.stock.count": "Correct stock",
       "commerce.production_request.create": "Request production",
@@ -49,8 +34,6 @@ const MESSAGES = defineMessages({
       "commerce.order.cancel": "Cancel customer order",
       "commerce.fulfillment.attach_tracking": "Attach fulfillment tracking",
     },
-    /** The engine's own words for a webhook change, which Slack shows too. */
-    webhook: webhookChangeTitle,
     otherTitle: "Commerce change requiring approval",
     states: {
       proposed: "Needs approval",
@@ -75,7 +58,6 @@ const MESSAGES = defineMessages({
       "commerce.unplaced_capture.resolve": "注文のない決済を処理",
       "commerce.checkout.change_payment_routes":
         "チェックアウトの支払い方法を変更",
-      "commerce.storefront.change_site_origins": "ストアフロントのサイトを変更",
       "commerce.stock.receive": "入荷を記録",
       "commerce.stock.count": "在庫を修正",
       "commerce.production_request.create": "製造を依頼",
@@ -84,7 +66,6 @@ const MESSAGES = defineMessages({
       "commerce.order.cancel": "お客様の注文をキャンセル",
       "commerce.fulfillment.attach_tracking": "追跡番号を追加",
     },
-    webhook: (operation) => WEBHOOK_TITLES_JA[operation],
     otherTitle: "承認が必要な販売の変更",
     states: {
       proposed: "承認待ち",
@@ -100,15 +81,6 @@ const MESSAGES = defineMessages({
     amountUnavailable: "返金額を取得できません",
   },
 });
-
-const WEBHOOK_VERBS: Readonly<
-  Record<string, WebhookSubscriptionChange["operation"]>
-> = {
-  "commerce.webhook.add": "add",
-  "commerce.webhook.restart": "restart",
-  "commerce.webhook.rotate_secret": "rotate_secret",
-  "commerce.webhook.delete": "delete",
-};
 
 type ActionVerb = keyof (typeof MESSAGES)["en"]["titles"];
 
@@ -159,8 +131,6 @@ export function formatCommerceActionAmount(
 
 export function commerceActionTitle(verb: string, language: Language): string {
   const messages = MESSAGES[language];
-  const operation = WEBHOOK_VERBS[verb];
-  if (operation !== undefined) return messages.webhook(operation);
   return isTitledVerb(verb) ? messages.titles[verb] : messages.otherTitle;
 }
 

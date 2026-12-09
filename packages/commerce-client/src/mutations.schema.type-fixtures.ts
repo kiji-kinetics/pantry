@@ -14,7 +14,6 @@ import type {
   CommerceDeliveryV1,
   CommerceDeliveryAcknowledgementV1,
   CommerceMigrationInventoryV2,
-  CommerceMutationPrincipalV1,
   CommerceMutationReceiptV1,
   CommerceMutationResultV1,
   CommerceReceivedDeliveryV1,
@@ -56,12 +55,6 @@ export type CommerceMigrationInventoryV2Parity = Assert<
   Equal<
     CommerceMigrationInventoryV2,
     apiMutations.CommerceMigrationInventoryV2
-  >
->;
-export type CommerceMutationPrincipalV1Parity = Assert<
-  Equal<
-    CommerceMutationPrincipalV1,
-    apiMutations.CommerceMutationPrincipalV1
   >
 >;
 export type CommerceMutationReceiptV1Parity = Assert<

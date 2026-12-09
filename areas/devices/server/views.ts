@@ -5,6 +5,7 @@ import {
   type GatewayDeviceView,
   type KitchenDeviceView,
 } from "@kiji-kinetics/control-api";
+import { DEVICE_TEXTS } from "@kiji-kinetics/control-api/texts/devices";
 
 import {
   deviceFleetStub,
@@ -25,6 +26,11 @@ import {
   type DeviceRecord,
   type GatewayRecord,
 } from "./store";
+
+// Each sentence of a device's activity has its Japanese in `DEVICE_TEXTS`
+// (Plan 101). The mark changes no text: it stops the type check for a
+// sentence that has no translation.
+const deviceText = DEVICE_TEXTS.text;
 
 /** A revoked row stays visible for a week, so that its end can be read. */
 const REVOKED_VISIBLE_MS = 7 * 24 * 60 * 60_000;
@@ -232,68 +238,84 @@ function kitchenDeviceView(
 export function describeDeviceEvent(event: DeviceEventRecord): string {
   const who =
     event.actorKind === "person"
-      ? "a person"
+      ? deviceText("a person")
       : event.actorKind === "agent"
-        ? "an agent"
+        ? deviceText("an agent")
         : event.actorKind === "gateway"
-          ? "the gateway"
-          : "Kiji Pantry";
+          ? deviceText("the gateway")
+          : deviceText("Kiji Pantry");
   const detail = (key: string): string =>
     typeof event.detail[key] === "string" ? event.detail[key] : "";
   switch (event.kind) {
     case "gateway_enrollment_started":
-      return `Enrollment started by ${who}.`;
+      return deviceText("Enrollment started by {who}.", { who });
     case "gateway_enrolled":
-      return "The gateway enrolled with its one-time code.";
+      return deviceText("The gateway enrolled with its one-time code.");
     case "device_found":
-      return "The gateway found this device.";
+      return deviceText("The gateway found this device.");
     case "capabilities_changed":
-      return "The gateway reported new capabilities. A new revision started.";
+      return deviceText(
+        "The gateway reported new capabilities. A new revision started.",
+      );
     case "confirmed":
-      return `Confirmed by ${who}.`;
+      return deviceText("Confirmed by {who}.", { who });
     case "renamed":
-      return `Renamed to ${detail("name")} by ${who}.`;
+      return deviceText("Renamed to {name} by {who}.", {
+        name: detail("name"),
+        who,
+      });
     case "moved":
-      return `Moved by ${who}.`;
+      return deviceText("Moved by {who}.", { who });
     case "restricted":
-      return `Restricted by ${who}. Reason: ${detail("reason")}.`;
+      return deviceText("Restricted by {who}. Reason: {reason}.", {
+        who,
+        reason: detail("reason"),
+      });
     case "restriction_lifted":
-      return `Restriction lifted by ${who}.`;
+      return deviceText("Restriction lifted by {who}.", { who });
     case "pause_requested":
-      return `Pause requested by ${who}. New work stopped.`;
+      return deviceText("Pause requested by {who}. New work stopped.", { who });
     case "resumed":
-      return `Resumed by ${who}.`;
+      return deviceText("Resumed by {who}.", { who });
     case "result_checked":
-      return `Task result checked by ${who}.`;
+      return deviceText("Task result checked by {who}.", { who });
     case "revoked":
-      return `Access revoked by ${who}.`;
+      return deviceText("Access revoked by {who}.", { who });
     case "gateway_done":
-      return "The gateway confirmed the request.";
+      return deviceText("The gateway confirmed the request.");
     case "gateway_refused":
-      return "The gateway refused the request.";
+      return deviceText("The gateway refused the request.");
     case "task_reserved":
-      return `Task reserved: ${detail("label")}.`;
+      return deviceText("Task reserved: {label}.", { label: detail("label") });
     case "snapshot_requested":
       return detail("reason") === "fault"
-        ? "A fault at this station asked for a snapshot."
-        : `Snapshot requested by ${who}.`;
+        ? deviceText("A fault at this station asked for a snapshot.")
+        : deviceText("Snapshot requested by {who}.", { who });
     case "snapshot_stored":
-      return "The camera sent a snapshot. It is deleted after seven days.";
+      return deviceText(
+        "The camera sent a snapshot. It is deleted after seven days.",
+      );
     case "connection_connected":
-      return "The gateway connected.";
+      return deviceText("The gateway connected.");
     case "connection_quiet":
-      return "The gateway went quiet.";
+      return deviceText("The gateway went quiet.");
     case "connection_offline":
-      return "The gateway went offline.";
+      return deviceText("The gateway went offline.");
     case "health_ok":
-      return "The device reports no fault.";
+      return deviceText("The device reports no fault.");
     case "health_warning":
-      return `The device reports a warning. It said: "${detail("faultText")}"`;
+      return deviceText(
+        'The device reports a warning. It said: "{faultText}"',
+        { faultText: detail("faultText") },
+      );
     case "health_fault":
-      return `The device reports fault ${detail("faultCode")}. It said: "${detail("faultText")}"`;
+      return deviceText(
+        'The device reports fault {faultCode}. It said: "{faultText}"',
+        { faultCode: detail("faultCode"), faultText: detail("faultText") },
+      );
     case "health_not_reported":
-      return "The device stopped reporting its health.";
+      return deviceText("The device stopped reporting its health.");
     default:
-      return "A change was recorded.";
+      return deviceText("A change was recorded.");
   }
 }

@@ -9,7 +9,8 @@ import {
 import { isRecord } from "@kiji-kinetics/std";
 import { DialogHeading, cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import { Select } from "@kiji-kinetics/ui/select";
-import { Button } from "@kiji-kinetics/ui/index";
+import { Button, EmptyState } from "@kiji-kinetics/ui/index";
+import { MonitorPlay, Plus } from "lucide-react";
 import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import {
@@ -24,7 +25,7 @@ import { MENU_BOARD_MESSAGES, formatBoardTime } from "./menu-board-messages";
 import "./menu-boards.css";
 
 /**
- * Menus › Screens (Plan 40B phase 1). A TV or a tablet opens `/tv`, which
+ * Menu Designer › Screens (Plan 40B phase 1). A TV or a tablet opens `/tv`, which
  * shows a six-letter code. A member enters the code here and picks the
  * board that the screen plays. The list shows which screens are live; a
  * removed screen goes back to its code.
@@ -48,6 +49,9 @@ const MESSAGES = defineMessages({
     changeRole: "Only staff, admins and owners can change a screen.",
     changeFailed: "The screen could not be changed. Try again.",
     screens: "Screens",
+    lead: "A TV or a tablet that plays one of your menus.",
+    summary: (count: number, live: number) =>
+      `${count === 1 ? "1 screen" : `${count} screens`} · ${live} live`,
     addScreen: "Add a screen",
     notLoaded: "The screens could not be loaded. Reload the page.",
     menuFirst: "Make a menu first, then add the screen that plays it.",
@@ -87,6 +91,8 @@ const MESSAGES = defineMessages({
     changeRole: "画面を変更できるのはスタッフ、管理者、オーナーだけです。",
     changeFailed: "画面を変更できませんでした。もう一度お試しください。",
     screens: "画面",
+    lead: "メニューを表示するTVまたはタブレットです。",
+    summary: (count, live) => `画面${count}台 · ${live}台が表示中`,
     addScreen: "画面を追加",
     notLoaded: "画面を読み込めませんでした。ページを再読み込みしてください。",
     menuFirst:
@@ -156,14 +162,16 @@ export function MenuScreensPanel(props: Readonly<{ organisationId: string }>): R
   // The sheet's title names the screens; each row says if it plays a saved copy.
   return <section className="menu-screens" aria-label={messages.screens}>
     <header className="menu-screens-header">
-      <button
-        type="button"
-        className="menu-boards-primary"
-        disabled={boards.length === 0}
-        onClick={() => setPairing(true)}
-      >
+      <div>
+        <p>{messages.lead}</p>
+        {screens.length === 0 ? null : <p className="menu-screens-summary">
+          {messages.summary(screens.length, screens.filter((screen) => screen.connected).length)}
+        </p>}
+      </div>
+      <Button variant="primary" disabled={boards.length === 0} onClick={() => setPairing(true)}>
+        <Plus size={16} aria-hidden="true" />
         {messages.addScreen}
-      </button>
+      </Button>
     </header>
     {state.kind === "failed" ? <p className="description-draft-error" role="alert">
       {messages.notLoaded}
@@ -171,9 +179,11 @@ export function MenuScreensPanel(props: Readonly<{ organisationId: string }>): R
     {state.kind === "ready" && boards.length === 0 ? <p className="content-studio-menu-empty">
       {messages.menuFirst}
     </p> : null}
-    {state.kind === "ready" && boards.length > 0 && screens.length === 0 ? <p className="content-studio-menu-empty">
-      {messages.noScreens}
-    </p> : null}
+    {state.kind === "ready" && boards.length > 0 && screens.length === 0 ? <EmptyState
+      title={messages.noScreens}
+      description={messages.openAddress(`${window.location.origin}/tv`)}
+      icon={<MonitorPlay size={20} />}
+    /> : null}
     {message === null ? null : <p className="description-draft-error" role="alert">{message}</p>}
     {screens.length === 0 ? null : <ul className="menu-screens-list">
       {screens.map((screen) => <ScreenRow
@@ -212,13 +222,17 @@ function ScreenRow(props: Readonly<{
   const [confirming, setConfirming] = React.useState(false);
   const { screen } = props;
   return <li className="menu-screens-row">
+    <span className="menu-screens-icon" data-live={screen.connected ? "true" : "false"} aria-hidden="true">
+      <MonitorPlay size={18} />
+    </span>
     <div className="menu-screens-name">
       <strong>{screen.name}</strong>
       <span className="menu-screens-status" data-live={screen.connected ? "true" : "false"}>
-        {screen.connected ? null : <span aria-hidden="true" />}
+        <span aria-hidden="true" />
         {screenStatus(screen, messages)}
       </span>
     </div>
+    <div className="menu-screens-controls">
     <Select.Root
       items={props.boards.map((board) => ({ value: board.boardId, label: board.title }))}
       value={screen.boardId}
@@ -226,7 +240,7 @@ function ScreenRow(props: Readonly<{
         if (value !== null) props.onAssign(value);
       }}
     >
-      <Select.Trigger aria-label={messages.menuFor(screen.name)}><Select.Value /></Select.Trigger>
+      <Select.Trigger size="sm" aria-label={messages.menuFor(screen.name)}><Select.Value /></Select.Trigger>
       <Select.Popup>{props.boards.map((board) => <Select.Item key={board.boardId} value={board.boardId}>{board.title}</Select.Item>)}</Select.Popup>
     </Select.Root>
     {props.languages.length > 1 ? <ScreenLanguages
@@ -235,11 +249,12 @@ function ScreenRow(props: Readonly<{
       label={messages.languagesFor(screen.name)}
       onChange={props.onLanguages}
     /> : null}
+    </div>
     {confirming ? <div className="menu-screens-confirm">
       <span>{messages.removeQuestion(screen.name)}</span>
       <Button variant="secondary" onClick={() => setConfirming(false)}>{shared.keep}</Button>
       <Button variant="danger" onClick={props.onRemove}>{messages.remove}</Button>
-    </div> : <Button variant="secondary" onClick={() => setConfirming(true)}>{messages.remove}</Button>}
+    </div> : <button type="button" className="menu-board-text-button" onClick={() => setConfirming(true)}>{messages.remove}</button>}
   </li>;
 }
 
@@ -319,13 +334,13 @@ function PairDialog(props: Readonly<{
       {error === null ? null : <p className="description-draft-error" role="alert">{error}</p>}
       <div className="menu-screens-dialog-actions">
         <Button variant="secondary" onClick={props.onClose}>{common.cancel}</Button>
-        <button
+        <Button
           type="submit"
-          className="menu-boards-primary"
+          variant="primary"
           disabled={busy || !isMenuScreenCode(normalized) || name.trim().length === 0 || boardId.length === 0}
         >
           {busy ? messages.pairing : messages.pair}
-        </button>
+        </Button>
       </div>
     </form>
   </dialog>;
@@ -384,7 +399,7 @@ function ScreenLanguages(props: Readonly<{
       props.onChange(chosen.length === 1 && chosen[0] === source ? [] : chosen);
     }}
   >
-    <Select.Trigger aria-label={props.label}><Select.Value /></Select.Trigger>
+    <Select.Trigger size="sm" aria-label={props.label}><Select.Value /></Select.Trigger>
     <Select.Popup>{items.map((item) => <Select.Item key={item.value} value={item.value}>{item.label}</Select.Item>)}</Select.Popup>
   </Select.Root>;
 }

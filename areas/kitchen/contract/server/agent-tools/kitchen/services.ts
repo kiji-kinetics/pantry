@@ -22,6 +22,7 @@ import type {
   AnalyticsScenarioRunRequest,
   BakeStockLevelInput,
   HandBakeDraft,
+  KitchenSimulationJobTarget,
   RecipeItem,
   SellOutWindowDays,
   SetKitchenProductWorkflowInput,
@@ -189,6 +190,9 @@ export type RecipeToolRead = Readonly<{
     name: string;
     inputs: RecipeDraft["inputs"];
     output: RecipeDraft["output"];
+    method: NonNullable<RecipeDraft["method"]>;
+    /** The set that the recipe is a flavour of; null for a recipe alone. */
+    flavour: NonNullable<RecipeDraft["flavour"]> | null;
     state: string;
   }>[];
   items: readonly RecipeItem[];
@@ -413,6 +417,12 @@ export type KitchenFloorLayoutSetRequest = Readonly<{
   expectedRevision: number | null;
 }>;
 
+/** Deletes one floor layout at the revision that the agent read. */
+export type KitchenFloorLayoutDeleteRequest = Readonly<{
+  layoutId: string;
+  expectedRevision: number;
+}>;
+
 export type KitchenScenarioSaveRequest = Readonly<{
   document: Readonly<Record<string, unknown>>;
   expectedRevision: number | null;
@@ -422,6 +432,23 @@ export type KitchenScenarioSweepToolRequest = Readonly<{
   scenarioId: string;
   variants: readonly Readonly<Record<string, unknown>>[];
 }>;
+
+/**
+ * Plan 107 Phase 4: one request of `kitchen_physics_verify`. A submit names a
+ * schedule target, as `kitchen_schedule_run` does; a status and a cancel name
+ * a job.
+ */
+export type KitchenPhysicsVerifyRequest =
+  | Readonly<{ action: "submit"; target: KitchenSimulationJobTarget }>
+  | Readonly<{ action: "status"; jobId: string }>
+  | Readonly<{ action: "cancel"; jobId: string }>;
+
+type KitchenPhysicsVerifyTool = (
+  request: KitchenPhysicsVerifyRequest,
+) => Promise<PreparedEffect>;
+
+/** A server physics request refused in words the agent can act on. */
+export class KitchenPhysicsRequestError extends ToolRequestError {}
 
 type KitchenProductWorkflowsReadTool = (
   request: KitchenProductWorkflowsReadRequest,
@@ -441,6 +468,10 @@ type KitchenFloorLayoutReadTool = (
 
 type KitchenFloorLayoutSetTool = (
   request: KitchenFloorLayoutSetRequest,
+) => Promise<PreparedEffect>;
+
+type KitchenFloorLayoutDeleteTool = (
+  request: KitchenFloorLayoutDeleteRequest,
 ) => Promise<PreparedEffect>;
 
 type KitchenScenarioSaveTool = (
@@ -493,8 +524,10 @@ export type KitchenToolServices = {
   readonly runKitchenScenarioFromAnalytics?: KitchenScenarioFromAnalyticsTool;
   readonly readKitchenFloorLayout?: KitchenFloorLayoutReadTool;
   readonly setKitchenFloorLayout?: KitchenFloorLayoutSetTool;
+  readonly deleteKitchenFloorLayout?: KitchenFloorLayoutDeleteTool;
   readonly saveKitchenScenario?: KitchenScenarioSaveTool;
   readonly sweepKitchenScenario?: KitchenScenarioSweepTool;
+  readonly verifyKitchenPhysics?: KitchenPhysicsVerifyTool;
 };
 
 export const defineKitchenTool =

@@ -297,20 +297,22 @@ The lints: `pnpm lint:database-handles` (`scripts/check-database-handles.mjs`) r
 cast to a handle type outside `database-handles.ts`. It refuses a new plain `D1Database`
 above the count in `scripts/database-handles-ratchet.json`. It refuses SQL text that
 writes a shared table outside `data/shared-rows/`. `pnpm lint:d1-patch` refuses a
-baseline change without a patch script in `workers/platform/scripts/`.
+baseline change without a patch script in `workers/platform/scripts/`. When each
+deployed database holds a patch, delete the script: git history keeps it, and an
+old patch that runs again can write rows back that a later change removed.
 `pnpm --filter @kiji-kinetics/platform d1:schema:remote:check` runs
 `scripts/check-d1-schema.mjs` for production. It fails when a bound database lacks a
 table, a column, an index or a trigger of its baseline.
 
 ## Rules and limits
 
-| Action                                                                   | Signed-in person | Sous Chef agent | Platform operator                                                                                                                                                                                                                          |
-| ------------------------------------------------------------------------ | ---------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Read the home regions                                                    | Yes              | No              | —                                                                                                                                                                                                                                          |
-| Choose the cell of a new Organisation                                    | No               | No              | Only through the profile: the deployed cell nearest to the person, at a sign-up and at a Slack install                                                                                                                                     |
-| Start, resume or abandon a relocation or a restore                       | No               | No              | Yes, with `ORGANISATION_ADMIN_TOKEN` as a bearer token                                                                                                                                                                                     |
-| Waive the retention of a relocation                                      | No               | No              | Yes                                                                                                                                                                                                                                        |
-| Read or write the records of an Organisation where the actor has no role | No               | No              | Yes, with the same token, through the admin routes of other specs for one named Organisation: for example `/v1/admin/person-roles`, `/v1/admin/integration-accounts`, `/v1/admin/external-records-read` and `/v1/admin/shopify-credential` |
+| Action                                                                   | Signed-in person | Sous Chef agent | Platform operator                                                                                                                                                       |
+| ------------------------------------------------------------------------ | ---------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read the home regions                                                    | Yes              | No              | —                                                                                                                                                                       |
+| Choose the cell of a new Organisation                                    | No               | No              | Only through the profile: the deployed cell nearest to the person, at a sign-up and at a Slack install                                                                  |
+| Start, resume or abandon a relocation or a restore                       | No               | No              | Yes, with `ORGANISATION_ADMIN_TOKEN` as a bearer token                                                                                                                  |
+| Waive the retention of a relocation                                      | No               | No              | Yes                                                                                                                                                                     |
+| Read or write the records of an Organisation where the actor has no role | No               | No              | Yes, with the same token, through the admin routes of other specs for one named Organisation: for example `/v1/admin/person-roles` and `/v1/admin/integration-accounts` |
 
 An admin route answers 404 to a request without the token.
 

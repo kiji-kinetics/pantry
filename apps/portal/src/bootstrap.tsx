@@ -1,11 +1,7 @@
 import { createRoot } from "react-dom/client";
 
 import { startPortalReads } from "@kiji-kinetics/surface-portal/ui/early-reads";
-import {
-  installStaleReleaseRecovery,
-  isModuleLoadError,
-  reloadForNewRelease,
-} from "@kiji-kinetics/surface-portal/ui/stale-release";
+import { reloadForNewRelease } from "@kiji-kinetics/surface-portal/ui/stale-release";
 
 import { demoEntry } from "./demo/entry";
 
@@ -13,11 +9,10 @@ const root = document.getElementById("root");
 if (root === null) throw new Error("Portal root is missing");
 
 const portalRoot = createRoot(root);
-installStaleReleaseRecovery();
 renderApplication(window.location.pathname).catch(reloadAfterRelease);
 
-function reloadAfterRelease(error: unknown): void {
-  if (!isModuleLoadError(error) || !reloadForNewRelease()) throw error;
+async function reloadAfterRelease(error: unknown): Promise<void> {
+  if (!(await reloadForNewRelease(error))) throw error;
 }
 
 async function renderApplication(pathname: string): Promise<void> {

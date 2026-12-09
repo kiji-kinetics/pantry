@@ -59,6 +59,12 @@ export class ProjectSharing extends React.Component<
   private readonly dialog = React.createRef<HTMLDialogElement>();
   private requestVersion = 0;
   private readonly headingId = `project-sharing-${crypto.randomUUID()}`;
+  /** The panel that the dialog shows, kept while the dialog fades out. */
+  private shown: LoadState = { kind: "closed" };
+  private readonly closed = (): void => {
+    this.shown = { kind: "closed" };
+    this.forceUpdate();
+  };
 
   componentDidUpdate(previous: Props): void {
     if (
@@ -66,7 +72,7 @@ export class ProjectSharing extends React.Component<
       previous.project.id !== this.props.project.id
     )
       this.close();
-    syncDialog(this.dialog, this.state.panel.kind !== "closed");
+    syncDialog(this.dialog, this.state.panel.kind !== "closed", this.closed);
   }
   componentWillUnmount(): void {
     this.requestVersion += 1;
@@ -197,8 +203,10 @@ export class ProjectSharing extends React.Component<
       });
     }
   }
-  private renderMember(member: ProjectMember): React.ReactNode {
-    const panel = this.state.panel;
+  private renderMember(
+    panel: LoadState,
+    member: ProjectMember,
+  ): React.ReactNode {
     if (panel.kind !== "ready") return null;
     const owner =
       panel.details.access.kind === "personal" ||
@@ -239,7 +247,8 @@ export class ProjectSharing extends React.Component<
     );
   }
   render(): React.ReactNode {
-    const panel = this.state.panel;
+    if (this.state.panel.kind !== "closed") this.shown = this.state.panel;
+    const panel = this.shown;
     const shared = this.props.project.access.kind === "shared";
     const owner =
       panel.kind === "ready" &&
@@ -289,7 +298,7 @@ export class ProjectSharing extends React.Component<
           {panel.kind === "ready" ? (
             <>
               <ul className="project-members">
-                {panel.details.members.map(this.renderMember.bind(this))}
+                {panel.details.members.map(this.renderMember.bind(this, panel))}
               </ul>
               {owner ? (
                 <form onSubmit={this.addMember.bind(this)}>

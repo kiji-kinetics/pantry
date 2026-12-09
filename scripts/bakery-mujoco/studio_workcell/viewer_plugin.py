@@ -283,7 +283,7 @@ class ViewerPlugin(plugin.ViewerPlugin):
     if not self.window_open:
       return
     expanded, self.window_open = imgui.Begin(
-        'Seams Pantry Workcell###BakeryWorkcellWindow', self.window_open
+        'Kiji Pantry Workcell###BakeryWorkcellWindow', self.window_open
     )
     try:
       if not expanded:

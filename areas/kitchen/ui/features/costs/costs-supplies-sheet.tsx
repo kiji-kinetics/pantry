@@ -5,8 +5,12 @@ import type {
   SupplyCostItem,
 } from "@kiji-kinetics/kitchen-control-api";
 import { supplyFieldCellKey } from "@kiji-kinetics/costs-sheet-crdt";
-import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
+  formatMoneyMinor,
+  formatSignedMoneyRounded,
+} from "@kiji-kinetics/ui/formatting";
+import {
+  CrmBar,
   CrmTable,
   CrmTag,
   Select,
@@ -14,6 +18,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { compatibleUnitsForBase, formatCostQuantity } from "./api";
+import { CostsCellBar } from "./costs-cell-bar";
 import {
   COSTS_MESSAGES,
   COST_UNIT_NAMES,
@@ -28,16 +33,28 @@ import {
 import {
   handleCellBoxMouseDown,
   handleSheetKeyDown,
-  type DirtyInspection,
-} from "./costs-sheet-grid";
+} from "./costs-sheet-focus";
+import { type DirtyInspection } from "./costs-sheet-grid";
 import {
   CellPeerOutline,
   peerCellStyle,
   type PresenceIndex,
 } from "./costs-sheet-presence";
 import { SupplyBadge } from "./costs-ui";
+import { readonlyGridCell } from "./costs-grid-cells";
 
 type SupplyNumberField = Exclude<keyof SupplyRowDraft, "packUnit">;
+
+/** The number cells that the cell bar can show, with their grid column. */
+const BAR_FIELDS = {
+  packQuantity: "B",
+  packPriceMajor: "D",
+} as const satisfies Partial<Record<SupplyNumberField, string>>;
+type BarField = keyof typeof BAR_FIELDS;
+
+function isBarField(field: SupplyNumberField): field is BarField {
+  return Object.hasOwn(BAR_FIELDS, field);
+}
 
 type SheetFocusedCell = Readonly<{
   cellKey: string;
@@ -57,6 +74,8 @@ export function CostsSuppliesSheet(
     currency: string;
     currencySymbol: string;
     digits: number;
+    /** The ingredient that a link or a drawer selected, or null. */
+    selectedItemId: string | null;
     onFocusCell: (
       cellKey: string,
       seed: string,
@@ -94,9 +113,42 @@ export function CostsSuppliesSheet(
   const usageByItemId = new Map(
     usages.map((usage) => [usage.inventoryItemId, usage]),
   );
+  const spendOf = (item: SupplyCostItem): number =>
+    usageByItemId.get(item.id)?.dailySpendMinor ?? 0;
+  // The largest spend first (Plan 109): the rows that move the cost most.
+  const rows = [...items].sort((a, b) => spendOf(b) - spendOf(a));
+  const totalSpend = rows.reduce((sum, item) => sum + spendOf(item), 0);
+  const largestSpend = rows.length > 0 ? spendOf(rows[0]!) : 0;
 
   const draftFor = (item: SupplyCostItem): SupplyRowDraft =>
     projected.supplyEdits[item.id] ?? supplyDraftFromItem(item, currency);
+
+  // The cell bar follows the last number cell that had the focus. Before a
+  // person selects one, it shows the pack price of the selected ingredient,
+  // else of the largest spend.
+  const [picked, setPicked] = React.useState<Readonly<{
+    itemId: string;
+    field: BarField;
+  }> | null>(null);
+  const barItemId = picked?.itemId ?? props.selectedItemId;
+  const barIndex = rows.findIndex((item) => item.id === barItemId);
+  const pickedIndex = Math.max(0, barIndex);
+  const pickedItem = rows[pickedIndex];
+  const pickedField: BarField =
+    barIndex >= 0 && picked !== null ? picked.field : "packPriceMajor";
+
+  const updateNumber = (
+    item: SupplyCostItem,
+    field: SupplyNumberField,
+    raw: string,
+  ): void =>
+    props.onUpdateSupplyField(
+      item,
+      currency,
+      supplyFieldCellKey(item.id, field),
+      raw,
+      { [field]: raw },
+    );
 
   /** One number cell of a supply row, with its peers and an optional prefix. */
   const numberCell = (
@@ -132,14 +184,14 @@ export function CostsSuppliesSheet(
           data-sheet-col={cell.column}
           aria-label={words.cell(item.name, cell.label)}
           value={cellValue(focusedCell, key, value)}
-          onFocus={(e) => props.onFocusCell(key, value, e.currentTarget)}
-          onBlur={() => props.onBlurCell(key)}
-          onChange={(event) => {
-            const raw = event.currentTarget.value;
-            props.onUpdateSupplyField(item, currency, key, raw, {
-              [field]: raw,
-            });
+          onFocus={(e) => {
+            if (isBarField(field)) setPicked({ itemId: item.id, field });
+            props.onFocusCell(key, value, e.currentTarget);
           }}
+          onBlur={() => props.onBlurCell(key)}
+          onChange={(event) =>
+            updateNumber(item, field, event.currentTarget.value)
+          }
           onKeyDown={(event) =>
             handleSheetKeyDown(event, rowIndex, cell.column)
           }
@@ -154,11 +206,10 @@ export function CostsSuppliesSheet(
       id: "supply",
       label: words.supply,
       kind: "text",
-      width: 244,
+      width: 292,
       minWidth: 184,
       value: (item) => item.name,
       render: (item) => {
-        const skuCount = usageByItemId.get(item.id)?.usedInProductCount ?? 0;
         return (
           <div className="costs-product-cell">
             <SupplyBadge category={item.category} />
@@ -169,7 +220,6 @@ export function CostsSuppliesSheet(
                 {item.merchantCode.length > 0
                   ? ` · ${item.merchantCode}`
                   : ` · ${unitNames[item.baseUnit]}`}
-                {skuCount > 0 ? words.skus(skuCount) : ""}
               </span>
             </div>
           </div>
@@ -287,6 +337,85 @@ export function CostsSuppliesSheet(
         }),
     },
     {
+      id: "usedIn",
+      label: words.usedIn,
+      kind: "number",
+      align: "end",
+      width: 96,
+      minWidth: 80,
+      value: (item) => usageByItemId.get(item.id)?.usedInProductCount ?? 0,
+      cellProps: (item) => ({ cellKey: `supply:${item.id}:usedIn` }),
+      render: (item, rowIndex) =>
+        readonlyGridCell(
+          rowIndex,
+          "usedIn",
+          words.usedInCell(item.name),
+          words.products(usageByItemId.get(item.id)?.usedInProductCount ?? 0),
+          "end",
+        ),
+    },
+    {
+      id: "dailySpend",
+      label: words.dailySpend,
+      kind: "number",
+      align: "start",
+      width: 210,
+      minWidth: 150,
+      value: (item) => Math.round(spendOf(item)),
+      format: fmtMoney,
+      cellProps: (item) => ({
+        cellKey: `supply:${item.id}:dailySpend`,
+      }),
+      render: (item, rowIndex) =>
+        readonlyGridCell(
+          rowIndex,
+          "dailySpend",
+          words.dailySpendCell(item.name),
+          <CrmBar
+            fraction={largestSpend > 0 ? spendOf(item) / largestSpend : 0}
+          >
+            {fmtMoney(spendOf(item))}{" "}
+            <span className="costs-cell-muted">
+              {words.share(
+                totalSpend > 0
+                  ? ((spendOf(item) / totalSpend) * 100).toFixed(0)
+                  : "0",
+              )}
+            </span>
+          </CrmBar>,
+        ),
+    },
+    {
+      id: "priceRise",
+      label: words.priceRise,
+      kind: "number",
+      align: "end",
+      width: 118,
+      minWidth: 96,
+      // The engine gives the profit change of a week, as a loss.
+      value: (item) =>
+        Math.round(
+          (usageByItemId.get(item.id)?.tenPctHikeWeeklyImpactMinor ?? 0) / 7,
+        ),
+      cellProps: (item) => ({ cellKey: `supply:${item.id}:priceRise` }),
+      render: (item, rowIndex) => {
+        const daily = Math.round(
+          (usageByItemId.get(item.id)?.tenPctHikeWeeklyImpactMinor ?? 0) / 7,
+        );
+        return readonlyGridCell(
+          rowIndex,
+          "priceRise",
+          words.priceRiseCell(item.name),
+          <span
+            className={daily < 0 ? "costs-cell-negative" : "costs-cell-muted"}
+          >
+            {words.priceRiseValue(formatSignedMoneyRounded(daily, currency))}
+          </span>,
+          "end",
+        );
+      },
+    },
+    {
       id: "usage7d",
       label: words.usage,
       kind: "number",
@@ -299,23 +428,16 @@ export function CostsSuppliesSheet(
       }),
       render: (item, rowIndex) => {
         const usage = usageByItemId.get(item.id);
-        return (
-          <div
-            className="costs-cell-box is-readonly"
-            tabIndex={0}
-            data-sheet-row={rowIndex}
-            data-sheet-col="usage7d"
-            aria-label={words.usageCell(item.name)}
-            onKeyDown={(event) =>
-              handleSheetKeyDown(event, rowIndex, "usage7d")
-            }
-          >
-            <span className="costs-cell-muted">
-              {usage !== undefined
-                ? formatCostQuantity(usage.sevenDayBaseUsage, item.baseUnit)
-                : "0"}
-            </span>
-          </div>
+        return readonlyGridCell(
+          rowIndex,
+          "usage7d",
+          words.usageCell(item.name),
+          <span className="costs-cell-muted">
+            {usage !== undefined
+              ? formatCostQuantity(usage.sevenDayBaseUsage, item.baseUnit)
+              : "0"}
+          </span>,
+          "end",
         );
       },
     },
@@ -383,6 +505,7 @@ export function CostsSuppliesSheet(
         if (usage?.effectiveCostPerBaseUnitMinor == null) return text.unpriced;
         if (usage.costSource === "fifo_lot") return words.tiers.fifo;
         if (usage.costSource === "weighted_lot") return words.tiers.weighted;
+        if (usage.costSource === "recipe") return words.tiers.recipe;
         return usage.bulkUnlocked ? words.tiers.bulk : words.tiers.standard;
       },
       cellProps: (item) => ({
@@ -397,6 +520,8 @@ export function CostsSuppliesSheet(
             <CrmTag tone="positive">{words.tiers.fifo}</CrmTag>
           ) : usage.costSource === "weighted_lot" ? (
             <CrmTag tone="positive">{words.tiers.weighted}</CrmTag>
+          ) : usage.costSource === "recipe" ? (
+            <CrmTag>{words.tiers.recipe}</CrmTag>
           ) : usage.bulkUnlocked ? (
             <CrmTag tone="positive">{words.tiers.bulk}</CrmTag>
           ) : (
@@ -418,56 +543,88 @@ export function CostsSuppliesSheet(
         );
       },
     },
-    {
-      id: "dailySpend",
-      label: words.dailySpend,
-      kind: "number",
-      width: 96,
-      minWidth: 82,
-      value: (item) =>
-        Math.round(usageByItemId.get(item.id)?.dailySpendMinor ?? 0),
-      format: fmtMoney,
-      cellProps: (item) => ({
-        cellKey: `supply:${item.id}:dailySpend`,
-      }),
-      render: (item, rowIndex) => (
-        <div
-          className="costs-cell-box is-readonly"
-          tabIndex={0}
-          data-sheet-row={rowIndex}
-          data-sheet-col="dailySpend"
-          aria-label={words.dailySpendCell(item.name)}
-          onKeyDown={(event) =>
-            handleSheetKeyDown(event, rowIndex, "dailySpend")
-          }
-        >
-          <span>
-            {formatMoneyMinor(
-              Math.round(usageByItemId.get(item.id)?.dailySpendMinor ?? 0),
-              currency,
-            )}
-          </span>
-        </div>
-      ),
-    },
   ];
 
   return (
-    <CrmTable
-      key="supplies"
-      className="costs-crm-sheet"
-      label={words.sheet}
-      rows={items}
-      columns={columns}
-      rowId={(item) => item.id}
-      rowLabel={(item) => item.name}
-      initialPinned={["supply"]}
-      initialCalculations={{
-        packPrice: "average",
-        dailySpend: "sum",
-      }}
-      emptyTitle={words.none}
-      emptyDescription={words.noneHint}
+    <>
+      {pickedItem === undefined ? null : (
+        <SupplyCellBar
+          item={pickedItem}
+          field={pickedField}
+          rowNumber={pickedIndex + 1}
+          draft={draftFor(pickedItem)}
+          focusedCell={focusedCell}
+          canEdit={canEdit}
+          onFocusCell={props.onFocusCell}
+          onBlurCell={props.onBlurCell}
+          onChange={(raw) => updateNumber(pickedItem, pickedField, raw)}
+        />
+      )}
+      <CrmTable
+        key="supplies"
+        className="costs-crm-sheet"
+        label={words.sheet}
+        rows={rows}
+        columns={columns}
+        rowId={(item) => item.id}
+        rowLabel={(item) => item.name}
+        initialPinned={["supply"]}
+        initialCalculations={{
+          packPrice: "average",
+          dailySpend: "sum",
+        }}
+        emptyTitle={words.none}
+        emptyDescription={words.noneHint}
+      />
+    </>
+  );
+}
+
+/** The cell bar of the Ingredients grid: one pack quantity or pack price. */
+function SupplyCellBar(
+  props: Readonly<{
+    item: SupplyCostItem;
+    field: BarField;
+    rowNumber: number;
+    draft: SupplyRowDraft;
+    focusedCell: SheetFocusedCell | null;
+    canEdit: boolean;
+    onFocusCell: (
+      cellKey: string,
+      seed: string,
+      input?: HTMLInputElement,
+    ) => void;
+    onBlurCell: (cellKey: string) => void;
+    onChange: (raw: string) => void;
+  }>,
+): React.ReactNode {
+  const { item, field, draft } = props;
+  const text = useMessages(COSTS_MESSAGES);
+  const words = text.supplies;
+  const key = supplyFieldCellKey(item.id, field);
+  const value = draft[field];
+  const unit = text.unitShort[draft.packUnit];
+  const price = field === "packPriceMajor";
+  return (
+    <CostsCellBar
+      label={words.cellBar}
+      address={`${BAR_FIELDS[field]}${props.rowNumber}`}
+      row={item.name}
+      column={price ? words.packPrice : words.packQty}
+      fieldLabel={words.cell(
+        item.name,
+        price ? words.packPriceCell : words.packQtyCell,
+      )}
+      value={cellValue(props.focusedCell, key, value)}
+      canEdit={props.canEdit}
+      note={
+        price
+          ? words.packPriceNote(`${draft.packQuantity} ${unit}`)
+          : words.packQtyNote(unit)
+      }
+      onFocus={(input) => props.onFocusCell(key, value, input)}
+      onBlur={() => props.onBlurCell(key)}
+      onChange={props.onChange}
     />
   );
 }

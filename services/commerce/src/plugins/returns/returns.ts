@@ -1,4 +1,3 @@
-import { guardMove } from "../machine-guards.ts";
 import {
   parseAuthorizeReturnCommand,
   parseCloseReturnCommand,
@@ -143,22 +142,6 @@ export class ReturnCommandAuthority {
         : "reject";
       const decide = commerceTransition("return", current.lifecycle, event);
       if (!decide.allowed) return decide.refusal;
-      // A merchant plugin's guard can refuse the decision.
-      const guarded = guardMove(this.#options.database, command.merchantId, {
-        machine: "return",
-        event,
-        from: current.lifecycle.state,
-        to: decide.to,
-        subject: {
-          kind: "return",
-          id: command.returnId,
-          orderId: current.orderId,
-          decisions: command.decisions,
-        },
-        at: command.requestedAt,
-        attempt: command.idempotencyKey,
-      });
-      if (guarded !== undefined) return guarded;
       const decisions = new Map(
         command.decisions.map((item) => [item.orderLineId, item.decision]),
       );

@@ -1,10 +1,14 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
-import type { Outcome, RequestAuthority } from "@kiji-kinetics/contracts";
+import type {
+  EmbeddedHarnessContextUsage,
+  Outcome,
+  RequestAuthority,
+} from "@kiji-kinetics/contracts";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
+import { CHAT_TOOL_TEXTS } from "@kiji-kinetics/control-api/texts/chat-tools";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { chatInputParts } from "../input-parts";
 import type {
-  ConversationId,
   ChatReceiptReference,
   ChatToolView,
   ChatTurnUsage,
@@ -47,6 +51,9 @@ import { assertNever } from "@kiji-kinetics/std";
 import { timelineEventHasId } from "./admission";
 import { appendConfirmedBrowserContext } from "./context";
 
+// A word of a tool step that has its Japanese in `CHAT_TOOL_TEXTS` (Plan 101).
+const chatToolText = CHAT_TOOL_TEXTS.text;
+
 export function appendMessageTimelineEvents(
   conversation: Conversation,
   messages: readonly ChatMessage[],
@@ -75,6 +82,8 @@ type ConversationModelUsage = Readonly<{
   outputTokens: number;
   cachedInputTokens: number;
   totalTokens: number;
+  /** The context of the turn's latest measured model call. */
+  latestContext?: EmbeddedHarnessContextUsage;
 }>;
 
 export function emptyConversationModelUsage(): ConversationModelUsage {
@@ -98,6 +107,7 @@ export function addConversationModelUsage(
     outputTokens: current.outputTokens + next.outputTokens,
     cachedInputTokens: current.cachedInputTokens + next.cachedInputTokens,
     totalTokens: current.totalTokens + next.totalTokens,
+    latestContext: next.latestContext ?? current.latestContext,
   };
 }
 
@@ -119,6 +129,8 @@ export function appendModelUsageToLatestAssistant(
     outputTokens: usage.outputTokens,
     cachedInputTokens: usage.cachedInputTokens,
     totalTokens: usage.totalTokens,
+    contextTokens: usage.latestContext?.tokens ?? null,
+    instructionTokens: usage.latestContext?.instructionTokens ?? null,
     measuredAt: Date.now(),
   };
   return [
@@ -159,14 +171,6 @@ function timelineEventForMessage(
         kind: message.kind,
         text: message.text,
       });
-    case "connector":
-      return {
-        ...base,
-        kind: "connector",
-        text: message.text,
-        document: message.document,
-        target: message.target,
-      };
   }
 }
 
@@ -184,8 +188,8 @@ export function documentationTool(
 ): ChatToolView {
   return {
     toolCallId: `tool_${requestId}_${step}`,
-    action: "Read documentation",
-    object: "API documentation",
+    action: chatToolText("Read documentation"),
+    object: chatToolText("API documentation"),
     destination: safeUrlHost(url),
     risk: "read",
     detailsExpandable: true,
@@ -362,8 +366,9 @@ function appendBakerySurfaceTimelineEvent(
         kind: "tool_settled",
         tool,
         outcome: "indeterminate",
-        summary:
+        summary: chatToolText(
           "Kitchen delivery began, but its final browser outcome is unknown.",
+        ),
         receipt: null,
       },
     ];
@@ -387,7 +392,6 @@ function appendBakerySurfaceTimelineEvent(
 export function chatActionFlowSink(
   action: ChatModelAction,
   authority: Variant<RequestAuthority, "control">,
-  conversationId: ConversationId,
 ): FlowSink {
   switch (action.kind) {
     case "question":
@@ -405,25 +409,7 @@ export function chatActionFlowSink(
         resourceScope: action.url,
         approvalSatisfied: false,
       };
-    case "definition":
-      return customConnectorDraftSink(authority, conversationId);
-    case "revise":
-      return customConnectorDraftSink(authority, action.connectorId);
   }
-}
-
-function customConnectorDraftSink(
-  authority: Variant<RequestAuthority, "control">,
-  resourceScope: string,
-): FlowSink {
-  return {
-    kind: "tool_effect",
-    destinationAuthority: authority,
-    capabilityId: CAPABILITY_KEYS.customConnectorDraft,
-    integrationAccountId: "portal_chat",
-    resourceScope,
-    approvalSatisfied: false,
-  };
 }
 
 /**

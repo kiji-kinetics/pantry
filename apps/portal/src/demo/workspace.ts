@@ -79,7 +79,6 @@ export const ACCOUNTS = [
   },
   { provider: "gmail", displayName: "hello@demo.example", kind: "mailbox" },
   { provider: "square", displayName: ORGANISATION_NAME, kind: "merchant" },
-  { provider: "stripe", displayName: ORGANISATION_NAME, kind: "merchant" },
   {
     provider: "whatsapp",
     displayName: TEXT.shopNumber,
@@ -223,7 +222,6 @@ export const workspaceArea: DemoArea = (request) => {
         },
         sync: {
           kind: "ready",
-          acceptedResourceCount: 64,
           lastSyncedAt: Date.now() - 40_000,
         },
       });

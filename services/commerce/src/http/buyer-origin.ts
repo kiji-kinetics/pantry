@@ -1,26 +1,13 @@
 // Which site a buyer request comes from (Plan 98). A browser names the site in
 // `Origin`, and the payment frame names the page that embeds it. Both must be
-// Kiji's own pages or a site of the storefront; every other site is refused.
-// A request with neither, such as one of a merchant's server, has no site.
+// Kiji's own pages; every other site is refused. Refactor 19 step 8 removed
+// the outside sites that a storefront could list. A request with neither,
+// such as one of a server, has no site.
 import { CHECKOUT_PARENT_HEADER } from "@kiji-kinetics/checkout/frame-origin";
 
 import { matchRoute, isBuyerRoute, type BuyerRoute } from "../http-routes.ts";
 import type { HttpRouteContext } from "./context.ts";
 import { jsonResponse } from "./responses.ts";
-
-type StorefrontRoute = Readonly<{ merchantId: string; storefrontId: string }>;
-
-/** The sites that may embed the storefront's payment frame. */
-export function frameAncestors(
-  ctx: HttpRouteContext,
-  route: StorefrontRoute,
-): readonly string[] {
-  return [
-    ...ctx.firstPartyOrigins,
-    ...ctx.authority.readSiteOrigins(route.merchantId, route.storefrontId)
-      .siteOrigins,
-  ];
-}
 
 /** The site of a request that is not the engine's own address, or none. */
 function otherSite(request: Request): string | undefined {
@@ -48,13 +35,13 @@ export async function fromAllowedSite(
   const site = otherSite(request);
   const parent = request.headers.get(CHECKOUT_PARENT_HEADER) ?? undefined;
   if (site === undefined && parent === undefined) return respond();
-  const allowed = frameAncestors(ctx, route);
+  const allowed = ctx.firstPartyOrigins;
   if (
     (site !== undefined && !allowed.includes(site)) ||
     (parent !== undefined && !allowed.includes(parent))
   ) {
     const refused = jsonResponse(403, {
-      message: "This site is not a site of the storefront",
+      message: "This site is not one of Kiji's own pages",
       code: "site_origin_refused",
     });
     refused.headers.append("vary", "Origin");
@@ -77,7 +64,7 @@ export function buyerPreflight(
     route === undefined ||
     !isBuyerRoute(route) ||
     site === undefined ||
-    !frameAncestors(ctx, route).includes(site)
+    !ctx.firstPartyOrigins.includes(site)
   )
     return new Response(null, { status: 403, headers: { vary: "Origin" } });
   return readableBy(

@@ -53,12 +53,6 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 import { resolveIntegrationAccount } from "@kiji-kinetics/connections/data/integration-account";
 import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
-import type { AccessControlParts } from "./access-control-explain";
-import {
-  parseCustomConnectorDefinitionDigest,
-  parseCustomConnectorId,
-  parseCustomConnectorRevision,
-} from "@kiji-kinetics/connections/custom-connectors/identity";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   settleWorkspaceAiBudget,
@@ -152,15 +146,6 @@ type CreateGrantTargetSelection = StrictUnion<
       integrationRef: string;
       scope: FileResourceAccessGrantTarget["scope"];
     }>
-  | Readonly<{
-      kind: "custom_connector_operation";
-      capabilityRef: CapabilityRef;
-      integrationRef: string;
-      connectorId: string;
-      definitionRevision: number;
-      definitionDigest: string;
-      operationId: string;
-    }>
 >;
 
 type RevokeGrantRequest = Readonly<{
@@ -189,7 +174,6 @@ export async function handleAccessControlMutationRoute(
   request: Request,
   env: Env,
   route: AccessControlMutationRoute,
-  parts: AccessControlParts,
 ): Promise<Response> {
   if (route.kind === "accessControlBudget" && request.method === "GET") {
     const authorized = await authorizeOrganisationRequest(
@@ -221,7 +205,7 @@ export async function handleAccessControlMutationRoute(
     case "accessControlBudget":
       return handleBudgetChange(request, env, route, body.value);
     case "accessControlGrantCreate":
-      return handleGrantCreate(request, env, route, body.value, parts);
+      return handleGrantCreate(request, env, route, body.value);
     case "accessControlGrantRevoke":
       return handleGrantRevoke(request, env, route, body.value);
     case "accessControlCapabilityChange":
@@ -314,7 +298,6 @@ async function handleGrantCreate(
   env: Env,
   route: Variant<AccessControlMutationRoute, "accessControlGrantCreate">,
   raw: JsonRecord,
-  parts: AccessControlParts,
 ): Promise<Response> {
   const parsed = parseCreateGrantRequest(raw);
   if (!parsed.ok) return controlError(parsed.error, 422);
@@ -346,7 +329,6 @@ async function handleGrantCreate(
   );
   if (!resolvedTarget.ok) return controlError(resolvedTarget.error, 409);
   const target = await validateGrantTarget(
-    parts,
     env,
     scope.value,
     resolvedTarget.value,
@@ -815,31 +797,6 @@ async function resolveGrantTargetSelection(
             },
           };
     }
-    case "custom_connector_operation": {
-      if (definition.target !== "custom_connector_operation") {
-        return { ok: false, error: "access_grant_target_invalid" };
-      }
-      const integrationAccountId = prefixedReferenceValue(
-        selection.integrationRef,
-        "integration:",
-      );
-      if (integrationAccountId === null) {
-        return { ok: false, error: "access_grant_target_invalid" };
-      }
-      return {
-        ok: true,
-        value: {
-          kind: "custom_connector_operation",
-          capabilityId: definition.capabilityId,
-          capabilityVersion: definition.capabilityVersion,
-          integrationAccountId,
-          connectorId: selection.connectorId,
-          definitionRevision: selection.definitionRevision,
-          definitionDigest: selection.definitionDigest,
-          operationId: selection.operationId,
-        },
-      };
-    }
     default:
       return assertNever(selection);
   }
@@ -872,7 +829,6 @@ function isCommerceActionPropose(definition: CapabilityDefinition): boolean {
 }
 
 async function validateGrantTarget(
-  parts: AccessControlParts,
   env: Env,
   scope: OrganisationExecutionScope,
   target: AccessGrantTarget,
@@ -923,51 +879,6 @@ async function validateGrantTarget(
         integrationAccountId: integrationAccountId.value,
       });
       return account.ok && account.value.lifecycle.kind === "active"
-        ? { ok: true, value: target }
-        : { ok: false, error: "access_grant_target_unavailable" };
-    }
-    case "custom_connector_operation": {
-      const integrationAccountId = parseIntegrationAccountId(
-        target.integrationAccountId,
-      );
-      if (!integrationAccountId.ok) {
-        return { ok: false, error: "access_grant_target_invalid" };
-      }
-      const account = await parts.customConnectorAccount({
-        db: scope.database,
-        organisationId,
-        integrationAccountId: integrationAccountId.value,
-      });
-      if (!account.ok) {
-        return { ok: false, error: "access_grant_target_unavailable" };
-      }
-      const binding = account.value.binding;
-      if (
-        account.value.source.connectorId !== target.connectorId ||
-        binding.acceptedRevision !== target.definitionRevision ||
-        binding.definitionDigest !== target.definitionDigest
-      ) {
-        return { ok: false, error: "access_grant_target_unavailable" };
-      }
-      const revision = await parts.customConnectorRevision({
-        db: scope.database,
-        organisationId,
-        connectorId: account.value.source.connectorId,
-        revision: binding.acceptedRevision,
-      });
-      if (!revision.ok || revision.value.reviewState !== "approved") {
-        return { ok: false, error: "access_grant_target_unavailable" };
-      }
-      const operation = revision.value.definition.operations.find(
-        operationMatchesTarget.bind(null, target.operationId),
-      );
-      const operationExists =
-        operation !== undefined &&
-        ((target.capabilityId === "custom_connector.read" &&
-          operation.effect.kind === "read") ||
-          (target.capabilityId === "custom_connector.write" &&
-            operation.effect.kind !== "read"));
-      return operationExists
         ? { ok: true, value: target }
         : { ok: false, error: "access_grant_target_unavailable" };
     }
@@ -1087,55 +998,9 @@ function parseCreateGrantTargetSelection(
             scope,
           };
     }
-    case "custom_connector_operation": {
-      if (
-        !hasExactKeys(value, [
-          "kind",
-          "capabilityRef",
-          "integrationRef",
-          "connectorId",
-          "definitionRevision",
-          "definitionDigest",
-          "operationId",
-        ]) ||
-        !boundedIdentifier(value.integrationRef) ||
-        typeof value.operationId !== "string" ||
-        !/^[a-z][a-z0-9_]{0,47}$/u.test(value.operationId)
-      ) {
-        return null;
-      }
-      const connectorId = parseCustomConnectorId(value.connectorId);
-      const definitionRevision = parseCustomConnectorRevision(
-        value.definitionRevision,
-      );
-      const definitionDigest = parseCustomConnectorDefinitionDigest(
-        value.definitionDigest,
-      );
-      return connectorId.ok && definitionRevision.ok && definitionDigest.ok
-        ? {
-            kind: "custom_connector_operation",
-            capabilityRef,
-            integrationRef: value.integrationRef,
-            connectorId: connectorId.value,
-            definitionRevision: definitionRevision.value,
-            definitionDigest: definitionDigest.value,
-            operationId: value.operationId,
-          }
-        : null;
-    }
     default:
       return null;
   }
-}
-
-function operationMatchesTarget(
-  operationId: string,
-  operation: Readonly<{
-    readonly id: string;
-    readonly effect: { readonly kind: string };
-  }>,
-): boolean {
-  return operation.id === operationId && operation.effect.kind === "read";
 }
 
 function parseCapabilityReference(value: unknown): CapabilityRef | null {
@@ -1344,8 +1209,6 @@ function targetMatchesDefinition(
       return target === "provider_resource";
     case "file_resource":
       return target === "file_resource";
-    case "custom_connector_operation":
-      return target === "custom_connector_operation";
     case "commerce_read":
       return target === "commerce_read";
     case "commerce_command":

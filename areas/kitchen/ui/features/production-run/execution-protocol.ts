@@ -53,6 +53,8 @@ const DefineRequest = Type.Object({
   ovenShelf: Type.Optional(Type.Integer()),
   timestep: Type.Optional(Type.Number()),
   station: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+  // The layout of a composed workcell or station (`workcell_layout.v1`).
+  layout: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
 });
 const SceneRequest = cellRequest("scene");
 const ApplianceRunRequest = Type.Object({

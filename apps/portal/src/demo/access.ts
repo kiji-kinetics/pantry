@@ -177,7 +177,7 @@ function accountName(provider: (typeof ACCOUNTS)[number]["provider"]): string {
 const NONE = { kind: "none" } as const;
 const COMMERCE = {
   kind: "commerce_system",
-  systems: ["builtin_commerce", "shopify"],
+  systems: ["builtin_commerce"],
 } as const satisfies CapabilityDefinition["providerDependency"];
 const GMAIL = {
   kind: "provider",
@@ -185,7 +185,7 @@ const GMAIL = {
 } as const satisfies CapabilityDefinition["providerDependency"];
 const FILES = {
   kind: "provider",
-  providers: ["dropbox", "google_drive"],
+  providers: ["google_drive"],
 } as const satisfies CapabilityDefinition["providerDependency"];
 
 type Mode = AccessControlCapabilityView["mode"];

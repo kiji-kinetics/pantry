@@ -5,9 +5,10 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
-  isChatEffort,
+  isSlackReasoningEffort,
+  SLACK_REASONING_EFFORTS,
   parseSlackReasoningEffortView,
-  type ChatEffort,
+  type SlackReasoningEffort,
 } from "@kiji-kinetics/control-api";
 
 import { controlMutation, controlRead } from "@kiji-kinetics/control/portal/control-client";
@@ -27,11 +28,11 @@ const MESSAGES = defineMessages({
       `Slack answers use ${level}. An owner or admin can change it.`,
     standard: "Standard",
     chatKeepsItsOwn: "Each Portal chat keeps its own choice.",
-    deepReasoning: "Deep reasoning.",
+    highTier: "The High tier.",
     lowestLevel: "The lowest level.",
     /** "Standard" in a sentence, when the source's level is the lowest one. */
     standardLevel: "the standard level",
-    /** The deepest level, when it is the source's own: "Deep reasoning (standard)". */
+    /** The source's own level by its tier name: "High (standard)". */
     withStandard: (level: string) => `${level} (standard)`,
     saved: (level: string) => `Slack answers now use ${level}.`,
     notSaved: "Could not save the reasoning effort. Try again.",
@@ -44,7 +45,7 @@ const MESSAGES = defineMessages({
       `Slack の回答には ${level} を使います。変更できるのはオーナーか管理者です。`,
     standard: "標準",
     chatKeepsItsOwn: "Portal のチャットは、それぞれ独自の設定を使います。",
-    deepReasoning: "じっくり考えます。",
+    highTier: "「高」のレベルです。",
     lowestLevel: "いちばん低いレベルです。",
     standardLevel: "標準のレベル",
     withStandard: (level) => `${level}（標準）`,
@@ -60,15 +61,13 @@ type InferenceSourceKind = OrganisationInferenceSelection["kind"];
 
 type State =
   | Readonly<{ kind: "loading" }>
-  | Readonly<{ kind: "ready"; effort: ChatEffort | null }>
+  | Readonly<{ kind: "ready"; effort: SlackReasoningEffort | null }>
   | Readonly<{ kind: "failed" }>;
 
 type Notice = Readonly<{ kind: "saved" | "failed"; message: string }>;
 
 /** A choice in the form. "standard" is no choice: the source's own level. */
-type Draft = ChatEffort | "standard";
-
-const EFFORTS: readonly ChatEffort[] = ["low", "medium", "high"];
+type Draft = SlackReasoningEffort | "standard";
 
 /**
  * The reasoning effort of Slack answers, in the Slack drawer. Portal chat
@@ -135,7 +134,7 @@ export function SlackReasoningEffortPanel(props: {
             label: messages.standard,
             detail: standardDetail(messages, props.source),
           })}
-          {EFFORTS.map(
+          {SLACK_REASONING_EFFORTS.map(
             renderEffortChoice.bind(
               null,
               account.inUse,
@@ -208,7 +207,7 @@ function renderEffortChoice(
   saved: Draft,
   draft: Draft,
   setDraft: React.Dispatch<React.SetStateAction<Draft>>,
-  effort: ChatEffort,
+  effort: SlackReasoningEffort,
 ): React.ReactNode {
   return renderChoice(inUse, saved, draft, setDraft, {
     value: effort,
@@ -222,7 +221,7 @@ function updateDraft(
   event: React.ChangeEvent<HTMLInputElement>,
 ): void {
   const value = event.currentTarget.value;
-  if (value === "standard" || isChatEffort(value)) setDraft(value);
+  if (value === "standard" || isSlackReasoningEffort(value)) setDraft(value);
 }
 
 /** What "Standard" means for the source, as the platform applies it. */
@@ -236,7 +235,7 @@ function standardDetail(
     case "organisation_openai_api_key":
     case "organisation_google_api_key":
     case "codex_subscription":
-      return messages.deepReasoning;
+      return messages.highTier;
     case "pantry_platform":
       return messages.lowestLevel;
   }

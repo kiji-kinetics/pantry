@@ -386,7 +386,7 @@ function collection(
     paymentBindings: [
       {
         paymentProviderBindingId: "payment_binding",
-        provider: "stripe",
+        provider: "square",
         active: true,
         methods: ["card"],
         environment: "development",

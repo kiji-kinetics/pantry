@@ -2,7 +2,6 @@
 resolver = "3"
 exclude = ["crates/bakery-native"]
 members = [
-    "crates/custom-connector-fetch",
     "crates/message-link-fetch",
     "crates/workspace-executor",
     "crates/media-inspect",

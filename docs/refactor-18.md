@@ -24,15 +24,14 @@ to 21 run in production since the release of 2026-12-06 (`dev` at
 [step 21](evidence/refactor-18/step-21.md)). The Rust steps 11 to 13 run in
 the new browser runtime `68daa49e` and execution bundle `7f350ff5`, which are
 in R2; the execution bundle `9341f01e` of step 21 was never needed. The
-read-only production count of D2 is 0 (2026-12-06), and D7 has no save to
-measure yet. The lifecycle rule of D4 is on the archive bucket since the same
-release: R2 removes each object under `bakery-run-prepared/` and
+read-only production count of D2 is 0 (2026-12-06). D7 is decided on
+2026-12-09 after a local measurement: the copy of D4 stays. The lifecycle rule of D4 is
+on the archive bucket since the same release: R2 removes each object under `bakery-run-prepared/` and
 `bakery-run-artifacts/` 7 days after its upload. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
-engine (step 22), and the robot rehearsal stays on the planner. D7 is open;
-step 19 keeps the copy of D4, which is its default.
+engine (step 22), and the robot rehearsal stays on the planner.
 
 The findings come from a read-only review of the simulation code on `dev` at
 `357d76781`: the TypeScript engine, the Rust MuJoCo crate, the Simulator page, the
@@ -941,7 +940,7 @@ result. Publication copies the artifacts to the run and removes the staging
 staging. The shapes of a saved run are in `kitchen-control-api/saved-runs.ts`.
 `bakery-run-artifacts.test.ts` abandons a save and records where its objects
 are. The lifecycle rule of D4 is on the archive bucket since the release of
-2026-12-06. D7 waits for ten real saves.
+2026-12-06. D7 keeps this copy (decided 2026-12-09, see [D7](#decisions)).
 
 ### Step 20 — A surface effect machine and one tool factory (F32)
 
@@ -1097,19 +1096,29 @@ The owner accepted the recommendation of each decision on 2026-12-03.
   - Default with no answer: phase 1 only.
   - The revised [Order](#order) keeps this scope and holds back the steps that
     wait for D8.
-- **D7. The artifacts of a published run (step 19).** Open. Today they stay under
-  the person who saved the run. D4 copies them at publication: at most 512
-  objects and 512 MB, each read and written again in one Worker request.
-  - Recommendation: measure the artifact size of ten real saves at the start of
-    step 19 (one hour). Keep the copy of D4 if a save is below 100 MB. Above
-    that, store each artifact one time under an Organisation key by its digest,
-    so that publication writes only the document.
-  - Not recommended: a D1 row for each saved run. It makes the state a record
-    and permits a `*.machine.ts` file, but it adds a second store that must agree
-    with R2, a baseline change, a patch script and a purge entry.
-  - Default with no answer: the recommendation.
-  - 2026-12-06: production has no saved run (see D2), so there is nothing to
-    measure. The copy of D4 stays. Measure when ten real saves exist.
+- **D7. The artifacts of a published run (step 19).** Decided on 2026-12-09
+  (the owner: "Do D7 with your recommendations"): the copy of D4 stays, with no
+  D1 row and no store by digest. D4 copies the artifacts at publication: at
+  most 512 objects, each read and written again in one Worker request.
+  - The recommendation was: measure the artifact size of ten saves. Keep the
+    copy of D4 if a save is below 100 MB. Above that, store each artifact one
+    time under an Organisation key by its digest, so that publication writes
+    only the document. A D1 row for each saved run was not recommended: it adds
+    a second store that must agree with R2, a baseline change, a patch script
+    and a purge entry.
+  - Production had no saved run on 2026-12-06 and on 2026-12-09 (see D2), so
+    the measurement ran on local saves of the same engine
+    ([evidence](evidence/refactor-18/d7-measurement.md)): 102 saves of 8
+    journeys. The largest save (`oven-financier`) has 95 artifacts and
+    85.7 MB; each artifact is 2.41 MB at most. The one finished server job in
+    production has 10 artifacts and 15.8 MB.
+  - The largest copy needs about 190 R2 calls of the 10,000 of one request. A
+    store by digest would keep 21% fewer bytes (458 MB against 361 MB over the
+    48 saves with artifacts), which is less than 0.01 USD for each month.
+  - Not measured: the espresso and pour-over recordings (they need the native
+    binary), a save of a six-hour shift, and a real save in production.
+  - Look again if a production save goes above 100 MB, or if a publication
+    stops on the time or the calls of one request.
 - **D8. The schedule planner (F33).** The owner chose B on 2026-12-04. Steps 5B, 6, 14 and 15 and a part of
   step 10 change state that exists because the Simulator page runs on the
   schedule planner. Their estimates sum to about 17 days. The
@@ -1146,7 +1155,7 @@ not:
   Simulator page, so the removal cannot go first. D8 asks for its size.
 - **Changed: step 19.** A `saved-run.machine.ts` file cannot pass
   `lint:state-machines` without an SQL store. The step now uses a union in a
-  domain module. D7 holds the question of a D1 row and of the copy.
+  domain module. D7 kept the copy and no D1 row (2026-12-09).
 - **Changed: where a machine lives.** The review asked for page code that only
   renders, over controllers with no React. It is now a rule for every step.
 - **Not changed: unit tests.** The review asked for table tests of the transition

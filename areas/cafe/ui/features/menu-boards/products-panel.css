@@ -83,7 +83,7 @@
   min-height: 32px;
   box-sizing: border-box;
   padding: 0 10px 0 30px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
   background: var(--paper);
   color: var(--ink);

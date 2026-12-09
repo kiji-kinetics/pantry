@@ -524,14 +524,12 @@ function prepareSurfaceInstallationInsert(
 function surfaceCapabilities(surfaceKind: SurfaceKind): readonly string[] {
   switch (surfaceKind) {
     case "slack":
-    case "discord":
     case "telegram":
     case "whatsapp":
     case "teams":
     case "line-works":
       return ["conversation.read", "conversation.write"];
     case "gdrive":
-    case "dropbox":
       return ["file.read", "file.write"];
     default:
       return assertNever(surfaceKind);

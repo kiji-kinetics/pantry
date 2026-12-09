@@ -133,31 +133,7 @@ async function verifyPortalInterface(page) {
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
-  // The preview answers every connector route and keeps its state in the tab.
   await page.setViewportSize({ width: 1440, height: 1000 });
-  const connector = `${origin}/integrations-preview.html?customConnector=preview_connector&connectorState=review`;
-  await page.goto(connector);
-  await page.evaluate("sessionStorage.clear()");
-  await page.goto(connector);
-  const drawer = page.locator("dialog[open]");
-  const key = drawer.getByLabel("API key", { exact: true });
-  await key.fill("wrong");
-  await drawer
-    .getByRole("button", { name: "Approve and connect", exact: true })
-    .click();
-  await drawer.getByText("Test failed", { exact: true }).waitFor();
-  await key.fill("preview-key");
-  await drawer.getByRole("button", { name: "Try again", exact: true }).click();
-  await drawer.getByText("Kyoto bakery", { exact: true }).waitFor();
-  if (
-    await drawer.getByRole("button", { name: "Approve", exact: true }).count()
-  ) {
-    throw new Error("The approved connector still asks for its approval.");
-  }
-  await drawer.screenshot({ path: `${evidence}/custom-connector-after.png` });
-  checks.push(
-    "One press approves a custom connector and tests its key; a key that fails is named in place, and one more press connects the account.",
-  );
 
   // Today: the preview answers each read. A started bake is the one write,
   // and only an approval of that proposal changes its row.
@@ -319,7 +295,7 @@ async function verifyPortalInterface(page) {
   if (await handRow.getByRole("button").count())
     throw new Error("Today records a bake by itself.");
 
-  // The Bake tab: a person records a bake with one press, by keyboard.
+  // The Today tab: a person records a bake with one press, by keyboard.
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto(`${origin}/kitchen-preview.html?page=bakes&scenario=hand`);
   const productRow = (name) =>
@@ -582,8 +558,18 @@ async function verifyPortalInterface(page) {
     `${origin}/kitchen-preview.html?page=bakes&scenario=hand&role=viewer`,
   );
   await page.getByText(/Your role reads the bakes/).waitFor();
-  if (await productRow(butterName).getByRole("button").count())
-    throw new Error("A viewer has a control on the Bake tab.");
+  if (await productRow(butterName).locator(".bake-row-controls button").count())
+    throw new Error("A viewer has a control on the Today tab.");
+  // The name opens the level for every member; a viewer reads it there.
+  await productRow(butterName)
+    .getByRole("button", { name: `Level of ${butterName}`, exact: true })
+    .click();
+  await page.getByText("Most pieces a day", { exact: true }).waitFor();
+  if (
+    await page.getByRole("button", { name: "Save level", exact: true }).count()
+  )
+    throw new Error("A viewer can save a level.");
+  await page.keyboard.press("Escape");
 
   // A shop with a robot kitchen keeps its proposals and its authority.
   await page.setViewportSize({ width: 1180, height: 820 });
@@ -600,7 +586,7 @@ async function verifyPortalInterface(page) {
     .getByRole("combobox", { name: "Authority of Main kitchen", exact: true })
     .waitFor();
   checks.push(
-    "The Bake tab records a bake by keyboard, corrects it once after the last press or when the page hides, undoes it, overwrites no count of another person, counts again later in the list of today, keeps a failed save in its row and sends the same bake again, says nothing is saved before the answer and how old its numbers are when Pantry does not answer, and fits 390 pixels; a viewer has no control, and a robot shop keeps its proposals and its authority.",
+    "The Today tab records a bake by keyboard, corrects it once after the last press or when the page hides, undoes it, overwrites no count of another person, counts again later in the list of today, keeps a failed save in its row and sends the same bake again, says nothing is saved before the answer and how old its numbers are when Pantry does not answer, and fits 390 pixels; a viewer has no control, and a robot shop keeps its proposals and its authority.",
   );
 
   // The sidebar: each entry opens its page, and the pages of an entry are tabs
@@ -617,10 +603,10 @@ async function verifyPortalInterface(page) {
     Today: [],
     Orders: ["Orders", "Order queue", "Payments", "Payouts"],
     Register: [],
-    Bakes: [],
-    Menus: [],
+    Bakes: ["Bakes", "Production requests"],
+    "Menu Designer": [],
     Products: ["Products", "Recipes", "Costs & margins"],
-    Stock: ["Ingredients & supplies", "Purchasing", "Production requests"],
+    Ingredients: ["Stock levels", "Purchasing"],
     Devices: [],
     Inbox: [],
     Agents: ["Agents", "Knowledge"],

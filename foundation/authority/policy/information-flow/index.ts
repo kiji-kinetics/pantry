@@ -13,7 +13,7 @@ export {
 /** @public The IFC integration guide names this entry point. */
 export { outsideWrittenFlowLabel } from "./labels";
 export { decideAutomaticContextAdmission, decideContextAdmission } from "./pac";
-export { digestCanonical, serializeCanonical } from "./digest";
+export { digestCanonical } from "./digest";
 export {
   advanceInformationFlowContext,
   digestFlowBinding,

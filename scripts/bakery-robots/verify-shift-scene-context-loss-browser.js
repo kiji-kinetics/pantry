@@ -3,7 +3,6 @@
 // does). The simulator then marks its 3D view unavailable, so the camera
 // controls that need the scene turn off and no stopped view reads as ready.
 async function verifyShiftSceneContextLoss(page) {
-  page.setDefaultTimeout(30000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.reload();
   await page.getByRole("button", { name: "Top view", exact: true }).waitFor();

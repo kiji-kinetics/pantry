@@ -71,7 +71,6 @@ export interface Env {
    * after the one that ships the reading code, and turning it off is safe.
    */
   ORGANISATION_ADMIN_TOKEN?: string;
-  COMMERCE_LAB_SIGNING_SECRET?: string;
   E13_PROBE_TOKEN?: string;
   SESSION_TOKEN_SECRET?: string;
   SLACK_SIGNING_SECRET?: string;
@@ -85,10 +84,6 @@ export interface Env {
   SQUARE_OAUTH_ENVIRONMENT?: string;
   SQUARE_OAUTH_CLIENT_ID?: string;
   SQUARE_OAUTH_CLIENT_SECRET?: string;
-  STRIPE_CONNECT_CLIENT_ID?: string;
-  STRIPE_CONNECT_CLIENT_SECRET?: string;
-  STRIPE_CONNECT_WEBHOOK_ID?: string;
-  STRIPE_CONNECT_WEBHOOK_SECRET?: string;
   /**
    * Pantry's own Stripe account, which bills the Organisations for paid Jev
    * use (Plan 95 step 6). Without the two secrets and the price id, billing
@@ -98,16 +93,8 @@ export interface Env {
   PANTRY_STRIPE_BILLING_WEBHOOK_SECRET?: string;
   /** The metered Stripe price of Jev input tokens above the free use (a var). */
   PANTRY_STRIPE_BILLING_PRICE_ID?: string;
-  SHOPIFY_CLIENT_ID?: string;
-  SHOPIFY_CLIENT_SECRET?: string;
-  AIRTABLE_OAUTH_CLIENT_ID?: string;
-  AIRTABLE_OAUTH_CLIENT_SECRET?: string;
-  NOTION_OAUTH_CLIENT_ID?: string;
-  NOTION_OAUTH_CLIENT_SECRET?: string;
   GMAIL_OAUTH_CLIENT_ID?: string;
   GMAIL_OAUTH_CLIENT_SECRET?: string;
-  DROPBOX_OAUTH_CLIENT_ID?: string;
-  DROPBOX_OAUTH_CLIENT_SECRET?: string;
   GDRIVE_OAUTH_CLIENT_ID?: string;
   GDRIVE_OAUTH_CLIENT_SECRET?: string;
   /**

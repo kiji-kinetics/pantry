@@ -1,57 +1,40 @@
 // The part that every proposal of a person in the Portal shares: the
-// person's authority, the propose capability, the merchant Case with its
-// Slack destination, the Case proposal, the ledger entry and the wait for the
-// approval. Each kind first checks its own target and builds its draft.
+// person's authority, the propose capability, the merchant Case, the Case
+// proposal, the ledger entry and the wait for the approval. Each kind first
+// checks its own target and builds its draft. The Case has no Slack thread:
+// the outcome goes to the operations channel as a notice
+// (`portal-action-notice.ts`), so a shop with no Slack can propose too.
 import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
 import { controlActionMutationExecution } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
-import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type {
-  CaseActorStub,
-  OrganisationActorStub,
-} from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
-import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type { CanonicalActionDraft } from "@kiji-kinetics/authority/actors/action-ledger";
-import type { CaseBinding, CommerceSystemKind } from "@kiji-kinetics/contracts";
+import type { CommerceSystemKind } from "@kiji-kinetics/contracts";
 import type { CommerceSystemRevision } from "@kiji-kinetics/connections/data/organisation-commerce-system";
-import type { SourceProvenance } from "@kiji-kinetics/commerce-contracts";
 import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
-import type { ActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
 import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import type {
   UnversionedControlMutationBoundary,
   ControlMutationReceiptScope,
 } from "@kiji-kinetics/tenancy/data/control-mutation";
-import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
-import {
-  bindUnboundSetupChannel,
-  prepareSlackRoutingAuditEvent,
-  resolveActiveSlackDestinationConnection,
-} from "@kiji-kinetics/authority/slack/installation-store";
 import { prepareTurnAuthority } from "@kiji-kinetics/agent/context/turn-context";
 import {
   parseCaseId,
-  parseChannelId,
-  parseConnectorId,
   parseSessionId,
-  parseWorkspaceId,
   type CaseId,
   type IntegrationAccountId,
 } from "@kiji-kinetics/kernel/ids";
 import { loadOrganisationPolicyOrDefaultDeny } from "@kiji-kinetics/authority/policy-snapshot";
 import { resolveOrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
-import {
-  onboardingProjection,
-  controlMutationIdentity,
-} from "@kiji-kinetics/control/worker/admission/control-mutation";
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import type { CommerceActionRequest } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import { controlMutationDigest } from "@kiji-kinetics/control/worker/organisation-mutation";
 import { commerceActionRecord } from "../../../actions";
+import { portalProposalCaseId } from "../../../portal-action-notice";
 import { commerceActionLedgerError } from "./support";
 
 export type MerchantProposalAdmission = Readonly<{
@@ -78,11 +61,11 @@ export type MerchantProposalAuthority =
     }>;
 
 /** The case of the person's proposal, from its idempotency key. */
-export async function merchantProposalIdentity(
+async function merchantProposalIdentity(
   boundary: UnversionedControlMutationBoundary,
 ): Promise<Readonly<{ caseId: CaseId; proposalId: string }> | null> {
   const digest = await controlMutationDigest(boundary);
-  const caseId = parseCaseId(`case_merchant_action_${digest}`);
+  const caseId = parseCaseId(portalProposalCaseId(digest));
   return caseId.ok
     ? { caseId: caseId.value, proposalId: `proposal_merchant_action_${digest}` }
     : null;
@@ -100,7 +83,6 @@ export async function recordMerchantProposal(
     draft: CanonicalActionDraft;
     integrationAccountId: IntegrationAccountId;
     authority: MerchantProposalAuthority;
-    provenance: SourceProvenance | null;
     purpose: string;
     workspaceRevision: string;
     expiresAt: number;
@@ -194,15 +176,6 @@ export async function recordMerchantProposal(
     lifecycle: { kind: "open", openedAt: now },
   });
   if (!ensured.ok) return controlError("commerce_action_case_unavailable", 409);
-  const bound = await attachMerchantActionDestination({
-    env,
-    execution: authorized.executionScope,
-    membership: authorized.membership,
-    caseId,
-    caseActor: caseActor.value,
-    mutationIdentity: await controlMutationIdentity(request, identity, now),
-  });
-  if (!bound.ok) return controlError(bound.error.code, 409);
   const inspected = await caseActor.value.inspect();
   if (inspected.ok !== true)
     return controlError("commerce_action_case_unavailable", 409);
@@ -222,7 +195,7 @@ export async function recordMerchantProposal(
       requestAuthority,
       action: input.action,
       authority: input.authority,
-      provenance: input.provenance,
+      provenance: null,
       origin: {
         kind: "merchant_control",
         userId: authorized.authenticated.session.userId,
@@ -287,119 +260,4 @@ export async function recordMerchantProposal(
   if (!recordedMutationReceipt.ok)
     return controlError(recordedMutationReceipt.error.code, 409);
   return controlJson(responseBody);
-}
-
-async function attachMerchantActionDestination(input: {
-  readonly env: Env;
-  readonly execution: OrganisationExecutionScope;
-  readonly membership: ActiveOrganisationMembership;
-  readonly caseId: CaseId;
-  readonly caseActor: CaseActorStub;
-  readonly mutationIdentity: Readonly<{
-    auditEventId: string;
-    receiptId: string;
-  }>;
-}): Promise<
-  Result<
-    { readonly kind: "attached" | "already_attached" },
-    { readonly code: string }
-  >
-> {
-  const projection = await onboardingProjection.use()({
-    db: input.execution.database,
-    organisationId: input.execution.organisationId,
-    membership: input.membership,
-    now: Date.now(),
-  });
-  if (
-    projection === null ||
-    projection.operating_profile.kind !== "configured" ||
-    projection.operating_profile.cue_target.kind !== "slack"
-  ) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_destination_unavailable" },
-    };
-  }
-  const workspaceId = parseWorkspaceId(
-    projection.operating_profile.cue_target.workspace_id,
-  );
-  const channelId = parseChannelId(
-    projection.operating_profile.cue_target.channel_id,
-  );
-  if (!workspaceId.ok || !channelId.ok) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_destination_invalid" },
-    };
-  }
-  const installationIdentity = resolveConfiguredSlackInstallationIdentity({
-    deploymentProfile: input.env.PANTRY_DEPLOYMENT_PROFILE,
-    appId: input.env.SLACK_APP_ID,
-  });
-  if (!installationIdentity.ok) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_connector_unavailable" },
-    };
-  }
-  const destination = {
-    environment: installationIdentity.value.environment,
-    appId: installationIdentity.value.appId,
-    organisationId: input.execution.organisationId,
-    workspaceId: workspaceId.value,
-    channelId: channelId.value,
-  };
-  let connection = await resolveActiveSlackDestinationConnection(
-    input.env,
-    destination,
-  );
-  if (!connection.ok) {
-    // A workspace that saved its setup before setup saves bound the channel
-    // has no binding for it. The admin who sends binds it, as a setup save
-    // would; a channel that another active connection holds stays refused.
-    const bound = await bindUnboundSetupChannel(input.env, {
-      ...destination,
-      userId: input.membership.userId,
-      changedAt: Date.now(),
-    });
-    if (bound.ok) {
-      await prepareSlackRoutingAuditEvent(input.env.DB, {
-        change: bound.value.change,
-        revision: bound.value.channelDefault.revision,
-        nextConnectionId: bound.value.channelDefault.connectionId,
-        mutationIdentity: input.mutationIdentity,
-      }).run();
-      connection = await resolveActiveSlackDestinationConnection(
-        input.env,
-        destination,
-      );
-    }
-  }
-  if (!connection.ok) {
-    return {
-      ok: false,
-      error: { code: "commerce_action_connector_unavailable" },
-    };
-  }
-  const connectorId = parseConnectorId(
-    `connector_slack_${connection.value.integrationAccountId}`,
-  );
-  if (!connectorId.ok) {
-    return { ok: false, error: { code: "commerce_action_connector_invalid" } };
-  }
-  const binding: CaseBinding = {
-    bindingId: `binding_${input.caseId}`,
-    caseId: input.caseId,
-    connectorId: connectorId.value,
-    address: {
-      kind: "slack_channel",
-      workspaceId: workspaceId.value,
-      channelId: channelId.value,
-    },
-  };
-  const attached = await input.caseActor.attachBinding(binding);
-  return attached.ok
-    ? { ok: true, value: { kind: attached.value.kind } }
-    : { ok: false, error: { code: attached.error.code } };
 }

@@ -33,9 +33,9 @@ Diagnostics describe state. They never change it.
 | Invitations                       | `organisation_invitation` in the Organisation's regional D1           |
 | Request eligibility               | `OrganisationAccess` (native reads, Plan 95)                          |
 | Organisation lifecycle            | `organisation_onboarding` in the Organisation's regional D1           |
-| Pantry service role of a member    | `service_role_grant`                                                  |
+| Pantry service role of a member   | `service_role_grant`                                                  |
 | Placement (home region and D1)    | `organisation_placement`, resolved by `OrganisationExecutionScope`    |
-| Selected commerce system          | `organisation_commerce_system` (`builtin_commerce` or `shopify`)        |
+| Selected commerce system          | `organisation_commerce_system` (`builtin_commerce`)                   |
 | Provider accounts and credentials | `integration_account`, `provider_connection`, Vault (Spec 12)         |
 | Operating policy and cue preset   | Immutable rows in `organisation_setup_snapshot`                       |
 | Readiness                         | `organisation_readiness_assessment`                                   |
@@ -94,8 +94,8 @@ Archive sets `purge_after` to 30 days later and `organisation.status` to
 `deleted`. It disables every account, connection and webhook, writes
 `organisation_archive_cleanup` and `organisation_archive_tombstone`, and holds
 policy distribution in `POLICY_KV`. The tombstone records the authority. A
-`support_admin` archive needs an active Organisation with no members, no
-Commerce binding and no active default Shopify account.
+`support_admin` archive needs an active Organisation with no members and no
+Commerce binding.
 
 Restore returns the Organisation to `configuring` with a new configuration
 version. After the purge starts, restore returns `organisation_purge_started`.
@@ -114,7 +114,7 @@ creation route sets `production` in the production deployment and
 `development` elsewhere, and no route changes it. Every provider,
 readiness and activation row carries the environment.
 
-- Shopify, Stripe and Square connections fail with
+- Square connections fail with
   `provider_environment_mismatch` when the provider mode differs.
 - Readiness reports `environment_conflict` for a row in another environment.
 - Activation refuses an assessment from another environment.
@@ -255,10 +255,9 @@ needs every check:
 | A policy snapshot and a cue snapshot                                     | `policy_snapshot_missing`, `cue_snapshot_missing` |
 | The model route resolves                                                 | `runtime_admission_unavailable`                   |
 
-A ready commerce system is Seams Checkout with a Commerce binding, or
-Shopify with a live webhook and one Commerce binding. The checked accounts
-are the Slack destination account and the selected Shopify account. Other
-accounts do not block activation. The stored assessment is a cache. While the lifecycle is `configuring`, a read
+A ready commerce system is Kiji Checkout with a Commerce binding. The
+checked account is the Slack destination account. Other accounts do not
+block activation. The stored assessment is a cache. While the lifecycle is `configuring`, a read
 collects the blockers again and stores a new version only when the set
 changed. A live signal that reports `unknown` does not vote.
 
@@ -418,7 +417,6 @@ activation whose lease expired, with the first owner's identity and the key
 | `open_attempts`         | Expire connection attempts past `expires_at`                                 |
 | `credentials`           | Degrade an active account with no active credential generation               |
 | `accounts`              | Degrade an active account whose connection is not active in its environment  |
-| `webhooks`              | Degrade a default Shopify or Stripe account with no live webhook             |
 | `default_accounts`      | Mark one active account as default per provider and environment              |
 | `setup_snapshots`       | Drop readiness when a policy, cue, commerce or destination record is missing |
 | `readiness`             | Refresh the assessment with unknown live signals                             |

@@ -1,8 +1,12 @@
-import type { PortalPageViewSection, PortalPageViewV1 } from "@kiji-kinetics/control-api";
+import {
+  PORTAL_PAGE_LABELS,
+  type PortalPageViewSection,
+  type PortalPageViewV1,
+} from "@kiji-kinetics/control-api";
 import type { MenuBoardElement, MenuBoardSnapshot } from "@kiji-kinetics/menu-board-crdt/board";
 
 /**
- * Menus › Boards as the chat sees it (Plan 40B phase 5, slice 9): the open
+ * The boards of Menu Designer as the chat sees them (Plan 40B phase 5, slice 9): the open
  * board, and the elements that the person has selected with their text and
  * place. The chat reads it when the person sends a message, so "this" in a
  * message names the selection.
@@ -53,7 +57,7 @@ export function boardPageView(snapshot: BoardPageSnapshot, path: string): Portal
     kind: "portal-page-view",
     schemaVersion: 1,
     page: "menu-boards",
-    title: "Menus",
+    title: PORTAL_PAGE_LABELS.menus,
     path: path.startsWith("/") ? path.slice(0, 400) : "/menus",
     capturedAt: Date.now(),
     sections,

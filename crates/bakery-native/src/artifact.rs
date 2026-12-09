@@ -326,6 +326,14 @@ pub struct Sample {
     pub tray: [f64; 7],
     pub tool: [f64; 7],
     pub jaw: [f64; 7],
+    /// The pose of each carrier slot of a composed workcell, in slot order.
+    /// `tray` is the carrier that the operation handles. A baked cell has
+    /// one carrier and leaves this out, so its samples keep their bytes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carriers: Vec<[f64; 7]>,
+    /// The angle of an articulated oven door, in radians.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub door: Option<f64>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -544,6 +552,10 @@ pub struct PhasePlan {
     pub seconds: f64,
     pub closed: bool,
     pub carrying: bool,
+    /// The door angles at the start and the end of a door phase of a
+    /// composed workcell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub door: Option<[f64; 2]>,
 }
 
 /// Observations and events over one contiguous step interval, bound to the

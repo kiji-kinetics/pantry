@@ -17,7 +17,7 @@ import {
   type MachineState,
 } from "@kiji-kinetics/std/state-machine";
 import type { ConnectorDelivery } from "@kiji-kinetics/contracts";
-import type { CanonicalCommerceDelivery } from "@kiji-kinetics/commerce-contracts";
+import type { CommerceDeliveryV1 } from "@kiji-kinetics/commerce-client";
 import { assertNever } from "@kiji-kinetics/std";
 
 import { resolveActiveConnectorActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
@@ -72,8 +72,8 @@ type PaidReceiptRow = Readonly<{
 }>;
 
 /**
- * Records the receipt of each paid placement in one feed delivery, and tries
- * each new receipt once. Only a failed write is an error: the feed must not
+ * Records the receipt of each paid placement in one feed delivery of the
+ * engine, and tries each new receipt once. Only a failed write is an error: the feed must not
  * acknowledge an event whose receipt it lost. No outcome of the attempt
  * stops the feed.
  */
@@ -81,12 +81,13 @@ export async function recordPaidReceipts(
   input: Readonly<{
     env: Env;
     scope: OrganisationExecutionScope;
-    delivery: CanonicalCommerceDelivery;
+    delivery: CommerceDeliveryV1;
+    merchantId: string;
     addressedAt: number;
     now: number;
   }>,
 ): Promise<Result<{ recorded: number }, { code: string }>> {
-  const placements = paidPlacements(input.delivery);
+  const placements = paidPlacements(input.delivery, input.merchantId);
   if (placements.length === 0) return { ok: true, value: { recorded: 0 } };
   const destination = await readOperationsDestination(
     input.scope.database,
@@ -112,11 +113,11 @@ export async function recordPaidReceipts(
     const delivery = paidPlacementConnectorDelivery({
       destination: destination.value,
       placement,
-      providerDeliveryId: input.delivery.providerDeliveryId,
+      providerDeliveryId: input.delivery.deliveryId,
       addressedAt: input.addressedAt,
     });
     return {
-      orderId: placement.order.provenance.resourceId,
+      orderId: placement.orderId,
       row: {
         organisationId: input.scope.organisationId,
         receiptId: delivery.deliveryId,

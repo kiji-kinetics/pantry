@@ -25,20 +25,21 @@ declare module "vitest" {
 }
 
 const OPERATOR = "commerce-e2e-token";
-const HOOK = "https://hooks.cafe-till.example/commerce";
+const HOOK = "https://hooks.cafe.example/commerce";
 
 it(
-  "closes the Commerce merchant of a purged Organisation: its keys stop and its webhooks are gone",
+  "closes the Commerce merchant of a purged Organisation: Pantry's token stops and its webhooks are gone",
   { timeout: 180_000 },
   purgedOrganisationCommerceJourney,
 );
 
 /**
- * Refactor 15, refactor 11. A café gave its till system a Commerce key and
- * a webhook for its orders. The café's Organisation is archived and then
- * deleted. The purge closes the café's merchant on Commerce: the till's key
- * and Pantry's own installation are refused, and no webhook subscription is
- * left to post to the till. Before the fix the key worked after the purge.
+ * Refactor 15, refactor 11. Pantry's installation on a café's merchant has a
+ * webhook for the café's orders. The café's Organisation is archived and then
+ * deleted. The purge closes the café's merchant on Commerce: Pantry's
+ * installation is refused, no webhook subscription is left to post, and the
+ * operator cannot install an app again. Before the fix a credential worked
+ * after the purge.
  */
 async function purgedOrganisationCommerceJourney({
   task,
@@ -51,37 +52,29 @@ async function purgedOrganisationCommerceJourney({
     owner.identity.userId,
     merchantId,
   );
-  const issued = await commerceEngine("POST", `${merchantId}/api-keys`, OPERATOR, {
-    label: "Café till",
-    scopes: ["orders:read", "webhooks:write"],
+  const pantryToken = await commerceAppInstallationToken(OPERATOR, {
+    appId: "pantry",
+    merchantId,
+    externalReference: organisationId,
   });
-  expect(issued.status, JSON.stringify(issued.body)).toBe(201);
-  const tillKey = isRecord(issued.body) ? String(issued.body.key) : "";
   const subscribed = await commerceEngine(
     "POST",
     `${merchantId}/webhook-subscriptions`,
-    tillKey,
+    pantryToken,
     {
-      subscriptionId: "till_orders",
+      subscriptionId: "cafe_orders",
       url: HOOK,
       topics: ["order.*"],
     },
     "purge-commerce-subscribe",
   );
   expect(subscribed.status, JSON.stringify(subscribed.body)).toBe(200);
-  const pantryToken = await commerceAppInstallationToken(OPERATOR, {
-    appId: "pantry",
-    merchantId,
-    externalReference: organisationId,
-  });
   const live = {
-    tillKey: (await commerceEngine("GET", `${merchantId}/snapshot`, tillKey))
-      .status,
     pantry: (await commerceEngine("GET", `${merchantId}/snapshot`, pantryToken))
       .status,
-    subscriptions: await subscriptions(merchantId),
+    subscribed: (await subscriptions(merchantId)) > 0,
   };
-  expect(live).toEqual({ tillKey: 200, pantry: 200, subscriptions: 1 });
+  expect(live).toEqual({ pantry: 200, subscribed: true });
 
   // The owner archives the café, then deletes it; the purge runs.
   const execution = () =>
@@ -110,23 +103,26 @@ async function purgedOrganisationCommerceJourney({
 
   // The café's merchant is closed: nothing that the café set up still works.
   const after = {
-    tillKey: (await commerceEngine("GET", `${merchantId}/snapshot`, tillKey))
-      .status,
     pantry: (await commerceEngine("GET", `${merchantId}/snapshot`, pantryToken))
       .status,
     subscriptions: await subscriptions(merchantId),
-    newKey: (
-      await commerceEngine("POST", `${merchantId}/api-keys`, OPERATOR, {
-        label: "Late till",
-        scopes: ["orders:read"],
-      })
+    newInstallation: (
+      await commerceEngine(
+        "PUT",
+        `${merchantId}/app-installations/pantry`,
+        OPERATOR,
+        {
+          scopes: ["orders:read"],
+          externalReference: organisationId,
+          label: "Pantry",
+        },
+      )
     ).status,
   };
   expect(after).toEqual({
-    tillKey: 401,
     pantry: 401,
     subscriptions: 0,
-    newKey: 409,
+    newInstallation: 409,
   });
   task.meta.purgedOrganisationCommerce = {
     beforePurge: live,
@@ -135,7 +131,7 @@ async function purgedOrganisationCommerceJourney({
 }
 
 async function commerceEngine(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   path: string,
   token: string,
   body?: unknown,

@@ -22,11 +22,6 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
-  parseCustomConnectorDefinitionDigest,
-  parseCustomConnectorId,
-  parseCustomConnectorRevision,
-} from "@kiji-kinetics/connections/custom-connectors/identity";
-import {
   hasExactKeys,
   isNonNegativeInteger,
   isRecord,
@@ -233,13 +228,7 @@ async function fileGrantAccountIsActive(
       readonly lifecycle: unknown;
     }>();
   if (row?.lifecycle !== "active") return false;
-  switch (input.target.scope.kind) {
-    case "dropbox_folder":
-    case "dropbox_file":
-      return row.provider === "dropbox";
-    case "gdrive_file":
-      return row.provider === "google_drive";
-  }
+  return row.provider === "google_drive";
 }
 
 export async function revokeAccessGrant(
@@ -691,68 +680,6 @@ export function parseAccessGrantTarget(
             ? "target.capabilityId"
             : "target.integrationAccountId",
         );
-  }
-  if (kind === "custom_connector_operation") {
-    if (
-      !hasExactKeys(value, [
-        "kind",
-        "capabilityId",
-        "capabilityVersion",
-        "integrationAccountId",
-        "connectorId",
-        "definitionRevision",
-        "definitionDigest",
-        "operationId",
-      ])
-    ) {
-      return invalidTarget("target.kind");
-    }
-    const integrationAccountId = readNonEmptyString(value.integrationAccountId);
-    const connectorId = parseCustomConnectorId(value.connectorId);
-    const definitionRevision = parseCustomConnectorRevision(
-      value.definitionRevision,
-    );
-    const definitionDigest = parseCustomConnectorDefinitionDigest(
-      value.definitionDigest,
-    );
-    const operationId = readNonEmptyString(value.operationId);
-    if (integrationAccountId === null) {
-      return invalidTarget("target.integrationAccountId");
-    }
-    const parsedAccountId = parseIntegrationAccountId(integrationAccountId);
-    if (!parsedAccountId.ok) {
-      return invalidTarget("target.integrationAccountId");
-    }
-    if (!connectorId.ok) return invalidTarget("target.connectorId");
-    if (!definitionRevision.ok) {
-      return invalidTarget("target.definitionRevision");
-    }
-    if (!definitionDigest.ok) {
-      return invalidTarget("target.definitionDigest");
-    }
-    if (operationId === null || !/^[a-z][a-z0-9_]{0,47}$/u.test(operationId)) {
-      return invalidTarget("target.operationId");
-    }
-    if (
-      (capabilityId !== "custom_connector.read" &&
-        capabilityId !== "custom_connector.write") ||
-      capabilityVersion !== 1
-    ) {
-      return invalidTarget("target.capabilityId");
-    }
-    return {
-      ok: true,
-      value: {
-        kind,
-        capabilityId,
-        capabilityVersion,
-        integrationAccountId: parsedAccountId.value,
-        connectorId: connectorId.value,
-        definitionRevision: definitionRevision.value,
-        definitionDigest: definitionDigest.value,
-        operationId,
-      },
-    };
   }
   if (kind === "commerce_read") {
     if (

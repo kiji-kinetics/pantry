@@ -151,7 +151,6 @@ const productDeleteRefusalSchema = Type.Union([
   Type.Literal("on_menu"),
   Type.Literal("open_checkout"),
   Type.Literal("reserved_stock"),
-  Type.Literal("draft_order"),
   Type.Literal("price_list"),
   Type.Literal("discount"),
   Type.Literal("linked_record"),
@@ -250,27 +249,9 @@ export const commerceMutationErrorV1Schema = Type.Union([
     checkoutId: text,
   }),
   ReadonlyOpenObject({
-    code: Type.Literal("checkout_refused"),
-    pluginId: text,
-    message: text,
-  }),
-  ReadonlyOpenObject({
-    code: Type.Literal("action_refused"),
-    pluginId: text,
-    actionId: text,
-    message: text,
-  }),
-  ReadonlyOpenObject({
     code: Type.Literal("product_delete_refused"),
     productId: text,
     reason: productDeleteRefusalSchema,
-  }),
-  ReadonlyOpenObject({
-    code: Type.Literal("transition_refused"),
-    pluginId: text,
-    machine: text,
-    event: text,
-    message: text,
   }),
   ReadonlyOpenObject({
     code: Type.Literal("checkout_quote_expired"),
@@ -538,21 +519,11 @@ export type CommerceMigrationInventoryV2 = Static<
   typeof commerceMigrationInventoryV2Schema
 >;
 
-const commerceMutationPrincipalV1Schema = ReadonlyOpenObject({
-  kind: Type.Literal("plugin"),
-  pluginId: text,
-  version: PositiveInteger,
-  source: Type.Union([Type.Literal("handler"), Type.Literal("action")]),
-  sourceId: text,
-});
-export type CommerceMutationPrincipalV1 = Static<
-  typeof commerceMutationPrincipalV1Schema
->;
-
 /**
  * Who sent the request that committed a command (Plan 80 step 3): the
- * operator, one of the merchant's API keys, or an installed app. An app may
- * name the person it acts for with an opaque reference of its own.
+ * operator or an installed app. An app may name the person it acts for with
+ * an opaque reference of its own. `api_key` stays for the receipts of the API
+ * keys that Refactor 19 step 8 removed.
  */
 const commerceMutationActorV1Schema = Type.Union([
   ReadonlyOpenObject({ kind: Type.Literal("operator") }),
@@ -581,12 +552,6 @@ const CORE_COMMAND_KINDS = [
   "pause_plugin",
   "resume_plugin",
   "configure_plugin",
-  "install_merchant_plugin",
-  "remove_plugin",
-  "report_plugin_function_failure",
-  "pause_failing_plugin",
-  "set_plugin_field_values",
-  "run_plugin_action",
   "edit_order",
   "open_order_balance",
   "create_webhook_subscription",
@@ -663,7 +628,6 @@ const CORE_RECEIPT_RESOURCE_KINDS = [
   "sellable_variant",
   "webhook_subscription",
   "plugin",
-  "plugin_field_values",
   "offer",
   "storefront",
   "checkout",
@@ -713,7 +677,6 @@ const receiptFields = {
     revision: PositiveInteger,
   }),
   committedAt: utcTimestampSchema,
-  principal: Type.Optional(commerceMutationPrincipalV1Schema),
   signer: signerSchema,
 };
 

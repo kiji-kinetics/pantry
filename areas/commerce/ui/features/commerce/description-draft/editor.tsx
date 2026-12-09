@@ -1,15 +1,14 @@
 import { AgentCursors } from "@kiji-kinetics/collaboration/portal/agent-cursors";
+import { DraftLeaveDialog } from "@kiji-kinetics/collaboration/portal/draft-leave-dialog";
 import React from "react";
-import { useBlocker, type Blocker } from "react-router";
+import { useBlocker } from "react-router";
 import { DESCRIPTION_LIMIT } from "@kiji-kinetics/product-description-crdt";
 import { DescriptionDraftClient, type DescriptionDraftView } from "./client";
 import { DraftParticipants, DraftPresenceOverlay, DraftMousePointers } from "@kiji-kinetics/collaboration/portal/draft-presence";
-import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import type {
   CommerceActionRecord,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
-import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { PermissionRequired } from "@kiji-kinetics/control-api";
 import { PermissionRequiredPrompt, permissionRequiredOf } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
 import { assertNever } from "@kiji-kinetics/std";
@@ -112,7 +111,9 @@ export default function DescriptionEditor(props: EditorProps): React.ReactNode {
       action={text.sendForApproval} grantScope={text.grantScope} language={language}
       onAllowed={submitDescriptionReview.bind(null, props.organisationId, props.actionTransport, props.onActionProposed, props.onReviewRefresh, setReview, { kind: "reviewing", review: reviewState.review })}
       onClose={setReview.bind(null, { kind: "failed", review: reviewState.review, message: text.permissionRefused })} />}
-    {blocker.state === "blocked" && <DescriptionLeaveDialog text={text} blocker={blocker} unsynced={hasUnsyncedDraft(client)} />}
+    {blocker.state === "blocked" && <DraftLeaveDialog blocker={blocker} title={text.leaveTitle}
+      detail={hasUnsyncedDraft(client) ? text.leaveUnsynced : text.leaveSynced}
+      leaveLabel={hasUnsyncedDraft(client) ? text.leaveNow : text.leave} />}
   </div>;
 }
 
@@ -257,35 +258,6 @@ async function proposeDescriptionReview(
     onReviewRefresh();
     setReview({ kind: "failed", review, message: DESCRIPTION_DRAFT_MESSAGES[portalLanguage()].editor.submissionFailed });
   }
-}
-
-function DescriptionLeaveDialog(
-  props: Readonly<{
-    text: DescriptionDraftText["editor"];
-    blocker: VariantBy<Blocker, "state", "blocked">;
-    unsynced: boolean;
-  }>,
-): React.ReactNode {
-  const ref = React.useRef<HTMLDialogElement>(null);
-  const id = React.useId();
-  React.useLayoutEffect(openLeaveDialog.bind(null, ref), []);
-  const text = props.text;
-  return <dialog ref={ref} className="access35-dialog" aria-labelledby={id} aria-describedby={`${id}-detail`}
-    onCancel={cancelDialog.bind(null, props.blocker.reset)}>
-    <form method="dialog">
-      <h2 id={id}>{text.leaveTitle}</h2>
-      <p id={`${id}-detail`}>{props.unsynced ? text.leaveUnsynced : text.leaveSynced}</p>
-      <div className="access35-dialog-actions">
-        <button type="button" autoFocus onClick={props.blocker.reset}>{text.keepEditing}</button>
-        <button type="button" onClick={props.blocker.proceed}>{props.unsynced ? text.leaveNow : text.leave}</button>
-      </div>
-    </form>
-  </dialog>;
-}
-
-function openLeaveDialog(ref: React.RefObject<HTMLDialogElement | null>): () => void {
-  syncDialog(ref, true);
-  return syncDialog.bind(null, ref, false);
 }
 
 function noCleanup(): void {}

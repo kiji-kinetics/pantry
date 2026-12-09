@@ -84,10 +84,10 @@ acceptance. Its scope remains separate from the release gates below.
   validate on separate successful and unsuccessful trials. No observed human
   completion receipts or physical transfer trials have been supplied.
 - **Hardware:** enrollment, authorized dispatch and trustworthy completion or
-  uncertainty receipts remain under [Plan 24](../plan-24-cafeos-bakery-automation.md).
+  uncertainty receipts remain under Plan 24.
 
 Use the existing [intake](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-physical-calibration.md) and
-[worksheet](../plan-42-calibration-worksheet.md). Keep assumed values labeled and
+worksheet. Keep assumed values labeled and
 version measured replacements through review. Software tests and visual realism
 cannot satisfy physical calibration. General timeout/power-loss, representative
 performance and operator-usefulness release gates in Plan 42B are unchanged.

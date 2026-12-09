@@ -46,7 +46,7 @@
   margin-block: 8px 0;
   padding: 0 7px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
   background: var(--paper);
   box-shadow: none;
@@ -60,7 +60,11 @@
 }
 
 .console-sidebar-search:is(:hover, :focus-visible) {
-  border-color: color-mix(in srgb, var(--ink) 22%, var(--border));
+  border-color: color-mix(
+    in srgb,
+    var(--ink) 22%,
+    var(--pantry-control-border)
+  );
   color: var(--ink);
 }
 

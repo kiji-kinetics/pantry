@@ -14,7 +14,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
   PageSkeleton,
@@ -30,7 +30,7 @@ type SellOutText = BakesText["sellOuts"];
 const DAYS = 7;
 
 /**
- * Plan 106: the Sell-outs view of the Bakes page. One line gives what the
+ * Plan 106: the Last 7 days view of the Bakes page. One line gives what the
  * sell-outs of the last 7 days cost and what the waste cost; the table gives
  * each product. An operator or a higher role closes the day in a drawer.
  */
@@ -247,6 +247,7 @@ function CloseDayDrawer(
   }>,
 ): React.ReactNode {
   const text = useMessages(BAKES_MESSAGES).sellOuts;
+  const language = useLanguage();
   const [kept, setKept] = React.useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = React.useState<string | null>(null);
   const discard = useMutation(
@@ -328,7 +329,7 @@ function CloseDayDrawer(
                   </span>
                   {state.kind === "failed" ? (
                     <span className="bakes-close-day-error" role="alert">
-                      {refusalText(state.error)}
+                      {refusalText(language, state.error)}
                     </span>
                   ) : null}
                 </li>

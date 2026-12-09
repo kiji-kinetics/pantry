@@ -2,7 +2,6 @@ import { expect, it } from "vitest";
 
 import {
   bindCommerceMerchant,
-  ensureEntityPlaneCommerceMerchantBinding,
   resolveCurrentOrganisationCommerceMerchantBinding,
   resolveCommerceMerchantBinding,
 } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
@@ -46,20 +45,7 @@ it("binds one Pantry organisation and integration identity to one active Commerc
     deliverySigningKeyId: "key_commerce_demo",
     deliverySigningPublicKey: new Uint8Array(32).fill(7),
   } as const;
-  let provisions = 0;
-  const ensureInput = {
-    ...binding,
-    now: 100,
-    provision: async () => {
-      provisions += 1;
-      return true;
-    },
-  };
-  const bound = await ensureEntityPlaneCommerceMerchantBinding(ensureInput);
-  expect(await ensureEntityPlaneCommerceMerchantBinding(ensureInput)).toEqual(
-    bound,
-  );
-  expect(provisions).toBe(1);
+  const bound = await bindCommerceMerchant({ ...binding, now: 100 });
   expect(bound).toMatchObject({
     ok: true,
     value: {

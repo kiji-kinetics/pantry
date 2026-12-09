@@ -20,7 +20,7 @@ import {
 } from "@kiji-kinetics/surface-portal/ui/page-code";
 import { HOUR, startOfLocalDay } from "../demo/clock";
 import { salesTimeline } from "../demo/sales";
-import { costsOverview } from "./kitchen-preview-data";
+import { costsOverview, oneLevel } from "./kitchen-preview-data";
 import { shopPhoto } from "../demo/shop-photo";
 
 /*
@@ -340,15 +340,11 @@ function salesTimelineResponse(from: number, to: number): unknown {
   };
 }
 
-function payout(
-  provider: "stripe" | "square",
-  days: number,
-  amountMinor: number,
-): unknown {
+function payout(id: string, days: number, amountMinor: number): unknown {
   const sentAt = new Date().toISOString();
   return {
-    provider,
-    payoutId: `payout_${provider}`,
+    provider: "square",
+    payoutId: `payout_${id}`,
     amount: { amountMinor, currency: "JPY" },
     status: "on_its_way",
     // The Canadian English date is the local day as `YYYY-MM-DD`.
@@ -363,12 +359,9 @@ function payout(
 function bankPayoutsResponse(): unknown {
   return {
     ok: true,
-    sources: [
-      { provider: "stripe", state: "read" },
-      { provider: "square", state: "read" },
-    ],
+    sources: [{ provider: "square", state: "read" }],
     truncated: false,
-    payouts: [payout("stripe", 2, 212_400), payout("square", 4, 38_900)],
+    payouts: [payout("square_1", 2, 212_400), payout("square_2", 4, 38_900)],
   };
 }
 
@@ -424,7 +417,7 @@ function bakeLevel(
   return {
     inventoryItemId,
     productName,
-    levelPieces,
+    ...oneLevel(levelPieces),
     piecesPerGroup: 12,
     workflowId: byHand ? null : "financier-bake",
     kitchenLocation: byHand ? null : "Shop kitchen",

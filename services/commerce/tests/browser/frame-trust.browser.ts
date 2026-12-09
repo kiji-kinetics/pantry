@@ -1,17 +1,14 @@
 // Plan 98: who the payment frame and the page believe, in Chromium and WebKit.
-// A page that the storefront does not list gets no frame and no answer of the
-// engine. A message counts only from the exact window, at the exact origin, for
+// A page that is not Kiji's gets no frame and no answer of the engine. A message counts only from the exact window, at the exact origin, for
 // the exact request. A script of another company never runs in the frame.
 import { expect, it } from "vitest";
 
 import {
   CHECKOUT_ORIGIN,
   KIJI_PAGE,
-  SITE,
   STRANGER,
   buyerCheckout,
   readPayment,
-  setSites,
 } from "../checkout-desk.ts";
 import { expectClean, inEachBrowser } from "./journeys.ts";
 import { CARD } from "./provider-scripts.ts";
@@ -98,20 +95,17 @@ function tellPage(from: Frame, message: object): Promise<void> {
 }
 
 inEachBrowser("the trust of the payment frame", (browser) => {
-  it("opens for the sites of the storefront and for no other page", async () => {
+  it("opens for the pages of Kiji and for no other page", async () => {
     const shop = await openShop(browser());
     const { cafe, page } = shop;
     try {
       const yui = await buyerCheckout(cafe, "yui");
-      for (const site of [SITE, KIJI_PAGE]) {
-        await openPage(page, site);
-        await pay(page, yui);
-        await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
-      }
+      await pay(page, yui);
+      await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
       expectClean(shop);
 
-      // A page that the storefront does not list: the browser shows no frame,
-      // and the page learns that the checkout cannot be paid there.
+      // A page that is not Kiji's: the browser shows no frame, and the page
+      // learns that the checkout cannot be paid there.
       await openPage(page, STRANGER);
       const before = shop.calls.filter((call) =>
         call.path.startsWith("/v1/"),
@@ -126,17 +120,8 @@ inEachBrowser("the trust of the payment frame", (browser) => {
         shop.calls.filter((call) => call.path.startsWith("/v1/")).length,
       ).toBe(before);
       expect(shop.violations.length).toBeGreaterThan(0);
-
-      // The admin takes the site off the list: the frame that is open gets no
-      // answer any more, and a new one does not open.
-      await openPage(page, SITE);
-      await pay(page, yui);
-      await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
-      await setSites(cafe, 1, []);
-      await frameOf(page).getByLabel("Card", { exact: true }).click();
-      await screen(frameOf(page), "This order cannot be paid here");
       expect((await readPayment(cafe, yui)).state).toBe("open");
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(0);
+      expect(cafe.komoju.posts("/sessions")).toBe(0);
     } finally {
       await shop.close();
     }
@@ -184,7 +169,7 @@ inEachBrowser("the trust of the payment frame", (browser) => {
       // Three more windows on the page: a stranger's, another one at the
       // checkout origin, and another one at the page's own origin.
       const [stranger, checkout, sibling] = await Promise.all(
-        [`${STRANGER}/`, `${CHECKOUT_ORIGIN}/assets/`, `${SITE}/`].map(
+        [`${STRANGER}/`, `${CHECKOUT_ORIGIN}/assets/`, `${KIJI_PAGE}/`].map(
           (address, index) => addWindow(page, `window${index}`, address),
         ),
       );
@@ -315,10 +300,10 @@ inEachBrowser("the trust of the payment frame", (browser) => {
       await frame.getByLabel("Card", { exact: true }).check();
       await frame.getByLabel("Card number").waitFor();
       expectClean(shop);
-      // The frame's document loaded only its own script and Stripe.js.
+      // The frame's document loaded only its own script and KOMOJU Fields.
       expect(shop.scripts).toEqual([
         {
-          address: "https://js.stripe.com/clover/stripe.js",
+          address: "https://multipay.komoju.com/fields.js",
           by: expect.stringMatching(/^https:\/\/checkout\.test\/frame\//u),
         },
       ]);
@@ -380,13 +365,13 @@ inEachBrowser("the trust of the payment frame", (browser) => {
           scripts: [
             "https://www.googletagmanager.com",
             "https://stranger.test",
-            "https://bakery.test",
-            "https://jsXstripe.com",
+            "https://shop.kiji.test",
+            "https://multipayXkomoju.com",
           ],
           calls: [
             "https://collector.test",
             "https://stranger.test",
-            "https://bakery.test",
+            "https://shop.kiji.test",
           ],
         },
       );

@@ -32,7 +32,7 @@ async function verifyCafeShiftGrindersBrowser(page) {
     });
     if (await cafeCard.isVisible()) await cafeCard.click();
   }
-  await cafeForm.waitFor({ timeout: 30000 });
+  await cafeForm.waitFor();
 
   // 1. Verify BakeryShiftAuthor exposes all 4 grinders in Morning Shift scope.
   const bakeryShiftForm = page.getByRole("form", {
@@ -86,7 +86,7 @@ async function verifyCafeShiftGrindersBrowser(page) {
     name: "Accepted combined café shift state",
     exact: true,
   });
-  await station.waitFor({ timeout: 30000 });
+  await station.waitFor();
   await station
     .getByRole("button", { name: /^Espresso bar / })
     .click();
@@ -141,7 +141,7 @@ async function verifyCafeShiftGrindersBrowser(page) {
       .locator(
         `section[aria-label="Accepted combined café shift state"][data-cafe-shift-grinder="${spec.id}"]`,
       )
-      .waitFor({ timeout: 15000 });
+      .waitFor();
 
     // Go to the first stage on the stage rail (the Shot 1 grind window) to
     // verify live grinder RPM telemetry.
@@ -176,7 +176,7 @@ async function verifyCafeShiftGrindersBrowser(page) {
       .locator(
         `section[aria-label="Accepted combined café shift state"][data-cafe-shift-phase="completed"][data-cafe-shift-grinder="${spec.id}"]`,
       )
-      .waitFor({ timeout: 15000 });
+      .waitFor();
 
     const alertCount = await station.getByRole("alert").count();
     if (alertCount > 0) {
@@ -201,7 +201,7 @@ async function verifyCafeShiftGrindersBrowser(page) {
     name: "Completed shift comparison",
     exact: true,
   });
-  await comparison.waitFor({ timeout: 10000 });
+  await comparison.waitFor();
   const items = await comparison
     .locator("li")
     .evaluateAll((nodes) => nodes.map((n) => n.textContent?.trim() ?? ""));

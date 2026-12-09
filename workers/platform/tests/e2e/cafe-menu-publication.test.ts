@@ -78,7 +78,7 @@ async function cafeMenuPublicationJourney({
     }),
   );
   const [first, second, third] = await sellableCafeProducts(admin, merchantId);
-  // The Menus page offers the products that the café sells.
+  // The Menu Designer page offers the products that the café sells.
   const options = await menuOptions(organisationId, owner.session);
   expect(options.published).toBeNull();
   expect(options.products).toEqual(

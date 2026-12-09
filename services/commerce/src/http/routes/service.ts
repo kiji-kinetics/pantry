@@ -31,10 +31,8 @@ import {
   reconcileInventoryRoute,
 } from "./commands.ts";
 import {
-  companyCommandRoute,
   customerCommandRoute,
   exportCustomerRoute,
-  listCompaniesRoute,
   listMarketsRoute,
   listNotificationsRoute,
   marketCommandRoute,
@@ -57,20 +55,16 @@ import {
   acknowledgeDeliveryRoute,
   handleShopName,
   handlePickupAhead,
-  handleSiteOrigins,
+  handleFrameAncestors,
   provisionDemoRoute,
   closeMerchantRoute,
   provisionMerchantRoute,
   runArchiveRoute,
 } from "./merchants.ts";
 import {
-  draftOrderCommandRoute,
-  invoiceCommandRoute,
-  listInvoicesRoute,
   listOrderReturnsRoute,
   orderEditRoute,
   quoteShipmentLabelRateRoute,
-  readDraftOrderRoute,
   readOrderChangesRoute,
   refundOrderTendersRoute,
   returnCommandRoute,
@@ -82,26 +76,19 @@ import {
   listPaymentAccountsRoute,
   listUnplacedCapturesRoute,
   listPaymentDisputesRoute,
-  observeStripeDisputeRoute,
   resolveUnplacedCaptureRoute,
-  settleOnlinePaymentRoute,
   squareConnectionRoute,
-  stripeAccountRoute,
 } from "./payments.ts";
 import {
   configurePluginRoute,
-  installMerchantPluginRoute,
-  listPluginFieldValuesRoute,
   listPluginsRoute,
-  merchantPluginFunctionRoute,
   pluginStateRoute,
   previewPluginChangeRoute,
-  runPluginActionRoute,
-  setPluginFieldValuesRoute,
 } from "./plugins.ts";
 import {
   readBankPayoutsRoute,
   readEventsRoute,
+  readResourceEventsRoute,
   readFailedPaymentsRoute,
   readFoodServiceSnapshotRoute,
   readMerchantCatalogRoute,
@@ -147,12 +134,8 @@ export async function handleServiceRoute(
   ) {
     return handleShopName(ctx, request, route);
   }
-  if (
-    route.kind === "read_storefront_site_origins" ||
-    route.kind === "set_storefront_site_origins" ||
-    route.kind === "read_frame_ancestors"
-  ) {
-    return handleSiteOrigins(ctx, request, route);
+  if (route.kind === "read_frame_ancestors") {
+    return handleFrameAncestors(ctx, route);
   }
   if (
     route.kind === "read_storefront_pickup_ahead" ||
@@ -334,9 +317,6 @@ export async function handleServiceRoute(
       return readCustomerRoute(ctx, route);
     case "export_customer":
       return exportCustomerRoute(ctx, route);
-    case "create_company":
-    case "update_company":
-      return companyCommandRoute(ctx, request, route);
     case "create_market":
     case "update_market":
       return marketCommandRoute(ctx, request, route);
@@ -353,13 +333,6 @@ export async function handleServiceRoute(
       return readMediaContentRoute(ctx, route);
     case "list_markets":
       return listMarketsRoute(ctx, route);
-    case "list_invoices":
-      return listInvoicesRoute(ctx, route);
-    case "place_draft_order_on_terms":
-    case "record_invoice_payment":
-      return invoiceCommandRoute(ctx, request, route);
-    case "list_companies":
-      return listCompaniesRoute(ctx, route);
     case "create_discount":
     case "deactivate_discount":
       return discountCommandRoute(ctx, request, route);
@@ -381,6 +354,8 @@ export async function handleServiceRoute(
       return listCollectionsRoute(ctx, route);
     case "read_events":
       return readEventsRoute(ctx, url, route);
+    case "read_resource_events":
+      return readResourceEventsRoute(ctx, url, route);
     case "read_order_record":
       return readOrderRecordRoute(ctx, route);
     case "read_feed_consumer":
@@ -402,18 +377,8 @@ export async function handleServiceRoute(
     case "create_square_device_code":
     case "read_square_device_code":
       return squareConnectionRoute(ctx, request, url, route);
-    case "link_stripe_account":
-    case "start_stripe_onboarding":
-      return stripeAccountRoute(ctx, request, route);
-    case "settle_online_payment":
-      return settleOnlinePaymentRoute(ctx, route);
     case "read_catalog_snapshot":
       return readCatalogSnapshotRoute(ctx, request, route);
-    case "observe_stripe_dispute":
-      return observeStripeDisputeRoute(ctx, request, route);
-    case "issue_api_key":
-    case "list_api_credentials":
-    case "revoke_api_key":
     case "install_app":
     case "read_app_installation":
     case "uninstall_app":
@@ -424,7 +389,6 @@ export async function handleServiceRoute(
     case "restart_webhook_subscription":
     case "rotate_webhook_secret":
     case "delete_webhook_subscription":
-    case "show_webhook_secret":
       return webhookSubscriptionRoute(ctx, request, route);
     case "list_webhook_subscriptions":
       return listWebhookSubscriptionsRoute(ctx, route);
@@ -443,37 +407,17 @@ export async function handleServiceRoute(
     case "receive_return":
     case "close_return":
       return returnCommandRoute(ctx, request, route);
-    case "read_draft_order":
-      return readDraftOrderRoute(ctx, route);
     case "list_plugins":
       return listPluginsRoute(ctx, route);
     case "preview_plugin_change":
       return previewPluginChangeRoute(ctx, request, route);
-    case "install_merchant_plugin":
-      return installMerchantPluginRoute(ctx, request, route);
-    case "set_plugin_field_values":
-      return setPluginFieldValuesRoute(ctx, request, route);
-    case "run_plugin_action":
-      return runPluginActionRoute(ctx, request, route);
-    case "list_plugin_field_values":
-      return listPluginFieldValuesRoute(ctx, route);
-    case "run_plugin_function":
-    case "preview_merchant_plugin":
-      return merchantPluginFunctionRoute(ctx, request, route);
     case "pause_plugin":
     case "resume_plugin":
-    case "remove_plugin":
       return pluginStateRoute(ctx, request, route);
     case "configure_plugin":
       return configurePluginRoute(ctx, request, route);
     case "refund_order_tenders":
       return refundOrderTendersRoute(ctx, request, route);
-    case "create_draft_order":
-    case "update_draft_order":
-    case "cancel_draft_order":
-    case "mark_draft_order_paid":
-    case "send_draft_invoice":
-      return draftOrderCommandRoute(ctx, request, route);
     case "update_product":
     case "update_variant":
     case "update_offer":

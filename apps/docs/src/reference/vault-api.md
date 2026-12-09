@@ -19,7 +19,7 @@ manage on Settings → Vault. Its record lives in `vault_item`. A login's
 username and password are one `website_login` secret with a new handle for
 each generation, for example `vault:website_login:<item>:generation_2`.
 A new credential generation receives a new handle, for example
-`vault:stripe:merchant_42:generation_7`.
+`vault:gmail:mailbox_42:generation_7`.
 
 Operator procedures live in [Vault operations](/operate/vault) and the
 repository runbook `docs/runbooks/vault-operations.md`.
@@ -59,7 +59,7 @@ Parse raw identifiers at the request boundary, then pass branded values to the
 Vault:
 
 ```ts [Partial example]
-const parsedHandle = parseVaultHandle("vault:stripe:merchant_42:generation_7");
+const parsedHandle = parseVaultHandle("vault:gmail:mailbox_42:generation_7");
 
 if (!parsedHandle.ok) {
   return parsedHandle;
@@ -96,7 +96,7 @@ and Vault handle. Resolution rechecks that the generation remains active:
 const authorization = await authorizeProviderActionResolution({
   db: env.DB,
   action: executingAction,
-  expectedProvider: "stripe",
+  expectedProvider: "gmail",
 });
 
 if (!authorization.ok) {
@@ -113,7 +113,7 @@ if (!credential.ok) {
   return credential;
 }
 
-await performApprovedStripeAction(credential.value);
+await performApprovedGmailAction(credential.value);
 ```
 
 Use the harness resolver for an authorized harness capability. Organisation

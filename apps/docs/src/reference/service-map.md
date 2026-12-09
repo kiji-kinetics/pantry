@@ -23,7 +23,6 @@ pantry/
 │   └── workspace-executor/    # Validated workspace execution service
 ├── docs/                      # Plans, specifications, evidence, runbooks
 └── scripts/                   # Local development and acceptance workflows
-    └── punter/                # External acceptance
 ```
 
 ## Runtime ownership
@@ -32,12 +31,10 @@ pantry/
 | ------------------ | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | Platform           | Organisation control plane, actors, projections, connectors, tools, and orchestration | Worker bindings, queues, D1, Durable Objects, authenticated APIs |
 | Commerce engine    | Private commerce authority and merchant-scoped transactions                           | Versioned private API and signed observations                    |
-| Punter             | Buyer journeys and acceptance                                                         | Supported storefront and public APIs                             |
 | Workspace executor | Bounded heavy execution                                                               | Immutable workspace revisions and validated changesets           |
 
 Sous Chef runs inside Platform; its instructions and skills live in
-`areas/commerce/server/data/merchant-agent-skills.ts`. Punter is a CLI package in
-`scripts/punter`, not a deployed service.
+`areas/commerce/server/data/merchant-agent-skills.ts`.
 
 The portal and docs apps are browser surfaces. They do not receive private
 runtime database access or raw provider credentials.

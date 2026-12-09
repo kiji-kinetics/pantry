@@ -1,7 +1,7 @@
 // Plan 98: a buyer pays in the payment frame on a merchant's own site, in
 // Chromium and WebKit. The engine, the Worker's code, the built frame and the
-// packed SDK are real; Stripe.js, KOMOJU Fields and the two providers only
-// record calls and answer them.
+// packed SDK are real; KOMOJU Fields and KOMOJU only record calls and answer
+// them.
 import { expect, it } from "vitest";
 
 import {
@@ -21,85 +21,11 @@ import {
   openShop,
   pay,
   result,
-  resultNow,
   screen,
   until,
 } from "./shop.ts";
 
 inEachBrowser("the payment frame", (browser, engine) => {
-  it("takes a card, refuses a card and follows the bank's check", async () => {
-    const shop = await openShop(browser());
-    const { cafe, page } = shop;
-    try {
-      // Aya's card is refused, then another card pays the same payment.
-      const aya = await buyerCheckout(cafe, "aya", 2);
-      await pay(page, aya);
-      const frame = frameOf(page);
-      await frame.getByText("Order summary").click();
-      await frame.getByText("× 2").waitFor();
-      await frame.getByLabel("Card", { exact: true }).check();
-      const card = frame.getByLabel("Card number");
-      await card.fill("4000");
-      const button = frame.getByRole("button", { name: /^Pay ¥2,640$/u });
-      expect(await button.isDisabled()).toBe(true);
-      await card.fill(CARD.declined);
-      await picture(page, engine, "card");
-      await button.click();
-      await frame.getByText("Your card was declined.").waitFor();
-      expect((await readPayment(cafe, aya)).state).toBe("paying");
-      expect(await resultNow(page)).toBeNull();
-      await card.fill(CARD.good);
-      await button.click();
-      await screen(frame, "Payment complete");
-      await picture(page, engine, "paid");
-      const placed = await readPayment(cafe, aya);
-      if (placed.state !== "placed") throw new Error(placed.state);
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(1);
-      await frame.getByRole("button", { name: "Done" }).click();
-      expect(await result(page)).toEqual({
-        kind: "paid",
-        order: {
-          orderId: placed.orderId,
-          recoveryToken: placed.orderRecovery.token,
-          recoveryExpiresAt: placed.orderRecovery.expiresAt,
-        },
-      });
-
-      // Ben's bank asks for a check, which he fails and then passes.
-      const ben = await buyerCheckout(cafe, "ben");
-      await pay(page, ben);
-      await frame.getByLabel("Card", { exact: true }).check();
-      await card.fill(CARD.challenge);
-      await frame.getByRole("button", { name: /^Pay/u }).click();
-      await frame.getByRole("button", { name: "Fail" }).click();
-      await frame.getByText("The bank could not check your card.").waitFor();
-      await card.fill(CARD.challenge);
-      await frame.getByRole("button", { name: /^Pay/u }).click();
-      // While the bank asks, nothing else on the screen can start a payment.
-      expect(await frame.getByLabel("PayPay").isDisabled()).toBe(true);
-      await page.keyboard.press("Escape");
-      expect(await resultNow(page)).toBeNull();
-      await frame.getByRole("button", { name: "Complete" }).click();
-      await screen(frame, "Payment complete");
-      expect((await readPayment(cafe, ben)).state).toBe("placed");
-
-      // The provider's script got the shop's own account and one secret.
-      const window = await frameWindow(page);
-      const seen = await window.evaluate(
-        () =>
-          (window as unknown as { fakeStripe: { clients: unknown[] } })
-            .fakeStripe,
-      );
-      expect(seen.clients.at(-1)).toEqual({
-        key: "pk_test_fake_platform",
-        options: { stripeAccount: "acct_cafeCheckout", locale: "en" },
-      });
-      expectClean(shop);
-    } finally {
-      await shop.close();
-    }
-  });
-
   it("gives a voucher, takes another method and shows the late store payment", async () => {
     const shop = await openShop(browser());
     const { cafe, page } = shop;
@@ -136,14 +62,14 @@ inEachBrowser("the payment frame", (browser, engine) => {
       expect(cafe.komoju.payment("pay_fake_1").status).toBe("cancelled");
       expect(await available(cafe)).toBe(stock - 2);
 
-      // And back to the store: Stripe's payment ends first.
+      // And back to the store: KOMOJU's card session ends first.
       await frame.getByLabel("Convenience store").check();
       expect(await frame.getByLabel("Email address").inputValue()).toBe(
         "mio@example.test",
       );
       await frame.getByRole("button", { name: /^Pay/u }).click();
       await frame.getByText("R0000000002").waitFor();
-      expect(cafe.stripe.intentObject("pi_fake_1").status).toBe("canceled");
+      expect(cafe.komoju.sessionStatus("sess_fake_1")).toBe("cancelled");
 
       // She closes the dialog. The payment waits, and the page knows it.
       await frame.getByRole("button", { name: "Done" }).click();
@@ -321,76 +247,6 @@ inEachBrowser("the payment frame", (browser, engine) => {
       await frame.getByRole("button", { name: "Done" }).click();
       expect(await result(page)).toMatchObject({ kind: "paid" });
       expect((await sales(cafe)).orders).toHaveLength(1);
-      expectClean(shop);
-    } finally {
-      await shop.close();
-    }
-  });
-
-  it("pays with the wallet of the device, or says that there is none", async () => {
-    const wallet = engine === "webkit" ? "Apple Pay" : "Google Pay";
-    const shop = await openShop(browser());
-    const { cafe, page, context } = shop;
-    try {
-      // The test browsers have neither wallet; the page says that they do.
-      await context.addInitScript(
-        engine === "webkit"
-          ? "window.ApplePaySession = class {};"
-          : "window.PaymentRequest = window.PaymentRequest ?? class {};",
-      );
-      await openPage(page);
-      const kei = await buyerCheckout(cafe, "kei");
-      await pay(page, kei);
-      const frame = frameOf(page);
-      await frame.getByLabel(wallet).check();
-      // The wallet's own button is the only pay button.
-      await frame.getByRole("button", { name: wallet, exact: true }).click();
-      await screen(frame, "Payment complete");
-      const window = await frameWindow(page);
-      const created = await window.evaluate(
-        () =>
-          (
-            window as unknown as {
-              fakeStripe: {
-                created: {
-                  type: string;
-                  createOptions: { paymentMethods: Record<string, string> };
-                }[];
-              };
-            }
-          ).fakeStripe.created,
-      );
-      expect(created.at(-1)).toMatchObject({
-        type: "expressCheckout",
-        createOptions: {
-          paymentMethods: {
-            applePay: wallet === "Apple Pay" ? "always" : "never",
-            googlePay: wallet === "Google Pay" ? "always" : "never",
-            link: "never",
-          },
-        },
-      });
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(1);
-      // The frame, and only the frame, may open the sheet of the device.
-      expect(await page.locator("iframe").getAttribute("allow")).toBe(
-        "payment https://checkout.test",
-      );
-      await frame.getByRole("button", { name: "Done" }).click();
-
-      await context.addInitScript("window.fakeNoWallet = true;");
-      await openPage(page);
-      const lea = await buyerCheckout(cafe, "lea");
-      await pay(page, lea);
-      await frame.getByLabel(wallet).check();
-      await frame
-        .getByText(`${wallet} is not available in this browser.`)
-        .waitFor();
-      await frame.getByLabel("Card", { exact: true }).check();
-      await frame.getByLabel("Card number").fill(CARD.good);
-      await frame.getByRole("button", { name: /^Pay/u }).click();
-      await screen(frame, "Payment complete");
-      // The wallet and the card are one payment at Stripe.
-      expect(cafe.stripe.posts("/v1/payment_intents")).toBe(2);
       expectClean(shop);
     } finally {
       await shop.close();

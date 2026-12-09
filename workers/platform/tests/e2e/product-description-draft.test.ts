@@ -27,17 +27,14 @@ import {
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationDO } from "../../src/actors/organisation";
-import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { requiredPlacement } from "./slack-journey-support";
+import { installProductSource } from "./product-source-support";
 import { admitOperatorControlTurnFixture } from "../organisation-execution-fixture";
 
 const PUBLIC_ORIGIN = "https://localhost";
 const PRODUCT_ID = "product_description_e2e";
-const INTEGRATION_ACCOUNT_ID = "integration_description_e2e";
-const PROVIDER_CONNECTION_ID = "provider_description_e2e";
-const COMMERCE_BINDING_ID = "commerce_binding_description_e2e";
 const COMMERCE_MERCHANT_ID = "merchant_description_e2e";
 const INITIAL_DESCRIPTION = "Freshly baked croissant.";
 /** More pointer frames than a socket may have waiting in the room. */
@@ -559,77 +556,6 @@ async function installDraftScenario(label: string): Promise<DraftScenario> {
         `person_description_${label}_viewer`,
         now,
       ),
-    fixtureDatabase()
-      .prepare(
-        `INSERT INTO provider_connection (
-         provider_connection_id, organisation_id, provider, auth_mode, authority_kind,
-         credential_generation, credential_ref, provider_application,
-         application_credential_generation, asset_grant_revision, lifecycle,
-         granted_scopes, created_by_user_id, created_at, updated_at,
-         disabled_at, revoked_at, environment, provider_subject_id
-       ) VALUES (?, ?, 'commerce', 'api_key', 'connection_credential',
-         1, ?, NULL, NULL, NULL, 'active', '[]', ?, ?, ?, NULL, NULL, 'development', '')`,
-      )
-      .bind(
-        PROVIDER_CONNECTION_ID + label,
-        organisation.organisationId,
-        `vault:description:${label}`,
-        owner.identity.userId,
-        now,
-        now,
-      ),
-    fixtureDatabase()
-      .prepare(
-        `INSERT INTO integration_account (
-         integration_account_id, organisation_id, provider_connection_id, provider,
-         provider_account_id, account_kind, display_name, lifecycle,
-         lifecycle_reason_code, capability_set, audience_policy, retention_policy,
-         created_at, updated_at, disabled_by_user_id, disabled_at,
-         revoked_at, environment, is_default_for_provider
-       ) VALUES (?, ?, ?, 'commerce', ?, 'merchant', ?, 'active', NULL,
-         '[]', '{}', '{}', ?, ?, NULL, NULL, NULL, 'development', 0)`,
-      )
-      .bind(
-        INTEGRATION_ACCOUNT_ID + label,
-        organisation.organisationId,
-        PROVIDER_CONNECTION_ID + label,
-        COMMERCE_MERCHANT_ID + label,
-        `Commerce ${label}`,
-        now,
-        now,
-      ),
-    fixtureDatabase()
-      .prepare(
-        `INSERT INTO commerce_merchant_binding (
-         binding_id, organisation_id, integration_account_id, merchant_id,
-         environment, delivery_signing_key_id, delivery_signing_public_key_b64,
-         revision, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, 'development', ?, ?, 1, ?, ?)`,
-      )
-      .bind(
-        COMMERCE_BINDING_ID + label,
-        organisation.organisationId,
-        INTEGRATION_ACCOUNT_ID + label,
-        COMMERCE_MERCHANT_ID + label,
-        `commerce-key-${label}`,
-        "AA==",
-        now,
-        now,
-      ),
-    fixtureDatabase()
-      .prepare(
-        `INSERT INTO organisation_commerce_system (
-         organisation_id, system_kind, commerce_binding_id,
-         shopify_integration_account_id, revision, selected_at,
-         selected_by_user_id
-       ) VALUES (?, 'builtin_commerce', ?, NULL, 1, ?, ?)`,
-      )
-      .bind(
-        organisation.organisationId,
-        COMMERCE_BINDING_ID + label,
-        now,
-        owner.identity.userId,
-      ),
   ]);
   await ensureCreatedOrganisationActor({
     env,
@@ -641,15 +567,13 @@ async function installDraftScenario(label: string): Promise<DraftScenario> {
     organisationId: organisation.organisationId,
     now,
   });
-  await runInDurableObject(
-    actor,
-    seedProductProjection.bind(
-      null,
-      organisation.organisationId,
-      INTEGRATION_ACCOUNT_ID + label,
-      COMMERCE_MERCHANT_ID + label,
-    ),
-  );
+  await installProductSource({
+    organisationId: organisation.organisationId,
+    ownerUserId: owner.identity.userId,
+    merchantId: COMMERCE_MERCHANT_ID + label,
+    productId: PRODUCT_ID,
+    description: INITIAL_DESCRIPTION,
+  });
   return {
     organisationId: organisation.organisationId,
     owner,
@@ -696,56 +620,6 @@ async function revokeMembership(
     )
     .bind(Date.now(), organisationId, userId)
     .run();
-}
-
-function seedProductProjection(
-  organisationId: OrganisationId,
-  integrationAccountId: string,
-  merchantId: string,
-  _actor: OrganisationDO,
-  state: DurableObjectState,
-): void {
-  const occurredAt = new Date(Date.now() - 1_000).toISOString();
-  const projection = {
-    kind: "product",
-    projection: {
-      provenance: {
-        organisationId,
-        integrationAccountId,
-        source: "commerce",
-        resourceType: "product",
-        resourceId: commerceCanonicalResourceId(merchantId, PRODUCT_ID),
-        revision: 1,
-        occurredAt,
-        observedAt: occurredAt,
-      },
-      title: "E2E Croissant",
-      description: INITIAL_DESCRIPTION,
-    },
-  };
-  state.storage.sql.exec(
-    `INSERT INTO commerce_projection (
-       organisation_id, projection_kind, canonical_id, integration_account_id,
-       revision, lifecycle, projection_json, updated_at, validated_at, lab_run_id
-     ) VALUES (?, 'product', ?, ?, 1, 'active', ?, ?, ?, NULL)`,
-    organisationId,
-    commerceCanonicalResourceId(merchantId, PRODUCT_ID),
-    integrationAccountId,
-    JSON.stringify(projection),
-    Date.now(),
-    Date.now(),
-  );
-  state.storage.sql.exec(
-    `INSERT INTO commerce_projection_relation_text (
-       organisation_id, projection_kind, canonical_id, integration_account_id,
-       display_name_folded, search_text_folded
-     ) VALUES (?, 'product', ?, ?, ?, ?)`,
-    organisationId,
-    commerceCanonicalResourceId(merchantId, PRODUCT_ID),
-    integrationAccountId,
-    "e2e croissant",
-    "e2e croissant",
-  );
 }
 
 function installStorageFailureTrigger(

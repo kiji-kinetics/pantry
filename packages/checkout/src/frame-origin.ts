@@ -10,7 +10,6 @@ const ASSETS = "/assets/";
 const FRAME_SCRIPT = "checkout-frame.js";
 const KOMOJU_THEME = "komoju-theme.css";
 
-const STRIPE_HOSTS = "https://js.stripe.com https://*.js.stripe.com";
 const KOMOJU_FIELDS = new URL(PROVIDER_SCRIPTS.komoju).origin;
 
 /**
@@ -33,20 +32,19 @@ const FRAME_DOCUMENT = `<!doctype html>
 
 /**
  * The Content-Security-Policy of the document. Scripts come only from the
- * checkout origin, Stripe.js and KOMOJU Fields: no analytics and no other
- * company. `frameAncestors` are Kiji's own pages and the sites of the
+ * checkout origin and KOMOJU Fields: no analytics and no other company. `frameAncestors` are Kiji's own pages and the sites of the
  * storefront, so only they can embed the frame.
  */
 function checkoutFramePolicy(frameAncestors: readonly string[]): string {
   return [
     "default-src 'none'",
-    `script-src 'self' ${STRIPE_HOSTS} ${KOMOJU_FIELDS}`,
+    `script-src 'self' ${KOMOJU_FIELDS}`,
     // KOMOJU Fields put a style element into the document. A style cannot
     // read a card number: it is in a frame of the provider.
     `style-src 'self' 'unsafe-inline' ${KOMOJU_FIELDS}`,
-    `frame-src ${STRIPE_HOSTS} https://hooks.stripe.com ${KOMOJU_FIELDS} https://komoju.com`,
-    "connect-src 'self' https://api.stripe.com https://komoju.com",
-    "img-src 'self' data: https://*.stripe.com https://komoju.com",
+    `frame-src ${KOMOJU_FIELDS} https://komoju.com`,
+    "connect-src 'self' https://komoju.com",
+    "img-src 'self' data: https://komoju.com",
     "font-src 'self'",
     "form-action 'none'",
     "base-uri 'none'",

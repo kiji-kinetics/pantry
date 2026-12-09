@@ -23,9 +23,8 @@ Production `GOOGLE_OIDC_CLIENT_ID`, `SLACK_APP_ID`, `SLACK_CLIENT_ID`,
 bindings until an authorized rollout replaces them. Drive's client and Picker
 app IDs were already deployed as plaintext vars; they are now explicit in source.
 
-Four application identifiers remain in existing Worker secrets:
-`SQUARE_OAUTH_CLIENT_ID`, `SHOPIFY_CLIENT_ID`, `STRIPE_CONNECT_CLIENT_ID`, and
-`STRIPE_CONNECT_WEBHOOK_ID`. Cloudflare lists secret names without exposing their
+One application identifier remains in an existing Worker secret:
+`SQUARE_OAUTH_CLIENT_ID`. Cloudflare lists secret names without exposing their
 values. Verify the production application's values in the owning provider console
 before moving them. Local Sandbox IDs must never be copied into production.
 
@@ -78,7 +77,7 @@ loads `.dev.vars.local` directly. Origins and provider modes come from vars,
 so the required-secret filter cannot drop them.
 Platform local startup requires only its service and session/state-signing
 secrets. Optional integration credentials are loaded from the same file and
-validated by the provider boundary, so missing Dropbox or Gmail credentials
+validated by the provider boundary, so missing Google Drive or Gmail credentials
 cannot prevent Square testing or unrelated portal functions from starting.
 
 Square uses `development`, which selects `connect.squareupsandbox.com`.
@@ -92,10 +91,8 @@ requires Slack application secrets in Platform's `.dev.vars.local`, refreshes
 the existing tooling OAuth pair in root `.env.local`, updates the existing
 local app, and waits for its restricted tunnel. Restarting the command assigns
 a fresh tunnel URL and updates that app again. Keep the command running while
-local Slack delivery is needed. It accepts only POST `/slack/events` and
-organisation-scoped `/hook/shopify/:organisationId`; the Worker validates provider signatures.
-Portal and control paths return 404. Shopify registration still follows the
-fixed Worker ingress profile and needs its own verified routing before use.
+local Slack delivery is needed. It accepts only POST `/slack/events`; the
+Worker validates the Slack signature. Portal and control paths return 404.
 
 The existing `square-sandbox-webhook.seams.sh` tunnel is independent. Its ingress
 must continue to expose only the Square webhook path. It does not provide portal

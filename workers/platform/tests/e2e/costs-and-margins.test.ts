@@ -20,8 +20,10 @@ import {
   productDayCellKey,
   productFormulaCellKey,
   productPriceCellKey,
+  productSensitivityCellKey,
   productSpoilCellKey,
   productWasteCellKey,
+  recipeInputCellKey,
   supplyFieldCellKey,
 } from "@kiji-kinetics/costs-sheet-crdt";
 import {
@@ -36,7 +38,6 @@ import {
   parseCostsSheetWriteResult,
   presetDemandCurveValues,
   type CostForecastPlan,
-  type CostsOverview,
   type CostsSheetWrite,
   type ProductCostPlanEntry,
 } from "@kiji-kinetics/kitchen-control-api";
@@ -60,6 +61,7 @@ import {
 } from "./chat-permission-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
 import { CostsSheetRoomClient } from "./costs-sheet-room-support";
+import { fetchCosts, readPortalCosts } from "./costs-support";
 import {
   controlReadHeaders,
   expectPong,
@@ -1390,8 +1392,22 @@ it(
         espressoProduct.productId,
         "price",
       );
+      // The agent also takes 10% off the butter of one batch (Plan 109).
+      const butterId = "inventory_cultured_butter";
+      const plainRecipe = initialOverview.recipes.find((recipe) => recipe.recipeId === plainRow.recipeId);
+      const butterQuantity = plainRecipe?.inputs.find((input) => input.inventoryItemId === butterId)?.quantity;
+      if (plainRecipe === undefined || butterQuantity === undefined) {
+        throw new Error("Missing the butter line of the plain recipe");
+      }
+      const lessButter = { ...butterQuantity, amount: Math.round(butterQuantity.amount * 0.9) };
+      const lessButterText = String(lessButter.amount / 10 ** lessButter.scale);
+      const plainButterKey = recipeInputCellKey(plainRecipe.recipeId, butterId);
+      // The agent also says that sales of this product fall a lot with the price.
+      const plainSensitivityKey = productSensitivityCellKey(plainProduct.productId);
       journey.editSheetArgs = {
         changes: [
+          { cellKey: plainButterKey, value: lessButterText },
+          { cellKey: plainSensitivityKey, value: "a_lot" },
           { cellKey: OVERHEAD_RENT_CELL_KEY, value: "12500" },
           { cellKey: plainSpoilKey, value: "500" },
           { cellKey: plainCogsKey, value: "98" },
@@ -1413,6 +1429,8 @@ it(
 
       const expectedAfterAgentCells = {
         ...expectedConcurrentCells,
+        [plainButterKey]: lessButterText,
+        [plainSensitivityKey]: "a_lot",
         [OVERHEAD_RENT_CELL_KEY]: "12500",
         [plainSpoilKey]: "500",
         [plainCogsKey]: "98",
@@ -1451,6 +1469,11 @@ it(
         throw new Error("Missing pre-settle product or butter supply");
       }
 
+      const recipeWrite = {
+        recipeId: plainRecipe.recipeId,
+        expectedRecipeRevision: plainRecipe.revision,
+        inputs: [{ inventoryItemId: butterId, quantity: lessButter }],
+      };
       const settleSaveResp = await fetchCosts(
         author,
         paths.organisation,
@@ -1478,6 +1501,7 @@ it(
                 spoilBps: 500,
                 cogsOverrideMinor: 98,
                 wasteOverrideMinor: 14,
+                priceSensitivity: "a_lot",
                 formulas: {
                   cogs: "= ROUND(BOM * 0.9, 0)",
                 },
@@ -1505,6 +1529,7 @@ it(
               notes: "Multiplayer workbook committed contract",
             },
           ],
+          recipeWrites: [recipeWrite],
         },
       );
       expect(
@@ -1527,6 +1552,7 @@ it(
         spoilBps: 500,
         cogsOverrideMinor: 98,
         wasteOverrideMinor: 14,
+        priceSensitivity: "a_lot",
         formulas: {
           cogs: "= ROUND(BOM * 0.9, 0)",
         },
@@ -1553,6 +1579,27 @@ it(
         "= CEIL(COGS / (1 - 65% - TAX_RATE - FEE_RATE))",
       );
       expect(postEspressoRow.netMarginPct).toBeGreaterThanOrEqual(62);
+      // The recipe has a new revision with less butter, and the page costs it.
+      expect(
+        postSettleOverview.recipes.find((recipe) => recipe.recipeId === plainRecipe.recipeId)?.revision,
+      ).toBe(plainRecipe.revision + 1);
+      expect(
+        postPlainRow.bomLines.find((line) => line.inventoryItemId === butterId)?.quantityPerBatch,
+      ).toBe(lessButter.amount / 10 ** lessButter.scale);
+      // A second save from the old revision is refused and changes nothing.
+      const staleRecipeSave = await fetchCosts(author, paths.organisation, "POST", {
+        kind: "save_sheet",
+        merchantRevision: postSettleOverview.merchantRevision,
+        requestedAt: new Date().toISOString(),
+        planWrite: null,
+        priceWrites: [],
+        supplyWrites: [],
+        recipeWrites: [{ ...recipeWrite, inputs: [{ inventoryItemId: butterId, quantity: butterQuantity }] }],
+      });
+      expect(staleRecipeSave.status).toBe(409);
+      expect(await staleRecipeSave.json()).toMatchObject({ error: "stale_resource_revision" });
+      const afterStale = await readPortalCosts(author, paths.organisation);
+      expect(afterStale.recipes).toEqual(postSettleOverview.recipes);
 
       const solvedPriceFromUnitNet = backSolveGrossPriceMinorForUnitNet({
         fixedUnitCostMinor:
@@ -2819,36 +2866,6 @@ async function recordSupplyWasteMovement(
     ok: true,
     value: { outcome: "applied" },
   });
-}
-
-async function fetchCosts(
-  person: Member,
-  organisationPath: string,
-  method: "GET" | "POST",
-  body?: unknown,
-  idempotencyKey?: string,
-): Promise<Response> {
-  const headers = commerceHeaders(person.session);
-  if (method === "POST") {
-    headers.set("idempotency-key", idempotencyKey ?? crypto.randomUUID());
-  }
-  return exports.default.fetch(
-    `https://localhost${organisationPath}/commerce/costs`,
-    {
-      method,
-      headers,
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    },
-  );
-}
-
-async function readPortalCosts(
-  person: Member,
-  organisationPath: string,
-): Promise<CostsOverview> {
-  const response = await fetchCosts(person, organisationPath, "GET");
-  expect(response.status, await response.clone().text()).toBe(200);
-  return parseCostsOverview(await response.json());
 }
 
 async function chatApproved(

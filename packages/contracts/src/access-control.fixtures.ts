@@ -48,28 +48,6 @@ export const invalidMixedTarget = {
   integrationAccountId: "account_1",
 } satisfies AccessGrantTarget;
 
-export const customConnectorReadTarget = {
-  kind: "custom_connector_operation",
-  capabilityId: "custom_connector.read",
-  capabilityVersion: 1,
-  integrationAccountId: "integration_custom_inventory",
-  connectorId: "custom_connector_inventory",
-  definitionRevision: 2,
-  definitionDigest: "a".repeat(64),
-  operationId: "list_products",
-} satisfies AccessGrantTarget;
-
-export const invalidCustomConnectorReadTarget = {
-  kind: "custom_connector_operation",
-  capabilityId: "custom_connector.read",
-  capabilityVersion: 1,
-  integrationAccountId: "integration_custom_inventory",
-  connectorId: "custom_connector_inventory",
-  definitionRevision: 2,
-  definitionDigest: "a".repeat(64),
-  // @ts-expect-error Custom connector grants require an exact operation ID.
-} satisfies AccessGrantTarget;
-
 export const invalidRevokedLifecycle = {
   kind: "revoked",
   revision: 2,
@@ -91,7 +69,7 @@ export const invalidProviderDependency = {
 
 export const commerceSystemDependency = {
   kind: "commerce_system",
-  systems: ["builtin_commerce", "shopify"],
+  systems: ["builtin_commerce"],
 } satisfies CapabilityProviderDependency;
 
 export const invalidCommerceSystemDependency = {

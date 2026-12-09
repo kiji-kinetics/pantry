@@ -461,9 +461,7 @@ function providerCompletionProviderLabel(
 function parseFileContextProvider(
   provider: string | null,
 ): FileContextProvider | null {
-  return provider === "dropbox" || provider === "google_drive"
-    ? provider
-    : null;
+  return provider === "google_drive" ? provider : null;
 }
 
 function parseProviderCompletionMessage(

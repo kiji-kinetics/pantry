@@ -191,15 +191,9 @@ export function payerOf(
     : { ...needed, konbiniStore: store };
 }
 
-/** The engine's method of a method of the frame. */
-export function engineMethod(method: CheckoutMethod): CommercePaymentMethodV1 {
-  return method === "apple_pay" || method === "google_pay" ? "card" : method;
-}
-
 /**
  * The methods of the frame for this checkout, in the page's order and subset.
- * A card of Stripe also pays with the wallet that the device can have. A card
- * of a provider whose fields the frame does not hold is not offered.
+ * A card of a provider whose fields the frame does not hold is not offered.
  */
 export function offeredMethods(
   payable: Payable,
@@ -208,15 +202,7 @@ export function offeredMethods(
   const offered = payable.methods.flatMap(
     ({ method, provider }): MethodOption[] => {
       const fields: readonly PayerField[] = COMMERCE_PAYER_FIELDS[method];
-      if (method !== "card")
-        return provider === "komoju_online" ? [{ method, fields }] : [];
-      if (provider === "komoju_online") return [{ method, fields }];
-      if (provider !== "stripe_online") return [];
-      const wallet = deviceWallet();
-      return [
-        { method, fields },
-        ...(wallet === null ? [] : [{ method: wallet, fields }]),
-      ];
+      return provider === "komoju_online" ? [{ method, fields }] : [];
     },
   );
   if (wanted === null) return offered;
@@ -231,13 +217,7 @@ export function offeredMethods(
  * opens an app payment.
  */
 export function opensAtSelect(method: CheckoutMethod): boolean {
-  return engineMethod(method) === "card";
-}
-
-/** The wallet that this browser can have; Stripe says whether it does. */
-function deviceWallet(): "apple_pay" | "google_pay" | null {
-  if ("ApplePaySession" in window) return "apple_pay";
-  return "PaymentRequest" in window ? "google_pay" : null;
+  return method === "card";
 }
 
 /**

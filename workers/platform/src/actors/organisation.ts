@@ -208,7 +208,6 @@ import {
   type ActorImportedState,
 } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import { createCodeModeBudgetSchema } from "@kiji-kinetics/agent/actors/code-mode-budget";
-import { SHOPIFY_ORGANISATION_PART } from "@kiji-kinetics/area-integrations/shopify/organisation-part";
 import type { CaseExecutionEffectRecords } from "@kiji-kinetics/agent/case-execution/records";
 import type { OrganisationBrainRpc } from "@kiji-kinetics/area-brain/server/actors/organisation-brain-rpc";
 import type { OrganisationInboxRpc } from "@kiji-kinetics/area-inbox/server/actors/organisation/organisation-inbox-rpc";
@@ -304,9 +303,9 @@ import {
 import {
   bakeKitchenPorts,
   readBakeRunOf,
-  counterStockChanges,
   readBakeBoard,
 } from "@kiji-kinetics/area-kitchen/server/bakes/organisation-part";
+import { rememberCounterPieces } from "@kiji-kinetics/area-kitchen/server/bakes/counter-memory";
 import {
   readApprovedBakeProposal,
   runBakeCommand,
@@ -314,9 +313,7 @@ import {
 } from "@kiji-kinetics/area-kitchen/server/bakes/commands";
 import { setBakeStockLevel } from "@kiji-kinetics/area-kitchen/server/bakes/levels";
 import type { BakeStockLevelInput } from "@kiji-kinetics/kitchen-control-api";
-import type { InventoryStockChange } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
-/** The RPC methods of the Shopify part of the Organisation. */
-type ShopifyRpc = ReturnType<(typeof SHOPIFY_ORGANISATION_PART)["open"]>;
+import type { InventoryPositionStock } from "@kiji-kinetics/area-commerce-contract/server/stock-positions";
 
 /** The Portal pages that keep a signal socket in this Actor. */
 const SIGNAL_SOCKETS = [CHAT_SIGNAL_SOCKETS, ORDER_QUEUE_SOCKETS] as const;
@@ -344,23 +341,17 @@ export class OrganisationDO
     OrganisationScreenRelevanceRpc
 {
   // Commerce (`actors/organisation/organisation-commerce.ts`): the actions,
-  // the cues, the commerce lab, the Code Mode leases and the workspace
+  // the cues, the counter stock, the Code Mode leases and the workspace
   // executor allocation.
 
   protected readonly commerce = new OrganisationCommerce(
     this.moduleHost,
     // Plan 24 S1: a fall of the counter stock can open a bake proposal.
     {
-      afterStockChanges: (scope, changes) =>
-        this.afterCommerceStockChanges(scope, changes),
+      afterStockPositions: (scope, positions) =>
+        this.afterCommerceStockPositions(scope, positions),
     },
   );
-
-  // Shopify (`shopify/organisation-part.ts` of the integrations area): the
-  // observed locations of the selected shop. A removal of Shopify deletes
-  // this part, its two RPC methods and its schema line.
-
-  protected readonly shopify = SHOPIFY_ORGANISATION_PART.open(this.moduleHost);
 
   // Activation (`actors/organisation/activation.ts`): the onboarding
   // activation and its acceptance fault.
@@ -452,10 +443,10 @@ export class OrganisationDO
     return this.commerce.completeClaimedCueDelivery(...input);
   }
 
-  applyCommerceDelivery(
-    ...input: Parameters<OrganisationCommerce["applyCommerceDelivery"]>
+  followStockPositions(
+    ...input: Parameters<OrganisationCommerce["followStockPositions"]>
   ) {
-    return this.commerce.applyCommerceDelivery(...input);
+    return this.commerce.followStockPositions(...input);
   }
 
   readRecoverableCommerceCues(
@@ -464,24 +455,10 @@ export class OrganisationDO
     return this.commerce.readRecoverableCommerceCues(...input);
   }
 
-  readCurrentCommerceProjection(
-    ...input: Parameters<OrganisationCommerce["readCurrentCommerceProjection"]>
+  recordCommerceCues(
+    ...input: Parameters<OrganisationCommerce["recordCommerceCues"]>
   ) {
-    return this.commerce.readCurrentCommerceProjection(...input);
-  }
-
-  readCommerceProjectionHistory(
-    ...input: Parameters<OrganisationCommerce["readCommerceProjectionHistory"]>
-  ) {
-    return this.commerce.readCommerceProjectionHistory(...input);
-  }
-
-  readExactCommerceProjectionReference(
-    ...input: Parameters<
-      OrganisationCommerce["readExactCommerceProjectionReference"]
-    >
-  ) {
-    return this.commerce.readExactCommerceProjectionReference(...input);
+    return this.commerce.recordCommerceCues(...input);
   }
 
   markCommerceCuesEnqueued(
@@ -494,58 +471,6 @@ export class OrganisationDO
     ...input: Parameters<OrganisationCommerce["settleCommerceCues"]>
   ) {
     return this.commerce.settleCommerceCues(...input);
-  }
-
-  readAcceptedCommerceProjectionSequence(
-    ...input: Parameters<
-      OrganisationCommerce["readAcceptedCommerceProjectionSequence"]
-    >
-  ) {
-    return this.commerce.readAcceptedCommerceProjectionSequence(...input);
-  }
-
-  readCommerceQueryPlan(
-    ...input: Parameters<OrganisationCommerce["readCommerceQueryPlan"]>
-  ) {
-    return this.commerce.readCommerceQueryPlan(...input);
-  }
-
-  readCommerceRelationshipStep(
-    ...input: Parameters<OrganisationCommerce["readCommerceRelationshipStep"]>
-  ) {
-    return this.commerce.readCommerceRelationshipStep(...input);
-  }
-
-  readCommerceSystemSyncStatus(
-    ...input: Parameters<OrganisationCommerce["readCommerceSystemSyncStatus"]>
-  ) {
-    return this.commerce.readCommerceSystemSyncStatus(...input);
-  }
-
-  validateCommerceSystemProjections(
-    ...input: Parameters<
-      OrganisationCommerce["validateCommerceSystemProjections"]
-    >
-  ) {
-    return this.commerce.validateCommerceSystemProjections(...input);
-  }
-
-  seedCommerceLab(
-    ...input: Parameters<OrganisationCommerce["seedCommerceLab"]>
-  ) {
-    return this.commerce.seedCommerceLab(...input);
-  }
-
-  resetCommerceLab(
-    ...input: Parameters<OrganisationCommerce["resetCommerceLab"]>
-  ) {
-    return this.commerce.resetCommerceLab(...input);
-  }
-
-  verifyCommerceLab(
-    ...input: Parameters<OrganisationCommerce["verifyCommerceLab"]>
-  ) {
-    return this.commerce.verifyCommerceLab(...input);
   }
 
   activateOnboarding(
@@ -1022,7 +947,6 @@ export class OrganisationDO
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env, { executionBarrier: false });
     createOrganisationSchema(this.ctx.storage);
-    SHOPIFY_ORGANISATION_PART.createSchema(this.ctx.storage.sql);
     createCodeModeBudgetSchema(this.ctx.storage);
     createSocketSweepSchema(this.ctx.storage.sql);
     installSocketAutoResponse(this.ctx);
@@ -2185,7 +2109,7 @@ export class OrganisationDO
         scope.database,
         scope.organisationId,
         input.command,
-        bakeKitchenPorts(this.env, scope, this.ctx.storage.sql),
+        bakeKitchenPorts(this.env, scope),
         Date.now(),
       ),
     );
@@ -2247,27 +2171,24 @@ export class OrganisationDO
   async readBakeBoard(input: Readonly<{ organisationId: OrganisationId }>) {
     return this.command(input.organisationId, async (scope) => ({
       ok: true as const,
-      value: await readBakeBoard(
-        this.env,
-        scope,
-        this.ctx.storage.sql,
-        Date.now(),
-      ),
+      value: await readBakeBoard(this.env, scope, Date.now()),
     }));
   }
 
-  private async afterCommerceStockChanges(
+  private async afterCommerceStockPositions(
     scope: OrganisationExecutionScope,
-    changes: readonly InventoryStockChange[],
+    positions: readonly InventoryPositionStock[],
   ): Promise<void> {
-    const counted = counterStockChanges(changes);
+    const counted = this.ctx.storage.transactionSync(
+      rememberCounterPieces.bind(null, this.ctx.storage.sql, positions),
+    );
     if (counted.length === 0) return;
     try {
       await runBakeCommand(
         scope.database,
         scope.organisationId,
         { kind: "stock_changes", changes: counted },
-        bakeKitchenPorts(this.env, scope, this.ctx.storage.sql),
+        bakeKitchenPorts(this.env, scope),
         Date.now(),
       );
     } catch (error) {
@@ -2793,18 +2714,6 @@ export class OrganisationDO
         input.resourceKey,
       ),
     };
-  }
-
-  acceptShopifyLocationObservation(
-    ...input: Parameters<ShopifyRpc["acceptShopifyLocationObservation"]>
-  ) {
-    return this.shopify.acceptShopifyLocationObservation(...input);
-  }
-
-  assignShopifyLocationClassification(
-    ...input: Parameters<ShopifyRpc["assignShopifyLocationClassification"]>
-  ) {
-    return this.shopify.assignShopifyLocationClassification(...input);
   }
 
   async getOrganisation(

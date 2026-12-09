@@ -17,12 +17,16 @@
     "./espresso-rehearsal-file": "./src/espresso-rehearsal-file.ts",
     "./bakery-appliance-protocol": "./src/bakery-appliance-protocol.ts",
     "./bakery-checkpoint": "./src/bakery-checkpoint.ts",
+    "./bakery-scene-files": "./src/bakery-scene-files.ts",
     "./bakery-appliance-workflow": "./src/bakery-appliance-workflow.ts",
     "./bakery-canvas-source": "./src/bakery-canvas-source.ts",
     "./bakery-robots": "./src/bakery-robots.ts",
     "./bakery-load-assessment": "./src/bakery-load-assessment.ts",
     "./bakery-margins": "./src/bakery-margins.ts",
     "./bakery-floor-layout": "./src/bakery-floor-layout.ts",
+    "./bakery-workcell-layout": "./src/bakery-workcell-layout.ts",
+    "./bakery-component-packs": "./src/bakery-component-packs.ts",
+    "./bakery-pose": "./src/bakery-pose.ts",
     "./bakery-customer-scenario": "./src/bakery-customer-scenario.ts"
   },
   "scripts": {

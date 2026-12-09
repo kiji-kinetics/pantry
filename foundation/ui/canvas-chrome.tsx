@@ -25,7 +25,7 @@ const MESSAGES = defineMessages({
  * The top row of a canvas page, where the Portal draws no rail and no top
  * bar: a menu with the way home, and the console's tools (search, appearance,
  * Ask and the account). The page places the two containers; this file owns
- * their look. The Menus editor and the Simulator share it.
+ * their look. The Menu Designer editor and the Simulator share it.
  */
 export function CanvasMenu(
   props: Readonly<{

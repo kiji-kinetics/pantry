@@ -54,6 +54,13 @@ pub const JOINT_BALL: i32 = ffi::mjtJoint_mjJNT_BALL as i32;
 pub const JOINT_SLIDE: i32 = ffi::mjtJoint_mjJNT_SLIDE as i32;
 pub const JOINT_HINGE: i32 = ffi::mjtJoint_mjJNT_HINGE as i32;
 
+/// MuJoCo geometry types, as `geom_type` holds them.
+pub const GEOM_PLANE: i32 = ffi::mjtGeom_mjGEOM_PLANE as i32;
+pub const GEOM_CAPSULE: i32 = ffi::mjtGeom_mjGEOM_CAPSULE as i32;
+pub const GEOM_CYLINDER: i32 = ffi::mjtGeom_mjGEOM_CYLINDER as i32;
+pub const GEOM_BOX: i32 = ffi::mjtGeom_mjGEOM_BOX as i32;
+pub const GEOM_MESH: i32 = ffi::mjtGeom_mjGEOM_MESH as i32;
+
 /// The engines are built and pinned against MuJoCo 4.0.0.
 pub fn require_version() -> Result<()> {
     ensure!(
@@ -155,6 +162,9 @@ model_arrays! {
     dof_damping, dof_damping_mut: f64 = |m| size(m.nv);
     dof_frictionloss, dof_frictionloss_mut: f64 = |m| size(m.nv);
     geom_bodyid: i32 = |m| size(m.ngeom);
+    geom_type: i32 = |m| size(m.ngeom);
+    geom_quat: f64 = |m| size(m.ngeom) * 4;
+    geom_rbound: f64 = |m| size(m.ngeom);
     site_bodyid: i32 = |m| size(m.nsite);
     geom_contype, geom_contype_mut: i32 = |m| size(m.ngeom);
     geom_conaffinity, geom_conaffinity_mut: i32 = |m| size(m.ngeom);
@@ -807,5 +817,448 @@ impl Spec {
             bail!("Cannot compile MuJoCo model: {message}");
         }
         Ok(Model::adopt(raw))
+    }
+}
+
+/// A body of a `Spec`, borrowed for an edit.
+pub struct SpecBody<'a> {
+    raw: *mut ffi::mjsBody,
+    spec: PhantomData<&'a mut Spec>,
+}
+
+/// A frame of a `Spec`: a pose that the elements set into it share.
+pub struct SpecFrame<'a> {
+    raw: *mut ffi::mjsFrame,
+    spec: PhantomData<&'a mut Spec>,
+}
+
+/// A joint of a `Spec`, borrowed for an edit.
+pub struct SpecJoint<'a> {
+    raw: *mut ffi::mjsJoint,
+    spec: PhantomData<&'a mut Spec>,
+}
+
+/// The contact parameters that a composition writes to each geometry of a part.
+pub struct ContactModel {
+    pub condim: i32,
+    pub friction: [f64; 3],
+    pub solref: [f64; 2],
+    pub solimp: [f64; 5],
+}
+
+impl SpecGeom<'_> {
+    pub fn set_rgba(&mut self, rgba: [f32; 4]) {
+        self.get().rgba = rgba;
+    }
+    pub fn size(&mut self) -> &mut [f64; 3] {
+        &mut self.get().size
+    }
+    fn set_contact_model(&mut self, contact: &ContactModel) {
+        let geom = self.get();
+        geom.condim = contact.condim;
+        geom.friction = contact.friction;
+        geom.solref = contact.solref;
+        geom.solimp = contact.solimp;
+    }
+    /// Gives the geometry the pose of `frame` (`mjs_setFrame`).
+    pub fn set_frame(&mut self, frame: &SpecFrame<'_>) -> Result<()> {
+        let rc = unsafe { ffi::mjs_setFrame(self.get().element, frame.raw) };
+        ensure!(rc == 0, "Cannot set a geometry into a frame");
+        Ok(())
+    }
+}
+
+impl SpecJoint<'_> {
+    pub fn set_damping(&mut self, damping: f64) {
+        unsafe { (*self.raw).damping[0] = damping }
+    }
+    pub fn set_armature(&mut self, armature: f64) {
+        unsafe { (*self.raw).armature = armature }
+    }
+}
+
+impl<'a> SpecBody<'a> {
+    pub fn position(&mut self) -> &mut [f64; 3] {
+        unsafe { &mut (*self.raw).pos }
+    }
+    pub fn quat(&mut self) -> &mut [f64; 4] {
+        unsafe { &mut (*self.raw).quat }
+    }
+
+    /// Adds a box geometry with the defaults of this body's class
+    /// (`mjs_addGeom`).
+    pub fn add_box(
+        &mut self,
+        name: &str,
+        position: [f64; 3],
+        half_size: [f64; 3],
+        rgba: [f32; 4],
+    ) -> Result<SpecGeom<'a>> {
+        let name = CString::new(name)?;
+        let raw = unsafe {
+            let geom = ffi::mjs_addGeom(self.raw, ptr::null());
+            ensure!(!geom.is_null(), "Cannot add a geometry to the spec");
+            ensure!(
+                ffi::mjs_setName((*geom).element, name.as_ptr()) == 0,
+                "A geometry of the spec already has this name"
+            );
+            (*geom).type_ = ffi::mjtGeom_mjGEOM_BOX;
+            (*geom).pos = position;
+            (*geom).size = half_size;
+            (*geom).rgba = rgba;
+            geom
+        };
+        Ok(SpecGeom {
+            raw,
+            spec: PhantomData,
+        })
+    }
+
+    /// Adds a site (`mjs_addSite`): a named point of this body.
+    pub fn add_site(
+        &mut self,
+        name: &str,
+        position: [f64; 3],
+        radius: f64,
+        group: i32,
+    ) -> Result<()> {
+        let name = CString::new(name)?;
+        unsafe {
+            let site = ffi::mjs_addSite(self.raw, ptr::null());
+            ensure!(!site.is_null(), "Cannot add a site to the spec");
+            ensure!(
+                ffi::mjs_setName((*site).element, name.as_ptr()) == 0,
+                "A site of the spec already has this name"
+            );
+            (*site).pos = position;
+            (*site).size = [radius, 0., 0.];
+            (*site).group = group;
+        }
+        Ok(())
+    }
+
+    /// Adds a hinge joint about `axis` (`mjs_addJoint`).
+    pub fn add_hinge(&mut self, name: &str, axis: [f64; 3], range: [f64; 2]) -> Result<()> {
+        let name = CString::new(name)?;
+        unsafe {
+            let joint = ffi::mjs_addJoint(self.raw, ptr::null());
+            ensure!(!joint.is_null(), "Cannot add a joint to the spec");
+            ensure!(
+                ffi::mjs_setName((*joint).element, name.as_ptr()) == 0,
+                "A joint of the spec already has this name"
+            );
+            (*joint).type_ = ffi::mjtJoint_mjJNT_HINGE;
+            (*joint).axis = axis;
+            (*joint).range = range;
+            (*joint).limited = ffi::mjtLimited_mjLIMITED_TRUE;
+        }
+        Ok(())
+    }
+
+    /// Adds a frame to this body (`mjs_addFrame`).
+    pub fn add_frame(&mut self, position: [f64; 3], quat: [f64; 4]) -> Result<SpecFrame<'a>> {
+        let raw = unsafe {
+            let frame = ffi::mjs_addFrame(self.raw, ptr::null_mut());
+            ensure!(!frame.is_null(), "Cannot add a frame to the spec");
+            (*frame).pos = position;
+            (*frame).quat = quat;
+            frame
+        };
+        Ok(SpecFrame {
+            raw,
+            spec: PhantomData,
+        })
+    }
+}
+
+/// The elements of one kind in a spec, in MuJoCo's order.
+fn spec_elements(spec: *mut ffi::mjSpec, kind: ffi::mjtObj) -> Vec<*mut ffi::mjsElement> {
+    let mut elements = Vec::new();
+    unsafe {
+        let mut element = ffi::mjs_firstElement(spec, kind);
+        while !element.is_null() {
+            elements.push(element);
+            element = ffi::mjs_nextElement(spec, element);
+        }
+    }
+    elements
+}
+
+/// The text of a spec string. A null string is empty.
+///
+/// # Safety
+/// `text` must be null or a string of a live spec.
+unsafe fn spec_text(text: *const ffi::mjString) -> String {
+    if text.is_null() {
+        return String::new();
+    }
+    let raw = unsafe { ffi::mjs_getString(text) };
+    if raw.is_null() {
+        return String::new();
+    }
+    unsafe { CStr::from_ptr(raw) }
+        .to_string_lossy()
+        .into_owned()
+}
+
+impl Spec {
+    /// Parses an MJCF document from memory (`mj_parseXMLString`). The
+    /// document names its mesh files below `directory`; it has no include.
+    pub fn parse_string(xml: &str, directory: &Path) -> Result<Self> {
+        require_version()?;
+        let xml = CString::new(xml).context("An MJCF document holds no NUL byte")?;
+        let mut error = [0 as std::ffi::c_char; 1024];
+        let raw = unsafe {
+            ffi::mj_parseXMLString(
+                xml.as_ptr(),
+                ptr::null(),
+                error.as_mut_ptr(),
+                error.len() as i32,
+            )
+        };
+        ensure!(
+            !raw.is_null(),
+            "Cannot parse MuJoCo model: {}",
+            error_text(&error)
+        );
+        let spec = Self { raw };
+        let mut directory = directory.to_string_lossy().into_owned();
+        if !directory.ends_with('/') {
+            directory.push('/');
+        }
+        let directory = CString::new(directory)?;
+        unsafe { ffi::mjs_setString((*spec.raw).modelfiledir, directory.as_ptr()) };
+        Ok(spec)
+    }
+
+    fn element(&self, kind: Object, name: &str) -> Result<Option<*mut ffi::mjsElement>> {
+        let name = CString::new(name)?;
+        let element = unsafe { ffi::mjs_findElement(self.raw, kind.raw(), name.as_ptr()) };
+        Ok((!element.is_null()).then_some(element))
+    }
+
+    fn error(&self) -> String {
+        unsafe { CStr::from_ptr(ffi::mjs_getError(self.raw)) }
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    /// Smooth friction cones (`option cone="elliptic"`).
+    pub fn set_elliptic_cone(&mut self) {
+        unsafe { (*self.raw).option.cone = ffi::mjtCone_mjCONE_ELLIPTIC as i32 }
+    }
+
+    /// Names the default class of this spec, so that it can be attached to
+    /// a spec that has its own.
+    pub fn name_defaults(&mut self, name: &str) -> Result<()> {
+        let name = CString::new(name)?;
+        let rc = unsafe {
+            let defaults = ffi::mjs_getSpecDefault(self.raw);
+            ensure!(!defaults.is_null(), "A spec has a default class");
+            ffi::mjs_setName((*defaults).element, name.as_ptr())
+        };
+        ensure!(rc == 0, "Cannot name the default class of a spec");
+        Ok(())
+    }
+
+    pub fn named_body(&mut self, name: &str) -> Result<Option<SpecBody<'_>>> {
+        let name = CString::new(name)?;
+        Ok(self.body(&name).map(|raw| SpecBody {
+            raw,
+            spec: PhantomData,
+        }))
+    }
+
+    pub fn named_geom(&mut self, name: &str) -> Result<Option<SpecGeom<'_>>> {
+        Ok(self.element(Object::Geom, name)?.map(|element| SpecGeom {
+            raw: unsafe { ffi::mjs_asGeom(element) },
+            spec: PhantomData,
+        }))
+    }
+
+    pub fn named_joint(&mut self, name: &str) -> Result<Option<SpecJoint<'_>>> {
+        Ok(self.element(Object::Joint, name)?.map(|element| SpecJoint {
+            raw: unsafe { ffi::mjs_asJoint(element) },
+            spec: PhantomData,
+        }))
+    }
+
+    /// The position of a named site in its parent's frame.
+    pub fn site_position(&mut self, name: &str) -> Result<Option<&mut [f64; 3]>> {
+        Ok(self
+            .element(Object::Site, name)?
+            .map(|element| unsafe { &mut (*ffi::mjs_asSite(element)).pos }))
+    }
+
+    /// Removes a named element before compilation (`mjs_delete`). A body
+    /// goes with its subtree.
+    pub fn delete(&mut self, kind: Object, name: &str) -> Result<()> {
+        let element = self
+            .element(kind, name)?
+            .with_context(|| format!("Spec has no {kind:?} named {name}"))?;
+        let rc = unsafe { ffi::mjs_delete(self.raw, element) };
+        ensure!(rc == 0, "Cannot delete {name} from spec: {}", self.error());
+        Ok(())
+    }
+
+    /// Removes every sensor.
+    pub fn delete_sensors(&mut self) -> Result<()> {
+        for element in spec_elements(self.raw, ffi::mjtObj_mjOBJ_SENSOR) {
+            let rc = unsafe { ffi::mjs_delete(self.raw, element) };
+            ensure!(rc == 0, "Cannot delete a sensor: {}", self.error());
+        }
+        Ok(())
+    }
+
+    /// Removes the display meshes: each mesh geometry that collides with
+    /// nothing, then each mesh, material and texture that no geometry
+    /// names. A composition never opens a display file.
+    pub fn discard_visual_meshes(&mut self) -> Result<()> {
+        let mut kept = std::collections::BTreeSet::new();
+        for element in spec_elements(self.raw, ffi::mjtObj_mjOBJ_GEOM) {
+            let (visual, mesh) = unsafe {
+                let geom = ffi::mjs_asGeom(element);
+                let visual = (*geom).type_ == ffi::mjtGeom_mjGEOM_MESH
+                    && (*geom).contype == 0
+                    && (*geom).conaffinity == 0;
+                if !visual {
+                    let empty = CString::default();
+                    ffi::mjs_setString((*geom).material, empty.as_ptr());
+                }
+                (visual, spec_text((*geom).meshname))
+            };
+            if visual {
+                let rc = unsafe { ffi::mjs_delete(self.raw, element) };
+                ensure!(rc == 0, "Cannot delete a display mesh: {}", self.error());
+            } else if !mesh.is_empty() {
+                kept.insert(mesh);
+            }
+        }
+        for kind in [
+            ffi::mjtObj_mjOBJ_MESH,
+            ffi::mjtObj_mjOBJ_MATERIAL,
+            ffi::mjtObj_mjOBJ_TEXTURE,
+        ] {
+            for element in spec_elements(self.raw, kind) {
+                let name = unsafe { spec_text(ffi::mjs_getName(element)) };
+                if kind == ffi::mjtObj_mjOBJ_MESH && kept.contains(&name) {
+                    continue;
+                }
+                let rc = unsafe { ffi::mjs_delete(self.raw, element) };
+                ensure!(rc == 0, "Cannot delete {name}: {}", self.error());
+            }
+        }
+        Ok(())
+    }
+
+    /// Writes one contact model to the default class and to each geometry.
+    pub fn set_contact_model(&mut self, contact: &ContactModel) {
+        unsafe {
+            let defaults = ffi::mjs_getSpecDefault(self.raw);
+            if !defaults.is_null() && !(*defaults).geom.is_null() {
+                SpecGeom {
+                    raw: (*defaults).geom,
+                    spec: PhantomData,
+                }
+                .set_contact_model(contact);
+            }
+        }
+        for element in spec_elements(self.raw, ffi::mjtObj_mjOBJ_GEOM) {
+            SpecGeom {
+                raw: unsafe { ffi::mjs_asGeom(element) },
+                spec: PhantomData,
+            }
+            .set_contact_model(contact);
+        }
+    }
+
+    /// Adds a position servo on a joint (`mjs_addActuator`), with a force
+    /// limit when `effort` gives one.
+    pub fn add_position_servo(
+        &mut self,
+        name: &str,
+        joint: &str,
+        kp: f64,
+        kv: f64,
+        effort: Option<f64>,
+    ) -> Result<()> {
+        let (name, joint) = (CString::new(name)?, CString::new(joint)?);
+        unsafe {
+            let actuator = ffi::mjs_addActuator(self.raw, ptr::null());
+            ensure!(!actuator.is_null(), "Cannot add an actuator to the spec");
+            ensure!(
+                ffi::mjs_setName((*actuator).element, name.as_ptr()) == 0,
+                "An actuator of the spec already has this name"
+            );
+            ffi::mjs_setString((*actuator).target, joint.as_ptr());
+            let mut kv = [kv];
+            let message = ffi::mjs_setToPosition(
+                actuator,
+                kp,
+                kv.as_mut_ptr(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+                0.,
+            );
+            ensure!(
+                message.is_null() || *message == 0,
+                "Cannot make a position servo: {}",
+                CStr::from_ptr(message).to_string_lossy()
+            );
+            (*actuator).trntype = ffi::mjtTrn_mjTRN_JOINT;
+            if let Some(effort) = effort {
+                (*actuator).forcelimited = ffi::mjtLimited_mjLIMITED_TRUE;
+                (*actuator).forcerange = [-effort, effort];
+            }
+        }
+        Ok(())
+    }
+
+    fn attach(&mut self, parent: *mut ffi::mjsElement, child: Spec, prefix: &str) -> Result<()> {
+        let prefix = CString::new(prefix)?;
+        let empty = CString::default();
+        let attached = unsafe {
+            ffi::mjs_attach(
+                parent,
+                (*child.raw).element,
+                prefix.as_ptr(),
+                empty.as_ptr(),
+            )
+        };
+        // The parent holds the attached elements; dropping `child` releases
+        // only this handle of it.
+        ensure!(
+            !attached.is_null(),
+            "Cannot attach a spec: {}",
+            self.error()
+        );
+        Ok(())
+    }
+
+    /// Attaches a whole spec at a named site of this one (`mjs_attach`),
+    /// each of its names with `prefix`.
+    pub fn attach_at_site(&mut self, child: Spec, site: &str, prefix: &str) -> Result<()> {
+        let site = self
+            .element(Object::Site, site)?
+            .with_context(|| format!("Spec has no site named {site}"))?;
+        self.attach(site, child, prefix)
+    }
+
+    /// Attaches a whole spec to the world at a pose (`mjs_addFrame`, then
+    /// `mjs_attach`).
+    pub fn attach_at_pose(
+        &mut self,
+        child: Spec,
+        position: [f64; 3],
+        quat: [f64; 4],
+        prefix: &str,
+    ) -> Result<()> {
+        let frame = self.world()?.add_frame(position, quat)?.raw;
+        self.attach(unsafe { (*frame).element }, child, prefix)
+    }
+
+    /// The world body.
+    pub fn world(&mut self) -> Result<SpecBody<'_>> {
+        self.named_body("world")?.context("A spec has a world body")
     }
 }

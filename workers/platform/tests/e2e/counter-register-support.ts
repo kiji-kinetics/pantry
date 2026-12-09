@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import {
   CommerceAdminClient,
@@ -14,11 +14,24 @@ import { persistProviderResourceSnapshot } from "@kiji-kinetics/connections/data
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import {
+  openRegisterMenuSale,
+  recordCounterSaleCash,
+  type CounterSaleMutationTransport,
+  type CounterSaleReadTransport,
+} from "@kiji-kinetics/area-cafe/ui/features/terminals/counter-sale-api";
+import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import {
   commerceClient,
+  commerceHeaders,
   commerceWorkspace,
   connectCommerceFixture,
 } from "./commerce-support";
 import { controlBase } from "./device-fleet-support";
+import {
+  PUBLIC_ORIGIN,
+  controlReadHeaders,
+} from "./hibernatable-socket-support";
 import { organisationDatabase } from "./organisation-database";
 
 /**
@@ -174,18 +187,53 @@ export async function setupRegisterShop(tag: string) {
   );
   expect(menuPublished.outcome).toBe("applied");
 
+  await publishCashCounter(admin, {
+    merchantId,
+    organisationId,
+    locationId,
+    channelId,
+    configurationId: `pos_cfg_${tag}`,
+    publishedBy: owner.identity.userId,
+  });
+
+  return {
+    organisationId,
+    merchantId,
+    locationId,
+    base: controlBase(organisationId),
+    owner,
+    staff,
+    viewer,
+  };
+}
+
+/**
+ * Publishes the first policy of a counter that sells the published café menu
+ * and takes cash, with consumption tax included.
+ */
+export async function publishCashCounter(
+  admin: CommerceAdminClient,
+  counter: Readonly<{
+    merchantId: string;
+    organisationId: string;
+    locationId: string;
+    channelId: string;
+    configurationId: string;
+    publishedBy: string;
+  }>,
+): Promise<void> {
   await required(
     admin.publishPointOfSaleConfiguration({
       schemaVersion: "commerce.publish-point-of-sale-configuration.v1",
-      merchantId,
+      merchantId: counter.merchantId,
       expectedRevision: null,
-      publishedAt: new Date(now).toISOString(),
-      publishedBy: owner.identity.userId,
+      publishedAt: new Date().toISOString(),
+      publishedBy: counter.publishedBy,
       configuration: {
-        configurationId: `pos_cfg_${tag}`,
-        organisationId,
-        pantryLocationId: locationId,
-        salesChannelId: channelId,
+        configurationId: counter.configurationId,
+        organisationId: counter.organisationId,
+        pantryLocationId: counter.locationId,
+        salesChannelId: counter.channelId,
         currency: "JPY",
         supportedItems: [],
         catalogScope: {
@@ -212,16 +260,43 @@ export async function setupRegisterShop(tag: string) {
       },
     }),
   );
+}
 
-  return {
+/**
+ * One paid cash sale of menu entries, rung up and settled with the Portal's
+ * own Register calls: the exact total in cash. The sale waits for pickup.
+ */
+export async function sellForCash(
+  session: IssuedControlSession,
+  organisationId: string,
+  locationId: string,
+  menuEntryIds: readonly string[],
+): Promise<CounterSale> {
+  const portal = portalCounterTransports(session);
+  const opened = await openRegisterMenuSale(
     organisationId,
-    merchantId,
-    locationId,
-    base: controlBase(organisationId),
-    owner,
-    staff,
-    viewer,
-  };
+    {
+      pantryLocationId: locationId,
+      tenderMode: "cash",
+      lines: menuEntryIds.map((menuEntryId) => ({
+        menuId: MENU_ID,
+        menuEntryId,
+        modifierOptionIds: [],
+        quantity: 1,
+      })),
+    },
+    portal.mutate,
+    portal.read,
+  );
+  if (opened.quote === null) throw new Error("The sale has no quote");
+  const paid = await recordCounterSaleCash(
+    organisationId,
+    opened,
+    opened.quote.amount,
+    portal.mutate,
+  );
+  expect(paid.state).toBe("complete");
+  return paid;
 }
 
 export function menuLine(
@@ -321,4 +396,45 @@ export async function connectSquareSandbox(
     now,
   });
   return { integrationAccountId, providerLocationId };
+}
+
+/**
+ * The Register's own calls, as the Portal sends them: the request key that the
+ * Register makes for each press, the session's cookie and CSRF token, and no
+ * configuration version. A refused call throws with the Platform's answer.
+ */
+export function portalCounterTransports(
+  session: IssuedControlSession,
+): Readonly<{
+  mutate: CounterSaleMutationTransport;
+  read: CounterSaleReadTransport;
+}> {
+  return {
+    mutate: async (path, method, body, key) => {
+      const headers = commerceHeaders(session);
+      headers.set("idempotency-key", key);
+      const response = await exports.default.fetch(`${PUBLIC_ORIGIN}${path}`, {
+        method,
+        headers,
+        body: JSON.stringify(body),
+      });
+      const answer: unknown = await response.json();
+      if (!response.ok)
+        throw new Error(
+          `${method} ${path}: ${response.status} ${JSON.stringify(answer)}`,
+        );
+      return answer;
+    },
+    read: async (path) => {
+      const response = await exports.default.fetch(`${PUBLIC_ORIGIN}${path}`, {
+        headers: controlReadHeaders(session),
+      });
+      const answer: unknown = await response.json();
+      if (!response.ok)
+        throw new Error(
+          `GET ${path}: ${response.status} ${JSON.stringify(answer)}`,
+        );
+      return answer;
+    },
+  };
 }

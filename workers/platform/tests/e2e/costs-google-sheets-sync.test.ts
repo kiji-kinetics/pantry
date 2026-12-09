@@ -47,6 +47,7 @@ import {
 import { allowHeldStep } from "./chat-journey-support";
 import { publishCafeMenu } from "./cafe-order-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
+import { fetchCosts } from "./costs-support";
 import { installMemoryFixture, type Member } from "./memory-support";
 import { network } from "./network";
 import { providerClient } from "./pi-sdk-effect-support";
@@ -125,26 +126,6 @@ async function readDraftCells(
   };
   return Object.fromEntries(
     body.value.cells.map((cell) => [cell.cellKey, cell.value]),
-  );
-}
-
-async function fetchCosts(
-  person: Member,
-  organisationPath: string,
-  method: "GET" | "POST",
-  body?: unknown,
-): Promise<Response> {
-  const headers = commerceHeaders(person.session);
-  if (method === "POST") {
-    headers.set("idempotency-key", crypto.randomUUID());
-  }
-  return exports.default.fetch(
-    `https://localhost${organisationPath}/commerce/costs`,
-    {
-      method,
-      headers,
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    },
   );
 }
 

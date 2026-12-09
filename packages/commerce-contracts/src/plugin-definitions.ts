@@ -13,29 +13,6 @@ function pluginProblems(plugin: PluginDefinition): string[] {
   if (plugin.version === 0) problems.push(`${id}: versions start at 1`);
   if (plugin.title.trim() === "" || plugin.purpose.trim() === "")
     problems.push(`${id}: the title and purpose must not be empty`);
-  const contributions = plugin.contributions;
-  switch (plugin.kind) {
-    case "built_in":
-      if (contributions.functions.length > 0 || plugin.limits !== undefined)
-        problems.push(`${id}: a built-in plugin has no functions or limits`);
-      break;
-    case "merchant":
-      if (
-        contributions.routes.length > 0 ||
-        contributions.pipelineSteps.length > 0
-      )
-        problems.push(
-          `${id}: a merchant plugin owns no routes or pipeline steps`,
-        );
-      if (plugin.limits === undefined)
-        problems.push(`${id}: a merchant plugin needs limits`);
-      break;
-  }
-  for (const definition of contributions.functions)
-    if (!plugin.requirements.hookPoints.includes(definition.hookPoint))
-      problems.push(
-        `${id}.${definition.functionId}: its hook point is not in the requirements`,
-      );
   if (plugin.requirements.dependsOn.includes(id))
     problems.push(`${id}: a plugin cannot depend on itself`);
   return problems;

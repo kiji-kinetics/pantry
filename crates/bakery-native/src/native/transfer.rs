@@ -35,35 +35,62 @@ pub struct Contact<'a> {
     pub second_is_tray: bool,
 }
 
+/// One carrier body of the world: a tray with a free joint.
+pub(super) struct Carrier {
+    pub(super) body: usize,
+    pub(super) qpos: usize,
+    pub(super) dof: usize,
+    // The tray's geometry with the collision masks it was compiled with.
+    pub(super) geoms: Vec<(usize, i32, i32)>,
+    pub(super) parked: bool,
+}
+
+/// The hinge of an articulated oven door and its position servo.
+pub(super) struct DoorJoint {
+    pub(super) qpos: usize,
+    pub(super) dof: usize,
+    pub(super) actuator: usize,
+    /// The angle that the servo holds, in radians.
+    pub(super) target: f64,
+}
+
+/// What a composed workcell adds to the transfer world (`native/composed.rs`).
+pub(super) struct Composed {
+    pub(super) door: Option<DoorJoint>,
+    /// The box obstacles of the layout, by geometry id.
+    pub(super) obstacles: Vec<usize>,
+    /// The geometry of the arm and the tool.
+    pub(super) moving: Vec<usize>,
+}
+
 pub struct Engine {
-    model: Model,
-    live: Data,
-    ik: Data,
-    probe: Data,
-    arm: Arm,
-    grasp: usize,
-    tray: usize,
+    pub(super) model: Model,
+    pub(super) live: Data,
+    pub(super) ik: Data,
+    pub(super) probe: Data,
+    pub(super) arm: Arm,
+    pub(super) grasp: usize,
+    /// The carrier bodies. A baked scene has one; a composed workcell has
+    /// one for each carrier slot. An operation handles the active one.
+    pub(super) carriers: Vec<Carrier>,
+    pub(super) active: usize,
+    pub(super) composed: Option<Composed>,
     tool: usize,
     jaw: usize,
-    tray_qpos: usize,
-    tray_dof: usize,
-    clamp_qpos: usize,
+    pub(super) clamp_qpos: usize,
     clamp_actuator: usize,
     is_spanner: bool,
     oven_shelf: u8,
     oven_supports: [String; 2],
     oven_guides: [String; 2],
-    // The tray's geometry with the collision masks it was compiled with.
-    tray_geoms: Vec<(usize, i32, i32)>,
-    parked: bool,
     reference: Option<usize>,
-    names: GeomNames,
+    pub(super) names: GeomNames,
     /// For each geometry: the robot owns it.
     arm_geoms: Vec<bool>,
-    stages: Stages,
+    pub(super) stages: Stages,
     /// Solver steps computed so far: integration steps, inverse-kinematics
     /// iterations and probe poses. An operation's budget counts them.
-    work: u64,
+    pub(super) work: u64,
     ratings: Ratings,
     /// The force clamp of each arm actuator, in N·m.
     clamps: [f64; 6],
@@ -73,33 +100,28 @@ fn id(model: &Model, kind: Object, name: &str) -> Result<usize> {
     required(model, kind, name, "model")
 }
 
-/// The fixture with the cell's layout, ingredient load and table, compiled.
-fn compile(
-    path: &Path,
-    layout: Layout,
+/// Writes the cell's ingredient load, its table contact and, for a
+/// persistent cell, its reference body into a fixture before compilation.
+/// `contents` names the ingredient geometry of each carrier.
+fn prepare(
+    spec: &mut Spec,
     ingredients: IngredientLoad,
     persistent: bool,
-) -> Result<Model> {
-    let mut spec = Spec::parse(path)?;
-    if layout != Layout::Fixed {
-        let rack = spec
-            .body_position(c"cell_rack")
-            .context("Fixture has no named rack body")?;
-        let offset = layout.offset();
-        rack[0] += offset[0];
-        rack[1] += offset[1];
+    contents: &[String],
+) -> Result<()> {
+    for name in contents {
+        let mut contents = spec
+            .named_geom(name)?
+            .context("Fixture has no ingredient geometry")?;
+        contents.set_mass(ingredients.mass_kg);
+        if ingredients.mass_kg == 0. {
+            contents.set_collisions(0, 0);
+        }
+        // Tray local Y points forward; local X points toward negative lateral.
+        let position = contents.position();
+        position[0] = -f64::from(ingredients.lateral_mm) / 1000.;
+        position[1] = f64::from(ingredients.forward_mm) / 1000.;
     }
-    let mut contents = spec
-        .geom(c"cold_contents")
-        .context("Fixture has no ingredient geometry")?;
-    contents.set_mass(ingredients.mass_kg);
-    if ingredients.mass_kg == 0. {
-        contents.set_collisions(0, 0);
-    }
-    // Tray local Y points forward; local X points toward negative lateral.
-    let position = contents.position();
-    position[0] = -f64::from(ingredients.lateral_mm) / 1000.;
-    position[1] = f64::from(ingredients.forward_mm) / 1000.;
     // Every world has one table (Refactor 16, step 5). The tray overhangs the
     // table's edge. With the default contact it sinks 0.18 mm there, tilts,
     // and creeps down that slope at 1 µm/s. A steel top does not yield: give
@@ -133,6 +155,31 @@ fn compile(
         )
         .context("Fixture has no source table for a reference body")?;
     }
+    Ok(())
+}
+
+/// The fixture with the cell's layout, ingredient load and table, compiled.
+fn compile(
+    path: &Path,
+    layout: Layout,
+    ingredients: IngredientLoad,
+    persistent: bool,
+) -> Result<Model> {
+    let mut spec = Spec::parse(path)?;
+    if layout != Layout::Fixed {
+        let rack = spec
+            .body_position(c"cell_rack")
+            .context("Fixture has no named rack body")?;
+        let offset = layout.offset();
+        rack[0] += offset[0];
+        rack[1] += offset[1];
+    }
+    prepare(
+        &mut spec,
+        ingredients,
+        persistent,
+        &["cold_contents".to_owned()],
+    )?;
     spec.compile()
 }
 
@@ -169,6 +216,35 @@ impl Engine {
     ) -> Result<Self> {
         ingredients.validate()?;
         let model = compile(path, layout, ingredients, persistent)?;
+        Self::bind(model, robot, oven_shelf, persistent, &[String::new()])
+    }
+
+    /// The world of a composed workcell (`compose.rs`): the same fixture
+    /// edits, then one carrier body for each slot of the layout.
+    pub(super) fn compose(
+        mut spec: Spec,
+        robot: &RobotSpec,
+        ingredients: IngredientLoad,
+        carriers: &[String],
+    ) -> Result<Self> {
+        ingredients.validate()?;
+        let contents: Vec<String> = carriers
+            .iter()
+            .map(|prefix| format!("{prefix}cold_contents"))
+            .collect();
+        prepare(&mut spec, ingredients, true, &contents)?;
+        Self::bind(spec.compile()?, robot, None, true, carriers)
+    }
+
+    /// Binds the named objects of a compiled world. `carriers` gives the
+    /// name prefix of each carrier body.
+    fn bind(
+        model: Model,
+        robot: &RobotSpec,
+        oven_shelf: Option<u8>,
+        persistent: bool,
+        carriers: &[String],
+    ) -> Result<Self> {
         let names = GeomNames::read(&model);
         let arm_geoms = names
             .geometry
@@ -178,17 +254,26 @@ impl Engine {
         let (live, ik, probe) = (model.make_data()?, model.make_data()?, model.make_data()?);
         let lookup = |kind, name: &str| id(&model, kind, name);
         let arm = Arm::bind(&model, robot, lookup)?;
-        let tray = lookup(Object::Body, "mbco_tray")?;
-        let tray_joint = lookup(Object::Joint, "mbco_tray_free")?;
-        ensure!(
-            model.jnt_type()[tray_joint] == mj::JOINT_FREE,
-            "Tray must have a free joint"
-        );
+        let mut bodies = Vec::with_capacity(carriers.len());
+        for prefix in carriers {
+            let body = lookup(Object::Body, &format!("{prefix}mbco_tray"))?;
+            let joint = lookup(Object::Joint, &format!("{prefix}mbco_tray_free"))?;
+            ensure!(
+                model.jnt_type()[joint] == mj::JOINT_FREE,
+                "Tray must have a free joint"
+            );
+            bodies.push(Carrier {
+                body,
+                qpos: model.jnt_qposadr()[joint] as usize,
+                dof: model.jnt_dofadr()[joint] as usize,
+                geoms: (0..model.ngeom())
+                    .filter(|&id| model.geom_bodyid()[id] == body as i32)
+                    .map(|id| (id, model.geom_contype()[id], model.geom_conaffinity()[id]))
+                    .collect(),
+                parked: false,
+            });
+        }
         let clamp = lookup(Object::Joint, "clamp_opening")?;
-        let tray_geoms = (0..model.ngeom())
-            .filter(|&id| model.geom_bodyid()[id] == tray as i32)
-            .map(|id| (id, model.geom_contype()[id], model.geom_conaffinity()[id]))
-            .collect();
         let ratings = robot.ratings.clone();
         let range = model.actuator_forcerange();
         let clamps = std::array::from_fn(|index| range[arm.actuators[index] * 2 + 1]);
@@ -222,8 +307,6 @@ impl Engine {
             grasp: lookup(Object::Site, "cell_grasp")?,
             tool: lookup(Object::Body, "cell_gripper")?,
             jaw: lookup(Object::Body, "cell_upper_jaw")?,
-            tray_qpos: model.jnt_qposadr()[tray_joint] as usize,
-            tray_dof: model.jnt_dofadr()[tray_joint] as usize,
             clamp_qpos: model.jnt_qposadr()[clamp] as usize,
             clamp_actuator: lookup(Object::Actuator, "clamp_servo")?,
             is_spanner,
@@ -235,10 +318,10 @@ impl Engine {
             } else {
                 None
             },
-            tray,
-            tray_geoms,
+            carriers: bodies,
+            active: 0,
+            composed: None,
             arm,
-            parked: false,
             names,
             arm_geoms,
             stages: Stages::default(),
@@ -327,13 +410,15 @@ impl Engine {
     }
 
     pub fn restore(&mut self, state: &[f64]) -> Result<()> {
-        let tray_qpos = self.tray_qpos;
+        let carriers = &self.carriers;
         restore_state(&self.model, &mut self.live, state, "", |data| {
-            let quat = &data.qpos()[tray_qpos + 3..tray_qpos + 7];
-            ensure!(
-                (quat.iter().map(|v| v * v).sum::<f64>() - 1.).abs() < 1e-6,
-                "Invalid tray quaternion"
-            );
+            for carrier in carriers {
+                let quat = &data.qpos()[carrier.qpos + 3..carrier.qpos + 7];
+                ensure!(
+                    (quat.iter().map(|v| v * v).sum::<f64>() - 1.).abs() < 1e-6,
+                    "Invalid tray quaternion"
+                );
+            }
             Ok(())
         })
     }
@@ -353,25 +438,45 @@ impl Engine {
         self.model.forward(&mut self.live);
     }
 
-    fn write_tray(&mut self, pose: &[f64; 7]) {
-        self.live.qpos_mut()[self.tray_qpos..self.tray_qpos + 7].copy_from_slice(pose);
-        self.live.qvel_mut()[self.tray_dof..self.tray_dof + 6].fill(0.);
+    /// The body of the carrier that an operation handles, if the world has
+    /// a carrier.
+    pub(super) fn tray(&self) -> Option<usize> {
+        self.carriers.get(self.active).map(|carrier| carrier.body)
     }
 
-    fn collide_tray(&mut self, enabled: bool) {
+    pub(super) fn write_carrier(&mut self, index: usize, pose: &[f64; 7]) {
+        let Some(carrier) = self.carriers.get(index) else {
+            return;
+        };
+        self.live.qpos_mut()[carrier.qpos..carrier.qpos + 7].copy_from_slice(pose);
+        self.live.qvel_mut()[carrier.dof..carrier.dof + 6].fill(0.);
+    }
+
+    /// Writes the collision masks of a carrier's geometry: the masks it was
+    /// compiled with, or none.
+    fn mask_carrier(&mut self, index: usize, enabled: bool) {
         self.stages.clear();
-        for &(id, contype, conaffinity) in &self.tray_geoms {
+        let Some(carrier) = self.carriers.get(index) else {
+            return;
+        };
+        for &(id, contype, conaffinity) in &carrier.geoms {
             self.model.geom_contype_mut()[id] = if enabled { contype } else { 0 };
             self.model.geom_conaffinity_mut()[id] = if enabled { conaffinity } else { 0 };
         }
+    }
+
+    fn collide_tray(&mut self, enabled: bool) {
+        if let Some(carrier) = self.carriers.get_mut(self.active) {
+            carrier.parked = !enabled;
+        }
+        self.mask_carrier(self.active, enabled);
     }
 
     /// Makes the carrier body inactive: no collisions, held at its parking
     /// pose after every step. Nothing else in the world is written.
     pub fn park_tray(&mut self) {
         self.collide_tray(false);
-        self.parked = true;
-        self.write_tray(&PARKED_TRAY);
+        self.write_carrier(self.active, &PARKED_TRAY);
         self.model.forward(&mut self.live);
     }
 
@@ -379,8 +484,8 @@ impl Engine {
     /// it was compiled with. Nothing else in the world is written.
     pub fn place_tray(&mut self, pose: &[f64; 7]) {
         self.collide_tray(true);
-        self.parked = false;
-        self.write_tray(pose);
+
+        self.write_carrier(self.active, pose);
         self.model.forward(&mut self.live);
     }
 
@@ -416,7 +521,11 @@ impl Engine {
         let (qvel, force) = (self.live.qvel(), self.live.actuator_force());
         let body = self.model.geom_bodyid();
         let owner = |geom: i32| body[geom as usize] as usize;
-        let held = |geom: i32| [self.tray, self.tool, self.jaw].contains(&owner(geom));
+        let tray = self.tray();
+        let held = |geom: i32| {
+            let owner = owner(geom);
+            owner == self.tool || owner == self.jaw || Some(owner) == tray
+        };
         let mut penetration = 0_f64;
         let mut deepest = None;
         let mut supported = false;
@@ -431,16 +540,16 @@ impl Engine {
                 penetration = -contact.dist;
                 deepest = Some([first, second]);
             }
-            let tray = (owner(first) == self.tray, owner(second) == self.tray);
-            supported |= (tray.0 && !held(second)) || (tray.1 && !held(first));
+            let on_tray = (Some(owner(first)) == tray, Some(owner(second)) == tray);
+            supported |= (on_tray.0 && !held(second)) || (on_tray.1 && !held(first));
         }
-        let carried = (carrying && !supported).then(|| {
+        let carried = tray.filter(|_| carrying && !supported).map(|tray| {
             // The grasp site in the tray's frame. The tray's rotation matrix
             // is row-major, so its transpose maps a world vector into the
             // tray. A tray that turns about the grip keeps this point; a
             // tray that slides in the grip moves it.
-            let rotation = &self.live.xmat()[self.tray * 9..self.tray * 9 + 9];
-            let offset = self.grasp_site() - point(self.live.xpos(), self.tray);
+            let rotation = &self.live.xmat()[tray * 9..tray * 9 + 9];
+            let offset = self.grasp_site() - point(self.live.xpos(), tray);
             std::array::from_fn(|axis| {
                 (0..3)
                     .map(|row| rotation[row * 3 + axis] * offset[row])
@@ -464,18 +573,40 @@ impl Engine {
     }
 
     pub fn tray_speed(&self) -> [f64; 6] {
-        self.live.qvel()[self.tray_dof..self.tray_dof + 6]
-            .try_into()
-            .unwrap()
+        self.carrier_speed(self.active)
+    }
+
+    pub(super) fn carrier_speed(&self, index: usize) -> [f64; 6] {
+        self.carriers.get(index).map_or([0.; 6], |carrier| {
+            std::array::from_fn(|axis| self.live.qvel()[carrier.dof + axis])
+        })
+    }
+
+    pub(super) fn carrier_pose(&self, index: usize) -> [f64; 7] {
+        self.carriers
+            .get(index)
+            .map_or(PARKED_TRAY, |carrier| pose(&self.live, carrier.body))
     }
 
     pub fn sample(&self, step: usize) -> Sample {
+        let composed = self.composed.as_ref();
         Sample {
             step,
             joints: self.joints(),
-            tray: pose(&self.live, self.tray),
+            tray: self.carrier_pose(self.active),
             tool: pose(&self.live, self.tool),
             jaw: pose(&self.live, self.jaw),
+            // A composed workcell records each carrier slot and its door.
+            carriers: if composed.is_some() {
+                (0..self.carriers.len())
+                    .map(|index| self.carrier_pose(index))
+                    .collect()
+            } else {
+                Vec::new()
+            },
+            door: composed
+                .and_then(|composed| composed.door.as_ref())
+                .map(|door| self.live.qpos()[door.qpos]),
         }
     }
 
@@ -498,8 +629,10 @@ impl Engine {
         self.model.reset(&mut self.probe);
         let open_jaw = self.open_jaw_m();
         let qpos = self.probe.qpos_mut();
-        for index in 0..3 {
-            qpos[self.tray_qpos + index] = if index == 2 { -10. } else { 0. };
+        if let Some(carrier) = self.carriers.get(self.active) {
+            for index in 0..3 {
+                qpos[carrier.qpos + index] = if index == 2 { -10. } else { 0. };
+            }
         }
         qpos[self.clamp_qpos] = if closed { 0. } else { open_jaw };
         self.arm.set_joints(&mut self.probe, angles);
@@ -512,7 +645,8 @@ impl Engine {
         let (model, probe) = (&self.model, &self.probe);
         let nv = model.nv();
         let mut jacobian = vec![0.; 3 * nv];
-        if carrying {
+        let tray = self.tray().filter(|_| carrying);
+        if let Some(tray) = tray {
             let site = probe.site_xpos();
             let mut center = [0.; 3];
             for axis in 0..3 {
@@ -530,18 +664,18 @@ impl Engine {
             let (xmat, ipos) = (self.live.xmat(), model.body_ipos());
             for axis in 0..3 {
                 for local in 0..3 {
-                    center[axis] +=
-                        xmat[self.tray * 9 + axis * 3 + local] * ipos[self.tray * 3 + local];
+                    center[axis] += xmat[tray * 9 + axis * 3 + local] * ipos[tray * 3 + local];
                 }
             }
             model.jac_point(probe, &center, self.tool, &mut jacobian);
         }
-        let (gravity, mass) = (model.gravity(), model.body_mass()[self.tray]);
+        let mass = tray.map_or(0., |tray| model.body_mass()[tray]);
+        let gravity = model.gravity();
         let range = model.actuator_forcerange();
         for index in 0..6 {
             let dof = self.arm.velocities[index];
             let mut torque = probe.qfrc_bias()[dof];
-            if carrying {
+            if tray.is_some() {
                 for axis in 0..3 {
                     torque -= jacobian[axis * nv + dof] * mass * gravity[axis];
                 }
@@ -564,15 +698,16 @@ impl Engine {
         self.names.pairs(&self.model, &self.live)
     }
 
-    fn contacts<'a>(&'a self, data: &Data) -> Vec<Contact<'a>> {
+    pub(super) fn contacts<'a>(&'a self, data: &Data) -> Vec<Contact<'a>> {
         let body = self.model.geom_bodyid();
+        let tray = self.tray().map(|tray| tray as i32);
         GeomNames::penetrating(data)
             .map(|(first, second)| Contact {
                 involves_arm: self.arm_geoms[first] || self.arm_geoms[second],
                 first: &self.names.geometry[first],
                 second: &self.names.geometry[second],
-                first_is_tray: body[first] == self.tray as i32,
-                second_is_tray: body[second] == self.tray as i32,
+                first_is_tray: Some(body[first]) == tray,
+                second_is_tray: Some(body[second]) == tray,
             })
             .collect()
     }
@@ -602,17 +737,28 @@ impl Engine {
         let range = self.model.actuator_forcerange_mut();
         range[self.clamp_actuator * 2] = -limit;
         range[self.clamp_actuator * 2 + 1] = limit;
+        // `mj_setConst` reads the collision masks of each body from its
+        // geometry. A parked carrier has none: it gets the masks it was
+        // compiled with for the call, so that it collides again when a
+        // later admission gives them back to its geometry.
+        let parked: Vec<usize> = (0..self.carriers.len())
+            .filter(|index| self.carriers[*index].parked)
+            .collect();
+        for &index in &parked {
+            self.mask_carrier(index, true);
+        }
         self.model.set_const(&mut self.live);
+        for index in parked {
+            self.mask_carrier(index, false);
+        }
     }
 
     pub fn step(&mut self, angles: &[f64; 6], compensate: bool, jaw: f64) -> Result<()> {
         self.work += 1;
-        let payload = compensate.then(|| Payload {
+        let payload = self.tray().filter(|_| compensate).map(|tray| Payload {
             body: self.tool,
-            point: self.live.xipos()[self.tray * 3..self.tray * 3 + 3]
-                .try_into()
-                .unwrap(),
-            mass: self.model.body_mass()[self.tray],
+            point: std::array::from_fn(|axis| self.live.xipos()[tray * 3 + axis]),
+            mass: self.model.body_mass()[tray],
         });
         servo::command(
             &self.model,
@@ -624,9 +770,14 @@ impl Engine {
             payload,
         );
         self.live.ctrl_mut()[self.clamp_actuator] = jaw;
+        if let Some(door) = self.composed.as_ref().and_then(|c| c.door.as_ref()) {
+            self.live.ctrl_mut()[door.actuator] = door.target;
+        }
         self.model.step(&mut self.live, &mut self.stages);
-        if self.parked {
-            self.write_tray(&PARKED_TRAY);
+        for index in 0..self.carriers.len() {
+            if self.carriers[index].parked {
+                self.write_carrier(index, &PARKED_TRAY);
+            }
         }
         servo::settle(
             &self.model,

@@ -1,3 +1,4 @@
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import { workspaceCanvasLabelAllowsReaders } from "@kiji-kinetics/conversation/chat/conversation-disclosure";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { decideChatFlowDelivery } from "@kiji-kinetics/conversation/chat/information-flow";
@@ -36,6 +37,9 @@ import {
 import { parseRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { authorizeSessionTurnOrigin } from "@kiji-kinetics/conversation/chat/turn-access";
+
+// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
+const chatText = CHAT_TEXTS.text;
 
 type StreamInput = {
   readonly env: Env;
@@ -123,7 +127,7 @@ async function runPortalChatStream(
           writer,
           input.afterSequence,
           terminalSequence(input.afterSequence, -1),
-          "Conversation unavailable.",
+          chatText("Conversation unavailable."),
         );
         return;
       }
@@ -151,7 +155,9 @@ async function runPortalChatStream(
           writer,
           input.afterSequence,
           terminalSequence(input.afterSequence, step),
-          "This response is unavailable or has been replaced by a newer request.",
+          chatText(
+            "This response is unavailable or has been replaced by a newer request.",
+          ),
         );
         return;
       }
@@ -209,7 +215,7 @@ async function runPortalChatStream(
       await writeRecord(writer, input.afterSequence, {
         kind: "progress",
         sequence: step * STEP_SEQUENCE_SIZE + ACTIVITY_SEQUENCE_OFFSET,
-        label: "Processing the response…",
+        label: chatText("Processing the response…"),
       });
     }
   } catch (error) {
@@ -268,7 +274,9 @@ async function streamConversationStep(
       writer,
       input.afterSequence,
       terminalSequence(input.afterSequence, stream.step),
-      "The response could not be resumed. Retry it from the saved conversation.",
+      chatText(
+        "The response could not be resumed. Retry it from the saved conversation.",
+      ),
     );
     return false;
   }
@@ -522,17 +530,17 @@ function agentProgressLabel(
   switch (event.type) {
     case "agent_tool_use":
     case "custom_tool_use":
-      return `Using ${event.tool}.`;
+      return chatText("Using {tool}.", { tool: event.tool });
     case "status":
       switch (event.state) {
         case "starting":
-          return "Starting…";
+          return chatText("Starting…");
         case "running":
-          return "Working…";
+          return chatText("Working…");
         case "waiting_input":
-          return "Waiting for input.";
+          return chatText("Waiting for input.");
         case "waiting_approval":
-          return "Waiting for approval.";
+          return chatText("Waiting for approval.");
         default:
           return assertNever(event.state);
       }

@@ -76,7 +76,6 @@ import {
   shippingTrackingMutation,
 } from "../fulfillment-mutations.ts";
 import {
-  draftOrderMutation,
   orderEditMutation,
   orderExchangeMutation,
   returnMutation,
@@ -94,6 +93,7 @@ import {
 import {
   cancellationReservation,
   cancellationResolutionMutation,
+  refundedOrderCloseMutation,
   refundReservation,
   refundResolutionMutation,
 } from "../after-sale-mutations.ts";
@@ -145,10 +145,6 @@ import type {
 } from "../fulfillment-planning.ts";
 import type { CatalogEditPlan } from "../catalog-edits.ts";
 import {
-  DraftOrderCommandAuthority,
-  type DraftOrderCommitRequest,
-} from "../../plugins/draft-orders/index.ts";
-import {
   ReturnCommandAuthority,
   type ReturnCommitRequest,
 } from "../../plugins/returns/index.ts";
@@ -171,10 +167,6 @@ import {
   type MarketCommitRequest,
 } from "../../plugins/markets/index.ts";
 import {
-  CompanyAuthority,
-  InvoiceAuthority,
-} from "../../plugins/companies/index.ts";
-import {
   DiscountAuthority,
   type DiscountCommitRequest,
 } from "../../plugins/discounts/index.ts";
@@ -186,7 +178,6 @@ import {
   PluginAuthority,
   type PluginCommitRequest,
 } from "../../plugins/plugin-authority.ts";
-import type { QuickJsFunctionRuntime } from "../../plugins/function-runtime.ts";
 import {
   CollectionAuthority,
   type CollectionCommitRequest,
@@ -204,6 +195,7 @@ import {
   AfterSaleCommandAuthority,
   type CancellationReservationPlan,
   type CancellationResolutionPlan,
+  type RefundedOrderClosePlan,
   type RefundReservationPlan,
   type RefundResolutionPlan,
 } from "../after-sale-cancellation.ts";
@@ -219,9 +211,6 @@ export abstract class CommerceAuthorityBase {
 
   protected abstract readonly paymentGateway: PaymentProvider;
 
-  protected abstract readonly functionRuntime:
-    QuickJsFunctionRuntime | undefined;
-
   protected abstract readonly inPersonCollectionGateway:
     InPersonCollectionGateway | undefined;
 
@@ -230,8 +219,6 @@ export abstract class CommerceAuthorityBase {
   protected abstract readonly shippingGateway: ShippingGateway;
 
   protected abstract readonly catalogCommands: CatalogCommandAuthority;
-
-  protected abstract readonly draftOrders: DraftOrderCommandAuthority;
 
   protected abstract readonly returns: ReturnCommandAuthority;
 
@@ -252,10 +239,6 @@ export abstract class CommerceAuthorityBase {
   protected abstract readonly plugins: PluginAuthority;
 
   protected abstract readonly markets: MarketAuthority;
-
-  protected abstract readonly companies: CompanyAuthority;
-
-  protected abstract readonly invoices: InvoiceAuthority;
 
   protected abstract readonly media: MediaAuthority;
 
@@ -520,18 +503,6 @@ export abstract class CommerceAuthorityBase {
         product,
         this.now(),
         this.collections,
-      ),
-    );
-  }
-
-  // Draft orders carry no aggregate observation yet: Pantry's projection has no
-  // draft kind. The delivery keeps the merchant revision sequence whole.
-  protected commitDraftOrder(
-    request: DraftOrderCommitRequest,
-  ): CommerceMutationResultV1 {
-    return this.ledger.commit(
-      draftOrderMutation(request, this.now(), (merchantId, email, at) =>
-        this.customers.sealBuyerEmail(merchantId, email, at),
       ),
     );
   }
@@ -925,6 +896,16 @@ export abstract class CommerceAuthorityBase {
         this.now(),
         this.customers,
       ),
+    );
+  }
+
+  protected closeRefundedOrder(
+    command: CancelCommerceOrderV1,
+    merchant: MerchantRow,
+    plan: RefundedOrderClosePlan,
+  ): CommerceMutationResultV1 {
+    return this.ledger.commit(
+      refundedOrderCloseMutation(command, merchant, plan, this.now()),
     );
   }
 

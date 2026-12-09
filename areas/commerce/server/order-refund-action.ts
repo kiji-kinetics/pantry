@@ -12,12 +12,17 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import { ORDER_TEXTS } from "@kiji-kinetics/control-api/texts/orders";
 import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   OrderRefundAction,
   OrderRefundLine,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+
+// Each refusal has its Japanese in `ORDER_TEXTS`: the Orders page shows it
+// in its person's language (Plan 101).
+const orderText = ORDER_TEXTS.text;
 
 const ORDER_REFUND_VERB = "commerce.order.refund";
 /** The record of a refund that the provider made: it moves no money. */
@@ -73,11 +78,13 @@ export function planOrderRefund(
   );
   if (refundable.length === 0)
     throw new OrderRefundRequestError(
-      "This order has no payment that can take a refund.",
+      orderText("This order has no payment that can take a refund."),
     );
   if (refundable.length > 1)
     throw new OrderRefundRequestError(
-      "This order has more than one payment. A person must refund it from the order in the Portal.",
+      orderText(
+        "This order has more than one payment. A person must refund it from the order in the Portal.",
+      ),
     );
   const payment = refundable[0] as CommercePaymentV1;
   const addedTax = order.totals.taxIncluded !== true;
@@ -97,7 +104,10 @@ export function planOrderRefund(
     );
     if (line === undefined || seen.has(request.orderLineId))
       throw new OrderRefundRequestError(
-        `Order line ${request.orderLineId} is not on this order, or is named twice. Read the order again.`,
+        orderText(
+          "Order line {orderLineId} is not on this order, or is named twice. Read the order again.",
+          { orderLineId: request.orderLineId },
+        ),
       );
     seen.add(request.orderLineId);
     const lineTax = addedTax ? line.tax.amountMinor : 0;
@@ -105,7 +115,10 @@ export function planOrderRefund(
     const amount = request.amountMinor ?? whole;
     if (amount < 1 || amount > whole)
       throw new OrderRefundRequestError(
-        `The refund for "${line.title}" must be from 1 to ${whole} in minor units.`,
+        orderText(
+          'The refund for "{title}" must be from 1 to {whole} in minor units.',
+          { title: line.title, whole },
+        ),
       );
     const tax = Math.floor((amount * lineTax) / whole);
     lines.push({
@@ -128,11 +141,13 @@ export function planOrderRefund(
       amountMinor !== payment.amount.amountMinor
     )
       throw new OrderRefundRequestError(
-        "This order cannot take a whole refund, because of an earlier refund or a part that is not on a line. Name the lines to refund.",
+        orderText(
+          "This order cannot take a whole refund, because of an earlier refund or a part that is not on a line. Name the lines to refund.",
+        ),
       );
   } else if (amountMinor > payment.amount.amountMinor) {
     throw new OrderRefundRequestError(
-      "The refund is more than the payment. Check the amounts.",
+      orderText("The refund is more than the payment. Check the amounts."),
     );
   }
   return {
@@ -199,14 +214,21 @@ function planProviderRefund(
   );
   if (payment === undefined)
     throw new OrderRefundRequestError(
-      "This order has no konbini, bank transfer or Pay-easy payment that can take a refund record. Refund a card or app payment with a normal refund.",
+      orderText(
+        "This order has no konbini, bank transfer or Pay-easy payment that can take a refund record. Refund a card or app payment with a normal refund.",
+      ),
     );
   const refundable = paymentRefundableMinor(payment);
   if (!Number.isSafeInteger(amountMinor) || amountMinor < 1)
-    throw new OrderRefundRequestError("The refund must be at least 1.");
+    throw new OrderRefundRequestError(
+      orderText("The refund must be at least 1."),
+    );
   if (amountMinor > refundable)
     throw new OrderRefundRequestError(
-      `The refund is more than the payment still holds: at most ${refundable} in minor units.`,
+      orderText(
+        "The refund is more than the payment still holds: at most {refundable} in minor units.",
+        { refundable },
+      ),
     );
   const addedTax = order.totals.taxIncluded !== true;
   let left = amountMinor;
@@ -220,7 +242,9 @@ function planProviderRefund(
   }
   if (left > 0)
     throw new OrderRefundRequestError(
-      "The refund is more than the order's lines. A refund of shipping must be recorded by a person in the Portal.",
+      orderText(
+        "The refund is more than the order's lines. A refund of shipping must be recorded by a person in the Portal.",
+      ),
     );
   return planOrderRefund(order, [payment], lines);
 }
@@ -246,7 +270,9 @@ export async function planProviderRefundAction(
 ): Promise<OrderRefundAction> {
   if (!isProviderRefundReference(request.providerRefundReference))
     throw new OrderRefundRequestError(
-      "KOMOJU's refund id has no space and at most 128 characters. Copy it from the refund in KOMOJU's dashboard.",
+      orderText(
+        "KOMOJU's refund id has no space and at most 128 characters. Copy it from the refund in KOMOJU's dashboard.",
+      ),
     );
   const snapshot = await client.readSnapshot(merchantId);
   if (!snapshot.ok) throw new Error("provider refund snapshot unavailable");
@@ -254,10 +280,15 @@ export async function planProviderRefundAction(
     (candidate) => candidate.id === request.orderId,
   );
   if (order === undefined)
-    throw new OrderRefundRequestError("This order no longer exists.");
+    throw new OrderRefundRequestError(
+      orderText("This order no longer exists."),
+    );
   if (order.revision !== request.expectedOrderRevision)
     throw new OrderRefundRequestError(
-      `The order changed since that read: it is now at revision ${order.revision}. Read it again.`,
+      orderText(
+        "The order changed since that read: it is now at revision {revision}. Read it again.",
+        { revision: order.revision },
+      ),
     );
   return {
     kind: "refund_order",
@@ -320,7 +351,9 @@ export async function orderRefundPolicyId(
     return configuration.value.afterSalePolicy.refundPolicyId;
   }
   throw new OrderRefundRequestError(
-    "This order has no refund policy that Kiji Pantry can read. A person must refund it from the order in the Portal.",
+    orderText(
+      "This order has no refund policy that Kiji Pantry can read. A person must refund it from the order in the Portal.",
+    ),
   );
 }
 

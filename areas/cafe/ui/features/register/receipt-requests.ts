@@ -10,6 +10,7 @@ import {
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { counterRequestKey } from "../terminals/counter-sale-api";
 
 /** The receipt control's calls to the Platform. */
 
@@ -38,7 +39,11 @@ export async function printOnPrinter(
       // Each press is one print. A retry of the same press prints nothing more.
       {
         kind: "prepared",
-        idempotencyKey: `counter-receipt:${checkoutId}:${crypto.randomUUID()}`,
+        idempotencyKey: await counterRequestKey(
+          "receipt",
+          checkoutId,
+          crypto.randomUUID(),
+        ),
       },
     ),
   );

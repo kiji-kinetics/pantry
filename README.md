@@ -19,12 +19,13 @@ robotic production.
 
 Commerce paths from Plans 22 and 23 are accepted. The bounded Plan 42 Kitchen
 software supports synchronized canvas, timeline, and spatial views, native
-simulation, saved scenarios, and governed chat control. The Plan 60A equipment
-simulation phase is complete. Plans 61C–E are implemented and the combined café
-shift is released; Plan 61A is in progress and Plan 61B is on hold.
+simulation, saved scenarios, and governed chat control. The equipment simulation models are in production (see KIT-02). Plans 61C–E are
+implemented and the combined café shift is released; Plan 61A is in progress and
+Plan 61B is on hold.
 
-Physical robot enrollment and dispatch remain planned under Plan 24. Simulation
-acceptance does not establish physical production readiness. See the
+Physical shop calibration and hardware robot qualification plans were removed
+while shop hardware is deferred. Simulation acceptance does not establish
+physical production readiness. See the
 [release ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-release-readiness.md) for exact limits.
 
 ## Product surface
@@ -42,8 +43,7 @@ acceptance does not establish physical production readiness. See the
   merchant-native commerce domain and versioned provider adapters.
 - **Commerce ownership:** the commerce engine (`services/commerce`) owns
   transactions; Contracts defines shared types; Platform hosts Sous Chef and the
-  Commerce Read Layer. Punter runs independent
-  buyer acceptance journeys from `scripts/punter`.
+  Commerce Read Layer.
 
 ## Live addresses
 
@@ -141,11 +141,10 @@ pantry/
 │   └── workspace-executor/     # Validated workspace execution service
 ├── docs/
 └── scripts/
-    └── punter/                 # External buyer acceptance
 ```
 
-See [`docs/commerce-monorepo.md`](docs/commerce-monorepo.md) for ownership and
-extraction rules. [Plan 40](docs/history/plan-40-product-description-drafting.md) records accepted product
+See [COM-01](docs/specs/areas/commerce/01-commerce-domain.md) for commerce
+ownership and boundaries. [Plan 40](docs/history/plan-40-product-description-drafting.md) records accepted product
 drafting. [Plan 40B](docs/history/plan-40B-collaborative-menu-editor.md) owns
 the proposed collaborative menu editor: menu boards on the shop's screens and
 the QR order page.
@@ -296,7 +295,7 @@ rotation, revocation, recovery, and compromise procedures.
 - [VitePress documentation app](apps/docs/README.md) — run with `pnpm docs:dev`;
   validate with `pnpm docs:check` and build with `pnpm docs:build`.
 - [Developer guide](AGENTS.md)
-- [Commerce service architecture and monorepo boundaries](docs/commerce-monorepo.md)
+- [Commerce domain spec (COM-01)](docs/specs/areas/commerce/01-commerce-domain.md)
 - [Collaborative product-description drafting](docs/history/plan-40-product-description-drafting.md)
 - [Collaborative menu editor](docs/history/plan-40B-collaborative-menu-editor.md)
 - [Reusable multiplayer drafting module](docs/history/plan-40C-multiplayer-module.md)
@@ -307,5 +306,4 @@ rotation, revocation, recovery, and compromise procedures.
 - [Merchant console and commerce operations](docs/history/plan-16-merchant-console-commerce-operations.md)
 - [Café / patisserie commerce and storefront demos](docs/history/plan-22-commerce-capabilities-and-storefront-demos.md)
 - [Flavored export catalog](docs/history/plan-23-flavored-export-catalog.md)
-- [Bakery production automation and robot-fleet access control](docs/plan-24-cafeos-bakery-automation.md)
 - [Organisation Codex subscription OAuth](docs/history/plan-28-organisation-codex-oauth.md)

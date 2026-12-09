@@ -29,7 +29,7 @@ import { minorToMajorString } from "./costs-sheet-draft";
 import {
   handleCellBoxMouseDown,
   handleSheetKeyDown,
-} from "./costs-sheet-grid";
+} from "./costs-sheet-focus";
 import {
   CellPeerOutline,
   peerCellStyle,

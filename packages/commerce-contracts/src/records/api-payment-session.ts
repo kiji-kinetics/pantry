@@ -89,12 +89,6 @@ export type CommercePaymentClientConfirmationV1 = Static<
 
 const commercePaymentPublicConfigurationV1Schema = Type.Union([
   ReadonlyStrictObject({
-    provider: Type.Literal("stripe_online"),
-    clientSecret: boundedTextSchema(512),
-    publishableKey: boundedTextSchema(256),
-    connectedAccountId: text,
-  }),
-  ReadonlyStrictObject({
     provider: Type.Literal("gmo_pg_online"),
     shopId: text,
   }),
@@ -404,7 +398,6 @@ const payableCheckoutFields = {
     ReadonlyStrictObject({
       method: commercePaymentMethodSchema,
       provider: Type.Union([
-        Type.Literal("stripe_online"),
         Type.Literal("square_online"),
         Type.Literal("komoju_online"),
         Type.Literal("gmo_pg_online"),

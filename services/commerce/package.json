@@ -26,8 +26,7 @@
     "@kiji-kinetics/commerce-client": "workspace:*",
     "@kiji-kinetics/commerce-query-sqlite": "workspace:*",
     "@kiji-kinetics/commerce-contracts": "workspace:*",
-    "@kiji-kinetics/contract-schema": "workspace:*",
-    "quickjs-wasi": "3.6.2"
+    "@kiji-kinetics/contract-schema": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260707.1",

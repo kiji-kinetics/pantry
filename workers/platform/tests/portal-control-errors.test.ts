@@ -8,17 +8,20 @@ import { parseAgentOperationsResponse } from "@kiji-kinetics/commerce-control-ap
 
 describe("portal control error boundary", () => {
   it("recognizes the exact saved-run missing response", () => {
-    expect(parseControlApiProblem({ error: "bakery_run_not_found" }).kind).toBe(
-      "bakery_run_not_found",
-    );
+    expect(
+      parseControlApiProblem({ error: "bakery_run_not_found" }, "en").kind,
+    ).toBe("bakery_run_not_found");
   });
 
   it("explains missing provider configuration from a retryable failure", () => {
-    const problem = parseControlApiProblem({
-      kind: "retryable_failure",
-      reason_code: "provider_configuration_missing",
-      support_reference: "support_123",
-    });
+    const problem = parseControlApiProblem(
+      {
+        kind: "retryable_failure",
+        reason_code: "provider_configuration_missing",
+        support_reference: "support_123",
+      },
+      "en",
+    );
     expect(problem).toEqual({
       kind: "provider_configuration_missing",
       message:
@@ -28,22 +31,28 @@ describe("portal control error boundary", () => {
   });
 
   it("does not expose unknown server codes or messages", () => {
-    const problem = parseControlApiProblem({
-      error: "provider_internal_secret_failure",
-      message: "raw provider stack and credential detail",
-      support_reference: "support_123",
-    });
+    const problem = parseControlApiProblem(
+      {
+        error: "provider_internal_secret_failure",
+        message: "raw provider stack and credential detail",
+        support_reference: "support_123",
+      },
+      "en",
+    );
     expect(problem.kind).toBe("unknown");
-    expect(controlApiProblemMessage(problem)).toBe(
+    expect(controlApiProblemMessage(problem, "en")).toBe(
       "Pantry could not complete this request. Try again. Support reference: support_123",
     );
     expect(
-      parseControlApiProblem({
-        error: "provider_internal_secret_failure",
-        support_reference: 42,
-      }).supportReference,
+      parseControlApiProblem(
+        {
+          error: "provider_internal_secret_failure",
+          support_reference: 42,
+        },
+        "en",
+      ).supportReference,
     ).toBeNull();
-    expect(parseControlApiProblem("raw provider stack").message).toBe(
+    expect(parseControlApiProblem("raw provider stack", "en").message).toBe(
       "Pantry could not complete this request. Try again.",
     );
   });

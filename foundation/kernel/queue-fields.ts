@@ -74,20 +74,56 @@ export function readIntegrationAccountId(
       };
 }
 
-export function isJsonObjectString(value: string): boolean {
-  try {
-    return isRecord(JSON.parse(value));
-  } catch {
-    return false;
+/** The fields that each queue message of one Organisation starts with. */
+type OrganisationQueueEnvelope = Readonly<{
+  requestId: RequestId;
+  receivedAt: number;
+  organisationId: OrganisationId;
+}>;
+
+/** An Organisation envelope that also names one integration account. */
+type AccountQueueEnvelope = OrganisationQueueEnvelope &
+  Readonly<{ integrationAccountId: IntegrationAccountId }>;
+
+export function readOrganisationQueueEnvelope(
+  body: JsonObject,
+): Result<OrganisationQueueEnvelope, IngressQueueMessageError> {
+  const requestId = readRequestId(body);
+  if (!requestId.ok) return requestId;
+  const receivedAt = readRequiredNumber(body, "receivedAt");
+  if (
+    !receivedAt.ok ||
+    !Number.isSafeInteger(receivedAt.value) ||
+    receivedAt.value < 0
+  ) {
+    return { ok: false, error: { code: "invalid_field", field: "receivedAt" } };
   }
+  const organisationId = readOrganisationId(body);
+  if (!organisationId.ok) return organisationId;
+  return {
+    ok: true,
+    value: {
+      requestId: requestId.value,
+      receivedAt: receivedAt.value,
+      organisationId: organisationId.value,
+    },
+  };
 }
 
-export function isJsonArrayString(value: string): boolean {
-  try {
-    return Array.isArray(JSON.parse(value));
-  } catch {
-    return false;
-  }
+export function readAccountQueueEnvelope(
+  body: JsonObject,
+): Result<AccountQueueEnvelope, IngressQueueMessageError> {
+  const envelope = readOrganisationQueueEnvelope(body);
+  if (!envelope.ok) return envelope;
+  const integrationAccountId = readIntegrationAccountId(body);
+  if (!integrationAccountId.ok) return integrationAccountId;
+  return {
+    ok: true,
+    value: {
+      ...envelope.value,
+      integrationAccountId: integrationAccountId.value,
+    },
+  };
 }
 
 export function readRequiredObject(

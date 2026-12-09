@@ -60,8 +60,6 @@ export const TerminalOperationsPanel = React.lazy(loadTerminalOperationsPanel);
 export const SupplierPayoutsPanel = React.lazy(loadSupplierPayoutsPanel);
 export const BrainRoute = React.lazy(loadBrainRoute);
 export const VaultRoute = React.lazy(loadVaultRoute);
-export const CommerceApiKeysRoute = React.lazy(loadCommerceApiKeysRoute);
-export const WebhooksRoute = React.lazy(loadWebhooksRoute);
 export const JevFeaturesRoute = React.lazy(loadJevFeaturesRoute);
 export const BillingRoute = React.lazy(loadBillingRoute);
 export const IntegrationsRoute = React.lazy(loadIntegrationsRoute);
@@ -98,12 +96,6 @@ export function startWorkspacePageCode(page: WorkspaceDetailPage): void {
       return;
     case "vault":
       loadVaultRoute().catch(ignoreFailedPageCode);
-      return;
-    case "api-keys":
-      loadCommerceApiKeysRoute().catch(ignoreFailedPageCode);
-      return;
-    case "webhooks":
-      loadWebhooksRoute().catch(ignoreFailedPageCode);
       return;
     case "jev":
       loadJevFeaturesRoute().catch(ignoreFailedPageCode);
@@ -266,18 +258,6 @@ async function loadSupplierPayoutsPanel() {
   const module =
     await import("@kiji-kinetics/area-commerce/ui/features/payouts/route");
   return { default: module.SupplierPayoutsPanel };
-}
-
-async function loadCommerceApiKeysRoute() {
-  const module =
-    await import("@kiji-kinetics/area-commerce/ui/features/api-keys/route");
-  return { default: module.CommerceApiKeysRoute };
-}
-
-async function loadWebhooksRoute() {
-  const module =
-    await import("@kiji-kinetics/area-commerce/ui/features/webhooks/route");
-  return { default: module.WebhooksRoute };
 }
 
 async function loadJevFeaturesRoute() {

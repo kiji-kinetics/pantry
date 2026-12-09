@@ -51,7 +51,7 @@ import {
   WorkspaceLayout,
   useRoutePageFocus,
 } from "./shell";
-import { parseChatReturnPath } from "@kiji-kinetics/ui/page-address";
+import { pageLink, parseChatReturnPath } from "@kiji-kinetics/ui/page-address";
 import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
 import {
   MutationLedger,
@@ -70,10 +70,10 @@ import {
 import {
   type CommerceActionRecord,
   parseCommerceActionRecordResponse,
-  parseMerchantPluginPreviewResponse,
-  type MerchantPluginPreview,
   parseCommerceActionExecutionResponse,
+  parseCommerceActionSlackNotice,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import type { CommerceActionSlackNotice } from "@kiji-kinetics/commerce-control-api";
 import { BakerySurfaceEffectBridge } from "@kiji-kinetics/area-kitchen/ui/features/bakery-surface-effect-bridge";
 import { registerPortalBoardChat } from "./portal-board-chat";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -151,9 +151,15 @@ type ActivationProjectionTracking = {
 
 const OrganisationPageRouteContext = React.createContext<React.ReactNode>(null);
 
+/** The notice of an action whose read or run said nothing of Slack. */
+const NO_SLACK_NOTICE: CommerceActionSlackNotice = { state: "none" };
+
 type ControlPortalAppProps = {
   readonly navigate: NavigateFunction;
   readonly pathname: string;
+  readonly search: string;
+  /** The router state, which holds the page beside an open chat. */
+  readonly routerState: unknown;
   readonly route: PortalRoute;
   readonly chatReturnPath: string | null;
 };
@@ -222,6 +228,8 @@ function ControlPortalRoute(): React.ReactNode {
     <ControlPortalApp
       navigate={navigate}
       pathname={location.pathname}
+      search={location.search}
+      routerState={location.state}
       route={route}
       chatReturnPath={parseChatReturnPath(location.state)}
     />
@@ -285,8 +293,6 @@ export class ControlPortalApp extends React.Component<
     this.rejectCurrentCommerceAction =
       this.rejectCurrentCommerceAction.bind(this);
     this.executeCommerceAction = this.executeCommerceAction.bind(this);
-    this.readCommerceActionPluginPreview =
-      this.readCommerceActionPluginPreview.bind(this);
     this.backCommercePage = this.backCommercePage.bind(this);
     this.loadCurrentWorkspaceRoute = this.loadCurrentWorkspaceRoute.bind(this);
     this.completeWorkspaceRouteChange =
@@ -309,21 +315,31 @@ export class ControlPortalApp extends React.Component<
     }
   }
 
-  /** The page on screen: with the chat open, the page beside the chat. */
-  pageSelection(selection: WorkspaceRouteSelection): WorkspaceRouteSelection {
-    if (selection.page !== "chat" || this.props.route.kind !== "workspace")
-      return selection;
+  /**
+   * The route of the page on screen: with the chat open, the page beside the
+   * chat, with the record that it has open.
+   */
+  pageRoute(): PortalRoute {
+    const route = this.props.route;
+    if (route.kind !== "workspace") return route;
     const returnPath = chatReturnPathForWorkspace(
       this.props.chatReturnPath,
-      this.props.route.organisationHandle,
-      this.props.route.workspaceHandle,
+      route.organisationHandle,
+      route.workspaceHandle,
     );
-    if (returnPath === null) return selection;
+    if (returnPath === null) return route;
     const background = readPortalRoute(
       new URL(returnPath, window.location.origin).pathname,
     );
-    return background.kind === "workspace"
-      ? workspaceRouteSelection(background, selection.organisationId)
+    return background.kind === "workspace" ? background : route;
+  }
+
+  /** The page on screen: with the chat open, the page beside the chat. */
+  pageSelection(selection: WorkspaceRouteSelection): WorkspaceRouteSelection {
+    if (selection.page !== "chat") return selection;
+    const route = this.pageRoute();
+    return route.kind === "workspace"
+      ? workspaceRouteSelection(route, selection.organisationId)
       : selection;
   }
 
@@ -442,27 +458,9 @@ export class ControlPortalApp extends React.Component<
           );
           return;
         }
-        let selection = workspaceRouteSelection(
-          route,
-          membership.organisationId,
+        const selection = this.pageSelection(
+          workspaceRouteSelection(route, membership.organisationId),
         );
-        if (selection.page === "chat") {
-          const returnPath = chatReturnPathForWorkspace(
-            this.props.chatReturnPath,
-            route.organisationHandle,
-            route.workspaceHandle,
-          );
-          if (returnPath !== null) {
-            const backgroundRoute = readPortalRoute(
-              new URL(returnPath, window.location.origin).pathname,
-            );
-            if (backgroundRoute.kind === "workspace")
-              selection = workspaceRouteSelection(
-                backgroundRoute,
-                membership.organisationId,
-              );
-          }
-        }
         await this.loadWorkspaceDetail(
           session,
           membership,
@@ -642,6 +640,7 @@ export class ControlPortalApp extends React.Component<
         supportReference: snapshot.supportReference,
         page,
         commerceAction: null,
+        commerceActionNotice: null,
         mutations: MutationLedger.empty(),
         error: null,
       },
@@ -1278,8 +1277,9 @@ export class ControlPortalApp extends React.Component<
     const accessPage = state.page === "access";
     const settingsPage = state.page === "settings";
     const pageDescriptor = workspacePageDescriptor(state.page);
+    // With the chat open, the page beside it keeps its open record.
     const routeSelection = currentWorkspaceRouteSelection(
-      this.props.route,
+      this.pageRoute(),
       state.organisation.organisation.organisationId,
       state.organisation.membership.organisationHandle,
       state.workspace.workspaceHandle,
@@ -1417,6 +1417,11 @@ export class ControlPortalApp extends React.Component<
                           state.workspace.workspaceHandle,
                           "access",
                         )}
+                        activityPath={`${workspacePagePath(
+                          state.organisation.membership.organisationHandle,
+                          state.workspace.workspaceHandle,
+                          "agents",
+                        )}?view=activity`}
                         sourceLinks={{
                           supplierHref: workspaceResourcePath.bind(
                             null,
@@ -1462,10 +1467,15 @@ export class ControlPortalApp extends React.Component<
               {state.commerceAction === null ? null : (
                 <CommerceActionStatus
                   action={state.commerceAction}
+                  notice={
+                    state.commerceActionNotice?.nonce ===
+                    state.commerceAction.nonce
+                      ? state.commerceActionNotice.notice
+                      : NO_SLACK_NOTICE
+                  }
                   approve={this.approveCurrentCommerceAction}
                   reject={this.rejectCurrentCommerceAction}
                   execute={this.executeCommerceAction}
-                  readPluginPreview={this.readCommerceActionPluginPreview}
                   canAct={canManage}
                   disabled={mutationKindActive(
                     state.mutations,
@@ -1494,19 +1504,6 @@ export class ControlPortalApp extends React.Component<
       returnPath ??
         workspacePagePath(organisationHandle, workspaceHandle, this.state.page),
       { replace: true },
-    );
-  }
-  /** The open plugin action's run over recent checkouts, read now. */
-  async readCommerceActionPluginPreview(): Promise<MerchantPluginPreview> {
-    const organisationId = this.currentOrganisationId();
-    const action =
-      this.state.kind === "workspace_detail" ? this.state.commerceAction : null;
-    if (organisationId === null || action === null)
-      throw new Error("No plugin action is open.");
-    return parseMerchantPluginPreviewResponse(
-      await controlRead(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(action.nonce)}/plugin-preview`,
-      ),
     );
   }
 
@@ -1567,15 +1564,15 @@ export class ControlPortalApp extends React.Component<
     )
       return;
     try {
-      const status = parseCommerceActionRecordResponse(
-        await controlRead(
-          `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
-        ),
+      const raw = await controlRead(
+        `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
       );
-      await this.refreshOperationsAfterAction(organisationId, status, {
-        kind: "commerce_action",
-        operation: "load",
-      });
+      await this.refreshOperationsAfterAction(
+        organisationId,
+        parseCommerceActionRecordResponse(raw),
+        { kind: "commerce_action", operation: "load" },
+        parseCommerceActionSlackNotice(raw),
+      );
     } catch (error) {
       this.failCommerceAction(organisationId, error, "load");
       await new Promise<void>((committed) =>
@@ -1605,11 +1602,12 @@ export class ControlPortalApp extends React.Component<
         undefined,
         `commerce-action-rejection:${nonce}`,
       );
-      const status = parseCommerceActionRecordResponse(raw);
-      await this.refreshOperationsAfterAction(organisationId, status, {
-        kind: "commerce_action",
-        operation: "reject",
-      });
+      await this.refreshOperationsAfterAction(
+        organisationId,
+        parseCommerceActionRecordResponse(raw),
+        { kind: "commerce_action", operation: "reject" },
+        parseCommerceActionSlackNotice(raw),
+      );
       toast.info(portalMessages().actionRejected);
     } catch (error) {
       this.failCommerceAction(organisationId, error, "reject");
@@ -1628,17 +1626,17 @@ export class ControlPortalApp extends React.Component<
       `commerce-action-approval:${actionNonce}`,
     );
     parseCommerceApprovalResponse(approval);
-    const status = parseCommerceActionRecordResponse(
-      await controlRead(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
-      ),
+    const raw = await controlRead(
+      `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
     );
     // The lock of the approval is open only after React commits this state.
     // A caller that applies the change next must wait for it.
-    await this.refreshOperationsAfterAction(organisationId, status, {
-      kind: "commerce_action",
-      operation: "approve",
-    });
+    await this.refreshOperationsAfterAction(
+      organisationId,
+      parseCommerceActionRecordResponse(raw),
+      { kind: "commerce_action", operation: "approve" },
+      parseCommerceActionSlackNotice(raw),
+    );
   }
 
   beginCommerceApprovalStepUp(
@@ -1788,10 +1786,12 @@ export class ControlPortalApp extends React.Component<
           : `commerce-action-execute:${nonce}`,
       );
       const status = parseCommerceActionExecutionResponse(raw);
-      await this.refreshOperationsAfterAction(organisationId, status, {
-        kind: "commerce_action",
-        operation: "execute",
-      });
+      await this.refreshOperationsAfterAction(
+        organisationId,
+        status,
+        { kind: "commerce_action", operation: "execute" },
+        parseCommerceActionSlackNotice(raw),
+      );
       if (status.state === "indeterminate")
         toast.info(portalMessages().outcomeUnknown);
       else if (status.state === "failed")
@@ -1815,6 +1815,7 @@ export class ControlPortalApp extends React.Component<
     organisationId: string,
     commerceAction: CommerceActionRecord,
     mutation: OrganisationMutation,
+    notice: CommerceActionSlackNotice,
   ): Promise<void> {
     return new Promise((committed) =>
       this.setState(
@@ -1824,6 +1825,7 @@ export class ControlPortalApp extends React.Component<
             ? {
                 ...current,
                 commerceAction,
+                commerceActionNotice: { nonce: commerceAction.nonce, notice },
                 mutations: current.mutations.remove(mutation),
                 error: null,
               }
@@ -1854,6 +1856,15 @@ export class ControlPortalApp extends React.Component<
     const workspaceHandle = this.currentWorkspaceHandle();
     if (organisationHandle === null || workspaceHandle === null) return;
     const path = workspacePagePath(organisationHandle, workspaceHandle, page);
-    this.props.navigate(search.length === 0 ? path : `${path}?${search}`);
+    // With the chat open, the list opens beside the chat.
+    const link = pageLink(
+      {
+        pathname: this.props.pathname,
+        search: this.props.search,
+        state: this.props.routerState,
+      },
+      search.length === 0 ? path : `${path}?${search}`,
+    );
+    this.props.navigate(link.to, { state: link.state });
   }
 }

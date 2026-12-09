@@ -8,6 +8,16 @@
 // script imports them, and a bundled journey bundles them. Keep each function
 // self-contained: it has no imports and calls no other helper.
 
+// The time limit of a Playwright action, a screenshot and a wait that gives
+// none (Playwright's default is 30 s). browser-acceptance.mjs gives it to the
+// page of each journey. A click waits for two stable frames and a screenshot
+// for one; under SwiftShader on a 4-vCPU CI runner one frame of a Kitchen
+// scene took 6 to 25 s (CI run 45043765222: a click 30.9 s, a screenshot
+// 30.0 s, and a screenshot that failed at 30 s). A journey does not lower it:
+// the steps that pass in 15 s on a Mac took 100 to 600 s on a runner (CI runs
+// of 2026-12-07). `run-journeys.mjs --check` refuses a lower default.
+export const JOURNEY_WAIT_MS = 120000;
+
 // The Portal Select (foundation/ui/select.tsx) is a button with role
 // combobox that opens a listbox popup. Choose by { value }, { label } or
 // { index }. { values } sets the items of a multiple Select, then Escape

@@ -1,14 +1,10 @@
 import React from "react";
 import {
-  Activity,
   ArrowUpRight,
   ChevronRight,
-  LineChart,
-  Package,
   PanelRight,
   Redo2,
   Search,
-  TrendingUp,
   Undo2,
   Zap,
 } from "lucide-react";
@@ -24,6 +20,7 @@ import {
   type ActualsWindowDays,
   type CalculatedProductMargin,
   type CostFormulaColumn,
+  type CostUnit,
   type CostsOverview,
   type PlanVsActualVarianceDriver,
   type SupplyCostItem,
@@ -90,7 +87,7 @@ import {
   CostsForecastTrajectoryChart,
 } from "./costs-forecast-sheet";
 import { CostsBomDrawer } from "./costs-bom-drawer";
-import { CostsLotsDrawer, applyPreviewLotEdits } from "./costs-lots-drawer";
+import { CostsLotsDrawer } from "./costs-lots-drawer";
 import { CostsSuppliesSheet } from "./costs-supplies-sheet";
 import {
   CostsFormulaBar,
@@ -103,13 +100,14 @@ import {
   type CostFormulaBarColumn,
 } from "./costs-formula-bar";
 import {
-  applyPreviewSupplyEdits,
-  buildSheetWritePayload,
   handleCellBoxMouseDown,
   handleSheetKeyDown,
-  inspectDirtyCells,
   isCostsUndoRedoTarget,
   selectInputSafely,
+} from "./costs-sheet-focus";
+import {
+  buildSheetWritePayload,
+  inspectDirtyCells,
   type DirtyInspection,
 } from "./costs-sheet-grid";
 import { CostsPageViewSource } from "./costs-page-view";
@@ -138,7 +136,6 @@ import {
   changesForWeekDayUnits,
   currencyDigits,
   minorToMajorString,
-  projectCostsSheetDraft,
   type LotInvoiceRowDraft,
   type PresetId,
   type ProjectedCostsSheet,
@@ -148,7 +145,6 @@ import {
   CellPeerOutline,
   CostsMousePointerLayer,
   CostsPresenceBar,
-  CostsTabPresenceDots,
   buildPresenceIndex,
   peerCellStyle,
   type PresenceIndex,
@@ -156,6 +152,23 @@ import {
 import { CostsAssumptionsPopover, CostsKpiStrip } from "./costs-ui";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 import { CostsGoogleSheetsPopover } from "./costs-google-sheets-popover";
+import {
+  CostsChainStrip,
+  CostsStageViews,
+  stageOfTab,
+  stageTabs,
+} from "./costs-chain";
+import { COSTS_CHAIN_MESSAGES } from "./costs-chain-messages";
+import { calculateSheet, cellsWith, whatIfResult } from "./costs-what-if";
+import { costsViewFromAddress, recordHref } from "./costs-address";
+import {
+  dirtyRecipeCellKeys,
+  quantityOfText,
+  recipeEditsOf,
+  recipeWritesOf,
+} from "./costs-recipe-cells";
+import { CostsRecipesStage } from "./costs-recipes-stage";
+import { CostsPriceTest } from "./costs-price-test";
 import "./styles.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
@@ -196,6 +209,8 @@ type State =
       sheetView: CostsSheetView;
       focusedCell: FocusedCell | null;
       tab: CostsSheetTab;
+      /** The view of the Recipes stage: one recipe or all recipes. */
+      recipesView?: RecipesView;
       sectionFilter: string;
       search: string;
       selectedProductId: string | null;
@@ -212,6 +227,9 @@ type State =
     };
 
 const PRESETS: readonly PresetId[] = ["saved", "weekend", "rainy", "custom"];
+
+type RecipesView = "one" | "all";
+const RECIPE_VIEWS: readonly RecipesView[] = ["one", "all"];
 
 const ASSUMPTION_INPUT_CELL_KEYS: ReadonlySet<string> = new Set([
   SCENARIO_BAKE_WASTE_CELL_KEY,
@@ -423,17 +441,23 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       const overview = parseCostsOverview(await controlRead(path));
       if (!this.mounted) return;
       const prev = this.state.kind === "ready" ? this.state : null;
+      // A link from Stock levels or Recipes names the record of the first view.
+      const linked =
+        prev === null
+          ? costsViewFromAddress(overview, window.location.search)
+          : null;
       this.setState({
         kind: "ready",
         overview,
         sheetView: prev?.sheetView ?? INITIAL_COSTS_SHEET_VIEW,
         focusedCell: prev?.focusedCell ?? null,
-        tab: prev?.tab ?? "margins",
+        tab: prev?.tab ?? "supplies",
         sectionFilter: prev?.sectionFilter ?? "all",
         search: prev?.search ?? "",
         selectedProductId:
           prev?.selectedProductId ?? overview.products[0]?.productId ?? null,
         selectedSupplyItemId: prev?.selectedSupplyItemId ?? null,
+        ...linked,
         activeFormulaColumn: prev?.activeFormulaColumn ?? "margin",
         bomOpen: prev?.bomOpen ?? false,
         assumptionsOpen: prev?.assumptionsOpen ?? false,
@@ -577,7 +601,10 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     if (selectElement !== undefined) {
       selectInputSafely(selectElement);
       requestAnimationFrame(() => {
-        if (document.activeElement === selectElement) {
+        if (
+          document.activeElement === selectElement &&
+          selectElement.value === raw
+        ) {
           selectInputSafely(selectElement);
         }
       });
@@ -818,6 +845,24 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     );
   }
 
+  /** A recipe line quantity (Plan 109): the saved value removes the cell. */
+  private updateRecipeQuantity(
+    cellKey: string,
+    raw: string,
+    savedText: string,
+    unit: CostUnit,
+  ): void {
+    if (this.state.kind !== "ready") return;
+    this.updateFocusedRaw(cellKey, raw);
+    const quantity = quantityOfText(raw, unit);
+    if (quantity === null) return;
+    const value = String(quantity.amount / 10 ** quantity.scale);
+    this.applyCellChanges(
+      [{ cellKey, value: value === savedText ? null : value }],
+      { mergeKey: this.activeFocusMergeKey, live: true },
+    );
+  }
+
   private updateLotField(
     lot: SupplyLotCost,
     defaultCurrency: string,
@@ -850,11 +895,16 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       });
       return;
     }
+    const recipeWrites = recipeWritesOf(
+      this.state.overview,
+      recipeEditsOf(this.state.sheetView.cells),
+    );
     if (
       built.planWrite === null &&
       built.priceWrites.length === 0 &&
       built.supplyWrites.length === 0 &&
-      built.lotWrites.length === 0
+      built.lotWrites.length === 0 &&
+      recipeWrites.length === 0
     ) {
       return;
     }
@@ -880,6 +930,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           priceWrites: built.priceWrites,
           supplyWrites: built.supplyWrites,
           ...(built.lotWrites.length > 0 ? { lotWrites: built.lotWrites } : {}),
+          ...(recipeWrites.length > 0 ? { recipeWrites } : {}),
         },
         { kind: "prepared", idempotencyKey },
       );
@@ -896,6 +947,9 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       }
       if (built.lotWrites.length > 0) {
         parts.push(words.lotInvoices(built.lotWrites.length));
+      }
+      if (recipeWrites.length > 0) {
+        parts.push(words.recipes(recipeWrites.length));
       }
       const saved = savedNotice(words.summary(parts), saveResponse);
       this.sheetClient?.clearHistory();
@@ -949,69 +1003,37 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     }
 
     const canEdit = this.canEditSheet(state);
-    const projected = projectCostsSheetDraft(
+    const stage = stageOfTab(state.tab);
+    const chain = COSTS_CHAIN_MESSAGES[this.props.language];
+    const sheetViewLabels: Readonly<Record<CostsSheetTab, string>> = {
+      ...chain.view,
+      supplies: "",
+      recipes: "",
+    };
+    const sheet = calculateSheet(
       state.overview,
       state.sheetView.cells,
+      state.tab === "weekly" ? "weekly" : "daily",
     );
+    const { projected, effectiveOverview, calculation } = sheet;
     const presence = buildPresenceIndex(
       state.sheetView.participants,
       state.sheetView.agents,
     );
-
-    const effectiveOverview = applyPreviewLotEdits(
-      applyPreviewSupplyEdits(state.overview, projected.supplyEdits),
-      projected.lotEdits,
+    const dirtyRecipeKeys = dirtyRecipeCellKeys(
+      state.overview,
+      sheet.recipeEdits,
     );
-    const spoilPctOverrides: Record<string, number> = {};
-    for (const product of state.overview.products) {
-      const spoilBps = projected.spoilBpsOverrides[product.productId];
-      if (spoilBps !== undefined && spoilBps !== null) {
-        spoilPctOverrides[product.productId] = spoilBps / 100;
-      }
-    }
-
-    const calculation = calculateBakeryCostsAndMargins({
-      overview: effectiveOverview,
-      dailyTargets: projected.dailyTargets,
-      weeklyTargets: projected.weeklyTargets,
-      demandMode: state.tab === "weekly" ? "weekly" : "daily",
-      productSpoilagePctOverrides: spoilPctOverrides,
-      priceOverridesMinor: projected.priceOverridesMinor,
-      cogsOverridesMinor: projected.cogsOverridesMinor,
-      wasteOverridesMinor: projected.wasteOverridesMinor,
-      productFormulas: projected.productFormulas,
-      dailyLaborMinor: projected.dailyLaborMinor,
-      dailyRentMinor: projected.dailyRentMinor,
-      assumptions: projected.assumptions,
-    });
 
     const actualsWindowDays: ActualsWindowDays = state.actualsWindowDays ?? 7;
     const actualsCalculation = calculateBakeryPlanVsActuals({
-      overview: effectiveOverview,
+      ...sheet.engine,
       windowDays: actualsWindowDays,
-      weeklyTargets: projected.weeklyTargets,
-      productSpoilagePctOverrides: spoilPctOverrides,
-      priceOverridesMinor: projected.priceOverridesMinor,
-      cogsOverridesMinor: projected.cogsOverridesMinor,
-      wasteOverridesMinor: projected.wasteOverridesMinor,
-      productFormulas: projected.productFormulas,
-      dailyLaborMinor: projected.dailyLaborMinor,
-      dailyRentMinor: projected.dailyRentMinor,
-      assumptions: projected.assumptions,
     });
 
     const forecastCalculation = calculateBakery12WeekForecast({
-      overview: effectiveOverview,
+      ...sheet.engine,
       forecastPlan: projected.forecast,
-      weeklyTargets: projected.weeklyTargets,
-      productSpoilagePctOverrides: spoilPctOverrides,
-      priceOverridesMinor: projected.priceOverridesMinor,
-      cogsOverridesMinor: projected.cogsOverridesMinor,
-      wasteOverridesMinor: projected.wasteOverridesMinor,
-      productFormulas: projected.productFormulas,
-      dailyLaborMinor: projected.dailyLaborMinor,
-      dailyRentMinor: projected.dailyRentMinor,
-      assumptions: projected.assumptions,
     });
 
     const dirtyInfo = inspectDirtyCells(state.overview, projected);
@@ -1094,6 +1116,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       state.bomOpen &&
       selectedProduct !== null &&
       state.tab !== "supplies" &&
+      state.tab !== "recipes" &&
       state.tab !== "forecast";
     const selectedSupplyItem =
       allSupplies.find((item) => item.id === state.selectedSupplyItemId) ??
@@ -1120,6 +1143,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       state,
       projected,
       calculation,
+      engine: sheet.engine,
       selectedProduct,
       unsaved: dirtyInfo.totalDirtyCount + dirtyInfo.whatIfPriceCount > 0,
       products: filteredProducts,
@@ -1225,7 +1249,10 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           <button
             type="button"
             className="costs-save-pill-btn"
-            disabled={state.saving || dirtyInfo.saveableDirtyCount === 0}
+            disabled={
+              state.saving ||
+              dirtyInfo.saveableDirtyCount + dirtyRecipeKeys.size === 0
+            }
             onClick={() => void this.saveChanges(projected)}
           >
             {state.saving ? text.saving : words.save}
@@ -1265,117 +1292,61 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               </div>
             )}
 
-            <div className="costs-tabs-header-bar">
-              <div
-                className="costs-underline-tabs"
-                role="tablist"
-                aria-label={words.tabs}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  className="costs-underline-tab"
-                  aria-selected={
-                    state.tab === "margins" || state.tab === "weekly"
-                  }
-                  data-surface-target={
-                    state.tab === "weekly" ? "tab:weekly" : "tab:margins"
-                  }
-                  onClick={() =>
-                    this.selectTab(
-                      state.tab === "weekly" ? "weekly" : "margins",
-                    )
-                  }
-                >
-                  <TrendingUp size={15} aria-hidden="true" />
-                  <span>{text.tab.menu}</span>
-                  <span className="costs-tab-count">
-                    {state.overview.products.length}
-                  </span>
-                  <CostsTabPresenceDots
-                    peers={[
-                      ...presence.peersByTab.margins,
-                      ...presence.peersByTab.weekly.filter(
-                        (peer) =>
-                          !presence.peersByTab.margins.some(
-                            (m) => m.id === peer.id,
-                          ),
-                      ),
-                    ]}
-                  />
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  className="costs-underline-tab"
-                  aria-selected={state.tab === "supplies"}
-                  data-surface-target="tab:supplies"
-                  onClick={() => this.selectTab("supplies")}
-                >
-                  <Package size={15} aria-hidden="true" />
-                  <span>{text.tab.supplies}</span>
-                  <span className="costs-tab-count">{allSupplies.length}</span>
-                  <CostsTabPresenceDots peers={presence.peersByTab.supplies} />
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  className="costs-underline-tab"
-                  aria-selected={state.tab === "actuals"}
-                  data-surface-target="tab:actuals"
-                  onClick={() => this.selectTab("actuals")}
-                >
-                  <Activity size={15} aria-hidden="true" />
-                  <span>{text.tab.actuals}</span>
-                  <span
-                    className={`costs-tab-count${leakCount > 0 ? " is-alert" : ""}`}
-                  >
-                    {leakCount > 0
-                      ? words.leaks(leakCount)
-                      : text.days(actualsWindowDays)}
-                  </span>
-                  <CostsTabPresenceDots peers={presence.peersByTab.actuals} />
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  className="costs-underline-tab"
-                  aria-selected={state.tab === "forecast"}
-                  data-surface-target="tab:forecast"
-                  onClick={() => this.selectTab("forecast")}
-                >
-                  <LineChart size={15} aria-hidden="true" />
-                  <span>{text.tab.forecast}</span>
-                  {forecastCalculation.summary.hasCashShortfall ? (
-                    <span className="costs-tab-count is-alert">
-                      {words.shortfall}
-                    </span>
-                  ) : null}
-                  <CostsTabPresenceDots peers={presence.peersByTab.forecast} />
-                </button>
-              </div>
-
+            <div className="costs-tabs-header-bar is-chain">
               <CostsPresenceBar
                 view={state.sheetView}
                 presence={presence}
-                unsavedCount={dirtyInfo.totalDirtyCount}
+                unsavedCount={dirtyInfo.totalDirtyCount + dirtyRecipeKeys.size}
                 onJumpToTab={(sheet) => this.selectTab(sheet)}
                 onRetry={() => this.sheetClient?.retry()}
                 actions={headerActions}
               />
             </div>
 
-            {state.tab === "actuals" ? (
-              <CostsActualsKpiStrip actuals={actualsCalculation} />
-            ) : state.tab === "forecast" ? (
-              <CostsForecastKpiStrip
-                forecast={forecastCalculation}
-                organisationId={this.props.organisationId}
+            <CostsChainStrip
+              tab={state.tab}
+              calculation={calculation}
+              supplyCount={allSupplies.length}
+              supplierCount={
+                new Set(
+                  allSupplies.flatMap((item) =>
+                    item.costTerms?.supplierId == null
+                      ? []
+                      : [item.costTerms.supplierId],
+                  ),
+                ).size
+              }
+              recipeCount={state.overview.recipes.length}
+              presence={presence}
+              profitAlert={
+                forecastCalculation.summary.hasCashShortfall
+                  ? words.shortfall
+                  : leakCount > 0
+                    ? words.leaks(leakCount)
+                    : null
+              }
+              onSelectTab={(tab) => this.selectTab(tab)}
+            />
+
+            {stage === "recipes" ? (
+              <CostsStageViews
+                views={RECIPE_VIEWS}
+                value={state.recipesView ?? "one"}
+                labels={chain.view}
+                onChange={(recipesView) =>
+                  this.setState({ ...state, recipesView })
+                }
               />
             ) : (
+              <CostsStageViews
+                views={stageTabs(stage)}
+                value={state.tab}
+                labels={sheetViewLabels}
+                onChange={(tab) => this.selectTab(tab)}
+              />
+            )}
+
+            {stage === "profit" && (
               <CostsKpiStrip
                 calculation={calculation}
                 productCount={state.overview.products.length}
@@ -1418,6 +1389,15 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                     { mergeKey: this.activeFocusMergeKey, live: true },
                   );
                 }}
+              />
+            )}
+            {state.tab === "actuals" && (
+              <CostsActualsKpiStrip actuals={actualsCalculation} />
+            )}
+            {state.tab === "forecast" && (
+              <CostsForecastKpiStrip
+                forecast={forecastCalculation}
+                organisationId={this.props.organisationId}
               />
             )}
 
@@ -1512,33 +1492,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               </>
             ) : (
               <div className="costs-toolbar-row">
-                {(state.tab === "margins" || state.tab === "weekly") && (
-                  <div
-                    className="costs-view-segmented"
-                    role="group"
-                    aria-label={words.sheetView}
-                  >
-                    <button
-                      type="button"
-                      className="costs-view-seg-btn"
-                      aria-pressed={state.tab === "margins"}
-                      data-surface-target="tab:margins"
-                      onClick={() => this.selectTab("margins")}
-                    >
-                      {words.margins}
-                    </button>
-                    <button
-                      type="button"
-                      className="costs-view-seg-btn"
-                      aria-pressed={state.tab === "weekly"}
-                      data-surface-target="tab:weekly"
-                      onClick={() => this.selectTab("weekly")}
-                    >
-                      {words.sevenDays}
-                    </button>
-                  </div>
-                )}
-
                 <label className="costs-search-box">
                   <Search size={14} aria-hidden="true" />
                   <input
@@ -1730,6 +1683,23 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                 )}
               {state.tab === "margins" && this.renderMarginsSheet(menuSheet)}
               {state.tab === "weekly" && this.renderWeeklySheet(menuSheet)}
+              {state.tab === "pricing" && (
+                <CostsPriceTest
+                  overview={state.overview}
+                  engine={sheet.engine}
+                  calculation={calculation}
+                  cells={state.sheetView.cells}
+                  rows={filteredProducts}
+                  sensitivities={projected.priceSensitivities}
+                  selectedProductId={state.selectedProductId}
+                  canEdit={canEdit}
+                  presence={presence}
+                  onSelectProduct={(productId) =>
+                    this.setState({ ...state, selectedProductId: productId })
+                  }
+                  onApplyChanges={(changes) => this.applyCellChanges(changes)}
+                />
+              )}
               {state.tab === "actuals" && (
                 <CostsActualsSheet
                   actuals={actualsCalculation}
@@ -1788,6 +1758,43 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                   }}
                 />
               )}
+              {state.tab === "recipes" && (
+                <CostsRecipesStage
+                  view={state.recipesView ?? "one"}
+                  calculation={calculation}
+                  overview={effectiveOverview}
+                  savedOverview={state.overview}
+                  products={filteredProducts}
+                  selectedProduct={selectedProduct}
+                  canEdit={canEdit}
+                  focusedCell={state.focusedCell}
+                  presence={presence}
+                  dirtyRecipeKeys={dirtyRecipeKeys}
+                  whatIf={(changes, productId) =>
+                    whatIfResult(
+                      calculation,
+                      calculateSheet(
+                        state.overview,
+                        cellsWith(state.sheetView.cells, changes),
+                        "daily",
+                      ).calculation,
+                      productId,
+                    )
+                  }
+                  onSelectProduct={(productId) =>
+                    this.setState({ ...state, selectedProductId: productId })
+                  }
+                  onOpenPriceTest={() => this.selectTab("pricing")}
+                  onFocusCell={(key, raw, input) =>
+                    this.focusCell(key, raw, input)
+                  }
+                  onBlurCell={(key) => this.blurCell(key)}
+                  onChangeRecipeQuantity={(key, raw, savedText, unit) =>
+                    this.updateRecipeQuantity(key, raw, savedText, unit)
+                  }
+                  onApplyChanges={(changes) => this.applyCellChanges(changes)}
+                />
+              )}
               {state.tab === "supplies" && (
                 <CostsSuppliesSheet
                   items={filteredSupplies}
@@ -1800,6 +1807,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                   currency={currency}
                   currencySymbol={currencySymbol}
                   digits={digits}
+                  selectedItemId={state.selectedSupplyItemId ?? null}
                   onFocusCell={(key, raw, input) =>
                     this.focusCell(key, raw, input)
                   }
@@ -1820,7 +1828,13 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
 
             <div className="costs-bottom-bar">
               <nav className="costs-bottom-links" aria-label={words.related}>
-                <Link to={this.props.recipesHref}>
+                <Link
+                  to={recordHref(
+                    this.props.recipesHref,
+                    "recipe",
+                    selectedProduct?.recipeId,
+                  )}
+                >
                   <span>
                     {
                       workspacePageText("recipes", this.props.language)
@@ -1838,7 +1852,15 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                   </span>
                   <ArrowUpRight size={12} aria-hidden="true" />
                 </Link>
-                <Link to={this.props.suppliesHref}>
+                <Link
+                  to={recordHref(
+                    this.props.suppliesHref,
+                    "inventoryItem",
+                    state.tab === "supplies"
+                      ? state.selectedSupplyItemId
+                      : null,
+                  )}
+                >
                   <span>
                     {
                       workspacePageText("inventory", this.props.language)
@@ -1866,13 +1888,25 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                     calculation,
                   )
             }
-            recipesHref={this.props.recipesHref}
+            recipesHref={recordHref(
+              this.props.recipesHref,
+              "recipe",
+              selectedProduct?.recipeId,
+            )}
             onClose={() => this.setState({ ...state, bomOpen: false })}
             onInspectSupply={(itemId) => this.inspectSupplyFromBom(itemId)}
           />
 
           <CostsLotsDrawer
             products={state.overview.products}
+            dailyUnitsByProduct={
+              new Map(
+                calculation.products.map((product) => [
+                  product.productId,
+                  product.dailyTargetUnits,
+                ]),
+              )
+            }
             open={showLotsDrawer}
             item={selectedSupplyItem}
             usage={selectedSupplyUsage}
@@ -1884,6 +1918,11 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
             canEdit={canEdit}
             currency={currency}
             currencySymbol={currencySymbol}
+            stockHref={recordHref(
+              this.props.suppliesHref,
+              "inventoryItem",
+              selectedSupplyItem?.id,
+            )}
             onClose={() => this.setState({ ...state, lotsOpen: false })}
             onFocusCell={(key, raw, input) => this.focusCell(key, raw, input)}
             onBlurCell={(key) => this.blurCell(key)}

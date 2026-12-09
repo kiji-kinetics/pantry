@@ -24,8 +24,14 @@ import type {
   RecipeRevision,
   StockPolicy,
 } from "./commerce-records.ts";
-import type { ShipmentEntityId } from "./identifiers.ts";
 import { normalizedTextSchema } from "./fields.ts";
+import { recipeFlavourSchema } from "./recipe-flavour.ts";
+import {
+  RECIPE_METHOD_LIMITS,
+  recipeMethodSchema,
+  recipeStepSchema,
+} from "./recipe-method.ts";
+import { commerceSourceSchema } from "./provenance.ts";
 import {
   menuEntryTranslationsSchema,
   menuLanguageSchema,
@@ -176,9 +182,6 @@ const productionBatchDemandSchema = As<ProductionBatchDemand>(
   ]),
 );
 
-/** `parseShipmentEntityId`: normalized text. */
-const shipmentEntityIdSchema = As<ShipmentEntityId>(text);
-
 const commandBase = {
   merchantId: text,
   expectedMerchantRevision: NonNegativeInteger,
@@ -248,6 +251,21 @@ export const recipeRevisionInputSchema = ReadonlyOpenObject({
   name: text,
   inputs: ImmutableArray(requirementSchema),
   output: recipeOutputSchema,
+  /**
+   * The steps of the new revision. Without it, the new revision keeps the
+   * steps of the revision before it; an empty list removes them.
+   */
+  method: Type.Optional(
+    ImmutableArray(recipeStepSchema, {
+      maxItems: RECIPE_METHOD_LIMITS.steps,
+    }),
+  ),
+  /**
+   * The set that the new revision is a flavour of. Without it, the new
+   * revision keeps the set of the revision before it; null takes the recipe
+   * out of its set.
+   */
+  flavour: Type.Optional(Type.Union([recipeFlavourSchema, Type.Null()])),
 });
 export type RecipeRevisionInput = Static<typeof recipeRevisionInputSchema>;
 
@@ -445,12 +463,7 @@ function provenanceSchema<Kind extends FoodServiceResourceType>(kind: Kind) {
   return ReadonlyOpenObject({
     organisationId: text,
     integrationAccountId: text,
-    source: Type.Union([
-      Type.Literal("shopify"),
-      Type.Literal("stripe"),
-      Type.Literal("lab"),
-      Type.Literal("commerce"),
-    ]),
+    source: commerceSourceSchema,
     resourceType: Type.Literal(kind),
     resourceId: text,
     revision: PositiveInteger,
@@ -581,6 +594,8 @@ export const recipeRevisionResourceSchema = namedResource<RecipeRevision>(
     inputs: ImmutableArray(requirementSchema),
     output: recipeOutputSchema,
     lifecycle: revisionLifecycleSchema,
+    method: Type.Optional(recipeMethodSchema),
+    flavour: Type.Optional(recipeFlavourSchema),
   }),
 );
 
@@ -787,4 +802,3 @@ export const parseFoodServiceRecipeRevision = wireRecordParser(
 export const parseFoodServicePreparationTicket = wireRecordParser(
   preparationTicketResourceSchema,
 );
-export const parseShipmentEntityId = wireRecordParser(shipmentEntityIdSchema);

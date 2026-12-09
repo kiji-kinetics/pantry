@@ -38,16 +38,7 @@ import {
 } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
 export type ConnectionProvider =
-  | "airtable"
-  | "dropbox"
-  | "notion"
-  | "slack"
-  | "shopify"
-  | "square"
-  | "stripe"
-  | "gmail"
-  | "google_drive"
-  | "whatsapp";
+  "slack" | "square" | "gmail" | "google_drive" | "whatsapp";
 
 type ProviderAttemptBase = {
   readonly attemptId: ProviderConnectionAttemptId;
@@ -2103,15 +2094,10 @@ async function readOrganisationVersion(
 }
 
 const CONNECTION_PROVIDERS: Readonly<Record<ConnectionProvider, true>> = {
-  airtable: true,
-  dropbox: true,
   gmail: true,
   google_drive: true,
-  notion: true,
-  shopify: true,
   slack: true,
   square: true,
-  stripe: true,
   whatsapp: true,
 };
 

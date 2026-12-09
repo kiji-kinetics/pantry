@@ -61,7 +61,7 @@ import {
   identityLinkBrowserUrl,
   slackPayloadErrorResponse,
 } from "./support";
-import { readRuntimeSecret } from "@kiji-kinetics/control/worker/gateway/request-helpers";
+import { readRuntimeSecret } from "./configuration";
 
 type SlackDurableAccept =
   | { mode: "case_accepted" }

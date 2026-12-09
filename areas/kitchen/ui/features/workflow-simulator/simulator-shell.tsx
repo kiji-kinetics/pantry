@@ -143,6 +143,8 @@ const SETUP_STATIONS: Partial<Record<CatalogSection, StationId>> = {
   "financier-batter": "stage",
   "financier-bake": "bake",
   "financier-pack": "pack",
+  "ginger-tea": "stage",
+  "black-sesame": "stage",
 };
 
 export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
@@ -463,8 +465,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                 prepared: this.prepareRecipe.bind(this),
                 runSpanner: this.runSpanner.bind(this),
                 openSharedRun: this.openSharedRun.bind(this),
-                previewStageEquipment:
-                  this.props.actions.sceneView.previewStageEquipment,
+                previewEquipment: this.props.actions.sceneView.previewEquipment,
               }}
               floor={floor}
               fileNotice={this.state.fileNotice}

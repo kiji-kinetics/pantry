@@ -85,7 +85,6 @@ const EMAIL_DISPLAY_NAME_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const DATA_CLASS_ORDER = exhaustiveList<IntegrationDiscoveryDataClass>()([
   "commerce",
   "payments",
-  "records",
   "files",
   "mail",
   "messaging",
@@ -94,15 +93,10 @@ const DISCOVERY_PROVIDERS: Readonly<
   Record<IntegrationDiscoveryProvider, true>
 > = {
   builtin_commerce: true,
-  airtable: true,
-  dropbox: true,
   gmail: true,
   google_drive: true,
-  notion: true,
-  shopify: true,
   slack: true,
   square: true,
-  stripe: true,
   whatsapp: true,
   gmo_aozora: true,
   wise: true,
@@ -437,15 +431,10 @@ function discoveryProvider(
   provider: ActiveIntegrationProvider,
 ): IntegrationDiscoveryProvider {
   switch (provider) {
-    case "airtable":
-    case "dropbox":
     case "gmail":
     case "google_drive":
-    case "notion":
-    case "shopify":
     case "slack":
     case "square":
-    case "stripe":
     case "whatsapp":
       return provider;
     default:
@@ -609,15 +598,7 @@ function commerceReadable(
     state.commerceSystem === null
   )
     return false;
-  if (candidate.kind === "builtin_commerce") {
-    return state.commerceSystem.kind === "builtin_commerce";
-  }
-  return (
-    candidate.provider === "shopify" &&
-    state.commerceSystem.kind === "shopify" &&
-    state.commerceSystem.integrationAccountId ===
-      candidate.sourceIntegrationAccountId
-  );
+  return candidate.kind === "builtin_commerce";
 }
 
 function hasSelectedGrant(
@@ -791,24 +772,14 @@ function discoveryProviderDisplayName(
   provider: ActiveIntegrationProvider,
 ): string {
   switch (provider) {
-    case "airtable":
-      return "Airtable";
-    case "dropbox":
-      return "Dropbox";
     case "gmail":
       return "Gmail";
     case "google_drive":
       return "Google Drive";
-    case "notion":
-      return "Notion";
-    case "shopify":
-      return "Shopify";
     case "slack":
       return "Slack";
     case "square":
       return "Square";
-    case "stripe":
-      return "Stripe";
     case "whatsapp":
       return "WhatsApp";
     default:
@@ -836,7 +807,6 @@ function isDataClass(value: unknown): value is IntegrationDiscoveryDataClass {
   return (
     value === "commerce" ||
     value === "payments" ||
-    value === "records" ||
     value === "files" ||
     value === "mail" ||
     value === "messaging"

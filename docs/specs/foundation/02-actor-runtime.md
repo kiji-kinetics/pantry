@@ -16,22 +16,22 @@ schema upgrades. FND-03 gives what a Case and a Session do with them.
 The platform Worker `pantry` starts in `workers/platform/src/integration-gateway.ts`
 and exports each Actor class. `workers/platform/wrangler.jsonc` binds:
 
-| Binding                                                              | Resource                                               | Responsibility                                                                         |
-| -------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `ORGANISATION`                                                       | `OrganisationDO`                                       | Policy head, action ledger, cue claims, commerce projections, shared drafts            |
-| `CONNECTOR`                                                          | `ConnectorDO`                                          | Provider ingress, Case work, delivery and receipts                                     |
-| `CASE`                                                               | `CaseDO`                                               | Journal, bindings, assignments, proposals, output outbox                               |
-| `SESSION`                                                            | `SessionDO`                                            | Private history, turn lease, checkpoints, budget                                       |
-| `CONVERSATION_RESIDENCY`                                             | `ConversationResidencyActor`                           | Keeps the Actors of an active conversation in memory                                   |
-| `CODE_MODE_PLATFORM_GOVERNOR_ACTOR`                                  | `CodeModePlatformGovernorActor`                        | Platform admission of Code Mode scripts                                                |
-| `CODE_MODE_SANDBOX`                                                  | `CodeModeSandbox`, in the Worker `pantry-code-sandbox` | The QuickJS VM of a Code Mode script                                                   |
-| `DEVICE_FLEET`, `BAKE_RUN`                                           | `DeviceFleetActor`, `BakeRunActor`                     | Shop gateways (DEV-01) and bake runs (Plan 24)                                         |
-| `WORKSPACE_EXECUTOR`, `MESSAGE_LINK_FETCH`, `CUSTOM_CONNECTOR_FETCH` | Three container classes                                | Linux-heavy work, link reads, custom connector egress                                  |
-| `DB`                                                                 | D1, global                                             | Identity, ingress directory, placement, relocation and restore journals                |
-| `ORGANISATION_DB_<REGION>`                                           | D1, one for each placement cell                        | The operational records of an Organisation, and the Actor registry                     |
-| `POLICY_KV`                                                          | KV                                                     | The compiled policy snapshot, the cue snapshot and the hourly counters of ignored cues |
-| `ARCHIVE`                                                            | R2                                                     | Checkpoints, attachments, workspace revisions, Actor exports                           |
-| `EVENT_Q`, `CUE_Q`                                                   | Queues                                                 | `pantry-events` and `pantry-cues`                                                      |
+| Binding                                    | Resource                                               | Responsibility                                                                         |
+| ------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `ORGANISATION`                             | `OrganisationDO`                                       | Policy head, action ledger, cue claims, commerce projections, shared drafts            |
+| `CONNECTOR`                                | `ConnectorDO`                                          | Provider ingress, Case work, delivery and receipts                                     |
+| `CASE`                                     | `CaseDO`                                               | Journal, bindings, assignments, proposals, output outbox                               |
+| `SESSION`                                  | `SessionDO`                                            | Private history, turn lease, checkpoints, budget                                       |
+| `CONVERSATION_RESIDENCY`                   | `ConversationResidencyActor`                           | Keeps the Actors of an active conversation in memory                                   |
+| `CODE_MODE_PLATFORM_GOVERNOR_ACTOR`        | `CodeModePlatformGovernorActor`                        | Platform admission of Code Mode scripts                                                |
+| `CODE_MODE_SANDBOX`                        | `CodeModeSandbox`, in the Worker `pantry-code-sandbox` | The QuickJS VM of a Code Mode script                                                   |
+| `DEVICE_FLEET`, `BAKE_RUN`                 | `DeviceFleetActor`, `BakeRunActor`                     | Shop gateways (DEV-01) and bake runs (Plan 24)                                         |
+| `WORKSPACE_EXECUTOR`, `MESSAGE_LINK_FETCH` | Two container classes                                  | Linux-heavy work, link reads                                                           |
+| `DB`                                       | D1, global                                             | Identity, ingress directory, placement, relocation and restore journals                |
+| `ORGANISATION_DB_<REGION>`                 | D1, one for each placement cell                        | The operational records of an Organisation, and the Actor registry                     |
+| `POLICY_KV`                                | KV                                                     | The compiled policy snapshot, the cue snapshot and the hourly counters of ignored cues |
+| `ARCHIVE`                                  | R2                                                     | Checkpoints, attachments, workspace revisions, Actor exports                           |
+| `EVENT_Q`, `CUE_Q`                         | Queues                                                 | `pantry-events` and `pantry-cues`                                                      |
 
 - Service bindings reach `pantry-commerce`, `pantry-model-exit`, `pantry-chatgpt-exit`
   and `pantry-vault-onepassword`. Secrets Store binds `DATA_ENCRYPTION_ROOT` and
@@ -74,8 +74,8 @@ ConnectorActor -> CaseActor -> AgentSessionActor -> executor
   no module of a product area, and `pnpm lint:layers` checks it. They still hold records
   with area names: the Case holds commerce proposals, and the Session holds Kitchen
   page effects. `actors/organisation/organisation-actor-base.ts` is in the layer
-  `workers/platform`, and it imports modules of the areas, for example `mail-inbox/`,
-  `evals/` and `shopify/`.
+  `workers/platform`, and it imports modules of the areas, for example `mail-inbox/`
+  and `evals/`.
 - `WorkspaceExecutorContainer` has one method, `inspectAttachment`. It gets one request
   and the bytes of one attachment, it has no internet access, and it destroys its
   container after each call. No registry row names a container.
@@ -222,12 +222,20 @@ from a replaced runtime fails this check.
   version, and `do_schema_migration` holds an `applying` or `failed` step.
 - Plans: `case` (version 2), `session_hot_schema` (baseline 33, no step),
   `session_actor_outbox` (3), `session_turn_continuation` (1), `cue_delivery` (2),
-  `commerce_projection` (17), `commerce_query` (5), `connector_whatsapp_proposal` (2),
-  `device_fleet` (5) and `bake_run` (1).
+  `commerce_cue` (1), `connector_whatsapp_proposal` (2), `device_fleet` (5) and
+  `bake_run` (1).
+- `commerce_cue` replaced the plans `commerce_projection` (17) and `commerce_query` (5)
+  in Refactor 19 step 5. On an Organisation from before, its baseline drops the read
+  copy of the shop: the views and tables of the projections and their relations, the
+  receipts, the lab state and the Shopify locations. It deletes the versions of the two
+  old plans and the lab's column of `commerce_cue_outbox`. The cue outbox and its
+  settlements keep their rows.
 - The other tables of the Connector and the Organisation use `CREATE TABLE IF NOT
 EXISTS` in the constructor, with no plan.
 - The registry and the activation row hold one schema version for each Actor kind
-  (`actors/actor-schema-versions.ts`): Organisation 10, Case 2, Connector 2, Session 33.
+  (`actors/actor-schema-versions.ts`): Organisation 11, Case 2, Connector 2, Session 33.
+  Organisation 11 is the schema without the read copy: a Platform from before cannot
+  start an Organisation that the new one opened, so that release goes forward only.
   In the four-step path, a `reserved` row must have the current version. An `active`
   row may be older, because the Actor upgrades its own tables when it starts.
 - The operator command `advance_actor_schema` moves an Organisation or a Connector one
@@ -284,11 +292,9 @@ All routes need the bearer token `ORGANISATION_ADMIN_TOKEN`. Without it, the ans
 | `/v1/admin/state-object-relocation`, `/v1/admin/state-object-restore` | A move or a restore of an Organisation (FND-01)                                                                                                                                    |
 
 `erase_unregistered_actor` empties an Actor that no registry names. Its kinds are the
-four placed Actors, `conversation_residency`, `device_fleet` and
-`custom_connector_fetch`. The route refuses an Actor that a registry names
-(`actor_registered`). The Actor refuses while its storage names an Organisation that
-the directory still has (`actor_owner_exists`). A fetch container that runs refuses
-with `actor_in_use`.
+four placed Actors, `conversation_residency` and `device_fleet`. The route refuses an
+Actor that a registry names (`actor_registered`). The Actor refuses while its storage
+names an Organisation that the directory still has (`actor_owner_exists`).
 
 `discard_quarantined_case` asks the Case to discard its state. Then it deletes the
 registry row.
@@ -401,7 +407,7 @@ Boundaries:
 - **COM-01** and **COM-03** own the commerce projections in `OrganisationActor`.
   **INB-01** owns the email and WhatsApp channels of the Connector.
 - **[DEV-01](../areas/devices/01-devices.md)** owns `DeviceFleetActor`.
-  [Plan 24](../../plan-24-cafeos-bakery-automation.md) owns `BakeRunActor`.
+  `BakeRunActor` comes from the retired Plan 24 cobot bake path.
 
 ## Open work
 

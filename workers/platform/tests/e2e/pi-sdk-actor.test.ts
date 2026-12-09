@@ -351,7 +351,7 @@ async function respondToParallelFailureModel(
         "sdk_recovery_direct_read",
       );
     case 6:
-      expect(lastSdkToolText(body)).toContain("dropbox");
+      expect(lastSdkToolText(body)).toContain("google_drive");
       return openRouterText("SDK_PARALLEL_RECOVERED", "sdk_parallel_final");
     default:
       throw new Error("Unexpected parallel failure model request");
@@ -787,7 +787,7 @@ async function respondToSdkModel(
     case 3:
       expect(lastSdkToolText(body)).toContain('"copies":2');
       expect(JSON.stringify(body)).not.toContain(
-        "provider-account-dropbox-secret",
+        "provider-account-drive-secret",
       );
       expect(JSON.stringify(body)).not.toContain("vault:");
       return openRouterText("SDK_COMPOSED", "sdk_composed_final");

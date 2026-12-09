@@ -1,9 +1,14 @@
 import type { AgentPermissionEntityTypeRead } from "@kiji-kinetics/control-api";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import type { EntityTypeReadAudience } from "./access-grants/entity-type-reads";
 import {
   CAPABILITY_KEYS,
   capabilityDefinitionById,
 } from "./capability-catalogue";
+
+// Each name and description of a read has its Japanese in `CAPABILITY_TEXTS`
+// (Plan 101).
+const capabilityText = CAPABILITY_TEXTS.text;
 
 /**
  * The capabilities that an agent may ask an owner or admin to allow. Each one
@@ -48,6 +53,7 @@ export const PERMISSION_REQUESTABLE = [
   CAPABILITY_KEYS.kitchenProductWorkflowEdit,
   CAPABILITY_KEYS.kitchenScenarioRun,
   CAPABILITY_KEYS.kitchenScenarioEdit,
+  CAPABILITY_KEYS.kitchenPhysicsRun,
 ] as const;
 
 export type RequestableCapability = (typeof PERMISSION_REQUESTABLE)[number];
@@ -188,27 +194,27 @@ export function impliedEntityTypeReads(
 export function entityTypeReadLabel(read: RequestableEntityTypeRead): string {
   switch (read) {
     case "product":
-      return "Read product records";
+      return capabilityText("Read product records");
     case "offer":
-      return "Read prices";
+      return capabilityText("Read prices");
     case "inventory_position":
-      return "Read stock levels";
+      return capabilityText("Read stock levels");
     case "production_requests":
-      return "Read production requests";
+      return capabilityText("Read production requests");
     case "replenishment_queue":
-      return "Read purchase requests";
+      return capabilityText("Read purchase requests");
     case "order":
-      return "Read customer orders";
+      return capabilityText("Read customer orders");
     case "payment":
-      return "Read payments";
+      return capabilityText("Read payments");
     case "shipment":
-      return "Read shipments";
+      return capabilityText("Read shipments");
     case "stock_policy":
-      return "Read stock policies";
+      return capabilityText("Read stock policies");
     case "recipe_revision":
-      return "Read recipes";
+      return capabilityText("Read recipes");
     case "supplier_directory":
-      return "Read suppliers";
+      return capabilityText("Read suppliers");
   }
 }
 
@@ -219,40 +225,75 @@ export function entityTypeReadDescription(
   switch (read) {
     case "product":
       return audience === "conversation"
-        ? "Read product names and descriptions to answer in the Slack channel, where everyone sees the answer."
-        : "Read product names and descriptions in drafts, Portal chats and direct messages.";
+        ? capabilityText(
+            "Read product names and descriptions to answer in the Slack channel, where everyone sees the answer.",
+          )
+        : capabilityText(
+            "Read product names and descriptions in drafts, Portal chats and direct messages.",
+          );
     case "offer":
       return audience === "conversation"
-        ? "Read the prices and availability of products to answer in the Slack channel, where everyone sees the answer."
-        : "Read the prices and availability of products in Portal chats and direct messages.";
+        ? capabilityText(
+            "Read the prices and availability of products to answer in the Slack channel, where everyone sees the answer.",
+          )
+        : capabilityText(
+            "Read the prices and availability of products in Portal chats and direct messages.",
+          );
     case "inventory_position":
       return audience === "conversation"
-        ? "Read how much stock each location holds to answer in the Slack channel, where everyone sees the answer."
-        : "Read how much stock each location holds in Portal chats and direct messages.";
+        ? capabilityText(
+            "Read how much stock each location holds to answer in the Slack channel, where everyone sees the answer.",
+          )
+        : capabilityText(
+            "Read how much stock each location holds in Portal chats and direct messages.",
+          );
     case "replenishment_queue":
       return audience === "conversation"
-        ? "Read the items, quantities, suppliers and dates of purchase requests to answer in the Slack channel, where everyone sees the answer."
-        : "Read the items, quantities, suppliers and dates of purchase requests in Portal chats and direct messages.";
+        ? capabilityText(
+            "Read the items, quantities, suppliers and dates of purchase requests to answer in the Slack channel, where everyone sees the answer.",
+          )
+        : capabilityText(
+            "Read the items, quantities, suppliers and dates of purchase requests in Portal chats and direct messages.",
+          );
     case "production_requests":
       return audience === "conversation"
-        ? "Read the products, quantities and dates of production requests to answer in the Slack channel, where everyone sees the answer."
-        : "Read the products, quantities and dates of production requests. Every role sees the shared production plan, so an agent may change the plan only when every role may read the requests.";
+        ? capabilityText(
+            "Read the products, quantities and dates of production requests to answer in the Slack channel, where everyone sees the answer.",
+          )
+        : capabilityText(
+            "Read the products, quantities and dates of production requests. Every role sees the shared production plan, so an agent may change the plan only when every role may read the requests.",
+          );
     case "order":
-      return "Read customer orders in Portal chats and direct messages, with any customer details on each order. This does not open them to a Slack channel.";
+      return capabilityText(
+        "Read customer orders in Portal chats and direct messages, with any customer details on each order. This does not open them to a Slack channel.",
+      );
     case "payment":
-      return "Read payments and their results in Portal chats and direct messages, with any customer details on each payment. This does not open them to a Slack channel.";
+      return capabilityText(
+        "Read payments and their results in Portal chats and direct messages, with any customer details on each payment. This does not open them to a Slack channel.",
+      );
     case "shipment":
-      return "Read shipments and their delivery status in Portal chats and direct messages, with any customer details on each shipment. This does not open them to a Slack channel.";
+      return capabilityText(
+        "Read shipments and their delivery status in Portal chats and direct messages, with any customer details on each shipment. This does not open them to a Slack channel.",
+      );
     case "stock_policy":
-      return "Read reorder points and low stock flags in Portal chats and direct messages. This does not open them to a Slack channel.";
+      return capabilityText(
+        "Read reorder points and low stock flags in Portal chats and direct messages. This does not open them to a Slack channel.",
+      );
     case "recipe_revision":
-      return "Read recipes, their ingredients and batch yields, and the names of stock items, in Portal chats and direct messages. This does not open them to a Slack channel.";
+      return capabilityText(
+        "Read recipes, their ingredients and batch yields, and the names of stock items, in Portal chats and direct messages. This does not open them to a Slack channel.",
+      );
     case "supplier_directory":
-      return "Read suppliers, their contacts, delivery times and purchasing notes in Portal chats and direct messages. This does not open them to a Slack channel.";
+      return capabilityText(
+        "Read suppliers, their contacts, delivery times and purchasing notes in Portal chats and direct messages. This does not open them to a Slack channel.",
+      );
   }
 }
 
-/** The labels of the requested items, joined for one sentence. */
+/**
+ * The labels of the requested items, joined for one English sentence. A
+ * screen in another language joins the labels of its language itself.
+ */
 export function permissionLabels(
   capabilityIds: readonly RequestableCapability[],
   entityTypeReads: readonly RequestableEntityTypeRead[],

@@ -1,27 +1,6 @@
 import type { IntegrationDiscoveryView } from "@kiji-kinetics/contracts";
 import type { GoogleProfilePage } from "@kiji-kinetics/control-api";
-import type {
-  AirtableReadInput,
-  AirtableWriteInput,
-} from "../../actors/airtable-tool-input";
-import type {
-  CustomConnectorReadCatalogEntry,
-  CustomConnectorWriteCatalogEntry,
-} from "../../custom-connectors";
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
-import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
-
-type HarnessCustomConnectorRead = (
-  entry: CustomConnectorReadCatalogEntry,
-  input: unknown,
-  operationId: string,
-) => Promise<unknown>;
-
-type HarnessCustomConnectorWriteProposal = (
-  entry: CustomConnectorWriteCatalogEntry,
-  input: unknown,
-  operationId: string,
-) => Promise<unknown>;
 
 export type HarnessIntegrationListRequest = Readonly<{ kind: "list" }>;
 
@@ -42,12 +21,6 @@ export type GoogleProfileToolRead = Omit<
 export type IntegrationToolServices = {
   readonly listIntegrations: IntegrationList;
   readonly readGoogleProfile?: () => Promise<GoogleProfileToolRead>;
-  readonly readAirtable?: (input: AirtableReadInput) => Promise<unknown>;
-  readonly writeAirtable?: (
-    input: AirtableWriteInput,
-  ) => Promise<PreparedEffect>;
-  readonly readCustomConnector: HarnessCustomConnectorRead;
-  readonly proposeCustomConnectorWrite: HarnessCustomConnectorWriteProposal;
 };
 
 export const defineIntegrationTool =

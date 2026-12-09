@@ -33,10 +33,6 @@ import {
 } from "@kiji-kinetics/contracts";
 import { parseSessionModelRoute } from "@kiji-kinetics/authority/policy-snapshot";
 import type { JsonRecord } from "@kiji-kinetics/control/worker/http";
-import {
-  parseCustomConnectorId,
-  type CustomConnectorId,
-} from "@kiji-kinetics/connections/custom-connectors/identity";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { parseSessionId, type SessionId } from "@kiji-kinetics/kernel/ids";
 import {
@@ -50,21 +46,10 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import {
   type ChatEffort,
+  isChatEffort,
   type ChatQuestion,
   parseChatQuestion,
 } from "@kiji-kinetics/control-api";
-export type ConnectorCardTarget =
-  | {
-      readonly kind: "new";
-      readonly connectorId?: never;
-      readonly expectedHeadRevision?: never;
-    }
-  | {
-      readonly kind: "revision";
-      readonly connectorId: CustomConnectorId;
-      readonly expectedHeadRevision: number;
-    };
-
 export type ChatMessage =
   | {
       readonly kind: "user";
@@ -76,22 +61,11 @@ export type ChatMessage =
       readonly inputMode?: ChatInputMode;
       /** The Portal page on the sender's screen at send time. */
       readonly surfaceObservation?: SurfaceObservationV2;
-      readonly document?: never;
-      readonly target?: never;
     }
   | {
       readonly kind: "assistant" | "activity" | "context";
       readonly id: string;
       readonly text: string;
-      readonly document?: never;
-      readonly target?: never;
-    }
-  | {
-      readonly kind: "connector";
-      readonly id: string;
-      readonly text: string;
-      readonly document: JsonRecord;
-      readonly target: ConnectorCardTarget;
     };
 
 export type ConversationWork =
@@ -520,7 +494,7 @@ function isChatModelId(raw: unknown): raw is string {
 
 function parseChatEffort(raw: unknown): ChatEffort | null {
   if (raw === undefined) return null;
-  return raw === "low" || raw === "medium" || raw === "high" ? raw : null;
+  return isChatEffort(raw) ? raw : null;
 }
 
 export function isChatId(raw: unknown): raw is string {
@@ -771,15 +745,6 @@ function timelineVisibleMessagesFromEvents(
           text: event.text,
         });
         break;
-      case "connector":
-        messages.push({
-          kind: "connector",
-          id: event.eventId,
-          text: event.text,
-          document: event.document,
-          target: event.target,
-        });
-        break;
       case "progress":
       case "run_failed":
       case "run_cancelled":
@@ -995,13 +960,7 @@ export type ChatModelAction =
       readonly text?: never;
     }
   | { readonly kind: "reply"; readonly text: string; readonly question?: never }
-  | { readonly kind: "read_documentation"; readonly url: string }
-  | { readonly kind: "definition"; readonly document: JsonRecord }
-  | {
-      readonly kind: "revise";
-      readonly connectorId: CustomConnectorId;
-      readonly document: JsonRecord;
-    };
+  | { readonly kind: "read_documentation"; readonly url: string };
 
 export function parseChatModelAction(
   text: string,
@@ -1014,8 +973,7 @@ export function parseChatModelAction(
       return { ok: true, value: { kind: "reply", text: text.trim() } };
     return {
       ok: false,
-      error:
-        "Return one JSON action: reply, question, read_documentation, definition, or revise.",
+      error: "Return one JSON action: reply, question, or read_documentation.",
     };
   }
   if (!isRecord(raw))
@@ -1043,26 +1001,6 @@ export function parseChatModelAction(
         return { ok: true, value: { kind: "read_documentation", url } };
       break;
     }
-    case "revise": {
-      const id = parseCustomConnectorId(raw.connectorId);
-      if (id.ok && isRecord(raw.document))
-        return {
-          ok: true,
-          value: {
-            kind: "revise",
-            connectorId: id.value,
-            document: raw.document,
-          },
-        };
-      break;
-    }
-    case "definition":
-      if (isRecord(raw.document))
-        return {
-          ok: true,
-          value: { kind: "definition", document: raw.document },
-        };
-      break;
   }
   return {
     ok: false,

@@ -2,6 +2,7 @@
 // pâtisserie: its supplies, recipes, products, cost plan, stock, production
 // requests and bakes. Every value is sample data.
 
+import type { RecipeWrite } from "@kiji-kinetics/kitchen-control-api";
 import { shopPhoto } from "../demo/shop-photo";
 
 const OBSERVED_AT = "2026-11-23T03:00:00.000Z";
@@ -59,6 +60,15 @@ const SUPPLIES: readonly Supply[] = [
     pack: { quantity: 1, unit: "kilogram", priceMinor: 380 },
     onHand: 5_500,
   },
+  // A part: a recipe makes it, so it has no pack price.
+  {
+    id: "item_almond_cream",
+    name: "Almond cream",
+    category: "ingredient",
+    unit: "gram",
+    pack: null,
+    onHand: 450,
+  },
   {
     id: "item_box",
     name: "Gift box, 6 pieces",
@@ -88,6 +98,8 @@ type Product = Readonly<{
   batchYield: number;
   /** A shop photo; a product with none shows its gradient. */
   photo?: string;
+  /** The steps of the recipe; `@{id}` names an ingredient. */
+  method?: readonly Readonly<{ text: string; detail?: string }>[];
 }>;
 
 /** A photo of the shop's menu, served from the storefront's own files. */
@@ -107,6 +119,32 @@ const PRODUCTS: readonly Product[] = [
       ["item_flour", 80],
     ],
     batchYield: 24,
+    method: [
+      {
+        text: "Preheat the oven. Bake one tray at a time on the middle rack.",
+        detail: "170 °C fan",
+      },
+      {
+        text: "Brown @{item_butter} until the milk solids are golden brown.",
+      },
+      {
+        text: "Mix @{item_almond}, @{item_flour} and @{item_sugar} in a bowl.",
+      },
+      { text: "Add @{item_whites}, not whipped. Whisk until combined." },
+      { text: "Mix in the browned butter slowly, until the batter is smooth." },
+      {
+        text: "Fill each cavity to 75–80% of its depth.",
+        detail: "25 g a cavity",
+      },
+      {
+        text: "Bake. Check from 12 minutes: brown edges and a centre that springs back.",
+        detail: "12–15 min",
+      },
+      {
+        text: "Cool in the tray, then turn out onto a rack.",
+        detail: "2–3 min",
+      },
+    ],
   },
   {
     id: "product_canele",
@@ -132,6 +170,7 @@ const PRODUCTS: readonly Product[] = [
       ["item_butter", 250],
       ["item_sugar", 150],
       ["item_flour", 300],
+      ["item_almond_cream", 300],
     ],
     batchYield: 30,
   },
@@ -150,7 +189,10 @@ function provenance(kind: string, id: string, revision: number) {
   };
 }
 
-function recipe(product: Product) {
+type PreviewRecipe = Readonly<{ recipeId: string; revision: number }> &
+  Record<string, unknown>;
+
+function recipe(product: Product): PreviewRecipe {
   return {
     provenance: provenance("recipe_revision", product.recipeId, 3),
     recipeId: product.recipeId,
@@ -166,11 +208,38 @@ function recipe(product: Product) {
       yieldQuantity: { amount: product.batchYield, scale: 0, unit: "each" },
     },
     lifecycle: { state: "active", activeAt: OBSERVED_AT },
+    ...(product.method === undefined ? {} : { method: product.method }),
   };
 }
 
-const RECIPES = [
+let merchantRevision = 174;
+
+/** The recipes of the preview; a save of the Recipes page changes them. */
+const RECIPES: PreviewRecipe[] = [
   ...PRODUCTS.map(recipe),
+  {
+    provenance: provenance("recipe_revision", "recipe_almond_cream", 2),
+    recipeId: "recipe_almond_cream",
+    revision: 2,
+    name: "Almond cream",
+    inputs: (
+      [
+        ["item_butter", 250],
+        ["item_almond", 250],
+        ["item_sugar", 250],
+        ["item_whites", 200],
+      ] as const
+    ).map(([inventoryItemId, grams]) => ({
+      inventoryItemId,
+      quantity: { amount: grams, scale: 0, unit: "gram" },
+    })),
+    output: {
+      kind: "stocked",
+      inventoryItemId: "item_almond_cream",
+      yieldQuantity: { amount: 900, scale: 0, unit: "gram" },
+    },
+    lifecycle: { state: "active", activeAt: OBSERVED_AT },
+  },
   {
     provenance: provenance("recipe_revision", "recipe_ginger_tea", 1),
     recipeId: "recipe_ginger_tea",
@@ -187,10 +256,58 @@ const RECIPES = [
   },
 ];
 
+/**
+ * Saves a recipe write of the Recipes page in the preview: the next read has
+ * the new revision. The preview checks nothing; the engine does that.
+ */
+export function saveRecipeInPreview(write: RecipeWrite): unknown {
+  const index = RECIPES.findIndex(
+    (candidate) => candidate.recipeId === write.recipe.recipeId,
+  );
+  const revision = (RECIPES[index]?.revision ?? 0) + 1;
+  const saved = {
+    provenance: provenance("recipe_revision", write.recipe.recipeId, revision),
+    ...write.recipe,
+    revision,
+    lifecycle: { state: "active", activeAt: OBSERVED_AT },
+  };
+  if (index < 0) RECIPES.push(saved);
+  else RECIPES[index] = saved;
+  merchantRevision += 1;
+  return {
+    ok: true,
+    result: {
+      outcome: "applied",
+      receipt: {
+        schemaVersion: "commerce.mutation-receipt.v2",
+        receiptId: `receipt_preview_${merchantRevision}`,
+        effectId: `effect_preview_${merchantRevision}`,
+        commandKind: "create_recipe_revision",
+        merchantId: "merchant_preview",
+        idempotencyKey: `preview-${merchantRevision}`,
+        previousMerchantRevision: merchantRevision - 1,
+        merchantRevision,
+        deliveryId: `delivery_preview_${merchantRevision}`,
+        resource: {
+          kind: "recipe_revision",
+          id: write.recipe.recipeId,
+          revision,
+        },
+        committedAt: OBSERVED_AT,
+        signer: {
+          keyId: "preview",
+          algorithm: "ed25519",
+          signature: "preview",
+        },
+      },
+    },
+  };
+}
+
 export function recipeCollection(): unknown {
   return {
     ok: true,
-    merchantRevision: 174,
+    merchantRevision,
     recipes: RECIPES,
     items: [
       ...SUPPLIES.map((supply) => ({
@@ -212,7 +329,7 @@ export function recipeCollection(): unknown {
 export function costsOverview(): unknown {
   return {
     ok: true,
-    merchantRevision: 174,
+    merchantRevision,
     currency: "JPY",
     canEditPrices: true,
     defaultIncludedTaxBps: 800,
@@ -506,7 +623,7 @@ export function productionDemand(): unknown {
     demand: {
       kind: "ready",
       listRevision: 9,
-      merchantRevision: 174,
+      merchantRevision,
       requests: [
         productionRequest({
           product: product("product_financier"),
@@ -537,6 +654,20 @@ function bakeId(index: number): string {
   return `bake_${String(index).padStart(24, "0")}`;
 }
 
+/**
+ * The level fields of a preview level: one level on every weekday, with no
+ * deadline and no limit (Plan 106). The demo has its own, with weekday levels.
+ */
+export function oneLevel(levelPieces: number) {
+  return {
+    levelPieces,
+    baseLevelPieces: levelPieces,
+    dayLevels: [],
+    decideByMinute: null,
+    limitPieces: null,
+  };
+}
+
 export function bakeBoard(): unknown {
   const level = (
     product: Product,
@@ -545,7 +676,7 @@ export function bakeBoard(): unknown {
   ) => ({
     inventoryItemId: `${product.id}_stock`,
     productName: product.title,
-    levelPieces,
+    ...oneLevel(levelPieces),
     piecesPerGroup: 6,
     workflowId: product.recipeId.replace("recipe_", "").replace("_", "-"),
     kitchenLocation: "Main kitchen",

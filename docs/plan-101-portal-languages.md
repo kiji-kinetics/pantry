@@ -1,10 +1,11 @@
 # Plan 101 — Portal languages
 
-Status: phase 1 is live since 2 December 2026 (dev `edeaa911a`, Worker `pantry`
-version `7fd2b6e7`). Sweep 2 (3 December 2026) translated the page bodies of
-phases 2 to 8 and the demo's example data; it is live since 3 December 2026
-(dev `1be4d29cb`, Worker `pantry` version `000adaf2`). Open: the agent's
-language (D8), the server's text and the `lint:portal-text` ratchet.
+Status: phase 1 is live since 2 December 2026, and sweep 2 (the page bodies of
+phases 2 to 8) since 3 December 2026. On 9 December 2026 the later phases were
+built: Sous Chef answers in the person's language (D8), and the text that the
+server words has Japanese on each page that shows it (see "Later phases, page
+by page"). The `lint:portal-text` ratchet stops new English text in a
+component. A native review is still open.
 
 No native speaker reviewed the Japanese text. The owner is not a native speaker,
 and nobody reviews it before a release. Each phase writes natural shop Japanese
@@ -172,16 +173,27 @@ write. A choice that changes no value writes nothing.
 
 - Sous Chef already answers in the language of the message: the models do
   this. A person who writes Japanese gets Japanese.
-- The preference matters for text that the agent starts: an approval card, a
-  scheduled summary, a Slack post, the chat's first message. Phase 2 gives the
-  agent the person's language: the Portal chat turn reads the `language`
-  document of the person (one D1 read, no write) and adds one line to the
-  turn's instructions. Slack uses the Pantry person that the Slack account
-  links to.
-- The agent gets no tool to change the Portal language in phase 1. The
-  language is a display preference, as the appearance is, and the agent has
-  no tool for the appearance either. A tool needs a capability, a policy
-  backfill and a chat journey. See "Open decisions".
+- The preference matters for a short message, a message with English
+  product names, and the text that the agent starts: a question and its
+  choices, a title, a summary. Phase 2 gives the agent the person's
+  language: a Portal chat turn and a Slack turn read the `language` document
+  of the person (`readPersonLanguage`: one D1 read, no write) and add one
+  line to the turn's text (`answerLanguageInstruction`). Slack uses the
+  Pantry person that the Slack account links to.
+- English adds no line. The turn of a person who chose nothing is the turn
+  of before, so the English answers and the token count do not change.
+- The line is part of the turn's text, not of the system prompt. A Slack
+  thread has several authors, and a Session keeps the instructions that it
+  started with (the instruction digest of its checkpoint).
+- A text for other readers keeps the language of its readers: the line says
+  so for an email to a customer and a Slack post.
+- Turns with no person stay as they are: a schedule, a cue, an email or
+  WhatsApp turn. A post to a Slack channel that the server starts (a
+  permission notice, a device alert) stays English: a channel has several
+  readers. See open decision 4.
+- The agent gets no tool to change the Portal language. The language is a
+  display preference, as the appearance is, and the agent has no tool for
+  the appearance either. See "Open decisions".
 
 ### D9 — Names and style
 
@@ -256,32 +268,57 @@ in its own folders:
 
 ## Later phases, page by page
 
-The table is the plan of phase 1. Sweep 2 did the page text of phases 2 to 8;
-the agent's part of phase 2 (D8) is still open.
+Sweep 2 did the page text of phases 2 to 8. On 9 December 2026 the later
+phases did the rest: the agent's language and the text that the server words.
 
-| Phase | Pages                                                                                                                                   | Code (approximate)                                                                  |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| 2     | Sous Chef: the agent's language (D8), the chat panel, the composer, approval cards                                                      | `surfaces/portal/ui/features/chat`, the chat server                                 |
-| 3     | Orders: Orders, Order queue, Payments, Payouts; the Register                                                                            | `areas/commerce/ui`, `areas/cafe/ui` (register, queue)                              |
-| 4     | Bakes, Menus, Products, Recipes, Costs                                                                                                  | `areas/kitchen/ui` (bakes, recipes, costs), `areas/cafe/ui`                         |
-| 5     | Stock: Ingredients & supplies, Purchasing, Production requests; the record pages                                                        | `areas/commerce/ui` (inventory, entity plane)                                       |
-| 6     | Inbox, Agents, Knowledge, Activity, Tests                                                                                               | `areas/inbox/ui`, `areas/brain/ui`, `areas/organisation/ui`                         |
-| 7     | The other Settings tabs: Integrations, Checkout, Counters, Vault, API keys, Webhooks, Jev, Billing, Access; sign-in, onboarding, errors | `areas/integrations/ui`, `areas/organisation/ui`, `surfaces/portal/ui`              |
-| 8     | Gantry: Simulator and Devices; the kitchen screen in the shop's language (the menu content and the boards moved to Plan 103)            | `areas/kitchen/ui/features/workflow-simulator`, `areas/devices/ui`, `areas/cafe/ui` |
+The mechanism for the server's text: a list of `defineServerTexts`
+(`@kiji-kinetics/std/language`) for each subject, in
+`packages/control-api/src/texts/`. The English sentence is the key, and a
+sentence with values is a template (`"{count} trays are late."`). The server
+marks each sentence with `.text`; its type refuses a sentence without
+Japanese, and it returns the same English, so the English output, the agent's
+text and the English journeys do not change. A component shows
+`.in(language, text)`. A text that no list has stays as it is.
 
-After phase 8, a ratchet (`pnpm lint:portal-text`) counts the English string
-literals in JSX outside a catalogue, as the other lints count debts, and
-stops new ones.
+| Phase | Pages                                                                              | State (9 December 2026)                                                                                                                                                                                                                                                                              | Proof                                                                            |
+| ----- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 2     | Sous Chef: the agent's language (D8), the chat panel, the composer, approval cards | Built. A chat turn and a Slack turn carry the person's language. The chat's notes, failures, refusals, progress, tool steps and model menu, and the capability names of the permission prompt and the approval card, have Japanese (`chat`, `chat-requests`, `chat-tools`, `models`, `capabilities`) | `e2e/sous-chef-language.test.ts`; browser: a failed chat turn, a capability name |
+| 3     | Orders: Orders, Order queue, Payments, Payouts; the Register                       | Built. The Orders refusals (`orders`) and the sentence of each control error code (`CONTROL_ERROR_TEXTS`)                                                                                                                                                                                            | Browser: a refused approval shows its control error                              |
+| 4     | Bakes, Menus, Products, Recipes, Costs                                             | Built. The Bakes refusals, run problems and holds (`bakes`). The Recipes and Costs routes send codes, and the client words them                                                                                                                                                                      | Browser: a refused bake (a template inside a template)                           |
+| 5     | Stock: Ingredients & supplies, Purchasing, Production requests; the record pages   | Built by sweep 2. These routes send codes; no server sentence reaches these pages                                                                                                                                                                                                                    | `--language-sweep`: no English left but names and data                           |
+| 6     | Inbox, Agents, Knowledge, Activity, Tests                                          | Built. The reply sources of a draft (`inbox`) and the Case titles of Activity (`brain`)                                                                                                                                                                                                              | Type check; no journey (the demo has no such data)                               |
+| 7     | The other Settings tabs; sign-in, onboarding, errors                               | Built. The Access labels and decision explanations (`access`), the error sentences (phase 3)                                                                                                                                                                                                         | Browser: a capability name on Access                                             |
+| 8     | Gantry: Simulator and Devices; the kitchen screen                                  | Built. The device activity (`devices`), the scenario and server physics refusals (`kitchen-scenarios`). The kitchen screen opens for a signed-in person and shows that person's language (open decision 5)                                                                                           | Browser: the activity of a device                                                |
+
+The browser proofs are `server-text-journey.js` (Today and a control error on
+the Portal fixture) and `server-text-preview-journey.js` (Access, a failed
+chat turn, a bake refusal and a device's activity on the dev previews), in
+`pnpm frontend:journeys --languages`. Each step checks the Japanese for 日本語
+and the unchanged English for English, with a screenshot in
+`output/portal-japanese/`.
+
+The ratchet `pnpm lint:portal-text` (`scripts/check-portal-text.mjs`) counts
+the English text that a component writes itself outside a catalogue: 688
+texts in 60 files on 9 December 2026, most of them names, the legal pages and
+the physics evidence of the Simulator. It found and fixed the hints of a menu
+board, the earlier price of a deal and the pairing page of a shop screen.
 
 ## Known limits
 
-- Server text stays English until the server has a language: the attention
-  rows and blockers of Today in a real workspace (the server words the title,
-  the reason and the button, and sends no code), validation errors, the
-  statuses that the server words, the notes and formula errors of the Kitchen
-  control API, and the counter printer messages.
-- Text that only the agent reads stays English: the page views for the agent,
-  refused agent commands. Voice sentences that are spoken stay English.
+- Text that the server words and no list has stays English: the agent-only
+  refusals, the end reasons of a bake proposal, the bake plan's
+  `reasonText` (the drawer words the reasons itself), the 25 refusals of the
+  customer scenarios, product workflows and analytics replay (no page shows
+  them), the OAuth callback popup (server HTML), and a value that is data (a
+  name, a code, an engine reason).
+- An answer of the agent and a person's own text stay as written. A Case
+  title of Activity that a person wrote and that starts with "Change " gets
+  the Japanese frame of the `Change {name}` template around the English rest.
+- Posts to a Slack channel that the server starts (permission notices,
+  device alerts, the bake deadline card) stay English: a channel has several
+  readers (open decision 4). Email and WhatsApp turns have no Pantry person.
+- Text that only the agent reads stays English: the page views for the
+  agent, refused agent commands. Voice sentences that are spoken stay English.
 - A menu board shows the shop's content: its text and its prices
   (`formatMoneyMinorEnglish`) do not follow the Portal language.
   [Plan 103](plan-103-menu-languages.md) owns the menu content in several
@@ -291,16 +328,28 @@ stops new ones.
   the scene drew it.
 - The legal pages of `public-docs.tsx` stay English.
 - The sign-in page shows the device's last language, because no account is
-  loaded yet.
+  loaded yet. A shop screen's pairing page follows the device's language.
+- The Japanese page names are in two places: `foundation/ui/page-names.ts`
+  and the page names of `texts/chat-tools.ts` (the chat's "Open page" step).
 - Nobody checked each dialog of each page in a browser. The sweep reads the
-  first view of each page only.
+  first view of each page; the server text journeys read one sentence of
+  each list that a fixture can show.
 
 ## Open decisions
 
-1. Native review. Recommendation: one paid native review after phase 3, when
-   the daily pages are in Japanese (about 2,000 strings). Default: no review.
+1. Native review. Recommendation: one paid native review now that the daily
+   pages and the server's sentences are in Japanese (about 11,000 strings in
+   all; a review of the daily pages first, about 2,500). Default: no review.
 2. An agent tool to change the language (`portal_set_language`).
    Recommendation: no tool; the menu is one click. Default: no tool.
 3. The first language of a new account. Recommendation: English, as now; the
    café staff choose 日本語 once. The browser language is a possible default,
    but a shared shop iPad has one browser for several people. Default: English.
+4. A shop language for text with several readers: Slack channel posts that
+   the server starts, schedule and cue turns of the agent. Recommendation: a
+   workspace setting "shop language" later, when a shop in Japan uses Slack;
+   cost about one day (a setting, one read per post). Default: English.
+5. The kitchen screen "in the shop's language". It opens in the Portal for a
+   signed-in person, so it shows that person's language today.
+   Recommendation: keep it; a shared tablet is signed in as one person, who
+   chooses 日本語 once. Default: the person's language.

@@ -5,7 +5,7 @@ Status: complete · verified 2026-08-29 · Date: 2026-08-27
 Depends on:
 [Plan 31-A — Commerce Entity Plane, Lists, and Views](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-31A-commerce-entity-plane-lists-and-views.md),
 [Plan 22 — Satyr Commerce Domain and Storefront Proof](plan-22-commerce-capabilities-and-storefront-demos.md),
-[Plan 24 — CafeOS Bakery Automation](../plan-24-cafeos-bakery-automation.md),
+Plan 24 — CafeOS Bakery Automation,
 and [Plan 16 — Merchant Console Commerce Operations](plan-16-merchant-console-commerce-operations.md)
 
 ## Outcome

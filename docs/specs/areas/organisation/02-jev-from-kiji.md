@@ -268,8 +268,8 @@ The tools are in `areas/integrations/server/agent-tools/jev/`, the family `jev`.
   `mail_classification_eligibility`, with `funding` and `connection_revision`. The Kiji
   key pins revision 0. The model is `jev-1.13.0`, the recipient `typesafe`, and the
   review ends 10 years after the switch (`SWITCH_REVIEW_MS`).
-  `organisation_billing_account` is the billing account; its patch script is
-  `workers/platform/scripts/plan-95-billing-account-d1-patch.sql`.
+  `organisation_billing_account` is the billing account; production holds it, and
+  its patch script `plan-95-billing-account-d1-patch.sql` is in git history.
 - The ledger (`typesafe/evaluation-ledger.ts`): `reserveTypeSafeEvaluation`
   and `settleTypeSafeEvaluation`, `JEV_MONTHLY_ALLOWANCE_MICROUSD` (1,000,000) and
   `JEV_REQUESTS_PER_SECOND` (5). Errors: `revision_conflict`, `command_conflict`,
@@ -300,8 +300,8 @@ The tools are in `areas/integrations/server/agent-tools/jev/`, the family `jev`.
 - The Worker secrets `PANTRY_STRIPE_BILLING_SECRET_KEY` and
   `PANTRY_STRIPE_BILLING_WEBHOOK_SECRET` and the var `PANTRY_STRIPE_BILLING_PRICE_ID` are
   optional. Without them billing is closed. No deployment has them yet.
-- `workers/platform/scripts/plan-88-mail-eligibility-funding-d1-patch.sql` is a record
-  of the old stack. The new databases loaded the baseline with the column.
+- The new databases loaded the baseline with the `funding` column, so the old
+  stack's patch `plan-88-mail-eligibility-funding-d1-patch.sql` is only in git history.
 
 The control routes (`workers/platform/src/control/routes/`):
 

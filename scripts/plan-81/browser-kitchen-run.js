@@ -273,7 +273,7 @@ async (page) => {
       await composer.fill(text);
       await composer.press("Enter");
       await this.owner
-        .getByRole("button", { name: `Steer now: ${text.slice(0, 60)}` })
+        .getByRole("button", { name: `Send now: ${text.slice(0, 60)}` })
         .waitFor({ timeout: 30_000 });
     }
     async model() {

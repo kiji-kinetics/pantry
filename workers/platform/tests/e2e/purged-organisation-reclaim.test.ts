@@ -3,10 +3,6 @@ import { HttpResponse, http } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 
-import {
-  createCustomConnectorDraft,
-  prepareCustomConnectorDraftDocument,
-} from "@kiji-kinetics/area-integrations/server/custom-connectors/revisions";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { network } from "./network";
@@ -81,8 +77,8 @@ async function purgedOrganisationReclaimJourney({ task }: TestContext) {
     ),
   );
 
-  // The first Organisation installed the workspace, signed in to ChatGPT,
-  // drafted a custom connector, and a person picked it for their Slack DMs.
+  // The first Organisation installed the workspace and signed in to ChatGPT,
+  // and a person picked it for their Slack DMs.
   // A second Organisation uses the same workspace.
   const purged = await purgeOwner("reclaim-purged", NAME);
   const neighbour = await purgeOwner("reclaim-neighbour", "Neighbour cafe");
@@ -90,12 +86,9 @@ async function purgedOrganisationReclaimJourney({ task }: TestContext) {
   expect(purgedHandle).not.toBeNull();
   await seedSharedSlackWorkspace(WORKSPACE, purged, neighbour);
   await signInToChatGpt(purged);
-  await draftCustomConnector(purged);
   const before = await erasedTableResidue(purged.organisationId);
   expect(before).toMatchObject({
     organisation_codex_connection: 1,
-    custom_connector: 1,
-    custom_connector_revision: 1,
   });
 
   await purgeOrganisation(purged);
@@ -165,25 +158,6 @@ async function directoryHandle(
   )
     .bind(organisationId)
     .first("organisation_handle");
-}
-
-async function draftCustomConnector(owner: PurgeOwner): Promise<void> {
-  const scope = await requireOrganisationExecutionScope(
-    env,
-    owner.organisationId,
-  );
-  const document = await prepareCustomConnectorDraftDocument({
-    schemaVersion: 1,
-    name: "Supplier API",
-  });
-  if (!document.ok) throw new Error(document.error.code);
-  await createCustomConnectorDraft({
-    db: scope.database,
-    organisationId: owner.organisationId,
-    createdByUserId: owner.client.identity.userId,
-    document: document.value,
-    now: Date.now(),
-  });
 }
 
 /** The Organisation's own row and its onboarding lifecycle, in its region. */

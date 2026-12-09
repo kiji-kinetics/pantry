@@ -17,7 +17,7 @@ import { expect, it } from "vitest";
 import {
   BASE_URL,
   NOW,
-  SERVICE_TOKEN,
+  installApp,
   merchantId,
   required,
   startBackend,
@@ -56,7 +56,10 @@ async function squareConnection(): Promise<void> {
   });
   const evidence: Evidence = { clock: NOW, merchantId };
   try {
-    const key = await issueKey(backend, ["settings:read", "settings:write"]);
+    const key = await installApp(backend.admin, "partner", [
+      "settings:read",
+      "settings:write",
+    ]);
     const counter = new SquareCounterDesk(backend.admin, 1);
     await counter.createTea();
     expect(await counter.listTin("JPY")).toMatchObject({ outcome: "applied" });
@@ -445,19 +448,6 @@ async function feedKinds(backend: Backend): Promise<string[]> {
     backend.admin.readEvents(merchantId, { limit: 300 }),
   );
   return page.events.map((event) => event.kind);
-}
-
-async function issueKey(
-  backend: Backend,
-  scopes: readonly string[],
-): Promise<string> {
-  const issued = await call(backend, SERVICE_TOKEN, "POST", "api-keys", {
-    label: "Payments partner",
-    scopes,
-  });
-  if (issued.status !== 201)
-    throw new Error(`Key issue failed: ${issued.status}`);
-  return String(issued.body.key);
 }
 
 async function call(

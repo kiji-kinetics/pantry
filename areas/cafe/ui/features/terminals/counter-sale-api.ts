@@ -1,4 +1,7 @@
-import { controlMutation, controlRead } from "@kiji-kinetics/control/portal/control-client";
+import {
+  controlMutation,
+  controlRead,
+} from "@kiji-kinetics/control/portal/control-client";
 import type {
   CounterRegisterPaymentMethod,
   CounterRegisterSnapshot,
@@ -10,6 +13,7 @@ import {
   requireObject,
 } from "@kiji-kinetics/control-api/portal/counter-sale";
 import type { SquarePosHandoffAnswer } from "@kiji-kinetics/area-cafe-contract/ui/features/register/square-pos-handoff";
+import { sha256Hex } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
@@ -126,7 +130,7 @@ export async function collectCounterSale(
     },
     // The intent binds the collection to this exact quote: a re-presented sale
     // whose quote has moved is a different attempt, not a retry of this one.
-    `counter-collect:${sale.checkoutId}:${sale.quote.quoteDigest}`,
+    await counterRequestKey("collect", sale.checkoutId, sale.quote.quoteDigest),
   );
   const envelope = requireObject(raw, "counter sale collection response");
   if (envelope.ok !== true) {
@@ -161,7 +165,12 @@ export async function recordCounterSaleHandoffResult(
     `${counterSalesPath(organisationId)}/${encodeURIComponent(answer.checkoutId)}/handoff-result`,
     "POST",
     answer.result,
-    `counter-handoff:${answer.checkoutId}:${answer.result.handoffReference}:${answer.result.transactionId ?? answer.result.errorCode ?? "offline"}`,
+    await counterRequestKey(
+      "handoff",
+      answer.checkoutId,
+      answer.result.handoffReference,
+      answer.result.transactionId ?? answer.result.errorCode ?? "offline",
+    ),
   );
   return parseEnvelope(raw);
 }
@@ -179,7 +188,11 @@ export async function readCounterRegister(
     `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/counter-register${query}`,
   );
   const envelope = requireObject(raw, "counter register response");
-  if (envelope.ok !== true || typeof envelope.register !== "object" || envelope.register === null) {
+  if (
+    envelope.ok !== true ||
+    typeof envelope.register !== "object" ||
+    envelope.register === null
+  ) {
     throw new Error(counterSaleMessages().registerUnread);
   }
   return envelope.register as CounterRegisterSnapshot;
@@ -215,24 +228,18 @@ export async function openRegisterMenuSale(
       quantity: { amount: line.quantity, scale: 0, unit: "each" as const },
     };
   });
-  const raw = await mutate(
-    counterSalesPath(organisationId),
-    "POST",
+  return postCounterSale(
+    organisationId,
+    checkoutId,
     {
       pantryLocationId: request.pantryLocationId,
       checkoutId,
       tenderMode: request.tenderMode,
       lines,
     },
-    `counter-open:${checkoutId}`,
+    mutate,
+    read,
   );
-  const envelope = requireObject(raw, "counter sale open response");
-  requireExactKeys(envelope, ["ok", "counterSale"], "counter sale open response");
-  const result = requireObject(envelope.counterSale, "counter sale open result");
-  if (envelope.ok !== true || result.outcome !== "applied") {
-    throw new Error(counterSaleMessages().notOpened);
-  }
-  return readCounterSale(organisationId, checkoutId, read);
 }
 
 export async function recordCounterSaleCash(
@@ -252,7 +259,7 @@ export async function recordCounterSaleCash(
       quoteDigest: sale.quote.quoteDigest,
       cashReceived,
     },
-    `counter-cash:${sale.checkoutId}:${sale.quote.quoteDigest}`,
+    await counterRequestKey("cash", sale.checkoutId, sale.quote.quoteDigest),
   );
   return parseEnvelope(raw);
 }
@@ -266,7 +273,7 @@ export async function cancelCounterSaleCollection(
     `${counterSalesPath(organisationId)}/${encodeURIComponent(checkoutId)}/cancel`,
     "POST",
     {},
-    `counter-cancel:${checkoutId}:${crypto.randomUUID()}`,
+    await counterRequestKey("cancel", checkoutId, crypto.randomUUID()),
   );
   return parseEnvelope(raw);
 }
@@ -281,9 +288,22 @@ export async function manualCashRefundCounterSale(
     `${counterSalesPath(organisationId)}/${encodeURIComponent(checkoutId)}/manual-cash-refund`,
     "POST",
     reason === undefined ? {} : { reason },
-    `counter-manual-cash-refund:${checkoutId}`,
+    await counterRequestKey("manual-cash-refund", checkoutId),
   );
   return parseEnvelope(raw);
+}
+
+/**
+ * The idempotency key of one counter request. The control API takes a key of
+ * at most 128 characters, and a checkout id with a quote digest is longer, so
+ * the key holds a digest of the parts that make the request unique. The same
+ * parts give the same key, so a retry of one press replays it.
+ */
+export async function counterRequestKey(
+  action: string,
+  ...parts: readonly string[]
+): Promise<string> {
+  return `counter-${action}:${await sha256Hex(parts.join("\n"))}`;
 }
 
 export function defaultCounterSaleMutate(
@@ -307,7 +327,7 @@ export async function reconcileCounterSale(
     `${counterSalesPath(organisationId)}/${encodeURIComponent(checkoutId)}/reconciliation`,
     "POST",
     {},
-    `counter-reconcile:${checkoutId}:${crypto.randomUUID()}`,
+    await counterRequestKey("reconcile", checkoutId, crypto.randomUUID()),
   );
   return parseEnvelope(raw);
 }
@@ -351,6 +371,33 @@ export function refundCounterSale(
   );
 }
 
+/**
+ * Sends the cancellation of a paid counter sale for approval (Plan 90
+ * Phase 6): the governed action that the order page sends. Nothing changes
+ * before an owner or admin approves it. The approval card names the refund.
+ */
+export async function proposeCounterSaleCancellation(
+  organisationId: string,
+  order: Readonly<{ id: string; revision: number }>,
+  mutate: CounterSaleMutationTransport,
+): Promise<void> {
+  await mutate(
+    `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions`,
+    "POST",
+    {
+      kind: "cancel_order",
+      resourceId: order.id,
+      expectedRevision: order.revision,
+      reason: "customer_requested",
+      refund: "full",
+      restock: true,
+      notifyCustomer: false,
+      note: null,
+    },
+    await counterRequestKey("cancel-sale", order.id, String(order.revision)),
+  );
+}
+
 async function mutateCounterSaleAfterSale(
   organisationId: string,
   checkoutId: string,
@@ -361,7 +408,7 @@ async function mutateCounterSaleAfterSale(
     `${counterSalesPath(organisationId)}/${encodeURIComponent(checkoutId)}/${action}`,
     "POST",
     {},
-    `counter-${action}:${checkoutId}`,
+    await counterRequestKey(action, checkoutId),
   );
   return parseEnvelope(raw);
 }
@@ -377,15 +424,28 @@ export async function openCounterSale(
 ): Promise<CounterSale> {
   const checkoutId = `checkout_counter_${crypto.randomUUID()}`;
   const lines = buildCounterSaleLines(request.lines);
+  return postCounterSale(
+    organisationId,
+    checkoutId,
+    { pantryLocationId: request.pantryLocationId, checkoutId, lines },
+    mutate,
+    read,
+  );
+}
+
+/** Opens one counter sale and reads it back. */
+async function postCounterSale(
+  organisationId: string,
+  checkoutId: string,
+  body: Readonly<Record<string, unknown>>,
+  mutate: CounterSaleMutationTransport,
+  read: CounterSaleReadTransport,
+): Promise<CounterSale> {
   const raw = await mutate(
     counterSalesPath(organisationId),
     "POST",
-    {
-      pantryLocationId: request.pantryLocationId,
-      checkoutId,
-      lines,
-    },
-    `counter-open:${checkoutId}`,
+    body,
+    await counterRequestKey("open", checkoutId),
   );
   const envelope = requireObject(raw, "counter sale open response");
   requireExactKeys(

@@ -240,7 +240,7 @@
   color: var(--ink);
 }
 
-/* The Menus tabs as a segmented control at the top of the left panel. */
+/* The Menu Designer sheet buttons as a segmented control at the top of the left panel. */
 .menu-tabs.menu-tabs-segmented {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -307,23 +307,6 @@
 
 .menu-boards-list .menu-boards-chips span {
   font-size: 11px;
-}
-
-.menu-boards-list .menu-boards-new {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  margin: 0;
-  padding: 10px;
-  border-radius: 8px;
-}
-
-.menu-boards-list .menu-boards-new input {
-  min-height: 32px;
-}
-
-.menu-boards-list .menu-boards-new .menu-boards-primary {
-  min-height: 32px;
 }
 
 .menu-board-layers-host {
@@ -873,11 +856,20 @@
   height: 28px;
 }
 
-/* A Menus sheet (Plan 40B): the menu items, with the shop's publication
+/* A Menu Designer sheet (Plan 40B): the menu items, with the shop's publication
    and serving hours, or the screens, in the Portal's side drawer. The menu
    editor needs a wider drawer than the default. */
 .side-drawer.menu-board-sheet-drawer[open] {
   inline-size: min(760px, 100vw);
+}
+
+/* The screens and the Google profile are lists to read, so they are narrower
+   than the menu items, which a person edits. */
+.side-drawer.menu-board-sheet-drawer:is(
+    .menu-board-sheet-screens,
+    .menu-board-sheet-google-maps
+  )[open] {
+  inline-size: min(600px, 100vw);
 }
 
 .menu-board-sheet-body {

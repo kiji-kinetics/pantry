@@ -8,7 +8,7 @@ export const STOREFRONT_DIST = fileURLToPath(
   new URL("../../output/storefront/", import.meta.url),
 );
 
-/** The journeys run the files that a release and a publish ship. */
+/** The journeys run the files that a release ships. */
 export default function build(): void {
   const run = (...command: string[]) =>
     execFileSync("pnpm", ["--filter", ...command], {

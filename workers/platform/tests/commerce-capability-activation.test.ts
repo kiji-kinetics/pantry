@@ -371,14 +371,7 @@ async function seedActivePantryCommerceOrganisation(
       .bind(organisationId),
     db
       .prepare(
-        `INSERT INTO organisation_commerce_system (
-         organisation_id, system_kind, commerce_binding_id,
-         shopify_integration_account_id, revision, selected_at,
-         selected_by_user_id
-       ) VALUES (
-         ?, 'builtin_commerce', 'commerce_binding_capability',
-         NULL, 1, 1, ?
-       )`,
+        `INSERT INTO organisation_commerce_system (organisation_id, system_kind, commerce_binding_id, revision, selected_at, selected_by_user_id) VALUES (?, 'builtin_commerce', 'commerce_binding_capability', 1, 1, ?)`,
       )
       .bind(organisationId, userId),
   ]);

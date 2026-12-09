@@ -21,16 +21,6 @@ const discountStatusSchema = Type.Union([
 export type DiscountStatus = Static<typeof discountStatusSchema>;
 
 /**
- * `CommerceDraftOrderV1["lifecycle"]["state"]`.
- */
-const draftOrderStateSchema = Type.Union([
-  Type.Literal("open"),
-  Type.Literal("invoiced"),
-  Type.Literal("cancelled"),
-]);
-export type DraftOrderState = Static<typeof draftOrderStateSchema>;
-
-/**
  * `CommerceReturnV1["lifecycle"]["state"]`.
  */
 const returnStateSchema = Type.Union([

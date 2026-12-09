@@ -21,6 +21,10 @@
     "./portal/*": {
       "types": "./src/portal/*.ts",
       "default": "./src/portal/*.ts"
+    },
+    "./texts/*": {
+      "types": "./src/texts/*.ts",
+      "default": "./src/texts/*.ts"
     }
   },
   "scripts": {

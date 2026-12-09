@@ -3,7 +3,6 @@ import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { configuredOrganisationDatabases } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { integrationCredentialReads } from "./integration-reads";
 import { loadCredentialVaultKeyRing, type VaultKeyVersion } from "./keyring";
 
 // Plan 12 V3: the provisional benign-policy staleness budget, adopted as
@@ -13,15 +12,8 @@ import { loadCredentialVaultKeyRing, type VaultKeyVersion } from "./keyring";
 const RESTRICTION_LATENCY_TARGET_MS = 3_000;
 const RESTRICTION_LATENCY_ALERT_MS = 5_000;
 
-const STUCK_ROTATION_ALERT_MS = 15 * 60 * 1_000;
 const STALE_GENERATION_ALERT_MS = 60 * 60 * 1_000;
 const DENIAL_WINDOW_MS = 24 * 60 * 60 * 1_000;
-/**
- * A failed rotation stays as a record, so the sweep reports only the ones
- * that started within this window: each alert is recent, and an old failure
- * does not alert at every run.
- */
-const FAILED_ROTATION_WINDOW_MS = 24 * 60 * 60 * 1_000;
 
 export type CredentialAccessPurpose =
   | "harness"
@@ -72,8 +64,6 @@ type VaultAlertSweep = {
   readonly sweptAt: number;
   readonly unknownKeyVersionRows: number;
   readonly staleSupersededGenerations: number;
-  readonly stuckRotations: number;
-  readonly failedRotations: number;
   readonly delayedRestrictions: number;
   readonly latencyBreaches: number;
   readonly denialsByPurpose: Readonly<Record<string, number>>;
@@ -120,15 +110,6 @@ async function sweepVaultAlertSignals(input: {
     )
     .bind(input.now - STALE_GENERATION_ALERT_MS)
     .first<{ readonly staleCount: number }>();
-  const rotations = integrationCredentialReads.use();
-  const stuckRotations = await rotations.countStuckCredentialRotations(
-    input.db,
-    input.now - STUCK_ROTATION_ALERT_MS,
-  );
-  const failedRotations = await rotations.countFailedCredentialRotations(
-    input.db,
-    input.now - FAILED_ROTATION_WINDOW_MS,
-  );
   const delayedRestrictions = await input.db
     .prepare(
       `SELECT COUNT(*) AS delayedCount FROM credential_revocation_operation
@@ -164,8 +145,6 @@ async function sweepVaultAlertSignals(input: {
     sweptAt: input.now,
     unknownKeyVersionRows: unknownKeyRows?.unknownCount ?? 0,
     staleSupersededGenerations: staleGenerations?.staleCount ?? 0,
-    stuckRotations,
-    failedRotations,
     delayedRestrictions: delayedRestrictions?.delayedCount ?? 0,
     latencyBreaches: latencyBreaches?.breachCount ?? 0,
     denialsByPurpose,
@@ -181,19 +160,6 @@ async function sweepVaultAlertSignals(input: {
     traceWarn("vault.alert.stale_superseded_generations", {
       requestId: newRequestId(),
       generation_count: sweep.staleSupersededGenerations,
-    });
-  }
-  if (sweep.stuckRotations > 0) {
-    traceWarn("vault.alert.stuck_credential_rotations", {
-      requestId: newRequestId(),
-      rotation_count: sweep.stuckRotations,
-    });
-  }
-  if (sweep.failedRotations > 0) {
-    traceWarn("vault.alert.failed_credential_rotations", {
-      requestId: newRequestId(),
-      rotation_count: sweep.failedRotations,
-      window_ms: FAILED_ROTATION_WINDOW_MS,
     });
   }
   if (sweep.delayedRestrictions > 0) {

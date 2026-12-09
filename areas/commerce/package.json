@@ -13,7 +13,6 @@
       "types": "./ui/*.ts",
       "default": "./ui/*.ts"
     },
-    "./ui/features/api-keys/route": "./ui/features/api-keys/route.tsx",
     "./ui/features/bank-payouts/route": "./ui/features/bank-payouts/route.tsx",
     "./ui/features/checkout-profiles/route": "./ui/features/checkout-profiles/route.tsx",
     "./ui/features/commerce/description-draft/control": "./ui/features/commerce/description-draft/control.tsx",
@@ -43,7 +42,6 @@
     "./ui/features/payments/route": "./ui/features/payments/route.tsx",
     "./ui/features/payouts/read-permission": "./ui/features/payouts/read-permission.tsx",
     "./ui/features/payouts/route": "./ui/features/payouts/route.tsx",
-    "./ui/features/webhooks/route": "./ui/features/webhooks/route.tsx",
     "./ui/sales-glance": "./ui/sales-glance.tsx"
   },
   "dependencies": {
