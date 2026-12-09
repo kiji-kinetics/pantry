@@ -51,7 +51,7 @@ import {
   WorkspaceLayout,
   useRoutePageFocus,
 } from "./shell";
-import { parseChatReturnPath } from "@kiji-kinetics/ui/page-address";
+import { pageLink, parseChatReturnPath } from "@kiji-kinetics/ui/page-address";
 import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
 import {
   MutationLedger,
@@ -157,6 +157,9 @@ const NO_SLACK_NOTICE: CommerceActionSlackNotice = { state: "none" };
 type ControlPortalAppProps = {
   readonly navigate: NavigateFunction;
   readonly pathname: string;
+  readonly search: string;
+  /** The router state, which holds the page beside an open chat. */
+  readonly routerState: unknown;
   readonly route: PortalRoute;
   readonly chatReturnPath: string | null;
 };
@@ -225,6 +228,8 @@ function ControlPortalRoute(): React.ReactNode {
     <ControlPortalApp
       navigate={navigate}
       pathname={location.pathname}
+      search={location.search}
+      routerState={location.state}
       route={route}
       chatReturnPath={parseChatReturnPath(location.state)}
     />
@@ -310,21 +315,31 @@ export class ControlPortalApp extends React.Component<
     }
   }
 
-  /** The page on screen: with the chat open, the page beside the chat. */
-  pageSelection(selection: WorkspaceRouteSelection): WorkspaceRouteSelection {
-    if (selection.page !== "chat" || this.props.route.kind !== "workspace")
-      return selection;
+  /**
+   * The route of the page on screen: with the chat open, the page beside the
+   * chat, with the record that it has open.
+   */
+  pageRoute(): PortalRoute {
+    const route = this.props.route;
+    if (route.kind !== "workspace") return route;
     const returnPath = chatReturnPathForWorkspace(
       this.props.chatReturnPath,
-      this.props.route.organisationHandle,
-      this.props.route.workspaceHandle,
+      route.organisationHandle,
+      route.workspaceHandle,
     );
-    if (returnPath === null) return selection;
+    if (returnPath === null) return route;
     const background = readPortalRoute(
       new URL(returnPath, window.location.origin).pathname,
     );
-    return background.kind === "workspace"
-      ? workspaceRouteSelection(background, selection.organisationId)
+    return background.kind === "workspace" ? background : route;
+  }
+
+  /** The page on screen: with the chat open, the page beside the chat. */
+  pageSelection(selection: WorkspaceRouteSelection): WorkspaceRouteSelection {
+    if (selection.page !== "chat") return selection;
+    const route = this.pageRoute();
+    return route.kind === "workspace"
+      ? workspaceRouteSelection(route, selection.organisationId)
       : selection;
   }
 
@@ -443,27 +458,9 @@ export class ControlPortalApp extends React.Component<
           );
           return;
         }
-        let selection = workspaceRouteSelection(
-          route,
-          membership.organisationId,
+        const selection = this.pageSelection(
+          workspaceRouteSelection(route, membership.organisationId),
         );
-        if (selection.page === "chat") {
-          const returnPath = chatReturnPathForWorkspace(
-            this.props.chatReturnPath,
-            route.organisationHandle,
-            route.workspaceHandle,
-          );
-          if (returnPath !== null) {
-            const backgroundRoute = readPortalRoute(
-              new URL(returnPath, window.location.origin).pathname,
-            );
-            if (backgroundRoute.kind === "workspace")
-              selection = workspaceRouteSelection(
-                backgroundRoute,
-                membership.organisationId,
-              );
-          }
-        }
         await this.loadWorkspaceDetail(
           session,
           membership,
@@ -1280,8 +1277,9 @@ export class ControlPortalApp extends React.Component<
     const accessPage = state.page === "access";
     const settingsPage = state.page === "settings";
     const pageDescriptor = workspacePageDescriptor(state.page);
+    // With the chat open, the page beside it keeps its open record.
     const routeSelection = currentWorkspaceRouteSelection(
-      this.props.route,
+      this.pageRoute(),
       state.organisation.organisation.organisationId,
       state.organisation.membership.organisationHandle,
       state.workspace.workspaceHandle,
@@ -1858,6 +1856,15 @@ export class ControlPortalApp extends React.Component<
     const workspaceHandle = this.currentWorkspaceHandle();
     if (organisationHandle === null || workspaceHandle === null) return;
     const path = workspacePagePath(organisationHandle, workspaceHandle, page);
-    this.props.navigate(search.length === 0 ? path : `${path}?${search}`);
+    // With the chat open, the list opens beside the chat.
+    const link = pageLink(
+      {
+        pathname: this.props.pathname,
+        search: this.props.search,
+        state: this.props.routerState,
+      },
+      search.length === 0 ? path : `${path}?${search}`,
+    );
+    this.props.navigate(link.to, { state: link.state });
   }
 }

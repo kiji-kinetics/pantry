@@ -205,7 +205,9 @@ approval and the receipt of the person's own action on that page.
 - The composer shows the page on screen as a chip, in a row above the text of the
   message. The attached files follow on their own line of that row. The row has one
   height with the chip on or off, and a long name is cut, so the text and the controls
-  never move. The chip is on for a new chat, and on the page of the chat origin. A different record on that page counts as the same
+  never move. The chip names a record as its page names it, for example
+  `Orders › Order J-449`; the observation still carries the record's ID. The chip is on
+  for a new chat, and on the page of the chat origin. A different record on that page counts as the same
   page. On each other page the chip is off, and one click turns it on for one message.
 - With the chip off on the Kitchen page, the message is `excluded`: the saved read and
   the Kitchen tools then refuse (FND-05).

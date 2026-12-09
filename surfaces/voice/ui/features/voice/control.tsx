@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import React from "react";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { createPortal } from "react-dom";
 
 import {
@@ -118,7 +119,7 @@ function statusText(
 
 /** Why voice control does not listen, as the label of the microphone button. */
 function blockedReason(
-  status: Extract<VoiceStatus, { kind: "blocked" }>,
+  status: Variant<VoiceStatus, "blocked">,
   messages: VoiceMessages,
 ): string {
   switch (status.reason) {

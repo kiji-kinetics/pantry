@@ -8,6 +8,7 @@ import {
 import React from "react";
 import { Link, useLocation } from "react-router";
 import { pageLink } from "@kiji-kinetics/ui/page-address";
+import { PageLink } from "@kiji-kinetics/ui/page-link";
 import { brainCaseHref } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
 import { CircleAlert, ShieldCheck, Zap } from "lucide-react";
 
@@ -966,12 +967,11 @@ function AgentCaseLink(props: {
   readonly children: React.ReactNode;
 }): React.ReactNode {
   // With the chat open, a row changes the page beside the chat.
-  const link = pageLink(useLocation(), props.href);
   return (
-    <Link className="agent-work-row" to={link.to} state={link.state}>
+    <PageLink className="agent-work-row" to={props.href}>
       {props.children}
       <KijiArrow className="agent-work-open" />
-    </Link>
+    </PageLink>
   );
 }
 

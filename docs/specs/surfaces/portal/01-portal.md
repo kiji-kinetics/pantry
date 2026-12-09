@@ -188,8 +188,10 @@ search button. A footer shows these keys: ↑ ↓ Navigate, ↵ Open and Esc Clo
 ### Chat beside a page
 
 **Ask** opens the `chat` route and keeps the address of the page in the router state
-(`chatReturnPath`). The page stays on screen. A page link then moves the page beside the
-chat and keeps the chat open. Closing the chat returns to that page. Full-screen chat
+(`chatReturnPath`). The page stays on screen, with the record that it has open, such as an
+order or a product. A page link, a record link (`PageLink` of `foundation/ui`) and the
+back link of a record page then move the page beside the chat and keep the chat open.
+Closing the chat returns to that page. Full-screen chat
 starts with the rail collapsed. An expansion there does not change the stored rail
 choice. FND-03 and FND-09 own the conversation and the screen context.
 

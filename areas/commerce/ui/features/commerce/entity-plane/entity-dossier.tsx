@@ -5,7 +5,7 @@ import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { ProductDescriptionDraftControl } from "../description-draft/control";
 import { ProductSaleDetails } from "./product-sale-details";
 import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
-import { Link } from "react-router";
+import { PageLink } from "@kiji-kinetics/ui/page-link";
 import type {
   AttributeValue,
   CommerceEntity,
@@ -345,9 +345,9 @@ function renderRelationship(
       {link === null ? (
         <strong>{label}</strong>
       ) : (
-        <Link to={link}>
+        <PageLink to={link}>
           <strong>{label}</strong>
-        </Link>
+        </PageLink>
       )}
       {showKind ? (
         <span>
