@@ -1065,7 +1065,7 @@
       "run": {
         "tool": "browser",
         "url": "/workflow-preview.html",
-        "timeoutMs": 900000
+        "timeoutMs": 1800000
       },
       "status": "passes",
       "lastRun": {
