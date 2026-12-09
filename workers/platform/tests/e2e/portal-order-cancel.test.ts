@@ -78,10 +78,11 @@ it(
     const session = await openShop();
     const orderId = await placeCafeOrder(MERCHANT, ["item_taro", "item_cookie"]);
     await drainFeed();
-    // An order can be cancelled until its preparation ends. Staff make the
-    // drink, so its stock is used.
-    await makeDrink(orderId);
+    // An order can be cancelled until its preparation ends. The owner
+    // approves the cancellation, and then staff make the drink, so its stock
+    // is used: the run is refused.
     const { nonce } = await proposeAndApprove(session, orderId);
+    await makeDrink(orderId);
     const executed = await postControl(
       session,
       `/${nonce}/execute`,
@@ -91,6 +92,27 @@ it(
     expect(executed.status).toBe(409);
     expect(await executed.json()).toMatchObject({
       error: "commerce_action_order_has_prepared_lines",
+    });
+    // A new proposal for the made order is refused at once, with no approval.
+    const provenance = await orderProvenance(session, orderId);
+    const again = await postControl(
+      session,
+      "",
+      {
+        kind: "cancel_order",
+        resourceId: provenance.resourceId,
+        expectedRevision: provenance.revision,
+        reason: "customer_requested",
+        refund: "full",
+        restock: true,
+        notifyCustomer: false,
+        note: null,
+      },
+      "order-cancel-prepared-again",
+    );
+    expect({ status: again.status, body: await again.json() }).toEqual({
+      status: 409,
+      body: { ok: false, error: "commerce_action_order_has_prepared_lines" },
     });
 
     const order = (await snapshot()).resources.orders.find(

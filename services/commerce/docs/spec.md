@@ -1157,8 +1157,8 @@ Shopify: order cancellation, refunds, returns and exchanges. Status:
     A capture that the provider cannot refund (`providerRefundable: false`,
     FeliCa and transit IC) is refused with `resource_relationship_invalid`
     (`payment.providerRefundable`) before anything changes.
-  - `"manual_cash"` is only for a counter sale whose capture the provider
-    cannot refund (else `payment.manualCashRefund`). Commerce calls no
+  - `"manual_cash"` is only for a counter sale with one payment, whose
+    capture the provider cannot refund (else `payment.manualCashRefund`). Commerce calls no
     provider: it records the refund attempt as succeeded with the reference
     `manual_cash_<refundAttemptId>` and a manual cash refund of the payment,
     as `record_counter_manual_cash_refund` does.

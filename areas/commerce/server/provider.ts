@@ -65,7 +65,7 @@ type VerifiedCommerceDeliveryResult =
  * complete (a part refund, or a refund that waits for the provider).
  */
 export type CommerceCancellationRefusal =
-  "handed_over" | "cancelled" | "refund_incomplete";
+  "handed_over" | "cancelled" | "refund_incomplete" | "prepared";
 
 /** The control API's code of a refusal, which the Portal turns into text. */
 export function commerceCancellationRefusalCode(
@@ -73,8 +73,11 @@ export function commerceCancellationRefusalCode(
 ):
   | "commerce_action_order_handed_over"
   | "commerce_action_order_cancelled"
-  | "commerce_action_order_refund_incomplete" {
+  | "commerce_action_order_refund_incomplete"
+  | "commerce_action_order_has_prepared_lines" {
   switch (reason) {
+    case "prepared":
+      return "commerce_action_order_has_prepared_lines";
     case "handed_over":
       return "commerce_action_order_handed_over";
     case "cancelled":
@@ -307,6 +310,8 @@ async function onlineCancellationAuthority(
   if (order.adjustments.length !== 0) {
     return cancellationAuthorityIncomplete("order.adjustments");
   }
+  const made = await preparationEnded(input, order.id);
+  if (made !== null) return made;
   const payment = uniqueCapturedPayment(records.payments);
   if (payment === undefined) return cancellationAuthorityIncomplete("payment");
   const paymentError = capturedPaymentError(order, payment, input.requestedAt);
@@ -418,6 +423,8 @@ async function counterSaleCancellationAuthority(
   const paymentError = capturedPaymentError(order, payment, input.requestedAt);
   if (paymentError !== undefined)
     return cancellationAuthorityIncomplete(paymentError);
+  const made = await preparationEnded(input, order.id);
+  if (made !== null) return made;
   // The tender decides the way back: the cash of a cash sale, the provider,
   // or cash for a capture that the provider cannot refund.
   const sale = await input.client.readCounterSale(input.merchantId, checkoutId);
@@ -441,6 +448,26 @@ async function counterSaleCancellationAuthority(
       refundAmountMinor: order.totals.total.amountMinor,
     },
   };
+}
+
+/**
+ * The refusal of a paid order whose made-to-order item staff already made:
+ * the engine refuses its cancellation at the run, because the stock was
+ * used, so the proposal stops here and asks for no approval. Null when no
+ * ticket of the order is completed. A shipping order has no queue entry.
+ */
+async function preparationEnded(
+  input: CancellationAuthorityInput,
+  orderId: string,
+): Promise<CommerceCancellationAuthorityResult | null> {
+  const queue = await input.client.readPickupQueue(input.merchantId);
+  if (!queue.ok) return commerceUnavailable(queue.error);
+  return queue.value.entries.some(
+    (entry) =>
+      entry.orderId === orderId && entry.preparation.state === "completed",
+  )
+    ? cancellationRefused("prepared")
+    : null;
 }
 
 /** Why a captured payment is not the whole, timely payment of the order. */

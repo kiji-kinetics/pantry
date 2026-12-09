@@ -145,6 +145,8 @@ export const ORDERS_MESSAGES = defineMessages({
         commerce_action_order_handed_over:
           "This order is already handed over, so it cannot be cancelled. Refund it instead.",
         commerce_action_order_cancelled: "This order is already cancelled.",
+        commerce_action_order_has_prepared_lines:
+          "An item of this order is already made, so the order cannot be cancelled. Refund it first, then cancel it to close the pickup.",
         commerce_action_order_refund_incomplete:
           "A refund of this order is not complete. Refund the rest or wait for the refund, then cancel the order.",
       },
@@ -295,6 +297,8 @@ export const ORDERS_MESSAGES = defineMessages({
         commerce_action_order_handed_over:
           "この注文はすでにお渡し済みのため、キャンセルできません。返金で対応してください。",
         commerce_action_order_cancelled: "この注文はすでにキャンセル済みです。",
+        commerce_action_order_has_prepared_lines:
+          "この注文の商品はすでに作られているため、キャンセルできません。先に返金し、その後キャンセルして受け取り待ちを閉じてください。",
         commerce_action_order_refund_incomplete:
           "この注文の返金が完了していません。残りを返金するか、返金の完了を待ってからキャンセルしてください。",
       },

@@ -1083,6 +1083,7 @@ function planCancellationReservation(
     command,
     order,
     payment,
+    commandHistory(resources).paymentsOf(order.id).length,
   );
   if (wayRefusal !== undefined) return cancellationRejected(wayRefusal);
   // The cancellation refunds what is left of the named payment; the order's
@@ -1150,6 +1151,7 @@ function cancellationRefundWayRefusal(
   command: CancelCommerceOrderV1,
   order: CommerceOrderV1,
   payment: CommercePaymentV1,
+  paymentCount: number,
 ): string | undefined {
   const cashOnly =
     storedValueRedemption(database, command.merchantId, payment.id) ===
@@ -1157,8 +1159,12 @@ function cancellationRefundWayRefusal(
     readManualTender(database, command.merchantId, payment.id) === undefined &&
     readCapturedCheckoutContext(database, command.merchantId, order, payment)
       ?.paymentAttempt.lifecycle.providerRefundable === false;
+  // A counter sale has one payment. With another, the refunds that follow
+  // the cancellation could meet a second capture that only cash returns.
   if (command.refund === "manual_cash")
-    return order.origin.kind === "point_of_sale" && cashOnly
+    return order.origin.kind === "point_of_sale" &&
+      cashOnly &&
+      paymentCount === 1
       ? undefined
       : "payment.manualCashRefund";
   return cashOnly ? "payment.providerRefundable" : undefined;

@@ -199,6 +199,8 @@ function cancellationRefusalText(reason: CommerceCancellationRefusal): string {
       return `${code}: this order is already handed over, so it cannot be cancelled. Nothing was proposed. If the customer needs the money back, propose a refund with commerce_propose_refund.`;
     case "cancelled":
       return `${code}: this order is already cancelled. Nothing was proposed.`;
+    case "prepared":
+      return `${code}: an item of this order is already made, so its stock was used and the order cannot be cancelled. Nothing was proposed. If the customer needs the money back, propose a refund with commerce_propose_refund; after a full refund, propose the cancellation again to close the pickup.`;
     case "refund_incomplete":
       return `${code}: a refund of this order is not complete: it is a part refund, or it waits for the payment provider. Nothing was proposed. Refund the rest or wait for the refund, then propose the cancellation again.`;
   }

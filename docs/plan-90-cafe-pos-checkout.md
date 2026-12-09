@@ -675,8 +675,10 @@ and the stock that the sale held comes back. The money depends on the sale:
   `ready_for_pickup` can be cancelled. The same rule now applies to an online
   pickup order.
 - A sale with money still to return keeps the rule of Commerce section 15: it
-  can be cancelled until its preparation ends. After a drink is made, refund
-  the sale first, then cancel it.
+  can be cancelled until its preparation ends. A proposal for a sale whose
+  drink is made is refused at once (`commerce_action_order_has_prepared_lines`);
+  a drink made after the approval refuses the run. Refund the sale first, then
+  cancel it.
 - A sale that is refunded in full can be cancelled also after its drink is
   made. A completed ticket stays `completed` and its used stock stays used.
   The rest of the held stock comes back.
@@ -713,7 +715,9 @@ proposal and names where the approval waits.
 sale. The tool text no longer says that Sous Chef cannot cancel one.
 
 **Not built.** A cancellation does not open the cash drawer (Phase 5): the
-approval can come from a person who is not at the counter. A partial
+approval can come from a person who is not at the counter. A cash refund is
+recorded at the approval, so the person who approves must see that the cash
+goes back. Commerce takes `manual_cash` only for an order with one payment. A partial
 cancellation of some lines is not built.
 
 Proof: the Commerce journeys `tests/counter-sale-cancel-journey.test.ts`

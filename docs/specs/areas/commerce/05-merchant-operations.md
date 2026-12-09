@@ -78,9 +78,11 @@ the same approval and `execute` routes.
    changed record with `stale_resource_revision` or `stale_merchant_revision`. A
    cancellation checks only its order, payment and fulfillment, so another change in
    the shop between the proposal and the run does not refuse it. A proposal to cancel
-   an order that was handed over, is cancelled, or has a refund that is not complete
-   answers 409 `commerce_action_order_handed_over`, `commerce_action_order_cancelled`
-   or `commerce_action_order_refund_incomplete`, and the agent gets the same reason in
+   an order that was handed over, is cancelled, has a refund that is not complete, or
+   still holds money and has a made item answers 409
+   `commerce_action_order_handed_over`, `commerce_action_order_cancelled`,
+   `commerce_action_order_refund_incomplete` or
+   `commerce_action_order_has_prepared_lines`, and the agent gets the same reason in
    words. The Register's "Cancel sale" sends the same proposal for a counter sale.
 5. **Settle.** A receipt makes the entry `confirmed`, `failed` or `indeterminate`. A
    payout run records only `confirmed` or `failed`. The receipt of an engine action
