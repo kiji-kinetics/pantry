@@ -31,14 +31,16 @@
 
   /* Beige: what stands on the canvas. The owner asked on 7 December 2026 for
      more contrast between the page and its boxes, so the canvas is white and
-     a card is a light cream beige (#FAF8F2, 1.07:1 on the canvas). A first
-     card at 1.10:1 looked dark and dirty to the owner, so the card is lighter
-     and a little more yellow. A strip inside a card (#F3F0E9, 1.07:1 on the
-     card), a selected row (#EDE9E1, 1.14:1) and a rule (#DAD5CD, 1.37:1) step
-     down from the card, as they stepped down from the canvas before. */
-  --pantry-beige-paper: oklch(0.978 0.008 90);
-  --pantry-beige-surface: oklch(0.955 0.01 88);
-  --pantry-beige-selected: oklch(0.935 0.011 85);
+     a card is a light cream beige. A first card at 1.10:1 looked dark and
+     dirty to the owner. On 10 December 2026 the cards were still "a bit too
+     beige", and the owner chose one shade lighter and less yellow from three
+     mocks: a card is #FCFAF6, 1.04:1 on the canvas, and its edge and shadow
+     keep it off the page. A strip inside a card (#F6F3ED, 1.06:1 on the
+     card), a selected row (#F0EDE6, 1.12:1) and a rule (#DAD5CD, 1.40:1)
+     step down from the card. */
+  --pantry-beige-paper: oklch(0.985 0.006 90);
+  --pantry-beige-surface: oklch(0.965 0.008 88);
+  --pantry-beige-selected: oklch(0.946 0.009 85);
   --pantry-beige-border: oklch(0.875 0.013 80);
 
   --pantry-ground: oklch(1 0 0);
@@ -94,8 +96,8 @@
   --pantry-category-neutral-text: var(--pantry-gray-800);
   --pantry-category-neutral-surface: var(--pantry-beige-selected);
 
-  /* The rail is one step deeper than the canvas and lighter than a card; the
-     selected row is a cream fill. */
+  /* The rail is one step deeper than the canvas and a little deeper than a
+     card; the selected row is a cream fill. */
   --pantry-sidebar: var(--pantry-gray-100);
   --pantry-sidebar-hover: var(--pantry-gray-150);
   --pantry-sidebar-selected: var(--pantry-gray-200);
