@@ -217,6 +217,7 @@
     "cafe_terminal_assignment": "areas/cafe",
     "case_assignment_pin": "foundation/agent",
     "case_project": "foundation/conversation",
+    "commerce_action_notice": "areas/commerce",
     "commerce_capability_activation": "areas/commerce",
     "commerce_export_preset_publication": "areas/commerce",
     "contact_endpoint_verification": "areas/inbox",

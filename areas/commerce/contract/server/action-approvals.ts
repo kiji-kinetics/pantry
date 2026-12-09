@@ -28,6 +28,8 @@ type CommerceCaseOutcomeDelivery =
       readonly kind: "pending";
       readonly caseRevision: number;
       readonly retryAt: number;
+      /** Why the delivery waits, when the Connector said so. */
+      readonly reason?: string;
     };
 
 /** What happened to the outcome of a commerce action in its Case. */

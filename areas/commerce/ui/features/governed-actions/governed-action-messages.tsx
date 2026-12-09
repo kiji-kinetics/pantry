@@ -23,7 +23,23 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       authority: (name: string) => `Authority: ${name}`,
       connectedAccount: "Connected commerce account",
       reconcile: "Reconcile approved change",
-      retrySlack: "Retry Slack notification",
+      slack: {
+        sent: "Kiji Pantry posted this result in Slack.",
+        missing: "Kiji Pantry did not post this result in Slack.",
+        send: "Send the Slack notice again",
+        reasons: {
+          notInChannel:
+            "The Kiji Pantry app is not in the operations channel. In Slack, invite the app to the channel with /invite, then send the notice again.",
+          channelGone:
+            "Slack cannot find the operations channel, or the channel is archived. Choose a channel under Integrations, then send the notice again.",
+          connection:
+            "Slack does not accept the app's connection now. Connect Slack again under Integrations, then send the notice again.",
+          noAnswer:
+            "Slack did not answer. Wait one minute, then send the notice again.",
+          other: (reason: string) =>
+            `Slack refused the notice (${reason}). Send it again. If it fails again, check Slack under Integrations.`,
+        },
+      },
       decisionGroup: "Action decision",
       receipt: {
         confirmed: (provider: string, at: string) =>
@@ -252,7 +268,23 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       authority: (name) => `適用先: ${name}`,
       connectedAccount: "接続した販売アカウント",
       reconcile: "承認済みの変更を照合",
-      retrySlack: "Slack への通知を再試行",
+      slack: {
+        sent: "この結果を Slack に投稿しました。",
+        missing: "この結果は Slack に投稿されていません。",
+        send: "Slack に通知をもう一度送る",
+        reasons: {
+          notInChannel:
+            "Kiji Pantry のアプリが運用チャンネルに入っていません。Slack で /invite を使ってアプリをチャンネルに招待してから、もう一度送ってください。",
+          channelGone:
+            "Slack で運用チャンネルが見つからないか、チャンネルがアーカイブされています。「連携」でチャンネルを選んでから、もう一度送ってください。",
+          connection:
+            "Slack がアプリの接続を受け付けていません。「連携」で Slack をもう一度接続してから、もう一度送ってください。",
+          noAnswer:
+            "Slack から応答がありません。1 分待ってから、もう一度送ってください。",
+          other: (reason) =>
+            `Slack が通知を受け付けませんでした（${reason}）。もう一度送ってください。また失敗したら、「連携」で Slack を確認してください。`,
+        },
+      },
       decisionGroup: "変更の判断",
       receipt: {
         confirmed: (provider, at) => `${at}に${provider}が確認しました。`,

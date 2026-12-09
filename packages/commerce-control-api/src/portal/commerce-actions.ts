@@ -25,6 +25,7 @@ import {
 } from "@kiji-kinetics/control-api/portal/menu-price-details";
 import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
 import { isPaymentMethod } from "./checkout-payment-routes.ts";
+import type { CommerceActionSlackNotice } from "../commerce.ts";
 
 type CommerceActionAuthority =
   | {
@@ -269,6 +270,32 @@ export function parseCommerceActionRecordResponse(
 }
 
 /** A pending reconciliation keeps the same indeterminate action and can be checked again. */
+/**
+ * The Slack notice that an action's read or run answers with. An answer with
+ * no notice, such as a rejection, knows of none.
+ */
+export function parseCommerceActionSlackNotice(
+  raw: unknown,
+): CommerceActionSlackNotice {
+  const notice = isRecord(raw) ? raw.slack_notice : undefined;
+  if (!isRecord(notice)) return { state: "none" };
+  switch (notice.state) {
+    case "sent":
+      return { state: "sent" };
+    case "waiting":
+      return typeof notice.reason === "string" &&
+        typeof notice.retryAt === "number"
+        ? { state: "waiting", reason: notice.reason, retryAt: notice.retryAt }
+        : { state: "none" };
+    case "refused":
+      return typeof notice.reason === "string"
+        ? { state: "refused", reason: notice.reason }
+        : { state: "none" };
+    default:
+      return { state: "none" };
+  }
+}
+
 export function parseCommerceActionExecutionResponse(
   raw: unknown,
 ): CommerceActionRecord {

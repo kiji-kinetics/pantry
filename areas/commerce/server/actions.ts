@@ -25,11 +25,19 @@ import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-c
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { deliverCommerceCaseOutput } from "./case-commerce-delivery";
+import {
+  isPortalProposalCase,
+  sendPortalActionNotice,
+  type PortalActionNoticeResult,
+} from "./portal-action-notice";
 import { commerceApprovalCardTexts } from "./contract/approval-card-texts";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
-import type { CommerceActionFollowUp } from "@kiji-kinetics/commerce-control-api";
+import type {
+  CommerceActionFollowUp,
+  CommerceActionSlackNotice,
+} from "@kiji-kinetics/commerce-control-api";
 import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 import type {
   CommerceCaseOutcomeResult,
@@ -113,6 +121,7 @@ export async function executeCommerceAction(
       receipt: executed.value.receipt,
       effect: executed.value.effect,
       follow_up: { kind: "complete" } satisfies CommerceActionFollowUp,
+      slack_notice: { state: "none" } satisfies CommerceActionSlackNotice,
     };
     return { ok: true, value: { body: responseBody } };
   }
@@ -120,8 +129,9 @@ export async function executeCommerceAction(
     const storedReceipt = parseStoredCommerceProviderReceipt(
       input.action.providerResult,
     );
-    // A later call on a failed change settles a delivery that could not finish.
-    const followUp: CommerceActionFollowUp =
+    // A later call on a decided change settles a delivery that could not
+    // finish, such as a Slack notice that Slack refused.
+    const report: CommerceActionReport =
       storedReceipt !== null
         ? await completeCommerceActionFollowUp({
             env,
@@ -135,12 +145,13 @@ export async function executeCommerceAction(
               entry: input.action,
               now,
             })
-          : { kind: "complete" };
+          : { followUp: { kind: "complete" }, slackNotice: { state: "none" } };
     const responseBody = {
       ok: true,
       action: commerceActionRecord(input.action),
       receipt: parseProviderReceipt(input.action.providerResult),
-      follow_up: followUp,
+      follow_up: report.followUp,
+      slack_notice: report.slackNotice,
     };
     return { ok: true, value: { body: responseBody } };
   }
@@ -192,7 +203,7 @@ export async function executeCommerceAction(
       ) {
         return { ok: false, error: { kind: "ledger", error: { code: "invalid_action_transition" } } };
       }
-      const followUp = await completeCommerceActionFollowUp({
+      const report = await completeCommerceActionFollowUp({
         env,
         entry: completed.value,
         receipt: reconciliation.value.receipt,
@@ -204,7 +215,8 @@ export async function executeCommerceAction(
         receipt: reconciliation.value.receipt,
         projection: null,
         projection_refresh: "awaiting_provider_event" as const,
-        follow_up: followUp,
+        follow_up: report.followUp,
+        slack_notice: report.slackNotice,
       };
       return { ok: true, value: { body: responseBody } };
     }
@@ -288,7 +300,7 @@ export async function executeCommerceAction(
   ) {
     return { ok: false, error: { kind: "ledger", error: { code: "invalid_action_transition" } } };
   }
-  const followUp = await completeCommerceActionFollowUp({
+  const report = await completeCommerceActionFollowUp({
     env,
     entry: completed.value,
     receipt: operation.value.receipt,
@@ -300,10 +312,22 @@ export async function executeCommerceAction(
     receipt: operation.value.receipt,
     projection: null,
     projection_refresh: "awaiting_provider_event" as const,
-    follow_up: followUp,
+    follow_up: report.followUp,
+    slack_notice: report.slackNotice,
   };
   return { ok: true, value: { body: responseBody } };
 }
+
+/** What reporting a decided action came to: its follow-up and its Slack notice. */
+type CommerceActionReport = Readonly<{
+  followUp: CommerceActionFollowUp;
+  slackNotice: CommerceActionSlackNotice;
+}>;
+
+const REPORT_UNAVAILABLE: CommerceActionReport = {
+  followUp: { kind: "unavailable", code: "commerce_follow_up_unavailable" },
+  slackNotice: { state: "refused", reason: "commerce_follow_up_unavailable" },
+};
 
 async function completeCommerceActionFollowUp(
   input: Readonly<{
@@ -312,15 +336,11 @@ async function completeCommerceActionFollowUp(
     receipt: CommerceProviderReceipt;
     now: number;
   }>,
-): Promise<CommerceActionFollowUp> {
-  // The provider result is already durable. Reporting cannot change that outcome.
+): Promise<CommerceActionReport> {
+  // The provider result is already durable. Reporting cannot change that
+  // outcome, and a refresh that could not start does not stop the notice.
   try {
-    if (!(await scheduleCommerceProjectionRefresh(input))) {
-      return {
-        kind: "unavailable",
-        code: "commerce_projection_refresh_unavailable",
-      };
-    }
+    const refreshed = await scheduleCommerceProjectionRefresh(input);
     const result = await acceptAndDeliverCommerceOutcome({
       kind: "provider_receipt",
       env: input.env,
@@ -328,9 +348,17 @@ async function completeCommerceActionFollowUp(
       receipt: input.receipt,
       now: input.now,
     });
-    return commerceOutcomeFollowUp(result);
+    return {
+      followUp: refreshed
+        ? commerceOutcomeFollowUp(result)
+        : {
+            kind: "unavailable",
+            code: "commerce_projection_refresh_unavailable",
+          },
+      slackNotice: commerceSlackNotice(result),
+    };
   } catch {
-    return { kind: "unavailable", code: "commerce_follow_up_unavailable" };
+    return REPORT_UNAVAILABLE;
   }
 }
 
@@ -341,19 +369,22 @@ async function reportCommerceExecutionFailure(
     entry: VariantBy<ActionLedgerEntry, "state", "failed">;
     now: number;
   }>,
-): Promise<CommerceActionFollowUp> {
+): Promise<CommerceActionReport> {
   // The failure is already durable. Reporting cannot change that outcome.
-  let followUp: CommerceActionFollowUp;
+  let report: CommerceActionReport;
   try {
-    followUp = commerceOutcomeFollowUp(
-      await acceptAndDeliverCommerceOutcome({
-        kind: "execution_failure",
-        ...input,
-      }),
-    );
+    const result = await acceptAndDeliverCommerceOutcome({
+      kind: "execution_failure",
+      ...input,
+    });
+    report = {
+      followUp: commerceOutcomeFollowUp(result),
+      slackNotice: commerceSlackNotice(result),
+    };
   } catch {
-    followUp = { kind: "unavailable", code: "commerce_follow_up_unavailable" };
+    report = REPORT_UNAVAILABLE;
   }
+  const { followUp } = report;
   if (followUp.kind !== "complete")
     traceWarn("commerce.action.failure_report_unfinished", {
       requestId: newRequestId(),
@@ -361,7 +392,76 @@ async function reportCommerceExecutionFailure(
       action_nonce: input.entry.action.nonce.value,
       detail: followUp.kind === "unavailable" ? followUp.code : "pending",
     });
-  return followUp;
+  return report;
+}
+
+/** The prefix of the follow-up code of a notice that Slack refused. */
+const NOTICE_REFUSED = "slack_notice_refused:";
+
+/** What the Portal shows of the Slack part of an outcome. */
+function commerceSlackNotice(
+  result: CommerceCaseOutcomeResult,
+): CommerceActionSlackNotice {
+  if (!result.ok)
+    return {
+      state: "refused",
+      reason: result.error.code.startsWith(NOTICE_REFUSED)
+        ? result.error.code.slice(NOTICE_REFUSED.length)
+        : result.error.code,
+    };
+  switch (result.value.kind) {
+    case "delivered":
+    case "already_settled":
+      return { state: "sent" };
+    case "pending":
+      return {
+        state: "waiting",
+        reason: result.value.reason ?? "slack_delivery_unavailable",
+        retryAt: result.value.retryAt,
+      };
+    case "unaddressed":
+    case "held":
+      return { state: "none" };
+    default:
+      return assertNever(result.value);
+  }
+}
+
+/** A Portal proposal's notice, as the outcome of its Case. */
+function portalNoticeOutcome(
+  notice: PortalActionNoticeResult,
+  caseRevision: number,
+): CommerceCaseOutcomeResult {
+  switch (notice.kind) {
+    case "sent":
+      return {
+        ok: true,
+        value: {
+          kind: "delivered",
+          caseRevision,
+          deliveryReceiptId: notice.ts,
+        },
+      };
+    case "not_due":
+      return { ok: true, value: { kind: "unaddressed", caseRevision } };
+    case "waiting":
+      return {
+        ok: true,
+        value: {
+          kind: "pending",
+          caseRevision,
+          retryAt: notice.retryAt,
+          reason: notice.reason,
+        },
+      };
+    case "refused":
+      return {
+        ok: false,
+        error: { code: `${NOTICE_REFUSED}${notice.reason}` },
+      };
+    default:
+      return assertNever(notice);
+  }
 }
 
 function commerceOutcomeFollowUp(
@@ -449,6 +549,23 @@ export async function acceptAndDeliverCommerceOutcome(
     acceptedAt: input.now,
   });
   if (accepted.ok !== true) return accepted;
+  // A person's proposal in the Portal has no thread. Its outcome is a notice
+  // in the operations channel (COM-05); a decline tells no one.
+  if (isPortalProposalCase(input.entry.caseId))
+    return input.kind === "merchant_rejection"
+      ? {
+          ok: true,
+          value: { kind: "unaddressed", caseRevision: accepted.value.revision },
+        }
+      : portalNoticeOutcome(
+          await sendPortalActionNotice({
+            env: input.env,
+            scope: execution.value,
+            entry: input.entry,
+            now: input.now,
+          }),
+          accepted.value.revision,
+        );
   const output = accepted.value.output;
   if (output === null)
     return {

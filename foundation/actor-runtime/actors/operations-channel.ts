@@ -25,6 +25,18 @@ export type OperationsCard = Readonly<{
   threadTs?: string;
 }>;
 
+/**
+ * What one card came to. `retry` is a refusal that can pass later, such as a
+ * Slack that did not answer. `refused` is final for this delivery id: Slack
+ * refused it, for example because the app is not in the channel. The
+ * Connector keeps that refusal, so a later try needs a new delivery id.
+ */
+export type OperationsCardResult =
+  | Readonly<{ kind: "sent"; ts: string }>
+  | Readonly<{ kind: "retry"; reason: string; retryAt: number }>
+  | Readonly<{ kind: "refused"; reason: string }>
+  | Readonly<{ kind: "unavailable"; code: string }>;
+
 /** The Slack message ts of the card, or null when it did not go out. */
 export async function deliverOperationsCard(
   env: Env,
@@ -33,6 +45,25 @@ export async function deliverOperationsCard(
   card: OperationsCard,
   now: number,
 ): Promise<string | null> {
+  const result = await sendOperationsCard(env, scope, destination, card, now);
+  if (result.kind === "sent") return result.ts;
+  traceWarn(`${card.trace}_delivery_held`, {
+    requestId: newRequestId(),
+    organisationId: scope.organisationId,
+    deliveryId: card.deliveryId,
+    outcome: result.kind === "unavailable" ? result.code : result.reason,
+  });
+  return null;
+}
+
+/** Posts one card and says what it came to, with Slack's reason. */
+export async function sendOperationsCard(
+  env: Env,
+  scope: OrganisationExecutionScope,
+  destination: OperationsDestination,
+  card: OperationsCard,
+  now: number,
+): Promise<OperationsCardResult> {
   const delivery = {
     deliveryId: card.deliveryId,
     bindingId: card.bindingId,
@@ -64,7 +95,8 @@ export async function deliverOperationsCard(
       placement: scope.placement,
       now,
     });
-    if (!connector.ok) return null;
+    if (!connector.ok)
+      return { kind: "unavailable", code: connector.error.code };
     const result = await connector.value.deliver({
       identity: {
         organisationId: scope.organisationId,
@@ -73,25 +105,26 @@ export async function deliverOperationsCard(
       delivery,
       requestedAt: now,
     });
-    if (
-      result.ok &&
-      (result.value.kind === "delivered" ||
-        result.value.kind === "already_delivered")
-    )
-      return result.value.receipt.nativeReceiptId;
-    traceWarn(`${card.trace}_delivery_held`, {
-      requestId: newRequestId(),
-      organisationId: scope.organisationId,
-      deliveryId: card.deliveryId,
-      outcome: result.ok ? result.value.kind : result.error.code,
-    });
-    return null;
+    if (!result.ok) return { kind: "unavailable", code: result.error.code };
+    switch (result.value.kind) {
+      case "delivered":
+      case "already_delivered":
+        return { kind: "sent", ts: result.value.receipt.nativeReceiptId };
+      case "retry":
+        return {
+          kind: "retry",
+          reason: result.value.reason,
+          retryAt: result.value.retryAt,
+        };
+      case "rejected":
+        return { kind: "refused", reason: result.value.reason };
+    }
   } catch {
     traceWarn(`${card.trace}_delivery_failed`, {
       requestId: newRequestId(),
       organisationId: scope.organisationId,
       deliveryId: card.deliveryId,
     });
-    return null;
+    return { kind: "unavailable", code: "operations_card_delivery_failed" };
   }
 }

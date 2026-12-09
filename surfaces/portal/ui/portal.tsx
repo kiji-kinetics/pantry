@@ -71,7 +71,9 @@ import {
   type CommerceActionRecord,
   parseCommerceActionRecordResponse,
   parseCommerceActionExecutionResponse,
+  parseCommerceActionSlackNotice,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import type { CommerceActionSlackNotice } from "@kiji-kinetics/commerce-control-api";
 import { BakerySurfaceEffectBridge } from "@kiji-kinetics/area-kitchen/ui/features/bakery-surface-effect-bridge";
 import { registerPortalBoardChat } from "./portal-board-chat";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -148,6 +150,9 @@ type ActivationProjectionTracking = {
 };
 
 const OrganisationPageRouteContext = React.createContext<React.ReactNode>(null);
+
+/** The notice of an action whose read or run said nothing of Slack. */
+const NO_SLACK_NOTICE: CommerceActionSlackNotice = { state: "none" };
 
 type ControlPortalAppProps = {
   readonly navigate: NavigateFunction;
@@ -638,6 +643,7 @@ export class ControlPortalApp extends React.Component<
         supportReference: snapshot.supportReference,
         page,
         commerceAction: null,
+        commerceActionNotice: null,
         mutations: MutationLedger.empty(),
         error: null,
       },
@@ -1463,6 +1469,12 @@ export class ControlPortalApp extends React.Component<
               {state.commerceAction === null ? null : (
                 <CommerceActionStatus
                   action={state.commerceAction}
+                  notice={
+                    state.commerceActionNotice?.nonce ===
+                    state.commerceAction.nonce
+                      ? state.commerceActionNotice.notice
+                      : NO_SLACK_NOTICE
+                  }
                   approve={this.approveCurrentCommerceAction}
                   reject={this.rejectCurrentCommerceAction}
                   execute={this.executeCommerceAction}
@@ -1554,15 +1566,15 @@ export class ControlPortalApp extends React.Component<
     )
       return;
     try {
-      const status = parseCommerceActionRecordResponse(
-        await controlRead(
-          `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
-        ),
+      const raw = await controlRead(
+        `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
       );
-      await this.refreshOperationsAfterAction(organisationId, status, {
-        kind: "commerce_action",
-        operation: "load",
-      });
+      await this.refreshOperationsAfterAction(
+        organisationId,
+        parseCommerceActionRecordResponse(raw),
+        { kind: "commerce_action", operation: "load" },
+        parseCommerceActionSlackNotice(raw),
+      );
     } catch (error) {
       this.failCommerceAction(organisationId, error, "load");
       await new Promise<void>((committed) =>
@@ -1592,11 +1604,12 @@ export class ControlPortalApp extends React.Component<
         undefined,
         `commerce-action-rejection:${nonce}`,
       );
-      const status = parseCommerceActionRecordResponse(raw);
-      await this.refreshOperationsAfterAction(organisationId, status, {
-        kind: "commerce_action",
-        operation: "reject",
-      });
+      await this.refreshOperationsAfterAction(
+        organisationId,
+        parseCommerceActionRecordResponse(raw),
+        { kind: "commerce_action", operation: "reject" },
+        parseCommerceActionSlackNotice(raw),
+      );
       toast.info(portalMessages().actionRejected);
     } catch (error) {
       this.failCommerceAction(organisationId, error, "reject");
@@ -1615,17 +1628,17 @@ export class ControlPortalApp extends React.Component<
       `commerce-action-approval:${actionNonce}`,
     );
     parseCommerceApprovalResponse(approval);
-    const status = parseCommerceActionRecordResponse(
-      await controlRead(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
-      ),
+    const raw = await controlRead(
+      `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
     );
     // The lock of the approval is open only after React commits this state.
     // A caller that applies the change next must wait for it.
-    await this.refreshOperationsAfterAction(organisationId, status, {
-      kind: "commerce_action",
-      operation: "approve",
-    });
+    await this.refreshOperationsAfterAction(
+      organisationId,
+      parseCommerceActionRecordResponse(raw),
+      { kind: "commerce_action", operation: "approve" },
+      parseCommerceActionSlackNotice(raw),
+    );
   }
 
   beginCommerceApprovalStepUp(
@@ -1775,10 +1788,12 @@ export class ControlPortalApp extends React.Component<
           : `commerce-action-execute:${nonce}`,
       );
       const status = parseCommerceActionExecutionResponse(raw);
-      await this.refreshOperationsAfterAction(organisationId, status, {
-        kind: "commerce_action",
-        operation: "execute",
-      });
+      await this.refreshOperationsAfterAction(
+        organisationId,
+        status,
+        { kind: "commerce_action", operation: "execute" },
+        parseCommerceActionSlackNotice(raw),
+      );
       if (status.state === "indeterminate")
         toast.info(portalMessages().outcomeUnknown);
       else if (status.state === "failed")
@@ -1802,6 +1817,7 @@ export class ControlPortalApp extends React.Component<
     organisationId: string,
     commerceAction: CommerceActionRecord,
     mutation: OrganisationMutation,
+    notice: CommerceActionSlackNotice,
   ): Promise<void> {
     return new Promise((committed) =>
       this.setState(
@@ -1811,6 +1827,7 @@ export class ControlPortalApp extends React.Component<
             ? {
                 ...current,
                 commerceAction,
+                commerceActionNotice: { nonce: commerceAction.nonce, notice },
                 mutations: current.mutations.remove(mutation),
                 error: null,
               }

@@ -269,7 +269,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/ui/features/payments/`
   - `areas/commerce/ui/features/payouts/`
 - Packages: `areas/commerce`, `packages/checkout`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`, `packages/commerce-query-sqlite`, `packages/product-description-crdt`, `services/commerce`
-- Tables (10): `commerce_capability_activation`, `commerce_export_preset_publication`, `commerce_webhook_subscription`, `paid_receipt`, `supplier_destination_revision`, `supplier_payable`, `supplier_payout`, `supplier_payout_attempt`, `supplier_payout_certification`, `supplier_payout_event`
+- Tables (11): `commerce_action_notice`, `commerce_capability_activation`, `commerce_export_preset_publication`, `commerce_webhook_subscription`, `paid_receipt`, `supplier_destination_revision`, `supplier_payable`, `supplier_payout`, `supplier_payout_attempt`, `supplier_payout_certification`, `supplier_payout_event`
 - Public files: `areas/commerce/server/contract/`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`
 
 ## areas/commerce/contract

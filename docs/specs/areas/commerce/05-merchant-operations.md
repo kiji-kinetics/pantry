@@ -66,7 +66,8 @@ the same approval and `execute` routes.
    can name only the records that it read in its Case.
 2. **Wait.** The Case waits on the approval and refuses a new trigger
    (`case_waiting_for_approval`). An agent proposal in a Slack-bound Case posts a card.
-   A Portal proposal posts no card.
+   A Portal proposal posts no card, and its Case has no Slack binding, so a shop with
+   no Slack can propose too.
 3. **Decide.** An owner or an admin approves, and the entry is `signed` (FND-06). A
    rejection (`{ "reason": "merchant_declined" }`) makes it `rejected`. The person who
    proposed a payout destination may not approve a payout to it
@@ -93,7 +94,16 @@ the same approval and `execute` routes.
 6. **Report.** The Case gets one outcome: `provider_receipt`, `merchant_rejection` or
    `execution_failure`, as the output `output_commerce_<nonce>`.
    `deliverCommerceCaseOutput` checks the authority and the flow binding again, then
-   the Connector posts it to the Case binding.
+   the Connector posts it to the Case binding. A Portal proposal's outcome is not a
+   Case answer: `portal-action-notice.ts` posts it to the operations channel as one
+   notice, as the Slack receipt of a paid order goes there. The notice holds only the
+   typed facts of the ledger (the change, the refund way and amount, "Approved in the
+   Portal" and the time); no model text and no free text of a person. A confirmed or
+   failed change gets a notice; a decline gets none. A shop with no operations channel
+   gets none. `commerce_action_notice` keeps what the last try came to (`sent`,
+   `waiting` or `refused` with Slack's reason). A notice that Slack refused goes out
+   under a new delivery id at the next try, because the Connector keeps a refusal for
+   good; the channel still gets one message in all.
 
 An entry expires 15 minutes after the proposal if it is still `proposed`,
 `approval_requested` or `signed`. So **Apply change** must run within 15 minutes. An
@@ -121,9 +131,21 @@ The old Operations page is retired: its path opens Home. Home has the section
 Home reads the 50 newest ledger entries of all kinds and keeps the commerce ones. So an
 older pending approval can drop off Home.
 
-The detail panel (`CommerceActionStatus`) shows **Apply change** for a `signed` entry,
-**Reconcile approved change** for an `indeterminate` entry and **Retry Slack
-notification** at the end. A Slack card links to `…/operations?commerceAction=<nonce>`,
+The detail panel (`CommerceActionStatus`) shows **Apply change** for a `signed` entry
+and **Reconcile approved change** for an `indeterminate` entry. The read and the run of
+an action answer `slack_notice`. When the notice went out, one quiet line says so. When
+it did not, the panel says why and what to fix (invite the app to the channel, choose a
+channel, connect Slack again, or wait one minute), with **Send the Slack notice
+again**. That button runs `execute` again: a decided change is not run twice, and only
+the notice is sent.
+
+Decision (2026-12-09, after the first Portal cancellation in production): before this,
+a Portal proposal's outcome went to the operations channel through the Case's
+conversation exit. The flow check refuses a Portal (`control`) authority for a Slack
+conversation (`case_flow_destination_invalid`), so no Portal outcome ever reached
+Slack, and the panel showed **Retry Slack notification** after every decided change.
+Plan 16 meant the outcome to reach the configured Slack destination once, so the
+notice now goes as an operations notice of typed facts. A Slack card links to `…/operations?commerceAction=<nonce>`,
 and the Portal opens that action on Home. A Portal chat shows it as a card.
 
 ### Agents and their configuration

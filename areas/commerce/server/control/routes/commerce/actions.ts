@@ -106,6 +106,7 @@ import {
   commerceActionRecord,
   executeCommerceAction,
 } from "../../../actions";
+import { readPortalActionNotice } from "../../../portal-action-notice";
 import { commerceActionLedgerError } from "./support";
 import {
   recordMerchantProposal,
@@ -276,9 +277,16 @@ export async function handleCommerceActions(
       nonce: actionNonceRaw,
       now: Date.now(),
     });
-    return action.ok
-      ? controlJson({ ok: true, action: commerceActionRecord(action.value) })
-      : action.error;
+    if (!action.ok) return action.error;
+    return controlJson({
+      ok: true,
+      action: commerceActionRecord(action.value),
+      slack_notice: await readPortalActionNotice(
+        authorized.executionScope.database,
+        authorized.organisationId,
+        actionNonceRaw,
+      ),
+    });
   }
   if (request.method !== "POST" || actionNonceRaw !== null)
     return controlError("method_not_allowed", 405);

@@ -27,6 +27,12 @@ export const COMMERCE_PURGE_ENTRIES = [
     statement: "DELETE FROM supplier_payout_certification",
   },
   {
+    order: 1515,
+    table: "commerce_action_notice",
+    action: "erase",
+    statement: "DELETE FROM commerce_action_notice",
+  },
+  {
     order: 1520,
     table: "paid_receipt",
     action: "erase",

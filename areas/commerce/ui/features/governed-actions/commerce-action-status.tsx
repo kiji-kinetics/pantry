@@ -1,5 +1,6 @@
 import type { CommerceSystemKind } from "@kiji-kinetics/contracts";
 import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
+import type { CommerceActionSlackNotice } from "@kiji-kinetics/commerce-control-api";
 import React from "react";
 import { CommerceActionTrace } from "./commerce-trace";
 import { CafeMenuPublicationDetails } from "./cafe-menu-details";
@@ -41,6 +42,8 @@ import { assertNever } from "@kiji-kinetics/std";
 
 export function CommerceActionStatus(input: {
   readonly action: CommerceActionRecord;
+  /** What the action's Slack notice came to, as the server last said. */
+  readonly notice: CommerceActionSlackNotice;
   readonly approve: () => Promise<void>;
   readonly reject: () => Promise<void>;
   readonly execute: () => Promise<void>;
@@ -58,8 +61,6 @@ export function CommerceActionStatus(input: {
     input.action.state === "approval_requested";
   const executable = input.action.state === "signed";
   const reconcilable = input.action.state === "indeterminate";
-  const terminal =
-    input.action.state === "confirmed" || input.action.state === "failed";
   return (
     <section className="portal-band commerce-action-status" aria-live="polite">
       <div className="action-status-heading">
@@ -119,18 +120,83 @@ export function CommerceActionStatus(input: {
         }
       />
       {renderCommerceReceiptLine(input.action.receipt, messages)}
-      {terminal && input.canAct ? (
-        <button
-          type="button"
-          className="secondary-button"
-          onClick={runAsync.bind(null, input.execute)}
-          disabled={input.disabled}
-        >
-          {messages.status.retrySlack}
-        </button>
-      ) : null}
+      <SlackNoticeLine
+        notice={input.notice}
+        send={input.canAct ? input.execute : null}
+        disabled={input.disabled}
+        messages={messages}
+      />
     </section>
   );
+}
+
+/**
+ * The Slack notice of a decided action: one quiet line when it went out. When
+ * it did not, the reason, what to fix, and a button that sends it again. The
+ * run of the action answers each send again with the same receipt, so a
+ * second click posts no second message.
+ */
+function SlackNoticeLine(props: {
+  readonly notice: CommerceActionSlackNotice;
+  readonly send: (() => Promise<void>) | null;
+  readonly disabled: boolean;
+  readonly messages: GovernedActionText;
+}): React.ReactNode {
+  const slack = props.messages.status.slack;
+  switch (props.notice.state) {
+    case "none":
+      return null;
+    case "sent":
+      return <p className="action-receipt notice-text">{slack.sent}</p>;
+    case "waiting":
+    case "refused":
+      return (
+        <div className="action-slack-notice" role="status">
+          <p className="notice notice-warning">
+            {slack.missing} {slackNoticeReason(props.notice, slack.reasons)}
+          </p>
+          {props.send === null ? null : (
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={runAsync.bind(null, props.send)}
+              disabled={props.disabled}
+            >
+              {slack.send}
+            </button>
+          )}
+        </div>
+      );
+    default:
+      return assertNever(props.notice, "Unexpected portal state");
+  }
+}
+
+/** What to fix, from the reason of Slack or of the Connector. */
+function slackNoticeReason(
+  notice: Extract<CommerceActionSlackNotice, { state: "waiting" | "refused" }>,
+  reasons: GovernedActionText["status"]["slack"]["reasons"],
+): string {
+  switch (notice.reason) {
+    case "not_in_channel":
+      return reasons.notInChannel;
+    case "channel_not_found":
+    case "is_archived":
+    case "operations_destination_invalid":
+      return reasons.channelGone;
+    case "invalid_auth":
+    case "not_authed":
+    case "token_revoked":
+    case "token_expired":
+    case "account_inactive":
+    case "missing_scope":
+    case "connector_credential_unavailable":
+      return reasons.connection;
+    default:
+      return notice.state === "waiting"
+        ? reasons.noAnswer
+        : reasons.other(notice.reason);
+  }
 }
 
 function ActionDecisionControls(props: {

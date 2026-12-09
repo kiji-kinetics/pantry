@@ -1,7 +1,10 @@
 // An owner cancels a paid order from the Portal's Orders page. The page reads
 // the order from Commerce and sends that order's own id, as a person's click
-// does. No money moves before the approval.
+// does. No money moves before the approval. The operations channel gets one
+// Slack notice of the approved change, also when Slack refused it first; the
+// artifact is `output/portal-order-cancel/slack-notice.json`.
 import { env, exports } from "cloudflare:workers";
+import { http, HttpResponse } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
@@ -24,6 +27,7 @@ import {
   providerClient,
 } from "./pi-sdk-effect-support";
 import {
+  CHANNEL_ID,
   ORGANISATION_ID,
   installSlackActorFixture,
   slackSimulator,
@@ -122,6 +126,193 @@ it(
     expect((await paymentOf(orderId)).lifecycle.state).toBe("captured");
   },
 );
+
+it(
+  "posts one Slack notice of an approved Portal cancellation: a refusal says why, and the notice goes out once after the fix",
+  { timeout: 180_000 },
+  async (): Promise<void> => {
+    const session = await openShop();
+    // Slack as the café has it before the owner invites the app: each post
+    // to the operations channel is refused. Each post is recorded.
+    const slack = refusingSlack();
+    network.use(slack.handler);
+    const orderId = await placeCafeOrder(MERCHANT, ["item_cookie"]);
+    await drainFeed();
+
+    // 1. The owner approves and the change is made. Slack refuses the notice,
+    //    and the answer says why; the change stands.
+    const { nonce } = await proposeAndApprove(session, orderId);
+    const applied = await execute(session, nonce, "notice-apply");
+    expect(applied).toMatchObject({
+      action: { state: "confirmed" },
+      slack_notice: { state: "refused", reason: "not_in_channel" },
+    });
+    expect(
+      (await snapshot()).resources.orders.find(
+        (candidate) => candidate.id === orderId,
+      )?.lifecycle.state,
+    ).toBe("cancelled");
+    expect(slack.notices().map((post) => post.accepted)).toEqual([false]);
+    // The page that the owner opens later says the same.
+    expect(await readNotice(session, nonce)).toEqual({
+      state: "refused",
+      reason: "not_in_channel",
+    });
+
+    // 2. The owner invites the app and sends the notice again. The channel
+    //    gets one message with the change, and the order is not cancelled
+    //    twice: the run answers the same receipt.
+    slack.invite();
+    const sent = await execute(session, nonce, "notice-send-again");
+    expect(sent).toMatchObject({
+      action: { state: "confirmed" },
+      slack_notice: { state: "sent" },
+      receipt: applied.receipt,
+    });
+    const delivered = slack.notices().filter((post) => post.accepted);
+    expect(delivered).toHaveLength(1);
+    const [message] = delivered;
+    expect(message?.channel).toBe(CHANNEL_ID);
+    expect(message?.thread_ts).toBeUndefined();
+    expect(message?.text).toMatch(
+      /^\*Cancel an order and refund it\*\n\nApproved in the Portal, <!date\^\d+\^\{time\}\|[^>]+>\. Kiji Pantry made the change\.$/u,
+    );
+    // It is a card in Slack's own format, as the cards of agent proposals
+    // are, so its bold line and its time show as Slack shows them.
+    expect(JSON.parse(message?.blocks ?? "null")).toEqual([
+      { type: "section", text: { type: "mrkdwn", text: message?.text } },
+    ]);
+    expect(await readNotice(session, nonce)).toEqual({ state: "sent" });
+
+    // 3. A third click posts nothing more.
+    const again = await execute(session, nonce, "notice-send-third");
+    expect(again).toMatchObject({ slack_notice: { state: "sent" } });
+    expect(slack.notices()).toHaveLength(2);
+
+    // 4. A declined proposal tells no one, and the decline answers 200.
+    const declinedOrder = await placeCafeOrder(MERCHANT, ["item_cookie"]);
+    await drainFeed();
+    const provenance = await orderProvenance(session, declinedOrder);
+    const proposed = await postControl(
+      session,
+      "",
+      {
+        kind: "cancel_order",
+        resourceId: provenance.resourceId,
+        expectedRevision: provenance.revision,
+        reason: "customer_requested",
+        refund: "full",
+        restock: true,
+        notifyCustomer: false,
+        note: null,
+      },
+      "notice-decline-propose",
+    );
+    expect(proposed.status, await proposed.clone().text()).toBe(200);
+    const declined = await postControl(
+      session,
+      `/${actionNonce(await proposed.json())}/rejection`,
+      { reason: "merchant_declined" },
+      "notice-decline",
+    );
+    expect(declined.status, await declined.clone().text()).toBe(200);
+    expect(slack.notices()).toHaveLength(2);
+    expect((await paymentOf(declinedOrder)).lifecycle.state).toBe("captured");
+
+    const written = await env.JOURNEY_ARTIFACTS.fetch(
+      "http://artifacts/portal-order-cancel/slack-notice.json",
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          refused: applied.slack_notice,
+          sent: sent.slack_notice,
+          noticePosts: slack.notices(),
+          declineStatus: declined.status,
+        }),
+      },
+    );
+    expect(written.status).toBe(200);
+  },
+);
+
+type SlackPost = Readonly<{
+  channel: unknown;
+  thread_ts: unknown;
+  text: unknown;
+  blocks: string;
+  accepted: boolean;
+}>;
+
+/**
+ * A Slack whose operations channel does not hold the app until the test
+ * invites it. It keeps each post; the café's other cards, such as the
+ * receipt of a paid order, go to the same channel.
+ */
+function refusingSlack() {
+  const state = { invited: false };
+  const posts: SlackPost[] = [];
+  return {
+    /** The posts of a cancellation's notice, in order. */
+    notices: (): readonly SlackPost[] =>
+      posts.filter(
+        (post) =>
+          typeof post.text === "string" &&
+          post.text.startsWith("*Cancel an order"),
+      ),
+    invite: () => {
+      state.invited = true;
+    },
+    handler: http.post(
+      "https://slack.com/api/chat.postMessage",
+      async ({ request }) => {
+        const body: unknown = await request.json();
+        if (!isRecord(body)) throw new Error("Slack body is invalid");
+        posts.push({
+          channel: body.channel,
+          thread_ts: body.thread_ts,
+          text: body.text ?? body.markdown_text,
+          blocks: JSON.stringify(body.blocks ?? null),
+          accepted: state.invited,
+        });
+        if (!state.invited)
+          return HttpResponse.json({ ok: false, error: "not_in_channel" });
+        const ts = `1787600001.${String(posts.length).padStart(6, "0")}`;
+        return HttpResponse.json({ ok: true, channel: body.channel, ts });
+      },
+    ),
+  };
+}
+
+/** One run of the action, as the Portal's buttons send it. */
+async function execute(
+  session: IssuedControlSession,
+  nonce: string,
+  identity: string,
+): Promise<Record<string, unknown>> {
+  const response = await postControl(
+    session,
+    `/${nonce}/execute`,
+    {},
+    identity,
+  );
+  expect(response.status, await response.clone().text()).toBe(200);
+  const body: unknown = await response.json();
+  if (!isRecord(body)) throw new Error("The run answered no object");
+  return body;
+}
+
+/** The Slack notice that the action's page reads. */
+async function readNotice(
+  session: IssuedControlSession,
+  nonce: string,
+): Promise<unknown> {
+  const response = await exports.default.fetch(`${BASE}/actions/${nonce}`, {
+    headers: commerceHeaders(session),
+  });
+  expect(response.status).toBe(200);
+  const body: unknown = await response.json();
+  return isRecord(body) ? body.slack_notice : null;
+}
 
 async function openShop(): Promise<IssuedControlSession> {
   const fixture = await installSlackActorFixture();

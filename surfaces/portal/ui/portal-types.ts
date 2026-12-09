@@ -15,6 +15,7 @@ import type { IntegrationAccount, ReadinessAssessment, SetupSelection } from "@k
 import type {
   CommerceActionRecord,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import type { CommerceActionSlackNotice } from "@kiji-kinetics/commerce-control-api";
 import type { CommerceSystemView, Membership, OperatorOrganisationCase, OrganisationSummary, OrganisationWorkspace, SupportRole, User } from "@kiji-kinetics/control-api/portal/portal-types";
 
 export type { Provider } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
@@ -72,6 +73,11 @@ export type PortalState =
       readonly supportReference: string | null;
       readonly page: WorkspaceDetailPage;
       readonly commerceAction: CommerceActionRecord | null;
+      /** The Slack notice of `commerceAction`, keyed by its nonce. */
+      readonly commerceActionNotice: Readonly<{
+        nonce: string;
+        notice: CommerceActionSlackNotice;
+      }> | null;
       readonly mutations: MutationLedger;
       readonly error: WorkspacePageFeedback | null;
     };

@@ -277,8 +277,7 @@ export async function installOperationsChannel(
           now - 800,
         ),
     ),
-    // Onboarding selects the same channel as the cue target, where a
-    // person's Commerce proposal posts its approval card.
+    // Onboarding selects the same channel as the cue target.
     database
       .prepare(
         `INSERT OR IGNORE INTO organisation_onboarding_selection (
