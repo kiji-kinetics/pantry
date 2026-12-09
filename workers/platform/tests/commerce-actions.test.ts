@@ -623,9 +623,14 @@ function requiredCommerceSystemRevision() {
   return parsed.value;
 }
 
+type OnlineCancellationAuthority = Extract<
+  CommerceCancellationAuthority,
+  { kind: "commerce_full_refund" }
+>;
+
 function commerceCancellationAuthority(
-  overrides: Partial<CommerceCancellationAuthority> = {},
-): CommerceCancellationAuthority {
+  overrides: Partial<OnlineCancellationAuthority> = {},
+): OnlineCancellationAuthority {
   return {
     kind: "commerce_full_refund",
     merchantRevision: 12,

@@ -181,7 +181,9 @@ describe("portal commerce entity-plane presentation", () => {
     expect(disconnectedMarkup).toBe("");
     expect(operatorMarkup).toContain("Cancel order");
     expect(operatorMarkup).toContain("Review cancellation");
-    expect(operatorMarkup).toContain("Full refund");
+    expect(operatorMarkup).toContain(
+      "All of the money that the customer has not got back.",
+    );
   });
 
   it("parses exact-resource activity at the portal boundary", () => {
