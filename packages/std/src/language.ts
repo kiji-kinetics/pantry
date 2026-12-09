@@ -114,7 +114,7 @@ export function defineMessages<T extends object>(
  *   given in Japanese too. A text that the list does not have stays as it
  *   is: an older answer, or a value that is data.
  */
-export type ServerTexts<Sentence extends string> = Readonly<{
+type ServerTexts<Sentence extends string> = Readonly<{
   text: <Chosen extends Sentence>(
     english: Chosen,
     ...values: TemplateValues<Chosen>
