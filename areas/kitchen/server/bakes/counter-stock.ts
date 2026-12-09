@@ -19,6 +19,7 @@ import type {
   CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
 import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
@@ -135,8 +136,13 @@ type CounterStockResult = Awaited<
 /** Another change of the shop came first; the stock change runs again. */
 const STOCK_ATTEMPTS = 4;
 
-const NO_ANSWER =
-  "Commerce did not answer, so Pantry does not know yet if the stock changed. Try again: it counts one time.";
+// Each refusal that a person reads on the Bakes page has its Japanese in
+// `BAKE_TEXTS` (Plan 101).
+const bakeText = BAKE_TEXTS.text;
+
+const NO_ANSWER = bakeText(
+  "Commerce did not answer, so Pantry does not know yet if the stock changed. Try again: it counts one time.",
+);
 
 /** One command of a change: the whole position, or one lot of it. */
 type CounterPart = Readonly<{
@@ -176,7 +182,9 @@ export async function changeCounterStock(
     organisationId,
   });
   if (!binding.ok)
-    return unknown("The shop has no commerce connection for its stock.");
+    return unknown(
+      bakeText("The shop has no commerce connection for its stock."),
+    );
   const caller = {
     kind: "organisation",
     organisationId,
@@ -185,7 +193,7 @@ export async function changeCounterStock(
   const admin = createCommerceClient(env, undefined, caller);
   const plane = createCommerceEntityPlaneClient(env, undefined, caller);
   if (admin === null || plane === null)
-    return unknown("Commerce is not configured.");
+    return unknown(bakeText("Commerce is not configured."));
   const merchantId = binding.value.merchantId;
   // The product names the Portal's ids; Commerce names its own.
   const commerce: CounterCommerce = {
@@ -213,7 +221,9 @@ export async function changeCounterStock(
   if (receiptId === null)
     return refuseBake(
       "bake_stock_refused",
-      `${product.productName} has no counter stock position.`,
+      bakeText("{product} has no counter stock position.", {
+        product: product.productName,
+      }),
     );
   await sendOutboxReconcile(
     env,
@@ -315,14 +325,19 @@ async function changeCounterPart(
         ? { ok: true, value: { receiptId: known.receipt.receiptId } }
         : refuseBake(
             "bake_stock_refused",
-            `An earlier request already changed the counter stock of ${product.productName} by ${made} pieces. Give that number. Nothing more changed.`,
+            bakeText(
+              "An earlier request already changed the counter stock of {product} by {pieces} pieces. Give that number. Nothing more changed.",
+              { product: product.productName, pieces: made },
+            ),
           );
     }
     const position = positionOf(snapshot.value, commerce);
     if (position === undefined)
       return refuseBake(
         "bake_stock_refused",
-        `${product.productName} has no counter stock position.`,
+        bakeText("{product} has no counter stock position.", {
+          product: product.productName,
+        }),
       );
     const lot =
       part.lotId === null
@@ -388,7 +403,9 @@ async function changeCounterPart(
     }
   }
   return unknown(
-    "The shop's stock changes too fast now. The change was not made. Try again.",
+    bakeText(
+      "The shop's stock changes too fast now. The change was not made. Try again.",
+    ),
   );
 }
 
@@ -416,7 +433,10 @@ function cameLater(refusal: CommerceMutationErrorV1 | undefined): boolean {
 }
 
 function shortageWords(productName: string): string {
-  return `Commerce refused the stock change: some of these ${productName} pieces are sold.`;
+  return bakeText(
+    "Commerce refused the stock change: some of these {product} pieces are sold.",
+    { product: productName },
+  );
 }
 
 function refusalWords(
@@ -429,7 +449,14 @@ function refusalWords(
       refusal.field === "change.quantity.amount")
   )
     return shortageWords(productName);
-  return `Commerce refused the stock change of ${productName}${refusal === undefined ? "" : ` (${refusal.code})`}.`;
+  return refusal === undefined
+    ? bakeText("Commerce refused the stock change of {product}.", {
+        product: productName,
+      })
+    : bakeText("Commerce refused the stock change of {product} ({code}).", {
+        product: productName,
+        code: refusal.code,
+      });
 }
 
 /** Asks for the read of the change, so that the Bakes page shows it soon. */

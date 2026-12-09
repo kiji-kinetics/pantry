@@ -1,5 +1,6 @@
 import type {
   BakeProposalView,
+  BakeRunHold,
   BakeRunSeen,
   BakeRunTaskView,
 } from "@kiji-kinetics/kitchen-control-api";
@@ -8,8 +9,9 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 /*
  * The text of the Bakes page (Plan 101): the views, the Bake tab, the stock
  * levels, the robot bakes, the proposal drawer and the bake run. Product
- * names, kitchen locations, oven names and the Platform's reasons are data.
- * Times and dates come from `Intl` in the Portal's language.
+ * names, kitchen locations and oven names are data. The Platform's sentences
+ * (a refusal, a hold, why a run did not start) have their Japanese in
+ * `BAKE_TEXTS`. Times and dates come from `Intl` in the Portal's language.
  */
 
 function minutesEnglish(count: number): string {
@@ -411,6 +413,18 @@ export const BAKES_MESSAGES = defineMessages({
       overBake: (step: string, grace: number, late: number) =>
         `Over-bake risk: ${step} did not start within ${grace} s after the bake ended. It was ${late} s late.`,
       settled: "Settled holds",
+      hold: {
+        failed_attempt: "failed attempt",
+        result_unknown: "result unknown",
+        stale_evidence: "stale evidence",
+        evidence_lost: "evidence lost",
+        device_fault: "device fault",
+        device_not_ready: "device not ready",
+        dispatch_unsent: "dispatch unsent",
+        dispatch_refused: "dispatch refused",
+        device_revoked: "device revoked",
+        engine_stop: "engine stop",
+      } satisfies Record<BakeRunHold["code"], string>,
       stopped: "Stopped",
       continued: "Continued",
       groupWas: (seen: string) => `; the mould group was ${seen.toLowerCase()}`,
@@ -795,6 +809,18 @@ export const BAKES_MESSAGES = defineMessages({
       overBake: (step, grace, late) =>
         `焼きすぎの危険: 焼成の終了から${grace}秒以内に${step}が始まりませんでした。${late}秒遅れました。`,
       settled: "対応済みの保留",
+      hold: {
+        failed_attempt: "タスクの失敗",
+        result_unknown: "結果不明",
+        stale_evidence: "拒否された報告",
+        evidence_lost: "報告の途絶",
+        device_fault: "デバイスの故障",
+        device_not_ready: "デバイスの準備未完了",
+        dispatch_unsent: "タスクの未送信",
+        dispatch_refused: "タスクの送信拒否",
+        device_revoked: "デバイスのアクセス取り消し",
+        engine_stop: "エンジンの停止",
+      },
       stopped: "停止",
       continued: "続行",
       groupWas: (seen) => `。型のグループ: ${seen}`,

@@ -1,5 +1,6 @@
 import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/device-commands";
 import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -28,6 +29,15 @@ import type { BakeRunDevice } from "./run-store";
  * the counter stock and the run's card. This file adds the recipe's oven
  * program and the run's Durable Object.
  */
+
+/** A Worker without the run's Durable Object; the Bakes page shows why. */
+const NOT_DEPLOYED: Result<never, BakeRunError> = {
+  ok: false,
+  error: {
+    code: "bake_run_missing",
+    message: BAKE_TEXTS.text("Bake runs are not available in this deployment."),
+  },
+};
 
 /**
  * The RPC methods of the class BakeRunActor (the Worker) that Kitchen calls
@@ -239,14 +249,7 @@ function bakeRunLaunchPorts(
       recipeTimesOf(env, scope.organisationId, proposal.workflowDigest),
     launch: async (start) => {
       const stub = bakeRunStub(env, scope, start.runId);
-      if (stub === null)
-        return {
-          ok: false,
-          error: {
-            code: "bake_run_missing",
-            message: "Bake runs are not available in this deployment.",
-          },
-        };
+      if (stub === null) return NOT_DEPLOYED;
       return stub.start({ organisationId: scope.organisationId, start });
     },
   };
@@ -295,14 +298,7 @@ export function bakeRunKitchenPorts(
     launchRun: bakeRunLaunchPorts(env, scope),
     controlRun: async (runId, action, actor) => {
       const stub = bakeRunStub(env, scope, runId);
-      if (stub === null)
-        return {
-          ok: false,
-          error: {
-            code: "bake_run_missing",
-            message: "Bake runs are not available in this deployment.",
-          },
-        };
+      if (stub === null) return NOT_DEPLOYED;
       return stub.control({ action, actor });
     },
     changeCounterStock: (change) => changeCounterStock(env, scope, change),

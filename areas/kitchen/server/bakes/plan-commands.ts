@@ -2,6 +2,7 @@
 // agent's tools and the deadline card call these functions; each checks its
 // input and returns a Result. The rule itself is `bake-plan.ts`.
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
@@ -103,6 +104,9 @@ export type BakePlanWriteError = Readonly<{
   message: string;
 }>;
 
+// Each refusal of a plan write has its Japanese in `BAKE_TEXTS` (Plan 101).
+const bakeText = BAKE_TEXTS.text;
+
 function invalid(message: string): Result<never, BakePlanWriteError> {
   return { ok: false, error: { code: "bake_plan_invalid", message } };
 }
@@ -195,7 +199,7 @@ export async function dismissBakePlanSuggestion(
       ok: false,
       error: {
         code: "bake_level_missing",
-        message: "This product has no level.",
+        message: bakeText("This product has no level."),
       },
     };
   const dismissedDate = localDate(now, request.timeZone);
@@ -227,9 +231,9 @@ export async function recordBakePlanPriceStep(
 ): Promise<Result<BakePlanStep, BakePlanWriteError>> {
   const { scope, request, now } = input;
   if (weekdayOf(request.firstDate) !== request.weekday)
-    return invalid("The first date is not on that weekday.");
+    return invalid(bakeText("The first date is not on that weekday."));
   if (request.toMinor <= request.fromMinor)
-    return invalid("A price step raises the price.");
+    return invalid(bakeText("A price step raises the price."));
   const level = await readBakeStockLevel(
     scope.database,
     scope.organisationId,
@@ -241,7 +245,7 @@ export async function recordBakePlanPriceStep(
       ok: false,
       error: {
         code: "bake_level_missing",
-        message: "This product has no level.",
+        message: bakeText("This product has no level."),
       },
     };
   const step = await recordPriceStep(scope.database, scope.organisationId, {

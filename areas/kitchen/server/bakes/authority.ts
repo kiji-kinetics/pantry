@@ -3,6 +3,7 @@ import type {
   BakeAuthorityMode,
   BakeAuthorityView,
 } from "@kiji-kinetics/kitchen-control-api";
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -20,6 +21,9 @@ import type { Result } from "@kiji-kinetics/kernel/result";
  */
 
 const DEFAULT_BAKE_AUTHORITY: BakeAuthorityMode = "shadow";
+
+// The refusal of a stale write has its Japanese in `BAKE_TEXTS` (Plan 101).
+const bakeText = BAKE_TEXTS.text;
 
 type AuthorityRow = Readonly<{
   kitchen_location: string;
@@ -120,8 +124,9 @@ export async function setBakeAuthority(
     ok: false,
     error: {
       code: "bake_authority_stale",
-      message:
+      message: bakeText(
         "Someone changed the authority of this kitchen after you read it. Read it again.",
+      ),
     },
   };
   if ((current?.revision ?? null) !== input.expectedRevision) return stale;

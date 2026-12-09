@@ -45,6 +45,7 @@ import {
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
 import { isIanaTimezone } from "@kiji-kinetics/control-api";
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import {
   controlError,
   controlJson,
@@ -180,6 +181,10 @@ export function handleBakeControlRoute(
       );
   }
 }
+
+// Each refusal that the Bakes page shows has its Japanese in `BAKE_TEXTS`
+// (Plan 101).
+const bakeText = BAKE_TEXTS.text;
 
 function refusal(code: string, message: string, status: number): Response {
   return controlJson({ ok: false, error: code, message }, status);
@@ -423,7 +428,7 @@ function closeDay(
         return {
           ok: false,
           code: "bakes_unavailable",
-          message: "Bakes are not available now. Try again.",
+          message: bakeText("Bakes are not available now. Try again."),
           status: 503,
         };
       const product = board.value.products.find(
@@ -433,8 +438,9 @@ function closeDay(
         return {
           ok: false,
           code: "close_day_changed",
-          message:
+          message: bakeText(
             "The counter stock changed since you looked. Nothing was discarded. Look again.",
+          ),
           status: 409,
         };
       const discarded = await changeCounterStock(
@@ -515,7 +521,9 @@ async function viewerRefusal(
   return reader.ok && reader.membership.role === "viewer"
     ? refusal(
         "bake_role_insufficient",
-        "A viewer reads the bakes and cannot record, decide or change one. Ask an operator or an admin.",
+        bakeText(
+          "A viewer reads the bakes and cannot record, decide or change one. Ask an operator or an admin.",
+        ),
         403,
       )
     : null;
@@ -696,7 +704,7 @@ function runPortalBakeCommand<Input>(
         return {
           ok: false,
           code: error.code,
-          message: "Bakes are not available now. Try again.",
+          message: bakeText("Bakes are not available now. Try again."),
           status: 503,
         };
       return {

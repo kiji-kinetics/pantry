@@ -199,6 +199,7 @@ export function PlanView(
 
 /** The writes of the Tomorrow view, one at a time for each row. */
 function usePlanWrites(organisationId: string, settled: () => Promise<void>) {
+  const language = useLanguage();
   // The idempotency key of each price action, so that a retry of a step
   // opens the same Commerce action again and not a second one.
   const priceKeys = React.useRef(new Map<string, string>());
@@ -282,7 +283,7 @@ function usePlanWrites(organisationId: string, settled: () => Promise<void>) {
       sent: price !== null && sent.has(price),
       problem:
         state.kind === "failed" && permission === null
-          ? refusalText(state.error)
+          ? refusalText(language, state.error)
           : null,
       permission,
       act,

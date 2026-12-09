@@ -343,6 +343,7 @@ function LevelDrawer(
 ): React.ReactNode {
   const { board, level, mayEdit } = props;
   const text = useMessages(BAKES_MESSAGES);
+  const language = useLanguage();
   const words = text.levelDrawer;
   const existing = level === "new" || level === null ? null : level;
   const [form, setForm] = React.useState<LevelForm>(() => ({
@@ -539,7 +540,7 @@ function LevelDrawer(
             ) : null}
             {state.kind === "failed" ? (
               <p className="bakes-refusal" role="alert">
-                {refusalText(state.error)}
+                {refusalText(language, state.error)}
               </p>
             ) : null}
             {existing === null || existing.dayLevels.length === 0 ? null : (
@@ -757,7 +758,7 @@ function ProposalDrawer(
           ) : null}
           {state.kind === "failed" ? (
             <p className="bakes-refusal" role="alert">
-              {refusalText(state.error)}
+              {refusalText(language, state.error)}
             </p>
           ) : null}
           {props.hasRun ? (

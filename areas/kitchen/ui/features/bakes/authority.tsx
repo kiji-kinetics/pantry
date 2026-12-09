@@ -5,7 +5,7 @@ import type {
 } from "@kiji-kinetics/kitchen-control-api";
 
 import { useMutation } from "@kiji-kinetics/ui/index";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { Select } from "@kiji-kinetics/ui/select";
 import { BAKES_MESSAGES } from "./bakes-messages";
 import { refusalText, saveBakeAuthority } from "./requests";
@@ -30,6 +30,7 @@ export function BakeAuthorityList(
 ): React.ReactNode {
   const { organisationId, authority, mayEdit, saved } = props;
   const text = useMessages(BAKES_MESSAGES).authority;
+  const language = useLanguage();
   const modes = MODES.map((mode) => ({ value: mode, label: text.mode[mode] }));
   const save = useMutation(
     (
@@ -87,7 +88,7 @@ export function BakeAuthorityList(
             )}
             {state.kind === "failed" ? (
               <span className="bakes-refusal" role="alert">
-                {refusalText(state.error)}
+                {refusalText(language, state.error)}
               </span>
             ) : null}
           </li>

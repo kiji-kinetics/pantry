@@ -4,6 +4,7 @@ import type {
   CobotRunSignal,
   CobotTaskMessage,
 } from "@kiji-kinetics/control-api";
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type {
   BakeAuthorityMode,
   BakeRunHold,
@@ -172,6 +173,10 @@ const HORIZON = (() => {
   return parsed.value;
 })();
 
+// Each refusal and hold that the Bakes page shows has its Japanese in
+// `BAKE_TEXTS` (Plan 101); the run's Slack card keeps the English.
+const bakeText = BAKE_TEXTS.text;
+
 function refuse(
   code: BakeRunError["code"],
   message: string,
@@ -260,9 +265,11 @@ export async function startBakeRun(
   if (!compiled.ok)
     return refuse(
       "bake_run_invalid",
-      `The run does not compile: ${compiled.error
-        .map((problem) => `${problem.field} (${problem.reason})`)
-        .join(", ")}.`,
+      bakeText("The run does not compile: {problems}.", {
+        problems: compiled.error
+          .map((problem) => `${problem.field} (${problem.reason})`)
+          .join(", "),
+      }),
     );
   const origin: Record<string, number> = {};
   const gateways = new Map(start.devices.map((d) => [d.gatewayId, d]));
@@ -281,7 +288,10 @@ export async function startBakeRun(
   if (missing !== undefined)
     return refuse(
       "bake_run_no_clock",
-      `The gateway gave no clock for ${missing.name}. Check that its controller is on, then start the run again.`,
+      bakeText(
+        "The gateway gave no clock for {device}. Check that its controller is on, then start the run again.",
+        { device: missing.name },
+      ),
     );
   const physical = startPhysicalRun(
     compiled.value,
@@ -291,7 +301,9 @@ export async function startBakeRun(
   if (!physical.ok)
     return refuse(
       "bake_run_invalid",
-      `The run does not start: ${physical.error.code}.`,
+      bakeText("The run does not start: {code}.", {
+        code: physical.error.code,
+      }),
     );
   const run: StoredBakeRun = {
     organisationId: ctx.organisationId,
@@ -353,7 +365,14 @@ async function advance(
         run,
         {
           code: "stale_evidence",
-          message: `${refused.evidence.sourceKey} sent ${refused.evidence.type} that the run refused (${refused.reason ?? "refused"}). Check the device before the run goes on.`,
+          message: bakeText(
+            "{source} sent {type} that the run refused ({reason}). Check the device before the run goes on.",
+            {
+              source: refused.evidence.sourceKey,
+              type: refused.evidence.type,
+              reason: refused.reason ?? "refused",
+            },
+          ),
           step: null,
           requestId: refused.evidence.requestId,
           sourceKey: refused.evidence.sourceKey,
@@ -372,7 +391,15 @@ async function advance(
         run,
         {
           code: "failed_attempt",
-          message: `${stop.step} on ${stop.sourceKey} did not finish (${stop.reason}). The mould group is at: ${stop.carrierAt}. A person checks the machine.`,
+          message: bakeText(
+            "{step} on {source} did not finish ({reason}). The mould group is at: {place}. A person checks the machine.",
+            {
+              step: stop.step,
+              source: stop.sourceKey,
+              reason: stop.reason,
+              place: stop.carrierAt,
+            },
+          ),
           step: stop.step,
           requestId: stop.requestId,
           sourceKey: stop.sourceKey,
@@ -386,7 +413,10 @@ async function advance(
         run,
         {
           code: "engine_stop",
-          message: `The run's engine stopped (${stop.kind}). Stop the run and report it.`,
+          message: bakeText(
+            "The run's engine stopped ({kind}). Stop the run and report it.",
+            { kind: stop.kind },
+          ),
           step: null,
           requestId: null,
           sourceKey: null,
@@ -453,7 +483,10 @@ async function dispatchStep(
       start,
       {
         code: "device_not_ready",
-        message: `${device.name} is not ready for ${step}. Check it on the Devices page, then settle the run.`,
+        message: bakeText(
+          "{device} is not ready for {step}. Check it on the Devices page, then settle the run.",
+          { device: device.name, step },
+        ),
         step,
         requestId: message.requestId,
         sourceKey: device.sourceKey,
@@ -488,7 +521,10 @@ async function dispatchStep(
       run,
       {
         code: "dispatch_refused",
-        message: `The device fleet refused ${step} for ${device.name}: the run did not watch the device. Nothing was sent. Settle the run to send it again, or stop it.`,
+        message: bakeText(
+          "The device fleet refused {step} for {device}: the run did not watch the device. Nothing was sent. Settle the run to send it again, or stop it.",
+          { step, device: device.name },
+        ),
         step,
         requestId: message.requestId,
         sourceKey: device.sourceKey,
@@ -500,7 +536,10 @@ async function dispatchStep(
       run,
       {
         code: "dispatch_unsent",
-        message: `The gateway of ${device.name} was not connected, so ${step} was not sent. Settle the run to send it when the gateway is back.`,
+        message: bakeText(
+          "The gateway of {device} was not connected, so {step} was not sent. Settle the run to send it when the gateway is back.",
+          { device: device.name, step },
+        ),
         step,
         requestId: message.requestId,
         sourceKey: device.sourceKey,
@@ -586,7 +625,13 @@ export async function receiveBakeRunSignal(
         run,
         {
           code: "device_fault",
-          message: `${deviceOf(run, signal.sourceKey).name} reported the fault ${signal.faultCode ?? "FAULT"}. A person checks the machine.`,
+          message: bakeText(
+            "{device} reported the fault {code}. A person checks the machine.",
+            {
+              device: deviceOf(run, signal.sourceKey).name,
+              code: signal.faultCode ?? "FAULT",
+            },
+          ),
           step: null,
           requestId: null,
           sourceKey: signal.sourceKey,
@@ -600,7 +645,10 @@ export async function receiveBakeRunSignal(
         run,
         {
           code: "device_revoked",
-          message: `${deviceOf(run, signal.sourceKey).name} was revoked on the Devices page. Pantry sends it no task. A person checks the machine, then continues with the other devices or stops the run.`,
+          message: bakeText(
+            "{device} was revoked on the Devices page. Pantry sends it no task. A person checks the machine, then continues with the other devices or stops the run.",
+            { device: deviceOf(run, signal.sourceKey).name },
+          ),
           step: null,
           requestId: null,
           sourceKey: signal.sourceKey,
@@ -613,8 +661,9 @@ export async function receiveBakeRunSignal(
         run,
         {
           code: "result_unknown",
-          message:
+          message: bakeText(
             "The gateway's connection ended while a task was open. Pantry asks the gateway for the task's state when it connects again; a person checks the machine and settles the run.",
+          ),
           step: null,
           requestId: signal.requestIds[0] ?? null,
           sourceKey: null,
@@ -684,7 +733,9 @@ async function observeShadowMove(
 function refuseShadow(): Result<never, BakeRunError> {
   return refuse(
     "bake_run_shadow",
-    "This run is in shadow mode: it sends nothing to the devices. Pause or stop the cobots at their teach pendant, or stop watching the run.",
+    bakeText(
+      "This run is in shadow mode: it sends nothing to the devices. Pause or stop the cobots at their teach pendant, or stop watching the run.",
+    ),
   );
 }
 
@@ -741,7 +792,13 @@ export async function watchBakeRun(
       run,
       {
         code: "evidence_lost",
-        message: `${deviceOf(run, open.sourceKey).name} sent no new report or clock for ${Math.round(EVIDENCE_LOST_MS / 1000)} s while its task was open: its data is stale. A person checks the machine.`,
+        message: bakeText(
+          "{device} sent no new report or clock for {seconds} s while its task was open: its data is stale. A person checks the machine.",
+          {
+            device: deviceOf(run, open.sourceKey).name,
+            seconds: Math.round(EVIDENCE_LOST_MS / 1000),
+          },
+        ),
         step: null,
         requestId: open.requestId,
         sourceKey: open.sourceKey,
@@ -766,7 +823,7 @@ export async function watchBakeRun(
 function loaded(ctx: BakeRunContext): Result<StoredBakeRun, BakeRunError> {
   const run = loadBakeRun(ctx.sql);
   return run === null
-    ? refuse("bake_run_missing", "This bake run has not started.")
+    ? refuse("bake_run_missing", bakeText("This bake run has not started."))
     : { ok: true, value: run };
 }
 
@@ -788,7 +845,9 @@ export async function pauseBakeRun(
   if (run.state !== "running" && run.state !== "held")
     return refuse(
       "bake_run_not_running",
-      `The run is ${run.state}; only a running or held run pauses.`,
+      run.state === "completed"
+        ? bakeText("The run is completed; only a running or held run pauses.")
+        : bakeText("The run is stopped; only a running or held run pauses."),
     );
   const paused: string[] = [...run.pausedDevices];
   for (const device of run.devices)
@@ -817,7 +876,7 @@ export async function resumeBakeRun(
   const run = found.value;
   if (run.mode === "shadow") return refuseShadow();
   if (run.state !== "paused")
-    return refuse("bake_run_not_paused", "The run is not paused.");
+    return refuse("bake_run_not_paused", bakeText("The run is not paused."));
   for (const device of run.devices)
     if (run.pausedDevices.includes(device.deviceId))
       await ctx.devices.resume(device, actor);
@@ -845,7 +904,7 @@ export async function stopBakeRun(
   const run = found.value;
   if (run.state === "stopped") return { ok: true, value: run };
   if (run.state === "completed")
-    return refuse("bake_run_ended", "The run has ended.");
+    return refuse("bake_run_ended", bakeText("The run has ended."));
   const ledger = run.physical.ledger.dispatches;
   for (const action of listBakeRunActions(ctx.sql)) {
     const device = deviceOf(run, action.sourceKey);
@@ -893,17 +952,24 @@ export async function settleBakeRun(
   if (run.mode === "shadow") return refuseShadow();
   const hold = run.hold;
   if (hold === null)
-    return refuse("bake_run_not_held", "The run has nothing to settle.");
+    return refuse(
+      "bake_run_not_held",
+      bakeText("The run has nothing to settle."),
+    );
   const failed = openDisposition(run.physical) !== null;
   if (failed && input.decision === "continue")
     return refuse(
       "bake_run_attempt_failed",
-      "A task failed, and Pantry does not send a move again. Say where the mould group is, then stop the run.",
+      bakeText(
+        "A task failed, and Pantry does not send a move again. Say where the mould group is, then stop the run.",
+      ),
     );
   if (failed && input.seen === null)
     return refuse(
       "bake_run_seen_required",
-      "Say where you saw the mould group: on its source shelf, on the cobot's tool, on its destination shelf, or lost.",
+      bakeText(
+        "Say where you saw the mould group: on its source shelf, on the cobot's tool, on its destination shelf, or lost.",
+      ),
     );
   const settled: StoredBakeRun = {
     ...run,
@@ -937,7 +1003,10 @@ export async function settleBakeRun(
       if (end === undefined)
         return refuse(
           "bake_run_result_open",
-          `The controller has not reported the end of ${action.step} yet. Wait for the gateway, or stop the run.`,
+          bakeText(
+            "The controller has not reported the end of {step} yet. Wait for the gateway, or stop the run.",
+            { step: action.step },
+          ),
         );
       await ctx.devices.settle(deviceOf(run, action.sourceKey), actor);
     }
@@ -965,7 +1034,9 @@ export async function settleBakeRun(
       if (sent === "unsent" || sent === "refused")
         return refuse(
           "bake_run_result_open",
-          "The gateway did not take the task. Settle the run again when it is back.",
+          bakeText(
+            "The gateway did not take the task. Settle the run again when it is back.",
+          ),
         );
       setBakeRunActionState(ctx.sql, action.requestId, "sent", now);
     }

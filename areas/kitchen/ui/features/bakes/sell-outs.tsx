@@ -14,7 +14,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
   PageSkeleton,
@@ -247,6 +247,7 @@ function CloseDayDrawer(
   }>,
 ): React.ReactNode {
   const text = useMessages(BAKES_MESSAGES).sellOuts;
+  const language = useLanguage();
   const [kept, setKept] = React.useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = React.useState<string | null>(null);
   const discard = useMutation(
@@ -328,7 +329,7 @@ function CloseDayDrawer(
                   </span>
                   {state.kind === "failed" ? (
                     <span className="bakes-close-day-error" role="alert">
-                      {refusalText(state.error)}
+                      {refusalText(language, state.error)}
                     </span>
                   ) : null}
                 </li>

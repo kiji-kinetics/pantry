@@ -1,3 +1,4 @@
+import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import { machineTransition } from "@kiji-kinetics/std/state-machine";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -37,6 +38,9 @@ import {
 
 type HandBakeResult = Result<HandBakeOutcome, BakeCommandError>;
 
+// Each refusal of a hand bake has its Japanese in `BAKE_TEXTS` (Plan 101).
+const bakeText = BAKE_TEXTS.text;
+
 /** The stock change of one intent has one key. */
 function stockKey(record: BakeHandRecord): string {
   return `bake_${record.recordId}_${record.revision}`;
@@ -51,7 +55,9 @@ function piecesValid(pieces: number, least: number): boolean {
 function refuseRole(): Result<never, BakeCommandError> {
   return refuse(
     "bake_role_insufficient",
-    "Only an operator, an admin or the owner may record, correct or undo a bake.",
+    bakeText(
+      "Only an operator, an admin or the owner may record, correct or undo a bake.",
+    ),
   );
 }
 
@@ -110,8 +116,13 @@ async function finishIntent(
     return refuse(
       "bake_stock_refused",
       record.state === "recording"
-        ? `${changed.error.message} The bake was not recorded.`
-        : `${changed.error.message} The bake keeps its count of ${record.goodPieces}.`,
+        ? bakeText("{message} The bake was not recorded.", {
+            message: changed.error.message,
+          })
+        : bakeText("{message} The bake keeps its count of {pieces}.", {
+            message: changed.error.message,
+            pieces: record.goodPieces,
+          }),
     );
   return outcomeOf(db, organisationId, record.recordId, true);
 }
@@ -158,7 +169,10 @@ export async function recordHandBake(
   )
     return refuse(
       "bake_quantity_invalid",
-      `Give a whole number of planned pieces from 1 to ${MAX_BAKE_PIECES}, and of good pieces from 0.`,
+      bakeText(
+        "Give a whole number of planned pieces from 1 to {max}, and of good pieces from 0.",
+        { max: MAX_BAKE_PIECES },
+      ),
     );
   const known = await readHandRecord(db, organisationId, command.recordId);
   if (known !== null)
@@ -175,7 +189,14 @@ export async function recordHandBake(
   )
     return refuse(
       "bake_level_missing",
-      `${command.productName ?? "This product"} has no stock level. An admin sets one on the Bakes page.`,
+      command.productName === null
+        ? bakeText(
+            "This product has no stock level. An admin sets one on the Bakes page.",
+          )
+        : bakeText(
+            "{product} has no stock level. An admin sets one on the Bakes page.",
+            { product: command.productName },
+          ),
     );
   const { active } = await readProductProposals(
     db,
@@ -185,13 +206,18 @@ export async function recordHandBake(
   if (active !== null)
     return refuse(
       "bake_proposal_active",
-      `${level.productName} has a bake proposal. Decide the proposal first.`,
+      bakeText("{product} has a bake proposal. Decide the proposal first.", {
+        product: level.productName,
+      }),
     );
   const stock = await ports.counterStock(level.inventoryItemId);
   if (stock === null)
     return refuse(
       "bake_stock_refused",
-      `The counter stock of ${level.productName} is not counted. Count it on the Products page first.`,
+      bakeText(
+        "The counter stock of {product} is not counted. Count it on the Products page first.",
+        { product: level.productName },
+      ),
     );
   const inserted = await insertHandRecord(db, organisationId, {
     recordId: command.recordId,
@@ -228,11 +254,17 @@ function refuseBlocked(
   return other !== null && other.state === "recorded"
     ? refuse(
         "bake_hand_record_recent",
-        `A bake of ${other.goodPieces} ${productName} was recorded less than a minute ago, so this one was not recorded. If this is another bake, record it in a minute.`,
+        bakeText(
+          "A bake of {pieces} {product} was recorded less than a minute ago, so this one was not recorded. If this is another bake, record it in a minute.",
+          { pieces: other.goodPieces, product: productName },
+        ),
       )
     : refuse(
         "bake_hand_record_unsettled",
-        `Pantry does not know yet if another bake of ${productName} was saved. Finish that one first.`,
+        bakeText(
+          "Pantry does not know yet if another bake of {product} was saved. Finish that one first.",
+          { product: productName },
+        ),
       );
 }
 
@@ -253,7 +285,7 @@ function repeatRecord(
     return Promise.resolve(
       refuse(
         "bake_hand_record_taken",
-        "Another bake has this record. Nothing changed.",
+        bakeText("Another bake has this record. Nothing changed."),
       ),
     );
   if (record.state === "recording")
@@ -262,7 +294,9 @@ function repeatRecord(
     return Promise.resolve(
       refuse(
         "bake_stock_refused",
-        "Commerce refused this bake, and it counts as nothing. Record it again.",
+        bakeText(
+          "Commerce refused this bake, and it counts as nothing. Record it again.",
+        ),
       ),
     );
   return Promise.resolve({
@@ -282,7 +316,9 @@ export async function correctHandBake(
   if (!piecesValid(command.goodPieces, 0))
     return refuse(
       "bake_quantity_invalid",
-      `Give the good pieces, from 0 to ${MAX_BAKE_PIECES}.`,
+      bakeText("Give the good pieces, from 0 to {max}.", {
+        max: MAX_BAKE_PIECES,
+      }),
     );
   return changeRecord(
     db,
@@ -353,7 +389,10 @@ async function changeRecord(
     record = await readHandRecord(db, organisationId, command.recordId);
   }
   if (record === null)
-    return refuse("bake_hand_record_missing", "This bake does not exist.");
+    return refuse(
+      "bake_hand_record_missing",
+      bakeText("This bake does not exist."),
+    );
   if (change.done(record))
     return { ok: true, value: { kind: "hand_bake", record, changed: false } };
   const seen = record;
@@ -371,8 +410,8 @@ async function changeRecord(
       ? refuse(
           "bake_hand_record_ended",
           record.state === "undone"
-            ? "This bake was undone. Nothing changed."
-            : "This bake was not recorded. Nothing changed.",
+            ? bakeText("This bake was undone. Nothing changed.")
+            : bakeText("This bake was not recorded. Nothing changed."),
         )
       : refuseStale(record);
   if (
@@ -394,6 +433,9 @@ async function changeRecord(
 function refuseStale(record: BakeHandRecord): Result<never, BakeCommandError> {
   return refuse(
     "bake_hand_record_stale",
-    `Someone changed this bake after you read it. It had ${record.goodPieces} good pieces when Pantry looked. Nothing changed.`,
+    bakeText(
+      "Someone changed this bake after you read it. It had {pieces} good pieces when Pantry looked. Nothing changed.",
+      { pieces: record.goodPieces },
+    ),
   );
 }
