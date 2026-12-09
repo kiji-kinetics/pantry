@@ -601,7 +601,10 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     if (selectElement !== undefined) {
       selectInputSafely(selectElement);
       requestAnimationFrame(() => {
-        if (document.activeElement === selectElement) {
+        if (
+          document.activeElement === selectElement &&
+          selectElement.value === raw
+        ) {
           selectInputSafely(selectElement);
         }
       });
