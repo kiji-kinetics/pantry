@@ -355,13 +355,19 @@ export function seekActivePlayback(
   return updateActivePlayback(session, cursor);
 }
 
+export const WORKFLOW_PLAYBACK_SPEEDS: readonly number[] = [
+  1, 5, 10, 30, 60, 120, 240,
+];
+
 export function changePlaybackSpeed(
   session: PlaybackSession,
   speed: number,
 ): PlaybackSession {
   if (session.kind === "recording-empty") return session;
   const choices =
-    session.kind === "workflow" ? [30, 120] : recordingSpeeds(session.source);
+    session.kind === "workflow"
+      ? WORKFLOW_PLAYBACK_SPEEDS
+      : recordingSpeeds(session.source);
   if (!choices.includes(speed)) return session;
   return replaceCursor(session, {
     time: session.cursor.time,
@@ -522,7 +528,7 @@ export function recordingSampleTimeAt(
 
 export function recordingSpeeds(source: RecordingSource): readonly number[] {
   return source.kind === "workcell"
-    ? [0.25, 0.5, 1, 2, 30, 120]
+    ? [0.25, 0.5, 1, 2, 5, 10, 30, 60, 120, 240]
     : [0.25, 0.5, 1, 2];
 }
 

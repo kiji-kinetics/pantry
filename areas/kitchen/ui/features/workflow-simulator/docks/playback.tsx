@@ -47,6 +47,7 @@ import {
   equipmentAt,
   equipmentSummary,
 } from "@kiji-kinetics/production-simulation/simulator/equipment-timeline";
+import { WORKFLOW_PLAYBACK_SPEEDS } from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import { SegmentedControl } from "./shared";
 import { assertNever } from "@kiji-kinetics/std";
 import { ActionMenu } from "@kiji-kinetics/ui/index";
@@ -420,7 +421,7 @@ export function PlaybackDock(props: Props): React.ReactNode {
               {
                 id: "speed",
                 choice: String(state.speed),
-                items: [30, 120].map((speed) => ({
+                items: WORKFLOW_PLAYBACK_SPEEDS.map((speed) => ({
                   id: String(speed),
                   label: `${speed}×`,
                   onSelect: props.actions.changeSpeed.bind(null, speed),

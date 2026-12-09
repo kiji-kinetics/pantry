@@ -12,6 +12,8 @@ import {
 } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-attempt";
 import { workcellView } from "@kiji-kinetics/production-simulation/simulator/workcell-view";
 import {
+  WORKFLOW_PLAYBACK_SPEEDS,
+  changePlaybackSpeed,
   initialPlaybackSession,
   loadWorkcellReplay,
   recordingReplayView,
@@ -208,3 +210,14 @@ function failureHolds() {
 function withoutPlacement(event) {
   return event.kind !== "placement";
 }
+
+test("workflow playback supports 1x through 240x speeds and rejects unsupported values", () => {
+  let session = initialPlaybackSession();
+  assert.deepEqual(WORKFLOW_PLAYBACK_SPEEDS, [1, 5, 10, 30, 60, 120, 240]);
+  for (const speed of WORKFLOW_PLAYBACK_SPEEDS) {
+    session = changePlaybackSpeed(session, speed);
+    assert.equal(session.cursor.speed, speed);
+  }
+  const unchanged = changePlaybackSpeed(session, 999);
+  assert.equal(unchanged.cursor.speed, 240);
+});
