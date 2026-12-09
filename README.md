@@ -19,12 +19,13 @@ robotic production.
 
 Commerce paths from Plans 22 and 23 are accepted. The bounded Plan 42 Kitchen
 software supports synchronized canvas, timeline, and spatial views, native
-simulation, saved scenarios, and governed chat control. The Plan 60A equipment
-simulation phase is complete. Plans 61C–E are implemented and the combined café
-shift is released; Plan 61A is in progress and Plan 61B is on hold.
+simulation, saved scenarios, and governed chat control. The equipment simulation models are in production (see KIT-02). Plans 61C–E are
+implemented and the combined café shift is released; Plan 61A is in progress and
+Plan 61B is on hold.
 
-Physical robot enrollment and dispatch remain planned under Plan 24. Simulation
-acceptance does not establish physical production readiness. See the
+Physical shop calibration and hardware robot qualification plans were removed
+while shop hardware is deferred. Simulation acceptance does not establish
+physical production readiness. See the
 [release ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-release-readiness.md) for exact limits.
 
 ## Product surface
@@ -305,5 +306,4 @@ rotation, revocation, recovery, and compromise procedures.
 - [Merchant console and commerce operations](docs/history/plan-16-merchant-console-commerce-operations.md)
 - [Café / patisserie commerce and storefront demos](docs/history/plan-22-commerce-capabilities-and-storefront-demos.md)
 - [Flavored export catalog](docs/history/plan-23-flavored-export-catalog.md)
-- [Bakery production automation and robot-fleet access control](docs/plan-24-cafeos-bakery-automation.md)
 - [Organisation Codex subscription OAuth](docs/history/plan-28-organisation-codex-oauth.md)

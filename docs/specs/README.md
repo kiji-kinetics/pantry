@@ -97,7 +97,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 21     | PRT-01      | [plan-21-cafeos-ux-foundation.md](../history/plan-21-cafeos-ux-foundation.md)                                             |       21 |
 | Plan 22     | COM-01      | [plan-22-commerce-capabilities-and-storefront-demos.md](../history/plan-22-commerce-capabilities-and-storefront-demos.md) |       10 |
 | Plan 23     | COM-05      | [plan-23-flavored-export-catalog.md](../history/plan-23-flavored-export-catalog.md)                                       |        4 |
-| Plan 24     | A plan      | [plan-24-cafeos-bakery-automation.md](../plan-24-cafeos-bakery-automation.md)                                             |        6 |
+| Plan 24     | Removed     | —                                                                                                                         |        6 |
 | Plan 25     | The archive | —                                                                                                                         |       31 |
 | Plan 25B    | The archive | —                                                                                                                         |        7 |
 | Plan 27     | FND-07      | [plan-27-ifc.md](../history/plan-27-ifc.md)                                                                               |        0 |
@@ -146,7 +146,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 55F    | The archive | —                                                                                                                         |        6 |
 | Plan 56     | The archive | —                                                                                                                         |        5 |
 | Plan 57     | The archive | —                                                                                                                         |        1 |
-| Plan 60A    | KIT-02      | [plan-60A-bakery-equipment-models.md](../history/plan-60A-bakery-equipment-models.md)                                     |        4 |
+| Plan 60A    | KIT-02      | —                                                                                                                         |        4 |
 | Plan 61     | The archive | —                                                                                                                         |        1 |
 | Plan 61A    | KIT-03      | [plan-61A-financier-workflow.md](../history/plan-61A-financier-workflow.md)                                               |       16 |
 | Plan 61B    | The archive | —                                                                                                                         |        6 |

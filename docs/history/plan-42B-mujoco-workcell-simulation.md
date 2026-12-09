@@ -99,7 +99,7 @@ projects recorded motion into the scene.
   Historical Python labs do not establish browser workflow acceptance.
 - NVIDIA and Google DeepMind provide MuJoCo Warp (Newton), which loads `MJCF`
   models directly into Isaac Lab. If we train camera-guided policies for physical
-  robots in [Plan 24](../plan-24-cafeos-bakery-automation.md) later, we can reuse our
+  robots in Plan 24 later, we can reuse our
   MuJoCo assets in Isaac offline without changing the browser execution runtime.
 - The native Rust executable supports controller parity, diagnostics and recovery
   verification. It uses the same controller source and is not a second operator flow.
@@ -346,7 +346,7 @@ robot driver or hardware command path.
 - [Plan 42](plan-42-bakery-workflow-simulator.md) owns task scheduling, resource
   allocation, entity identity and the three operator views. Its O1–O4 milestones
   remain the orchestration prerequisites; this plan adds detailed manipulation.
-- [Plan 24](../plan-24-cafeos-bakery-automation.md) owns future physical enrollment,
+- Plan 24 owns future physical enrollment,
   governed dispatch and receipt reconciliation. Simulation evidence never
   completes physical production or inventory transactions.
 - [Equipment documentation](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/equipment/README.md) owns manufacturer references

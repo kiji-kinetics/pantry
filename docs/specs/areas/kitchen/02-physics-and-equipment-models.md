@@ -447,9 +447,8 @@ immutable` to the bundle, execution and visual folders.
 
 ### Calibration
 
-All timings, masses, forces and layouts are assumptions. The calibration worksheet
-(`docs/plan-42-calibration-worksheet.md`) lists each value with an empty "Actual /
-evidence" column. Examples from the code: the
+All timings, masses, forces and layouts are assumptions; the physical calibration
+worksheet was removed while shop hardware is deferred. Examples from the code: the
 human transfer takes 10 s pickup, 20 s carry and 10 s placement
 (`human-cell-transfer.ts`), and the source and rack fixtures sit at (1.31, −0.50, 0.78)
 and (1.05, 0.50, 0.79) m in each model frame (`workcell-instances.ts`).
@@ -631,9 +630,8 @@ needs new native requests and recordings; an old recording is never reinterprete
 
 ## Sources
 
-- [Plan 42B](../../../history/plan-42B-mujoco-workcell-simulation.md),
-  [Plan 60A](../../../history/plan-60A-bakery-equipment-models.md) and the
-  [calibration worksheet](../../../plan-42-calibration-worksheet.md). Where they differ
+- [Plan 42B](../../../history/plan-42B-mujoco-workcell-simulation.md) (Plan 60A and the
+  calibration worksheet were removed while shop hardware is deferred). Where they differ
   from the code, this spec follows the code. Background:
   [Refactor 16](../../../refactor-16.md) and `crates/bakery-native/README.md`.
 - Evidence in the archive:

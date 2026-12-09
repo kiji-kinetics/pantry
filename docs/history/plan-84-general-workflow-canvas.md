@@ -35,7 +35,7 @@ In scope:
 
 Out of scope:
 
-- Physical dispatch. [Plan 24](../plan-24-cafeos-bakery-automation.md) owns it. A workflow
+- Physical dispatch. Plan 24 owns it. A workflow
   revision has no physical, stock or shipment authority.
 - Edits inside a running run. Plan 42 keeps this rule, and `commands.ts` states it: a
   recipe edit starts a separate comparison run.

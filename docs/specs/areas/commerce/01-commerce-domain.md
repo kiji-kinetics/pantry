@@ -367,7 +367,7 @@ Neighbours:
   `point_of_sale` checkout.
 - **KIT-03** and **KIT-04** own recipe workflows and costs. Kitchen owns the execution
   of a procedure. The selected commerce system owns stock, lots, orders and fulfillment.
-  [Plan 24](../../../plan-24-cafeos-bakery-automation.md) owns the cobot bake path.
+  The cobot bake path (formerly Plan 24) stays outside commerce stock ownership.
 - **FND-06** owns roles, approvals and the action ledger. **FND-11** owns the contract
   tools (`@kiji-kinetics/contract-schema`).
 

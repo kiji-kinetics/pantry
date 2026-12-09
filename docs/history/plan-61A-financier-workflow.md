@@ -7,7 +7,7 @@ Browser integration and repeatable E2E evidence are required for recipe acceptan
 
 Status: **In progress. Preparation, operator inspection, quantities and shared save/reopen pass local acceptance. Native cold-carrier handling is built (A4, 24 October 2026). Complete intake, agent commands, native recipe views, deployment of shared saves and calibration remain pending.**
 Created: 2026-10-05.
-Depends on: [Plan 60A](plan-60A-bakery-equipment-models.md), financier equipment subset.
+Depends on: Plan 60A, financier equipment subset.
 
 ## Outcome
 
