@@ -34,7 +34,7 @@ project shows the display name "Kiji Pantry".
 
 | Field                         | Value                                                     |
 | ----------------------------- | --------------------------------------------------------- |
-| App name                      | "Purin Pantry". The new value is "Kiji Pantry"            |
+| App name                      | "Kiji Pantry", set by the owner on 9 December 2026        |
 | App logo                      | The Kiji mark, since 3 December 2026                      |
 | Application home page         | `https://kiji.sh`                                         |
 | Privacy policy link           | `https://pantry.kiji.sh/docs/privacy`                     |
@@ -47,16 +47,12 @@ project shows the display name "Kiji Pantry".
 | Client name (a console label) | "Purin Pantry web"                                        |
 
 While the branding is not verified, Google shows a person only the domain of
-the app on the consent screen, not the app name and not the logo. Thus no
-person reads "Purin Pantry" at Google today, and nobody will read "Kiji
-Pantry" there before the verification passes.
+the app on the consent screen, not the app name and not the logo. Thus nobody
+reads "Kiji Pantry" there before the verification passes.
 
-Change the name (the owner, about one minute):
-
-1. Open `https://console.cloud.google.com/auth/branding?project=purin-pantry`
-   with the Google account that owns the project.
-2. Under "App information", replace the text of the field "App name" with
-   `Kiji Pantry`. Press "Save".
+The owner changed the name from "Purin Pantry" on 9 December 2026, on the page
+`https://console.cloud.google.com/auth/branding?project=purin-pantry`, field
+"App name" under "App information".
 
 Google's rules for this change (read on 9 December 2026 in
 [Manage OAuth App Branding](https://support.google.com/cloud/answer/15549049),

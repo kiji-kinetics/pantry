@@ -176,13 +176,13 @@ some days (Google verification, Meta review).
   - Item 9: no package is published. Nothing needs one.
   - Step 3, item 1: the Google brand verification was not sent again. Meta
     waits for its account, which is blocked.
-  - Google, read on 9 December 2026: the consent screen of `purin-pantry`
-    still has the app name "Purin Pantry". Its logo is the Kiji mark since
+  - Google, 9 December 2026: the owner changed the app name of the consent
+    screen of `purin-pantry` to "Kiji Pantry". Its logo is the Kiji mark since
     3 December 2026, its links name `kiji.sh`, and the project shows the name
     "Kiji Pantry". The branding is not verified, so Google shows a person only
-    the domain, and no person reads the old name there.
+    the domain.
     [The Google OAuth document](integrations/google-oauth.md#the-consent-screen-branding)
-    gives the steps for the name and for the verification. The home page
+    gives the state and the steps for the verification. The home page
     `kiji.sh` has no link to the privacy policy, which the verification needs.
 - N4: on 2 December 2026 the owner chose a new mark, the katakana キ turned
   11 degrees to the left, in place of the cat. The Portal, the docs site and
