@@ -29,12 +29,62 @@ export const RECIPES_MESSAGES = defineMessages({
     steps: (count: number) => `${count} ${count === 1 ? "step" : "steps"}`,
     aBatch: (money: string) => `${money} a batch`,
     each: (money: string) => `${money} each`,
+    flavours: (count: number) =>
+      `${count} ${count === 1 ? "flavour" : "flavours"}`,
+    /** The name of the recipe of one flavour of a set. */
+    flavourRecipeName: (set: string, flavour: string) => `${set} (${flavour})`,
     usedIn: (recipe: string, more: number) =>
       more === 0 ? `in ${recipe}` : `in ${more + 1} recipes`,
     groupFinished: "Finished products",
     groupParts: "Parts of other recipes",
     ingredient: "Ingredient",
     openCosts: "Open the costs of this recipe",
+    openCard: "Open the recipe card",
+    timeline: {
+      title: "Timeline",
+      note: "From the times of the steps, and of the parts.",
+      minutes: (count: number) => `${count} min`,
+      duration: (minutes: number) => {
+        const hours = Math.floor(minutes / 60);
+        const rest = minutes % 60;
+        return hours === 0
+          ? `${rest} min`
+          : rest === 0
+            ? `${hours} h`
+            : `${hours} h ${rest} min`;
+      },
+      makeFirst: "Make first",
+      byHand: (time: string) => `${time} by hand`,
+      waiting: (time: string) => `${time} of waiting`,
+      andWaiting: (time: string) => ` and ${time} of waiting.`,
+      startFirst: (name: string, time: string) =>
+        `Start ${name} first: it takes ${time}.`,
+      openPart: (name: string) => `Open the recipe ${name}`,
+      rowOf: (name: string, hands: string, waiting: string) =>
+        `${name}: ${hands} by hand, ${waiting} of waiting`,
+      keyHands: "Work by hand",
+      keyWaiting: "No hands: rest, oven or chill",
+    },
+    card: {
+      cardOf: (name: string) => `Recipe card of ${name}`,
+      back: "Back to Recipes",
+      print: "Print",
+      edit: "Edit recipe",
+      batchChoice: "How much to make",
+      flavourChoice: "Flavour",
+      batches: (count: number) =>
+        `${count} ${count === 1 ? "batch" : "batches"}`,
+      servings: (count: number) =>
+        `${count} ${count === 1 ? "serving" : "servings"}`,
+      makes: (quantity: string, unit: string) => `Makes ${quantity} ${unit}`,
+      ingredients: "Ingredients",
+      forBatches: (count: number) =>
+        `for ${count} ${count === 1 ? "batch" : "batches"}`,
+      forServings: (count: number) =>
+        `for ${count} ${count === 1 ? "serving" : "servings"}`,
+      weightInAll: (weight: string) => `${weight} in all`,
+      weighed: (done: number, all: number) => `${done} of ${all} weighed`,
+    },
     noPrice: "No price yet",
     unsaved: "Not saved",
     lifecycle: {
@@ -113,6 +163,33 @@ export const RECIPES_MESSAGES = defineMessages({
         `${count} ${one ? "batch" : "batches"}`,
       madeHere: "Made by a recipe",
       otherItems: "Other items",
+      addFlavour: "Add flavour",
+      flavourName: "Flavour",
+      flavourNameOf: (name: string) => `Name of the flavour ${name}`,
+      newFlavour: "New flavour",
+      baseFlavour: "Base",
+      removeFlavour: (name: string) =>
+        `Take ${name} out of this recipe. It becomes a recipe of its own.`,
+      outputItemOf: (name: string) => `Output item of ${name}`,
+      quantityIn: (ingredient: string, flavour: string) =>
+        `Quantity of ${ingredient} in ${flavour}`,
+      sameAsBase: "The same as the base",
+      notInFlavour: "Not in this flavour",
+      keySame: "Grey: the same as the base",
+      keyChanged: "Filled: changed for this flavour",
+      keyAbsent: "– not in this flavour",
+      eachOf: "Each",
+      eachOfBatch: (count: string) => `Each · ${count} a batch`,
+      flavourNeedsName: "Give each flavour a name, then save again.",
+      allFlavours: "All flavours",
+      flavourSteps: "A step with a flavour name is for that flavour only.",
+      unknownFlavour: "Another flavour",
+      stepFor: (number: number) => `Flavour of step ${number}`,
+      stepMinutes: "Minutes",
+      stepMinutesOf: (number: number) => `Minutes of step ${number}`,
+      stepWaiting: "No hands",
+      stepWaitingOf: (number: number) =>
+        `Step ${number} needs no hands: a rest, an oven or a chill`,
       usedIn: "Used in",
       usedInNote: (count: number): string =>
         count === 1
@@ -139,12 +216,55 @@ export const RECIPES_MESSAGES = defineMessages({
     steps: (count) => `手順${count}件`,
     aBatch: (money) => `1バッチ ${money}`,
     each: (money) => `1個 ${money}`,
+    flavours: (count) => `フレーバー${count}種`,
+    flavourRecipeName: (set, flavour) => `${set}（${flavour}）`,
     usedIn: (recipe, more) =>
       more === 0 ? `${recipe}で使用` : `${more + 1}件のレシピで使用`,
     groupFinished: "完成品",
     groupParts: "ほかのレシピで使う仕込み",
     ingredient: "材料",
     openCosts: "このレシピの原価を開く",
+    openCard: "レシピカードを開く",
+    timeline: {
+      title: "タイムライン",
+      note: "手順と仕込みの時間から作成します。",
+      minutes: (count) => `${count}分`,
+      duration: (minutes) => {
+        const hours = Math.floor(minutes / 60);
+        const rest = minutes % 60;
+        return hours === 0
+          ? `${rest}分`
+          : rest === 0
+            ? `${hours}時間`
+            : `${hours}時間${rest}分`;
+      },
+      makeFirst: "先に作る",
+      byHand: (time) => `作業 ${time}`,
+      waiting: (time) => `待ち時間 ${time}`,
+      andWaiting: (time) => `、待ち時間 ${time}。`,
+      startFirst: (name, time) => `最初に${name}を始めます（所要 ${time}）。`,
+      openPart: (name) => `レシピ「${name}」を開く`,
+      rowOf: (name, hands, waiting) =>
+        `${name}：作業 ${hands}、待ち時間 ${waiting}`,
+      keyHands: "手作業",
+      keyWaiting: "手が空く時間：休ませる、焼く、冷やす",
+    },
+    card: {
+      cardOf: (name) => `${name}のレシピカード`,
+      back: "レシピに戻る",
+      print: "印刷",
+      edit: "レシピを編集",
+      batchChoice: "作る量",
+      flavourChoice: "フレーバー",
+      batches: (count) => `${count}バッチ`,
+      servings: (count) => `${count}杯・${count}個分`,
+      makes: (quantity, unit) => `出来高 ${quantity}${unit}`,
+      ingredients: "材料",
+      forBatches: (count) => `${count}バッチ分`,
+      forServings: (count) => `${count}杯・${count}個分`,
+      weightInAll: (weight) => `合計 ${weight}`,
+      weighed: (done, all) => `${all}種のうち${done}種を計量済み`,
+    },
     noPrice: "価格が未設定",
     unsaved: "未保存",
     lifecycle: {
@@ -220,6 +340,34 @@ export const RECIPES_MESSAGES = defineMessages({
       partBatches: (count) => `${count} バッチ分`,
       madeHere: "レシピで作る品目",
       otherItems: "その他の品目",
+      addFlavour: "フレーバーを追加",
+      flavourName: "フレーバー",
+      flavourNameOf: (name) => `フレーバー「${name}」の名前`,
+      newFlavour: "新しいフレーバー",
+      baseFlavour: "基本",
+      removeFlavour: (name) =>
+        `「${name}」をこのレシピから外します。単独のレシピになります。`,
+      outputItemOf: (name) => `${name}の出来上がりの在庫品目`,
+      quantityIn: (ingredient, flavour) => `${flavour}の${ingredient}の分量`,
+      sameAsBase: "基本と同じ",
+      notInFlavour: "このフレーバーには入りません",
+      keySame: "灰色：基本と同じ",
+      keyChanged: "色付き：このフレーバーで変更",
+      keyAbsent: "– このフレーバーには入りません",
+      eachOf: "1個あたり",
+      eachOfBatch: (count) => `1個あたり · 1バッチ${count}個`,
+      flavourNeedsName:
+        "各フレーバーに名前を付けてから、もう一度保存してください。",
+      allFlavours: "すべてのフレーバー",
+      flavourSteps:
+        "フレーバー名の付いた手順は、そのフレーバーだけの手順です。",
+      unknownFlavour: "ほかのフレーバー",
+      stepFor: (number) => `手順 ${number} のフレーバー`,
+      stepMinutes: "分",
+      stepMinutesOf: (number) => `手順 ${number} の時間（分）`,
+      stepWaiting: "手が空く",
+      stepWaitingOf: (number) =>
+        `手順 ${number} は手が空きます：休ませる、焼く、冷やす`,
       usedIn: "使用先",
       usedInNote: () => "ここを変えると、使用先のレシピの原価も変わります。",
     },

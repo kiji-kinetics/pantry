@@ -25,6 +25,7 @@ import type {
   StockPolicy,
 } from "./commerce-records.ts";
 import { normalizedTextSchema } from "./fields.ts";
+import { recipeFlavourSchema } from "./recipe-flavour.ts";
 import {
   RECIPE_METHOD_LIMITS,
   recipeMethodSchema,
@@ -259,6 +260,12 @@ export const recipeRevisionInputSchema = ReadonlyOpenObject({
       maxItems: RECIPE_METHOD_LIMITS.steps,
     }),
   ),
+  /**
+   * The set that the new revision is a flavour of. Without it, the new
+   * revision keeps the set of the revision before it; null takes the recipe
+   * out of its set.
+   */
+  flavour: Type.Optional(Type.Union([recipeFlavourSchema, Type.Null()])),
 });
 export type RecipeRevisionInput = Static<typeof recipeRevisionInputSchema>;
 
@@ -588,6 +595,7 @@ export const recipeRevisionResourceSchema = namedResource<RecipeRevision>(
     output: recipeOutputSchema,
     lifecycle: revisionLifecycleSchema,
     method: Type.Optional(recipeMethodSchema),
+    flavour: Type.Optional(recipeFlavourSchema),
   }),
 );
 

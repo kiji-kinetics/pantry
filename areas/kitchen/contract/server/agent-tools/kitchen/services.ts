@@ -191,6 +191,8 @@ export type RecipeToolRead = Readonly<{
     inputs: RecipeDraft["inputs"];
     output: RecipeDraft["output"];
     method: NonNullable<RecipeDraft["method"]>;
+    /** The set that the recipe is a flavour of; null for a recipe alone. */
+    flavour: NonNullable<RecipeDraft["flavour"]> | null;
     state: string;
   }>[];
   items: readonly RecipeItem[];

@@ -18,6 +18,7 @@ import {
   OPERATING_SUPPLIES,
   STOCKED,
   SUPPLIES,
+  itemBy,
   type DemoItem,
   type DemoSupply,
   type OffMenuProduct,
@@ -30,6 +31,7 @@ import {
   quantity,
   supplyHistory,
 } from "./generate/stock";
+import { flavourOf } from "./flavours";
 import { PARTS, type DemoPart } from "./parts";
 import { recipeMethod } from "./recipe-methods";
 import { salesBetween } from "./sales";
@@ -408,6 +410,7 @@ function recipeRevision(
     }>[];
     output: object;
     methodOf: string;
+    flavour?: object;
   }>,
 ): object {
   const observedAt = iso(Date.now() - 20 * DAY);
@@ -427,7 +430,11 @@ function recipeRevision(
     name: input.name,
     inputs: input.inputs,
     output: input.output,
-    method: recipeMethod(input.methodOf),
+    method: recipeMethod(
+      input.methodOf,
+      (slug) => itemBy("slug", slug)?.recipeId ?? slug,
+    ),
+    ...(input.flavour === undefined ? {} : { flavour: input.flavour }),
     lifecycle: { state: "active", activeAt: observedAt },
   };
 }
@@ -450,6 +457,7 @@ function recipe(item: DemoItem): object {
           }
         : { kind: "immediate" },
     methodOf: item.slug,
+    flavour: flavourOf(item),
   });
 }
 

@@ -265,6 +265,50 @@ async function demoJourney(page) {
         await shows(filled[name]),
         `${name}: the page does not show "${filled[name]}".`,
       );
+    if (name === "recipes") {
+      // The eight financiers are one recipe with eight flavours, a pie uses
+      // the shortcrust recipe as a part and shows its timeline, and the card
+      // of a recipe opens from its sheet.
+      await tab.getByText("With method", { exact: true }).click();
+      const row = (title) =>
+        tab.locator(".recipe-list-item", { hasText: title }).first();
+      const sheet = tab.locator("li[data-open=true]");
+      expect(
+        (await row("Brown butter financier").innerText()).includes(
+          "8 flavours",
+        ),
+        "recipes: the financiers are not one recipe with eight flavours.",
+      );
+      await row("Brown butter financier").click();
+      expect(
+        (await sheet
+          .getByLabel("Quantity of Roasted hazelnut flour & nibs in Hazelnut")
+          .inputValue()) === "40" &&
+          (await sheet.locator(".recipe-step-flavour").count()) > 0,
+        "recipes: the flavour grid or the steps of a flavour are missing.",
+      );
+      await sheet.getByRole("button", { name: "Open the recipe card" }).click();
+      await tab.getByText("2 batches", { exact: true }).click();
+      expect(
+        /Cultured unsalted butter\s+250 g/u.test(
+          await tab.locator(".recipe-card-ingredients").innerText(),
+        ),
+        "recipes: the card does not show two batches.",
+      );
+      await tab.screenshot({ path: `${artifacts}/recipes-card.png` });
+      await tab.getByRole("button", { name: "Back to Recipes" }).click();
+      await row("Steak and pepper pie").click();
+      expect(
+        (await sheet
+          .getByRole("button", { name: "Open the recipe Shortcrust" })
+          .count()) > 0 &&
+          (await sheet.locator(".recipe-timeline-sum").innerText()).includes(
+            "Start Shortcrust first",
+          ),
+        "recipes: the pie shows no part or no timeline.",
+      );
+      await tab.screenshot({ path: `${artifacts}/recipes-timeline.png` });
+    }
     if (name === "bakes") {
       // Plan 106: the bake plan of tomorrow, with a deadline, a step to
       // accept and the result of an accepted step.

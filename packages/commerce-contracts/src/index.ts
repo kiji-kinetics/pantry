@@ -125,6 +125,8 @@ export type { PreparationStation } from "./records/commerce-records.ts";
 export type { RecipeRevision } from "./records/commerce-records.ts";
 export type { RecipeStep } from "./records/recipe-method.ts";
 export { RECIPE_METHOD_LIMITS } from "./records/recipe-method.ts";
+export type { RecipeFlavour } from "./records/recipe-flavour.ts";
+export { RECIPE_FLAVOUR_LIMITS } from "./records/recipe-flavour.ts";
 export type { PreparationTicket } from "./records/commerce-records.ts";
 export type { ProductionBatch } from "./records/commerce-records.ts";
 export type { ProductionBatchDemand } from "./records/commerce-records.ts";

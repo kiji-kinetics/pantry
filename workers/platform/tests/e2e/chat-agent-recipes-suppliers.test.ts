@@ -74,7 +74,22 @@ type RecipeArgs = Readonly<{
   inputs: readonly unknown[];
   output: Record<string, unknown>;
   /** The steps; null keeps the steps that the recipe has. */
-  method: readonly Readonly<{ text: string; detail: string | null }>[] | null;
+  method:
+    | readonly Readonly<{
+        text: string;
+        detail: string | null;
+        /** The recipe of the one flavour that the step is for. */
+        flavour: string | null;
+        minutes: number | null;
+        waiting: boolean | null;
+      }>[]
+    | null;
+  /** The set of flavours; null keeps the set that the recipe has. */
+  flavour: Readonly<{
+    baseRecipeId: string | null;
+    name: string | null;
+    setName: string | null;
+  }> | null;
 }>;
 
 type Journey = {
@@ -264,9 +279,27 @@ it(
       inputs: [doubled, ...source.inputs.slice(1)],
       output,
       method: [
-        { text: "Preheat the oven.", detail: "170 °C fan" },
-        { text: `Weigh @{${firstInput.inventoryItemId}} twice.`, detail: null },
+        {
+          text: "Preheat the oven.",
+          detail: "170 °C fan",
+          flavour: null,
+          minutes: 15,
+          waiting: true,
+        },
+        {
+          text: `Weigh @{${firstInput.inventoryItemId}} twice.`,
+          detail: null,
+          flavour: source.recipeId,
+          minutes: null,
+          waiting: null,
+        },
       ],
+      // The agent makes the recipe the base of a set of flavours.
+      flavour: {
+        baseRecipeId: source.recipeId,
+        name: "Double",
+        setName: source.name,
+      },
     };
     await chatThrough(fixture, "SAVERECIPE", {
       action: "Create and edit recipes",
@@ -292,9 +325,22 @@ it(
     );
     // The steps that the agent wrote are the method of the new revision.
     expect(edited?.method).toEqual([
-      { text: "Preheat the oven.", detail: "170 °C fan" },
-      { text: `Weigh @{${firstInput.inventoryItemId}} twice.` },
+      {
+        text: "Preheat the oven.",
+        detail: "170 °C fan",
+        minutes: 15,
+        waiting: true,
+      },
+      {
+        text: `Weigh @{${firstInput.inventoryItemId}} twice.`,
+        flavour: source.recipeId,
+      },
     ]);
+    expect(edited?.flavour).toEqual({
+      baseRecipeId: source.recipeId,
+      name: "Double",
+      setName: source.name,
+    });
 
     // 3. Another edit names the revision that the agent read first. It is
     //    refused in words, and the recipe stays as the first save left it.
@@ -342,6 +388,7 @@ it(
       inputs: [firstInput],
       output: { kind: "immediate", inventoryItemId: null, yieldQuantity: null },
       method: null,
+      flavour: null,
     };
     await chatApproved(fixture, "ADDRECIPE");
     expect(lastOutput("ADDRECIPE")).toContain("receiptId");

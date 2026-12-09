@@ -5,11 +5,7 @@ import { useBlocker } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { DraftLeaveDialog } from "@kiji-kinetics/collaboration/portal/draft-leave-dialog";
 import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
-import type {
-  CostUnit,
-  RecipeCollection,
-  RecipeWrite,
-} from "@kiji-kinetics/kitchen-control-api";
+import type { CostUnit, RecipeWrite } from "@kiji-kinetics/kitchen-control-api";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import type { Language } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
@@ -39,7 +35,17 @@ import {
   type EntryUnits,
   type RecipeDraft,
 } from "./recipe-draft";
-import { RecipeSheet, type SheetStatus } from "./recipe-sheet";
+import { FlavourSheet } from "./flavour-sheet";
+import { RecipeCard } from "./recipe-card";
+import {
+  flavourSets,
+  memberLine,
+  newFlavourDraft,
+  type SetMember,
+  type SetRow,
+} from "./recipe-flavours";
+import { RecipeSheet } from "./recipe-sheet";
+import type { SheetStatus } from "./sheet-cells";
 import {
   PageSkeleton,
   RecoverableError,
@@ -83,6 +89,8 @@ type State =
       query: string;
       /** The recipe whose sheet is open. */
       open: string | null;
+      /** The row whose card shows in place of the list. */
+      card: string | null;
       /** The ID of a new recipe that is not saved yet. */
       creating: string | null;
       /** A sheet for each recipe with changes; a recipe with none has none. */
@@ -91,6 +99,13 @@ type State =
       notice: string;
     });
 type Ready = Variant<State, "ready">;
+/** One recipe of the page: a saved recipe, or a new one that is not saved. */
+type Entry = Readonly<{
+  id: string;
+  recipe: RecipeRevision | null;
+  sheet: Sheet | undefined;
+  draft: RecipeDraft;
+}>;
 
 class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   state: State = { kind: "loading" };
@@ -142,7 +157,9 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           ...library,
           query: "",
           // A link from Costs & margins names the recipe of the first view.
-          open: recipeFromAddress(library.collection),
+          open: recipeFromAddress(library, "recipe"),
+          // A link to the card of one recipe, for a tablet at the bench.
+          card: recipeFromAddress(library, "card"),
           creating: null,
           sheets: new Map(),
           units: readEntryUnits(this.props.organisationId),
@@ -219,12 +236,47 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   private show(id: string): void {
     this.jumped = true;
     this.update((state) => ({
-      open: id,
+      open: rowOf(entriesOf(state), id),
       // The search may hide the recipe: the link wins.
       query: "",
       creating: creatingAfterClose(state),
       notice: "",
     }));
+  }
+  /** Shows the card of a row in place of the list, or the list again. */
+  private showCard(card: string | null): void {
+    this.update(() => ({ card, notice: "" }));
+    window.scrollTo({ top: 0 });
+  }
+  /** The card of a row: one recipe, or the flavours of a set. */
+  private card(
+    state: Ready,
+    entry: Entry,
+    members: readonly Entry[],
+  ): React.ReactNode {
+    return (
+      <RecipeCard
+        text={this.text}
+        unitNames={COST_UNIT_NAMES[this.props.language]}
+        title={
+          entry.draft.flavour?.setName.trim() ||
+          entry.draft.name ||
+          this.text.sheet.newRecipe
+        }
+        photo={state.recipePhotos.get(entry.id)}
+        members={members}
+        items={state.collection.items}
+        rates={state.rates}
+        currency={state.currency}
+        revision={entry.recipe?.revision ?? null}
+        canEdit={this.props.canEdit}
+        back={this.showCard.bind(this, null)}
+        edit={() => {
+          this.showCard(null);
+          this.show(entry.id);
+        }}
+      />
+    );
   }
   private create(): void {
     this.update((state) => {
@@ -233,18 +285,132 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     });
   }
   private change(id: string, draft: RecipeDraft): void {
+    this.changeMany(new Map([[id, draft]]));
+  }
+  /** The changes of some recipes at once: the flavours of one set. */
+  private changeMany(drafts: ReadonlyMap<string, RecipeDraft>): void {
+    if (drafts.size === 0) return;
     this.update((state) => {
       const sheets = new Map(state.sheets);
-      sheets.set(id, {
-        draft,
-        baseRevision:
-          state.sheets.get(id)?.baseRevision ??
-          savedRecipe(state, id)?.revision ??
-          null,
+      for (const [id, draft] of drafts)
+        sheets.set(id, {
+          draft,
+          baseRevision:
+            state.sheets.get(id)?.baseRevision ??
+            savedRecipe(state, id)?.revision ??
+            null,
+          operation: { kind: "idle" },
+        });
+      return { sheets, notice: "" };
+    });
+  }
+  /**
+   * A new flavour of a recipe. A recipe alone becomes the base of a set: its
+   * name is the name of the set and of its own flavour, until a person
+   * changes them.
+   */
+  private addFlavour(baseId: string): void {
+    this.update((state) => {
+      const sheets = new Map(state.sheets);
+      const sheet = state.sheets.get(baseId);
+      const saved = savedRecipe(state, baseId);
+      let draft = sheet?.draft ?? recipeDraft(saved ?? null, state.units);
+      if (draft.flavour?.baseRecipeId !== baseId) {
+        draft = {
+          ...draft,
+          flavour: {
+            baseRecipeId: baseId,
+            name: draft.name,
+            setName: draft.name,
+          },
+        };
+        sheets.set(baseId, {
+          draft,
+          baseRevision: sheet?.baseRevision ?? saved?.revision ?? null,
+          operation: { kind: "idle" },
+        });
+      }
+      sheets.set(`recipe_${crypto.randomUUID()}`, {
+        draft: newFlavourDraft({ id: baseId, draft }),
+        baseRevision: null,
         operation: { kind: "idle" },
       });
       return { sheets, notice: "" };
     });
+  }
+  /**
+   * Takes a flavour out of its set. A saved flavour becomes a recipe of its
+   * own, with the steps that it had in the set. A new flavour goes away.
+   */
+  private removeFlavour(baseId: string, id: string): void {
+    this.update((state) => {
+      const sheets = new Map(state.sheets);
+      const saved = savedRecipe(state, id);
+      const draftOf = (recipeId: string): RecipeDraft =>
+        state.sheets.get(recipeId)?.draft ??
+        recipeDraft(savedRecipe(state, recipeId) ?? null, state.units);
+      const base = draftOf(baseId);
+      const revisionOf = (recipeId: string): number | null =>
+        state.sheets.get(recipeId)?.baseRevision ??
+        savedRecipe(state, recipeId)?.revision ??
+        null;
+      if (saved === undefined) sheets.delete(id);
+      else
+        sheets.set(id, {
+          draft: {
+            ...draftOf(id),
+            flavour: null,
+            method: base.method
+              .filter((step) => step.flavour === null || step.flavour === id)
+              .map((step) => ({ ...step, flavour: null })),
+          },
+          baseRevision: revisionOf(id),
+          operation: { kind: "idle" },
+        });
+      // The base keeps no step of a flavour that left.
+      if (base.method.some((step) => step.flavour === id))
+        sheets.set(baseId, {
+          draft: {
+            ...base,
+            method: base.method.filter((step) => step.flavour !== id),
+          },
+          baseRevision: revisionOf(baseId),
+          operation: { kind: "idle" },
+        });
+      return { sheets, notice: "" };
+    });
+  }
+  /** The entry unit of one row of a set, for each flavour that has it. */
+  private chooseSetUnit(
+    members: readonly SetMember[],
+    row: SetRow,
+    unit: CostUnit,
+  ): void {
+    for (const member of members) {
+      const line = memberLine(member, row.itemId);
+      if (line !== undefined) this.chooseUnit(member.id, line, unit);
+    }
+  }
+  private discardSet(members: readonly SetMember[]): void {
+    this.update((state) => {
+      const sheets = new Map(state.sheets);
+      for (const member of members) sheets.delete(member.id);
+      return { sheets };
+    });
+  }
+  /**
+   * Saves each changed flavour of a set, the base first: a flavour names a
+   * recipe that is a base already. Each save is a revision of one recipe, so
+   * a save that fails leaves the flavours after it not saved.
+   */
+  private async saveSet(members: readonly SetMember[]): Promise<void> {
+    for (const member of members) {
+      if (this.state.kind !== "ready" || !this.state.sheets.has(member.id))
+        continue;
+      await this.save(member.id);
+      if (this.state.kind !== "ready" || this.state.sheets.has(member.id))
+        return;
+    }
   }
   /** The unit that a person types a line in: kept on this device. */
   private chooseUnit(id: string, line: DraftLine, unit: CostUnit): void {
@@ -295,6 +461,13 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     if (sheet.operation.kind === "saving") return;
     if (!state.sheets.has(id)) this.change(id, sheet.draft);
     const text = this.text.sheet;
+    if (
+      sheet.draft.flavour !== null &&
+      sheet.draft.flavour.name.trim() === ""
+    ) {
+      this.setOperation(id, { kind: "failed", message: text.flavourNeedsName });
+      return;
+    }
     let submission: Submission;
     try {
       submission =
@@ -389,15 +562,177 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     ];
     return facts.filter((fact) => fact !== null).join(" · ");
   }
-  /** One row: the recipe and, when it is open, its sheet. */
-  private row(
+  /** The batch, the cost range and the flavours of a set, as one line. */
+  private setFacts(state: Ready, members: readonly SetMember[]): string {
+    const text = this.text;
+    const base = members[0];
+    if (base === undefined) return "";
+    const units = COST_UNIT_NAMES[this.props.language];
+    const money = (minor: number): string =>
+      formatMoneyMinor(Math.round(minor), state.currency);
+    const output = base.draft.output;
+    const outputItem =
+      output.kind === "stocked"
+        ? state.collection.items.find((item) => item.id === output.itemId)
+        : undefined;
+    // The cost of one piece or one serving of each flavour with a full cost.
+    const each = members.flatMap((member) => {
+      if (state.rates === null) return [];
+      const cost = draftCost(member.draft, state.collection.items, state.rates);
+      const made =
+        member.draft.output.kind === "stocked" ? draftYield(member.draft) : 1;
+      return cost.complete && made !== null ? [cost.total / made] : [];
+    });
+    const shared = base.draft.method.filter(
+      (step) => step.flavour === null,
+    ).length;
+    const least = Math.min(...each);
+    const most = Math.max(...each);
+    const facts = [
+      text.flavours(members.length),
+      output.kind === "immediate"
+        ? text.madeToOrder
+        : outputItem === undefined || output.amount === ""
+          ? null
+          : text.perBatch(
+              groupedAmount(output.amount),
+              units[outputItem.baseUnit],
+            ),
+      // A step of one flavour belongs to the step before it.
+      shared === 0 ? null : text.steps(shared),
+      each.length === 0
+        ? null
+        : text.each(
+            money(least) === money(most)
+              ? money(least)
+              : `${money(least)}–${money(most)}`,
+          ),
+    ];
+    return facts.filter((fact) => fact !== null).join(" · ");
+  }
+  /** The line of a row that opens and closes its sheet. */
+  private rowButton(
     state: Ready,
-    id: string,
-    recipe: RecipeRevision | null,
+    row: Readonly<{
+      id: string;
+      name: string;
+      facts: string;
+      /** The state of a recipe that is not active; null for an active one. */
+      state: string | null;
+      /** The row has changes that are not saved. */
+      dirty: boolean;
+    }>,
+  ): React.ReactNode {
+    const open = state.open === row.id;
+    return (
+      <button
+        type="button"
+        className="recipe-list-item"
+        aria-expanded={open}
+        aria-controls={`recipe-sheet-${row.id}`}
+        onClick={this.toggle.bind(this, row.id)}
+      >
+        <ProductThumb
+          title={row.name}
+          imageUrl={state.recipePhotos.get(row.id)}
+          size="row"
+        />
+        <span className="recipe-list-main">
+          <strong>{row.name}</strong>
+          <span>{row.facts}</span>
+        </span>
+        {row.state === null ? null : (
+          <span className="recipe-list-state">{row.state}</span>
+        )}
+        {row.dirty ? (
+          <span className="recipe-list-unsaved">{this.text.unsaved}</span>
+        ) : null}
+        <ChevronDown
+          className="recipe-list-chevron"
+          size={18}
+          aria-hidden="true"
+        />
+      </button>
+    );
+  }
+  /** One row for a set of flavours: its name and, when it is open, its sheet. */
+  private setRow(
+    state: Ready,
+    base: Entry,
+    members: readonly Entry[],
   ): React.ReactNode {
     const text = this.text;
-    const sheet = state.sheets.get(id);
-    const draft = sheet?.draft ?? recipeDraft(recipe, state.units);
+    const id = base.id;
+    const open = state.open === id;
+    const name =
+      base.draft.flavour?.setName.trim() ||
+      base.draft.name ||
+      text.sheet.newRecipe;
+    const operations = members.flatMap((member) =>
+      member.sheet === undefined ? [] : [member.sheet.operation],
+    );
+    const status: SheetStatus =
+      (["saving", "uncertain", "failed"] as const).find((kind) =>
+        operations.some((operation) => operation.kind === kind),
+      ) ?? "idle";
+    const fault = operations.find(
+      (operation) =>
+        operation.kind === "failed" || operation.kind === "uncertain",
+    );
+    const dirty = operations.length > 0;
+    const panel = `recipe-sheet-${id}`;
+    return (
+      <li key={id} data-open={open} ref={open ? this.openRow : undefined}>
+        {this.rowButton(state, {
+          id,
+          name,
+          facts: this.setFacts(state, members),
+          state: null,
+          dirty,
+        })}
+        {open ? (
+          <div id={panel} className="recipe-sheet-panel">
+            <FlavourSheet
+              text={text}
+              unitNames={COST_UNIT_NAMES[this.props.language]}
+              members={members}
+              revision={base.recipe?.revision ?? null}
+              dirty={dirty}
+              status={status}
+              message={
+                fault?.kind === "failed" || fault?.kind === "uncertain"
+                  ? fault.message
+                  : ""
+              }
+              items={state.collection.items}
+              rates={state.rates}
+              currency={state.currency}
+              made={state.made}
+              canEdit={this.props.canEdit}
+              methodShown={this.props.methodShown}
+              {...(this.props.costsHref === undefined
+                ? {}
+                : {
+                    costsLink: recordHref(this.props.costsHref, "recipe", id),
+                  })}
+              change={this.changeMany.bind(this)}
+              chooseUnit={this.chooseSetUnit.bind(this, members)}
+              addFlavour={this.addFlavour.bind(this, id)}
+              removeFlavour={this.removeFlavour.bind(this, id)}
+              openCard={this.showCard.bind(this, id)}
+              openRecipe={this.show.bind(this)}
+              save={this.saveSet.bind(this, members)}
+              discard={this.discardSet.bind(this, members)}
+            />
+          </div>
+        ) : null}
+      </li>
+    );
+  }
+  /** One row: the recipe and, when it is open, its sheet. */
+  private row(state: Ready, entry: Entry): React.ReactNode {
+    const text = this.text;
+    const { id, recipe, sheet, draft } = entry;
     const open = state.open === id;
     const name = draft.name.trim() === "" ? text.sheet.newRecipe : draft.name;
     const status: SheetStatus = sheet?.operation.kind ?? "idle";
@@ -405,36 +740,16 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     const panel = `recipe-sheet-${id}`;
     return (
       <li key={id} data-open={open} ref={open ? this.openRow : undefined}>
-        <button
-          type="button"
-          className="recipe-list-item"
-          aria-expanded={open}
-          aria-controls={panel}
-          onClick={this.toggle.bind(this, id)}
-        >
-          <ProductThumb
-            title={name}
-            imageUrl={state.recipePhotos.get(id)}
-            size="row"
-          />
-          <span className="recipe-list-main">
-            <strong>{name}</strong>
-            <span>{this.facts(state, id, draft)}</span>
-          </span>
-          {recipe === null || recipe.lifecycle.state === "active" ? null : (
-            <span className="recipe-list-state">
-              {text.lifecycle[recipe.lifecycle.state]}
-            </span>
-          )}
-          {sheet === undefined ? null : (
-            <span className="recipe-list-unsaved">{text.unsaved}</span>
-          )}
-          <ChevronDown
-            className="recipe-list-chevron"
-            size={18}
-            aria-hidden="true"
-          />
-        </button>
+        {this.rowButton(state, {
+          id,
+          name,
+          facts: this.facts(state, id, draft),
+          state:
+            recipe === null || recipe.lifecycle.state === "active"
+              ? null
+              : text.lifecycle[recipe.lifecycle.state],
+          dirty: sheet !== undefined,
+        })}
         {open ? (
           <div id={panel} className="recipe-sheet-panel">
             <RecipeSheet
@@ -465,6 +780,8 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
               change={this.change.bind(this, id)}
               chooseUnit={this.chooseUnit.bind(this, id)}
               openRecipe={this.show.bind(this)}
+              addFlavour={this.addFlavour.bind(this, id)}
+              openCard={this.showCard.bind(this, id)}
               save={this.save.bind(this, id)}
               discard={this.discard.bind(this, id)}
             />
@@ -476,17 +793,21 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   /** One framed list of rows, under a label when the page has two lists. */
   private list(
     state: Ready,
-    recipes: readonly RecipeRevision[],
-    creating: string | null,
+    rows: readonly Entry[],
+    sets: ReadonlyMap<string, readonly Entry[]>,
     label?: string,
   ): React.ReactNode {
-    if (recipes.length === 0 && creating === null) return null;
+    if (rows.length === 0) return null;
     return (
       <>
         {label === undefined ? null : <h2 className="recipe-group">{label}</h2>}
         <ul className="recipe-list" aria-label={label}>
-          {creating === null ? null : this.row(state, creating, null)}
-          {recipes.map((recipe) => this.row(state, recipe.recipeId, recipe))}
+          {rows.map((entry) => {
+            const members = sets.get(entry.id);
+            return members === undefined
+              ? this.row(state, entry)
+              : this.setRow(state, entry, members);
+          })}
         </ul>
       </>
     );
@@ -506,9 +827,34 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           }
         />
       );
-    const visible = state.collection.recipes.filter(
-      matchesQuery.bind(null, state.query),
+    // A set of flavours is one row, at the place of its base.
+    const entries = entriesOf(state);
+    const sets = flavourSets(entries);
+    const inSet = new Set(
+      [...sets.values()].flatMap((members) =>
+        members.slice(1).map((member) => member.id),
+      ),
     );
+    const visible = entries.filter(
+      (entry) =>
+        !inSet.has(entry.id) &&
+        (entry.id === state.creating ||
+          (sets.get(entry.id) ?? [entry]).some((member) =>
+            matchesQuery(state.query, member.draft),
+          )),
+    );
+    const carded = entries.find((entry) => entry.id === state.card);
+    if (carded !== undefined)
+      return (
+        <section className="recipes-page" aria-label={text.title}>
+          {this.card(state, carded, sets.get(carded.id) ?? [carded])}
+        </section>
+      );
+    /** A recipe that another recipe uses is a part: it has its own list. */
+    const isPart = (entry: Entry): boolean =>
+      (sets.get(entry.id) ?? [entry]).some((member) =>
+        state.users.has(member.id),
+      );
     return (
       <section className="recipes-page" aria-label={text.title}>
         <div className="recipes-toolbar">
@@ -539,27 +885,21 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           )}
         </div>
         <p role="status">{state.notice}</p>
-        {visible.length === 0 && state.creating === null ? (
+        {visible.length === 0 ? (
           <p>
             {state.collection.recipes.length === 0 ? text.none : text.noMatch}
           </p>
         ) : state.users.size === 0 ? (
-          this.list(state, visible, state.creating)
+          this.list(state, visible, sets)
         ) : (
-          // A recipe that another recipe uses is a part: it has its own list.
           <>
             {this.list(
               state,
-              visible.filter((recipe) => !state.users.has(recipe.recipeId)),
-              state.creating,
+              visible.filter((entry) => !isPart(entry)),
+              sets,
               text.groupFinished,
             )}
-            {this.list(
-              state,
-              visible.filter((recipe) => state.users.has(recipe.recipeId)),
-              null,
-              text.groupParts,
-            )}
+            {this.list(state, visible.filter(isPart), sets, text.groupParts)}
           </>
         )}
       </section>
@@ -567,13 +907,62 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   }
 }
 
-/** The recipe that the address names (`?recipe=`), or null. */
-function recipeFromAddress(collection: RecipeCollection): string | null {
-  const id = new URLSearchParams(window.location.search).get("recipe");
-  return id !== null &&
-    collection.recipes.some((recipe) => recipe.recipeId === id)
-    ? id
-    : null;
+/**
+ * The row of the recipe that the address names (`?recipe=` for its sheet,
+ * `?card=` for its card), or null. A flavour of a set opens the row of its
+ * set.
+ */
+function recipeFromAddress(
+  library: RecipeLibrary,
+  name: "recipe" | "card",
+): string | null {
+  const id = new URLSearchParams(window.location.search).get(name);
+  if (
+    id === null ||
+    !library.collection.recipes.some((recipe) => recipe.recipeId === id)
+  )
+    return null;
+  return rowOf(
+    library.collection.recipes.map((recipe) => ({
+      id: recipe.recipeId,
+      draft: recipeDraft(recipe, {}),
+    })),
+    id,
+  );
+}
+/**
+ * The recipes of the page, in the order of the list: the new recipe, the
+ * saved recipes, then each new flavour that is not saved yet.
+ */
+function entriesOf(state: Ready): readonly Entry[] {
+  const entry = (id: string, recipe: RecipeRevision | null): Entry => {
+    const sheet = state.sheets.get(id);
+    return {
+      id,
+      recipe,
+      sheet,
+      draft: sheet?.draft ?? recipeDraft(recipe, state.units),
+    };
+  };
+  const saved = new Set(
+    state.collection.recipes.map((recipe) => recipe.recipeId),
+  );
+  return [
+    ...(state.creating === null ? [] : [entry(state.creating, null)]),
+    ...state.collection.recipes.map((recipe) => entry(recipe.recipeId, recipe)),
+    ...[...state.sheets.keys()]
+      .filter((id) => !saved.has(id) && id !== state.creating)
+      .map((id) => entry(id, null)),
+  ];
+}
+/** The row that shows a recipe: its own, or the row of the base of its set. */
+function rowOf(
+  entries: readonly Readonly<{ id: string; draft: RecipeDraft }>[],
+  id: string,
+): string {
+  for (const [base, members] of flavourSets(entries))
+    if (members.some((member) => member.id === id)) return base;
+  return id;
 }
 const NO_RECIPES: readonly RecipeRevision[] = [];
 /** A typed amount as a person reads it: "1,200" for "1200". */
@@ -602,10 +991,12 @@ function without<Value>(
   next.delete(key);
   return next;
 }
-function matchesQuery(query: string, recipe: RecipeRevision): boolean {
-  return recipe.name
-    .toLocaleLowerCase()
-    .includes(query.trim().toLocaleLowerCase());
+/** A recipe matches by its name, the name of its flavour or of its set. */
+function matchesQuery(query: string, draft: RecipeDraft): boolean {
+  const wanted = query.trim().toLocaleLowerCase();
+  return [draft.name, draft.flavour?.name, draft.flavour?.setName].some(
+    (name) => name?.toLocaleLowerCase().includes(wanted) ?? false,
+  );
 }
 
 export function RecipesPage(props: Props): React.ReactNode {

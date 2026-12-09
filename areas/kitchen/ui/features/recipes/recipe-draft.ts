@@ -31,6 +31,21 @@ export type DraftStep = Readonly<{
   text: string;
   /** A time or a temperature; empty for a step with none. */
   detail: string;
+  /** The recipe of the one flavour that the step is for; null for all. */
+  flavour: string | null;
+  /** How long the step takes, as a person types it; empty for no time. */
+  minutes: string;
+  /** The step needs no hands: a rest, an oven, a chill. */
+  waiting: boolean;
+}>;
+/** The set that a recipe is a flavour of. */
+type DraftFlavour = Readonly<{
+  /** The recipe that the set is built on. The base names itself. */
+  baseRecipeId: string;
+  /** The name of the flavour, the header of its column. */
+  name: string;
+  /** The name of the set; the base holds it, another flavour has "". */
+  setName: string;
 }>;
 type DraftOutput =
   | Readonly<{ kind: "immediate" }>
@@ -40,6 +55,8 @@ export type RecipeDraft = Readonly<{
   lines: readonly DraftLine[];
   output: DraftOutput;
   method: readonly DraftStep[];
+  /** Null for a recipe that is in no set of flavours. */
+  flavour: DraftFlavour | null;
 }>;
 
 /** The entry unit that a person chose, by `entryUnitKey`. */
@@ -53,7 +70,14 @@ export function blankLine(): DraftLine {
   return { key: crypto.randomUUID(), itemId: "", amount: "", unit: null };
 }
 export function blankStep(): DraftStep {
-  return { key: crypto.randomUUID(), text: "", detail: "" };
+  return {
+    key: crypto.randomUUID(),
+    text: "",
+    detail: "",
+    flavour: null,
+    minutes: "",
+    waiting: false,
+  };
 }
 
 /** The draft of a saved recipe, or of a new one (`source` null). */
@@ -68,6 +92,7 @@ export function recipeDraft(
       lines: [{ ...blankLine(), key: "new" }],
       output: { kind: "immediate" },
       method: [],
+      flavour: null,
     };
   return {
     name: source.name,
@@ -104,7 +129,18 @@ export function recipeDraft(
       key: `saved:${index}`,
       text: step.text,
       detail: step.detail ?? "",
+      flavour: step.flavour ?? null,
+      minutes: step.minutes === undefined ? "" : String(step.minutes),
+      waiting: step.waiting === true,
     })),
+    flavour:
+      source.flavour === undefined
+        ? null
+        : {
+            baseRecipeId: source.flavour.baseRecipeId,
+            name: source.flavour.name,
+            setName: source.flavour.setName ?? "",
+          },
   };
 }
 
@@ -306,6 +342,69 @@ function activeItem(
   return item;
 }
 
+/** The minutes of a step as a whole number; null for no time. */
+function stepMinutes(step: DraftStep): number | null {
+  const minutes = Number(step.minutes);
+  return step.minutes.trim() !== "" && Number.isInteger(minutes) && minutes > 0
+    ? minutes
+    : null;
+}
+
+/**
+ * The steps of a method that have a time, for the timeline: the steps that
+ * each flavour shares, and the steps of one flavour.
+ */
+export function timedSteps(
+  method: readonly DraftStep[],
+  flavour: string | null,
+): readonly Readonly<{ minutes: number; waiting: boolean }>[] {
+  return method.flatMap((step) => {
+    const minutes = stepMinutes(step);
+    return minutes === null ||
+      (step.flavour !== null && step.flavour !== flavour)
+      ? []
+      : [{ minutes, waiting: step.waiting }];
+  });
+}
+
+/** The time of a step, as a save names it. Text that is no time is no time. */
+function stepTime(step: DraftStep): Readonly<{
+  minutes?: number;
+  waiting?: boolean;
+}> {
+  const minutes = stepMinutes(step);
+  if (minutes === null) return {};
+  return step.waiting ? { minutes, waiting: true } : { minutes };
+}
+
+/**
+ * The set of a draft, as a save names it. A draft with no set says so only
+ * when the saved recipe is in one: null takes the recipe out of its set.
+ */
+function flavourWrite(
+  input: Readonly<{
+    collection: RecipeCollection;
+    recipeId: string;
+    draft: RecipeDraft;
+  }>,
+): Pick<RecipeWrite["recipe"], "flavour"> {
+  const { flavour } = input.draft;
+  if (flavour === null)
+    return input.collection.recipes.find(
+      (recipe) => recipe.recipeId === input.recipeId,
+    )?.flavour === undefined
+      ? {}
+      : { flavour: null };
+  const base = flavour.baseRecipeId === input.recipeId;
+  return {
+    flavour: {
+      baseRecipeId: flavour.baseRecipeId,
+      name: flavour.name.trim(),
+      ...(base ? { setName: flavour.setName.trim() } : {}),
+    },
+  };
+}
+
 /**
  * The write of a draft. It throws an error with a message for the person
  * when the draft is not a complete recipe.
@@ -358,7 +457,10 @@ export function recipeWrite(
       .map((step) => ({
         text: step.text.trim(),
         ...(step.detail.trim() === "" ? {} : { detail: step.detail.trim() }),
+        ...(step.flavour === null ? {} : { flavour: step.flavour }),
+        ...stepTime(step),
       })),
+    ...flavourWrite(input),
   };
   const shared = {
     merchantRevision: collection.merchantRevision,

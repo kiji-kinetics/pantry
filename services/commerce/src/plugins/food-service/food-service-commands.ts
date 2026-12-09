@@ -24,6 +24,7 @@ import type {
   Menu,
   ModifierGroupRevision,
   PreparationStation,
+  RecipeFlavour,
   RecipeRevision,
   StockPolicy,
 } from "@kiji-kinetics/commerce-contracts";
@@ -426,17 +427,33 @@ export class FoodServiceCommandAuthority {
       });
     }
     // A write that does not name the method keeps the steps of the revision
-    // before it, so a change of a quantity does not lose them.
-    const method =
-      command.recipeRevision.method ??
-      (revision === 1
+    // before it, so a change of a quantity does not lose them. The same
+    // holds for the set of flavours that the recipe is in.
+    const before =
+      revision === 1
         ? undefined
         : readRecipeRevision(
             this.#options.database,
             command.merchantId,
             command.recipeRevision.recipeId,
             revision - 1,
-          )?.method);
+          );
+    const method = command.recipeRevision.method ?? before?.method;
+    const named = command.recipeRevision.flavour;
+    if (named !== undefined && named !== null) {
+      const flavourError = this.#flavourError(
+        command.merchantId,
+        command.recipeRevision.recipeId,
+        named,
+      );
+      if (flavourError !== undefined)
+        return this.#options.rejected({
+          code: "resource_relationship_invalid",
+          field: flavourError,
+        });
+    }
+    const flavour =
+      named === undefined ? before?.flavour : (named ?? undefined);
     const committedAt = this.#options.now();
     const resource: RecipeRevision = {
       provenance: foodProvenance(
@@ -456,6 +473,7 @@ export class FoodServiceCommandAuthority {
       ...(method === undefined || method.length === 0
         ? {}
         : { method: [...method] }),
+      ...(flavour === undefined ? {} : { flavour }),
     };
     return this.#options.commit({
       kind: "resource",
@@ -464,6 +482,41 @@ export class FoodServiceCommandAuthority {
       resource: { kind: "recipe_revision", resource },
       commandKind: "create_recipe_revision",
     });
+  }
+
+  /**
+   * The fault of a flavour link, as the field that is wrong. The base of a
+   * set names itself and holds the name of the set. Each other flavour names
+   * a recipe that is a base now.
+   */
+  #flavourError(
+    merchantId: string,
+    recipeId: string,
+    flavour: RecipeFlavour,
+  ): string | undefined {
+    if (flavour.baseRecipeId === recipeId)
+      return flavour.setName === undefined
+        ? "recipeRevision.flavour.setName"
+        : undefined;
+    if (flavour.setName !== undefined) return "recipeRevision.flavour.setName";
+    const latest = latestFoodServiceRevision(
+      this.#options.database,
+      merchantId,
+      "recipe_revision",
+      flavour.baseRecipeId,
+    );
+    const base =
+      latest === undefined
+        ? undefined
+        : readRecipeRevision(
+            this.#options.database,
+            merchantId,
+            flavour.baseRecipeId,
+            latest,
+          );
+    return base?.flavour?.baseRecipeId === flavour.baseRecipeId
+      ? undefined
+      : "recipeRevision.flavour.baseRecipeId";
   }
 
   configureStockPolicy(rawCommand: unknown): CommerceMutationResultV1 {

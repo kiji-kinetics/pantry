@@ -15,4 +15,9 @@ export type RecipeDraft = Readonly<{
    * that the recipe has; an empty list removes them.
    */
   method?: NonNullable<RecipeRevision["method"]>;
+  /**
+   * The set that the recipe is a flavour of. Without it, the save keeps the
+   * set that the recipe has; null takes the recipe out of its set.
+   */
+  flavour?: NonNullable<RecipeRevision["flavour"]> | null;
 }>;

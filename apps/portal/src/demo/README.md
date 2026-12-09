@@ -24,7 +24,9 @@ Organisation, for the demo and for the real Portal.
   `PATISSERIE_ITEMS`, the same records that `configure:patisserie-menu` writes.
 - `parts.ts` is the parts of the shop: the shortcrust, a recipe that the five
   pies use as an ingredient. A real shop gets no part from the menu records.
-  `recipe-methods.ts` is the method of each recipe.
+  `flavours.ts` makes the eight financiers one set of flavours.
+  `recipe-methods.ts` is the method of each recipe, with the time of a step
+  for the preparation timeline.
 - `generate/` makes the records that nobody writes by hand: the orders of a
   day, and the lots, the movements and the reservations of each stock row.
 - `shop-photo.ts` gives the address of a storefront photo. `media-id.ts` is the

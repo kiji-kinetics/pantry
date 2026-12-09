@@ -15,6 +15,7 @@ import type {
   PreparationTicket,
   ProductionBatch,
   ProductionBatchDemand,
+  RecipeFlavour,
   RecipeRevision,
   RecipeOutput,
   RecipeStep,
@@ -141,6 +142,11 @@ export type RecipeRevisionInput = Readonly<{
   output: RecipeOutput;
   /** Without it, the new revision keeps the steps of the revision before it. */
   method?: readonly RecipeStep[];
+  /**
+   * Without it, the new revision keeps the set of flavours of the revision
+   * before it; null takes the recipe out of its set.
+   */
+  flavour?: RecipeFlavour | null;
 }>;
 export type StockPolicyInput = Readonly<{
   stockPolicyId: string;

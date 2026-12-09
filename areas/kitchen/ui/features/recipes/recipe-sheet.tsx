@@ -1,11 +1,9 @@
 import React from "react";
-import { Link } from "react-router";
 import { ArrowUpRight, Plus, X } from "lucide-react";
 import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
 import {
   convertCostQuantity,
   partBatches,
-  partContains,
   scaledQuantityAmount,
   type CostUnit,
   type MadeItems,
@@ -21,11 +19,7 @@ import {
   type CrmColumn,
   type CrmSummaryRow,
 } from "@kiji-kinetics/ui/index";
-import {
-  compatibleUnitsForBase,
-  formatCostQuantity,
-  formatCostRate,
-} from "../costs/api";
+import { formatCostQuantity, formatCostRate } from "../costs/api";
 import { readonlyGridCell } from "../costs/costs-grid-cells";
 import {
   handleCellBoxMouseDown,
@@ -38,16 +32,28 @@ import {
   draftYield,
   lineBaseQuantity,
   shareGaps,
+  timedSteps,
   type DraftLine,
   type RecipeDraft,
 } from "./recipe-draft";
 import { unitCostText } from "./api";
-import { RecipeMethod } from "./recipe-method";
+import {
+  lineQuantityText,
+  RecipeMethod,
+  stepIngredients,
+} from "./recipe-method";
+import { RecipeTimeline } from "./recipe-timeline";
 import type { RecipesText } from "./recipes-messages";
+import {
+  IngredientCell,
+  ingredientChoices,
+  OutputKindField,
+  SheetFooter,
+  unitCell,
+  type SheetFoot,
+} from "./sheet-cells";
 // The sheet is a Costs & margins grid: the same cells, borders and focus.
 import "../costs/styles.css";
-
-export type SheetStatus = "idle" | "saving" | "uncertain" | "failed";
 
 /** One thin bar of a share, with its percent; a dash for a line with none. */
 function shareBar(
@@ -72,35 +78,11 @@ function shareBar(
   );
 }
 
-type IngredientChoice = Readonly<{
-  value: string;
-  label: string;
-  active: boolean;
-  /** Another recipe makes this item. */
-  part: boolean;
-}>;
-function ingredientOption(choice: IngredientChoice): React.ReactNode {
-  return (
-    <Select.Item
-      key={choice.value}
-      value={choice.value}
-      disabled={!choice.active}
-    >
-      {choice.label}
-    </Select.Item>
-  );
-}
-
 type Props = Readonly<{
   text: RecipesText;
   unitNames: Readonly<Record<CostUnit, string>>;
   recipeId: string;
-  /** The saved revision; null for a recipe that is not saved yet. */
-  revision: number | null;
   draft: RecipeDraft;
-  dirty: boolean;
-  status: SheetStatus;
-  message: string;
   items: RecipeCollection["items"];
   rates: ReadonlyMap<string, number | null> | null;
   currency: string;
@@ -108,19 +90,17 @@ type Props = Readonly<{
   made: MadeItems;
   /** The recipes that use the output of this recipe. */
   usedIn: readonly RecipeRevision[];
-  canEdit: boolean;
-  /** The sheet hides the method until a person asks for it. */
   /** The page shows the method of each recipe: an account preference. */
   methodShown: boolean;
-  /** The Costs & margins page on this recipe. */
-  costsLink?: string;
   change(draft: RecipeDraft): void;
   chooseUnit(line: DraftLine, unit: CostUnit): void;
   /** Shows the sheet of another recipe: a part, or a recipe that uses this one. */
   openRecipe(recipeId: string): void;
+  /** Makes this recipe the base of a set, with one new flavour. */
+  addFlavour(): void;
   save(): void;
-  discard(): void;
-}>;
+}> &
+  SheetFoot;
 
 /**
  * One recipe as a sheet, in its row of the Recipes page: the name and the
@@ -182,32 +162,6 @@ export function RecipeSheet(props: Props): React.ReactNode {
     draft.output.kind === "stocked" ? draft.output.itemId : "";
   const outputItem = outputItemId === "" ? undefined : itemOf(outputItemId);
 
-  /**
-   * The items that a line can take: active, in no other line, and not made
-   * with the output of this recipe.
-   */
-  const ingredientChoices = (line: DraftLine): readonly IngredientChoice[] => {
-    const taken = new Set(
-      draft.lines
-        .filter((other) => other.key !== line.key)
-        .map((other) => other.itemId),
-    );
-    return items
-      .filter(
-        (item) =>
-          item.id === line.itemId ||
-          (item.lifecycle === "active" &&
-            !taken.has(item.id) &&
-            (outputItemId === "" ||
-              !partContains(props.made, item.id, outputItemId))),
-      )
-      .map((item) => ({
-        value: item.id,
-        label: words.ingredientItem(item.name, item.lifecycle === "active"),
-        active: item.lifecycle === "active",
-        part: makerOf(item.id) !== undefined,
-      }));
-  };
   /** How much of its recipe a part line needs, and the cost of the part. */
   const partNote = (line: DraftLine, maker: RecipeRevision): string => {
     const quantity = lineBaseQuantity(line, items);
@@ -252,81 +206,39 @@ export function RecipeSheet(props: Props): React.ReactNode {
       minWidth: 200,
       value: (line) => itemOf(line.itemId)?.name ?? null,
       render: (line, rowIndex) => {
-        const choices = ingredientChoices(line);
-        const parts = choices.filter((choice) => choice.part);
-        const others = choices.filter((choice) => !choice.part);
         const maker = makerOf(line.itemId);
         return (
-          <div
-            className={`costs-cell-box is-select${maker === undefined ? "" : " recipe-sheet-part"}`}
-            onMouseDown={handleCellBoxMouseDown}
-          >
-            <Select.Root
-              items={[{ value: "", label: words.chooseIngredient }, ...choices]}
-              disabled={!editable}
-              value={line.itemId}
-              onValueChange={(next) => {
-                if (typeof next !== "string" || next === "") return;
-                setLine(line.key, {
-                  itemId: next,
-                  unit: itemOf(next)?.baseUnit ?? null,
-                });
-              }}
-            >
-              <Select.Trigger
-                variant="ghost"
-                className="costs-cell-select"
-                data-sheet-row={rowIndex}
-                data-sheet-col="ingredient"
-                aria-label={words.ingredientNumber(rowIndex + 1)}
-                onKeyDown={(event) => {
-                  handleSheetKeyDown(event, rowIndex, "ingredient");
-                  if (event.defaultPrevented) event.preventBaseUIHandler();
-                }}
-              >
-                <Select.Value />
-              </Select.Trigger>
-              <Select.Popup align="start" alignItemWithTrigger={false}>
-                {parts.length === 0 ? (
-                  choices.map(ingredientOption)
-                ) : (
-                  <>
-                    <Select.Group>
-                      <Select.GroupLabel>{words.madeHere}</Select.GroupLabel>
-                      {parts.map(ingredientOption)}
-                    </Select.Group>
-                    {others.length === 0 ? null : (
-                      <>
-                        <Select.Separator />
-                        <Select.Group>
-                          <Select.GroupLabel>
-                            {words.otherItems}
-                          </Select.GroupLabel>
-                          {others.map(ingredientOption)}
-                        </Select.Group>
-                      </>
-                    )}
-                  </>
-                )}
-              </Select.Popup>
-            </Select.Root>
-            {maker === undefined ? null : (
-              <>
-                <button
-                  type="button"
-                  className="recipe-sheet-link"
-                  aria-label={words.openRecipe(maker.name)}
-                  onClick={() => props.openRecipe(maker.recipeId)}
-                >
-                  {words.part}
-                  <ArrowUpRight size={12} aria-hidden="true" />
-                </button>
-                <span className="recipe-sheet-part-note">
-                  {partNote(line, maker)}
-                </span>
-              </>
-            )}
-          </div>
+          <IngredientCell
+            words={words}
+            rowIndex={rowIndex}
+            number={rowIndex + 1}
+            itemId={line.itemId}
+            choices={ingredientChoices({
+              words,
+              items,
+              itemId: line.itemId,
+              taken: new Set(
+                draft.lines
+                  .filter((other) => other.key !== line.key)
+                  .map((other) => other.itemId),
+              ),
+              outputs: outputItemId === "" ? [] : [outputItemId],
+              made: props.made,
+              own: new Set([props.recipeId]),
+            })}
+            editable={editable}
+            maker={maker}
+            {...(maker === undefined
+              ? {}
+              : { partNote: partNote(line, maker) })}
+            choose={(next) =>
+              setLine(line.key, {
+                itemId: next,
+                unit: itemOf(next)?.baseUnit ?? null,
+              })
+            }
+            openRecipe={props.openRecipe}
+          />
         );
       },
     },
@@ -368,59 +280,16 @@ export function RecipeSheet(props: Props): React.ReactNode {
       width: 88,
       minWidth: 80,
       value: (line) => (line.unit === null ? null : props.unitNames[line.unit]),
-      render: (line, rowIndex) => {
-        const item = itemOf(line.itemId);
-        const units =
-          item === undefined ? [] : compatibleUnitsForBase(item.baseUnit);
-        const label = words.unitOf(lineName(line, rowIndex));
-        if (line.unit === null || units.length < 2)
-          return readonlyGridCell(
-            rowIndex,
-            "unit",
-            label,
-            line.unit === null ? "" : props.unitNames[line.unit],
-          );
-        return (
-          <div
-            className="costs-cell-box is-select"
-            onMouseDown={handleCellBoxMouseDown}
-          >
-            <Select.Root
-              items={units.map((unit) => ({
-                value: unit,
-                label: props.unitNames[unit],
-              }))}
-              disabled={!editable}
-              value={line.unit}
-              onValueChange={(next) => {
-                const unit = units.find((candidate) => candidate === next);
-                if (unit !== undefined) props.chooseUnit(line, unit);
-              }}
-            >
-              <Select.Trigger
-                variant="ghost"
-                className="costs-cell-select"
-                data-sheet-row={rowIndex}
-                data-sheet-col="unit"
-                aria-label={label}
-                onKeyDown={(event) => {
-                  handleSheetKeyDown(event, rowIndex, "unit");
-                  if (event.defaultPrevented) event.preventBaseUIHandler();
-                }}
-              >
-                <Select.Value />
-              </Select.Trigger>
-              <Select.Popup>
-                {units.map((unit) => (
-                  <Select.Item key={unit} value={unit}>
-                    {props.unitNames[unit]}
-                  </Select.Item>
-                ))}
-              </Select.Popup>
-            </Select.Root>
-          </div>
-        );
-      },
+      render: (line, rowIndex) =>
+        unitCell({
+          rowIndex,
+          label: words.unitOf(lineName(line, rowIndex)),
+          unit: line.unit,
+          baseUnit: itemOf(line.itemId)?.baseUnit,
+          unitNames: props.unitNames,
+          editable,
+          choose: (unit) => props.chooseUnit(line, unit),
+        }),
     },
   ];
   // Two thin bars for each ingredient: its share of the weight over its
@@ -564,10 +433,6 @@ export function RecipeSheet(props: Props): React.ReactNode {
             ) : null,
         };
 
-  const outputKinds = [
-    { value: "immediate", label: text.madeToOrder },
-    { value: "stocked", label: words.addStock },
-  ];
   const outputChoices = items.map((item) => ({
     value: item.id,
     label: words.item(
@@ -577,7 +442,6 @@ export function RecipeSheet(props: Props): React.ReactNode {
     ),
     active: item.lifecycle === "active",
   }));
-  const showActions = props.canEdit && (props.dirty || props.revision === null);
   return (
     <form
       className="recipe-sheet"
@@ -599,34 +463,19 @@ export function RecipeSheet(props: Props): React.ReactNode {
             }
           />
         </label>
-        <label>
-          {words.output}
-          <Select.Root
-            items={outputKinds}
-            value={draft.output.kind}
-            onValueChange={(next) => {
-              if (next === draft.output.kind) return;
-              if (next === "stocked")
-                props.change({
-                  ...draft,
-                  output: { kind: "stocked", itemId: "", amount: "" },
-                });
-              else if (next === "immediate")
-                props.change({ ...draft, output: { kind: "immediate" } });
-            }}
-          >
-            <Select.Trigger>
-              <Select.Value />
-            </Select.Trigger>
-            <Select.Popup>
-              {outputKinds.map((kind) => (
-                <Select.Item key={kind.value} value={kind.value}>
-                  {kind.label}
-                </Select.Item>
-              ))}
-            </Select.Popup>
-          </Select.Root>
-        </label>
+        <OutputKindField
+          text={text}
+          value={draft.output.kind}
+          choose={(kind) =>
+            props.change({
+              ...draft,
+              output:
+                kind === "stocked"
+                  ? { kind: "stocked", itemId: "", amount: "" }
+                  : { kind: "immediate" },
+            })
+          }
+        />
         {draft.output.kind === "stocked" ? (
           <>
             <label>
@@ -722,24 +571,53 @@ export function RecipeSheet(props: Props): React.ReactNode {
           </p>
         )}
         {props.canEdit ? (
-          <button
-            type="button"
-            className="recipe-sheet-add"
-            disabled={!editable}
-            onClick={() => setLines([...draft.lines, blankLine()])}
-          >
-            <Plus size={14} aria-hidden="true" />
-            <span>{words.add}</span>
-          </button>
+          <div className="recipe-sheet-adds">
+            <button
+              type="button"
+              className="recipe-sheet-add"
+              disabled={!editable}
+              onClick={() => setLines([...draft.lines, blankLine()])}
+            >
+              <Plus size={14} aria-hidden="true" />
+              <span>{words.add}</span>
+            </button>
+            {/* A saved recipe can become the base of a set of flavours. */}
+            {props.revision === null ? null : (
+              <button
+                type="button"
+                className="recipe-sheet-add"
+                disabled={!editable}
+                onClick={props.addFlavour}
+              >
+                <Plus size={14} aria-hidden="true" />
+                <span>{words.addFlavour}</span>
+              </button>
+            )}
+          </div>
         ) : null}
       </div>
       {props.methodShown ? (
+        <RecipeTimeline
+          words={text.timeline}
+          recipeId={props.recipeId}
+          name={draft.name.trim() === "" ? words.newRecipe : draft.name}
+          steps={timedSteps(draft.method, null)}
+          itemIds={draft.lines.map((line) => line.itemId)}
+          made={props.made}
+          openRecipe={props.openRecipe}
+        />
+      ) : null}
+      {props.methodShown ? (
         <RecipeMethod
           words={words}
-          unitNames={props.unitNames}
           steps={draft.method}
-          lines={draft.lines}
-          items={items}
+          ingredients={stepIngredients(draft.lines, items)}
+          quantityOf={(itemId) =>
+            lineQuantityText(
+              draft.lines.find((line) => line.itemId === itemId),
+              props.unitNames,
+            )
+          }
           editable={editable}
           change={(method) => props.change({ ...draft, method })}
         />
@@ -762,43 +640,7 @@ export function RecipeSheet(props: Props): React.ReactNode {
           <span>{words.usedInNote(props.usedIn.length)}</span>
         </p>
       )}
-      <footer className="recipe-sheet-footer">
-        <span className="recipe-sheet-revision">
-          {props.revision === null
-            ? words.notSavedYet
-            : props.dirty
-              ? words.revisionNext(props.revision)
-              : words.revision(props.revision)}
-        </span>
-        {props.costsLink !== undefined && props.revision !== null ? (
-          <Link to={props.costsLink}>{text.openCosts}</Link>
-        ) : null}
-        {props.message === "" ? null : (
-          <p className="recipe-sheet-message" role="alert">
-            {props.message}
-          </p>
-        )}
-        {showActions ? (
-          <span className="recipe-sheet-actions">
-            <button type="button" disabled={locked} onClick={props.discard}>
-              {words.discard}
-            </button>
-            <button
-              className="primary-button"
-              type="submit"
-              disabled={props.status === "saving"}
-            >
-              {props.status === "saving"
-                ? words.saving
-                : props.status === "uncertain"
-                  ? words.retry
-                  : props.revision === null
-                    ? text.create
-                    : words.save}
-            </button>
-          </span>
-        ) : null}
-      </footer>
+      <SheetFooter text={text} foot={props} />
     </form>
   );
 }

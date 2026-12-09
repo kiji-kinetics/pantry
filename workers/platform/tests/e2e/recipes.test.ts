@@ -260,14 +260,21 @@ async function recipeJourney(context: TestContext): Promise<void> {
   const withoutSteps = (await journey.read()).recipes.find(acceptanceRecipe);
   expect(withoutSteps?.revision).toBe(3);
   expect(withoutSteps?.method).toBeUndefined();
+  const flavours = await flavourJourney(journey, source.recipeId);
   Object.assign(context.task.meta, {
     recipeLibraryEvidence: {
       collection: final,
       parts,
+      flavours,
       checks: [
         "a recipe keeps its method",
         "an edit without a method keeps the steps",
         "an empty method removes the steps",
+        "a recipe becomes the base of a set of flavours",
+        "a flavour names its base, and the base holds its step",
+        "a flavour of a recipe that is no base is refused",
+        "an edit without a flavour keeps the set",
+        "a flavour leaves its set",
         "a step that is too long is refused",
         "a recipe uses the output of another recipe",
         "a part takes the cost of its recipe",
@@ -286,6 +293,115 @@ async function recipeJourney(context: TestContext): Promise<void> {
       ],
     },
   });
+}
+/**
+ * Flavours: the acceptance recipe becomes the base of a set, and a second
+ * recipe is its hazelnut flavour. The base holds the step of the flavour.
+ */
+async function flavourJourney(
+  journey: RecipeJourney,
+  plainId: string,
+): Promise<unknown> {
+  const save = async (
+    recipe: RecipeWrite["recipe"],
+    expectedRecipeRevision: number | null,
+  ): Promise<Response> => {
+    const { merchantRevision } = await journey.read();
+    const shared = {
+      merchantRevision,
+      requestedAt: new Date().toISOString(),
+      recipe,
+    };
+    return journey.send(
+      expectedRecipeRevision === null
+        ? { kind: "create", ...shared }
+        : { kind: "edit", expectedRecipeRevision, ...shared },
+    );
+  };
+  const base = (await journey.read()).recipes.find(acceptanceRecipe);
+  if (base === undefined) throw new Error("Acceptance recipe missing");
+  const flavourId = "recipe_acceptance_hazelnut";
+  const hazelnut = {
+    recipeId: flavourId,
+    name: "Acceptance financiers (Hazelnut)",
+    inputs: base.inputs,
+    output: base.output,
+  };
+  // No recipe is a base yet: the flavour has nothing to join.
+  const early = await save(
+    {
+      ...hazelnut,
+      flavour: { baseRecipeId: "recipe_acceptance", name: "Hazelnut" },
+    },
+    null,
+  );
+  expect(early.status, await early.clone().text()).toBe(409);
+  const method = [
+    // The times of a step, for the preparation timeline.
+    { text: "Mix the batter.", minutes: 10 },
+    { text: "Rest the batter.", minutes: 720, waiting: true },
+    { text: "Fold in the hazelnut.", flavour: flavourId },
+  ];
+  const asBase = await save(
+    {
+      recipeId: base.recipeId,
+      name: base.name,
+      inputs: base.inputs,
+      output: base.output,
+      method,
+      flavour: {
+        baseRecipeId: base.recipeId,
+        name: "Plain",
+        setName: "Acceptance financiers",
+      },
+    },
+    base.revision,
+  );
+  expect(asBase.status, await asBase.clone().text()).toBe(200);
+  const joined = await save(
+    {
+      ...hazelnut,
+      flavour: { baseRecipeId: base.recipeId, name: "Hazelnut" },
+    },
+    null,
+  );
+  expect(joined.status, await joined.clone().text()).toBe(200);
+  // A recipe alone is no base: a flavour cannot name it.
+  const astray = await save(
+    {
+      ...hazelnut,
+      recipeId: "recipe_acceptance_astray",
+      flavour: { baseRecipeId: plainId, name: "Astray" },
+    },
+    null,
+  );
+  expect(astray.status, await astray.clone().text()).toBe(409);
+  // A save that names no flavour, as a quantity change does, keeps the set.
+  const kept = await save(hazelnut, 1);
+  expect(kept.status, await kept.clone().text()).toBe(200);
+  const set = (await journey.read()).recipes.filter(
+    (recipe) => recipe.flavour?.baseRecipeId === base.recipeId,
+  );
+  expect(set.map((recipe) => [recipe.recipeId, recipe.flavour])).toEqual([
+    [
+      base.recipeId,
+      {
+        baseRecipeId: base.recipeId,
+        name: "Plain",
+        setName: "Acceptance financiers",
+      },
+    ],
+    [flavourId, { baseRecipeId: base.recipeId, name: "Hazelnut" }],
+  ]);
+  expect(set[0]?.method).toEqual(method);
+  const left = await save({ ...hazelnut, flavour: null }, 2);
+  expect(left.status, await left.clone().text()).toBe(200);
+  const after = (await journey.read()).recipes.find(
+    (recipe) => recipe.recipeId === flavourId,
+  );
+  expect(after?.revision).toBe(3);
+  expect(after?.flavour).toBeUndefined();
+  return set;
 }
 /**
  * A part: the gift set uses the pieces that another recipe makes. The owner

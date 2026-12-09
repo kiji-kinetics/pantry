@@ -548,3 +548,410 @@
   color: var(--ink);
   font-weight: 600;
 }
+
+/*
+ * Flavours: one grid for a set of recipes, with one column for each flavour.
+ * The first column is the base.
+ */
+.recipe-sheet-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.recipe-flavour-label {
+  padding-inline: 8px;
+  font-weight: 600;
+}
+.recipe-flavour-base {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ink) 8%, transparent);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+/* The name of a flavour, and the button that takes the flavour out. */
+.recipe-sheet-grid .costs-cell-box.recipe-flavour-name {
+  display: flex;
+  align-items: center;
+}
+.recipe-flavour-name .costs-cell-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  text-align: end;
+}
+.recipe-sheet-grid .recipe-flavour-name .recipe-sheet-remove {
+  flex: none;
+  width: 28px;
+  min-height: 28px;
+  margin-inline-end: 4px;
+  border-radius: 6px;
+}
+/* A quantity that is the same as the base is quiet. */
+.recipe-flavour-table td.recipe-flavour-cell.is-same .costs-cell-input {
+  color: var(--costs-ink-muted);
+}
+/* A quantity that a flavour changes is filled: a pastel of the accent. */
+.recipe-flavour-table td.recipe-flavour-cell.is-changed {
+  background: color-mix(
+    in oklab,
+    var(--pantry-chart-accent) 22%,
+    var(--ground)
+  );
+}
+.recipe-flavour-table td.recipe-flavour-cell.is-changed .costs-cell-input {
+  font-weight: 600;
+}
+.recipe-flavour-cell .costs-cell-input::placeholder {
+  color: var(--costs-ink-muted);
+  opacity: 1;
+}
+.recipes-page .recipe-flavour-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding-inline: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.recipe-flavour-key span[data-tone]::before {
+  content: "";
+  display: inline-block;
+  inline-size: 10px;
+  block-size: 10px;
+  margin-inline-end: 6px;
+  border-radius: 3px;
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.recipe-flavour-key span[data-tone="changed"]::before {
+  background: color-mix(
+    in oklab,
+    var(--pantry-chart-accent) 22%,
+    var(--ground)
+  );
+}
+/* What the heading of the method says of the steps of a set. */
+.recipe-method h3 span {
+  margin-inline-start: 10px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+/* A step for one flavour belongs to the step before it. */
+.recipe-steps > li[data-flavour="true"] {
+  padding-block-start: 0;
+}
+.recipe-steps > li + li[data-flavour="true"] {
+  border-top: 0;
+}
+.recipe-step-flavour {
+  margin-inline-end: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--pantry-chart-accent) 22%, transparent);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.recipe-method .recipe-step-for {
+  flex: 0 0 auto;
+  min-height: 32px;
+  block-size: 32px;
+  font-size: 13px;
+}
+
+/*
+ * The card of a recipe, for the bench: the ingredients and the steps of one
+ * flavour, for the batches that a baker makes. It shows in place of the list.
+ */
+.recipe-card {
+  display: grid;
+  gap: 20px;
+  max-width: 860px;
+}
+.recipe-card-bar,
+.recipe-card-actions,
+.recipe-card-head,
+.recipe-card-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.recipe-card-bar {
+  justify-content: space-between;
+}
+.recipe-card-head h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.recipes-page .recipe-card-head p {
+  margin: 2px 0 0;
+  font-size: 14px;
+}
+.recipe-card h3 {
+  margin: 0 0 8px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.recipe-card h3 span {
+  margin-inline-start: 10px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+/* Two columns of ingredients; one on a narrow screen. */
+.recipe-card-ingredients {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 40px;
+  margin: 0;
+  padding: 4px 20px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.recipe-card-ingredients li {
+  border-bottom: 1px solid var(--border);
+}
+.recipe-card-ingredients li:last-child,
+.recipe-card-ingredients li:nth-last-child(2):nth-child(odd) {
+  border-bottom: 0;
+}
+.recipes-page .recipe-card-ingredients label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  font-size: 15px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.recipes-page .recipe-card-ingredients input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  accent-color: var(--ink);
+}
+.recipe-card-ingredients label span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.recipe-card-ingredients strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* What is weighed steps back. */
+.recipe-card-ingredients label:has(input:checked) :is(span, strong) {
+  color: var(--ink-2);
+}
+.recipe-card-steps > li {
+  font-size: 15px;
+}
+@media (max-width: 700px) {
+  .recipe-card-ingredients {
+    grid-template-columns: 1fr;
+  }
+  .recipe-card-ingredients li:nth-last-child(2):nth-child(odd) {
+    border-bottom: 1px solid var(--border);
+  }
+}
+/* A printed card: the recipe alone, with no Portal frame and no buttons. */
+@media print {
+  body:has(.recipe-card) :is(nav, aside, header:not(.recipe-card-head)),
+  .recipe-card-bar,
+  .recipe-card-choices {
+    display: none !important;
+  }
+  .recipe-card {
+    max-width: none;
+  }
+}
+
+/* The time of a step, in its edit row. */
+.recipes-page input.recipe-step-minutes-input {
+  flex: 0 0 84px;
+  width: auto;
+  block-size: 32px;
+  min-block-size: 0;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.recipes-page .recipe-step-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.recipes-page .recipe-step-waiting input {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  accent-color: var(--ink);
+}
+
+/*
+ * The preparation timeline: one row of bars for each part, then one for the
+ * recipe. A filled bar is work by hand; an outlined bar needs no hands.
+ */
+.recipe-timeline {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.recipe-timeline h3 {
+  margin: 4px 0 0;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.recipe-timeline h3 span {
+  margin-inline-start: 10px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+.recipe-timeline-chart {
+  display: grid;
+  gap: 12px;
+  padding: 14px 18px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--ground);
+}
+.recipe-timeline-scale {
+  position: relative;
+  block-size: 16px;
+  margin-inline-start: 252px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.recipe-timeline-scale span {
+  position: absolute;
+  white-space: nowrap;
+}
+.recipe-timeline-scale span:last-child {
+  transform: translateX(-100%);
+}
+.recipe-timeline-row {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.recipe-timeline-name {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  font-size: 14px;
+}
+.recipe-timeline-name strong {
+  font-weight: 600;
+}
+.recipe-timeline-name span {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.recipe-timeline .recipe-timeline-part {
+  justify-self: start;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.recipe-timeline-track {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  block-size: 28px;
+}
+.recipe-timeline-bar {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-inline-size: 4px;
+  overflow: hidden;
+  padding-inline: 8px;
+  border-radius: 6px;
+  background: color-mix(
+    in oklab,
+    var(--pantry-chart-accent) 55%,
+    var(--ground)
+  );
+  color: var(--ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.recipe-timeline-bar[data-waiting="true"] {
+  background: color-mix(in oklab, var(--ink) 5%, var(--ground));
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--ink-2);
+}
+.recipes-page .recipe-timeline-key,
+.recipes-page .recipe-timeline-sum {
+  margin: 0;
+  padding-inline: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.recipe-timeline-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.recipe-timeline-key span::before {
+  content: "";
+  display: inline-block;
+  inline-size: 10px;
+  block-size: 10px;
+  margin-inline-end: 6px;
+  border-radius: 3px;
+  background: color-mix(
+    in oklab,
+    var(--pantry-chart-accent) 55%,
+    var(--ground)
+  );
+}
+.recipe-timeline-key span[data-tone="waiting"]::before {
+  background: color-mix(in oklab, var(--ink) 5%, var(--ground));
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.recipes-page .recipe-timeline-sum {
+  font-size: 14px;
+}
+.recipe-timeline-sum strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  .recipe-timeline-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .recipe-timeline-scale {
+    margin-inline-start: 0;
+  }
+}

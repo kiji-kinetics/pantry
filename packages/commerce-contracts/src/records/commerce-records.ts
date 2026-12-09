@@ -10,6 +10,7 @@ import {
   recordParser,
 } from "@kiji-kinetics/contract-schema";
 import { checkoutProfileReferenceSchema } from "./checkout-profile.ts";
+import { recipeFlavourSchema } from "./recipe-flavour.ts";
 import { recipeMethodSchema } from "./recipe-method.ts";
 import {
   menuEntryTranslationsSchema,
@@ -914,6 +915,8 @@ const recipeRevisionSchema = OpenObject({
   lifecycle: recipeRevisionLifecycleSchema,
   /** The steps that a person follows; a recipe with no steps has none. */
   method: Type.Optional(recipeMethodSchema),
+  /** The set that this recipe is a flavour of; a recipe alone has none. */
+  flavour: Type.Optional(recipeFlavourSchema),
 });
 export type RecipeRevision = Static<typeof recipeRevisionSchema>;
 

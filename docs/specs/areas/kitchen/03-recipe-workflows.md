@@ -377,6 +377,58 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
   recipes", and its sheet names the recipes that use it. The ingredient choice leaves
   out an item that is made with the output of the open recipe, and a save refuses a
   recipe that uses its own output.
+- A recipe can be one flavour of a set: a financier with hazelnut, with matcha, with
+  black sesame. The page shows a set as one row and one sheet (`flavour-sheet.tsx`,
+  `recipe-flavours.ts`): one grid row for each ingredient and one column for each
+  flavour, with the cost of one batch and of one piece under each column. The first
+  column is the base. A quantity that is the same as the base is grey, and follows the
+  base when a person changes the base. A quantity that a flavour changes is filled. An
+  empty cell takes the ingredient out of that flavour. "Add flavour" in a sheet makes a
+  recipe the base of a set and adds one flavour.
+  - **Stored shape (decision of 2026-12-09).** Each flavour is a commerce recipe of its
+    own, with its own inputs, output item, revision and product link. The recipe
+    revision has one new field, `flavour`: `baseRecipeId` (the recipe that the set is
+    built on; the base names itself), `name` (the column) and, on the base only,
+    `setName` (`packages/commerce-contracts/src/records/recipe-flavour.ts`). A save
+    that names no `flavour` keeps it; `null` takes the recipe out of its set. The
+    engine refuses a flavour whose base is no base. The revision is a JSON record, so
+    the D1 baselines do not change and no patch script exists.
+  - **Why not one recipe with flavours inside.** Production, stock use, the bake plan,
+    Costs & margins and each product link name one recipe. A recipe with flavours
+    inside needs a flavour in each of those records. The link keeps them as they are.
+  - **Cost of the link.** A save of a set writes one revision for each changed
+    flavour, the base first, and the saves are not one transaction: a failed save
+    leaves the later flavours not saved, and the sheet shows the fault with a retry.
+  - The method of a set is the method of its base. A step has an optional `flavour`
+    (a recipe id): the step is for that flavour only, and shows under the shared step
+    before it with the name of the flavour. A shared step shows the range of a
+    quantity that the flavours do not share ("30–60 g").
+  - The recipe of a new flavour is named "<set name> (<flavour name>)". The name
+    follows a later change of the two names, until a person gives the recipe another
+    name through the agent.
+  - A flavour that leaves its set becomes a recipe of its own, with the shared steps
+    and its own steps. The page has no way to put a saved recipe into a set: the agent
+    does it with `recipe_save`.
+  - `recipe_read` gives `flavour` and the `flavour` of each step to the chat agent,
+    and `recipe_save` takes both.
+- A recipe has a card for the bench (`recipe-card.tsx`): "Open the recipe card" in the
+  foot of a sheet, or the address `?card=<recipe id>`, shows it in place of the list.
+  The card shows the ingredients and the steps for one, two or three batches, and for
+  one flavour of a set. A baker ticks what is weighed; the ticks stay for the visit.
+  "Print" prints the card without the Portal frame. The card changes no record, so it
+  adds no agent tool: `recipe_read` gives the agent the same recipe.
+- A step can have a time: `minutes` (1 to 10,080) and `waiting`, true for a step that
+  needs no hands, such as a rest, an oven or a chill. Both are fields of the step in
+  the recipe revision, so no D1 baseline changes. A person types the minutes and ticks
+  "No hands" in the edit of a step. With the method, a sheet shows the preparation
+  timeline of the recipe (`recipe-timeline.tsx`): one row of bars for each part that
+  the recipe uses, a part of a part first, then one row for the recipe. A filled bar is
+  work by hand, an outlined bar needs no hands. One line gives the two sums, and names
+  the part that takes the longest. A step with no time is not in the timeline, and a
+  recipe with no timed step has none. The timeline of a set uses the shared steps and
+  the steps of the base. `recipe_read` gives the times to the chat agent, and
+  `recipe_save` takes them. Not built: how long a part keeps, and the split of a
+  timeline into days.
 
 ## Open work
 

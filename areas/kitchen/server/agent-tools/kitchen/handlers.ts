@@ -183,6 +183,7 @@ export async function readRecipesForEmbeddedHarness(
       inputs: recipe.inputs,
       output: recipe.output,
       method: recipe.method ?? [],
+      flavour: recipe.flavour ?? null,
       state: recipe.lifecycle.state,
     })),
     items: collection.items,

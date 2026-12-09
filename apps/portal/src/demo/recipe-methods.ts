@@ -10,8 +10,29 @@ import { localText } from "./language";
 
 /** A text in English and in Japanese. */
 type Words = readonly [english: string, japanese: string];
-/** One step: what to do, and a short fact such as a time or a temperature. */
-type Step = readonly [text: Words, detail?: Words];
+/**
+ * One step: what to do, and a short fact such as a time or a temperature. In
+ * the method of a set of flavours, `flavour` is the menu item of the one
+ * flavour that the step is for.
+ */
+type Step = readonly [
+  text: Words,
+  detail?: Words,
+  flavour?: string,
+  time?: Time,
+];
+/** How long a step takes; `wait` for a step that needs no hands. */
+type Time = readonly [minutes: number, kind?: "wait"];
+
+/** A step with its time, for the preparation timeline. */
+function timed(step: Step, minutes: number, kind?: "wait"): Step {
+  return [
+    step[0],
+    step[1],
+    step[2],
+    kind === undefined ? [minutes] : [minutes, kind],
+  ];
+}
 
 const at = (item: string): string => `@{inventory_${item}}`;
 const BUTTER = at("cultured_butter");
@@ -46,66 +67,92 @@ const SHORTCRUST = at("demo_shortcrust");
 
 /* ---- Financiers ---- */
 
-const BROWN_BUTTER: Step = [
+const BROWN_BUTTER: Step = timed(
   [
-    `Cook ${BUTTER} until it is brown and smells of hazelnut. Strain it and let it cool.`,
-    `${BUTTER}を鍋で焦がし、ヘーゼルナッツ色になったらこして冷ます。`,
+    [
+      `Cook ${BUTTER} until it is brown and smells of hazelnut. Strain it and let it cool.`,
+      `${BUTTER}を鍋で焦がし、ヘーゼルナッツ色になったらこして冷ます。`,
+    ],
+    ["Cool to 60 °C", "60 °Cまで冷ます"],
   ],
-  ["Cool to 60 °C", "60 °Cまで冷ます"],
-];
-const SIFT: Step = [
+  10,
+);
+const SIFT: Step = timed(
   [
-    `Sift ${ALMOND}, ${FLOUR} and ${SUGAR} into a bowl.`,
-    `${ALMOND}、${FLOUR}、${SUGAR}を合わせてボウルにふるう。`,
+    [
+      `Sift ${ALMOND}, ${FLOUR} and ${SUGAR} into a bowl.`,
+      `${ALMOND}、${FLOUR}、${SUGAR}を合わせてボウルにふるう。`,
+    ],
   ],
-];
-const STIR_EGG_WHITE: Step = [
+  5,
+);
+const STIR_EGG_WHITE: Step = timed(
   [
-    `Add ${EGG_WHITE} and stir with a whisk until smooth. Do not whip air into it.`,
-    `${EGG_WHITE}を加え、泡立てないようにホイッパーでなめらかに混ぜる。`,
+    [
+      `Add ${EGG_WHITE} and stir with a whisk until smooth. Do not whip air into it.`,
+      `${EGG_WHITE}を加え、泡立てないようにホイッパーでなめらかに混ぜる。`,
+    ],
   ],
-];
+  5,
+);
 const STIR_HONEY: Step = [
   [`Warm ${HONEY} to 40 °C and stir it in.`, `${HONEY}を40 °Cに温めて混ぜる。`],
 ];
-const ADD_BUTTER: Step = [
+const ADD_BUTTER: Step = timed(
   [
-    "Add the brown butter in three parts and mix until the batter shines.",
-    "焦がしバターを3回に分けて加え、つやが出るまで混ぜる。",
+    [
+      "Add the brown butter in three parts and mix until the batter shines.",
+      "焦がしバターを3回に分けて加え、つやが出るまで混ぜる。",
+    ],
   ],
-];
-const REST_BATTER: Step = [
+  5,
+);
+const REST_BATTER: Step = timed(
   [
-    "Cover the batter and rest it in the refrigerator.",
-    "ラップをして冷蔵庫で休ませる。",
+    [
+      "Cover the batter and rest it in the refrigerator.",
+      "ラップをして冷蔵庫で休ませる。",
+    ],
+    ["Overnight, 4 °C", "一晩、4 °C"],
   ],
-  ["Overnight, 4 °C", "一晩、4 °C"],
-];
-const FILL_MOULDS: Step = [
+  720,
+  "wait",
+);
+const FILL_MOULDS: Step = timed(
   [
-    "Butter the moulds. Pipe the batter to 2 mm below the edge.",
-    "型にバターを塗り、生地を縁の2 mm下まで絞る。",
+    [
+      "Butter the moulds. Pipe the batter to 2 mm below the edge.",
+      "型にバターを塗り、生地を縁の2 mm下まで絞る。",
+    ],
   ],
-];
-const BAKE_FINANCIERS: Step = [
+  10,
+);
+const BAKE_FINANCIERS: Step = timed(
   [
-    "Bake until the edges are deep gold and the centre springs back.",
-    "縁が濃いきつね色になり、中央を押して弾力が出るまで焼く。",
+    [
+      "Bake until the edges are deep gold and the centre springs back.",
+      "縁が濃いきつね色になり、中央を押して弾力が出るまで焼く。",
+    ],
+    ["190 °C fan, 11 min", "190 °C コンベクション、11分"],
   ],
-  ["190 °C fan, 11 min", "190 °C コンベクション、11分"],
-];
-const PACK_FINANCIERS: Step = [
+  11,
+  "wait",
+);
+const PACK_FINANCIERS: Step = timed(
   [
-    `Turn the financiers out onto a rack at once. Pack each cold financier: ${BAG}.`,
-    `焼き上がったらすぐ型から外し、網の上で冷ます。冷めたら1個ずつ包装する：${BAG}`,
+    [
+      `Turn the financiers out onto a rack at once. Pack each cold financier: ${BAG}.`,
+      `焼き上がったらすぐ型から外し、網の上で冷ます。冷めたら1個ずつ包装する：${BAG}`,
+    ],
   ],
-];
+  10,
+);
 
 /** What one flavour adds to the financier that all flavours share. */
 type Flavour = Readonly<{
   /** Before the dry ingredients. */
   prepare?: Step;
-  /** In place of the plain sift. */
+  /** Into the sieve, with the dry ingredients. */
   sift?: Step;
   /** After the egg whites, before the butter. */
   stir?: Step;
@@ -115,65 +162,193 @@ type Flavour = Readonly<{
   finish?: Step;
 }>;
 
-function financier(flavour: Flavour): readonly Step[] {
+/** The financiers are one set of flavours: each menu item is one flavour. */
+const FINANCIER_FLAVOURS: Readonly<Record<string, Flavour>> = {
+  financier_black_sesame: {
+    prepare: [
+      [
+        `Toast ${SESAME} in a dry pan for 3 minutes. Grind it to a coarse powder.`,
+        `${SESAME}を乾いたフライパンで3分煎り、粗くすりつぶす。`,
+      ],
+    ],
+    stir: [
+      [
+        `Stir in the ground sesame. Warm ${HONEY} to 40 °C and stir it in.`,
+        `すった黒ごまを混ぜる。${HONEY}を40 °Cに温めて加える。`,
+      ],
+    ],
+  },
+  financier_hazelnut: {
+    sift: [
+      [
+        `Sift ${HAZELNUT} with them. Keep the nibs that stay in the sieve for the top.`,
+        `${HAZELNUT}も一緒にふるう。ふるいに残ったクラッシュは飾り用に取っておく。`,
+      ],
+    ],
+    stir: STIR_HONEY,
+    top: [
+      [
+        "Scatter the kept hazelnut nibs on each one.",
+        "取っておいたヘーゼルナッツのクラッシュを散らす。",
+      ],
+    ],
+  },
+  financier_maple: {
+    stir: [
+      [
+        `Stir in two thirds of ${HONEY}. Keep the rest for the glaze.`,
+        `${HONEY}の3分の2を混ぜる。残りは仕上げ用に取っておく。`,
+      ],
+    ],
+    finish: [
+      [
+        "Brush the hot financiers with the kept maple.",
+        "熱いうちに、取っておいたメープルを刷毛で塗る。",
+      ],
+    ],
+  },
+  financier_matcha: {
+    sift: [
+      [
+        `Sift ${MATCHA} with them twice, so that no lumps of matcha stay.`,
+        `${MATCHA}も一緒に2回ふるい、だまを残さない。`,
+      ],
+    ],
+    stir: STIR_HONEY,
+  },
+  financier_ginger_citrus: {
+    prepare: [
+      [
+        `Grate ${GINGER} finely. Cut ${CITRUS} into 3 mm pieces.`,
+        `${GINGER}を細かくすりおろす。${CITRUS}を3 mm角に刻む。`,
+      ],
+    ],
+    stir: [["Stir in the ginger and the peel.", "生姜とピールを混ぜ込む。"]],
+  },
+  financier_apple_cinnamon: {
+    prepare: [
+      [
+        `Cut ${FRUIT} into 8 mm cubes. Cook them with ${HONEY} and a pinch of cinnamon until soft, then cool them.`,
+        `${FRUIT}を8 mm角に切る。${HONEY}とシナモンひとつまみを加えて柔らかくなるまで煮て、冷ます。`,
+      ],
+      ["Medium heat, 8 min", "中火で8分"],
+    ],
+    top: [
+      [
+        "Put a spoon of the apple on each one.",
+        "りんごをスプーン1杯ずつのせる。",
+      ],
+    ],
+  },
+  financier_coffee: {
+    prepare: [
+      [
+        `Grind ${ESPRESSO} to a very fine powder.`,
+        `${ESPRESSO}を極細挽きにする。`,
+      ],
+    ],
+    sift: [
+      ["Sift the ground coffee with them.", "挽いたコーヒーも一緒にふるう。"],
+    ],
+    stir: STIR_HONEY,
+  },
+  financier_houjicha: {
+    sift: [[`Sift ${HOUJICHA} with them.`, `${HOUJICHA}も一緒にふるう。`]],
+    stir: STIR_HONEY,
+  },
+};
+
+/**
+ * The method of the set of financiers: the steps that each flavour shares,
+ * and after each of them the steps of one flavour.
+ */
+function financierSet(): readonly Step[] {
+  const flavours = Object.entries(FINANCIER_FLAVOURS);
+  const of = (moment: keyof Flavour): readonly Step[] =>
+    flavours.flatMap(([slug, flavour]): Step[] => {
+      const step = flavour[moment];
+      return step === undefined ? [] : [[step[0], step[1], slug, step[3]]];
+    });
   return [
     BROWN_BUTTER,
-    flavour.prepare,
-    flavour.sift ?? SIFT,
+    ...of("prepare"),
+    SIFT,
+    ...of("sift"),
     STIR_EGG_WHITE,
-    flavour.stir,
+    ...of("stir"),
     ADD_BUTTER,
     REST_BATTER,
     FILL_MOULDS,
-    flavour.top,
+    ...of("top"),
     BAKE_FINANCIERS,
-    flavour.finish,
+    ...of("finish"),
     PACK_FINANCIERS,
-  ].filter((step) => step !== undefined);
+  ];
 }
 
 /* ---- Pies ---- */
 
 const BRAISE: Words = ["150 °C, 2 h 30 min", "150 °C、2時間30分"];
-const BROWN_BEEF: Step = [
+const BROWN_BEEF: Step = timed(
   [
-    `Cut ${BEEF} into 2 cm cubes and season them. Brown them in a hot pan, in small batches.`,
-    `${BEEF}を2 cm角に切り、塩こしょうをする。熱したフライパンで少しずつ焼き色をつける。`,
+    [
+      `Cut ${BEEF} into 2 cm cubes and season them. Brown them in a hot pan, in small batches.`,
+      `${BEEF}を2 cm角に切り、塩こしょうをする。熱したフライパンで少しずつ焼き色をつける。`,
+    ],
   ],
-];
-const BROWN_CHICKEN: Step = [
+  15,
+);
+const BROWN_CHICKEN: Step = timed(
   [
-    `Cut ${CHICKEN} into 2 cm pieces and season them. Brown them in a hot pan, skin side first.`,
-    `${CHICKEN}を2 cm角に切り、塩こしょうをする。熱したフライパンで皮目から焼き色をつける。`,
+    [
+      `Cut ${CHICKEN} into 2 cm pieces and season them. Brown them in a hot pan, skin side first.`,
+      `${CHICKEN}を2 cm角に切り、塩こしょうをする。熱したフライパンで皮目から焼き色をつける。`,
+    ],
   ],
-];
+  15,
+);
 
 /** The base of each pie: a part with its own recipe. */
 const SHORTCRUST_STEPS: readonly Step[] = [
-  [
+  timed(
     [
-      `Rub cold ${BUTTER} into ${FLOUR} with the fingertips, until the mix looks like coarse sand.`,
-      `冷たい${BUTTER}を${FLOUR}に指先ですり混ぜ、粗い砂のような状態にする。`,
+      [
+        `Rub cold ${BUTTER} into ${FLOUR} with the fingertips, until the mix looks like coarse sand.`,
+        `冷たい${BUTTER}を${FLOUR}に指先ですり混ぜ、粗い砂のような状態にする。`,
+      ],
     ],
-  ],
-  [
+    10,
+  ),
+  timed(
     [
-      `Add ${WHOLE_EGG} and press the dough together. Do not knead it.`,
-      `${WHOLE_EGG}を加え、生地をひとまとめにする。こねない。`,
+      [
+        `Add ${WHOLE_EGG} and press the dough together. Do not knead it.`,
+        `${WHOLE_EGG}を加え、生地をひとまとめにする。こねない。`,
+      ],
     ],
-  ],
-  [
+    5,
+  ),
+  timed(
     [
-      "Flatten the dough, wrap it and rest it in the refrigerator.",
-      "生地を平らにしてラップで包み、冷蔵庫で休ませる。",
+      [
+        "Flatten the dough, wrap it and rest it in the refrigerator.",
+        "生地を平らにしてラップで包み、冷蔵庫で休ませる。",
+      ],
+      ["1 h, 4 °C", "1時間、4 °C"],
     ],
-    ["1 h, 4 °C", "1時間、4 °C"],
-  ],
+    60,
+    "wait",
+  ),
 ];
 
 /** A pie: the lid pastry, the meat, its filling, then the same assembly. */
-function pie(meat: Step, filling: Step): readonly Step[] {
-  return [
+function pie(
+  meat: Step,
+  filling: Step,
+  /** The minutes that the filling cooks with no hands. */
+  cook: number,
+): readonly Step[] {
+  const steps: readonly Step[] = [
     [
       [
         `Make puff pastry for the lids from ${FLOUR} and ${BUTTER}. Rest it in the refrigerator.`,
@@ -223,6 +398,22 @@ function pie(meat: Step, filling: Step): readonly Step[] {
       ],
     ],
   ];
+  // Lid pastry, meat, filling, chill, line, lids, rest, bake, cool.
+  const times: readonly Time[] = [
+    [40],
+    [15],
+    [cook, "wait"],
+    [60, "wait"],
+    [20],
+    [15],
+    [20, "wait"],
+    [35, "wait"],
+    [15, "wait"],
+  ];
+  return steps.map((step, index) => {
+    const time = times[index];
+    return time === undefined ? step : timed(step, ...time);
+  });
 }
 
 /* ---- Pastries ---- */
@@ -298,106 +489,8 @@ function pourMilkOver(english: string, japanese: string): Step {
 }
 
 const METHODS: Readonly<Record<string, readonly Step[]>> = {
-  financier_black_sesame: financier({
-    prepare: [
-      [
-        `Toast ${SESAME} in a dry pan for 3 minutes. Grind it to a coarse powder.`,
-        `${SESAME}を乾いたフライパンで3分煎り、粗くすりつぶす。`,
-      ],
-    ],
-    stir: [
-      [
-        `Stir in the ground sesame. Warm ${HONEY} to 40 °C and stir it in.`,
-        `すった黒ごまを混ぜる。${HONEY}を40 °Cに温めて加える。`,
-      ],
-    ],
-  }),
-  financier_hazelnut: financier({
-    sift: [
-      [
-        `Sift ${ALMOND}, ${HAZELNUT}, ${FLOUR} and ${SUGAR} into a bowl. Keep the nibs that stay in the sieve for the top.`,
-        `${ALMOND}、${HAZELNUT}、${FLOUR}、${SUGAR}を合わせてふるう。ふるいに残ったクラッシュは飾り用に取っておく。`,
-      ],
-    ],
-    stir: STIR_HONEY,
-    top: [
-      [
-        "Scatter the kept hazelnut nibs on each one.",
-        "取っておいたヘーゼルナッツのクラッシュを散らす。",
-      ],
-    ],
-  }),
-  financier_maple: financier({
-    stir: [
-      [
-        `Stir in two thirds of ${HONEY}. Keep the rest for the glaze.`,
-        `${HONEY}の3分の2を混ぜる。残りは仕上げ用に取っておく。`,
-      ],
-    ],
-    finish: [
-      [
-        "Brush the hot financiers with the kept maple.",
-        "熱いうちに、取っておいたメープルを刷毛で塗る。",
-      ],
-    ],
-  }),
-  financier_matcha: financier({
-    sift: [
-      [
-        `Sift ${MATCHA} with ${ALMOND}, ${FLOUR} and ${SUGAR} twice, so that no lumps of matcha stay.`,
-        `${MATCHA}を${ALMOND}、${FLOUR}、${SUGAR}と合わせて2回ふるい、だまを残さない。`,
-      ],
-    ],
-    stir: STIR_HONEY,
-  }),
-  financier_ginger_citrus: financier({
-    prepare: [
-      [
-        `Grate ${GINGER} finely. Cut ${CITRUS} into 3 mm pieces.`,
-        `${GINGER}を細かくすりおろす。${CITRUS}を3 mm角に刻む。`,
-      ],
-    ],
-    stir: [["Stir in the ginger and the peel.", "生姜とピールを混ぜ込む。"]],
-  }),
-  financier_apple_cinnamon: financier({
-    prepare: [
-      [
-        `Cut ${FRUIT} into 8 mm cubes. Cook them with ${HONEY} and a pinch of cinnamon until soft, then cool them.`,
-        `${FRUIT}を8 mm角に切る。${HONEY}とシナモンひとつまみを加えて柔らかくなるまで煮て、冷ます。`,
-      ],
-      ["Medium heat, 8 min", "中火で8分"],
-    ],
-    top: [
-      [
-        "Put a spoon of the apple on each one.",
-        "りんごをスプーン1杯ずつのせる。",
-      ],
-    ],
-  }),
-  financier_coffee: financier({
-    prepare: [
-      [
-        `Grind ${ESPRESSO} to a very fine powder.`,
-        `${ESPRESSO}を極細挽きにする。`,
-      ],
-    ],
-    sift: [
-      [
-        `Sift ${ALMOND}, ${FLOUR}, ${SUGAR} and the ground coffee into a bowl.`,
-        `${ALMOND}、${FLOUR}、${SUGAR}、挽いたコーヒーを合わせてふるう。`,
-      ],
-    ],
-    stir: STIR_HONEY,
-  }),
-  financier_houjicha: financier({
-    sift: [
-      [
-        `Sift ${HOUJICHA} with ${ALMOND}, ${FLOUR} and ${SUGAR} into a bowl.`,
-        `${HOUJICHA}を${ALMOND}、${FLOUR}、${SUGAR}と合わせてふるう。`,
-      ],
-    ],
-    stir: STIR_HONEY,
-  }),
+  // The base of the set of financiers holds the steps of each flavour.
+  financier_maple: financierSet(),
   hotcake_financier: [
     BROWN_BUTTER,
     SIFT,
@@ -431,41 +524,61 @@ const METHODS: Readonly<Record<string, readonly Step[]>> = {
     ],
   ],
   part_shortcrust: SHORTCRUST_STEPS,
-  pie_steak_pepper: pie(BROWN_BEEF, [
+  pie_steak_pepper: pie(
+    BROWN_BEEF,
     [
-      `Add ${MIREPOIX} and much cracked black pepper. Cover and braise until the beef is tender.`,
-      `${MIREPOIX}と粗挽き黒こしょうをたっぷり加える。ふたをして、牛肉が柔らかくなるまで煮込む。`,
+      [
+        `Add ${MIREPOIX} and much cracked black pepper. Cover and braise until the beef is tender.`,
+        `${MIREPOIX}と粗挽き黒こしょうをたっぷり加える。ふたをして、牛肉が柔らかくなるまで煮込む。`,
+      ],
+      BRAISE,
     ],
-    BRAISE,
-  ]),
-  pie_beef_carotte: pie(BROWN_BEEF, [
+    150,
+  ),
+  pie_beef_carotte: pie(
+    BROWN_BEEF,
     [
-      `Add ${MIREPOIX} with thick slices of carrot and the thyme. Cover and braise until the beef is tender.`,
-      `${MIREPOIX}に、厚切りのにんじんとタイムを加える。ふたをして、牛肉が柔らかくなるまで煮込む。`,
+      [
+        `Add ${MIREPOIX} with thick slices of carrot and the thyme. Cover and braise until the beef is tender.`,
+        `${MIREPOIX}に、厚切りのにんじんとタイムを加える。ふたをして、牛肉が柔らかくなるまで煮込む。`,
+      ],
+      BRAISE,
     ],
-    BRAISE,
-  ]),
-  pie_beef_bourguignon: pie(BROWN_BEEF, [
+    150,
+  ),
+  pie_beef_bourguignon: pie(
+    BROWN_BEEF,
     [
-      `Add ${MIREPOIX} with the mushrooms and the pearl onions. Cover and braise in the red wine until the beef is tender.`,
-      `${MIREPOIX}に、マッシュルームと小玉ねぎを加える。ふたをして、赤ワインで牛肉が柔らかくなるまで煮込む。`,
+      [
+        `Add ${MIREPOIX} with the mushrooms and the pearl onions. Cover and braise in the red wine until the beef is tender.`,
+        `${MIREPOIX}に、マッシュルームと小玉ねぎを加える。ふたをして、赤ワインで牛肉が柔らかくなるまで煮込む。`,
+      ],
+      BRAISE,
     ],
-    BRAISE,
-  ]),
-  pie_curry_chicken: pie(BROWN_CHICKEN, [
+    150,
+  ),
+  pie_curry_chicken: pie(
+    BROWN_CHICKEN,
     [
-      `Add ${MIREPOIX}, the curry spices and potato in 1 cm cubes. Simmer until the potato is soft, then stir in ${CREAM}.`,
-      `${MIREPOIX}、カレースパイス、1 cm角のじゃがいもを加える。じゃがいもが柔らかくなるまで煮て、${CREAM}を混ぜる。`,
+      [
+        `Add ${MIREPOIX}, the curry spices and potato in 1 cm cubes. Simmer until the potato is soft, then stir in ${CREAM}.`,
+        `${MIREPOIX}、カレースパイス、1 cm角のじゃがいもを加える。じゃがいもが柔らかくなるまで煮て、${CREAM}を混ぜる。`,
+      ],
+      ["Low heat, 35 min", "弱火で35分"],
     ],
-    ["Low heat, 35 min", "弱火で35分"],
-  ]),
-  pie_chicken_vegetables: pie(BROWN_CHICKEN, [
+    35,
+  ),
+  pie_chicken_vegetables: pie(
+    BROWN_CHICKEN,
     [
-      `Add ${MIREPOIX} with the leek and the carrot and simmer until soft. Stir in ${CREAM} and reduce until the sauce coats a spoon.`,
-      `${MIREPOIX}に、ポロねぎとにんじんを加えて柔らかくなるまで煮る。${CREAM}を加え、スプーンの背に残るくらいまで煮詰める。`,
+      [
+        `Add ${MIREPOIX} with the leek and the carrot and simmer until soft. Stir in ${CREAM} and reduce until the sauce coats a spoon.`,
+        `${MIREPOIX}に、ポロねぎとにんじんを加えて柔らかくなるまで煮る。${CREAM}を加え、スプーンの背に残るくらいまで煮詰める。`,
+      ],
+      ["Low heat, 30 min", "弱火で30分"],
     ],
-    ["Low heat, 30 min", "弱火で30分"],
-  ]),
+    30,
+  ),
   pastry_apple: [
     PUFF_PASTRY,
     CUT_SQUARES,
@@ -626,11 +739,19 @@ const METHODS: Readonly<Record<string, readonly Step[]>> = {
   ],
 };
 
-/** The method of a recipe, by the slug of its menu item or of its part. */
-export function recipeMethod(slug: string): readonly RecipeStep[] {
-  return (METHODS[slug] ?? []).map(([text, detail]) =>
-    detail === undefined
-      ? { text: localText(...text) }
-      : { text: localText(...text), detail: localText(...detail) },
-  );
+/**
+ * The method of a recipe, by the slug of its menu item or of its part.
+ * `recipeIdOf` gives the recipe of a menu item, for a step of one flavour.
+ */
+export function recipeMethod(
+  slug: string,
+  recipeIdOf: (slug: string) => string,
+): readonly RecipeStep[] {
+  return (METHODS[slug] ?? []).map(([text, detail, flavour, time]) => ({
+    text: localText(...text),
+    ...(detail === undefined ? {} : { detail: localText(...detail) }),
+    ...(flavour === undefined ? {} : { flavour: recipeIdOf(flavour) }),
+    ...(time === undefined ? {} : { minutes: time[0] }),
+    ...(time?.[1] === "wait" ? { waiting: true } : {}),
+  }));
 }
