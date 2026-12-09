@@ -45,9 +45,11 @@ export function cPrefixMapFlags(folders) {
 export function localFolders(workspace, extra = []) {
   return [
     ...new Set(
-      [homedir(), workspace, tmpdir(), ...extra].flatMap((path) =>
-        spellings(path),
-      ),
+      [homedir(), workspace, tmpdir(), ...extra]
+        .flatMap((path) => spellings(path))
+        // Emscripten's virtual FS creates POSIX `/tmp` in bakery-native.js;
+        // specific build directories (such as `staging`) remain checked.
+        .filter((path) => path !== "/tmp" && path !== "/private/tmp"),
     ),
   ];
 }
