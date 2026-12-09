@@ -536,9 +536,6 @@ saved rows.
 
 ## Open work
 
-- Workflow labor and energy costs are not built. The plan wants station minutes and
-  equipment `kWh` from the recipe workflows (KIT-03, KIT-02) in the unit cost, in
-  `CostsBomDrawer` and in `costs_read`.
 - The source plan records no signed-in check of the page in production after its
   releases.
 
