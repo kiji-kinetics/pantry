@@ -27,6 +27,7 @@ import { menuPriceChangeKind } from "@kiji-kinetics/control-api/portal/menu-pric
 import { paymentRoutesText } from "@kiji-kinetics/control-api/portal/payment-accounts";
 import type { CommerceChangeFacts } from "@kiji-kinetics/area-commerce/server/contract/approval-card-texts";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { decisionCardBlocks, type DecisionCardButton } from "./decision-card";
 import { assertNever } from "@kiji-kinetics/std";
 
@@ -83,7 +84,7 @@ export function commerceChangeSummary(
     case "attach_tracking":
       return summaryText("Attach a tracking number", change.trackingNumber);
     case "cancel_order":
-      return summaryText("Cancel an order and refund it", null);
+      return cancellationSummary(change);
     case "refund_order":
       return change.providerRefundReference === undefined
         ? summaryText(
@@ -141,6 +142,40 @@ export function commerceActionSummary(
   return path.ok
     ? commerceChangeSummary(path.value, NO_FACTS)
     : summaryText("A commerce change", null);
+}
+
+/**
+ * A counter sale's cancellation names its refund way and amount when the
+ * signed path is known; a request alone names no amount.
+ */
+function cancellationSummary(
+  change: Variant<CommerceActionRequest | CommerceActionPath, "cancel_order">,
+): string {
+  if (
+    !("execution" in change) ||
+    change.execution.kind !== "commerce_counter_sale"
+  )
+    return summaryText("Cancel an order and refund it", null);
+  const { refundWay, refundAmountMinor, refundCurrency } = change.execution;
+  const money = formatMoney(refundAmountMinor, refundCurrency);
+  switch (refundWay) {
+    case "none":
+      return summaryText(
+        "Cancel a counter sale",
+        "No refund: the sale is already refunded",
+      );
+    case "provider":
+      return summaryText(
+        "Cancel a counter sale and refund it",
+        `Refund to the payment: ${money}`,
+      );
+    case "cash":
+    case "manual_cash":
+      return summaryText(
+        "Cancel a counter sale and refund it",
+        `Refund in cash: ${money}`,
+      );
+  }
 }
 
 function priceDetail(

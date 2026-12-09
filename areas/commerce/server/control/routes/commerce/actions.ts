@@ -66,7 +66,10 @@ import {
   parseIntegrationAccountId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import { resolveCommerceCancellationAuthority } from "../../../provider";
+import {
+  commerceCancellationRefusalCode,
+  resolveCommerceCancellationAuthority,
+} from "../../../provider";
 import {
   commerceCanonicalResourceId,
   commerceProviderResourceId,
@@ -409,9 +412,18 @@ async function proposeGovernedAction(
       requestedAt: new Date(now).toISOString(),
     });
     if (!authority.ok) {
-      return authority.error.code === "commerce_unavailable"
-        ? controlError("commerce_unavailable", 503)
-        : controlError("commerce_action_invalid", 422);
+      switch (authority.error.code) {
+        case "commerce_unavailable":
+          return controlError("commerce_unavailable", 503);
+        case "commerce_cancellation_refused":
+          // A state of the order that the person can act on. Nothing changed.
+          return controlError(
+            commerceCancellationRefusalCode(authority.error.reason),
+            409,
+          );
+        case "commerce_cancellation_authority_incomplete":
+          return controlError("commerce_action_invalid", 422);
+      }
     }
     draft = await buildCommerceCancellationActionDraft({
       request,

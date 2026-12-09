@@ -218,8 +218,11 @@ of the provider, and no script of a provider runs on the page.
 
 ### Cancellation and refunds
 
-- A cancellation is for the whole order, before fulfillment. It refunds each payment and
-  releases the stock. A refund goes through one payment, or through all payments of an
+- A cancellation is for the whole order, before its hand-over: an online order and a
+  counter sale alike. It refunds what each payment can still return and releases the
+  stock. A capture that the provider cannot refund (FeliCa, transit IC) goes back as
+  cash from the drawer (`refund: "manual_cash"`), and a counter sale that is refunded in
+  full closes with no refund (`refund: "none"`). A refund goes through one payment, or through all payments of an
   order as a split refund (`tender-refunds`). COM-02 owns these rules.
 - A refund first reserves its `refund_attempt`, then asks the provider. A gateway reads
   the refund of an earlier try (`earlierTry`) before it asks for a new one, so a lost
@@ -250,10 +253,13 @@ of the provider, and no script of a provider runs on the page.
 - The alarm's `refunds_due` pass reads each `processing` or `indeterminate` refund
   attempt again after its `reconcileAfter`, 20 at a time. It replays the cancel or
   refund command that reserved the attempt, so it gets the receipt of a retry.
-- The governed cancellation (`cancel_order`) of Pantry reads the profile that the order
-  pinned and refunds the order total. It always waits for a merchant approval. A
-  cancellation signed before this rule carries `refund_governance` in its path: the
-  parser reads that key and drops it. COM-05 owns the action flow.
+- The governed cancellation (`cancel_order`) of Pantry reads an online order's pinned
+  profile and refunds the order total (execution `commerce_full_refund`). For a counter
+  sale (Plan 90 Phase 6) it reads the sale's tender and signs the refund way and the
+  amount (execution `commerce_counter_sale`, way `provider`, `cash`, `manual_cash` or
+  `none`). It always waits for a merchant approval. A cancellation signed before this
+  rule carries `refund_governance` in its path: the parser reads that key and drops it.
+  COM-05 owns the action flow.
 
 ### Payment accounts
 

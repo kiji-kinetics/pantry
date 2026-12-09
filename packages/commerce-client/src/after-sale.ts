@@ -36,6 +36,15 @@ export type CancelCommerceOrderV1 = Readonly<{
   fulfillmentRevision: number;
   refundAttemptId: string;
   reason: string;
+  /**
+   * With no value, the cancellation refunds what is left of the payment in
+   * the payment's own way: the provider, the stored-value account, or the
+   * cash or bank transfer of a manual payment. `manual_cash` records cash
+   * from the drawer for a counter capture that the provider cannot refund.
+   * `none` cancels an order whose payments are refunded in full, and
+   * returns no money.
+   */
+  refund?: "manual_cash" | "none";
 }>;
 
 export type RefundCommerceOrderV1 = Readonly<{

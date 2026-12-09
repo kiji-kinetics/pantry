@@ -81,6 +81,14 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
         "Merchant approval status is provider-managed; automatic eligibility is not asserted.",
       commerce_full_refund:
         "Merchant approval is required before this full refund can run.",
+      counterSale: {
+        provider:
+          "The refund goes back to the customer's payment. The order leaves the pickup queue and its held stock comes back.",
+        cash: "Hand this amount back to the customer in cash. The order leaves the pickup queue and its held stock comes back.",
+        manual_cash:
+          "The payment provider cannot refund this payment. Hand this amount back to the customer in cash. The order leaves the pickup queue and its held stock comes back.",
+        none: "No refund: this sale is already refunded. The order leaves the pickup queue and its held stock comes back.",
+      },
       reasons: {
         customer_requested: "Customer requested cancellation",
         fraud_suspected: "Suspected fraud",
@@ -296,6 +304,14 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       provider_managed:
         "承認の状態は決済サービスが管理します。自動で対象になるとは限りません。",
       commerce_full_refund: "この全額返金を行うには、お店の承認が必要です。",
+      counterSale: {
+        provider:
+          "返金はお客様の支払い方法に戻ります。注文は受け取り待ちから外れ、確保した在庫が戻ります。",
+        cash: "この金額を現金でお客様にお返しください。注文は受け取り待ちから外れ、確保した在庫が戻ります。",
+        manual_cash:
+          "この支払いは決済サービスから返金できません。この金額を現金でお客様にお返しください。注文は受け取り待ちから外れ、確保した在庫が戻ります。",
+        none: "返金はありません。この販売はすでに返金済みです。注文は受け取り待ちから外れ、確保した在庫が戻ります。",
+      },
       reasons: {
         customer_requested: "お客様がキャンセルを希望",
         fraud_suspected: "不正の疑い",

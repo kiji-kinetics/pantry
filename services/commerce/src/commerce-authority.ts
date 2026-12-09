@@ -279,6 +279,7 @@ export class CommerceAuthority extends BuyerFamily {
       commandDigest,
       reserveCancellation: this.reserveCancellation.bind(this),
       resolveCancellation: this.resolveCancellation.bind(this),
+      closeRefundedOrder: this.closeRefundedOrder.bind(this),
       reserveRefund: this.reserveRefund.bind(this),
       resolveRefund: this.resolveRefund.bind(this),
       readReceiptOfKey: this.ledger.readReceiptOfKey.bind(this.ledger),

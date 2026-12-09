@@ -31,8 +31,13 @@ type CommerceProviderReceiptFields = CommerceFlowDecisionReceipt & {
   readonly observedAt: string;
 };
 
+/**
+ * The engine record that the receipt of an order action names: the refund
+ * attempt that the action started, or the order itself for a cancellation
+ * that returns no money (a counter sale that is refunded already).
+ */
 type CommerceProviderResource = Readonly<{
-  readonly kind: "refund_attempt";
+  readonly kind: "refund_attempt" | "commerce_order";
   readonly id: string;
   readonly revision: number;
 }>;
@@ -161,7 +166,7 @@ function isCommerceProviderResource(
   return (
     isRecord(value) &&
     hasExactKeys(value, ["kind", "id", "revision"]) &&
-    value.kind === "refund_attempt" &&
+    (value.kind === "refund_attempt" || value.kind === "commerce_order") &&
     typeof value.id === "string" &&
     value.id.trim().length > 0 &&
     value.id.length <= 256 &&

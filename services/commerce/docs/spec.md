@@ -1134,17 +1134,45 @@ Proof: `order-times-journey.test.ts`, `sku-demand-timeline-journey.test.ts`,
 Shopify: order cancellation, refunds, returns and exchanges. Status:
 **Partial**.
 
-- Cancellation: for the whole order, before fulfillment. It refunds every
-  payment of the order and releases its stock. A made-to-order order can be
-  cancelled until its preparation ends: its preparation tickets move to
-  `cancelled` in the same commit, and the stock that they held comes back.
-  An order with a completed ticket is refused with `invalid_transition`
-  (`preparation_ticket`, `completed`, `cancel`): its stock was used.
+- Cancellation: for the whole order, before its hand-over. An online order
+  and a counter sale use the same command. A pickup that is `requested` or
+  `ready_for_pickup` can be cancelled; a shipping fulfillment only while it
+  is `requested`. It refunds every payment of the order and releases its
+  stock. A made-to-order order can be cancelled until its preparation ends:
+  its preparation tickets move to `cancelled` in the same commit, and the
+  stock that they held comes back. An order with a completed ticket is
+  refused with `invalid_transition` (`preparation_ticket`, `completed`,
+  `cancel`): its stock was used. An order that was handed over is refused
+  with `invalid_transition` (`order`, `fulfilled`, `cancel`).
 - A cancellation names the revisions of the order, its payment and its
   fulfillment, and a stale one is refused with `stale_resource_revision`. It
   does not compare its `expectedMerchantRevision`, so another change in the
   shop after the proposal does not refuse it. The refund and the stock come
   from the records as they are at the cancellation.
+- The refund way of a cancellation (Plan 90 Phase 6) is the optional field
+  `refund` of `commerce.cancel-order.v1`:
+  - With no `refund`, what is left of the named payment goes back in the
+    payment's own way: through the provider, to the stored-value account, or
+    as the cash or bank transfer of a manual payment (a counter cash sale).
+    A capture that the provider cannot refund (`providerRefundable: false`,
+    FeliCa and transit IC) is refused with `resource_relationship_invalid`
+    (`payment.providerRefundable`) before anything changes.
+  - `"manual_cash"` is only for a counter sale whose capture the provider
+    cannot refund (else `payment.manualCashRefund`). Commerce calls no
+    provider: it records the refund attempt as succeeded with the reference
+    `manual_cash_<refundAttemptId>` and a manual cash refund of the payment,
+    as `record_counter_manual_cash_refund` does.
+  - `"none"` closes an order that is refunded in full. Every payment of the
+    order must have nothing left to refund and no refund that waits (else
+    `cancellation.refundOutstanding`), so this command never keeps a buyer's
+    money. One commit moves the order and its fulfillment to `cancelled`,
+    cancels the open tickets and releases the stock that the order still
+    holds. A completed ticket stays `completed` and its used stock stays
+    used. Commerce makes no refund attempt and calls no provider;
+    `refundAttemptId` only names the order's cancellation record. The
+    receipt names the order (`commerce_order`), where the other ways name
+    the refund attempt. Without this command a refunded pickup order could
+    not leave the pickup queue: a refunded payment refuses the hand-over.
 - Refund: money spread over lines, tax, duty and shipping, through one
   payment. A refund first reserves its attempt, then the provider answers,
   then the resolution records the receipt. A refund to store credit, or of a
@@ -1190,7 +1218,8 @@ on archived orders.
 
 Proof: `return-journey.test.ts`, `exchange-journey.test.ts`,
 `komoju-after-sale-journey.test.ts`, `tender-refund-journey.test.ts`,
-`plugin-settings-journey.test.ts`, `komoju-provider-refund-journey.test.ts`.
+`plugin-settings-journey.test.ts`, `komoju-provider-refund-journey.test.ts`,
+`counter-sale-cancel-journey.test.ts`, `square-japan-tenders-journey.test.ts`.
 
 ## 16. Customers and notifications
 
@@ -2197,6 +2226,7 @@ States of `OrderLifecycle`:
 | `deliver`              | `fulfillment_pending` | `fulfilled`           | provider         | `handed_to_carrier`, `last_open_fulfillment`       |
 | `deliver_part`         | `fulfillment_pending` | `partially_fulfilled` | provider         | `handed_to_carrier`                                |
 | `cancel`               | `fulfillment_pending` | `cancelled`           | staff            | `preparation_not_completed`, `payments_refundable` |
+| `close_refunded`       | `fulfillment_pending` | `cancelled`           | staff            | `payments_refunded`, `no_handed_over_fulfillment`  |
 | `resolve_cancellation` | `cancelled`           | `cancelled`           | provider, system | none                                               |
 | `exchange`             | `fulfilled`           | `fulfillment_pending` | staff            | `return_received`                                  |
 | `request_return`       | `fulfilled`           | `fulfilled`           | buyer, staff     | none                                               |
@@ -2213,6 +2243,7 @@ stateDiagram-v2
   fulfillment_pending --> fulfilled: deliver
   fulfillment_pending --> partially_fulfilled: deliver_part
   fulfillment_pending --> cancelled: cancel
+  fulfillment_pending --> cancelled: close_refunded
   fulfilled --> fulfillment_pending: exchange
   cancelled --> [*]
 ```
@@ -2230,13 +2261,13 @@ States of `PickupFulfillmentLifecycle`:
 | `completed`        | terminal     | Handed to the buyer.                                                          |
 | `cancelled`        | terminal     | Cancelled with its order.                                                     |
 
-| Event      | From               | To                 | By    | Guards                       |
-| ---------- | ------------------ | ------------------ | ----- | ---------------------------- |
-| `edit`     | `requested`        | `requested`        | staff | `no_handed_over_fulfillment` |
-| `prepare`  | `requested`        | `requested`        | staff | none                         |
-| `ready`    | `requested`        | `ready_for_pickup` | staff | `balance_paid`               |
-| `complete` | `ready_for_pickup` | `completed`        | staff | `payments_paid`              |
-| `cancel`   | `requested`        | `cancelled`        | staff | none                         |
+| Event      | From                            | To                 | By    | Guards                       |
+| ---------- | ------------------------------- | ------------------ | ----- | ---------------------------- |
+| `edit`     | `requested`                     | `requested`        | staff | `no_handed_over_fulfillment` |
+| `prepare`  | `requested`                     | `requested`        | staff | none                         |
+| `ready`    | `requested`                     | `ready_for_pickup` | staff | `balance_paid`               |
+| `complete` | `ready_for_pickup`              | `completed`        | staff | `payments_paid`              |
+| `cancel`   | `requested`, `ready_for_pickup` | `cancelled`        | staff | none                         |
 
 ```mermaid
 stateDiagram-v2
@@ -2244,6 +2275,7 @@ stateDiagram-v2
   requested --> ready_for_pickup: ready
   ready_for_pickup --> completed: complete
   requested --> cancelled: cancel
+  ready_for_pickup --> cancelled: cancel
   completed --> [*]
   cancelled --> [*]
 ```

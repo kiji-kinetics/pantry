@@ -77,7 +77,11 @@ the same approval and `execute` routes.
    engine action, the engine checks the signed revisions at commit and refuses a
    changed record with `stale_resource_revision` or `stale_merchant_revision`. A
    cancellation checks only its order, payment and fulfillment, so another change in
-   the shop between the proposal and the run does not refuse it.
+   the shop between the proposal and the run does not refuse it. A proposal to cancel
+   an order that was handed over, is cancelled, or has a refund that is not complete
+   answers 409 `commerce_action_order_handed_over`, `commerce_action_order_cancelled`
+   or `commerce_action_order_refund_incomplete`, and the agent gets the same reason in
+   words. The Register's "Cancel sale" sends the same proposal for a counter sale.
 5. **Settle.** A receipt makes the entry `confirmed`, `failed` or `indeterminate`. A
    payout run records only `confirmed` or `failed`. The receipt of an engine action
    comes from the answer of the engine: the command receipt, or at a reconcile the
@@ -492,6 +496,7 @@ Neighbours:
     [mock shop](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-39-mock-shop-2026-10-01.md).
 - E2E journeys in `workers/platform/tests/e2e/` (`.test.ts`):
   - Actions: `slack-commerce-approval`, `pi-commerce-actions`, `portal-order-cancel`,
+    `counter-sale-cancel`,
     `slack-offer-price-change`, `pi-cafe-menu-publication`,
     `pi-commerce-description`, `commerce-propose-permission`,
     `commerce-propose-switch-on`, `commerce-propose-unbound-channel`,

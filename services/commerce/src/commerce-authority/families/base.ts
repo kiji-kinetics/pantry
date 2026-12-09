@@ -93,6 +93,7 @@ import {
 import {
   cancellationReservation,
   cancellationResolutionMutation,
+  refundedOrderCloseMutation,
   refundReservation,
   refundResolutionMutation,
 } from "../after-sale-mutations.ts";
@@ -194,6 +195,7 @@ import {
   AfterSaleCommandAuthority,
   type CancellationReservationPlan,
   type CancellationResolutionPlan,
+  type RefundedOrderClosePlan,
   type RefundReservationPlan,
   type RefundResolutionPlan,
 } from "../after-sale-cancellation.ts";
@@ -894,6 +896,16 @@ export abstract class CommerceAuthorityBase {
         this.now(),
         this.customers,
       ),
+    );
+  }
+
+  protected closeRefundedOrder(
+    command: CancelCommerceOrderV1,
+    merchant: MerchantRow,
+    plan: RefundedOrderClosePlan,
+  ): CommerceMutationResultV1 {
+    return this.ledger.commit(
+      refundedOrderCloseMutation(command, merchant, plan, this.now()),
     );
   }
 

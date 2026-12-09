@@ -20,6 +20,7 @@ import {
   handOverCounterSale,
   markCounterSalePickupReady,
   openRegisterMenuSale,
+  proposeCounterSaleCancellation,
   readCounterRegister,
   readCounterSale,
   reconcileCounterSale,
@@ -52,6 +53,13 @@ type RegisterRouteProps = Readonly<{
   organisationId: string;
   /** Counters & payments, where a person turns on cash or adds a terminal. */
   countersHref?: string;
+  /**
+   * True for a person who may send a cancellation for approval: an owner or
+   * an admin. The Register shows "Cancel sale" only to them.
+   */
+  canCancelSale?: boolean;
+  /** Orders, where the approval of a cancellation waits. */
+  ordersHref?: string;
 }>;
 
 /**
@@ -84,6 +92,10 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
   const [activeSale, setActiveSale] = React.useState<CounterSale | null>(null);
   const [busyAction, setBusyAction] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  /** The order whose cancellation this Register sent for approval. */
+  const [cancellationSentFor, setCancellationSentFor] = React.useState<
+    string | null
+  >(null);
   const messages = useMessages(REGISTER_MESSAGES);
   const cafe = useMessages(CAFE_MESSAGES);
 
@@ -522,6 +534,25 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
     }
   }
 
+  async function handleCancelSale(): Promise<void> {
+    const order = activeSale?.afterSale?.order;
+    if (order === undefined) return;
+    setBusyAction("cancel-sale");
+    setErrorMessage(null);
+    try {
+      await proposeCounterSaleCancellation(
+        props.organisationId,
+        order,
+        defaultCounterSaleMutate,
+      );
+      setCancellationSentFor(order.id);
+    } catch (error) {
+      setErrorMessage(errorText(error));
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   function handleNewSale(): void {
     setActiveSale(null);
     setPinnedSaleId(null);
@@ -677,6 +708,13 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
             onSwitchToCash={handleSwitchToCash}
             onHandOverNow={handleHandOverNow}
             onNewSale={handleNewSale}
+            onCancelSale={
+              props.canCancelSale === true ? handleCancelSale : undefined
+            }
+            cancellationSent={
+              activeSale.afterSale?.order.id === cancellationSentFor
+            }
+            ordersHref={props.ordersHref}
           />
         ) : (
           <>
@@ -904,6 +942,10 @@ function ActiveSalePanel(
     onSwitchToCash: () => Promise<void>;
     onHandOverNow: () => Promise<void>;
     onNewSale: () => void;
+    /** Absent for a person who may not send a cancellation for approval. */
+    onCancelSale: (() => Promise<void>) | undefined;
+    cancellationSent: boolean;
+    ordersHref: string | undefined;
   }>,
 ): React.ReactNode {
   const messages = useMessages(REGISTER_MESSAGES);
@@ -912,6 +954,7 @@ function ActiveSalePanel(
   const total = sale.quote?.amount;
   const completed = sale.state === "complete";
   const handedOver = sale.afterSale?.fulfillment.state === "completed";
+  const cancelled = sale.afterSale?.order.state === "cancelled";
   const cash = sale.manualTender ?? null;
   const cashAmount = (amountMinor: number | null, currency: string): string =>
     amountMinor === null ? "—" : formatMoney(amountMinor, currency);
@@ -952,7 +995,11 @@ function ActiveSalePanel(
 
       {completed ? (
         <div className="register-action-row">
-          {!handedOver ? (
+          {cancelled ? (
+            <p>{messages.saleCancelled}</p>
+          ) : handedOver ? (
+            <p>{messages.handedOver}</p>
+          ) : (
             <Button
               variant="primary"
               size="lg"
@@ -964,16 +1011,36 @@ function ActiveSalePanel(
                 ? messages.handingOver
                 : messages.handOverNow}
             </Button>
-          ) : (
-            <p>{messages.handedOver}</p>
           )}
           <ReceiptPrintControl
             organisationId={props.organisationId}
             checkoutId={sale.checkoutId}
           />
           <Button variant="secondary" onClick={props.onNewSale}>
-            {handedOver ? messages.newSale : messages.queueAndNewSale}
+            {handedOver || cancelled
+              ? messages.newSale
+              : messages.queueAndNewSale}
           </Button>
+          {/* A paid sale that is not handed over can be cancelled, after an
+              owner or admin approves it (Plan 90 Phase 6). */}
+          {cancelled || handedOver ? null : props.cancellationSent ? (
+            <p role="status">
+              {messages.cancellationWaits}{" "}
+              {props.ordersHref === undefined ? null : (
+                <Link to={props.ordersHref}>{messages.openOrders}</Link>
+              )}
+            </p>
+          ) : props.onCancelSale === undefined ? null : (
+            <Button
+              variant="danger"
+              disabled={props.busyAction !== null}
+              onClick={() => void props.onCancelSale?.()}
+            >
+              {props.busyAction === "cancel-sale"
+                ? messages.sendingCancellation
+                : messages.cancelSale}
+            </Button>
+          )}
         </div>
       ) : (
         <div className="register-tender-section">

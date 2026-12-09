@@ -144,6 +144,14 @@ const cancelCommerceOrderV1Schema = ReadonlyStrictObject({
   fulfillmentRevision: PositiveInteger,
   refundAttemptId: text,
   reason: boundedTextSchema(512),
+  /**
+   * How the money goes back, when it is not the payment's own way: cash from
+   * the drawer for a capture that the provider cannot refund, or nothing for
+   * an order that is refunded in full.
+   */
+  refund: Type.Optional(
+    Type.Union([Type.Literal("manual_cash"), Type.Literal("none")]),
+  ),
 });
 export type CancelCommerceOrderV1 = Static<typeof cancelCommerceOrderV1Schema>;
 

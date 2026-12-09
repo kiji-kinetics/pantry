@@ -270,22 +270,36 @@ export function renderCommerceActionChange(
           </div>
         </dl>
       );
-    case "cancel_order":
+    case "cancel_order": {
+      // A counter sale that is refunded already gets no second refund.
+      const noRefund =
+        details.execution.kind === "commerce_counter_sale" &&
+        details.execution.refundWay === "none";
       return (
         <>
-          <p className="action-summary">
-            <span>{facts.refundAmount}</span>:{" "}
-            <strong>
-              <bdi>{formatCommerceActionAmount(action.amount, language)}</bdi>
-            </strong>
-          </p>
+          {noRefund ? null : (
+            <p className="action-summary">
+              <span>{facts.refundAmount}</span>:{" "}
+              <strong>
+                <bdi>{formatCommerceActionAmount(action.amount, language)}</bdi>
+              </strong>
+            </p>
+          )}
           <p className="action-guidance">
-            {messages.cancellation[details.execution.kind]}
+            {details.execution.kind === "commerce_counter_sale"
+              ? messages.cancellation.counterSale[details.execution.refundWay]
+              : messages.cancellation[details.execution.kind]}
           </p>
           <dl className="action-change-facts">
             <div>
               <dt>{messages.refund}</dt>
-              <dd>{messages.cancellation.refunds[details.refund]}</dd>
+              <dd>
+                {
+                  messages.cancellation.refunds[
+                    noRefund ? "none" : details.refund
+                  ]
+                }
+              </dd>
             </div>
             <div>
               <dt>{facts.restockItems}</dt>
@@ -302,6 +316,7 @@ export function renderCommerceActionChange(
           </dl>
         </>
       );
+    }
     case "attach_tracking":
       return (
         <dl className="action-change-facts">

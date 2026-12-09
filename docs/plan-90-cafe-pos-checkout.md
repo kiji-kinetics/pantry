@@ -265,7 +265,8 @@ Plans 81, 82, 87, and 89:
   counter refund. A person at
   the counter taps **Charge** or **Record cash** after seeing the total, and
   chat-proposed refunds continue through `commerce_propose_refund` (`owner` or
-  `admin` approval card).
+  `admin` approval card). Since Phase 6 the agent proposes the cancellation of
+  a counter sale with `commerce_propose_action`, through the same approval.
 - Customer-supplied free text never enters counter basket commands; if a
   session has `writer: "outside"` (Plan 89), `surface` staging commands affect
   only that operator's screen view and have no financial or record consequence.
@@ -357,6 +358,7 @@ nothing:
 | 4A | `gmo_stera` `lan_gateway` binding, `DeviceFleetActor` exclusivity, `shop-gateway` `terminal_collect` protocol, and `--simulate` E2E | 1 week | Phase 1 + Plan 85 | Done, released |
 | 4B | Physical GMO `stera terminal` LAN POS-link framing and hardware certification in `crates/shop-gateway` | 2 weeks | Official POS-link spec from SMBC / GMO-FG + `stera terminal` | Deferred until the POS-link spec and a `stera terminal` exist (runbook step C) |
 | 5 | Optional Star `MCP31LB` receipt print and `mJ-Drawer` kick through `shop-gateway` | 1 week | Physical `MCP31LB` printer (+ optional `mJ-Drawer`) | Done in simulation, released. Printer check deferred (runbook step D) |
+| 6 | Cancel a counter sale before pickup, for a person and for Sous Chef (9 December 2026) | 2 days | Phase 1 and Phase 2 | Built. Not released |
 
 ### Phase 1 — Underclerk counter menu, modifiers, and cash tender — done
 
@@ -637,6 +639,96 @@ print goes ahead), the DK-port pulse with `mJ-Drawer`, and the newest edition
 of the specification (Rev. 4.50 needs a sign-in). The certification prints a
 Japanese receipt, opens the drawer, and checks paper out, cover open, a power
 cut during a print and a LAN unplug.
+
+### Phase 6 — Cancel a counter sale before pickup — built, not released
+
+The production gate of Refactor 19 (8 December 2026) found this gap. The
+order page offers "Cancel order", but the governed cancellation took only an
+online order and answered `commerce_action_invalid` for a counter sale. A
+refund from the Register leaves the pickup open, and Commerce refuses the
+hand-over of a refunded sale. So a refunded sale stayed in the barista's
+queue with no way out: the test sale Z-431 in production is one.
+
+**The path.** A counter sale is cancelled through the governed action
+`cancel_order`, the same action as an online order. A person proposes it on
+the order page or in the Register, and Sous Chef proposes it with
+`commerce_propose_action`. The same checks, the same approval (an owner or an
+admin, after a fresh sign-in) and the same receipt apply to both. Nothing
+changes before the approval. This follows D9: an agent proposes, and a person
+approves a movement of money.
+
+**What one cancellation does.** In one Commerce commit, the order and its
+pickup become `cancelled`, the open preparation tickets become `cancelled`,
+and the stock that the sale held comes back. The money depends on the sale:
+
+| The sale | The refund | What the approval card says |
+| --- | --- | --- |
+| Paid in cash | Staff hand the cash back. Commerce records the refund of the cash tender and calls no provider. | Refund in cash, with the amount |
+| Paid by card or QR code on a terminal | Commerce asks the payment provider for the refund. | Refund to the payment, with the amount |
+| Paid by FeliCa or transit IC (`providerRefundable: false`) | Staff hand the cash back (D6). Commerce records a manual cash refund and calls no provider. | Refund in cash, with the amount |
+| Already refunded in full | No refund. The cancellation only closes the pickup and gives the stock back. | No refund: the sale is already refunded |
+| Already handed over | Refused. Nothing changes. | "This order is already handed over. Refund it instead." |
+
+**Rules.**
+
+- "Before pickup" means before the hand-over. A pickup in `requested` or in
+  `ready_for_pickup` can be cancelled. The same rule now applies to an online
+  pickup order.
+- A sale with money still to return keeps the rule of Commerce section 15: it
+  can be cancelled until its preparation ends. After a drink is made, refund
+  the sale first, then cancel it.
+- A sale that is refunded in full can be cancelled also after its drink is
+  made. A completed ticket stays `completed` and its used stock stays used.
+  The rest of the held stock comes back.
+- A sale that is refunded in part, or that has a refund that waits for the
+  provider, is refused at the proposal. Complete the refund first.
+- The approval signs the refund way and the amount. Commerce checks them
+  again at the commit: a no-refund cancellation of a sale that still holds
+  money is refused, and so is a cash refund of a capture that the provider
+  can refund.
+- A second run of the same approved action changes nothing: Commerce answers
+  the first receipt.
+
+**Commerce** (`services/commerce`). `commerce.cancel-order.v1` gets the
+optional field `refund`: `"manual_cash"` or `"none"`. With no field, the
+command works as before, and it now refuses a capture that the provider
+cannot refund (`payment.providerRefundable`), where it called the provider
+before. The pickup machine takes `cancel` also from `ready_for_pickup`, and
+the order machine gets `close_refunded`. No schema step and no D1 patch.
+
+**Platform.** The cancellation authority of a counter sale is the new
+execution `commerce_counter_sale` of the action path: the payment and pickup
+revisions, the refund way (`payment`, `manual_cash` or `none`) and the amount.
+A cancellation that the approval signed for an online order keeps its path.
+A refused proposal answers with a reason that a person can read:
+`commerce_action_order_handed_over`, `commerce_action_order_cancelled` and
+`commerce_action_order_refund_incomplete`.
+
+**Portal.** The order page's "Cancel order" works for a counter sale and says
+that the refund is what the customer has not got back. The Register shows
+"Cancel sale" on a paid sale that is not handed over; it sends the same
+proposal and names where the approval waits.
+
+**Sous Chef.** `commerce_propose_action` with `cancel_order` covers a counter
+sale. The tool text no longer says that Sous Chef cannot cancel one.
+
+**Not built.** A cancellation does not open the cash drawer (Phase 5): the
+approval can come from a person who is not at the counter. A partial
+cancellation of some lines is not built.
+
+Proof: the Commerce journeys `tests/counter-sale-cancel-journey.test.ts`
+(cash, a ready pickup, a refunded sale with and without a made drink, a paid
+sale with a made drink, a handed-over sale), `tests/square-japan-tenders-journey.test.ts`
+(card through Square, FeliCa as cash) and `tests/state-machine-journey.test.ts`;
+the Platform journeys `tests/e2e/counter-sale-cancel.test.ts` (a person: the
+approval, an operator refused, the queue, the stock, one refund, a refunded
+sale closed with no second refund, a handed-over sale refused) and the fourth
+thread of `tests/e2e/pi-commerce-actions.test.ts` (Sous Chef).
+
+**Production order Z-431** (`order_refactor-19-gate-cash-2`, ¥680, refunded
+in cash on 8 December). After the release: open Orders, open the order, press
+"Cancel order", choose a reason and send it. Approve the card. The card says
+"No refund". The pickup leaves the queue and the held stock comes back.
 
 ## Out of scope
 

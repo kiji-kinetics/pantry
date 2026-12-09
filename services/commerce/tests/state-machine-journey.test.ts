@@ -362,7 +362,7 @@ async function driveStateMachines(): Promise<void> {
       await staff.markReady(ben.orderId),
     );
     matrix.observed("pickup_fulfillment", "requested", "ready", "applied");
-    // A ready pickup takes no edit and no cancellation, and is ready once.
+    // A ready pickup takes no edit, and is ready once.
     matrix.check(
       "pickup_fulfillment",
       "ready_for_pickup",
@@ -374,12 +374,6 @@ async function driveStateMachines(): Promise<void> {
       "ready_for_pickup",
       "ready",
       await staff.markReady(ben.orderId),
-    );
-    matrix.check(
-      "pickup_fulfillment",
-      "ready_for_pickup",
-      "cancel",
-      await staff.cancel(ben.orderId),
     );
     matrix.check(
       "order",
@@ -447,6 +441,38 @@ async function driveStateMachines(): Promise<void> {
         100,
       ),
     );
+
+    // Eve cancels after her pickup is ready: a pickup that is not handed
+    // over can still be cancelled (Plan 90 Phase 6).
+    const eve = await placeAtStorefront(buyer, "eve");
+    expect(await staff.markReady(eve.orderId)).toMatchObject({
+      outcome: "applied",
+    });
+    matrix.check(
+      "pickup_fulfillment",
+      "ready_for_pickup",
+      "cancel",
+      await staff.cancel(eve.orderId),
+    );
+
+    // Staff refund Fay's order in full before its pickup. A cancellation
+    // with no refund closes it; an order that holds money refuses that close
+    // by its guard, and a closed order takes nothing more.
+    const fay = await placeAtStorefront(buyer, "fay");
+    expect(await staff.cancel(fay.orderId, "none")).toMatchObject({
+      outcome: "rejected",
+      error: { field: "cancellation.refundOutstanding" },
+    });
+    expect(await staff.refundAll(fay.orderId, "refund_fay_all")).toMatchObject({
+      outcome: "applied",
+    });
+    matrix.check(
+      "order",
+      "fulfillment_pending",
+      "close_refunded",
+      await staff.cancel(fay.orderId, "none"),
+    );
+    await probeOrder(staff, buyer, matrix, fay, "cancelled");
 
     const report = matrix.report();
     expect(report.unexplained).toEqual([]);
@@ -539,6 +565,7 @@ async function probeOrder(
     ["ready_pickup", () => staff.markReady(orderId)],
     ["complete_pickup", () => staff.completePickup(orderId)],
     ["cancel", () => staff.cancel(orderId)],
+    ["close_refunded", () => staff.cancel(orderId, "none")],
     ["exchange", () => staff.exchange(orderId)],
     ["request_return", () => staff.requestReturn(orderId, line)],
     ["refund", () => staff.refund(orderId, line, `refund_probe_${state}`, 100)],

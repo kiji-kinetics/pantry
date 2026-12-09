@@ -431,6 +431,15 @@ function renderRegister(page: PageContext): React.ReactNode {
         page.state.workspace.workspaceHandle,
         "terminals",
       )}
+      canCancelSale={
+        page.state.organisation.membership.role === "owner" ||
+        page.state.organisation.membership.role === "admin"
+      }
+      ordersHref={workspacePagePath(
+        page.state.organisation.membership.organisationHandle,
+        page.state.workspace.workspaceHandle,
+        "orders",
+      )}
     />
   );
 }

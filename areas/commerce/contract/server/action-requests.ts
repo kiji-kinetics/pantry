@@ -233,7 +233,8 @@ export type CommerceCancellationRequest = Variant<
   "cancel_order"
 >;
 
-export type CommerceCancellationAuthority = Readonly<{
+/** The cancellation of an online order: its whole payment goes back. */
+type CommerceOnlineCancellationAuthority = Readonly<{
   readonly kind: "commerce_full_refund";
   readonly merchantRevision: number;
   readonly paymentId: string;
@@ -246,6 +247,41 @@ export type CommerceCancellationAuthority = Readonly<{
   readonly refundAmountMinor: number;
   readonly refundCurrency: string;
 }>;
+
+/**
+ * How the money of a cancelled counter sale goes back (Plan 90 Phase 6):
+ * `provider` through the payment provider, `cash` as the cash of a cash
+ * sale, `manual_cash` as cash for a capture that the provider cannot refund
+ * (FeliCa, transit IC), and `none` for a sale that is refunded in full.
+ */
+export const COMMERCE_COUNTER_REFUND_WAYS = [
+  "provider",
+  "cash",
+  "manual_cash",
+  "none",
+] as const;
+
+type CommerceCounterRefundWay = (typeof COMMERCE_COUNTER_REFUND_WAYS)[number];
+
+/**
+ * The cancellation of a counter sale before its hand-over. The approval
+ * signs the refund way and the amount; the amount is zero only with `none`.
+ */
+type CommerceCounterSaleCancellationAuthority = Readonly<{
+  readonly kind: "commerce_counter_sale";
+  readonly merchantRevision: number;
+  readonly paymentId: string;
+  readonly paymentRevision: number;
+  readonly fulfillmentId: string;
+  readonly fulfillmentRevision: number;
+  readonly refundWay: CommerceCounterRefundWay;
+  readonly refundAmountMinor: number;
+  readonly refundCurrency: string;
+}>;
+
+export type CommerceCancellationAuthority =
+  | CommerceOnlineCancellationAuthority
+  | CommerceCounterSaleCancellationAuthority;
 
 type CommerceCancellationPathFields = Readonly<{
   readonly kind: "cancel_order";

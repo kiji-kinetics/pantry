@@ -128,7 +128,8 @@ export class OrderDesk extends StaffDesk {
     );
   }
 
-  async cancel(orderId: string) {
+  /** Cancels an order; `none` closes one that is refunded in full. */
+  async cancel(orderId: string, refund?: "none") {
     const payment = await this.#firstPayment(orderId);
     return this.edit(
       this.admin.cancelOrder({
@@ -137,6 +138,7 @@ export class OrderDesk extends StaffDesk {
         paymentRevision: payment.revision,
         refundAttemptId: `refund_cancel_${orderId}_${this.step}`,
         reason: "Buyer cancelled",
+        ...(refund === undefined ? {} : { refund }),
       }),
     );
   }
@@ -264,6 +266,37 @@ export class OrderDesk extends StaffDesk {
           shippingAllocation: jpy(0),
         },
         reason: "Dented tin",
+      }),
+    );
+  }
+
+  /** Refunds the whole first payment of an order: each line and its tax. */
+  async refundAll(orderId: string, refundAttemptId: string) {
+    const order = await this.order(orderId);
+    const payment = await this.#firstPayment(orderId);
+    const taxOnTop = order.totals.taxIncluded !== true;
+    return this.edit(
+      this.admin.refundOrder({
+        ...(await this.base(`refund_${refundAttemptId}`)),
+        orderId,
+        orderRevision: order.revision,
+        paymentId: payment.id,
+        paymentRevision: payment.revision,
+        refundAttemptId,
+        refundPolicyId: "refund_policy_standard",
+        amount: payment.amount,
+        allocation: {
+          lineAllocations: order.lineItems.map((line) => ({
+            orderLineId: line.id,
+            amount: line.lineTotal,
+          })),
+          taxAllocations: order.lineItems
+            .filter((line) => taxOnTop && line.tax.amountMinor > 0)
+            .map((line) => ({ orderLineId: line.id, amount: line.tax })),
+          dutyAllocations: [],
+          shippingAllocation: order.totals.shipping,
+        },
+        reason: "Order returned in full",
       }),
     );
   }

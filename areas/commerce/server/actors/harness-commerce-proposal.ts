@@ -88,7 +88,12 @@ import {
 } from "@kiji-kinetics/area-kitchen-contract/server/stock-action-plan";
 import { stockOperationResourceId } from "@kiji-kinetics/area-kitchen-contract/server/stock-action";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
-import { resolveCommerceCancellationAuthority } from "../provider";
+import {
+  commerceCancellationRefusalCode,
+  resolveCommerceCancellationAuthority,
+  type CommerceCancellationRefusal,
+} from "../provider";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import { commerceProviderResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
@@ -167,17 +172,36 @@ export async function proposeCommerceActionForHarness(
         requestedAt: new Date(actionNow).toISOString(),
       });
       await requireSessionExecution(input.execution, input.lease);
-      return authority.ok
-        ? buildCommerceCancellationActionDraft({
-            request,
-            authority: authority.value,
-          })
-        : {
-            ok: false,
-            error: { code: "commerce_cancellation_authority_unavailable" },
-          };
+      if (authority.ok)
+        return buildCommerceCancellationActionDraft({
+          request,
+          authority: authority.value,
+        });
+      // A state of the order that a person can act on reaches the agent in
+      // words; the Portal answers the same refusal to a person.
+      if (authority.error.code === "commerce_cancellation_refused")
+        throw new ToolRequestError(
+          cancellationRefusalText(authority.error.reason),
+        );
+      return {
+        ok: false,
+        error: { code: "commerce_cancellation_authority_unavailable" },
+      };
     },
   });
+}
+
+/** Why an order cannot be cancelled now, in words that the agent passes on. */
+function cancellationRefusalText(reason: CommerceCancellationRefusal): string {
+  const code = commerceCancellationRefusalCode(reason);
+  switch (reason) {
+    case "handed_over":
+      return `${code}: this order is already handed over, so it cannot be cancelled. Nothing was proposed. If the customer needs the money back, propose a refund with commerce_propose_refund.`;
+    case "cancelled":
+      return `${code}: this order is already cancelled. Nothing was proposed.`;
+    case "refund_incomplete":
+      return `${code}: a refund of this order is not complete: it is a part refund, or it waits for the payment provider. Nothing was proposed. Refund the rest or wait for the refund, then propose the cancellation again.`;
+  }
 }
 
 /**
@@ -939,9 +963,12 @@ async function recordCommerceProposal(
       text: commerceApprovalCardTexts
         .use()
         .waitingCardText(
-          commerceApprovalCardTexts
-            .use()
-            .changeSummary(shared.request, shared.changeFacts),
+          // A cancellation's refund way and amount are in its signed path.
+          shared.request.kind === "cancel_order"
+            ? commerceApprovalCardTexts.use().actionSummary(ledger.value.action)
+            : commerceApprovalCardTexts
+                .use()
+                .changeSummary(shared.request, shared.changeFacts),
           slackMayApproveAction(ledger.value.action),
         ),
     },

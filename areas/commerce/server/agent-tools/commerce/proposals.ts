@@ -81,9 +81,13 @@ export const commerceActionProposal = defineCommerceTool({
     "For publish_catalog_listing, give productId, productRevision, variantId, variantRevision, offerId, offerRevision, salesChannelId and salesChannelRevision from commerce_entity_context. " +
     "For cancel_order, give resourceId (the order id) and expectedRevision (its revision) from commerce_entity_context, " +
     "reason as one code: customer_requested, fraud_suspected or inventory_unavailable, " +
-    "refund ('none' or 'full'), restock, notifyCustomer, and note: the person's words, or null. " +
-    "cancel_order covers an online order that is paid and waits for fulfilment. It does not cover a sale at the counter Register: " +
-    "tell the person that you cannot cancel a counter sale. " +
+    "and refund 'full', restock true, notifyCustomer false and note null: another value is refused. " +
+    "cancel_order covers an online order and a sale at the counter Register, until the order is handed over. " +
+    "A cancellation returns all of the money that the customer has not got back: to the card through the payment provider, or as cash that staff hand back for a cash sale and for a FeliCa or transit IC sale. " +
+    "A counter sale that is refunded in full already is only closed: it leaves the pickup queue, its held stock comes back, and no second refund is made. " +
+    "The approval card names the refund way and the amount. " +
+    "An order that is handed over or cancelled is refused, and so is an order with a part refund or a refund that waits. " +
+    "A paid order whose drink is already made is refused when the approved action runs: propose a refund of it first, then the cancellation. " +
     "Set every field that the kind does not use to null. " +
     "Call as tools.commerce_propose_action({ request: { ... } }).",
   input: jsonSchema({

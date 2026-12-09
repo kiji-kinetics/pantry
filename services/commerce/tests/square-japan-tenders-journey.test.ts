@@ -219,9 +219,69 @@ async function squareJapanTendersJourney(): Promise<void> {
       receipt: { commandKind: "record_counter_cash_payment" },
     });
 
+    // 5. A cancellation before pickup (Plan 90 Phase 6). A card sale goes
+    //    back through Square. A FeliCa sale cannot: the ordinary cancellation
+    //    is refused with no call to Square, and the cash cancellation records
+    //    cash from the drawer.
+    const cardToCancel = await desk.sellOnTerminal("card_2", "card", binding);
+    expect(await desk.cancel(cardToCancel.order, "manual_cash")).toMatchObject(
+      rejectedWith({ field: "payment.manualCashRefund" }),
+    );
+    const cardCancelled = await desk.cancel(cardToCancel.order, undefined);
+    expect(cardCancelled).toMatchObject({
+      outcome: "applied",
+      receipt: { commandKind: "cancel_order" },
+    });
+    expect(square.refundRequests).toHaveLength(3);
+    expect(await desk.afterCancel(cardToCancel.order.id)).toMatchObject({
+      order: "cancelled",
+      pickup: "cancelled",
+      payment: "refunded",
+    });
+
+    const felicaToCancel = await desk.sellOnTerminal(
+      "felica_2",
+      "felica",
+      binding,
+    );
+    const refusedProviderCancel = await desk.cancel(
+      felicaToCancel.order,
+      undefined,
+    );
+    expect(refusedProviderCancel).toMatchObject(
+      rejectedWith({ field: "payment.providerRefundable" }),
+    );
+    expect(await desk.afterCancel(felicaToCancel.order.id)).toMatchObject({
+      order: "fulfillment_pending",
+      pickup: "requested",
+      payment: "captured",
+      refunds: [],
+    });
+    const felicaCancelled = await desk.cancel(
+      felicaToCancel.order,
+      "manual_cash",
+    );
+    expect(felicaCancelled).toMatchObject({
+      outcome: "applied",
+      receipt: {
+        commandKind: "cancel_order",
+        resource: { kind: "refund_attempt" },
+      },
+    });
+    expect(square.refundRequests).toHaveLength(3);
+    expect(await desk.afterCancel(felicaToCancel.order.id)).toEqual({
+      order: "cancelled",
+      pickup: "cancelled",
+      payment: "refunded",
+      refunds: [expect.stringMatching(/^manual_cash_/u)],
+    });
+
     Object.assign(evidence, {
       createdPaymentTypes: square.createdPaymentTypes,
       refundRequests: square.refundRequests,
+      cardCancelled,
+      refusedProviderCancel,
+      felicaCancelled,
       cardAttempt: cardSale.sale.paymentAttempt?.lifecycle,
       felicaAttempt: felicaSale.sale.paymentAttempt?.lifecycle,
       refusedProviderRefund,
@@ -651,6 +711,47 @@ class JapanTerminalDesk extends StaffDesk {
         reason: "Customer refund",
       }),
     );
+  }
+
+  /** Cancels a sale that is not handed over, in the given refund way. */
+  async cancel(order: CommerceOrderV1, refund: "manual_cash" | undefined) {
+    const record = await required(
+      this.admin.readOrderRecord(merchantId, order.id),
+    );
+    const payment = record.payments[0]!;
+    const fulfillment = record.fulfillments[0]!;
+    const name = `cancel_${order.id}_${refund ?? "payment"}`;
+    return this.edit(
+      this.admin.cancelOrder({
+        ...(await this.base(name)),
+        orderId: order.id,
+        orderRevision: record.order.revision,
+        paymentId: payment.id,
+        paymentRevision: payment.revision,
+        fulfillmentId: fulfillment.id,
+        fulfillmentRevision: fulfillment.revision,
+        refundAttemptId: `refund_${name}`,
+        reason: "customer_requested",
+        ...(refund === undefined ? {} : { refund }),
+      }),
+    );
+  }
+
+  /** The states of a sale and the references of its succeeded refunds. */
+  async afterCancel(orderId: string) {
+    const record = await required(
+      this.admin.readOrderRecord(merchantId, orderId),
+    );
+    return {
+      order: record.order.lifecycle.state,
+      pickup: record.fulfillments[0]?.lifecycle.state,
+      payment: record.payments[0]?.lifecycle.state,
+      refunds: record.refundAttempts.map((attempt) =>
+        attempt.lifecycle.state === "succeeded"
+          ? attempt.lifecycle.providerRefundReference
+          : attempt.lifecycle.state,
+      ),
+    };
   }
 
   async manualCashRefund(

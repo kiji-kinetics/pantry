@@ -94,11 +94,12 @@ export function CommerceActionTrace({
                 </time>
               </dd>
             </dl>
-            {action.receipt.projectionKind === "commerce_order" && (
-              <p>
-                {messages.refundAttempt(action.receipt.providerResource.id)}
-              </p>
-            )}
+            {action.receipt.projectionKind === "commerce_order" &&
+              action.receipt.providerResource.kind === "refund_attempt" && (
+                <p>
+                  {messages.refundAttempt(action.receipt.providerResource.id)}
+                </p>
+              )}
           </TraceCollapsibleContent>
         </TraceCollapsible>
       )}

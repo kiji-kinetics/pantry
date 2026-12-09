@@ -17,6 +17,7 @@ import {
   type CancellationReservationPlan,
   type CancellationResolutionPlan,
   type RefundCommand,
+  type RefundedOrderClosePlan,
   type RefundReservationPlan,
   type RefundResolutionPlan,
 } from "./after-sale-cancellation.ts";
@@ -41,17 +42,12 @@ import type {
   MerchantRow,
 } from "./ledger.ts";
 
-export function cancellationReservation(
-  command: CancelCommerceOrderV1,
-  merchant: MerchantRow,
-  plan: CancellationReservationPlan,
-  digest: string,
-): CommerceReservation {
+/** The records that every cancellation changes, and their writes. */
+function cancelledRecords(
+  merchantId: string,
+  plan: RefundedOrderClosePlan,
+): Pick<CommerceReservation, "observations" | "write"> {
   return {
-    command,
-    merchant,
-    committedAt: command.requestedAt,
-    commandDigest: digest,
     observations: [
       orderObservation(plan.order),
       fulfillmentObservation(plan.fulfillment),
@@ -59,26 +55,65 @@ export function cancellationReservation(
       ...plan.positions.map(inventoryPositionObservation),
     ],
     write: (database) => {
-      writeOrder(database, command.merchantId, plan.order);
-      writeFulfillment(database, command.merchantId, plan.fulfillment);
+      writeOrder(database, merchantId, plan.order);
+      writeFulfillment(database, merchantId, plan.fulfillment);
       for (const ticket of plan.tickets)
-        writeCancelledTicket(database, command.merchantId, ticket);
-      for (const allocation of plan.allocations) {
-        writeInventoryAllocation(
-          database,
-          command.merchantId,
-          "release",
-          allocation,
-        );
-      }
+        writeCancelledTicket(database, merchantId, ticket);
+      for (const allocation of plan.allocations)
+        writeInventoryAllocation(database, merchantId, "release", allocation);
       for (const position of plan.positions) {
         updateInventoryPosition(
           database,
-          command.merchantId,
+          merchantId,
           position.revision - 1,
           position,
         );
       }
+    },
+  };
+}
+
+/**
+ * The close of an order that is refunded in full: one commit with its
+ * receipt, which names the order. No refund attempt exists.
+ */
+export function refundedOrderCloseMutation(
+  command: CancelCommerceOrderV1,
+  merchant: MerchantRow,
+  plan: RefundedOrderClosePlan,
+  committedAt: string,
+): CommerceMutation {
+  const records = cancelledRecords(command.merchantId, plan);
+  return {
+    command,
+    merchant,
+    committedAt,
+    commandKind: "cancel_order",
+    resource: {
+      kind: "commerce_order",
+      id: plan.order.id,
+      revision: plan.order.revision,
+    },
+    observations: records.observations,
+    write: records.write,
+  };
+}
+
+export function cancellationReservation(
+  command: CancelCommerceOrderV1,
+  merchant: MerchantRow,
+  plan: CancellationReservationPlan,
+  digest: string,
+): CommerceReservation {
+  const records = cancelledRecords(command.merchantId, plan);
+  return {
+    command,
+    merchant,
+    committedAt: command.requestedAt,
+    commandDigest: digest,
+    observations: records.observations,
+    write: (database) => {
+      records.write(database);
       reserveRefundAttempt(
         database,
         command.merchantId,

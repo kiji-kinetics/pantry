@@ -26,14 +26,15 @@ import {
   parseCommerceActionRecordResponse,
   type CommerceActionRecord,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
-import { assertNever } from "@kiji-kinetics/std";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import { findEntityAttribute } from "./entity-attribute-columns";
 import type {
   CancellableOrderEntity,
   OrderCancellationControlState,
 } from "./entity-plane-types";
 import { commerceEntityName } from "./entity-plane-shared";
-import { ORDERS_MESSAGES } from "../../orders/orders-messages";
+import { ORDERS_MESSAGES, type OrdersText } from "../../orders/orders-messages";
 
 const CANCELLATION_REASONS = [
   "customer_requested",
@@ -152,7 +153,7 @@ export function OrderCancellationControl(
             <dl className="access35-dialog-review">
               <div>
                 <dt>{text.refund}</dt>
-                <dd>{text.fullRefund}</dd>
+                <dd>{words.refundRest}</dd>
               </div>
               <div>
                 <dt>{words.inventory}</dt>
@@ -338,13 +339,34 @@ async function submitOrderCancellation(
     const words = ORDERS_MESSAGES[portalLanguage()].cancellation;
     setState({
       kind: "failed",
-      message: permission !== null ? words.needsPermission : words.notSent,
+      message:
+        permission !== null
+          ? words.needsPermission
+          : (orderCancellationRefusal(error, words.refused) ?? words.notSent),
       permission:
         permission === null
           ? null
           : { required: permission, formData: input.formData },
     });
   }
+}
+
+/**
+ * The words of a refusal that names a state of the order: it was handed
+ * over, it is cancelled, or its refund is not complete. Null for another
+ * failure.
+ */
+function orderCancellationRefusal(
+  error: unknown,
+  refused: OrdersText["cancellation"]["refused"],
+): string | null {
+  const code =
+    error instanceof ControlApiError && isRecord(error.details)
+      ? error.details.error
+      : null;
+  return typeof code === "string" && Object.hasOwn(refused, code)
+    ? refused[code as keyof typeof refused]
+    : null;
 }
 
 function buildOrderCancellationAction(

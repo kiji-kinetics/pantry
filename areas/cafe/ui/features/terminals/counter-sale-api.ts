@@ -371,6 +371,33 @@ export function refundCounterSale(
   );
 }
 
+/**
+ * Sends the cancellation of a paid counter sale for approval (Plan 90
+ * Phase 6): the governed action that the order page sends. Nothing changes
+ * before an owner or admin approves it. The approval card names the refund.
+ */
+export async function proposeCounterSaleCancellation(
+  organisationId: string,
+  order: Readonly<{ id: string; revision: number }>,
+  mutate: CounterSaleMutationTransport,
+): Promise<void> {
+  await mutate(
+    `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions`,
+    "POST",
+    {
+      kind: "cancel_order",
+      resourceId: order.id,
+      expectedRevision: order.revision,
+      reason: "customer_requested",
+      refund: "full",
+      restock: true,
+      notifyCustomer: false,
+      note: null,
+    },
+    await counterRequestKey("cancel-sale", order.id, String(order.revision)),
+  );
+}
+
 async function mutateCounterSaleAfterSale(
   organisationId: string,
   checkoutId: string,

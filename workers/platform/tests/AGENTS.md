@@ -221,6 +221,13 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
 - `e2e/portal-order-cancel.test.ts` follows a paid order that an owner cancels
   from the Orders page, with the id that the page reads from Commerce: no
   money moves before the approval, and the approval cancels and refunds it.
+- `e2e/counter-sale-cancel.test.ts` follows counter sales that an owner cancels
+  before pickup (Plan 90 Phase 6): a paid cash sale gets its cash back one time,
+  leaves the queue and gives its stock back, only after the approval, and an
+  operator changes nothing; a sale that the Register refunded closes with no second
+  refund; a handed-over sale is refused in words. The fourth thread of
+  `e2e/pi-commerce-actions.test.ts` has Sous Chef propose the same cancellation.
+  The artifacts are `output/plan-90/counter-sale-cancel-*.json`.
 - `e2e/chat-agent-order-queue.test.ts` follows the Portal chat agent through
   the same queue and "sold out today" (Plan 81): a prompt for each missing read
   and capability, an order from start to hand-over, an early hand-over refused,

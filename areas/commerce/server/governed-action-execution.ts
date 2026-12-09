@@ -223,16 +223,18 @@ async function attachTracking(
 }
 
 /**
- * Cancels the order and refunds its payment in full, as the approval signed.
- * The receipt names the order at the revision that the approval signed, and
- * the refund attempt that the cancellation started.
+ * Cancels the order as the approval signed: with a refund of its payment in
+ * full, or with no refund for a counter sale that is refunded already. The
+ * receipt names the order at the revision that the approval signed, and the
+ * record that the engine's receipt names: the refund attempt that the
+ * cancellation started, or the order when no money goes back.
  */
 async function cancelOrder(
   call: GovernedCall,
   path: Variant<GovernedActionPath, "cancel_order">,
 ): Promise<GovernedResult> {
   const { execution } = path;
-  if (execution.kind !== "commerce_full_refund")
+  if (execution.kind === "provider_managed")
     return {
       ok: false,
       error: { code: "commerce_action_provider_unsupported" },
@@ -245,12 +247,23 @@ async function cancelOrder(
   )
     return outcome({ kind: "absent" });
   const refundAttemptId = commerceRefundAttemptId(call.actionNonce);
+  // The engine's own refund field: absent for the payment's own way.
+  const refund =
+    execution.kind !== "commerce_counter_sale" ||
+    execution.refundWay === "provider" ||
+    execution.refundWay === "cash"
+      ? undefined
+      : execution.refundWay;
+  const committedResource =
+    refund === "none"
+      ? ({ kind: "commerce_order", id: orderId } as const)
+      : ({ kind: "refund_attempt", id: refundAttemptId } as const);
   const receipt = (
     committed: CommerceMutationReceiptV1,
   ): CommerceEngineProviderReceipt | null =>
     committed.commandKind === "cancel_order" &&
-    committed.resource.kind === "refund_attempt" &&
-    committed.resource.id === refundAttemptId
+    committed.resource.kind === committedResource.kind &&
+    committed.resource.id === committedResource.id
       ? {
           kind: "commerce_provider_receipt",
           provider: "commerce",
@@ -267,8 +280,7 @@ async function cancelOrder(
           merchantId: committed.merchantId,
           merchantRevision: committed.merchantRevision,
           providerResource: {
-            kind: "refund_attempt",
-            id: refundAttemptId,
+            ...committedResource,
             revision: committed.resource.revision,
           },
           observedAt: committed.committedAt,
@@ -280,7 +292,7 @@ async function cancelOrder(
         merchantId: call.merchantId,
         idempotencyKey: call.idempotencyKey,
         commandKind: "cancel_order",
-        resource: { kind: "refund_attempt", id: refundAttemptId },
+        resource: committedResource,
       }),
       receipt,
     );
@@ -297,6 +309,7 @@ async function cancelOrder(
       fulfillmentRevision: execution.fulfillmentRevision,
       refundAttemptId,
       reason: path.reason,
+      ...(refund === undefined ? {} : { refund }),
     }),
   );
   // Commerce cancels a made-to-order order until its preparation ends. A

@@ -530,7 +530,8 @@ The gate found four faults:
   only from the counter sale view, which no Portal page mounts. A refund
   leaves the pickup open, so the order stays in the barista's queue; the
   engine's `cancel_order` closes it and releases the stock. This gap belongs
-  to Plan 90 and is open.
+  to Plan 90. Plan 90 Phase 6 builds the path (9 December 2026, not released):
+  see that phase for the step that clears Z-431.
 
 ### Follow-up after the release
 

@@ -539,6 +539,13 @@ const ORDER_MACHINE = {
       guards: ["preparation_not_completed", "payments_refundable"],
     },
     {
+      event: "close_refunded",
+      from: ["fulfillment_pending"],
+      to: "cancelled",
+      by: ["staff"],
+      guards: ["payments_refunded", "no_handed_over_fulfillment"],
+    },
+    {
       event: "resolve_cancellation",
       from: ["cancelled"],
       to: "cancelled",
@@ -648,7 +655,7 @@ const PICKUP_FULFILLMENT_MACHINE = {
     },
     {
       event: "cancel",
-      from: ["requested"],
+      from: ["requested", "ready_for_pickup"],
       to: "cancelled",
       by: ["staff"],
       guards: [],

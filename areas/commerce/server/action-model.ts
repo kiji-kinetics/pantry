@@ -72,7 +72,10 @@ import type {
   ResolveUnplacedCaptureAction,
   ChangeCheckoutPaymentRoutesAction,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
-import { isCommerceCancellationReason } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import {
+  COMMERCE_COUNTER_REFUND_WAYS,
+  isCommerceCancellationReason,
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import type { GovernedActionRequest } from "./governed-action-targets";
 
 export type {
@@ -229,6 +232,8 @@ function parseResumeSupplierPayoutFundingRequest(
 export function parseCommerceCancellationAuthority(
   raw: unknown,
 ): Result<CommerceCancellationAuthority, CommerceActionError> {
+  if (isRecord(raw) && raw.kind === "commerce_counter_sale")
+    return parseCounterSaleCancellationAuthority(raw);
   if (
     !isRecord(raw) ||
     !hasExactKeys(raw, [
@@ -293,9 +298,69 @@ export function parseCommerceCancellationAuthority(
 }
 
 /**
- * A cancellation with a full refund of the order. The authority comes from
- * the engine's order at the revision that the request names: its payment,
- * its fulfillment and the whole money of the order.
+ * The authority of a counter sale's cancellation. A refund way that returns
+ * money names an amount above zero; `none` names zero.
+ */
+function parseCounterSaleCancellationAuthority(
+  raw: Record<string, unknown>,
+): Result<CommerceCancellationAuthority, CommerceActionError> {
+  if (
+    !hasExactKeys(raw, [
+      "kind",
+      "merchantRevision",
+      "paymentId",
+      "paymentRevision",
+      "fulfillmentId",
+      "fulfillmentRevision",
+      "refundWay",
+      "refundAmountMinor",
+      "refundCurrency",
+    ])
+  )
+    return invalid("authority");
+  const merchantRevision = positiveIntegerOrNull(raw.merchantRevision);
+  if (merchantRevision === null) return invalid("authority.merchantRevision");
+  if (!text(raw.paymentId)) return invalid("authority.paymentId");
+  const paymentRevision = positiveIntegerOrNull(raw.paymentRevision);
+  if (paymentRevision === null) return invalid("authority.paymentRevision");
+  if (!text(raw.fulfillmentId)) return invalid("authority.fulfillmentId");
+  const fulfillmentRevision = positiveIntegerOrNull(raw.fulfillmentRevision);
+  if (fulfillmentRevision === null)
+    return invalid("authority.fulfillmentRevision");
+  const refundWay = COMMERCE_COUNTER_REFUND_WAYS.find(
+    (way) => way === raw.refundWay,
+  );
+  if (refundWay === undefined) return invalid("authority.refundWay");
+  const refundAmountMinor = raw.refundAmountMinor;
+  if (
+    typeof refundAmountMinor !== "number" ||
+    !Number.isSafeInteger(refundAmountMinor) ||
+    (refundWay === "none" ? refundAmountMinor !== 0 : refundAmountMinor <= 0)
+  )
+    return invalid("authority.refundAmountMinor");
+  if (!currencyCode(raw.refundCurrency))
+    return invalid("authority.refundCurrency");
+  return {
+    ok: true,
+    value: {
+      kind: "commerce_counter_sale",
+      merchantRevision,
+      paymentId: raw.paymentId,
+      paymentRevision,
+      fulfillmentId: raw.fulfillmentId,
+      fulfillmentRevision,
+      refundWay,
+      refundAmountMinor,
+      refundCurrency: raw.refundCurrency,
+    },
+  };
+}
+
+/**
+ * A cancellation that leaves the buyer with all of the money back: a full
+ * refund, or no refund for a counter sale that is refunded already. The
+ * authority comes from the engine's order at the revision that the request
+ * names: its payment, its fulfillment and the money that goes back.
  */
 export async function buildCommerceCancellationActionDraft(
   input: Readonly<{
@@ -323,11 +388,16 @@ export async function buildCommerceCancellationActionDraft(
     execution: authority.value,
   };
   const pathValue = cancellationPath(path);
-  const amountValue = canonicalAmountValue(
-    authority.value.refundAmountMinor,
-    authority.value.refundCurrency,
-  );
-  if (amountValue === null) return invalid("authority.refundCurrency");
+  // A cancellation with no refund moves no money.
+  const amountValue =
+    authority.value.refundAmountMinor === 0
+      ? null
+      : canonicalAmountValue(
+          authority.value.refundAmountMinor,
+          authority.value.refundCurrency,
+        );
+  if (amountValue === null && authority.value.refundAmountMinor !== 0)
+    return invalid("authority.refundCurrency");
   const argsHash = await sha256Hex(JSON.stringify(pathValue));
   return {
     ok: true,
@@ -683,6 +753,7 @@ export function parseCommerceActionPath(
       "refund_policy_id",
       "refund_amount_minor",
       "refund_currency",
+      COUNTER_REFUND_WAY_KEY,
       SIGNED_REFUND_GOVERNANCE_KEY,
     ])
   ) {
@@ -717,6 +788,7 @@ export function parseCommerceActionPath(
   ] as const;
   const hasCommerceAuthorityField =
     commerceAuthorityKeys.some((key) => url.searchParams.has(key)) ||
+    url.searchParams.has(COUNTER_REFUND_WAY_KEY) ||
     url.searchParams.has(SIGNED_REFUND_GOVERNANCE_KEY);
   if (execution === null || execution === "provider_managed") {
     if (hasCommerceAuthorityField) {
@@ -738,11 +810,52 @@ export function parseCommerceActionPath(
     };
   }
   if (
-    execution !== "commerce_full_refund" ||
     refund !== "full" ||
     restock !== "true" ||
     notifyCustomer !== "false" ||
-    note.length !== 0 ||
+    note.length !== 0
+  ) {
+    return { ok: false, error: { code: "commerce_action_path_invalid" } };
+  }
+  if (execution === "commerce_counter_sale") {
+    // The exact keys of a counter sale: none of an online order's profile.
+    const counterKeys: readonly string[] = COUNTER_SALE_AUTHORITY_KEYS;
+    if (
+      !COUNTER_SALE_AUTHORITY_KEYS.every((key) => url.searchParams.has(key)) ||
+      commerceAuthorityKeys.some(
+        (key) => !counterKeys.includes(key) && url.searchParams.has(key),
+      ) ||
+      url.searchParams.has(SIGNED_REFUND_GOVERNANCE_KEY)
+    )
+      return { ok: false, error: { code: "commerce_action_path_invalid" } };
+    const amount = url.searchParams.get("refund_amount_minor");
+    const counter = parseCommerceCancellationAuthority({
+      kind: execution,
+      ...readSignedOrderRecords(url.searchParams),
+      refundWay: url.searchParams.get(COUNTER_REFUND_WAY_KEY),
+      refundAmountMinor: amount === "0" ? 0 : positiveIntegerParam(amount),
+      refundCurrency: url.searchParams.get("refund_currency"),
+    });
+    if (!counter.ok)
+      return { ok: false, error: { code: "commerce_action_path_invalid" } };
+    return {
+      ok: true,
+      value: {
+        kind: "cancel_order",
+        resourceId,
+        expectedRevision,
+        reason,
+        refund,
+        restock: true,
+        notifyCustomer: false,
+        note: null,
+        execution: counter.value,
+      },
+    };
+  }
+  if (
+    execution !== "commerce_full_refund" ||
+    url.searchParams.has(COUNTER_REFUND_WAY_KEY) ||
     !commerceAuthorityKeys.every((key) => url.searchParams.has(key)) ||
     !signedRefundGovernanceIsKnown(url.searchParams)
   ) {
@@ -750,17 +863,7 @@ export function parseCommerceActionPath(
   }
   const authority = parseCommerceCancellationAuthority({
     kind: execution,
-    merchantRevision: positiveIntegerParam(
-      url.searchParams.get("merchant_revision"),
-    ),
-    paymentId: url.searchParams.get("payment_id"),
-    paymentRevision: positiveIntegerParam(
-      url.searchParams.get("payment_revision"),
-    ),
-    fulfillmentId: url.searchParams.get("fulfillment_id"),
-    fulfillmentRevision: positiveIntegerParam(
-      url.searchParams.get("fulfillment_revision"),
-    ),
+    ...readSignedOrderRecords(url.searchParams),
     checkoutProfileId: url.searchParams.get("checkout_profile_id"),
     checkoutProfileRevision: positiveIntegerParam(
       url.searchParams.get("checkout_profile_revision"),
@@ -1136,15 +1239,7 @@ function cancellationPath(
     case "provider_managed":
       break;
     case "commerce_full_refund":
-      params.set("execution", path.execution.kind);
-      params.set("merchant_revision", String(path.execution.merchantRevision));
-      params.set("payment_id", path.execution.paymentId);
-      params.set("payment_revision", String(path.execution.paymentRevision));
-      params.set("fulfillment_id", path.execution.fulfillmentId);
-      params.set(
-        "fulfillment_revision",
-        String(path.execution.fulfillmentRevision),
-      );
+      setSignedOrderRecords(params, path.execution);
       params.set("checkout_profile_id", path.execution.checkoutProfileId);
       params.set(
         "checkout_profile_revision",
@@ -1157,9 +1252,60 @@ function cancellationPath(
       );
       params.set("refund_currency", path.execution.refundCurrency);
       break;
+    case "commerce_counter_sale":
+      setSignedOrderRecords(params, path.execution);
+      params.set(COUNTER_REFUND_WAY_KEY, path.execution.refundWay);
+      params.set(
+        "refund_amount_minor",
+        String(path.execution.refundAmountMinor),
+      );
+      params.set("refund_currency", path.execution.refundCurrency);
+      break;
   }
   return `/orders/${encodeURIComponent(path.resourceId)}/cancel?${params.toString()}`;
 }
+
+/** The engine records that a cancellation signs, as its path writes them. */
+function setSignedOrderRecords(
+  params: URLSearchParams,
+  execution: CommerceCancellationAuthority,
+): void {
+  params.set("execution", execution.kind);
+  params.set("merchant_revision", String(execution.merchantRevision));
+  params.set("payment_id", execution.paymentId);
+  params.set("payment_revision", String(execution.paymentRevision));
+  params.set("fulfillment_id", execution.fulfillmentId);
+  params.set("fulfillment_revision", String(execution.fulfillmentRevision));
+}
+
+/** The signed engine records of a cancellation's path, unchecked. */
+function readSignedOrderRecords(searchParams: URLSearchParams) {
+  return {
+    merchantRevision: positiveIntegerParam(
+      searchParams.get("merchant_revision"),
+    ),
+    paymentId: searchParams.get("payment_id"),
+    paymentRevision: positiveIntegerParam(searchParams.get("payment_revision")),
+    fulfillmentId: searchParams.get("fulfillment_id"),
+    fulfillmentRevision: positiveIntegerParam(
+      searchParams.get("fulfillment_revision"),
+    ),
+  };
+}
+
+/** The refund way of a counter sale's cancellation (Plan 90 Phase 6). */
+const COUNTER_REFUND_WAY_KEY = "refund_way";
+
+const COUNTER_SALE_AUTHORITY_KEYS = [
+  "merchant_revision",
+  "payment_id",
+  "payment_revision",
+  "fulfillment_id",
+  "fulfillment_revision",
+  COUNTER_REFUND_WAY_KEY,
+  "refund_amount_minor",
+  "refund_currency",
+] as const;
 
 /**
  * A cancellation with a full refund that was signed before every refund

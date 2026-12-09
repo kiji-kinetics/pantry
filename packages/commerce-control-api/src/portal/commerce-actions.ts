@@ -204,7 +204,28 @@ type CommerceCancellationExecution =
       readonly refundPolicyId: string;
       readonly refundAmountMinor: number;
       readonly refundCurrency: string;
+    }>
+  | Readonly<{
+      /** A counter sale: the way the money goes back, and how much. */
+      readonly kind: "commerce_counter_sale";
+      readonly merchantRevision: number;
+      readonly paymentId: string;
+      readonly paymentRevision: number;
+      readonly fulfillmentId: string;
+      readonly fulfillmentRevision: number;
+      readonly refundWay: CounterSaleRefundWay;
+      readonly refundAmountMinor: number;
+      readonly refundCurrency: string;
     }>;
+
+const COUNTER_SALE_REFUND_WAYS = [
+  "provider",
+  "cash",
+  "manual_cash",
+  "none",
+] as const;
+
+type CounterSaleRefundWay = (typeof COUNTER_SALE_REFUND_WAYS)[number];
 
 export function parseCommerceActionRecordResponse(
   raw: unknown,
@@ -780,6 +801,53 @@ function parseCommerceCancellationExecution(
         refundAmountMinor: raw.refundAmountMinor,
         refundCurrency: raw.refundCurrency,
       };
+    case "commerce_counter_sale": {
+      const refundWay = COUNTER_SALE_REFUND_WAYS.find(
+        (way) => way === raw.refundWay,
+      );
+      const { refundAmountMinor } = raw;
+      if (
+        !hasExactKeys(raw, [
+          "kind",
+          "merchantRevision",
+          "paymentId",
+          "paymentRevision",
+          "fulfillmentId",
+          "fulfillmentRevision",
+          "refundWay",
+          "refundAmountMinor",
+          "refundCurrency",
+        ]) ||
+        typeof raw.paymentId !== "string" ||
+        raw.paymentId.length === 0 ||
+        typeof raw.fulfillmentId !== "string" ||
+        raw.fulfillmentId.length === 0 ||
+        !isPositiveInteger(raw.merchantRevision) ||
+        !isPositiveInteger(raw.paymentRevision) ||
+        !isPositiveInteger(raw.fulfillmentRevision) ||
+        refundWay === undefined ||
+        typeof refundAmountMinor !== "number" ||
+        // The amount is zero only when no money goes back.
+        (refundWay === "none"
+          ? refundAmountMinor !== 0
+          : !isPositiveInteger(refundAmountMinor)) ||
+        typeof raw.refundCurrency !== "string" ||
+        raw.refundCurrency.length === 0
+      ) {
+        throw new Error("Order cancellation execution is invalid.");
+      }
+      return {
+        kind: raw.kind,
+        merchantRevision: raw.merchantRevision,
+        paymentId: raw.paymentId,
+        paymentRevision: raw.paymentRevision,
+        fulfillmentId: raw.fulfillmentId,
+        fulfillmentRevision: raw.fulfillmentRevision,
+        refundWay,
+        refundAmountMinor,
+        refundCurrency: raw.refundCurrency,
+      };
+    }
     default:
       throw new Error("Order cancellation execution is invalid.");
   }

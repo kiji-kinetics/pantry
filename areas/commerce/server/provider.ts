@@ -59,8 +59,37 @@ type VerifiedCommerceDeliveryResult =
         | "commerce_delivery_mixed_observation_categories";
     }>;
 
+/**
+ * Why an order cannot be cancelled, in a state that a person can act on:
+ * it was handed over, it is cancelled already, or a refund of it is not
+ * complete (a part refund, or a refund that waits for the provider).
+ */
+export type CommerceCancellationRefusal =
+  "handed_over" | "cancelled" | "refund_incomplete";
+
+/** The control API's code of a refusal, which the Portal turns into text. */
+export function commerceCancellationRefusalCode(
+  reason: CommerceCancellationRefusal,
+):
+  | "commerce_action_order_handed_over"
+  | "commerce_action_order_cancelled"
+  | "commerce_action_order_refund_incomplete" {
+  switch (reason) {
+    case "handed_over":
+      return "commerce_action_order_handed_over";
+    case "cancelled":
+      return "commerce_action_order_cancelled";
+    case "refund_incomplete":
+      return "commerce_action_order_refund_incomplete";
+  }
+}
+
 type CommerceCancellationAuthorityError =
   | Readonly<{ code: "commerce_unavailable"; cause: CommerceClientError }>
+  | Readonly<{
+      code: "commerce_cancellation_refused";
+      reason: CommerceCancellationRefusal;
+    }>
   | Readonly<{
       code: "commerce_cancellation_authority_incomplete";
       field: string;
@@ -191,20 +220,17 @@ export async function resolveCommerceCancellationAuthority(
   if (!timestampAtOrBefore(order.occurredAt, input.requestedAt)) {
     return cancellationAuthorityIncomplete("order.occurredAt");
   }
-  if (
-    order.lifecycle.state !== "fulfillment_pending" ||
-    !timestampAtOrBefore(order.lifecycle.since, input.requestedAt)
-  ) {
-    return cancellationAuthorityIncomplete("order.lifecycle");
-  }
-  if (
-    order.origin.kind !== "online" ||
-    order.origin.configuration.kind !== "checkout_profile"
-  ) {
-    return cancellationAuthorityIncomplete("order.origin");
-  }
-  if (order.adjustments.length !== 0) {
-    return cancellationAuthorityIncomplete("order.adjustments");
+  switch (order.lifecycle.state) {
+    case "fulfilled":
+    case "partially_fulfilled":
+      return cancellationRefused("handed_over");
+    case "cancelled":
+      return cancellationRefused("cancelled");
+    case "fulfillment_pending":
+      if (timestampAtOrBefore(order.lifecycle.since, input.requestedAt)) break;
+      return cancellationAuthorityIncomplete("order.lifecycle");
+    default:
+      return cancellationAuthorityIncomplete("order.lifecycle");
   }
   if (!cancellationOrderLinesAreValid(order)) {
     return cancellationAuthorityIncomplete("order.lineItems");
@@ -216,55 +242,87 @@ export async function resolveCommerceCancellationAuthority(
     return cancellationAuthorityIncomplete("order.totals");
   }
 
-  const payment = uniqueCapturedPaymentForOrder(
-    snapshot.value.resources.payments,
-    order.id,
-  );
-  if (payment === undefined) return cancellationAuthorityIncomplete("payment");
-  if (
-    payment.lifecycle.state !== "captured" ||
-    !timestampAtOrBefore(payment.occurredAt, input.requestedAt) ||
-    !timestampAtOrBefore(payment.lifecycle.capturedAt, input.requestedAt)
-  ) {
-    return cancellationAuthorityIncomplete("payment.timestamp");
-  }
-  if (
-    !isPositiveMoney(payment.amount) ||
-    payment.amount.amountMinor !== order.totals.total.amountMinor ||
-    payment.amount.currency !== order.totals.total.currency
-  ) {
-    return cancellationAuthorityIncomplete("payment.amount");
-  }
-
-  const fulfillment = uniqueRequestedFulfillmentForOrder(
+  const fulfillment = uniqueOpenFulfillmentForOrder(
     snapshot.value.resources.fulfillments,
     order.id,
   );
   if (fulfillment === undefined)
     return cancellationAuthorityIncomplete("fulfillment");
   if (
-    (fulfillment.kind !== "pickup" && fulfillment.kind !== "shipping") ||
-    fulfillment.lifecycle.state !== "requested" ||
     !timestampAtOrBefore(fulfillment.occurredAt, input.requestedAt) ||
-    !timestampAtOrBefore(fulfillment.lifecycle.requestedAt, input.requestedAt)
+    !timestampAtOrBefore(openFulfillmentSince(fulfillment), input.requestedAt)
   ) {
     return cancellationAuthorityIncomplete("fulfillment.timestamp");
   }
   if (!exactCancellationFulfillmentLines(order, fulfillment)) {
     return cancellationAuthorityIncomplete("fulfillment.lineItems");
   }
+  const records = {
+    merchantRevision: snapshot.value.merchantRevision,
+    order,
+    fulfillment,
+    payments: snapshot.value.resources.payments.filter(
+      (payment) => payment.orderId === order.id,
+    ),
+  };
+  if (order.origin.kind === "point_of_sale")
+    return counterSaleCancellationAuthority(
+      input,
+      records,
+      order.origin.checkoutId,
+    );
+  if (
+    order.origin.kind !== "online" ||
+    order.origin.configuration.kind !== "checkout_profile"
+  ) {
+    return cancellationAuthorityIncomplete("order.origin");
+  }
+  return onlineCancellationAuthority(
+    input,
+    records,
+    order.origin.configuration.checkoutProfile,
+  );
+}
+
+type CancellationAuthorityInput = Readonly<{
+  client: CommerceAdminClient;
+  merchantId: string;
+  requestedAt: string;
+}>;
+
+type CancellationRecords = Readonly<{
+  merchantRevision: number;
+  order: CommerceOrderV1;
+  fulfillment: CancellationFulfillment;
+  payments: readonly CommercePaymentV1[];
+}>;
+
+/** An online order: no refund yet, and one captured payment of its total. */
+async function onlineCancellationAuthority(
+  input: CancellationAuthorityInput,
+  records: CancellationRecords,
+  checkoutProfile: Readonly<{ checkoutProfileId: string; revision: number }>,
+): Promise<CommerceCancellationAuthorityResult> {
+  const { order, fulfillment } = records;
+  if (order.adjustments.length !== 0) {
+    return cancellationAuthorityIncomplete("order.adjustments");
+  }
+  const payment = uniqueCapturedPayment(records.payments);
+  if (payment === undefined) return cancellationAuthorityIncomplete("payment");
+  const paymentError = capturedPaymentError(order, payment, input.requestedAt);
+  if (paymentError !== undefined)
+    return cancellationAuthorityIncomplete(paymentError);
 
   const profileResult = await input.client.readCheckoutProfile(
     input.merchantId,
-    order.origin.configuration.checkoutProfile.checkoutProfileId,
-    order.origin.configuration.checkoutProfile.revision,
+    checkoutProfile.checkoutProfileId,
+    checkoutProfile.revision,
   );
   if (!profileResult.ok) return commerceUnavailable(profileResult.error);
   const profile = profileResult.value;
   if (
-    profile.checkoutProfileId !==
-      order.origin.configuration.checkoutProfile.checkoutProfileId ||
-    profile.revision !== order.origin.configuration.checkoutProfile.revision ||
+    profile.checkoutProfileId !== checkoutProfile.checkoutProfileId ||
+    profile.revision !== checkoutProfile.revision ||
     profile.merchantId !== input.merchantId
   ) {
     return cancellationAuthorityIncomplete("checkoutProfile");
@@ -296,7 +354,7 @@ export async function resolveCommerceCancellationAuthority(
     ok: true,
     value: {
       kind: "commerce_full_refund",
-      merchantRevision: snapshot.value.merchantRevision,
+      merchantRevision: records.merchantRevision,
       paymentId: payment.id,
       paymentRevision: payment.revision,
       fulfillmentId: fulfillment.id,
@@ -310,13 +368,120 @@ export async function resolveCommerceCancellationAuthority(
   };
 }
 
+/**
+ * A counter sale (Plan 90 Phase 6): one payment of the sale's total. A paid
+ * sale gets all of its money back, in the way of its tender. A sale that is
+ * refunded in full gets none: the cancellation only closes its pickup. A
+ * sale between the two is refused until its refund is complete.
+ */
+async function counterSaleCancellationAuthority(
+  input: CancellationAuthorityInput,
+  records: CancellationRecords,
+  checkoutId: string,
+): Promise<CommerceCancellationAuthorityResult> {
+  const { order, fulfillment } = records;
+  const [payment, ...others] = records.payments;
+  if (payment === undefined || others.length !== 0)
+    return cancellationAuthorityIncomplete("payment");
+  if (order.adjustments.some((adjustment) => adjustment.status === "pending"))
+    return cancellationRefused("refund_incomplete");
+  const base = {
+    kind: "commerce_counter_sale",
+    merchantRevision: records.merchantRevision,
+    paymentId: payment.id,
+    paymentRevision: payment.revision,
+    fulfillmentId: fulfillment.id,
+    fulfillmentRevision: fulfillment.revision,
+    refundCurrency: order.totals.total.currency,
+  } as const;
+  switch (payment.lifecycle.state) {
+    case "refunded": {
+      if (
+        payment.lifecycle.refundedAmount.amountMinor !==
+          payment.amount.amountMinor ||
+        payment.amount.amountMinor !== order.totals.total.amountMinor ||
+        payment.amount.currency !== order.totals.total.currency
+      )
+        return cancellationAuthorityIncomplete("payment.amount");
+      return {
+        ok: true,
+        value: { ...base, refundWay: "none", refundAmountMinor: 0 },
+      };
+    }
+    case "partially_refunded":
+      return cancellationRefused("refund_incomplete");
+    case "captured":
+      break;
+    default:
+      return cancellationAuthorityIncomplete("payment");
+  }
+  const paymentError = capturedPaymentError(order, payment, input.requestedAt);
+  if (paymentError !== undefined)
+    return cancellationAuthorityIncomplete(paymentError);
+  // The tender decides the way back: the cash of a cash sale, the provider,
+  // or cash for a capture that the provider cannot refund.
+  const sale = await input.client.readCounterSale(input.merchantId, checkoutId);
+  if (!sale.ok) return commerceUnavailable(sale.error);
+  const capture = sale.value.paymentAttempt?.lifecycle;
+  const refundWay =
+    sale.value.manualTender?.method === "cash"
+      ? "cash"
+      : capture?.state !== "captured"
+        ? undefined
+        : capture.providerRefundable === false
+          ? "manual_cash"
+          : "provider";
+  if (refundWay === undefined)
+    return cancellationAuthorityIncomplete("payment.tender");
+  return {
+    ok: true,
+    value: {
+      ...base,
+      refundWay,
+      refundAmountMinor: order.totals.total.amountMinor,
+    },
+  };
+}
+
+/** Why a captured payment is not the whole, timely payment of the order. */
+function capturedPaymentError(
+  order: CommerceOrderV1,
+  payment: CommercePaymentV1,
+  requestedAt: string,
+): string | undefined {
+  if (
+    payment.lifecycle.state !== "captured" ||
+    !timestampAtOrBefore(payment.occurredAt, requestedAt) ||
+    !timestampAtOrBefore(payment.lifecycle.capturedAt, requestedAt)
+  ) {
+    return "payment.timestamp";
+  }
+  return !isPositiveMoney(payment.amount) ||
+    payment.amount.amountMinor !== order.totals.total.amountMinor ||
+    payment.amount.currency !== order.totals.total.currency
+    ? "payment.amount"
+    : undefined;
+}
+
+/**
+ * A fulfillment that is not handed over: requested, or a pickup that is
+ * ready and waits for its customer.
+ */
 type CancellationFulfillment = Variant<
   CommerceFulfillmentV1,
   "pickup" | "shipping"
 > &
   Readonly<{
-    lifecycle: Readonly<{ state: "requested"; requestedAt: string }>;
+    lifecycle:
+      | Readonly<{ state: "requested"; requestedAt: string }>
+      | Readonly<{ state: "ready_for_pickup"; readyAt: string }>;
   }>;
+
+function openFulfillmentSince(fulfillment: CancellationFulfillment): string {
+  return fulfillment.lifecycle.state === "requested"
+    ? fulfillment.lifecycle.requestedAt
+    : fulfillment.lifecycle.readyAt;
+}
 
 function uniqueOrderById(
   orders: readonly CommerceOrderV1[],
@@ -331,21 +496,19 @@ function uniqueOrderById(
   return match;
 }
 
-function uniqueCapturedPaymentForOrder(
+function uniqueCapturedPayment(
   payments: readonly CommercePaymentV1[],
-  orderId: string,
 ): CommercePaymentV1 | undefined {
   let match: CommercePaymentV1 | undefined;
   for (const payment of payments) {
-    if (payment.orderId !== orderId || payment.lifecycle.state !== "captured")
-      continue;
+    if (payment.lifecycle.state !== "captured") continue;
     if (match !== undefined) return undefined;
     match = payment;
   }
   return match;
 }
 
-function uniqueRequestedFulfillmentForOrder(
+function uniqueOpenFulfillmentForOrder(
   fulfillments: readonly CommerceFulfillmentV1[],
   orderId: string,
 ): CancellationFulfillment | undefined {
@@ -366,8 +529,10 @@ function isCancellationFulfillment(
   fulfillment: CommerceFulfillmentV1,
 ): fulfillment is CancellationFulfillment {
   return (
-    (fulfillment.kind === "pickup" || fulfillment.kind === "shipping") &&
-    fulfillment.lifecycle.state === "requested"
+    ((fulfillment.kind === "pickup" || fulfillment.kind === "shipping") &&
+      fulfillment.lifecycle.state === "requested") ||
+    (fulfillment.kind === "pickup" &&
+      fulfillment.lifecycle.state === "ready_for_pickup")
   );
 }
 
@@ -485,6 +650,15 @@ function commerceUnavailable<T>(
   cause: CommerceClientError,
 ): Result<T, CommerceCancellationAuthorityError> {
   return { ok: false, error: { code: "commerce_unavailable", cause } };
+}
+
+function cancellationRefused<T>(
+  reason: CommerceCancellationRefusal,
+): Result<T, CommerceCancellationAuthorityError> {
+  return {
+    ok: false,
+    error: { code: "commerce_cancellation_refused", reason },
+  };
 }
 
 function cancellationAuthorityIncomplete<T>(

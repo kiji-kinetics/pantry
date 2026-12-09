@@ -6,7 +6,9 @@
 // cancellation reads the order from the engine (Refactor 19, step 3): an
 // operator cannot approve it, the owner's approval cancels and refunds it,
 // another change in the shop since the proposal does not stop it, and an
-// approval of an order that staff handed over since is refused. A price
+// approval of an order that staff handed over since is refused. A paid
+// counter sale is cancelled the same way (Plan 90 Phase 6): the card names
+// the cash that goes back, and the sale leaves the barista's queue. A price
 // allowance staged in a Portal chat changes nothing until the person who
 // asked confirms it on the card.
 import { env, exports } from "cloudflare:workers";
@@ -58,10 +60,12 @@ import {
 import { mutationHeaders } from "./access-route-support";
 import { advanceOrderQueueEntry } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
 import { fixtureDatabase } from "./organisation-database";
+import { publishCashCounter, sellForCash } from "./counter-register-support";
 
 const BASE = `https://localhost/v1/control/organisations/${ORGANISATION_ID}`;
 const LATER_THREAD = "1710000200.000100";
 const THIRD_THREAD = "1710000300.000100";
+const COUNTER_THREAD = "1710000400.000100";
 const TOOLS =
   "commerce_entity_context commerce_propose_refund commerce_propose_action";
 
@@ -310,7 +314,12 @@ it("cancels an engine order only after an owner approves it, despite other shop 
   await installSlackActorFixture().then(async (fixture) => {
     const slack = slackSimulator();
     const requests: Record<string, unknown>[] = [];
-    const orders: CancelScript = { first: null, later: null, third: null };
+    const orders: CancelScript = {
+      first: null,
+      later: null,
+      third: null,
+      counter: null,
+    };
     network.use(
       slack.handler,
       http.post(
@@ -512,6 +521,62 @@ it("cancels an engine order only after an owner approves it, despite other shop 
       handedOver.lifecycle.state,
     );
 
+    // 6. A paid cash sale at the counter. Sous Chef proposes its
+    //    cancellation as for an online order; the card names the cash that
+    //    staff hand back, and the owner's approval takes the sale out of the
+    //    barista's queue and refunds it one time.
+    const counter = await openCashCounter(session);
+    Object.assign(orders, { counter });
+    await sendListingMessage(
+      "app_mention",
+      "EvPiCancelCounter",
+      COUNTER_THREAD,
+      "<@U0PANTRY> The customer at the counter changed their mind. Cancel the sale.",
+      COUNTER_THREAD,
+    );
+    await expect
+      .poll(delivered.bind(null, slack), { timeout: 20_000 })
+      .toContain("PI_COUNTER_CANCEL_WAITING");
+    const counterNonce = listingNonce(requests);
+    expect(delivered(slack)).toContain("Refund in cash");
+    const counterCard = await cancellationCard(session, counterNonce);
+    expect(counterCard).toMatchObject({
+      resourceId: commerceCanonicalResourceId(MERCHANT, counter.id),
+      expectedRevision: counter.revision,
+      execution: {
+        kind: "commerce_counter_sale",
+        refundWay: "cash",
+        refundAmountMinor: counter.totalMinor,
+      },
+    });
+    expect(await inQueue(counter.id)).toBe(true);
+    const counterResult = await approveAndExecute(
+      session,
+      counterNonce,
+      "cancel-counter",
+    );
+    expect(counterResult).toMatchObject({
+      ok: true,
+      action: { state: "confirmed" },
+      receipt: { providerResource: { kind: "refund_attempt" } },
+    });
+    const counterRecord = await required(
+      providerClient().readOrderRecord(MERCHANT, counter.id),
+    );
+    expect({
+      order: counterRecord.order.lifecycle.state,
+      pickup: counterRecord.fulfillments[0]?.lifecycle.state,
+      payment: counterRecord.payments[0]?.lifecycle.state,
+      refunds: counterRecord.refundAttempts.length,
+      queued: await inQueue(counter.id),
+    }).toEqual({
+      order: "cancelled",
+      pickup: "cancelled",
+      payment: "refunded",
+      refunds: 1,
+      queued: false,
+    });
+
     const artifact = await env.JOURNEY_ARTIFACTS.fetch(
       "http://artifacts/refactor-19/chat-order-cancel.json",
       {
@@ -528,6 +593,12 @@ it("cancels an engine order only after an owner approves it, despite other shop 
             merchantRevision: { proposal: proposedAt, run: runAt },
             order: (await readOrder(later.id)).lifecycle.state,
             payment: (await readPayment(later.id)).lifecycle.state,
+          },
+          counterSale: {
+            card: counterCard.execution,
+            order: counterRecord.order.lifecycle.state,
+            payment: counterRecord.payments[0]?.lifecycle.state,
+            refunds: counterRecord.refundAttempts.length,
           },
           oldOrderRevision: {
             status: stale.status,
@@ -981,7 +1052,7 @@ async function respondTwoRefunds(
 }
 
 type CancelScript = Record<
-  "first" | "later" | "third",
+  "first" | "later" | "third" | "counter",
   Readonly<{ id: string; revision: number }> | null
 >;
 
@@ -989,6 +1060,7 @@ const CANCEL_WAITING = {
   first: "PI_CANCEL_WAITING",
   later: "PI_LATER_CANCEL_WAITING",
   third: "PI_THIRD_CANCEL_WAITING",
+  counter: "PI_COUNTER_CANCEL_WAITING",
 } as const;
 
 /** The model of the cancellation journey: one order in each thread. */
@@ -1002,7 +1074,13 @@ async function respondCancels(
   requests.push(body);
   const last = toolOutput(body);
   const thread =
-    requests.length <= 5 ? "first" : requests.length <= 10 ? "later" : "third";
+    requests.length <= 5
+      ? "first"
+      : requests.length <= 10
+        ? "later"
+        : requests.length <= 15
+          ? "third"
+          : "counter";
   const order = orders[thread];
   if (order === null) throw new Error("No order for the model");
   switch ((requests.length - 1) % 5) {
@@ -1085,6 +1163,42 @@ async function cancellationCard(
   if (card.details.kind !== "cancel_order")
     throw new Error(`Unexpected card ${card.details.kind}`);
   return card.details;
+}
+
+/** The café's cash counter and one paid cash sale of a cookie. */
+async function openCashCounter(session: IssuedControlSession) {
+  const stock = await required(providerClient().readStockSnapshot(MERCHANT));
+  const menu = stock.foodService.resources.menus.find(
+    (candidate) => candidate.scope.kind === "location",
+  );
+  if (menu === undefined || menu.scope.kind !== "location")
+    throw new Error("The café menu names no location");
+  await publishCashCounter(providerClient(), {
+    merchantId: MERCHANT,
+    organisationId: ORGANISATION_ID,
+    locationId: menu.scope.locationId,
+    channelId: menu.salesChannelId,
+    configurationId: "pos_cfg_pi_cancel",
+    publishedBy: OWNER,
+  });
+  const sale = await sellForCash(
+    session,
+    ORGANISATION_ID,
+    menu.scope.locationId,
+    ["item_cookie"],
+  );
+  if (sale.afterSale === null || sale.quote === null)
+    throw new Error("The counter sale placed no order");
+  return {
+    id: sale.afterSale.order.id,
+    revision: sale.afterSale.order.revision,
+    totalMinor: sale.quote.amount.amountMinor,
+  };
+}
+
+async function inQueue(orderId: string): Promise<boolean> {
+  const queue = await required(providerClient().readPickupQueue(MERCHANT));
+  return queue.entries.some((entry) => entry.orderId === orderId);
 }
 
 async function pickupFulfillmentId(orderId: string): Promise<string> {
