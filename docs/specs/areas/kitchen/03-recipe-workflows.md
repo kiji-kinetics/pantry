@@ -353,7 +353,7 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
   keeps each quantity in the base unit of its item. The page does not read a workflow.
 - The grid shows two thin bars for each ingredient on one scale: its share of the weight
   of one batch over its share of the cost (`draftWeights`, `CrmBar` with the tone
-  `second`). A line by volume or by piece has no weight. The total row gives the weight
+  `second`). A line by volume weighs 1 g for each ml, as water, milk and cream do; a line by piece has no weight. The total row gives the weight
   of one batch, and one line under the grid names the ingredient that costs the most for
   its weight and the one that costs the least, when the two shares differ by 10 points
   or more (`shareGaps`).

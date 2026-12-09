@@ -203,8 +203,24 @@ export type DraftWeights = Readonly<{
 }>;
 
 /**
- * The weight of each line. A line by volume or by piece has no weight: the
- * page knows no density and no piece weight.
+ * The grams of one millilitre. The page knows no density of an item, and the
+ * liquids that a kitchen measures by volume (water, milk, cream) weigh close
+ * to this.
+ */
+const GRAMS_PER_MILLILITRE = 1;
+
+/** The weight in grams of a quantity in the base unit of its item. */
+function gramsOf(quantity: number, unit: CostUnit): number | null {
+  const millilitres = convertCostQuantity(quantity, unit, "milliliter");
+  return millilitres === null
+    ? convertCostQuantity(quantity, unit, "gram")
+    : millilitres * GRAMS_PER_MILLILITRE;
+}
+
+/**
+ * The weight of each line. A line by volume weighs as water does, so that a
+ * drink of milk and water has a weight. A line by piece has no weight: the
+ * page knows no piece weight.
  */
 export function draftWeights(
   draft: RecipeDraft,
@@ -218,7 +234,7 @@ export function draftWeights(
     const grams =
       item === undefined || quantity === null
         ? null
-        : convertCostQuantity(quantity, item.baseUnit, "gram");
+        : gramsOf(quantity, item.baseUnit);
     lines.set(line.key, grams);
     total += grams ?? 0;
   }
