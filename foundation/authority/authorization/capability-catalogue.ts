@@ -2,6 +2,10 @@ import type {
   CapabilityDefinition,
   CapabilityProviderDependency,
 } from "@kiji-kinetics/contracts";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
+
+// Each name and description has its Japanese in `CAPABILITY_TEXTS` (Plan 101).
+const capabilityText = CAPABILITY_TEXTS.text;
 
 export const CAPABILITY_KEYS = {
   contextCaseRead: "context.case.read",
@@ -117,9 +121,10 @@ const SLACK: CapabilityProviderDependency = {
 
 const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.contextCaseRead]: {
-    label: "Read Case context",
-    description:
+    label: capabilityText("Read Case context"),
+    description: capabilityText(
       "View accepted Case context available to the current authority.",
+    ),
     category: "context",
     risk: "read",
     target: "platform",
@@ -127,9 +132,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.caseContextCollectionMetadataRead]: {
-    label: "Read context collection metadata",
-    description:
+    label: capabilityText("Read context collection metadata"),
+    description: capabilityText(
       "View authorized related-Case references and relationship metadata without source content.",
+    ),
     category: "context",
     risk: "read",
     target: "platform",
@@ -137,9 +143,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.integrationDiscoveryRead]: {
-    label: "Discover connected integrations",
-    description:
+    label: capabilityText("Discover connected integrations"),
+    description: capabilityText(
       "View bounded connection metadata and the data classes readable by the current authority.",
+    ),
     category: "context",
     risk: "read",
     target: "platform",
@@ -147,9 +154,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.fileRead]: {
-    label: "Read connected files",
-    description:
+    label: capabilityText("Read connected files"),
+    description: capabilityText(
       "Read approved files from an exact connected account and file or folder scope.",
+    ),
     category: "customer_data",
     risk: "read",
     target: "file_resource",
@@ -157,10 +165,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.messageAttachmentInspect]: {
-    label: "Inspect a message attachment",
-    description:
-      "Read bounded text or technical metadata from a file attached to the current message, " +
-      "after re-verifying its digest.",
+    label: capabilityText("Inspect a message attachment"),
+    description: capabilityText(
+      "Read bounded text or technical metadata from a file attached to the current message, after re-verifying its digest.",
+    ),
     category: "customer_data",
     risk: "read",
     target: "platform",
@@ -168,10 +176,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.messageLinkRead]: {
-    label: "Read a public link from a message",
-    description:
-      "Fetch a bounded, credential-free read of one public HTTP(S) link carried by the current " +
-      "message. Private and metadata destinations are refused.",
+    label: capabilityText("Read a public link from a message"),
+    description: capabilityText(
+      "Fetch a bounded, credential-free read of one public HTTP(S) link carried by the current message. Private and metadata destinations are refused.",
+    ),
     category: "external_data",
     risk: "read",
     target: "platform",
@@ -179,9 +187,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.emailMailboxRead]: {
-    label: "Read a connected mailbox",
-    description:
+    label: capabilityText("Read a connected mailbox"),
+    description: capabilityText(
       "Search and read a bounded page of messages from an exact connected Gmail mailbox.",
+    ),
     category: "customer_data",
     risk: "read",
     target: "provider_resource",
@@ -189,9 +198,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.emailReplyPropose]: {
-    label: "Propose an email reply",
-    description:
+    label: capabilityText("Propose an email reply"),
+    description: capabilityText(
       "Create a visible Gmail reply draft for an exact message and queue it for human approval.",
+    ),
     category: "customer_data",
     risk: "propose",
     target: "provider_resource",
@@ -199,9 +209,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.emailOperationalPropose]: {
-    label: "Propose an operational email",
-    description:
+    label: capabilityText("Propose an operational email"),
+    description: capabilityText(
       "Prepare one plain-text email to an exact Customer or Supplier contact for human approval.",
+    ),
     category: "customer_data",
     risk: "propose",
     target: "provider_resource",
@@ -209,9 +220,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.slackMessagePropose]: {
-    label: "Draft a Slack message",
-    description:
+    label: capabilityText("Draft a Slack message"),
+    description: capabilityText(
       "Prepare one plain-text message for a connected Slack channel. A person sends it from the chat card.",
+    ),
     category: "customer_data",
     risk: "propose",
     target: "provider_resource",
@@ -219,9 +231,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.whatsappSupportRead]: {
-    label: "Read active WhatsApp support Cases",
-    description:
+    label: capabilityText("Read active WhatsApp support Cases"),
+    description: capabilityText(
       "Read bounded active WhatsApp support messages from an exact connected phone-number account.",
+    ),
     category: "customer_data",
     risk: "read",
     target: "provider_resource",
@@ -229,9 +242,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.whatsappSupportReplySend]: {
-    label: "Send WhatsApp support replies",
-    description:
+    label: capabilityText("Send WhatsApp support replies"),
+    description: capabilityText(
       "Send an exact requester-authorized reply to an active WhatsApp support Case.",
+    ),
     category: "customer_data",
     risk: "external_effect",
     target: "provider_resource",
@@ -239,8 +253,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceEntityPlaneContext]: {
-    label: "Read scoped commerce context",
-    description: "Read the scoped commerce graph assembled for an agent.",
+    label: capabilityText("Read scoped commerce context"),
+    description: capabilityText(
+      "Read the scoped commerce graph assembled for an agent.",
+    ),
     category: "commerce",
     risk: "read",
     target: "platform",
@@ -248,8 +264,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceEntityRead]: {
-    label: "Read commerce records",
-    description: "Read commerce records within an exact commerce-read scope.",
+    label: capabilityText("Read commerce records"),
+    description: capabilityText(
+      "Read commerce records within an exact commerce-read scope.",
+    ),
     category: "commerce",
     risk: "read",
     target: "commerce_read",
@@ -257,8 +275,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceProductDescriptionDraftEdit]: {
-    label: "Edit a product description draft",
-    description: "Replace one exact passage in a product description draft.",
+    label: capabilityText("Edit a product description draft"),
+    description: capabilityText(
+      "Replace one exact passage in a product description draft.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -266,9 +286,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceMenuDraftRead]: {
-    label: "Read the shared menu draft",
-    description:
+    label: capabilityText("Read the shared menu draft"),
+    description: capabilityText(
       "Read the current shared menu, its item positions and document revision, and the drafts of its screen boards.",
+    ),
     category: "commerce",
     risk: "read",
     target: "platform",
@@ -276,9 +297,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceMenuDraftEdit]: {
-    label: "Edit the shared menu draft",
-    description:
+    label: capabilityText("Edit the shared menu draft"),
+    description: capabilityText(
       "Change the shared menu's title, sections and items, and the drafts of its screen boards. Publishing the menu or a board stays a separate action, and a price change needs an owner's approval.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -286,9 +308,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceOrderQueueAdvance]: {
-    label: "Move orders through the shop's order queue",
-    description:
+    label: capabilityText("Move orders through the shop's order queue"),
+    description: capabilityText(
       "Start an order, mark it ready and hand it over, as staff do on the order queue page. Only for a person who may do this on the page.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -296,9 +319,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceSoldOutMark]: {
-    label: "Mark menu items sold out today",
-    description:
+    label: capabilityText("Mark menu items sold out today"),
+    description: capabilityText(
       "Mark a menu item sold out until the shop's next midnight, or clear the mark, as staff do on the order queue page. Only for a person who may do this on the page.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -306,9 +330,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceOrderAheadManage]: {
-    label: "Change the order-ahead settings",
-    description:
+    label: capabilityText("Change the order-ahead settings"),
+    description: capabilityText(
       "Turn order ahead on or off, change its days, slots and cut-off, or pause it until the shop's next midnight, as a person does on the Menu items sheet. Only for a person who may do this on the page.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -316,9 +341,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceRecipeSave]: {
-    label: "Create and edit recipes",
-    description:
+    label: capabilityText("Create and edit recipes"),
+    description: capabilityText(
       "Add a recipe, or save a new revision of one, as staff do on the Recipes page. Earlier production keeps its revision. Only for a person who may do this on the page.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -326,9 +352,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceSupplyCostSave]: {
-    label: "Save supplier pack prices and cost plan",
-    description:
+    label: capabilityText("Save supplier pack prices and cost plan"),
+    description: capabilityText(
       "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. Push the saved model to the Google Sheet that a person linked there, and pull the Sheet's edits into the draft. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -336,9 +363,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceSupplierCreate]: {
-    label: "Add suppliers",
-    description:
+    label: capabilityText("Add suppliers"),
+    description: capabilityText(
       "Add a supplier to the supplier directory, as staff do on the Suppliers page. It gives no bank details and pays nothing. Only for a person who may do this on the page.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -346,9 +374,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.deviceRead]: {
-    label: "Read shop devices",
-    description:
+    label: capabilityText("Read shop devices"),
+    description: capabilityText(
       "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work. An agent can also propose a restriction or a resume, which a person confirms.",
+    ),
     category: "commerce",
     risk: "read",
     target: "platform",
@@ -356,9 +385,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.recipeWorkflowRead]: {
-    label: "Read recipe workflows",
-    description:
+    label: capabilityText("Read recipe workflows"),
+    description: capabilityText(
       "Read a recipe's applied workflow in Kitchen: its steps, arrows, revision, the findings of its last run and the proposals that wait for a person.",
+    ),
     category: "commerce",
     risk: "read",
     target: "platform",
@@ -366,9 +396,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.kitchenScheduleRun]: {
-    label: "Run a Kitchen schedule",
-    description:
+    label: capabilityText("Run a Kitchen schedule"),
+    description: capabilityText(
       "Run a Kitchen recipe or workflow schedule on the server using stored physics operation summaries, without an open browser page. Native tasks with no stored summary use declared durations and are marked not verified.",
+    ),
     category: "commerce",
     risk: "read",
     target: "platform",
@@ -376,9 +407,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.kitchenScenarioRead]: {
-    label: "Read Kitchen scenarios and layouts",
-    description:
+    label: capabilityText("Read Kitchen scenarios and layouts"),
+    description: capabilityText(
       "Read Kitchen product-workflow bindings, custom floor layouts and saved customer scenarios for this Organisation.",
+    ),
     category: "commerce",
     risk: "read",
     target: "platform",
@@ -386,9 +418,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.kitchenProductWorkflowEdit]: {
-    label: "Set Kitchen product-workflow bindings",
-    description:
+    label: capabilityText("Set Kitchen product-workflow bindings"),
+    description: capabilityText(
       "Bind or unbind a shop inventory item at a location to an applied Kitchen recipe workflow. Restricted to owners and administrators.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -396,9 +429,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.kitchenScenarioRun]: {
-    label: "Run analytics-informed Kitchen scenarios",
-    description:
+    label: capabilityText("Run analytics-informed Kitchen scenarios"),
+    description: capabilityText(
       "Compile and run Tier-1 Kitchen scenarios and multi-variant sweeps from Kiji Pantry sales, stock, waste and Plan 106 sell-out analytics without mutating live stock or orders.",
+    ),
     category: "commerce",
     risk: "read",
     target: "platform",
@@ -406,9 +440,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.kitchenScenarioEdit]: {
-    label: "Save Kitchen scenarios and floor layouts",
-    description:
+    label: capabilityText("Save Kitchen scenarios and floor layouts"),
+    description: capabilityText(
       "Save tenant floor layouts and customer scenario revisions in Kitchen. Shared with every member after passing the shared-draft exit check.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -416,9 +451,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.recipeWorkflowPropose]: {
-    label: "Propose a recipe workflow change",
-    description:
+    label: capabilityText("Propose a recipe workflow change"),
+    description: capabilityText(
       "Store a proposed change to a recipe's workflow for an owner or administrator to approve. It changes nothing that a person or a run uses until they approve it.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -426,9 +462,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.devicePause]: {
-    label: "Pause work on a shop device",
-    description:
+    label: capabilityText("Pause work on a shop device"),
+    description: capabilityText(
       "Stop new work on one kitchen device and ask its gateway to pause, as staff do on the Devices page. A person resumes it. Only for a person who may do this on the page.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -436,9 +473,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.deviceCameraRead]: {
-    label: "See camera snapshots",
-    description:
+    label: capabilityText("See camera snapshots"),
+    description: capabilityText(
       "See when a shop camera took a still image. A person with this access sees the image on the Devices page. An agent reads only the time and the reason, and the image never reaches a model.",
+    ),
     category: "commerce",
     risk: "read",
     target: "platform",
@@ -446,9 +484,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.jevFeaturesRead]: {
-    label: "Read the Jev settings",
-    description:
+    label: capabilityText("Read the Jev settings"),
+    description: capabilityText(
       "Read who pays for Jev, if its key works, each Jev switch and the mailboxes that Jev sorts, as on the Settings › Jev page.",
+    ),
     category: "agent_operations",
     risk: "read",
     target: "platform",
@@ -456,9 +495,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.jevFeaturesManage]: {
-    label: "Propose a change to a Jev switch",
-    description:
+    label: capabilityText("Propose a change to a Jev switch"),
+    description: capabilityText(
       "Propose to turn a Jev switch on or off. An admin approves each change on a card, because a switch that is on sends new data to TypeSafe.",
+    ),
     category: "agent_operations",
     risk: "propose",
     target: "platform",
@@ -466,9 +506,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.billingAccountRead]: {
-    label: "Read the billing state",
-    description:
+    label: capabilityText("Read the billing state"),
+    description: capabilityText(
       "Read the plan, the payment state, the free and paid Jev use of the month and the spending limit, as on the Settings › Billing page. Only for the owner or an admin. It shows no card.",
+    ),
     category: "agent_operations",
     risk: "read",
     target: "platform",
@@ -476,9 +517,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.billingAccountManage]: {
-    label: "Set up payment and the spending limit",
-    description:
+    label: capabilityText("Set up payment and the spending limit"),
+    description: capabilityText(
       "Start payment setup, open the payment page and change the monthly spending limit, as the owner does on the Settings › Billing page. Only the owner does this, on the page. An agent has no tool for it.",
+    ),
     category: "agent_operations",
     risk: "external_effect",
     target: "platform",
@@ -486,9 +528,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.shopHoursRead]: {
-    label: "Read the shop hours",
-    description:
+    label: capabilityText("Read the shop hours"),
+    description: capabilityText(
       "Read when the shop is open, as on the Hours & roster page: the week, the special days such as holidays, and if the shop is open now.",
+    ),
     category: "agent_operations",
     risk: "read",
     target: "platform",
@@ -496,9 +539,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.shopHoursPropose]: {
-    label: "Propose a change of the shop hours",
-    description:
+    label: capabilityText("Propose a change of the shop hours"),
+    description: capabilityText(
       "Propose new hours for one date, such as a holiday, or for one weekday. The person who asked confirms the exact hours on a card. The QR order page and the device alerts then use them.",
+    ),
     category: "agent_operations",
     risk: "propose",
     target: "platform",
@@ -506,9 +550,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.rosterRead]: {
-    label: "Read the staff roster",
-    description:
+    label: capabilityText("Read the staff roster"),
+    description: capabilityText(
       "Read the people of the shop, their shifts in a week and the times when the shop is open and nobody works, as on the Hours & roster page. Only for an operator, an admin or the owner.",
+    ),
     category: "agent_operations",
     risk: "read",
     target: "platform",
@@ -516,9 +561,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.rosterSave]: {
-    label: "Change a shift",
-    description:
+    label: capabilityText("Change a shift"),
+    description: capabilityText(
       "Add, change or remove the shift of one person on one date, as on the Hours & roster page. Only for an operator, an admin or the owner who asked. It does not add, rename or archive a person.",
+    ),
     category: "agent_operations",
     risk: "external_effect",
     target: "platform",
@@ -526,9 +572,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.organisationLogoChange]: {
-    label: "Change a logo",
-    description:
+    label: capabilityText("Change a logo"),
+    description: capabilityText(
       "Set the logo of the organisation or of one of its workspaces from an image that the person attached in the chat, or remove a logo, as the owner does on the Organisations page. Only for the owner.",
+    ),
     category: "agent_operations",
     risk: "external_effect",
     target: "platform",
@@ -536,9 +583,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.bakeRead]: {
-    label: "Read bake proposals",
-    description:
+    label: capabilityText("Read bake proposals"),
+    description: capabilityText(
       "Read the stock level of each fresh product on the Bakes page in Kitchen, and the bake proposals that a fall of the counter stock opened, with their decisions.",
+    ),
     category: "commerce",
     risk: "read",
     target: "platform",
@@ -546,9 +594,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.bakePropose]: {
-    label: "Propose a bake or a stock level",
-    description:
+    label: capabilityText("Propose a bake or a stock level"),
+    description: capabilityText(
       "Propose a bake run of a fresh product, which an operator, an admin or the owner approves or rejects, or propose a stock level, which an admin confirms. The agent cannot approve a bake.",
+    ),
     category: "commerce",
     risk: "propose",
     target: "platform",
@@ -556,9 +605,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.kitchenPhysicsRun]: {
-    label: "Verify Kitchen physics on the server",
-    description:
+    label: capabilityText("Verify Kitchen physics on the server"),
+    description: capabilityText(
       "Start, read and cancel a server MuJoCo job that runs a Kitchen schedule with real robot cells and no open page, for an operator, an admin or the owner who asked. A job uses the container seconds of the workspace, inside its monthly limit, and stores verified physics summaries that every member's schedule runs read. It changes no stock, order or device.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -566,9 +616,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.bakeRunPause]: {
-    label: "Pause a bake run",
-    description:
+    label: capabilityText("Pause a bake run"),
+    description: capabilityText(
       "Request a pause of an approved bake run for an operator, an admin or the owner who asked: no next task goes to a cobot, and the run's cobots pause. A person resumes, settles or stops the run. The agent cannot approve, dispatch or settle.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -576,9 +627,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: {
-    label: "Plan production in the shared plan",
-    description:
+    label: capabilityText("Plan production in the shared plan"),
+    description: capabilityText(
       "Read a location's shared production plan and change the planned quantity of one production request. A person accepts the plan.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -586,9 +638,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceWorkflowCanvasMove]: {
-    label: "Move a workflow canvas object",
-    description:
+    label: capabilityText("Move a workflow canvas object"),
+    description: capabilityText(
       "Change one existing workflow object's shared position within the canvas bounds.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
@@ -596,9 +649,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.marketingEmailDraftEdit]: {
-    label: "Edit the shared email draft",
-    description:
+    label: capabilityText("Edit the shared email draft"),
+    description: capabilityText(
       "Read and replace one exact passage in the organisation's shared email draft.",
+    ),
     category: "customer_data",
     risk: "external_effect",
     target: "platform",
@@ -606,9 +660,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceActionPropose]: {
-    label: "Propose governed commerce actions",
-    description:
+    label: capabilityText("Propose governed commerce actions"),
+    description: capabilityText(
       "Prepare a governed commerce action without executing its effect.",
+    ),
     category: "commerce",
     risk: "propose",
     target: "provider_resource",
@@ -616,9 +671,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceCatalogPublish]: {
-    label: "Publish a catalogue listing",
-    description:
+    label: capabilityText("Publish a catalogue listing"),
+    description: capabilityText(
       "Publish an approved catalogue listing to its selected sales channel.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "provider_resource",
@@ -626,9 +682,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceCatalogUpdateDescription]: {
-    label: "Update a product description",
-    description:
+    label: capabilityText("Update a product description"),
+    description: capabilityText(
       "Apply one approved reviewed description to an exact Kiji Checkout product.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
@@ -636,9 +693,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceOrderCancel]: {
-    label: "Cancel a customer order",
-    description:
+    label: capabilityText("Cancel a customer order"),
+    description: capabilityText(
       "Cancel an approved customer order at its connected commerce provider.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "provider_resource",
@@ -646,8 +704,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceFulfillmentAttachTracking]: {
-    label: "Attach fulfillment tracking",
-    description: "Attach approved tracking details to a fulfillment.",
+    label: capabilityText("Attach fulfillment tracking"),
+    description: capabilityText(
+      "Attach approved tracking details to a fulfillment.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "provider_resource",
@@ -655,9 +715,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceOfferAdjustPrice]: {
-    label: "Change a listed price",
-    description:
+    label: capabilityText("Change a listed price"),
+    description: capabilityText(
       "Change the price of one listed offer, within the movement the merchant allowed.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
@@ -667,8 +728,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceEntityPatch]: {
-    label: "Update a commerce record",
-    description: "Update approved fields on an exact commerce record.",
+    label: capabilityText("Update a commerce record"),
+    description: capabilityText(
+      "Update approved fields on an exact commerce record.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
@@ -676,9 +739,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceRelationshipCreate]: {
-    label: "Create a commerce relationship",
-    description:
+    label: capabilityText("Create a commerce relationship"),
+    description: capabilityText(
       "Connect exact commerce records through an approved relationship.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
@@ -686,9 +750,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceRelationshipDelete]: {
-    label: "Delete a commerce relationship",
-    description:
+    label: capabilityText("Delete a commerce relationship"),
+    description: capabilityText(
       "Remove an approved relationship between exact commerce records.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
@@ -696,9 +761,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceRelationshipReplace]: {
-    label: "Replace a commerce relationship endpoint",
-    description:
+    label: capabilityText("Replace a commerce relationship endpoint"),
+    description: capabilityText(
       "Replace one endpoint of an exact commerce relationship in one governed mutation.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
@@ -706,8 +772,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceListEntryAdd]: {
-    label: "Add a commerce-list entry",
-    description: "Add an approved record to an exact commerce list.",
+    label: capabilityText("Add a commerce-list entry"),
+    description: capabilityText(
+      "Add an approved record to an exact commerce list.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
@@ -715,8 +783,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceListEntryPatch]: {
-    label: "Update a commerce-list entry",
-    description: "Update approved fields on an exact commerce-list entry.",
+    label: capabilityText("Update a commerce-list entry"),
+    description: capabilityText(
+      "Update approved fields on an exact commerce-list entry.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
@@ -724,8 +794,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceListEntryRemove]: {
-    label: "Remove a commerce-list entry",
-    description: "Remove an exact record from an approved commerce list.",
+    label: capabilityText("Remove a commerce-list entry"),
+    description: capabilityText(
+      "Remove an exact record from an approved commerce list.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
@@ -733,9 +805,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceSavedViewPublish]: {
-    label: "Publish a saved commerce view",
-    description:
+    label: capabilityText("Publish a saved commerce view"),
+    description: capabilityText(
       "Publish the current presentation of an exact saved commerce view.",
+    ),
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
@@ -743,9 +816,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.workspaceQuery]: {
-    label: "Read the agent workspace",
-    description:
+    label: capabilityText("Read the agent workspace"),
+    description: capabilityText(
       "Query the immutable workspace revision assigned to the agent turn.",
+    ),
     category: "agent_operations",
     risk: "read",
     target: "platform",
@@ -768,9 +842,10 @@ const CAPABILITY_SEEDS = {
    * read grant names the capability alone and no record type.
    */
   [CAPABILITY_KEYS.commerceSupplierPayoutRead]: {
-    label: "Read supplier payouts",
-    description:
+    label: capabilityText("Read supplier payouts"),
+    description: capabilityText(
       "Read supplier payables, payouts, and their masked destinations.",
+    ),
     category: "payments",
     risk: "read",
     target: "platform",
@@ -782,9 +857,10 @@ const CAPABILITY_SEEDS = {
    * a person to approve; nothing here submits one.
    */
   [CAPABILITY_KEYS.commerceSupplierPayoutPropose]: {
-    label: "Propose a supplier payout",
-    description:
+    label: capabilityText("Propose a supplier payout"),
+    description: capabilityText(
       "Prepare a supplier payout plan for approval without submitting it.",
+    ),
     category: "payments",
     risk: "propose",
     target: "commerce_command",
@@ -803,9 +879,10 @@ const CAPABILITY_SEEDS = {
    * capabilities stay uncatalogued until adapters exist to perform them.
    */
   [CAPABILITY_KEYS.commerceSupplierPayoutSubmit]: {
-    label: "Submit an approved supplier payout",
-    description:
+    label: capabilityText("Submit an approved supplier payout"),
+    description: capabilityText(
       "Send an approved supplier payout to its certified provider rail.",
+    ),
     category: "payments",
     risk: "external_effect",
     target: "commerce_command",
@@ -813,9 +890,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceSupplierDestinationPropose]: {
-    label: "Propose supplier bank details",
-    description:
+    label: capabilityText("Propose supplier bank details"),
+    description: capabilityText(
       "Record proposed bank details for a supplier without activating them.",
+    ),
     category: "payments",
     risk: "propose",
     target: "commerce_command",
@@ -829,9 +907,10 @@ const CAPABILITY_SEEDS = {
    * schema enforces has to hold at the capability boundary too.
    */
   [CAPABILITY_KEYS.commerceSupplierDestinationActivate]: {
-    label: "Activate supplier bank details",
-    description:
+    label: capabilityText("Activate supplier bank details"),
+    description: capabilityText(
       "Put proposed supplier bank details into force as the account payouts reach.",
+    ),
     category: "payments",
     risk: "external_effect",
     target: "commerce_command",
@@ -839,9 +918,10 @@ const CAPABILITY_SEEDS = {
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.voiceTranscription]: {
-    label: "Transcribe spoken commands",
-    description:
+    label: capabilityText("Transcribe spoken commands"),
+    description: capabilityText(
       "Turn a member's spoken command into chat text, on the shop's Mac or on Workers AI.",
+    ),
     category: "agent_operations",
     risk: "read",
     target: "platform",

@@ -10,6 +10,7 @@ import {
   type HeldEffectAction,
   type HeldOutputView,
 } from "@kiji-kinetics/control-api";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import {
   ControlApiError,
   controlMutation,
@@ -114,7 +115,11 @@ export function HeldOutputPrompt(props: Props): React.ReactNode {
     view.answer === null
       ? {
           id: "effect",
-          label: view.effect ?? words.oneStep,
+          // The server words the capability's name (`CAPABILITY_TEXTS`).
+          label:
+            view.effect === null
+              ? words.oneStep
+              : CAPABILITY_TEXTS.in(language, view.effect),
           description:
             view.action !== null
               ? actionText(view.action)

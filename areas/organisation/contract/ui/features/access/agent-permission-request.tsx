@@ -26,6 +26,8 @@ import {
   type PermissionRequestDecision,
 } from "@kiji-kinetics/ui/index";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
+import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import { createGrants, enableCapabilities } from "./permission-enable";
 import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
@@ -307,10 +309,17 @@ export function AgentPermissionRequestPrompt(props: Props): React.ReactNode {
     );
 
   const view = load.view;
-  const labels = joinLabels(messages, language, view.items.map(itemLabel));
+  const labels = joinLabels(
+    messages,
+    language,
+    view.items.map((item) => CAPABILITY_TEXTS.in(language, item.label)),
+  );
   // Who gets the grants is said once when every item goes to the same subject.
   const subject = sharedGrantSubject(view);
-  const grants = subject === null ? messages.eachGrantAbove : subject;
+  const grants =
+    subject === null
+      ? messages.eachGrantAbove
+      : ACCESS_TEXTS.in(language, subject);
   const role =
     language === "en"
       ? view.requesterRole
@@ -338,11 +347,14 @@ export function AgentPermissionRequestPrompt(props: Props): React.ReactNode {
       listHeading={messages.listHeading(AGENT_NAME)}
       items={view.items.map((item) => ({
         id: item.itemId,
-        label: item.label,
+        label: CAPABILITY_TEXTS.in(language, item.label),
         description:
           subject === null
-            ? messages.grantedTo(item.description, item.grant.subjectLabel)
-            : item.description,
+            ? messages.grantedTo(
+                CAPABILITY_TEXTS.in(language, item.description),
+                ACCESS_TEXTS.in(language, item.grant.subjectLabel),
+              )
+            : CAPABILITY_TEXTS.in(language, item.description),
         required: true,
       }))}
       selectedIds={view.items.map((item) => item.itemId)}
@@ -621,10 +633,6 @@ function notGranted(item: AgentPermissionRequestView["items"][number]): boolean 
 
 function itemGrant(item: AgentPermissionRequestView["items"][number]) {
   return { subjectRef: item.grant.subjectRef, target: item.grant.target };
-}
-
-function itemLabel(item: AgentPermissionRequestView["items"][number]): string {
-  return item.label;
 }
 
 /**

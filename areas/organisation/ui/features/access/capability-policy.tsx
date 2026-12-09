@@ -4,7 +4,9 @@ import { CircleAlert } from "lucide-react";
 import { Link } from "react-router";
 
 import type { AccessControlCapabilityView, AccessControlView } from "@kiji-kinetics/control-api/portal/access-models";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
+import type { Language } from "@kiji-kinetics/std/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import {
   availabilityLabel,
   categoryLabel,
@@ -34,12 +36,13 @@ export function CapabilityListView(
   }>,
 ): React.ReactNode {
   const messages = useMessages(ACCESS_MESSAGES);
+  const language = useLanguage();
   const canManage = props.view.organisation.actions.kind === "manage";
   const [search, setSearch] = React.useState(props.initialSearch);
   const [modeFilter, setModeFilter] = React.useState<ModeFilter>("all");
   const terms = searchTerms(search);
   const matching = props.view.capabilities.filter(
-    matchesCapability.bind(null, terms, modeFilter),
+    matchesCapability.bind(null, language, terms, modeFilter),
   );
   const narrowed = terms.length > 0 || modeFilter !== "all";
   const modeFilters = modeFilterOptions(messages);
@@ -100,6 +103,7 @@ export function CapabilityListView(
         {groupCapabilities(matching).map(
           renderCapabilityGroup.bind(
             null,
+            language,
             props.busy,
             props.integrationsPath,
             props.changeMode,
@@ -132,18 +136,20 @@ function isNotEmpty(term: string): boolean {
 }
 
 /**
- * Each term must be in the action's name, description, group or provider.
- * The row does not show the description; the search still reads it.
+ * Each term must be in the action's name, description, group or provider, as
+ * the person reads them. The row does not show the description; the search
+ * still reads it.
  */
 function matchesCapability(
+  language: Language,
   terms: readonly string[],
   modeFilter: ModeFilter,
   capability: AccessControlCapabilityView,
 ): boolean {
   if (modeFilter !== "all" && capability.mode !== modeFilter) return false;
   const text = [
-    capability.definition.label,
-    capability.definition.description,
+    CAPABILITY_TEXTS.in(language, capability.definition.label),
+    CAPABILITY_TEXTS.in(language, capability.definition.description),
     capability.definition.capabilityId,
     categoryLabel(capability.definition.category),
     providerDependencyLabel(capability.definition.providerDependency),
@@ -178,6 +184,7 @@ function changeModeFilter(
 }
 
 function renderCapability(
+  language: Language,
   busy: boolean,
   integrationsPath: string | null,
   changeMode: (
@@ -187,6 +194,12 @@ function renderCapability(
   capability: AccessControlCapabilityView,
 ): React.ReactNode {
   const modes = capabilityModeOptions(capability);
+  // The server words the name and the description (`CAPABILITY_TEXTS`).
+  const label = CAPABILITY_TEXTS.in(language, capability.definition.label);
+  const description = CAPABILITY_TEXTS.in(
+    language,
+    capability.definition.description,
+  );
   return (
     <li
       className="access35-action-row"
@@ -194,13 +207,10 @@ function renderCapability(
     >
       {/* The row shows the name; the description stays on hover and for
           screen readers, because it can carry a limit of the action. */}
-      <div
-        className="access35-action-text"
-        title={capability.definition.description}
-      >
-        <h4>{capability.definition.label}</h4>
+      <div className="access35-action-text" title={description}>
+        <h4>{label}</h4>
         <span id={descriptionId(capability)} className="visually-hidden">
-          {capability.definition.description}
+          {description}
         </span>
         <small>{capabilityMeta(capability)}</small>
         {renderCapabilityNote(integrationsPath, capability)}
@@ -217,9 +227,7 @@ function renderCapability(
           )}
         >
           <Select.Trigger
-            aria-label={accessMessages().actions.modeFor(
-              capability.definition.label,
-            )}
+            aria-label={accessMessages().actions.modeFor(label)}
             aria-describedby={descriptionId(capability)}
           >
             <Select.Value />
@@ -314,6 +322,7 @@ function groupCapabilities(
 }
 
 function renderCapabilityGroup(
+  language: Language,
   busy: boolean,
   integrationsPath: string | null,
   changeMode: (
@@ -333,7 +342,13 @@ function renderCapabilityGroup(
       </h3>
       <ul className="access35-action-list">
         {group.capabilities.map(
-          renderCapability.bind(null, busy, integrationsPath, changeMode),
+          renderCapability.bind(
+            null,
+            language,
+            busy,
+            integrationsPath,
+            changeMode,
+          ),
         )}
       </ul>
     </section>

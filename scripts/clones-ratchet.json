@@ -1,5 +1,5 @@
 {
-  "total": {"copies":512,"lines":8282},
+  "total": {"copies":511,"lines":8265},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -179,7 +179,6 @@
     "foundation/authority/access-control/capability-mutations.ts = foundation/authority/access-control/grant-mutations.ts": {"copies":1,"lines":32},
     "foundation/authority/access-control/decision-explanation.ts = foundation/authority/access-control/decision-explanation.ts": {"copies":1,"lines":14},
     "foundation/authority/access-control/grant-mutations.ts = foundation/authority/access-control/grant-mutations.ts": {"copies":2,"lines":49},
-    "foundation/authority/access-control/read-model.ts = foundation/authority/access-control/read-model.ts": {"copies":1,"lines":17},
     "foundation/authority/actors/action-ledger.ts = foundation/authority/actors/action-ledger.ts": {"copies":1,"lines":13},
     "foundation/authority/authorization/access-grants/turn-authority.ts = foundation/authority/authorization/access-grants/turn-authority.ts": {"copies":2,"lines":35},
     "foundation/authority/credential-vault/backup.ts = foundation/authority/credential-vault/root-rotation.ts": {"copies":1,"lines":18},

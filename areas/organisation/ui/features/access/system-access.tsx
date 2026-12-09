@@ -35,12 +35,13 @@ import {
   type SystemRecipient,
 } from "./system-access-model";
 import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   ACCESS_MESSAGES,
   accessMessages,
   type AccessMessages,
 } from "./access-messages";
-import { availabilityLabel } from "./presentation";
+import { availabilityLabel, serverLabel } from "./presentation";
 import "./system-access.css";
 
 function systemFilters(
@@ -498,7 +499,7 @@ function renderRecipient(
       <div className="access35-recipient-head">
         {renderSubjectIcon(recipient.subject.kind)}
         <span className="access35-recipient-name">
-          {recipient.subject.label}
+          {serverLabel(recipient.subject.label, portalLanguage())}
           <small>
             {accessMessages().systems.permissions(recipient.grants.length)}
           </small>
@@ -519,23 +520,20 @@ function renderPermission(
   busy: boolean,
   grant: AccessControlGrantView,
 ): React.ReactNode {
+  const action = serverLabel(grant.capability.label, portalLanguage());
+  const subject = serverLabel(grant.subject.label, portalLanguage());
   return (
     <li key={grant.grantId}>
       <div className="access35-permission">
         <span>
-          {grant.capability.label}
+          {action}
           <small>{permissionDetail(grant)}</small>
         </span>
         {onRevoke !== null && grant.actions.kind === "revoke_grant" ? (
           <ConfirmInPlace
             label={accessMessages().systems.remove}
-            question={accessMessages().systems.removeQuestion(
-              grant.capability.label,
-              grant.subject.label,
-            )}
-            consequence={accessMessages().systems.removeConsequence(
-              grant.subject.label,
-            )}
+            question={accessMessages().systems.removeQuestion(action, subject)}
+            consequence={accessMessages().systems.removeConsequence(subject)}
             confirmLabel={accessMessages().systems.removeAccess}
             busy={busy}
             onConfirm={onRevoke.bind(null, grant)}
@@ -553,7 +551,8 @@ function renderRevokedPermission(
     <li key={grant.grantId}>
       <div className="access35-permission">
         <span>
-          {grant.subject.label} · {grant.capability.label}
+          {serverLabel(grant.subject.label, portalLanguage())} ·{" "}
+          {serverLabel(grant.capability.label, portalLanguage())}
           <small>{permissionDetail(grant)}</small>
         </span>
       </div>
@@ -584,13 +583,14 @@ function renderSubjectIcon(
 
 /** The exact scope and origin of one grant, without repeating the action. */
 function permissionDetail(grant: AccessControlGrantView): string {
+  const language = portalLanguage();
   const parts: string[] = [];
   if (
     grant.resource.kind !== "platform" &&
     grant.resource.label !== grant.capability.label
   )
-    parts.push(grant.resource.label);
-  parts.push(grant.provenance.label);
+    parts.push(serverLabel(grant.resource.label, language));
+  parts.push(serverLabel(grant.provenance.label, language));
   return parts.join(" · ");
 }
 

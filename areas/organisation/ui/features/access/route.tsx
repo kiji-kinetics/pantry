@@ -57,6 +57,7 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { roleName } from "@kiji-kinetics/ui/role-names";
 import { ACCESS_MESSAGES, accessMessages } from "./access-messages";
 import { modeLabel } from "./presentation";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 
 type AccessRouteProps = Readonly<{
   organisationId: string;
@@ -958,7 +959,7 @@ async function changeCapabilityMode(
       mode,
     },
     accessMessages().route.modeChanged(
-      capability.definition.label,
+      CAPABILITY_TEXTS.in(portalLanguage(), capability.definition.label),
       mode,
       modeLabel(mode),
     ),
@@ -971,7 +972,9 @@ function confirmCapabilityModeChange(
 ): boolean {
   if (mode !== "disabled" || capability.activeGrantCount === 0) return true;
   return window.confirm(
-    accessMessages().route.confirmTurnOff(capability.definition.label),
+    accessMessages().route.confirmTurnOff(
+      CAPABILITY_TEXTS.in(portalLanguage(), capability.definition.label),
+    ),
   );
 }
 

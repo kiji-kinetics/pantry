@@ -3,9 +3,22 @@ import type {
   AccessControlCapabilityView,
   AccessControlGrantView,
 } from "@kiji-kinetics/control-api/portal/access-models";
+import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
+import { serverTextIn, type Language } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { accessMessages } from "./access-messages";
+
+/**
+ * A label that the server words for this page, in the person's language (Plan
+ * 101): a label of `ACCESS_TEXTS`, or the name of a capability, which is also
+ * the label of a resource of the workspace. A name that is data, such as a
+ * person's, stays as it is.
+ */
+export function serverLabel(text: string, language: Language): string {
+  return serverTextIn(language, text, [ACCESS_TEXTS, CAPABILITY_TEXTS]);
+}
 
 export function riskLabel(
   risk: AccessControlGrantView["capability"]["risk"],

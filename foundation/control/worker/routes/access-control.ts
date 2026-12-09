@@ -44,6 +44,10 @@ import {
   type IntegrationOptionRow,
   type SubjectOptionRow,
 } from "@kiji-kinetics/authority/data/access-control-options";
+import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
+
+// Each label of an option has its Japanese in `ACCESS_TEXTS` (Plan 101).
+const accessText = ACCESS_TEXTS.text;
 
 const OPTIONS_PAGE_LIMIT = 50;
 const OPTIONS_QUERY_LIMIT = 100;
@@ -640,17 +644,17 @@ function subjectOptionDetail(
 ): string {
   switch (kind) {
     case "organisation_role":
-      return "Workspace role";
+      return accessText("Workspace role");
     case "person":
-      return "Workspace member";
+      return accessText("Workspace member");
     case "conversation":
-      return "Conversation";
+      return accessText("Conversation");
     case "workflow":
-      return "Automation";
+      return accessText("Automation");
     case "agent_mailbox":
-      return "Agent mailbox";
+      return accessText("Agent mailbox");
     case "whatsapp_support":
-      return "WhatsApp support";
+      return accessText("WhatsApp support");
     default:
       return assertNever(kind);
   }
@@ -725,7 +729,9 @@ async function readCaseOptions(
       refId,
       revision: currentCase.revision,
       label,
-      detail: `Current Case · ${currentCase.lifecycle.replaceAll("_", " ")}`,
+      detail: accessText("Current Case · {lifecycle}", {
+        lifecycle: currentCase.lifecycle.replaceAll("_", " "),
+      }),
       availability: "available",
     });
   }
@@ -782,7 +788,9 @@ async function readCommerceTargetOptions(
 }
 
 function caseOptionLabel(caseRefId: string): string {
-  return `Current Case ${caseRefId.slice(-6).toUpperCase()}`;
+  return accessText("Current Case {id}", {
+    id: caseRefId.slice(-6).toUpperCase(),
+  });
 }
 
 function parseIntegrationOptionRows(
@@ -866,8 +874,8 @@ async function readProviderResourceOptions(
       kind: "provider_resource",
       refId: `provider_resource:${SLACK_MESSAGE_RESOURCE_SCOPE}`,
       revision: null,
-      label: "Slack message drafts",
-      detail: "Connected channels · a person sends each message",
+      label: accessText("Slack message drafts"),
+      detail: accessText("Connected channels · a person sends each message"),
       availability: "available",
     });
   }
@@ -881,8 +889,8 @@ async function readProviderResourceOptions(
       kind: "provider_resource",
       refId: `provider_resource:${EMAIL_OPERATIONAL_RESOURCE_SCOPE}`,
       revision: null,
-      label: "Operational email proposals",
-      detail: "Approval required before sending",
+      label: accessText("Operational email proposals"),
+      detail: accessText("Approval required before sending"),
       availability: "available",
     });
   }

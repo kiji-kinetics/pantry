@@ -28,6 +28,10 @@ import type {
   AccessControlAvailability,
   AccessControlBoundedPage,
 } from "@kiji-kinetics/control-api";
+import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
+
+// Each label that this view words has its Japanese in `ACCESS_TEXTS` (Plan 101).
+const accessText = ACCESS_TEXTS.text;
 
 export const ACCESS_CONTROL_PAGE_LIMIT = 100;
 
@@ -635,7 +639,7 @@ function subjectView(
         value: subjectPresentation(
           subjectRefId,
           subject.kind,
-          member?.displayName ?? "Unavailable member",
+          member?.displayName ?? accessText("Unavailable member"),
           member === undefined ? "unavailable" : "available",
         ),
       };
@@ -647,7 +651,6 @@ function subjectView(
           subjectRefId,
           subject.kind,
           subject.integrationAccountId,
-          "Slack conversation",
           integrations,
         ),
       };
@@ -657,7 +660,7 @@ function subjectView(
         value: subjectPresentation(
           subjectRefId,
           subject.kind,
-          "Automation",
+          accessText("Automation"),
           "available",
         ),
       };
@@ -668,7 +671,6 @@ function subjectView(
           subjectRefId,
           subject.kind,
           subject.integrationAccountId,
-          "Agent mailbox",
           integrations,
         ),
       };
@@ -679,7 +681,6 @@ function subjectView(
           subjectRefId,
           subject.kind,
           subject.integrationAccountId,
-          "WhatsApp support",
           integrations,
         ),
       };
@@ -689,7 +690,7 @@ function subjectView(
         value: subjectPresentation(
           subjectRefId,
           subject.kind,
-          "Case participants",
+          accessText("Case participants"),
           "available",
         ),
       };
@@ -698,20 +699,42 @@ function subjectView(
   }
 }
 
+/**
+ * The noun of a subject of a connected account, after the account's name, and
+ * the subject's label when the account is gone.
+ */
+const INTEGRATION_SUBJECT_LABELS = {
+  conversation: {
+    noun: accessText("Slack conversation"),
+    unavailable: accessText("Unavailable slack conversation"),
+  },
+  agent_mailbox: {
+    noun: accessText("Agent mailbox"),
+    unavailable: accessText("Unavailable agent mailbox"),
+  },
+  whatsapp_support: {
+    noun: accessText("WhatsApp support"),
+    unavailable: accessText("Unavailable whatsapp support"),
+  },
+} as const;
+
 function integrationSubjectPresentation(
   subjectRefId: string,
-  kind: AccessControlSubjectView["kind"],
+  kind: keyof typeof INTEGRATION_SUBJECT_LABELS,
   integrationAccountId: string,
-  noun: string,
   integrations: ReadonlyMap<string, AccessControlIntegrationProjection>,
 ): AccessControlSubjectView {
   const integration = integrations.get(integrationAccountId);
+  const labels = INTEGRATION_SUBJECT_LABELS[kind];
   return subjectPresentation(
     subjectRefId,
     kind,
     integration === undefined
-      ? `Unavailable ${noun.toLowerCase()}`
-      : `${integration.displayName} · ${noun}`,
+      ? labels.unavailable
+      : accessText("{account} · {name}", {
+          account: integration.displayName,
+          name: labels.noun,
+        }),
     integration === undefined ? "unavailable" : "available",
   );
 }
@@ -762,19 +785,22 @@ function provenanceView(
         kind: provenance.kind,
         label:
           members.get(provenance.userId)?.displayName ??
-          "Former operator",
+          accessText("Former operator"),
       };
     case "baseline":
-      return { kind: provenance.kind, label: "Recommended default" };
+      return {
+        kind: provenance.kind,
+        label: accessText("Recommended default"),
+      };
     case "integration_setup":
       return {
         kind: provenance.kind,
         label:
           integrations.get(provenance.integrationAccountId)?.displayName ??
-          "Integration setup",
+          accessText("Integration setup"),
       };
     case "cutover":
-      return { kind: provenance.kind, label: "Imported setting" };
+      return { kind: provenance.kind, label: accessText("Imported setting") };
     default:
       return assertNever(provenance);
   }
@@ -989,13 +1015,13 @@ function controlRoleCanManageAccess(role: ControlRole): boolean {
 function roleLabel(role: string): string {
   switch (role) {
     case "owner":
-      return "Owners";
+      return accessText("Owners");
     case "admin":
-      return "Admins";
+      return accessText("Admins");
     case "operator":
-      return "Operators";
+      return accessText("Operators");
     case "viewer":
-      return "Viewers";
+      return accessText("Viewers");
     default:
       return role;
   }

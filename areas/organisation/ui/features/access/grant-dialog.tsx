@@ -31,14 +31,17 @@ import type {
   FileResourceAccount,
   FileResourceSelection,
 } from "@kiji-kinetics/control-api/portal/access-models";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import {
   categoryLabel,
   connectIntegrationHref,
   providerDependencyLabel,
+  serverLabel,
 } from "./presentation";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useHeldWhileClosed, useSyncedDialog } from "@kiji-kinetics/ui/dialog";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   ACCESS_MESSAGES,
   accessMessages,
@@ -185,6 +188,7 @@ export function GrantAccessDialog(
 
 export function GrantForm(props: GrantFormProps): React.ReactNode {
   const messages = useMessages(ACCESS_MESSAGES);
+  const language = useLanguage();
   const words = messages.grant;
   const common = useMessages(COMMON_MESSAGES);
   const [subjectRef, setSubjectRef] = React.useState(props.initialSubjectRef);
@@ -310,7 +314,9 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
               </Select.Root>
             </div>
             <p className="access35-grant-note">
-              {words.filesNote(subject?.label ?? null)}
+              {words.filesNote(
+                subject === null ? null : serverLabel(subject.label, language),
+              )}
             </p>
           </>
         ) : (
@@ -543,7 +549,10 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
               </>
             ) : capability === null ? null : (
               <p className="access35-grant-note">
-                {capability.definition.description}
+                {CAPABILITY_TEXTS.in(
+                  language,
+                  capability.definition.description,
+                )}
               </p>
             )}
           </>
@@ -776,7 +785,12 @@ function renderLevelFields(
         {actions.length > 0
           ? words.gives(actions)
           : plan.unresolved === 0
-            ? words.alreadyHas(subject?.label ?? null, level)
+            ? words.alreadyHas(
+                subject === null
+                  ? null
+                  : serverLabel(subject.label, portalLanguage()),
+                level,
+              )
             : needsChoice
               ? words.chooseResource
               : words.noResourceReady}
@@ -786,11 +800,11 @@ function renderLevelFields(
 }
 
 function capabilityLabel(capability: AccessControlCapabilityView): string {
-  return capability.definition.label;
+  return CAPABILITY_TEXTS.in(portalLanguage(), capability.definition.label);
 }
 
 function draftLabel(draft: GrantDraft): string {
-  return draft.capability.definition.label;
+  return capabilityLabel(draft.capability);
 }
 
 function submitLevel(
@@ -818,7 +832,10 @@ function renderResourceField(
   if (onlyResource !== null)
     return (
       <p className="access35-grant-note">
-        {words.onResource(onlyResource.label, onlyResource.detail)}
+        {words.onResource(
+          serverLabel(onlyResource.label, portalLanguage()),
+          serverLabel(onlyResource.detail, portalLanguage()),
+        )}
       </p>
     );
   return (
@@ -1139,7 +1156,7 @@ function capabilityOptionLabel(
   capability: AccessControlCapabilityView,
 ): string {
   const unavailable = capability.availability !== "available";
-  return `${capability.definition.label}${
+  return `${capabilityLabel(capability)}${
     unavailable && capability.definition.providerDependency.kind !== "none"
       ? accessMessages().grant.needs(
           providerDependencyLabel(capability.definition.providerDependency),

@@ -23,6 +23,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { createAccessRouteTransport } from "./api";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import {
   createGrants,
@@ -165,8 +166,8 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
   }, [access, organisationId, permission, onAllowed, language]);
 
   // English reads the label inside its sentence; Japanese quotes it.
-  const label =
-    language === "en" ? lowerFirst(permission.label) : permission.label;
+  const itemLabel = CAPABILITY_TEXTS.in(language, permission.label);
+  const label = language === "en" ? lowerFirst(itemLabel) : itemLabel;
   const decision: PermissionRequestDecision =
     authority === "explain"
       ? {
@@ -198,8 +199,8 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
       items={[
         {
           id: permission.capabilityId,
-          label: permission.label,
-          description: permission.description,
+          label: itemLabel,
+          description: CAPABILITY_TEXTS.in(language, permission.description),
           required: true,
         },
       ]}

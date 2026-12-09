@@ -49,6 +49,11 @@ import {
 } from "./references";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
+import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
+
+// The label of a grant on an account: the Access page shows it in the
+// person's language (`ACCESS_TEXTS.in`).
+const accessText = ACCESS_TEXTS.text;
 
 type AccessControlOrganisationRow = Readonly<{
   organisationId: unknown;
@@ -100,7 +105,10 @@ export async function readAccessControlView(
     if (!capabilityPolicies.ok)
       return unavailable(`capabilities.${capabilityPolicies.error.code}`);
     const members = memberProjections(
-      await listOrganisationMembers({ db: input.db, organisationId: input.organisationId }),
+      await listOrganisationMembers({
+        db: input.db,
+        organisationId: input.organisationId,
+      }),
     );
     const accounts = await listIntegrationAccounts({
       db: input.db,
@@ -225,7 +233,8 @@ async function buildSubjectReferenceIds(
     if (source.kind !== "available") continue;
     for (const policy of source.label.policies) {
       for (const reader of policy.readers) {
-        if (reader.kind === "project" || reader.kind === "chat_conversation") continue;
+        if (reader.kind === "project" || reader.kind === "chat_conversation")
+          continue;
         await addSubjectReference(references, organisationId, reader);
       }
     }
@@ -249,10 +258,11 @@ async function addSubjectReference(
 async function readAvailableCommerceSystems(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-): Promise<
-  Result<readonly CommerceSystemKind[], AccessControlReadError>
-> {
-  const selected = await resolveOrganisationCommerceSystem({ db, organisationId });
+): Promise<Result<readonly CommerceSystemKind[], AccessControlReadError>> {
+  const selected = await resolveOrganisationCommerceSystem({
+    db,
+    organisationId,
+  });
   if (!selected.ok) {
     return selected.error.code === "commerce_system_not_found"
       ? { ok: true, value: [] }
@@ -267,7 +277,9 @@ async function readAvailableCommerceSystems(
 export async function readAccessControlOrganisationProjection(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-): Promise<Result<AccessControlOrganisationProjection, AccessControlReadError>> {
+): Promise<
+  Result<AccessControlOrganisationProjection, AccessControlReadError>
+> {
   try {
     const row = await db
       .prepare(
@@ -425,6 +437,25 @@ async function resourceProjections(
       grant.organisationId,
       grant.target,
     );
+    // A grant on one resource of a connected account, or null when the
+    // account is gone.
+    const integrationResourceProjection = (
+      integrationAccountId: string,
+    ): AccessControlResourceProjection | null => {
+      const integration = findIntegration(integrations, integrationAccountId);
+      if (integration === null) return null;
+      return {
+        kind: "integration_resource",
+        grantId: grant.grantId,
+        targetRefId,
+        revision: grant.lifecycle.revision,
+        label: accessText("{account} · {name}", {
+          account: integration.displayName,
+          name: definition.label,
+        }),
+        integrationAccountId: integration.integrationAccountId,
+      };
+    };
     switch (grant.target.kind) {
       case "platform_capability":
         projections.push({
@@ -447,42 +478,29 @@ async function resourceProjections(
             grantId: grant.grantId,
             targetRefId,
             revision: grant.lifecycle.revision,
-            label: `Kiji Checkout · ${definition.label}`,
+            label: accessText("{account} · {name}", {
+              account: "Kiji Checkout",
+              name: definition.label,
+            }),
             integrationAccountId: commerceIntegrationAccountId,
           });
           break;
         }
-        const integration = findIntegration(
-          integrations,
+        const projection = integrationResourceProjection(
           grant.target.integrationAccountId,
         );
-        if (integration === null)
+        if (projection === null)
           return unavailable(`grant.${grant.grantId}.integration`);
-        projections.push({
-          kind: "integration_resource",
-          grantId: grant.grantId,
-          targetRefId,
-          revision: grant.lifecycle.revision,
-          label: `${integration.displayName} · ${definition.label}`,
-          integrationAccountId: integration.integrationAccountId,
-        });
+        projections.push(projection);
         break;
       }
       case "file_resource": {
-        const integration = findIntegration(
-          integrations,
+        const projection = integrationResourceProjection(
           grant.target.integrationAccountId,
         );
-        if (integration === null)
+        if (projection === null)
           return unavailable(`grant.${grant.grantId}.integration`);
-        projections.push({
-          kind: "integration_resource",
-          grantId: grant.grantId,
-          targetRefId,
-          revision: grant.lifecycle.revision,
-          label: `${integration.displayName} · ${definition.label}`,
-          integrationAccountId: integration.integrationAccountId,
-        });
+        projections.push(projection);
         break;
       }
       case "commerce_read":
@@ -500,7 +518,10 @@ async function resourceProjections(
           grantId: grant.grantId,
           targetRefId,
           revision: grant.lifecycle.revision,
-          label: `${integration.displayName} · ${definition.label}`,
+          label: accessText("{account} · {name}", {
+            account: integration.displayName,
+            name: definition.label,
+          }),
           integrationAccountId: commerceIntegrationAccountId,
         });
         break;
@@ -527,12 +548,15 @@ async function sourcePolicyProjections(
   if (!groups.ok) return groups;
   const projections: TrustedSourcePolicyProjection[] = [];
   for (const group of groups.value) {
-    const sourceRefId = await opaqueInformationSourceReference(input.organisationId, {
-      integrationAccountId: group.integrationAccountId,
-      capabilityId: group.capabilityId,
-      capabilityVersion: group.capabilityVersion,
-      resourceScope: group.resourceScope,
-    });
+    const sourceRefId = await opaqueInformationSourceReference(
+      input.organisationId,
+      {
+        integrationAccountId: group.integrationAccountId,
+        capabilityId: group.capabilityId,
+        capabilityVersion: group.capabilityVersion,
+        resourceScope: group.resourceScope,
+      },
+    );
     const label = await createCurrentSourceFlowLabel({
       kind: "integration_resource",
       db: input.db,
@@ -617,7 +641,10 @@ function sourcePolicyGroups(
         capabilityId: definition.capabilityId,
         capabilityVersion: definition.capabilityVersion,
         resourceScope,
-        resourceLabel: `${integration.displayName} · ${definition.label}`,
+        resourceLabel: accessText("{account} · {name}", {
+          account: integration.displayName,
+          name: definition.label,
+        }),
         grantIds: [grant.grantId],
         revision: grant.lifecycle.revision,
       });

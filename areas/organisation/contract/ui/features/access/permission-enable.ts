@@ -6,6 +6,7 @@ import type {
   AccessRouteTransport,
 } from "@kiji-kinetics/control-api/portal/access-models";
 import type { AccessSubjectRef } from "@kiji-kinetics/contracts";
+import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { accessTransportText } from "./api";
 
@@ -53,7 +54,10 @@ export async function enableCapabilities(
     const read = await access.read(organisationId, null, null);
     if (!read.ok) return accessErrorMessage(read.error, language);
     const capability = findCapability(read.value, item);
-    if (capability === null) return MESSAGES[language].notAvailable(item.label);
+    if (capability === null)
+      return MESSAGES[language].notAvailable(
+        CAPABILITY_TEXTS.in(language, item.label),
+      );
     if (capability.mode === "enabled") continue;
     const changed = await access.mutate(organisationId, {
       kind: "change_capability_mode",
