@@ -20,6 +20,11 @@ import {
   FinancierBakeScene,
   type FinancierBakeCameraPreset,
 } from "./financier-bake-scene";
+import {
+  executeFinancierBakeMuJoCo,
+  sampleMuJoCoOvenC,
+  type FinancierBakeMuJoCoProof,
+} from "./financier-bake-mujoco";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import "../oven-workspace.css";
 // The station readout uses the pour-over styles, so this view loads them itself.
@@ -92,6 +97,22 @@ const MESSAGES = defineMessages({
     output: "Accepted baked output",
     outputText: (massG: string, coreC: string) =>
       `${massG} g at ${coreC} °C core`,
+    mujoco: "MuJoCo 4.0.0 solver",
+    mujocoSolving: "Running FR10 transfer & MBCO-4ME thermal physics in WASM…",
+    mujocoFailed: "MuJoCo WASM verification unavailable.",
+    mujocoVerified: (
+      transferS: string,
+      posErrMm: string,
+      heaterKJ: string,
+      samples: number,
+    ) =>
+      `FR10 transfer ${transferS} s (±${posErrMm} mm · ${samples} steps) · ${heaterKJ} kJ heater`,
+    mujocoBundle: "MuJoCo WASM proof",
+    mujocoBundleText: (
+      bundle: string,
+      transferDigest: string,
+      ovenDigest: string,
+    ) => `Bundle ${bundle}… · FR10 ${transferDigest}… · Oven ${ovenDigest}…`,
     handoff: "Tier 2 → Tier 3 cell handoff calibration",
     calibrate: "Calibrate fault-recovery handoff",
     modeLabel: "Maruzen MBCO-5E oven mode",
@@ -164,6 +185,14 @@ const MESSAGES = defineMessages({
     evaporationText: (g) => `${g} g（6.0% の減少）`,
     output: "合格した焼き上がり",
     outputText: (massG, coreC) => `${massG} g · 中心 ${coreC} °C`,
+    mujoco: "MuJoCo 4.0.0 物理",
+    mujocoSolving: "WASM で FR10 移載と MBCO-4ME の熱物理を計算中…",
+    mujocoFailed: "MuJoCo WASM の検証を実行できませんでした。",
+    mujocoVerified: (transferS, posErrMm, heaterKJ, samples) =>
+      `FR10 移載 ${transferS} 秒（誤差 ${posErrMm} mm · ${samples} サンプル）· 加熱 ${heaterKJ} kJ`,
+    mujocoBundle: "MuJoCo WASM 証明",
+    mujocoBundleText: (bundle, transferDigest, ovenDigest) =>
+      `バンドル ${bundle}… · FR10 ${transferDigest}… · オーブン ${ovenDigest}…`,
     handoff: "Tier 2 → Tier 3 のセル受け渡しのキャリブレーション",
     calibrate: "障害復旧の受け渡しをキャリブレーション",
     modeLabel: "Maruzen MBCO-5E の加熱方式",
@@ -231,20 +260,41 @@ function cameras(
   ];
 }
 
+type MuJoCoState =
+  | Readonly<{ kind: "loading" }>
+  | Readonly<{ kind: "ready"; proof: FinancierBakeMuJoCoProof }>
+  | Readonly<{ kind: "error"; message: string }>;
+
 function FinancierBakePhysicsView(
-  props: Readonly<{ frames: LiveSource<RecipeFrames<FinancierBakeSample>> }>,
+  props: Readonly<{
+    frames: LiveSource<RecipeFrames<FinancierBakeSample>>;
+    mujoco: MuJoCoState;
+  }>,
 ): React.ReactNode {
-  const { frames } = props;
+  const { frames, mujoco } = props;
   const m = useMessages(MESSAGES);
   const words = useMessages(RECIPE_VIEW_WORDS);
+  const sceneRef = React.useRef<FinancierBakeScene | null>(null);
+  const proof = mujoco.kind === "ready" ? mujoco.proof : null;
+  const proofRef = React.useRef<FinancierBakeMuJoCoProof | null>(proof);
+  proofRef.current = proof;
+  React.useEffect(() => {
+    sceneRef.current?.setMuJoCoProof(proof);
+  }, [proof]);
   return (
     <RecipeStation
       frames={frames}
-      scene={(element) => new FinancierBakeScene(element)}
+      scene={(element) => {
+        const scene = new FinancierBakeScene(element);
+        scene.setMuJoCoProof(proofRef.current);
+        sceneRef.current = scene;
+        return scene;
+      }}
       unavailable={m.unavailable}
       attributes={(sample) => ({
         "data-financier-bake-phase": sample.phase,
         "data-financier-bake-step": String(sample.step),
+        "data-mujoco-physics": mujoco.kind,
       })}
       label={m.label}
       canvasLabel={m.canvasLabel}
@@ -302,15 +352,34 @@ function FinancierBakePhysicsView(
         <LiveText
           as="dd"
           source={frames}
-          text={({ sample }) =>
-            m.ovenText(
-              sample.oven.chamberTempC.toFixed(1),
+          text={({ sample }) => {
+            const bakeU = Math.max(0, Math.min(1, (sample.timeS - 32) / 16));
+            const mujocoTempC =
+              proof !== null && sample.phase === "convection-bake"
+                ? sampleMuJoCoOvenC(proof, bakeU)
+                : null;
+            const displayC = mujocoTempC ?? sample.oven.chamberTempC;
+            return m.ovenText(
+              displayC.toFixed(1),
               ovenModeLabel(m, sample),
               sample.oven.rackSlot,
               (sample.oven.rackHeightM * 1000).toFixed(0),
-            )
-          }
+            );
+          }}
         />
+        <dt>{m.mujoco}</dt>
+        <dd data-mujoco-status={mujoco.kind}>
+          {mujoco.kind === "loading"
+            ? m.mujocoSolving
+            : mujoco.kind === "error"
+              ? m.mujocoFailed
+              : m.mujocoVerified(
+                  mujoco.proof.transferDurationS.toFixed(1),
+                  mujoco.proof.positionErrorMm.toFixed(1),
+                  mujoco.proof.heaterInputKJ.toFixed(1),
+                  mujoco.proof.fr10JointSamples.length,
+                )}
+        </dd>
         {physicsEvidenceVisible() && (
           <>
             <dt>Piston funnel</dt>
@@ -362,38 +431,85 @@ export function FinancierBakeWorkspace(
     applyToSchedule?: (outcome: CompletedBake) => void;
   }>,
 ): React.ReactNode {
+  const [activeRecipe, setActiveRecipe] = React.useState(props.recipe);
+  const [mujoco, setMujoco] = React.useState<MuJoCoState>({ kind: "loading" });
+
+  React.useEffect(() => {
+    setActiveRecipe(props.recipe);
+  }, [props.recipe]);
+
+  React.useEffect(() => {
+    const abort = new AbortController();
+    let cancelled = false;
+    setMujoco({ kind: "loading" });
+    void executeFinancierBakeMuJoCo(activeRecipe, abort.signal).then(
+      (proof) => {
+        if (!cancelled) setMujoco({ kind: "ready", proof });
+      },
+      (error: unknown) => {
+        if (!cancelled) {
+          setMujoco({
+            kind: "error",
+            message:
+              error instanceof Error
+                ? error.message
+                : MESSAGES[portalLanguage()].mujocoFailed,
+          });
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+      abort.abort();
+    };
+  }, [
+    activeRecipe.mode,
+    activeRecipe.mouldCount,
+    activeRecipe.rackSlot,
+    activeRecipe.targetOvenTempC,
+    activeRecipe.portionG,
+  ]);
+
   return (
     <RecipePlaybackWorkspace
       recipe={props.recipe}
       close={props.close}
       run={FINANCIER_BAKE_RUN}
-      content={(run) => financierBakeContent(run, props.applyToSchedule)}
+      simulationMode="mujoco"
+      content={(run) =>
+        financierBakeContent(
+          run,
+          mujoco,
+          setActiveRecipe,
+          props.applyToSchedule,
+        )
+      }
     />
   );
 }
 
 function financierBakeContent(
   run: RecipeRunView<FinancierBakeSample, FinancierBakeRecipeConfig>,
+  mujoco: MuJoCoState,
+  onRecipeApplied: (recipe: FinancierBakeRecipeConfig) => void,
   applyToSchedule: ((outcome: CompletedBake) => void) | undefined,
 ): RecipeContent {
   const { recipe, frames, outcome } = run;
   const m = MESSAGES[portalLanguage()];
   const words = RECIPE_VIEW_WORDS[portalLanguage()];
   function runFaultRecoveryCalibration(): void {
-    run.apply(
-      {
-        ...recipe,
-        mode: "convection",
-        targetOvenTempC: 170,
-        check: "carrier-handoff-recovery",
-      },
-      m.recovery,
-      true,
-    );
+    const next: FinancierBakeRecipeConfig = {
+      ...recipe,
+      mode: "convection",
+      targetOvenTempC: 170,
+      check: "carrier-handoff-recovery",
+    };
+    onRecipeApplied(next);
+    run.apply(next, m.recovery, true);
   }
   return {
     title: m.title,
-    scene: <FinancierBakePhysicsView frames={frames} />,
+    scene: <FinancierBakePhysicsView frames={frames} mujoco={mujoco} />,
     summary:
       outcome?.kind === "completed" ? (
         <>
@@ -409,7 +525,10 @@ function financierBakeContent(
       <FinancierBakeScenarioForm
         recipe={recipe}
         notice={run.notice}
-        apply={(next) => run.apply(next, words.scenarioApplied(m.name))}
+        apply={(next) => {
+          onRecipeApplied(next);
+          run.apply(next, words.scenarioApplied(m.name));
+        }}
       />
     ),
     results: (
@@ -455,6 +574,18 @@ function financierBakeContent(
               )
             }
           />
+          {mujoco.kind === "ready" && (
+            <>
+              <dt>{m.mujocoBundle}</dt>
+              <dd data-mujoco-bundle={mujoco.proof.executionBundleId}>
+                {m.mujocoBundleText(
+                  mujoco.proof.executionBundleId.slice(0, 12),
+                  mujoco.proof.transferDigest.slice(0, 12),
+                  (mujoco.proof.ovenCheckpointDigest ?? "none").slice(0, 12),
+                )}
+              </dd>
+            </>
+          )}
           {outcome?.kind === "completed" && (
             <>
               <dt>{m.handoff}</dt>

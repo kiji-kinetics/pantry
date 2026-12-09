@@ -519,6 +519,7 @@ type PlaybackProps<Sample extends RecipeRunSample, Recipe> = Readonly<{
   recipe: Recipe;
   close(): void;
   run: RecipeRun<Sample, Recipe>;
+  simulationMode?: "mujoco" | "kinematic-preview";
   content(run: RecipeRunView<Sample, Recipe>): RecipeContent;
 }>;
 
@@ -604,7 +605,7 @@ export class RecipePlaybackWorkspace<
         animation={animation}
         scene={content.scene}
         title={content.title}
-        simulationMode="kinematic-preview"
+        simulationMode={this.props.simulationMode ?? "kinematic-preview"}
         summary={content.summary}
         scenario={content.scenario}
         results={content.results}
