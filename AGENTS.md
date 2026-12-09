@@ -219,8 +219,9 @@ full. Do not raise a ratchet count. When one falls, run its lint with `--update`
   in `foundation/ui/` before you build a control, and build a new one there.
 - Text that a person reads goes into a catalogue in English and Japanese
   (`defineMessages`, `useMessages`; see "Languages" in `foundation/ui/README.md`).
-  On a page that has a catalogue, a new string gets both languages. A new
-  page gets its Japanese name in `foundation/ui/page-names.ts`.
+  A new string gets both languages (`pnpm lint:portal-text` counts the English
+  text that a component writes itself). A new page gets its Japanese name in
+  `foundation/ui/page-names.ts`.
 - Charts are in `@kiji-kinetics/ui/charts` (`foundation/ui/charts.tsx`), drawn
   with [visx](https://visx.airbnb.tech/). Build a new chart there. Do not add
   a second chart library.

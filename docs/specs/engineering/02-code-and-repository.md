@@ -171,8 +171,8 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
 `lint:state-machines` (FND-02), `lint:database-handles` and `lint:d1-patch` (FND-01),
 `lint:ifc-boundaries` (FND-07), `lint:text-limits` (FND-11), `lint:tool-effects` (FND-09), `lint:commerce-spec`
 (COM-02), `lint:physics-bundle`, `lint:appliance-registry`, `lint:component-packs` and
-`lint:journey-index` (KIT-02), and `lint:portal-fetch`, `lint:portal-requests` and `lint:portal-select`
-(PRT-01). This spec describes the others:
+`lint:journey-index` (KIT-02), and `lint:portal-fetch`, `lint:portal-requests`, `lint:portal-select` and
+`lint:portal-text` (PRT-01). This spec describes the others:
 
 - `lint:state-writers` refuses an SQL write of a machine's state column outside the
   owner module of that machine. `scripts/state-writers-ratchet.json` lists the known

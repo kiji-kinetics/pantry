@@ -432,6 +432,12 @@ approval with a step-up (COM-04).
   `output/portal-japanese/`. `language-sweep.js` (`--language-sweep`) lists the English
   that each demo page still shows in Japanese (`output/portal-japanese/sweep.json`): a
   measure for a person, not a check.
+- `pnpm lint:portal-text` (`scripts/check-portal-text.mjs`) parses each Portal `.tsx` file
+  and counts the English text that a component writes itself, outside a catalogue: JSX
+  text, and a string in an attribute that a person reads or hears. The ratchet
+  `scripts/portal-text-ratchet.json` holds the count of each file: names, the legal pages
+  and the physics evidence of the Simulator. A count may only fall, and a new file starts
+  at zero. The check does not see a string from a variable or from the server.
 
 ### Page states and feedback
 

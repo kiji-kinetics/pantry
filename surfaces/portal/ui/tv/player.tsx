@@ -17,6 +17,11 @@ import {
   type MenuScreenPickup,
 } from "@kiji-kinetics/control-api";
 import { backoffDelay } from "@kiji-kinetics/std";
+import {
+  defineMessages,
+  languageFromLocale,
+  type Language,
+} from "@kiji-kinetics/std/language";
 import { webSocketUrl } from "@kiji-kinetics/collaboration/portal/document-client";
 import {
   ScaledBoard,
@@ -62,8 +67,55 @@ type PlayerState =
       pickup: MenuScreenPickup | null;
     }>;
 
+/**
+ * The words of the player itself. A screen has no person, so they follow the
+ * language of its device. A board keeps the languages of its screen (Plan 103).
+ */
+const TV_MESSAGES = defineMessages({
+  en: {
+    starting: "Starting…",
+    paired: "Paired",
+    publishMenu:
+      "This screen is paired. Publish its menu in Kiji Pantry, in Menu Designer.",
+    eyebrow: "Kiji screen",
+    tooManyScreens:
+      "Too many screens on this network wait for a code. This screen tries again in a minute.",
+    noNetwork: "No network. This screen tries again in a moment.",
+    gettingCode: "Getting a code…",
+    enterCode:
+      "In Kiji Pantry, open Menu Designer › Screens, choose “Add a screen”, and enter this code:",
+    pairingCode: (code: string) => `Pairing code ${code}`,
+    codeLasts: "The code lasts ten minutes. This screen then gets a new one.",
+  },
+  ja: {
+    starting: "起動中…",
+    paired: "ペアリング済み",
+    publishMenu:
+      "この画面はペアリング済みです。Kiji Pantry のメニューデザイナーでメニューを公開してください。",
+    eyebrow: "Kiji 画面",
+    tooManyScreens:
+      "このネットワークでコードを待っている画面が多すぎます。1分後にもう一度試します。",
+    noNetwork: "ネットワークに接続できません。まもなくもう一度試します。",
+    gettingCode: "コードを取得中…",
+    enterCode:
+      "Kiji Pantry でメニューデザイナー › 画面を開き、「画面を追加」を選んで、このコードを入力してください:",
+    pairingCode: (code) => `ペアリングコード ${code}`,
+    codeLasts:
+      "コードの有効期間は10分です。そのあと、この画面に新しいコードが表示されます。",
+  },
+});
+
+function deviceLanguage(): Language {
+  return languageFromLocale(navigator.language);
+}
+
 export function TvPlayer(): React.ReactNode {
+  const messages = TV_MESSAGES[deviceLanguage()];
   const [state, setState] = React.useState<PlayerState>({ kind: "starting" });
+  React.useEffect(() => {
+    // A board sets the `lang` of its own texts.
+    document.documentElement.lang = deviceLanguage();
+  }, []);
   React.useEffect(() => {
     const player = new Player(setState);
     player.start();
@@ -73,7 +125,7 @@ export function TvPlayer(): React.ReactNode {
     case "starting":
       return (
         <div className="tv-message">
-          <p>Starting…</p>
+          <p>{messages.starting}</p>
         </div>
       );
     case "pairing":
@@ -83,11 +135,8 @@ export function TvPlayer(): React.ReactNode {
       if (state.feed === null || release === null) {
         return (
           <div className="tv-message">
-            <h1>{state.feed?.screen.name ?? "Paired"}</h1>
-            <p>
-              This screen is paired. Publish its menu in Kiji Pantry, in Menu
-              Designer.
-            </p>
+            <h1>{state.feed?.screen.name ?? messages.paired}</h1>
+            <p>{messages.publishMenu}</p>
           </div>
         );
       }
@@ -118,32 +167,30 @@ function PairingScreen(
     failure: PairingFailure | null;
   }>,
 ): React.ReactNode {
+  const messages = TV_MESSAGES[deviceLanguage()];
   return (
     <div className="tv-message tv-pairing">
-      <p className="tv-eyebrow">Kiji screen</p>
+      <p className="tv-eyebrow">{messages.eyebrow}</p>
       {props.pairing === null ? (
         <p>
           {props.failure === "limit"
-            ? "Too many screens on this network wait for a code. This screen tries again in a minute."
+            ? messages.tooManyScreens
             : props.failure === "network"
-              ? "No network. This screen tries again in a moment."
-              : "Getting a code…"}
+              ? messages.noNetwork
+              : messages.gettingCode}
         </p>
       ) : (
         <>
-          <p>
-            In Kiji Pantry, open Menu Designer › Screens, choose “Add a screen”, and
-            enter this code:
-          </p>
+          <p>{messages.enterCode}</p>
           <p
             className="tv-code"
-            aria-label={`Pairing code ${props.pairing.code.split("").join(" ")}`}
+            aria-label={messages.pairingCode(
+              props.pairing.code.split("").join(" "),
+            )}
           >
             {props.pairing.code}
           </p>
-          <p className="tv-detail">
-            The code lasts ten minutes. This screen then gets a new one.
-          </p>
+          <p className="tv-detail">{messages.codeLasts}</p>
         </>
       )}
     </div>

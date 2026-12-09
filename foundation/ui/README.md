@@ -145,6 +145,13 @@ const messages = useMessages(MESSAGES);
   `duration` gives "12 min" or "12分".
 - `LanguageChoice` (`preferences/language-choice.tsx`) is the choice of the
   account menu.
+- `pnpm lint:portal-text` counts the English text that a component writes
+  itself: JSX text, and a string in `aria-label`, `title`, `placeholder`,
+  `alt` or `label`. `scripts/portal-text-ratchet.json` lists each file with
+  its count: names that stay in each language, the legal pages and the
+  physics evidence of the Simulator. A listed file may not add a text, and a
+  new file may not have one. `node scripts/check-portal-text.mjs --list <file>`
+  prints the texts of one file.
 
 ### Select
 
