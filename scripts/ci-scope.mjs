@@ -45,6 +45,9 @@ const noJourney = index.noJourney.expressions.map(
 );
 /** A change of only these needs no build, no type check and no journey. */
 const DOCUMENT = /^(?:docs|recipes|output|\.agents|\.codex|\.claude)\/|\.md$/u;
+/** A change of these compiles the Emscripten WASM physics bundle from source. */
+const WASM_BUILD =
+  /^(?:crates\/bakery-native\/|scripts\/bakery-robots\/(?:build-browser|build-paths|model-packs|check-asset-sizes)\.mjs$|Cargo\.lock$)/u;
 const TIERS = ["quick", "affected", "full"];
 /** One shard gets about this many seconds of journeys, or its longest file. */
 const SHARD_SECONDS = 100;
@@ -255,6 +258,7 @@ async function decide(options) {
       names: [],
       sets: [],
       long: false,
+      wasmBuild: false,
       notes: ["No commit in the last 25 hours: the nightly run tests nothing."],
     };
   if (tier !== "full") {
@@ -281,6 +285,7 @@ async function decide(options) {
         ...(kitchen.long ? setsNamed("kitchen-long-") : []),
       ],
       long: kitchen.long,
+      wasmBuild: true,
       notes,
     };
   }
@@ -290,7 +295,15 @@ async function decide(options) {
     notes.push(
       `Only documents changed in ${changes.length} files: the lints run.`,
     );
-    return { tier, code, names: [], sets: [], long: false, notes };
+    return {
+      tier,
+      code,
+      names: [],
+      sets: [],
+      long: false,
+      wasmBuild: false,
+      notes,
+    };
   }
   const chosen = new Set(index.smoke.journeys);
   const reasons = new Map();
@@ -332,10 +345,14 @@ async function decide(options) {
       ? `Kitchen sets run (${kitchen.reason}): ${sets.join(", ")}.`
       : `No Kitchen set runs: ${kitchen.reason}.`,
   );
-  return { tier, code, names, sets, long, notes };
+  const wasmBuild = changes.some(({ path }) => WASM_BUILD.test(path));
+  if (wasmBuild) {
+    notes.push("Emscripten WASM physics build check runs.");
+  }
+  return { tier, code, names, sets, long, wasmBuild, notes };
 }
 
-function report(options, { tier, code, names, sets, long, notes }) {
+function report(options, { tier, code, names, sets, long, wasmBuild, notes }) {
   const every = names.length === journeys.length;
   const edge = lane(
     names.filter((name) => !robots.has(name)),
@@ -377,6 +394,7 @@ function report(options, { tier, code, names, sets, long, notes }) {
         `robot_shard_count=${robot.shards.length}`,
         `kitchen_sets=${JSON.stringify(sets)}`,
         `kitchen_long=${long}`,
+        `wasm_build=${wasmBuild}`,
         `title=${title}`,
         "",
       ].join("\n"),

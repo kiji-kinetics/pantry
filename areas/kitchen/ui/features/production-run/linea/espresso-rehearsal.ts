@@ -1,4 +1,8 @@
-import { applianceVisual } from "@kiji-kinetics/production-simulation/simulator/appliance-runtime";
+import {
+  applianceVisual,
+  findApplianceRuntime,
+  findApplianceVisual,
+} from "@kiji-kinetics/production-simulation/simulator/appliance-runtime";
 import { EspressoScene } from "./espresso-scene";
 import { assertNever } from "@kiji-kinetics/std";
 import {
@@ -33,7 +37,10 @@ import {
 import { EngineJobs, type JobProgress } from "../engine-jobs";
 import "./linea-rehearsal.css";
 
-type Session = { kind: "fresh" } | ({ kind: "continued" } & SavedEspressoRun);
+type Session =
+  | { kind: "fresh" }
+  | ({ kind: "continued" } & SavedEspressoRun)
+  | ({ kind: "inspected" } & SavedEspressoRun);
 type State =
   | { kind: "ready"; session: Session }
   | {
@@ -88,7 +95,7 @@ function readMachine(value: unknown): Machine {
   }
 }
 const machine = readMachine(root.dataset.appliance);
-root.innerHTML = `<header><h1>${machine.label} · two groups</h1><p>MuJoCo appliance rehearsal. Heating, flow, pressure and mechanical limits are uncalibrated assumptions. Eagle One uses an aggregate coffee-circuit model; NEO and TERS are not separately resolved.</p></header><section aria-label="Saved espresso run" id="files"><button id="save-run" disabled>Save rehearsal file</button><label>Open rehearsal file <input id="open-run" type="file" accept=".json,application/json"></label><p>Files retain doses, cup contents and the last recording. Reopen checks the saved state with Rust before replacement. Reopen uses the saved controller and visual build (saves from the current or previous release only; older saves require a new rehearsal).</p></section><section id="shared-runs" aria-label="Shared espresso runs" hidden><h2>Workspace runs</h2><label>Shared run name <input id="shared-name" maxlength="80" value="${machine.label} rehearsal"></label><button id="shared-save" disabled>Save to workspace</button><button id="shared-refresh">Refresh shared runs</button><button id="shared-more" hidden>Load more runs</button><ul id="shared-list"></ul><p id="shared-status" role="status">Workspace permissions are checked on each request.</p></section><div class="linea-layout"><section aria-label="Recorded appliance view" id="view"></section><section><h2>Controls</h2><p>Runs the shared Rust controller in a browser worker, then shows its recorded motion.</p><div id="controls"></div><p id="cups" aria-live="polite"></p><p role="status" id="status">Ready. The left basket contains an assumed 18 g coffee dose.</p><label>Recorded frame <input id="frame" type="range" min="0" max="0" value="0"></label><p id="clock"></p><details><summary>Recorded controller state</summary><pre id="telemetry"></pre></details><a id="download" hidden>Download the last recording</a></section></div>`;
+root.innerHTML = `<header><h1>${machine.label} · two groups</h1><p>MuJoCo appliance rehearsal. Heating, flow, pressure and mechanical limits are uncalibrated assumptions. Eagle One uses an aggregate coffee-circuit model; NEO and TERS are not separately resolved.</p></header><section aria-label="Saved espresso run" id="files"><button id="save-run" disabled>Save rehearsal file</button><label>Open rehearsal file <input id="open-run" type="file" accept=".json,application/json"></label><p>Files retain doses, cup contents and the last recording. Reopen checks the saved state with Rust before replacement on retained builds; older saves open for read-only inspection and start fresh on the next command.</p></section><section id="shared-runs" aria-label="Shared espresso runs" hidden><h2>Workspace runs</h2><label>Shared run name <input id="shared-name" maxlength="80" value="${machine.label} rehearsal"></label><button id="shared-save" disabled>Save to workspace</button><button id="shared-refresh">Refresh shared runs</button><button id="shared-more" hidden>Load more runs</button><ul id="shared-list"></ul><p id="shared-status" role="status">Workspace permissions are checked on each request.</p></section><div class="linea-layout"><section aria-label="Recorded appliance view" id="view"></section><section><h2>Controls</h2><p>Runs the shared Rust controller in a browser worker, then shows its recorded motion.</p><div id="controls"></div><p id="cups" aria-live="polite"></p><p role="status" id="status">Ready. The left basket contains an assumed 18 g coffee dose.</p><label>Recorded frame <input id="frame" type="range" min="0" max="0" value="0"></label><p id="clock"></p><details><summary>Recorded controller state</summary><pre id="telemetry"></pre></details><a id="download" hidden>Download the last recording</a></section></div>`;
 function element(id: string): HTMLElement {
   const value = document.getElementById(id);
   if (!value) throw new Error(`Missing ${id}.`);
@@ -308,6 +315,13 @@ function beginRestore(previous: Session, file: string): void {
     `restore-${crypto.randomUUID()}`,
     [{ kind: "inspect" }],
   );
+  if (
+    findApplianceRuntime(request) === null ||
+    findApplianceVisual(saved.result) === null
+  ) {
+    void restoreReadOnlyFallback(saved);
+    return;
+  }
   state = {
     kind: "running",
     session: previous,
@@ -315,6 +329,26 @@ function beginRestore(previous: Session, file: string): void {
     task: { kind: "restore", saved },
   };
   beginRequest(request);
+}
+
+/**
+ * Fallback for Refactor 16 when a saved espresso rehearsal predates the
+ * retained runtimes: load the current machine visual, display the recorded
+ * frames and restored doses read-only, and start fresh on the next command.
+ */
+async function restoreReadOnlyFallback(saved: SavedEspressoRun): Promise<void> {
+  try {
+    await visual.load();
+  } catch {
+    // Keep the already loaded machine visual if reload fails.
+  }
+  state = { kind: "ready", session: { kind: "inspected", ...saved } };
+  showResult(saved.result);
+  const latest = saved.telemetry.at(-1);
+  if (latest) restoreDoseInputs(latest);
+  status.textContent =
+    "Saved rehearsal from an older engine build loaded for inspection (read-only). Doses were restored; any new command starts a fresh rehearsal on the current engine.";
+  setDisabled(false);
 }
 function sharedMutation(
   path: string,
@@ -614,7 +648,7 @@ for (const outlet of [
 button("Simulate water loss", water.bind(null, false));
 button("Restore water", water.bind(null, true));
 function showSelectedFrame(): void {
-  if (state.session.kind !== "continued") return;
+  if (state.session.kind === "fresh") return;
   const sample = state.session.result.samples[Number(frameSlider.value)];
   if (!sample) return;
   visual.setFrame(sample);
