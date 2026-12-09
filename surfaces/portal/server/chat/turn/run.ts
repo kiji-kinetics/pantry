@@ -521,17 +521,14 @@ export async function runConversation(
                 placement.placement,
               ),
             );
-            const receipt: ChatReceiptReference = fetched.ok
-              ? {
-                  receiptId: `receipt_${work.requestId}_${step}`,
-                  state: "succeeded",
-                  summary: `Read ${action.value.url}`,
-                }
-              : {
-                  receiptId: `receipt_${work.requestId}_${step}`,
-                  state: "failed",
-                  summary: `Could not read ${action.value.url}`,
-                };
+            const summary = fetched.ok
+              ? chatText("Read {url}", { url: action.value.url })
+              : chatText("Could not read {url}", { url: action.value.url });
+            const receipt: ChatReceiptReference = {
+              receiptId: `receipt_${work.requestId}_${step}`,
+              state: fetched.ok ? "succeeded" : "failed",
+              summary,
+            };
             timeline = appendToolSettledTimelineEvent(
               timeline,
               work.requestId,
@@ -543,9 +540,7 @@ export async function runConversation(
             messages.push({
               kind: "activity",
               id: crypto.randomUUID(),
-              text: fetched.ok
-                ? `Read ${action.value.url}`
-                : `Could not read ${action.value.url}`,
+              text: summary,
             });
             if (!fetched.ok)
               messages.push({
@@ -723,8 +718,9 @@ export async function runConversation(
         (connection.value.reason === "account_unavailable" ||
           connection.value.reason === "authorization_expired")
       )
-        message =
-          "Your ChatGPT connection needs to be reconnected. Open Integrations → AI account, reconnect ChatGPT, then retry.";
+        message = chatText(
+          "Your ChatGPT connection needs to be reconnected. Open Integrations → AI account, reconnect ChatGPT, then retry.",
+        );
     }
     const failed = await settleConversationFailure({
       env,
@@ -799,8 +795,9 @@ async function persistCompletedConversationStep(input: {
         work: {
           kind: "failed",
           requestId: active.requestId,
-          error:
+          error: chatText(
             "This chat has reached its storage limit. Your saved response is available to download. Start a new chat to continue.",
+          ),
           recovery: {
             kind: "projection_capacity",
             lease: active.lease,

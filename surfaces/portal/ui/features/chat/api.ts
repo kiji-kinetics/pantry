@@ -11,6 +11,8 @@ import {
 } from "@kiji-kinetics/control/portal/control-client";
 import { isConversationId } from "@kiji-kinetics/control-api";
 import { chatText } from "./chat-messages";
+import { CHAT_REQUEST_TEXTS } from "@kiji-kinetics/control-api/texts/chat-requests";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { ConversationId, ProjectId } from "@kiji-kinetics/control-api";
 import {
   parseChatSideCaseSource,
@@ -429,11 +431,10 @@ async function chatRequest(
   }
   if (!isRecord(raw)) throw new Error(chatText().request.readResponse);
   if (status !== null) {
+    const refusal = refusalMessage(raw);
     if (status === 401 || status === 403 || status === 404)
       throw new ChatAccessError(
-        typeof raw.message === "string"
-          ? raw.message
-          : chatText().request.noLongerAvailable,
+        refusal ?? chatText().request.noLongerAvailable,
       );
     if (
       raw.error === "chat_revision_conflict" &&
@@ -442,18 +443,24 @@ async function chatRequest(
       (raw.updatedAt === null || isNonNegativeInteger(raw.updatedAt))
     )
       throw new ChatDraftConflictError(raw.draft, raw.revision, raw.updatedAt);
-    if (raw.error === "chat_not_running" && typeof raw.message === "string")
-      throw new ChatNotRunningError(raw.message);
+    if (raw.error === "chat_not_running" && refusal !== null)
+      throw new ChatNotRunningError(refusal);
     throw new Error(
-      typeof raw.message === "string"
-        ? raw.message
-        : chatText().request.loadFailed(
-            status,
-            typeof raw.error === "string" ? raw.error : null,
-          ),
+      refusal ??
+        chatText().request.loadFailed(
+          status,
+          typeof raw.error === "string" ? raw.error : null,
+        ),
     );
   }
   return raw;
+}
+
+/** The sentence of a refused chat request, in the Portal's language. */
+function refusalMessage(raw: Readonly<Record<string, unknown>>): string | null {
+  return typeof raw.message === "string"
+    ? CHAT_REQUEST_TEXTS.in(portalLanguage(), raw.message)
+    : null;
 }
 
 export async function readChatStatus(

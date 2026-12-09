@@ -11,6 +11,7 @@ import type {
 import type { BakerySurfaceTimelineEvent } from "@kiji-kinetics/area-kitchen-contract/server/bakery-surface-reads";
 import { assertNever } from "@kiji-kinetics/std";
 import type { ChatReceiptReference, ChatToolView } from "@kiji-kinetics/control-api";
+import { CHAT_TOOL_TEXTS } from "@kiji-kinetics/control-api/texts/chat-tools";
 import {
   pageCommandAction,
   pageCommandDestination,
@@ -18,12 +19,15 @@ import {
   pageCommandSummary,
 } from "./page-command-labels";
 
+// A word of a tool step that has its Japanese in `CHAT_TOOL_TEXTS` (Plan 101).
+const chatToolText = CHAT_TOOL_TEXTS.text;
+
 export function bakerySurfaceTimelineTool(
   event: BakerySurfaceTimelineEvent,
 ): ChatToolView {
   const base = {
     toolCallId: event.effect.effectId,
-    destination: "Kitchen",
+    destination: chatToolText("Kitchen"),
     detailsExpandable: true,
   } as const;
   switch (event.effect.command.kind) {
@@ -38,105 +42,105 @@ export function bakerySurfaceTimelineTool(
     case "prepare_context":
       return {
         ...base,
-        action: "Load Kitchen",
-        object: "Current browser workspace",
+        action: chatToolText("Load Kitchen"),
+        object: chatToolText("Current browser workspace"),
         risk: "read",
       };
     case "prepare_layout":
       return {
         ...base,
-        action: "Prepare Kitchen rack placement",
+        action: chatToolText("Prepare Kitchen rack placement"),
         object: `X ${event.effect.command.xMm}, Y ${event.effect.command.yMm} mm`,
         risk: "write",
       };
     case "prepare_workcell":
       return {
         ...base,
-        action: "Prepare robot rehearsal",
+        action: chatToolText("Prepare robot rehearsal"),
         object: event.effect.command.preparation.source,
         risk: "write",
       };
     case "edit_rehearsal":
       return {
         ...base,
-        action: "Edit Kitchen rehearsal trays",
+        action: chatToolText("Edit Kitchen rehearsal trays"),
         object: rehearsalEditObject(event.effect.command.edit),
         risk: "write",
       };
     case "edit_production":
       return {
         ...base,
-        action: "Edit Kitchen production draft",
+        action: chatToolText("Edit Kitchen production draft"),
         object: productionEditObject(event.effect.command.edit),
         risk: "write",
       };
     case "preview_production":
       return {
         ...base,
-        action: "Preview Kitchen production draft",
-        object: "Current draft",
+        action: chatToolText("Preview Kitchen production draft"),
+        object: chatToolText("Current draft"),
         risk: "write",
       };
     case "apply_production":
       return {
         ...base,
-        action: "Apply Kitchen production preview",
-        object: "Fresh run with new native requests",
+        action: chatToolText("Apply Kitchen production preview"),
+        object: chatToolText("Fresh run with new native requests"),
         risk: "write",
       };
     case "stop_simulation":
       return {
         ...base,
-        action: "Stop Kitchen browser simulation",
+        action: chatToolText("Stop Kitchen browser simulation"),
         object: event.effect.command.simulation.operationId,
         risk: "write",
       };
     case "control_workspace_view":
       return {
         ...base,
-        action: "Control Kitchen workspace view",
+        action: chatToolText("Control Kitchen workspace view"),
         object: event.effect.command.action.kind,
         risk: "read",
       };
     case "show_production_panel":
       return {
         ...base,
-        action: "Open Kitchen production panel",
+        action: chatToolText("Open Kitchen production panel"),
         object: event.effect.command.panel,
         risk: "read",
       };
     case "control_baseline":
       return {
         ...base,
-        action: "Change Kitchen comparison baseline",
+        action: chatToolText("Change Kitchen comparison baseline"),
         object: event.effect.command.action,
         risk: "write",
       };
     case "control_playback":
       return {
         ...base,
-        action: "Control Kitchen playback",
+        action: chatToolText("Control Kitchen playback"),
         object: event.effect.command.action.kind,
         risk: "write",
       };
     case "inspect_surface":
       return {
         ...base,
-        action: "Inspect Kitchen",
-        object: "Current workspace",
+        action: chatToolText("Inspect Kitchen"),
+        object: chatToolText("Current workspace"),
         risk: "read",
       };
     case "read_draft":
       return {
         ...base,
-        action: "Read Kitchen draft",
-        object: "Shift assumptions",
+        action: chatToolText("Read Kitchen draft"),
+        object: chatToolText("Shift assumptions"),
         risk: "read",
       };
     case "query_tasks":
       return {
         ...base,
-        action: "Find Kitchen tasks",
+        action: chatToolText("Find Kitchen tasks"),
         object: event.effect.command.filter.text,
         risk: "read",
       };
@@ -144,7 +148,7 @@ export function bakerySurfaceTimelineTool(
       const selection = event.effect.command.view.selection;
       return {
         ...base,
-        action: "Navigate Kitchen",
+        action: chatToolText("Navigate Kitchen"),
         object: `${selection.kind} ${selection.id}`,
         risk: "write",
       };
@@ -152,21 +156,21 @@ export function bakerySurfaceTimelineTool(
     case "prepare_production_control":
       return {
         ...base,
-        action: "Prepare production control",
+        action: chatToolText("Prepare production control"),
         object: event.effect.command.control.kind,
         risk: "write",
       };
     case "prepare_edit":
       return {
         ...base,
-        action: "Prepare Kitchen edit",
-        object: "Shift assumptions",
+        action: chatToolText("Prepare Kitchen edit"),
+        object: chatToolText("Shift assumptions"),
         risk: "write",
       };
     case "run_shift":
       return {
         ...base,
-        action: "Run Kitchen shift",
+        action: chatToolText("Run Kitchen shift"),
         object: shiftRunObject(event.effect.command.edits),
         risk: "write",
       };
@@ -174,7 +178,7 @@ export function bakerySurfaceTimelineTool(
       const selection = event.effect.command.selection;
       return {
         ...base,
-        action: "Select in Kitchen",
+        action: chatToolText("Select in Kitchen"),
         object: `${selection.kind} ${selection.id}`,
         risk: "write",
       };
@@ -182,14 +186,14 @@ export function bakerySurfaceTimelineTool(
     case "rotate_equipment":
       return {
         ...base,
-        action: "Rotate Kitchen equipment",
+        action: chatToolText("Rotate Kitchen equipment"),
         object: event.effect.command.applianceId,
         risk: "write",
       };
     case "move_equipment":
       return {
         ...base,
-        action: "Move Kitchen equipment",
+        action: chatToolText("Move Kitchen equipment"),
         object: `${event.effect.command.applianceId} (${event.effect.command.xMm}, ${event.effect.command.zMm}) mm`,
         risk: "write",
       };
@@ -197,70 +201,70 @@ export function bakerySurfaceTimelineTool(
       return {
         ...base,
         action: event.effect.command.open
-          ? "Open Kitchen door or window"
-          : "Close Kitchen door or window",
+          ? chatToolText("Open Kitchen door or window")
+          : chatToolText("Close Kitchen door or window"),
         object: event.effect.command.openingId,
         risk: "write",
       };
     case "select_floor_plan":
       return {
         ...base,
-        action: "Switch Kitchen floor plan",
+        action: chatToolText("Switch Kitchen floor plan"),
         object: event.effect.command.floorPlan,
         risk: "write",
       };
     case "set_equipment_angle":
       return {
         ...base,
-        action: "Angle Kitchen equipment",
+        action: chatToolText("Angle Kitchen equipment"),
         object: `${event.effect.command.applianceId} (${event.effect.command.yawDegrees}°)`,
         risk: "write",
       };
     case "configure_interior":
       return {
         ...base,
-        action: "Configure Kitchen interior",
+        action: chatToolText("Configure Kitchen interior"),
         object: describeInteriorObject(event.effect.command.action),
         risk: "write",
       };
     case "reset_floor_plan":
       return {
         ...base,
-        action: "Reset Kitchen floor plan",
+        action: chatToolText("Reset Kitchen floor plan"),
         object: event.effect.command.action,
         risk: "write",
       };
     case "start_production":
       return {
         ...base,
-        action: "Open Kitchen production",
+        action: chatToolText("Open Kitchen production"),
         object:
           event.effect.command.preset === "one-batch"
-            ? "Financier + robot, one batch"
-            : "Financier, procedure inputs",
+            ? chatToolText("Financier + robot, one batch")
+            : chatToolText("Financier, procedure inputs"),
         risk: "write",
       };
     case "compare_shift":
       return {
         ...base,
-        action: "Compare Kitchen shifts",
+        action: chatToolText("Compare Kitchen shifts"),
         object:
           event.effect.command.mode === "outage"
-            ? "Oven outage"
-            : "Normal shift",
+            ? chatToolText("Oven outage")
+            : chatToolText("Normal shift"),
         risk: "write",
       };
     case "prepare_run_save":
       return {
         ...base,
-        action: "Prepare Kitchen run save",
+        action: chatToolText("Prepare Kitchen run save"),
         object: event.effect.command.name,
         risk: "write",
       };
     case "prepare_scenario_save":
       return {
         ...base,
-        action: "Prepare Kitchen scenario save",
+        action: chatToolText("Prepare Kitchen scenario save"),
         object: event.effect.command.name,
         risk: "write",
       };
@@ -269,43 +273,45 @@ export function bakerySurfaceTimelineTool(
         ...base,
         action:
           event.effect.command.action.kind === "import"
-            ? "Review attached Kitchen file"
-            : "Download Kitchen file",
-        object: "Workspace file",
+            ? chatToolText("Review attached Kitchen file")
+            : chatToolText("Download Kitchen file"),
+        object: chatToolText("Workspace file"),
         risk: "read",
       };
     case "inspect_scenario_save":
       return {
         ...base,
-        action: "Inspect Kitchen scenario save",
-        object: "Scenario copy",
+        action: chatToolText("Inspect Kitchen scenario save"),
+        object: chatToolText("Scenario copy"),
         risk: "read",
       };
     case "inspect_run_save":
       return {
         ...base,
-        action: "Inspect Kitchen save outcome",
+        action: chatToolText("Inspect Kitchen save outcome"),
         object: event.effect.command.runKind,
         risk: "read",
       };
     case "list_saved_runs":
       return {
         ...base,
-        action: "List saved Kitchen runs",
+        action: chatToolText("List saved Kitchen runs"),
         object: event.effect.command.runKind,
         risk: "read",
       };
     case "prepare_run_open":
       return {
         ...base,
-        action: "Review saved Kitchen run",
+        action: chatToolText("Review saved Kitchen run"),
         object: event.effect.command.id,
         risk: "read",
       };
     case "simulate_workcell":
       return {
         ...base,
-        action: `Simulate Kitchen ${event.effect.command.mode}`,
+        action: chatToolText("Simulate Kitchen {mode}", {
+          mode: event.effect.command.mode,
+        }),
         object:
           event.effect.command.schemaVersion === 2
             ? event.effect.command.operationId
@@ -315,21 +321,21 @@ export function bakerySurfaceTimelineTool(
     case "apply_reviewed_edit":
       return {
         ...base,
-        action: "Apply Kitchen edit",
-        object: "Shift assumptions",
+        action: chatToolText("Apply Kitchen edit"),
+        object: chatToolText("Shift assumptions"),
         risk: "write",
       };
     case "discard_candidate":
       return {
         ...base,
-        action: "Discard Kitchen recording candidate",
+        action: chatToolText("Discard Kitchen recording candidate"),
         object: event.effect.command.candidate.operationId,
         risk: "write",
       };
     case "accept_candidate":
       return {
         ...base,
-        action: "Accept Kitchen recording",
+        action: chatToolText("Accept Kitchen recording"),
         object: event.effect.command.candidate.kind,
         risk: "write",
       };
@@ -362,11 +368,11 @@ export function bakerySurfaceTimelineResult(
   if (outcome.kind === "prepared")
     {return {
       outcome: "succeeded",
-      summary: "Kitchen browser readiness confirmed.",
+      summary: chatToolText("Kitchen browser readiness confirmed."),
       receipt: {
         receiptId: `surface_receipt_${effect.effect.effectId}`,
         state: "succeeded",
-        summary: "View ready",
+        summary: chatToolText("View ready"),
       },
     };}
   if (outcome.kind === "page_rejected")
@@ -405,27 +411,60 @@ export function bakerySurfaceTimelineResult(
 function rehearsalEditObject(edit: BakeryRehearsalEdit): string {
   switch (edit.kind) {
     case "add_human_transfer":
-      return `Review human transfer of tray ${edit.batchId} from cell 1 to cell 2`;
+      return chatToolText(
+        "Review human transfer of tray {batchId} from cell 1 to cell 2",
+        { batchId: edit.batchId },
+      );
     case "set_ingredients":
-      return `Review tray ${edit.batchId} ingredients: ${edit.ingredients.massKg} kg, forward ${edit.ingredients.forwardMm} mm, lateral ${edit.ingredients.lateralMm} mm`;
+      return chatToolText(
+        "Review tray {batchId} ingredients: {massKg} kg, forward {forwardMm} mm, lateral {lateralMm} mm",
+        {
+          batchId: edit.batchId,
+          massKg: edit.ingredients.massKg,
+          forwardMm: edit.ingredients.forwardMm,
+          lateralMm: edit.ingredients.lateralMm,
+        },
+      );
     case "set_cell":
-      return `Review assigning tray ${edit.batchId} to ${edit.cellId}`;
+      return chatToolText("Review assigning tray {batchId} to {cellId}", {
+        batchId: edit.batchId,
+        cellId: edit.cellId,
+      });
     case "replace_preset":
-      return `Review replacement with ${edit.preset}`;
+      return chatToolText("Review replacement with {preset}", {
+        preset: edit.preset,
+      });
     case "clear_results":
-      return `Review clearing tray ${edit.batchId} results`;
+      return chatToolText("Review clearing tray {batchId} results", {
+        batchId: edit.batchId,
+      });
     case "remove_tray":
-      return `Review removing tray ${edit.batchId}`;
+      return chatToolText("Review removing tray {batchId}", {
+        batchId: edit.batchId,
+      });
     case "set_faults":
-      return "Rehearsal outage, injected failure and assumed recovery";
+      return chatToolText(
+        "Rehearsal outage, injected failure and assumed recovery",
+      );
     case "add_tray_chain":
-      return `New tray chain, ${edit.rackCase} racking`;
+      return chatToolText("New tray chain, {rackCase} racking", {
+        rackCase: edit.rackCase,
+      });
     case "set_baker":
-      return `Tray ${edit.batchId}, baker ${edit.baker}`;
+      return chatToolText("Tray {batchId}, baker {baker}", {
+        batchId: edit.batchId,
+        baker: edit.baker,
+      });
     case "set_start":
-      return `${edit.operationId} from ${edit.earliestStartSeconds} s`;
+      return chatToolText("{operationId} from {seconds} s", {
+        operationId: edit.operationId,
+        seconds: edit.earliestStartSeconds,
+      });
     case "set_prerequisites":
-      return `Tray ${edit.batchId}, ${edit.dependsOn.length} prerequisites`;
+      return chatToolText("Tray {batchId}, {count} prerequisites", {
+        batchId: edit.batchId,
+        count: edit.dependsOn.length,
+      });
   }
 }
 
@@ -447,7 +486,7 @@ function productionReplacementReviewed(
 
 function shiftRunObject(edits: readonly BakerySurfaceEditOperation[]): string {
   return edits.length === 0
-    ? "Applied shift inputs"
+    ? chatToolText("Applied shift inputs")
     : edits.map(shiftRunInput).join(", ");
 }
 
@@ -458,23 +497,48 @@ function shiftRunInput(edit: BakerySurfaceEditOperation): string {
 function productionEditObject(edit: BakeryProductionEdit): string {
   switch (edit.kind) {
     case "prepare_replacement":
-      return `Review production replacement: ${edit.source}`;
+      return chatToolText("Review production replacement: {source}", {
+        source: edit.source,
+      });
     case "assign_tray":
-      return `Batch ${edit.batchId} tray ${edit.tray}, FR10 transfer`;
+      return chatToolText("Batch {batchId} tray {tray}, FR10 transfer", {
+        batchId: edit.batchId,
+        tray: edit.tray,
+      });
     case "unassign_tray":
-      return `Batch ${edit.batchId} tray ${edit.tray}, no FR10 transfer`;
+      return chatToolText("Batch {batchId} tray {tray}, no FR10 transfer", {
+        batchId: edit.batchId,
+        tray: edit.tray,
+      });
     case "set_baker":
-      return `Batch ${edit.batchId} tray ${edit.tray}, baker ${edit.baker}`;
+      return chatToolText("Batch {batchId} tray {tray}, baker {baker}", {
+        batchId: edit.batchId,
+        tray: edit.tray,
+        baker: edit.baker,
+      });
     case "set_prerequisites":
-      return `Batch ${edit.batchId} tray ${edit.tray}, ${edit.dependsOn.length} prerequisites`;
+      return chatToolText(
+        "Batch {batchId} tray {tray}, {count} prerequisites",
+        {
+          batchId: edit.batchId,
+          tray: edit.tray,
+          count: edit.dependsOn.length,
+        },
+      );
     case "set_start":
-      return `Batch ${edit.batchId} tray ${edit.tray} from ${edit.earliestStartSeconds} s`;
+      return chatToolText("Batch {batchId} tray {tray} from {seconds} s", {
+        batchId: edit.batchId,
+        tray: edit.tray,
+        seconds: edit.earliestStartSeconds,
+      });
     case "set_manual_task":
       return edit.bakeryTaskId;
     case "set_variant":
-      return edit.variant === "outage" ? "Assumed oven outage" : "Normal oven";
+      return edit.variant === "outage"
+        ? chatToolText("Assumed oven outage")
+        : chatToolText("Normal oven");
     case "discard_draft":
-      return "Discard draft changes";
+      return chatToolText("Discard draft changes");
   }
 }
 
@@ -485,100 +549,186 @@ function bakerySurfaceSuccessSummary(
     case "page_command":
       return pageCommandSummary(effect.effect.command);
     case "prepare_context":
-      return "Kitchen browser readiness confirmed.";
+      return chatToolText("Kitchen browser readiness confirmed.");
     case "prepare_layout":
-      return "Prepared a bounded rack placement for operator review.";
+      return chatToolText(
+        "Prepared a bounded rack placement for operator review.",
+      );
     case "prepare_workcell":
-      return "Prepared the robot rehearsal. Simulation and recording acceptance are separate actions.";
+      return chatToolText(
+        "Prepared the robot rehearsal. Simulation and recording acceptance are separate actions.",
+      );
     case "edit_rehearsal":
       return isRehearsalChange(effect.effect.command.edit)
-        ? "Prepared a rehearsal change for operator review. The run is unchanged."
-        : "Edited the rehearsal trays. Accepted results are kept.";
+        ? chatToolText(
+            "Prepared a rehearsal change for operator review. The run is unchanged.",
+          )
+        : chatToolText(
+            "Edited the rehearsal trays. Accepted results are kept.",
+          );
     case "edit_production":
       return effect.effect.command.edit.kind === "prepare_replacement"
-        ? "Prepared a production replacement for operator confirmation. The run is unchanged."
-        : "Edited the production draft. The applied run is unchanged.";
+        ? chatToolText(
+            "Prepared a production replacement for operator confirmation. The run is unchanged.",
+          )
+        : chatToolText(
+            "Edited the production draft. The applied run is unchanged.",
+          );
     case "preview_production":
-      return "Compiled the production draft for review.";
+      return chatToolText("Compiled the production draft for review.");
     case "apply_production":
       return productionReplacementReviewed(effect)
-        ? "The run holds accepted results, so the replacement waits for the operator's review in Edit scenario. The run is unchanged."
-        : "Applied the reviewed preview as a fresh production run.";
+        ? chatToolText(
+            "The run holds accepted results, so the replacement waits for the operator's review in Edit scenario. The run is unchanged.",
+          )
+        : chatToolText(
+            "Applied the reviewed preview as a fresh production run.",
+          );
     case "start_production":
-      return "Opened the financier production run. Nothing was saved.";
+      return chatToolText(
+        "Opened the financier production run. Nothing was saved.",
+      );
     case "stop_simulation":
-      return "Stopped the browser simulation. Completed tasks and accepted evidence are preserved.";
+      return chatToolText(
+        "Stopped the browser simulation. Completed tasks and accepted evidence are preserved.",
+      );
     case "control_workspace_view":
-      return `Applied workspace view action: ${effect.effect.command.action.kind}.`;
+      return chatToolText("Applied workspace view action: {action}.", {
+        action: effect.effect.command.action.kind,
+      });
     case "show_production_panel":
-      return `Opened the production ${effect.effect.command.panel} panel.`;
+      return chatToolText("Opened the production {panel} panel.", {
+        panel: effect.effect.command.panel,
+      });
     case "control_baseline":
       return effect.effect.command.action === "pin"
-        ? "Pinned the displayed run as the comparison baseline."
-        : "Cleared the comparison baseline.";
+        ? chatToolText("Pinned the displayed run as the comparison baseline.")
+        : chatToolText("Cleared the comparison baseline.");
     case "control_playback":
-      return `Applied playback action: ${effect.effect.command.action.kind}.`;
+      return chatToolText("Applied playback action: {action}.", {
+        action: effect.effect.command.action.kind,
+      });
     case "inspect_surface":
-      return "Inspected the Kitchen workspace.";
+      return chatToolText("Inspected the Kitchen workspace.");
     case "read_draft":
-      return "Read the exact Kitchen shift draft.";
+      return chatToolText("Read the exact Kitchen shift draft.");
     case "query_tasks":
-      return "Found matching Kitchen tasks.";
+      return chatToolText("Found matching Kitchen tasks.");
     case "set_view": {
       const view = effect.effect.command.view;
-      return `Opened ${view.selection.kind} ${view.selection.id} at ${view.cursorSeconds} seconds.`;
+      return chatToolText("Opened {kind} {id} at {seconds} seconds.", {
+        kind: view.selection.kind,
+        id: view.selection.id,
+        seconds: view.cursorSeconds,
+      });
     }
     case "prepare_production_control":
-      return "Prepared a persistent production control for operator confirmation. Execution is unchanged.";
+      return chatToolText(
+        "Prepared a persistent production control for operator confirmation. Execution is unchanged.",
+      );
     case "prepare_edit":
-      return "Prepared a Kitchen edit for operator review.";
+      return chatToolText("Prepared a Kitchen edit for operator review.");
     case "run_shift":
-      return "Ran the Kitchen shift from 06:00 with playback reset. Nothing was saved.";
+      return chatToolText(
+        "Ran the Kitchen shift from 06:00 with playback reset. Nothing was saved.",
+      );
     case "select_item": {
       const selection = effect.effect.command.selection;
-      return `Selected ${selection.kind} ${selection.id} in Details. Playback is unchanged.`;
+      return chatToolText(
+        "Selected {kind} {id} in Details. Playback is unchanged.",
+        { kind: selection.kind, id: selection.id },
+      );
     }
     case "rotate_equipment":
-      return `Rotated ${effect.effect.command.applianceId} 90 degrees and recalculated the shift from the new layout. Nothing was saved.`;
+      return chatToolText(
+        "Rotated {applianceId} 90 degrees and recalculated the shift from the new layout. Nothing was saved.",
+        { applianceId: effect.effect.command.applianceId },
+      );
     case "move_equipment":
-      return `Moved ${effect.effect.command.applianceId} to (${effect.effect.command.xMm}, ${effect.effect.command.zMm}) mm and recalculated the shift from the new layout. Nothing was saved.`;
+      return chatToolText(
+        "Moved {applianceId} to ({xMm}, {zMm}) mm and recalculated the shift from the new layout. Nothing was saved.",
+        {
+          applianceId: effect.effect.command.applianceId,
+          xMm: effect.effect.command.xMm,
+          zMm: effect.effect.command.zMm,
+        },
+      );
     case "toggle_opening":
-      return `${effect.effect.command.open ? "Opened" : "Closed"} ${effect.effect.command.openingId} and recalculated the shift from the updated room state. Nothing was saved.`;
+      return chatToolText(
+        effect.effect.command.open
+          ? "Opened {openingId} and recalculated the shift from the updated room state. Nothing was saved."
+          : "Closed {openingId} and recalculated the shift from the updated room state. Nothing was saved.",
+        { openingId: effect.effect.command.openingId },
+      );
     case "select_floor_plan":
-      return `Switched the Kitchen floor plan to ${effect.effect.command.floorPlan} and recalculated the shift. Nothing was saved.`;
+      return chatToolText(
+        "Switched the Kitchen floor plan to {floorPlan} and recalculated the shift. Nothing was saved.",
+        { floorPlan: effect.effect.command.floorPlan },
+      );
     case "set_equipment_angle":
-      return `Rotated ${effect.effect.command.applianceId} to ${effect.effect.command.yawDegrees}° and recalculated the shift from the new layout. Nothing was saved.`;
+      return chatToolText(
+        "Rotated {applianceId} to {yawDegrees}° and recalculated the shift from the new layout. Nothing was saved.",
+        {
+          applianceId: effect.effect.command.applianceId,
+          yawDegrees: effect.effect.command.yawDegrees,
+        },
+      );
     case "configure_interior":
-      return `Configured the Kitchen store interior (${describeInteriorObject(effect.effect.command.action)}). Nothing was saved.`;
+      return chatToolText(
+        "Configured the Kitchen store interior ({interior}). Nothing was saved.",
+        { interior: describeInteriorObject(effect.effect.command.action) },
+      );
     case "reset_floor_plan":
-      return `Applied ${effect.effect.command.action} on the Kitchen floor plan and recalculated the shift. Nothing was saved.`;
+      return chatToolText(
+        "Applied {action} on the Kitchen floor plan and recalculated the shift. Nothing was saved.",
+        { action: effect.effect.command.action },
+      );
     case "compare_shift":
       return effect.effect.command.mode === "outage"
-        ? "Showed the oven-outage run against the normal run from 06:00."
-        : "Showed the normal shift from 06:00.";
+        ? chatToolText(
+            "Showed the oven-outage run against the normal run from 06:00.",
+          )
+        : chatToolText("Showed the normal shift from 06:00.");
     case "prepare_run_save":
-      return "Prepared a frozen Kitchen rehearsal copy for operator review.";
+      return chatToolText(
+        "Prepared a frozen Kitchen rehearsal copy for operator review.",
+      );
     case "file_action":
       return effect.effect.command.action.kind === "import"
-        ? "Prepared the attached file for operator review."
-        : "Prepared the Kitchen download in this browser.";
+        ? chatToolText("Prepared the attached file for operator review.")
+        : chatToolText("Prepared the Kitchen download in this browser.");
     case "inspect_scenario_save":
     case "inspect_run_save":
-      return "Inspected the Kitchen save status. No save or approval was performed.";
+      return chatToolText(
+        "Inspected the Kitchen save status. No save or approval was performed.",
+      );
     case "list_saved_runs":
-      return "Read one page of saved Kitchen runs. The current run is unchanged.";
+      return chatToolText(
+        "Read one page of saved Kitchen runs. The current run is unchanged.",
+      );
     case "prepare_run_open":
-      return "Read the exact saved Kitchen run and prepared replacement review. The operator must confirm before the current run changes.";
+      return chatToolText(
+        "Read the exact saved Kitchen run and prepared replacement review. The operator must confirm before the current run changes.",
+      );
     case "prepare_scenario_save":
-      return "Prepared a frozen Kitchen scenario copy for operator review.";
+      return chatToolText(
+        "Prepared a frozen Kitchen scenario copy for operator review.",
+      );
     case "simulate_workcell":
-      return `Simulated the ${effect.effect.command.mode} in the browser and opened its recording for review.`;
+      return chatToolText(
+        "Simulated the {mode} in the browser and opened its recording for review.",
+        { mode: effect.effect.command.mode },
+      );
     case "apply_reviewed_edit":
-      return "Applied the reviewed Kitchen edit to the local draft.";
+      return chatToolText(
+        "Applied the reviewed Kitchen edit to the local draft.",
+      );
     case "discard_candidate":
-      return "Discarded the unaccepted recording. Accepted results are preserved.";
+      return chatToolText(
+        "Discarded the unaccepted recording. Accepted results are preserved.",
+      );
     case "accept_candidate":
-      return "Accepted the exact Kitchen recording candidate.";
+      return chatToolText("Accepted the exact Kitchen recording candidate.");
     default:
       return assertNever(effect.effect.command);
   }
@@ -587,21 +737,31 @@ function bakerySurfaceSuccessSummary(
 function describeInteriorObject(action: BakeryStoreInteriorAction): string {
   switch (action.kind) {
     case "apply_preset":
-      return `preset ${action.preset}`;
+      return chatToolText("preset {preset}", { preset: action.preset });
     case "set_floor_material":
-      return `floor ${action.floorMaterial}`;
+      return chatToolText("floor {floorMaterial}", {
+        floorMaterial: action.floorMaterial,
+      });
     case "set_wall_material":
-      return `walls ${action.wallMaterial}`;
+      return chatToolText("walls {wallMaterial}", {
+        wallMaterial: action.wallMaterial,
+      });
     case "set_fixture_finish":
-      return `fixtures ${action.fixtureFinish}`;
+      return chatToolText("fixtures {fixtureFinish}", {
+        fixtureFinish: action.fixtureFinish,
+      });
     case "set_lighting_style":
-      return `lighting ${action.lightingStyle}`;
+      return chatToolText("lighting {lightingStyle}", {
+        lightingStyle: action.lightingStyle,
+      });
     case "set_wall_height":
-      return `wall height ${action.wallHeightMode}`;
+      return chatToolText("wall height {wallHeightMode}", {
+        wallHeightMode: action.wallHeightMode,
+      });
     case "set_furnishings":
       return action.showFurnishings
-        ? "café furnishings shown"
-        : "café furnishings hidden";
+        ? chatToolText("café furnishings shown")
+        : chatToolText("café furnishings hidden");
     default:
       return assertNever(action);
   }

@@ -10,6 +10,10 @@ import {
   type ChatEffort,
   type ChatModelCapabilities,
 } from "@kiji-kinetics/control-api";
+import { MODEL_TEXTS } from "@kiji-kinetics/control-api/texts/models";
+
+// A model description that has its Japanese in `MODEL_TEXTS` (Plan 101).
+const modelText = MODEL_TEXTS.text;
 
 /**
  * The reasoning tiers that a model takes, by the provider's own names, read
@@ -71,25 +75,27 @@ export const ORGANISATION_CODEX_MODEL_OPTIONS = [
   {
     id: "gpt-6-astra",
     name: "GPT-6 Astra",
-    description: "Most capable for complex research and connector design.",
+    description: modelText(
+      "Most capable for complex research and connector design.",
+    ),
     capabilities: codexCapabilities("gpt-6-astra"),
   },
   {
     id: "gpt-5.6-sol",
     name: "GPT-5.6 Sol",
-    description: "Strong reasoning for demanding work.",
+    description: modelText("Strong reasoning for demanding work."),
     capabilities: codexCapabilities("gpt-5.6-sol"),
   },
   {
     id: "gpt-5.6-terra",
     name: "GPT-5.6 Terra",
-    description: "Balanced intelligence and speed.",
+    description: modelText("Balanced intelligence and speed."),
     capabilities: codexCapabilities("gpt-5.6-terra"),
   },
   {
     id: "gpt-5.6-luna",
     name: "GPT-5.6 Luna",
-    description: "Fast for everyday requests.",
+    description: modelText("Fast for everyday requests."),
     capabilities: codexCapabilities("gpt-5.6-luna"),
   },
 ] as const;
@@ -110,19 +116,21 @@ export const ORGANISATION_ANTHROPIC_MODEL_OPTIONS = [
   {
     id: "claude-opus-5-5",
     name: "Claude Opus 5.5",
-    description: "Most capable Claude for complex research and planning.",
+    description: modelText(
+      "Most capable Claude for complex research and planning.",
+    ),
     capabilities: claudeCapabilities("claude-opus-5-5"),
   },
   {
     id: "claude-sonnet-5-5",
     name: "Claude Sonnet 5.5",
-    description: "Balanced Claude intelligence for everyday work.",
+    description: modelText("Balanced Claude intelligence for everyday work."),
     capabilities: claudeCapabilities("claude-sonnet-5-5"),
   },
   {
     id: "claude-sonnet-4-6",
     name: "Claude Sonnet 4.6",
-    description: "The earlier Sonnet, for chats that began on it.",
+    description: modelText("The earlier Sonnet, for chats that began on it."),
     capabilities: claudeCapabilities("claude-sonnet-4-6"),
   },
 ] as const;
@@ -147,26 +155,31 @@ export const ORGANISATION_GOOGLE_MODEL_OPTIONS = [
   {
     id: "gemini-4-hydrogen",
     name: "Gemini 4 Hydrogen",
-    description: "The lowest-cost Gemini 4 model, for everyday work.",
+    description: modelText(
+      "The lowest-cost Gemini 4 model, for everyday work.",
+    ),
     capabilities: geminiCapabilities("gemini-4-hydrogen"),
   },
   {
     id: "gemini-4-carbon",
     name: "Gemini 4 Carbon",
-    description: "Gemini 4 for demanding research and planning.",
+    description: modelText("Gemini 4 for demanding research and planning."),
     capabilities: geminiCapabilities("gemini-4-carbon"),
   },
   {
     id: "gemini-4-argon",
     name: "Gemini 4 Argon",
-    description:
+    description: modelText(
       "Gemini 4 at the price of Carbon, for everyday and complex work.",
+    ),
     capabilities: geminiCapabilities("gemini-4-argon"),
   },
   {
     id: "gemini-4-neon",
     name: "Gemini 4 Neon",
-    description: "The highest-priced Gemini 4 model, for the hardest work.",
+    description: modelText(
+      "The highest-priced Gemini 4 model, for the hardest work.",
+    ),
     capabilities: geminiCapabilities("gemini-4-neon"),
   },
 ] as const;

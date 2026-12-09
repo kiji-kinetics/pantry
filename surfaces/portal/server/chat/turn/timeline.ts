@@ -5,6 +5,7 @@ import type {
   RequestAuthority,
 } from "@kiji-kinetics/contracts";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
+import { CHAT_TOOL_TEXTS } from "@kiji-kinetics/control-api/texts/chat-tools";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { chatInputParts } from "../input-parts";
 import type {
@@ -49,6 +50,9 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import { timelineEventHasId } from "./admission";
 import { appendConfirmedBrowserContext } from "./context";
+
+// A word of a tool step that has its Japanese in `CHAT_TOOL_TEXTS` (Plan 101).
+const chatToolText = CHAT_TOOL_TEXTS.text;
 
 export function appendMessageTimelineEvents(
   conversation: Conversation,
@@ -184,8 +188,8 @@ export function documentationTool(
 ): ChatToolView {
   return {
     toolCallId: `tool_${requestId}_${step}`,
-    action: "Read documentation",
-    object: "API documentation",
+    action: chatToolText("Read documentation"),
+    object: chatToolText("API documentation"),
     destination: safeUrlHost(url),
     risk: "read",
     detailsExpandable: true,
@@ -362,8 +366,9 @@ function appendBakerySurfaceTimelineEvent(
         kind: "tool_settled",
         tool,
         outcome: "indeterminate",
-        summary:
+        summary: chatToolText(
           "Kitchen delivery began, but its final browser outcome is unknown.",
+        ),
         receipt: null,
       },
     ];

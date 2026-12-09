@@ -38,6 +38,10 @@ import {
 } from "./catalog";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
+import { MODEL_TEXTS } from "@kiji-kinetics/control-api/texts/models";
+
+// A model description that has its Japanese in `MODEL_TEXTS` (Plan 101).
+const modelText = MODEL_TEXTS.text;
 
 export const ORGANISATION_CODEX_MODEL = DEFAULT_ORGANISATION_CODEX_MODEL;
 
@@ -146,7 +150,9 @@ export function organisationChatModelOptions(
     {
       id: route.model,
       name: routeModelName(route),
-      description: "The model configured for this workspace inference source.",
+      description: modelText(
+        "The model configured for this workspace inference source.",
+      ),
       capabilities: {
         input: { text: true, images: true, documents: false },
         tools: true,

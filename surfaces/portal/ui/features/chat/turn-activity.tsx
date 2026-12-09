@@ -24,9 +24,15 @@ import type {
 } from "@kiji-kinetics/control-api/portal/chat";
 import type { ConversationId } from "@kiji-kinetics/control-api";
 import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
+import { CHAT_TOOL_TEXTS } from "@kiji-kinetics/control-api/texts/chat-tools";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
-import { defineMessages } from "@kiji-kinetics/std/language";
+import {
+  defineMessages,
+  serverTextIn,
+  type Language,
+} from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { readChatCaseId } from "@kiji-kinetics/area-brain-contract/ui/execution-client";
 import { brainCaseHref } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
@@ -228,12 +234,13 @@ export function ChatTurnActivity(props: {
   readonly runDetails: RunDetails | null;
 }): React.ReactNode {
   const { turn, work } = props;
-  const text = turnText();
+  const language = useLanguage();
+  const text = TURN_MESSAGES[language];
   const running = work.kind === "running" && work.requestId === turn.requestId;
   const status = running ? "running" : turnStatus(turn, work);
   const steps = turn.items.reduce(
     (count, item) =>
-      item.kind === "tools" ? count + toolSteps(item, work).length : count,
+      item.kind === "tools" ? count + toolCalls(item).length : count,
     0,
   );
   // A turn takes at least a second; a faster one still reads "1s".
@@ -267,7 +274,9 @@ export function ChatTurnActivity(props: {
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent keepMounted>
           <Trace>
-            {turn.items.map((item) => renderItem(item, work, props.inherited))}
+            {turn.items.map((item) =>
+              renderItem(item, work, props.inherited, language),
+            )}
             {props.runDetails === null ? null : (
               <ChatRunDetailsLink {...props.runDetails} />
             )}
@@ -282,7 +291,7 @@ function turnStatus(turn: TurnActivity, work: ChatWork): TraceStatus {
   for (const item of turn.items) {
     if (
       item.kind === "tools" &&
-      toolSteps(item, work).some((step) => step.state === "failed")
+      toolCalls(item).some((event) => toolStepState(event, work) === "failed")
     )
       return "error";
     if (
@@ -299,8 +308,9 @@ function renderItem(
   item: TurnItem,
   work: ChatWork,
   inherited: (event: ChatTimelineView) => boolean,
+  language: Language,
 ): React.ReactNode {
-  const text = turnText();
+  const text = TURN_MESSAGES[language];
   switch (item.kind) {
     case "note":
       return (
@@ -316,7 +326,7 @@ function renderItem(
             </TraceLine>
           </TraceCollapsibleTrigger>
           <TraceCollapsibleContent>
-            <p>{CHAT_TEXTS.in(portalLanguage(), item.text)}</p>
+            <p>{CHAT_TEXTS.in(language, item.text)}</p>
           </TraceCollapsibleContent>
         </TraceCollapsible>
       );
@@ -324,8 +334,12 @@ function renderItem(
       return (
         <ReasoningSteps
           key={toolKey(item.events[0] as ToolEvent)}
-          summary={item.destination === "" ? text.activity : item.destination}
-          steps={toolSteps(item, work)}
+          summary={
+            item.destination === ""
+              ? text.activity
+              : CHAT_TOOL_TEXTS.in(language, item.destination)
+          }
+          steps={toolSteps(item, work, language)}
         />
       );
     case "approval":
@@ -345,22 +359,40 @@ function renderItem(
   }
 }
 
+/** The latest event of each tool call of an item, in the order of the calls. */
+function toolCalls(item: Variant<TurnItem, "tools">): ToolEvent[] {
+  const calls = new Map<string, ToolEvent>();
+  for (const event of item.events) calls.set(event.tool.toolCallId, event);
+  return [...calls.values()];
+}
+
+/**
+ * One step for each tool call. The server words the action, the object, the
+ * destination and the summary in English; `CHAT_TOOL_TEXTS` gives the words of
+ * the person's language, and leaves a name or an id as it is. A summary can
+ * also be a note of the chat, such as the result of a documentation read.
+ */
 function toolSteps(
   item: Variant<TurnItem, "tools">,
   work: ChatWork,
+  language: Language,
 ): ReasoningStep[] {
-  const steps = new Map<string, ReasoningStep>();
-  for (const event of item.events)
-    steps.set(event.tool.toolCallId, {
-      id: event.tool.toolCallId,
-      label: event.tool.action,
-      detail:
-        event.kind === "tool_settled"
-          ? [event.summary, event.receipt?.summary].filter(Boolean).join(" · ")
-          : `${event.tool.object} · ${event.tool.destination}`,
-      state: toolStepState(event, work),
-    });
-  return [...steps.values()];
+  const words = (english: string): string =>
+    CHAT_TOOL_TEXTS.in(language, english);
+  const summary = (english: string): string =>
+    serverTextIn(language, english, [CHAT_TOOL_TEXTS, CHAT_TEXTS]);
+  return toolCalls(item).map((event) => ({
+    id: event.tool.toolCallId,
+    label: words(event.tool.action),
+    detail:
+      event.kind === "tool_settled"
+        ? [event.summary, event.receipt?.summary ?? ""]
+            .filter((text) => text !== "")
+            .map(summary)
+            .join(" · ")
+        : `${words(event.tool.object)} · ${words(event.tool.destination)}`,
+    state: toolStepState(event, work),
+  }));
 }
 
 function toolStepState(

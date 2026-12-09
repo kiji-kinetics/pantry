@@ -1,3 +1,4 @@
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import {
   machineTransition,
   type MachineTransitionResult,
@@ -61,8 +62,10 @@ export function conversationWorkAtRest(conversation: Conversation): boolean {
   }
 }
 
-export const PERMISSION_EXPIRED_MESSAGE =
-  "The permission request expired after 24 hours. Retry to ask again.";
+// The chat shows this sentence in the reader's language (`CHAT_TEXTS`, Plan 101).
+export const PERMISSION_EXPIRED_MESSAGE = CHAT_TEXTS.text(
+  "The permission request expired after 24 hours. Retry to ask again.",
+);
 
 export const MODEL_ROUTE_UNAVAILABLE_MESSAGE =
   "This conversation's AI connection is unavailable. Restore its connection, then retry.";

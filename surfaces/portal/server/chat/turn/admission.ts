@@ -1,3 +1,4 @@
+import { CHAT_REQUEST_TEXTS } from "@kiji-kinetics/control-api/texts/chat-requests";
 import {
   attachmentParts,
   type ChatTimelineEvent,
@@ -28,6 +29,10 @@ import { turnChatEffort } from "@kiji-kinetics/conversation/chat/turn/model";
 import { conversationStreamIdentity } from "./run";
 import { pendingInputHasRequestId } from "./steering";
 import { appendMessageTimelineEvents } from "./timeline";
+
+// A refusal of a chat request that has its Japanese in `CHAT_REQUEST_TEXTS`
+// (Plan 101).
+const requestText = CHAT_REQUEST_TEXTS.text;
 
 export function timelineEventIsCancellation(
   cancellationId: string,
@@ -84,8 +89,9 @@ export async function admitTurn(
     return {
       ok: false,
       code: "chat_projection_capacity",
-      message:
+      message: requestText(
         "The accepted result is preserved, but this conversation has reached its storage limit. Read the saved result or start a new chat; retrying will not run the model again.",
+      ),
     };
   const storedConversation: Conversation = stored?.conversation ?? {
     lineage: { kind: "original" },
@@ -119,7 +125,9 @@ export async function admitTurn(
     return {
       ok: false,
       code: "idempotency_key_conflict",
-      message: "This message ID was already used for different content.",
+      message: requestText(
+        "This message ID was already used for different content.",
+      ),
     };
   if (storedConversation.completedRequests.includes(requestId))
     return { ok: true, kind: "replay", conversation: storedConversation };
@@ -153,7 +161,7 @@ export async function admitTurn(
       return {
         ok: false,
         code: "idempotency_key_conflict",
-        message: "This queued message ID was already used.",
+        message: requestText("This queued message ID was already used."),
       };
     }
     if (prior !== undefined) {
@@ -166,7 +174,7 @@ export async function admitTurn(
       return {
         ok: false,
         code: "idempotency_key_conflict",
-        message: "This message ID was already used.",
+        message: requestText("This message ID was already used."),
       };
     }
     const duplicate = pendingInputs.find(
@@ -185,7 +193,7 @@ export async function admitTurn(
       return {
         ok: false,
         code: "idempotency_key_conflict",
-        message: "This queued input ID was already used.",
+        message: requestText("This queued input ID was already used."),
       };
     }
     if (
@@ -195,14 +203,17 @@ export async function admitTurn(
       return {
         ok: false,
         code: "chat_not_running",
-        message: "The response has finished. Send this as a new message.",
+        message: requestText(
+          "The response has finished. Send this as a new message.",
+        ),
       };
     if (pendingInputs.length >= 8)
       return {
         ok: false,
         code: "chat_queue_full",
-        message:
+        message: requestText(
           "The queue is full. Wait for the current response or withdraw a queued message.",
+        ),
       };
     const pending: PendingChatInput = {
       inputId: command.inputId,
@@ -229,8 +240,9 @@ export async function admitTurn(
     return {
       ok: false,
       code: "chat_turn_running",
-      message:
+      message: requestText(
         "The AI is still working. Your conversation is saved; refresh to see progress.",
+      ),
     };
   if (command.kind === "steer")
     return {
@@ -249,28 +261,31 @@ export async function admitTurn(
       return {
         ok: false,
         code: "chat_retry_invalid",
-        message: "There is no interrupted message to retry.",
+        message: requestText("There is no interrupted message to retry."),
       };
   } else if (storedConversation.work.kind === "awaiting_permission")
     return {
       ok: false,
       code: "chat_permission_pending",
-      message:
+      message: requestText(
         "The agent is waiting for a permission. Allow or deny it before you send another message.",
+      ),
     };
   else if (storedConversation.work.kind !== "ready")
     return {
       ok: false,
       code: "chat_retry_required",
-      message:
+      message: requestText(
         "Finish or retry the interrupted response before sending another message.",
+      ),
     };
   if (timelineVisibleMessages(storedConversation).length > 200)
     return {
       ok: false,
       code: "chat_capacity_reached",
-      message:
+      message: requestText(
         "This conversation has reached its limit. Start a new chat to continue.",
+      ),
     };
   const conversation: Conversation = {
     lineage: storedConversation.lineage,
@@ -321,7 +336,7 @@ export async function admitTurn(
     return {
       ok: false,
       code: stream.error,
-      message: "Could not create a durable chat turn.",
+      message: requestText("Could not create a durable chat turn."),
     };
   return {
     ok: true,
@@ -433,7 +448,7 @@ export function withdrawQueuedInput(
     return {
       ok: false,
       code: "chat_not_found",
-      message: "This chat no longer exists.",
+      message: requestText("This chat no longer exists."),
     };
   const pending = stored.conversation.pendingInputs;
   if (!pending.some(pendingInputHasId.bind(null, inputId)))

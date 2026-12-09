@@ -348,7 +348,7 @@ export async function resumeConversationExecution(
             conversationId: input.conversationId,
             requestId: work.requestId,
             lease: work.lease,
-            message: MODEL_ROUTE_UNAVAILABLE_MESSAGE,
+            message: chatText(MODEL_ROUTE_UNAVAILABLE_MESSAGE),
           })
         : await blockQueuedConversation(placement, input, stored);
     return failed === null ? "pending" : "settled";
@@ -434,7 +434,7 @@ async function blockQueuedConversation(
   const blocked = failConversationWork(
     { ...admitted.conversation, work: { kind: "ready" } },
     pending.requestId,
-    MODEL_ROUTE_UNAVAILABLE_MESSAGE,
+    chatText(MODEL_ROUTE_UNAVAILABLE_MESSAGE),
     Date.now(),
   );
   const saved = await saveConversation(

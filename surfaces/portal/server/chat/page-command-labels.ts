@@ -6,20 +6,26 @@ import {
   type PageViewCommand,
   type SurfacePageCommandV1,
 } from "@kiji-kinetics/control-api";
+import { CHAT_TOOL_TEXTS } from "@kiji-kinetics/control-api/texts/chat-tools";
+
+// A word of a tool step that has its Japanese in `CHAT_TOOL_TEXTS` (Plan 101).
+const chatToolText = CHAT_TOOL_TEXTS.text;
 
 /**
  * How a chat names an agent command on a Portal page (Plan 87 phase 4). The
  * commands change only the view, so the chat shows them as reads.
  */
 export function pageCommandDestination(command: SurfacePageCommandV1): string {
-  if (command.surface === COSTS_SURFACE) return "Costs & margins";
-  if (command.surface === REGISTER_SURFACE) return "Café Register";
+  if (command.surface === COSTS_SURFACE) return chatToolText("Costs & margins");
+  if (command.surface === REGISTER_SURFACE)
+    return chatToolText("Café Register");
+  // "Portal" is a name: it stays the same in each language.
   if (command.surface === PORTAL_SURFACE) return "Portal";
-  return "Kitchen";
+  return chatToolText("Kitchen");
 }
 
 export function pageCommandAction(command: SurfacePageCommandV1): string {
-  return PAGE_ACTIONS[command.command.name];
+  return chatToolText(PAGE_ACTIONS[command.command.name]);
 }
 
 export function pageCommandObject(command: SurfacePageCommandV1): string {
@@ -27,10 +33,17 @@ export function pageCommandObject(command: SurfacePageCommandV1): string {
 }
 
 export function pageCommandSummary(command: SurfacePageCommandV1): string {
-  return `${pageCommandAction(command)} on ${pageCommandDestination(command)}: ${pageCommandObject(command)}. Nothing was saved.`;
+  return chatToolText(
+    "{action} on {destination}: {object}. Nothing was saved.",
+    {
+      action: pageCommandAction(command),
+      destination: pageCommandDestination(command),
+      object: pageCommandObject(command),
+    },
+  );
 }
 
-const PAGE_ACTIONS: Readonly<Record<PageViewCommand["name"], string>> = {
+const PAGE_ACTIONS = {
   open_tab: "Open tab",
   filter_category: "Filter by category",
   select_product: "Select product",
@@ -41,7 +54,7 @@ const PAGE_ACTIONS: Readonly<Record<PageViewCommand["name"], string>> = {
   register_remove_line: "Remove line from Register basket",
   register_clear_basket: "Clear Register basket",
   open_page: "Open page",
-};
+} as const satisfies Record<PageViewCommand["name"], string>;
 
 const TAB_NAMES = {
   margins: "Product Margins",
@@ -54,12 +67,15 @@ const TAB_NAMES = {
 function pageObject(command: PageViewCommand): string {
   switch (command.name) {
     case "open_tab":
-      return TAB_NAMES[command.tab];
+      return chatToolText(TAB_NAMES[command.tab]);
     case "filter_category":
-      return command.category === "all" ? "All items" : command.category;
+      return command.category === "all"
+        ? chatToolText("All items")
+        : command.category;
     case "select_product":
       return command.productId;
     case "configure_pastry_bench": {
+      // The parts are ids and numbers; they stay as they are.
       const parts: string[] = [];
       if (command.pieType !== undefined) parts.push(command.pieType);
       if (command.targetThicknessMm !== undefined)
@@ -69,10 +85,14 @@ function pageObject(command: PageViewCommand): string {
       if (command.faultCheck !== undefined) parts.push(command.faultCheck);
       if (command.cameraPreset !== undefined)
         parts.push(`${command.cameraPreset} view`);
-      return parts.length > 0 ? parts.join(" · ") : "Pie pastry bench";
+      return parts.length > 0
+        ? parts.join(" · ")
+        : chatToolText("Pie pastry bench");
     }
     case "prepare_pastry_bench":
-      return "MuJoCo 4.0.0 3D dough press, deformable shortcrust, puff lid & Maruzen oven";
+      return chatToolText(
+        "MuJoCo 4.0.0 3D dough press, deformable shortcrust, puff lid & Maruzen oven",
+      );
     case "register_add_item":
       return `${command.menuEntryId} × ${command.quantity ?? 1}`;
     case "register_update_line":
@@ -80,10 +100,15 @@ function pageObject(command: PageViewCommand): string {
     case "register_remove_line":
       return command.lineKey;
     case "register_clear_basket":
-      return "All staged items";
-    case "open_page":
+      return chatToolText("All staged items");
+    case "open_page": {
+      const page = chatToolText(PORTAL_PAGE_LABELS[command.page]);
       return command.recordId === undefined
-        ? PORTAL_PAGE_LABELS[command.page]
-        : `${PORTAL_PAGE_LABELS[command.page]} › ${command.recordId}`;
+        ? page
+        : chatToolText("{page} › {record}", {
+            page,
+            record: command.recordId,
+          });
+    }
   }
 }

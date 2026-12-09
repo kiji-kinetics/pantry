@@ -10,6 +10,7 @@ import { CHAT_MESSAGES, type ChatText } from "./chat-messages";
 import type { UserPreferenceOwner } from "@kiji-kinetics/ui/preferences/owner";
 import type { ConversationId, VoiceHeard } from "@kiji-kinetics/control-api";
 import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
+import { CHAT_REQUEST_TEXTS } from "@kiji-kinetics/control-api/texts/chat-requests";
 import { publishChatAgentRequest } from "./agent-request";
 import {
   ComposerSubmissions,
@@ -1693,7 +1694,10 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                     }
                     icon={<Plug size={18} />}
                     title={text.page.setUpChat}
-                    description={data.model.message}
+                    description={CHAT_REQUEST_TEXTS.in(
+                      this.props.language,
+                      data.model.message,
+                    )}
                     actions={
                       <a
                         className="primary-button button-link"
@@ -1831,8 +1835,14 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                   sending={this.state.sending}
                 />
                 {this.renderStreamingMessage()}
+                {/* A failure that the server words, in the reader's language. */}
                 {conversation?.work.kind === "failed" ? (
-                  <p role="alert">{conversation.work.error}</p>
+                  <p role="alert">
+                    {CHAT_TEXTS.in(
+                      this.props.language,
+                      conversation.work.error,
+                    )}
+                  </p>
                 ) : null}
                 {this.state.stream.kind === "failed" &&
                 conversation?.work.kind !== "failed" ? (

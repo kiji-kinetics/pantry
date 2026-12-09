@@ -1,3 +1,4 @@
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import {
   readMessageLink,
   type MessageLinkEgress,
@@ -5,7 +6,13 @@ import {
 import type { ConversationDocument } from "@kiji-kinetics/conversation/chat/conversation";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/** Why the chat could not read a documentation page, as the model reads it. */
+// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
+const chatText = CHAT_TEXTS.text;
+
+/**
+ * Why the chat could not read a documentation page. The model reads it, and
+ * the chat shows it as a note.
+ */
 type DocumentationReadError = Readonly<{ code: string; reason: string }>;
 
 /**
@@ -21,13 +28,18 @@ export async function readChatDocumentation(
     const result = await readMessageLink({ url, egress, maxTextChars: 65_536 });
     if (!result.ok)
       return unavailable(
-        `Could not read documentation: ${result.error.code}. Try a direct reference URL.`,
+        chatText(
+          "Could not read documentation: {code}. Try a direct reference URL.",
+          { code: result.error.code },
+        ),
       );
     if (
       result.value.content.kind !== "text" ||
       result.value.content.text.length === 0
     )
-      return unavailable("Use a public HTML, Markdown, or JSON page.");
+      return unavailable(
+        chatText("Use a public HTML, Markdown, or JSON page."),
+      );
     documents.push({
       url,
       sha256: result.value.receipt.contentDigest,

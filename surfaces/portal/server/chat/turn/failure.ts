@@ -1,3 +1,4 @@
+import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { ConversationId } from "@kiji-kinetics/control-api";
@@ -17,6 +18,9 @@ import {
 import { assertNever } from "@kiji-kinetics/std";
 import { nextTimelineSequence } from "./timeline";
 import type { Variant } from "@kiji-kinetics/type-utils";
+
+// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
+const chatText = CHAT_TEXTS.text;
 
 export async function reconcileFailedConversationTurn(
   env: Env,
@@ -57,7 +61,7 @@ export async function reconcileFailedConversationTurn(
   const conversation = failedConversation(
     stored.conversation,
     work.requestId,
-    "The response was interrupted. Retry to continue.",
+    chatText("The response was interrupted. Retry to continue."),
   );
   // Fence the inspected step: a newer step can share the same request and lease.
   if (
@@ -192,7 +196,8 @@ export async function interruptConversation(
     conversationId,
     requestId,
     lease,
-    message:
+    message: chatText(
       "Your access changed while the AI was working. Sign in with workspace admin access, then retry.",
+    ),
   });
 }

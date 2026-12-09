@@ -49,14 +49,34 @@ function conversationGenerationError(
 ): string {
   if (error.kind === "budget_exhausted") {
     const { exhaustion, budget } = error;
-    const suffix = ` Budget ${budget.budgetRevision}. An owner or admin can change AI budgets in Access for new sessions. Provider limits still apply.`;
     switch (exhaustion.dimension) {
       case "tokens":
-        return `This session reached its token limit (${exhaustion.observedUsage.tokens} used; ${budget.maxTokens} allowed).${suffix}`;
+        return chatText(
+          "This session reached its token limit ({used} used; {allowed} allowed). Budget {budget}. An owner or admin can change AI budgets in Access for new sessions. Provider limits still apply.",
+          {
+            used: exhaustion.observedUsage.tokens,
+            allowed: budget.maxTokens,
+            budget: budget.budgetRevision,
+          },
+        );
       case "active_wall_ms":
-        return `This session reached its active runtime limit (${Math.ceil(exhaustion.observedUsage.activeWallMs / 1000)} seconds used; ${budget.maxWallMs / 1000} allowed).${suffix}`;
+        return chatText(
+          "This session reached its active runtime limit ({used} seconds used; {allowed} allowed). Budget {budget}. An owner or admin can change AI budgets in Access for new sessions. Provider limits still apply.",
+          {
+            used: Math.ceil(exhaustion.observedUsage.activeWallMs / 1000),
+            allowed: budget.maxWallMs / 1000,
+            budget: budget.budgetRevision,
+          },
+        );
       case "capability_calls":
-        return `This session reached its tool-call limit (${exhaustion.observedUsage.capabilityCalls} used; ${budget.maxToolCalls} allowed).${suffix}`;
+        return chatText(
+          "This session reached its tool-call limit ({used} used; {allowed} allowed). Budget {budget}. An owner or admin can change AI budgets in Access for new sessions. Provider limits still apply.",
+          {
+            used: exhaustion.observedUsage.capabilityCalls,
+            allowed: budget.maxToolCalls,
+            budget: budget.budgetRevision,
+          },
+        );
       default:
         return assertNever(exhaustion.dimension);
     }
