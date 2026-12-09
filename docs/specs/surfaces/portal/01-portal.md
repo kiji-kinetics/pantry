@@ -411,11 +411,14 @@ approval with a step-up (COM-04).
   their dialogs, drawers and toasts, the chat panel, the sign-in and the error pages.
   Data (product names, people, server errors, agent answers) stays as it is.
 - A fixed sentence that the server words has its Japanese in a list of
-  `defineServerTexts` in `packages/control-api`: the rows and blockers of Today
-  (`HOME_TEXTS`) and the notes and failures of the chat (`CHAT_TEXTS`). The server sends
-  the English sentence and marks it with `.text`, whose type refuses a sentence without
-  Japanese; the Portal shows `.in(language, text)`. Other text that the server words
-  stays English (Plan 101, "Known limits").
+  `defineServerTexts` in `packages/control-api/src/texts/`: Today, the chat (notes,
+  failures, refusals, tool steps, model descriptions), the capability names, Access, the
+  Orders refusals, Bakes, the device activity, the Kitchen scenarios, the Inbox reply
+  sources and the Activity titles of Brain. The server sends the English sentence and
+  marks it with `.text`, whose type refuses a sentence without Japanese; the Portal
+  shows `.in(language, text)`. The control error codes have their sentence in both
+  languages (`CONTROL_ERROR_TEXTS`). Other text that the server words stays English
+  (Plan 101, "Known limits").
 - A function or a prop that words text for a person takes the language as a required
   parameter: a contract file takes it from its caller, and an agent-only caller
   passes `"en"`.
@@ -437,6 +440,10 @@ approval with a step-up (COM-04).
   `output/portal-japanese/`. `language-sweep.js` (`--language-sweep`) lists the English
   that each demo page still shows in Japanese (`output/portal-japanese/sweep.json`): a
   measure for a person, not a check.
+- `server-text-journey.js` and `server-text-preview-journey.js` (also in `--languages`)
+  prove the sentences that the server words: on the Portal fixture and the dev previews, a
+  sentence of Today, a control error, a capability name, a failed chat turn, a bake
+  refusal and a device's activity show in Japanese for 日本語 and unchanged for English.
 - `pnpm lint:portal-text` (`scripts/check-portal-text.mjs`) parses each Portal `.tsx` file
   and counts the English text that a component writes itself, outside a catalogue: JSX
   text, and a string in an attribute that a person reads or hears. The ratchet

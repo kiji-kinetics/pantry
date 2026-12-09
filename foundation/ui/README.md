@@ -137,13 +137,21 @@ const messages = useMessages(MESSAGES);
 - A fixed value from the server (a status, a unit, a reason) gets its label
   from a client catalogue keyed by the value, with the server's label as the
   fallback.
-- A fixed sentence that the server words (a blocker of Today, a note of the
-  chat) is in a list of `defineServerTexts` (`@kiji-kinetics/std/language`) in
-  `packages/control-api`: `HOME_TEXTS`, `CHAT_TEXTS`. The English sentence is
-  the key. The server marks each sentence with `.text("…")`, which changes
-  no text and stops the type check for a sentence without Japanese. A
-  component shows `.in(language, text)`; a sentence that the list does not
-  have stays as it is.
+- A fixed sentence that the server words (a blocker of Today, a refusal, a
+  capability name) is in a list of `defineServerTexts`
+  (`@kiji-kinetics/std/language`), one file in `packages/control-api/src/texts/`
+  for each subject: `home`, `chat`, `chat-requests`, `chat-tools`, `models`,
+  `capabilities`, `access`, `orders`, `bakes`, `devices`,
+  `kitchen-scenarios`, `inbox`, `brain`. The English sentence is the key. The
+  server marks each sentence with `.text("…")`, which changes no text and
+  stops the type check for a sentence without Japanese. A sentence with
+  values is a template (`"{count} trays are late."`). A component shows
+  `.in(language, text)`; a text that the list does not have stays as it is.
+  Keep one subject in one list: a template such as `"Read {url}"` would also
+  match a capability name that starts with "Read".
+- `packages/control-api/src/portal/errors.ts` words each control error code
+  in both languages (`CONTROL_ERROR_TEXTS`); `control-client.ts` takes the
+  language from `<html lang>`.
 - `common-messages.ts` holds the words that several shared parts show:
   Cancel, Close, Try again, Copy, Unavailable and the states of a task or a
   step. Use it before you add one of these words to a catalogue.
