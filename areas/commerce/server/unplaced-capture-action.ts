@@ -10,6 +10,7 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import { ORDER_TEXTS } from "@kiji-kinetics/control-api/texts/orders";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { ResolveUnplacedCaptureAction } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import {
@@ -20,6 +21,10 @@ import {
   settledEngineRecord,
   type EngineChangeOutcome,
 } from "./engine-receipt";
+
+// Each refusal has its Japanese in `ORDER_TEXTS`: the Orders page shows it
+// in its person's language (Plan 101).
+const orderText = ORDER_TEXTS.text;
 
 export const RESOLVE_UNPLACED_CAPTURE_VERB =
   "commerce.unplaced_capture.resolve";
@@ -124,15 +129,22 @@ function planUnplacedCaptureResolution(
   );
   if (capture === undefined)
     throw new UnplacedCaptureRequestError(
-      "No payment with this id waits for review. Read the review list again.",
+      orderText(
+        "No payment with this id waits for review. Read the review list again.",
+      ),
     );
   if (capture.lifecycle.state !== "capture_unplaced")
     throw new UnplacedCaptureRequestError(
-      "This payment is already resolved. Read the review list again.",
+      orderText(
+        "This payment is already resolved. Read the review list again.",
+      ),
     );
   if (capture.revision !== request.expectedRevision)
     throw new UnplacedCaptureRequestError(
-      `This payment changed since that read: it is now at revision ${capture.revision}. Read the review list again.`,
+      orderText(
+        "This payment changed since that read: it is now at revision {revision}. Read the review list again.",
+        { revision: capture.revision },
+      ),
     );
   return {
     kind: "resolve_unplaced_capture",

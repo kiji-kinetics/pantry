@@ -97,8 +97,8 @@ export function lastIntegrationsOverview(
     return null;
   try {
     return integrationsOverviewData(
-      parseOrganisationSnapshot(snapshot),
-      parseCommerceSystemResponse(commerceSystem),
+      parseOrganisationSnapshot(snapshot, portalLanguage()),
+      parseCommerceSystemResponse(commerceSystem, portalLanguage()),
       parseOrganisationCodexConnectionResponse(codexConnection),
       parseOrganisationInferenceSelectionResponse(inferenceSelection),
     );

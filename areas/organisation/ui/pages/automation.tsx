@@ -29,6 +29,7 @@ import {
   permissionRequiredOf,
 } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
 import type { ControlErrorKind } from "@kiji-kinetics/control-api/portal/errors";
+import { ORDER_TEXTS } from "@kiji-kinetics/control-api/texts/orders";
 import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
 import {
   EmptyState,
@@ -1101,6 +1102,8 @@ function renderTrackingExceptionChoice(
   item: MissingTrackingException,
 ): React.ReactNode {
   const checked = selected.includes(item.exceptionId);
+  // The server words the reason and the action (`ORDER_TEXTS`).
+  const language = portalLanguage();
   return (
     <li key={item.exceptionId} className="commerce-exception-item">
       <label className="commerce-exception-choice">
@@ -1115,13 +1118,13 @@ function renderTrackingExceptionChoice(
         />
         <span>
           <strong>{trackingTargetTitle(messages, item.target)}</strong>
-          <span>{item.reason}</span>
+          <span>{ORDER_TEXTS.in(language, item.reason)}</span>
         </span>
       </label>
       <dl className="commerce-exception-facts">
         <div>
           <dt>{messages.nextStep}</dt>
-          <dd>{item.recommendedAction.label}</dd>
+          <dd>{ORDER_TEXTS.in(language, item.recommendedAction.label)}</dd>
         </div>
         <div>
           <dt>{messages.due}</dt>

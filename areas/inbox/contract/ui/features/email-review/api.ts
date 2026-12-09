@@ -1,3 +1,4 @@
+import { CONTROL_ERROR_TEXTS } from "@kiji-kinetics/control-api/portal/errors";
 import type { EmailOperationalPreviewResult, EmailReplyPreviewResult } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import type { MailReplyEdit } from "@kiji-kinetics/control-api";
 import {
@@ -292,14 +293,13 @@ async function emailReviewMutation(
 ): Promise<void> {
   const csrf = readCookie("pantry_csrf");
   if (csrf === null) {
-    throw new Error(REVIEW_PROBLEM_TEXT[language].sessionExpired);
+    throw new Error(CONTROL_ERROR_TEXTS[language].sessionExpired);
   }
   await emailReviewResult(language, controlWrite(path, "POST", body));
 }
 
 const REVIEW_PROBLEM_TEXT = defineMessages({
   en: {
-    sessionExpired: "Your control session expired. Sign in again.",
     requestFailed: (status: number) =>
       `The email review request failed (HTTP ${status}).`,
     unreadable: "Could not read the email review response.",
@@ -330,8 +330,6 @@ const REVIEW_PROBLEM_TEXT = defineMessages({
       "The email review action could not be completed. Refresh and try again.",
   },
   ja: {
-    sessionExpired:
-      "セッションの期限が切れました。もう一度ログインしてください。",
     requestFailed: (status) =>
       `メールの確認のリクエストに失敗しました（HTTP ${status}）。`,
     unreadable: "メールの確認の応答を読み込めませんでした。",

@@ -67,7 +67,7 @@ export async function fetchControlSession(): Promise<SessionSnapshot | null> {
     !isRecord(raw.identity) ||
     !Array.isArray(raw.memberships)
   ) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
   const identity = parseUser(raw.identity);
   const supportRole = parseSupportRole(raw.supportRole);
@@ -162,6 +162,7 @@ export async function fetchOrganisationSnapshot(
 ): Promise<OrganisationSnapshot> {
   return parseOrganisationSnapshot(
     await controlRead(organisationRecordPath(organisationId)),
+    portalLanguage(),
   );
 }
 
@@ -174,7 +175,7 @@ export async function fetchShellOrganisationSnapshot(
 ): Promise<OrganisationSnapshot> {
   const path = organisationRecordPath(organisationId);
   const raw = await controlRead(path);
-  const snapshot = parseOrganisationSnapshot(raw);
+  const snapshot = parseOrganisationSnapshot(raw, portalLanguage());
   offerControlRead(path, raw);
   return snapshot;
 }
@@ -190,7 +191,7 @@ export async function fetchOrganisationSnapshotIfChanged(
   if (read.kind === "unchanged") {
     return { kind: "unchanged", etag };
   }
-  const snapshot = parseOrganisationSnapshot(read.raw);
+  const snapshot = parseOrganisationSnapshot(read.raw, portalLanguage());
   return {
     kind: "changed",
     etag:
@@ -225,7 +226,7 @@ export async function fetchSupportDiagnostics(
     `/v1/control/organisations/${encodeURIComponent(organisationId)}/support/${encodeURIComponent(supportReference)}`,
   );
   if (!isRecord(raw) || raw.kind !== "success" || !isRecord(raw.diagnostics)) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
   return parseSupportDiagnostics(raw.diagnostics);
 }
@@ -278,7 +279,7 @@ export async function fetchSlackRouting(
     `/v1/control/organisations/${encodeURIComponent(organisationId)}/slack-routing`,
   );
   if (!isRecord(raw) || raw.ok !== true || !Array.isArray(raw.connections)) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
   return raw.connections.map(parseSlackRoutingConnection);
 }
@@ -316,7 +317,7 @@ async function collectSlackDestinationPages(
     const raw = await controlRead(
       `/v1/control/organisations/${encodeURIComponent(organisationId)}/accounts/${encodeURIComponent(account.integrationAccountId)}/resources?${query.toString()}`,
     );
-    const page = parseProviderResourcePage(raw);
+    const page = parseProviderResourcePage(raw, portalLanguage());
     resources.push(...page.resources);
     if (page.nextCursor === "end") {
       return resources;
@@ -337,7 +338,7 @@ export async function fetchOrganisationMembers(
     `/v1/control/organisations/${encodeURIComponent(organisationId)}/members`,
   );
   if (!isRecord(raw) || raw.ok !== true || !Array.isArray(raw.members)) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
   return raw.members.map(parseOrganisationMember);
 }
@@ -349,7 +350,7 @@ export async function fetchOrganisationInvitations(
     `/v1/control/organisations/${encodeURIComponent(organisationId)}/invitations`,
   );
   if (!isRecord(raw) || raw.ok !== true || !Array.isArray(raw.invitations)) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
   return raw.invitations.map(parseOrganisationInvitation);
 }
@@ -424,7 +425,7 @@ function organisationControlPath(organisationId: string): string {
 
 function requireOrganisationMutationSuccess(raw: unknown): void {
   if (!isRecord(raw) || raw.kind !== "success")
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
 }
 
 export function readConfigurationVersionFromMutation(raw: unknown): number {
@@ -434,7 +435,7 @@ export function readConfigurationVersionFromMutation(raw: unknown): number {
     !isRecord(raw.projection) ||
     typeof raw.projection.configuration_version !== "number"
   ) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
   return raw.projection.configuration_version;
 }
@@ -446,7 +447,7 @@ export async function fetchOperatorOrganisationCase(
     `/v1/control/operator/onboarding?organisationId=${encodeURIComponent(organisationId)}`,
   );
   if (!isRecord(raw) || raw.kind !== "success" || !Array.isArray(raw.cases)) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
   if (raw.cases.length === 0) throw new Error("Organisation was not found.");
   if (raw.cases.length !== 1)
@@ -469,7 +470,7 @@ export async function archiveOwnerlessLegacyOrganisation(
     raw.action !== "archive_ownerless_legacy_organisation" ||
     !isRecord(raw.receipt)
   ) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
 }
 
@@ -498,7 +499,7 @@ export async function beginProviderConnection(
     typeof raw.attempt.attempt_id !== "string" ||
     typeof raw.authorization_url !== "string"
   ) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
   return {
     authorizationUrl: new URL(raw.authorization_url).toString(),
@@ -510,6 +511,7 @@ export async function fetchCommerceSystem(
 ): Promise<CommerceSystemView | null> {
   return parseCommerceSystemResponse(
     await controlRead(commerceSystemPath(organisationId)),
+    portalLanguage(),
   );
 }
 
@@ -522,7 +524,7 @@ export async function provisionPantryCommerceDemo(
     createPantryCommerceDemoRequest(),
   );
   if (!isRecord(raw) || raw.ok !== true || !isRecord(raw.commerceSystem)) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
   parseCommerceSystemIdentity(raw.commerceSystem);
 }
@@ -538,7 +540,7 @@ export async function publishExportCoordination(
     configurationVersion,
   );
   if (!isRecord(raw) || raw.ok !== true || !isRecord(raw.publication)) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
 }
 
@@ -557,7 +559,7 @@ export async function queueCommerceSystemSync(organisationId: string): Promise<v
     {},
   );
   if (!isRecord(raw) || raw.ok !== true || raw.outcome !== "sync_queued") {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
 }
 
@@ -588,7 +590,7 @@ export async function beginExistingProviderConnection(
     typeof raw.attempt.attempt_id !== "string" ||
     typeof raw.authorization_url !== "string"
   ) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
   return {
     authorizationUrl: new URL(raw.authorization_url).toString(),
@@ -617,7 +619,7 @@ export async function fetchReadiness(
     `/v1/control/organisations/${encodeURIComponent(organisationId)}/readiness`,
   );
   if (!isRecord(raw) || raw.kind !== "success" || !isRecord(raw.assessment)) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, portalLanguage()));
   }
   return parseReadiness(raw.assessment);
 }

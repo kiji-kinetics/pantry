@@ -15,6 +15,11 @@ import type {
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import { CAFE_MENU_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
+import { ORDER_TEXTS } from "@kiji-kinetics/control-api/texts/orders";
+
+// Each refusal has its Japanese in `ORDER_TEXTS`: the price step of the
+// Bakes page shows it in its person's language (Plan 101).
+const orderText = ORDER_TEXTS.text;
 
 export const MENU_PRICE_CHANGE_VERB = "commerce.menu.change_price";
 
@@ -193,7 +198,9 @@ export async function readMenuPriceItem(
   );
   if (entry === undefined)
     throw new MenuBoardRequestError(
-      "That item is not on the published menu. Read the boards again with menu_board_read and use an itemId from its items.",
+      orderText(
+        "That item is not on the published menu. Read the boards again with menu_board_read and use an itemId from its items.",
+      ),
     );
   const { resources } = stock.value.commerce;
   const offer = resources.offers.find(
@@ -201,7 +208,9 @@ export async function readMenuPriceItem(
   );
   if (offer === undefined || offer.lifecycle.state !== "listed")
     throw new MenuBoardRequestError(
-      "That item has no listed price now, so its price cannot change here.",
+      orderText(
+        "That item has no listed price now, so its price cannot change here.",
+      ),
     );
   const productId = resources.variants.find(
     (variant) => variant.id === offer.variantId,
@@ -242,7 +251,7 @@ export async function planMenuPriceAction(
     !sameSide(item.before, request.before)
   )
     throw new MenuBoardRequestError(
-      "The price of this item changed. Read the page again.",
+      orderText("The price of this item changed. Read the page again."),
     );
   return {
     ...request,

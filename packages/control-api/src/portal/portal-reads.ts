@@ -19,6 +19,7 @@ import {
   parseProjectedSteps,
 } from "./portal-projection.ts";
 import { readApiError } from "./api-error.ts";
+import type { Language } from "@kiji-kinetics/std/language";
 import type {
   CommerceSystemIdentityView,
   CommerceSystemSyncView,
@@ -35,7 +36,11 @@ export function parseSupportRole(raw: unknown): SupportRole | null {
   throw new Error("Control support role is invalid.");
 }
 
-export function parseOrganisationSnapshot(raw: unknown): OrganisationSnapshot {
+/** `language` words the failure of a body that is not a snapshot. */
+export function parseOrganisationSnapshot(
+  raw: unknown,
+  language: Language,
+): OrganisationSnapshot {
   if (
     !isRecord(raw) ||
     raw.schema_version !== 1 ||
@@ -50,7 +55,7 @@ export function parseOrganisationSnapshot(raw: unknown): OrganisationSnapshot {
     !isRecord(raw.next_action) ||
     !(raw.first_task === null || isRecord(raw.first_task))
   ) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, language));
   }
   const organisation = parseProjectedOrganisationSummary(raw.organisation);
   return {
@@ -172,7 +177,10 @@ function parseSlackChannelDefault(
   };
 }
 
-export function parseProviderResourcePage(raw: unknown): {
+export function parseProviderResourcePage(
+  raw: unknown,
+  language: Language,
+): {
   readonly resources: readonly ProviderResource[];
   readonly nextCursor: string;
 } {
@@ -183,7 +191,7 @@ export function parseProviderResourcePage(raw: unknown): {
     !Array.isArray(raw.page.resources) ||
     typeof raw.page.next_cursor !== "string"
   ) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, language));
   }
   return {
     resources: raw.page.resources.map(parseProviderResource),
@@ -236,6 +244,7 @@ export function parseOperatorOrganisationCase(
 
 export function parseCommerceSystemResponse(
   raw: unknown,
+  language: Language,
 ): CommerceSystemView | null {
   if (
     !isRecord(raw) ||
@@ -243,7 +252,7 @@ export function parseCommerceSystemResponse(
     !(raw.commerceSystem === null || isRecord(raw.commerceSystem)) ||
     !(raw.sync === null || isRecord(raw.sync))
   ) {
-    throw new Error(readApiError(raw));
+    throw new Error(readApiError(raw, language));
   }
   if (raw.commerceSystem === null) return null;
   if (!isRecord(raw.sync))

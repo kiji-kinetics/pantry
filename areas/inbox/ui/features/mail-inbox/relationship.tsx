@@ -1,3 +1,4 @@
+import { CONTROL_ERROR_TEXTS } from "@kiji-kinetics/control-api/portal/errors";
 import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import {
@@ -40,7 +41,6 @@ const RELATIONSHIP_TEXT = defineMessages({
       saving: "Saving the corrected reply…",
       rejecting: "Rejecting the proposal…",
     },
-    sessionExpired: "Your control session expired. Sign in again.",
     unreadable: "Could not read the purchasing response.",
     problem: {
       unconfirmed:
@@ -78,8 +78,6 @@ const RELATIONSHIP_TEXT = defineMessages({
       saving: "修正した返信を保存中…",
       rejecting: "提案を却下中…",
     },
-    sessionExpired:
-      "セッションの期限が切れました。もう一度ログインしてください。",
     unreadable: "仕入れの応答を読み込めませんでした。",
     problem: {
       unconfirmed:
@@ -384,7 +382,7 @@ async function relationshipRequest(
   signal: AbortSignal,
 ): Promise<Record<string, unknown>> {
   if (!document.cookie.split("; ").some(isCsrfCookie))
-    throw new Error(relationshipText().sessionExpired);
+    throw new Error(CONTROL_ERROR_TEXTS[portalLanguage()].sessionExpired);
   const response = await mailAnswer(
     controlWrite(
       `/v1/control/organisations/${encodeURIComponent(props.organisationId)}/email-replies/${encodeURIComponent(props.proposalId)}/${action}`,

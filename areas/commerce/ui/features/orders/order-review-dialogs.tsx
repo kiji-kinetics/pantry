@@ -1,7 +1,9 @@
 import React from "react";
 import type { ReviewCapture } from "@kiji-kinetics/control-api";
 import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { ORDER_TEXTS } from "@kiji-kinetics/control-api/texts/orders";
 import { refusalMessage } from "@kiji-kinetics/control/portal/control-client";
+import type { Language } from "@kiji-kinetics/std/language";
 
 import {
   cancelDialog,
@@ -12,7 +14,7 @@ import {
 } from "@kiji-kinetics/ui/dialog";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { Select } from "@kiji-kinetics/ui/select";
 import { Button, useMutation } from "@kiji-kinetics/ui/index";
 import {
@@ -232,11 +234,12 @@ function ProposalFooter(
   const { state } = props;
   const text = useMessages(ORDERS_MESSAGES);
   const common = useMessages(COMMON_MESSAGES);
+  const language = useLanguage();
   return (
     <>
       {state.kind === "failed" ? (
         <p className="error-text" role="alert">
-          {proposalFailure(text, state.error)}
+          {proposalFailure(text, language, state.error)}
         </p>
       ) : null}
       <div className="access35-dialog-actions">
@@ -253,7 +256,15 @@ function ProposalFooter(
   );
 }
 
-/** The words of a refused proposal: the Platform's own sentence, if it gave one. */
-function proposalFailure(text: OrdersText, error: unknown): string {
-  return refusalMessage(error) ?? text.notSent;
+/**
+ * The words of a refused proposal: the Platform's own sentence, if it gave
+ * one, in the person's language (`ORDER_TEXTS`).
+ */
+function proposalFailure(
+  text: OrdersText,
+  language: Language,
+  error: unknown,
+): string {
+  const refusal = refusalMessage(error);
+  return refusal === null ? text.notSent : ORDER_TEXTS.in(language, refusal);
 }
