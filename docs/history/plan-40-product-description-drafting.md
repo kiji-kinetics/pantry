@@ -643,7 +643,7 @@ The bakery workflow canvas now belongs to
 starts with simulated orchestration and the three synchronized views. Shared
 revision-checked authoring precedes concurrent canvas editing and comments.
 Physical workflow execution remains governed by
-[Plan 24](../plan-24-cafeos-bakery-automation.md).
+Plan 24.
 
 Each item needs observed demand and its own product boundary:
 

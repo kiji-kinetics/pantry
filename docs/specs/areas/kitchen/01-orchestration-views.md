@@ -528,8 +528,7 @@ selection and no capability.
 - [Plan 42](../../../history/plan-42-bakery-workflow-simulator.md),
   [Plan 42E](../../../history/plan-42E-chat-canvas-parity.md) and
   [Plan 42F](../../../history/plan-42F-general-orchestration.md). Where they differ from the code,
-  this spec follows the code. Background:
-  [Plan 24](../../../plan-24-cafeos-bakery-automation.md).
+  this spec follows the code. Background: Plan 24 (removed while shop hardware is deferred).
 - Evidence in the archive: the
   [status ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-release-readiness.md),
   [integrated acceptance](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-integrated-acceptance.md),

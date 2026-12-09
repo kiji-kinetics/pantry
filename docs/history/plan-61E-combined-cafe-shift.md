@@ -14,7 +14,7 @@ replenishment dispatch (`close-arrivals`), cross-shift stock carryover, measured
 resource use, and trace paths. Its local acceptance replaces the earlier
 synthetic percentile and trace scores. Physical calibration remains open.
 
-Depends on: [60A equipment](plan-60A-bakery-equipment-models.md),
+Depends on: 60A equipment,
 [61A financiers](plan-61A-financier-workflow.md),
 [61B sesame milk](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-61B-black-sesame-milk-workflow.md),
 [61C black tea](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-61C-ginger-black-tea-workflow.md) and
@@ -215,4 +215,4 @@ native/browser checks and saved-run E2E coverage. Preserve existing access rules
 
 Software completion establishes a repeatable combined simulation. Operational
 capacity claims require measured production data and separate validation runs.
-Physical dispatch remains under [Plan 24](../plan-24-cafeos-bakery-automation.md).
+Physical dispatch remains under Plan 24.

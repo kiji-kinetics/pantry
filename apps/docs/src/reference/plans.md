@@ -21,9 +21,8 @@ records what a particular run proved.
 | `docs/history/plan-42-bakery-workflow-simulator.md` and `docs/history/plan-42B-mujoco-workcell-simulation.md`              | Accepted bounded orchestration, native cold-workcell simulation, and task-bound evidence |
 | `docs/history/plan-42E-chat-canvas-parity.md` and `docs/history/plan-42F-general-orchestration.md`                         | Completed selected local control and shared orchestration scope                          |
 | `docs/history/plan-42G-automatic-context-loading.md` and `docs/history/plan-42H-thread-forking.md`                         | Context loading accepted in production; fork file/release gates remain                   |
-| `docs/history/plan-60A-bakery-equipment-models.md`                                                                         | Equipment models in progress                                                             |
+| `docs/specs/areas/kitchen/02-physics-and-equipment-models.md`                                                              | Kitchen physics and equipment models (KIT-02)                                            |
 | `docs/history/plan-61A-financier-workflow.md` through `docs/history/plan-61E-combined-cafe-shift.md`                       | Draft recipe preparation and combined service workflows                                  |
-| `docs/plan-24-cafeos-bakery-automation.md`                                                                                 | Planned physical enrollment, dispatch, and reconciliation                                |
 | `docs/history/plan-40-product-description-drafting.md` and `docs/history/plan-40B-collaborative-menu-editor.md`            | Accepted product drafting and the proposed collaborative menu editor                     |
 | `docs/history/plan-91-seams-atelier-rename.md`                                                                             | The Kiji Pantry rename: display names, code names, and the names that stay               |
 

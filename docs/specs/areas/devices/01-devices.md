@@ -283,7 +283,7 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   [Phase 1](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-85-phase-1.md),
   [Phases 2 to 4](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-85-phases-2-4.md),
   [Phase 5](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-85-phase-5.md).
-  The boundaries: [Plan 24](../../../plan-24-cafeos-bakery-automation.md) and
+  The boundaries: the cobot bake path (formerly Plan 24) and
   [Plan 90](../../../plan-90-cafe-pos-checkout.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `devices-page.test.ts`,
   `device-fleet.test.ts`, `device-agent.test.ts`, `device-fleet-camera.test.ts`,

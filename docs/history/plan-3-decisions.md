@@ -17,8 +17,8 @@ scope. Superseded entries explain historical choices and create no active work.
   [monorepo guide](commerce-monorepo.md): Contracts, Underclerk, Platform, and Commerce Read Layer ownership.
 - [Plan 42](plan-42-bakery-workflow-simulator.md) and its
   [release ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-release-readiness.md): accepted BakeryOS software and remaining gates.
-- [Plan 60A](plan-60A-bakery-equipment-models.md) and Plans 61A–E: equipment and
-  draft recipe workflows. [Plan 24](../plan-24-cafeos-bakery-automation.md) owns planned physical integration.
+- Plan 60A and Plans 61A–E: equipment and
+  draft recipe workflows. Plan 24 owns planned physical integration.
 - [Plans 40](plan-40-product-description-drafting.md) and
   [40B](plan-40B-collaborative-menu-editor.md): accepted drafting and the proposed collaborative menu editor.
 - [Blocked and deferred tasks](../blocked-deferred-tasks.md): external dependencies

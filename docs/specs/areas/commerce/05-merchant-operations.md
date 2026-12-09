@@ -476,7 +476,7 @@ Neighbours:
   and stock tools and the lab. **COM-04** owns payments, refunds and the cancel
   threshold. **CAFE-01** owns menus and the order queue. **KIT-04** owns supply costs.
 - **INT-01** owns the integrations page. **BRN-01** owns the Activity view and Knowledge.
-  [Plan 24](../../../plan-24-cafeos-bakery-automation.md) owns the cobot bake path.
+  The cobot bake path (formerly Plan 24) stays separate.
 
 ## Open work
 

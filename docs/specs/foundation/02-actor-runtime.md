@@ -407,7 +407,7 @@ Boundaries:
 - **COM-01** and **COM-03** own the commerce projections in `OrganisationActor`.
   **INB-01** owns the email and WhatsApp channels of the Connector.
 - **[DEV-01](../areas/devices/01-devices.md)** owns `DeviceFleetActor`.
-  [Plan 24](../../plan-24-cafeos-bakery-automation.md) owns `BakeRunActor`.
+  `BakeRunActor` comes from the retired Plan 24 cobot bake path.
 
 ## Open work
 

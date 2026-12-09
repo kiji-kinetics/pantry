@@ -427,8 +427,8 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
 - Each area owns the commands behind its tools. KIT-01 owns the Kitchen workspace, and
   KIT-04 Costs & margins. CAFE-01 owns menus and the order queue, and COM-01 to COM-05
   commerce. DEV-01, ORG-02, INB-01, INT-01 and BRN-01 own their tools. The Register
-  ([Plan 90](../../plan-90-cafe-pos-checkout.md)) and the bake tools
-  ([Plan 24](../../plan-24-cafeos-bakery-automation.md)) stay with their plans.
+  ([Plan 90](../../plan-90-cafe-pos-checkout.md)) stays with its plan; the bake tools
+  originated in Plan 24 (removed).
 
 ## Open work
 
