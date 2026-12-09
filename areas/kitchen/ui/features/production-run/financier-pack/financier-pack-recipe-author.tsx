@@ -13,6 +13,13 @@ import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 
 type Props = Readonly<{
   prepared(recipe: FinancierPackRecipeConfig): void;
+  previewChanged?: (
+    preview: Readonly<{
+      loadPreset?: FinancierPackLoadPreset;
+      boxStyle?: FinancierBoxStyle;
+      crumbSamplePieces?: 0 | 1;
+    }>,
+  ) => void;
 }>;
 
 type State = Readonly<{
@@ -138,15 +145,12 @@ export class FinancierPackRecipeAuthor extends React.Component<Props, State> {
           ]}
           value={this.state.loadPreset}
           choose={(value) => {
-            const loadPreset =
+            const loadPreset: FinancierPackLoadPreset =
               value === "single-load-8" ? "single-load-8" : "two-accepted-16";
-            this.setState({
-              loadPreset,
-              boxStyle:
-                loadPreset === "two-accepted-16"
-                  ? "atelier-15"
-                  : "patisserie-8",
-            });
+            const boxStyle: FinancierBoxStyle =
+              loadPreset === "two-accepted-16" ? "atelier-15" : "patisserie-8";
+            this.setState({ loadPreset, boxStyle });
+            this.props.previewChanged?.({ loadPreset, boxStyle });
           }}
         />
         <RecipeChoice
@@ -157,9 +161,10 @@ export class FinancierPackRecipeAuthor extends React.Component<Props, State> {
           ]}
           value={this.state.boxStyle}
           choose={(value) => {
-            const boxStyle =
+            const boxStyle: FinancierBoxStyle =
               value === "patisserie-8" ? "patisserie-8" : "atelier-15";
             this.setState({ boxStyle });
+            this.props.previewChanged?.({ boxStyle });
           }}
         />
         <RecipeChoice
@@ -170,9 +175,9 @@ export class FinancierPackRecipeAuthor extends React.Component<Props, State> {
           ]}
           value={String(this.state.crumbSamplePieces)}
           choose={(value) => {
-            this.setState({
-              crumbSamplePieces: value === "0" ? 0 : 1,
-            });
+            const crumbSamplePieces: 0 | 1 = value === "0" ? 0 : 1;
+            this.setState({ crumbSamplePieces });
+            this.props.previewChanged?.({ crumbSamplePieces });
           }}
         />
         <RecipeNumber

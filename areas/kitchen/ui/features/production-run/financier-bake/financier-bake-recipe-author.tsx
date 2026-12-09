@@ -14,6 +14,13 @@ import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 
 type Props = Readonly<{
   prepared(recipe: FinancierBakeRecipeConfig): void;
+  previewChanged?: (
+    preview: Readonly<{
+      mode?: FinancierBakeMode;
+      mouldCount?: FinancierMouldCount;
+      rackSlot?: FinancierRackSlot;
+    }>,
+  ) => void;
 }>;
 
 type State = Readonly<{
@@ -202,6 +209,11 @@ export class FinancierBakeRecipeAuthor extends React.Component<Props, State> {
                 check: "carrier-handoff-recovery",
                 notice: m.loaded.carrierSlip,
               });
+              this.props.previewChanged?.({
+                mode: "convection",
+                mouldCount: 2,
+                rackSlot: 3,
+              });
             } else if (preset === "cell-2-restage-recovery") {
               this.setState({
                 mode: "convection",
@@ -211,6 +223,11 @@ export class FinancierBakeRecipeAuthor extends React.Component<Props, State> {
                 portionG: "25",
                 check: "cell-2-restage-recovery",
                 notice: m.loaded.cellTwo,
+              });
+              this.props.previewChanged?.({
+                mode: "convection",
+                mouldCount: 2,
+                rackSlot: 3,
               });
             } else {
               this.setState({
@@ -234,6 +251,7 @@ export class FinancierBakeRecipeAuthor extends React.Component<Props, State> {
               mode,
               targetOvenTempC: mode === "convection" ? "170" : "180",
             });
+            this.props.previewChanged?.({ mode });
           }}
         />
         <RecipeChoice
@@ -245,7 +263,10 @@ export class FinancierBakeRecipeAuthor extends React.Component<Props, State> {
           value={String(this.state.mouldCount)}
           choose={(value) => {
             const v = Number(value);
-            this.setState({ mouldCount: v === 2 ? 2 : v === 3 ? 3 : 1 });
+            const mouldCount: FinancierMouldCount =
+              v === 2 ? 2 : v === 3 ? 3 : 1;
+            this.setState({ mouldCount });
+            this.props.previewChanged?.({ mouldCount });
           }}
         />
         <RecipeChoice
@@ -257,7 +278,9 @@ export class FinancierBakeRecipeAuthor extends React.Component<Props, State> {
           value={String(this.state.rackSlot)}
           choose={(value) => {
             const v = Number(value);
-            this.setState({ rackSlot: v === 2 ? 2 : v === 4 ? 4 : 3 });
+            const rackSlot: FinancierRackSlot = v === 2 ? 2 : v === 4 ? 4 : 3;
+            this.setState({ rackSlot });
+            this.props.previewChanged?.({ rackSlot });
           }}
         />
         <RecipeNumber

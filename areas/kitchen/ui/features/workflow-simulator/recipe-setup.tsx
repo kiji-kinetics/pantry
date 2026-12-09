@@ -27,7 +27,7 @@ import { TeaLatteRecipeAuthor } from "../production-run/tea-latte-recipe-author"
 import { RecipeSetupForms } from "../production-run/shared/recipe-form";
 import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import { SpannerOvenCobotAuthor } from "../production-run/spanner-oven-cobot-author";
-import type { StageEquipmentPreview } from "./bakery-assets";
+import type { StationEquipmentPreview } from "./bakery-assets";
 import type {
   SimulatorConnection,
   WorkspaceRunSaveStatus,
@@ -96,7 +96,7 @@ type SetupProps = Readonly<{
   prepared(recipe: PreparedRecipe): void;
   runSpanner(launch: SpannerLaunchRequest): void;
   openSharedRun(id: string): Promise<void>;
-  previewStageEquipment?: (preview: StageEquipmentPreview) => void;
+  previewEquipment?: (preview: StationEquipmentPreview) => void;
 }>;
 
 /**
@@ -173,6 +173,9 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
             <p className="recipe-setup-group-label">{text.kinematicPreview}</p>
             <BlackSesameCobotRecipeAuthor
               prepared={(value) => prepared({ kind: "blackSesame", value })}
+              previewChanged={(preview) =>
+                props.previewEquipment?.({ kind: "stage", ...preview })
+              }
             />
           </div>
         </div>
@@ -190,6 +193,9 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
             <p className="recipe-setup-group-label">{text.kinematicPreview}</p>
             <GingerTeaCobotRecipeAuthor
               prepared={(value) => prepared({ kind: "gingerTea", value })}
+              previewChanged={(preview) =>
+                props.previewEquipment?.({ kind: "stage", ...preview })
+              }
             />
           </div>
         </div>
@@ -198,19 +204,27 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
       return (
         <FinancierBatterRecipeAuthor
           prepared={(value) => prepared({ kind: "financierBatter", value })}
-          previewChanged={props.previewStageEquipment}
+          previewChanged={(preview) =>
+            props.previewEquipment?.({ kind: "stage", ...preview })
+          }
         />
       );
     case "financier-bake":
       return (
         <FinancierBakeRecipeAuthor
           prepared={(value) => prepared({ kind: "financierBake", value })}
+          previewChanged={(preview) =>
+            props.previewEquipment?.({ kind: "bake", ...preview })
+          }
         />
       );
     case "financier-pack":
       return (
         <FinancierPackRecipeAuthor
           prepared={(value) => prepared({ kind: "financierPack", value })}
+          previewChanged={(preview) =>
+            props.previewEquipment?.({ kind: "pack", ...preview })
+          }
         />
       );
     case "pastry-bench":
