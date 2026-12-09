@@ -25,9 +25,14 @@ import {
   lerpCobot,
   mountFr10Visual,
   openFr10Fingers,
+  poseFr10Joints,
   reachFr10,
   type Fr10Pivot,
 } from "../shared/cobot-rig";
+import {
+  sampleMuJoCoFr10Joints,
+  type FinancierBakeMuJoCoProof,
+} from "./financier-bake-mujoco";
 
 export type FinancierBakeCameraPreset =
   "station" | "depositor" | "oven" | "cooling";
@@ -284,6 +289,7 @@ export class FinancierBakeScene extends StationScene<
   private readonly crustCanvas = document.createElement("canvas");
   private readonly crustTexture: THREE.CanvasTexture;
   private lastCrustBucket = -1;
+  private mujocoProof: FinancierBakeMuJoCoProof | null = null;
 
   constructor(view: HTMLElement) {
     super(financierStationHost(view), PLAYBACK);
@@ -654,6 +660,11 @@ export class FinancierBakeScene extends StationScene<
     this.host.moveCameraTo(CAMERA_PRESETS[preset]);
   }
 
+  /** Attaches verified MuJoCo 4.0.0 FR10 transfer & oven telemetry to drive 6-DOF joints. */
+  setMuJoCoProof(proof: FinancierBakeMuJoCoProof | null): void {
+    this.mujocoProof = proof;
+  }
+
   protected show(sample: FinancierBakeSample): void {
     // 1. Ohaus Ranger 3000 scale pan deflection
     this.scalePan.deflect(sample.scale.panDeflectionM);
@@ -744,14 +755,32 @@ export class FinancierBakeScene extends StationScene<
     }
     this.chamberPointLight.intensity = oven.lampActive ? 2.1 : 0.15;
 
-    // 5. FAIRINO FR10 6-DOF inverse kinematics & parallel gripper
-    reachFr10(
-      ARM,
-      this.pivots,
-      this.gripper,
-      sample.cobot.toolZUp,
-      sample.cobot.wristPitchRad,
-    );
+    // 5. FAIRINO FR10 6-DOF joints: drive directly from MuJoCo 4.0.0 transfer.rs
+    // during oven load/unload when verified, falling back to bench IK during dosing.
+    let posedFromMuJoCo = false;
+    if (
+      this.mujocoProof !== null &&
+      (sample.phase === "load-oven" || sample.phase === "unload-cool")
+    ) {
+      const phaseProgress =
+        sample.phase === "load-oven"
+          ? THREE.MathUtils.clamp((sample.timeS - 18) / 14, 0, 1)
+          : 1 - THREE.MathUtils.clamp((sample.timeS - 48) / 12, 0, 1);
+      const joints = sampleMuJoCoFr10Joints(this.mujocoProof, phaseProgress);
+      if (joints !== null) {
+        poseFr10Joints(ARM, this.pivots, this.gripper, joints);
+        posedFromMuJoCo = true;
+      }
+    }
+    if (!posedFromMuJoCo) {
+      reachFr10(
+        ARM,
+        this.pivots,
+        this.gripper,
+        sample.cobot.toolZUp,
+        sample.cobot.wristPitchRad,
+      );
+    }
     openFr10Fingers(
       this.leftFinger,
       this.rightFinger,

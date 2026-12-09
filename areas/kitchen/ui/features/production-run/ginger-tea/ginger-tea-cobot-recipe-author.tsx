@@ -8,8 +8,7 @@ import {
 } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
 import {
   RecipeChoice,
-  RecipeAuthorForm,
-  AuthorHobChoice,
+  HobRecipeAuthorForm,
   RecipeNumber,
 } from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
@@ -18,6 +17,7 @@ import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 
 type Props = Readonly<{
   prepared(recipe: GingerTeaCobotRecipeConfig): void;
+  previewChanged?: (preview: Readonly<{ hob?: GingerTeaHobModel }>) => void;
 }>;
 
 const MESSAGES = defineMessages({
@@ -40,7 +40,8 @@ const MESSAGES = defineMessages({
   },
   ja: {
     form: "ジンジャーティーの3D キネマティック予測のレシピ",
-    heading: "2つの鍋のジンジャーミルクティー · FR10 3D キネマティック予測と提供",
+    heading:
+      "2つの鍋のジンジャーミルクティー · FR10 3D キネマティック予測と提供",
     intro: "2つ目の鍋で 78 °C に仕上げるジンジャーミルクティーを作ります。",
     teas: {
       assam: "アッサムの茶葉（180〜240 秒）",
@@ -57,137 +58,127 @@ const MESSAGES = defineMessages({
   },
 });
 
-type State = Readonly<{
-  hob: GingerTeaHobModel;
-  tea: GingerTeaLeaf;
-  simmerSeconds: string;
-  steepSeconds: string;
-  initialDirtyPan: boolean;
-  check: GingerTeaCheck;
-  notice: string;
-}>;
+export function GingerTeaCobotRecipeAuthor(props: Props): React.ReactNode {
+  const [hob, setHob] = React.useState<GingerTeaHobModel>(
+    DEFAULT_GINGER_TEA_COBOT_RECIPE.hob,
+  );
+  const [tea, setTea] = React.useState<GingerTeaLeaf>(
+    DEFAULT_GINGER_TEA_COBOT_RECIPE.tea,
+  );
+  const [simmerSeconds, setSimmerSeconds] = React.useState(
+    String(DEFAULT_GINGER_TEA_COBOT_RECIPE.simmerSeconds),
+  );
+  const [steepSeconds, setSteepSeconds] = React.useState(
+    String(DEFAULT_GINGER_TEA_COBOT_RECIPE.steepSeconds),
+  );
+  const [initialDirtyPan, setInitialDirtyPan] = React.useState(
+    DEFAULT_GINGER_TEA_COBOT_RECIPE.initialDirtyPan,
+  );
+  const [check, setCheck] = React.useState<GingerTeaCheck>(
+    DEFAULT_GINGER_TEA_COBOT_RECIPE.check,
+  );
+  const [notice, setNotice] = React.useState("");
 
-export class GingerTeaCobotRecipeAuthor extends React.Component<Props, State> {
-  state: State = {
-    hob: DEFAULT_GINGER_TEA_COBOT_RECIPE.hob,
-    tea: DEFAULT_GINGER_TEA_COBOT_RECIPE.tea,
-    simmerSeconds: String(DEFAULT_GINGER_TEA_COBOT_RECIPE.simmerSeconds),
-    steepSeconds: String(DEFAULT_GINGER_TEA_COBOT_RECIPE.steepSeconds),
-    initialDirtyPan: DEFAULT_GINGER_TEA_COBOT_RECIPE.initialDirtyPan,
-    check: DEFAULT_GINGER_TEA_COBOT_RECIPE.check,
-    notice: "",
-  };
-
-  private submit(event: React.FormEvent): void {
+  function submit(event: React.FormEvent): void {
     event.preventDefault();
-    const simmerSeconds = Number(this.state.simmerSeconds);
-    const steepSeconds = Number(this.state.steepSeconds);
+    const simmer = Number(simmerSeconds);
+    const steep = Number(steepSeconds);
     if (
-      !Number.isFinite(simmerSeconds) ||
-      simmerSeconds < 360 ||
-      simmerSeconds > 480 ||
-      !Number.isFinite(steepSeconds) ||
-      steepSeconds < 120 ||
-      steepSeconds > 240
+      !Number.isFinite(simmer) ||
+      simmer < 360 ||
+      simmer > 480 ||
+      !Number.isFinite(steep) ||
+      steep < 120 ||
+      steep > 240
     ) {
-      this.setState({ notice: MESSAGES[portalLanguage()].invalid });
+      setNotice(MESSAGES[portalLanguage()].invalid);
       return;
     }
-    this.props.prepared({
+    props.prepared({
       mode: "two-pan-milk-tea",
-      hob: this.state.hob,
-      tea: this.state.tea,
-      simmerSeconds,
-      steepSeconds,
-      initialDirtyPan: this.state.initialDirtyPan,
-      check: this.state.check,
+      hob,
+      tea,
+      simmerSeconds: simmer,
+      steepSeconds: steep,
+      initialDirtyPan,
+      check,
     });
   }
 
-  render(): React.ReactNode {
-    const m = MESSAGES[portalLanguage()];
-    const words = RECIPE_VIEW_WORDS[portalLanguage()];
-    return (
-      <RecipeAuthorForm
-        text={{
-          label: m.form,
-          heading: m.heading,
-          notes: [m.intro],
-          prepare: m.prepare,
+  const m = MESSAGES[portalLanguage()];
+  const words = RECIPE_VIEW_WORDS[portalLanguage()];
+  return (
+    <HobRecipeAuthorForm
+      text={{
+        label: m.form,
+        heading: m.heading,
+        notes: [m.intro],
+        prepare: m.prepare,
+      }}
+      notice={notice}
+      submit={submit}
+      hob={{
+        value: hob,
+        choose: setHob,
+        previewChanged: props.previewChanged,
+      }}
+    >
+      <RecipeChoice
+        label={words.teaLeaf}
+        items={[
+          { value: "assam", label: m.teas.assam },
+          { value: "ctc", label: m.teas.ctc },
+        ]}
+        value={tea}
+        choose={(value) => {
+          const nextTea: GingerTeaLeaf = value === "ctc" ? "ctc" : "assam";
+          setTea(nextTea);
+          setSteepSeconds(nextTea === "ctc" ? "120" : "180");
         }}
-        notice={this.state.notice}
-        submit={this.submit.bind(this)}
-      >
-        <AuthorHobChoice
-          value={this.state.hob}
-          choose={(hob) => this.setState({ hob })}
+      />
+      <RecipeNumber
+        label={m.simmer}
+        min={360}
+        max={480}
+        step={10}
+        value={simmerSeconds}
+        onChange={(e) => setSimmerSeconds(e.currentTarget.value)}
+      />
+      <RecipeNumber
+        label={m.steep}
+        min={120}
+        max={240}
+        step={10}
+        value={steepSeconds}
+        onChange={(e) => setSteepSeconds(e.currentTarget.value)}
+      />
+      <label className="checkbox-label">
+        <input
+          type="checkbox"
+          checked={initialDirtyPan}
+          onChange={(e) => setInitialDirtyPan(e.currentTarget.checked)}
         />
-        <RecipeChoice
-          label={words.teaLeaf}
-          items={[
-            { value: "assam", label: m.teas.assam },
-            { value: "ctc", label: m.teas.ctc },
-          ]}
-          value={this.state.tea}
-          choose={(value) => {
-            const tea = value === "ctc" ? "ctc" : "assam";
-            this.setState({
-              tea,
-              steepSeconds: tea === "ctc" ? "120" : "180",
-            });
-          }}
-        />
-        <RecipeNumber
-          label={m.simmer}
-          min={360}
-          max={480}
-          step={10}
-          value={this.state.simmerSeconds}
-          onChange={(e) =>
-            this.setState({ simmerSeconds: e.currentTarget.value })
-          }
-        />
-        <RecipeNumber
-          label={m.steep}
-          min={120}
-          max={240}
-          step={10}
-          value={this.state.steepSeconds}
-          onChange={(e) =>
-            this.setState({ steepSeconds: e.currentTarget.value })
-          }
-        />
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            checked={this.state.initialDirtyPan}
-            onChange={(e) =>
-              this.setState({ initialDirtyPan: e.currentTarget.checked })
-            }
-          />
-          {m.dirtyPan}
-        </label>
-        <RecipeChoice
-          label={words.panStagingCheck}
-          items={[
-            { value: "none", label: m.normalRun },
-            {
-              value: "dropped-pan-recovery",
-              label: words.droppedPanRecovery,
-            },
-            { value: "late-straining-hold", label: words.lateStrainingHold },
-          ]}
-          value={this.state.check}
-          choose={(v) => {
-            this.setState({
-              check:
-                v === "late-straining-hold" || v === "dropped-pan-recovery"
-                  ? v
-                  : "none",
-            });
-          }}
-        />
-      </RecipeAuthorForm>
-    );
-  }
+        {m.dirtyPan}
+      </label>
+      <RecipeChoice
+        label={words.panStagingCheck}
+        items={[
+          { value: "none", label: m.normalRun },
+          {
+            value: "dropped-pan-recovery",
+            label: words.droppedPanRecovery,
+          },
+          { value: "late-straining-hold", label: words.lateStrainingHold },
+        ]}
+        value={check}
+        choose={(v) => {
+          setCheck(
+            v === "late-straining-hold" || v === "dropped-pan-recovery"
+              ? v
+              : "none",
+          );
+        }}
+      />
+    </HobRecipeAuthorForm>
+  );
 }

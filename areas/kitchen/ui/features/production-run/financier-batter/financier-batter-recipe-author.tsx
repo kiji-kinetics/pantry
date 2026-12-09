@@ -8,8 +8,7 @@ import {
 } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import {
   RecipeChoice,
-  RecipeAuthorForm,
-  AuthorHobChoice,
+  HobRecipeAuthorForm,
   RecipeNumber,
 } from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
@@ -120,7 +119,7 @@ export class FinancierBatterRecipeAuthor extends React.Component<Props, State> {
     const m = MESSAGES[portalLanguage()];
     const words = RECIPE_VIEW_WORDS[portalLanguage()];
     return (
-      <RecipeAuthorForm
+      <HobRecipeAuthorForm
         text={{
           label: m.form,
           notes: [m.intro(this.state.butterG, this.state.targetButterC)],
@@ -128,14 +127,12 @@ export class FinancierBatterRecipeAuthor extends React.Component<Props, State> {
         }}
         notice={this.state.notice}
         submit={this.submit.bind(this)}
+        hob={{
+          value: this.state.hob,
+          choose: (hob) => this.setState({ hob }),
+          previewChanged: this.props.previewChanged,
+        }}
       >
-        <AuthorHobChoice
-          value={this.state.hob}
-          choose={(hob) => {
-            this.setState({ hob });
-            this.props.previewChanged?.({ hob });
-          }}
-        />
         <RecipeChoice
           label={m.agitator}
           items={[
@@ -183,7 +180,7 @@ export class FinancierBatterRecipeAuthor extends React.Component<Props, State> {
             });
           }}
         />
-      </RecipeAuthorForm>
+      </HobRecipeAuthorForm>
     );
   }
 }

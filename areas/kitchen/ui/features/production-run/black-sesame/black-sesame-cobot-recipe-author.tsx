@@ -8,8 +8,7 @@ import {
 } from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
 import {
   RecipeChoice,
-  RecipeAuthorForm,
-  AuthorHobChoice,
+  HobRecipeAuthorForm,
   RecipeNumber,
 } from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
@@ -18,6 +17,7 @@ import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 
 type Props = Readonly<{
   prepared(recipe: BlackSesameCobotRecipeConfig): void;
+  previewChanged?: (preview: Readonly<{ hob?: BlackSesameHobModel }>) => void;
 }>;
 
 type State = Readonly<{
@@ -126,7 +126,7 @@ export class BlackSesameCobotRecipeAuthor extends React.Component<
     const m = MESSAGES[portalLanguage()];
     const words = RECIPE_VIEW_WORDS[portalLanguage()];
     return (
-      <RecipeAuthorForm
+      <HobRecipeAuthorForm
         text={{
           label: m.form,
           heading: m.heading,
@@ -140,12 +140,13 @@ export class BlackSesameCobotRecipeAuthor extends React.Component<
         }}
         notice={this.state.notice}
         submit={this.submit.bind(this)}
+        hob={{
+          label: m.hob,
+          value: this.state.hob,
+          choose: (hob) => this.setState({ hob }),
+          previewChanged: this.props.previewChanged,
+        }}
       >
-        <AuthorHobChoice
-          label={m.hob}
-          value={this.state.hob}
-          choose={(hob) => this.setState({ hob })}
-        />
         <RecipeChoice
           label={words.sesameRoastMode}
           items={[
@@ -204,7 +205,7 @@ export class BlackSesameCobotRecipeAuthor extends React.Component<
             });
           }}
         />
-      </RecipeAuthorForm>
+      </HobRecipeAuthorForm>
     );
   }
 }

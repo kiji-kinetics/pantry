@@ -48,15 +48,26 @@ function bracketPart(label: string): readonly [string, string | null] {
 
 /**
  * A card of one item. A label that ends with a part in brackets shows that
- * part as the second line; the whole label stays the card's name.
+ * part as the second line; a longer label separated by " · " splits its title
+ * and detail on the first dot. The whole label stays the card's accessible name.
  */
 function cardOption<Value extends string>(
   item: Choice<Value>,
 ): ChoiceCardOption<Value> {
   const [label, detail] = bracketPart(item.label);
-  return detail === null
-    ? item
-    : { value: item.value, label, detail, name: item.label };
+  if (detail !== null) {
+    return { value: item.value, label, detail, name: item.label };
+  }
+  const dot = item.label.indexOf(" · ");
+  if (dot > 0 && item.label.length > 26) {
+    return {
+      value: item.value,
+      label: item.label.slice(0, dot),
+      detail: item.label.slice(dot + 3),
+      name: item.label,
+    };
+  }
+  return item;
 }
 
 /**
@@ -281,7 +292,9 @@ export function NumericRecipeAuthor<Source>(
     text: AuthorText;
     preparingNotice: string;
     fields: readonly NumericFieldSpec[];
-    prepare(values: Readonly<Record<string, number>>): Promise<Prepared<Source>>;
+    prepare(
+      values: Readonly<Record<string, number>>,
+    ): Promise<Prepared<Source>>;
     prepared(source: Source): void;
   }>,
 ): React.ReactNode {
@@ -301,7 +314,9 @@ export function NumericRecipeAuthor<Source>(
     };
   }, []);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+  async function submit(
+    event: React.FormEvent<HTMLFormElement>,
+  ): Promise<void> {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
@@ -351,23 +366,40 @@ export function NumericRecipeAuthor<Source>(
   );
 }
 
-/** The hob choice of a recipe author. */
-export function AuthorHobChoice(
+/** Shared frame for recipe authors whose first choice selects an induction/gas hob. */
+export function HobRecipeAuthorForm(
   props: Readonly<{
-    /** The field's name; "Induction hob model" when none. */
-    label?: string;
-    value: InductionHob;
-    choose(hob: InductionHob): void;
+    text: AuthorText;
+    notice?: string;
+    submit(event: React.FormEvent<HTMLFormElement>): void;
+    hob: Readonly<{
+      label?: string;
+      value: InductionHob;
+      choose(hob: InductionHob): void;
+      previewChanged?: (preview: Readonly<{ hob: InductionHob }>) => void;
+    }>;
+    children: React.ReactNode;
   }>,
 ): React.ReactNode {
   const words = useMessages(RECIPE_VIEW_WORDS);
   return (
-    <RecipeChoice
-      label={props.label ?? words.inductionHobModel}
-      items={authorHobItems(words)}
-      value={props.value}
-      choose={(value) => props.choose(inductionHob(value))}
-    />
+    <RecipeAuthorForm
+      text={props.text}
+      notice={props.notice}
+      submit={props.submit}
+    >
+      <RecipeChoice
+        label={props.hob.label ?? words.inductionHobModel}
+        items={authorHobItems(words)}
+        value={props.hob.value}
+        choose={(value) => {
+          const hob = inductionHob(value);
+          props.hob.choose(hob);
+          props.hob.previewChanged?.({ hob });
+        }}
+      />
+      {props.children}
+    </RecipeAuthorForm>
   );
 }
 

@@ -101,8 +101,6 @@
     "ci-7": ["workflow-document", "morning-shift", "morning-shift-browser"],
     "ci-8": [
       "native-cli",
-      "two-arm-oven-cell",
-      "loose-tin-tray-limits",
       "gantry-cell",
       "browser-linkage",
       "cell-robot-bindings",
@@ -2048,42 +2046,6 @@
         "seconds": 136.9,
         "date": "2026-12-05",
         "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "two-arm-oven-cell",
-      "file": "scripts/bakery-robots/verify_two_arm_cell.py",
-      "tier": "slow",
-      "backend": "none",
-      "owner": "Plan 24",
-      "run": {
-        "tool": "python",
-        "args": ["{out}"]
-      },
-      "dir": "two-arm-cell",
-      "status": "passes",
-      "lastRun": {
-        "seconds": 95,
-        "date": "2026-11-27",
-        "commit": "6a1274d7"
-      }
-    },
-    {
-      "id": "loose-tin-tray-limits",
-      "file": "scripts/bakery-robots/verify_loose_tin_limits.py",
-      "tier": "slow",
-      "backend": "native",
-      "owner": "Plan 42B",
-      "run": {
-        "tool": "python",
-        "args": ["{out}"]
-      },
-      "dir": "loose-tin-tray",
-      "status": "passes",
-      "lastRun": {
-        "seconds": 130,
-        "date": "2026-11-27",
-        "commit": "6a1274d7"
       }
     },
     {

@@ -119,7 +119,6 @@ const MESSAGES = defineMessages({
         kit: "Hob · scale · mixer",
       },
       "financier-bake": {
-        tag: "Preview",
         name: "Financier bake",
         does: "Fill the moulds and bake a tray",
         kit: "Matsunaga 8P",
@@ -259,7 +258,6 @@ const MESSAGES = defineMessages({
         kit: "IH コンロ · はかり · ミキサー",
       },
       "financier-bake": {
-        tag: "予測",
         name: "フィナンシェの焼成",
         does: "型に生地を入れて天板1枚を焼きます",
         kit: "Matsunaga 8P",
