@@ -137,6 +137,13 @@ const messages = useMessages(MESSAGES);
 - A fixed value from the server (a status, a unit, a reason) gets its label
   from a client catalogue keyed by the value, with the server's label as the
   fallback.
+- A fixed sentence that the server words (a blocker of Today, a note of the
+  chat) is in a list of `defineServerTexts` (`@kiji-kinetics/std/language`) in
+  `packages/control-api`: `HOME_TEXTS`, `CHAT_TEXTS`. The English sentence is
+  the key. The server marks each sentence with `.text("…")`, which changes
+  no text and stops the type check for a sentence without Japanese. A
+  component shows `.in(language, text)`; a sentence that the list does not
+  have stays as it is.
 - `common-messages.ts` holds the words that several shared parts show:
   Cancel, Close, Try again, Copy, Unavailable and the states of a task or a
   step. Use it before you add one of these words to a catalogue.

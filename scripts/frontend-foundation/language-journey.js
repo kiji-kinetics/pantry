@@ -109,7 +109,7 @@ async function languageJourney(page) {
     japanese.title.startsWith("今日 · "),
     `The tab title is Japanese: ${japanese.title}`,
   );
-  for (const name of ["注文", "レジ", "焼成", "在庫", "設定"])
+  for (const name of ["注文", "レジ", "焼成", "材料", "設定"])
     expect(await navLink(name).isVisible(), `The sidebar has ${name}.`);
   expect(
     await tab.getByRole("link", { name: "質問する" }).first().isVisible(),
@@ -141,7 +141,7 @@ async function languageJourney(page) {
       .first()
       .getAttribute("aria-current")
       .then((value) => value === "page"),
-    "Enter opens 仕入れ as the current tab of 在庫.",
+    "Enter opens 仕入れ as the current tab of 材料.",
   );
 
   // Workspace settings, from the sidebar.

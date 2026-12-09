@@ -409,8 +409,13 @@ approval with a step-up (COM-04).
   `apps/portal/index.html` use it before the account's choice loads.
 - Each page of the Portal has its text in both languages: the shell, the page bodies,
   their dialogs, drawers and toasts, the chat panel, the sign-in and the error pages.
-  Data (product names, people, server errors, agent answers) stays as it is. Text that
-  the server words stays English (Plan 101, "Known limits").
+  Data (product names, people, server errors, agent answers) stays as it is.
+- A fixed sentence that the server words has its Japanese in a list of
+  `defineServerTexts` in `packages/control-api`: the rows and blockers of Today
+  (`HOME_TEXTS`) and the notes and failures of the chat (`CHAT_TEXTS`). The server sends
+  the English sentence and marks it with `.text`, whose type refuses a sentence without
+  Japanese; the Portal shows `.in(language, text)`. Other text that the server words
+  stays English (Plan 101, "Known limits").
 - A function or a prop that words text for a person takes the language as a required
   parameter: a contract file takes it from its caller, and an agent-only caller
   passes `"en"`.

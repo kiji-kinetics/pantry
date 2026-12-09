@@ -97,17 +97,20 @@
   text-align: right;
 }
 
-/* One width for each action, so the numbers of a list stand in one column. */
+/* One width for each short action, so the numbers of a list stand in one
+   column. A longer name ("Connect Slack", "変更を確認") widens its own row:
+   such a row has no number. */
 .work-list-action {
   display: flex;
   flex: none;
-  width: 68px;
+  min-width: 68px;
 }
 
 .work-list-action .pantry-button {
   width: 100%;
   min-height: 32px;
   font-size: 13px;
+  white-space: nowrap;
 }
 
 /* A phone has no room for one line: the note goes below the title. */

@@ -94,3 +94,32 @@ export function defineMessages<T extends object>(
 ): Messages<T> {
   return messages;
 }
+
+/**
+ * Sentences that the server words and a screen shows (Plan 101). English is
+ * the source and the key: the server sends the English sentence, and a screen
+ * shows the sentence of its language.
+ *
+ * - The server marks each sentence with `text`. Its type is the list of the
+ *   sentences that have a translation, so a new or a changed sentence without
+ *   one stops the type check. `text` returns its argument: the answer of the
+ *   server does not change.
+ * - A screen calls `in` with the language of its person. A sentence that the
+ *   list does not have stays as it is: an older answer, or a value that is
+ *   data.
+ */
+export type ServerTexts<Sentence extends string> = Readonly<{
+  text: <Chosen extends Sentence>(english: Chosen) => Chosen;
+  in: (language: Language, text: string) => string;
+}>;
+
+export function defineServerTexts<
+  const Japanese extends Record<string, string>,
+>(japanese: Japanese): ServerTexts<keyof Japanese & string> {
+  const translations = new Map(Object.entries(japanese));
+  return {
+    text: (english) => english,
+    in: (language, text) =>
+      language === "ja" ? (translations.get(text) ?? text) : text,
+  };
+}
