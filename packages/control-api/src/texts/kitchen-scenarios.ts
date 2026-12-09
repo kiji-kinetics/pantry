@@ -29,6 +29,14 @@ export const KITCHEN_SCENARIO_TEXTS = defineServerTexts({
   "Floor layout exceeds the 512 KiB size limit.":
     "間取りがサイズの上限 512 KiB を超えています。",
 
+  // A saved customer scenario.
+  "Scenario {scenarioId} was not found.":
+    "シナリオ {scenarioId} が見つかりません。",
+  "Scenario {scenarioId} changed (expected revision {expected}, current {current}).":
+    "シナリオ {scenarioId} は変更されています（想定の版 {expected}、現在の版 {current}）。",
+  "Scenario {scenarioId} changed concurrently.":
+    "シナリオ {scenarioId} は別の操作で同時に変更されました。",
+
   // A server physics job.
   "This schedule has no robot cell, so it has no physics to verify.":
     "このスケジュールにはロボットセルがないため、検証する物理がありません。",

@@ -22,6 +22,7 @@ import {
   createCommerceEntityPlaneClient,
 } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { KITCHEN_SCENARIO_TEXTS } from "@kiji-kinetics/control-api/texts/kitchen-scenarios";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -57,6 +58,8 @@ const MAX_SCENARIO_BYTES = 1024 * 1024;
 const SCENARIO_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,127}$/u;
 const DEFAULT_HOURLY_LABOR_MINOR = 1_400;
 const DEFAULT_ELECTRICITY_RATE_MINOR = 32;
+// Each delete refusal has its Japanese in `KITCHEN_SCENARIO_TEXTS` (Plan 101).
+const kitchenScenarioText = KITCHEN_SCENARIO_TEXTS.text;
 
 function bakeryScenarioPrefix(organisationId: OrganisationId): string {
   return `bakery-scenarios/${encodeURIComponent(organisationId)}/`;
@@ -67,7 +70,8 @@ type ScenarioRow = Readonly<{
   location_id: string;
   title: string;
   layout_id: string;
-  demand_kind: "manual" | "historical_day" | "weekday_curve" | "production_plan";
+  demand_kind:
+    "manual" | "historical_day" | "weekday_curve" | "production_plan";
   current_revision: number;
   current_digest: string;
   scenario_digest: string;
@@ -151,7 +155,9 @@ export async function readCustomerScenario(
   }
   const content = await object.text();
   if ((await sha256Hex(content)) !== row.current_digest) {
-    throw new Error(`Customer scenario body digest mismatch for ${scenarioId}.`);
+    throw new Error(
+      `Customer scenario body digest mismatch for ${scenarioId}.`,
+    );
   }
   const parsed = parseCustomerScenarioDocument(JSON.parse(content));
   if (!parsed.ok) {
@@ -223,7 +229,10 @@ export async function saveCustomerScenario(
   }
 
   // Compile & admit before storing so invalid schedules never persist.
-  const compiled = await compileCustomerScenario(document, storedLayout.document);
+  const compiled = await compileCustomerScenario(
+    document,
+    storedLayout.document,
+  );
   if (!compiled.ok) {
     return {
       ok: false,
@@ -252,9 +261,13 @@ export async function saveCustomerScenario(
         },
       };
     }
-    await env.ARCHIVE.put(bakeryScenarioPrefix(organisationId) + digest, serialized, {
-      httpMetadata: { contentType: "application/json; charset=utf-8" },
-    });
+    await env.ARCHIVE.put(
+      bakeryScenarioPrefix(organisationId) + digest,
+      serialized,
+      {
+        httpMetadata: { contentType: "application/json; charset=utf-8" },
+      },
+    );
     const inserted = await db
       .prepare(
         `INSERT OR IGNORE INTO kitchen_scenario (
@@ -330,9 +343,13 @@ export async function saveCustomerScenario(
     };
   }
 
-  await env.ARCHIVE.put(bakeryScenarioPrefix(organisationId) + digest, serialized, {
-    httpMetadata: { contentType: "application/json; charset=utf-8" },
-  });
+  await env.ARCHIVE.put(
+    bakeryScenarioPrefix(organisationId) + digest,
+    serialized,
+    {
+      httpMetadata: { contentType: "application/json; charset=utf-8" },
+    },
+  );
   const nextRevision = existing.current_revision + 1;
   const updated = await db
     .prepare(
@@ -403,6 +420,120 @@ export async function saveCustomerScenario(
       document,
     },
   };
+}
+
+export type CustomerScenarioDeleteError = Readonly<{
+  code: "customer_scenario_not_found" | "customer_scenario_stale";
+  message: string;
+}>;
+
+/**
+ * Deletes one customer scenario and its revision rows at `expectedRevision`,
+ * removing its stored JSON bodies from R2.
+ */
+export async function deleteCustomerScenario(
+  env: Pick<Env, "ARCHIVE">,
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  scenarioId: string,
+  expectedRevision: number,
+): Promise<
+  Result<
+    Readonly<{ summary: KitchenScenarioSummary }>,
+    CustomerScenarioDeleteError
+  >
+> {
+  const notFound = {
+    ok: false,
+    error: {
+      code: "customer_scenario_not_found",
+      message: kitchenScenarioText("Scenario {scenarioId} was not found.", {
+        scenarioId,
+      }),
+    },
+  } as const;
+  if (!SCENARIO_ID_PATTERN.test(scenarioId)) return notFound;
+  const row = await db
+    .prepare(
+      `SELECT scenario_id, location_id, title, layout_id, demand_kind,
+              current_revision, current_digest, scenario_digest, applied_by, applied_at
+         FROM kitchen_scenario
+        WHERE organisation_id = ? AND scenario_id = ?`,
+    )
+    .bind(organisationId, scenarioId)
+    .first<ScenarioRow>();
+  if (row === null) return notFound;
+  if (row.current_revision !== expectedRevision) {
+    return {
+      ok: false,
+      error: {
+        code: "customer_scenario_stale",
+        message: kitchenScenarioText(
+          "Scenario {scenarioId} changed (expected revision {expected}, current {current}).",
+          {
+            scenarioId,
+            expected: String(expectedRevision),
+            current: row.current_revision,
+          },
+        ),
+      },
+    };
+  }
+  const revisions = await db
+    .prepare(
+      `SELECT DISTINCT digest FROM kitchen_scenario_revision
+        WHERE organisation_id = ? AND scenario_id = ?`,
+    )
+    .bind(organisationId, scenarioId)
+    .all<Readonly<{ digest: string }>>();
+  const digests = new Set<string>([row.current_digest]);
+  for (const rev of revisions.results) {
+    digests.add(rev.digest);
+  }
+  const results = await db.batch([
+    db
+      .prepare(
+        `DELETE FROM kitchen_scenario_revision
+          WHERE organisation_id = ? AND scenario_id = ?
+            AND EXISTS (
+              SELECT 1 FROM kitchen_scenario
+               WHERE organisation_id = ? AND scenario_id = ? AND current_revision = ?
+            )`,
+      )
+      .bind(
+        organisationId,
+        scenarioId,
+        organisationId,
+        scenarioId,
+        expectedRevision,
+      ),
+    db
+      .prepare(
+        `DELETE FROM kitchen_scenario
+          WHERE organisation_id = ? AND scenario_id = ? AND current_revision = ?`,
+      )
+      .bind(organisationId, scenarioId, expectedRevision),
+  ]);
+  const deletedScenario = results[1];
+  if ((deletedScenario?.meta?.changes ?? 0) === 0) {
+    return {
+      ok: false,
+      error: {
+        code: "customer_scenario_stale",
+        message: kitchenScenarioText(
+          "Scenario {scenarioId} changed concurrently.",
+          { scenarioId },
+        ),
+      },
+    };
+  }
+  const prefix = bakeryScenarioPrefix(organisationId);
+  // Each body digest hashes the canonical document including scenarioId, so no
+  // other scenario shares these R2 keys.
+  await Promise.all(
+    [...digests].map((digest) => env.ARCHIVE.delete(prefix + digest)),
+  );
+  return { ok: true, value: { summary: mapScenarioSummary(row) } };
 }
 
 /**
@@ -663,10 +794,13 @@ async function resolveOptionalCostOverview(
   return overview.ok ? overview.value : emptyCostOverviewFallback();
 }
 
-function buildRejectSchedule(rejectRatePct: number, seed: number): readonly boolean[] {
+function buildRejectSchedule(
+  rejectRatePct: number,
+  seed: number,
+): readonly boolean[] {
   const clamped = Math.max(0, Math.min(100, rejectRatePct));
   if (clamped <= 0) return Array.from({ length: 64 }, () => false);
-  let state = (seed >>> 0) || 1;
+  let state = seed >>> 0 || 1;
   return Array.from({ length: 64 }, () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return (state / 0x1_0000_0000) * 100 < clamped;

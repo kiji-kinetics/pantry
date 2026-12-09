@@ -17,6 +17,7 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { isRecord } from "@kiji-kinetics/std";
 import { runAnalyticsScenario } from "../../scenarios/analytics-replay";
 import {
+  deleteCustomerScenario,
   importLegacyScenarioToKitchenScenario,
   listCustomerScenarios,
   projectCustomerScenarioToCosts,
@@ -44,9 +45,9 @@ import {
  * - GET/DELETE     /v1/control/organisations/:id/kitchen/floor-layouts/:layoutId
  * - GET/POST/PUT   /v1/control/organisations/:id/kitchen/scenarios
  * - POST           /v1/control/organisations/:id/kitchen/scenarios/import-legacy
- * - GET            /v1/control/organisations/:id/kitchen/scenarios/:scenarioId
+ * - GET/DELETE     /v1/control/organisations/:id/kitchen/scenarios/:scenarioId
  * - POST           /v1/control/organisations/:id/kitchen/scenarios/:scenarioId/sweep
- * - GET            /v1/control/organisations/:id/kitchen/scenarios/:scenarioId/costs-projection
+ * - GET/DELETE     /v1/control/organisations/:id/kitchen/scenarios/:scenarioId/costs-projection
  */
 export type KitchenScenarioControlRoute = Readonly<{
   kind: "kitchenScenarios";
@@ -211,14 +212,21 @@ export async function handleKitchenScenarioControlRoute(
         return controlError("method_not_allowed", 405);
       return handleImportLegacyScenario(request, env, route.organisationIdRaw);
     case "scenario_one":
-      if (request.method !== "GET")
-        return controlError("method_not_allowed", 405);
-      return handleReadScenario(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.target.scenarioId,
-      );
+      if (request.method === "GET")
+        return handleReadScenario(
+          request,
+          env,
+          route.organisationIdRaw,
+          route.target.scenarioId,
+        );
+      if (request.method === "DELETE")
+        return handleDeleteScenario(
+          request,
+          env,
+          route.organisationIdRaw,
+          route.target.scenarioId,
+        );
+      return controlError("method_not_allowed", 405);
     case "scenario_sweep":
       if (request.method !== "POST")
         return controlError("method_not_allowed", 405);
@@ -678,6 +686,47 @@ async function handleSaveScenario(
       : code === "floor_layout_not_found"
         ? 404
         : 422,
+  );
+}
+
+async function handleDeleteScenario(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+  scenarioId: string,
+): Promise<Response> {
+  const authorized = await authorizeOrganisationRequest(
+    request,
+    env,
+    organisationIdRaw,
+    "admin",
+    true,
+  );
+  if (!authorized.ok) return authorized.response;
+  const body = await readJsonRecord(request);
+  const expectedRevision = body.ok ? expectedRevisionOf(body.value) : "invalid";
+  if (!body.ok || expectedRevision === "invalid" || expectedRevision === null) {
+    return controlError("customer_scenario_invalid", 422);
+  }
+  const admitted = await admitControlMutation({
+    request,
+    authorized,
+    body: body.value,
+    boundary: "unversioned",
+    route: `/v1/control/organisations/${authorized.organisationId}/kitchen/scenarios/${encodeURIComponent(scenarioId)}`,
+    operation: "kitchen.scenario.delete",
+  });
+  if (admitted instanceof Response) return admitted;
+
+  const deleted = await deleteCustomerScenario(
+    env,
+    authorized.executionScope.database,
+    authorized.organisationId,
+    scenarioId,
+    expectedRevision,
+  );
+  return respondSavedKitchenRecord(authorized, admitted, deleted, (code) =>
+    code === "customer_scenario_not_found" ? 404 : 409,
   );
 }
 

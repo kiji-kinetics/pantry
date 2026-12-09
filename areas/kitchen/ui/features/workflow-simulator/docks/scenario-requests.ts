@@ -237,6 +237,25 @@ export async function saveCustomerScenarioRequest(
   return body.document.scenarioId;
 }
 
+/** Deletes one customer scenario at the revision that the list showed. */
+export async function deleteCustomerScenarioRequest(
+  organisationId: string,
+  scenarioId: string,
+  expectedRevision: number,
+  idempotencyKey: string,
+): Promise<void> {
+  await controlMutation(
+    controlPath(
+      organisationId,
+      `kitchen/scenarios/${encodeURIComponent(scenarioId)}`,
+    ),
+    "DELETE",
+    { expectedRevision },
+    undefined,
+    { kind: "prepared", idempotencyKey },
+  );
+}
+
 export async function runScenarioSweepRequest(
   organisationId: string,
   scenarioId: string,

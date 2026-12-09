@@ -782,6 +782,51 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   expect(remainingIds).not.toContain(SPARE_LAYOUT_ID);
   expect(remainingIds).not.toContain(AGENT_LAYOUT_ID);
 
+  // 10. Delete a customer scenario. Operators cannot delete scenarios (admin
+  // only); stale revisions return 409; an admin deletes at the matching
+  // revision, after which GET and repeat DELETE return 404 and the layout it
+  // referenced can now be deleted too.
+  const scenarioPath = `${base}/kitchen/scenarios/${SCENARIO_ID}`;
+  const operatorDeleteScenario = await send(
+    scenarioPath,
+    operator.session,
+    "DELETE",
+    { expectedRevision: 2 },
+  );
+  expect(operatorDeleteScenario.status).toBe(404);
+  expect(operatorDeleteScenario.body).toMatchObject({
+    error: "organisation_role_insufficient",
+  });
+  const staleDeleteScenario = await send(
+    scenarioPath,
+    owner.session,
+    "DELETE",
+    { expectedRevision: 99 },
+  );
+  expect(staleDeleteScenario.status).toBe(409);
+  expect(staleDeleteScenario.body).toMatchObject({
+    error: "customer_scenario_stale",
+  });
+  const deletedScenario = await send(scenarioPath, owner.session, "DELETE", {
+    expectedRevision: 1,
+  });
+  expect(deletedScenario.status, JSON.stringify(deletedScenario.body)).toBe(
+    200,
+  );
+  expect(deletedScenario.body).toMatchObject({
+    ok: true,
+    summary: { scenarioId: SCENARIO_ID, currentRevision: 1 },
+  });
+  const goneScenario = await send(scenarioPath, viewer.session, "GET");
+  expect(goneScenario.status).toBe(404);
+  const againDeleteScenario = await send(
+    scenarioPath,
+    owner.session,
+    "DELETE",
+    { expectedRevision: 1 },
+  );
+  expect(againDeleteScenario.status).toBe(404);
+
   await writeArtifact("plan-107/phase-2-custom-floor-sweep.json", {
     layoutId: LAYOUT_ID,
     scenarioId: SCENARIO_ID,
@@ -792,6 +837,7 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
       inUse: inUse.body,
       operator: deleted.body,
       reachOfGone: reachOfGone.body,
+      scenario: deletedScenario.body,
     },
   });
 }

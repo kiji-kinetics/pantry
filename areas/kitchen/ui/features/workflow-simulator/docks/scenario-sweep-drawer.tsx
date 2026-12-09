@@ -23,6 +23,7 @@ import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import type { SimulatorConnection } from "../simulator-state";
 import {
+  deleteCustomerScenarioRequest,
   deleteFloorLayoutRequest,
   readFloorLayoutsAndScenarios,
   runScenarioSweepRequest,
@@ -67,6 +68,14 @@ const MESSAGES = defineMessages({
     scenariosTitle: "Compare scenarios (what-if sweep)",
     newScenarioButton: "New custom scenario",
     editScenarioButton: "Edit scenario",
+    duplicateScenarioButton: "Duplicate",
+    deleteScenario: (title: string) => `Delete ${title}…`,
+    deleteScenarioQuestion: (title: string) => `Delete ${title}?`,
+    deleteScenarioConsequence:
+      "The scenario and its saved revisions go away for every member. This cannot be undone.",
+    scenarioDeleted: "Custom scenario deleted.",
+    scenarioNotDeleted: (reason: string) =>
+      `The custom scenario was not deleted: ${reason}`,
     scenarioSaved: "Custom scenario saved.",
     scenarioUpdated: "Custom scenario updated.",
     noScenarios:
@@ -128,6 +137,14 @@ const MESSAGES = defineMessages({
     scenariosTitle: "シナリオ比較（複数条件スウィープ）",
     newScenarioButton: "新規カスタムシナリオ",
     editScenarioButton: "シナリオを編集",
+    duplicateScenarioButton: "複製",
+    deleteScenario: (title) => `${title}を削除…`,
+    deleteScenarioQuestion: (title) => `${title}を削除しますか？`,
+    deleteScenarioConsequence:
+      "このシナリオと保存済みの履歴はすべてのメンバーから見えなくなります。元に戻せません。",
+    scenarioDeleted: "カスタムシナリオを削除しました。",
+    scenarioNotDeleted: (reason) =>
+      `カスタムシナリオを削除できませんでした: ${reason}`,
     scenarioSaved: "カスタムシナリオを保存しました。",
     scenarioUpdated: "カスタムシナリオを更新しました。",
     noScenarios:
@@ -182,6 +199,22 @@ function refusedLayout(error: unknown, language: Language): string | null {
   const body = error.details;
   return isRecord(body) &&
     LAYOUT_REFUSALS.has(body.error) &&
+    typeof body.message === "string"
+    ? KITCHEN_SCENARIO_TEXTS.in(language, body.message)
+    : null;
+}
+
+const SCENARIO_REFUSALS: ReadonlySet<unknown> = new Set([
+  "customer_scenario_invalid",
+  "customer_scenario_stale",
+  "customer_scenario_not_found",
+]);
+
+function refusedScenario(error: unknown, language: Language): string | null {
+  if (!(error instanceof ControlApiError)) return null;
+  const body = error.details;
+  return isRecord(body) &&
+    SCENARIO_REFUSALS.has(body.error) &&
     typeof body.message === "string"
     ? KITCHEN_SCENARIO_TEXTS.in(language, body.message)
     : null;
@@ -256,7 +289,13 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
 
   const [selectedScenarioId, setSelectedScenarioId] = React.useState("");
   const [scenarioEditor, setScenarioEditor] = React.useState<
-    null | { kind: "create" } | { kind: "edit"; scenarioId: string }
+    | null
+    | { kind: "create" }
+    | { kind: "edit"; scenarioId: string }
+    | { kind: "duplicate"; scenarioId: string }
+  >(null);
+  const [deletingScenarioId, setDeletingScenarioId] = React.useState<
+    string | null
   >(null);
   const [scenarioNotice, setScenarioNotice] = React.useState<string | null>(
     null,
@@ -285,11 +324,12 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
           preferredScenarioId.length > 0
         ) {
           setSelectedScenarioId(preferredScenarioId);
-        } else if (
-          selectedScenarioId.length === 0 &&
-          parsedScenarios.scenarios[0] !== undefined
-        ) {
-          setSelectedScenarioId(parsedScenarios.scenarios[0].scenarioId);
+        } else {
+          setSelectedScenarioId((current) =>
+            parsedScenarios.scenarios.some((s) => s.scenarioId === current)
+              ? current
+              : (parsedScenarios.scenarios[0]?.scenarioId ?? ""),
+          );
         }
       } catch (error) {
         setLoadError(errorText(error, text.loadFailed));
@@ -297,7 +337,7 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
         setLoading(false);
       }
     },
-    [props.organisationId, selectedScenarioId, text.loadFailed],
+    [props.organisationId, text.loadFailed],
   );
 
   React.useEffect(() => {
@@ -455,6 +495,48 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
       text.peakPlusTwoLabel,
       text.sweepFailed,
     ],
+  );
+
+  const handleDeleteScenario = React.useCallback(
+    async (scenario: KitchenScenarioSummary) => {
+      setDeletingScenarioId(scenario.scenarioId);
+      setScenarioNotice(null);
+      try {
+        await deleteCustomerScenarioRequest(
+          props.organisationId,
+          scenario.scenarioId,
+          scenario.currentRevision,
+          crypto.randomUUID(),
+        );
+        setSweepResult((current) =>
+          current?.scenarioId === scenario.scenarioId ? null : current,
+        );
+        setScenarioNotice(text.scenarioDeleted);
+        await loadAll();
+      } catch (error) {
+        const refused = refusedScenario(error, language);
+        setScenarioNotice(
+          refused === null
+            ? errorText(error, text.loadFailed)
+            : text.scenarioNotDeleted(refused),
+        );
+      } finally {
+        setDeletingScenarioId(null);
+      }
+    },
+    [
+      language,
+      loadAll,
+      props.organisationId,
+      text.loadFailed,
+      text.scenarioDeleted,
+      text.scenarioNotDeleted,
+    ],
+  );
+
+  const selectedScenario = React.useMemo(
+    () => scenarios.find((s) => s.scenarioId === selectedScenarioId) ?? null,
+    [scenarios, selectedScenarioId],
   );
 
   const existingScenarioIds = React.useMemo(
@@ -765,19 +847,34 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
             {props.canManage && scenarioEditor === null && (
               <div className="custom-scenario-action-group">
                 {selectedScenarioId.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => {
-                      setScenarioNotice(null);
-                      setScenarioEditor({
-                        kind: "edit",
-                        scenarioId: selectedScenarioId,
-                      });
-                    }}
-                  >
-                    {text.editScenarioButton}
-                  </Button>
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setScenarioNotice(null);
+                        setScenarioEditor({
+                          kind: "edit",
+                          scenarioId: selectedScenarioId,
+                        });
+                      }}
+                    >
+                      {text.editScenarioButton}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setScenarioNotice(null);
+                        setScenarioEditor({
+                          kind: "duplicate",
+                          scenarioId: selectedScenarioId,
+                        });
+                      }}
+                    >
+                      {text.duplicateScenarioButton}
+                    </Button>
+                  </>
                 )}
                 <Button
                   type="button"
@@ -796,9 +893,9 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
           {scenarioEditor !== null && (
             <CustomScenarioForm
               key={
-                scenarioEditor.kind === "edit"
-                  ? `edit:${scenarioEditor.scenarioId}`
-                  : "create"
+                scenarioEditor.kind === "create"
+                  ? "create"
+                  : `${scenarioEditor.kind}:${scenarioEditor.scenarioId}`
               }
               organisationId={props.organisationId}
               canManage={props.canManage}
@@ -806,6 +903,11 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
               existingScenarioIds={existingScenarioIds}
               editScenarioId={
                 scenarioEditor.kind === "edit"
+                  ? scenarioEditor.scenarioId
+                  : undefined
+              }
+              duplicateScenarioId={
+                scenarioEditor.kind === "duplicate"
                   ? scenarioEditor.scenarioId
                   : undefined
               }
@@ -865,6 +967,22 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
               >
                 {runningSweep ? text.runningSweep : text.runSweepButton}
               </Button>
+              {props.canManage &&
+                scenarioEditor === null &&
+                selectedScenario !== null && (
+                  <ConfirmInPlace
+                    key={`delete-scenario:${selectedScenario.scenarioId}`}
+                    label={text.deleteScenario(selectedScenario.title)}
+                    question={text.deleteScenarioQuestion(
+                      selectedScenario.title,
+                    )}
+                    consequence={text.deleteScenarioConsequence}
+                    confirmLabel={text.deleteConfirm}
+                    labelVariant="secondary"
+                    busy={deletingScenarioId !== null}
+                    onConfirm={() => handleDeleteScenario(selectedScenario)}
+                  />
+                )}
             </div>
           )}
 
