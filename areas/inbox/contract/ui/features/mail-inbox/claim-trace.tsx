@@ -1,5 +1,6 @@
 import React from "react";
 import type { MailReplySource } from "@kiji-kinetics/control-api";
+import { INBOX_TEXTS } from "@kiji-kinetics/control-api/texts/inbox";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import {
   recordHref,
@@ -456,7 +457,7 @@ export function ClaimTrace(
                   {sourceKindLabel(source.record, language)}
                 </span>
               </span>
-              <strong>{source.title}</strong>
+              <strong>{INBOX_TEXTS.in(language, source.title)}</strong>
               {source.detail.length === 0 ? null : (
                 <span className="mail-trace-record-detail">
                   {source.detail}

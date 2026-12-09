@@ -4,6 +4,7 @@ import type {
   CommerceGraphQueryResult,
 } from "@kiji-kinetics/commerce-contracts";
 import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-client";
+import { INBOX_TEXTS } from "@kiji-kinetics/control-api/texts/inbox";
 import { isRecord, sameJson } from "@kiji-kinetics/std";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { GmailMessageContent } from "../mail/gmail-adapter";
@@ -166,7 +167,8 @@ export function orderSummary(
         `${fact.label === "lifecycle" ? "Status" : capitalize(fact.label)}: ${fact.value.replaceAll("_", " ")}`,
     );
   return {
-    title: `Order ${entity.displayName}`,
+    // The Inbox shows the name in its person's language (Plan 101).
+    title: INBOX_TEXTS.text("Order {name}", { name: entity.displayName }),
     detail: facts.join(" · "),
   };
 }

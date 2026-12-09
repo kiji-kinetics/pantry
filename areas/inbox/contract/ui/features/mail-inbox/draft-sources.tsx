@@ -4,6 +4,7 @@ import type {
   MailReplySourceRecord,
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
+import { INBOX_TEXTS } from "@kiji-kinetics/control-api/texts/inbox";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import "./claim-trace.css";
 
@@ -182,7 +183,7 @@ export function MailDraftSources(
             </span>
             <span className="mail-source-text">
               <span>
-                <strong>{source.title}</strong>
+                <strong>{INBOX_TEXTS.in(language, source.title)}</strong>
                 <span className="mail-source-kind">
                   {" "}
                   · {sourceKindLabel(source.record, language)}

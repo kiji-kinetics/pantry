@@ -1,4 +1,5 @@
 import { isAgentRole } from "@kiji-kinetics/contracts";
+import { BRAIN_TEXTS } from "@kiji-kinetics/control-api/texts/brain";
 import {
   isNonNegativeInteger,
   isPositiveInteger,
@@ -72,13 +73,18 @@ function triggerTitle(trigger: Record<string, unknown>): string | null {
   return null;
 }
 
-/** What a commerce proposal asks for, in the words of its action kind. */
+/**
+ * What a commerce proposal asks for, in the words of its action kind. The
+ * Activity timeline shows the title in its person's language: `BRAIN_TEXTS`
+ * (Plan 101) has the Japanese of each title and of each known kind.
+ */
 function commerceTitle(proposal: Record<string, unknown>): string | null {
   const plane = isRecord(proposal.proposal) ? proposal.proposal : null;
   if (plane !== null) {
     if (typeof plane.displayName === "string") {
       const named = clipTitle(plane.displayName);
-      if (named !== null) return `Change ${named}`;
+      if (named !== null)
+        return BRAIN_TEXTS.text("Change {name}", { name: named });
     }
     return typeof plane.kind === "string" ? sentence(plane.kind) : null;
   }
