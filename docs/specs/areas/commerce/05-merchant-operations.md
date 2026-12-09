@@ -523,8 +523,8 @@ Neighbours:
     `counter-sale-cancel`,
     `slack-offer-price-change`, `pi-cafe-menu-publication`,
     `pi-commerce-description`, `commerce-propose-permission`,
-    `commerce-propose-switch-on`, `commerce-propose-unbound-channel`,
-    `commerce-write-permission` and `action-mutation-origin`.
+    `commerce-propose-switch-on`, `commerce-write-permission` and
+    `action-mutation-origin`.
   - Agents: `proposal-staging-origin`, `slack-agent-activation-mid-thread` and
     `schedule-runs`.
   - Brief and reports: `order-attention`, `chat-agent-stock-report` and

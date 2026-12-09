@@ -471,10 +471,9 @@ Boundaries:
 - E2E journeys in `workers/platform/tests/e2e/`: `product-description-draft.test.ts`,
   `description-draft-reconnect.test.ts`, `collaboration-drafts.test.ts`,
   `slack-draft-permission.test.ts`, `slack-email-draft-label.test.ts`,
-  `pi-commerce-description.test.ts`, `commerce-propose-permission.test.ts` and
-  `commerce-propose-unbound-channel.test.ts`. In `collaboration-drafts.test.ts`, an
-  agent's menu edit whose person loses the membership while it commits stays stored and
-  returns `stored_access_ended`.
+  `pi-commerce-description.test.ts` and `commerce-propose-permission.test.ts`. In
+  `collaboration-drafts.test.ts`, an agent's menu edit whose person loses the membership
+  while it commits stays stored and returns `stored_access_ended`.
 - Scripts: `scripts/plan40/` (a protocol peer, a browser fixture and a local Worker).
   The Plan 50 draft worker and its browser check were deleted with `scripts/plan-50/`
   on 2026-11-28;

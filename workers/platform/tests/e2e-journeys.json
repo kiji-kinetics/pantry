@@ -299,7 +299,8 @@
         "server-mujoco-container-job",
         "production-plan-slack",
         "provider-refusal-slack",
-        "chatgpt-subscription-slack"
+        "chatgpt-subscription-slack",
+        "sous-chef-language"
       ]
     },
     "voice": {
@@ -331,6 +332,7 @@
         "projects",
         "proposal-staging-origin",
         "session-*",
+        "sous-chef-language",
         "unregistered-actors",
         "vault-*"
       ]
