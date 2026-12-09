@@ -228,3 +228,20 @@ export function defineServerTexts<
     in: (language, text) => (language === "ja" ? inJapanese(text, 0) : text),
   };
 }
+
+/**
+ * A server text in a language, from the first of `lists` that knows it. A
+ * screen that shows text of several subjects passes each list, the most
+ * specific first.
+ */
+export function serverTextIn(
+  language: Language,
+  text: string,
+  lists: readonly ServerTexts<string>[],
+): string {
+  for (const list of lists) {
+    const shown = list.in(language, text);
+    if (shown !== text) return shown;
+  }
+  return text;
+}
