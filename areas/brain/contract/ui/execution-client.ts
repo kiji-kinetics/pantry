@@ -29,7 +29,7 @@ class CaseChangingError extends Error {
   }
 }
 
-export type ReadCaseExecution = Readonly<{
+type ReadCaseExecution = Readonly<{
   caseId: string;
   nodes: readonly CaseExecutionNode[];
   edges: readonly CaseExecutionEdge[];

@@ -32,14 +32,6 @@ export {
   type QuestionSubmitResult,
 } from "./question-card";
 export {
-  TraceLine,
-  TraceIcon,
-  TraceTitle,
-  TraceCollapsible,
-  TraceCollapsibleTrigger,
-  TraceCollapsibleContent,
-} from "./trace";
-export {
   ReasoningSteps,
   ResponseIndicator,
   type ReasoningStep,
