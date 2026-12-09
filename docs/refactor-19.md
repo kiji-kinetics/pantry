@@ -466,8 +466,9 @@ reads. Fix forward instead.
 
 ### Release steps that remain
 
-1. The owner removes the Shopify app `kiji-pantry-16` (callbacks and
-   webhooks) and the OAuth apps of Dropbox, Airtable and Notion.
+1. Closed on 2026-12-10: the owner removes the Shopify app `kiji-pantry-16`
+   (callbacks and webhooks) and the OAuth apps of Dropbox, Airtable and Notion
+   in their own time. No session waits for it or asks for it again.
 2. Delete the Wrangler secrets that no code reads now. On `pantry`:
    `AIRTABLE_OAUTH_CLIENT_SECRET`, `DROPBOX_OAUTH_CLIENT_SECRET`,
    `NOTION_OAUTH_CLIENT_SECRET`, `SHOPIFY_CLIENT_ID`,
