@@ -40,7 +40,9 @@
   box-shadow: var(--shadow-card);
   pointer-events: auto;
 }
-.spatial-workspace .spatial-view-controls button:not(:where(.pantry-select-trigger)) {
+.spatial-workspace
+  .spatial-view-controls
+  button:not(:where(.pantry-select-trigger)) {
   min-height: 36px;
   padding: 6px 14px;
   border: 0;
@@ -50,15 +52,21 @@
   box-shadow: none;
   font-size: 13px;
 }
-.spatial-workspace .spatial-view-controls button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
+.spatial-workspace
+  .spatial-view-controls
+  button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
   background: var(--surface);
 }
-.spatial-workspace .spatial-view-controls button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
+.spatial-workspace
+  .spatial-view-controls
+  button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
   background: var(--pantry-selected);
   color: var(--pantry-on-selected);
 }
 /* The surface clips an outer ring, so focus draws inside the button. */
-.spatial-workspace .spatial-view-controls button:not(:where(.pantry-select-trigger)):focus-visible {
+.spatial-workspace
+  .spatial-view-controls
+  button:not(:where(.pantry-select-trigger)):focus-visible {
   outline-offset: -3px;
 }
 .spatial-view-stage {
@@ -578,7 +586,30 @@
   flex-direction: column;
   gap: 8px;
 }
-.spatial-workspace .spatial-plan-stack button:not(:where(.pantry-select-trigger)) {
+.spatial-workspace .spatial-plan-minimize {
+  position: absolute;
+  inset-block-start: var(--spatial-content-top);
+  inset-inline-end: 12px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+  pointer-events: auto;
+}
+.spatial-workspace .spatial-plan-minimize:hover {
+  background: var(--surface);
+}
+.spatial-workspace
+  .spatial-plan-stack
+  button:not(:where(.pantry-select-trigger)) {
   display: grid;
   place-items: center;
   width: 36px;
@@ -599,22 +630,33 @@
   background: var(--paper);
   box-shadow: var(--shadow-card);
 }
-.spatial-workspace .spatial-plan-zoom button:not(:where(.pantry-select-trigger)) {
+.spatial-workspace
+  .spatial-plan-zoom
+  button:not(:where(.pantry-select-trigger)) {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
-.spatial-workspace .spatial-plan-zoom button:not(:where(.pantry-select-trigger)) + button:not(:where(.pantry-select-trigger)) {
+.spatial-workspace
+  .spatial-plan-zoom
+  button:not(:where(.pantry-select-trigger))
+  + button:not(:where(.pantry-select-trigger)) {
   border-block-start: 1px solid var(--border);
 }
-.spatial-workspace .spatial-plan-stack button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
+.spatial-workspace
+  .spatial-plan-stack
+  button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
   background: var(--surface);
 }
-.spatial-workspace .spatial-plan-stack button:not(:where(.pantry-select-trigger))[hidden] {
+.spatial-workspace
+  .spatial-plan-stack
+  button:not(:where(.pantry-select-trigger))[hidden] {
   display: none;
 }
 /* The zoom surface clips an outer ring, so focus draws inside the button. */
-.spatial-workspace .spatial-plan-zoom button:not(:where(.pantry-select-trigger)):focus-visible {
+.spatial-workspace
+  .spatial-plan-zoom
+  button:not(:where(.pantry-select-trigger)):focus-visible {
   outline-offset: -3px;
 }
 /* A hosted plan's details open over the drawing from beside the scale bar. */
@@ -698,7 +740,8 @@
   width: 100%;
   min-height: 32px;
 }
-.spatial-door-inspection :is(input, button:not(:where(.pantry-select-trigger)), summary) {
+.spatial-door-inspection
+  :is(input, button:not(:where(.pantry-select-trigger)), summary) {
   scroll-margin-block: 20px;
 }
 .spatial-footprint-number {
@@ -835,7 +878,8 @@
   font-size: inherit;
   line-height: 1.5;
 }
-.spatial-fit-findings button:not(:where(.pantry-select-trigger))[data-fit="blocked"] {
+.spatial-fit-findings
+  button:not(:where(.pantry-select-trigger))[data-fit="blocked"] {
   color: var(--spatial-blocked);
   background: color-mix(in srgb, var(--spatial-blocked) 6%, var(--paper));
   border-color: var(--spatial-blocked);
@@ -901,7 +945,9 @@
   font-size: inherit;
   white-space: normal;
 }
-.spatial-plan-toolbar:has(button:not(:where(.pantry-select-trigger)):nth-child(4)) {
+.spatial-plan-toolbar:has(
+  button:not(:where(.pantry-select-trigger)):nth-child(4)
+) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -925,7 +971,9 @@
   gap: 2px;
   margin-block-end: 4px;
 }
-.spatial-workspace .spatial-minimap-header button:not(:where(.pantry-select-trigger)) {
+.spatial-workspace
+  .spatial-minimap-header
+  button:not(:where(.pantry-select-trigger)) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -939,7 +987,9 @@
   font-size: 12px;
   font-weight: 600;
 }
-.spatial-workspace .spatial-minimap-header button:not(:where(.pantry-select-trigger)):hover {
+.spatial-workspace
+  .spatial-minimap-header
+  button:not(:where(.pantry-select-trigger)):hover {
   background: var(--surface);
 }
 .spatial-minimap-expand {
@@ -974,7 +1024,8 @@
   .spatial-inspector-content
   :is(
     .spatial-fit-status[data-fit="blocked"],
-    .spatial-fit-findings button:not(:where(.pantry-select-trigger))[data-fit="blocked"]
+    .spatial-fit-findings
+      button:not(:where(.pantry-select-trigger))[data-fit="blocked"]
   ) {
   color: var(--ink);
 }
@@ -982,7 +1033,10 @@
   .spatial-plan-toolbar button:not(:where(.pantry-select-trigger)) {
     min-height: 44px;
   }
-  .spatial-workspace .spatial-plan-stack button:not(:where(.pantry-select-trigger)) {
+  .spatial-workspace .spatial-plan-minimize,
+  .spatial-workspace
+    .spatial-plan-stack
+    button:not(:where(.pantry-select-trigger)) {
     width: 44px;
     min-width: 44px;
     min-height: 44px;
@@ -1006,7 +1060,10 @@
   /* Forced colours drop the shadows that edge the floating controls. */
   .spatial-view-controls,
   .spatial-plan-zoom,
-  .spatial-workspace .spatial-plan-stack > button:not(:where(.pantry-select-trigger)) {
+  .spatial-workspace .spatial-plan-minimize,
+  .spatial-workspace
+    .spatial-plan-stack
+    > button:not(:where(.pantry-select-trigger)) {
     border: 1px solid ButtonText;
   }
 }
@@ -1015,7 +1072,9 @@
   :is(
     .spatial-scene-viewport,
     .spatial-pane-resizer,
-    .spatial-view-controls button:not(:where(.pantry-select-trigger)):last-child,
+    .spatial-plan-minimize,
+    .spatial-view-controls
+      button:not(:where(.pantry-select-trigger)):last-child,
     .spatial-plan-toolbar
   ) {
   display: none;

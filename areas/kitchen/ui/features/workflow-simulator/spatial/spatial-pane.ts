@@ -104,6 +104,7 @@ export class SpatialPane {
     this.stage.append(this.panel, this.separator, this.viewport);
     if (options.trigger === "pane") this.root.append(this.views, this.stage);
     else {
+      this.buildMinimizeButton();
       this.buildMinimap();
       this.root.append(this.views, this.stage, this.minimap);
     }
@@ -122,6 +123,18 @@ export class SpatialPane {
 
   setVisible(visible: boolean): void {
     this.root.style.display = visible ? "" : "none";
+  }
+
+  private buildMinimizeButton(): void {
+    const text = floorPlanText();
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "spatial-plan-minimize";
+    button.title = text.minimize;
+    button.setAttribute("aria-label", text.minimize);
+    button.append(icon("minimize", 15));
+    button.addEventListener("click", this.minimizeToOverview.bind(this));
+    this.panel.append(button);
   }
 
   private buildMinimap(): void {
@@ -308,6 +321,21 @@ export class SpatialPane {
     this.layout();
     this.options.openChange(true);
     this.panel.querySelector<HTMLElement>("button")?.focus();
+  }
+
+  /** Closes the full floor plan pane and returns it to the floating overview. */
+  private minimizeToOverview(): void {
+    if (this.options.trigger !== "external") return;
+    this.open = false;
+    this.minimapShown = true;
+    this.layout();
+    this.options.minimapChange(true);
+    this.options.openChange(false);
+    if (!this.minimap.hidden) {
+      this.minimap
+        .querySelector<HTMLElement>(".spatial-minimap-expand")
+        ?.focus();
+    }
   }
 
   /** The host moves focus to its own overview control. */
