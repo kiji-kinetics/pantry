@@ -1996,6 +1996,25 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                   accessPath={this.props.accessPath}
                   access={this.props.access}
                 />
+                {/* What goes with the message, above its text: the page on
+                  screen, then the files. The row keeps its height when the
+                  chip changes, so the text and the controls stay in place. */}
+                <div className="chat-composer-context">
+                  <ScreenChip
+                    chat={data.conversation}
+                    organisationId={this.props.organisationId}
+                    draft={this.state.draft}
+                    onNewChat={this.moveDraftToNewChat.bind(this)}
+                  />
+                  {this.state.files.length > 0 ? (
+                    <ul
+                      className="chat-selected-files"
+                      aria-label={text.composer.attachedFiles}
+                    >
+                      {this.state.files.map(this.renderSelectedFile.bind(this))}
+                    </ul>
+                  ) : null}
+                </div>
                 <textarea
                   id="chat-message"
                   ref={this.composer}
@@ -2018,14 +2037,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                     data.model.kind !== "ready"
                   }
                 />
-                {this.state.files.length > 0 ? (
-                  <ul
-                    className="chat-selected-files"
-                    aria-label={text.composer.attachedFiles}
-                  >
-                    {this.state.files.map(this.renderSelectedFile.bind(this))}
-                  </ul>
-                ) : null}
                 <span role="status">
                   {this.state.sending && this.state.files.length > 0
                     ? text.composer.uploading
@@ -2085,12 +2096,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                       </a>
                     </div>
                   </details>
-                  <ScreenChip
-                    chat={data.conversation}
-                    organisationId={this.props.organisationId}
-                    draft={this.state.draft}
-                    onNewChat={this.moveDraftToNewChat.bind(this)}
-                  />
                   <WorkspaceAccessMenu accessPath={this.props.accessPath} />
                   <ContextWindowMenu
                     chat={data.conversation}

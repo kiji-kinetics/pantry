@@ -14,7 +14,10 @@
   box-shadow: none;
   color: var(--ink-2);
 }
-.chat-composer-surface:has(.voice-toggle) > textarea {
+/* The toggle sits at the top right of the composer: beside the context row,
+   or beside the text when the composer has no such row. */
+.chat-composer-surface:has(.voice-toggle)
+  > :is(.chat-composer-context, .chat-composer-context:empty + textarea) {
   padding-right: 40px;
 }
 .chat-composer .voice-toggle:hover {

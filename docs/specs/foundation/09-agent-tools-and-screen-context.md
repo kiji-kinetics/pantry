@@ -202,8 +202,10 @@ approval and the receipt of the person's own action on that page.
   `Commerce › Orders › #1042`. The thread header does not repeat it: each message says
   where it was sent from. A fork copies the timeline up to the chosen answer. Its origin comes from the
   first user message of that timeline, so it is the origin of the source chat.
-- The composer shows the page on screen as a chip. The chip is on for a new chat, and
-  on the page of the chat origin. A different record on that page counts as the same
+- The composer shows the page on screen as a chip, in a row above the text of the
+  message. The attached files follow on their own line of that row. The row has one
+  height with the chip on or off, and a long name is cut, so the text and the controls
+  never move. The chip is on for a new chat, and on the page of the chat origin. A different record on that page counts as the same
   page. On each other page the chip is off, and one click turns it on for one message.
 - With the chip off on the Kitchen page, the message is `excluded`: the saved read and
   the Kitchen tools then refuse (FND-05).

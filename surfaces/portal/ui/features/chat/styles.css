@@ -1367,6 +1367,24 @@
 .chat-composer > .chat-composer-surface:focus-within {
   border-color: var(--ink-3);
 }
+/* What goes with the message sits above its text: the page chip, then the
+   files on their own line. The row has one height with the chip on or off and
+   for a name of any length, so the text and the controls below never move. A
+   composer with no page and no file has no row. The row takes the width of
+   the composer and gives it none: a long name is cut, it does not widen the
+   chat. */
+.chat-composer-surface > .chat-composer-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 34px;
+  padding: 5px 4px;
+  contain: inline-size;
+}
+.chat-composer-surface > .chat-composer-context:empty {
+  display: none;
+}
 .chat-composer-surface > textarea {
   display: block;
   width: 100%;
@@ -1666,10 +1684,11 @@
    file a chip with its name. Both take a small remove button. */
 .chat-selected-files {
   display: flex;
+  flex: 1 0 100%;
   flex-wrap: wrap;
   gap: 8px;
   margin: 0;
-  padding: 4px 4px 8px;
+  padding: 2px 0;
   list-style: none;
 }
 .chat-selected-file {
