@@ -38,6 +38,15 @@ export type ArticulatedHumanWorker = Readonly<{
 const WORKER_ACCENT_HEX = [0x3f72af, 0xb5543c, 0x4f8a4b] as const;
 const CUSTOMER_COAT_HEX = [0xc29b70, 0x4b6358, 0x3b4d6b, 0x8c584c] as const;
 const CUSTOMER_SCARF_HEX = [0xf3ece0, 0xdbe4dd, 0xe8dfd1, 0xf4e3d7] as const;
+/**
+ * The hair of visitors, for each figure file in `FigureModel` order. None is the
+ * hair of the file, so a visitor does not look like a patissier. The brows of a
+ * file are painted in its hair colour, so each list stays near those brows.
+ */
+const VISITOR_HAIR_HEX: readonly [readonly number[], readonly number[]] = [
+  [0x6e4129, 0x2a201c, 0x8a6446], // chestnut, near black, light brown
+  [0x55301f, 0xb3824f, 0x3a2a22], // dark chestnut, honey, deep brown
+];
 
 const PELVIS_REST_Y = 0.84;
 const IDENTITY_QUAT = new THREE.Quaternion();
@@ -45,18 +54,9 @@ const TMP_QUAT_A = new THREE.Quaternion();
 const TMP_QUAT_B = new THREE.Quaternion();
 const TMP_VEC = new THREE.Vector3();
 
-const CHEF_ONLY_MESHES = [
-  "chef_apron",
-  "chef_accent_trim",
-  "chef_buttons",
-  "chef_thermometer",
-  "chef_side_towel",
-  "chef_toque",
-  "chef_toque_piping",
-  "mesh_hair_chef",
-] as const;
+const CHEF_ONLY_MESHES = ["chef_apron", "chef_toque"] as const;
 
-const VISITOR_ONLY_MESHES = ["customer_scarf", "mesh_hair_visitor"] as const;
+const VISITOR_ONLY_MESHES = ["customer_scarf"] as const;
 
 type BoundBone = Readonly<{
   bone: THREE.Bone;
@@ -71,15 +71,17 @@ type BoundBone = Readonly<{
 type FigureModel = 0 | 1;
 
 /**
- * A figure keeps the skin and the hair of its file: its brows and lashes are
- * painted to match them. The accent colours the apron or the scarf. A visitor
- * also gets a coat colour; a patissier keeps the shirt of the file.
+ * A figure keeps the skin of its file. The accent colours the apron or the
+ * scarf. A patissier keeps the shirt and the hair of the file. A visitor gets a
+ * coat colour and a hair colour (`VISITOR_HAIR_HEX`), so it looks like another
+ * person than the patissier of the same file.
  */
 type FigureAppearanceSpec = Readonly<{
   role: "patissier" | "visitor";
   model: FigureModel;
   accentColor: number | string;
   coat?: Readonly<{ color: number | string; trimColor: number | string }>;
+  hair?: number | string;
 }>;
 
 type RigController = {
@@ -141,6 +143,7 @@ function mountRiggedFigureFromTemplates(
     ...(spec.coat === undefined
       ? {}
       : { jacket: spec.coat.color, trim: spec.coat.trimColor }),
+    ...(spec.hair === undefined ? {} : { hair: spec.hair }),
   });
 
   const isChef = spec.role === "patissier";
@@ -485,13 +488,20 @@ export function buildArticulatedCustomerVisitor(
   coatColor?: number | string,
 ): ArticulatedHumanWorker {
   const safeIndex = Math.max(0, Math.floor(Math.abs(customerIndex)));
+  // the other figure first, so a patissier and the first visitor differ
+  const model: FigureModel = safeIndex % 2 === 0 ? 1 : 0;
+  // the visitors alternate between the two files: this is the n-th of its file
+  const ofFile = Math.floor(safeIndex / 2);
+  // Each file wears each coat in turn, and two visitors in a row differ. With
+  // the index alone, the visitors of one file would only get every other coat.
+  const look = safeIndex + ofFile;
   const scarfHex =
-    CUSTOMER_SCARF_HEX[safeIndex % CUSTOMER_SCARF_HEX.length] ?? 0xf3ece0;
+    CUSTOMER_SCARF_HEX[look % CUSTOMER_SCARF_HEX.length] ?? 0xf3ece0;
   const coatHex =
-    coatColor ??
-    CUSTOMER_COAT_HEX[safeIndex % CUSTOMER_COAT_HEX.length] ??
-    0xc29b70;
+    coatColor ?? CUSTOMER_COAT_HEX[look % CUSTOMER_COAT_HEX.length] ?? 0xc29b70;
   const trimColor = new THREE.Color(coatHex).multiplyScalar(0.84).getHex();
+  const hairs = VISITOR_HAIR_HEX[model];
+  const hair = hairs[ofFile % hairs.length];
 
   return buildRiggedFigure(
     `customer-visitor-${safeIndex}`,
@@ -501,10 +511,10 @@ export function buildArticulatedCustomerVisitor(
     },
     {
       role: "visitor",
-      // the other figure first, so a patissier and the first visitor differ
-      model: safeIndex % 2 === 0 ? 1 : 0,
+      model,
       accentColor: scarfHex,
       coat: { color: coatHex, trimColor },
+      ...(hair === undefined ? {} : { hair }),
     },
   );
 }

@@ -7,7 +7,8 @@ import * as THREE from "three";
  * A figure file names its materials (`mat_skin`, `mat_face`, `mat_ink`, …) and
  * gives each mesh the width of its ink line as the glTF extra `outline`
  * (metres, 0 for none) and, when the line is not ink-coloured, its colour as
- * `outline_color`. The look does not depend on the lights of the scene: a
+ * `outline_color`. Hair in a new colour gets a line in that colour
+ * (`hairLineColor`). The look does not depend on the lights of the scene: a
  * figure has the same two tones in each scene and at each time of day.
  */
 
@@ -21,12 +22,36 @@ const DEFAULT_INK_WIDTH_M = 0.0028;
 /** Where the shadow starts, as the cosine between surface and light. Skin keeps its light tone longer. */
 const SKIN_STEP = -0.5;
 const CLOTH_STEP = 0.2;
+/** The line of the hair is its shadow tone, this much darker. */
+const HAIR_LINE_SHARE = 0.96;
 
 export type FigureTints = Readonly<{
   accent: THREE.ColorRepresentation;
   jacket?: THREE.ColorRepresentation;
   trim?: THREE.ColorRepresentation;
+  /** Hair in place of the hair of the file. */
+  hair?: THREE.ColorRepresentation;
 }>;
+
+/**
+ * The colour of the ink line of hair: the hair in its shadow tone, a little
+ * darker. The figure build draws the line of the hair of a file in the same
+ * way (in sRGB), so hair in a new colour keeps the soft lines of the file.
+ */
+function hairLineColor(hair: THREE.ColorRepresentation): string {
+  const own = new THREE.Color(hair).getRGB(
+    { r: 0, g: 0, b: 0 },
+    THREE.SRGBColorSpace,
+  );
+  const shade = CLOTH_SHADE.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+  const line = new THREE.Color().setRGB(
+    own.r * shade.r * HAIR_LINE_SHARE,
+    own.g * shade.g * HAIR_LINE_SHARE,
+    own.b * shade.b * HAIR_LINE_SHARE,
+    THREE.SRGBColorSpace,
+  );
+  return `#${line.getHexString()}`;
+}
 
 function celMaterial(
   source: THREE.MeshStandardMaterial,
@@ -122,6 +147,8 @@ function drawnMaterial(
     material.color.set(tints.jacket);
   if (source.name === "mat_jacket_trim" && tints.trim !== undefined)
     material.color.set(tints.trim);
+  if (source.name === "mat_hair" && tints.hair !== undefined)
+    material.color.set(tints.hair);
   return material;
 }
 
@@ -146,6 +173,10 @@ export function applyFigureCelLook(
       drawn.set(source, material);
     }
     node.material = material;
+    if (source.name === "mat_hair" && tints.hair !== undefined) {
+      // the ink line reads its colour from this extra (a clone has its own copy)
+      node.userData["outline_color"] = hairLineColor(tints.hair);
+    }
     if (source.name !== "mat_face") lined.push(node);
   });
   for (const source of drawn.keys()) source.dispose();
