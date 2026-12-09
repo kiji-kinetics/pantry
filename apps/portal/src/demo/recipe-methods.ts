@@ -41,6 +41,8 @@ const HOTCAKE_BOX = at("hotcake_box");
 const PIE_BOX = at("pie_box");
 const PASTRY_BOX = at("pastry_box");
 const CUP = at("cup_sleeve");
+/** A part: the shop makes it with its own recipe. */
+const SHORTCRUST = at("demo_shortcrust");
 
 /* ---- Financiers ---- */
 
@@ -146,13 +148,36 @@ const BROWN_CHICKEN: Step = [
   ],
 ];
 
-/** A pie: the two pastries, the meat, its filling, then the same assembly. */
+/** The base of each pie: a part with its own recipe. */
+const SHORTCRUST_STEPS: readonly Step[] = [
+  [
+    [
+      `Rub cold ${BUTTER} into ${FLOUR} with the fingertips, until the mix looks like coarse sand.`,
+      `冷たい${BUTTER}を${FLOUR}に指先ですり混ぜ、粗い砂のような状態にする。`,
+    ],
+  ],
+  [
+    [
+      `Add ${WHOLE_EGG} and press the dough together. Do not knead it.`,
+      `${WHOLE_EGG}を加え、生地をひとまとめにする。こねない。`,
+    ],
+  ],
+  [
+    [
+      "Flatten the dough, wrap it and rest it in the refrigerator.",
+      "生地を平らにしてラップで包み、冷蔵庫で休ませる。",
+    ],
+    ["1 h, 4 °C", "1時間、4 °C"],
+  ],
+];
+
+/** A pie: the lid pastry, the meat, its filling, then the same assembly. */
 function pie(meat: Step, filling: Step): readonly Step[] {
   return [
     [
       [
-        `Make two pastries from ${FLOUR} and ${BUTTER}: shortcrust for the base and puff pastry for the lid. Rest both in the refrigerator.`,
-        `${FLOUR}と${BUTTER}で生地を2種類作る。底用のタルト生地と、ふた用のパイ生地。どちらも冷蔵庫で休ませる。`,
+        `Make puff pastry for the lids from ${FLOUR} and ${BUTTER}. Rest it in the refrigerator.`,
+        `${FLOUR}と${BUTTER}で、ふた用のパイ生地を作る。冷蔵庫で休ませる。`,
       ],
       ["2 h, 4 °C", "2時間、4 °C"],
     ],
@@ -167,8 +192,8 @@ function pie(meat: Step, filling: Step): readonly Step[] {
     ],
     [
       [
-        "Roll the shortcrust to 3 mm and line 12 cm rings. Fill each one to the edge.",
-        "タルト生地を3 mmにのばし、直径12 cmのセルクルに敷く。フィリングを縁まで詰める。",
+        `Roll ${SHORTCRUST} to 3 mm and line 12 cm rings. Fill each one to the edge.`,
+        `${SHORTCRUST}を3 mmにのばし、直径12 cmのセルクルに敷く。フィリングを縁まで詰める。`,
       ],
     ],
     [
@@ -405,6 +430,7 @@ const METHODS: Readonly<Record<string, readonly Step[]>> = {
       ],
     ],
   ],
+  part_shortcrust: SHORTCRUST_STEPS,
   pie_steak_pepper: pie(BROWN_BEEF, [
     [
       `Add ${MIREPOIX} and much cracked black pepper. Cover and braise until the beef is tender.`,
@@ -600,7 +626,7 @@ const METHODS: Readonly<Record<string, readonly Step[]>> = {
   ],
 };
 
-/** The method of the recipe of a menu item; no steps for an unknown item. */
+/** The method of a recipe, by the slug of its menu item or of its part. */
 export function recipeMethod(slug: string): readonly RecipeStep[] {
   return (METHODS[slug] ?? []).map(([text, detail]) =>
     detail === undefined

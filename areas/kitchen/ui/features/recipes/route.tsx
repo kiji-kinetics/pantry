@@ -15,6 +15,7 @@ import type { Language } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { useLanguage } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { recordHref } from "../costs/costs-address";
 import { COST_UNIT_NAMES } from "../costs/costs-messages";
 import {
@@ -361,7 +362,10 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         ? text.madeToOrder
         : outputItem === undefined || output.amount === ""
           ? null
-          : text.perBatch(output.amount, units[outputItem.baseUnit]),
+          : text.perBatch(
+              groupedAmount(output.amount),
+              units[outputItem.baseUnit],
+            ),
       text.ingredients(draft.lines.length),
       draft.method.length === 0 ? null : text.steps(draft.method.length),
       ...(cost === null || !cost.complete
@@ -572,6 +576,13 @@ function recipeFromAddress(collection: RecipeCollection): string | null {
     : null;
 }
 const NO_RECIPES: readonly RecipeRevision[] = [];
+/** A typed amount as a person reads it: "1,200" for "1200". */
+function groupedAmount(typed: string): string {
+  const amount = Number(typed);
+  return typed.trim() !== "" && Number.isFinite(amount)
+    ? amount.toLocaleString(portalLocale(), { maximumFractionDigits: 6 })
+    : typed;
+}
 /** A new recipe with nothing typed goes away when its sheet closes. */
 function creatingAfterClose(state: Ready): string | null {
   return state.creating !== null &&

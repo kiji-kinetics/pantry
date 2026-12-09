@@ -30,6 +30,7 @@ import {
   quantity,
   supplyHistory,
 } from "./generate/stock";
+import { PARTS, type DemoPart } from "./parts";
 import { recipeMethod } from "./recipe-methods";
 import { salesBetween } from "./sales";
 import type { DemoShop } from "./shop";
@@ -295,11 +296,14 @@ function operatingRows(): readonly StockRow[] {
 }
 
 function usesOf(inventoryItemId: string): number {
-  return ITEMS.filter(({ item }) =>
-    item.supply.inputs.some(
-      (input) => input.ingredient.inventoryItemId === inventoryItemId,
-    ),
-  ).length;
+  return (
+    ITEMS.filter(({ item }) =>
+      item.supply.inputs.some(
+        (input) => input.ingredient.inventoryItemId === inventoryItemId,
+      ),
+    ).length +
+    PARTS.filter((part) => part.inputs[inventoryItemId] !== undefined).length
+  );
 }
 
 function archived(product: OffMenuProduct): ArchivedProduct {
@@ -342,27 +346,70 @@ function trayPieces(item: DemoItem): number {
   return item.slug.startsWith("financier_") ? 6 : 2;
 }
 
-/** What one tray or one drink of `item` makes, and what it uses. */
+/** An ingredient of a recipe: a supply, or a part that the shop makes. */
+type RecipeIngredient = Readonly<{
+  inventoryItemId: string;
+  name: string;
+  unit: "gram" | "milliliter" | "each";
+}>;
+
+/**
+ * What one tray or one drink of `item` makes, and what it uses. A part comes
+ * first, and its ingredients leave the amounts of the recipe.
+ */
 export function recipeAmounts(item: DemoItem) {
   const { supply } = item.item;
   const batch = supply.kind === "stocked" ? supply.batchYield : 1;
   const makes =
     supply.kind === "stocked" ? Math.min(trayPieces(item), batch) : 1;
-  return {
-    makes,
-    inputs: supply.inputs.map((input) => ({
-      ingredient: input.ingredient,
-      quantity: {
-        amount: Math.round((input.amount * 1_000 * makes) / batch),
-        scale: 3,
-        unit: input.ingredient.unit,
-      },
-    })),
-  };
+  const amount = (perBatch: number) => ({
+    amount: Math.round((perBatch * 1_000 * makes) / batch),
+    scale: 3,
+  });
+  const parts = PARTS.filter((part) => part.perPiece(item) > 0);
+  /** The amount of a supply that the parts of one batch hold. */
+  const inParts = (inventoryItemId: string): number =>
+    parts.reduce(
+      (sum, part) =>
+        sum +
+        ((part.inputs[inventoryItemId] ?? 0) * part.perPiece(item) * batch) /
+          part.batchYield,
+      0,
+    );
+  const inputs: { ingredient: RecipeIngredient; quantity: Quantity }[] =
+    parts.map((part) => ({
+      ingredient: part,
+      quantity: { ...amount(part.perPiece(item) * batch), unit: part.unit },
+    }));
+  for (const input of supply.inputs) {
+    const left = input.amount - inParts(input.ingredient.inventoryItemId);
+    if (left > 0)
+      inputs.push({
+        ingredient: input.ingredient,
+        quantity: { ...amount(left), unit: input.ingredient.unit },
+      });
+  }
+  return { makes, inputs };
 }
+type Quantity = Readonly<{
+  amount: number;
+  scale: number;
+  unit: RecipeIngredient["unit"];
+}>;
 
-function recipe(item: DemoItem): object {
-  const { makes, inputs } = recipeAmounts(item);
+/** One recipe revision of the demo shop, as the engine gives it. */
+function recipeRevision(
+  input: Readonly<{
+    recipeId: string;
+    name: string;
+    inputs: readonly Readonly<{
+      inventoryItemId: string;
+      quantity: Quantity;
+    }>[];
+    output: object;
+    methodOf: string;
+  }>,
+): object {
   const observedAt = iso(Date.now() - 20 * DAY);
   return {
     provenance: {
@@ -370,13 +417,25 @@ function recipe(item: DemoItem): object {
       integrationAccountId: "intacc_commerce",
       source: "commerce",
       resourceType: "recipe_revision",
-      resourceId: item.recipeId,
+      resourceId: input.recipeId,
       revision: 1,
       occurredAt: observedAt,
       observedAt,
     },
-    recipeId: item.recipeId,
+    recipeId: input.recipeId,
     revision: 1,
+    name: input.name,
+    inputs: input.inputs,
+    output: input.output,
+    method: recipeMethod(input.methodOf),
+    lifecycle: { state: "active", activeAt: observedAt },
+  };
+}
+
+function recipe(item: DemoItem): object {
+  const { makes, inputs } = recipeAmounts(item);
+  return recipeRevision({
+    recipeId: item.recipeId,
     name: item.title,
     inputs: inputs.map(({ ingredient, quantity: used }) => ({
       inventoryItemId: ingredient.inventoryItemId,
@@ -390,20 +449,55 @@ function recipe(item: DemoItem): object {
             yieldQuantity: { amount: makes, scale: 0, unit: "each" },
           }
         : { kind: "immediate" },
-    method: recipeMethod(item.slug),
-    lifecycle: { state: "active", activeAt: observedAt },
-  };
+    methodOf: item.slug,
+  });
+}
+
+/** The recipe of a part: one batch, from the supplies of the shop. */
+function partRecipe(part: DemoPart): object {
+  return recipeRevision({
+    recipeId: part.recipeId,
+    name: part.name,
+    inputs: SUPPLIES.flatMap(({ supply }) => {
+      const used = part.inputs[supply.inventoryItemId];
+      return used === undefined
+        ? []
+        : [
+            {
+              inventoryItemId: supply.inventoryItemId,
+              quantity: { amount: used, scale: 0, unit: supply.unit },
+            },
+          ];
+    }),
+    output: {
+      kind: "stocked",
+      inventoryItemId: part.inventoryItemId,
+      yieldQuantity: { amount: part.batchYield, scale: 0, unit: part.unit },
+    },
+    methodOf: part.slug,
+  });
+}
+
+/** Each recipe of the shop: what it sells, then the parts. */
+function recipes(): readonly object[] {
+  return [...ITEMS.map(recipe), ...PARTS.map(partRecipe)];
 }
 
 function recipeCollection(): object {
   return {
     merchantRevision: 174,
-    recipes: ITEMS.map(recipe),
+    recipes: recipes(),
     items: [
       ...SUPPLIES.map(({ supply, name }) => ({
         id: supply.inventoryItemId,
         name,
         baseUnit: supply.unit,
+        lifecycle: "active",
+      })),
+      ...PARTS.map((part) => ({
+        id: part.inventoryItemId,
+        name: part.name,
+        baseUnit: part.unit,
         lifecycle: "active",
       })),
       ...STOCKED.map((item) => ({
@@ -433,6 +527,36 @@ function unitsByWeekday(): ReadonlyMap<string, readonly number[]> {
   return units;
 }
 
+/** A supply as Costs & margins reads it: its pack price and its stock. */
+function supplyCostItem({
+  supply,
+  name,
+  notes,
+  available,
+  supplierId,
+}: DemoSupply): object {
+  return {
+    id: supply.inventoryItemId,
+    merchantCode: supply.merchantCode,
+    name,
+    category: supply.category,
+    baseUnit: supply.unit,
+    lifecycle: "active",
+    costTerms: {
+      entryId: `cost_${supply.inventoryItemId}`,
+      entryRevision: 1,
+      currency: supply.costTerms.currency,
+      packQuantity: supply.costTerms.packQuantity,
+      packUnit: supply.costTerms.packUnit,
+      packPriceMinor: supply.costTerms.packPriceMinor,
+      supplierId,
+      bulkTier: supply.costTerms.bulkTier,
+      notes,
+    },
+    onHandQuantity: available,
+  };
+}
+
 function costsOverview(): object {
   const units = unitsByWeekday();
   const week = (item: DemoItem): readonly number[] =>
@@ -448,27 +572,20 @@ function costsOverview(): object {
     canEditPrices: true,
     defaultIncludedTaxBps: 800,
     includedTaxSource: "checkout_profile",
-    recipes: ITEMS.map(recipe),
-    items: SUPPLIES.map(({ supply, name, notes, available, supplierId }) => ({
-      id: supply.inventoryItemId,
-      merchantCode: supply.merchantCode,
-      name,
-      category: supply.category,
-      baseUnit: supply.unit,
-      lifecycle: "active",
-      costTerms: {
-        entryId: `cost_${supply.inventoryItemId}`,
-        entryRevision: 1,
-        currency: supply.costTerms.currency,
-        packQuantity: supply.costTerms.packQuantity,
-        packUnit: supply.costTerms.packUnit,
-        packPriceMinor: supply.costTerms.packPriceMinor,
-        supplierId,
-        bulkTier: supply.costTerms.bulkTier,
-        notes,
-      },
-      onHandQuantity: available,
-    })),
+    recipes: recipes(),
+    items: [
+      // A part has no supplier price: its cost comes from its recipe.
+      ...PARTS.map((part) => ({
+        id: part.inventoryItemId,
+        merchantCode: "",
+        name: part.name,
+        category: "ingredient",
+        baseUnit: part.unit,
+        lifecycle: "active",
+        costTerms: null,
+      })),
+      ...SUPPLIES.map(supplyCostItem),
+    ],
     products: ITEMS.map((item) => ({
       productId: item.productId,
       productTitle: item.title,

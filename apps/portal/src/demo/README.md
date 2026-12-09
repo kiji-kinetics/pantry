@@ -22,6 +22,9 @@ Organisation, for the demo and for the real Portal.
   the bakes. A sale at the Register changes Today, Orders and the counter.
 - `catalogue.ts` is the menu, the recipes and the supplier prices of
   `PATISSERIE_ITEMS`, the same records that `configure:patisserie-menu` writes.
+- `parts.ts` is the parts of the shop: the shortcrust, a recipe that the five
+  pies use as an ingredient. A real shop gets no part from the menu records.
+  `recipe-methods.ts` is the method of each recipe.
 - `generate/` makes the records that nobody writes by hand: the orders of a
   day, and the lots, the movements and the reservations of each stock row.
 - `shop-photo.ts` gives the address of a storefront photo. `media-id.ts` is the
