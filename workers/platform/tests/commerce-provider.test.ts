@@ -408,6 +408,15 @@ function createCancellationAuthorityClient(
         ? jsonResponse(200, snapshot.value)
         : jsonResponse(503, { message: snapshot.error.message });
     }
+    // The authority asks the pickup queue if staff already made the order.
+    if (url.endsWith("/food-service/pickup-queue")) {
+      return jsonResponse(200, {
+        schemaVersion: "commerce.pickup-queue.v2",
+        merchantId: "merchant_demo",
+        merchantRevision: 7,
+        entries: [],
+      });
+    }
     return jsonResponse(200, profile);
   });
 }

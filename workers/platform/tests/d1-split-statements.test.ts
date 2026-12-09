@@ -115,6 +115,7 @@ const GLOBAL_DATABASE_FUNCTIONS: Readonly<Record<string, readonly string[]>> = {
     "readSlackConnectionIntegrationAccountId",
   ],
   "areas/organisation/server/data/user-preferences.ts": [
+    "readPersonLanguage",
     "readUserPreferences",
     "updateUserPreferences",
   ],
