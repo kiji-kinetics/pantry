@@ -26,6 +26,80 @@ secrets hold its one secret. `GDRIVE_PICKER_APP_ID` is the project number,
 and `GDRIVE_PICKER_API_KEY` is the key "Pantry Picker", limited to the
 Picker API and `https://pantry.kiji.sh/*`.
 
+## The consent screen (Branding)
+
+Read on 9 December 2026 on the pages Branding, Audience, Clients and
+Verification Center of the Google Auth Platform, project `purin-pantry`. The
+project shows the display name "Kiji Pantry".
+
+| Field                         | Value                                                     |
+| ----------------------------- | --------------------------------------------------------- |
+| App name                      | "Purin Pantry". The new value is "Kiji Pantry"            |
+| App logo                      | The Kiji mark, since 3 December 2026                      |
+| Application home page         | `https://kiji.sh`                                         |
+| Privacy policy link           | `https://pantry.kiji.sh/docs/privacy`                     |
+| Terms of service link         | `https://pantry.kiji.sh/docs/terms`                       |
+| Authorized domains            | `purin.io`, `kiji.sh`                                     |
+| Branding status               | Not verified. Nobody sent "Verify branding" for this text |
+| Publishing status             | In production, External                                   |
+| OAuth user cap                | 1 of 100 users                                            |
+| Data access (the scopes)      | Not verified                                              |
+| Client name (a console label) | "Purin Pantry web"                                        |
+
+While the branding is not verified, Google shows a person only the domain of
+the app on the consent screen, not the app name and not the logo. Thus no
+person reads "Purin Pantry" at Google today, and nobody will read "Kiji
+Pantry" there before the verification passes.
+
+Change the name (the owner, about one minute):
+
+1. Open `https://console.cloud.google.com/auth/branding?project=purin-pantry`
+   with the Google account that owns the project.
+2. Under "App information", replace the text of the field "App name" with
+   `Kiji Pantry`. Press "Save".
+
+Google's rules for this change (read on 9 December 2026 in
+[Manage OAuth App Branding](https://support.google.com/cloud/answer/15549049),
+[Brand verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification)
+and
+[Changes to an approved app](https://support.google.com/cloud/answer/13464018)):
+
+- A change of the app name makes a new brand verification necessary. This
+  project has no verified branding, so the change removes nothing.
+- A branding change does not start the "unverified app" screen and does not
+  start the 100-user cap. The scopes do not change, so Google asks no new
+  reason for them. The Gmail and Drive connects keep the "unverified app"
+  screen that they have today.
+- The pages do not say that a name change touches the tokens or the grants of
+  a person. The client id and the scopes stay.
+
+Verify the branding (later, a decision of the owner):
+
+1. On the same page, press "Verify branding". The automatic check usually
+   ends in a few minutes. If it gives no result, a manual review usually takes
+   2 to 3 business days. During the check, Google refuses a branding change
+   until a person presses "Cancel".
+2. When the check passes, press "Publish branding" in 7 days or less. After 7
+   days the status becomes "Need to re-verify".
+3. Then the consent screen shows the name and the logo. The verified branding
+   is also a condition for the verification of the Gmail scopes.
+
+Before "Verify branding", repair these points:
+
+- The home page must link the privacy policy, with the link of the consent
+  screen. On 9 December 2026 `https://kiji.sh` shows "Kiji Pantry" and
+  describes the product, but it has no link to
+  `https://pantry.kiji.sh/docs/privacy`. The site is in the repository
+  `kiji-monorepo`.
+- A Google account that is an owner or an editor of the project must own each
+  authorized domain in the Google Search Console. This was not checked.
+  Remove `purin.io` from the list if no redirect URI of the client uses it.
+
+The client name "Purin Pantry web" is a label of the console. If a person
+renames it (page Clients, field "Name", for example `Kiji Pantry web`), change
+the name in this document, in [the Gmail canary runbook](../runbooks/gmail-canary.md)
+and in [ENG-03](../specs/engineering/03-names.md).
+
 ## Local development: the same client
 
 Local development uses the production client "Purin Pantry web" of

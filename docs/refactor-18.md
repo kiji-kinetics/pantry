@@ -25,8 +25,8 @@ to 21 run in production since the release of 2026-12-06 (`dev` at
 the new browser runtime `68daa49e` and execution bundle `7f350ff5`, which are
 in R2; the execution bundle `9341f01e` of step 21 was never needed. The
 read-only production count of D2 is 0 (2026-12-06), and D7 has no save to
-measure yet. The lifecycle rule of D4 is on the archive bucket since the same
-release: R2 removes each object under `bakery-run-prepared/` and
+measure yet (the count was 0 again on 2026-12-09). The lifecycle rule of D4 is
+on the archive bucket since the same release: R2 removes each object under `bakery-run-prepared/` and
 `bakery-run-artifacts/` 7 days after its upload. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
@@ -941,7 +941,8 @@ result. Publication copies the artifacts to the run and removes the staging
 staging. The shapes of a saved run are in `kitchen-control-api/saved-runs.ts`.
 `bakery-run-artifacts.test.ts` abandons a save and records where its objects
 are. The lifecycle rule of D4 is on the archive bucket since the release of
-2026-12-06. D7 waits for ten real saves.
+2026-12-06. D7 waits for ten real saves: production had none on 2026-12-09
+(see [D7](#decisions)).
 
 ### Step 20 — A surface effect machine and one tool factory (F32)
 
@@ -1110,6 +1111,27 @@ The owner accepted the recommendation of each decision on 2026-12-03.
   - Default with no answer: the recommendation.
   - 2026-12-06: production has no saved run (see D2), so there is nothing to
     measure. The copy of D4 stays. Measure when ten real saves exist.
+  - 2026-12-09, 04:13 UTC: the count is still 0, so the measurement still
+    waits. `bakery_agent_run_save` and `bakery_agent_scenario_save` have no
+    row, and the archive bucket holds no object under the four saved-run
+    prefixes. Production has one Organisation.
+  - One real size exists, and it is not a save. The bucket holds one finished
+    server job of 2026-12-07 under `bakery-sim-jobs-ephemeral/`: a run document
+    of 32 kB and 10 artifacts of 15.8 MB in sum, the largest of 2.2 MB. "Save
+    run" on a finished job stages exactly these artifacts
+    (`saveKitchenSimulationRun`). Thus a save of this job holds 15.8 MB, which
+    is below the 100 MB of the recommendation, and its copy needs about 30 of
+    the 10,000 R2 calls that a request may make.
+  - To reach ten, a person saves ten runs in production: "Save run" on a
+    finished server job, or the save of a browser run. Ten saves of this size
+    hold about 160 MB in R2, which costs less than 0.01 USD for each month. No
+    agent makes a production save for this count without the owner's word.
+  - Proposal: measure ten saved runs of different recipes on a local Worker,
+    and read the artifact count and the bytes of each save. A local run uses
+    the same runtime and execution bundles as production, so the size of its
+    artifacts does not depend on the place. Cost: about 2 hours, and no
+    production change. Then close D7 on that result. Default with no answer:
+    D7 stays open and the copy of D4 stays, which costs nothing.
 - **D8. The schedule planner (F33).** The owner chose B on 2026-12-04. Steps 5B, 6, 14 and 15 and a part of
   step 10 change state that exists because the Simulator page runs on the
   schedule planner. Their estimates sum to about 17 days. The
