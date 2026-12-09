@@ -1060,15 +1060,24 @@ export class BakeryScene {
   /**
    * Labels stay one short line. A click on a label selects its object, and
    * the selected label opens to a few details; the objects that belong to
-   * the selection keep their full name. "All" opens every label.
+   * the selection keep their full name. "All" opens every label; "Off" hides
+   * every floating label in the 3D scene.
    */
   private updateLabels(): void {
     const { run, time } = this.frame;
     const mode = this.frame.labels ?? "auto";
+    this.labels.domElement.hidden = mode === "off";
+    this.labelTargets = new WeakMap();
+    if (mode === "off") {
+      for (const label of this.stationLabels.values()) label.visible = false;
+      for (const label of this.batchLabels) label.visible = false;
+      for (const label of this.workerLabels) label.visible = false;
+      for (const label of this.customerLabels) label.visible = false;
+      return;
+    }
     const context = selectionContext(run, this.frame.selection, time);
     const hovered = this.hovered;
     const chosen = this.frame.selection;
-    this.labelTargets = new WeakMap();
     for (const [index, item] of stations.entries()) {
       const label = this.stationLabels.get(item.id);
       if (label === undefined) continue;
@@ -1135,7 +1144,6 @@ export class BakeryScene {
         });
         continue;
       }
-      if (mode === "off") continue;
       const swatch = { color: paletteColor(i), text: batch.id };
       const group = groups.find(near.bind(null, marker.root.position));
       if (group !== undefined) group.swatches.push(swatch);
@@ -1202,7 +1210,7 @@ export class BakeryScene {
     }
     for (const [ci, label] of this.customerLabels.entries()) {
       const state = this.activeCustomerStates[ci];
-      if (state === undefined || mode === "off") {
+      if (state === undefined) {
         label.visible = false;
         continue;
       }
@@ -2079,13 +2087,14 @@ export class BakeryScene {
     this.camera.updateProjectionMatrix();
   }
   private draw(): void {
+    this.lighting.render(this.camera);
+    if ((this.frame.labels ?? "auto") === "off") return;
     const labels = [
       ...this.stationLabels.values(),
       ...this.batchLabels,
       ...this.workerLabels,
       ...this.customerLabels,
     ];
-    this.lighting.render(this.camera);
     this.labels.render(this.scene, this.camera);
     arrangeLabels(
       labels,
