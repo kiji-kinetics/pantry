@@ -36,22 +36,30 @@
      beige", and the owner chose one shade lighter and less yellow from three
      mocks: a card is #FCFAF6, 1.04:1 on the canvas, and its edge and shadow
      keep it off the page. A strip inside a card (#F6F3ED, 1.06:1 on the
-     card), a selected row (#F0EDE6, 1.12:1) and a rule (#DAD5CD, 1.40:1)
-     step down from the card. */
+     card) and a selected row (#F0EDE6, 1.12:1) step down from the card.
+     Also on 10 December the owner found a field edge that was darker than
+     the card edges odd, and chose one outline for both: a field is a deeper
+     beige fill (#EDE9E1, 1.21:1 on the canvas) with the card edge, and the
+     edge is lighter (#E4DFD7, 1.33:1). The fill, not the edge, shows a field;
+     a focus ring still marks the field in use. */
   --pantry-beige-paper: oklch(0.985 0.006 90);
   --pantry-beige-surface: oklch(0.965 0.008 88);
   --pantry-beige-selected: oklch(0.946 0.009 85);
-  --pantry-beige-border: oklch(0.875 0.013 80);
+  --pantry-beige-control: oklch(0.935 0.011 85);
+  --pantry-beige-control-hover: oklch(0.915 0.012 84);
+  --pantry-beige-border: oklch(0.905 0.012 80);
 
   --pantry-ground: oklch(1 0 0);
   --pantry-paper: var(--pantry-beige-paper);
   --pantry-surface: var(--pantry-beige-surface);
   --pantry-border: var(--pantry-beige-border);
   --pantry-hairline: var(--pantry-gray-500);
-  /* The edge of a field or a stepper: 3.4:1 on a card and 3.6:1 on the
-     canvas, as WCAG asks for the boundary of a control. A rule or a card edge
-     stays the border. */
-  --pantry-control-border: var(--pantry-gray-450);
+  /* A field or a stepper has the card edge and a deeper fill (see the beige
+     steps above). */
+  --pantry-control-border: var(--pantry-beige-border);
+  --pantry-control-fill: var(--pantry-beige-control);
+  --pantry-control-fill-hover: var(--pantry-beige-control-hover);
+  --pantry-select-border: var(--pantry-control-border);
   --pantry-ink: var(--pantry-gray-800);
   --pantry-ink-strong: var(--pantry-gray-800);
   --pantry-ink-muted: var(--pantry-gray-600);
@@ -148,7 +156,11 @@
   --pantry-surface: var(--pantry-black-surface);
   --pantry-border: var(--pantry-black-border);
   --pantry-hairline: var(--pantry-gray-450);
+  /* Paper dark keeps the outlined fields: each field keeps its own fill. */
   --pantry-control-border: var(--pantry-gray-450);
+  --pantry-control-fill: initial;
+  --pantry-control-fill-hover: initial;
+  --pantry-select-border: initial;
   --pantry-ink: var(--pantry-gray-150);
   --pantry-ink-strong: var(--pantry-gray-50);
   --pantry-ink-muted: var(--pantry-gray-350);

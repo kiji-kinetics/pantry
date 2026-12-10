@@ -62,7 +62,7 @@
   flex: 1;
   border: 1px solid var(--pantry-control-border);
   border-radius: 10px;
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
   padding-inline: 12px;
 }
 .stock-search input {
@@ -83,7 +83,7 @@
   padding: 10px 12px;
   border: 1px solid var(--pantry-control-border);
   border-radius: 10px;
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
   color: var(--ink);
   max-width: 220px;
 }

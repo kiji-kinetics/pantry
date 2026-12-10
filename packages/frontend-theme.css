@@ -18,6 +18,11 @@
   /* The edge of a field or a stepper. A theme may make it stronger than the
      border of a card or a rule. */
   --pantry-control-border: var(--pantry-border);
+  /* A theme may also set --pantry-control-fill and --pantry-control-fill-hover,
+     the fill of every field and its hover, and --pantry-select-border, the
+     edge of a select trigger. Without them, each field keeps its own fill
+     (a field rule reads var(--pantry-control-fill, <its fill>)) and a select
+     keeps the hairline. */
   /* A decorative pattern for large empty panels; a theme may set one. The
      texture is a mask image, and the texture ink is its colour. */
   --pantry-texture: none;

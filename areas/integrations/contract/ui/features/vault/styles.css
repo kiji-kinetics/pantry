@@ -277,7 +277,7 @@
   border: 1px solid var(--pantry-control-border);
   border-radius: 10px;
   color: var(--ink-strong);
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
 }
 
 .vault-field[data-invalid="true"]
@@ -500,7 +500,7 @@
   padding: 8px 12px;
   border: 1px solid var(--pantry-control-border);
   border-radius: 10px;
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
   color: var(--ink-strong);
   font-size: 16px;
 }

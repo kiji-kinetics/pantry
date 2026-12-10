@@ -56,7 +56,7 @@
   padding: 9px;
   border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--pantry-control-fill, var(--surface));
   color: var(--ink);
   font: inherit;
   line-height: 1.5;

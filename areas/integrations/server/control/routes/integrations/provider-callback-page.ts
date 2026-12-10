@@ -214,7 +214,7 @@ const PROVIDER_CALLBACK_PAGE_STYLES = `
     --ground: oklch(1 0 0);
     --paper: oklch(0.985 0.006 90);
     --surface: oklch(0.965 0.008 88);
-    --border: oklch(0.875 0.013 80);
+    --border: oklch(0.905 0.012 80);
     --ink: oklch(0.224 0.007 67);
     --ink-strong: oklch(0.224 0.007 67);
     --ink-2: oklch(0.464 0.015 75);

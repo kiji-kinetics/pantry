@@ -48,6 +48,7 @@
 }
 .mail-inbox :is(input, button:where(.pantry-select-trigger), textarea) {
   border-color: var(--pantry-control-border);
+  background: var(--pantry-control-fill, var(--paper));
   font-size: 16px;
   min-width: 0;
 }
@@ -2170,7 +2171,7 @@
   padding: 10px 12px;
   border: 1px solid var(--pantry-control-border);
   border-radius: 10px;
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
   color: inherit;
   font: inherit;
   font-size: 14.5px;

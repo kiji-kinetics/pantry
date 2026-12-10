@@ -74,7 +74,7 @@ a.commerce-count:hover {
   gap: 10px;
   padding-inline: 14px;
   border-radius: 14px;
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
   box-shadow: 0 0 0 1px var(--pantry-control-border) inset;
 }
 
@@ -1298,7 +1298,7 @@ label.inference-choice-row {
   border: 1px solid var(--pantry-control-border);
   border-radius: 12px;
   color: var(--ink-strong);
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
   font: inherit;
   font-size: 14px;
 }

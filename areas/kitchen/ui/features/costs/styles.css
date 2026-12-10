@@ -613,7 +613,7 @@
   padding: 0 11px;
   border-radius: 9px;
   border: 1px solid var(--costs-control-border);
-  background: var(--costs-bg);
+  background: var(--pantry-control-fill, var(--costs-bg));
   display: flex;
   align-items: center;
   gap: 8px;
@@ -652,7 +652,7 @@ button:where(.pantry-select-trigger).costs-scenario-select {
   padding-inline-start: 11px;
   border-radius: 9px;
   border-color: var(--costs-control-border);
-  background-color: var(--costs-bg);
+  background-color: var(--pantry-control-fill, var(--costs-bg));
   color: var(--costs-ink);
   font-size: 12.5px;
   font-weight: 500;
@@ -665,12 +665,12 @@ button:where(.pantry-select-trigger).costs-category-select {
 button:where(.pantry-select-trigger).costs-scenario-select:hover:not(
     :disabled
   ) {
-  background-color: var(--costs-subtle);
+  background-color: var(--pantry-control-fill-hover, var(--costs-subtle));
   border-color: var(--hairline);
 }
 
 button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
-  background-color: var(--costs-subtle);
+  background-color: var(--pantry-control-fill-hover, var(--costs-subtle));
   border-color: var(--costs-ink);
 }
 
@@ -680,15 +680,14 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   flex-shrink: 0;
 }
 
-/* An outline button has the edge of the fields beside it (the search box,
-   the selects), so one toolbar row has one border. A card, a table and a chip
-   keep the card border. */
+/* An outline button has the edge and the fill of the fields beside it (the
+   search box, the selects), so one toolbar row has one look. */
 .costs-control-btn {
   height: 34px;
   padding: 0 11px;
   border-radius: 9px;
   border: 1px solid var(--costs-control-border);
-  background: var(--costs-bg);
+  background: var(--pantry-control-fill, var(--costs-bg));
   color: var(--costs-ink);
   font-size: 12.5px;
   font-weight: 500;
@@ -703,12 +702,12 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
 }
 
 .costs-control-btn:hover:not(:disabled) {
-  background: var(--costs-subtle);
+  background: var(--pantry-control-fill-hover, var(--costs-subtle));
   border-color: var(--costs-ink-faint);
 }
 
 .costs-control-btn:is([aria-expanded="true"], [data-popup-open]) {
-  background: var(--costs-subtle);
+  background: var(--pantry-control-fill-hover, var(--costs-subtle));
   border-color: var(--costs-ink);
 }
 
@@ -902,7 +901,7 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   padding: 0 10px;
   border-radius: 7px;
   border: 1px solid var(--costs-control-border);
-  background: var(--costs-bg);
+  background: var(--pantry-control-fill, var(--costs-bg));
   transition:
     border-color 120ms ease,
     box-shadow 120ms ease;
@@ -2529,7 +2528,7 @@ button:where(.pantry-select-trigger).costs-forecast-select {
   padding: 0 11px;
   border-radius: 999px;
   border: 1px solid var(--costs-control-border);
-  background: var(--costs-bg);
+  background: var(--pantry-control-fill, var(--costs-bg));
   color: var(--costs-ink-2);
   font-size: 12px;
   font-weight: 500;
@@ -2538,7 +2537,7 @@ button:where(.pantry-select-trigger).costs-forecast-select {
 }
 
 .costs-sheets-trigger:hover {
-  background: var(--costs-hover);
+  background: var(--pantry-control-fill-hover, var(--costs-hover));
   border-color: var(--costs-ink-faint);
   color: var(--costs-ink);
 }
