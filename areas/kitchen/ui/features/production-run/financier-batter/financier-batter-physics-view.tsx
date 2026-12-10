@@ -30,6 +30,15 @@ import {
   inductionHob,
   inductionHobTitle,
 } from "../shared/induction-hob";
+import {
+  hobMuJoCoStage,
+  mixerMuJoCoStage,
+  RecipeMuJoCoKpiRows,
+  RecipeMuJoCoLedgerRows,
+  scaleMuJoCoStage,
+  useRecipeMuJoCo,
+  type RecipeMuJoCoState,
+} from "../shared/recipe-mujoco";
 import { RecipeChoice, RecipeScenarioForm } from "../shared/recipe-form";
 import {
   RecipeStageReadout,
@@ -199,9 +208,10 @@ function FinancierBatterPhysicsView(
     hob: FinancierHobModel;
     tool: FinancierMixerTool;
     frames: LiveSource<RecipeFrames<FinancierBatterSample>>;
+    mujoco: RecipeMuJoCoState;
   }>,
 ): React.ReactNode {
-  const { hob, tool, frames } = props;
+  const { hob, tool, frames, mujoco } = props;
   const m = useMessages(MESSAGES);
   const words = useMessages(RECIPE_VIEW_WORDS);
   const hobTitle = inductionHobTitle(hob);
@@ -218,6 +228,7 @@ function FinancierBatterPhysicsView(
       attributes={(sample) => ({
         "data-financier-batter-phase": sample.phase,
         "data-financier-batter-step": String(sample.step),
+        "data-mujoco-physics": mujoco.kind,
       })}
       label={m.label}
       canvasLabel={m.canvasLabel}
@@ -267,6 +278,7 @@ function FinancierBatterPhysicsView(
             m.scaleText(sample.scale.displayedG.toFixed(1), sample.scale.tared)
           }
         />
+        <RecipeMuJoCoKpiRows state={mujoco} />
       </dl>
       {physicsEvidenceVisible() && (
         <details>
@@ -327,18 +339,56 @@ export function FinancierBatterWorkspace(
     ) => void;
   }>,
 ): React.ReactNode {
+  const [activeRecipe, setActiveRecipe] = React.useState(props.recipe);
+  React.useEffect(() => {
+    setActiveRecipe(props.recipe);
+  }, [props.recipe]);
+
+  const mujoco = useRecipeMuJoCo(
+    "financier-batter",
+    `${activeRecipe.hob}:${activeRecipe.tool}`,
+    () => [
+      scaleMuJoCoStage("scale", "Ohaus", "financier-batter-batch", 0.726),
+      hobMuJoCoStage(
+        activeRecipe.hob,
+        "beurre-noisette",
+        0.158,
+        80,
+        4,
+        20,
+        2100,
+        0.91,
+      ),
+      mixerMuJoCoStage(
+        "financier-batter",
+        0.726,
+        activeRecipe.tool === "whip" ? 3 : 2,
+      ),
+    ],
+  );
+
   return (
     <RecipePlaybackWorkspace
       recipe={props.recipe}
       close={props.close}
       run={FINANCIER_BATTER_RUN}
-      content={(run) => financierBatterContent(run, props.applyToSchedule)}
+      simulationMode="mujoco"
+      content={(run) =>
+        financierBatterContent(
+          run,
+          mujoco,
+          setActiveRecipe,
+          props.applyToSchedule,
+        )
+      }
     />
   );
 }
 
 function financierBatterContent(
   run: RecipeRunView<FinancierBatterSample, FinancierBatterRecipeConfig>,
+  mujoco: RecipeMuJoCoState,
+  onRecipeApplied: (next: FinancierBatterRecipeConfig) => void,
   applyToSchedule:
     | ((outcome: Variant<FinancierBatterOutcome, "completed">) => void)
     | undefined,
@@ -353,6 +403,7 @@ function financierBatterContent(
         hob={recipe.hob}
         tool={recipe.tool}
         frames={frames}
+        mujoco={mujoco}
       />
     ),
     summary:
@@ -366,7 +417,10 @@ function financierBatterContent(
       <FinancierBatterScenarioForm
         recipe={recipe}
         notice={run.notice}
-        apply={(next) => run.apply(next, words.scenarioApplied(m.name))}
+        apply={(next) => {
+          onRecipeApplied(next);
+          run.apply(next, words.scenarioApplied(m.name));
+        }}
       />
     ),
     results: (
@@ -408,6 +462,7 @@ function financierBatterContent(
               )
             }
           />
+          <RecipeMuJoCoLedgerRows state={mujoco} />
         </dl>
       </>
     ),

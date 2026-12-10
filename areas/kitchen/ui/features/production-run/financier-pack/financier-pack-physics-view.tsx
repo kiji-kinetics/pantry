@@ -26,6 +26,15 @@ import { LiveText } from "../shared/live";
 import type { LiveSource } from "../shared/live-value";
 import { RecipeChoice, RecipeScenarioForm } from "../shared/recipe-form";
 import {
+  RecipeMuJoCoKpiRows,
+  RecipeMuJoCoLedgerRows,
+  registerMuJoCoStage,
+  scaleMuJoCoStage,
+  useRecipeMuJoCo,
+  type RecipeApplianceStage,
+  type RecipeMuJoCoState,
+} from "../shared/recipe-mujoco";
+import {
   RecipeStageReadout,
   RecipeStation,
   RecipeStepPills,
@@ -231,9 +240,12 @@ function cameras(
 }
 
 function FinancierPackPhysicsView(
-  props: Readonly<{ frames: LiveSource<RecipeFrames<FinancierPackSample>> }>,
+  props: Readonly<{
+    frames: LiveSource<RecipeFrames<FinancierPackSample>>;
+    mujoco: RecipeMuJoCoState;
+  }>,
 ): React.ReactNode {
-  const { frames } = props;
+  const { frames, mujoco } = props;
   const m = useMessages(MESSAGES);
   const words = useMessages(RECIPE_VIEW_WORDS);
   return (
@@ -244,6 +256,7 @@ function FinancierPackPhysicsView(
       attributes={(sample) => ({
         "data-financier-pack-phase": sample.phase,
         "data-financier-pack-step": String(sample.step),
+        "data-mujoco-physics": mujoco.kind,
       })}
       label={m.label}
       canvasLabel={m.canvasLabel}
@@ -320,6 +333,7 @@ function FinancierPackPhysicsView(
             )
           }
         />
+        <RecipeMuJoCoKpiRows state={mujoco} />
       </dl>
     </RecipeStation>
   );
@@ -353,18 +367,71 @@ export function FinancierPackWorkspace(
     applyToSchedule?: (outcome: CompletedPack) => void;
   }>,
 ): React.ReactNode {
+  const [activeRecipe, setActiveRecipe] = React.useState(props.recipe);
+  React.useEffect(() => {
+    setActiveRecipe(props.recipe);
+  }, [props.recipe]);
+
+  const mujoco = useRecipeMuJoCo(
+    "financier-pack",
+    `${activeRecipe.loadPreset}:${activeRecipe.crumbSamplePieces}`,
+    () => {
+      const totalPieces = activeRecipe.loadPreset === "single-load-8" ? 8 : 16;
+      const packedPieces = Math.max(
+        1,
+        totalPieces - activeRecipe.crumbSamplePieces,
+      );
+      const stages: RecipeApplianceStage[] = [
+        scaleMuJoCoStage(
+          "box-weigh",
+          "Ohaus box",
+          "financier-gift-box",
+          (packedPieces * 23.5) / 1000,
+          28,
+          2200,
+          0.65,
+        ),
+      ];
+      if (activeRecipe.crumbSamplePieces > 0) {
+        stages.push(
+          scaleMuJoCoStage(
+            "crumb-weigh",
+            "Crumb sample",
+            "financier-crumb-sample",
+            0.0235,
+            32,
+            2200,
+            0.65,
+          ),
+        );
+      }
+      stages.push(registerMuJoCoStage());
+      return stages;
+    },
+  );
+
   return (
     <RecipePlaybackWorkspace
       recipe={props.recipe}
       close={props.close}
       run={FINANCIER_PACK_RUN}
-      content={(run) => financierPackContent(run, props.applyToSchedule)}
+      simulationMode="mujoco"
+      content={(run) =>
+        financierPackContent(
+          run,
+          mujoco,
+          setActiveRecipe,
+          props.applyToSchedule,
+        )
+      }
     />
   );
 }
 
 function financierPackContent(
   run: RecipeRunView<FinancierPackSample, FinancierPackRecipeConfig>,
+  mujoco: RecipeMuJoCoState,
+  onRecipeApplied: (next: FinancierPackRecipeConfig) => void,
   applyToSchedule: ((outcome: CompletedPack) => void) | undefined,
 ): RecipeContent {
   const { recipe, frames, outcome } = run;
@@ -372,7 +439,7 @@ function financierPackContent(
   const words = RECIPE_VIEW_WORDS[portalLanguage()];
   return {
     title: m.title,
-    scene: <FinancierPackPhysicsView frames={frames} />,
+    scene: <FinancierPackPhysicsView frames={frames} mujoco={mujoco} />,
     summary:
       outcome?.kind === "completed" ? (
         <>
@@ -388,7 +455,10 @@ function financierPackContent(
       <FinancierPackScenarioForm
         recipe={recipe}
         notice={run.notice}
-        apply={(next) => run.apply(next, words.scenarioApplied(m.name))}
+        apply={(next) => {
+          onRecipeApplied(next);
+          run.apply(next, words.scenarioApplied(m.name));
+        }}
       />
     ),
     results: (
@@ -433,6 +503,7 @@ function financierPackContent(
               sample.coolingGrid.mouldInWashTray ? m.washStaged : m.inUse
             }
           />
+          <RecipeMuJoCoLedgerRows state={mujoco} />
         </dl>
       </>
     ),
