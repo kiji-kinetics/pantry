@@ -1046,7 +1046,11 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     const sections = distinctProductTypes(state.overview);
     const searchLower = state.search.trim().toLowerCase();
 
+    // One recipe has no search row: the menu on its name lists each product.
+    const oneRecipe =
+      state.tab === "recipes" && (state.recipesView ?? "one") === "one";
     const filteredProducts = calculation.products.filter((row) => {
+      if (oneRecipe) return true;
       if (
         state.sectionFilter !== "all" &&
         row.productType !== state.sectionFilter
@@ -1493,28 +1497,32 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                 />
               </>
             ) : (
-              <div className="costs-toolbar-row">
+              <div
+                className={`costs-toolbar-row${oneRecipe ? " is-brief" : ""}`}
+              >
                 {stage !== "profit" && stageViews}
-                <label className="costs-search-box">
-                  <Search size={14} aria-hidden="true" />
-                  <input
-                    type="search"
-                    placeholder={
-                      state.tab === "supplies"
-                        ? words.searchSupplies
-                        : words.searchMenu
-                    }
-                    value={state.search}
-                    onChange={(event) =>
-                      this.setState({
-                        ...state,
-                        search: event.currentTarget.value,
-                      })
-                    }
-                  />
-                </label>
+                {oneRecipe ? null : (
+                  <label className="costs-search-box">
+                    <Search size={14} aria-hidden="true" />
+                    <input
+                      type="search"
+                      placeholder={
+                        state.tab === "supplies"
+                          ? words.searchSupplies
+                          : words.searchMenu
+                      }
+                      value={state.search}
+                      onChange={(event) =>
+                        this.setState({
+                          ...state,
+                          search: event.currentTarget.value,
+                        })
+                      }
+                    />
+                  </label>
+                )}
 
-                {state.tab !== "supplies" && (
+                {state.tab !== "supplies" && !oneRecipe && (
                   <Select.Root
                     name="categoryFilter"
                     items={[

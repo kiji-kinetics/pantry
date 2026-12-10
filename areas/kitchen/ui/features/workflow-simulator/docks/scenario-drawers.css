@@ -632,6 +632,23 @@
   gap: 8px;
 }
 
+.scenario-canvas-import {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.scenario-canvas-import-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
 /* --- On-demand Version History panel --- */
 
 .scenario-history-panel {

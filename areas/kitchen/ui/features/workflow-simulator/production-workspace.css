@@ -200,7 +200,7 @@
   margin-bottom: 2px;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
 }
 .production-menu-subview fieldset > label {
   margin: 0;
@@ -274,7 +274,7 @@
 }
 :is(.production-menu-subview, .production-panel) .recipe-number-box > span {
   flex: none;
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
   font-size: 0.8rem;
   font-weight: 450;
 }
@@ -327,7 +327,7 @@
   margin: 0 0 4px;
   font-size: 0.8rem;
   line-height: 1.42;
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
 }
 .production-menu-subview form > p[role="status"] {
   order: 2;
@@ -356,7 +356,7 @@
 }
 .production-section-hint {
   font-size: 0.74rem;
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
 }
 .production-hybrid-list {
   display: grid;
@@ -404,7 +404,7 @@
 }
 .production-hybrid-wait-summary {
   font-size: 0.71rem;
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
 }
 .production-hybrid-wait-summary[data-multi="true"] {
   font-weight: 600;
@@ -427,7 +427,7 @@
   font-size: 0.68rem !important;
   gap: 3px;
   flex-shrink: 0;
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
 }
 .production-hybrid-steps,
 .production-hybrid-trays {
@@ -472,7 +472,7 @@
 .production-hybrid-step span,
 .production-hybrid-trays .production-canvas-node span {
   overflow: hidden;
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
   font-size: 0.76rem;
   text-overflow: ellipsis;
 }
@@ -526,7 +526,7 @@
 .production-canvas-node span {
   font-size: 0.72rem;
   line-height: 1.3;
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
   min-width: 0;
 }
 .production-panel {
@@ -634,7 +634,7 @@
     border-color 140ms ease;
 }
 .production-wait-summary button:not(:where(.pantry-select-trigger)) {
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
 }
 .production-batch-body p {
   margin: 2px 0;
@@ -718,7 +718,7 @@
 }
 .production-file-picker-hint {
   font-size: 0.7rem;
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
 }
 .production-file-picker input[type="file"] {
   min-width: 0;
@@ -808,7 +808,7 @@
   font-size: 0.82rem;
 }
 .production-details-dl dt {
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
   margin: 0;
 }
 .production-details-dl dd {
@@ -849,7 +849,7 @@
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--paper);
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
   font-size: 0.68rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1043,7 +1043,7 @@
   margin: 0;
   font-size: 0.75rem;
   max-width: 28ch;
-  color: var(--ink-2, var(--muted));
+  color: var(--ink-2);
 }
 .production-workspace
   button:not(:where(.pantry-select-trigger)).production-primary {

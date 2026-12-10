@@ -4,6 +4,7 @@ import {
   ChoiceCards,
   type ChoiceCardOption,
 } from "@kiji-kinetics/ui/choice-cards";
+import { Button } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -213,7 +214,7 @@ export function RecipeScenarioForm(
       }}
     >
       {props.children}
-      <button type="submit">{props.submit ?? messages.apply}</button>
+      <Button type="submit">{props.submit ?? messages.apply}</Button>
       <p role="status">{props.notice}</p>
     </form>
   );

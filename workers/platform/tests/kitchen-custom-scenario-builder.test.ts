@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { parseFloorLayoutDocument } from "@kiji-kinetics/bakery-model/bakery-floor-layout";
+import { importScenario } from "@kiji-kinetics/bakery-workflow";
 import {
   applySweepVariantToScenario,
   compileCustomerScenario,
 } from "@kiji-kinetics/production-simulation/customer-scenario-compiler";
+import { compileLatte } from "@kiji-kinetics/production-simulation/recipes/bakery/latte";
 import {
   applyStepType,
   buildCustomerScenarioDocument,
@@ -17,6 +19,7 @@ import {
   resolveDraftStaffWorkerIds,
   slugifyScenarioId,
   stepTypeFromStep,
+  stepsFromBakeryWorkflowDocument,
   timeStringToMinutes,
   wouldStepPrerequisiteCycle,
 } from "../../../areas/kitchen/ui/features/workflow-simulator/docks/custom-scenario-builder";
@@ -539,6 +542,58 @@ describe("custom-scenario-builder", () => {
       duplicated.document,
       layoutA,
     );
+    expect(compiled).toMatchObject({ ok: true });
+  });
+
+  it("imports a Plan 84 Workflow Canvas document into floor-mapped DAG steps that compile cleanly", async () => {
+    const latteDoc = importScenario(
+      await compileLatte({ revision: 1, milkG: 180 }),
+      {
+        title: "Caffe Latte",
+        recipe: "latte",
+      },
+    );
+    const importedSteps = stepsFromBakeryWorkflowDocument(latteDoc, layoutB);
+    expect(importedSteps.length).toBeGreaterThanOrEqual(2);
+    const metrics = computeWorkflowDagMetrics(importedSteps);
+    expect(metrics.hasCycle).toBe(false);
+    expect(metrics.criticalPathMinutes).toBeGreaterThan(0);
+
+    // Every imported step station maps onto layoutB's actual equipment IDs.
+    const validIds = new Set(layoutB.equipment.map((eq) => eq.instanceId));
+    for (const step of importedSteps) {
+      expect(validIds.has(step.stationId)).toBe(true);
+    }
+
+    // Putting the imported steps into a custom scenario compiles & admits cleanly on layoutB.
+    const draft = defaultCustomScenarioDraft(
+      summaryB,
+      layoutB,
+      "Asia/Tokyo",
+      "2026-12-10",
+    );
+    const withImported = {
+      ...draft,
+      workflows: [
+        {
+          ...draft.workflows[0]!,
+          productName: latteDoc.title,
+          steps: importedSteps,
+        },
+      ],
+      arrivals: [
+        { key: "arr-1", workflowKey: "wf-1", offsetMinutes: 0, batches: 2 },
+      ],
+    };
+    const built = buildCustomerScenarioDocument(
+      withImported,
+      summaryB,
+      layoutB,
+      "latte-imported",
+    );
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const compiled = await compileCustomerScenario(built.document, layoutB);
     expect(compiled).toMatchObject({ ok: true });
   });
 });
