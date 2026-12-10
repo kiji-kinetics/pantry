@@ -30,6 +30,7 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   projectSimulationToCosts,
   type CostsOverview,
+  type KitchenScenarioRevisionSummary,
   type KitchenScenarioSummary,
   type KitchenScenarioSweepResponse,
   type KitchenScenarioSweepVariantResult,
@@ -130,6 +131,31 @@ export type StoredCustomerScenario = Readonly<{
   document: CustomerScenarioDocument;
 }>;
 
+async function readScenarioDocumentByDigest(
+  env: Pick<Env, "ARCHIVE">,
+  organisationId: OrganisationId,
+  scenarioId: string,
+  digest: string,
+): Promise<CustomerScenarioDocument> {
+  const object = await env.ARCHIVE.get(
+    bakeryScenarioPrefix(organisationId) + digest,
+  );
+  if (object === null) {
+    throw new Error(`Customer scenario body missing for ${scenarioId}.`);
+  }
+  const content = await object.text();
+  if ((await sha256Hex(content)) !== digest) {
+    throw new Error(
+      `Customer scenario body digest mismatch for ${scenarioId}.`,
+    );
+  }
+  const parsed = parseCustomerScenarioDocument(JSON.parse(content));
+  if (!parsed.ok) {
+    throw new Error(`Stored customer scenario ${scenarioId} is invalid.`);
+  }
+  return parsed.value;
+}
+
 export async function readCustomerScenario(
   env: Pick<Env, "ARCHIVE">,
   db: OrganisationDatabase,
@@ -147,23 +173,257 @@ export async function readCustomerScenario(
     .bind(organisationId, scenarioId)
     .first<ScenarioRow>();
   if (row === null) return null;
-  const object = await env.ARCHIVE.get(
-    bakeryScenarioPrefix(organisationId) + row.current_digest,
+  const document = await readScenarioDocumentByDigest(
+    env,
+    organisationId,
+    scenarioId,
+    row.current_digest,
   );
-  if (object === null) {
-    throw new Error(`Customer scenario body missing for ${scenarioId}.`);
+  return { summary: mapScenarioSummary(row), document };
+}
+
+type ScenarioRevisionRow = Readonly<{
+  revision: number;
+  digest: string;
+  base_digest: string | null;
+  scenario_digest: string;
+  applied_by: string;
+  applied_at: number;
+}>;
+
+function workflowCriticalPathMinutes(
+  steps: CustomerScenarioDocument["workflows"][number]["steps"],
+): number {
+  const byKey = new Map(steps.map((s) => [s.stepKey, s]));
+  const finish = new Map<string, number>();
+  const walk = (key: string, visiting: Set<string>): number => {
+    const cached = finish.get(key);
+    if (cached !== undefined) return cached;
+    if (visiting.has(key)) return 0;
+    const step = byKey.get(key);
+    if (step === undefined) return 0;
+    visiting.add(key);
+    let prereqMax = 0;
+    for (const prereq of step.prerequisites) {
+      prereqMax = Math.max(prereqMax, walk(prereq, visiting));
+    }
+    visiting.delete(key);
+    const total = prereqMax + step.durationSeconds;
+    finish.set(key, total);
+    return total;
+  };
+  let maxSeconds = 0;
+  for (const step of steps) {
+    maxSeconds = Math.max(maxSeconds, walk(step.stepKey, new Set()));
   }
-  const content = await object.text();
-  if ((await sha256Hex(content)) !== row.current_digest) {
-    throw new Error(
-      `Customer scenario body digest mismatch for ${scenarioId}.`,
-    );
+  return Math.max(0, Math.round(maxSeconds / 60));
+}
+
+type CustomerScenarioRevisionList = Readonly<{
+  scenarioId: string;
+  currentRevision: number;
+  revisions: readonly KitchenScenarioRevisionSummary[];
+}>;
+
+/**
+ * Lists saved revisions of one customer scenario (newest first, up to 50)
+ * enriched with compact summary metadata from each stored JSON snapshot.
+ */
+export async function listCustomerScenarioRevisions(
+  env: Pick<Env, "ARCHIVE">,
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  scenarioId: string,
+): Promise<CustomerScenarioRevisionList | null> {
+  if (!SCENARIO_ID_PATTERN.test(scenarioId)) return null;
+  const head = await db
+    .prepare(
+      `SELECT current_revision
+         FROM kitchen_scenario
+        WHERE organisation_id = ? AND scenario_id = ?`,
+    )
+    .bind(organisationId, scenarioId)
+    .first<Readonly<{ current_revision: number }>>();
+  if (head === null) return null;
+
+  const rows = await db
+    .prepare(
+      `SELECT revision, digest, base_digest, scenario_digest, applied_by, applied_at
+         FROM kitchen_scenario_revision
+        WHERE organisation_id = ? AND scenario_id = ?
+        ORDER BY revision DESC
+        LIMIT 50`,
+    )
+    .bind(organisationId, scenarioId)
+    .all<ScenarioRevisionRow>();
+
+  const uniqueDigests = [...new Set(rows.results.map((r) => r.digest))];
+  const docsByDigest = new Map<string, CustomerScenarioDocument>(
+    await Promise.all(
+      uniqueDigests.map(
+        async (
+          digest,
+        ): Promise<readonly [string, CustomerScenarioDocument]> => [
+          digest,
+          await readScenarioDocumentByDigest(
+            env,
+            organisationId,
+            scenarioId,
+            digest,
+          ),
+        ],
+      ),
+    ),
+  );
+
+  const revisions: KitchenScenarioRevisionSummary[] = rows.results.map(
+    (row) => {
+      const doc = docsByDigest.get(row.digest)!;
+      const analyticsDemand = doc.demand.kind === "manual" ? null : doc.demand;
+      const totalStepCount = doc.workflows.reduce(
+        (sum, wf) => sum + wf.steps.length,
+        0,
+      );
+      return {
+        revision: row.revision,
+        digest: row.digest,
+        baseDigest: row.base_digest,
+        scenarioDigest: row.scenario_digest,
+        appliedBy: row.applied_by,
+        appliedAt: row.applied_at,
+        title: doc.title,
+        layoutId: doc.floorLayoutId,
+        staffCount: doc.staff.length,
+        workflowCount: doc.workflows.length,
+        totalStepCount,
+        demandKind: doc.demand.kind,
+        demandScalePct: analyticsDemand?.demandScalePct ?? null,
+        workflows: doc.workflows.map((wf) => ({
+          workflowId: wf.workflowId,
+          productName: wf.productName,
+          stepCount: wf.steps.length,
+          criticalPathMinutes: workflowCriticalPathMinutes(wf.steps),
+        })),
+      };
+    },
+  );
+
+  return {
+    scenarioId,
+    currentRevision: head.current_revision,
+    revisions,
+  };
+}
+
+/**
+ * Restores a historical scenario revision by appending it as a new revision
+ * (`current_revision + 1`) so history stays append-only. Refreshes
+ * `floorLayoutDigest` to the current stored layout digest before admission.
+ */
+export async function restoreCustomerScenarioRevision(
+  env: Pick<Env, "ARCHIVE">,
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  scenarioId: string,
+  targetRevision: number,
+  expectedRevision: number,
+  actor: string,
+  now: number,
+): Promise<Result<StoredCustomerScenario, CustomerScenarioError>> {
+  if (!SCENARIO_ID_PATTERN.test(scenarioId)) {
+    return {
+      ok: false,
+      error: {
+        code: "customer_scenario_not_found",
+        message: kitchenScenarioText("Scenario {scenarioId} was not found.", {
+          scenarioId,
+        }),
+      },
+    };
   }
-  const parsed = parseCustomerScenarioDocument(JSON.parse(content));
-  if (!parsed.ok) {
-    throw new Error(`Stored customer scenario ${scenarioId} is invalid.`);
+  const existing = await db
+    .prepare(
+      `SELECT current_revision
+         FROM kitchen_scenario
+        WHERE organisation_id = ? AND scenario_id = ?`,
+    )
+    .bind(organisationId, scenarioId)
+    .first<Readonly<{ current_revision: number }>>();
+  if (existing === null) {
+    return {
+      ok: false,
+      error: {
+        code: "customer_scenario_not_found",
+        message: kitchenScenarioText("Scenario {scenarioId} was not found.", {
+          scenarioId,
+        }),
+      },
+    };
   }
-  return { summary: mapScenarioSummary(row), document: parsed.value };
+  if (existing.current_revision !== expectedRevision) {
+    return {
+      ok: false,
+      error: {
+        code: "customer_scenario_stale",
+        message: kitchenScenarioText(
+          "Scenario {scenarioId} changed (expected revision {expected}, current {current}).",
+          {
+            scenarioId,
+            expected: String(expectedRevision),
+            current: existing.current_revision,
+          },
+        ),
+      },
+    };
+  }
+  const target = await db
+    .prepare(
+      `SELECT revision, digest, base_digest, scenario_digest, applied_by, applied_at
+         FROM kitchen_scenario_revision
+        WHERE organisation_id = ? AND scenario_id = ? AND revision = ?`,
+    )
+    .bind(organisationId, scenarioId, targetRevision)
+    .first<ScenarioRevisionRow>();
+  if (target === null) {
+    return {
+      ok: false,
+      error: {
+        code: "customer_scenario_not_found",
+        message: kitchenScenarioText(
+          "Scenario {scenarioId} revision {revision} was not found.",
+          { scenarioId, revision: targetRevision },
+        ),
+      },
+    };
+  }
+  const historicalDoc = await readScenarioDocumentByDigest(
+    env,
+    organisationId,
+    scenarioId,
+    target.digest,
+  );
+  const currentLayout = await readFloorLayout(
+    env,
+    db,
+    organisationId,
+    historicalDoc.floorLayoutId,
+  );
+  const restoredDoc: CustomerScenarioDocument =
+    currentLayout === null
+      ? historicalDoc
+      : {
+          ...historicalDoc,
+          floorLayoutDigest: currentLayout.summary.currentDigest,
+        };
+  return saveCustomerScenario(
+    env,
+    db,
+    organisationId,
+    restoredDoc,
+    expectedRevision,
+    actor,
+    now,
+  );
 }
 
 export type CustomerScenarioError = Readonly<{

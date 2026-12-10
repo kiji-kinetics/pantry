@@ -25,6 +25,7 @@
     "./language": "./language.tsx",
     "./overflow-toolbar": "./overflow-toolbar.tsx",
     "./page-components": "./page-components.tsx",
+    "./page-heading-actions": "./page-heading-actions.tsx",
     "./pantry-mark": "./pantry-mark.tsx",
     "./preferences/appearance-controls": "./preferences/appearance-controls.tsx",
     "./preferences/context": "./preferences/context.tsx",

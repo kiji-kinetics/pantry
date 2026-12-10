@@ -1033,6 +1033,7 @@
   height: 42px;
   padding-inline: 10px;
   border: 1px solid var(--pantry-control-border);
+  background: var(--pantry-control-fill, transparent);
   border-radius: 10px;
   color: var(--ink-2);
 }

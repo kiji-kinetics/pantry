@@ -10,6 +10,14 @@ export type CustomScenarioDemandKind =
 
 export type WalkSpeedPreset = "standard" | "brisk" | "congested-aisle";
 
+type StepKind = "work" | "wait" | "inspect";
+
+type StepSemanticRole =
+  "prep" | "bake" | "cool" | "pack" | "serve" | "clean" | "inspect";
+
+/** Plain-language 3-choice step type shown in Layer 3 ("More options"). */
+export type StepTypePreset = "hands_on" | "timer" | "check";
+
 export type DraftStaffRow = Readonly<{
   key: string;
   existingWorkerId?: string;
@@ -20,25 +28,28 @@ export type DraftStaffRow = Readonly<{
   hourlyRateMinor: number | null;
 }>;
 
-type ScenarioStepDocument =
-  CustomerScenarioDocument["workflows"][number]["steps"][number];
+export type DraftStepRow = Readonly<{
+  stepKey: string;
+  label: string;
+  kind: StepKind;
+  semanticRole: StepSemanticRole;
+  minutes: number;
+  stationId: string;
+  /** Empty means any available worker on shift. Ignored for `wait` / `inspect`. */
+  workerIds: readonly string[];
+  /** Prerequisite `stepKey`s within the same workflow. */
+  prerequisites: readonly string[];
+}>;
 
 export type DraftWorkflowRow = Readonly<{
   key: string;
   existingWorkflowId?: string;
   existingProductId?: string;
-  preservedSteps?: readonly ScenarioStepDocument[];
-  stepsEdited?: boolean;
   productName: string;
   commerceInventoryItemId: string | null;
   batchYieldPieces: number;
   outputDestinationRole: "serving" | "packed";
-  prepMinutes: number;
-  bakeMinutes: number;
-  packMinutes: number;
-  prepEquipmentId: string;
-  bakeEquipmentId: string;
-  packEquipmentId: string;
+  steps: readonly DraftStepRow[];
 }>;
 
 export type DraftArrivalRow = Readonly<{
@@ -70,6 +81,16 @@ export type CustomScenarioFormDraft = Readonly<{
   orderSlaMinutes: number;
   electricityRateMinorPerKwh: number | null;
   seed: number;
+}>;
+
+type WorkflowDagMetrics = Readonly<{
+  depthByKey: ReadonlyMap<string, number>;
+  finishMinutesByKey: ReadonlyMap<string, number>;
+  criticalPathMinutes: number;
+  handsOnMinutes: number;
+  timerMinutes: number;
+  checkMinutes: number;
+  hasCycle: boolean;
 }>;
 
 type LayoutEquipmentRoles = Readonly<{
@@ -149,6 +170,218 @@ export function pickEquipmentRoles(
   };
 }
 
+export function stepTypeFromStep(
+  step: Pick<DraftStepRow, "kind">,
+): StepTypePreset {
+  if (step.kind === "wait") return "timer";
+  if (step.kind === "inspect") return "check";
+  return "hands_on";
+}
+
+export function applyStepType(
+  step: DraftStepRow,
+  preset: StepTypePreset,
+): DraftStepRow {
+  if (preset === "timer") {
+    return {
+      ...step,
+      kind: "wait",
+      semanticRole: step.semanticRole === "cool" ? "cool" : "bake",
+      workerIds: [],
+    };
+  }
+  if (preset === "check") {
+    return {
+      ...step,
+      kind: "inspect",
+      semanticRole: "inspect",
+      workerIds: [],
+    };
+  }
+  return {
+    ...step,
+    kind: "work",
+    semanticRole:
+      step.semanticRole === "bake" ||
+      step.semanticRole === "cool" ||
+      step.semanticRole === "inspect"
+        ? "prep"
+        : step.semanticRole,
+  };
+}
+
+export function defaultStandardSteps(
+  layout: FloorLayoutDocument,
+  productName: string,
+  durations?: Readonly<{ prep?: number; bake?: number; pack?: number }>,
+): readonly DraftStepRow[] {
+  const roles = pickEquipmentRoles(layout);
+  const name = productName.trim();
+  const suffix = name.length > 0 ? ` ${name}` : "";
+  return [
+    {
+      stepKey: "prep",
+      label: `Prep${suffix}`.slice(0, 120),
+      kind: "work",
+      semanticRole: "prep",
+      minutes: durations?.prep ?? 12,
+      stationId: roles.prepId,
+      workerIds: [],
+      prerequisites: [],
+    },
+    {
+      stepKey: "bake",
+      label: `Bake${suffix}`.slice(0, 120),
+      kind: "wait",
+      semanticRole: "bake",
+      minutes: durations?.bake ?? 18,
+      stationId: roles.bakeId,
+      workerIds: [],
+      prerequisites: ["prep"],
+    },
+    {
+      stepKey: "pack",
+      label: `Finish & pack${suffix}`.slice(0, 120),
+      kind: "work",
+      semanticRole: "pack",
+      minutes: durations?.pack ?? 6,
+      stationId: roles.packId,
+      workerIds: [],
+      prerequisites: ["bake"],
+    },
+  ];
+}
+
+export function makeNextStepKey(
+  existing: readonly DraftStepRow[],
+  preferredLabel: string,
+): string {
+  const used = new Set(existing.map((s) => s.stepKey));
+  return uniqueSlug(preferredLabel, used, `step-${existing.length + 1}`);
+}
+
+export function computeWorkflowDagMetrics(
+  steps: readonly DraftStepRow[],
+): WorkflowDagMetrics {
+  const byKey = new Map(steps.map((s) => [s.stepKey, s]));
+  const depthByKey = new Map<string, number>();
+  const finishMinutesByKey = new Map<string, number>();
+  let hasCycle = false;
+
+  const walk = (
+    key: string,
+    visiting: Set<string>,
+  ): Readonly<{ depth: number; finish: number }> => {
+    const cachedDepth = depthByKey.get(key);
+    const cachedFinish = finishMinutesByKey.get(key);
+    if (cachedDepth !== undefined && cachedFinish !== undefined) {
+      return { depth: cachedDepth, finish: cachedFinish };
+    }
+    if (visiting.has(key)) {
+      hasCycle = true;
+      return { depth: 0, finish: 0 };
+    }
+    const step = byKey.get(key);
+    if (step === undefined) return { depth: 0, finish: 0 };
+    visiting.add(key);
+    let maxDepth = -1;
+    let maxFinish = 0;
+    for (const prereq of step.prerequisites) {
+      if (!byKey.has(prereq)) continue;
+      if (prereq === key) {
+        hasCycle = true;
+        continue;
+      }
+      const parent = walk(prereq, visiting);
+      maxDepth = Math.max(maxDepth, parent.depth);
+      maxFinish = Math.max(maxFinish, parent.finish);
+    }
+    visiting.delete(key);
+    const depth = maxDepth + 1;
+    const finish = maxFinish + Math.max(1, Math.round(step.minutes));
+    depthByKey.set(key, depth);
+    finishMinutesByKey.set(key, finish);
+    return { depth, finish };
+  };
+
+  let criticalPathMinutes = 0;
+  let handsOnMinutes = 0;
+  let timerMinutes = 0;
+  let checkMinutes = 0;
+
+  for (const step of steps) {
+    const { finish } = walk(step.stepKey, new Set());
+    criticalPathMinutes = Math.max(criticalPathMinutes, finish);
+    const mins = Math.max(1, Math.round(step.minutes));
+    if (step.kind === "wait") {
+      timerMinutes += mins;
+    } else if (step.kind === "inspect") {
+      checkMinutes += mins;
+    } else {
+      handsOnMinutes += mins;
+    }
+  }
+
+  return {
+    depthByKey,
+    finishMinutesByKey,
+    criticalPathMinutes,
+    handsOnMinutes,
+    timerMinutes,
+    checkMinutes,
+    hasCycle,
+  };
+}
+
+/**
+ * Returns true if adding `candidateParentKey` as a prerequisite of `stepKey`
+ * would introduce a cycle (including self-dependency).
+ */
+export function wouldStepPrerequisiteCycle(
+  steps: readonly DraftStepRow[],
+  stepKey: string,
+  candidateParentKey: string,
+): boolean {
+  if (stepKey === candidateParentKey) return true;
+  const byKey = new Map(steps.map((s) => [s.stepKey, s]));
+  const visited = new Set<string>();
+  const stack: string[] = [candidateParentKey];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    if (current === stepKey) return true;
+    if (visited.has(current)) continue;
+    visited.add(current);
+    const node = byKey.get(current);
+    if (node !== undefined) {
+      for (const parent of node.prerequisites) {
+        stack.push(parent);
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Resolves each draft staff row's stable `workerId` deterministically so the
+ * UI (`Assigned to`) and document builder agree before and after save.
+ */
+export function resolveDraftStaffWorkerIds(
+  staff: readonly DraftStaffRow[],
+): ReadonlyMap<string, string> {
+  const used = new Set<string>();
+  const map = new Map<string, string>();
+  staff.forEach((person, index) => {
+    const label = person.label.trim() || `Baker ${index + 1}`;
+    const workerId = uniqueSlug(
+      person.existingWorkerId ?? label,
+      used,
+      `baker-${index + 1}`,
+    );
+    map.set(person.key, workerId);
+  });
+  return map;
+}
+
 export function defaultCustomScenarioDraft(
   layoutSummary: KitchenFloorLayoutSummary,
   layout: FloorLayoutDocument,
@@ -188,12 +421,11 @@ export function defaultCustomScenarioDraft(
         commerceInventoryItemId: null,
         batchYieldPieces: 24,
         outputDestinationRole: "serving",
-        prepMinutes: 12,
-        bakeMinutes: 18,
-        packMinutes: 6,
-        prepEquipmentId: roles.prepId,
-        bakeEquipmentId: roles.bakeId,
-        packEquipmentId: roles.packId,
+        steps: defaultStandardSteps(layout, "Morning financier", {
+          prep: 12,
+          bake: 18,
+          pack: 6,
+        }),
       },
       {
         key: "wf-2",
@@ -201,12 +433,11 @@ export function defaultCustomScenarioDraft(
         commerceInventoryItemId: null,
         batchYieldPieces: 12,
         outputDestinationRole: "serving",
-        prepMinutes: 18,
-        bakeMinutes: 35,
-        packMinutes: 8,
-        prepEquipmentId: roles.prepId,
-        bakeEquipmentId: roles.bakeId,
-        packEquipmentId: roles.packId,
+        steps: defaultStandardSteps(layout, "Savoury pie", {
+          prep: 18,
+          bake: 35,
+          pack: 8,
+        }),
       },
     ],
     demandKind: "weekday_curve",
@@ -228,24 +459,12 @@ export function defaultCustomScenarioDraft(
   };
 }
 
-export function isCustomMultiStepWorkflow(wf: DraftWorkflowRow): boolean {
-  if (wf.stepsEdited === true || wf.preservedSteps === undefined) return false;
-  const keys = wf.preservedSteps.map((s) => s.stepKey);
-  return !(
-    keys.length === 3 &&
-    keys[0] === "prep" &&
-    keys[1] === "bake" &&
-    keys[2] === "pack"
-  );
-}
-
 export function draftFromCustomerScenario(
   document: CustomerScenarioDocument,
   layout: FloorLayoutDocument,
   fallbackTimeZone: string,
   fallbackLocalDate: string,
 ): CustomScenarioFormDraft {
-  const roles = pickEquipmentRoles(layout);
   const staff: DraftStaffRow[] = document.staff.map((person, index) => ({
     key: `staff-${index + 1}`,
     existingWorkerId: person.workerId,
@@ -260,56 +479,28 @@ export function draftFromCustomerScenario(
   const workflows: DraftWorkflowRow[] = document.workflows.map((wf, index) => {
     const key = `wf-${index + 1}`;
     workflowKeyById.set(wf.workflowId, key);
-    const prepStep =
-      wf.steps.find((s) => s.stepKey === "prep" || s.semanticRole === "prep") ??
-      wf.steps[0];
-    const bakeStep =
-      wf.steps.find(
-        (s) =>
-          s.stepKey === "bake" ||
-          s.semanticRole === "bake" ||
-          s.semanticRole === "cool",
-      ) ??
-      wf.steps[Math.min(1, wf.steps.length - 1)] ??
-      prepStep;
-    const packStep =
-      wf.steps.find(
-        (s) =>
-          s.stepKey === "pack" ||
-          s.semanticRole === "pack" ||
-          s.semanticRole === "serve",
-      ) ??
-      wf.steps[wf.steps.length - 1] ??
-      prepStep;
-
-    const toMinutes = (
-      seconds: number | undefined,
-      fallback: number,
-    ): number =>
-      seconds !== undefined && Number.isFinite(seconds) && seconds > 0
-        ? Math.max(1, Math.round(seconds / 60))
-        : fallback;
+    const steps: DraftStepRow[] = wf.steps.map((step) => ({
+      stepKey: step.stepKey,
+      label: step.label,
+      kind: step.kind,
+      semanticRole: step.semanticRole,
+      minutes: Math.max(1, Math.round(step.durationSeconds / 60)),
+      stationId: step.equipmentIds[0] ?? step.stationId,
+      workerIds: step.kind === "work" ? [...step.workerIds] : [],
+      prerequisites: [...step.prerequisites],
+    }));
 
     return {
       key,
       existingWorkflowId: wf.workflowId,
       existingProductId: wf.productId,
-      preservedSteps: wf.steps,
-      stepsEdited: false,
       productName: wf.productName,
       commerceInventoryItemId: wf.commerceInventoryItemId,
       batchYieldPieces: wf.batchYieldPieces,
       outputDestinationRole:
         wf.outputDestinationRole === "packed" ? "packed" : "serving",
-      prepMinutes: toMinutes(prepStep?.durationSeconds, 12),
-      bakeMinutes: toMinutes(bakeStep?.durationSeconds, 20),
-      packMinutes: toMinutes(packStep?.durationSeconds, 6),
-      prepEquipmentId:
-        prepStep?.equipmentIds[0] ?? prepStep?.stationId ?? roles.prepId,
-      bakeEquipmentId:
-        bakeStep?.equipmentIds[0] ?? bakeStep?.stationId ?? roles.bakeId,
-      packEquipmentId:
-        packStep?.equipmentIds[0] ?? packStep?.stationId ?? roles.packId,
+      steps:
+        steps.length > 0 ? steps : defaultStandardSteps(layout, wf.productName),
     };
   });
 
@@ -363,6 +554,13 @@ export function reconcileDraftWithLayout(
   const roles = pickEquipmentRoles(layout);
   const keepOr = (id: string, fallback: string): string =>
     validIds.has(id) ? id : fallback;
+  const fallbackForRole = (role: StepSemanticRole): string => {
+    if (role === "bake") return roles.bakeId;
+    if (role === "pack" || role === "cool" || role === "serve") {
+      return roles.packId;
+    }
+    return roles.prepId;
+  };
 
   return {
     ...draft,
@@ -373,15 +571,9 @@ export function reconcileDraftWithLayout(
     })),
     workflows: draft.workflows.map((wf) => ({
       ...wf,
-      prepEquipmentId: keepOr(wf.prepEquipmentId, roles.prepId),
-      bakeEquipmentId: keepOr(wf.bakeEquipmentId, roles.bakeId),
-      packEquipmentId: keepOr(wf.packEquipmentId, roles.packId),
-      preservedSteps: wf.preservedSteps?.map((step) => ({
+      steps: wf.steps.map((step) => ({
         ...step,
-        stationId: keepOr(step.stationId, roles.prepId),
-        equipmentIds: step.equipmentIds.map((eqId) =>
-          keepOr(eqId, roles.prepId),
-        ),
+        stationId: keepOr(step.stationId, fallbackForRole(step.semanticRole)),
       })),
     })),
   };
@@ -415,7 +607,7 @@ export function buildCustomerScenarioDocument(
       ? slugifyScenarioId(scenarioIdOverride, "custom-scenario")
       : slugifyScenarioId(normalized.title, "custom-scenario");
 
-  const usedWorkers = new Set<string>();
+  const workerIdByStaffKey = resolveDraftStaffWorkerIds(normalized.staff);
   const staff = normalized.staff.map((person, index) => {
     const label = person.label.trim() || `Baker ${index + 1}`;
     const start = Math.max(
@@ -427,11 +619,7 @@ export function buildCustomerScenarioDocument(
       Math.min(1440, Math.round(person.shiftEndMinute)),
     );
     return {
-      workerId: uniqueSlug(
-        person.existingWorkerId ?? label,
-        usedWorkers,
-        `baker-${index + 1}`,
-      ),
+      workerId: workerIdByStaffKey.get(person.key) ?? `baker-${index + 1}`,
       label: label.slice(0, 120),
       initialStationId: person.initialStationId,
       shiftStartMinute: start,
@@ -446,62 +634,88 @@ export function buildCustomerScenarioDocument(
 
   const usedWorkflows = new Set<string>();
   const workflowIdByKey = new Map<string, string>();
-  const workflows = normalized.workflows.map((wf, index) => {
+  const workflows: CustomerScenarioDocument["workflows"] = [];
+
+  for (let index = 0; index < normalized.workflows.length; index += 1) {
+    const wf = normalized.workflows[index]!;
     const name = wf.productName.trim() || `Product ${index + 1}`;
+    if (wf.steps.length === 0) {
+      return {
+        ok: false,
+        message: `Workflow "${name}" needs at least one step.`,
+      };
+    }
+    if (wf.steps.length > 48) {
+      return {
+        ok: false,
+        message: `Workflow "${name}" can have at most 48 steps.`,
+      };
+    }
+    const metrics = computeWorkflowDagMetrics(wf.steps);
+    if (metrics.hasCycle) {
+      return {
+        ok: false,
+        message: `Workflow "${name}" has circular step dependencies.`,
+      };
+    }
+
     const workflowId = uniqueSlug(
       wf.existingWorkflowId ?? name,
       usedWorkflows,
       `product-${index + 1}`,
     );
     workflowIdByKey.set(wf.key, workflowId);
-    const prepSec = Math.max(60, Math.round(wf.prepMinutes * 60));
-    const bakeSec = Math.max(60, Math.round(wf.bakeMinutes * 60));
-    const packSec = Math.max(60, Math.round(wf.packMinutes * 60));
-    const steps =
-      wf.stepsEdited !== true &&
-      wf.preservedSteps !== undefined &&
-      wf.preservedSteps.length > 0
-        ? wf.preservedSteps.map((step) => ({
-            ...step,
-            workerIds: step.workerIds.filter((id) => activeWorkerIds.has(id)),
-          }))
-        : [
-            {
-              stepKey: "prep",
-              label: `Prep ${name}`.slice(0, 120),
-              kind: "work" as const,
-              semanticRole: "prep" as const,
-              durationSeconds: prepSec,
-              equipmentIds: [wf.prepEquipmentId],
-              stationId: wf.prepEquipmentId,
-              workerIds: [],
-              prerequisites: [],
-            },
-            {
-              stepKey: "bake",
-              label: `Bake ${name}`.slice(0, 120),
-              kind: "wait" as const,
-              semanticRole: "bake" as const,
-              durationSeconds: bakeSec,
-              equipmentIds: [wf.bakeEquipmentId],
-              stationId: wf.bakeEquipmentId,
-              workerIds: [],
-              prerequisites: ["prep"],
-            },
-            {
-              stepKey: "pack",
-              label: `Finish & pack ${name}`.slice(0, 120),
-              kind: "work" as const,
-              semanticRole: "pack" as const,
-              durationSeconds: packSec,
-              equipmentIds: [wf.packEquipmentId],
-              stationId: wf.packEquipmentId,
-              workerIds: [],
-              prerequisites: ["bake"],
-            },
-          ];
 
-    return {
+    const usedStepKeys = new Set<string>();
+    const remappedStepKey = new Map<string, string>();
+    const normalizedStepKeys = wf.steps.map((step, sIdx) => {
+      const nextKey = uniqueSlug(
+        step.stepKey,
+        usedStepKeys,
+        `step-${sIdx + 1}`,
+      );
+      remappedStepKey.set(step.stepKey, nextKey);
+      return nextKey;
+    });
+
+    const steps = wf.steps.map((step, sIdx) => {
+      const stepKey = normalizedStepKeys[sIdx]!;
+      const label = (step.label.trim() || `Step ${sIdx + 1}`).slice(0, 120);
+      const durationSeconds = Math.max(
+        60,
+        Math.min(86_400, Math.round(step.minutes * 60)),
+      );
+      // Compiler invariants:
+      // - `inspect` holds zero equipment claims and no worker assignments.
+      // - `wait` claims its station equipment with zero worker assignments.
+      // - `work` claims its station equipment and optional pinned workers.
+      const equipmentIds = step.kind === "inspect" ? [] : [step.stationId];
+      const workerIds =
+        step.kind === "work"
+          ? [...new Set(step.workerIds.filter((id) => activeWorkerIds.has(id)))]
+          : [];
+      const prerequisites = [
+        ...new Set(
+          step.prerequisites
+            .map((p) => remappedStepKey.get(p))
+            .filter((p): p is string => p !== undefined && p !== stepKey),
+        ),
+      ].slice(0, 16);
+
+      return {
+        stepKey,
+        label,
+        kind: step.kind,
+        semanticRole: step.semanticRole,
+        durationSeconds,
+        equipmentIds,
+        stationId: step.stationId,
+        workerIds,
+        prerequisites,
+      };
+    });
+
+    workflows.push({
       workflowId,
       productId: wf.existingProductId ?? workflowId,
       productName: name.slice(0, 120),
@@ -513,8 +727,8 @@ export function buildCustomerScenarioDocument(
       ),
       outputDestinationRole: wf.outputDestinationRole,
       steps,
-    };
-  });
+    });
+  }
 
   const fallbackWorkflowId = workflows[0]!.workflowId;
   const maxOffset = Math.max(

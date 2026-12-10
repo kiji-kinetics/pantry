@@ -1239,7 +1239,30 @@ h2 {
 /* The tabs of a page that draws its own title, such as Agents. */
 .portal-heading-tabs {
   display: flex;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 24px;
+}
+
+/* The page tabs and the actions of the whole page share one row: the tabs at
+   the start, the actions (`PageHeadingActions`) at the end. */
+.portal-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  align-self: stretch;
+}
+
+.portal-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.portal-heading-actions:empty {
+  display: none;
 }
 
 .portal-heading > p,

@@ -5,6 +5,7 @@ import type { ConsoleSidebarNavigationGroup } from "@kiji-kinetics/ui/console-si
 import { PageTabs, type PageTab } from "@kiji-kinetics/ui/index";
 import { pageNavigation } from "@kiji-kinetics/ui/page-address";
 import { PageHeader } from "@kiji-kinetics/ui/page-components";
+import { PageHeadingActionsHost } from "@kiji-kinetics/ui/page-heading-actions";
 import { workspaceNavigationIcon } from "@kiji-kinetics/ui/page-icons";
 import {
   WORKSPACE_NAVIGATION,
@@ -203,7 +204,10 @@ export function WorkspacePageHeading(props: {
     );
   if (heading === "tabs")
     return tabs === null ? null : (
-      <div className="portal-heading-tabs">{tabs}</div>
+      <div className="portal-heading-tabs">
+        {tabs}
+        <PageHeadingActionsHost />
+      </div>
     );
   const header = workspacePageHeader(
     workspacePageDescriptor(props.page),

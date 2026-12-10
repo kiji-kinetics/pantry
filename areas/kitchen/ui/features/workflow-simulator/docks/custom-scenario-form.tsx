@@ -2,18 +2,19 @@ import React from "react";
 import type { FloorLayoutDocument } from "@kiji-kinetics/bakery-model/bakery-floor-layout";
 import type { KitchenFloorLayoutSummary } from "@kiji-kinetics/kitchen-control-api";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
-import { Button, Switch } from "@kiji-kinetics/ui/index";
+import { ActionMenu, Button, Switch } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import {
   buildCustomerScenarioDocument,
   defaultCustomScenarioDraft,
+  defaultStandardSteps,
   draftFromCustomerScenario,
-  isCustomMultiStepWorkflow,
   minutesToTimeString,
   pickEquipmentRoles,
   reconcileDraftWithLayout,
+  resolveDraftStaffWorkerIds,
   slugifyScenarioId,
   timeStringToMinutes,
   type CustomScenarioDemandKind,
@@ -29,6 +30,7 @@ import {
   saveCustomerScenarioRequest,
   type CustomerScenarioDetail,
 } from "./scenario-requests";
+import { ScenarioWorkflowDagEditor } from "./scenario-workflow-dag-editor";
 
 type FormTab = "basics" | "staff" | "workflows" | "demand" | "calibration";
 const FORM_TABS: readonly FormTab[] = [
@@ -43,6 +45,7 @@ const MESSAGES = defineMessages({
   en: {
     heading: "New custom scenario",
     editHeading: (revision: number) => `Edit scenario · r${revision}`,
+    historyPill: (revision: number) => `v${revision} · History`,
     duplicateHeading: "Duplicate scenario",
     copySuffix: " (copy)",
     needLayout:
@@ -54,8 +57,6 @@ const MESSAGES = defineMessages({
     layoutLoadFailed: "Could not load the selected floor layout stations.",
     retry: "Try again",
     reloadLatest: "Reload latest revision",
-    customStepsNote: (count: number) =>
-      `Preserving ${count} custom workflow steps unless step timings or stations are changed.`,
     tabs: {
       basics: "1. Basics & floor",
       staff: "2. Staff",
@@ -87,17 +88,14 @@ const MESSAGES = defineMessages({
     hourlyRateLabel: "Hourly rate (minor units)",
     workflowsHeading: "Product workflows",
     addWorkflow: "Add workflow",
+    workflowActionsLabel: (name: string) => `Actions for ${name}`,
+    resetToThreeSteps: "Reset to 3 basic steps",
+    removeWorkflow: "Remove workflow",
     productNameLabel: "Product name",
     batchYieldLabel: "Batch yield (pcs)",
     destinationLabel: "Output destination",
     destServing: "Serving counter",
     destPacked: "Packing counter",
-    prepMinLabel: "Prep (min)",
-    bakeMinLabel: "Bake / hold (min)",
-    packMinLabel: "Finish & pack (min)",
-    prepStationLabel: "Prep station",
-    bakeStationLabel: "Oven / main station",
-    packStationLabel: "Finish station",
     demandModeLabel: "Demand source",
     modeWeekday: "Weekday average curve",
     modeHistorical: "Historical day",
@@ -141,6 +139,7 @@ const MESSAGES = defineMessages({
   ja: {
     heading: "新規カスタムシナリオ",
     editHeading: (revision: number) => `シナリオを編集 · r${revision}`,
+    historyPill: (revision: number) => `v${revision} · 履歴`,
     duplicateHeading: "シナリオを複製",
     copySuffix: " (コピー)",
     needLayout:
@@ -153,8 +152,6 @@ const MESSAGES = defineMessages({
     layoutLoadFailed: "選択した間取りの機器構成を読み込めませんでした。",
     retry: "再試行",
     reloadLatest: "最新リビジョンを再読み込み",
-    customStepsNote: (count: number) =>
-      `工程の時間や機器を変更しない限り、保存済みの${count}ステップのカスタム工程を保持します。`,
     tabs: {
       basics: "1. 基本と間取り",
       staff: "2. 人員",
@@ -186,17 +183,14 @@ const MESSAGES = defineMessages({
     hourlyRateLabel: "時給（最小通貨単位）",
     workflowsHeading: "製品ワークフロー",
     addWorkflow: "ワークフローを追加",
+    workflowActionsLabel: (name: string) => `${name}の操作`,
+    resetToThreeSteps: "基本3工程にリセット",
+    removeWorkflow: "ワークフローを削除",
     productNameLabel: "製品名",
     batchYieldLabel: "バッチ出来高（個）",
     destinationLabel: "出力先",
     destServing: "提供カウンター",
     destPacked: "梱包カウンター",
-    prepMinLabel: "仕込み（分）",
-    bakeMinLabel: "焼成・待機（分）",
-    packMinLabel: "仕上げ・梱包（分）",
-    prepStationLabel: "仕込み機器",
-    bakeStationLabel: "オーブン・主機器",
-    packStationLabel: "仕上げ機器",
     demandModeLabel: "需要ソース",
     modeWeekday: "曜日平均カーブ",
     modeHistorical: "過去の日",
@@ -266,6 +260,7 @@ export type CustomScenarioFormProps = Readonly<{
   existingScenarioIds: ReadonlySet<string>;
   editScenarioId?: string;
   duplicateScenarioId?: string;
+  onOpenHistory?(): void;
   onCancel(): void;
   onSaved(
     scenarioId: string,
@@ -273,15 +268,6 @@ export type CustomScenarioFormProps = Readonly<{
     wasEdit: boolean,
   ): Promise<void>;
 }>;
-
-const WORKFLOW_STEP_FIELDS = new Set<keyof DraftWorkflowRow>([
-  "prepMinutes",
-  "bakeMinutes",
-  "packMinutes",
-  "prepEquipmentId",
-  "bakeEquipmentId",
-  "packEquipmentId",
-]);
 
 export function CustomScenarioForm(
   props: CustomScenarioFormProps,
@@ -538,6 +524,15 @@ export function CustomScenarioForm(
     [draft?.workflows],
   );
 
+  const staffOptionItems = React.useMemo(() => {
+    const staff = draft?.staff ?? [];
+    const ids = resolveDraftStaffWorkerIds(staff);
+    return staff.map((person, index) => ({
+      value: ids.get(person.key) ?? `baker-${index + 1}`,
+      label: person.label.trim() || `Baker ${index + 1}`,
+    }));
+  }, [draft?.staff]);
+
   const validation = React.useMemo(() => {
     if (draft === null || activeLayoutSummary === null || layoutDoc === null) {
       return null;
@@ -683,19 +678,10 @@ export function CustomScenarioForm(
   };
 
   const updateWorkflowRow = (key: string, patch: Partial<DraftWorkflowRow>) => {
-    const touchesSteps = (
-      Object.keys(patch) as (keyof DraftWorkflowRow)[]
-    ).some((field) => WORKFLOW_STEP_FIELDS.has(field));
     updateDraft((curr) => ({
       ...curr,
       workflows: curr.workflows.map((row) =>
-        row.key === key
-          ? {
-              ...row,
-              ...patch,
-              ...(touchesSteps ? { stepsEdited: true } : {}),
-            }
-          : row,
+        row.key === key ? { ...row, ...patch } : row,
       ),
     }));
   };
@@ -729,7 +715,18 @@ export function CustomScenarioForm(
       }}
     >
       <div className="custom-scenario-header-row">
-        <h4>{headingText}</h4>
+        <div className="custom-scenario-action-group">
+          <h4>{headingText}</h4>
+          {editingDetail !== null && props.onOpenHistory !== undefined && (
+            <button
+              type="button"
+              className="scenario-history-pill"
+              onClick={props.onOpenHistory}
+            >
+              {text.historyPill(editingDetail.summary.currentRevision)}
+            </button>
+          )}
+        </div>
         <Button type="button" variant="secondary" onClick={props.onCancel}>
           {text.cancel}
         </Button>
@@ -1043,252 +1040,171 @@ export function CustomScenarioForm(
               onClick={() => {
                 const n = nextCounter.current++;
                 const wfKey = `wf-${n}`;
-                updateDraft((c) => ({
-                  ...c,
-                  workflows: [
-                    ...c.workflows,
-                    {
-                      key: wfKey,
-                      productName: `Custom bake ${c.workflows.length + 1}`,
-                      commerceInventoryItemId: null,
-                      batchYieldPieces: 12,
-                      outputDestinationRole: "serving",
-                      prepMinutes: 10,
-                      bakeMinutes: 20,
-                      packMinutes: 5,
-                      prepEquipmentId: roles.prepId,
-                      bakeEquipmentId: roles.bakeId,
-                      packEquipmentId: roles.packId,
-                    },
-                  ],
-                }));
+                updateDraft((c) => {
+                  const productName = `Custom bake ${c.workflows.length + 1}`;
+                  return {
+                    ...c,
+                    workflows: [
+                      ...c.workflows,
+                      {
+                        key: wfKey,
+                        productName,
+                        commerceInventoryItemId: null,
+                        batchYieldPieces: 12,
+                        outputDestinationRole: "serving",
+                        steps: defaultStandardSteps(layoutDoc, productName, {
+                          prep: 10,
+                          bake: 20,
+                          pack: 5,
+                        }),
+                      },
+                    ],
+                  };
+                });
               }}
             >
               {text.addWorkflow}
             </Button>
           </div>
 
-          {draft.workflows.map((wf, index) => (
-            <div key={wf.key} className="custom-scenario-row-card">
-              <div className="custom-scenario-row-head">
-                <span>{wf.productName.trim() || `Product ${index + 1}`}</span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={draft.workflows.length <= 1}
-                  onClick={() =>
-                    updateDraft((c) => {
-                      const remaining = c.workflows.filter(
-                        (r) => r.key !== wf.key,
-                      );
-                      const fallbackKey = remaining[0]?.key ?? "";
-                      return {
-                        ...c,
-                        workflows: remaining,
-                        arrivals: c.arrivals.map((a) =>
-                          a.workflowKey === wf.key
-                            ? { ...a, workflowKey: fallbackKey }
-                            : a,
-                        ),
-                      };
-                    })
-                  }
-                >
-                  {text.remove}
-                </Button>
-              </div>
-              {isCustomMultiStepWorkflow(wf) &&
-                wf.preservedSteps !== undefined && (
-                  <p className="custom-scenario-hint">
-                    {text.customStepsNote(wf.preservedSteps.length)}
-                  </p>
-                )}
-              <div className="custom-scenario-grid">
-                <div className="custom-scenario-field">
-                  <label htmlFor={`wf-name-${wf.key}`}>
-                    {text.productNameLabel}
-                  </label>
-                  <input
-                    id={`wf-name-${wf.key}`}
-                    type="text"
-                    maxLength={120}
-                    value={wf.productName}
-                    onChange={(e) =>
-                      updateWorkflowRow(wf.key, {
-                        productName: e.currentTarget.value,
-                      })
+          {draft.workflows.map((wf, index) => {
+            const wfTitle = wf.productName.trim() || `Product ${index + 1}`;
+            return (
+              <div key={wf.key} className="custom-scenario-row-card">
+                <div className="custom-scenario-row-head">
+                  <span>{wfTitle}</span>
+                  <ActionMenu
+                    label={text.workflowActionsLabel(wfTitle)}
+                    align="end"
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        aria-label={text.workflowActionsLabel(wfTitle)}
+                      >
+                        ⋯
+                      </Button>
                     }
+                    sections={[
+                      {
+                        id: "workflow",
+                        items: [
+                          {
+                            id: "reset3",
+                            label: text.resetToThreeSteps,
+                            onSelect: () =>
+                              updateWorkflowRow(wf.key, {
+                                steps: defaultStandardSteps(layoutDoc, wfTitle),
+                              }),
+                          },
+                        ],
+                      },
+                      {
+                        id: "danger",
+                        items: [
+                          {
+                            id: "remove",
+                            label: text.removeWorkflow,
+                            tone: "danger",
+                            disabled: draft.workflows.length <= 1,
+                            onSelect: () =>
+                              updateDraft((c) => {
+                                const remaining = c.workflows.filter(
+                                  (r) => r.key !== wf.key,
+                                );
+                                const fallbackKey = remaining[0]?.key ?? "";
+                                return {
+                                  ...c,
+                                  workflows: remaining,
+                                  arrivals: c.arrivals.map((a) =>
+                                    a.workflowKey === wf.key
+                                      ? { ...a, workflowKey: fallbackKey }
+                                      : a,
+                                  ),
+                                };
+                              }),
+                          },
+                        ],
+                      },
+                    ]}
                   />
                 </div>
-                <div className="custom-scenario-field">
-                  <label htmlFor={`wf-yield-${wf.key}`}>
-                    {text.batchYieldLabel}
-                  </label>
-                  <input
-                    id={`wf-yield-${wf.key}`}
-                    type="number"
-                    min={1}
-                    max={500}
-                    value={wf.batchYieldPieces}
-                    onChange={(e) => {
-                      const v = Number(e.currentTarget.value);
-                      if (Number.isFinite(v) && v >= 1) {
-                        updateWorkflowRow(wf.key, {
-                          batchYieldPieces: Math.round(v),
-                        });
-                      }
-                    }}
-                  />
-                </div>
-                <div className="custom-scenario-field custom-scenario-field-span">
-                  <label htmlFor={`wf-dest-${wf.key}`}>
-                    {text.destinationLabel}
-                  </label>
-                  <Select.Root
-                    items={destinationItems}
-                    value={wf.outputDestinationRole}
-                    onValueChange={(value) => {
-                      if (value === "serving" || value === "packed") {
-                        updateWorkflowRow(wf.key, {
-                          outputDestinationRole: value,
-                        });
-                      }
-                    }}
-                  >
-                    <Select.Trigger
-                      id={`wf-dest-${wf.key}`}
-                      aria-label={text.destinationLabel}
+                <div className="custom-scenario-grid-3">
+                  <div className="custom-scenario-field">
+                    <label htmlFor={`wf-name-${wf.key}`}>
+                      {text.productNameLabel}
+                    </label>
+                    <input
+                      id={`wf-name-${wf.key}`}
+                      type="text"
+                      maxLength={120}
+                      value={wf.productName}
+                      onChange={(e) => {
+                        const value = e.currentTarget.value;
+                        updateWorkflowRow(wf.key, { productName: value });
+                      }}
+                    />
+                  </div>
+                  <div className="custom-scenario-field">
+                    <label htmlFor={`wf-yield-${wf.key}`}>
+                      {text.batchYieldLabel}
+                    </label>
+                    <input
+                      id={`wf-yield-${wf.key}`}
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={wf.batchYieldPieces}
+                      onChange={(e) => {
+                        const v = Number(e.currentTarget.value);
+                        if (Number.isFinite(v) && v >= 1) {
+                          updateWorkflowRow(wf.key, {
+                            batchYieldPieces: Math.round(v),
+                          });
+                        }
+                      }}
+                    />
+                  </div>
+                  <div className="custom-scenario-field">
+                    <label htmlFor={`wf-dest-${wf.key}`}>
+                      {text.destinationLabel}
+                    </label>
+                    <Select.Root
+                      items={destinationItems}
+                      value={wf.outputDestinationRole}
+                      onValueChange={(value) => {
+                        if (value === "serving" || value === "packed") {
+                          updateWorkflowRow(wf.key, {
+                            outputDestinationRole: value,
+                          });
+                        }
+                      }}
                     >
-                      <Select.Value />
-                    </Select.Trigger>
-                    <Select.ItemsPopup items={destinationItems} />
-                  </Select.Root>
+                      <Select.Trigger
+                        id={`wf-dest-${wf.key}`}
+                        aria-label={text.destinationLabel}
+                      >
+                        <Select.Value />
+                      </Select.Trigger>
+                      <Select.ItemsPopup items={destinationItems} />
+                    </Select.Root>
+                  </div>
                 </div>
+
+                <ScenarioWorkflowDagEditor
+                  workflowKey={wf.key}
+                  productName={wfTitle}
+                  steps={wf.steps}
+                  equipmentItems={equipmentItems}
+                  staffItems={staffOptionItems}
+                  defaultStationId={roles.prepId}
+                  onChange={(nextSteps) =>
+                    updateWorkflowRow(wf.key, { steps: nextSteps })
+                  }
+                />
               </div>
-              <div className="custom-scenario-grid-3">
-                <div className="custom-scenario-field">
-                  <label htmlFor={`wf-prep-min-${wf.key}`}>
-                    {text.prepMinLabel}
-                  </label>
-                  <input
-                    id={`wf-prep-min-${wf.key}`}
-                    type="number"
-                    min={1}
-                    max={240}
-                    value={wf.prepMinutes}
-                    onChange={(e) => {
-                      const v = Number(e.currentTarget.value);
-                      if (Number.isFinite(v) && v >= 1) {
-                        updateWorkflowRow(wf.key, { prepMinutes: v });
-                      }
-                    }}
-                  />
-                </div>
-                <div className="custom-scenario-field">
-                  <label htmlFor={`wf-bake-min-${wf.key}`}>
-                    {text.bakeMinLabel}
-                  </label>
-                  <input
-                    id={`wf-bake-min-${wf.key}`}
-                    type="number"
-                    min={1}
-                    max={240}
-                    value={wf.bakeMinutes}
-                    onChange={(e) => {
-                      const v = Number(e.currentTarget.value);
-                      if (Number.isFinite(v) && v >= 1) {
-                        updateWorkflowRow(wf.key, { bakeMinutes: v });
-                      }
-                    }}
-                  />
-                </div>
-                <div className="custom-scenario-field">
-                  <label htmlFor={`wf-pack-min-${wf.key}`}>
-                    {text.packMinLabel}
-                  </label>
-                  <input
-                    id={`wf-pack-min-${wf.key}`}
-                    type="number"
-                    min={1}
-                    max={240}
-                    value={wf.packMinutes}
-                    onChange={(e) => {
-                      const v = Number(e.currentTarget.value);
-                      if (Number.isFinite(v) && v >= 1) {
-                        updateWorkflowRow(wf.key, { packMinutes: v });
-                      }
-                    }}
-                  />
-                </div>
-                <div className="custom-scenario-field">
-                  <label htmlFor={`wf-prep-eq-${wf.key}`}>
-                    {text.prepStationLabel}
-                  </label>
-                  <Select.Root
-                    items={equipmentItems}
-                    value={wf.prepEquipmentId}
-                    onValueChange={(value) => {
-                      if (value !== null) {
-                        updateWorkflowRow(wf.key, { prepEquipmentId: value });
-                      }
-                    }}
-                  >
-                    <Select.Trigger
-                      id={`wf-prep-eq-${wf.key}`}
-                      aria-label={text.prepStationLabel}
-                    >
-                      <Select.Value />
-                    </Select.Trigger>
-                    <Select.ItemsPopup items={equipmentItems} />
-                  </Select.Root>
-                </div>
-                <div className="custom-scenario-field">
-                  <label htmlFor={`wf-bake-eq-${wf.key}`}>
-                    {text.bakeStationLabel}
-                  </label>
-                  <Select.Root
-                    items={equipmentItems}
-                    value={wf.bakeEquipmentId}
-                    onValueChange={(value) => {
-                      if (value !== null) {
-                        updateWorkflowRow(wf.key, { bakeEquipmentId: value });
-                      }
-                    }}
-                  >
-                    <Select.Trigger
-                      id={`wf-bake-eq-${wf.key}`}
-                      aria-label={text.bakeStationLabel}
-                    >
-                      <Select.Value />
-                    </Select.Trigger>
-                    <Select.ItemsPopup items={equipmentItems} />
-                  </Select.Root>
-                </div>
-                <div className="custom-scenario-field">
-                  <label htmlFor={`wf-pack-eq-${wf.key}`}>
-                    {text.packStationLabel}
-                  </label>
-                  <Select.Root
-                    items={equipmentItems}
-                    value={wf.packEquipmentId}
-                    onValueChange={(value) => {
-                      if (value !== null) {
-                        updateWorkflowRow(wf.key, { packEquipmentId: value });
-                      }
-                    }}
-                  >
-                    <Select.Trigger
-                      id={`wf-pack-eq-${wf.key}`}
-                      aria-label={text.packStationLabel}
-                    >
-                      <Select.Value />
-                    </Select.Trigger>
-                    <Select.ItemsPopup items={equipmentItems} />
-                  </Select.Root>
-                </div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

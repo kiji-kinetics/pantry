@@ -46,7 +46,7 @@
   border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
   color: var(--ink);
-  background: var(--ground);
+  background: var(--pantry-control-fill, var(--ground));
   font: inherit;
 }
 .recipes-page .recipes-search {
@@ -417,7 +417,7 @@
   padding: 8px 10px;
   border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
-  background: var(--ground);
+  background: var(--pantry-control-fill, var(--ground));
   color: var(--ink);
   font: inherit;
   line-height: 1.5;

@@ -297,7 +297,7 @@ a.brain-flow-card:hover {
   flex: 1 1 14rem;
   max-width: 22rem;
   min-height: 36px;
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
   border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
   padding: 0 var(--pantry-space-3);

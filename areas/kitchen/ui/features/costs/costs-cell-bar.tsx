@@ -2,8 +2,8 @@ import React from "react";
 
 /**
  * The bar above a Costs grid that shows the selected cell: its address, its
- * row and column, a field with the same value as the cell, and a note that
- * says what the value means. The Ingredients grid and the recipe lines grid
+ * row and column, a field with the same value as the cell, and, if needed,
+ * a note that says what the value means. The Ingredients grid and the recipe lines grid
  * use it; the margins grid has the formula bar, which also solves a price.
  */
 export function CostsCellBar(
@@ -18,7 +18,8 @@ export function CostsCellBar(
     fieldLabel: string;
     value: string;
     canEdit: boolean;
-    note: string;
+    /** What the value means, beside the field; none when the grid says it. */
+    note?: string;
     onFocus: (input: HTMLInputElement) => void;
     onBlur: () => void;
     onChange: (raw: string) => void;
@@ -53,9 +54,11 @@ export function CostsCellBar(
             }}
           />
         </label>
-        <div className="costs-fx-actions">
-          <span className="costs-fx-preview">{props.note}</span>
-        </div>
+        {props.note === undefined ? null : (
+          <div className="costs-fx-actions">
+            <span className="costs-fx-preview">{props.note}</span>
+          </div>
+        )}
       </div>
     </div>
   );

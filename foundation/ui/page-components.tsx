@@ -1,11 +1,13 @@
 import React from "react";
 import { Link } from "react-router";
+import { PageHeadingActionsHost } from "./page-heading-actions";
 import { PantryMark } from "./pantry-mark";
 
 export function PageHeader(props: {
   readonly title: string;
   readonly description: string | null;
-  /** The pages that share the title, as `PageTabs`. */
+  /** The pages that share the title, as `PageTabs`. The actions of the page
+   *  (`PageHeadingActions`) end the same row. */
   readonly tabs?: React.ReactNode;
 }): React.ReactNode {
   return (
@@ -13,7 +15,14 @@ export function PageHeader(props: {
       <h1 id="portal-page-title" tabIndex={-1}>
         {props.title}
       </h1>
-      {props.tabs}
+      {props.tabs === undefined || props.tabs === null ? (
+        <PageHeadingActionsHost />
+      ) : (
+        <div className="portal-heading-row">
+          {props.tabs}
+          <PageHeadingActionsHost />
+        </div>
+      )}
       {props.description === null ? null : <p>{props.description}</p>}
     </header>
   );

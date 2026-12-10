@@ -429,7 +429,7 @@ a.agent-attachment:hover {
   padding: 10px;
   border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
   color: var(--ink);
   font: inherit;
 }

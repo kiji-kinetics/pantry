@@ -13,7 +13,7 @@ import "./costs-chain.css";
 
 /**
  * The four stages of Costs & margins (Plan 109). Each stage owns one or more
- * sheets of the workbook; the chain strip opens a stage at its first sheet.
+ * sheets of the workbook; a step of the chain opens a stage at its first sheet.
  */
 export type CostsStage = "ingredients" | "recipes" | "prices" | "profit";
 
@@ -81,7 +81,7 @@ export function CostsChainStrip(
     supplierCount: number;
     recipeCount: number;
     presence: PresenceIndex;
-    /** Shows on the Profit card when a cash week falls below zero. */
+    /** Shows on the Profit step when a cash week falls below zero. */
     profitAlert: string | null;
     onSelectTab: (tab: CostsSheetTab) => void;
   }>,
@@ -96,41 +96,38 @@ export function CostsChainStrip(
   const active = stageOfTab(props.tab);
   const missing = summary.missingSupplyCostCount;
 
+  // Each stage shows one number. Its other facts are its hover text; a
+  // warning (a supply with no price, a cash shortfall) also shows in the row.
   const cards: Readonly<
-    Record<CostsStage, Readonly<{ value: string; note: React.ReactNode }>>
+    Record<
+      CostsStage,
+      Readonly<{ value: string; note: string; warning: string | null }>
+    >
   > = {
     ingredients: {
       value: text.perDay(money(numbers.supplySpendMinor)),
-      note: (
-        <>
-          {text.items(props.supplyCount)}
-          {props.supplierCount > 0
-            ? ` · ${text.suppliers(props.supplierCount)}`
-            : null}
-          {missing > 0 ? (
-            <span className="costs-chain-warn">
-              {" · "}
-              {text.withoutPrice(missing)}
-            </span>
-          ) : null}
-        </>
-      ),
+      note:
+        props.supplierCount > 0
+          ? `${text.items(props.supplyCount)} · ${text.suppliers(props.supplierCount)}`
+          : text.items(props.supplyCount),
+      warning: missing > 0 ? text.withoutPrice(missing) : null,
     },
     recipes: {
       value: text.perPiece(money(numbers.averageCostMinor)),
       note: `${text.recipes(props.recipeCount)} · ${text.unsoldPerPiece(money(numbers.averageUnsoldMinor))}`,
+      warning: null,
     },
     prices: {
       value: text.perPiece(money(numbers.averagePriceMinor)),
       note: text.soldPerDay(
         Math.round(numbers.unitsPerDay).toLocaleString("en-US"),
       ),
+      warning: null,
     },
     profit: {
       value: text.perDay(money(summary.dailyOperatingProfitMinor)),
-      note:
-        props.profitAlert ??
-        `${text.margin(summary.operatingMarginPct.toFixed(1))} · ${text.overhead(money(summary.dailyFixedCostMinor))}`,
+      note: `${text.margin(summary.operatingMarginPct.toFixed(1))} · ${text.overhead(money(summary.dailyFixedCostMinor))}`,
+      warning: props.profitAlert,
     },
   };
 
@@ -159,7 +156,8 @@ export function CostsChainStrip(
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                className={`costs-chain-card${stage === "profit" ? " is-profit" : ""}`}
+                className="costs-chain-card"
+                title={card.note}
                 data-surface-target={`tab:${STAGE_TABS[stage][0]}`}
                 onClick={() => {
                   if (!selected) props.onSelectTab(STAGE_TABS[stage][0]!);
@@ -170,7 +168,9 @@ export function CostsChainStrip(
                   <CostsTabPresenceDots peers={uniquePeers} />
                 </span>
                 <span className="costs-chain-value">{card.value}</span>
-                <span className="costs-chain-note">{card.note}</span>
+                {card.warning === null ? null : (
+                  <span className="costs-chain-warn">{card.warning}</span>
+                )}
               </button>
             </React.Fragment>
           );

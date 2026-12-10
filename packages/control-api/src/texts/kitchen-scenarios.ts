@@ -32,6 +32,8 @@ export const KITCHEN_SCENARIO_TEXTS = defineServerTexts({
   // A saved customer scenario.
   "Scenario {scenarioId} was not found.":
     "シナリオ {scenarioId} が見つかりません。",
+  "Scenario {scenarioId} revision {revision} was not found.":
+    "シナリオ {scenarioId} のリビジョン {revision} が見つかりません。",
   "Scenario {scenarioId} changed (expected revision {expected}, current {current}).":
     "シナリオ {scenarioId} は変更されています（想定の版 {expected}、現在の版 {current}）。",
   "Scenario {scenarioId} changed concurrently.":

@@ -1,5 +1,7 @@
 /* The Recipes stage of Costs & margins (Plan 109): one recipe with the cost
-   of each line and the levers of its margin, or all recipes as a grid. */
+   of each line and the levers of its margin, or all recipes as a grid. One
+   recipe is one column: its name and margin, where its price goes, the levers
+   in one line each, then the grid of its lines at the full width. */
 
 .costs-recipes-stage {
   display: flex;
@@ -57,29 +59,41 @@ button:where(.pantry-select-trigger).costs-recipe-picker {
   font-variant-numeric: tabular-nums;
 }
 
-/* Where the price goes: one bar of the parts of the price. */
+/* The key figure of the recipe, at the size of its name. */
+.costs-recipe-margin {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-inline-end: 4px;
+  font-size: 13px;
+  color: var(--costs-ink-muted);
+  white-space: nowrap;
+}
+
+.costs-recipe-margin strong {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--costs-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.costs-recipe-margin.is-loss strong {
+  color: var(--costs-neg-ink);
+}
+
+/* Where the price goes: one bar of the parts of the price, on the page
+   with no card. */
 .costs-price-split {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--costs-border);
-  border-radius: 12px;
-  background: var(--costs-bg);
-  box-shadow: var(--costs-shadow-xs);
-}
-
-.costs-price-split-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--costs-ink-muted);
 }
 
 .costs-price-split-bar {
   display: flex;
   gap: 2px;
-  block-size: 20px;
+  block-size: 12px;
 }
 
 .costs-price-split-part {
@@ -129,8 +143,9 @@ button:where(.pantry-select-trigger).costs-recipe-picker {
   --split-fill: var(--pantry-chart-accent-soft);
 }
 
+/* The second chart colour: the costs are apricot, the margin is green. */
 [data-part="unsold"] {
-  --split-fill: var(--pantry-state-warn);
+  --split-fill: var(--pantry-chart-second);
 }
 
 [data-part="fees"] {
@@ -146,68 +161,44 @@ button:where(.pantry-select-trigger).costs-recipe-picker {
   background: var(--split-fill, var(--costs-border));
 }
 
-/* The recipe lines and the levers: side by side, stacked on a narrow page. */
-.costs-recipe-body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 16px;
-}
-
 .costs-recipe-lines {
-  flex: 999 1 560px;
   min-inline-size: 0;
 }
 
+/* The levers: one line each, the gain and Try at the end. */
 .costs-levers {
-  flex: 1 1 300px;
-  min-inline-size: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border-radius: 12px;
-  background: var(--costs-subtle);
-  box-shadow: inset 0 0 0 1px var(--costs-border);
+  gap: 4px;
 }
 
 .costs-levers-title {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--costs-ink);
+  color: var(--costs-ink-muted);
 }
 
 .costs-levers-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
+  border-block-start: 1px solid var(--costs-border);
 }
 
 .costs-lever {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--costs-bg);
-  box-shadow: inset 0 0 0 1px var(--costs-border);
-}
-
-.costs-lever-top,
-.costs-lever-bottom {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
+  min-block-size: 40px;
+  padding-block: 4px;
+  border-block-end: 1px solid var(--costs-border);
 }
 
 .costs-lever-label {
-  font-size: 13px;
-  font-weight: 500;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: 13.5px;
   color: var(--costs-ink);
 }
 
@@ -219,33 +210,29 @@ button:where(.pantry-select-trigger).costs-recipe-picker {
   font-variant-numeric: tabular-nums;
 }
 
-.costs-lever .crm-bar-track {
-  block-size: 6px;
+/* The source of a price, in one word before it. */
+.costs-rate-source {
+  margin-inline-end: 6px;
+  font-size: 12px;
+  color: var(--costs-ink-muted);
 }
 
-/* The pieces of one day: a filled square is sold, an outline is unsold. */
-.costs-baked {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.costs-chain-warn > .costs-rate-source {
+  color: inherit;
 }
 
-.costs-baked-dots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+/* A recipe line is one line of text, so its row is lower than a sheet row:
+   the cell and its field give up the touch height of the other sheets. */
+.costs-recipe-lines-table tbody td {
+  height: 40px;
 }
 
-.costs-baked-dots i {
-  inline-size: 12px;
-  block-size: 12px;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1.5px var(--pantry-state-warn-text);
+.costs-recipe-lines-table tbody .costs-cell-box {
+  min-height: 39px;
 }
 
-.costs-baked-dots i[data-sold="true"] {
-  background: var(--pantry-state-ok);
-  box-shadow: none;
+.costs-recipe-lines-table tbody .costs-cell-input {
+  min-height: 0;
 }
 
 /* The total of the recipe lines: one batch and one piece. */
@@ -255,9 +242,7 @@ button:where(.pantry-select-trigger).costs-recipe-picker {
   font-weight: 600;
 }
 
-.costs-lever-note,
-.costs-levers-none,
-.costs-levers-hint {
+.costs-levers-none {
   margin: 0;
   font-size: 12px;
   color: var(--costs-ink-muted);

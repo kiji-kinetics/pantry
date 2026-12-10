@@ -71,6 +71,7 @@ import {
   type PortalFrameIdentity,
 } from "./account-menu";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { PageHeadingActionsScope } from "@kiji-kinetics/ui/page-heading-actions";
 import { workspacePageDocumentTitle } from "@kiji-kinetics/ui/page-names";
 import type { Language } from "@kiji-kinetics/std/language";
 import { SHELL_MESSAGES } from "./shell-messages";
@@ -559,19 +560,21 @@ export function WorkspaceLayout(props: {
         attention,
       }}
     >
-      <WorkspacePageHeading
-        workspace={{
-          organisationHandle: props.organisation.organisationHandle,
-          workspaceHandle: props.workspace.workspaceHandle,
-        }}
-        page={props.activePage}
-        resourceId={props.resourceId}
-        heading={props.heading}
-        chatOpen={props.chatOpen}
-        attention={attention}
-      />
-      {props.status}
-      <Outlet />
+      <PageHeadingActionsScope>
+        <WorkspacePageHeading
+          workspace={{
+            organisationHandle: props.organisation.organisationHandle,
+            workspaceHandle: props.workspace.workspaceHandle,
+          }}
+          page={props.activePage}
+          resourceId={props.resourceId}
+          heading={props.heading}
+          chatOpen={props.chatOpen}
+          attention={attention}
+        />
+        {props.status}
+        <Outlet />
+      </PageHeadingActionsScope>
       {props.chatOpen || voiceControlIsOn(props.organisationId) ? (
         <React.Suspense fallback={null}>
           <VoicePageMark

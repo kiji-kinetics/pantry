@@ -126,7 +126,7 @@
   border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
   color: var(--ink);
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
 }
 
 .checkout-profile-fields label,
@@ -842,7 +842,7 @@
   border: 1px solid var(--pantry-control-border);
   border-radius: 10px;
   color: var(--ink-strong);
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
 }
 
 .checkout-sites-add input[aria-invalid="true"] {

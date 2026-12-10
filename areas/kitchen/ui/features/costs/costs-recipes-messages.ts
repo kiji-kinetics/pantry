@@ -24,14 +24,12 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
       packaging: "Packaging",
       unsold: "Unsold pieces",
       taxFees: "Tax and fees",
-      margin: (pct: string) => `Margin, ${pct}%`,
-      loss: (pct: string) => `Loss, ${pct}%`,
+      margin: "Margin",
+      loss: "Loss",
     },
     splitLabel: (parts: string) => `The price of one piece: ${parts}`,
     lines: "Recipe lines",
     cellBar: "The selected recipe cell",
-    cellBarHint: (unit: string, pieces: string) =>
-      `The quantity for one batch of ${pieces}, in ${unit}`,
     oneBatch: (pieces: string) => `One batch of ${pieces}`,
     onePiece: "One piece",
     column: {
@@ -57,13 +55,19 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
       recipe: "Cost from its recipe",
       unpriced: "No price yet",
     },
+    /** The source in one word, before the price in its cell. */
+    sourceShort: {
+      standing_pack: "pack",
+      bulk_tier: "bulk",
+      fifo_lot: "lot",
+      weighted_lot: "lot avg",
+      recipe: "recipe",
+      unpriced: "",
+      packaging: "packaging",
+    },
     levers: "What moves this margin most",
     leverNone: "No lever changes the profit of this product.",
     leverGain: (money: string) => `+${money} a day`,
-    bakedLabel: (baked: number, sold: number, unsold: number) =>
-      `${baked} pieces baked, ${sold} sold, ${unsold} unsold`,
-    bakedNote: (baked: number, sold: number, unsold: number, money: string) =>
-      `${baked} baked, ${sold} sold. The ${unsold} unsold ${unsold === 1 ? "piece costs" : "pieces cost"} ${money} on each piece sold.`,
     leverBatches: (to: number, from: number) =>
       `Bake ${to} ${to === 1 ? "batch" : "batches"}, not ${from}`,
     leverBatchesNote: (to: number, from: number) =>
@@ -122,13 +126,12 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
       packaging: "包装",
       unsold: "売れ残り",
       taxFees: "税と手数料",
-      margin: (pct) => `利益 ${pct}%`,
-      loss: (pct) => `損失 ${pct}%`,
+      margin: "利益",
+      loss: "損失",
     },
     splitLabel: (parts) => `1個の価格: ${parts}`,
     lines: "レシピの行",
     cellBar: "選択中のレシピのセル",
-    cellBarHint: (unit, pieces) => `${pieces}個分の1回の量（${unit}）`,
     oneBatch: (pieces) => `1回分（${pieces}個）`,
     onePiece: "1個分",
     column: {
@@ -154,13 +157,18 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
       recipe: "レシピからの原価",
       unpriced: "価格がまだありません",
     },
+    sourceShort: {
+      standing_pack: "パック",
+      bulk_tier: "まとめ買い",
+      fifo_lot: "ロット",
+      weighted_lot: "ロット平均",
+      recipe: "レシピ",
+      unpriced: "",
+      packaging: "包装",
+    },
     levers: "この利益率を最も動かすもの",
     leverNone: "この商品の利益を変える項目はありません。",
     leverGain: (money) => `1日 +${money}`,
-    bakedLabel: (baked, sold, unsold) =>
-      `${baked}個焼いて${sold}個販売、売れ残り${unsold}個`,
-    bakedNote: (baked, sold, unsold, money) =>
-      `${baked}個焼いて${sold}個販売。売れ残り${unsold}個の原価は、売れた1個あたり${money}です。`,
     leverBatches: (to, from) => `${from}回ではなく${to}回焼く`,
     leverBatchesNote: (to, from) =>
       to === 0

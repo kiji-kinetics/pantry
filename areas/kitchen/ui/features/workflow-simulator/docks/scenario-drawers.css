@@ -78,7 +78,7 @@
   padding: 7px 10px;
   border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
   color: var(--ink);
   font: inherit;
   font-size: 13.5px;
@@ -307,9 +307,427 @@
   gap: 8px;
 }
 
+/* --- v3 Mini-DAG Workflow Step Editor & Version History --- */
+
+.scenario-history-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.scenario-history-pill:hover {
+  color: var(--ink);
+  background: var(--ground);
+}
+
+.scenario-dag-editor {
+  --scenario-dag-work: oklch(0.58 0.12 235);
+  --scenario-dag-timer: oklch(0.64 0.15 45);
+  --scenario-dag-check: oklch(0.58 0.12 165);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.scenario-dag-summary {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.scenario-dag-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--paper);
+  min-inline-size: 0;
+}
+
+.scenario-dag-scroll {
+  overflow-x: auto;
+  min-inline-size: 0;
+}
+
+.scenario-dag-svg {
+  display: block;
+}
+
+.scenario-dag-edge {
+  stroke: var(--border);
+  stroke-width: 1.4;
+}
+
+.scenario-dag-edge-active {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.scenario-dag-node {
+  cursor: pointer;
+  outline: none;
+}
+
+.scenario-dag-node-rect {
+  fill: var(--ground);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.scenario-dag-node:hover .scenario-dag-node-rect,
+.scenario-dag-node:focus-visible .scenario-dag-node-rect {
+  stroke: var(--ink-2);
+}
+
+.scenario-dag-node-selected .scenario-dag-node-rect {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1.7;
+}
+
+.scenario-dag-node-title {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.scenario-dag-node-meta {
+  fill: var(--ink-2);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.scenario-dag-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+
+.scenario-dag-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.scenario-dag-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.scenario-dag-dot {
+  display: inline-block;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.scenario-step-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.scenario-step-item {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.scenario-step-item:last-child {
+  border-bottom: 0;
+}
+
+.workflow-sweep-drawer .scenario-step-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  inline-size: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.workflow-sweep-drawer .scenario-step-row:hover {
+  background: var(--ground);
+}
+
+.workflow-sweep-drawer .scenario-step-item-open > .scenario-step-row {
+  background: var(--ground);
+  font-weight: 600;
+}
+
+.scenario-step-row-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.scenario-step-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scenario-step-tag {
+  padding: 1px 6px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.scenario-step-row-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.scenario-step-chevron {
+  color: var(--ink-2);
+}
+
+.scenario-step-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--hairline);
+  background: var(--paper);
+}
+
+.scenario-step-basics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(76px, 0.5fr) minmax(0, 1.1fr);
+  gap: 8px 10px;
+  min-inline-size: 0;
+}
+
+.scenario-step-editor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.workflow-sweep-drawer .scenario-step-more-toggle {
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.workflow-sweep-drawer .scenario-step-more-toggle:hover {
+  color: var(--ink);
+  background: var(--ground);
+}
+
+.scenario-step-advanced {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--hairline);
+}
+
+.scenario-step-field-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.scenario-step-type-group,
+.scenario-prereq-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scenario-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.scenario-chip:hover:not(:disabled) {
+  background: var(--ground);
+}
+
+.scenario-chip-active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.scenario-chip-active:hover:not(:disabled) {
+  background: var(--ink);
+}
+
+.scenario-chip:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.scenario-dag-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* --- On-demand Version History panel --- */
+
+.scenario-history-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.scenario-history-panel h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.scenario-history-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.scenario-history-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--ground);
+}
+
+.scenario-history-card-current {
+  border-color: var(--border);
+  background: var(--paper);
+}
+
+.scenario-history-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scenario-history-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.scenario-history-version {
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.scenario-history-current-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.scenario-history-author {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.scenario-history-changes {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: grid;
+  gap: 2px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.scenario-history-summary {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 560px) {
   .custom-scenario-grid,
-  .custom-scenario-grid-3 {
+  .custom-scenario-grid-3,
+  .scenario-step-basics-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

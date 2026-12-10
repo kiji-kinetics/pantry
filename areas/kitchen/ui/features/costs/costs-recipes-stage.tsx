@@ -184,6 +184,7 @@ function RecipePicker(
           </span>
         ) : null}
       </div>
+      {product !== null ? <RecipeMargin product={product} text={text} /> : null}
       <button
         type="button"
         className="costs-control-btn"
@@ -202,20 +203,38 @@ function OneRecipe(props: ProductPanelProps): React.ReactNode {
   return (
     <>
       <PriceSplit product={product} text={text} />
-      <div className="costs-recipe-body">
-        <div className="costs-recipe-lines">
-          {product.recipeId === null && product.bomLines.length === 0 ? (
-            <div className="costs-recipes-empty">
-              <strong>{text.noRecipe}</strong>
-              <span>{text.noRecipeHint}</span>
-            </div>
-          ) : (
-            <RecipeLinesGrid {...props} />
-          )}
-        </div>
-        <Levers {...props} />
+      <Levers {...props} />
+      <div className="costs-recipe-lines">
+        {product.recipeId === null && product.bomLines.length === 0 ? (
+          <div className="costs-recipes-empty">
+            <strong>{text.noRecipe}</strong>
+            <span>{text.noRecipeHint}</span>
+          </div>
+        ) : (
+          <RecipeLinesGrid {...props} />
+        )}
       </div>
     </>
+  );
+}
+
+/** The margin of one piece as a share of its price, such as "39.4". */
+function marginPercent(product: CalculatedProductMargin): string {
+  const price = Math.max(1, product.grossPriceMinor);
+  return ((product.netContributionUnitMinor / price) * 100).toFixed(1);
+}
+
+/** The key figure of a recipe: its margin, beside its name. */
+function RecipeMargin(
+  props: Readonly<{ product: CalculatedProductMargin; text: RecipesText }>,
+): React.ReactNode {
+  const { product, text } = props;
+  const loss = product.netContributionUnitMinor < 0;
+  return (
+    <span className={`costs-recipe-margin${loss ? " is-loss" : ""}`}>
+      {loss ? text.split.loss : text.split.margin}
+      <strong>{`${marginPercent(product)}%`}</strong>
+    </span>
   );
 }
 
@@ -230,9 +249,6 @@ function PriceSplit(
   // A typed COGS replaces the recipe cost: split it as the recipe splits.
   const cogsScale = bom > 0 ? product.effectiveCogsUnitMinor / bom : 1;
   const price = Math.max(1, product.grossPriceMinor);
-  const marginPct = ((product.netContributionUnitMinor / price) * 100).toFixed(
-    1,
-  );
   const parts = [
     {
       id: "ingredients",
@@ -258,8 +274,8 @@ function PriceSplit(
       id: "margin",
       label:
         product.netContributionUnitMinor >= 0
-          ? text.split.margin(marginPct)
-          : text.split.loss(marginPct),
+          ? text.split.margin
+          : text.split.loss,
       minor: product.netContributionUnitMinor,
     },
   ];
@@ -271,9 +287,6 @@ function PriceSplit(
       className="costs-price-split"
       aria-label={text.whereItGoes(money(price))}
     >
-      <h3 className="costs-price-split-title">
-        {text.whereItGoes(money(product.grossPriceMinor))}
-      </h3>
       <div
         className="costs-price-split-bar"
         role="img"
@@ -445,16 +458,7 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
       minWidth: 180,
       value: (line) => line.name,
       render: (line) => (
-        <div className="costs-product-meta">
-          <span className="costs-product-title">{line.name}</span>
-          <span
-            className={`costs-product-sub${line.hasCostTerms ? "" : " costs-chain-warn"}`}
-          >
-            {line.source === "direct_packaging"
-              ? text.packaging
-              : text.source[line.costSource]}
-          </span>
-        </div>
+        <span className="costs-product-title">{line.name}</span>
       ),
     },
     {
@@ -475,15 +479,30 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
       label: text.column.price,
       kind: "number",
       align: "end",
-      width: 120,
-      minWidth: 100,
+      width: 168,
+      minWidth: 140,
       value: (line) => line.effectiveRatePerBaseUnitMinor,
+      // The source of the price stands before it in a word; the hover has it in full.
       render: (line, rowIndex) =>
         readonlyGridCell(
           rowIndex,
           "price",
           text.priceCell(line.name),
-          rateText(line, currency, text, costsText.unitShort),
+          <span
+            className={line.hasCostTerms ? undefined : "costs-chain-warn"}
+            title={
+              line.source === "direct_packaging"
+                ? text.packaging
+                : text.source[line.costSource]
+            }
+          >
+            <span className="costs-rate-source">
+              {line.source === "direct_packaging"
+                ? text.sourceShort.packaging
+                : text.sourceShort[line.costSource]}
+            </span>
+            {rateText(line, currency, text, costsText.unitShort)}
+          </span>,
           "end",
         ),
     },
@@ -502,11 +521,15 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
           "cost_batch",
           text.costBatchCell(line.name),
           <CrmBar fraction={largest > 0 ? line.costPerBatchMinor / largest : 0}>
-            {money(line.costPerBatchMinor)}{" "}
-            <span className="costs-cell-muted">
-              {batchTotal > 0
-                ? `${Math.round((line.costPerBatchMinor / batchTotal) * 100)}%`
-                : ""}
+            {/* The bar shows the share of the batch; the hover gives it. */}
+            <span
+              title={
+                batchTotal > 0
+                  ? `${Math.round((line.costPerBatchMinor / batchTotal) * 100)}%`
+                  : undefined
+              }
+            >
+              {money(line.costPerBatchMinor)}
             </span>
           </CrmBar>,
         ),
@@ -557,10 +580,6 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
           fieldLabel={text.inBatchCell(pickedLine.name)}
           value={cellValue(pickedCell)}
           canEdit={props.canEdit}
-          note={text.cellBarHint(
-            costsText.unitShort[pickedCell.unit],
-            formatUnits(product.batchYield),
-          )}
           onFocus={(input) =>
             props.onFocusCell(pickedCell.cellKey, pickedCell.shown, input)
           }
@@ -601,39 +620,6 @@ type LeverCandidate = Omit<Lever, "gainMinor"> &
     shopNote?: (shopGain: string) => string;
   }>;
 
-/** The pieces of a day as squares: sold filled, unsold as an outline. */
-function BakedAndSold(props: ProductPanelProps): React.ReactNode {
-  const { product, text } = props;
-  const baked = Math.round(product.producedUnits);
-  const sold = Math.round(product.dailyTargetUnits);
-  const unsold = baked - sold;
-  if (product.fulfillmentKind !== "stocked" || unsold < 1) return null;
-  const money = moneyOf(product.currency);
-  return (
-    <div className="costs-baked">
-      {baked <= 72 ? (
-        <div
-          className="costs-baked-dots"
-          role="img"
-          aria-label={text.bakedLabel(baked, sold, unsold)}
-        >
-          {Array.from({ length: baked }, (_, index) => (
-            <i key={index} data-sold={index < sold} />
-          ))}
-        </div>
-      ) : null}
-      <p className="costs-lever-note">
-        {text.bakedNote(
-          baked,
-          sold,
-          unsold,
-          money(product.wasteAndSurplusUnitMinor),
-        )}
-      </p>
-    </div>
-  );
-}
-
 /** The levers of one product's margin, ranked by the daily profit they add. */
 function Levers(props: ProductPanelProps): React.ReactNode {
   const { product, text } = props;
@@ -645,47 +631,38 @@ function Levers(props: ProductPanelProps): React.ReactNode {
     // The levers follow the numbers of this product and the draft.
     [props.calculation, props.overview, product.productId],
   );
-  const best = levers[0]?.gainMinor ?? 0;
+  // One line a lever: what changes, the daily gain, and Try. The note of a
+  // lever and what Try does are in the hover.
   return (
-    <aside className="costs-levers" aria-label={text.levers}>
+    <section className="costs-levers" aria-label={text.levers}>
       <h3 className="costs-levers-title">{text.levers}</h3>
-      <BakedAndSold {...props} />
       {levers.length === 0 ? (
         <p className="costs-levers-none">{text.leverNone}</p>
       ) : (
         <ol className="costs-levers-list">
           {levers.map((lever) => (
             <li key={lever.id} className="costs-lever">
-              <div className="costs-lever-top">
-                <span className="costs-lever-label">{lever.label}</span>
-                <span className="costs-lever-gain">
-                  {text.leverGain(money(lever.gainMinor))}
-                </span>
-              </div>
-              <CrmBar
-                fraction={best > 0 ? lever.gainMinor / best : 0}
-                tone="positive"
+              <span className="costs-lever-label" title={lever.note}>
+                {lever.label}
+              </span>
+              <span className="costs-lever-gain">
+                {text.leverGain(money(lever.gainMinor))}
+              </span>
+              <button
+                type="button"
+                className="costs-control-btn"
+                disabled={!props.canEdit}
+                title={text.tryHint}
+                aria-label={text.tryLeverLabel(lever.label)}
+                onClick={() => props.onApplyChanges(lever.changes)}
               >
-                <span className="crm-sr-only">{money(lever.gainMinor)}</span>
-              </CrmBar>
-              <div className="costs-lever-bottom">
-                <span className="costs-lever-note">{lever.note}</span>
-                <button
-                  type="button"
-                  className="costs-control-btn"
-                  disabled={!props.canEdit}
-                  aria-label={text.tryLeverLabel(lever.label)}
-                  onClick={() => props.onApplyChanges(lever.changes)}
-                >
-                  {text.tryLever}
-                </button>
-              </div>
+                {text.tryLever}
+              </button>
             </li>
           ))}
         </ol>
       )}
-      <p className="costs-levers-hint">{text.tryHint}</p>
-    </aside>
+    </section>
   );
 }
 

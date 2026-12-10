@@ -55,6 +55,7 @@ import {
 } from "@kiji-kinetics/ui/formatting";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useLanguage } from "@kiji-kinetics/ui/language";
+import { PageHeadingActions } from "@kiji-kinetics/ui/page-heading-actions";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import {
   PageSkeleton,
@@ -1230,36 +1231,53 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
             </button>
           </span>
         )}
-        <button
-          type="button"
-          className="costs-ghost-btn"
-          disabled={
-            !canEdit ||
-            state.saving ||
-            (!hasAnyDraftCell &&
-              dirtyInfo.totalDirtyCount === 0 &&
-              dirtyInfo.whatIfPriceCount === 0 &&
-              projected.preset === "saved")
-          }
-          onClick={() => this.resetSheet()}
-        >
-          {words.reset}
-        </button>
-        {canEdit && (
-          <button
-            type="button"
-            className="costs-save-pill-btn"
-            disabled={
-              state.saving ||
-              dirtyInfo.saveableDirtyCount + dirtyRecipeKeys.size === 0
-            }
-            onClick={() => void this.saveChanges(projected)}
-          >
-            {state.saving ? text.saving : words.save}
-          </button>
-        )}
+        {/* Reset and Save changes show only while the draft has a change. */}
+        {canEdit &&
+          !state.saving &&
+          (hasAnyDraftCell ||
+            dirtyInfo.totalDirtyCount > 0 ||
+            dirtyInfo.whatIfPriceCount > 0 ||
+            projected.preset !== "saved") && (
+            <button
+              type="button"
+              className="costs-ghost-btn"
+              onClick={() => this.resetSheet()}
+            >
+              {words.reset}
+            </button>
+          )}
+        {canEdit &&
+          (state.saving ||
+            dirtyInfo.saveableDirtyCount + dirtyRecipeKeys.size > 0) && (
+            <button
+              type="button"
+              className="costs-save-pill-btn"
+              disabled={state.saving}
+              onClick={() => void this.saveChanges(projected)}
+            >
+              {state.saving ? text.saving : words.save}
+            </button>
+          )}
       </>
     );
+    // The view switch of a stage. It opens the search row, except in Profit,
+    // where it stands above the figures that it switches.
+    const stageViews =
+      stage === "recipes" ? (
+        <CostsStageViews
+          views={RECIPE_VIEWS}
+          value={state.recipesView ?? "one"}
+          labels={chain.view}
+          onChange={(recipesView) => this.setState({ ...state, recipesView })}
+        />
+      ) : (
+        <CostsStageViews
+          views={stageTabs(stage)}
+          value={state.tab}
+          labels={sheetViewLabels}
+          onChange={(tab) => this.selectTab(tab)}
+        />
+      );
 
     return (
       <div ref={this.surfaceRef} className="costs-sheet-page">
@@ -1292,7 +1310,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               </div>
             )}
 
-            <div className="costs-tabs-header-bar is-chain">
+            <PageHeadingActions>
               <CostsPresenceBar
                 view={state.sheetView}
                 presence={presence}
@@ -1301,7 +1319,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                 onRetry={() => this.sheetClient?.retry()}
                 actions={headerActions}
               />
-            </div>
+            </PageHeadingActions>
 
             <CostsChainStrip
               tab={state.tab}
@@ -1328,23 +1346,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               onSelectTab={(tab) => this.selectTab(tab)}
             />
 
-            {stage === "recipes" ? (
-              <CostsStageViews
-                views={RECIPE_VIEWS}
-                value={state.recipesView ?? "one"}
-                labels={chain.view}
-                onChange={(recipesView) =>
-                  this.setState({ ...state, recipesView })
-                }
-              />
-            ) : (
-              <CostsStageViews
-                views={stageTabs(stage)}
-                value={state.tab}
-                labels={sheetViewLabels}
-                onChange={(tab) => this.selectTab(tab)}
-              />
-            )}
+            {stage === "profit" && stageViews}
 
             {stage === "profit" && (
               <CostsKpiStrip
@@ -1492,6 +1494,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               </>
             ) : (
               <div className="costs-toolbar-row">
+                {stage !== "profit" && stageViews}
                 <label className="costs-search-box">
                   <Search size={14} aria-hidden="true" />
                   <input

@@ -163,7 +163,7 @@
   border: 1px solid var(--pantry-control-border);
   border-radius: 12px;
   color: var(--ink-strong);
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
   font: inherit;
   font-size: 14px;
 }

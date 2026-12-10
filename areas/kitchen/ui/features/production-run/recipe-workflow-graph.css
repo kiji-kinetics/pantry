@@ -1158,7 +1158,7 @@
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 400;
-  background: var(--ground);
+  background: var(--pantry-control-fill, var(--ground));
   border: 1px solid var(--pantry-control-border);
   border-radius: var(--pantry-radius-control);
 }

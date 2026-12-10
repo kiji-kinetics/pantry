@@ -48,7 +48,7 @@
   overflow: hidden;
   border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
-  background: var(--paper);
+  background: var(--pantry-control-fill, var(--paper));
   box-shadow: none;
   color: var(--ink-2);
   font: inherit;

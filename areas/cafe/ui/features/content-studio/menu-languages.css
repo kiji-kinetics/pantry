@@ -82,7 +82,7 @@
   box-sizing: border-box;
   border: 1px solid var(--pantry-control-border);
   border-radius: 8px;
-  background: transparent;
+  background: var(--pantry-control-fill, transparent);
   padding: 6px 8px;
   color: inherit;
   font: inherit;
