@@ -45,9 +45,13 @@ The owner's decisions of 10 December 2026:
 - **An entry never changes.** A correction is a reversal and a new entry. Each entry names
   its source: an order day, a delivery, waste, a payout, a receipt, a fixed entry, a bank
   line or a payroll file.
-- **One sales source in the books.** Square collects the card payments of the Register, so
-  a Square link to freee or Money Forward books the same sale a second time. Pantry is the
-  sales source, or the register link is. Never both.
+- **One source in the books.** Square collects the card payments of the Register, so a
+  Square link to freee or Money Forward books the same sale a second time. Pantry is the
+  sales source, or the register link is. Never both. The bank and card sync of the
+  accounting software books a payout, a supplier payment and a card bill a second time in
+  the same way (freee: 口座連携, with 自動で経理 and its 自動登録ルール; Money Forward and
+  Yayoi have the same kind of sync). Pantry books the bank and card lines from the
+  statements, so the shop turns off this sync for each bank and card account in the books.
 - **Pantry prepares the books. It does not file.** 税理士法 Article 52 keeps tax returns and
   tax advice for licensed tax accountants. Pantry makes no tax decision.
 - **The ledger is not a copy of the shop's records.** Refactor 19 keeps the orders, the
@@ -339,11 +343,17 @@ the totals at the close.
   bank transfer, Pay-easy) counts on the day when the money arrives, not on the day of the
   checkout.
 - A second close is refused (`day_already_closed`).
-- The feed gives `shop_day.closed`, and the feed drain (COM-03) asks Books to post the day.
-  The close id is the source, so a second delivery writes nothing.
+- The feed gives `shop_day.closed`. The feed drain (COM-03) puts the close id on the queue
+  of Books and moves its cursor on. It does not wait for the ledger engine.
+- The queue consumer reads the close from the commerce engine and posts the day. The close
+  id is the source, so a second delivery writes nothing.
 - **Books never refuses a delivery.** If it cannot post the day (a closed month, a rate that
-  is not 8% or 10%, a record of an unknown kind), it writes a draft with the reason. The
-  feed moves on.
+  is not 8% or 10%, a record of an unknown kind), it writes a draft with the reason.
+- **A failed call to the ledger engine retries.** The drafts are in the engine, so Books
+  cannot write a draft while the engine does not answer. The queue retries the message.
+  After the last retry the message goes to a dead-letter queue, and the Books page lists
+  the day. The month close lists each closed day with no entry and posts it again. The same
+  queue carries each other input that arrives with no person: an emailed bill.
 
 The entries of one closed day:
 
@@ -577,10 +587,15 @@ One CSV module writes the three formats from the ledger.
   form of it, goes into the reference field of the provider; phase 8 reads the length limit
   from the API schema. After an unknown answer, the connector looks for the journal before
   it writes again.
-- **The double-count check.** After each pushed month the connector reads the sales of the
-  month from the trial balance of the software. The ledger is the only sales source, so the
-  two figures must be equal. If the software shows more, the Books page and the agent say
-  that a second source also books sales, and name the difference.
+- **The double-count check.** After each pushed month the connector reads the trial balance
+  of the month from the software. The ledger is the only source of the sales and of the
+  bank and card lines, so the sales and the balance of each bank and card account must be
+  equal in both. If the software shows more sales, a register link also books sales. If a
+  bank or card balance is different, the sync of the software also books that account. The
+  Books page and the agent name the link and the difference.
+- **The CSV route cannot check.** Pantry cannot read the software of the accountant. So the
+  setup of the books and the first pack list the two links to turn off: the register link
+  and the bank and card sync.
 - **No customer data.** An entry holds totals. No name, email or card number leaves Pantry.
 - **Xero is for shops outside Japan** (GST 10% in Australia, 15% in New Zealand, 9% in
   Singapore). Such a shop gets a chart of accounts and tax categories of its country.
@@ -647,7 +662,9 @@ D1 row.
 
 The books object has no alarm and no timer, and its first call writes nothing when the
 books are current. It runs only while a request is open: about 300 requests a month for an
-active café, which is far below $0.01. Each write starts from an event: a day close, a
+active café, which is far below $0.01. The queue of Books carries about 90 messages a month
+for an active café (30 day closes, 60 emailed bills): about 270 operations, far below $0.01.
+An idle shop sends none. Each write starts from an event: a day close, a
 document, an upload, a month close or a
 push. A freee refresh token that no push uses for 90 days expires, and the admin connects
 again; nothing polls to keep it alive. Phases 2 and 8 run
@@ -665,7 +682,8 @@ Each phase ships alone and is useful alone.
    the trial balance and the account ledger, manual entries, `ledger_read` and
    `ledger_entry_reverse`.
 2. **The day close.** The engine close and summary, the cash step with the drawer and the
-   safe, the Register entry, the posting from the feed with a draft on a failure, store
+   safe, the Register entry, the posting from the feed through the queue of Books with a
+   draft on a failure and a retry when the engine does not answer, store
    credit, shipping and export lines, the waste entry, one rate, channel and day function,
    `day_close_read` and `day_close_propose`.
 3. **Purchases, payouts and stock.** The supplier T-number and the invoice state by date,
@@ -707,8 +725,10 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
    Assert the balanced entries for each rate and tender, the 課税売上返還 line of the refund,
    the 現金過不足 line, the cash to the safe, the waste transfer, the late sale in the next
    day, one entry after two feed deliveries, and the same rate on the receipt. A day in a
-   closed month gives a draft and the feed moves on. The agent stages a close from "52,300
-   in the drawer"; the operator approves in the chat; a viewer's agent is refused.
+   closed month gives a draft and the feed moves on. A ledger engine that fails two calls
+   gets the day on the third, and the feed cursor does not wait. The agent stages a close
+   from "52,300 in the drawer"; the operator approves in the chat; a viewer's agent is
+   refused.
 3. `books-purchases.test.ts`: a fake Gmail delivers an 8% and a 10% bill, a bill from a
    supplier with no T-number and a scanned bill with no text. Assert that each one waits
    for a person, also one that names a known supplier from an unknown sender. After the
@@ -734,8 +754,8 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
 7. `freee-books-push.test.ts`: OAuth with a company choice, the master map with one account
    that has no match, one manual journal for each entry, no second journal after a lost
    answer, one refresh for two parallel pushes, the double-count notice when the fake
-   company has other sales. Then `idle-tenant-cost.test.ts`. Phases 9 and 10 repeat it with
-   their provider.
+   company has other sales, and when its bank sync books a payout a second time. Then
+   `idle-tenant-cost.test.ts`. Phases 9 and 10 repeat it with their provider.
 
 ## Decisions for the owner
 
@@ -751,8 +771,10 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
 
 - **Recommendation:** the ledger. Only it has the rate, the refunds, the cash count and the
   tender of each sale.
-- **Cost:** the owner turns off the sales link of Square (and of any other register app)
-  in the accounting software, one time.
+- **Cost:** the owner turns off two links in the accounting software, one time: the sales
+  link of Square (and of any other register app), and the bank and card sync of each
+  account in the books. The bank and card sync is off in each case, because Pantry always
+  books the bank and card lines.
 - **Default:** the ledger, with the register link off. A shop that keeps the link sets
   "Sales come from my register app"; the pack then leaves out the sales entries.
 
@@ -782,17 +804,18 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
 
 ## Not in this plan
 
-| What                                                                              | Why                                                                                                                                                              |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bank API feeds                                                                    | In Japan an API link to a bank needs FSA registration as an 電子決済等代行業者 and a contract with each bank. Use the CSV upload, or later a licensed aggregator |
-| Tax returns and tax advice                                                        | 税理士法 Article 52 keeps them for licensed tax accountants. The agents prepare the books; tax decisions stay with the accountant                                |
-| Payroll calculation                                                               | Pay, withholding and social insurance follow their own rules. Books takes the totals from a payroll CSV                                                          |
-| Statutory outputs: financial statements, tax forms, e-filing, JIIMA certification | Each is a product of its own with legal review. The trial balance and the account ledger are working views, not statements                                       |
-| Depreciation                                                                      | The accountant books it at the year end                                                                                                                          |
-| A T-number lookup in the register of the National Tax Agency                      | Phase 3 checks the form only                                                                                                                                     |
-| Receipt photos by WhatsApp or Slack                                               | The WhatsApp webhook takes text only (INB-01), and a chat app makes a photo smaller than the scanner rules allow. **Add a receipt** in the Portal is the route   |
-| A ledger in more than one currency                                                | A ledger has the shop currency. A shop outside Japan gets a ledger in its own currency (phase 10)                                                                |
-| A ledger engine in Rust                                                           | The work is storage and rules, not computation. The contract permits a later engine in a different language with no change in Pantry                             |
-| A public product of the ledger engine                                             | No sign-up, no price and no page of its own. A second product can use the engine through its contract when it exists                                             |
+| What                                                                              | Why                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bank API feeds                                                                    | In Japan an API link to a bank needs FSA registration as an 電子決済等代行業者 and a contract with each bank. Use the CSV upload, or later a licensed aggregator                                                                                                                                                                                         |
+| Bank lines from the sync of freee as an input                                     | Owner decision, 11 December 2026: a shop with the freee connector turns off the bank and card sync. The public API reads a synced line (`wallet_txns`) but cannot mark it as handled or link it to a manual journal, so a rule or a person in freee can book it a second time. A hash cannot help: the two records have different fields and two writers |
+| Tax returns and tax advice                                                        | 税理士法 Article 52 keeps them for licensed tax accountants. The agents prepare the books; tax decisions stay with the accountant                                                                                                                                                                                                                        |
+| Payroll calculation                                                               | Pay, withholding and social insurance follow their own rules. Books takes the totals from a payroll CSV                                                                                                                                                                                                                                                  |
+| Statutory outputs: financial statements, tax forms, e-filing, JIIMA certification | Each is a product of its own with legal review. The trial balance and the account ledger are working views, not statements                                                                                                                                                                                                                               |
+| Depreciation                                                                      | The accountant books it at the year end                                                                                                                                                                                                                                                                                                                  |
+| A T-number lookup in the register of the National Tax Agency                      | Phase 3 checks the form only                                                                                                                                                                                                                                                                                                                             |
+| Receipt photos by WhatsApp or Slack                                               | The WhatsApp webhook takes text only (INB-01), and a chat app makes a photo smaller than the scanner rules allow. **Add a receipt** in the Portal is the route                                                                                                                                                                                           |
+| A ledger in more than one currency                                                | A ledger has the shop currency. A shop outside Japan gets a ledger in its own currency (phase 10)                                                                                                                                                                                                                                                        |
+| A ledger engine in Rust                                                           | The work is storage and rules, not computation. The contract permits a later engine in a different language with no change in Pantry                                                                                                                                                                                                                     |
+| A public product of the ledger engine                                             | No sign-up, no price and no page of its own. A second product can use the engine through its contract when it exists                                                                                                                                                                                                                                     |
 
 A full accounting product gets a new review when 30 or more shops use the ledger.
