@@ -11,11 +11,11 @@
    popover and the actions in the page heading render outside the page, so
    they take the tokens too. */
 :where(
-    .costs-sheet-page,
-    .costs-header-actions,
-    .costs-assumptions-popover,
-    .costs-sheets-popover
-  ) {
+  .costs-sheet-page,
+  .costs-header-actions,
+  .costs-assumptions-popover,
+  .costs-sheets-popover
+) {
   --costs-bg: var(--paper);
   --costs-subtle: color-mix(in oklch, var(--paper), var(--surface) 55%);
   --costs-hover: var(--pantry-hover);
@@ -27,7 +27,11 @@
   --costs-border: var(--border);
   --costs-control-border: var(--pantry-control-border);
   --costs-border-soft: color-mix(in oklch, var(--border) 65%, transparent);
-  --costs-border-strong: color-mix(in oklch, var(--border), var(--hairline) 18%);
+  --costs-border-strong: color-mix(
+    in oklch,
+    var(--border),
+    var(--hairline) 18%
+  );
   --costs-pos-ink: var(--ok-text);
   --costs-pos-bg: var(--ok-bg);
   --costs-neg-ink: var(--danger-text);
@@ -2475,7 +2479,10 @@ button:where(.pantry-select-trigger).costs-forecast-select {
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
 .costs-sheets-trigger:hover {
@@ -2648,15 +2655,5 @@ button:where(.pantry-select-trigger).costs-forecast-select {
 
   .costs-overhead-chips {
     flex-wrap: wrap;
-  }
-}
-
-@media (max-width: 960px) {
-  .portal-main[data-page="costs"] > .portal-main-inner > .portal-heading {
-    padding: 36px 20px 24px;
-  }
-
-  .costs-page-canvas {
-    padding: 40px 20px 44px;
   }
 }
