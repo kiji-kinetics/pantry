@@ -13,6 +13,12 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 type Props = Readonly<{
   prepared(recipe: CafeShiftRecipeConfig): void;
+  previewChanged?: (
+    preview: Readonly<{
+      appliance: CafeShiftAppliance;
+      grinder: CafeShiftGrinder;
+    }>,
+  ) => void;
 }>;
 
 type State = Readonly<{
@@ -213,6 +219,13 @@ export class CafeShiftRecipeAuthor extends React.Component<Props, State> {
     check: DEFAULT_CAFE_SHIFT_RECIPE.check,
   };
 
+  componentDidMount(): void {
+    this.props.previewChanged?.({
+      appliance: this.state.appliance,
+      grinder: this.state.grinder,
+    });
+  }
+
   private submit(event: React.FormEvent): void {
     event.preventDefault();
     this.props.prepared({
@@ -261,8 +274,12 @@ export class CafeShiftRecipeAuthor extends React.Component<Props, State> {
           items={messages.applianceItems}
           value={this.state.appliance}
           choose={(value) => {
-            this.setState({
-              appliance: value === "eagle-one" ? "eagle-one" : "linea",
+            const appliance: CafeShiftAppliance =
+              value === "eagle-one" ? "eagle-one" : "linea";
+            this.setState({ appliance });
+            this.props.previewChanged?.({
+              appliance,
+              grinder: this.state.grinder,
             });
           }}
         />
@@ -272,13 +289,16 @@ export class CafeShiftRecipeAuthor extends React.Component<Props, State> {
           items={messages.grinderItems}
           value={this.state.grinder}
           choose={(v) => {
-            this.setState({
-              grinder:
-                v === "option-o-lagom-casa" ||
-                v === "timemore-bricks-01s" ||
-                v === "fellow-opus-2"
-                  ? v
-                  : "miicoffee-df64-gen2",
+            const grinder: CafeShiftGrinder =
+              v === "option-o-lagom-casa" ||
+              v === "timemore-bricks-01s" ||
+              v === "fellow-opus-2"
+                ? v
+                : "miicoffee-df64-gen2";
+            this.setState({ grinder });
+            this.props.previewChanged?.({
+              appliance: this.state.appliance,
+              grinder,
             });
           }}
         />

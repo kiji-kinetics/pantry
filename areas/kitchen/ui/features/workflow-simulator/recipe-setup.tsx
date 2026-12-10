@@ -137,11 +137,21 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
     case "loose-tin":
       return <LooseTinRecipeAuthor prepared={oven} />;
     case "espresso":
-      return <EspressoRecipeAuthor prepared={oven} />;
+      return (
+        <EspressoRecipeAuthor
+          prepared={oven}
+          previewChanged={(preview) =>
+            props.previewEquipment?.({ kind: "espresso-bar", ...preview })
+          }
+        />
+      );
     case "latte":
       return (
         <LatteRecipeAuthor
           prepared={(value) => prepared({ kind: "latte", value })}
+          previewChanged={(preview) =>
+            props.previewEquipment?.({ kind: "espresso-bar", ...preview })
+          }
         />
       );
     case "matcha-latte":
@@ -271,6 +281,9 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
             <p className="recipe-setup-group-label">{text.workcellPhysics}</p>
             <CafeShiftRecipeAuthor
               prepared={(value) => prepared({ kind: "cafeShift", value })}
+              previewChanged={(preview) =>
+                props.previewEquipment?.({ kind: "espresso-bar", ...preview })
+              }
             />
           </div>
         </div>
