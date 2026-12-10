@@ -1,12 +1,14 @@
 import {
   RecipePlayback,
+  arcVec3,
   clamp,
-  smoothstep,
+  cobotSample,
   lerp,
   lerpVec3,
+  recipeStages,
+  smoothstep,
   stageAt,
   stageSpan,
-  recipeStages,
 } from "../recipe-playback";
 
 /** The stages of the playback (Refactor 18, step 16B). */
@@ -95,13 +97,16 @@ export type FinancierPackSample = Readonly<{
     packedCount: number;
     packedNetG: number;
     activePiecePosZUp: readonly [number, number, number] | null;
+    lidPosZUp: readonly [number, number, number];
     lidClosedProgress: number;
     ribbonProgress: number;
     released: boolean;
   }>;
   cobot: Readonly<{
     toolZUp: readonly [number, number, number];
+    wristYawRad: number;
     wristPitchRad: number;
+    wristRollRad: number;
     fingerOpeningM: number;
     holding:
       | "mould"
@@ -113,6 +118,53 @@ export type FinancierPackSample = Readonly<{
   }>;
   outcome: FinancierPackOutcome | null;
 }>;
+
+type Vec3 = readonly [number, number, number];
+
+/**
+ * Shared Z-up patisserie packing bench geometry calibrated to the Ohaus Ranger 3000
+ * weighing pan, Matsunaga 8P mould, wire cooling grid, and FAIRINO FR10 cobot.
+ */
+export const FINANCIER_PACK_GEOMETRY = {
+  robotBaseZUp: [-0.04, 0.5, 0.0] as Vec3,
+  gridCenterXY: [-0.46, -0.14] as readonly [number, number],
+  gridMouldRestZUp: [-0.46, -0.14, 0.029] as Vec3,
+  gridIngotBaseZ: 0.026,
+  mouldRearFlangeOffsetY: 0.125,
+  washTrayZUp: [-0.52, 0.22, 0.042] as Vec3,
+  crumbPlateZUp: [-0.06, -0.22, 0.014] as Vec3,
+  scaleRootXY: [0.36, -0.14] as readonly [number, number],
+  scalePanZUp: [0.36, -0.102, 0.117] as Vec3,
+  lidRestZUp: [0.36, 0.16, 0.006] as Vec3,
+  lidSeatedZUp: [0.36, -0.102, 0.147] as Vec3,
+  ingotGripCenterZOffset: 0.008,
+} as const;
+
+/** Exact Z-up resting position of visual cooling-grid financier slot `idx` (0..7). */
+function gridSlotZUp(idx: number): Vec3 {
+  const row = Math.floor(idx / 2);
+  const col = idx % 2;
+  const cx = col === 0 ? -0.048 : 0.048;
+  const czYup = -0.084 + row * 0.056;
+  return [
+    FINANCIER_PACK_GEOMETRY.gridCenterXY[0] + cx,
+    FINANCIER_PACK_GEOMETRY.gridCenterXY[1] - czYup,
+    FINANCIER_PACK_GEOMETRY.gridIngotBaseZ,
+  ];
+}
+
+/** Exact Z-up destination of visual gift-box financier slot `idx` (0..7). */
+function boxSlotZUp(idx: number): Vec3 {
+  const row = Math.floor(idx / 4);
+  const col = idx % 4;
+  const cx = -0.069 + col * 0.046;
+  const czYup = row === 0 ? -0.032 : 0.032;
+  return [
+    FINANCIER_PACK_GEOMETRY.scalePanZUp[0] + cx,
+    FINANCIER_PACK_GEOMETRY.scalePanZUp[1] - czYup,
+    FINANCIER_PACK_GEOMETRY.scalePanZUp[2] + 0.008,
+  ];
+}
 
 export type FinancierPackTimelineStage = Readonly<{
   id: string;
@@ -173,20 +225,18 @@ export class FinancierPackSimulationEngine {
   }
 
   private computeSample(t: number): FinancierPackSample {
-    // Z-up coordinates on the stainless patisserie packing table (Z = 0 is bench top)
-    // Wire cooling grid with Matsunaga 8P mould on left: [-0.46, -0.14, 0.032]
-    const gridMouldZUp: readonly [number, number, number] = [
-      -0.46, -0.14, 0.036,
+    const G = FINANCIER_PACK_GEOMETRY;
+    const homeParkZUp: Vec3 = [-0.04, 0.1, 0.4];
+    const mouldGripTcp = (mouldPos: Vec3): Vec3 => [
+      mouldPos[0],
+      mouldPos[1] + G.mouldRearFlangeOffsetY,
+      mouldPos[2],
     ];
-    // Manual-care wash tray in rear-left: [-0.52, 0.22, 0.028]
-    const washTrayZUp: readonly [number, number, number] = [-0.52, 0.22, 0.028];
-    // Crumb inspection plate at front-center: [-0.06, -0.22, 0.018]
-    const crumbPlateZUp: readonly [number, number, number] = [
-      -0.06, -0.22, 0.018,
+    const ingotTcp = (pos: Vec3): Vec3 => [
+      pos[0],
+      pos[1],
+      pos[2] + G.ingotGripCenterZOffset,
     ];
-    // Ohaus Ranger 3000 check-weighing & gift-box packing scale on right: [0.36, -0.14, 0.118]
-    const scalePanZUp: readonly [number, number, number] = [0.36, -0.14, 0.118];
-    const homeParkZUp: readonly [number, number, number] = [-0.12, 0.12, 0.38];
 
     const pieceMassG = 23.5;
     const isTwoLoad = this.recipe.loadPreset === "two-accepted-16";
@@ -210,7 +260,7 @@ export class FinancierPackSimulationEngine {
     let tared = true;
     let itemOnScale: "none" | "crumb-sample" | "gift-box" = "none";
 
-    let mouldPosZUp: readonly [number, number, number] = gridMouldZUp;
+    let mouldPosZUp: Vec3 = G.gridMouldRestZUp;
     let mouldRollRad = 0;
     let mouldDemoulded = false;
     let mouldInWashTray = false;
@@ -220,17 +270,20 @@ export class FinancierPackSimulationEngine {
     let sampled = false;
     let sampleCutOpen = false;
     let sampleMassG = 0;
-    let samplePosZUp: readonly [number, number, number] = gridMouldZUp;
+    let samplePosZUp: Vec3 = gridSlotZUp(7);
 
     let packedCount = 0;
     let packedNetG = 0;
-    let activePiecePosZUp: readonly [number, number, number] | null = null;
+    let activePiecePosZUp: Vec3 | null = null;
+    let lidPosZUp: Vec3 = G.lidRestZUp;
     let lidClosedProgress = 0;
     let ribbonProgress = 0;
     let released = false;
 
-    let toolZUp: readonly [number, number, number] = homeParkZUp;
-    const wristPitchRad = Math.PI * 0.46;
+    let toolZUp: Vec3 = homeParkZUp;
+    const wristYawRad = -Math.PI / 2;
+    let wristPitchRad = 0.55;
+    let wristRollRad = 0;
     let fingerOpeningM = 0.028;
     let holding:
       | "mould"
@@ -253,29 +306,43 @@ export class FinancierPackSimulationEngine {
           ? lerp(82.4, 71.0, uStage)
           : lerp(82.4, 42.0, smoothstep(uStage));
 
-      if (t < 4.5) {
-        // Approach Matsunaga 8P mould after 2–3 min in-mould set
-        const u = smoothstep(t / 4.5);
-        toolZUp = lerpVec3(
-          homeParkZUp,
-          [gridMouldZUp[0], gridMouldZUp[1], gridMouldZUp[2] + 0.055],
-          u,
-        );
-        fingerOpeningM = lerp(0.03, 0.018, u);
+      const restGripTcp = mouldGripTcp(G.gridMouldRestZUp);
+      const invertedHighPos: Vec3 = [
+        G.gridMouldRestZUp[0],
+        G.gridMouldRestZUp[1],
+        G.gridMouldRestZUp[2] + 0.155,
+      ];
+
+      if (t < 3.6) {
+        // Approach Matsunaga 8P rear flange cleanly
+        const u = smoothstep(t / 3.6);
+        toolZUp = arcVec3(homeParkZUp, restGripTcp, t / 3.6, 0.08);
+        wristPitchRad = lerp(0.55, 0.24, u);
+        fingerOpeningM = lerp(0.028, 0.006, u);
+        holding = u > 0.85 ? "mould" : "none";
         stage = `2–3 min in-mould cooling on wire grid (core ${coreTempC.toFixed(1)} °C) · FR10 gripping Matsunaga 8P flange`;
-      } else if (t < 9.5) {
-        // Lift & invert Matsunaga 8P mould 180 deg to release golden financiers onto wire grid
-        const u = smoothstep((t - 4.5) / 5.0);
+      } else if (t < 9.4) {
+        // Lift mould to clearance height, smoothly roll 180 deg (-pi) to demould financiers, hold clear
+        const u = (t - 3.6) / 5.8;
         holding = "mould";
-        fingerOpeningM = 0.016;
-        mouldPosZUp = [
-          gridMouldZUp[0],
-          gridMouldZUp[1],
-          gridMouldZUp[2] + Math.sin(u * Math.PI) * 0.11 + 0.03,
-        ];
-        mouldRollRad = u * Math.PI;
-        mouldDemoulded = u >= 0.55;
-        toolZUp = [mouldPosZUp[0], mouldPosZUp[1], mouldPosZUp[2] + 0.045];
+        fingerOpeningM = 0.006;
+        if (u < 0.28) {
+          const s = smoothstep(u / 0.28);
+          mouldPosZUp = lerpVec3(G.gridMouldRestZUp, invertedHighPos, s);
+          mouldRollRad = 0;
+        } else if (u < 0.82) {
+          const s = smoothstep((u - 0.28) / 0.54);
+          mouldPosZUp = invertedHighPos;
+          mouldRollRad = -s * Math.PI;
+          mouldDemoulded = s >= 0.55;
+        } else {
+          mouldPosZUp = invertedHighPos;
+          mouldRollRad = -Math.PI;
+          mouldDemoulded = true;
+        }
+        toolZUp = mouldGripTcp(mouldPosZUp);
+        wristPitchRad = 0.24;
+        wristRollRad = mouldRollRad;
 
         if (this.recipe.check === "warm-demould" && u >= 0.65) {
           phase = "failed";
@@ -283,26 +350,49 @@ export class FinancierPackSimulationEngine {
           stage = reason;
           outcome = { kind: "failed", reason };
         } else {
-          stage = `FR10 inverting silicone-coated Matsunaga 8P mould (${Math.round(u * 180)}°) · releasing ${demouldedPieces} golden financiers (${(demouldedPieces * pieceMassG).toFixed(1)} g)`;
+          stage = `FR10 inverting silicone-coated Matsunaga 8P mould (${Math.round((Math.abs(mouldRollRad) * 180) / Math.PI)}°) · releasing ${demouldedPieces} golden financiers (${(demouldedPieces * pieceMassG).toFixed(1)} g)`;
         }
       } else {
-        // Place empty Matsunaga 8P mould into manual-care wash tray (no Winterhalter dishwasher cycle)
-        const u = smoothstep((t - 9.5) / 4.5);
-        holding = u < 0.88 ? "mould" : "none";
+        // Unroll empty mould back upright and set cleanly into manual-care wash tray
+        const u = (t - 9.4) / 4.6;
         mouldDemoulded = true;
-        mouldRollRad = lerp(Math.PI, 0, u);
-        const base = lerpVec3(
-          [gridMouldZUp[0], gridMouldZUp[1], gridMouldZUp[2] + 0.03],
-          washTrayZUp,
-          u,
-        );
-        mouldPosZUp = [
-          base[0],
-          base[1],
-          base[2] + Math.sin(u * Math.PI) * 0.08,
+        if (u < 0.42) {
+          const s = smoothstep(u / 0.42);
+          mouldRollRad = lerp(-Math.PI, 0, s);
+          mouldPosZUp = lerpVec3(
+            invertedHighPos,
+            [G.washTrayZUp[0], G.washTrayZUp[1], invertedHighPos[2]],
+            s,
+          );
+          holding = "mould";
+          fingerOpeningM = 0.006;
+        } else if (u < 0.84) {
+          const s = smoothstep((u - 0.42) / 0.42);
+          mouldRollRad = 0;
+          mouldPosZUp = lerpVec3(
+            [G.washTrayZUp[0], G.washTrayZUp[1], invertedHighPos[2]],
+            G.washTrayZUp,
+            s,
+          );
+          holding = "mould";
+          fingerOpeningM = 0.006;
+        } else {
+          const s = smoothstep((u - 0.84) / 0.16);
+          mouldRollRad = 0;
+          mouldPosZUp = G.washTrayZUp;
+          mouldInWashTray = true;
+          holding = "none";
+          fingerOpeningM = lerp(0.006, 0.026, s);
+        }
+        mouldInWashTray = u >= 0.8;
+        toolZUp = [
+          mouldGripTcp(mouldPosZUp)[0],
+          mouldGripTcp(mouldPosZUp)[1],
+          mouldGripTcp(mouldPosZUp)[2] +
+            (u > 0.84 ? ((u - 0.84) / 0.16) * 0.08 : 0),
         ];
-        mouldInWashTray = u >= 0.85;
-        toolZUp = [mouldPosZUp[0], mouldPosZUp[1], mouldPosZUp[2] + 0.05];
+        wristPitchRad = 0.24;
+        wristRollRad = mouldRollRad;
         stage = `Demould complete · staging ${mouldsReleasedToWash} × Matsunaga 8P mould in manual-care wash basin for reuse`;
       }
     } else if (at.id === "crumb-check") {
@@ -310,68 +400,127 @@ export class FinancierPackSimulationEngine {
       phase = "crumb-check";
       mouldDemoulded = true;
       mouldInWashTray = true;
-      mouldPosZUp = washTrayZUp;
+      mouldPosZUp = G.washTrayZUp;
       const cT = at.elapsedS;
       coreTempC = lerp(42.0, 28.5, smoothstep(cT / 12.0));
 
+      const washRetractTcp: Vec3 = [
+        mouldGripTcp(G.washTrayZUp)[0],
+        mouldGripTcp(G.washTrayZUp)[1],
+        mouldGripTcp(G.washTrayZUp)[2] + 0.08,
+      ];
+      const crumbSlotPos = gridSlotZUp(7);
+      const scaleSamplePos: Vec3 = [
+        G.scalePanZUp[0],
+        G.scalePanZUp[1],
+        G.scalePanZUp[2] + 0.008,
+      ];
+
       if (crumbSamplePieces === 0) {
-        toolZUp = homeParkZUp;
-        stage = `10-min wire-grid cooling complete (core ${coreTempC.toFixed(1)} °C) · crumb sample skipped (${demouldedPieces} pcs ready)`;
-      } else if (cT < 4.5) {
-        // Pick 1 x 23.5 g financier from wire grid and place on Ohaus Ranger 3000 scale
-        const u = smoothstep(cT / 4.5);
-        holding = "crumb-piece";
-        fingerOpeningM = 0.016;
-        const base = lerpVec3(gridMouldZUp, scalePanZUp, u);
-        samplePosZUp = [
-          base[0],
-          base[1],
-          base[2] + Math.sin(u * Math.PI) * 0.09,
+        const nextPickHover: Vec3 = [
+          gridSlotZUp(0)[0],
+          gridSlotZUp(0)[1],
+          gridSlotZUp(0)[2] + 0.09,
         ];
-        toolZUp = [samplePosZUp[0], samplePosZUp[1], samplePosZUp[2] + 0.045];
+        if (cT < 2.5) {
+          const u = smoothstep(cT / 2.5);
+          toolZUp = arcVec3(washRetractTcp, homeParkZUp, cT / 2.5, 0.08);
+          wristPitchRad = lerp(0.24, 0.55, u);
+        } else if (cT < 9.6) {
+          toolZUp = homeParkZUp;
+          wristPitchRad = 0.55;
+        } else {
+          const s = (cT - 9.6) / 2.4;
+          toolZUp = arcVec3(homeParkZUp, nextPickHover, s, 0.08);
+          wristPitchRad = lerp(0.55, 1.48, smoothstep(s));
+        }
+        stage = `10-min wire-grid cooling complete (core ${coreTempC.toFixed(1)} °C) · crumb sample skipped (${demouldedPieces} pcs ready)`;
+      } else if (cT < 2.0) {
+        // Move from wash tray retract to pick 1 financier on cooling wire grid
+        const s = cT / 2.0;
+        toolZUp = arcVec3(washRetractTcp, ingotTcp(crumbSlotPos), s, 0.12);
+        wristPitchRad = lerp(0.24, 1.48, smoothstep(s));
+        fingerOpeningM = lerp(0.026, 0.011, smoothstep(s));
+        holding = s > 0.85 ? "crumb-piece" : "none";
+        stage =
+          "FR10 approaching wire cooling grid to pick 23.5 g verification financier";
+      } else if (cT < 5.0) {
+        // Carry 23.5 g financier smoothly to Ohaus Ranger 3000 scale pan
+        const s = (cT - 2.0) / 3.0;
+        holding = "crumb-piece";
+        fingerOpeningM = 0.011;
+        samplePosZUp = arcVec3(crumbSlotPos, scaleSamplePos, s, 0.12);
+        toolZUp = ingotTcp(samplePosZUp);
+        wristPitchRad = 1.48;
         gridPiecesRemaining = demouldedPieces - 1;
         stage =
           "FR10 transferring 1 financier from cooling grid to Ohaus Ranger 3000 for 23.5 g piece-mass verification";
-      } else if (cT < 8.5) {
-        // Weigh 23.5 g piece on Ohaus scale, then move to crumb-check plate
-        const u = smoothstep((cT - 4.5) / 4.0);
+      } else if (cT < 7.2) {
+        // Release slightly and weigh 23.5 g piece on Ohaus scale
+        const s = (cT - 5.0) / 2.2;
+        const hoverLift = Math.sin(smoothstep(s) * Math.PI) * 0.055;
         gridPiecesRemaining = demouldedPieces - 1;
         sampled = true;
         sampleMassG = 23.5;
-        if (u < 0.55) {
-          itemOnScale = "crumb-sample";
-          displayedG = 23.5;
-          panDeflectionM = 0.0005;
-          samplePosZUp = scalePanZUp;
-          toolZUp = [scalePanZUp[0], scalePanZUp[1], scalePanZUp[2] + 0.08];
-          stage =
-            "Ohaus Ranger 3000 verified 23.5 g baked financier (25.0 g fill − 1.5 g steam loss = 6.0% bake loss)";
-        } else {
-          const s = smoothstep((u - 0.55) / 0.45);
-          holding = "crumb-piece";
-          const base = lerpVec3(scalePanZUp, crumbPlateZUp, s);
-          samplePosZUp = [
-            base[0],
-            base[1],
-            base[2] + Math.sin(s * Math.PI) * 0.06,
-          ];
-          toolZUp = [samplePosZUp[0], samplePosZUp[1], samplePosZUp[2] + 0.045];
-          stage =
-            "Moving 23.5 g verification piece to inspection plate for 10-minute internal crumb check";
-        }
-      } else {
-        // Halve sample on inspection plate to verify moist honeycombed beurre noisette crumb
-        const u = smoothstep((cT - 8.5) / 3.5);
-        gridPiecesRemaining = demouldedPieces - 1;
-        sampled = true;
-        sampleCutOpen = u >= 0.35;
-        sampleMassG = 23.5;
-        samplePosZUp = crumbPlateZUp;
+        itemOnScale = "crumb-sample";
+        displayedG = 23.5;
+        panDeflectionM = 0.0005;
+        samplePosZUp = scaleSamplePos;
         toolZUp = [
-          crumbPlateZUp[0],
-          crumbPlateZUp[1],
-          crumbPlateZUp[2] + 0.05 + u * 0.06,
+          ingotTcp(scaleSamplePos)[0],
+          ingotTcp(scaleSamplePos)[1],
+          ingotTcp(scaleSamplePos)[2] + hoverLift,
         ];
+        wristPitchRad = 1.48;
+        fingerOpeningM = lerp(0.011, 0.024, Math.sin(s * Math.PI));
+        holding = s > 0.85 ? "crumb-piece" : "none";
+        stage =
+          "Ohaus Ranger 3000 verified 23.5 g baked financier (25.0 g fill − 1.5 g steam loss = 6.0% bake loss)";
+      } else if (cT < 9.6) {
+        // Move verified piece to front-center porcelain crumb inspection plate
+        const s = (cT - 7.2) / 2.4;
+        gridPiecesRemaining = demouldedPieces - 1;
+        sampled = true;
+        sampleMassG = 23.5;
+        holding = "crumb-piece";
+        fingerOpeningM = 0.011;
+        samplePosZUp = arcVec3(scaleSamplePos, G.crumbPlateZUp, s, 0.1);
+        toolZUp = ingotTcp(samplePosZUp);
+        wristPitchRad = 1.48;
+        stage =
+          "Moving 23.5 g verification piece to inspection plate for 10-minute internal crumb check";
+      } else {
+        // Halve sample cleanly on plate and lift clear toward first cooling grid slot
+        const s = (cT - 9.6) / 2.4;
+        gridPiecesRemaining = demouldedPieces - 1;
+        sampled = true;
+        sampleCutOpen = s >= 0.35;
+        sampleMassG = 23.5;
+        samplePosZUp = G.crumbPlateZUp;
+        const nextPickHover: Vec3 = [
+          gridSlotZUp(0)[0],
+          gridSlotZUp(0)[1],
+          gridSlotZUp(0)[2] + 0.09,
+        ];
+        toolZUp =
+          s < 0.45
+            ? [
+                ingotTcp(G.crumbPlateZUp)[0],
+                ingotTcp(G.crumbPlateZUp)[1],
+                ingotTcp(G.crumbPlateZUp)[2] + smoothstep(s / 0.45) * 0.07,
+              ]
+            : arcVec3(
+                [
+                  ingotTcp(G.crumbPlateZUp)[0],
+                  ingotTcp(G.crumbPlateZUp)[1],
+                  ingotTcp(G.crumbPlateZUp)[2] + 0.07,
+                ],
+                nextPickHover,
+                (s - 0.45) / 0.55,
+                0.08,
+              );
+        wristPitchRad = 1.48;
+        fingerOpeningM = 0.026;
         stage = `10-minute crumb check accepted · moist honeycombed hazelnut-butter interior at ${coreTempC.toFixed(1)} °C (${targetPackedPieces} pcs released for packing)`;
       }
     } else if (at.id === "pack-giftbox") {
@@ -379,11 +528,11 @@ export class FinancierPackSimulationEngine {
       phase = "pack-giftbox";
       mouldDemoulded = true;
       mouldInWashTray = true;
-      mouldPosZUp = washTrayZUp;
+      mouldPosZUp = G.washTrayZUp;
       sampled = crumbSamplePieces > 0;
       sampleCutOpen = sampled;
       sampleMassG = crumbSampleG;
-      samplePosZUp = crumbPlateZUp;
+      samplePosZUp = G.crumbPlateZUp;
       coreTempC = 26.8;
       itemOnScale = "gift-box";
       tared = true;
@@ -397,18 +546,30 @@ export class FinancierPackSimulationEngine {
       );
       const withinSlot = (packElapsed - slotIdx * slotDuration) / slotDuration;
 
-      const completedFrac = clamp(
-        (slotIdx + clamp(withinSlot / 0.82, 0, 1)) / visualSlots,
-        0,
-        1,
-      );
+      const srcPos = gridSlotZUp(slotIdx);
+      const destPos = boxSlotZUp(slotIdx);
+      const nextSrcPos = gridSlotZUp(Math.min(visualSlots - 1, slotIdx + 1));
+
+      // Smooth 4-subphase pick-carry-place-return per slot (ZERO teleports!)
+      // 0.00..0.14: descend onto grid piece & close fingers
+      // 0.14..0.64: lift & arc piece into gift-box slot
+      // 0.64..0.76: release fingers & lift above box
+      // 0.76..1.00: return empty gripper smoothly to hover over next grid slot (or lid on final slot)
+      const placedInSlot = withinSlot >= 0.64;
+      const completedSlots = slotIdx + (placedInSlot ? 1 : 0);
+      const completedFrac = clamp(completedSlots / visualSlots, 0, 1);
       packedCount = Math.min(
         targetPackedPieces,
-        Math.max(1, Math.round(completedFrac * targetPackedPieces)),
+        Math.round(completedFrac * targetPackedPieces),
       );
       gridPiecesRemaining = Math.max(
         0,
-        demouldedPieces - crumbSamplePieces - packedCount,
+        demouldedPieces -
+          crumbSamplePieces -
+          Math.round(
+            ((slotIdx + (withinSlot >= 0.14 ? 1 : 0)) / visualSlots) *
+              targetPackedPieces,
+          ),
       );
 
       const effectiveNetG =
@@ -419,25 +580,40 @@ export class FinancierPackSimulationEngine {
       displayedG = packedNetG;
       panDeflectionM = 0.0006 + (packedNetG / 400) * 0.0014;
 
-      // Interpolate active financier piece from cooling grid to gift box slot on Ohaus scale
-      const slotCol = slotIdx % 4;
-      const slotRow = Math.floor(slotIdx / 4);
-      const destZUp: readonly [number, number, number] = [
-        scalePanZUp[0] - 0.066 + slotCol * 0.044,
-        scalePanZUp[1] - 0.028 + slotRow * 0.056,
-        scalePanZUp[2] + 0.022,
-      ];
-      const uFlight = smoothstep(clamp(withinSlot / 0.85, 0, 1));
-      const base = lerpVec3(gridMouldZUp, destZUp, uFlight);
-      const arc: readonly [number, number, number] = [
-        base[0],
-        base[1],
-        base[2] + Math.sin(uFlight * Math.PI) * 0.095,
-      ];
-      activePiecePosZUp = withinSlot < 0.88 ? arc : null;
-      holding = withinSlot < 0.88 ? "financier-piece" : "none";
-      fingerOpeningM = withinSlot < 0.88 ? 0.015 : 0.026;
-      toolZUp = [arc[0], arc[1], arc[2] + 0.045];
+      const srcHover: Vec3 = [srcPos[0], srcPos[1], srcPos[2] + 0.09];
+      const destHover: Vec3 = [destPos[0], destPos[1], destPos[2] + 0.09];
+      const nextHover: Vec3 =
+        slotIdx === visualSlots - 1
+          ? [G.lidRestZUp[0], G.lidRestZUp[1], G.lidRestZUp[2] + 0.12]
+          : [nextSrcPos[0], nextSrcPos[1], nextSrcPos[2] + 0.09];
+
+      wristPitchRad = 1.48;
+      if (withinSlot < 0.14) {
+        const s = smoothstep(withinSlot / 0.14);
+        toolZUp = lerpVec3(srcHover, ingotTcp(srcPos), s);
+        fingerOpeningM = lerp(0.026, 0.011, s);
+        holding = s > 0.85 ? "financier-piece" : "none";
+        activePiecePosZUp = null;
+      } else if (withinSlot < 0.64) {
+        const s = (withinSlot - 0.14) / 0.5;
+        const arc = arcVec3(srcPos, destPos, s, 0.13);
+        activePiecePosZUp = arc;
+        toolZUp = ingotTcp(arc);
+        fingerOpeningM = 0.011;
+        holding = "financier-piece";
+      } else if (withinSlot < 0.76) {
+        const s = smoothstep((withinSlot - 0.64) / 0.12);
+        toolZUp = lerpVec3(ingotTcp(destPos), destHover, s);
+        fingerOpeningM = lerp(0.011, 0.026, s);
+        holding = "none";
+        activePiecePosZUp = null;
+      } else {
+        const s = (withinSlot - 0.76) / 0.24;
+        toolZUp = arcVec3(destHover, nextHover, s, 0.07);
+        fingerOpeningM = 0.026;
+        holding = "none";
+        activePiecePosZUp = null;
+      }
 
       stage = `FR10 arraying financier ${packedCount} / ${targetPackedPieces} into fluted gold ballotin on Ohaus scale (${packedNetG.toFixed(1)} g / ${targetPackedNetG.toFixed(1)} g)`;
     } else {
@@ -445,11 +621,11 @@ export class FinancierPackSimulationEngine {
       const endT = clamp(at.elapsedS, 0, at.seconds);
       mouldDemoulded = true;
       mouldInWashTray = true;
-      mouldPosZUp = washTrayZUp;
+      mouldPosZUp = G.washTrayZUp;
       sampled = crumbSamplePieces > 0;
       sampleCutOpen = sampled;
       sampleMassG = crumbSampleG;
-      samplePosZUp = crumbPlateZUp;
+      samplePosZUp = G.crumbPlateZUp;
       gridPiecesRemaining = 0;
       coreTempC = 25.4;
       itemOnScale = "gift-box";
@@ -461,53 +637,74 @@ export class FinancierPackSimulationEngine {
       displayedG = packedNetG;
       panDeflectionM = 0.0018;
 
+      const lidRestHover: Vec3 = [
+        G.lidRestZUp[0],
+        G.lidRestZUp[1],
+        G.lidRestZUp[2] + 0.12,
+      ];
+      const lidGripTcp = (pos: Vec3): Vec3 => [pos[0], pos[1], pos[2] + 0.008];
+      const ribbonCenterZUp: Vec3 = [
+        G.scalePanZUp[0],
+        G.scalePanZUp[1],
+        G.lidSeatedZUp[2] + 0.025,
+      ];
+
       if (this.recipe.check === "underweight-box" && endT >= 3.2) {
         phase = "failed";
         const reason = `Ohaus Ranger 3000 net check-weight ${packedNetG.toFixed(1)} g is 23.5 g below ${targetPackedNetG.toFixed(1)} g release specification (${targetPackedPieces - 1} / ${targetPackedPieces} pieces) — gift box held from release.`;
         stage = reason;
         outcome = { kind: "failed", reason };
+        toolZUp = lidRestHover;
+        wristPitchRad = 1.48;
       } else if (endT < 5.0) {
-        // Seat embossed ivory patisserie box lid
+        // Descend onto lid on bench, lift cleanly, and seat ivory patisserie lid onto ballotin
         phase = "seal-release";
-        const u = smoothstep(endT / 5.0);
-        lidClosedProgress = u;
-        holding = "box-lid";
-        fingerOpeningM = 0.022;
-        const lidStart: readonly [number, number, number] = [0.36, 0.18, 0.16];
-        const lidEnd: readonly [number, number, number] = [
-          scalePanZUp[0],
-          scalePanZUp[1],
-          scalePanZUp[2] + 0.042,
-        ];
-        toolZUp = lerpVec3(lidStart, lidEnd, u);
+        const u = endT / 5.0;
+        wristPitchRad = 1.48;
+        if (u < 0.25) {
+          const s = smoothstep(u / 0.25);
+          lidPosZUp = G.lidRestZUp;
+          lidClosedProgress = 0;
+          toolZUp = lerpVec3(lidRestHover, lidGripTcp(G.lidRestZUp), s);
+          fingerOpeningM = lerp(0.026, 0.016, s);
+          holding = s > 0.8 ? "box-lid" : "none";
+        } else {
+          const s = (u - 0.25) / 0.75;
+          lidClosedProgress = smoothstep(s);
+          lidPosZUp = arcVec3(G.lidRestZUp, G.lidSeatedZUp, s, 0.09);
+          toolZUp = lidGripTcp(lidPosZUp);
+          fingerOpeningM = 0.016;
+          holding = "box-lid";
+        }
         stage = `Seating embossed patisserie gift-box lid over ${targetPackedPieces} golden financiers (${packedNetG.toFixed(1)} g net)`;
       } else if (endT < 9.5) {
-        // Wrap gold satin ribbon band & bow
+        // Wrap gold satin ribbon band & bow atop seated lid
         phase = "seal-release";
         lidClosedProgress = 1.0;
+        lidPosZUp = G.lidSeatedZUp;
         const u = smoothstep((endT - 5.0) / 4.5);
         ribbonProgress = u;
         holding = "ribbon";
-        fingerOpeningM = 0.014;
+        fingerOpeningM = 0.008;
+        wristPitchRad = 1.48;
         toolZUp = [
-          scalePanZUp[0] + Math.sin(u * Math.PI * 2) * 0.06,
-          scalePanZUp[1],
-          scalePanZUp[2] + 0.055,
+          ribbonCenterZUp[0] + Math.sin(u * Math.PI * 2) * 0.045,
+          ribbonCenterZUp[1],
+          ribbonCenterZUp[2] + Math.sin(u * Math.PI) * 0.02,
         ];
         stage =
           "Fastening gold satin patisserie ribbon & lot seal around closed ballotin";
       } else {
-        // Park Cobot arm and issue Plan 61A packaging release receipt
-        const u = smoothstep((endT - 9.5) / 2.5);
+        // Park Cobot arm cleanly and issue packaging release receipt
+        const u = (endT - 9.5) / 2.5;
         lidClosedProgress = 1.0;
+        lidPosZUp = G.lidSeatedZUp;
         ribbonProgress = 1.0;
         released = true;
         holding = "none";
-        toolZUp = lerpVec3(
-          [scalePanZUp[0], scalePanZUp[1], scalePanZUp[2] + 0.08],
-          homeParkZUp,
-          u,
-        );
+        toolZUp = arcVec3(ribbonCenterZUp, homeParkZUp, u, 0.08);
+        wristPitchRad = lerp(1.48, 0.55, smoothstep(u));
+        fingerOpeningM = lerp(0.008, 0.028, smoothstep(u));
 
         if (t >= FINANCIER_PACK_STAGES.endS - 1e-6) {
           phase = "completed";
@@ -563,16 +760,19 @@ export class FinancierPackSimulationEngine {
         packedCount,
         packedNetG: Number(packedNetG.toFixed(1)),
         activePiecePosZUp,
+        lidPosZUp,
         lidClosedProgress: Number(lidClosedProgress.toFixed(3)),
         ribbonProgress: Number(ribbonProgress.toFixed(3)),
         released,
       },
-      cobot: {
+      cobot: cobotSample(
         toolZUp,
-        wristPitchRad: Number(wristPitchRad.toFixed(4)),
-        fingerOpeningM: Number(fingerOpeningM.toFixed(4)),
+        wristYawRad,
+        wristPitchRad,
+        wristRollRad,
+        fingerOpeningM,
         holding,
-      },
+      ),
       outcome,
     };
   }

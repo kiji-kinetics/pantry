@@ -4,7 +4,10 @@ import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import { loadRobotVisual } from "../../scene/robot-visual";
 import ohausScaleUrl from "../../../../../../assets/bakery-mujoco/ohaus-ranger-3000/ohaus-r31pe6.glb?url";
 import coolingRackUrl from "../models/cooling-rack-16.glb?url";
-import type { FinancierPackSample } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
+import {
+  FINANCIER_PACK_GEOMETRY,
+  type FinancierPackSample,
+} from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
 import {
   addPatisserieBench,
   enableSceneShadows as enableShadows,
@@ -14,11 +17,11 @@ import {
 } from "../appliance-sample-three";
 import {
   buildPaddedGripper,
-  fr10Arm,
+  fr10PoseArm,
   lerpCobot,
   mountFr10Visual,
   openFr10Fingers,
-  reachFr10,
+  reachFr10Pose,
   type Fr10Pivot,
 } from "../shared/cobot-rig";
 
@@ -54,9 +57,9 @@ const CAMERA_PRESETS: Readonly<
   },
 };
 
-const ROBOT_BASE_ZUP: Vec3 = [-0.14, 0.48, 0.0];
+const ROBOT_BASE_ZUP: Vec3 = FINANCIER_PACK_GEOMETRY.robotBaseZUp;
 const INTERPOLATION_MS = 55;
-const ARM = fr10Arm(ROBOT_BASE_ZUP);
+const ARM = fr10PoseArm(ROBOT_BASE_ZUP, 0.082);
 
 function interpolateSample(
   a: FinancierPackSample,
@@ -96,6 +99,7 @@ function interpolateSample(
         a.giftBox.activePiecePosZUp && b.giftBox.activePiecePosZUp
           ? lv3(a.giftBox.activePiecePosZUp, b.giftBox.activePiecePosZUp)
           : b.giftBox.activePiecePosZUp,
+      lidPosZUp: lv3(a.giftBox.lidPosZUp, b.giftBox.lidPosZUp),
       lidClosedProgress: lerp(
         a.giftBox.lidClosedProgress,
         b.giftBox.lidClosedProgress,
@@ -254,6 +258,7 @@ export class FinancierPackScene extends StationScene<
       this.crumbCutGroup,
       this.inFlightFinancier,
       this.giftBoxRoot,
+      this.giftBoxLid,
     );
 
     // Appliance root placements (Three.js Y-up)
@@ -444,8 +449,12 @@ export class FinancierPackScene extends StationScene<
     crustMat: THREE.Material,
     bosseMat: THREE.Material,
   ): void {
-    // Positioned on the Ohaus Ranger 3000 scale pan at [0.36, 0.118, 0.14]
-    this.giftBoxRoot.position.set(0.36, 0.118, 0.14);
+    // Positioned dead-center on the Ohaus Ranger 3000 weighing pan
+    this.giftBoxRoot.position.set(
+      FINANCIER_PACK_GEOMETRY.scalePanZUp[0],
+      FINANCIER_PACK_GEOMETRY.scalePanZUp[2],
+      -FINANCIER_PACK_GEOMETRY.scalePanZUp[1],
+    );
 
     const ivoryBoxMat = new THREE.MeshStandardMaterial({
       color: 0xf6f1e6,
@@ -512,7 +521,7 @@ export class FinancierPackScene extends StationScene<
       }
     }
 
-    // Embossed ivory patisserie lid
+    // Embossed ivory patisserie lid (placed in world model space so cobot lifts it off the bench)
     const lidTop = new THREE.Mesh(
       new THREE.BoxGeometry(0.226, 0.012, 0.156),
       ivoryBoxMat,
@@ -523,7 +532,6 @@ export class FinancierPackScene extends StationScene<
     );
     goldCrest.position.y = 0.0065;
     this.giftBoxLid.add(lidTop, goldCrest);
-    this.giftBoxRoot.add(this.giftBoxLid);
 
     // Gold satin ribbon cross-bands & bow
     const ribbonLong = new THREE.Mesh(
@@ -611,7 +619,7 @@ export class FinancierPackScene extends StationScene<
     for (let i = 0; i < this.gridFinanciers.length; i++) {
       const mesh = this.gridFinanciers[i];
       if (mesh) {
-        mesh.visible = i < visibleGridSlots;
+        mesh.visible = i >= this.gridFinanciers.length - visibleGridSlots;
       }
     }
 
@@ -630,7 +638,8 @@ export class FinancierPackScene extends StationScene<
     this.crumbCutGroup.visible = crumbCheck.sampleCutOpen;
 
     // 4. Patisserie gift box on Ohaus scale + in-flight financier + lid + gold ribbon
-    this.giftBoxRoot.position.y = 0.118 - scale.panDeflectionM;
+    this.giftBoxRoot.position.y =
+      FINANCIER_PACK_GEOMETRY.scalePanZUp[2] - scale.panDeflectionM;
     const filledSlots = Math.round(
       (giftBox.packedCount / Math.max(1, giftBox.targetCapacity)) * 8,
     );
@@ -652,19 +661,15 @@ export class FinancierPackScene extends StationScene<
       this.inFlightFinancier.visible = false;
     }
 
-    // Lid rests behind scale at [0, 0.01, -0.32] until lidClosedProgress > 0
-    if (giftBox.lidClosedProgress <= 0.01) {
-      this.giftBoxLid.position.set(0, 0.006, -0.26);
-      this.giftBoxLid.rotation.x = -0.15;
-    } else {
-      const u = giftBox.lidClosedProgress;
-      this.giftBoxLid.position.set(
-        0,
-        THREE.MathUtils.lerp(0.09, 0.029, u),
-        THREE.MathUtils.lerp(-0.22, 0, u),
-      );
-      this.giftBoxLid.rotation.x = THREE.MathUtils.lerp(-0.15, 0, u);
-    }
+    // Lid rests flat on bench behind scale until cobot lifts & seats it on the ballotin
+    const lidDeflect =
+      giftBox.lidClosedProgress > 0.95 ? scale.panDeflectionM : 0;
+    this.giftBoxLid.position.set(
+      giftBox.lidPosZUp[0],
+      giftBox.lidPosZUp[2] - lidDeflect,
+      -giftBox.lidPosZUp[1],
+    );
+    this.giftBoxLid.rotation.set(0, 0, 0);
 
     this.giftBoxRibbon.visible = giftBox.ribbonProgress > 0.05;
     if (this.giftBoxRibbon.visible) {
@@ -673,14 +678,8 @@ export class FinancierPackScene extends StationScene<
       );
     }
 
-    // 5. FAIRINO FR10 6-DOF inverse kinematics & parallel gripper
-    reachFr10(
-      ARM,
-      this.pivots,
-      this.gripper,
-      cobot.toolZUp,
-      cobot.wristPitchRad,
-    );
+    // 5. FAIRINO FR10 exact 6-DOF inverse kinematics & flush parallel gripper
+    reachFr10Pose(ARM, this.pivots, this.gripper, cobot);
     openFr10Fingers(this.leftFinger, this.rightFinger, cobot.fingerOpeningM);
   }
 }

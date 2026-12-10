@@ -252,24 +252,6 @@ function sampleBracket<T>(
   return [samples[idx]!, samples[next]!, scaled - idx];
 }
 
-/** Samples the MuJoCo-solved 6-DOF FR10 joint vector at normalized transfer fraction `u` in `[0, 1]`. */
-export function sampleMuJoCoFr10Joints(
-  proof: FinancierBakeMuJoCoProof,
-  uRaw: number,
-): JointVector | null {
-  const bracket = sampleBracket(proof.fr10JointSamples, uRaw);
-  if (bracket === null) return null;
-  const [a, b, alpha] = bracket;
-  return [
-    a[0] + (b[0] - a[0]) * alpha,
-    a[1] + (b[1] - a[1]) * alpha,
-    a[2] + (b[2] - a[2]) * alpha,
-    a[3] + (b[3] - a[3]) * alpha,
-    a[4] + (b[4] - a[4]) * alpha,
-    a[5] + (b[5] - a[5]) * alpha,
-  ];
-}
-
 /** Samples the MuJoCo-solved Maruzen MBCO-4ME chamber temperature at normalized bake fraction `u` in `[0, 1]`. */
 export function sampleMuJoCoOvenC(
   proof: FinancierBakeMuJoCoProof,
