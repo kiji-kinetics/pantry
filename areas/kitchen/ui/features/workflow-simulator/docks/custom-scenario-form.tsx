@@ -1,6 +1,9 @@
 import React from "react";
 import type { FloorLayoutDocument } from "@kiji-kinetics/bakery-model/bakery-floor-layout";
-import type { KitchenFloorLayoutSummary } from "@kiji-kinetics/kitchen-control-api";
+import type {
+  KitchenFloorLayoutSummary,
+  KitchenProductWorkflowListResponse,
+} from "@kiji-kinetics/kitchen-control-api";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import { ActionMenu, Button, Switch } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
@@ -16,6 +19,7 @@ import {
   reconcileDraftWithLayout,
   resolveDraftStaffWorkerIds,
   slugifyScenarioId,
+  stepsFromBakeryWorkflowDocument,
   timeStringToMinutes,
   type CustomScenarioDemandKind,
   type CustomScenarioFormDraft,
@@ -25,8 +29,10 @@ import {
   type WalkSpeedPreset,
 } from "./custom-scenario-builder";
 import {
+  readAppliedBakeryWorkflow,
   readCustomerScenarioDetail,
   readFloorLayoutDetail,
+  readProductWorkflows,
   saveCustomerScenarioRequest,
   type CustomerScenarioDetail,
 } from "./scenario-requests";
@@ -89,6 +95,19 @@ const MESSAGES = defineMessages({
     workflowsHeading: "Product workflows",
     addWorkflow: "Add workflow",
     workflowActionsLabel: (name: string) => `Actions for ${name}`,
+    importFromCanvas: "Import from Workflow Canvas…",
+    importCanvasHeading: "Import steps from Workflow Canvas",
+    importCanvasLabel: "Applied workflow",
+    importCanvasLoading: "Loading applied workflows…",
+    importCanvasEmpty:
+      "No applied Workflow Canvas procedures yet. Apply a recipe workflow in Workflow Canvas first.",
+    importCanvasLoadFailed:
+      "Could not load applied Workflow Canvas procedures.",
+    importCanvasApply: "Import steps",
+    importCanvasImporting: "Importing…",
+    importCanvasFailed: "Could not import steps from that workflow.",
+    importCanvasDone: (count: number, title: string, revision: number) =>
+      `Imported ${count} ${count === 1 ? "step" : "steps"} from ${title} (r${revision}).`,
     resetToThreeSteps: "Reset to 3 basic steps",
     removeWorkflow: "Remove workflow",
     productNameLabel: "Product name",
@@ -184,6 +203,18 @@ const MESSAGES = defineMessages({
     workflowsHeading: "製品ワークフロー",
     addWorkflow: "ワークフローを追加",
     workflowActionsLabel: (name: string) => `${name}の操作`,
+    importFromCanvas: "ワークフローキャンバスから取り込み…",
+    importCanvasHeading: "ワークフローキャンバスから工程を取り込み",
+    importCanvasLabel: "適用済みワークフロー",
+    importCanvasLoading: "適用済みワークフローを読み込み中…",
+    importCanvasEmpty:
+      "適用済みのワークフローキャンバス手順がありません。先にワークフローキャンバスで適用してください。",
+    importCanvasLoadFailed: "適用済みワークフローを読み込めませんでした。",
+    importCanvasApply: "工程を取り込む",
+    importCanvasImporting: "取り込み中…",
+    importCanvasFailed: "そのワークフローから工程を取り込めませんでした。",
+    importCanvasDone: (count: number, title: string, revision: number) =>
+      `${title} (r${revision}) から ${count} 工程を取り込みました。`,
     resetToThreeSteps: "基本3工程にリセット",
     removeWorkflow: "ワークフローを削除",
     productNameLabel: "製品名",
@@ -298,6 +329,23 @@ export function CustomScenarioForm(
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [saveStale, setSaveStale] = React.useState(false);
+  const [appliedWorkflows, setAppliedWorkflows] = React.useState<
+    KitchenProductWorkflowListResponse["appliedWorkflows"] | null
+  >(null);
+  const [loadingAppliedWorkflows, setLoadingAppliedWorkflows] =
+    React.useState(false);
+  const [appliedWorkflowsError, setAppliedWorkflowsError] = React.useState<
+    string | null
+  >(null);
+  const [importOpenForWfKey, setImportOpenForWfKey] = React.useState<
+    string | null
+  >(null);
+  const [selectedCanvasWfId, setSelectedCanvasWfId] = React.useState("");
+  const [importingCanvasWf, setImportingCanvasWf] = React.useState(false);
+  const [importError, setImportError] = React.useState<string | null>(null);
+  const [importNoticeByWf, setImportNoticeByWf] = React.useState<
+    Readonly<Record<string, string>>
+  >({});
   const layoutCache = React.useRef<Map<string, FloorLayoutDocument>>(new Map());
   const nextCounter = React.useRef(10);
 
@@ -532,6 +580,110 @@ export function CustomScenarioForm(
       label: person.label.trim() || `Baker ${index + 1}`,
     }));
   }, [draft?.staff]);
+
+  const appliedWorkflowItems = React.useMemo(
+    () =>
+      (appliedWorkflows ?? []).map((wf) => ({
+        value: wf.workflowId,
+        label: `${wf.title} (r${wf.currentRevision})`,
+      })),
+    [appliedWorkflows],
+  );
+
+  const loadAppliedWorkflows = React.useCallback(async () => {
+    setLoadingAppliedWorkflows(true);
+    setAppliedWorkflowsError(null);
+    try {
+      const board = await readProductWorkflows(props.organisationId);
+      if (board === null) {
+        setAppliedWorkflowsError(text.importCanvasLoadFailed);
+        return;
+      }
+      setAppliedWorkflows(board.appliedWorkflows);
+      setSelectedCanvasWfId((current) =>
+        board.appliedWorkflows.some((wf) => wf.workflowId === current)
+          ? current
+          : (board.appliedWorkflows[0]?.workflowId ?? ""),
+      );
+    } catch (error) {
+      setAppliedWorkflowsError(formatError(error, text.importCanvasLoadFailed));
+    } finally {
+      setLoadingAppliedWorkflows(false);
+    }
+  }, [props.organisationId, text.importCanvasLoadFailed]);
+
+  const openCanvasImport = React.useCallback(
+    (wfKey: string) => {
+      setImportOpenForWfKey(wfKey);
+      setImportError(null);
+      if (appliedWorkflows === null && !loadingAppliedWorkflows) {
+        void loadAppliedWorkflows();
+      }
+    },
+    [appliedWorkflows, loadAppliedWorkflows, loadingAppliedWorkflows],
+  );
+
+  const handleImportFromCanvas = React.useCallback(
+    async (wfKey: string) => {
+      if (layoutDoc === null || selectedCanvasWfId.length === 0) return;
+      setImportingCanvasWf(true);
+      setImportError(null);
+      try {
+        const doc = await readAppliedBakeryWorkflow(
+          props.organisationId,
+          selectedCanvasWfId,
+        );
+        if (doc === null) {
+          setImportError(text.importCanvasFailed);
+          return;
+        }
+        const importedSteps = stepsFromBakeryWorkflowDocument(doc, layoutDoc);
+        const meta = (appliedWorkflows ?? []).find(
+          (wf) => wf.workflowId === selectedCanvasWfId,
+        );
+        setDraft((current) =>
+          current === null
+            ? null
+            : {
+                ...current,
+                workflows: current.workflows.map((row) =>
+                  row.key === wfKey
+                    ? {
+                        ...row,
+                        productName: /^Custom bake \d+$/u.test(
+                          row.productName.trim(),
+                        )
+                          ? (meta?.title ?? doc.title).slice(0, 120)
+                          : row.productName,
+                        steps: importedSteps,
+                      }
+                    : row,
+                ),
+              },
+        );
+        setImportNoticeByWf((prev) => ({
+          ...prev,
+          [wfKey]: text.importCanvasDone(
+            importedSteps.length,
+            meta?.title ?? doc.title,
+            meta?.currentRevision ?? 1,
+          ),
+        }));
+        setImportOpenForWfKey(null);
+      } catch (error) {
+        setImportError(formatError(error, text.importCanvasFailed));
+      } finally {
+        setImportingCanvasWf(false);
+      }
+    },
+    [
+      appliedWorkflows,
+      layoutDoc,
+      props.organisationId,
+      selectedCanvasWfId,
+      text,
+    ],
+  );
 
   const validation = React.useMemo(() => {
     if (draft === null || activeLayoutSummary === null || layoutDoc === null) {
@@ -1090,6 +1242,11 @@ export function CustomScenarioForm(
                         id: "workflow",
                         items: [
                           {
+                            id: "import-canvas",
+                            label: text.importFromCanvas,
+                            onSelect: () => openCanvasImport(wf.key),
+                          },
+                          {
                             id: "reset3",
                             label: text.resetToThreeSteps,
                             onSelect: () =>
@@ -1190,6 +1347,95 @@ export function CustomScenarioForm(
                     </Select.Root>
                   </div>
                 </div>
+
+                {importOpenForWfKey === wf.key && (
+                  <div className="scenario-canvas-import">
+                    <div className="custom-scenario-header-row">
+                      <strong>{text.importCanvasHeading}</strong>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setImportOpenForWfKey(null);
+                          setImportError(null);
+                        }}
+                      >
+                        {text.cancel}
+                      </Button>
+                    </div>
+                    {loadingAppliedWorkflows && (
+                      <p role="status">{text.importCanvasLoading}</p>
+                    )}
+                    {appliedWorkflowsError !== null && (
+                      <div
+                        role="alert"
+                        className="custom-scenario-action-group"
+                      >
+                        <span>{appliedWorkflowsError}</span>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => void loadAppliedWorkflows()}
+                        >
+                          {text.retry}
+                        </Button>
+                      </div>
+                    )}
+                    {!loadingAppliedWorkflows &&
+                      appliedWorkflowsError === null &&
+                      appliedWorkflowItems.length === 0 && (
+                        <p className="custom-scenario-hint">
+                          {text.importCanvasEmpty}
+                        </p>
+                      )}
+                    {!loadingAppliedWorkflows &&
+                      appliedWorkflowItems.length > 0 && (
+                        <div className="scenario-canvas-import-row">
+                          <div className="custom-scenario-field">
+                            <label htmlFor={`wf-canvas-select-${wf.key}`}>
+                              {text.importCanvasLabel}
+                            </label>
+                            <Select.Root
+                              items={appliedWorkflowItems}
+                              value={selectedCanvasWfId}
+                              onValueChange={(value) => {
+                                if (value !== null)
+                                  setSelectedCanvasWfId(value);
+                              }}
+                            >
+                              <Select.Trigger
+                                id={`wf-canvas-select-${wf.key}`}
+                                aria-label={text.importCanvasLabel}
+                              >
+                                <Select.Value />
+                              </Select.Trigger>
+                              <Select.ItemsPopup items={appliedWorkflowItems} />
+                            </Select.Root>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="primary"
+                            disabled={
+                              importingCanvasWf ||
+                              selectedCanvasWfId.length === 0
+                            }
+                            onClick={() => void handleImportFromCanvas(wf.key)}
+                          >
+                            {importingCanvasWf
+                              ? text.importCanvasImporting
+                              : text.importCanvasApply}
+                          </Button>
+                        </div>
+                      )}
+                    {importError !== null && <p role="alert">{importError}</p>}
+                  </div>
+                )}
+
+                {importNoticeByWf[wf.key] !== undefined && (
+                  <p role="status" className="custom-scenario-hint">
+                    {importNoticeByWf[wf.key]}
+                  </p>
+                )}
 
                 <ScenarioWorkflowDagEditor
                   workflowKey={wf.key}

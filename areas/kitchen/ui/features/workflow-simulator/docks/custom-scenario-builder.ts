@@ -3,6 +3,7 @@ import {
   type CustomerScenarioDocument,
 } from "@kiji-kinetics/bakery-model/bakery-customer-scenario";
 import type { FloorLayoutDocument } from "@kiji-kinetics/bakery-model/bakery-floor-layout";
+import type { BakeryWorkflowDocument } from "@kiji-kinetics/bakery-workflow";
 import type { KitchenFloorLayoutSummary } from "@kiji-kinetics/kitchen-control-api";
 
 export type CustomScenarioDemandKind =
@@ -258,6 +259,184 @@ export function makeNextStepKey(
 ): string {
   const used = new Set(existing.map((s) => s.stepKey));
   return uniqueSlug(preferredLabel, used, `step-${existing.length + 1}`);
+}
+
+function inferSemanticRoleFromCanvasNode(
+  kind: StepKind,
+  nodeId: string,
+  label: string,
+): StepSemanticRole {
+  if (kind === "inspect") return "inspect";
+  const text = `${nodeId} ${label}`;
+  if (/bake|oven|roast|proof|brew|steam|espresso/iu.test(text)) return "bake";
+  if (/cool|chill|rest|rack/iu.test(text)) return "cool";
+  if (/pack|box|wrap|bag/iu.test(text)) return "pack";
+  if (/serve|pass|hand|cup|pour/iu.test(text)) return "serve";
+  if (/clean|wash|sanit/iu.test(text)) return "clean";
+  return kind === "wait" ? "bake" : "prep";
+}
+
+function resolveCanvasNodeStationId(
+  layout: FloorLayoutDocument,
+  roles: LayoutEquipmentRoles,
+  role: StepSemanticRole,
+  candidateIds: readonly string[],
+): string {
+  const validIds = new Set(layout.equipment.map((eq) => eq.instanceId));
+  for (const candidate of candidateIds) {
+    if (validIds.has(candidate)) return candidate;
+  }
+  const combined = candidateIds.join(" ");
+  if (/oven|bake|mbco|deck|brew|espresso|steam|hob/iu.test(combined)) {
+    return roles.bakeId;
+  }
+  if (/pack|cool|rack|counter|serve|pass/iu.test(combined)) {
+    return roles.packId;
+  }
+  if (role === "bake") return roles.bakeId;
+  if (role === "cool" || role === "pack" || role === "serve") {
+    return roles.packId;
+  }
+  return roles.prepId;
+}
+
+/**
+ * Converts an applied Plan 84 Workflow Canvas document (`BakeryWorkflowDocument`)
+ * into cycle-free `DraftStepRow[]` mapped onto the scenario's active floor layout.
+ * Skips reject-rework branches so the imported DAG models the primary production path.
+ */
+export function stepsFromBakeryWorkflowDocument(
+  document: BakeryWorkflowDocument,
+  layout: FloorLayoutDocument,
+): readonly DraftStepRow[] {
+  const graph = document.workflows[0];
+  if (graph === undefined || graph.nodes.length === 0) {
+    return defaultStandardSteps(layout, document.title);
+  }
+
+  const isRejectNode = (
+    node: BakeryWorkflowDocument["workflows"][number]["nodes"][number],
+  ): boolean => {
+    const exec = node.body.executor;
+    if (exec.kind === "after-inspection" && exec.outcome === "reject") {
+      return true;
+    }
+    if (exec.kind === "inspection" && exec.when?.outcome === "reject") {
+      return true;
+    }
+    return false;
+  };
+
+  const primaryNodes = graph.nodes.filter((n) => !isRejectNode(n));
+  const selectedNodes = (
+    primaryNodes.length > 0 ? primaryNodes : graph.nodes
+  ).slice(0, 48);
+
+  const batchProgramDurationUs = new Map<string, number>();
+  for (const resource of document.world.resources) {
+    if (resource.kind !== "batch") continue;
+    for (const program of resource.programs) {
+      batchProgramDurationUs.set(
+        `${String(resource.id)}/${String(program.id)}`,
+        Number(program.duration),
+      );
+    }
+  }
+
+  const roles = pickEquipmentRoles(layout);
+  const usedKeys = new Set<string>();
+  const keyByNodeId = new Map<string, string>();
+  const steps: DraftStepRow[] = selectedNodes.map((node, index) => {
+    const rawId = String(node.id);
+    const stepKey = uniqueSlug(rawId, usedKeys, `step-${index + 1}`);
+    keyByNodeId.set(rawId, stepKey);
+
+    const exec =
+      node.body.executor.kind === "after-inspection"
+        ? node.body.executor.work
+        : node.body.executor;
+
+    let kind: StepKind;
+    let minutes: number;
+    const candidateStations = node.body.claims.map((c) => String(c.resource));
+
+    if (exec.kind === "inspection") {
+      kind = "inspect";
+      minutes = 2;
+    } else if (exec.kind === "attended") {
+      kind = "work";
+      minutes = Math.max(
+        1,
+        Math.min(1440, Math.round(Number(exec.duration) / 60_000_000)),
+      );
+      candidateStations.push(String(exec.start));
+    } else if (exec.kind === "declared") {
+      kind = "wait";
+      minutes = Math.max(
+        1,
+        Math.min(1440, Math.round(Number(exec.duration) / 60_000_000)),
+      );
+    } else if (exec.kind === "batch") {
+      kind = "wait";
+      const durUs = batchProgramDurationUs.get(
+        `${String(exec.resource)}/${String(exec.program)}`,
+      );
+      minutes =
+        durUs !== undefined && Number.isFinite(durUs) && durUs > 0
+          ? Math.max(1, Math.min(1440, Math.round(durUs / 60_000_000)))
+          : 15;
+      candidateStations.push(String(exec.resource));
+    } else {
+      kind = "wait";
+      minutes = 2;
+    }
+
+    const label = (node.label.trim() || `Step ${index + 1}`).slice(0, 120);
+    const semanticRole = inferSemanticRoleFromCanvasNode(kind, rawId, label);
+    const stationId = resolveCanvasNodeStationId(
+      layout,
+      roles,
+      semanticRole,
+      candidateStations,
+    );
+
+    return {
+      stepKey,
+      label,
+      kind,
+      semanticRole,
+      minutes,
+      stationId,
+      workerIds: [],
+      prerequisites: [],
+    };
+  });
+
+  // Wire directed DAG edges while guarding against self-loops or cycles.
+  for (const edge of graph.edges) {
+    if (edge.branch === "reject") continue;
+    const fromKey = keyByNodeId.get(String(edge.from));
+    const toKey = keyByNodeId.get(String(edge.to));
+    if (fromKey === undefined || toKey === undefined || fromKey === toKey) {
+      continue;
+    }
+    const targetIdx = steps.findIndex((s) => s.stepKey === toKey);
+    if (targetIdx < 0) continue;
+    const target = steps[targetIdx]!;
+    if (
+      target.prerequisites.includes(fromKey) ||
+      target.prerequisites.length >= 16
+    ) {
+      continue;
+    }
+    if (wouldStepPrerequisiteCycle(steps, toKey, fromKey)) continue;
+    steps[targetIdx] = {
+      ...target,
+      prerequisites: [...target.prerequisites, fromKey],
+    };
+  }
+
+  return steps;
 }
 
 export function computeWorkflowDagMetrics(
