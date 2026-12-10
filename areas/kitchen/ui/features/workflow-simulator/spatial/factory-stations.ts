@@ -46,6 +46,7 @@ import {
   STORE_DECOR_IDS,
   isApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
+import { WORKER_ACCENT_HEX } from "./figure-palettes";
 import { createPosedHumanWorkerGroup } from "./human-worker-figure";
 import { buildContactShadowPad } from "./floor-plan-fixtures";
 import { ensureLivingAssetsLoaded } from "./living-asset-loader";
@@ -664,7 +665,11 @@ export class FactoryStations {
 
     const severin = byAppliance.get("severin-sm-3587");
     const severinStirrer = this.taggedParts.get("severin-stirrer");
-    if (severinStirrer !== undefined && severin !== undefined && severin.rpm > 0) {
+    if (
+      severinStirrer !== undefined &&
+      severin !== undefined &&
+      severin.rpm > 0
+    ) {
       severinStirrer.object.rotation.y = severin.progress * Math.PI * 36;
     }
 
@@ -675,12 +680,14 @@ export class FactoryStations {
       const isLid = Boolean(pastryBench.activeTaskId?.includes("lid-pies"));
       if (!isLid && pbRoller !== undefined) {
         pbRoller.object.position.x =
-          pbRoller.basePos.x + Math.sin(pastryBench.progress * Math.PI * 2) * 0.085;
+          pbRoller.basePos.x +
+          Math.sin(pastryBench.progress * Math.PI * 2) * 0.085;
         pbRoller.object.position.y = pbRoller.basePos.y - 0.036;
       }
       if (isLid && pbCrimper !== undefined) {
         pbCrimper.object.position.y =
-          pbCrimper.basePos.y - Math.sin(pastryBench.progress * Math.PI) * 0.052;
+          pbCrimper.basePos.y -
+          Math.sin(pastryBench.progress * Math.PI) * 0.052;
       }
     }
   }
@@ -725,7 +732,11 @@ function applianceWorldAnchor(
 ): THREE.Vector3 {
   switch (appliance) {
     case "ohaus-ranger-3000":
-      return new THREE.Vector3(station.x - 0.32, COUNTER + 0.12, station.z + 0.04);
+      return new THREE.Vector3(
+        station.x - 0.32,
+        COUNTER + 0.12,
+        station.z + 0.04,
+      );
     case "hobart-hl200":
       return new THREE.Vector3(station.x, COUNTER + 0.24, station.z + 0.1);
     case "waring-wsg60":
@@ -739,7 +750,11 @@ function applianceWorldAnchor(
         station.z + 0.06,
       );
     case "vollrath-59500p":
-      return new THREE.Vector3(station.x + 0.02, COUNTER + 0.08, station.z + 0.02);
+      return new THREE.Vector3(
+        station.x + 0.02,
+        COUNTER + 0.08,
+        station.z + 0.02,
+      );
     case "maruzen-mbco-5e":
       return new THREE.Vector3(station.x, COUNTER + 0.35, station.z + 0.28);
     case "hoshizaki-rt-120snj":
@@ -1266,8 +1281,7 @@ function carrierItem(
   }
   const item = new THREE.Group();
   item.name = carrier;
-  const isPan =
-    carrier.startsWith("pan") || carrier.startsWith("braise-pan");
+  const isPan = carrier.startsWith("pan") || carrier.startsWith("braise-pan");
   if (
     isPan ||
     carrier.startsWith("bowl") ||
@@ -1420,7 +1434,6 @@ function stationWorkerStandPoint(
   return [pose.x + lateral * cos + oz * sin, pose.z - lateral * sin + oz * cos];
 }
 
-const WORKER_COLORS = [0x3f72af, 0xb5543c, 0x4f8a4b] as const;
 function workerMarker(
   index: number,
   options: Readonly<{
@@ -1431,7 +1444,7 @@ function workerMarker(
     progress: number;
   }>,
 ): THREE.Group {
-  const color = WORKER_COLORS[index % WORKER_COLORS.length] ?? 0x3f72af;
+  const color = WORKER_ACCENT_HEX[index % WORKER_ACCENT_HEX.length] ?? 0x3f72af;
   const phase = options.walking
     ? options.progress * Math.PI * 10
     : options.progress * Math.PI * 6 + index * 1.4;

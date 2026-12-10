@@ -8,6 +8,7 @@ import {
   buildArticulatedHumanWorker,
   poseArticulatedHumanWorker,
   type ArticulatedHumanWorker,
+  type HumanWorkerPoseOptions,
 } from "./spatial/human-worker-figure";
 import { type StationId } from "@kiji-kinetics/bakery-model/bakery";
 import * as THREE from "three";
@@ -309,6 +310,10 @@ export class BakeryScene {
   private readonly customers: ArticulatedHumanWorker[] = [];
   private readonly customerLabels: CSS2DObject[] = [];
   private activeCustomerStates: readonly CustomerRoomState[] = [];
+  private lastPoseWallMs: number | null = null;
+  private lastPoseSimTime: number | null = null;
+  private readonly customerOrderIds: (string | null)[] = [];
+  private readonly customerSeatBlend: number[] = [];
   private readonly loadAbort = new AbortController();
   private readonly reduced = matchMedia("(prefers-reduced-motion: reduce)");
   private life: "active" | "disposed" = "active";
@@ -917,6 +922,28 @@ export class BakeryScene {
   ): void {
     const planId = floorPlanWorkspace.getActivePlan();
     const room = roomGeometry(planId, SCENE_WORKER_OBSTACLE_IDS);
+    const storefront = room.storefront();
+    const benchPose = floorPlanWorkspace.getPose(planId, "decor-bench");
+    const vitrinePose = floorPlanWorkspace.getPose(planId, "decor-vitrine");
+
+    const nowMs =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+    const prevWallMs = this.lastPoseWallMs;
+    const prevSimTime = this.lastPoseSimTime;
+    this.lastPoseWallMs = nowMs;
+    this.lastPoseSimTime = frame.time;
+    const wallDt =
+      prevWallMs === null ? 0 : Math.max(0, (nowMs - prevWallMs) / 1000);
+    const simDelta = prevSimTime === null ? 0 : frame.time - prevSimTime;
+    const snappedStep =
+      this.reduced.matches ||
+      prevWallMs === null ||
+      prevSimTime === null ||
+      simDelta < 0 ||
+      simDelta > 20 ||
+      wallDt > 0.4;
+    const poseDtSeconds = snappedStep ? 0 : wallDt;
+
     const visibleWorkerIndices: number[] = [];
     const workerStates: WorkerRoomState[] = [];
     for (const [i, worker] of this.workers.entries()) {
@@ -944,10 +971,22 @@ export class BakeryScene {
       this.customers.length,
     );
     this.activeCustomerStates = customerStates;
+
+    const customerSeatedFlags = customerStates.map((state) =>
+      isCustomerSeatedAtBench(state, storefront.benchStand.point),
+    );
     const allRequests = [
       ...workerStates.map((s) => ({ x: s.x, z: s.z, priority: s.priority })),
-      ...customerStates.map((s) => ({ x: s.x, z: s.z, priority: s.priority })),
     ];
+    const customerRequestIndex: (number | null)[] = [];
+    for (const [ci, state] of customerStates.entries()) {
+      if (customerSeatedFlags[ci] === true) {
+        customerRequestIndex.push(null);
+      } else {
+        customerRequestIndex.push(allRequests.length);
+        allRequests.push({ x: state.x, z: state.z, priority: state.priority });
+      }
+    }
     const resolvedPoints = resolveMultiWorkerPositions(
       planId,
       allRequests,
@@ -955,8 +994,18 @@ export class BakeryScene {
       0.62,
       0.28,
     );
-    const actors: FloorPlanActor[] = [];
+
     const stageModel = this.stationModels.get("stage");
+    const placedWorkers: Array<
+      Readonly<{
+        worker: ArticulatedHumanWorker;
+        resource: Run["resources"][number];
+        label: CSS2DObject;
+        state: WorkerRoomState;
+        point: readonly [number, number];
+        workerIndex: number;
+      }>
+    > = [];
     for (const [k, i] of visibleWorkerIndices.entries()) {
       const worker = this.workers[i];
       const resource = frame.run.resources[i];
@@ -986,63 +1035,189 @@ export class BakeryScene {
       for (const node of worker.root.getObjectsByProperty("isObject3D", true)) {
         this.picks.set(node, resourceSelection);
       }
-      updateHumanWorkerPoseInScene(
+      placedWorkers.push({
         worker,
+        resource,
+        label,
         state,
         point,
-        i,
-        frame.time,
-        this.reduced.matches,
-      );
-      label.position.set(point[0], 1.72, point[1]);
-      const dx = state.facingTarget[0] - point[0];
-      const dz = state.facingTarget[1] - point[1];
-      actors.push({
-        id: resource.id,
-        kind: "worker",
-        label: resource.name,
-        x: point[0],
-        z: point[1],
-        facingYawRad: Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : Math.PI,
-        color: paletteColor(i + 1),
-        carrying: state.carrying,
+        workerIndex: i,
       });
     }
-    const workerOffset = visibleWorkerIndices.length;
+
+    const cosBench = Math.cos(benchPose.rotY);
+    const sinBench = Math.sin(benchPose.rotY);
+    const placedCustomers: Array<
+      Readonly<{
+        customer: ArticulatedHumanWorker;
+        label: CSS2DObject | undefined;
+        state: CustomerRoomState;
+        point: readonly [number, number];
+        facingTarget: readonly [number, number];
+        sitting: boolean;
+        seatBlend: number;
+        dtSeconds: number;
+        customerIndex: number;
+      }>
+    > = [];
     for (const [ci, customer] of this.customers.entries()) {
       const state = customerStates[ci];
       const label = this.customerLabels[ci];
-      const point = resolvedPoints[workerOffset + ci];
-      if (state === undefined || point === undefined) {
+      if (state === undefined) {
         customer.root.visible = false;
         if (label !== undefined) label.visible = false;
+        this.customerOrderIds[ci] = null;
+        this.customerSeatBlend[ci] = 0;
         continue;
       }
+      const seated = customerSeatedFlags[ci] === true;
+      const reqIdx = customerRequestIndex[ci];
+      const standPoint =
+        reqIdx !== null && reqIdx !== undefined
+          ? resolvedPoints[reqIdx]
+          : storefront.benchStand.point;
+      if (standPoint === undefined) {
+        customer.root.visible = false;
+        if (label !== undefined) label.visible = false;
+        this.customerOrderIds[ci] = null;
+        this.customerSeatBlend[ci] = 0;
+        continue;
+      }
+
+      const lateralX =
+        BENCH_SEAT_LATERAL_OFFSETS[ci % BENCH_SEAT_LATERAL_OFFSETS.length] ?? 0;
+      const seatX =
+        benchPose.x + lateralX * cosBench + BENCH_SEAT_LOCAL_Z * sinBench;
+      const seatZ =
+        benchPose.z - lateralX * sinBench + BENCH_SEAT_LOCAL_Z * cosBench;
+
+      const isNewOrder = this.customerOrderIds[ci] !== state.orderId;
+      this.customerOrderIds[ci] = state.orderId;
+      const customerDt = isNewOrder ? 0 : poseDtSeconds;
+
+      const targetSeatBlend = seated ? 1 : 0;
+      let seatBlend = this.customerSeatBlend[ci] ?? 0;
+      const nearBench =
+        Math.hypot(standPoint[0] - seatX, standPoint[1] - seatZ) < 1.35;
+      if (customerDt <= 0 || (!seated && !nearBench)) {
+        seatBlend = targetSeatBlend;
+      } else {
+        const blendAlpha = 1 - Math.exp(-customerDt / 0.06);
+        seatBlend += (targetSeatBlend - seatBlend) * blendAlpha;
+        if (Math.abs(targetSeatBlend - seatBlend) < 0.002) {
+          seatBlend = targetSeatBlend;
+        }
+      }
+      this.customerSeatBlend[ci] = seatBlend;
+
+      const worldX = THREE.MathUtils.lerp(standPoint[0], seatX, seatBlend);
+      const worldZ = THREE.MathUtils.lerp(standPoint[1], seatZ, seatBlend);
+      const point: readonly [number, number] = [worldX, worldZ];
+      const facingTarget: readonly [number, number] = seated
+        ? [seatX - sinBench, seatZ - cosBench]
+        : state.facingTarget;
+
       customer.root.visible = true;
-      customer.root.position.set(point[0], 0, point[1]);
+      customer.root.position.set(worldX, 0, worldZ);
       customer.root.scale.setScalar(1);
-      updateHumanWorkerPoseInScene(
+      placedCustomers.push({
         customer,
+        label,
         state,
         point,
-        ci + 4,
+        facingTarget,
+        sitting: seated,
+        seatBlend,
+        dtSeconds: customerDt,
+        customerIndex: ci,
+      });
+    }
+
+    const workerPoints = placedWorkers.map((entry) => entry.point);
+    const customerPoints = placedCustomers.map((entry) => entry.point);
+    const actors: FloorPlanActor[] = [];
+
+    for (const entry of placedWorkers) {
+      const dx = entry.state.facingTarget[0] - entry.point[0];
+      const dz = entry.state.facingTarget[1] - entry.point[1];
+      const facingYawRad =
+        Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : Math.PI;
+      const glance = computeWorkerGlance(
+        entry.state,
+        entry.point,
+        facingYawRad,
+        customerPoints,
+        entry.workerIndex,
         frame.time,
         this.reduced.matches,
       );
-      if (label !== undefined) {
-        label.position.set(point[0], 1.68, point[1]);
-      }
-      const dx = state.facingTarget[0] - point[0];
-      const dz = state.facingTarget[1] - point[1];
+      updateHumanWorkerPoseInScene(
+        entry.worker,
+        entry.state,
+        facingYawRad,
+        entry.workerIndex,
+        frame.time,
+        this.reduced.matches,
+        poseDtSeconds,
+        false,
+        glance,
+      );
+      entry.label.position.set(entry.point[0], 1.72, entry.point[1]);
       actors.push({
-        id: state.orderId,
+        id: entry.resource.id,
+        kind: "worker",
+        label: entry.resource.name,
+        x: entry.point[0],
+        z: entry.point[1],
+        facingYawRad,
+        color: paletteColor(entry.workerIndex + 1),
+        carrying: entry.state.carrying,
+      });
+    }
+
+    for (const entry of placedCustomers) {
+      const dx = entry.facingTarget[0] - entry.point[0];
+      const dz = entry.facingTarget[1] - entry.point[1];
+      const facingYawRad =
+        Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : Math.PI;
+      const glance = computeCustomerGlance(
+        entry.state,
+        entry.point,
+        facingYawRad,
+        entry.sitting,
+        vitrinePose,
+        workerPoints,
+        entry.customerIndex,
+        frame.time,
+        this.reduced.matches,
+      );
+      updateHumanWorkerPoseInScene(
+        entry.customer,
+        entry.state,
+        facingYawRad,
+        entry.customerIndex + 4,
+        frame.time,
+        this.reduced.matches,
+        entry.dtSeconds,
+        entry.sitting,
+        glance,
+      );
+      if (entry.label !== undefined) {
+        entry.label.position.set(
+          entry.point[0],
+          THREE.MathUtils.lerp(1.68, 1.38, entry.seatBlend),
+          entry.point[1],
+        );
+      }
+      actors.push({
+        id: entry.state.orderId,
         kind: "customer",
-        label: `${state.orderId} · ${state.channelLabel}`,
-        x: point[0],
-        z: point[1],
-        facingYawRad: Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : Math.PI,
+        label: `${entry.state.orderId} · ${entry.state.channelLabel}`,
+        x: entry.point[0],
+        z: entry.point[1],
+        facingYawRad,
         color: "#c99346",
-        carrying: state.carrying,
+        carrying: entry.state.carrying,
       });
     }
     this.floorPlan.setActors(actors);
@@ -2357,28 +2532,248 @@ const SCENE_WORKER_OBSTACLE_IDS: readonly ApplianceId[] = [
   "decor-planter",
 ];
 
-function updateHumanWorkerPoseInScene(
-  worker: ArticulatedHumanWorker,
+/**
+ * Two seat bays along the 1.06 m `decor-bench` cognac leather cushion (0.51 m
+ * center-to-center keeps two seated guests clear of shoulder overlap and avoids
+ * lateral shifts when a second visitor sits down). `BENCH_SEAT_LOCAL_Z = -0.045`
+ * clears both the `+0.087 m` lumbar bolster behind and the `-0.21 m` deck front.
+ */
+const BENCH_SEAT_LATERAL_OFFSETS: readonly [number, number] = [-0.255, 0.255];
+const BENCH_SEAT_LOCAL_Z = -0.045;
+
+type HeadGlance = Readonly<{
+  lookAtYawRad: number;
+  lookAtPitchRad: number;
+}>;
+
+const NEUTRAL_GLANCE: HeadGlance = { lookAtYawRad: 0, lookAtPitchRad: 0 };
+
+function isCustomerSeatedAtBench(
+  state: CustomerRoomState,
+  benchStandPoint: readonly [number, number],
+): boolean {
+  return (
+    !state.walking &&
+    Math.hypot(state.x - benchStandPoint[0], state.z - benchStandPoint[1]) <
+      0.05
+  );
+}
+
+function relativeLookYaw(
+  fromX: number,
+  fromZ: number,
+  facingYawRad: number,
+  targetX: number,
+  targetZ: number,
+): number | null {
+  const dx = targetX - fromX;
+  const dz = targetZ - fromZ;
+  if (Math.hypot(dx, dz) < 1e-3) return null;
+  const targetYaw = Math.atan2(dx, dz);
+  return Math.atan2(
+    Math.sin(targetYaw - facingYawRad),
+    Math.cos(targetYaw - facingYawRad),
+  );
+}
+
+function nearestTargetYawInView(
+  point: readonly [number, number],
+  facingYawRad: number,
+  targets: readonly (readonly [number, number])[],
+  maxDist: number,
+  maxConeRad: number,
+): number | null {
+  let bestDist = maxDist;
+  let bestYaw: number | null = null;
+  for (const target of targets) {
+    const dist = Math.hypot(target[0] - point[0], target[1] - point[1]);
+    if (dist < 0.1 || dist > bestDist) continue;
+    const yaw = relativeLookYaw(
+      point[0],
+      point[1],
+      facingYawRad,
+      target[0],
+      target[1],
+    );
+    if (yaw !== null && Math.abs(yaw) <= maxConeRad) {
+      bestDist = dist;
+      bestYaw = yaw;
+    }
+  }
+  return bestYaw;
+}
+
+function organicGlanceEnvelope(time: number, seed: number): number {
+  const raw =
+    0.5 +
+    0.35 * Math.sin(time * 0.055 + seed * 2.17) +
+    0.15 * Math.sin(time * 0.023 + seed * 4.31);
+  return THREE.MathUtils.smoothstep(raw, 0.22, 0.78);
+}
+
+function computeWorkerGlance(
   state: WorkerRoomState,
   point: readonly [number, number],
+  facingYawRad: number,
+  customerPoints: readonly (readonly [number, number])[],
   workerIndex: number,
   time: number,
   reduced: boolean,
-): void {
-  const wx = point[0];
-  const wz = point[1];
-  const dx = state.facingTarget[0] - wx;
-  const dz = state.facingTarget[1] - wz;
-  const facingYawRad = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : Math.PI;
+): HeadGlance {
+  if (reduced) return NEUTRAL_GLANCE;
+  const customerYaw = nearestTargetYawInView(
+    point,
+    facingYawRad,
+    customerPoints,
+    4.5,
+    1.1,
+  );
+  const g = organicGlanceEnvelope(time, workerIndex + 1);
+  if (state.walking) {
+    const aheadYaw =
+      customerYaw !== null && Math.abs(customerYaw) < 0.45
+        ? customerYaw * 0.38
+        : 0;
+    return { lookAtYawRad: aheadYaw, lookAtPitchRad: 0 };
+  }
+  if (state.working) {
+    const stationScan = Math.sin(time * 0.04 + workerIndex * 1.9) * 0.14;
+    if (customerYaw !== null) {
+      const lookWeight = g * 0.65;
+      return {
+        lookAtYawRad: THREE.MathUtils.lerp(
+          stationScan,
+          THREE.MathUtils.clamp(customerYaw, -0.45, 0.45),
+          lookWeight,
+        ),
+        lookAtPitchRad: THREE.MathUtils.lerp(0.06, -0.02, lookWeight),
+      };
+    }
+    return { lookAtYawRad: stationScan, lookAtPitchRad: 0.05 };
+  }
+  const idleScan = Math.sin(time * 0.035 + workerIndex * 2.4) * 0.24;
+  if (customerYaw !== null) {
+    return {
+      lookAtYawRad: THREE.MathUtils.lerp(
+        idleScan,
+        THREE.MathUtils.clamp(customerYaw, -0.45, 0.45),
+        g,
+      ),
+      lookAtPitchRad: THREE.MathUtils.lerp(0.02, -0.02, g),
+    };
+  }
+  return {
+    lookAtYawRad: idleScan,
+    lookAtPitchRad: Math.sin(time * 0.027 + workerIndex) * 0.045,
+  };
+}
 
+function computeCustomerGlance(
+  state: CustomerRoomState,
+  point: readonly [number, number],
+  facingYawRad: number,
+  sitting: boolean,
+  vitrinePose: Readonly<{ x: number; z: number }>,
+  workerPoints: readonly (readonly [number, number])[],
+  customerIndex: number,
+  time: number,
+  reduced: boolean,
+): HeadGlance {
+  if (reduced) return NEUTRAL_GLANCE;
+  const vitrineYaw = relativeLookYaw(
+    point[0],
+    point[1],
+    facingYawRad,
+    vitrinePose.x,
+    vitrinePose.z,
+  );
+  const bakerYaw = nearestTargetYawInView(
+    point,
+    facingYawRad,
+    workerPoints,
+    4.5,
+    1.15,
+  );
+  const g = organicGlanceEnvelope(time, customerIndex + 5);
+
+  if (sitting) {
+    const cafeScan = Math.sin(time * 0.032 + customerIndex * 3.1) * 0.24;
+    const interestYaw =
+      bakerYaw ??
+      (vitrineYaw !== null && Math.abs(vitrineYaw) <= 1.15 ? vitrineYaw : null);
+    const targetYaw =
+      interestYaw !== null
+        ? THREE.MathUtils.clamp(interestYaw, -0.45, 0.45)
+        : cafeScan;
+    const pitch =
+      state.status.kind === "enjoying"
+        ? THREE.MathUtils.lerp(0.11, -0.02, g)
+        : THREE.MathUtils.lerp(0.03, -0.03, g);
+    return {
+      lookAtYawRad: THREE.MathUtils.lerp(cafeScan, targetYaw, g),
+      lookAtPitchRad: pitch,
+    };
+  }
+
+  if (
+    state.status.kind === "placing" ||
+    state.status.kind === "receiving" ||
+    state.status.kind === "brewing"
+  ) {
+    const displayYaw =
+      vitrineYaw !== null
+        ? THREE.MathUtils.clamp(vitrineYaw, -0.45, 0.45)
+        : Math.sin(time * 0.045 + customerIndex) * 0.18;
+    if (bakerYaw !== null) {
+      return {
+        lookAtYawRad: THREE.MathUtils.lerp(
+          displayYaw,
+          THREE.MathUtils.clamp(bakerYaw, -0.45, 0.45),
+          g,
+        ),
+        lookAtPitchRad: THREE.MathUtils.lerp(0.13, -0.02, g),
+      };
+    }
+    return {
+      lookAtYawRad: displayYaw,
+      lookAtPitchRad: 0.1 + 0.04 * g,
+    };
+  }
+
+  const walkYaw =
+    (state.status.kind === "arriving" || state.status.kind === "returning") &&
+    vitrineYaw !== null &&
+    Math.abs(vitrineYaw) <= 0.65
+      ? THREE.MathUtils.clamp(vitrineYaw * 0.45, -0.25, 0.25)
+      : 0;
+  return { lookAtYawRad: walkYaw, lookAtPitchRad: 0 };
+}
+
+function updateHumanWorkerPoseInScene(
+  worker: ArticulatedHumanWorker,
+  state: WorkerRoomState,
+  facingYawRad: number,
+  workerIndex: number,
+  time: number,
+  reduced: boolean,
+  dtSeconds: number,
+  sitting: boolean,
+  glance: HeadGlance,
+): void {
   const phase = reduced ? 0 : time * 0.24 + workerIndex * 1.7;
-  poseArticulatedHumanWorker(worker, {
+  const poseOptions: HumanWorkerPoseOptions = {
     facingYawRad,
     walking: state.walking,
     working: state.working,
     carrying: state.carrying,
     phase,
-  });
+    sitting,
+    dtSeconds,
+    reducedMotion: reduced,
+    lookAtYawRad: glance.lookAtYawRad,
+    lookAtPitchRad: glance.lookAtPitchRad,
+  };
+  poseArticulatedHumanWorker(worker, poseOptions);
 }
 
 type BatchLabelGroup = {

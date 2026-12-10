@@ -4,10 +4,10 @@ import * as THREE from "three";
  * The drawn look of a figure: two flat tones for each colour, one ink line
  * round each part, and a painted face.
  *
- * A figure file names its materials (`mat_skin`, `mat_face`, `mat_ink`, …) and
- * gives each mesh the width of its ink line as the glTF extra `outline`
- * (metres, 0 for none) and, when the line is not ink-coloured, its colour as
- * `outline_color`. Hair in a new colour gets a line in that colour
+ * A figure file names its materials (`mat_skin`, `mat_face`, `mat_face_blink`,
+ * `mat_ink`, …) and gives each mesh the width of its ink line as the glTF extra
+ * `outline` (metres, 0 for none) and, when the line is not ink-coloured, its
+ * colour as `outline_color`. Hair in a new colour gets a line in that colour
  * (`hairLineColor`). The look does not depend on the lights of the scene: a
  * figure has the same two tones in each scene and at each time of day.
  */
@@ -120,6 +120,10 @@ function inkShellMaterial(
   return material;
 }
 
+function isFaceDecalMaterial(name: string): boolean {
+  return name === "mat_face" || name === "mat_face_blink";
+}
+
 function drawnMaterial(
   source: THREE.MeshStandardMaterial,
   tints: FigureTints,
@@ -131,13 +135,14 @@ function drawnMaterial(
       toneMapped: false,
     });
   }
-  const skin = source.name === "mat_skin" || source.name === "mat_face";
+  const faceDecal = isFaceDecalMaterial(source.name);
+  const skin = source.name === "mat_skin" || faceDecal;
   const material = celMaterial(
     source,
     skin ? SKIN_SHADE : CLOTH_SHADE,
     skin ? SKIN_STEP : CLOTH_STEP,
   );
-  if (source.name === "mat_face") {
+  if (faceDecal) {
     // the painted face is a layer over the skin: clear where nothing is painted
     material.transparent = true;
     material.depthWrite = false;
@@ -177,7 +182,7 @@ export function applyFigureCelLook(
       // the ink line reads its colour from this extra (a clone has its own copy)
       node.userData["outline_color"] = hairLineColor(tints.hair);
     }
-    if (source.name !== "mat_face") lined.push(node);
+    if (!isFaceDecalMaterial(source.name)) lined.push(node);
   });
   for (const source of drawn.keys()) source.dispose();
   return lined;
