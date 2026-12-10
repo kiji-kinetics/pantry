@@ -86,6 +86,7 @@ const MESSAGES = defineMessages({
       `Compiled preview: ${lateBefore} late and ${unfinishedBefore} unfinished before; ${lateAfter} late and ${unfinishedAfter} unfinished after.`,
     discard: "Discard",
     applyToDraft: "Apply to draft",
+    resizePanel: "Drag to resize panel",
   },
   ja: {
     showInterface: "操作パネルを表示",
@@ -114,6 +115,7 @@ const MESSAGES = defineMessages({
       `計算したプレビュー: 変更前は遅れ${lateBefore}件・未完了${unfinishedBefore}件、変更後は遅れ${lateAfter}件・未完了${unfinishedAfter}件です。`,
     discard: "破棄",
     applyToDraft: "下書きに適用",
+    resizePanel: "ドラッグしてパネル幅を調整",
   },
 });
 
@@ -130,12 +132,69 @@ type Props = Readonly<{
   prepareRunOpen(id: string): Promise<void>;
 }>;
 
+type DockSide = "start" | "end";
+
+const DOCK_MIN_WIDTH = 260;
+const DOCK_MAX_WIDTH = 720;
+const DOCK_SCENE_RESERVE = 320;
+const DOCK_KEY_STEP = 24;
+const DOCK_KEY_SHIFT_STEP = 64;
+const DOCK_STORAGE_KEYS: Readonly<Record<DockSide, string>> = {
+  start: "pantry:workflow-dock-start-width",
+  end: "pantry:workflow-dock-end-width",
+};
+const DOCK_DEFAULT_WIDTHS: Readonly<Record<DockSide, number>> = {
+  start: 400,
+  end: 360,
+};
+
+function readStoredDockWidth(side: DockSide): number | null {
+  try {
+    const raw = window.localStorage.getItem(DOCK_STORAGE_KEYS[side]);
+    if (raw === null) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) &&
+      parsed >= DOCK_MIN_WIDTH &&
+      parsed <= DOCK_MAX_WIDTH
+      ? Math.round(parsed)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredDockWidth(side: DockSide, width: number | null): void {
+  try {
+    if (width === null) {
+      window.localStorage.removeItem(DOCK_STORAGE_KEYS[side]);
+    } else {
+      window.localStorage.setItem(
+        DOCK_STORAGE_KEYS[side],
+        String(Math.round(width)),
+      );
+    }
+  } catch {
+    // Keep resized width for this session when storage is unavailable.
+  }
+}
+
+function activeDockSide(dock: Dock): DockSide | null {
+  if (dock === "workflow" || dock === "scenarios") return "start";
+  if (dock === "inputs" || dock === "inspector" || dock === "comparison") {
+    return "end";
+  }
+  return null;
+}
+
 type ShellState = Readonly<{
   workflowDockPage: "catalog" | "detail";
   workflowDockDetail: WorkflowDockDetail;
   /** The results that a person keeps to compare, across recipe views. */
   comparisons: readonly FactoryResult[];
   fileNotice: string;
+  dockStartWidth: number | null;
+  dockEndWidth: number | null;
+  resizingDock: DockSide | null;
 }>;
 
 /** A setup of these recipes moves the camera to the station of the recipe. */
@@ -153,8 +212,13 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     workflowDockDetail: "steps",
     comparisons: [],
     fileNotice: "",
+    dockStartWidth: readStoredDockWidth("start"),
+    dockEndWidth: readStoredDockWidth("end"),
+    resizingDock: null,
   };
+  private readonly rootRef = React.createRef<HTMLDivElement>();
   private readonly recording = React.createRef<PhysicsReplay>();
+  private cleanupDockResize: (() => void) | null = null;
   private mounted = false;
   private fileGeneration = 0;
   cameraAvailable(camera: BakeryRecordingCameraView["camera"]): boolean {
@@ -170,6 +234,120 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
   componentWillUnmount(): void {
     this.mounted = false;
     this.fileGeneration++;
+    this.cleanupDockResize?.();
+    this.cleanupDockResize = null;
+  }
+  private dockMaxWidth(): number {
+    const containerWidth =
+      this.rootRef.current?.getBoundingClientRect().width ?? window.innerWidth;
+    return Math.max(
+      DOCK_MIN_WIDTH,
+      Math.min(DOCK_MAX_WIDTH, Math.floor(containerWidth - DOCK_SCENE_RESERVE)),
+    );
+  }
+  private clampDockWidth(width: number): number {
+    return Math.max(
+      DOCK_MIN_WIDTH,
+      Math.min(this.dockMaxWidth(), Math.round(width)),
+    );
+  }
+  private currentDockWidth(side: DockSide): number {
+    const stored =
+      side === "start" ? this.state.dockStartWidth : this.state.dockEndWidth;
+    if (stored !== null) return this.clampDockWidth(stored);
+    const selector =
+      side === "start"
+        ? ".workflow-stage > .workflow-dock-left:not([hidden])"
+        : ".workflow-stage > .workflow-dock-right:not([hidden])";
+    const measured =
+      this.rootRef.current
+        ?.querySelector<HTMLElement>(selector)
+        ?.getBoundingClientRect().width ?? DOCK_DEFAULT_WIDTHS[side];
+    return this.clampDockWidth(measured);
+  }
+  private setDockWidth(
+    side: DockSide,
+    width: number | null,
+    persist: boolean,
+  ): void {
+    const next = width === null ? null : this.clampDockWidth(width);
+    if (persist) writeStoredDockWidth(side, next);
+    if (side === "start") this.setState({ dockStartWidth: next });
+    else this.setState({ dockEndWidth: next });
+  }
+  private startDockResize(
+    side: DockSide,
+    event: React.PointerEvent<HTMLDivElement>,
+  ): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.cleanupDockResize?.();
+    const startX = event.clientX;
+    const startWidth = this.currentDockWidth(side);
+    const direction = side === "start" ? 1 : -1;
+    let latestWidth = startWidth;
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointer events may not support capture.
+    }
+    this.setState({ resizingDock: side });
+    const onMove = (moveEvent: PointerEvent): void => {
+      latestWidth = this.clampDockWidth(
+        startWidth + direction * (moveEvent.clientX - startX),
+      );
+      this.setDockWidth(side, latestWidth, false);
+    };
+    const cleanup = (): void => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      if (this.cleanupDockResize === cleanup) this.cleanupDockResize = null;
+    };
+    const onEnd = (): void => {
+      cleanup();
+      writeStoredDockWidth(side, latestWidth);
+      if (this.mounted) this.setState({ resizingDock: null });
+    };
+    this.cleanupDockResize = cleanup;
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+  }
+  private resetDockWidth(side: DockSide): void {
+    this.setDockWidth(side, null, true);
+  }
+  private dockResizerKeyDown(
+    side: DockSide,
+    event: React.KeyboardEvent<HTMLDivElement>,
+  ): void {
+    const step = event.shiftKey ? DOCK_KEY_SHIFT_STEP : DOCK_KEY_STEP;
+    const direction = side === "start" ? 1 : -1;
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      this.setDockWidth(
+        side,
+        this.currentDockWidth(side) + direction * step,
+        true,
+      );
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      this.setDockWidth(
+        side,
+        this.currentDockWidth(side) - direction * step,
+        true,
+      );
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      this.setDockWidth(side, DOCK_MIN_WIDTH, true);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      this.setDockWidth(side, this.dockMaxWidth(), true);
+    } else if (event.key === "Enter" || event.key === "0") {
+      event.preventDefault();
+      this.resetDockWidth(side);
+    }
   }
   private syncOrganisationScope(previousOrgId: string | null): void {
     const nextOrgId =
@@ -407,12 +585,26 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     const run = this.props.view.run;
     const result = metrics(run);
     const dock = this.props.view.dock;
+    const dockSide = activeDockSide(dock);
     const floor = this.floor();
+    const frameStyle: React.CSSProperties & {
+      "--frame-start-set"?: string;
+      "--frame-end-set"?: string;
+    } = {};
+    if (this.state.dockStartWidth !== null) {
+      frameStyle["--frame-start-set"] = `${this.state.dockStartWidth}px`;
+    }
+    if (this.state.dockEndWidth !== null) {
+      frameStyle["--frame-end-set"] = `${this.state.dockEndWidth}px`;
+    }
 
     return (
       <div
+        ref={this.rootRef}
         className="workflow-simulator"
+        style={frameStyle}
         data-chrome={this.props.view.sceneView.chrome}
+        data-resizing={this.state.resizingDock !== null ? "true" : undefined}
         onKeyDown={this.props.actions.shell.dockKeyDown.bind(this)}
       >
         <SimulatorCanvasChrome />
@@ -515,6 +707,26 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               actions={this.props.actions.comparison}
               open={dock === "comparison"}
             />
+            {dockSide !== null ? (
+              <div
+                className="workflow-dock-resizer"
+                data-side={dockSide}
+                data-dragging={
+                  this.state.resizingDock === dockSide ? "true" : undefined
+                }
+                data-resize-handle=""
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={MESSAGES[portalLanguage()].resizePanel}
+                aria-valuemin={DOCK_MIN_WIDTH}
+                aria-valuemax={this.dockMaxWidth()}
+                aria-valuenow={this.currentDockWidth(dockSide)}
+                tabIndex={0}
+                onPointerDown={this.startDockResize.bind(this, dockSide)}
+                onDoubleClick={this.resetDockWidth.bind(this, dockSide)}
+                onKeyDown={this.dockResizerKeyDown.bind(this, dockSide)}
+              />
+            ) : null}
           </div>
           <div className="workflow-bottom-bar">
             <PlaybackDock

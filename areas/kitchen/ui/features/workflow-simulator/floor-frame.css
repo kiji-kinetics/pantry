@@ -12,10 +12,25 @@
   padding: 0;
 }
 .workflow-simulator:has(.workflow-stage > .workflow-dock-left:not([hidden])) {
-  --frame-start: min(400px, 42%);
+  --frame-start: clamp(
+    260px,
+    var(--frame-start-set, min(400px, 42%)),
+    max(260px, min(720px, calc(100% - 320px)))
+  );
 }
 .workflow-simulator:has(.workflow-stage > .workflow-dock-right:not([hidden])) {
-  --frame-end: min(360px, 42%);
+  --frame-end: clamp(
+    260px,
+    var(--frame-end-set, min(360px, 42%)),
+    max(260px, min(720px, calc(100% - 320px)))
+  );
+}
+.workflow-simulator[data-resizing="true"] {
+  cursor: ew-resize;
+  user-select: none;
+}
+.workflow-simulator[data-resizing="true"] .workflow-scene {
+  pointer-events: none;
 }
 .workflow-simulator > .workflow-layer > .workflow-topbar {
   grid-area: 1 / 1;
@@ -216,6 +231,58 @@
   inset-inline-end: 0;
   width: var(--frame-end);
   border-inline-start: 1px solid var(--border);
+}
+.workflow-stage > .workflow-dock-resizer {
+  position: absolute;
+  inset-block: 0;
+  z-index: 3;
+  width: 12px;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+.workflow-stage > .workflow-dock-resizer[data-side="start"] {
+  inset-inline-start: calc(var(--frame-start) - 6px);
+}
+.workflow-stage > .workflow-dock-resizer[data-side="start"]::after {
+  inset-inline: calc(100% + 8px) auto;
+}
+.workflow-stage > .workflow-dock-resizer[data-side="end"] {
+  inset-inline-end: calc(var(--frame-end) - 6px);
+}
+.workflow-stage > .workflow-dock-resizer::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: 3px;
+  height: 36px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  transition:
+    background-color var(--motion-quick),
+    height var(--motion-quick);
+}
+.workflow-stage
+  > .workflow-dock-resizer:is(:hover, :focus-visible, [data-dragging="true"]) {
+  background: linear-gradient(
+    to right,
+    transparent 5px,
+    color-mix(in srgb, var(--ink) 18%, transparent) 5px,
+    color-mix(in srgb, var(--ink) 18%, transparent) 7px,
+    transparent 7px
+  );
+}
+.workflow-stage
+  > .workflow-dock-resizer:is(
+    :hover,
+    :focus-visible,
+    [data-dragging="true"]
+  )::before {
+  height: 52px;
+  background: var(--ink-2);
 }
 
 /* The Recipes panel starts with the search of its list. Its name is for a
@@ -448,6 +515,9 @@ html[data-view-change="back"]::view-transition-old(simulator-page) {
     border-radius: 16px 16px 0 0;
     box-shadow: var(--shadow-card);
     padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .workflow-stage > .workflow-dock-resizer {
+    display: none;
   }
   .workflow-simulator:has(.workflow-stage > .workflow-dock:not([hidden]))
     .workflow-bottom-bar {
