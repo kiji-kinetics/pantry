@@ -121,6 +121,10 @@ export function CostsPresenceBar(
   const statusLabel = syncStatusLabel(view, words);
   const liveCount = view.participants.length + view.agents.length;
 
+  // In sync with nothing unsaved, the avatars say enough: the words stay for
+  // a screen reader.
+  const quiet =
+    view.kind === "synced" && view.access !== "read" && unsavedCount === 0;
   const summaryText =
     unsavedCount > 0
       ? words.liveUnsaved(liveCount, unsavedCount)
@@ -201,10 +205,13 @@ export function CostsPresenceBar(
           className="costs-presence-status"
           data-sync-state={view.kind}
           data-has-unsaved={unsavedCount > 0}
+          data-quiet={quiet}
           title={view.kind === "failed" ? view.message : undefined}
         >
           <span className="costs-status-dot" aria-hidden="true" />
-          <span>{summaryText}</span>
+          <span className={quiet ? "crm-sr-only" : undefined}>
+            {summaryText}
+          </span>
         </span>
 
         {view.kind === "failed" && view.recovery === "retry" && (

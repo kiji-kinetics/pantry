@@ -26,6 +26,16 @@ interactions and motion.
 Use the exported prop and domain types from the same entrypoint when building a
 new surface. Chat-specific adapters stay under `features/chat`.
 
+### PageHeadingActions
+
+`PageHeadingActions` puts the actions of a whole page, such as Save changes, at
+the end of the row of page tabs. The Portal shell wraps the heading and the page
+in `PageHeadingActionsScope`; `PageHeader` holds the place
+(`PageHeadingActionsHost`). A page with no scope around it, such as a preview,
+shows the actions in place. A page that heads itself has no place, so do not
+use it there. The actions render outside the page element: give them the tokens
+and the classes that they need.
+
 ### PageTabs
 
 `PageTabs` shows the pages that share one title as a strip of link tabs under

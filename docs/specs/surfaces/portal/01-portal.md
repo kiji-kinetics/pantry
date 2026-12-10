@@ -119,7 +119,10 @@ type check refuses a page without one. Page code loads on demand.
   the open page has `aria-current="page"`. A tab keeps the chat open, as a sidebar link
   does. The strip wraps on a wide page. At 720 px and below it is one row that scrolls,
   with the open tab in view. The tabs inside a page are underlined text (`ViewTabs`, on
-  Bakes and on Purchasing), so the two levels look different. A product, order or
+  Bakes and on Purchasing), so the two levels look different. A page can put the
+  actions of the whole page at the end of the row of its tabs (`PageHeadingActions` in
+  `foundation/ui/page-heading-actions.tsx`; the shell connects the heading and the page
+  with `PageHeadingActionsScope`). Costs & margins puts its sheet actions there. A product, order or
   supplier record and the Inbox head themselves and show no tabs. The Agents page draws
   its own title and shows the tabs alone.
 - **Sidebar foot.** The account (the avatar with the usage ring, the name and the mark
@@ -460,6 +463,7 @@ approval with a step-up (COM-04).
 - `PageContent<T>` in `page-content.ts` is the state of a page. Its kinds are `loading`,
   `ready`, `empty`, `failed` and `unauthorized`. `ready` has freshness and an updating
   flag, and `failed` has a recovery action.
+- `page-heading-actions.tsx` holds the place for the page actions in the heading row.
 - `page-components.tsx` holds `PageHeader`, `PageSkeleton`, `EmptyState`,
   `RecoverableError`, `Notice`, `TechnicalDetails`, `StatusChip`, `WorkQueue` and
   `ProviderTile`.

@@ -17,12 +17,16 @@ with the person's role checks and receipts. One deterministic engine in
 ### The workbook
 
 - The Portal page is `costs` (`foundation/ui/route.ts`), with the title "Costs &
-  margins". A chain of four stage cards replaces the tab row (Plan 109,
-  `CostsChainStrip` in `costs-chain.tsx`): **1 Ingredients** (supply spend a day, the count of items and of suppliers),
-  **2 Recipes** (average cost of one piece), **3 Prices** (average price and pieces
-  sold a day) and **Profit** (operating profit a day). A card opens its stage; a
-  segmented control under the chain picks the view of a stage with more than one
-  view. The page opens on **Ingredients**. The workbook tab values are `supplies`,
+  margins". A chain of four stages replaces the tab row (Plan 109,
+  `CostsChainStrip` in `costs-chain.tsx`): **1 Ingredients** (supply spend a day),
+  **2 Recipes** (average cost of one piece), **3 Prices** (average price of one
+  piece) and **Profit** (operating profit a day). The chain is one row of underlined
+  steps with one number each. The other facts of a stage (the count of items and of
+  suppliers, the unsold cost, the pieces sold, the margin and the overhead) are the
+  hover text of its step; a warning (a supply with no price, a cash shortfall, a leak)
+  also shows in the row. A step opens its stage. A segmented control at the start of
+  the search row picks the view of a stage with more than one view; in Profit it
+  stands above the figures that it switches. The page opens on **Ingredients**. The workbook tab values are `supplies`,
   `recipes`, `margins`, `weekly`, `pricing`, `actuals` and `forecast`
   (`COSTS_SHEET_TABS`, `CostsSheetTab`): Recipes has the views one recipe and all
   recipes, Prices has `margins`, `weekly` and `pricing`, and Profit has `actuals` and
@@ -48,18 +52,21 @@ with the person's role checks and receipts. One deterministic engine in
   use of the ingredients of the part: the 7-day usage, the bulk tiers and the spend
   count them. A part recipe with no product has no demand of its own. The Ingredients
   row of a part shows the tier "Recipe" and no spend, and it is not a missing price.
-- **Recipes, one recipe** (`costs-recipes-stage.tsx`) shows one product: a product
-  picker, the batch facts, a bar of where the price of one piece goes (ingredients,
-  packaging, unsold pieces, tax and fees, margin or loss) and the recipe lines. A line
-  shows its quantity in one batch as an editable cell, the price per kg, per L or each,
-  the cost of one batch with its share, and the cost in one piece. A cell bar over the
+- **Recipes, one recipe** (`costs-recipes-stage.tsx`) shows one product in one
+  column: a product picker with the batch facts and the margin of one piece (or the
+  loss) as its key figure, a bar of where the price of one piece goes (ingredients,
+  packaging, unsold pieces, tax and fees, margin or loss), the levers, and the recipe
+  lines at the full width. A line is one row of text: its quantity in one batch as an
+  editable cell, the source of its price in one word before the price per kg, per L
+  or each (the full source is the hover text), the cost of one batch with a bar of its
+  share (the percent is the hover text), and the cost in one piece. A cell bar over the
   grid names the selected quantity cell and edits it, and a total row gives one batch
-  and one piece. A levers panel shows the pieces baked and sold in a day as squares,
-  and the gain of this product's contribution a day for up to four changes: one batch
-  fewer (or half the unsold pieces when one batch fewer is not possible), a price 20 or
-  50 higher, 10% less of the costliest line, and the costliest priced line 10% cheaper.
-  A lever that also moves other products names the gain of the shop in its note.
-  **Try** writes the lever into the draft.
+  and one piece. Each lever is one line: the change, the gain of this product's
+  contribution a day, and **Try**, for up to four changes: one batch fewer (or half
+  the unsold pieces when one batch fewer is not possible), a price 20 or 50 higher,
+  10% less of the costliest line, and the costliest priced line 10% cheaper. The note
+  of a lever is the hover text of its change; a lever that also moves other products
+  names the gain of the shop there. **Try** writes the lever into the draft.
 - **Recipes, all recipes** is a grid of ingredients (rows) by products (columns). A cell
   is the cost of the ingredient in one piece, as a heat cell; the darkest cell of a
   column is the costliest ingredient of that recipe. Summary rows give the cost of one
@@ -102,6 +109,9 @@ with the person's role checks and receipts. One deterministic engine in
   person's own unsaved draft edits, including **Reset**. Keystroke edits within one
   focused cell coalesce into one step; pressing undo while typing an uncommitted
   formula or back-solve cancels that text before undoing earlier committed steps.
+  The sheet actions stand at the end of the row of page tabs (`PageHeadingActions`):
+  the people in the sheet, the Google Sheet, **Undo** and **Redo**, and, only while the
+  draft has a change, **Reset** and **Save changes**.
   **Save changes** shows only to a person who can edit. If a person who is not an
   owner or an admin changes a price, the page marks the price as what-if and does not
   save it.
@@ -284,7 +294,8 @@ The columns that take a formula are `COST_FORMULA_COLUMNS`: `units`, `spoil`, `p
   generation replacement clears both stacks.
 - `costs-sheet-presence.tsx` shows the pointer and name of each other person, a colored
   border on the cell that each person selected, dots on the tabs and the collaborator
-  chips. A pointer hides after 5 s with no move (`COLLABORATION_POINTER_IDLE_MS`).
+  chips. The sync words show beside the chips only when they say more than "Synced": a
+  connection that is not ready, a pause, view only, or unsaved changes. A pointer hides after 5 s with no move (`COLLABORATION_POINTER_IDLE_MS`).
 - A save removes the cells that it committed. It keeps the other draft cells, such as a
   scenario cell, and stamps `meta:savedAt`. Each open tab then reads the saved baseline
   again. A save whose price writes all saved also removes every draft price cell.

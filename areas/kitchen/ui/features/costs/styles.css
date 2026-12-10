@@ -8,8 +8,14 @@
 }
 
 /* The workbook's colours are the Portal tokens of the person's theme. A
-   popover renders outside the page, so it takes the tokens too. */
-:where(.costs-sheet-page, .costs-assumptions-popover, .costs-sheets-popover) {
+   popover and the actions in the page heading render outside the page, so
+   they take the tokens too. */
+:where(
+    .costs-sheet-page,
+    .costs-header-actions,
+    .costs-assumptions-popover,
+    .costs-sheets-popover
+  ) {
   --costs-bg: var(--paper);
   --costs-subtle: color-mix(in oklch, var(--paper), var(--surface) 55%);
   --costs-hover: var(--pantry-hover);
@@ -42,7 +48,12 @@
 
 /* In the dark theme the cards sit flat on the ground. */
 [data-portal-theme="dark"]
-  :where(.costs-sheet-page, .costs-assumptions-popover, .costs-sheets-popover) {
+  :where(
+    .costs-sheet-page,
+    .costs-header-actions,
+    .costs-assumptions-popover,
+    .costs-sheets-popover
+  ) {
   --costs-bg: var(--ground);
   --costs-subtle: var(--surface);
   --costs-border-strong: var(--hairline);
@@ -52,11 +63,13 @@
 /* The workbook's controls draw their own hairline edge, so the Portal's
    button ring is off. The Portal's 44px button height is for touch pages; the
    second rule outranks it, so each control keeps the height of its class. */
-:where(.costs-sheet-page button:not(:where(.pantry-select-trigger))) {
+:where(.costs-sheet-page, .costs-header-actions)
+  button:not(:where(.pantry-select-trigger)) {
   box-shadow: none;
 }
 
-.costs-sheet-page button:not(:where(.pantry-select-trigger)) {
+:is(.costs-sheet-page, .costs-header-actions)
+  button:not(:where(.pantry-select-trigger)) {
   min-height: 0;
 }
 
@@ -119,78 +132,6 @@
   color: var(--costs-neg-ink);
 }
 
-/* Underline Tab Header */
-.costs-tabs-header-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--costs-border);
-  min-height: 42px;
-}
-
-.costs-underline-tabs {
-  display: flex;
-  align-items: stretch;
-  gap: 24px;
-  margin-bottom: -1px;
-}
-
-.costs-underline-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 2px 11px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--costs-ink-muted);
-  cursor: pointer;
-  transition:
-    color 120ms ease,
-    border-color 120ms ease;
-}
-
-.costs-underline-tab:hover {
-  background: transparent;
-  color: var(--costs-ink);
-}
-
-.costs-underline-tab[aria-selected="true"] {
-  color: var(--costs-ink);
-  border-bottom-color: var(--costs-ink);
-}
-
-.costs-underline-tab svg {
-  opacity: 0.75;
-  flex-shrink: 0;
-}
-
-.costs-underline-tab[aria-selected="true"] svg {
-  opacity: 1;
-}
-
-.costs-tab-count {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6.5px;
-  border-radius: 999px;
-  background: var(--costs-subtle);
-  color: var(--costs-ink-muted);
-  font-size: 11.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.costs-underline-tab[aria-selected="true"] .costs-tab-count {
-  background: var(--costs-active);
-  color: var(--costs-ink);
-}
-
 .costs-tab-peers {
   display: inline-flex;
   align-items: center;
@@ -204,12 +145,14 @@
   border-radius: 999px;
 }
 
-/* Right Side of Tab Bar: Collaborator Avatar Stack + Reset + Save Pill */
+/* The sheet actions in the page heading row: the people in the sheet, the
+   Google Sheet, undo and redo, and Reset and Save changes while a change waits. */
 .costs-header-actions {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding-bottom: 6px;
+  color: var(--costs-ink);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 .costs-presence-cluster {
@@ -273,6 +216,15 @@
   color: var(--costs-ink-2);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.costs-presence-status[data-quiet="true"] .costs-status-dot {
+  display: none;
+}
+
+.costs-presence-cluster:has(> .costs-presence-status[data-quiet="true"]) {
+  gap: 0;
+  padding-inline-end: 4px;
 }
 
 .costs-status-dot {
@@ -2073,16 +2025,6 @@ button.costs-lot-cell-btn {
 }
 
 /* Plan vs Actuals & Margin Variance Bridge */
-.costs-tab-count.is-alert {
-  background: var(--costs-warn-bg);
-  color: var(--costs-warn-ink);
-}
-
-.costs-underline-tab[aria-selected="true"] .costs-tab-count.is-alert {
-  background: var(--costs-warn-bg);
-  color: var(--costs-warn-ink);
-}
-
 .costs-actuals-pill {
   display: inline-flex;
   align-items: center;
