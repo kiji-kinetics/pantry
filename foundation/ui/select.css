@@ -287,6 +287,12 @@
   white-space: nowrap;
 }
 
+.pantry-select-item-note {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
 .pantry-select-item-indicator {
   position: absolute;
   inset-inline-end: 8px;
