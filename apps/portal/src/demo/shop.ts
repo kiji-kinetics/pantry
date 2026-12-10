@@ -242,7 +242,7 @@ export class DemoShop {
       ["pastry_pear", 24, 24, 7.9],
       ["pastry_apple", 24, 23, 8.3],
       ["financier_matcha", 24, 24, 9.1],
-      ["pie_beef_bourguignon", 12, 12, 9.7],
+      ["pie_taiwanese_beef", 12, 12, 9.7],
       ["pie_curry_chicken", 12, 12, 10.2],
       ["financier_houjicha", 24, 24, 11.5],
     ];

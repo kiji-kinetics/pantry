@@ -27,7 +27,7 @@ const PATISSERIE_SLUGS = [
   "hotcake_financier",
   "pie_steak_pepper",
   "pie_beef_carotte",
-  "pie_beef_bourguignon",
+  "pie_taiwanese_beef",
   "pie_curry_chicken",
   "pie_chicken_vegetables",
   "pastry_apple",
@@ -55,7 +55,7 @@ type FinancierFlavour =
   | "apple"
   | "coffee"
   | "houjicha";
-type PieFilling = "pepper" | "carotte" | "bourguignon" | "curry" | "chicken";
+type PieFilling = "pepper" | "carotte" | "taiwanese_beef" | "curry" | "chicken";
 type PastryFruit = "apple" | "pear" | "nectarine";
 type DrinkGroup = "coffee" | "latte";
 
@@ -211,8 +211,8 @@ const NO_ALLERGENS: LocalText = { en: "none", ja: "なし" };
 const DAIRY: LocalText = { en: "dairy", ja: "乳" };
 const BEEF: LocalText = { en: "beef", ja: "牛肉" };
 const CHICKEN: LocalText = { en: "chicken", ja: "鶏肉" };
-// The bourguignon braises bacon lardons with the beef (docs/recipes/pies.md).
-const BEEF_AND_PORK: LocalText = { en: "beef, pork", ja: "牛肉・豚肉" };
+// The Taiwanese braised beef uses soy sauce and doubanjiang.
+const BEEF_AND_SOY: LocalText = { en: "beef, soy", ja: "牛肉・大豆" };
 
 export const PATISSERIE_PRODUCTS: readonly PatisserieProduct[] = [
   financier(
@@ -322,15 +322,15 @@ export const PATISSERIE_PRODUCTS: readonly PatisserieProduct[] = [
     BEEF,
   ),
   pie(
-    "pie_beef_bourguignon",
-    "bourguignon",
-    { en: "Beef bourguignon", ja: "ブッフ・ブルギニョンパイ" },
-    "ブッフ・ブルギニョン",
+    "pie_taiwanese_beef",
+    "taiwanese_beef",
+    { en: "Taiwanese braised beef", ja: "台湾牛肉＆酸菜パイ" },
+    "台湾牛肉＆酸菜",
     {
-      en: "Beef, red wine, mushroom, pearl onion",
-      ja: "牛肉、赤ワイン、マッシュルーム、小玉ねぎ",
+      en: "Beef, tomato, pickled mustard greens, spiced soy gravy",
+      ja: "牛肉、トマト、酸菜、青ねぎ、五香醤油グレイビー",
     },
-    BEEF_AND_PORK,
+    BEEF_AND_SOY,
   ),
   pie(
     "pie_curry_chicken",

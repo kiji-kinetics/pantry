@@ -546,12 +546,12 @@ const METHODS: Readonly<Record<string, readonly Step[]>> = {
     ],
     150,
   ),
-  pie_beef_bourguignon: pie(
+  pie_taiwanese_beef: pie(
     BROWN_BEEF,
     [
       [
-        `Add ${MIREPOIX} with the mushrooms and the pearl onions. Cover and braise in the red wine until the beef is tender.`,
-        `${MIREPOIX}に、マッシュルームと小玉ねぎを加える。ふたをして、赤ワインで牛肉が柔らかくなるまで煮込む。`,
+        `Add ${MIREPOIX} with tomato, soy sauce, doubanjiang, star anise and ginger. Cover and braise until the beef is tender, reduce to a thick gravy, and fold in chopped pickled mustard greens and scallions.`,
+        `${MIREPOIX}に、トマト、醤油、豆板醤、八角、生姜を加える。ふたをして牛肉が柔らかくなるまで煮込み、濃厚なグレイビーに煮詰めてから刻んだ酸菜と青ねぎを合わせる。`,
       ],
       BRAISE,
     ],

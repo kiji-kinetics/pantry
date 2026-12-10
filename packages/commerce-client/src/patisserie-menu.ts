@@ -31,11 +31,7 @@ const DAY_MILLISECONDS = 86_400_000;
 const QUANTITY_SCALE = 6;
 
 type PatisserieSection =
-  | "financiers"
-  | "hotcake"
-  | "pies"
-  | "pastries"
-  | "drinks";
+  "financiers" | "hotcake" | "pies" | "pastries" | "drinks";
 
 type PatisserieSupplyCostTier = Readonly<{
   min7dQuantity: number;
@@ -876,23 +872,17 @@ export const PATISSERIE_ITEMS: readonly PatisserieItem[] = [
       [WHOLE_EGG, 180],
     ],
   ),
+  pie("beef_carotte", "Beef and carotte pie", "beef, carrot and thyme", 1_500, [
+    [CHUCK_BEEF, 1_650],
+    [PASTRY_FLOUR, 1_380],
+    [CULTURED_BUTTER, 880],
+    [MIREPOIX_STOCK, 1_250],
+    [WHOLE_EGG, 180],
+  ]),
   pie(
-    "beef_carotte",
-    "Beef and carotte pie",
-    "beef, carrot and thyme",
-    1_500,
-    [
-      [CHUCK_BEEF, 1_650],
-      [PASTRY_FLOUR, 1_380],
-      [CULTURED_BUTTER, 880],
-      [MIREPOIX_STOCK, 1_250],
-      [WHOLE_EGG, 180],
-    ],
-  ),
-  pie(
-    "beef_bourguignon",
-    "Beef bourguignon pie",
-    "beef, red wine, mushroom and pearl onion",
+    "taiwanese_beef",
+    "Taiwanese braised beef pie",
+    "beef, tomato, pickled mustard greens and spiced soy gravy",
     1_600,
     [
       [CHUCK_BEEF, 1_750],
@@ -946,21 +936,15 @@ export const PATISSERIE_ITEMS: readonly PatisserieItem[] = [
     [SUGAR, 260],
     [WHOLE_EGG, 120],
   ]),
-  pastry(
-    "nectarine",
-    "Nectarine pastry",
-    "nectarine and apricot glaze",
-    780,
-    [
-      [PASTRY_FLOUR, 780],
-      [CULTURED_BUTTER, 640],
-      [ORCHARD_FRUIT, 1_450],
-      [ALMOND_FLOUR, 180],
-      [SUGAR, 240],
-      [HONEY_MAPLE, 110],
-      [WHOLE_EGG, 140],
-    ],
-  ),
+  pastry("nectarine", "Nectarine pastry", "nectarine and apricot glaze", 780, [
+    [PASTRY_FLOUR, 780],
+    [CULTURED_BUTTER, 640],
+    [ORCHARD_FRUIT, 1_450],
+    [ALMOND_FLOUR, 180],
+    [SUGAR, 240],
+    [HONEY_MAPLE, 110],
+    [WHOLE_EGG, 140],
+  ]),
   drink(
     "pour_over",
     "Pour-over coffee",
@@ -1038,7 +1022,8 @@ export const PATISSERIE_SUPPLIES: readonly PatisserieSupplyItem[] = [
   ...new Map(
     PATISSERIE_ITEMS.flatMap((item) =>
       item.supply.inputs.map(
-        (input) => [input.ingredient.inventoryItemId, input.ingredient] as const,
+        (input) =>
+          [input.ingredient.inventoryItemId, input.ingredient] as const,
       ),
     ),
   ).values(),

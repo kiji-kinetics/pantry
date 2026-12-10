@@ -695,7 +695,7 @@
     font-size: 1rem;
   }
   /* The pie name shares its row with the photograph, so it scales with
-     its column: "Beef bourguignon" fits a 320px screen. */
+     its column: "Taiwanese braised beef" fits a 320px screen. */
   .patisserie-pie-copy {
     container-type: inline-size;
   }
