@@ -3,12 +3,15 @@
 Status: proposed, 10 December 2026. Nothing is built. The facts are from `origin/dev`
 `28a019d19`. A review on the same day added facts from `8b9e6ac06`. It changed the tables,
 the tax categories, the cash model, the stock entries, the rules for emailed bills and the
-freee push.
+freee push. A second owner decision on that day made the ledger a service of its own.
 
-Owner: a new area, Books (`areas/books`): the ledger, the documents, the month close and
-the exports. Commerce gives the day close and the payouts (COM-04, COM-05). Kitchen gives
-the waste, the lot costs and the Close the day sheet (KIT-04, KIT-05). Inbox gives the
-bills (INB-01). Integrations gives the connectors (INT-01).
+Owner: two parts. The ledger engine (`services/ledger`) is a service of its own: the
+entries, the documents, the month close and the export files. It knows no bakery and no
+Pantry. A new area, Books (`areas/books`), is the Pantry adapter: it turns the events of the
+shop into entries, and it has the Books page and the agent tools. Commerce gives the day
+close and the payouts (COM-04, COM-05). Kitchen gives the waste, the lot costs and the Close
+the day sheet (KIT-04, KIT-05). Inbox gives the bills (INB-01). Integrations gives the
+connectors (INT-01).
 
 ## Goal
 
@@ -50,6 +53,9 @@ The owner's decisions of 10 December 2026:
 - **The ledger is not a copy of the shop's records.** Refactor 19 keeps the orders, the
   payments and the stock in the commerce engine. The ledger is a record of its own: the
   books. It names each engine record by id and copies none.
+- **The ledger is a service of its own.** It is not a part of the Pantry Worker and it
+  names no bakery record. Pantry is one app that uses it, as Pantry is one app of the
+  commerce engine. So a different product, trade or country can use the same ledger.
 
 ## Facts from the code
 
@@ -148,31 +154,73 @@ The owner's decisions of 10 December 2026:
   `GMAIL_MODEL_REVIEWS` (INB-01).
 - `OTHER_SERVICE_CAPABILITIES` of the information flow sinks is empty today (`sinks.ts`).
 
+**The commerce engine as the pattern**
+
+- The commerce engine is the Worker `pantry-commerce` in `services/commerce`. One SQLite
+  Durable Object holds the records of one merchant and is their only writer (COM-02).
+- The engine imports no Pantry package. Pantry reaches it only through
+  `commerce-contracts`, `commerce-client` or the built Worker, and
+  `pnpm lint:runtime-boundary` and `pnpm lint:commerce-spec` keep this.
+- The credentials are an operator token and an app installation token for each merchant.
+  Pantry keeps the map from an Organisation to its merchant in regional D1 (COM-01).
+- The engine keeps no D1 table. So the regional copy and the purge catalogue do not read
+  its records. The purge of an Organisation closes each merchant in the engine first.
+- The SQLite of a Durable Object does not enforce a foreign key.
+- The commerce core already has a file `ledger.ts`: the list of signed receipts and
+  deliveries. It is not an accounting ledger.
+
 ## Design
 
 ### 1. The ledger (the core)
 
-**The module.** A new area `areas/books` (`@kiji-kinetics/area-books` with `server/` and
-`ui/`, and `@kiji-kinetics/area-books-contract`). The ledger takes inputs from Commerce,
-Kitchen and Inbox, so it cannot live in one of them without new crossings. Books reads
-Commerce and Kitchen through their contract packages. Inbox and the Worker reach Books
-through its contract. Only Books writes its D1 tables (the `tables` map of
-`scripts/layers.json`). The area gets its guide `areas/books/AGENTS.md` and, when phase 1
-ships, the spec `docs/specs/areas/books/01-ledger.md`.
+**The engine and the adapter.** The plan follows the pattern of the commerce engine.
 
-**The tables** (D1 regional, so the books stay in the region of the Organisation):
+| Part               | Where                                                              | What it holds                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The ledger engine  | `services/ledger`, the Worker `pantry-ledger`                      | One SQLite Durable Object for each set of books: the accounts, the entries, the drafts, the periods, the documents, the statements and the export files |
+| The contract       | `packages/ledger-contracts`, `packages/ledger-client`              | The TypeBox schemas of each route and record, and the client                                                                                            |
+| A country pack     | `services/ledger/src/packs/jp`                                     | Data and format code of one country: the chart templates, the tax categories, the invoice states with their dates, the writers for freee, MF and Yayoi  |
+| The Pantry adapter | `areas/books` (`@kiji-kinetics/area-books`, `area-books-contract`) | The map from a day close, a waste movement, a payout, an invoice and a receipt to an entry; the Books page; the agent tools; the connectors             |
 
-| Table                   | Holds                                                                                                                                     |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `ledger_books`          | One row for each Organisation: the first month of the business year, the first month of the books, the form, the currency, the tax method |
-| `ledger_account`        | The chart of accounts: code, Japanese and English name, kind (asset, liability, equity, revenue, expense), default tax category           |
-| `ledger_sub_account`    | A sub-account (補助科目) of an account: one bank account, one card, one payment provider, one supplier, one person or one cash place      |
-| `ledger_entry`          | One entry: the book date, the source (kind and id), the period, the person or agent, the confirmer, the entry it reverses or replaces     |
-| `ledger_line`           | One line: the account, the sub-account, debit or credit, the amount with tax, the tax category, the tax amount, the invoice state         |
-| `ledger_draft`          | An entry that waits for a person. A draft can change; a posted entry cannot                                                               |
-| `ledger_period`         | One month: `open`, `closing` or `closed`, with the balance proof of the close                                                             |
-| `ledger_document`       | One version of an evidence file: R2 key, SHA-256, kind (bill, receipt photo, bank file, payroll file), arrival time, person, pixel size   |
-| `ledger_entry_document` | One link of an entry to a document. One document can prove many entries, and a late receipt can join an entry that is already posted      |
+- **The engine is generic.** It knows an account, an entry, a line, a period, a document and
+  a statement. It knows no order, no recipe, no Square and no bakery. A source is a kind and
+  an id that the app gives (`pantry.day_close`, an id); the engine only refuses a second
+  first entry for the same source.
+- **A country is a pack.** No tax rate, account name or file format of Japan is in the core.
+  A shop outside Japan gets a different pack (phase 10).
+- **The engine imports no Pantry package and no commerce package.** Pantry reaches it only
+  through `ledger-contracts`, `ledger-client` or the built Worker.
+  `pnpm lint:runtime-boundary` gets this rule. The engine has its API contract
+  (`services/ledger/docs/spec.md`), and a lint as `pnpm lint:commerce-spec` keeps a route
+  and its contract in one commit.
+- **Access.** As the commerce engine: an operator token, and an app installation token for
+  each set of books. Each entry names its actor; Pantry sends the person id of the member.
+- **The binding.** Pantry keeps one regional D1 row for each Organisation: its books id and
+  the settings of the adapter. This is the only new D1 table of Pantry in phase 1.
+- **The adapter.** The ledger takes inputs from Commerce, Kitchen and Inbox, so the adapter
+  cannot live in one of them without new crossings. Books reads Commerce and Kitchen through
+  their contract packages. Inbox and the Worker reach Books through its contract. The area
+  gets its guide `areas/books/AGENTS.md`.
+- **Specs.** When phase 1 ships: a spec of the engine beside COM-02, and
+  `docs/specs/areas/books/01-books.md` for the adapter.
+- **The language.** TypeScript, as the commerce engine. Pantry sees only the contract, so a
+  later engine in a different language changes nothing in Pantry.
+- **The public name** is not decided. No page shows the engine before a second product uses
+  it.
+
+**The tables** (the SQLite of one books object in the engine):
+
+| Table                   | Holds                                                                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `ledger_books`          | One row: the first month of the business year, the first month of the books, the form, the currency, the tax method                     |
+| `ledger_account`        | The chart of accounts: code, Japanese and English name, kind (asset, liability, equity, revenue, expense), default tax category         |
+| `ledger_sub_account`    | A sub-account (補助科目) of an account: one bank account, one card, one payment provider, one supplier, one person or one cash place    |
+| `ledger_entry`          | One entry: the book date, the source (kind and id), the period, the person or agent, the confirmer, the entry it reverses or replaces   |
+| `ledger_line`           | One line: the account, the sub-account, debit or credit, the amount with tax, the tax category, the tax amount, the invoice state       |
+| `ledger_draft`          | An entry that waits for a person. A draft can change; a posted entry cannot                                                             |
+| `ledger_period`         | One month: `open`, `closing` or `closed`, with the balance proof of the close                                                           |
+| `ledger_document`       | One version of an evidence file: R2 key, SHA-256, kind (bill, receipt photo, bank file, payroll file), arrival time, person, pixel size |
+| `ledger_entry_document` | One link of an entry to a document. One document can prove many entries, and a late receipt can join an entry that is already posted    |
 
 **The rules of an entry.**
 
@@ -185,18 +233,18 @@ ships, the spec `docs/specs/areas/books/01-ledger.md`.
   that reverses nothing and replaces nothing), one reversal for each entry, and one
   replacement for each reversed entry. So a source can be reversed and posted again, and
   no row changes.
-- `reverses_entry_id` and `replaces_entry_id` are not foreign keys to their own table. The
-  post function checks them. The regional copy then needs no row order inside
-  `ledger_entry`.
-- An entry and its documents meet only in `ledger_entry_document`. No table of Books
-  refers to a table that refers back, so the regional copy and the purge catalogue find
-  no cycle.
-- A trigger refuses each `UPDATE` of `ledger_entry`, `ledger_line`, `ledger_document` and
-  `ledger_entry_document`. No trigger refuses a `DELETE`, because the purge of an
-  Organisation (ORG-01) and the cleanup of a retired cell must delete. A lint permits a
-  `DELETE` of a `ledger_*` table only in `areas/books/server/data/purge-entries.ts`.
-- Each table is in the purge catalogue, in the delete order of its foreign keys, and the
-  R2 root `books` is in `PURGE_R2_PREFIXES`.
+- No rule depends on a foreign key, because the SQLite of a Durable Object enforces none.
+  The post function checks each reference, and triggers and unique indexes keep the rest.
+- An entry and its documents meet only in `ledger_entry_document`.
+- A trigger refuses each `UPDATE` and each `DELETE` of `ledger_entry`, `ledger_line`,
+  `ledger_document` and `ledger_entry_document`.
+- **The end of the books.** One route of the engine erases a set of books: the whole
+  storage of its object and its files in R2. The purge of an Organisation (ORG-01) calls it
+  before it erases the binding. No other path deletes a posted row.
+- **No regional copy.** The books are not in D1, so a move of an Organisation to another
+  region copies only the binding. The object stays where the engine made it, as a merchant
+  of the commerce engine does. A rule for the legal place of the data of both engines is
+  separate work.
 - Each amount is an integer in the minor unit of the shop currency. A ledger has one
   currency (`ledger_books`). An order of another market posts in the shop currency, as the
   engine keeps it.
@@ -404,19 +452,19 @@ Each file becomes a `ledger_document`. WhatsApp is not a route: its webhook take
 
 **The Electronic Bookkeeping Act (電子帳簿保存法).**
 
-| Rule                      | A bill by email (電子取引)                                                                                                             | A receipt photo (スキャナ保存)                                                                                                                               |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Keep as data              | Required since 1 January 2024. A printout does not replace it                                                                          | Allowed in place of the paper                                                                                                                                |
-| Unchanged original        | R2 under `books/<organisationId>/<sha256>`, never written over. A document row never changes; a correction is a new version            | The same. The image keeps its original pixels. A removal is a mark on a new version, not a delete                                                            |
-| Time of arrival and edits | The arrival time and each version, with the person                                                                                     | The same. This replaces a time stamp                                                                                                                         |
-| Input period              | —                                                                                                                                      | Within the business cycle (at most about 2 months) and then about 7 business days. A later photo is refused for this route, and the paper stays the original |
-| Quality                   | —                                                                                                                                      | 200 dpi or more, in colour. Books checks the pixel count at the upload (about 3.87 million pixels for an A4 page). A smaller image stays as a copy only      |
-| Link to the books         | `ledger_entry_document` joins a document to each entry that it proves                                                                  | The same                                                                                                                                                     |
-| Search                    | By date, amount and counterparty, with a range for date and amount, and with two or more of them together (the Documents list)         | The same                                                                                                                                                     |
-| Retention                 | 7 years after the filing deadline; 10 for a year with a loss carried forward. Pantry keeps 10 years after the end of the business year | The same                                                                                                                                                     |
+| Rule                      | A bill by email (電子取引)                                                                                                                     | A receipt photo (スキャナ保存)                                                                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Keep as data              | Required since 1 January 2024. A printout does not replace it                                                                                  | Allowed in place of the paper                                                                                                                                |
+| Unchanged original        | The R2 bucket of the engine, under `books/<booksId>/<sha256>`, never written over. A document row never changes; a correction is a new version | The same. The image keeps its original pixels. A removal is a mark on a new version, not a delete                                                            |
+| Time of arrival and edits | The arrival time and each version, with the person                                                                                             | The same. This replaces a time stamp                                                                                                                         |
+| Input period              | —                                                                                                                                              | Within the business cycle (at most about 2 months) and then about 7 business days. A later photo is refused for this route, and the paper stays the original |
+| Quality                   | —                                                                                                                                              | 200 dpi or more, in colour. Books checks the pixel count at the upload (about 3.87 million pixels for an A4 page). A smaller image stays as a copy only      |
+| Link to the books         | `ledger_entry_document` joins a document to each entry that it proves                                                                          | The same                                                                                                                                                     |
+| Search                    | By date, amount and counterparty, with a range for date and amount, and with two or more of them together (the Documents list)                 | The same                                                                                                                                                     |
+| Retention                 | 7 years after the filing deadline; 10 for a year with a loss carried forward. Pantry keeps 10 years after the end of the business year         | The same                                                                                                                                                     |
 
-- The files use a new retention class `books`. The daily attachment collection does not
-  touch it.
+- The files are in the R2 bucket of the engine, not in the attachment store of Pantry. So
+  the daily attachment collection does not see them.
 - The scanner route needs an office rule (事務処理規程). Phase 5 gives the shop a template of
   it. Before phase 5, read the current NTA questions and answers (July 2026 edition).
 - A chat app makes a photo smaller. So a receipt photo comes through **Add a receipt**,
@@ -524,7 +572,7 @@ One CSV module writes the three formats from the ledger.
   the new refresh token before it uses the new access token. On a lost answer the
   connection goes to `action_required`. It never tries a spent token. No cron refreshes a
   token of an accounting provider.
-- **Each entry is written one time.** Books keeps one row for each entry and provider
+- **Each entry is written one time.** The engine keeps one row for each entry and provider
   (`ledger_export`: the state and the id that the provider gave). The entry id, or a short
   form of it, goes into the reference field of the provider; phase 8 reads the length limit
   from the API schema. After an unknown answer, the connector looks for the journal before
@@ -571,19 +619,24 @@ One CSV module writes the three formats from the ledger.
 - Each string is in English and Japanese (`defineMessages`). The Books page gets 帳簿 in
   `foundation/ui/page-names.ts`. An account has both names. The controls are `Select` with
   `items`, `SideDrawer` and `Button` with a `variant`.
-- The engine owns `shop_day_close` and the payout fees, and its spec changes in the same
-  commit (`pnpm lint:commerce-spec`). Books owns the `ledger_*` tables, the CSV module and
-  the maps. After the new files, run `node scripts/check-layers.mjs --areas --write` and
-  commit `scripts/layers.json`.
-- Books gives its purge entries (`areas/books/server/data/purge-entries.ts`) and the R2 root
-  `books`. The relocation journey of the Platform copies a ledger with a reversal and a
-  linked document to another region.
+- The commerce engine owns `shop_day_close` and the payout fees, and its spec changes in the
+  same commit (`pnpm lint:commerce-spec`).
+- The ledger engine owns the `ledger_*` tables, the country packs and the export writers.
+  Books owns the binding row, the maps from Pantry events to entries, the page and the
+  tools. After the new files, run `node scripts/check-layers.mjs --areas --write` and commit
+  `scripts/layers.json`.
+- The binding table gets its entry in the purge catalogue of Books
+  (`areas/books/server/data/purge-entries.ts`). The purge erases the books in the engine
+  first.
+- The release of `pantry-ledger` is a step of its own in the deploy runbook, before the
+  release of the Platform that calls it.
 
 ## Cost of each tenant
 
 Prices from `docs/economics-costs.md`: $1.00 for each million row writes past the included
 50M (an index adds about one write for each row); Queues $0.40 for each million operations;
-R2 $0.015 for each GB-month.
+R2 $0.015 for each GB-month. A row in the SQLite of a Durable Object has the same price as a
+D1 row.
 
 | Case, 30 days        | Writes                                                                                                                                                                                                              | Cost                             |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
@@ -592,7 +645,10 @@ R2 $0.015 for each GB-month.
 | Documents            | 60 photos of 2 MB and 60 bills of 200 KB a month = 130 MB; about 16 GB after 10 years                                                                                                                               | < $0.25 a month in year 10       |
 | Receipt reading      | 60 to 100 receipts with a small model                                                                                                                                                                               | ¥100 to ¥300 a month (AI budget) |
 
-Each write starts from an event: a day close, a document, an upload, a month close or a
+The books object has no alarm and no timer, and its first call writes nothing when the
+books are current. It runs only while a request is open: about 300 requests a month for an
+active café, which is far below $0.01. Each write starts from an event: a day close, a
+document, an upload, a month close or a
 push. A freee refresh token that no push uses for 90 days expires, and the admin connects
 again; nothing polls to keep it alive. Phases 2 and 8 run
 `tests/e2e/idle-tenant-cost.test.ts`.
@@ -601,11 +657,13 @@ again; nothing polls to keep it alive. Phases 2 and 8 run
 
 Each phase ships alone and is useful alone.
 
-1. **The ledger core.** The `books` area, the tables, the triggers and the unique indexes,
-   the purge entries, the setup with the business year and the opening entry, the chart
-   templates with sub-accounts, the tax categories, post and reverse, the periods, the
-   Books page with the trial balance and the account ledger, manual entries, `ledger_read`
-   and `ledger_entry_reverse`.
+1. **The ledger core.** The engine `services/ledger` with its contract, its client, its
+   API spec and its boundary lint; the books object with the tables, the triggers and the
+   unique indexes; the Japan pack with the chart templates, the sub-accounts and the tax
+   categories; post and reverse, the periods, the erase route. In Pantry: the `books` area,
+   the binding, the setup with the business year and the opening entry, the Books page with
+   the trial balance and the account ledger, manual entries, `ledger_read` and
+   `ledger_entry_reverse`.
 2. **The day close.** The engine close and summary, the cash step with the drawer and the
    safe, the Register entry, the posting from the feed with a draft on a failure, store
    credit, shipping and export lines, the waste entry, one rate, channel and day function,
@@ -636,11 +694,13 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
 `output/plan-110/`. A fake provider only records calls and answers them.
 
 1. `ledger-core.test.ts`: an admin sets up the books with an opening entry and posts a
-   manual entry; a second one that does not balance is refused. An `UPDATE` of a line fails
-   on the trigger. A reversal posts, a second reversal is refused, and the corrected entry
-   posts for the same source. The trial balance shows zero for the pair. Two entries share
-   one document. An operator cannot read the ledger. The relocation journey copies this
-   ledger to another region.
+   manual entry; a second one that does not balance is refused. An `UPDATE` and a `DELETE`
+   of a line fail on the trigger. A reversal posts, a second reversal is refused, and the
+   corrected entry posts for the same source. The trial balance shows zero for the pair.
+   Two entries share one document. An operator cannot read the ledger. The app token of one
+   set of books opens no other. The purge of the Organisation erases the books and their
+   files in the engine. A journey of the engine alone posts the same entries with a pack
+   that is not Japan, and with no Pantry code.
 2. `day-close.test.ts`: one day with a cash sale, a card sale (fake Square), a FeliCa sale
    refunded in cash, a PayPay order, a gift card sold and redeemed, cash paid from the
    drawer, waste and a sale after the close. The operator closes with ¥500 too little cash.
@@ -732,5 +792,7 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
 | A T-number lookup in the register of the National Tax Agency                      | Phase 3 checks the form only                                                                                                                                     |
 | Receipt photos by WhatsApp or Slack                                               | The WhatsApp webhook takes text only (INB-01), and a chat app makes a photo smaller than the scanner rules allow. **Add a receipt** in the Portal is the route   |
 | A ledger in more than one currency                                                | A ledger has the shop currency. A shop outside Japan gets a ledger in its own currency (phase 10)                                                                |
+| A ledger engine in Rust                                                           | The work is storage and rules, not computation. The contract permits a later engine in a different language with no change in Pantry                             |
+| A public product of the ledger engine                                             | No sign-up, no price and no page of its own. A second product can use the engine through its contract when it exists                                             |
 
 A full accounting product gets a new review when 30 or more shops use the ledger.
