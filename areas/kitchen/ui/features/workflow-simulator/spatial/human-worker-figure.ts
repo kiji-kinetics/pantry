@@ -1,5 +1,11 @@
 import * as THREE from "three";
 import { addFigureInkLines, applyFigureCelLook } from "./figure-cel-look";
+import {
+  WORKER_ACCENT_HEX,
+  pickVisitorPalette,
+  pickWorkerHair,
+  type FigureModel,
+} from "./figure-palettes";
 import { buildContactShadowPad } from "./floor-plan-fixtures";
 import {
   cloneOwnedLivingSubtree,
@@ -48,19 +54,6 @@ export type ArticulatedHumanWorker = Readonly<{
   carriedItemGroup: THREE.Group;
 }>;
 
-const WORKER_ACCENT_HEX = [0x3f72af, 0xb5543c, 0x4f8a4b] as const;
-const CUSTOMER_COAT_HEX = [0xc29b70, 0x4b6358, 0x3b4d6b, 0x8c584c] as const;
-const CUSTOMER_SCARF_HEX = [0xf3ece0, 0xdbe4dd, 0xe8dfd1, 0xf4e3d7] as const;
-/**
- * The hair of visitors, for each figure file in `FigureModel` order. None is the
- * hair of the file, so a visitor does not look like a patissier. The brows of a
- * file are painted in its hair colour, so each list stays near those brows.
- */
-const VISITOR_HAIR_HEX: readonly [readonly number[], readonly number[]] = [
-  [0x6e4129, 0x2a201c, 0x8a6446], // chestnut, near black, light brown
-  [0x55301f, 0xb3824f, 0x3a2a22], // dark chestnut, honey, deep brown
-];
-
 const PELVIS_REST_Y = 0.84;
 /**
  * Seated pelvis pivot heights per `FigureModel`, calibrated to the café bench
@@ -98,6 +91,13 @@ const TMP_TARGET_QUAT = new THREE.Quaternion();
 const TMP_EULER = new THREE.Euler(0, 0, 0, "XYZ");
 const TMP_VEC = new THREE.Vector3();
 const TMP_CARRY_TARGET = new THREE.Vector3();
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+
+const BLINK_DURATION_MIN_MS = 120;
+const BLINK_DURATION_MAX_MS = 140;
+const BLINK_INTERVAL_MIN_MS = 3200;
+const BLINK_INTERVAL_MAX_MS = 5500;
+const ANIMATION_ACTIVE_WINDOW_MS = 250;
 
 const CHEF_ONLY_MESHES = ["chef_apron", "chef_toque"] as const;
 
@@ -112,25 +112,24 @@ type BoundBone = Readonly<{
   parentWorldBindQuatInv: THREE.Quaternion;
 }>;
 
-/** Which of the two figure files: 0 is the male one, 1 the female one. */
-type FigureModel = 0 | 1;
-
 /**
  * A figure keeps the skin of its file. The accent colours the apron or the
- * scarf. A patissier keeps the shirt and the hair of the file. A visitor gets a
- * coat colour and a hair colour (`VISITOR_HAIR_HEX`), so it looks like another
- * person than the patissier of the same file.
+ * scarf. Patissiers 0 and 1 keep the shirt and the hair of the file; extra
+ * staff (`workerIndex >= 2`) get a warm hair tint from `figure-palettes.ts`. A
+ * visitor gets a coat, scarf, and hair colour from `figure-palettes.ts`, so it
+ * looks like another person than the patissier of the same file.
  */
 type FigureAppearanceSpec = Readonly<{
   role: "patissier" | "visitor";
   model: FigureModel;
   accentColor: number | string;
+  blinkSeed: number;
   coat?: Readonly<{ color: number | string; trimColor: number | string }>;
   hair?: number | string;
 }>;
 
 type RigController = {
-  syncFromPivots: () => void;
+  syncFromPivots: (phase?: number, disableBlink?: boolean) => void;
 };
 
 type FigurePoseState = {
@@ -153,6 +152,21 @@ function nowMillis(): number {
 
 function wrapAngleDelta(rad: number): number {
   return Math.atan2(Math.sin(rad), Math.cos(rad));
+}
+
+/** Deterministic pseudo-random float in [0, 1) for staggered per-figure blink timing. */
+function blinkHash(seed: number): number {
+  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+/** Forward pitch (Y-up X rotation) for `apron_front` from the forward-most thigh. */
+function apronFrontPitchRad(leftHipX: number, rightHipX: number): number {
+  const forwardHipX = Math.min(leftHipX, rightHipX, 0);
+  // Gentle forward drape in walk (~0.90x), ramping to 1.0x for deep seated hip flexion.
+  const follow =
+    0.9 + 0.1 * Math.min(Math.max((-forwardHipX - 0.45) / 0.7, 0), 1);
+  return forwardHipX * follow;
 }
 
 function blendPivotEuler(
@@ -263,6 +277,10 @@ function mountRiggedFigureFromTemplates(
     const part = armature.getObjectByName(name);
     if (part) part.visible = !isChef;
   }
+  const faceOpen = armature.getObjectByName("mesh_face");
+  const faceBlink = armature.getObjectByName("mesh_face_blink");
+  const lashInk = armature.getObjectByName("mesh_lash_ink");
+  if (faceBlink !== undefined) faceBlink.visible = false;
   addFigureInkLines(linedMeshes);
 
   const propName = isChef ? "prop_chef_vessel" : "prop_visitor_ballotin";
@@ -294,8 +312,84 @@ function mountRiggedFigureFromTemplates(
   const pelvisBound = bones.get("pelvis");
   const neckBound = bones.get("neck");
   const headBound = bones.get("head");
+  const apronFrontBound = bones.get("apron_front");
 
-  const syncFromPivots = (): void => {
+  let isBlinking = false;
+  let lastPhase: number | null = null;
+  let lastPhaseChangeMs: number | null = null;
+  let blinkStep = spec.blinkSeed * 31 + 7;
+  let nextBlinkStartMs: number | null = null;
+  let blinkEndMs = 0;
+
+  const nextBlinkIntervalMs = (): number => {
+    blinkStep += 1;
+    return (
+      BLINK_INTERVAL_MIN_MS +
+      blinkHash(blinkStep) * (BLINK_INTERVAL_MAX_MS - BLINK_INTERVAL_MIN_MS)
+    );
+  };
+
+  const nextBlinkDurationMs = (): number => {
+    blinkStep += 1;
+    return (
+      BLINK_DURATION_MIN_MS +
+      blinkHash(blinkStep) * (BLINK_DURATION_MAX_MS - BLINK_DURATION_MIN_MS)
+    );
+  };
+
+  const setBlinking = (closed: boolean): void => {
+    if (closed === isBlinking) return;
+    isBlinking = closed;
+    if (faceOpen !== undefined) faceOpen.visible = !closed;
+    if (faceBlink !== undefined) faceBlink.visible = closed;
+    if (lashInk !== undefined) lashInk.visible = !closed;
+  };
+
+  const updateBlink = (
+    phase: number | undefined,
+    disableBlink: boolean,
+  ): void => {
+    if (faceOpen === undefined || faceBlink === undefined) return;
+    if (disableBlink || phase === undefined || phase === 0) {
+      lastPhase = phase ?? null;
+      lastPhaseChangeMs = null;
+      nextBlinkStartMs = null;
+      setBlinking(false);
+      return;
+    }
+    const nowMs = nowMillis();
+    if (lastPhase === null) {
+      lastPhase = phase;
+      setBlinking(false);
+      return;
+    }
+    if (phase !== lastPhase) {
+      lastPhase = phase;
+      lastPhaseChangeMs = nowMs;
+    }
+    const animating =
+      lastPhaseChangeMs !== null &&
+      nowMs - lastPhaseChangeMs < ANIMATION_ACTIVE_WINDOW_MS;
+    if (!animating) {
+      nextBlinkStartMs = null;
+      setBlinking(false);
+      return;
+    }
+    if (nextBlinkStartMs === null) {
+      nextBlinkStartMs =
+        nowMs +
+        600 +
+        blinkHash(spec.blinkSeed * 17 + 3) * (BLINK_INTERVAL_MAX_MS - 600);
+      blinkEndMs = nextBlinkStartMs + nextBlinkDurationMs();
+    }
+    if (nowMs >= blinkEndMs) {
+      nextBlinkStartMs = nowMs + nextBlinkIntervalMs();
+      blinkEndMs = nextBlinkStartMs + nextBlinkDurationMs();
+    }
+    setBlinking(nowMs >= nextBlinkStartMs && nowMs < blinkEndMs);
+  };
+
+  const syncFromPivots = (phase?: number, disableBlink = false): void => {
     for (const [boneName, pivot] of jointPairs) {
       const bound = bones.get(boneName);
       if (bound !== undefined) {
@@ -309,6 +403,19 @@ function mountRiggedFigureFromTemplates(
         figure.pelvisGroup.position.z,
       ).applyQuaternion(pelvisBound.parentWorldBindQuatInv);
       pelvisBound.bone.position.copy(pelvisBound.restPos).add(TMP_VEC);
+    }
+    if (apronFrontBound !== undefined) {
+      const leftHipX = TMP_EULER.setFromQuaternion(
+        figure.leftHipPivot.quaternion,
+        "XYZ",
+      ).x;
+      const rightHipX = TMP_EULER.setFromQuaternion(
+        figure.rightHipPivot.quaternion,
+        "XYZ",
+      ).x;
+      const pitch = apronFrontPitchRad(leftHipX, rightHipX);
+      TMP_QUAT_A.setFromAxisAngle(X_AXIS, pitch);
+      applyPoseQuatToBone(apronFrontBound, TMP_QUAT_A);
     }
     // Distribute neckPivot rotation organically between cervical neck (40%) and skull base (60%)
     if (neckBound !== undefined) {
@@ -327,6 +434,7 @@ function mountRiggedFigureFromTemplates(
       );
       applyPoseQuatToBone(headBound, TMP_QUAT_B);
     }
+    updateBlink(phase, disableBlink);
     armature.updateMatrixWorld(true);
     for (const sm of skinnedMeshes) {
       sm.skeleton.update();
@@ -462,10 +570,12 @@ export function buildArticulatedHumanWorker(
     resolvedAccent = workerIndex;
   }
   const safeIndex = Math.max(0, Math.floor(Math.abs(resolvedIndex)));
+  const model: FigureModel = safeIndex % 2 === 0 ? 0 : 1;
   const accent =
     resolvedAccent ??
     WORKER_ACCENT_HEX[safeIndex % WORKER_ACCENT_HEX.length] ??
     0x3f72af;
+  const hair = pickWorkerHair(safeIndex, model);
 
   return buildRiggedFigure(
     `human-worker-${safeIndex}`,
@@ -475,8 +585,10 @@ export function buildArticulatedHumanWorker(
     },
     {
       role: "patissier",
-      model: safeIndex % 2 === 0 ? 0 : 1,
+      model,
       accentColor: accent,
+      blinkSeed: safeIndex,
+      ...(hair === undefined ? {} : { hair }),
     },
   );
 }
@@ -866,7 +978,9 @@ export function poseArticulatedHumanWorker(
 
   state.initialized = true;
   state.wasCarrying = options.carrying;
-  rigControllers.get(figure)?.syncFromPivots();
+  rigControllers
+    .get(figure)
+    ?.syncFromPivots(options.phase, reduced || explicitSnap);
 }
 
 export function createPosedHumanWorkerGroup(
@@ -884,20 +998,7 @@ export function buildArticulatedCustomerVisitor(
   coatColor?: number | string,
 ): ArticulatedHumanWorker {
   const safeIndex = Math.max(0, Math.floor(Math.abs(customerIndex)));
-  // the other figure first, so a patissier and the first visitor differ
-  const model: FigureModel = safeIndex % 2 === 0 ? 1 : 0;
-  // the visitors alternate between the two files: this is the n-th of its file
-  const ofFile = Math.floor(safeIndex / 2);
-  // Each file wears each coat in turn, and two visitors in a row differ. With
-  // the index alone, the visitors of one file would only get every other coat.
-  const look = safeIndex + ofFile;
-  const scarfHex =
-    CUSTOMER_SCARF_HEX[look % CUSTOMER_SCARF_HEX.length] ?? 0xf3ece0;
-  const coatHex =
-    coatColor ?? CUSTOMER_COAT_HEX[look % CUSTOMER_COAT_HEX.length] ?? 0xc29b70;
-  const trimColor = new THREE.Color(coatHex).multiplyScalar(0.84).getHex();
-  const hairs = VISITOR_HAIR_HEX[model];
-  const hair = hairs[ofFile % hairs.length];
+  const palette = pickVisitorPalette(safeIndex, coatColor);
 
   return buildRiggedFigure(
     `customer-visitor-${safeIndex}`,
@@ -907,10 +1008,11 @@ export function buildArticulatedCustomerVisitor(
     },
     {
       role: "visitor",
-      model,
-      accentColor: scarfHex,
-      coat: { color: coatHex, trimColor },
-      ...(hair === undefined ? {} : { hair }),
+      model: palette.model,
+      accentColor: palette.scarfColor,
+      blinkSeed: safeIndex + 17,
+      coat: { color: palette.coatColor, trimColor: palette.trimColor },
+      hair: palette.hairColor,
     },
   );
 }
