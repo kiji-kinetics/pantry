@@ -189,6 +189,63 @@
   outline: 0;
 }
 
+/* Select.Search: the search field stays at the top, and the list scrolls
+   below it. */
+.pantry-select-search-popup {
+  display: flex;
+  flex-direction: column;
+  max-height: min(var(--available-height), 420px);
+  overflow: hidden;
+}
+
+.pantry-select-search-popup > .pantry-select-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pantry-select-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin: 2px 2px 6px;
+  padding-inline: 10px;
+  border: 1px solid var(--pantry-select-border, var(--hairline));
+  border-radius: var(--pantry-radius-control);
+  color: var(--ink-2);
+  background: var(--pantry-control-fill, var(--paper));
+}
+
+.pantry-select-search:focus-within {
+  border-color: var(--pantry-focus);
+}
+
+.pantry-select-search > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.pantry-select-search > input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-size: 13px;
+  outline: 0;
+}
+
+.pantry-select-empty:not(:empty) {
+  padding: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
 .pantry-select-group + .pantry-select-group {
   margin-block-start: 4px;
   padding-block-start: 4px;

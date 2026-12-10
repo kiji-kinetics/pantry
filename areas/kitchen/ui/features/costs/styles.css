@@ -516,11 +516,17 @@
 
 /* Single-Row Filter & View Toolbar */
 .costs-toolbar-row {
-  margin-top: 10px;
+  margin-top: 20px;
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* One recipe has no search: the view switch at the start, Assumptions at
+   the end. */
+.costs-toolbar-row.is-brief {
+  justify-content: space-between;
 }
 
 .costs-view-segmented {
@@ -1470,7 +1476,7 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
 
 /* Bottom Related Links */
 .costs-bottom-bar {
-  margin-top: 10px;
+  margin-top: 20px;
   display: flex;
   align-items: center;
   justify-content: flex-end;

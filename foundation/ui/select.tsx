@@ -1,6 +1,12 @@
 import React from "react";
+import { Combobox as BaseCombobox } from "@base-ui/react/combobox";
 import { Select as BaseSelect } from "@base-ui/react/select";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Search as SearchIcon,
+} from "lucide-react";
 import { withClass } from "./class-name";
 import "./select.css";
 
@@ -30,6 +36,20 @@ import "./select.css";
 // find a trigger by its role and name or by
 // `.pantry-select-trigger[data-name="…"]` (the Root's name), read its value in
 // `data-value`, and find an item by `.pantry-select-item[data-value="…"]`.
+//
+// A long list that a person finds by name is `<Select.Search>`: the same
+// trigger and popup, with a search field above the list. It is one part,
+// because it has no item markup of its own:
+//
+//   <Select.Search
+//     items={ITEMS}
+//     value={value}
+//     onValueChange={choose}
+//     aria-label="Product"
+//     placeholder="Choose a product"
+//     searchPlaceholder="Search products…"
+//     emptyLabel="No product has this name."
+//   />
 
 // A popup inside a modal <dialog> must render inside it: the dialog sits in
 // the top layer, above anything portalled to the body.
@@ -116,7 +136,10 @@ function valueText(value: unknown): string {
   return String(value);
 }
 
-function Value({ className, ...props }: BaseSelect.Value.Props): React.ReactNode {
+function Value({
+  className,
+  ...props
+}: BaseSelect.Value.Props): React.ReactNode {
   return (
     <BaseSelect.Value
       className={withClass("pantry-select-value", className)}
@@ -199,9 +222,11 @@ function Item({
  * The popup of a plain list: one item for each value and label pair, the
  * same pairs that Root takes as `items`.
  */
-function ItemsPopup(props: Readonly<{
-  items: readonly Readonly<{ value: string; label: React.ReactNode }>[];
-}>): React.ReactNode {
+function ItemsPopup(
+  props: Readonly<{
+    items: readonly Readonly<{ value: string; label: React.ReactNode }>[];
+  }>,
+): React.ReactNode {
   return (
     <Popup>
       {props.items.map((item) => (
@@ -213,7 +238,10 @@ function ItemsPopup(props: Readonly<{
   );
 }
 
-function Group({ className, ...props }: BaseSelect.Group.Props): React.ReactNode {
+function Group({
+  className,
+  ...props
+}: BaseSelect.Group.Props): React.ReactNode {
   return (
     <BaseSelect.Group
       className={withClass("pantry-select-group", className)}
@@ -246,12 +274,124 @@ function Separator({
   );
 }
 
+type SearchItem = Readonly<{ value: string; label: string }>;
+
+/**
+ * The dropdown of a long list: the trigger shows the label of the value, and
+ * the popup has a search field above the items. The list shows the items
+ * whose label contains the typed text.
+ */
+function Search({
+  items,
+  value,
+  onValueChange,
+  placeholder,
+  searchPlaceholder,
+  emptyLabel,
+  className,
+  size = "default",
+  variant = "default",
+  disabled,
+  "aria-label": label,
+}: Readonly<{
+  items: readonly SearchItem[];
+  value: string | null;
+  onValueChange: (value: string) => void;
+  /** The text of the trigger when no value is chosen. */
+  placeholder: string;
+  searchPlaceholder: string;
+  /** The text of the list when no label contains the typed text. */
+  emptyLabel: string;
+  className?: string;
+  size?: "sm" | "default";
+  variant?: "default" | "ghost";
+  disabled?: boolean;
+  "aria-label": string;
+}>): React.ReactNode {
+  const [container, setContainer] = React.useState<HTMLElement | null>(null);
+  const chosen = items.find((item) => item.value === value) ?? null;
+  return (
+    <BaseCombobox.Root
+      items={items}
+      value={chosen}
+      disabled={disabled}
+      autoHighlight
+      onValueChange={(next) => {
+        if (next !== null) onValueChange(next.value);
+      }}
+    >
+      <BaseCombobox.Trigger
+        data-size={size}
+        data-variant={variant}
+        data-value={value ?? ""}
+        aria-label={label}
+        className={withClass("pantry-select-trigger", className)}
+        ref={(node) => setContainer(node?.closest("dialog") ?? null)}
+      >
+        <span
+          className="pantry-select-value"
+          data-placeholder={chosen === null ? "" : undefined}
+        >
+          {chosen?.label ?? placeholder}
+        </span>
+        <BaseCombobox.Icon className="pantry-select-icon">
+          <ChevronDown aria-hidden="true" />
+        </BaseCombobox.Icon>
+      </BaseCombobox.Trigger>
+      <BaseCombobox.Portal container={container ?? undefined}>
+        <BaseCombobox.Positioner
+          side="bottom"
+          sideOffset={4}
+          align="start"
+          collisionPadding={12}
+          className="pantry-select-positioner"
+        >
+          <BaseCombobox.Popup
+            aria-label={label}
+            className="pantry-select-popup pantry-select-search-popup"
+          >
+            <label className="pantry-select-search">
+              <SearchIcon aria-hidden="true" />
+              <BaseCombobox.Input
+                aria-label={searchPlaceholder}
+                placeholder={searchPlaceholder}
+              />
+            </label>
+            <BaseCombobox.Empty className="pantry-select-empty">
+              {emptyLabel}
+            </BaseCombobox.Empty>
+            <BaseCombobox.List className="pantry-select-list">
+              {(item: SearchItem) => (
+                <BaseCombobox.Item
+                  key={item.value}
+                  value={item}
+                  data-value={item.value}
+                  className="pantry-select-item"
+                >
+                  <span className="pantry-select-item-text">{item.label}</span>
+                  <BaseCombobox.ItemIndicator
+                    className="pantry-select-item-indicator"
+                    render={<span />}
+                  >
+                    <Check aria-hidden="true" />
+                  </BaseCombobox.ItemIndicator>
+                </BaseCombobox.Item>
+              )}
+            </BaseCombobox.List>
+          </BaseCombobox.Popup>
+        </BaseCombobox.Positioner>
+      </BaseCombobox.Portal>
+    </BaseCombobox.Root>
+  );
+}
+
 export const Select = {
   Root,
   Trigger,
   Value,
   Popup,
   ItemsPopup,
+  Search,
   Item,
   Group,
   GroupLabel,

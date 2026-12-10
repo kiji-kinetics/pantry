@@ -187,6 +187,12 @@ parts keep the Base UI names and props. `Select.Trigger` adds the caret, and
 that no page places them itself. Import `Select` from `./select` or the UI
 entrypoint.
 
+For a long list that a person finds by name, use `Select.Search`: the same
+trigger and popup, with a search field above the items (the Base UI Combobox
+with its input inside the popup). It is one part that takes `items`, `value`,
+`onValueChange`, and the texts of the trigger, the search field and the empty
+list.
+
 ```tsx
 const LOCATIONS = [
   { value: "tokyo", label: "Tokyo boutique" },

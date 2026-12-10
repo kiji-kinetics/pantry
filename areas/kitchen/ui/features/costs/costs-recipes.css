@@ -1,13 +1,31 @@
 /* The Recipes stage of Costs & margins (Plan 109): one recipe with the cost
    of each line and the levers of its margin, or all recipes as a grid. One
-   recipe is one column: its name and margin, where its price goes, the levers
-   in one line each, then the grid of its lines at the full width. */
+   recipe is one column of two cards. The first is the answer: its name and
+   margin, where its price goes, then the levers as a quiet foot. The second
+   is the detail: the grid of its lines. A small gap holds the parts of a
+   card together, and a large gap parts the cards. */
 
 .costs-recipes-stage {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding-top: 4px;
+  gap: 40px;
+  padding-top: 18px;
+}
+
+.costs-recipe-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 24px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+@media (max-width: 640px) {
+  .costs-recipe-summary {
+    padding: 16px 16px 8px;
+  }
 }
 
 .costs-recipes-empty {
@@ -71,7 +89,7 @@ button:where(.pantry-select-trigger).costs-recipe-picker {
 }
 
 .costs-recipe-margin strong {
-  font-size: 18px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--costs-ink);
@@ -82,8 +100,7 @@ button:where(.pantry-select-trigger).costs-recipe-picker {
   color: var(--costs-neg-ink);
 }
 
-/* Where the price goes: one bar of the parts of the price, on the page
-   with no card. */
+/* Where the price goes: one bar of the parts of the price. */
 .costs-price-split {
   display: flex;
   flex-direction: column;
@@ -165,47 +182,48 @@ button:where(.pantry-select-trigger).costs-recipe-picker {
   min-inline-size: 0;
 }
 
-/* The levers: one line each, the gain and Try at the end. */
+/* The levers: the quiet foot of the card, below one line. Each lever is one
+   button with the change and the daily gain, and the buttons share a line.
+   They must not be louder than the margin. */
 .costs-levers {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
+  padding-block: 16px 12px;
+  border-block-start: 1px solid var(--costs-border);
 }
 
 .costs-levers-title {
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--costs-ink-muted);
 }
 
 .costs-levers-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  border-block-start: 1px solid var(--costs-border);
 }
 
-.costs-lever {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-block-size: 40px;
-  padding-block: 4px;
-  border-block-end: 1px solid var(--costs-border);
-}
-
-.costs-lever-label {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  font-size: 13.5px;
-  color: var(--costs-ink);
+.costs-control-btn.costs-lever {
+  gap: 10px;
+  height: auto;
+  min-block-size: 34px;
+  padding: 6px 12px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: start;
+  white-space: normal;
 }
 
 .costs-lever-gain {
   flex: 0 0 auto;
-  font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--costs-pos-ink);
   font-variant-numeric: tabular-nums;
 }

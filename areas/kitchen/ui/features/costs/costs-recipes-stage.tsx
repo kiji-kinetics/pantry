@@ -25,7 +25,6 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { quantityText } from "../recipes/api";
-import { CostsCellBar } from "./costs-cell-bar";
 import { COSTS_MESSAGES } from "./costs-messages";
 import { COSTS_RECIPES_MESSAGES } from "./costs-recipes-messages";
 import { changesForSupplyPatch, currencyDigits } from "./costs-sheet-draft";
@@ -106,10 +105,11 @@ export function CostsRecipesStage(props: RecipesStageProps): React.ReactNode {
         <AllRecipesGrid {...props} text={text} />
       ) : (
         <>
-          <RecipePicker {...props} text={text} />
           {props.selectedProduct !== null ? (
             <OneRecipe {...props} product={props.selectedProduct} text={text} />
-          ) : null}
+          ) : (
+            <RecipePicker {...props} text={text} />
+          )}
         </>
       )}
     </div>
@@ -127,29 +127,18 @@ function ProductSelect(
     label: row.productTitle,
   }));
   return (
-    <Select.Root
+    <Select.Search
       items={items}
       value={props.selectedProduct?.productId ?? null}
-      onValueChange={(next) => {
-        if (typeof next === "string") props.onSelectProduct(next);
-      }}
-    >
-      <Select.Trigger
-        variant="ghost"
-        size={props.size}
-        className={props.className}
-        aria-label={text.chooseRecipe}
-      >
-        <Select.Value placeholder={text.chooseRecipe} />
-      </Select.Trigger>
-      <Select.Popup align="start" alignItemWithTrigger={false}>
-        {items.map((item) => (
-          <Select.Item key={item.value} value={item.value}>
-            {item.label}
-          </Select.Item>
-        ))}
-      </Select.Popup>
-    </Select.Root>
+      onValueChange={props.onSelectProduct}
+      aria-label={text.chooseRecipe}
+      placeholder={text.chooseRecipe}
+      searchPlaceholder={text.searchRecipes}
+      emptyLabel={text.noRecipeFound}
+      variant="ghost"
+      size={props.size}
+      className={props.className}
+    />
   );
 }
 
@@ -202,8 +191,13 @@ function OneRecipe(props: ProductPanelProps): React.ReactNode {
   const { product, text } = props;
   return (
     <>
-      <PriceSplit product={product} text={text} />
-      <Levers {...props} />
+      {/* One card for the answer: the recipe and its margin, where the price
+          goes, and what moves the margin. The lines are the detail below. */}
+      <div className="costs-recipe-summary">
+        <RecipePicker {...props} />
+        <PriceSplit product={product} text={text} />
+        <Levers {...props} />
+      </div>
       <div className="costs-recipe-lines">
         {product.recipeId === null && product.bomLines.length === 0 ? (
           <div className="costs-recipes-empty">
@@ -332,7 +326,6 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
   const costsText = useMessages(COSTS_MESSAGES);
   const currency = product.currency;
   const money = moneyOf(currency);
-  const [pickedItemId, setPickedItemId] = React.useState<string | null>(null);
   const recipe =
     product.recipeId === null
       ? undefined
@@ -388,20 +381,6 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
   const change = (cell: EditableLine, raw: string): void =>
     props.onChangeRecipeQuantity(cell.cellKey, raw, cell.savedText, cell.unit);
 
-  // The cell bar follows the last cell that had the focus.
-  const isEditable = (line: CalculatedProductBomLine): boolean =>
-    editable.has(line.inventoryItemId);
-  const lastPicked = lines.findIndex(
-    (line) => line.inventoryItemId === pickedItemId && isEditable(line),
-  );
-  const pickedIndex =
-    lastPicked >= 0 ? lastPicked : lines.findIndex(isEditable);
-  const pickedLine = pickedIndex >= 0 ? lines[pickedIndex] : undefined;
-  const pickedCell =
-    pickedLine === undefined
-      ? undefined
-      : editable.get(pickedLine.inventoryItemId);
-
   const quantityCell = (
     line: CalculatedProductBomLine,
     rowIndex: number,
@@ -437,7 +416,6 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
           aria-label={text.inBatchCell(line.name)}
           value={cellValue(cell)}
           onFocus={(event) => {
-            setPickedItemId(line.inventoryItemId);
             props.onFocusCell(cell.cellKey, cell.shown, event.currentTarget);
           }}
           onBlur={() => props.onBlurCell(cell.cellKey)}
@@ -570,36 +548,18 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
       ) : null,
   };
   return (
-    <>
-      {pickedLine !== undefined && pickedCell !== undefined ? (
-        <CostsCellBar
-          label={text.cellBar}
-          address={`B${pickedIndex + 1}`}
-          row={pickedLine.name}
-          column={text.column.inBatch}
-          fieldLabel={text.inBatchCell(pickedLine.name)}
-          value={cellValue(pickedCell)}
-          canEdit={props.canEdit}
-          onFocus={(input) =>
-            props.onFocusCell(pickedCell.cellKey, pickedCell.shown, input)
-          }
-          onBlur={() => props.onBlurCell(pickedCell.cellKey)}
-          onChange={(raw) => change(pickedCell, raw)}
-        />
-      ) : null}
-      <CrmTable
-        key={`recipe-lines:${product.productId}`}
-        className="costs-crm-sheet costs-recipe-lines-table"
-        label={text.lines}
-        rows={lines}
-        columns={columns}
-        rowId={lineId}
-        rowLabel={(line) => line.name}
-        initialPinned={["ingredient"]}
-        summaryRows={[total]}
-        hideCalculations
-      />
-    </>
+    <CrmTable
+      key={`recipe-lines:${product.productId}`}
+      className="costs-crm-sheet costs-recipe-lines-table"
+      label={text.lines}
+      rows={lines}
+      columns={columns}
+      rowId={lineId}
+      rowLabel={(line) => line.name}
+      initialPinned={["ingredient"]}
+      summaryRows={[total]}
+      hideCalculations
+    />
   );
 }
 
@@ -631,8 +591,8 @@ function Levers(props: ProductPanelProps): React.ReactNode {
     // The levers follow the numbers of this product and the draft.
     [props.calculation, props.overview, product.productId],
   );
-  // One line a lever: what changes, the daily gain, and Try. The note of a
-  // lever and what Try does are in the hover.
+  // One button a lever: what changes and the daily gain. A click tries it.
+  // The note of a lever and what the click does are in the hover.
   return (
     <section className="costs-levers" aria-label={text.levers}>
       <h3 className="costs-levers-title">{text.levers}</h3>
@@ -641,22 +601,19 @@ function Levers(props: ProductPanelProps): React.ReactNode {
       ) : (
         <ol className="costs-levers-list">
           {levers.map((lever) => (
-            <li key={lever.id} className="costs-lever">
-              <span className="costs-lever-label" title={lever.note}>
-                {lever.label}
-              </span>
-              <span className="costs-lever-gain">
-                {text.leverGain(money(lever.gainMinor))}
-              </span>
+            <li key={lever.id}>
               <button
                 type="button"
-                className="costs-control-btn"
+                className="costs-control-btn costs-lever"
                 disabled={!props.canEdit}
-                title={text.tryHint}
+                title={`${lever.note}\n${text.tryHint}`}
                 aria-label={text.tryLeverLabel(lever.label)}
                 onClick={() => props.onApplyChanges(lever.changes)}
               >
-                {text.tryLever}
+                <span className="costs-lever-label">{lever.label}</span>
+                <span className="costs-lever-gain">
+                  {text.leverGain(money(lever.gainMinor))}
+                </span>
               </button>
             </li>
           ))}

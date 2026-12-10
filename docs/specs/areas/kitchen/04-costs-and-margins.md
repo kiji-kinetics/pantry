@@ -53,20 +53,22 @@ with the person's role checks and receipts. One deterministic engine in
   count them. A part recipe with no product has no demand of its own. The Ingredients
   row of a part shows the tier "Recipe" and no spend, and it is not a missing price.
 - **Recipes, one recipe** (`costs-recipes-stage.tsx`) shows one product in one
-  column: a product picker with the batch facts and the margin of one piece (or the
-  loss) as its key figure, a bar of where the price of one piece goes (ingredients,
-  packaging, unsold pieces, tax and fees, margin or loss), the levers, and the recipe
-  lines at the full width. A line is one row of text: its quantity in one batch as an
-  editable cell, the source of its price in one word before the price per kg, per L
-  or each (the full source is the hover text), the cost of one batch with a bar of its
-  share (the percent is the hover text), and the cost in one piece. A cell bar over the
-  grid names the selected quantity cell and edits it, and a total row gives one batch
-  and one piece. Each lever is one line: the change, the gain of this product's
-  contribution a day, and **Try**, for up to four changes: one batch fewer (or half
-  the unsold pieces when one batch fewer is not possible), a price 20 or 50 higher,
-  10% less of the costliest line, and the costliest priced line 10% cheaper. The note
-  of a lever is the hover text of its change; a lever that also moves other products
-  names the gain of the shop there. **Try** writes the lever into the draft.
+  column of two cards. The first card is the answer: a product picker with a search
+  field in its menu, the batch facts and the margin of one piece (or the loss) as its
+  key figure, a bar of where the price of one piece goes (ingredients, packaging,
+  unsold pieces, tax and fees, margin or loss), and the levers as its foot. The second
+  card is the recipe lines at the full width. A line is one row of text: its quantity
+  in one batch as an editable cell, the source of its price in one word before the
+  price per kg, per L or each (the full source is the hover text), the cost of one
+  batch with a bar of its share (the percent is the hover text), and the cost in one
+  piece. A total row gives one batch and one piece. Each lever is one button with the
+  change and the gain of this product's contribution a day, for up to four changes:
+  one batch fewer (or half the unsold pieces when one batch fewer is not possible), a
+  price 20 or 50 higher, 10% less of the costliest line, and the costliest priced line
+  10% cheaper. The note of a lever is the hover text of its button; a lever that also
+  moves other products names the gain of the shop there. A click writes the lever
+  into the draft. This view has no search row and no category filter: the picker
+  lists each product.
 - **Recipes, all recipes** is a grid of ingredients (rows) by products (columns). A cell
   is the cost of the ingredient in one piece, as a heat cell; the darkest cell of a
   column is the costliest ingredient of that recipe. Summary rows give the cost of one

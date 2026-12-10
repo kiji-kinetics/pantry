@@ -10,6 +10,8 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
   en: {
     recipe: "Recipe",
     chooseRecipe: "Choose a product",
+    searchRecipes: "Search products…",
+    noRecipeFound: "No product has this name.",
     noRecipe: "This product has no recipe yet.",
     noRecipeHint: "Add one in Kitchen › Recipes, then its lines show here.",
     none: "No products in this view",
@@ -29,7 +31,6 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
     },
     splitLabel: (parts: string) => `The price of one piece: ${parts}`,
     lines: "Recipe lines",
-    cellBar: "The selected recipe cell",
     oneBatch: (pieces: string) => `One batch of ${pieces}`,
     onePiece: "One piece",
     column: {
@@ -87,9 +88,8 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
       `For all ${count} ${count === 1 ? "product" : "products"} that use it.`,
     leverCheaperShop: (money: string, count: number) =>
       `+${money} a day in all ${count} products that use it.`,
-    tryLever: "Try",
     tryLeverLabel: (lever: string) => `Try: ${lever}`,
-    tryHint: "Try writes the change into the draft. Save changes keeps it.",
+    tryHint: "A click writes the change into the draft. Save changes keeps it.",
     grid: "Ingredients by product",
     gridHint:
       "A row is an ingredient. A column is a recipe. A cell is the cost in one piece.",
@@ -112,6 +112,8 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
   ja: {
     recipe: "レシピ",
     chooseRecipe: "商品を選ぶ",
+    searchRecipes: "商品を検索…",
+    noRecipeFound: "この名前の商品はありません。",
     noRecipe: "この商品にはまだレシピがありません。",
     noRecipeHint: "キッチン › レシピで追加すると、ここに行が表示されます。",
     none: "この表示に商品がありません",
@@ -131,7 +133,6 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
     },
     splitLabel: (parts) => `1個の価格: ${parts}`,
     lines: "レシピの行",
-    cellBar: "選択中のレシピのセル",
     oneBatch: (pieces) => `1回分（${pieces}個）`,
     onePiece: "1個分",
     column: {
@@ -184,9 +185,8 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
     leverCheaperNote: (count) => `この材料を使う${count}品すべてに効きます。`,
     leverCheaperShop: (money, count) =>
       `この材料を使う${count}品の合計で1日 +${money}。`,
-    tryLever: "試す",
     tryLeverLabel: (lever) => `試す: ${lever}`,
-    tryHint: "試すと下書きに変更が入ります。変更を保存で確定します。",
+    tryHint: "クリックすると下書きに変更が入ります。変更を保存で確定します。",
     grid: "商品ごとの材料",
     gridHint: "行は材料、列はレシピ、セルは1個に使う原価です。",
     follow: "列を追う",
