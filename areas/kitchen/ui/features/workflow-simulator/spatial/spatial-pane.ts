@@ -104,7 +104,6 @@ export class SpatialPane {
     this.stage.append(this.panel, this.separator, this.viewport);
     if (options.trigger === "pane") this.root.append(this.views, this.stage);
     else {
-      this.buildMinimizeButton();
       this.buildMinimap();
       this.root.append(this.views, this.stage, this.minimap);
     }
@@ -123,18 +122,6 @@ export class SpatialPane {
 
   setVisible(visible: boolean): void {
     this.root.style.display = visible ? "" : "none";
-  }
-
-  private buildMinimizeButton(): void {
-    const text = floorPlanText();
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "spatial-plan-minimize";
-    button.title = text.minimize;
-    button.setAttribute("aria-label", text.minimize);
-    button.append(icon("minimize", 15));
-    button.addEventListener("click", this.minimizeToOverview.bind(this));
-    this.panel.append(button);
   }
 
   private buildMinimap(): void {
@@ -212,6 +199,12 @@ export class SpatialPane {
     this.width = this.clampWidth(this.width);
     this.root.dataset.compact = String(this.compact);
     this.root.style.setProperty("--spatial-pane-width", `${this.width}px`);
+    // The host's floating scene controls centre in the room beside the plan.
+    if (scope instanceof HTMLElement)
+      scope.style.setProperty(
+        "--spatial-plan-inline",
+        this.open && !this.compact ? `${this.width}px` : "0px",
+      );
     const closing = !this.panel.hidden && !this.open;
     this.panel.hidden = !this.open;
     if (closing) this.closed?.();
@@ -323,8 +316,13 @@ export class SpatialPane {
     this.panel.querySelector<HTMLElement>("button")?.focus();
   }
 
+  /** Only a host-opened pane has a floating overview to return to. */
+  get minimizable(): boolean {
+    return this.options.trigger === "external";
+  }
+
   /** Closes the full floor plan pane and returns it to the floating overview. */
-  private minimizeToOverview(): void {
+  minimize(): void {
     if (this.options.trigger !== "external") return;
     this.open = false;
     this.minimapShown = true;
@@ -439,6 +437,9 @@ export class SpatialPane {
 
   dispose(): void {
     this.observer.disconnect();
+    const scope = this.scope();
+    if (scope instanceof HTMLElement)
+      scope.style.removeProperty("--spatial-plan-inline");
     this.root.remove();
   }
 }
