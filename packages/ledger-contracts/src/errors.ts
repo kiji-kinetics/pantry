@@ -1,0 +1,46 @@
+// The refusals of the ledger engine. Each route answers a refusal as
+// `{ code, message }` with the status of its code.
+
+export const LEDGER_ERROR_STATUS = {
+  request_invalid: 400,
+  unauthorized: 401,
+  forbidden: 403,
+  books_not_found: 404,
+  entry_not_found: 404,
+  document_not_found: 404,
+  books_already_provisioned: 409,
+  books_already_set_up: 409,
+  books_not_set_up: 409,
+  entry_unbalanced: 422,
+  entry_line_invalid: 422,
+  account_unknown: 422,
+  account_exists: 409,
+  sub_account_unknown: 422,
+  sub_account_exists: 409,
+  tax_category_unknown: 422,
+  invoice_state_invalid: 422,
+  period_closed: 409,
+  period_before_books: 422,
+  period_not_open: 409,
+  source_already_posted: 409,
+  entry_already_reversed: 409,
+  entry_not_reversed: 409,
+  entry_already_replaced: 409,
+  replacement_source_mismatch: 422,
+  document_too_large: 413,
+  document_already_linked: 409,
+} as const;
+
+export type LedgerErrorCode = keyof typeof LEDGER_ERROR_STATUS;
+
+export function isLedgerErrorCode(value: unknown): value is LedgerErrorCode {
+  return typeof value === "string" && Object.hasOwn(LEDGER_ERROR_STATUS, value);
+}
+
+export type LedgerRefusal = Readonly<{
+  code: LedgerErrorCode;
+  message: string;
+}>;
+
+/** A document file is at most 10 MB. */
+export const LEDGER_DOCUMENT_BYTE_LIMIT = 10 * 1024 * 1024;

@@ -1,0 +1,25 @@
+{
+  "name": "@kiji-kinetics/ledger-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:types": "tsrs --noEmit",
+    "test": "vitest run",
+    "dev": "node ../../scripts/run-worker.mjs ledger dev local",
+    "deploy": "node ../../scripts/run-worker.mjs ledger deploy production"
+  },
+  "dependencies": {
+    "@kiji-kinetics/contract-schema": "workspace:*",
+    "@kiji-kinetics/ledger-client": "workspace:*",
+    "@kiji-kinetics/ledger-contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20260707.1",
+    "@types/node": "^25.5.0",
+    "miniflare": "4.20260701.0",
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929",
+    "vitest": "^4.1.0",
+    "wrangler": "4.107.0"
+  }
+}

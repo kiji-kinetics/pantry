@@ -3,6 +3,7 @@ packages:
   - apps/*
   - workers/platform
   - services/commerce
+  - services/ledger
   - foundation/*
   - areas/*
   - surfaces/*

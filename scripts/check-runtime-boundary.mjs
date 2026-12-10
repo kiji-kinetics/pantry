@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Fails when code crosses the boundary between Commerce and the rest of the
-// monorepo (Plan 76 phase 1).
+// monorepo (Plan 76 phase 1), and the same boundary of the ledger engine
+// (Plan 110): each engine in ENGINES.
 //
 // - Commerce code imports only Commerce packages, the neutral shared
 //   packages and npm packages. It never imports a Pantry package or a file in
@@ -50,6 +51,19 @@ const COMMERCE_DIRECTORIES = [
 ];
 // Commerce's runtime source. Other code reaches it only as a built Worker.
 const COMMERCE_RUNTIME_DIRECTORIES = ["services/commerce", "apps/storefront"];
+// The ledger engine (Plan 110) keeps the same boundary: its code imports only
+// its own packages and the neutral ones, and other code reaches it only
+// through @kiji-kinetics/ledger-contracts, @kiji-kinetics/ledger-client or the
+// built Worker.
+const ENGINES = [
+  { label: "Commerce", directories: COMMERCE_DIRECTORIES, runtime: COMMERCE_RUNTIME_DIRECTORIES, client: "@kiji-kinetics/commerce-client" },
+  {
+    label: "the ledger engine",
+    directories: ["services/ledger", "packages/ledger-contracts", "packages/ledger-client"],
+    runtime: ["services/ledger"],
+    client: "@kiji-kinetics/ledger-client",
+  },
+];
 // Shared helpers that both runtimes may use. They depend on no workspace package
 // outside this list.
 const NEUTRAL_DIRECTORIES = ["packages/std", "packages/type-utils", "packages/contract-schema"];
@@ -93,14 +107,16 @@ const SKIPPED = /(^|\/)(node_modules|dist|public|wasm-pkg|generated|output|\.art
 
 const within = (path, directories) => directories.some((directory) => path === directory || path.startsWith(`${directory}/`));
 const isCommerce = (path) => within(path, COMMERCE_DIRECTORIES);
+const engineOf = (path) => ENGINES.find((engine) => within(path, engine.directories)) ?? null;
 const isNeutral = (path) => within(path, NEUTRAL_DIRECTORIES);
 
 const packages = workspacePackages();
 /** package name -> its exports map, for packageFile. */
 const exportMaps = new Map();
-const commercePackages = new Set([...packages].filter(([, directory]) => isCommerce(directory)).map(([name]) => name));
+/** package name -> the engine that owns it. */
+const enginePackages = new Map([...packages].flatMap(([name, directory]) => (engineOf(directory) === null ? [] : [[name, engineOf(directory)]])));
 const neutralPackages = new Set([...packages].filter(([, directory]) => isNeutral(directory)).map(([name]) => name));
-const runtimePackages = new Set([...packages].filter(([, directory]) => within(directory, COMMERCE_RUNTIME_DIRECTORIES)).map(([name]) => name));
+const runtimePackages = new Set([...packages].filter(([, directory]) => within(directory, engineOf(directory)?.runtime ?? [])).map(([name]) => name));
 
 const crossings = new Map();
 const report = (file, line, _target, message) => {
@@ -151,14 +167,15 @@ for (const failure of failures) console.error(failure);
 if (failures.length) process.exit(1);
 const allowedCount = [...ALLOWED.values()].reduce((sum, entry) => sum + entry.count, 0);
 console.log(
-  `runtime boundary: ${checkedSources} source files checked; ${commercePackages.size} Commerce packages depend on no Pantry package; ${allowedCount} existing crossings in ${ALLOWED.size} files, no new one`,
+  `runtime boundary: ${checkedSources} source files checked; ${enginePackages.size} engine packages depend on no Pantry package; ${allowedCount} existing crossings in ${ALLOWED.size} files, no new one`,
 );
 
 function checkSource(file) {
   const text = readFileSync(join(root, file), "utf8");
   const lineOf = (position) => text.slice(0, position).split("\n").length;
   const { importedFiles } = ts.preProcessFile(text, true, true);
-  const commerceEngine = isCommerce(file);
+  const engine = engineOf(file);
+  const commerceEngine = engine !== null;
   const neutral = isNeutral(file);
   for (const { fileName: specifier, pos } of importedFiles) {
     const line = lineOf(pos);
@@ -171,10 +188,11 @@ function checkSource(file) {
       if (plugin !== null && !within(file, [plugin]) && target !== `${plugin}/index.ts`)
         report(file, line, specifier, `imports ${target}; take the plugin through ${plugin}/index.ts`);
       if (commerceEngine || neutral) {
-        if (!allowedFromCommerce(target, neutral))
-          report(file, line, specifier, `imports ${target}, outside ${commerceEngine ? "Commerce" : "the neutral packages"}`);
-      } else if (within(target, COMMERCE_RUNTIME_DIRECTORIES)) {
-        report(file, line, specifier, `imports Commerce source ${target}; use @kiji-kinetics/commerce-client or the built Worker`);
+        if (!allowedFromEngine(target, neutral, engine))
+          report(file, line, specifier, `imports ${target}, outside ${engine?.label ?? "the neutral packages"}`);
+      } else if (within(target, engineOf(target)?.runtime ?? [])) {
+        const owner = engineOf(target);
+        report(file, line, specifier, `imports ${owner.label} source ${target}; use ${owner.client} or the built Worker`);
       }
       continue;
     }
@@ -185,11 +203,11 @@ function checkSource(file) {
       if (target !== null && PLATFORM_ROUTES.test(target))
         report(file, line, specifier, `imports the route file ${target}; move the shared code out of control/routes/`);
     }
-    if (commerceEngine && !commercePackages.has(name) && !neutralPackages.has(name))
-      report(file, line, specifier, `imports ${name}, a package outside Commerce`);
+    if (commerceEngine && enginePackages.get(name) !== engine && !neutralPackages.has(name))
+      report(file, line, specifier, `imports ${name}, a package outside ${engine.label}`);
     else if (neutral && !neutralPackages.has(name)) report(file, line, specifier, `imports ${name} from a neutral package`);
     else if (!commerceEngine && runtimePackages.has(name))
-      report(file, line, specifier, `imports ${name}, Commerce's runtime source; use @kiji-kinetics/commerce-client or the built Worker`);
+      report(file, line, specifier, `imports ${name}, the runtime source of ${enginePackages.get(name).label}; use ${enginePackages.get(name).client} or the built Worker`);
   }
   if (PLATFORM_ROUTES.test(file))
     for (const match of text.matchAll(/\.prepare\(/g))
@@ -205,8 +223,8 @@ function checkSource(file) {
   // File references such as Wasm paths and fixtures must stay inside too.
   for (const match of text.matchAll(/["'`](\.\.\/[^"'`\s$]+)["'`]/g)) {
     const target = repositoryPath(file, match[1]);
-    if (target !== null && !allowedFromCommerce(target, neutral))
-      report(file, lineOf(match.index), match[1], `refers to ${target}, outside ${commerceEngine ? "Commerce" : "the neutral packages"}`);
+    if (target !== null && !allowedFromEngine(target, neutral, engine))
+      report(file, lineOf(match.index), match[1], `refers to ${target}, outside ${engine?.label ?? "the neutral packages"}`);
   }
 }
 
@@ -235,17 +253,18 @@ function isMemberName(node) {
 function checkManifest(file) {
   const directory = dirname(file);
   const manifest = JSON.parse(readFileSync(join(root, file), "utf8"));
-  const commerceEngine = isCommerce(directory);
+  const engine = engineOf(directory);
+  const commerceEngine = engine !== null;
   const neutral = isNeutral(directory);
   const line = (name) => readFileSync(join(root, file), "utf8").split("\n").findIndex((text) => text.includes(`"${name}"`)) + 1;
   for (const field of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
     for (const name of Object.keys(manifest[field] ?? {})) {
       if (!packages.has(name)) continue;
-      if (commerceEngine && !commercePackages.has(name) && !neutralPackages.has(name))
-        report(file, line(name), name, `depends on ${name}, a package outside Commerce`);
+      if (commerceEngine && enginePackages.get(name) !== engine && !neutralPackages.has(name))
+        report(file, line(name), name, `depends on ${name}, a package outside ${engine.label}`);
       else if (neutral && !neutralPackages.has(name)) report(file, line(name), name, `depends on ${name} from a neutral package`);
       else if (!commerceEngine && !neutral && runtimePackages.has(name))
-        report(file, line(name), name, `depends on ${name}, Commerce's runtime source; use the built Worker`);
+        report(file, line(name), name, `depends on ${name}, the runtime source of ${enginePackages.get(name).label}; use the built Worker`);
     }
   }
 }
@@ -259,12 +278,12 @@ function checkCargoManifest(file) {
   }
 }
 
-// Commerce code may refer to its own directories, the neutral packages and
+// Engine code may refer to its own directories, the neutral packages and
 // files at the repository root, such as tsconfig.base.json.
-function allowedFromCommerce(target, fromNeutral) {
+function allowedFromEngine(target, fromNeutral, engine) {
   if (!target.includes("/")) return true;
   if (target.startsWith("node_modules/")) return true;
-  return fromNeutral ? isNeutral(target) : isCommerce(target) || isNeutral(target);
+  return fromNeutral || engine === null ? isNeutral(target) : within(target, engine.directories) || isNeutral(target);
 }
 
 function repositoryPath(file, specifier) {

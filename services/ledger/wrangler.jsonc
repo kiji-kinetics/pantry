@@ -1,0 +1,55 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-07-07",
+  "compatibility_flags": ["nodejs_compat"],
+  // Plan 110: Pantry reaches the ledger engine only through its service
+  // binding `LEDGER`. The engine has no public address.
+  "workers_dev": false,
+  "preview_urls": false,
+  "dev": {
+    "ip": "127.0.0.1",
+    "port": 3105,
+    "inspector_port": 9235,
+  },
+  "observability": {
+    "enabled": true,
+  },
+  "exports": {
+    // One object for each set of books.
+    "LedgerBooksDO": {
+      "type": "durable-object",
+      "storage": "sqlite",
+    },
+  },
+  "env": {
+    "local": {
+      "name": "pantry-ledger",
+      "secrets": {
+        "required": ["LEDGER_SERVICE_TOKEN"],
+      },
+      "durable_objects": {
+        "bindings": [{ "name": "LEDGER_BOOKS", "class_name": "LedgerBooksDO" }],
+      },
+      // Simulated by `wrangler dev`; no bucket of this name exists.
+      "r2_buckets": [
+        { "binding": "BUCKET", "bucket_name": "pantry-ledger-local" },
+      ],
+    },
+    "production": {
+      "name": "pantry-ledger",
+      "account_id": "b381df26ac06e153a7aea0ea5189a23b",
+      "secrets": {
+        "required": ["LEDGER_SERVICE_TOKEN"],
+      },
+      "durable_objects": {
+        "bindings": [{ "name": "LEDGER_BOOKS", "class_name": "LedgerBooksDO" }],
+      },
+      // The evidence files of every set of books (APAC hint). Create the
+      // bucket before the first release.
+      "r2_buckets": [
+        { "binding": "BUCKET", "bucket_name": "pantry-ledger-apac" },
+      ],
+    },
+  },
+}

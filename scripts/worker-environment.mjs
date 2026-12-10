@@ -18,6 +18,9 @@ const { unstable_readConfig } = require("wrangler");
 export const WORKER_NAMES = {
   platform: { local: "pantry", production: "pantry" },
   commerce: { local: "pantry-commerce", production: "pantry-commerce" },
+  // The ledger engine (Plan 110). Pantry reaches it only through its service
+  // binding, so it has no public address.
+  ledger: { local: "pantry-ledger", production: "pantry-ledger" },
   "slack-ingress": { production: "pantry-slack-ingress" },
   "code-mode-sandbox": {
     local: "pantry-code-sandbox-local",
@@ -137,6 +140,7 @@ function routeTarget(route) {
 export function workerDirectory(service) {
   if (service === "platform") return resolve(root, "workers/platform");
   if (service === "commerce") return resolve(root, "services/commerce");
+  if (service === "ledger") return resolve(root, "services/ledger");
   throw new Error("Unknown Worker service");
 }
 

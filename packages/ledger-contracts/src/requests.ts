@@ -1,0 +1,187 @@
+// The request bodies of the ledger engine's routes (Plan 110).
+import { Type, type Static } from "typebox";
+
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+  StrictObject,
+  recordParser,
+} from "@kiji-kinetics/contract-schema";
+
+import {
+  ledgerAccountKindSchema,
+  ledgerActorSchema,
+  ledgerBooksFormSchema,
+  ledgerCodeSchema,
+  ledgerCurrencySchema,
+  ledgerDateSchema,
+  ledgerMonthSchema,
+  ledgerPackSchema,
+  ledgerSideSchema,
+  ledgerSourceSchema,
+  ledgerSubAccountRoleSchema,
+  ledgerTaxMethodSchema,
+} from "./records.ts";
+
+const nameSchema = Type.String({ minLength: 1, maxLength: 80 });
+const memoSchema = Type.String({ maxLength: 200 });
+/** An entry has at most this many lines. */
+export const LEDGER_ENTRY_LINE_LIMIT = 200;
+
+export const provisionLedgerBooksSchema = StrictObject({
+  /** The app that uses these books, such as `pantry`. */
+  appId: ledgerCodeSchema,
+  /** The app's own name for the owner of the books, such as its Organisation id. */
+  externalReference: Type.String({ minLength: 1, maxLength: 128 }),
+});
+export type ProvisionLedgerBooks = Static<typeof provisionLedgerBooksSchema>;
+export const parseProvisionLedgerBooks = recordParser(
+  provisionLedgerBooksSchema,
+  "ledger.provision",
+);
+
+export const ledgerLineInputSchema = StrictObject({
+  accountCode: ledgerCodeSchema,
+  subAccountCode: Type.Optional(ledgerCodeSchema),
+  side: ledgerSideSchema,
+  amount: PositiveInteger,
+  /** The default is the category of the sub-account, then of the account. */
+  taxCategory: Type.Optional(ledgerCodeSchema),
+  /** The default is the tax in the amount at the rate of the category, rounded down. */
+  taxAmount: Type.Optional(NonNegativeInteger),
+  invoiceState: Type.Optional(ledgerCodeSchema),
+  memo: Type.Optional(memoSchema),
+});
+export type LedgerLineInput = Static<typeof ledgerLineInputSchema>;
+
+const linesSchema = Type.Array(ledgerLineInputSchema, {
+  minItems: 2,
+  maxItems: LEDGER_ENTRY_LINE_LIMIT,
+});
+
+export const postLedgerEntrySchema = StrictObject({
+  bookDate: ledgerDateSchema,
+  source: ledgerSourceSchema,
+  memo: memoSchema,
+  actor: ledgerActorSchema,
+  confirmer: Type.Optional(ledgerActorSchema),
+  /** The entry that this one corrects. That entry must be reversed first. */
+  replacesEntryId: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
+  lines: linesSchema,
+  documentIds: Type.Optional(
+    Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { maxItems: 20 }),
+  ),
+});
+export type PostLedgerEntry = Static<typeof postLedgerEntrySchema>;
+export const parsePostLedgerEntry = recordParser(
+  postLedgerEntrySchema,
+  "ledger.post",
+);
+
+export const reverseLedgerEntrySchema = StrictObject({
+  /** The default is the book date of the entry, or the first open month after it. */
+  bookDate: Type.Optional(ledgerDateSchema),
+  memo: Type.Optional(memoSchema),
+  actor: ledgerActorSchema,
+  confirmer: Type.Optional(ledgerActorSchema),
+});
+export type ReverseLedgerEntry = Static<typeof reverseLedgerEntrySchema>;
+export const parseReverseLedgerEntry = recordParser(
+  reverseLedgerEntrySchema,
+  "ledger.reverse",
+);
+
+export const addLedgerSubAccountSchema = StrictObject({
+  accountCode: ledgerCodeSchema,
+  code: ledgerCodeSchema,
+  nameJa: nameSchema,
+  nameEn: nameSchema,
+  role: ledgerSubAccountRoleSchema,
+  defaultTaxCategory: Type.Optional(ledgerCodeSchema),
+});
+export type AddLedgerSubAccount = Static<typeof addLedgerSubAccountSchema>;
+export const parseAddLedgerSubAccount = recordParser(
+  addLedgerSubAccountSchema,
+  "ledger.sub_account",
+);
+
+export const addLedgerAccountSchema = StrictObject({
+  code: ledgerCodeSchema,
+  nameJa: nameSchema,
+  nameEn: nameSchema,
+  kind: ledgerAccountKindSchema,
+  normalSide: Type.Optional(ledgerSideSchema),
+  defaultTaxCategory: Type.Optional(ledgerCodeSchema),
+});
+export type AddLedgerAccount = Static<typeof addLedgerAccountSchema>;
+export const parseAddLedgerAccount = recordParser(
+  addLedgerAccountSchema,
+  "ledger.account",
+);
+
+export const renameLedgerAccountSchema = StrictObject({
+  nameJa: nameSchema,
+  nameEn: nameSchema,
+});
+export type RenameLedgerAccount = Static<typeof renameLedgerAccountSchema>;
+export const parseRenameLedgerAccount = recordParser(
+  renameLedgerAccountSchema,
+  "ledger.rename",
+);
+
+export const setUpLedgerBooksSchema = StrictObject({
+  form: ledgerBooksFormSchema,
+  businessYearStartMonth: Type.Integer({ minimum: 1, maximum: 12 }),
+  firstMonth: ledgerMonthSchema,
+  currency: ledgerCurrencySchema,
+  taxMethod: ledgerTaxMethodSchema,
+  pack: ledgerPackSchema,
+  /** The chart of a `plain` pack. A `jp` pack takes the template of the form. */
+  accounts: Type.Optional(
+    Type.Array(addLedgerAccountSchema, { minItems: 2, maxItems: 300 }),
+  ),
+  /** Sub-accounts to add before the opening entry, such as a bank account. */
+  subAccounts: Type.Optional(
+    Type.Array(addLedgerSubAccountSchema, { maxItems: 100 }),
+  ),
+  /** 開始残高: the balances at the start of the books, on the first day. */
+  opening: StrictObject({
+    memo: memoSchema,
+    lines: linesSchema,
+  }),
+  actor: ledgerActorSchema,
+});
+export type SetUpLedgerBooks = Static<typeof setUpLedgerBooksSchema>;
+export const parseSetUpLedgerBooks = recordParser(
+  setUpLedgerBooksSchema,
+  "ledger.setup",
+);
+
+export const linkLedgerDocumentSchema = StrictObject({
+  documentId: Type.String({ minLength: 1, maxLength: 64 }),
+  actor: ledgerActorSchema,
+});
+export type LinkLedgerDocument = Static<typeof linkLedgerDocumentSchema>;
+export const parseLinkLedgerDocument = recordParser(
+  linkLedgerDocumentSchema,
+  "ledger.link_document",
+);
+
+export const closeLedgerPeriodSchema = StrictObject({
+  actor: ledgerActorSchema,
+});
+export type CloseLedgerPeriod = Static<typeof closeLedgerPeriodSchema>;
+export const parseCloseLedgerPeriod = recordParser(
+  closeLedgerPeriodSchema,
+  "ledger.close_period",
+);
+
+/** The query of the entry list. One filter or more. */
+export type LedgerEntryQuery = Readonly<{
+  month?: string;
+  accountCode?: string;
+  sourceKind?: string;
+  sourceId?: string;
+}>;
+
+export { ledgerMonthSchema };

@@ -1,0 +1,396 @@
+// The typed client of the ledger engine (Plan 110). An app reaches the engine
+// through a service binding or a base URL; each call returns a result and
+// never throws for an answer of the engine.
+import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
+import {
+  LEDGER_ROUTES,
+  isLedgerErrorCode,
+  ledgerRoutePath,
+  parseLedgerAccountLedger,
+  parseLedgerBooksState,
+  parseLedgerDocument,
+  parseLedgerEntry,
+  parseLedgerEntryList,
+  parseLedgerErasure,
+  parseLedgerPeriodList,
+  parseLedgerTrialBalance,
+  type AddLedgerAccount,
+  type AddLedgerSubAccount,
+  type CloseLedgerPeriod,
+  type LedgerAccountLedger,
+  type LedgerActor,
+  type LedgerBooksState,
+  type LedgerDocument,
+  type LedgerDocumentKind,
+  type LedgerEntry,
+  type LedgerEntryList,
+  type LedgerEntryQuery,
+  type LedgerErrorCode,
+  type LedgerPeriodList,
+  type LedgerRouteKind,
+  type LedgerTrialBalance,
+  type LinkLedgerDocument,
+  type PostLedgerEntry,
+  type ProvisionLedgerBooks,
+  type RenameLedgerAccount,
+  type ReverseLedgerEntry,
+  type SetUpLedgerBooks,
+} from "@kiji-kinetics/ledger-contracts";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
+
+export type LedgerFailureCode =
+  LedgerErrorCode | "engine_unavailable" | "response_invalid";
+
+export type LedgerResult<T> =
+  | Readonly<{ ok: true; value: T }>
+  | Readonly<{
+      ok: false;
+      status: number;
+      code: LedgerFailureCode;
+      message: string;
+    }>;
+
+export type LedgerFetcher = Readonly<{
+  fetch(request: Request): Promise<Response>;
+}>;
+
+export type LedgerClientOptions = Readonly<{
+  /** A service binding, or any object with `fetch`. */
+  fetcher: LedgerFetcher;
+  /** The origin of the engine; a service binding ignores it. */
+  baseUrl: string;
+  /** The operator token or an app installation token. */
+  token: string;
+}>;
+
+type Parser<T> = (input: unknown) => ContractDecodeResult<T>;
+
+export class LedgerClient {
+  readonly #options: LedgerClientOptions;
+
+  constructor(options: LedgerClientOptions) {
+    this.#options = options;
+  }
+
+  provision(booksId: string, body: ProvisionLedgerBooks) {
+    return this.#call(
+      "provision_books",
+      booksId,
+      {},
+      body,
+      parseLedgerBooksState,
+    );
+  }
+
+  erase(booksId: string) {
+    return this.#call(
+      "erase_books",
+      booksId,
+      {},
+      undefined,
+      parseLedgerErasure,
+    );
+  }
+
+  readBooks(booksId: string): Promise<LedgerResult<LedgerBooksState>> {
+    return this.#call(
+      "read_books",
+      booksId,
+      {},
+      undefined,
+      parseLedgerBooksState,
+    );
+  }
+
+  setUp(booksId: string, body: SetUpLedgerBooks) {
+    return this.#call("set_up_books", booksId, {}, body, parseLedgerBooksState);
+  }
+
+  addAccount(booksId: string, body: AddLedgerAccount) {
+    return this.#call("add_account", booksId, {}, body, parseLedgerBooksState);
+  }
+
+  renameAccount(
+    booksId: string,
+    accountCode: string,
+    body: RenameLedgerAccount,
+  ) {
+    return this.#call(
+      "rename_account",
+      booksId,
+      { accountCode },
+      body,
+      parseLedgerBooksState,
+    );
+  }
+
+  addSubAccount(booksId: string, body: AddLedgerSubAccount) {
+    return this.#call(
+      "add_sub_account",
+      booksId,
+      {},
+      body,
+      parseLedgerBooksState,
+    );
+  }
+
+  post(
+    booksId: string,
+    body: PostLedgerEntry,
+  ): Promise<LedgerResult<LedgerEntry>> {
+    return this.#call("post_entry", booksId, {}, body, parseLedgerEntry);
+  }
+
+  listEntries(
+    booksId: string,
+    query: LedgerEntryQuery,
+  ): Promise<LedgerResult<LedgerEntryList>> {
+    const search = new URLSearchParams();
+    for (const [name, value] of Object.entries(query))
+      if (typeof value === "string") search.set(name, value);
+    return this.#call(
+      "list_entries",
+      booksId,
+      {},
+      undefined,
+      parseLedgerEntryList,
+      search,
+    );
+  }
+
+  readEntry(
+    booksId: string,
+    entryId: string,
+  ): Promise<LedgerResult<LedgerEntry>> {
+    return this.#call(
+      "read_entry",
+      booksId,
+      { entryId },
+      undefined,
+      parseLedgerEntry,
+    );
+  }
+
+  reverse(
+    booksId: string,
+    entryId: string,
+    body: ReverseLedgerEntry,
+  ): Promise<LedgerResult<LedgerEntry>> {
+    return this.#call(
+      "reverse_entry",
+      booksId,
+      { entryId },
+      body,
+      parseLedgerEntry,
+    );
+  }
+
+  linkDocument(booksId: string, entryId: string, body: LinkLedgerDocument) {
+    return this.#call(
+      "link_document",
+      booksId,
+      { entryId },
+      body,
+      parseLedgerEntry,
+    );
+  }
+
+  /** Stores the bytes of one document. The same bytes give the same document. */
+  addDocument(
+    booksId: string,
+    file: Readonly<{
+      bytes: Uint8Array;
+      contentType: string;
+      fileName: string;
+      kind: LedgerDocumentKind;
+      actor: LedgerActor;
+    }>,
+  ): Promise<LedgerResult<LedgerDocument>> {
+    const search = new URLSearchParams({
+      kind: file.kind,
+      fileName: file.fileName,
+      actorKind: file.actor.kind,
+      actorId: file.actor.id,
+    });
+    return this.#send(
+      "add_document",
+      booksId,
+      {},
+      parseLedgerDocument,
+      search,
+      { body: new Blob([file.bytes.slice()]), contentType: file.contentType },
+    );
+  }
+
+  readDocument(booksId: string, documentId: string) {
+    return this.#call(
+      "read_document",
+      booksId,
+      { documentId },
+      undefined,
+      parseLedgerDocument,
+    );
+  }
+
+  /** The bytes of a document, as the engine stored them. */
+  async readDocumentFile(
+    booksId: string,
+    documentId: string,
+  ): Promise<LedgerResult<Response>> {
+    const response = await this.#request(
+      "read_document_file",
+      booksId,
+      { documentId },
+      undefined,
+    );
+    if (!response.ok) return response;
+    if (response.value.ok) return { ok: true, value: response.value };
+    return failure(response.value);
+  }
+
+  listPeriods(booksId: string): Promise<LedgerResult<LedgerPeriodList>> {
+    return this.#call(
+      "list_periods",
+      booksId,
+      {},
+      undefined,
+      parseLedgerPeriodList,
+    );
+  }
+
+  closePeriod(booksId: string, month: string, body: CloseLedgerPeriod) {
+    return this.#call(
+      "close_period",
+      booksId,
+      { month },
+      body,
+      parseLedgerPeriodList,
+    );
+  }
+
+  trialBalance(
+    booksId: string,
+    month: string,
+  ): Promise<LedgerResult<LedgerTrialBalance>> {
+    return this.#call(
+      "read_trial_balance",
+      booksId,
+      { month },
+      undefined,
+      parseLedgerTrialBalance,
+    );
+  }
+
+  accountLedger(
+    booksId: string,
+    accountCode: string,
+    month: string,
+  ): Promise<LedgerResult<LedgerAccountLedger>> {
+    return this.#call(
+      "read_account_ledger",
+      booksId,
+      { accountCode, month },
+      undefined,
+      parseLedgerAccountLedger,
+    );
+  }
+
+  #call<T>(
+    kind: LedgerRouteKind,
+    booksId: string,
+    params: Readonly<Record<string, string>>,
+    body: unknown,
+    parse: Parser<T>,
+    search?: URLSearchParams,
+  ): Promise<LedgerResult<T>> {
+    return this.#send(
+      kind,
+      booksId,
+      params,
+      parse,
+      search,
+      body === undefined
+        ? undefined
+        : { body: JSON.stringify(body), contentType: "application/json" },
+    );
+  }
+
+  async #send<T>(
+    kind: LedgerRouteKind,
+    booksId: string,
+    params: Readonly<Record<string, string>>,
+    parse: Parser<T>,
+    search: URLSearchParams | undefined,
+    body: Readonly<{ body: BodyInit; contentType: string }> | undefined,
+  ): Promise<LedgerResult<T>> {
+    const response = await this.#request(kind, booksId, params, body, search);
+    if (!response.ok) return response;
+    if (!response.value.ok) return failure(response.value);
+    let json: unknown;
+    try {
+      json = await response.value.json();
+    } catch {
+      return invalidResponse(response.value.status, "The answer is not JSON");
+    }
+    const parsed = parse(json);
+    return parsed.ok
+      ? { ok: true, value: parsed.value }
+      : invalidResponse(response.value.status, parsed.error.reason);
+  }
+
+  async #request(
+    kind: LedgerRouteKind,
+    booksId: string,
+    params: Readonly<Record<string, string>>,
+    body: Readonly<{ body: BodyInit; contentType: string }> | undefined,
+    search?: URLSearchParams,
+  ): Promise<LedgerResult<Response>> {
+    const path = ledgerRoutePath(kind, booksId, params);
+    const query = search === undefined || search.size === 0 ? "" : `?${search}`;
+    const headers = new Headers({
+      authorization: `Bearer ${this.#options.token}`,
+    });
+    if (body !== undefined) headers.set("content-type", body.contentType);
+    try {
+      const response = await this.#options.fetcher.fetch(
+        new Request(`${this.#options.baseUrl}${path}${query}`, {
+          method: LEDGER_ROUTES[kind].method,
+          headers,
+          ...(body === undefined ? {} : { body: body.body }),
+        }),
+      );
+      return { ok: true, value: response };
+    } catch (error) {
+      return {
+        ok: false,
+        status: 503,
+        code: "engine_unavailable",
+        message: errorMessage(error, "The ledger engine did not answer"),
+      };
+    }
+  }
+}
+
+async function failure<T>(response: Response): Promise<LedgerResult<T>> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    body = undefined;
+  }
+  const code =
+    isRecord(body) && isLedgerErrorCode(body.code)
+      ? body.code
+      : response.status >= 500
+        ? "engine_unavailable"
+        : "response_invalid";
+  const message =
+    isRecord(body) && typeof body.message === "string"
+      ? body.message
+      : `The ledger engine answered ${response.status}`;
+  return { ok: false, status: response.status, code, message };
+}
+
+function invalidResponse<T>(status: number, message: string): LedgerResult<T> {
+  return { ok: false, status, code: "response_invalid", message };
+}

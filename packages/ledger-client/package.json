@@ -1,0 +1,25 @@
+{
+  "name": "@kiji-kinetics/ledger-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The client of the ledger engine (Plan 110): app tokens and typed calls of each route.",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "check:types": "tsrs --noEmit"
+  },
+  "dependencies": {
+    "@kiji-kinetics/contract-schema": "workspace:*",
+    "@kiji-kinetics/ledger-contracts": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*"
+  },
+  "devDependencies": {
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929"
+  }
+}
