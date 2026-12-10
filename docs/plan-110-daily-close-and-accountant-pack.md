@@ -1,40 +1,57 @@
-# Plan 110 — Daily close and the accountant pack
+# Plan 110 — The ledger, the daily close and the accountant pack
 
 Status: proposed, 10 December 2026. Nothing is built. The facts are from `origin/dev`
-`28a019d19`.
+`28a019d19`; `60fcf177b` changes none of them.
 
-Owner: Commerce (the day close, the supplier invoices and the month pack, COM-05) and
-Integrations (the connectors, INT-01). Kitchen gives the waste, the lot costs and the Close
-the day sheet (KIT-04, KIT-05). Café gives the Register entry (CAFE-01).
+Owner: a new area, Books (`areas/books`): the ledger, the documents, the month close and
+the exports. Commerce gives the day close and the payouts (COM-04, COM-05). Kitchen gives
+the waste, the lot costs and the Close the day sheet (KIT-04, KIT-05). Inbox gives the
+bills and the receipt photos (INB-01). Integrations gives the connectors (INT-01).
 
 ## Goal
 
-Bakers bake. They do not keep books. At the end of each day a person counts the leftovers
-and the cash in one sheet, and Pantry closes the day. At the end of each month Pantry gives
-the accountant one pack: the journals in the import format of the shop's accounting
-software, the supplier invoice files and the stock value. Later, Pantry sends the same
-entries to freee, Money Forward or Xero itself. The agent shows only the exceptions.
+Bakers bake. They do not keep books. Pantry keeps a double-entry ledger of the shop. Each
+money event of the shop becomes a balanced entry: the sales and the cash of each day, the
+deliveries and their invoices, the waste, the payouts, the receipts, the fixed costs and the
+bank lines. A person confirms only what is not certain. At the end of each month the cash
+and the bank agree with their statements, and the accountant gets the month in the import
+format of their software. The accountant keeps the tax decisions.
+
+## Economics
+
+- **Shop cost today.** A small café company in Tokyo pays about ¥10,000 a month for
+  bookkeeping. Accounting software costs about ¥4,500 a month: freee Starter ¥5,480, Money
+  Forward Small Business ¥4,480, 弥生会計 Next Basic ¥4,200 (team plans, paid each year,
+  without tax).
+- **With Pantry.** The ledger does the bookkeeping work. The accountant imports the pack
+  into their own software, so the shop needs no subscription of its own. The Growth plan is
+  ¥9,800, so the shop saves about ¥4,700 a month.
+- **Model cost.** A small model reads a receipt for a few yen, about ¥100 to ¥300 a month
+  for a café. The shop's AI budget pays it.
+- **Platform cost.** An idle shop costs $0. An active café costs less than $0.01 a month in
+  row writes (see "Cost of each tenant").
 
 ## Rules
 
-The owner's talk of 10 December 2026 set these rules:
+The owner's decisions of 10 December 2026:
 
-- Pantry is the record of the shop's operations, not accounting software. It builds no
-  general ledger, no bank matching, no payroll, no depreciation and no tax return. freee,
-  Money Forward, Yayoi or Xero and the shop's tax accountant keep the books.
-- Daily waste is a management number, not a journal entry. A small shop in Japan counts its
-  stock at the end of a period. The cost of sales is the opening stock plus the purchases
-  less the closing stock, so the waste is inside it. Pantry gives the purchases and the
-  stock value. It does not book waste.
-- One sales source in the books for each shop. Square collects the card payments of the
-  Register, so a Square link to freee or Money Forward books the same sale a second time.
-  Pantry is the sales source, or the register link is. Never both.
-- A closed day does not change. A later event (a refund, a late invoice) goes into the day
-  when it occurs.
-- Pantry keeps no copy of the shop's records (Refactor 19). The commerce engine keeps the
-  day close and the supplier invoices, as it keeps the orders and the payments.
+- **The ledger is the core.** Each export (freee, Money Forward, Yayoi, later Xero) reads
+  the ledger and changes only the format.
+- **An entry never changes.** A correction is a reversal and a new entry. Each entry names
+  its source: an order day, a delivery, waste, a payout, a receipt, a fixed entry, a bank
+  line or a payroll file.
+- **One sales source in the books.** Square collects the card payments of the Register, so
+  a Square link to freee or Money Forward books the same sale a second time. Pantry is the
+  sales source, or the register link is. Never both.
+- **Pantry prepares the books. It does not file.** 税理士法 Article 52 keeps tax returns and
+  tax advice for licensed tax accountants. Pantry makes no tax decision.
+- **The ledger is not a copy of the shop's records.** Refactor 19 keeps the orders, the
+  payments and the stock in the commerce engine. The ledger is a record of its own: the
+  books. It names each engine record by id and copies none.
 
 ## Facts from the code
+
+**No ledger.** No code has a debit, a credit, a journal entry or a chart of accounts.
 
 **Sales and tax**
 
@@ -57,384 +74,428 @@ The owner's talk of 10 December 2026 set these rules:
   `paymentMethod` (card, felica, qr_code) and `tenderBrand` on its attempt. An online
   payment keeps `method` (card, paypay, konbini and others). The payment table has no
   method column.
-- No processor fee is stored for a payment, an attempt or a payout. The payout read takes
-  Square only and skips the entries that are not sales (`bank-payouts.ts`). KOMOJU and GMO
-  payouts are not read.
+- No processor fee is stored. The payout read takes Square only and skips the payout
+  entries that are not sales (`services/commerce/src/payments/bank-payouts.ts`). KOMOJU
+  and GMO payouts are not read.
 - The Register opens the drawer for each cash sale and cash refund. No code records a
-  float, a cash count or a cash difference.
-- `payments_read` lists provider attempts only: no cash sale and no refund.
+  float, a cash count or a cash difference. `payments_read` lists provider attempts only.
 
 **The shop day**
 
 - The Sales today card starts the day at the browser's midnight (`today-sales.tsx`,
-  `startOfDay`). The engine buckets orders by UTC half hours. The shop's time zone is in
-  `shop_hours.time_zone` (Plan 102, one for each Organisation), and the engine cannot read
-  it.
-- Close the day (KIT-05) only discards the leftovers as `waste` movements, one command for
-  each product (`closeDay`, `areas/kitchen/server/control/routes/bakes.ts`). It writes no
-  record of the day.
+  `startOfDay`). The shop's time zone is `shop_hours.time_zone` (Plan 102, one for each
+  Organisation), and the engine cannot read it.
+- Close the day (KIT-05) only discards the leftovers as `waste` movements (`closeDay`,
+  `areas/kitchen/server/control/routes/bakes.ts`). It writes no record of the day.
 
-**Suppliers, invoices and stock**
+**Suppliers, documents and stock**
 
 - Pantry keeps no email and no attachment of the Inbox. The mailbox agent reads an
   attachment live from Gmail and refuses a PDF as "not textual"
-  (`email-harness-tools.ts`).
+  (`areas/inbox/server/actors/email-harness-tools.ts`).
 - Attachments in R2 `ARCHIVE` have the sources Slack and Portal only, with the retention
   class `session`. The daily collection deletes each object that nothing reaches and that
   is older than one day (FND-05).
 - A supplier (`trade_partner`, `supplier_directory`) has no tax registration number. The
-  shop's own T-number is `cafe_counter_receipt_setting.invoice_registration_number`, one for
-  each location.
-- `bakery_lot_invoice_cost` holds one invoice row for each lot: a text reference, a
-  supplier, a total. A save writes over it with no history and no file. `supplier_payable`
-  has no tax field, and no product path creates one. Both payout rails refuse (stubs).
-- No code gives a stock value. The stock snapshot has no date, and a lot has no cost. A
-  stock count is a dated `stock_movement` (`stock_count`), so the history exists, but no
-  code replays it to a date.
+  shop's own T-number is `cafe_counter_receipt_setting.invoice_registration_number`.
+- `bakery_lot_invoice_cost` holds one invoice row for each lot (a text reference, a
+  supplier, a total). A save writes over it with no history. No product path creates a
+  `supplier_payable`, and both payout rails are stubs.
+- No code gives a stock value. A lot has no cost. A stock count is a dated `stock_movement`
+  (`stock_count`), but no code replays the stock to a date.
 
 **Providers and scheduled work**
 
 - The provider catalogue (`PROVIDER_ADAPTERS`, `ActiveIntegrationProvider`) has gmail,
-  google_drive, slack, square and whatsapp. No accounting provider. A token is a Vault
-  `oauth_tokens` secret that `provider_connection.credential_ref` names.
+  google_drive, slack, square and whatsapp. A token is a Vault `oauth_tokens` secret that
+  `provider_connection.credential_ref` names.
 - One single-use refresh rule exists: the Codex connection claims a D1 `refresh_lease`,
-  makes one exchange, and on a lost answer goes to `action_required` and never retries
-  (`foundation/agent/models/codex-connection.ts`). Drive refreshes with no lease.
-- No code job runs at a local time for each Organisation. An agent schedule
-  (`schedule_binding`) starts an agent Case. The Daily brief is skill text
-  (`merchant-agent-skills.ts`).
+  makes one exchange, and on a lost answer goes to `action_required`
+  (`foundation/agent/models/codex-connection.ts`, FND-04).
+- No code job runs at a local time for each Organisation. The Daily brief is skill text
+  (`areas/commerce/server/data/merchant-agent-skills.ts`).
 
 ## Design
 
-### 1. The day close
+### 1. The ledger (the core)
 
-**The window of a day.** A shop day runs from the close of the day before to its own close.
-A day with no close ends at midnight in `shop_hours.time_zone`. This is the rule of a
-register "Z report": a sale after the close goes into the next day, and no sale is lost.
-The Platform computes the window and gives it to the engine as two instants.
+**The module.** A new area `areas/books` (`@kiji-kinetics/area-books` with `server/` and
+`ui/`, and `@kiji-kinetics/area-books-contract`). The ledger takes inputs from Commerce,
+Kitchen and Inbox, so it cannot live in one of them without new crossings. Books reads
+Commerce and Kitchen through their contract packages. Inbox and the Worker reach Books
+through its contract. Only Books writes its D1 tables (the `tables` map of
+`scripts/layers.json`). The area gets its guide `areas/books/AGENTS.md` and, when phase 1
+ships, the spec `docs/specs/areas/books/01-ledger.md`.
 
-**The sheet.** The Close the day sheet of KIT-05 gets two more steps. It stays flat: one
-step under the other, with no expander.
+**The tables** (D1 regional, so the books stay in the region of the Organisation):
+
+| Table             | Holds                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `ledger_account`  | The chart of accounts: code, Japanese and English name, kind (asset, liability, equity, revenue, expense), default tax category |
+| `ledger_entry`    | One entry: the book date, the source (kind and id), the period, the person or agent, the confirmer, the entry it reverses       |
+| `ledger_line`     | One line: the account, debit or credit, the amount with tax, the tax category, the tax amount, the counterparty and T-number    |
+| `ledger_draft`    | An entry that waits for a person. A draft can change; a posted entry cannot                                                     |
+| `ledger_period`   | One month: `open`, `closing` or `closed`, with the balance proof of the close                                                   |
+| `ledger_document` | One evidence file: R2 key, SHA-256, kind (bill, receipt photo, bank file, payroll file), arrival time, versions, its entry      |
+
+**The rules of an entry.**
+
+- One domain function posts an entry. It refuses an entry whose debits and credits are not
+  equal, an entry in a closed period and a second entry for the same source.
+- A trigger refuses each `UPDATE` of `ledger_entry` and `ledger_line`. Only the purge of an
+  Organisation (ORG-01) deletes rows.
+- A reversal is a new entry with each line on the other side. It names the entry that it
+  reverses. An entry is reversed one time only.
+- Each line stores the amount with tax, the tax category and the tax amount. So an export
+  in the tax-included (税込) or tax-excluded (税抜) form needs no other data.
+
+**The chart of accounts.** A template for a bakery or café, in Japanese and English. The
+accountant can add an account and rename one; an account with lines cannot be removed.
+
+| Kind      | Accounts                                                                                                                                                             |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Asset     | 現金 (cash), 普通預金 (one for each bank account), 売掛金 (one for each payment provider), 原材料, 製品, 貯蔵品, 前払費用, 敷金                                      |
+| Liability | 買掛金 (one for each supplier), 未払金 (one for each card), 未払費用, 預り金, 前受金 (store credit), 借入金                                                          |
+| Equity    | 資本金, 繰越利益剰余金                                                                                                                                               |
+| Revenue   | 売上高 (counter, online), 雑収入                                                                                                                                     |
+| Expense   | 仕入高, 期首棚卸高, 期末棚卸高, 他勘定振替高, 廃棄損, 給料手当, 法定福利費, 地代家賃, 水道光熱費, 支払手数料, 通信費, 消耗品費, 荷造包装費, 保険料, 支払利息, 雑損失 |
+| Temporary | 現金過不足 (cash over and short)                                                                                                                                     |
+
+**Tax categories.** Each line has one: 課税売上 10%, 課税売上 8% (軽減), 課税仕入 10%, 課税仕入
+8% (軽減), each purchase with "qualified invoice" or "transitional" (経過措置), 非課税, 不課税,
+対象外. An export maps each category to the name in its product.
+
+**The Books page** (Commerce group, admin and owner, Japanese name 帳簿) has one list: a row
+for each month with its state and a count of items that wait. A row opens a `SideDrawer`
+with the trial balance (残高試算表), the entries, the drafts, the documents and the pack. An
+account opens its account ledger (総勘定元帳). An admin can post a manual entry and reverse
+an entry. Plain numbers in the table size; no large figure.
+
+### 2. Inputs from the shop's operations (automatic)
+
+**The day close.** The Close the day sheet of KIT-05 gets two more steps. It stays flat,
+with no expander. It opens from Bakes › Last 7 days and from the menu of the Register, with
+the operator role.
 
 1. **Leftovers.** As today: **Discard** or **Keep** for each counted product.
 2. **Cash.** The person enters the counted cash. The sheet shows the expected cash (float +
-   cash sales − cash refunds) and the difference. The person sets the float of the next day
-   (default: the float of today).
+   cash sales − cash refunds) and the difference, and the person sets the next float.
 3. **Summary.** A short table and the exceptions. **Close the day** writes the close.
 
-The sheet opens from Bakes › Last 7 days (as today) and from the menu of the Register. Both
-need the operator role.
+The engine keeps the close (`commerce.close-shop-day.v1`, table `shop_day_close`): the
+window, the counted cash, the float, the difference, the person, the totals at the close.
+A day runs from the close of the day before to its own close; a day with no close ends at
+midnight in `shop_hours.time_zone`. A sale after the close goes into the next day. A second
+close is refused (`day_already_closed`). The feed gives `shop_day.closed`, and the feed
+drain (COM-03) asks Books to post the day. The close id is the source, so a second delivery
+writes nothing.
 
-**The record.** The engine keeps one close for each location and day (command
-`commerce.close-shop-day.v1`, table `shop_day_close`): the window, the counted cash, the
-float, the difference, the person, the time, an optional note and the totals of the day at
-the close. A second close of the same day is refused (`day_already_closed`). The month pack
-exports the totals of the close, so a later read gives the same figures.
+The entries of one closed day:
 
-**The summary** (engine read `commerce.shop-day-summary.v1`; it computes and writes
-nothing):
+| Entry      | Debit                                                | Credit                                         |
+| ---------- | ---------------------------------------------------- | ---------------------------------------------- |
+| Sales      | 現金, 売掛金 of each provider, 前受金 (store credit) | 売上高, one line for each tax rate and channel |
+| Refunds    | 売上高, at the rate of the order                     | 現金 or 売掛金                                 |
+| Cash count | 現金過不足 (short) or 現金 (over)                    | 現金 (short) or 現金過不足 (over)              |
+| Waste      | 廃棄損, at lot cost (KIT-05)                         | 他勘定振替高                                   |
 
-| Part       | Content                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------------ |
-| Sales      | For each tax rate and channel kind: the amount with tax and the included tax                           |
-| Tenders    | For each tender (cash, card, e-money, QR, an online method, bank transfer, store credit): the amount   |
-| Refunds    | For each tax rate and tender, in the day when the refund settled. A refund takes the rate of its order |
-| Cash       | Float, cash sales, cash refunds, expected, counted, difference                                         |
-| Waste      | Pieces and their value at cost for each product, as KIT-05 computes them. Not exported as a journal    |
-| Deliveries | Each stock receipt of the day, with its supplier and its invoice, or "no invoice yet" (phase 2)        |
+The waste entry moves cost out of the cost of sales into 廃棄損. The total cost stays the
+same, because the month-end stock still sets the cost of sales. The books then show the
+waste.
 
-**One rate function.** The rate of an order is its tax over its net amount, rounded to a
-known rate (8% or 10%). Phase 1 moves `lineRate` of the counter receipt into the commerce
-contract package. The receipt and the day summary then use the same function, and an
-order whose rate is not close to a known rate is an exception. The tax of each rate is the
-sum of the tax on each receipt (積上げ計算), so the accountant can choose that method.
+**One rate, one channel and one day function.** Phase 2 moves `lineRate` of the counter
+receipt into the commerce contract package. The receipt and the day summary then give the
+same rate, and an order whose rate is not 8% or 10% is an exception. The tax of each rate
+is the sum of the tax on each receipt (積上げ計算). `sales_read`, the Sales today card and
+the day summary use one channel grouping and one day bound. This fixes the count of
+marketplace and agent orders as counter sales and the browser midnight of Sales today.
 
-**One channel and one day function.** `sales_read`, the Sales today card and the day
-summary use one channel grouping (by channel kind) and one day bound (the shop's time
-zone). This fixes the count of marketplace and agent orders as counter sales and the
-browser midnight of the Sales today card.
+**Payouts and fees.** Today the Square payout read takes only the first and the last
+`CHARGE` entry of a payout (`bank-payouts.ts`). Phase 3 reads each entry of a payout one
+time and keeps the sum of their `fee_amount_money`. One payout gives one entry: debit
+普通預金 (net) and 支払手数料 (fees), credit 売掛金 of Square (gross). A payout posts when an
+admin uploads the bank file or closes the month. KOMOJU and GMO payouts wait until the
+engine reads them.
 
-**Fees.** Pantry has no fee figures. The sales entry debits the receivable of the card
-provider with the gross amount. The bank receives the net amount, and the accountant books
-the difference from the provider's statement. `payouts.csv` (phase 3) gives each Square
-payout for that match.
+**Deliveries and supplier invoices.** A supplier directory entry gets
+`invoiceRegistrationNumber` (T and 13 digits; the form is checked, not the register of the
+National Tax Agency). An invoice is a `ledger_document` and one entry: debit 仕入高 (or
+貯蔵品, 消耗品費) for each tax rate, credit 買掛金 of the supplier. Each line keeps the
+T-number state of its supplier at that date. The same flow writes the lot cost through the
+Kitchen contract, so a person enters an invoice one time. Kitchen still owns
+`bakery_lot_invoice_cost`; a D1 patch turns each old row into a document with no file.
 
-**The exceptions.** The sheet, the Books page and the agent show only these:
+**Stock.** The month close posts the stock. The quantity at the end of the month comes from
+the stock movements, replayed back from the current stock. The unit cost is the last
+purchase cost of the item (最終仕入原価法): the newest invoiced lot, or else the standing pack
+price (KIT-04). In Japan this is the method of a company that files no other method. A
+finished good takes its recipe cost. The entries: reverse the opening stock (期首棚卸高 /
+原材料, 製品), post the closing stock (原材料, 製品 / 期末棚卸高).
 
-| Exception                | When                                                                              |
-| ------------------------ | --------------------------------------------------------------------------------- |
-| Cash difference          | The counted cash is not the expected cash                                         |
-| Day not closed           | A day before today has no close                                                   |
-| Sale after the close     | An order came after the close, on the same calendar day (it goes to the next day) |
-| Payment not settled      | A payment of the day waits or failed at the close                                 |
-| Tax rate unclear         | An order whose rate is not 8% or 10%                                              |
-| Delivery with no invoice | A stock receipt with no invoice 7 days later (phase 2)                            |
-| Invoice with no T-number | An invoice from a supplier with no registration number (phase 2)                  |
-| Item with no cost        | A stock item with stock and no cost: the stock value is not complete (phase 3)    |
+### 3. Receipt photos and bills (agent drafts)
 
-The Daily brief skill reads `day_close_read` and lists only these. A shop with the brief
-gets them, and nothing new runs.
+A person photographs a receipt and sends it to the shop's Inbox (email or WhatsApp) or to
+the Portal. A supplier bill comes as a PDF in an email. Each file becomes a
+`ledger_document`.
 
-### 2. Supplier invoices
+- Sous Chef reads the file with a small model and writes a draft: the date, the
+  counterparty, the T-number, the amount and the tax for each rate, and the account (the
+  account of the counterparty's earlier entries, else a guess).
+- A draft posts without a person when each field is read, the counterparty is known, the
+  account comes from its earlier entries, the sums agree and the amount is under the limit
+  (D4). Each other draft waits on the Books page and in the agent's list. The person
+  confirms or corrects it.
+- A posted draft keeps its document. A wrong one is reversed.
+- FND-05 adds a PDF and an image as a document input of the mailbox agent; today it refuses
+  a PDF.
 
-**The record.** The purchasing plugin of the engine gets:
+**The Electronic Bookkeeping Act (電子帳簿保存法).**
 
-- `invoiceRegistrationNumber` on the supplier directory entry. Phase 2 checks the form (T
-  and 13 digits) only.
-- A supplier invoice: the supplier, the date, the supplier's invoice number, the T-number
-  at that date, the amount and the tax for each rate, the stock receipts and lots that it
-  covers, and the file (its SHA-256). A correction is a new version that keeps the old one,
-  with the time and the person.
+| Rule                      | A bill by email (電子取引)                                                                                                             | A receipt photo (スキャナ保存)                                                                                                                               |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Keep as data              | Required since 1 January 2024. A printout does not replace it                                                                          | Allowed in place of the paper                                                                                                                                |
+| Unchanged original        | R2 under `books/<organisationId>/<sha256>`, never written over                                                                         | The same. The image keeps its original pixels                                                                                                                |
+| Time of arrival and edits | The arrival time and each version, with the person                                                                                     | The same. This replaces a time stamp                                                                                                                         |
+| Input period              | —                                                                                                                                      | Within the business cycle (at most about 2 months) and then about 7 business days. A later photo is refused for this route, and the paper stays the original |
+| Quality                   | —                                                                                                                                      | 200 dpi or more, in colour. A phone photo of a receipt that fills the frame meets this                                                                       |
+| Link to the books         | The document names its entry; the entry names its document                                                                             | The same                                                                                                                                                     |
+| Search                    | By date, amount and counterparty, with a range for date and amount                                                                     | The same                                                                                                                                                     |
+| Retention                 | 7 years after the filing deadline; 10 for a year with a loss carried forward. Pantry keeps 10 years after the end of the business year | The same                                                                                                                                                     |
 
-The lots drawer of Costs records a lot's invoice through this record.
-`bakery_lot_invoice_cost` then takes the invoice line, so one invoice is entered one
-time. A D1 patch turns each old row into an invoice with no file.
+- The files use a new retention class `books`. The daily attachment collection does not
+  touch it.
+- The scanner route needs an office rule (事務処理規程). Phase 5 gives the shop a template of
+  it. Before phase 5, read the current NTA questions and answers (July 2026 edition).
+- ORG-01 purges an archived Organisation after 30 days and has no export. The archive step
+  gets a download of the whole ledger, the packs and the documents. The duty to keep them
+  then stays with the shop.
 
-**The file.** An email from a supplier (the sender link of the Inbox) with a PDF gets
-**Save as invoice**. Sous Chef reads the PDF and proposes the fields with
-`supplier_invoice_record`. A person confirms each amount. FND-05 adds a PDF as a document
-input of the mailbox agent; today the agent refuses it.
+### 4. Fixed entries from contracts
 
-**The Electronic Bookkeeping Act (電子帳簿保存法).** Since 1 January 2024 each electronic
-transaction (電子取引) must stay as data. A supplier invoice that comes as a PDF in an email
-is such a transaction, and a printout does not replace it. The data must meet three rules:
+An admin enters a contract one time: rent, insurance, a subscription or a loan. A fixed
+entry holds the accounts, the amount, the tax category, the counterparty, the day of the
+month and the end date. A loan holds its repayment schedule (a CSV of the bank's 返済予定表),
+so each payment splits into 借入金 and 支払利息. The month close posts the fixed entries of
+the month. The contract file is a `ledger_document`.
 
-- **Authenticity (真実性):** a time stamp, or a system that keeps each correction and
-  deletion (or allows none), or a written office rule against them (事務処理規程).
-- **Visibility (可視性):** a screen and a printout, and a search by date, amount and
-  counterparty, with a range for the date and the amount. A business with sales of ¥50M or
-  less two years before needs no search, if it gives the data when the tax office asks.
-- **Retention:** 7 years after the filing deadline for a company, and 10 years for a year
-  with a loss carried forward.
+### 5. Bank and card statements, and wages
 
-How Pantry keeps the file:
+- An admin uploads one CSV a month for each bank and card account. The first upload of an
+  account maps its columns, and Books keeps the map. The file is a `ledger_document`.
+- Sous Chef matches each line to an entry: a payout, a supplier payment, a fixed entry or a
+  receipt. A line with no entry gets a draft, and the agent asks the person who paid for
+  the missing receipt (in the Portal chat or their own direct message).
+- A payroll CSV gives the totals of each pay run: gross wages, withheld tax, social
+  insurance and net pay. Books posts one entry for each run. Pantry calculates no pay.
 
-- The original bytes go into R2 `ARCHIVE` under `books/<organisationId>/<sha256>`, with a
-  new retention class `books`. The daily collection does not touch this class. Pantry
-  never writes over a file and never deletes one inside the retention. With the versions
-  of the record, this is the system route of the authenticity rule, so the shop needs no
-  time stamp.
-- The Books page searches invoices by date, amount and supplier, with a range for the date
-  and the amount. So the shop meets the search rule also above ¥50M.
-- Pantry keeps the files for 10 years after the end of the business year.
-- ORG-01 purges an archived Organisation after 30 days and has no export. Phase 3 adds a
-  download of all packs and invoice files to the archive step. The legal duty to keep the
-  files then stays with the shop.
-- Paper receipts are not in this plan. Scanner storage (スキャナ保存) has other rules. The shop
-  puts paper receipts into the receipt capture of its accounting software.
+**The month close.** An admin closes a month when:
 
-### 3. The month pack
+- each day of the month has a close (the month close closes an open day with no cash count
+  and lists it),
+- no draft waits,
+- the 現金 balance equals the counted cash of the last close of the month, and
+- the balance of each bank and card account equals the closing balance of its statement.
 
-**The Books page** (new, Commerce group, admin and owner, Japanese name 帳簿) has one list:
-a row for each month with its state (`open`, `ready`, `sent`) and a count of exceptions. A
-row opens a `SideDrawer` with the days, the exceptions, the pack and the connector. The
-page also holds the invoice search and the account map. Plain numbers in the table size; no
-large figure.
+A closed month refuses new entries. A later change goes into the first open month. The
+proof (the balances and the statement figures) stays in `ledger_period`.
 
-**A pack** is one ZIP file:
+### 6. Exports and connectors
 
-| File                | Content                                                                                                                          |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `journal-<fmt>.csv` | The journals of the month in the format that the shop chose: freee, Money Forward or Yayoi                                       |
-| `invoices/`         | Each supplier invoice file of the month, and `invoices.csv`: date, supplier, T-number, amounts for each rate, file name, SHA-256 |
-| `stock-value.csv`   | Each item at the end of the month: quantity, unit cost, value, the date of its last count; the items with no cost                |
-| `payouts.csv`       | The Square payouts of the month, for the bank match                                                                              |
-| `management.csv`    | Waste at cost, sales for each product, the cash differences. For information; not journals                                       |
+**The pack** is one ZIP file for a closed month:
 
-**The journals.**
+| File                | Content                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------ |
+| `journal-<fmt>.csv` | The entries of the month in the format of freee, Money Forward or Yayoi                                |
+| `documents/`        | Each document of the month, and `documents.csv`: date, counterparty, T-number, amounts, entry, SHA-256 |
+| `trial-balance.csv` | The trial balance at the end of the month                                                              |
+| `stock-value.csv`   | Each item: quantity, unit cost, value, the date of its last count                                      |
 
-- Sales (only when Pantry is the sales source): one entry for each closed day. Debit cash,
-  a receivable for each card provider and store credit; credit sales for each tax rate. A
-  refund reverses with the rate of its order. A cash difference goes to 現金過不足 (cash over
-  and short).
-- Purchases: one entry for each supplier invoice. Debit purchases for each tax rate; credit
-  the payable of the supplier. A line from a supplier with no T-number carries the
-  transitional mark (経過措置) of the format, so the software applies the rate of the date.
-- No journal for waste, fees, wages, rent or the bank.
+One CSV module writes the three formats from the ledger, with one column map and one
+account map for each product. The columns and the encoding come from the sample file of
+each product. If the shop keeps its register link (D2), the pack leaves out the sales
+entries.
 
-**The stock value.** The quantity at the end of the month comes from the stock movements,
-replayed back from the current stock to that instant. The unit cost is the last purchase
-cost of the item (最終仕入原価法): the newest invoiced lot, or else the standing pack price
-(KIT-04). In Japan this is the method of a company that files no other method. A finished
-good takes its recipe cost. The pack freezes the value when it is built. A stock journal is
-off by default; the accountant turns it on to close each month.
+**Connectors** (INT-01). Each one sends the same entries to the software itself.
 
-**The account map.** One map for each Organisation turns each Pantry key (sales 10%, sales
-8%, cash, a receivable for each provider, store credit, cash over and short, purchases 10%,
-purchases 8%, payable, stock) into an account name and a tax category name of the chosen
-software. Each format starts with the standard names of its product, and the accountant can
-change them. One CSV module writes all three formats from one column map for each format.
-The columns and the encoding come from the sample file of each product.
+| Provider      | Access                                                                                                                                       | Write                                                 | Limits and price                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| freee         | OAuth 2.0 code flow. `prompt=select_company` gives one company and its `company_id`. Access token 6 hours; refresh token 90 days, single use | `POST /api/1/deals` (取引) and journals; the file box | 3,000 to 10,000 calls a day for each company and app, by the freee plan. The API has no price |
+| Money Forward | OAuth 2.0 or an API key, which an admin of the company allows in the Money Forward app portal (アプリポータル)                               | Journals (仕訳): create and read. Trial balance: read | API since 26 March 2026, no extra price. The journal limits of the paid plan apply            |
+| Xero          | OAuth 2.0, one tenant for each connection                                                                                                    | Manual journals                                       | Starter free to 5 connections; Core AUD 35 a month to 50; Plus AUD 245 a month to 1,000       |
 
-**Open days.** A pack closes each open day of its month, with no cash count and with the
-admin as the person. Each such day stays an exception in the pack.
-
-**The month lock.** **Mark as sent** (or a successful push) locks the month. A change to a
-locked month goes into the first open day.
-
-### 4. Connectors (INT-01)
-
-| Provider      | Access                                                                                                                                       | Write                                                                                                                 | Limits and price                                                                              |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| freee         | OAuth 2.0 code flow. `prompt=select_company` gives one company and its `company_id`. Access token 6 hours; refresh token 90 days, single use | `POST /api/1/deals` (取引): one income deal for each day, one expense deal for each invoice; the file to the file box | 3,000 to 10,000 calls a day for each company and app, by the freee plan. The API has no price |
-| Money Forward | OAuth 2.0 or an API key, which an admin of the company allows in the Money Forward app portal (アプリポータル)                               | Journals (仕訳): create and read. Trial balance: read                                                                 | API since 26 March 2026, no extra price. The journal limits of the paid plan apply            |
-| Xero          | OAuth 2.0, one tenant for each connection                                                                                                    | Manual journals, or invoices and bank transactions                                                                    | Starter free to 5 connections; Core AUD 35 a month to 50; Plus AUD 245 a month to 1,000       |
-
-Each connector:
-
-- Is a provider of `PROVIDER_ADAPTERS` and of `ActiveIntegrationProvider`. Its token is a
-  Vault `oauth_tokens` secret, as for the other providers.
-- **Refreshes a single-use token with one lease.** Phase 4 moves the `refresh_lease` rule of
-  `codex-connection.ts` into `foundation/connections` as one rule for each connection, and
-  the Codex connection uses it too. The holder of the lease stores the new refresh token
-  before it uses the new access token. On a lost answer the connection goes to
-  `action_required`, and the admin connects again. It never tries a spent token.
-- **Writes one time.** Each entry carries a Pantry reference (the day or the invoice, and a
-  content hash) in the reference field of the provider (freee `ref_number`). Pantry keeps
-  the id that the provider returns. After an unknown answer, the connector looks for the
-  reference before it writes again.
-- **Checks for a double count.** After the first month it reads the sales of the month from
-  the trial balance. If the figure is close to two times the Pantry figure, the Books page
-  and the agent say that a register link also books the sales.
-- **Sends no customer data.** A sales entry holds totals for each rate and tender. No name,
-  email or card number goes to the provider.
+- Each is a provider of `PROVIDER_ADAPTERS` and `ActiveIntegrationProvider`, with its token
+  in the Vault.
+- **One lease for a single-use token.** Phase 8 moves the `refresh_lease` rule of
+  `codex-connection.ts` into `foundation/connections`, and the Codex connection uses it
+  too. The holder stores the new refresh token before it uses the new access token. On a
+  lost answer the connection goes to `action_required`. It never tries a spent token.
+- **Each entry is written one time.** The entry id goes into the reference field of the
+  provider (freee `ref_number`). After an unknown answer, the connector looks for it before
+  it writes again.
+- **The double-count check.** After the first month the connector reads the sales of the
+  month from the trial balance of the software. If the figure is close to two times the
+  ledger figure, the Books page and the agent say that a register link also books the
+  sales.
+- **No customer data.** An entry holds totals. No name, email or card number leaves Pantry.
 - **Xero is for shops outside Japan** (GST 10% in Australia, 15% in New Zealand, 9% in
-  Singapore). The account map holds the tax types of the Xero organisation.
+  Singapore). Such a shop gets a chart of accounts and tax categories of its country.
 
-### 5. Agent access (FND-09)
+### 7. Agent access (FND-09)
 
-| Tool                      | Effect   | Capability                                        | Role            | What it does                                                                                     |
-| ------------------------- | -------- | ------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------ |
-| `day_close_read`          | read     | `commerce.entity_plane.context` (as `sales_read`) | Operator and up | The summary and the exceptions of a day, or of the open days                                     |
-| `day_close_propose`       | proposal | `commerce.day_close.record` (new)                 | Operator and up | Stages the cash count and the close from a message ("52,300 in the drawer"); the person confirms |
-| `supplier_invoice_record` | proposal | `commerce.supplier_invoice.record` (new)          | Operator and up | Stages an invoice from an Inbox PDF or a message: supplier, date, T-number, amounts, lots        |
-| `books_month_read`        | read     | `commerce.books.read` (new)                       | Admin and owner | The state, the exceptions and the totals of a month                                              |
-| `books_month_export`      | receipt  | `commerce.books.export` (new)                     | Admin and owner | Builds the pack. The file opens in the Portal only                                               |
+| Tool                   | Effect   | Capability                                        | Role            | What it does                                                                      |
+| ---------------------- | -------- | ------------------------------------------------- | --------------- | --------------------------------------------------------------------------------- |
+| `day_close_read`       | read     | `commerce.entity_plane.context` (as `sales_read`) | Operator and up | The summary and the exceptions of a day, or of the open days                      |
+| `day_close_propose`    | proposal | `commerce.day_close.record` (new)                 | Operator and up | Stages the cash count and the close from a message ("52,300 in the drawer")       |
+| `ledger_read`          | read     | `books.ledger.read` (new)                         | Admin and owner | Balances, the trial balance, the entries of an account or of a source, the drafts |
+| `ledger_draft_propose` | proposal | `books.entry.propose` (new)                       | Operator and up | Stages a draft from a document, a bank line or a message                          |
+| `ledger_entry_reverse` | proposal | `books.entry.reverse` (new)                       | Admin and owner | Stages the reversal of an entry                                                   |
+| `books_month_close`    | receipt  | `books.month.close` (new)                         | Admin and owner | Closes a month when its checks pass; else lists what fails                        |
+| `books_month_export`   | receipt  | `books.export` (new)                              | Admin and owner | Builds the pack. The file opens in the Portal only                                |
 
-- The tools go into the family `commerce` (`areas/commerce/server/agent-tools/`), each at
-  the end of its group in `registry.ts`. The new capabilities go into
-  `capability-catalogue.ts`, and `node scripts/capability-policy-backfill-sql.mjs` runs
-  before the release.
+- The Books tools are the family `books` in `areas/books/server/agent-tools/`, at the end of
+  the list in `registry.ts`. The new capabilities go into `capability-catalogue.ts`, and
+  `node scripts/capability-policy-backfill-sql.mjs` runs before the release.
 - A proposal is approved in the chat, not by a link. The agent acts through the person's
   own role checks.
-- An invoice proposal from an email carries the flow label of that email (FND-07): in its
-  title, its preview and its errors.
-- Sales, cash and supplier amounts go to no Slack channel. The agent answers in the Portal
-  chat or in the person's own direct message.
+- A draft from an email or a WhatsApp message carries the flow label of that message
+  (FND-07), in its title, its preview and its errors.
+- Amounts go to no Slack channel. The agent answers in the Portal chat or in the person's
+  own direct message. The Daily brief lists only the exceptions and the waiting drafts.
 
-### 6. Text and layers
+### 8. Text and layers
 
 - Each string is in English and Japanese (`defineMessages`). The Books page gets 帳簿 in
-  `foundation/ui/page-names.ts`. The controls are `Select` with `items`, `SideDrawer` and
-  `Button` with a `variant`.
-- The engine owns `shop_day_close` and the supplier invoices, and its spec changes in the
-  same commit (`pnpm lint:commerce-spec`). Commerce owns the CSV module and the account
-  map. Kitchen gives the waste and the unit costs through its contract package.
-  Integrations owns the providers; `foundation/connections` owns the lease. No area
-  imports a file of another area.
+  `foundation/ui/page-names.ts`. An account has both names. The controls are `Select` with
+  `items`, `SideDrawer` and `Button` with a `variant`.
+- The engine owns `shop_day_close` and the payout fees, and its spec changes in the same
+  commit (`pnpm lint:commerce-spec`). Books owns the `ledger_*` tables, the CSV module and
+  the maps. After the new files, run `node scripts/check-layers.mjs --areas --write` and
+  commit `scripts/layers.json`.
 
 ## Cost of each tenant
 
 Prices from `docs/economics-costs.md`: $1.00 for each million row writes past the included
-50M; Queues $0.40 for each million operations (about 3 for each message); R2 $0.015 for
-each GB-month.
+50M (an index adds about one write for each row); Queues $0.40 for each million operations;
+R2 $0.015 for each GB-month.
 
-| Case, 30 days                   | Writes and messages                                                    | Cost                       |
-| ------------------------------- | ---------------------------------------------------------------------- | -------------------------- |
-| An idle Organisation            | None. No cron, no alarm, no poll. A read of an open day writes nothing | $0                         |
-| An active shop, CSV only        | 30 closes × about 4 rows = 120 rows; one pack of about 1 MB in R2      | < $0.001                   |
-| An active shop with a connector | Add 30 queue messages (about 90 operations) and about 90 receipt rows  | < $0.001                   |
-| Invoice files                   | 60 files of 200 KB a month = 12 MB; about 1.4 GB after 10 years        | < $0.03 a month in year 10 |
+| Case, 30 days        | Writes                                                                                                                                                                                        | Cost                             |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| An idle Organisation | None. No cron, no alarm, no poll. No event means no entry; fixed entries post only at a month close that a person runs                                                                        | $0                               |
+| An active café       | About 1,400 rows a month: 30 day closes (330), waste (90), invoices (150), receipts (300), bank lines (300), payouts (120), stock (40), fixed and wages (30). With indexes about 4,200 writes | < $0.01 a month                  |
+| Documents            | 60 photos of 2 MB and 60 bills of 200 KB a month = 130 MB; about 16 GB after 10 years                                                                                                         | < $0.25 a month in year 10       |
+| Receipt reading      | 60 to 100 receipts with a small model                                                                                                                                                         | ¥100 to ¥300 a month (AI budget) |
 
-A push starts from an event: a person closes a day, or an admin builds or sends a pack. A
-day that nobody closes goes with the next close or with the pack. A freee refresh token
-that no push uses for 90 days expires. The admin then connects again; nothing polls to keep
-a token alive. Phase 4 runs `tests/e2e/idle-tenant-cost.test.ts`.
+Each write starts from an event: a day close, a document, an upload, a month close or a
+push. A freee refresh token that no push uses for 90 days expires, and the admin connects
+again; nothing polls to keep it alive. Phases 2 and 8 run
+`tests/e2e/idle-tenant-cost.test.ts`.
 
 ## Phases
 
 Each phase ships alone and is useful alone.
 
-1. **The day close.** The engine close and summary; the cash and summary steps of the
-   sheet; the Register entry; one rate function, one channel grouping and one day bound;
-   `day_close_read`, `day_close_propose`; the Daily brief text. Specs: COM-05, KIT-05,
-   CAFE-01, the engine spec.
-2. **Supplier invoices.** The T-number of a supplier; the invoice record and its versions;
-   the `books` retention class; **Save as invoice** in the Inbox and the PDF input; the
-   lots drawer through the invoice; the D1 patch; `supplier_invoice_record`. Specs: COM-05,
-   KIT-04, INB-01, FND-05.
-3. **The month pack.** The Books page; the account map; the CSV module for freee, Money
-   Forward and Yayoi; the stock value; the month lock; the archive download;
-   `books_month_read`, `books_month_export`. Specs: COM-05, ORG-01, PRT-01.
-4. **freee.** The provider, the shared refresh lease, the push on close and on the pack,
-   the double-count check. Specs: INT-01, FND-04 (the lease).
-5. **Money Forward.** The same, with the API key route.
-6. **Xero.** The same, with the GST map. Only after a paying shop outside Japan asks.
+1. **The ledger core.** The `books` area, the tables and the trigger, the chart template,
+   the tax categories, post and reverse, the periods, the Books page with the trial balance
+   and the account ledger, manual entries, `ledger_read` and `ledger_entry_reverse`.
+2. **The day close.** The engine close and summary, the cash step, the Register entry, the
+   posting from the feed, the waste entry, one rate, channel and day function,
+   `day_close_read` and `day_close_propose`.
+3. **Purchases, payouts and stock.** The supplier T-number, invoices from the Inbox as
+   documents (電子取引), the lot cost through Kitchen, payout fees, the month-end stock.
+4. **The accountant pack.** The CSV module for freee, Money Forward and Yayoi, the pack, the
+   archive download, `books_month_export`.
+5. **Receipt photos and bills.** The agent drafts, the auto-post limit, the scanner rules,
+   the office rule template, `ledger_draft_propose`.
+6. **Fixed entries.** Contracts, loans and their schedules.
+7. **Bank, card and wages.** The statement upload, the matching, the receipt asks, the
+   payroll CSV, the month close with its balance proof, `books_month_close`.
+8. **freee.** The provider, the shared lease, the push, the double-count check.
+9. **Money Forward.** The same, with the API key route.
+10. **Xero.** The same, with a chart for Australia, New Zealand or Singapore. Only after a
+    paying shop outside Japan asks.
 
 ## Proof
 
 Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
 `output/plan-110/`. A fake provider only records calls and answers them.
 
-1. `day-close.test.ts`: one day with a cash sale, a card sale (fake Square), a FeliCa sale
-   refunded in cash, an online PayPay order and a sale after the close. The operator closes
-   with ¥500 too little cash. Assert the totals for each rate and tender, the cash
-   difference, the late sale in the next day, the refusal of a second close, and the same
-   rate on the receipt and in the summary. The agent stages a close from "52,300 in the
-   drawer"; the operator approves in the chat; a viewer's agent is refused.
-2. `supplier-invoice.test.ts`: a fake Gmail delivers an email from a linked supplier with a
-   PDF. Sous Chef proposes the fields; the operator corrects one amount and confirms.
-   Assert the SHA-256 of the stored bytes, two versions after a correction, the file after
-   a run of the daily collection, the lot cost from the invoice line, the search by an
-   amount range, and the exception for a supplier with no T-number.
-3. `books-month-pack.test.ts`: a month with three closed days, one open day, an 8% and a 10%
-   invoice, an invoice with no T-number, and a refund on a later day. Assert that each CSV
-   has the columns of its product's sample file, that each entry balances, that the sales
-   equal the closes, that the pack closes the open day with no count, that the stock value
-   uses the last purchase cost, and that a refund after the lock goes to the next month. An operator cannot build a pack. Before the
-   release, a Computer Use check imports the files into a freee and a Money Forward test
-   company.
-4. `freee-books-push.test.ts`: a fake freee. Assert the OAuth company choice, one deal for
-   each close, no second deal after a lost answer (the `ref_number` lookup), one refresh
-   for two parallel pushes, and the double-count notice when the trial balance shows two
-   times the sales. Then `idle-tenant-cost.test.ts`.
-5. Phases 5 and 6 repeat journey 4 with their fake provider.
+1. `ledger-core.test.ts`: an admin posts a manual entry, and a second one that does not
+   balance is refused. An `UPDATE` of a line fails on the trigger. A reversal posts, and a
+   second reversal is refused. The trial balance shows zero for the pair. An operator
+   cannot read the ledger.
+2. `day-close.test.ts`: one day with a cash sale, a card sale (fake Square), a FeliCa sale
+   refunded in cash, a PayPay order, waste and a sale after the close. The operator closes
+   with ¥500 too little cash. Assert the balanced entries for each rate and tender, the
+   現金過不足 line, the waste transfer, the late sale in the next day, one entry after two
+   feed deliveries, and the same rate on the receipt. The agent stages a close from "52,300
+   in the drawer"; the operator approves in the chat; a viewer's agent is refused.
+3. `books-purchases.test.ts`: a fake Gmail delivers an 8% and a 10% bill and a bill from a
+   supplier with no T-number. Assert the stored bytes (SHA-256), the purchase entries and
+   their tax categories, the lot cost, the file after a run of the attachment collection, a
+   payout with its fee, and the stock entries of the month.
+4. `books-month-pack.test.ts`: a closed month with a refund on a later day. Assert that each
+   CSV has the columns of its product's sample file and that its totals equal the trial
+   balance. A Computer Use check imports the files into a freee and a Money Forward test
+   company before the release.
+5. `books-receipts.test.ts`: a known supplier's receipt under the limit posts by itself; an
+   unknown one waits; a photo older than the input period is refused for the scanner route;
+   a corrected draft keeps both versions.
+6. `books-month-close.test.ts`: a bank CSV with a payout, a rent line (fixed entry), a card
+   line with no receipt and a payroll file. The agent matches three lines and asks for one
+   receipt. The close is refused until the bank balance agrees, then succeeds; a later entry
+   goes to the next month.
+7. `freee-books-push.test.ts`: OAuth with a company choice, one deal for each entry, no
+   second deal after a lost answer, one refresh for two parallel pushes, the double-count
+   notice. Then `idle-tenant-cost.test.ts`. Phases 9 and 10 repeat it with their provider.
 
 ## Decisions for the owner
 
 ### D1 — Which accounting software
 
-- **Recommendation:** the CSV export first (phase 3), then the freee connector (phase 4).
-  The CSV works with every accountant and every product. freee has the most open API in
-  Japan.
-- **Cost:** the CSV needs no provider review and no token. The freee connector adds the
-  OAuth flow and the lease; its API has no price.
-- **Default:** CSV first, freee next. Phases 5 and 6 wait until a paying shop asks.
+- **Recommendation:** the CSV pack first (phase 4), then the freee connector (phase 8).
+  The CSV works with every accountant. freee has the most open API in Japan.
+- **Cost:** the CSV needs no provider review and no token. The connector adds the OAuth
+  flow and the lease; the API has no price.
+- **Default:** CSV first, freee next. Phases 9 and 10 wait until a paying shop asks.
 
 ### D2 — The sales source in the books
 
-- **Recommendation:** Pantry. Only Pantry has the rate, the refunds, the cash count and the
-  tender of each sale in one record.
-- **Cost:** the owner turns off the sales link of Square (and of any other register app) in
-  the accounting software, one time. The setup of the Books page says how.
-- **Default:** Pantry, with the register link off. A shop that keeps its register link sets
-  "Sales come from my register app"; Pantry then exports purchases and stock only.
+- **Recommendation:** the ledger. Only it has the rate, the refunds, the cash count and the
+  tender of each sale.
+- **Cost:** the owner turns off the sales link of Square (and of any other register app)
+  in the accounting software, one time.
+- **Default:** the ledger, with the register link off. A shop that keeps the link sets
+  "Sales come from my register app"; the pack then leaves out the sales entries.
 
 ### D3 — A tax rate for each line (eat-in and takeaway)
 
 - **Recommendation:** a plan of its own for the engine's tax adapter (engine spec, section
-  22), after phase 1 and before the café opens in September 2027. A café that sells
+  22), after phase 2 and before the café opens in September 2027. A café that sells
   takeaway food at 8% and eat-in at 10% needs a rate for each line and an eat-in choice at
-  the counter. Without it the engine charges one rate for each counter.
-- **Cost:** engine work in checkout, the menu, the Register and the receipt. This plan
-  needs no change: the summary already groups by rate.
-- **Default:** phase 1 reports the rate that the engine charged. The tax adapter plan
-  starts after phase 1.
+  the counter. Today the engine charges one rate for each counter.
+- **Cost:** engine work in checkout, the menu, the Register and the receipt. The ledger
+  needs no change: each line already has its tax category.
+- **Default:** the day close books the rate that the engine charged. The tax adapter plan
+  starts after phase 2.
+
+### D4 — The limit for a receipt that posts by itself
+
+- **Recommendation:** under ¥10,000, with tax. It is the limit of the small-amount rule
+  (少額特例) for purchases with no qualified invoice, for a shop with sales of ¥100M or less.
+  So a receipt under it carries little tax risk.
+- **Cost:** a lower limit sends more receipts to a person; a higher one posts more without a
+  look. A wrong entry is reversed in one step.
+- **Default:** ¥10,000. An admin can change it on the Books page.
 
 ## Not in this plan
 
-- A general ledger, bank matching, payroll, depreciation and tax returns.
-- A journal for waste or for fees. Fees from the provider (for example Square
-  `processing_fee`) and the KOMOJU and GMO payouts.
-- Paper receipts and scanner storage.
-- A lookup of T-numbers in the register of the National Tax Agency.
+| What                                                                              | Why                                                                                                                                                              |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bank API feeds                                                                    | In Japan an API link to a bank needs FSA registration as an 電子決済等代行業者 and a contract with each bank. Use the CSV upload, or later a licensed aggregator |
+| Tax returns and tax advice                                                        | 税理士法 Article 52 keeps them for licensed tax accountants. The agents prepare the books; tax decisions stay with the accountant                                |
+| Payroll calculation                                                               | Pay, withholding and social insurance follow their own rules. Books takes the totals from a payroll CSV                                                          |
+| Statutory outputs: financial statements, tax forms, e-filing, JIIMA certification | Each is a product of its own with legal review. The trial balance and the account ledger are working views, not statements                                       |
+| Depreciation                                                                      | The accountant books it at the year end                                                                                                                          |
+| A T-number lookup in the register of the National Tax Agency                      | Phase 3 checks the form only                                                                                                                                     |
+
+A full accounting product gets a new review when 30 or more shops use the ledger.
