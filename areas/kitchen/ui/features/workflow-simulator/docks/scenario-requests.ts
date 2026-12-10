@@ -7,6 +7,10 @@ import {
   type FloorLayoutDocument,
 } from "@kiji-kinetics/bakery-model/bakery-floor-layout";
 import {
+  parseWorkflowDocument,
+  type BakeryWorkflowDocument,
+} from "@kiji-kinetics/bakery-workflow";
+import {
   parseAnalyticsScenarioRunResponse,
   parseKitchenFloorLayoutListResponse,
   parseKitchenProductWorkflowListResponse,
@@ -298,6 +302,24 @@ export async function restoreCustomerScenarioRevisionRequest(
     scenarios: [raw.summary],
   });
   return parsed?.scenarios[0] ?? null;
+}
+
+/** Reads the currently applied Plan 84 Workflow Canvas document for one recipe workflow. */
+export async function readAppliedBakeryWorkflow(
+  organisationId: string,
+  workflowId: string,
+  signal?: AbortSignal,
+): Promise<BakeryWorkflowDocument | null> {
+  const raw = await controlRead(
+    controlPath(
+      organisationId,
+      `bakery/workflows/${encodeURIComponent(workflowId)}`,
+    ),
+    signal,
+  );
+  if (!isRecord(raw) || !isRecord(raw.current)) return null;
+  const parsed = parseWorkflowDocument(raw.current.document);
+  return parsed.ok ? parsed.value : null;
 }
 
 export async function runScenarioSweepRequest(
