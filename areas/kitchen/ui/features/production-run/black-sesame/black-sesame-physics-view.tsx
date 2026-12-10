@@ -29,6 +29,15 @@ import {
   inductionHob,
   inductionHobTitle,
 } from "../shared/induction-hob";
+import {
+  blenderMuJoCoStage,
+  grinderMuJoCoStage,
+  hobMuJoCoStage,
+  RecipeMuJoCoKpiRows,
+  RecipeMuJoCoLedgerRows,
+  useRecipeMuJoCo,
+  type RecipeMuJoCoState,
+} from "../shared/recipe-mujoco";
 import { RecipeChoice, RecipeScenarioForm } from "../shared/recipe-form";
 import {
   RecipeStageReadout,
@@ -205,9 +214,10 @@ function BlackSesamePhysicsView(
   props: Readonly<{
     hob: BlackSesameHobModel;
     frames: LiveSource<RecipeFrames<BlackSesameCobotSample>>;
+    mujoco: RecipeMuJoCoState;
   }>,
 ): React.ReactNode {
-  const { hob, frames } = props;
+  const { hob, frames, mujoco } = props;
   const m = useMessages(MESSAGES);
   const words = useMessages(RECIPE_VIEW_WORDS);
   const hobTitle = inductionHobTitle(hob);
@@ -220,6 +230,7 @@ function BlackSesamePhysicsView(
       attributes={(sample) => ({
         "data-black-sesame-phase": sample.phase,
         "data-black-sesame-step": String(sample.step),
+        "data-mujoco-physics": mujoco.kind,
       })}
       label={m.label}
       canvasLabel={m.canvasLabel}
@@ -276,6 +287,7 @@ function BlackSesamePhysicsView(
             )
           }
         />
+        <RecipeMuJoCoKpiRows state={mujoco} />
       </dl>
       {physicsEvidenceVisible() && (
         <details>
@@ -326,25 +338,63 @@ const BLACK_SESAME_RUN: RecipeRun<
 export function BlackSesameWorkspace(
   props: Readonly<{ recipe: BlackSesameCobotRecipeConfig; close(): void }>,
 ): React.ReactNode {
+  const [activeRecipe, setActiveRecipe] = React.useState(props.recipe);
+  React.useEffect(() => {
+    setActiveRecipe(props.recipe);
+  }, [props.recipe]);
+
+  const mujoco = useRecipeMuJoCo(
+    "black-sesame",
+    `${activeRecipe.hob}:${activeRecipe.sesameG}:${activeRecipe.roast}`,
+    () => [
+      grinderMuJoCoStage(
+        "WSG60",
+        "waring-wsg60",
+        "black-sesame-seeds",
+        Math.max(0.055, activeRecipe.sesameG / 1000),
+      ),
+      hobMuJoCoStage(
+        activeRecipe.hob,
+        "sesame-slurry",
+        0.542,
+        75,
+        4,
+        24,
+        3900,
+        1.04,
+      ),
+      blenderMuJoCoStage("sesame-concentrate", 0.76),
+    ],
+  );
+
   return (
     <RecipePlaybackWorkspace
       recipe={props.recipe}
       close={props.close}
       run={BLACK_SESAME_RUN}
-      content={blackSesameContent}
+      simulationMode="mujoco"
+      content={(run) => blackSesameContent(run, mujoco, setActiveRecipe)}
     />
   );
 }
 
 function blackSesameContent(
   run: RecipeRunView<BlackSesameCobotSample, BlackSesameCobotRecipeConfig>,
+  mujoco: RecipeMuJoCoState,
+  onRecipeApplied: (next: BlackSesameCobotRecipeConfig) => void,
 ): RecipeContent {
   const { recipe, frames, outcome } = run;
   const m = MESSAGES[portalLanguage()];
   const words = RECIPE_VIEW_WORDS[portalLanguage()];
   return {
     title: m.title,
-    scene: <BlackSesamePhysicsView hob={recipe.hob} frames={frames} />,
+    scene: (
+      <BlackSesamePhysicsView
+        hob={recipe.hob}
+        frames={frames}
+        mujoco={mujoco}
+      />
+    ),
     summary:
       outcome?.kind === "completed" ? (
         <>
@@ -358,7 +408,10 @@ function blackSesameContent(
       <BlackSesameScenarioForm
         recipe={recipe}
         notice={run.notice}
-        apply={(next) => run.apply(next, words.scenarioApplied(m.name))}
+        apply={(next) => {
+          onRecipeApplied(next);
+          run.apply(next, words.scenarioApplied(m.name));
+        }}
       />
     ),
     results: (
@@ -415,6 +468,7 @@ function blackSesameContent(
               )
             }
           />
+          <RecipeMuJoCoLedgerRows state={mujoco} />
         </dl>
       </>
     ),

@@ -11,7 +11,7 @@ const SHOP_PRODUCTS: readonly (readonly [string, string])[] = [
   ["Ginger latte", "drink_ginger_latte"],
   ["Hazelnut financier", "financier_hazelnut"],
   ["Pear pastry", "pastry_pear"],
-  ["Beef bourguignon pie", "pie_beef_bourguignon"],
+  ["Taiwanese braised beef pie", "pie_taiwanese_beef"],
 ];
 
 /** The photo index of the preview shop, by product name only. */

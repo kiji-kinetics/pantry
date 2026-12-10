@@ -381,14 +381,18 @@
 }
 
 /* ---- The camera control ---- */
-/* One bar at the foot of the scene, in the centre of the free room. Its
-   look is in camera-bar.css, with the camera bars of the recipe stations. */
+/* One bar at the foot of the scene, in the centre of the free room. An open
+   floor plan takes room in the scene too: the spatial pane sets its width.
+   Its look is in camera-bar.css, with the camera bars of the recipe stations. */
 .workflow-simulator .workflow-camera-bar {
+  --camera-bar-start: calc(
+    var(--frame-start) + var(--spatial-plan-inline, 0px)
+  );
   position: absolute;
-  inset: auto var(--frame-end) calc(100% + 14px) var(--frame-start);
+  inset: auto var(--frame-end) calc(100% + 14px) var(--camera-bar-start);
   z-index: 3;
   width: max-content;
-  max-width: calc(100% - var(--frame-start) - var(--frame-end) - 24px);
+  max-width: calc(100% - var(--camera-bar-start) - var(--frame-end) - 24px);
   margin: 0 auto;
   gap: 2px;
   pointer-events: auto;

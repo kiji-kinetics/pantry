@@ -51,7 +51,7 @@ const SHOP: Readonly<
   financier_ginger_citrus: [4, 24, 24],
   financier_coffee: [4, 24, 26],
   hotcake_financier: [2, 6, 6],
-  pie_beef_bourguignon: [4, 12, 12],
+  pie_taiwanese_beef: [4, 12, 12],
   pie_steak_pepper: [3, 12, 13],
   pie_curry_chicken: [3, 12, 12],
   pie_beef_carotte: [2, 12, 12],
@@ -119,9 +119,9 @@ const JAPANESE_ITEMS: Readonly<
     "ビーフとキャロットのパイ",
     `${PIE}牛肉、にんじん、タイムを包みました。`,
   ],
-  pie_beef_bourguignon: [
-    "ブフ・ブルギニョンパイ",
-    `${PIE}牛肉、赤ワイン、マッシュルーム、小玉ねぎを包みました。`,
+  pie_taiwanese_beef: [
+    "台湾牛肉と酸菜のパイ",
+    `${PIE}牛肉、トマト、酸菜、青ねぎ、五香醤油グレイビーを包みました。`,
   ],
   pie_curry_chicken: [
     "チキンカレーパイ",

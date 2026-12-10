@@ -22,8 +22,8 @@ type Props = Readonly<{
 
 const MESSAGES = defineMessages({
   en: {
-    form: "Ginger tea 3D kinematic preview recipe",
-    heading: "Two-Pan Ginger Milk Tea · FR10 3D Kinematic Preview & Service",
+    form: "Ginger tea Cobot recipe",
+    heading: "Two-Pan Ginger Milk Tea · FR10 Workcell & Service",
     intro: "Makes ginger milk tea finished at 78 °C in a second pan.",
     teas: {
       assam: "Assam leaf (180–240 s)",
@@ -39,9 +39,8 @@ const MESSAGES = defineMessages({
     prepare: "Prepare Ginger Tea 3D station",
   },
   ja: {
-    form: "ジンジャーティーの3D キネマティック予測のレシピ",
-    heading:
-      "2つの鍋のジンジャーミルクティー · FR10 3D キネマティック予測と提供",
+    form: "ジンジャーティーの協働ロボットのレシピ",
+    heading: "2つの鍋のジンジャーミルクティー · FR10 ワークセルと提供",
     intro: "2つ目の鍋で 78 °C に仕上げるジンジャーミルクティーを作ります。",
     teas: {
       assam: "アッサムの茶葉（180〜240 秒）",

@@ -36,7 +36,11 @@ import { icon } from "./icons";
 import { viewTakesKey } from "./view-keys";
 import { floorPlanText } from "./floor-plan-messages";
 import { applianceName } from "../station-names";
-import { BAKERY_FLOOR_PLANS, bakeryGrid, bakeryRoom } from "@kiji-kinetics/production-simulation/floor/bakery-room";
+import {
+  BAKERY_FLOOR_PLANS,
+  bakeryGrid,
+  bakeryRoom,
+} from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   moveApplianceWithCollisions,
   rotateApplianceWithCollisions,
@@ -258,6 +262,12 @@ export class FloorPlan<Selection> {
     this.rotateButton.append(icon("rotate"), this.rotateButtonLabel);
     this.rotateButton.addEventListener("click", this.rotateActive.bind(this));
     this.navigation.addInfoControl(this.rotateButton);
+    if (this.pane.minimizable)
+      this.navigation.addCornerControl(
+        "minimize",
+        text.minimize,
+        this.pane.minimize.bind(this.pane),
+      ).className = "spatial-plan-minimize";
     this.map.addEventListener("dblclick", this.doubleClickTarget.bind(this));
     this.onWindowKeyDown = (event: KeyboardEvent): void => {
       if (!viewTakesKey(event, this.viewport)) return;
@@ -571,15 +581,9 @@ export class FloorPlan<Selection> {
         );
       }
       const winderTargets: readonly (readonly [number, number])[] = [
-        [
-          stair.turnSplitX - (stair.turnSplitX - stair.x0) * 0.52,
-          stair.z1,
-        ],
+        [stair.turnSplitX - (stair.turnSplitX - stair.x0) * 0.52, stair.z1],
         [stair.x0, stair.z1],
-        [
-          stair.x0,
-          stair.lowerTopZ + (stair.z1 - stair.lowerTopZ) * 0.48,
-        ],
+        [stair.x0, stair.lowerTopZ + (stair.z1 - stair.lowerTopZ) * 0.48],
         [stair.x0, stair.lowerTopZ],
       ];
       for (const [wx, wz] of winderTargets) {

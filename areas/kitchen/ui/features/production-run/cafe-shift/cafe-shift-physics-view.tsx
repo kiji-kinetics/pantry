@@ -23,6 +23,16 @@ import {
 } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
 import { CafeShiftScene, type CafeShiftCameraPreset } from "./cafe-shift-scene";
 import { recipeFrames, type RecipeFrames } from "../shared/playback-controller";
+import {
+  espressoMuJoCoStage,
+  executeRecipeMuJoCo,
+  grinderMuJoCoStage,
+  ovenMuJoCoStage,
+  RecipeMuJoCoKpiRows,
+  RecipeMuJoCoLedgerRows,
+  type RecipeApplianceStage,
+  type RecipeMuJoCoState,
+} from "../shared/recipe-mujoco";
 import { stepRecipeRun, type RecipeRunStatus } from "../shared/recipe-run";
 import { Live, LiveText } from "../shared/live";
 import { deriveLive, LiveValue, type LiveSource } from "../shared/live-value";
@@ -354,6 +364,7 @@ const MESSAGES = defineMessages({
 
 type ViewProps = Readonly<{
   frames: LiveSource<RecipeFrames<CafeShiftSample>>;
+  mujoco: RecipeMuJoCoState;
 }>;
 
 /** The Japanese names of the run's stages; the model names them in English. */
@@ -398,7 +409,7 @@ const PHASE_INDEX: Readonly<Record<CafeShiftPhase, number>> = {
 };
 
 function CafeShiftPhysicsView(props: ViewProps): React.ReactNode {
-  const { frames } = props;
+  const { frames, mujoco } = props;
   const messages = useMessages(MESSAGES);
   // The appliance belongs to the scenario: it changes with a new run.
   const sample = frames.get().sample;
@@ -429,6 +440,7 @@ function CafeShiftPhysicsView(props: ViewProps): React.ReactNode {
         "data-cafe-shift-phase": next.phase,
         "data-cafe-shift-step": String(next.step),
         "data-cafe-shift-grinder": next.grinder,
+        "data-mujoco-physics": mujoco.kind,
       })}
       label={messages.stationLabel}
       canvasLabel={messages.canvasLabel(machineLabel)}
@@ -499,6 +511,7 @@ function CafeShiftPhysicsView(props: ViewProps): React.ReactNode {
             )
           }
         />
+        <RecipeMuJoCoKpiRows state={mujoco} />
       </dl>
     </RecipeStation>
   );
@@ -539,7 +552,25 @@ type WorkspaceState = RecipeWorkspaceView &
     outcome: CafeShiftOutcome | null;
     completedRuns: readonly CompletedShift[];
     notice: string;
+    mujoco: RecipeMuJoCoState;
   }>;
+
+function cafeShiftMuJoCoStages(
+  config: CafeShiftRecipeConfig,
+): readonly RecipeApplianceStage[] {
+  const grinder = config.grinder ?? "miicoffee-df64-gen2";
+  const batterMassKg = Math.max(0.2, (config.financierLoads * 8 * 25) / 1000);
+  return [
+    grinderMuJoCoStage(
+      cafeShiftGrinderLabel(grinder).split(" ")[0] ?? "Grinder",
+      grinder,
+      "shift-espresso-dose",
+      0.018,
+    ),
+    espressoMuJoCoStage(config.appliance, "shift-espresso-shot", 0.036),
+    ovenMuJoCoStage("shift-financier-loads", batterMassKg),
+  ];
+}
 
 export class CafeShiftWorkspace extends React.Component<
   WorkspaceProps,
@@ -550,6 +581,7 @@ export class CafeShiftWorkspace extends React.Component<
   /** The run's clock while the animation follows a draft. */
   private runS = 0;
   private timer: number | null = null;
+  private mujocoAbort: AbortController | null = null;
   /** The frames of the run. They live outside React state. */
   private readonly frames: LiveValue<RecipeFrames<CafeShiftSample>>;
 
@@ -564,11 +596,45 @@ export class CafeShiftWorkspace extends React.Component<
       outcome: null,
       completedRuns: [],
       notice: "",
+      mujoco: { kind: "loading" },
     };
+  }
+
+  componentDidMount(): void {
+    this.runMuJoCo(this.engine.config);
   }
 
   componentWillUnmount(): void {
     this.stopTimer();
+    this.mujocoAbort?.abort();
+  }
+
+  private runMuJoCo(config: CafeShiftRecipeConfig): void {
+    this.mujocoAbort?.abort();
+    const abort = new AbortController();
+    this.mujocoAbort = abort;
+    this.setState({ mujoco: { kind: "loading" } });
+    void executeRecipeMuJoCo(
+      "cafe-shift",
+      cafeShiftMuJoCoStages(config),
+      abort.signal,
+    ).then(
+      (proof) => {
+        if (!abort.signal.aborted) {
+          this.setState({ mujoco: { kind: "ready", proof } });
+        }
+      },
+      (error: unknown) => {
+        if (!abort.signal.aborted) {
+          this.setState({
+            mujoco: {
+              kind: "error",
+              message: error instanceof Error ? error.message : String(error),
+            },
+          });
+        }
+      },
+    );
   }
 
   private stopTimer(): void {
@@ -742,10 +808,12 @@ export class CafeShiftWorkspace extends React.Component<
         this.engine.config.staffing,
       ),
     }));
+    this.runMuJoCo(this.engine.config);
   }
 
   render(): React.ReactNode {
-    const { config, status, outcome, completedRuns, notice } = this.state;
+    const { config, status, outcome, completedRuns, notice, mujoco } =
+      this.state;
     const { frames } = this;
     const messages = MESSAGES[portalLanguage()];
     const stages = warpedStages(
@@ -775,7 +843,7 @@ export class CafeShiftWorkspace extends React.Component<
         stages={stages}
         seek={this.scrubToTime.bind(this)}
         animation={this.animation}
-        scene={<CafeShiftPhysicsView frames={frames} />}
+        scene={<CafeShiftPhysicsView frames={frames} mujoco={mujoco} />}
         title={messages.title(
           config.financierLoads,
           config.espressoOrders,
@@ -925,6 +993,7 @@ export class CafeShiftWorkspace extends React.Component<
                   )
                 }
               />
+              <RecipeMuJoCoLedgerRows state={mujoco} />
             </dl>
             {completedRuns.length > 0 && (
               <section aria-label={messages.comparison}>
@@ -950,7 +1019,7 @@ export class CafeShiftWorkspace extends React.Component<
             )}
           </>
         }
-        simulationMode="kinematic-preview"
+        simulationMode="mujoco"
         graph={{
           kind: "cafe-shift",
           appliance: config.appliance,

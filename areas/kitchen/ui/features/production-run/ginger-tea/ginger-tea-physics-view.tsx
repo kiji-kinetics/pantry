@@ -26,6 +26,14 @@ import {
   inductionHob,
   inductionHobTitle,
 } from "../shared/induction-hob";
+import {
+  hobMuJoCoStage,
+  RecipeMuJoCoKpiRows,
+  RecipeMuJoCoLedgerRows,
+  scaleMuJoCoStage,
+  useRecipeMuJoCo,
+  type RecipeMuJoCoState,
+} from "../shared/recipe-mujoco";
 import { RecipeChoice, RecipeScenarioForm } from "../shared/recipe-form";
 import {
   RecipeStageReadout,
@@ -93,7 +101,7 @@ const MESSAGES = defineMessages({
       `${strainedG} g strained (${disposition}) · ${servedG} g served (${servings} cups at ${tempC} °C)`,
     completed: (servings: number, servedG: number, tempC: string) =>
       `Served ${servings} cups (${servedG} g at ${tempC} °C).`,
-    prepared: "Ginger Tea 3D kinematic preview prepared at t = 0.00 s.",
+    prepared: "Ginger Tea workcell prepared at t = 0.00 s.",
     cups: (servings: number) => `${servings} cups`,
     open: " (",
     servedAt: (tempC: string) => `) served at ${tempC} °C`,
@@ -101,7 +109,7 @@ const MESSAGES = defineMessages({
     procedure: "Workflow procedure",
     milkProcedure:
       "Two-Pan Ginger Milk Tea (pan-a simmer → pan-b strain & 75–80 °C milk finish)",
-    staging: "FR10 kinematic pan staging (preview, no MuJoCo physics)",
+    staging: "FR10 pan staging",
     stagedPan: "200 mm clean pan staged in rigid 600 × 400 mm tray insert",
     inFlightStaging: "In-flight staging",
     recovered: " (recovered after displaced-pan fault)",
@@ -152,8 +160,7 @@ const MESSAGES = defineMessages({
       `${strainedG} g をこしました（${disposition}）· ${servedG} g を提供（${servings}杯、${tempC} °C）`,
     completed: (servings, servedG, tempC) =>
       `${servings}杯を提供しました（${servedG} g、${tempC} °C）。`,
-    prepared:
-      "ジンジャーティーの 3D キネマティック予測を t = 0.00 秒で準備しました。",
+    prepared: "ジンジャーティーのワークセルを t = 0.00 秒で準備しました。",
     cups: (servings) => `${servings}杯`,
     open: "（",
     servedAt: (tempC) => `）を ${tempC} °C で提供`,
@@ -161,7 +168,7 @@ const MESSAGES = defineMessages({
     procedure: "ワークフローの手順",
     milkProcedure:
       "2つの鍋のジンジャーミルクティー（鍋A で煮出し → 鍋B にこして 75〜80 °C でミルク仕上げ）",
-    staging: "FR10 のキネマティック鍋受け渡し（予測・MuJoCo 物理なし）",
+    staging: "FR10 の鍋の受け渡し",
     stagedPan:
       "200 mm のきれいな鍋を硬い 600 × 400 mm の天板インサートに置きました",
     inFlightStaging: "受け渡し中",
@@ -180,7 +187,7 @@ type Messages = (typeof MESSAGES)["en"];
 
 /** The Japanese names of the stages of the run bar, by stage id. */
 const STAGE_NAMES: StageNames = {
-  "stage-clean-pans": "汚れた鍋を洗い、FR10 で硬いインサートに鍋B を置く（予測）",
+  "stage-clean-pans": "汚れた鍋を洗い、FR10 で硬いインサートに鍋B を置く",
   "weigh-and-simmer-ginger": "しょうが 15 g と水 400 g を鍋A で煮る",
   "extract-tea": "アッサム 9 g を鍋A で3分弱火で煮出す",
   "strain-and-inspect": "鍋A からきれいな鍋B にこし、期限を確認",
@@ -211,9 +218,13 @@ function cameras(
 }
 
 function GingerTeaPhysicsView(
-  props: Readonly<{ hob: GingerTeaHobModel; frames: Frames }>,
+  props: Readonly<{
+    hob: GingerTeaHobModel;
+    frames: Frames;
+    mujoco: RecipeMuJoCoState;
+  }>,
 ): React.ReactNode {
-  const { hob, frames } = props;
+  const { hob, frames, mujoco } = props;
   const m = useMessages(MESSAGES);
   const words = useMessages(RECIPE_VIEW_WORDS);
   const hobTitle = inductionHobTitle(hob);
@@ -226,6 +237,7 @@ function GingerTeaPhysicsView(
       attributes={(sample) => ({
         "data-ginger-tea-phase": sample.phase,
         "data-ginger-tea-step": String(sample.step),
+        "data-mujoco-physics": mujoco.kind,
       })}
       label={m.label}
       canvasLabel={m.canvasLabel}
@@ -285,6 +297,7 @@ function GingerTeaPhysicsView(
             )
           }
         />
+        <RecipeMuJoCoKpiRows state={mujoco} />
       </dl>
       {physicsEvidenceVisible() && (
         <details>
@@ -340,25 +353,61 @@ const GINGER_TEA_RUN: RecipeRun<
 export function GingerTeaWorkspace(
   props: Readonly<{ recipe: GingerTeaCobotRecipeConfig; close(): void }>,
 ): React.ReactNode {
+  const [activeRecipe, setActiveRecipe] = React.useState(props.recipe);
+  React.useEffect(() => {
+    setActiveRecipe(props.recipe);
+  }, [props.recipe]);
+
+  const mujoco = useRecipeMuJoCo(
+    "ginger-tea",
+    `${activeRecipe.hob}:${activeRecipe.tea}:${activeRecipe.simmerSeconds}`,
+    () => [
+      scaleMuJoCoStage(
+        "scale",
+        "Ohaus",
+        "ginger-tea-charge",
+        0.415,
+        20,
+        4100,
+        1.0,
+      ),
+      hobMuJoCoStage(
+        activeRecipe.hob,
+        "ginger-tea-pan-a",
+        0.415,
+        75,
+        4,
+        24,
+        4100,
+        1.0,
+      ),
+    ],
+  );
+
   return (
     <RecipePlaybackWorkspace
       recipe={props.recipe}
       close={props.close}
       run={GINGER_TEA_RUN}
-      content={gingerTeaContent}
+      simulationMode="mujoco"
+      content={(run) => gingerTeaContent(run, mujoco, setActiveRecipe)}
     />
   );
 }
 
 function gingerTeaContent(
   run: RecipeRunView<GingerTeaCobotSample, GingerTeaCobotRecipeConfig>,
+  mujoco: RecipeMuJoCoState,
+  onRecipeApplied: (next: GingerTeaCobotRecipeConfig) => void,
 ): RecipeContent {
   const { recipe, frames, outcome } = run;
   const m = MESSAGES[portalLanguage()];
   const words = RECIPE_VIEW_WORDS[portalLanguage()];
   return {
     title: m.title,
-    scene: <GingerTeaPhysicsView hob={recipe.hob} frames={frames} />,
+    scene: (
+      <GingerTeaPhysicsView hob={recipe.hob} frames={frames} mujoco={mujoco} />
+    ),
     summary:
       outcome?.kind === "completed" ? (
         <>
@@ -372,7 +421,10 @@ function gingerTeaContent(
       <GingerTeaScenarioForm
         recipe={recipe}
         notice={run.notice}
-        apply={(next) => run.apply(next, words.scenarioApplied(m.name))}
+        apply={(next) => {
+          onRecipeApplied(next);
+          run.apply(next, words.scenarioApplied(m.name));
+        }}
       />
     ),
     results: (
@@ -418,6 +470,7 @@ function gingerTeaContent(
               )
             }
           />
+          <RecipeMuJoCoLedgerRows state={mujoco} />
         </dl>
       </>
     ),

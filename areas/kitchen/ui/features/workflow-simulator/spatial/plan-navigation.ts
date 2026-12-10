@@ -184,6 +184,18 @@ export class PlanNavigation {
     this.element.insertBefore(control, this.stack);
   }
 
+  /** Adds a pane action below zoom, in the drawing's corner. */
+  addCornerControl(
+    name: IconName,
+    label: string,
+    action: () => void,
+  ): HTMLButtonElement {
+    const button = navButton(name, label, label);
+    button.addEventListener("click", action);
+    this.stack.append(button);
+    return button;
+  }
+
   /** Returns to the fitted room without drawing; the caller redraws. */
   reset(): void {
     this.view = null;

@@ -19,6 +19,14 @@ import type { RecipeFrames } from "../shared/playback-controller";
 import { LiveText } from "../shared/live";
 import type { LiveSource } from "../shared/live-value";
 import {
+  espressoMuJoCoStage,
+  grinderMuJoCoStage,
+  RecipeMuJoCoKpiRows,
+  RecipeMuJoCoLedgerRows,
+  useRecipeMuJoCo,
+  type RecipeMuJoCoState,
+} from "../shared/recipe-mujoco";
+import {
   RecipeMeter,
   RecipeStageReadout,
   RecipeStation,
@@ -187,9 +195,10 @@ function LattePhysicsView(
     milkG: number;
     targetMilkC: number;
     frames: LiveSource<RecipeFrames<LatteSample>>;
+    mujoco: RecipeMuJoCoState;
   }>,
 ): React.ReactNode {
-  const { appliance, frames } = props;
+  const { appliance, frames, mujoco } = props;
   const m = useMessages(MESSAGES);
   const words = useMessages(RECIPE_VIEW_WORDS);
   return (
@@ -201,6 +210,7 @@ function LattePhysicsView(
       attributes={(sample) => ({
         "data-latte-phase": sample.phase,
         "data-latte-step": String(sample.step),
+        "data-mujoco-physics": mujoco.kind,
       })}
       label={m.label}
       canvasLabel={m.canvasLabel}
@@ -238,6 +248,7 @@ function LattePhysicsView(
           frames={frames}
           share={(sample) => sample.cup.latteArtProgress}
         />
+        <RecipeMuJoCoKpiRows state={mujoco} />
       </dl>
       {physicsEvidenceVisible() && (
         <details>
@@ -322,18 +333,34 @@ const LATTE_RUN: RecipeRun<LatteSample, LatteRecipeConfig> = {
 export function LatteWorkspace(
   props: Readonly<{ recipe: LatteRecipeConfig; close(): void }>,
 ): React.ReactNode {
+  const mujoco = useRecipeMuJoCo(
+    "latte",
+    `${props.recipe.appliance}:${props.recipe.milkG}:${props.recipe.targetMilkC}`,
+    () => [
+      grinderMuJoCoStage(
+        "DF64",
+        "miicoffee-df64-gen2",
+        "latte-espresso-dose",
+        0.018,
+      ),
+      espressoMuJoCoStage(props.recipe.appliance, "latte-espresso-shot", 0.036),
+    ],
+  );
+
   return (
     <RecipePlaybackWorkspace
       recipe={props.recipe}
       close={props.close}
       run={LATTE_RUN}
-      content={latteContent}
+      simulationMode="mujoco"
+      content={(run) => latteContent(run, mujoco)}
     />
   );
 }
 
 function latteContent(
   run: RecipeRunView<LatteSample, LatteRecipeConfig>,
+  mujoco: RecipeMuJoCoState,
 ): RecipeContent {
   const { recipe, frames, outcome } = run;
   const m = messages();
@@ -347,6 +374,7 @@ function latteContent(
         milkG={recipe.milkG}
         targetMilkC={recipe.targetMilkC}
         frames={frames}
+        mujoco={mujoco}
       />
     ),
     summary:
@@ -377,6 +405,7 @@ function latteContent(
           <LiveText as="dd" source={frames} text={yieldText} />
           <dt>{m.expansion}</dt>
           <LiveText as="dd" source={frames} text={foamText} />
+          <RecipeMuJoCoLedgerRows state={mujoco} />
         </dl>
       </>
     ),
