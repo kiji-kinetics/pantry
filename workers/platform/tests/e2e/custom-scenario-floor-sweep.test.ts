@@ -10,6 +10,7 @@ import { compileDraft } from "@kiji-kinetics/bakery-workflow/draft";
 import {
   parseKitchenFloorLayoutListResponse,
   parseKitchenScenarioListResponse,
+  parseKitchenScenarioRevisionListResponse,
   parseKitchenScenarioSweepResponse,
 } from "@kiji-kinetics/kitchen-control-api";
 import { isRecord } from "@kiji-kinetics/std";
@@ -782,16 +783,243 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   expect(remainingIds).not.toContain(SPARE_LAYOUT_ID);
   expect(remainingIds).not.toContain(AGENT_LAYOUT_ID);
 
+  // 9b. Scenario revision history & append-only restore. Save revision 2 with
+  // a parallel glaze branch + inspect gate on the updated layout digest, verify
+  // GET /revisions lists [v2, v1] with workflow summaries, verify operator /
+  // stale / missing-revision refusals, then restore v1 as v3 (automatically
+  // refreshing floorLayoutDigest to the current layout rev 2).
+  const scenarioPath = `${base}/kitchen/scenarios/${SCENARIO_ID}`;
+  const currentLayoutRes = await send(
+    layoutPath(LAYOUT_ID),
+    viewer.session,
+    "GET",
+  );
+  expect(currentLayoutRes.status).toBe(200);
+  const currentLayoutDigest = (
+    currentLayoutRes.body as { summary: { currentDigest: string } }
+  ).summary.currentDigest;
+  const scenarioV2Doc = {
+    ...makeCustomScenario(currentLayoutDigest),
+    title: "Cardamom croissant — parallel glaze",
+    staff: [
+      {
+        workerId: "baker-1",
+        label: "Head Baker",
+        initialStationId: "mixer-1",
+        shiftStartMinute: 360,
+        shiftEndMinute: 840,
+        hourlyRateMinor: 1600,
+      },
+      {
+        workerId: "baker-2",
+        label: "Pastry Finisher",
+        initialStationId: "bench-1",
+        shiftStartMinute: 360,
+        shiftEndMinute: 840,
+        hourlyRateMinor: 1450,
+      },
+    ],
+    workflows: [
+      {
+        workflowId: "cardamom-croissant",
+        productId: "cardamom-croissant",
+        productName: "Cardamom croissant",
+        commerceInventoryItemId: null,
+        batchYieldPieces: 12,
+        outputDestinationId: "croissant-counter",
+        outputDestinationRole: "serving",
+        steps: [
+          {
+            stepKey: "mix-dough",
+            label: "Mix cardamom dough",
+            kind: "work",
+            semanticRole: "prep",
+            durationSeconds: 360,
+            equipmentIds: ["mixer-1"],
+            stationId: "mixer-1",
+            workerIds: ["baker-1"],
+            prerequisites: [],
+          },
+          {
+            stepKey: "shape-trays",
+            label: "Laminate and shape",
+            kind: "work",
+            semanticRole: "prep",
+            durationSeconds: 420,
+            equipmentIds: ["bench-1"],
+            stationId: "bench-1",
+            workerIds: ["baker-1"],
+            prerequisites: ["mix-dough"],
+          },
+          {
+            stepKey: "bake-oven",
+            label: "Bake in deck oven",
+            kind: "wait",
+            semanticRole: "bake",
+            durationSeconds: 900,
+            equipmentIds: ["oven-1"],
+            stationId: "oven-1",
+            workerIds: [],
+            prerequisites: ["shape-trays"],
+          },
+          {
+            stepKey: "warm-glaze",
+            label: "Warm cardamom glaze",
+            kind: "work",
+            semanticRole: "prep",
+            durationSeconds: 300,
+            equipmentIds: ["bench-1"],
+            stationId: "bench-1",
+            workerIds: ["baker-2"],
+            prerequisites: ["shape-trays"],
+          },
+          {
+            stepKey: "inspect-crust",
+            label: "Inspect crust",
+            kind: "inspect",
+            semanticRole: "inspect",
+            durationSeconds: 120,
+            equipmentIds: [],
+            stationId: "oven-1",
+            workerIds: [],
+            prerequisites: ["bake-oven"],
+          },
+          {
+            stepKey: "pack-serve",
+            label: "Glaze and tray for counter",
+            kind: "work",
+            semanticRole: "serve",
+            durationSeconds: 240,
+            equipmentIds: ["pack-1"],
+            stationId: "pack-1",
+            workerIds: ["baker-1"],
+            prerequisites: ["inspect-crust", "warm-glaze"],
+          },
+        ],
+      },
+    ],
+  };
+  const savedV2 = await send(
+    `${base}/kitchen/scenarios`,
+    owner.session,
+    "POST",
+    { document: scenarioV2Doc, expectedRevision: 1 },
+  );
+  expect(savedV2.status, JSON.stringify(savedV2.body)).toBe(200);
+  expect(savedV2.body).toMatchObject({
+    ok: true,
+    summary: { scenarioId: SCENARIO_ID, currentRevision: 2 },
+  });
+
+  const revisionsRes = await send(
+    `${scenarioPath}/revisions`,
+    viewer.session,
+    "GET",
+  );
+  expect(revisionsRes.status, JSON.stringify(revisionsRes.body)).toBe(200);
+  const parsedRevisions = parseKitchenScenarioRevisionListResponse(
+    revisionsRes.body,
+  );
+  if (parsedRevisions === null) {
+    throw new Error("Invalid scenario revisions list response");
+  }
+  expect(parsedRevisions.currentRevision).toBe(2);
+  expect(parsedRevisions.revisions.map((r) => r.revision)).toEqual([2, 1]);
+  expect(parsedRevisions.revisions[0]).toMatchObject({
+    revision: 2,
+    title: "Cardamom croissant — parallel glaze",
+    staffCount: 2,
+    totalStepCount: 6,
+    workflows: [
+      {
+        workflowId: "cardamom-croissant",
+        stepCount: 6,
+        // Critical path: 6 + 7 + 15 + 2 + 4 = 34 min (parallel glaze is 5 min).
+        criticalPathMinutes: 34,
+      },
+    ],
+  });
+  expect(parsedRevisions.revisions[1]).toMatchObject({
+    revision: 1,
+    staffCount: 1,
+    totalStepCount: 4,
+    workflows: [
+      {
+        workflowId: "cardamom-croissant",
+        stepCount: 4,
+        // 6 + 7 + 15 + 4 = 32 min.
+        criticalPathMinutes: 32,
+      },
+    ],
+  });
+
+  // Operator cannot restore revisions (admin only).
+  const operatorRestore = await send(
+    `${scenarioPath}/revisions/1/restore`,
+    operator.session,
+    "POST",
+    { expectedRevision: 2 },
+  );
+  expect(operatorRestore.status).toBe(404);
+  expect(operatorRestore.body).toMatchObject({
+    error: "organisation_role_insufficient",
+  });
+
+  // Stale expectedRevision returns 409.
+  const staleRestore = await send(
+    `${scenarioPath}/revisions/1/restore`,
+    owner.session,
+    "POST",
+    { expectedRevision: 99 },
+  );
+  expect(staleRestore.status).toBe(409);
+  expect(staleRestore.body).toMatchObject({ error: "customer_scenario_stale" });
+
+  // Unknown target revision returns 404.
+  const missingRestore = await send(
+    `${scenarioPath}/revisions/99/restore`,
+    owner.session,
+    "POST",
+    { expectedRevision: 2 },
+  );
+  expect(missingRestore.status).toBe(404);
+  expect(missingRestore.body).toMatchObject({
+    error: "customer_scenario_not_found",
+  });
+
+  // Valid restore of v1 appends v3 and refreshes floorLayoutDigest to rev 2.
+  const restoredV3 = await send(
+    `${scenarioPath}/revisions/1/restore`,
+    owner.session,
+    "POST",
+    { expectedRevision: 2 },
+  );
+  expect(restoredV3.status, JSON.stringify(restoredV3.body)).toBe(200);
+  expect(restoredV3.body).toMatchObject({
+    ok: true,
+    summary: {
+      scenarioId: SCENARIO_ID,
+      currentRevision: 3,
+      title: "Cardamom croissant morning rush",
+    },
+    document: {
+      floorLayoutDigest: currentLayoutDigest,
+    },
+  });
+  const afterRestoreRevs = parseKitchenScenarioRevisionListResponse(
+    (await send(`${scenarioPath}/revisions`, viewer.session, "GET")).body,
+  );
+  expect(afterRestoreRevs?.revisions.map((r) => r.revision)).toEqual([3, 2, 1]);
+
   // 10. Delete a customer scenario. Operators cannot delete scenarios (admin
   // only); stale revisions return 409; an admin deletes at the matching
   // revision, after which GET and repeat DELETE return 404 and the layout it
   // referenced can now be deleted too.
-  const scenarioPath = `${base}/kitchen/scenarios/${SCENARIO_ID}`;
   const operatorDeleteScenario = await send(
     scenarioPath,
     operator.session,
     "DELETE",
-    { expectedRevision: 2 },
+    { expectedRevision: 3 },
   );
   expect(operatorDeleteScenario.status).toBe(404);
   expect(operatorDeleteScenario.body).toMatchObject({
@@ -808,14 +1036,14 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     error: "customer_scenario_stale",
   });
   const deletedScenario = await send(scenarioPath, owner.session, "DELETE", {
-    expectedRevision: 1,
+    expectedRevision: 3,
   });
   expect(deletedScenario.status, JSON.stringify(deletedScenario.body)).toBe(
     200,
   );
   expect(deletedScenario.body).toMatchObject({
     ok: true,
-    summary: { scenarioId: SCENARIO_ID, currentRevision: 1 },
+    summary: { scenarioId: SCENARIO_ID, currentRevision: 3 },
   });
   const goneScenario = await send(scenarioPath, viewer.session, "GET");
   expect(goneScenario.status).toBe(404);

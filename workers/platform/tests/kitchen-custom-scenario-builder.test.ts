@@ -5,14 +5,20 @@ import {
   compileCustomerScenario,
 } from "@kiji-kinetics/production-simulation/customer-scenario-compiler";
 import {
+  applyStepType,
   buildCustomerScenarioDocument,
+  computeWorkflowDagMetrics,
   defaultCustomScenarioDraft,
+  defaultStandardSteps,
   draftFromCustomerScenario,
-  isCustomMultiStepWorkflow,
+  makeNextStepKey,
   minutesToTimeString,
   reconcileDraftWithLayout,
+  resolveDraftStaffWorkerIds,
   slugifyScenarioId,
+  stepTypeFromStep,
   timeStringToMinutes,
+  wouldStepPrerequisiteCycle,
 } from "../../../areas/kitchen/ui/features/workflow-simulator/docks/custom-scenario-builder";
 
 const DIGEST_A = "a".repeat(64);
@@ -158,6 +164,11 @@ describe("custom-scenario-builder", () => {
     expect(built.document.floorLayoutDigest).toBe(DIGEST_A);
     expect(built.document.staff).toHaveLength(2);
     expect(built.document.workflows).toHaveLength(2);
+    expect(built.document.workflows[0]?.steps.map((s) => s.stepKey)).toEqual([
+      "prep",
+      "bake",
+      "pack",
+    ]);
 
     const compiled = await compileCustomerScenario(built.document, layoutA);
     expect(compiled.ok).toBe(true);
@@ -177,7 +188,7 @@ describe("custom-scenario-builder", () => {
     expect(compiledSweep.ok).toBe(true);
   });
 
-  it("remaps station IDs cleanly when switching floor layouts", async () => {
+  it("remaps station IDs cleanly across all steps when switching floor layouts", async () => {
     const draft = defaultCustomScenarioDraft(
       summaryA,
       layoutA,
@@ -187,7 +198,7 @@ describe("custom-scenario-builder", () => {
     const switched = reconcileDraftWithLayout(draft, layoutB);
     expect(switched.floorLayoutId).toBe("compact-counter");
     expect(switched.staff[0]?.initialStationId).toBe("bench-alpha");
-    expect(switched.workflows[0]?.bakeEquipmentId).toBe("deck-beta");
+    expect(switched.workflows[0]?.steps[1]?.stationId).toBe("deck-beta");
 
     const built = buildCustomerScenarioDocument(switched, summaryB, layoutB);
     expect(built.ok).toBe(true);
@@ -240,7 +251,7 @@ describe("custom-scenario-builder", () => {
     }
   });
 
-  it("rejects empty staff, workflows, or arrivals and parses time strings", () => {
+  it("rejects empty staff, workflows, arrivals, or steps and parses time strings", () => {
     const base = defaultCustomScenarioDraft(
       summaryA,
       layoutA,
@@ -265,6 +276,16 @@ describe("custom-scenario-builder", () => {
         layoutA,
       ).ok,
     ).toBe(false);
+    expect(
+      buildCustomerScenarioDocument(
+        {
+          ...base,
+          workflows: [{ ...base.workflows[0]!, steps: [] }],
+        },
+        summaryA,
+        layoutA,
+      ).ok,
+    ).toBe(false);
     expect(slugifyScenarioId("Saturday Rush 150%", "fallback")).toBe(
       "saturday-rush-150",
     );
@@ -273,120 +294,192 @@ describe("custom-scenario-builder", () => {
     expect(timeStringToMinutes("invalid", 360)).toBe(360);
   });
 
-  it("hydrates an existing scenario for editing and preserves custom multi-step workflows", async () => {
-    const initial = defaultCustomScenarioDraft(
+  it("supports multi-step parallel fork/join DAGs, cycle prevention, inspect gates, and worker pinning", async () => {
+    const draft = defaultCustomScenarioDraft(
       summaryA,
       layoutA,
       "Asia/Tokyo",
       "2026-12-06",
     );
-    const created = buildCustomerScenarioDocument(
-      initial,
-      summaryA,
-      layoutA,
-      "saturday-rush-existing",
-    );
-    expect(created.ok).toBe(true);
-    if (!created.ok) return;
+    const workerIds = resolveDraftStaffWorkerIds(draft.staff);
+    const headBakerId = workerIds.get("staff-1")!;
+    const ovenOpId = workerIds.get("staff-2")!;
 
-    // Simulate a Sous Chef-authored 4-step workflow with an inspect gate and pinned worker.
-    const withCustomSteps = {
-      ...created.document,
+    const baseStep = {
+      stepKey: "laminate",
+      label: "Laminate & shape",
+      kind: "work" as const,
+      semanticRole: "prep" as const,
+      minutes: 15,
+      stationId: "mixer-1",
+      workerIds: [headBakerId],
+      prerequisites: [],
+    };
+    const proofStep = applyStepType(
+      {
+        ...baseStep,
+        stepKey: "proof",
+        label: "Proof",
+        minutes: 45,
+        stationId: "pack-1",
+        prerequisites: ["laminate"],
+      },
+      "timer",
+    );
+    const bakeStep = applyStepType(
+      {
+        ...baseStep,
+        stepKey: "deck-bake",
+        label: "Deck bake",
+        minutes: 20,
+        stationId: "oven-1",
+        prerequisites: ["proof"],
+      },
+      "timer",
+    );
+    const glazeStep = {
+      stepKey: "warm-glaze",
+      label: "Warm glaze",
+      kind: "work" as const,
+      semanticRole: "prep" as const,
+      minutes: 6,
+      stationId: "mixer-1",
+      workerIds: [ovenOpId],
+      prerequisites: ["proof"],
+    };
+    const inspectStep = applyStepType(
+      {
+        ...baseStep,
+        stepKey: "inspect-crust",
+        label: "Inspect crust",
+        minutes: 3,
+        stationId: "oven-1",
+        prerequisites: ["deck-bake"],
+      },
+      "check",
+    );
+    const joinStep = {
+      stepKey: "cool-pack",
+      label: "Cool & pack",
+      kind: "work" as const,
+      semanticRole: "pack" as const,
+      minutes: 10,
+      stationId: "pack-1",
+      workerIds: [],
+      prerequisites: ["inspect-crust", "warm-glaze"],
+    };
+
+    const steps = [
+      baseStep,
+      proofStep,
+      bakeStep,
+      glazeStep,
+      inspectStep,
+      joinStep,
+    ];
+
+    expect(stepTypeFromStep(baseStep)).toBe("hands_on");
+    expect(stepTypeFromStep(proofStep)).toBe("timer");
+    expect(stepTypeFromStep(inspectStep)).toBe("check");
+    expect(proofStep.workerIds).toEqual([]);
+    expect(inspectStep.workerIds).toEqual([]);
+
+    const metrics = computeWorkflowDagMetrics(steps);
+    expect(metrics.hasCycle).toBe(false);
+    // Critical path: laminate(15) -> proof(45) -> deck-bake(20) -> inspect-crust(3) -> cool-pack(10) = 93 min
+    // Parallel branch warm-glaze(6) finishes at 66 min < 83 min.
+    expect(metrics.criticalPathMinutes).toBe(93);
+    expect(metrics.handsOnMinutes).toBe(31);
+    expect(metrics.timerMinutes).toBe(65);
+    expect(metrics.checkMinutes).toBe(3);
+    expect(metrics.depthByKey.get("deck-bake")).toBe(2);
+    expect(metrics.depthByKey.get("warm-glaze")).toBe(2);
+    expect(metrics.depthByKey.get("cool-pack")).toBe(4);
+
+    // Cycle prevention: laminate cannot depend on itself or any downstream step.
+    expect(wouldStepPrerequisiteCycle(steps, "laminate", "laminate")).toBe(
+      true,
+    );
+    expect(wouldStepPrerequisiteCycle(steps, "laminate", "cool-pack")).toBe(
+      true,
+    );
+    expect(wouldStepPrerequisiteCycle(steps, "proof", "inspect-crust")).toBe(
+      true,
+    );
+    // Valid parallel dependency: warm-glaze could depend on deck-bake without cycling.
+    expect(wouldStepPrerequisiteCycle(steps, "warm-glaze", "deck-bake")).toBe(
+      false,
+    );
+
+    // Unique step key generation never collides.
+    expect(makeNextStepKey(steps, "Deck bake")).toBe("deck-bake-2");
+
+    // Cyclic workflow is rejected at build time.
+    const cyclicDraft = {
+      ...draft,
       workflows: [
         {
-          ...created.document.workflows[0]!,
+          ...draft.workflows[0]!,
           steps: [
-            {
-              stepKey: "mix-batter",
-              label: "Mix batter",
-              kind: "work" as const,
-              semanticRole: "prep" as const,
-              durationSeconds: 600,
-              equipmentIds: ["mixer-1"],
-              stationId: "mixer-1",
-              workerIds: [created.document.staff[0]!.workerId],
-              prerequisites: [],
-            },
-            {
-              stepKey: "bake-trays",
-              label: "Bake trays",
-              kind: "wait" as const,
-              semanticRole: "bake" as const,
-              durationSeconds: 1200,
-              equipmentIds: ["oven-1"],
-              stationId: "oven-1",
-              workerIds: [],
-              prerequisites: ["mix-batter"],
-            },
-            {
-              stepKey: "inspect-crust",
-              label: "Inspect crust",
-              kind: "inspect" as const,
-              semanticRole: "inspect" as const,
-              durationSeconds: 120,
-              equipmentIds: [],
-              stationId: "oven-1",
-              workerIds: [],
-              prerequisites: ["bake-trays"],
-            },
-            {
-              stepKey: "box-order",
-              label: "Box order",
-              kind: "work" as const,
-              semanticRole: "pack" as const,
-              durationSeconds: 300,
-              equipmentIds: ["pack-1"],
-              stationId: "pack-1",
-              workerIds: [],
-              prerequisites: ["inspect-crust"],
-            },
+            { ...baseStep, prerequisites: ["cool-pack"] },
+            ...steps.slice(1),
           ],
         },
-        created.document.workflows[1]!,
       ],
     };
+    expect(
+      buildCustomerScenarioDocument(cyclicDraft, summaryA, layoutA).ok,
+    ).toBe(false);
 
+    // Acyclic parallel DAG builds, enforces inspect equipmentIds: [], and compiles cleanly.
+    const dagDraft = {
+      ...draft,
+      workflows: [{ ...draft.workflows[0]!, steps }, draft.workflows[1]!],
+    };
+    const built = buildCustomerScenarioDocument(
+      dagDraft,
+      summaryA,
+      layoutA,
+      "saturday-croissant-dag",
+    );
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const compiledInspect = built.document.workflows[0]?.steps.find(
+      (s) => s.stepKey === "inspect-crust",
+    );
+    expect(compiledInspect?.equipmentIds).toEqual([]);
+    expect(compiledInspect?.workerIds).toEqual([]);
+    const compiled = await compileCustomerScenario(built.document, layoutA);
+    expect(compiled).toMatchObject({ ok: true });
+
+    // Round-trip hydration preserves all 6 steps, prerequisites, and pinned workers.
     const hydrated = draftFromCustomerScenario(
-      withCustomSteps,
+      built.document,
       layoutA,
       "Asia/Tokyo",
       "2026-12-06",
     );
-    expect(hydrated.title).toBe(withCustomSteps.title);
-    expect(isCustomMultiStepWorkflow(hydrated.workflows[0]!)).toBe(true);
-    expect(isCustomMultiStepWorkflow(hydrated.workflows[1]!)).toBe(false);
-
-    // Editing title & demand scale without touching workflow steps keeps all 4 custom steps.
-    const edited = {
-      ...hydrated,
-      title: "Saturday Rush Revised",
-      demandScalePct: 125,
-    };
-    const rebuilt = buildCustomerScenarioDocument(
-      edited,
-      summaryA,
-      layoutA,
-      withCustomSteps.scenarioId,
-    );
-    expect(rebuilt.ok).toBe(true);
-    if (!rebuilt.ok) return;
-    expect(rebuilt.document.scenarioId).toBe("saturday-rush-existing");
-    expect(rebuilt.document.workflows[0]?.steps.map((s) => s.stepKey)).toEqual([
-      "mix-batter",
-      "bake-trays",
+    expect(hydrated.workflows[0]?.steps.map((s) => s.stepKey)).toEqual([
+      "laminate",
+      "proof",
+      "deck-bake",
+      "warm-glaze",
       "inspect-crust",
-      "box-order",
+      "cool-pack",
     ]);
-    const compiled = await compileCustomerScenario(rebuilt.document, layoutA);
-    expect(compiled).toMatchObject({ ok: true });
+    expect(hydrated.workflows[0]?.steps[5]?.prerequisites).toEqual([
+      "inspect-crust",
+      "warm-glaze",
+    ]);
+    expect(hydrated.workflows[0]?.steps[0]?.workerIds).toEqual([headBakerId]);
 
-    // Switching floor layout remaps custom step stations and still compiles cleanly.
-    const switched = reconcileDraftWithLayout(edited, layoutB);
+    // Switching floor layout remaps every custom step station and still compiles cleanly.
+    const switched = reconcileDraftWithLayout(hydrated, layoutB);
     const rebuiltOnB = buildCustomerScenarioDocument(
       switched,
       summaryB,
       layoutB,
-      withCustomSteps.scenarioId,
+      built.document.scenarioId,
     );
     expect(rebuiltOnB.ok).toBe(true);
     if (!rebuiltOnB.ok) return;
@@ -397,29 +490,9 @@ describe("custom-scenario-builder", () => {
     );
     expect(compiledB).toMatchObject({ ok: true });
 
-    // Explicitly editing step timings switches to the standard 3-step DAG.
-    const stepEdited = {
-      ...edited,
-      workflows: [
-        { ...edited.workflows[0]!, bakeMinutes: 25, stepsEdited: true },
-        edited.workflows[1]!,
-      ],
-    };
-    expect(isCustomMultiStepWorkflow(stepEdited.workflows[0]!)).toBe(false);
-    const rebuiltStandard = buildCustomerScenarioDocument(
-      stepEdited,
-      summaryA,
-      layoutA,
-      withCustomSteps.scenarioId,
-    );
-    expect(rebuiltStandard.ok).toBe(true);
-    if (!rebuiltStandard.ok) return;
-    expect(
-      rebuiltStandard.document.workflows[0]?.steps.map((s) => s.stepKey),
-    ).toEqual(["prep", "bake", "pack"]);
-    expect(
-      rebuiltStandard.document.workflows[0]?.steps[1]?.durationSeconds,
-    ).toBe(1500);
+    // Resetting to 3 basic steps returns a valid 3-step chain.
+    const resetSteps = defaultStandardSteps(layoutA, "Morning financier");
+    expect(resetSteps.map((s) => s.stepKey)).toEqual(["prep", "bake", "pack"]);
   });
 
   it("duplicates a scenario with a new scenarioId while preserving custom steps", async () => {

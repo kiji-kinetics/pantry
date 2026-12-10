@@ -11,12 +11,14 @@ import {
   parseKitchenFloorLayoutListResponse,
   parseKitchenProductWorkflowListResponse,
   parseKitchenScenarioListResponse,
+  parseKitchenScenarioRevisionListResponse,
   parseKitchenScenarioSweepResponse,
   type AnalyticsScenarioDemandMode,
   type AnalyticsScenarioRunResponse,
   type KitchenFloorLayoutListResponse,
   type KitchenProductWorkflowListResponse,
   type KitchenScenarioListResponse,
+  type KitchenScenarioRevisionListResponse,
   type KitchenScenarioSummary,
   type KitchenScenarioSweepResponse,
 } from "@kiji-kinetics/kitchen-control-api";
@@ -254,6 +256,48 @@ export async function deleteCustomerScenarioRequest(
     undefined,
     { kind: "prepared", idempotencyKey },
   );
+}
+
+/** Lists saved revisions of one customer scenario (newest first). */
+export async function readCustomerScenarioRevisions(
+  organisationId: string,
+  scenarioId: string,
+  signal?: AbortSignal,
+): Promise<KitchenScenarioRevisionListResponse | null> {
+  const raw = await controlRead(
+    controlPath(
+      organisationId,
+      `kitchen/scenarios/${encodeURIComponent(scenarioId)}/revisions`,
+    ),
+    signal,
+  );
+  return parseKitchenScenarioRevisionListResponse(raw);
+}
+
+/** Restores a historical scenario revision as a new head revision. */
+export async function restoreCustomerScenarioRevisionRequest(
+  organisationId: string,
+  scenarioId: string,
+  targetRevision: number,
+  expectedRevision: number,
+  idempotencyKey: string,
+): Promise<KitchenScenarioSummary | null> {
+  const raw = await controlMutation(
+    controlPath(
+      organisationId,
+      `kitchen/scenarios/${encodeURIComponent(scenarioId)}/revisions/${targetRevision}/restore`,
+    ),
+    "POST",
+    { expectedRevision },
+    undefined,
+    { kind: "prepared", idempotencyKey },
+  );
+  if (!isRecord(raw) || !isRecord(raw.summary)) return null;
+  const parsed = parseKitchenScenarioListResponse({
+    ok: true,
+    scenarios: [raw.summary],
+  });
+  return parsed?.scenarios[0] ?? null;
 }
 
 export async function runScenarioSweepRequest(
