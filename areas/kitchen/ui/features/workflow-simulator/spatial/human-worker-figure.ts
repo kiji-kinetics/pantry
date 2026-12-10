@@ -7,12 +7,25 @@ import {
   type LivingAssetTemplates,
 } from "./living-asset-loader";
 
-type HumanWorkerPoseOptions = Readonly<{
+export type HumanWorkerPoseOptions = Readonly<{
   facingYawRad: number;
   walking: boolean;
   working: boolean;
   carrying: boolean;
   phase: number;
+  /** Seated posture for café benches (hips ~-1.46 rad, knees ~+1.46 rad, pelvis lowered to bench height). */
+  sitting?: boolean;
+  /**
+   * Real-time step in seconds for smooth pose transitions (~180 ms settle).
+   * Pass `0` to snap immediately; omit to use wall-clock elapsed time since the previous call.
+   */
+  dtSeconds?: number;
+  /** Disables pose smoothing and ambient idle motion when reduced motion is active. */
+  reducedMotion?: boolean;
+  /** Local head/neck glance yaw offset in radians (clamped to ±0.45 rad). */
+  lookAtYawRad?: number;
+  /** Local head/neck glance pitch offset in radians; positive tilts downward (clamped to ±0.25 rad). */
+  lookAtPitchRad?: number;
 }>;
 
 export type ArticulatedHumanWorker = Readonly<{
@@ -49,10 +62,42 @@ const VISITOR_HAIR_HEX: readonly [readonly number[], readonly number[]] = [
 ];
 
 const PELVIS_REST_Y = 0.84;
+/**
+ * Seated pelvis pivot heights per `FigureModel`, calibrated to the café bench
+ * cushion top (`0.438 + 0.072 / 2 = 0.474 m` in `floor-plan-fixtures.ts`).
+ * Male A (`pelvis = 0.9357 m`) is 18.8 mm taller than Female B (`0.9169 m`), so
+ * each model drops to sit directly on the cushion with soles flat at `y = 0`.
+ */
+const SIT_PELVIS_Y_BY_MODEL: readonly [number, number] = [0.534, 0.544];
+/**
+ * Carry prop offsets in `spinePivot` space per `FigureModel`.
+ * Male A (`right_shoulder_y = 1.2937`, `carry_shift_y = +0.0187 m` vs `1.275 m`)
+ * and Female B (`right_shoulder_y = 1.2736`, `carry_shift_y = -0.0014 m`) align
+ * both mixing bowls and ballotin boxes squarely between the skinned hands.
+ */
+const CARRY_BASE_Y = 0.125;
+const CARRY_BASE_Z = 0.335;
+const CARRY_OFFSET_BY_MODEL: readonly [
+  readonly [number, number, number],
+  readonly [number, number, number],
+] = [
+  [0, CARRY_BASE_Y + 0.0187, CARRY_BASE_Z],
+  [0, CARRY_BASE_Y - 0.0014, CARRY_BASE_Z],
+];
+/** Exponential damping time constants (~180 ms to 95% settle for limbs, ~165 ms for yaw). */
+const POSE_DAMP_TAU_SECONDS = 0.06;
+const YAW_DAMP_TAU_SECONDS = 0.055;
+/** Natural anatomical bounds for local head/neck glances. */
+const MAX_LOOK_YAW_RAD = 0.45;
+const MAX_LOOK_PITCH_RAD = 0.25;
+
 const IDENTITY_QUAT = new THREE.Quaternion();
 const TMP_QUAT_A = new THREE.Quaternion();
 const TMP_QUAT_B = new THREE.Quaternion();
+const TMP_TARGET_QUAT = new THREE.Quaternion();
+const TMP_EULER = new THREE.Euler(0, 0, 0, "XYZ");
 const TMP_VEC = new THREE.Vector3();
+const TMP_CARRY_TARGET = new THREE.Vector3();
 
 const CHEF_ONLY_MESHES = ["chef_apron", "chef_toque"] as const;
 
@@ -88,7 +133,70 @@ type RigController = {
   syncFromPivots: () => void;
 };
 
+type FigurePoseState = {
+  readonly idlePhaseOffset: number;
+  readonly idleTempo: number;
+  readonly carryOffset: readonly [number, number, number];
+  readonly sitPelvisY: number;
+  initialized: boolean;
+  wasCarrying: boolean;
+  lastPoseMs: number;
+  currentYawRad: number;
+};
+
 const rigControllers = new WeakMap<ArticulatedHumanWorker, RigController>();
+const poseStates = new WeakMap<ArticulatedHumanWorker, FigurePoseState>();
+
+function nowMillis(): number {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
+function wrapAngleDelta(rad: number): number {
+  return Math.atan2(Math.sin(rad), Math.cos(rad));
+}
+
+function blendPivotEuler(
+  pivot: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  alpha: number,
+  snap: boolean,
+): void {
+  TMP_EULER.set(x, y, z, "XYZ");
+  TMP_TARGET_QUAT.setFromEuler(TMP_EULER);
+  if (snap) {
+    pivot.quaternion.copy(TMP_TARGET_QUAT);
+  } else {
+    pivot.quaternion.slerp(TMP_TARGET_QUAT, alpha);
+  }
+}
+
+function createFigurePoseState(
+  model: FigureModel,
+  role: FigureAppearanceSpec["role"],
+  userData: Record<string, unknown>,
+): FigurePoseState {
+  const index =
+    typeof userData.workerIndex === "number"
+      ? userData.workerIndex
+      : typeof userData.customerIndex === "number"
+        ? userData.customerIndex + 7
+        : 0;
+  // Irrational golden-angle phase spacing + subtle tempo offset prevent lockstep breathing.
+  const idlePhaseOffset = index * 2.39996 + (role === "visitor" ? 1.17 : 0);
+  const idleTempo = 0.92 + ((index * 37) % 5) * 0.04;
+  return {
+    idlePhaseOffset,
+    idleTempo,
+    carryOffset: CARRY_OFFSET_BY_MODEL[model],
+    sitPelvisY: SIT_PELVIS_Y_BY_MODEL[model],
+    initialized: false,
+    wasCarrying: false,
+    lastPoseMs: nowMillis(),
+    currentYawRad: 0,
+  };
+}
 
 function applyPoseQuatToBone(
   bound: BoundBone,
@@ -298,9 +406,11 @@ function buildRiggedFigure(
   const leftArm = buildArmPivots(-1);
   const rightArm = buildArmPivots(1);
 
+  const poseState = createFigurePoseState(spec.model, spec.role, userData);
+
   const carriedItemGroup = new THREE.Group();
   carriedItemGroup.name = "carried-vessel";
-  carriedItemGroup.position.set(0, 0.11, 0.305);
+  carriedItemGroup.position.set(...poseState.carryOffset);
   carriedItemGroup.visible = false;
   spinePivot.add(carriedItemGroup);
 
@@ -325,6 +435,8 @@ function buildRiggedFigure(
     rightWristPivot: rightArm.wristPivot,
     carriedItemGroup,
   };
+
+  poseStates.set(figure, poseState);
 
   withLivingAssets((templates) => {
     mountRiggedFigureFromTemplates(figure, spec, templates);
@@ -373,103 +485,387 @@ export function poseArticulatedHumanWorker(
   figure: ArticulatedHumanWorker,
   options: HumanWorkerPoseOptions,
 ): void {
-  figure.root.rotation.y = options.facingYawRad;
+  let state = poseStates.get(figure);
+  if (state === undefined) {
+    state = createFigurePoseState(0, "patissier", figure.root.userData);
+    poseStates.set(figure, state);
+  }
+
+  const nowMs = nowMillis();
+  const reduced = options.reducedMotion === true;
+  const explicitSnap =
+    options.dtSeconds !== undefined &&
+    (!Number.isFinite(options.dtSeconds) || options.dtSeconds <= 0);
+  let dt = 0;
+  if (options.dtSeconds !== undefined) {
+    dt = Number.isFinite(options.dtSeconds)
+      ? Math.max(0, options.dtSeconds)
+      : 0;
+  } else if (state.initialized) {
+    dt = Math.max(0, (nowMs - state.lastPoseMs) / 1000);
+  }
+  state.lastPoseMs = nowMs;
+
+  const snap = !state.initialized || reduced || explicitSnap;
+  const poseAlpha = snap
+    ? 1
+    : dt <= 0
+      ? 0
+      : 1 - Math.exp(-dt / POSE_DAMP_TAU_SECONDS);
+  const yawAlpha = snap
+    ? 1
+    : dt <= 0
+      ? 0
+      : 1 - Math.exp(-dt / YAW_DAMP_TAU_SECONDS);
+
+  if (snap) {
+    state.currentYawRad = options.facingYawRad;
+  } else if (yawAlpha > 0) {
+    state.currentYawRad +=
+      wrapAngleDelta(options.facingYawRad - state.currentYawRad) * yawAlpha;
+  }
+  figure.root.rotation.y = state.currentYawRad;
   figure.carriedItemGroup.visible = options.carrying;
 
+  const sitting = options.sitting === true && !options.walking;
   const cycle = options.phase;
   const sinA = Math.sin(cycle);
   const cosA = Math.cos(cycle);
+  const idlePhase = cycle * state.idleTempo + state.idlePhaseOffset;
+  const breath = reduced ? 0 : Math.sin(idlePhase * 0.55);
+  const sway = reduced ? 0 : Math.sin(idlePhase * 0.32);
+  const twist = reduced ? 0 : Math.sin(idlePhase * 0.23);
 
-  if (options.walking) {
+  const lookYaw = reduced
+    ? 0
+    : THREE.MathUtils.clamp(
+        options.lookAtYawRad ?? 0,
+        -MAX_LOOK_YAW_RAD,
+        MAX_LOOK_YAW_RAD,
+      );
+  const lookPitch = reduced
+    ? 0
+    : THREE.MathUtils.clamp(
+        options.lookAtPitchRad ?? 0,
+        -MAX_LOOK_PITCH_RAD,
+        MAX_LOOK_PITCH_RAD,
+      );
+
+  let targetPelvisY = PELVIS_REST_Y;
+  if (sitting) {
+    targetPelvisY = state.sitPelvisY;
+    blendPivotEuler(figure.pelvisGroup, 0, twist * 0.015, 0, poseAlpha, snap);
+
+    blendPivotEuler(figure.leftHipPivot, -1.46, 0.05, 0, poseAlpha, snap);
+    blendPivotEuler(figure.rightHipPivot, -1.46, -0.05, 0, poseAlpha, snap);
+    blendPivotEuler(figure.leftKneePivot, 1.46, 0, 0, poseAlpha, snap);
+    blendPivotEuler(figure.rightKneePivot, 1.46, 0, 0, poseAlpha, snap);
+    blendPivotEuler(figure.leftAnklePivot, 0.02, 0, 0, poseAlpha, snap);
+    blendPivotEuler(figure.rightAnklePivot, 0.02, 0, 0, poseAlpha, snap);
+
+    blendPivotEuler(
+      figure.spinePivot,
+      0.03 + breath * 0.012,
+      twist * 0.024,
+      sway * 0.015,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.neckPivot,
+      0.03 + breath * 0.008 + lookPitch,
+      lookYaw,
+      -sway * 0.01,
+      poseAlpha,
+      snap,
+    );
+  } else if (options.walking) {
     const stride = sinA * 0.42;
     const leftLift = Math.max(0, cosA);
     const rightLift = Math.max(0, -cosA);
 
-    figure.pelvisGroup.position.y = PELVIS_REST_Y - Math.abs(sinA) * 0.018;
-    figure.pelvisGroup.rotation.y = stride * 0.12;
+    targetPelvisY = PELVIS_REST_Y - Math.abs(sinA) * 0.018;
+    blendPivotEuler(figure.pelvisGroup, 0, stride * 0.12, 0, poseAlpha, snap);
 
-    figure.leftHipPivot.rotation.x = -stride;
-    figure.rightHipPivot.rotation.x = stride;
+    blendPivotEuler(figure.leftHipPivot, -stride, 0, 0, poseAlpha, snap);
+    blendPivotEuler(figure.rightHipPivot, stride, 0, 0, poseAlpha, snap);
 
-    figure.leftKneePivot.rotation.x = 0.08 + leftLift * 0.56;
-    figure.rightKneePivot.rotation.x = 0.08 + rightLift * 0.56;
+    blendPivotEuler(
+      figure.leftKneePivot,
+      0.08 + leftLift * 0.56,
+      0,
+      0,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.rightKneePivot,
+      0.08 + rightLift * 0.56,
+      0,
+      0,
+      poseAlpha,
+      snap,
+    );
 
-    figure.leftAnklePivot.rotation.x = -leftLift * 0.22 + stride * 0.18;
-    figure.rightAnklePivot.rotation.x = -rightLift * 0.22 - stride * 0.18;
+    blendPivotEuler(
+      figure.leftAnklePivot,
+      -leftLift * 0.22 + stride * 0.18,
+      0,
+      0,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.rightAnklePivot,
+      -rightLift * 0.22 - stride * 0.18,
+      0,
+      0,
+      poseAlpha,
+      snap,
+    );
 
-    figure.spinePivot.rotation.x = options.carrying ? 0.08 : 0.05;
-    figure.spinePivot.rotation.y = -stride * 0.16;
-    figure.spinePivot.rotation.z = sinA * 0.025;
-
-    figure.neckPivot.rotation.x = 0.04;
-    figure.neckPivot.rotation.y = stride * 0.08;
+    blendPivotEuler(
+      figure.spinePivot,
+      options.carrying ? 0.08 : 0.05,
+      -stride * 0.16,
+      sinA * 0.025,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.neckPivot,
+      0.04 + lookPitch,
+      stride * 0.08 + lookYaw,
+      0,
+      poseAlpha,
+      snap,
+    );
   } else {
-    const breathe = Math.sin(cycle * 0.5) * 0.015;
-    figure.pelvisGroup.position.y = PELVIS_REST_Y;
-    figure.pelvisGroup.rotation.y = 0;
+    targetPelvisY = PELVIS_REST_Y;
+    blendPivotEuler(
+      figure.pelvisGroup,
+      0,
+      options.working ? 0 : twist * 0.02,
+      0,
+      poseAlpha,
+      snap,
+    );
 
-    figure.leftHipPivot.rotation.x = -0.03;
-    figure.rightHipPivot.rotation.x = 0.03;
-    figure.leftKneePivot.rotation.x = 0.06;
-    figure.rightKneePivot.rotation.x = 0.06;
-    figure.leftAnklePivot.rotation.x = -0.03;
-    figure.rightAnklePivot.rotation.x = -0.03;
+    blendPivotEuler(figure.leftHipPivot, -0.03, 0, 0, poseAlpha, snap);
+    blendPivotEuler(figure.rightHipPivot, 0.03, 0, 0, poseAlpha, snap);
+    blendPivotEuler(figure.leftKneePivot, 0.06, 0, 0, poseAlpha, snap);
+    blendPivotEuler(figure.rightKneePivot, 0.06, 0, 0, poseAlpha, snap);
+    blendPivotEuler(figure.leftAnklePivot, -0.03, 0, 0, poseAlpha, snap);
+    blendPivotEuler(figure.rightAnklePivot, -0.03, 0, 0, poseAlpha, snap);
 
-    figure.spinePivot.rotation.x = options.working ? 0.11 : 0.03;
-    figure.spinePivot.rotation.y = options.working ? sinA * 0.06 : 0;
-    figure.spinePivot.rotation.z = breathe;
+    blendPivotEuler(
+      figure.spinePivot,
+      (options.working ? 0.11 : 0.03) + breath * 0.013,
+      options.working ? sinA * 0.06 : twist * 0.03,
+      sway * (options.working ? 0.012 : 0.02),
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.neckPivot,
+      (options.working ? 0.16 : 0.04) + breath * 0.008 + lookPitch,
+      (options.working ? cosA * 0.08 : 0) + lookYaw,
+      options.working ? 0 : -sway * 0.012,
+      poseAlpha,
+      snap,
+    );
+  }
 
-    figure.neckPivot.rotation.x = options.working ? 0.16 : 0.04;
-    figure.neckPivot.rotation.y = options.working ? cosA * 0.08 : 0;
+  if (snap) {
+    figure.pelvisGroup.position.y = targetPelvisY;
+  } else {
+    figure.pelvisGroup.position.y = THREE.MathUtils.lerp(
+      figure.pelvisGroup.position.y,
+      targetPelvisY,
+      poseAlpha,
+    );
   }
 
   if (options.carrying) {
-    const carryBob = Math.sin(cycle * 2) * 0.03;
-    figure.leftShoulderPivot.rotation.set(-0.42 + carryBob, 0.18, 0.08);
-    figure.rightShoulderPivot.rotation.set(-0.42 - carryBob, -0.18, -0.08);
-    figure.leftElbowPivot.rotation.set(-1.02, 0.24, 0);
-    figure.rightElbowPivot.rotation.set(-1.02, -0.24, 0);
-    figure.leftWristPivot.rotation.set(0.15, 0, -0.25);
-    figure.rightWristPivot.rotation.set(0.15, 0, 0.25);
-    figure.carriedItemGroup.position.set(0, 0.11 + carryBob * 0.2, 0.305);
+    const carryBob = reduced ? 0 : Math.sin(cycle * 2) * 0.03;
+    blendPivotEuler(
+      figure.leftShoulderPivot,
+      -0.42 + carryBob,
+      0.18,
+      0.08,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.rightShoulderPivot,
+      -0.42 - carryBob,
+      -0.18,
+      -0.08,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(figure.leftElbowPivot, -1.02, 0.24, 0, poseAlpha, snap);
+    blendPivotEuler(figure.rightElbowPivot, -1.02, -0.24, 0, poseAlpha, snap);
+    blendPivotEuler(figure.leftWristPivot, 0.15, 0, -0.25, poseAlpha, snap);
+    blendPivotEuler(figure.rightWristPivot, 0.15, 0, 0.25, poseAlpha, snap);
+
+    TMP_CARRY_TARGET.set(
+      state.carryOffset[0],
+      state.carryOffset[1] + carryBob * 0.2,
+      state.carryOffset[2],
+    );
+    if (snap || !state.wasCarrying) {
+      figure.carriedItemGroup.position.copy(TMP_CARRY_TARGET);
+    } else {
+      figure.carriedItemGroup.position.lerp(TMP_CARRY_TARGET, poseAlpha);
+    }
   } else if (options.working && !options.walking) {
-    const leftReach = Math.sin(cycle) * 0.16;
-    const rightReach = Math.cos(cycle * 1.3) * 0.18;
-    figure.leftShoulderPivot.rotation.set(-0.48 + leftReach * 0.5, 0.16, 0.06);
-    figure.rightShoulderPivot.rotation.set(
+    const leftReach = reduced ? 0 : Math.sin(cycle) * 0.16;
+    const rightReach = reduced ? 0 : Math.cos(cycle * 1.3) * 0.18;
+    blendPivotEuler(
+      figure.leftShoulderPivot,
+      -0.48 + leftReach * 0.5,
+      0.16,
+      0.06,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.rightShoulderPivot,
       -0.52 + rightReach * 0.5,
       -0.16,
       -0.06,
+      poseAlpha,
+      snap,
     );
-    figure.leftElbowPivot.rotation.set(-0.88 - leftReach * 0.4, 0.18, 0);
-    figure.rightElbowPivot.rotation.set(-0.92 - rightReach * 0.4, -0.18, 0);
-    figure.leftWristPivot.rotation.set(0.12, leftReach * 0.3, 0);
-    figure.rightWristPivot.rotation.set(0.12, -rightReach * 0.3, 0);
+    blendPivotEuler(
+      figure.leftElbowPivot,
+      -0.88 - leftReach * 0.4,
+      0.18,
+      0,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.rightElbowPivot,
+      -0.92 - rightReach * 0.4,
+      -0.18,
+      0,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.leftWristPivot,
+      0.12,
+      leftReach * 0.3,
+      0,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.rightWristPivot,
+      0.12,
+      -rightReach * 0.3,
+      0,
+      poseAlpha,
+      snap,
+    );
   } else if (options.walking) {
     const armSwing = sinA * 0.34;
-    figure.leftShoulderPivot.rotation.set(armSwing - 0.08, 0, 0.05);
-    figure.rightShoulderPivot.rotation.set(-armSwing - 0.08, 0, -0.05);
-    figure.leftElbowPivot.rotation.set(
+    blendPivotEuler(
+      figure.leftShoulderPivot,
+      armSwing - 0.08,
+      0,
+      0.05,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.rightShoulderPivot,
+      -armSwing - 0.08,
+      0,
+      -0.05,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.leftElbowPivot,
       -0.28 - Math.max(0, -armSwing) * 0.35,
       0,
       0,
+      poseAlpha,
+      snap,
     );
-    figure.rightElbowPivot.rotation.set(
+    blendPivotEuler(
+      figure.rightElbowPivot,
       -0.28 - Math.max(0, armSwing) * 0.35,
       0,
       0,
+      poseAlpha,
+      snap,
     );
-    figure.leftWristPivot.rotation.set(0, 0, 0);
-    figure.rightWristPivot.rotation.set(0, 0, 0);
+    blendPivotEuler(figure.leftWristPivot, 0, 0, 0, poseAlpha, snap);
+    blendPivotEuler(figure.rightWristPivot, 0, 0, 0, poseAlpha, snap);
+  } else if (sitting) {
+    blendPivotEuler(
+      figure.leftShoulderPivot,
+      -0.24 + breath * 0.012,
+      0.1,
+      0.08 + breath * 0.008,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.rightShoulderPivot,
+      -0.24 + breath * 0.012,
+      -0.1,
+      -0.08 - breath * 0.008,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(figure.leftElbowPivot, -1.1, 0.14, 0, poseAlpha, snap);
+    blendPivotEuler(figure.rightElbowPivot, -1.1, -0.14, 0, poseAlpha, snap);
+    blendPivotEuler(figure.leftWristPivot, 0.14, 0, -0.08, poseAlpha, snap);
+    blendPivotEuler(figure.rightWristPivot, 0.14, 0, 0.08, poseAlpha, snap);
   } else {
-    figure.leftShoulderPivot.rotation.set(-0.12, 0.06, 0.05);
-    figure.rightShoulderPivot.rotation.set(-0.12, -0.06, -0.05);
-    figure.leftElbowPivot.rotation.set(-0.34, 0.08, 0);
-    figure.rightElbowPivot.rotation.set(-0.34, -0.08, 0);
-    figure.leftWristPivot.rotation.set(0, 0, 0);
-    figure.rightWristPivot.rotation.set(0, 0, 0);
+    blendPivotEuler(
+      figure.leftShoulderPivot,
+      -0.12 + breath * 0.015,
+      0.06,
+      0.05 + breath * 0.01,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.rightShoulderPivot,
+      -0.12 + breath * 0.015,
+      -0.06,
+      -0.05 - breath * 0.01,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.leftElbowPivot,
+      -0.34 - breath * 0.012,
+      0.08,
+      0,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(
+      figure.rightElbowPivot,
+      -0.34 - breath * 0.012,
+      -0.08,
+      0,
+      poseAlpha,
+      snap,
+    );
+    blendPivotEuler(figure.leftWristPivot, 0, 0, 0, poseAlpha, snap);
+    blendPivotEuler(figure.rightWristPivot, 0, 0, 0, poseAlpha, snap);
   }
 
+  state.initialized = true;
+  state.wasCarrying = options.carrying;
   rigControllers.get(figure)?.syncFromPivots();
 }
 
@@ -479,7 +875,7 @@ export function createPosedHumanWorkerGroup(
   accentColor?: number | string,
 ): THREE.Group {
   const figure = buildArticulatedHumanWorker(workerIndex, accentColor);
-  poseArticulatedHumanWorker(figure, options);
+  poseArticulatedHumanWorker(figure, { ...options, dtSeconds: 0 });
   return figure.root;
 }
 

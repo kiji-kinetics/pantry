@@ -293,6 +293,8 @@ class EspressoBaristaRig {
       working: isWorking,
       carrying: false,
       phase: transfer.progress * Math.PI * 8 + 0.6,
+      lookAtYawRad: isWorking ? yawOffset * 0.35 : 0,
+      lookAtPitchRad: isWorking ? 0.08 : 0.02,
     });
   }
 }
@@ -597,6 +599,8 @@ class PourOverBaristaRig {
       working: isWorking,
       carrying: pouring,
       phase: transfer.progress * Math.PI * 10 + 1.2,
+      lookAtYawRad: isWorking ? -kettlePos[1] * 0.35 : 0,
+      lookAtPitchRad: pouring ? 0.12 : isWorking ? 0.06 : 0.02,
     });
   }
 }

@@ -794,6 +794,8 @@ export class PhysicsFactoryScene {
           phase:
             (sample?.step ?? 0) * 0.02 +
             (transfer?.progress ?? 0) * Math.PI * 2,
+          lookAtYawRad: turnAngle * 0.32,
+          lookAtPitchRad: active ? 0.08 : 0.04,
         });
       }
     }
