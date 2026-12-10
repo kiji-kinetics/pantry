@@ -178,7 +178,10 @@ const analyticsScenarioRunRequestSchema = Type.Object(
     /** Plan 107 D3 opt-in toggle: include Plan 106 lost demand after sell-outs. */
     includeUncensoredDemand: Type.Boolean(),
     /** Optional deterministic seed for calibrated reject schedule. */
-    seed: Type.Union([Type.Integer({ minimum: 0, maximum: 2_147_483_647 }), Type.Null()]),
+    seed: Type.Union([
+      Type.Integer({ minimum: 0, maximum: 2_147_483_647 }),
+      Type.Null(),
+    ]),
   },
   { additionalProperties: false },
 );
@@ -363,6 +366,58 @@ export type KitchenScenarioListResponse = Static<
 
 export const parseKitchenScenarioListResponse = nullableParser(
   recordParser(kitchenScenarioListResponseSchema),
+);
+
+const kitchenScenarioRevisionWorkflowSummarySchema = Type.Object(
+  {
+    workflowId,
+    productName: shortText,
+    stepCount: PositiveInteger,
+    criticalPathMinutes: NonNegativeInteger,
+  },
+  { additionalProperties: false },
+);
+
+const kitchenScenarioRevisionSummarySchema = Type.Object(
+  {
+    revision: PositiveInteger,
+    digest: digestHex,
+    baseDigest: Type.Union([digestHex, Type.Null()]),
+    scenarioDigest: digestHex,
+    appliedBy: shortText,
+    appliedAt: NonNegativeInteger,
+    title: shortText,
+    layoutId: workflowId,
+    staffCount: PositiveInteger,
+    workflowCount: PositiveInteger,
+    totalStepCount: PositiveInteger,
+    demandKind: demandKindSchema,
+    demandScalePct: Type.Union([PositiveInteger, Type.Null()]),
+    workflows: Type.Array(kitchenScenarioRevisionWorkflowSummarySchema),
+  },
+  { additionalProperties: false },
+);
+
+export type KitchenScenarioRevisionSummary = Static<
+  typeof kitchenScenarioRevisionSummarySchema
+>;
+
+const kitchenScenarioRevisionListResponseSchema = Type.Object(
+  {
+    ok: Type.Literal(true),
+    scenarioId: workflowId,
+    currentRevision: PositiveInteger,
+    revisions: Type.Array(kitchenScenarioRevisionSummarySchema),
+  },
+  { additionalProperties: false },
+);
+
+export type KitchenScenarioRevisionListResponse = Static<
+  typeof kitchenScenarioRevisionListResponseSchema
+>;
+
+export const parseKitchenScenarioRevisionListResponse = nullableParser(
+  recordParser(kitchenScenarioRevisionListResponseSchema),
 );
 
 const sweepBottleneckSchema = Type.Object(

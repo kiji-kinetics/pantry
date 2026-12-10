@@ -19,9 +19,11 @@ import { runAnalyticsScenario } from "../../scenarios/analytics-replay";
 import {
   deleteCustomerScenario,
   importLegacyScenarioToKitchenScenario,
+  listCustomerScenarioRevisions,
   listCustomerScenarios,
   projectCustomerScenarioToCosts,
   readCustomerScenario,
+  restoreCustomerScenarioRevision,
   runCustomerScenarioSweep,
   saveCustomerScenario,
 } from "../../scenarios/customer-scenarios";
@@ -46,6 +48,8 @@ import {
  * - GET/POST/PUT   /v1/control/organisations/:id/kitchen/scenarios
  * - POST           /v1/control/organisations/:id/kitchen/scenarios/import-legacy
  * - GET/DELETE     /v1/control/organisations/:id/kitchen/scenarios/:scenarioId
+ * - GET            /v1/control/organisations/:id/kitchen/scenarios/:scenarioId/revisions
+ * - POST           /v1/control/organisations/:id/kitchen/scenarios/:scenarioId/revisions/:revision/restore
  * - POST           /v1/control/organisations/:id/kitchen/scenarios/:scenarioId/sweep
  * - GET/DELETE     /v1/control/organisations/:id/kitchen/scenarios/:scenarioId/costs-projection
  */
@@ -60,6 +64,12 @@ export type KitchenScenarioControlRoute = Readonly<{
     | Readonly<{ kind: "scenarios" }>
     | Readonly<{ kind: "import_legacy" }>
     | Readonly<{ kind: "scenario_one"; scenarioId: string }>
+    | Readonly<{ kind: "scenario_revisions"; scenarioId: string }>
+    | Readonly<{
+        kind: "scenario_revision_restore";
+        scenarioId: string;
+        revision: number;
+      }>
     | Readonly<{ kind: "scenario_sweep"; scenarioId: string }>
     | Readonly<{ kind: "scenario_costs"; scenarioId: string }>;
 }>;
@@ -118,6 +128,34 @@ export function matchKitchenScenarioControlRoute(
         layoutId: decodeURIComponent(layoutOne[1]),
       },
     };
+  }
+  const revisionsMatch = /^scenarios\/([^/]+)\/revisions$/u.exec(rest);
+  if (revisionsMatch?.[1] !== undefined) {
+    return {
+      kind: "kitchenScenarios",
+      organisationIdRaw,
+      target: {
+        kind: "scenario_revisions",
+        scenarioId: decodeURIComponent(revisionsMatch[1]),
+      },
+    };
+  }
+  const restoreMatch = /^scenarios\/([^/]+)\/revisions\/(\d+)\/restore$/u.exec(
+    rest,
+  );
+  if (restoreMatch?.[1] !== undefined && restoreMatch[2] !== undefined) {
+    const revision = Number(restoreMatch[2]);
+    if (Number.isSafeInteger(revision) && revision >= 1) {
+      return {
+        kind: "kitchenScenarios",
+        organisationIdRaw,
+        target: {
+          kind: "scenario_revision_restore",
+          scenarioId: decodeURIComponent(restoreMatch[1]),
+          revision,
+        },
+      };
+    }
   }
   const sweepMatch = /^scenarios\/([^/]+)\/sweep$/u.exec(rest);
   if (sweepMatch?.[1] !== undefined) {
@@ -227,6 +265,25 @@ export async function handleKitchenScenarioControlRoute(
           route.target.scenarioId,
         );
       return controlError("method_not_allowed", 405);
+    case "scenario_revisions":
+      if (request.method !== "GET")
+        return controlError("method_not_allowed", 405);
+      return handleListScenarioRevisions(
+        request,
+        env,
+        route.organisationIdRaw,
+        route.target.scenarioId,
+      );
+    case "scenario_revision_restore":
+      if (request.method !== "POST")
+        return controlError("method_not_allowed", 405);
+      return handleRestoreScenarioRevision(
+        request,
+        env,
+        route.organisationIdRaw,
+        route.target.scenarioId,
+        route.target.revision,
+      );
     case "scenario_sweep":
       if (request.method !== "POST")
         return controlError("method_not_allowed", 405);
@@ -689,12 +746,20 @@ async function handleSaveScenario(
   );
 }
 
-async function handleDeleteScenario(
+async function admitScenarioRevisionMutation(
   request: Request,
   env: Env,
   organisationIdRaw: string,
-  scenarioId: string,
-): Promise<Response> {
+  routeSuffix: string,
+  operation: string,
+): Promise<
+  | Response
+  | Readonly<{
+      authorized: Parameters<typeof recordSessionMutationReceipt>[0];
+      admitted: Parameters<typeof recordSessionMutationReceipt>[1];
+      expectedRevision: number;
+    }>
+> {
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
@@ -713,20 +778,104 @@ async function handleDeleteScenario(
     authorized,
     body: body.value,
     boundary: "unversioned",
-    route: `/v1/control/organisations/${authorized.organisationId}/kitchen/scenarios/${encodeURIComponent(scenarioId)}`,
-    operation: "kitchen.scenario.delete",
+    route: `/v1/control/organisations/${authorized.organisationId}/kitchen/${routeSuffix}`,
+    operation,
   });
   if (admitted instanceof Response) return admitted;
+  return { authorized, admitted, expectedRevision };
+}
+
+async function handleDeleteScenario(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+  scenarioId: string,
+): Promise<Response> {
+  const gate = await admitScenarioRevisionMutation(
+    request,
+    env,
+    organisationIdRaw,
+    `scenarios/${encodeURIComponent(scenarioId)}`,
+    "kitchen.scenario.delete",
+  );
+  if (gate instanceof Response) return gate;
 
   const deleted = await deleteCustomerScenario(
+    env,
+    gate.authorized.executionScope.database,
+    gate.authorized.organisationId,
+    scenarioId,
+    gate.expectedRevision,
+  );
+  return respondSavedKitchenRecord(
+    gate.authorized,
+    gate.admitted,
+    deleted,
+    (code) => (code === "customer_scenario_not_found" ? 404 : 409),
+  );
+}
+
+async function handleListScenarioRevisions(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+  scenarioId: string,
+): Promise<Response> {
+  const authorized = await authorizeOrganisationRequest(
+    request,
+    env,
+    organisationIdRaw,
+    "viewer",
+    false,
+  );
+  if (!authorized.ok) return authorized.response;
+  const found = await listCustomerScenarioRevisions(
     env,
     authorized.executionScope.database,
     authorized.organisationId,
     scenarioId,
-    expectedRevision,
   );
-  return respondSavedKitchenRecord(authorized, admitted, deleted, (code) =>
-    code === "customer_scenario_not_found" ? 404 : 409,
+  if (found === null) return controlError("customer_scenario_not_found", 404);
+  return controlJson({ ok: true, ...found });
+}
+
+async function handleRestoreScenarioRevision(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+  scenarioId: string,
+  targetRevision: number,
+): Promise<Response> {
+  const gate = await admitScenarioRevisionMutation(
+    request,
+    env,
+    organisationIdRaw,
+    `scenarios/${encodeURIComponent(scenarioId)}/revisions/${targetRevision}/restore`,
+    "kitchen.scenario.restore",
+  );
+  if (gate instanceof Response) return gate;
+
+  const restored = await restoreCustomerScenarioRevision(
+    env,
+    gate.authorized.executionScope.database,
+    gate.authorized.organisationId,
+    scenarioId,
+    targetRevision,
+    gate.expectedRevision,
+    gate.authorized.authenticated.session.userId,
+    Date.now(),
+  );
+  return respondSavedKitchenRecord(
+    gate.authorized,
+    gate.admitted,
+    restored,
+    (code) =>
+      code === "customer_scenario_stale"
+        ? 409
+        : code === "customer_scenario_not_found" ||
+            code === "floor_layout_not_found"
+          ? 404
+          : 422,
   );
 }
 
