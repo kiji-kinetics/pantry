@@ -87,7 +87,6 @@ const MESSAGES = defineMessages({
         kit: "Linea Classic S",
       },
       latte: {
-        tag: "Preview",
         name: "Caffe latte",
         does: "Steam the milk and pour a latte",
         kit: "FR10 · steam wand",
@@ -113,7 +112,6 @@ const MESSAGES = defineMessages({
         kit: "FR10 · two pans",
       },
       "financier-batter": {
-        tag: "Preview",
         name: "Financier batter",
         does: "Weigh and mix the batter",
         kit: "Hob · scale · mixer",
@@ -124,7 +122,6 @@ const MESSAGES = defineMessages({
         kit: "Matsunaga 8P",
       },
       "financier-pack": {
-        tag: "Preview",
         name: "Financier pack",
         does: "Cool the financiers and pack a gift box",
         kit: "Wire grid",
@@ -226,7 +223,6 @@ const MESSAGES = defineMessages({
         kit: "Linea Classic S",
       },
       latte: {
-        tag: "予測",
         name: "カフェラテ",
         does: "ミルクをスチームしてラテを注ぎます",
         kit: "FR10 · スチームノズル",
@@ -252,7 +248,6 @@ const MESSAGES = defineMessages({
         kit: "FR10 · 鍋2つ",
       },
       "financier-batter": {
-        tag: "予測",
         name: "フィナンシェ生地",
         does: "材料を計量して生地を混ぜます",
         kit: "IH コンロ · はかり · ミキサー",
@@ -263,7 +258,6 @@ const MESSAGES = defineMessages({
         kit: "Matsunaga 8P",
       },
       "financier-pack": {
-        tag: "予測",
         name: "フィナンシェの包装",
         does: "フィナンシェを冷まし、ギフトボックスに詰めます",
         kit: "冷却網",

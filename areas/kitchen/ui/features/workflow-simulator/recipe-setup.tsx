@@ -53,7 +53,7 @@ const MESSAGES = defineMessages({
     openFile: "Open recipe, oven route or saved production run",
     openFileHint: "Import a .json definition or recorded run file",
     scheduleAndPhysics: "Schedule & MuJoCo physics",
-    kinematicPreview: "3D kinematic preview · No MuJoCo physics",
+    workcellPhysics: "3D workcell · MuJoCo physics",
   },
   ja: {
     cafeRehearsals: "カフェ機器のリハーサル",
@@ -69,7 +69,7 @@ const MESSAGES = defineMessages({
     openFile: "レシピ、オーブンのルート、保存した製造の実行を開く",
     openFileHint: ".json の定義か、記録した実行のファイルを読み込みます",
     scheduleAndPhysics: "スケジュールと MuJoCo 物理",
-    kinematicPreview: "3D キネマティック予測 · MuJoCo 物理なし",
+    workcellPhysics: "3D ワークセル · MuJoCo 物理",
   },
 });
 
@@ -170,7 +170,7 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
             <BlackSesameRecipeAuthor prepared={oven} />
           </div>
           <div className="recipe-setup-group">
-            <p className="recipe-setup-group-label">{text.kinematicPreview}</p>
+            <p className="recipe-setup-group-label">{text.workcellPhysics}</p>
             <BlackSesameCobotRecipeAuthor
               prepared={(value) => prepared({ kind: "blackSesame", value })}
               previewChanged={(preview) =>
@@ -190,7 +190,7 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
             <GingerMilkTeaRecipeAuthor prepared={oven} />
           </div>
           <div className="recipe-setup-group">
-            <p className="recipe-setup-group-label">{text.kinematicPreview}</p>
+            <p className="recipe-setup-group-label">{text.workcellPhysics}</p>
             <GingerTeaCobotRecipeAuthor
               prepared={(value) => prepared({ kind: "gingerTea", value })}
               previewChanged={(preview) =>
@@ -268,7 +268,7 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
             <ColdCellRouteAuthor prepared={oven} />
           </div>
           <div className="recipe-setup-group">
-            <p className="recipe-setup-group-label">{text.kinematicPreview}</p>
+            <p className="recipe-setup-group-label">{text.workcellPhysics}</p>
             <CafeShiftRecipeAuthor
               prepared={(value) => prepared({ kind: "cafeShift", value })}
             />

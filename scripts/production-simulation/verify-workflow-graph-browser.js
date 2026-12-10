@@ -43,7 +43,7 @@ async function verifyWorkflowGraphBrowser(page) {
     {
       id: "ginger-tea",
       card: /^Ginger tea and milk tea/,
-      form: "Ginger tea 3D kinematic preview recipe",
+      form: "Ginger tea Cobot recipe",
       prepare: "Prepare Ginger Tea 3D station",
       edges: [["stage-both-pans", "stage-pan-b"]],
       branches: { "discard-extract": "reject" },
