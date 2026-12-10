@@ -43,6 +43,8 @@ const MESSAGES = defineMessages({
   en: {
     heading: "New custom scenario",
     editHeading: (revision: number) => `Edit scenario · r${revision}`,
+    duplicateHeading: "Duplicate scenario",
+    copySuffix: " (copy)",
     needLayout:
       "Save a custom floor layout above first so this scenario can place staff and equipment.",
     adminsOnly: "Workspace admins can create or edit custom scenarios.",
@@ -139,6 +141,8 @@ const MESSAGES = defineMessages({
   ja: {
     heading: "新規カスタムシナリオ",
     editHeading: (revision: number) => `シナリオを編集 · r${revision}`,
+    duplicateHeading: "シナリオを複製",
+    copySuffix: " (コピー)",
     needLayout:
       "先に上のフォームでカスタム間取りを保存すると、人員と機器を配置したシナリオを作成できます。",
     adminsOnly:
@@ -249,12 +253,19 @@ function formatError(error: unknown, fallback: string): string {
     : fallback;
 }
 
+function duplicateScenarioTitle(title: string, suffix: string): string {
+  const trimmed = title.trim();
+  const maxBase = Math.max(1, 120 - suffix.length);
+  return `${trimmed.slice(0, maxBase)}${suffix}`;
+}
+
 export type CustomScenarioFormProps = Readonly<{
   organisationId: string;
   canManage: boolean;
   layouts: readonly KitchenFloorLayoutSummary[];
   existingScenarioIds: ReadonlySet<string>;
   editScenarioId?: string;
+  duplicateScenarioId?: string;
   onCancel(): void;
   onSaved(
     scenarioId: string,
@@ -277,6 +288,9 @@ export function CustomScenarioForm(
 ): React.ReactNode {
   const text = useMessages(MESSAGES);
   const isEditMode = props.editScenarioId !== undefined;
+  const isDuplicateMode =
+    !isEditMode && props.duplicateScenarioId !== undefined;
+  const sourceScenarioId = props.editScenarioId ?? props.duplicateScenarioId;
   const [tab, setTab] = React.useState<FormTab>("basics");
   const [selectedLayoutId, setSelectedLayoutId] = React.useState<string>(
     props.layouts[0]?.layoutId ?? "",
@@ -286,7 +300,9 @@ export function CustomScenarioForm(
   );
   const [editingDetail, setEditingDetail] =
     React.useState<CustomerScenarioDetail | null>(null);
-  const [loadingScenario, setLoadingScenario] = React.useState(isEditMode);
+  const [loadingScenario, setLoadingScenario] = React.useState(
+    sourceScenarioId !== undefined,
+  );
   const [scenarioError, setScenarioError] = React.useState<string | null>(null);
   const [loadingLayout, setLoadingLayout] = React.useState(false);
   const [layoutError, setLayoutError] = React.useState<string | null>(null);
@@ -336,7 +352,7 @@ export function CustomScenarioForm(
   );
 
   const loadEditScenario = React.useCallback(async () => {
-    if (props.editScenarioId === undefined) return;
+    if (sourceScenarioId === undefined) return;
     setLoadingScenario(true);
     setScenarioError(null);
     setSaveError(null);
@@ -344,7 +360,7 @@ export function CustomScenarioForm(
     try {
       const detail = await readCustomerScenarioDetail(
         props.organisationId,
-        props.editScenarioId,
+        sourceScenarioId,
       );
       if (detail === null) {
         setScenarioError(text.scenarioLoadFailed);
@@ -365,16 +381,22 @@ export function CustomScenarioForm(
         setScenarioError(text.layoutLoadFailed);
         return;
       }
-      setEditingDetail(detail);
+      setEditingDetail(isEditMode ? detail : null);
       setSelectedLayoutId(targetLayout.layoutId);
       setLayoutDoc(fetchedLayout);
+      const hydrated = draftFromCustomerScenario(
+        detail.document,
+        fetchedLayout,
+        browserTimeZone(),
+        defaultLocalDate(),
+      );
       setDraft(
-        draftFromCustomerScenario(
-          detail.document,
-          fetchedLayout,
-          browserTimeZone(),
-          defaultLocalDate(),
-        ),
+        isDuplicateMode
+          ? {
+              ...hydrated,
+              title: duplicateScenarioTitle(hydrated.title, text.copySuffix),
+            }
+          : hydrated,
       );
     } catch (error) {
       setScenarioError(formatError(error, text.scenarioLoadFailed));
@@ -383,18 +405,21 @@ export function CustomScenarioForm(
     }
   }, [
     fetchLayoutDocument,
-    props.editScenarioId,
+    isDuplicateMode,
+    isEditMode,
     props.layouts,
     props.organisationId,
+    sourceScenarioId,
+    text.copySuffix,
     text.layoutLoadFailed,
     text.needLayout,
     text.scenarioLoadFailed,
   ]);
 
   React.useEffect(() => {
-    if (props.editScenarioId === undefined) return;
+    if (sourceScenarioId === undefined) return;
     void loadEditScenario();
-  }, [props.editScenarioId, loadEditScenario]);
+  }, [sourceScenarioId, loadEditScenario]);
 
   const loadLayout = React.useCallback(
     async (summary: KitchenFloorLayoutSummary) => {
@@ -428,10 +453,16 @@ export function CustomScenarioForm(
 
   React.useEffect(() => {
     if (activeLayoutSummary === null) return;
-    if (isEditMode && draft === null) return;
+    if (sourceScenarioId !== undefined && draft === null) return;
     if (layoutDoc?.layoutId === activeLayoutSummary.layoutId) return;
     void loadLayout(activeLayoutSummary);
-  }, [activeLayoutSummary, draft, isEditMode, layoutDoc?.layoutId, loadLayout]);
+  }, [
+    activeLayoutSummary,
+    draft,
+    layoutDoc?.layoutId,
+    loadLayout,
+    sourceScenarioId,
+  ]);
 
   const layoutItems = React.useMemo(
     () =>
@@ -684,7 +715,9 @@ export function CustomScenarioForm(
   const headingText =
     editingDetail !== null
       ? text.editHeading(editingDetail.summary.currentRevision)
-      : text.heading;
+      : isDuplicateMode
+        ? text.duplicateHeading
+        : text.heading;
 
   return (
     <form

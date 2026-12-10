@@ -33,7 +33,7 @@ const MESSAGES = defineMessages({
         detail: "Names, with details when something needs attention",
       },
       all: { name: "All details", detail: "Every label, fully expanded" },
-      off: { name: "Off", detail: "Only what you hover or select" },
+      off: { name: "Off", detail: "Hide all labels in the 3D scene" },
     } satisfies Record<
       SceneLabelMode,
       Readonly<{ name: string; detail: string }>
@@ -61,7 +61,7 @@ const MESSAGES = defineMessages({
         detail: "名前と、注意が必要なときは詳細",
       },
       all: { name: "すべての詳細", detail: "すべてのラベルを開く" },
-      off: { name: "オフ", detail: "ポインターを置くか選んだものだけ" },
+      off: { name: "オフ", detail: "3Dシーンのラベルをすべて隠す" },
     },
     view: "3D表示",
     wholeFloor: "フロア全体",
@@ -178,6 +178,7 @@ export function SceneViewControls(props: Props): React.ReactNode {
           <button
             type="button"
             className="workflow-labels-trigger"
+            aria-pressed={props.view.labels !== "off"}
             disabled={!ready}
             aria-label={messages.labelsNow(current.name)}
             title={messages.labelsTooltip(current.name)}

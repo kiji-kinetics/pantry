@@ -409,8 +409,9 @@ commands.
 - **DEV-01** owns the Devices page, which only reads the Mac rows. **PRT-01** owns the
   Portal.
 - **ENG-03** owns names.
-- **[Plan 82B](../../../plan-82B-ambient-voice.md)** stays a plan. It owns commands with
-  no wake phrase or key: the follow-up window, ambient mode and the speaker check.
+- Plan 82B (commands with no wake phrase or key: the follow-up window, ambient mode and
+  the speaker check) is removed. The owner no longer needs it (2026-12-10), and nothing
+  of it is built.
 
 **Out of scope.** Voice has no speaker verification, no voice step-up and no streaming
 transcription. It does not transcribe Slack audio, and it runs no speech-to-text in the
@@ -459,7 +460,7 @@ The talk key works only while the page is in front.
 - [Plan 82](../../../history/plan-82-portal-voice-control.md), [Plan
   82C](../../../history/plan-82C-speech-engines.md) and [the voice
   handover](../../../plan-82-voice-handover.md). Where they differ from the code, this
-  spec follows the code. Background: [Plan 82B](../../../plan-82B-ambient-voice.md).
+  spec follows the code.
 - Evidence in the archive: [Plan 82 Phase 0](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-82-phase-0.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `voice-control.test.ts`,
   `devices-page.test.ts` and `device-agent.test.ts`.

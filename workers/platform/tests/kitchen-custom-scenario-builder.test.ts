@@ -421,4 +421,51 @@ describe("custom-scenario-builder", () => {
       rebuiltStandard.document.workflows[0]?.steps[1]?.durationSeconds,
     ).toBe(1500);
   });
+
+  it("duplicates a scenario with a new scenarioId while preserving custom steps", async () => {
+    const initial = defaultCustomScenarioDraft(
+      summaryA,
+      layoutA,
+      "Asia/Tokyo",
+      "2026-12-06",
+    );
+    const created = buildCustomerScenarioDocument(
+      initial,
+      summaryA,
+      layoutA,
+      "weekend-baseline",
+    );
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const hydrated = draftFromCustomerScenario(
+      created.document,
+      layoutA,
+      "Asia/Tokyo",
+      "2026-12-06",
+    );
+    const copyDraft = {
+      ...hydrated,
+      title: `${hydrated.title} (copy)`,
+    };
+    const copyId = slugifyScenarioId(copyDraft.title, "custom-scenario");
+    expect(copyId).not.toBe(created.document.scenarioId);
+
+    const duplicated = buildCustomerScenarioDocument(
+      copyDraft,
+      summaryA,
+      layoutA,
+      copyId,
+    );
+    expect(duplicated.ok).toBe(true);
+    if (!duplicated.ok) return;
+    expect(duplicated.document.scenarioId).toBe(copyId);
+    expect(duplicated.document.staff).toEqual(created.document.staff);
+    expect(duplicated.document.workflows).toEqual(created.document.workflows);
+    const compiled = await compileCustomerScenario(
+      duplicated.document,
+      layoutA,
+    );
+    expect(compiled).toMatchObject({ ok: true });
+  });
 });

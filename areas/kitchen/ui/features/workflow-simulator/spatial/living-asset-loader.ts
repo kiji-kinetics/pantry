@@ -1,16 +1,20 @@
 import * as THREE from "three";
 import { clone as cloneSkinnedObject } from "three/addons/utils/SkeletonUtils.js";
 import { loadVisual, preloadVisual } from "../../scene/asset-loader";
-import humanPatissierUrl from "../../../../../../assets/bakery-living/human-patissier.glb?url";
+import humanPatissierFemaleUrl from "../../../../../../assets/bakery-living/human-patissier-female.glb?url";
+import humanPatissierMaleUrl from "../../../../../../assets/bakery-living/human-patissier-male.glb?url";
 import botanicalPlantersUrl from "../../../../../../assets/bakery-living/botanical-planters.glb?url";
 
-const HUMAN_PATISSIER_GLB_SHA256 =
-  "ae7bdcdb270932b4dd430b9a53640275691f77ae55fbc6873038abf06e50d9ae";
+const HUMAN_PATISSIER_MALE_GLB_SHA256 =
+  "ec1b55432a16cd5938ead4c0b1d433434a18cfe624e36eaa7a8f9cd360649660";
+const HUMAN_PATISSIER_FEMALE_GLB_SHA256 =
+  "171497784b30001b038c7412ad39bd7d47ba106c683d2e2aac07445246fdbf3f";
 const BOTANICAL_PLANTERS_GLB_SHA256 =
   "4d3aeea2326cb10f2f21badd9aba9174e0798c341061840b79dd65b4838c7ddf";
 
+/** The two figures, in the order that `FigureModel` counts them: the male one, then the female one. */
 export type LivingAssetTemplates = Readonly<{
-  humanScene: THREE.Group;
+  humanScenes: readonly [THREE.Group, THREE.Group];
   plantersScene: THREE.Group;
 }>;
 
@@ -29,8 +33,13 @@ export function ensureLivingAssetsLoaded(
     const internalAbort = new AbortController();
     loadingPromise = Promise.all([
       loadVisual(
-        humanPatissierUrl,
-        HUMAN_PATISSIER_GLB_SHA256,
+        humanPatissierMaleUrl,
+        HUMAN_PATISSIER_MALE_GLB_SHA256,
+        internalAbort.signal,
+      ),
+      loadVisual(
+        humanPatissierFemaleUrl,
+        HUMAN_PATISSIER_FEMALE_GLB_SHA256,
         internalAbort.signal,
       ),
       loadVisual(
@@ -39,10 +48,14 @@ export function ensureLivingAssetsLoaded(
         internalAbort.signal,
       ),
     ])
-      .then(([humanScene, plantersScene]) => {
-        humanScene.updateMatrixWorld(true);
+      .then(([maleScene, femaleScene, plantersScene]) => {
+        maleScene.updateMatrixWorld(true);
+        femaleScene.updateMatrixWorld(true);
         plantersScene.updateMatrixWorld(true);
-        const templates: LivingAssetTemplates = { humanScene, plantersScene };
+        const templates: LivingAssetTemplates = {
+          humanScenes: [maleScene, femaleScene],
+          plantersScene,
+        };
         cachedTemplates = templates;
         for (const fn of readyListeners) fn();
         readyListeners.clear();
@@ -125,7 +138,8 @@ export function cloneOwnedLivingSubtree(
 }
 
 if (typeof fetch === "function" && typeof crypto !== "undefined") {
-  preloadVisual(humanPatissierUrl, HUMAN_PATISSIER_GLB_SHA256);
+  preloadVisual(humanPatissierMaleUrl, HUMAN_PATISSIER_MALE_GLB_SHA256);
+  preloadVisual(humanPatissierFemaleUrl, HUMAN_PATISSIER_FEMALE_GLB_SHA256);
   preloadVisual(botanicalPlantersUrl, BOTANICAL_PLANTERS_GLB_SHA256);
   void ensureLivingAssetsLoaded().catch(() => {});
 }

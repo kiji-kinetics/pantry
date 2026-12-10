@@ -25,7 +25,7 @@ wait, except the steps in "Steps that do not need a shop".
 | Plan                                                                 | State on 2026-11-18                                                                                                |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | [82 — Portal voice control](history/plan-82-portal-voice-control.md) | Phases 0–3 and D9–D12 in production, with the wake model fault. Phase 4 (the owner's shift) and Phase 5 remain.    |
-| [82B — Ambient voice](plan-82B-ambient-voice.md)                     | Draft. Nothing is built. Decisions D1–D9 need the owner.                                                           |
+| 82B — Ambient voice                                                  | Removed on 2026-12-10. The owner no longer needs it. Nothing was built.                                            |
 | [82C — Speech engines](history/plan-82C-speech-engines.md)           | Phases 0–3 in production (service 0.5.1). D5, the week of use and Phase 4 are deferred until the owner has a shop. |
 
 ## What runs in production
@@ -144,8 +144,7 @@ These wait until the owner has a shop. Do not ask the owner for them before that
    `voice-recorder.html?only=room`. Run the D5 bench (the command is in Plan 82C, "Deferred"). If
    D5 passes, a manager chooses Qwen3-ASR for the shop Mac for 7 days. If the week passes, Plan
    82C Phase 4 makes the Platform write Qwen3-ASR as the engine of each new Mac (one release).
-3. **Plan 82B Phase 0 G0.1 and G0.3, and Phase 3.** The speaker check and the load test use staff
-   recordings in the shop.
+3. **Plan 82B.** Removed on 2026-12-10: the owner no longer needs voice with no wake phrase.
 
 ## Steps that do not need a shop
 
@@ -158,8 +157,7 @@ These wait until the owner has a shop. Do not ask the owner for them before that
    owner's decision, in production since 05:51 UTC (`pantry` `9cc4dc3b`): see "The wake phrase
    (Plan 91 phase 6)". The owner's first production wake worked on the same day, and
    `hey_satyr.onnx` left the Portal on `dev`. Open: the owner's real-voice check.
-6. **Plan 82B decisions.** The owner decides D1–D9. D9 needs counsel before any release, because a
-   speaker template can be personal information.
+6. **Plan 82B decisions.** Closed on 2026-12-10: the owner removed Plan 82B.
 7. **Plan 82 Phase 5: Japanese.** Measure Whisper latency on the Japanese phrases, pass
    `language: "ja"` on both paths, and build a Japanese phrase bank for approvals.
 8. **Small open checks.** A real Fn key press, the talk key with a real microphone, Safari on a

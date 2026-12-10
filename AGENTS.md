@@ -296,8 +296,12 @@ that each kind of change must include. `workers/platform/tests/AGENTS.md` adds r
   matters. If it does not, delete the test.
 - Use Computer Use to test a flow that needs Chrome, Slack or another desktop
   app. The owner is signed in to these apps. Computer Use only reads a browser
-  window, so drive Chrome with the Claude in Chrome tools. Do these steps
-  yourself. Do not ask the owner to do them.
+  window, so drive Chrome with the Claude in Chrome tools (or the
+  `chrome-devtools` MCP in Antigravity). Do these steps yourself. Do not ask
+  the owner to do them.
+- Passkey login does not work in the built-in browser pane. Always use the
+  external Chrome browser (where the owner is signed in) to log in to or
+  inspect authenticated Pantry pages.
 
 ## Persistence and deployment
 

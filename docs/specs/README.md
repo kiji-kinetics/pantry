@@ -171,7 +171,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 80     | COM-02      | [plan-80-underclerk-multi-tenant-backend.md](../history/plan-80-underclerk-multi-tenant-backend.md)                       |       85 |
 | Plan 81     | FND-09      | [plan-81-agent-portal-control.md](../history/plan-81-agent-portal-control.md)                                             |       51 |
 | Plan 82     | VOX-01      | [plan-82-portal-voice-control.md](../history/plan-82-portal-voice-control.md)                                             |       68 |
-| Plan 82B    | A plan      | [plan-82B-ambient-voice.md](../plan-82B-ambient-voice.md)                                                                 |        0 |
+| Plan 82B    | Removed     | —                                                                                                                         |        0 |
 | Plan 82C    | VOX-01      | [plan-82C-speech-engines.md](../history/plan-82C-speech-engines.md)                                                       |       68 |
 | Plan 83     | INB-01      | [plan-83-one-inbox.md](../history/plan-83-one-inbox.md)                                                                   |       18 |
 | Plan 84     | KIT-03      | [plan-84-general-workflow-canvas.md](../history/plan-84-general-workflow-canvas.md)                                       |       32 |

@@ -110,6 +110,8 @@ services/shop-gateway/dist/
 /docs/brand/kiji/appliances-images/
 
 # Large files in R2 (written by scripts/repo-binaries.mjs; fetch them with its fetch command)
+/assets/bakery-living/human-patissier-female.glb
+/assets/bakery-living/human-patissier-male.glb
 /docs/evidence/experiment-1/sdk-adoption/actor-recovery-results.json
 /docs/evidence/experiment-1/sdk-adoption/fault-results.json
 /docs/evidence/experiment-1/sdk-adoption/live-comparison-results.json

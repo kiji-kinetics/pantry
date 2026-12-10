@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { addFigureInkLines, applyFigureCelLook } from "./figure-cel-look";
 import { buildContactShadowPad } from "./floor-plan-fixtures";
 import {
   cloneOwnedLivingSubtree,
@@ -35,10 +36,17 @@ export type ArticulatedHumanWorker = Readonly<{
 }>;
 
 const WORKER_ACCENT_HEX = [0x3f72af, 0xb5543c, 0x4f8a4b] as const;
-const WORKER_SKIN_HEX = [0xe8be9e, 0xd8a47f, 0xf0c8ad] as const;
-const WORKER_HAIR_HEX = [0x241c18, 0x4a2f1d, 0x35281e] as const;
 const CUSTOMER_COAT_HEX = [0xc29b70, 0x4b6358, 0x3b4d6b, 0x8c584c] as const;
 const CUSTOMER_SCARF_HEX = [0xf3ece0, 0xdbe4dd, 0xe8dfd1, 0xf4e3d7] as const;
+/**
+ * The hair of visitors, for each figure file in `FigureModel` order. None is the
+ * hair of the file, so a visitor does not look like a patissier. The brows of a
+ * file are painted in its hair colour, so each list stays near those brows.
+ */
+const VISITOR_HAIR_HEX: readonly [readonly number[], readonly number[]] = [
+  [0x6e4129, 0x2a201c, 0x8a6446], // chestnut, near black, light brown
+  [0x55301f, 0xb3824f, 0x3a2a22], // dark chestnut, honey, deep brown
+];
 
 const PELVIS_REST_Y = 0.84;
 const IDENTITY_QUAT = new THREE.Quaternion();
@@ -46,18 +54,9 @@ const TMP_QUAT_A = new THREE.Quaternion();
 const TMP_QUAT_B = new THREE.Quaternion();
 const TMP_VEC = new THREE.Vector3();
 
-const CHEF_ONLY_MESHES = [
-  "chef_apron",
-  "chef_accent_trim",
-  "chef_buttons",
-  "chef_thermometer",
-  "chef_side_towel",
-  "chef_toque",
-  "chef_toque_piping",
-  "mesh_hair_chef",
-] as const;
+const CHEF_ONLY_MESHES = ["chef_apron", "chef_toque"] as const;
 
-const VISITOR_ONLY_MESHES = ["customer_scarf", "mesh_hair_visitor"] as const;
+const VISITOR_ONLY_MESHES = ["customer_scarf"] as const;
 
 type BoundBone = Readonly<{
   bone: THREE.Bone;
@@ -68,14 +67,21 @@ type BoundBone = Readonly<{
   parentWorldBindQuatInv: THREE.Quaternion;
 }>;
 
+/** Which of the two figure files: 0 is the male one, 1 the female one. */
+type FigureModel = 0 | 1;
+
+/**
+ * A figure keeps the skin of its file. The accent colours the apron or the
+ * scarf. A patissier keeps the shirt and the hair of the file. A visitor gets a
+ * coat colour and a hair colour (`VISITOR_HAIR_HEX`), so it looks like another
+ * person than the patissier of the same file.
+ */
 type FigureAppearanceSpec = Readonly<{
   role: "patissier" | "visitor";
-  skinColor: number | string;
-  hairColor: number | string;
+  model: FigureModel;
   accentColor: number | string;
-  jacketColor: number | string;
-  jacketRoughness: number;
-  trimColor: number | string;
+  coat?: Readonly<{ color: number | string; trimColor: number | string }>;
+  hair?: number | string;
 }>;
 
 type RigController = {
@@ -100,7 +106,8 @@ function mountRiggedFigureFromTemplates(
   spec: FigureAppearanceSpec,
   templates: LivingAssetTemplates,
 ): void {
-  const sourceArmature = templates.humanScene.getObjectByName("human_armature");
+  const humanScene = templates.humanScenes[spec.model];
+  const sourceArmature = humanScene.getObjectByName("human_armature");
   if (!sourceArmature) return;
 
   const armature = cloneOwnedLivingSubtree(sourceArmature);
@@ -130,30 +137,13 @@ function mountRiggedFigureFromTemplates(
     if (node instanceof THREE.SkinnedMesh) {
       skinnedMeshes.push(node);
     }
-    if (
-      node instanceof THREE.Mesh &&
-      node.material instanceof THREE.MeshStandardMaterial
-    ) {
-      const mat = node.material;
-      switch (mat.name) {
-        case "mat_skin":
-          mat.color.set(spec.skinColor);
-          break;
-        case "mat_hair":
-          mat.color.set(spec.hairColor);
-          break;
-        case "mat_accent":
-          mat.color.set(spec.accentColor);
-          break;
-        case "mat_jacket":
-          mat.color.set(spec.jacketColor);
-          mat.roughness = spec.jacketRoughness;
-          break;
-        case "mat_jacket_trim":
-          mat.color.set(spec.trimColor);
-          break;
-      }
-    }
+  });
+  const linedMeshes = applyFigureCelLook(armature, {
+    accent: spec.accentColor,
+    ...(spec.coat === undefined
+      ? {}
+      : { jacket: spec.coat.color, trim: spec.coat.trimColor }),
+    ...(spec.hair === undefined ? {} : { hair: spec.hair }),
   });
 
   const isChef = spec.role === "patissier";
@@ -165,9 +155,10 @@ function mountRiggedFigureFromTemplates(
     const part = armature.getObjectByName(name);
     if (part) part.visible = !isChef;
   }
+  addFigureInkLines(linedMeshes);
 
   const propName = isChef ? "prop_chef_vessel" : "prop_visitor_ballotin";
-  const propTemplate = templates.humanScene.getObjectByName(propName);
+  const propTemplate = humanScene.getObjectByName(propName);
   if (propTemplate && figure.carriedItemGroup.children.length === 0) {
     const propClone = cloneOwnedLivingSubtree(propTemplate);
     propClone.position.set(0, 0, 0);
@@ -363,10 +354,6 @@ export function buildArticulatedHumanWorker(
     resolvedAccent ??
     WORKER_ACCENT_HEX[safeIndex % WORKER_ACCENT_HEX.length] ??
     0x3f72af;
-  const skinColor =
-    WORKER_SKIN_HEX[safeIndex % WORKER_SKIN_HEX.length] ?? 0xe8be9e;
-  const hairColor =
-    WORKER_HAIR_HEX[safeIndex % WORKER_HAIR_HEX.length] ?? 0x241c18;
 
   return buildRiggedFigure(
     `human-worker-${safeIndex}`,
@@ -376,12 +363,8 @@ export function buildArticulatedHumanWorker(
     },
     {
       role: "patissier",
-      skinColor,
-      hairColor,
+      model: safeIndex % 2 === 0 ? 0 : 1,
       accentColor: accent,
-      jacketColor: 0xf8fafc,
-      jacketRoughness: 0.56,
-      trimColor: 0xcbd5e1,
     },
   );
 }
@@ -505,17 +488,20 @@ export function buildArticulatedCustomerVisitor(
   coatColor?: number | string,
 ): ArticulatedHumanWorker {
   const safeIndex = Math.max(0, Math.floor(Math.abs(customerIndex)));
+  // the other figure first, so a patissier and the first visitor differ
+  const model: FigureModel = safeIndex % 2 === 0 ? 1 : 0;
+  // the visitors alternate between the two files: this is the n-th of its file
+  const ofFile = Math.floor(safeIndex / 2);
+  // Each file wears each coat in turn, and two visitors in a row differ. With
+  // the index alone, the visitors of one file would only get every other coat.
+  const look = safeIndex + ofFile;
   const scarfHex =
-    CUSTOMER_SCARF_HEX[safeIndex % CUSTOMER_SCARF_HEX.length] ?? 0xf3ece0;
+    CUSTOMER_SCARF_HEX[look % CUSTOMER_SCARF_HEX.length] ?? 0xf3ece0;
   const coatHex =
-    coatColor ??
-    CUSTOMER_COAT_HEX[safeIndex % CUSTOMER_COAT_HEX.length] ??
-    0xc29b70;
-  const skinColor =
-    WORKER_SKIN_HEX[(safeIndex + 1) % WORKER_SKIN_HEX.length] ?? 0xe8be9e;
-  const hairColor =
-    WORKER_HAIR_HEX[(safeIndex + 1) % WORKER_HAIR_HEX.length] ?? 0x35281e;
+    coatColor ?? CUSTOMER_COAT_HEX[look % CUSTOMER_COAT_HEX.length] ?? 0xc29b70;
   const trimColor = new THREE.Color(coatHex).multiplyScalar(0.84).getHex();
+  const hairs = VISITOR_HAIR_HEX[model];
+  const hair = hairs[ofFile % hairs.length];
 
   return buildRiggedFigure(
     `customer-visitor-${safeIndex}`,
@@ -525,12 +511,10 @@ export function buildArticulatedCustomerVisitor(
     },
     {
       role: "visitor",
-      skinColor,
-      hairColor,
+      model,
       accentColor: scarfHex,
-      jacketColor: coatHex,
-      jacketRoughness: 0.64,
-      trimColor,
+      coat: { color: coatHex, trimColor },
+      ...(hair === undefined ? {} : { hair }),
     },
   );
 }

@@ -1,7 +1,12 @@
 import React from "react";
 import { X } from "lucide-react";
 import { COMMON_MESSAGES } from "./common-messages";
-import { cancelDialog, useHeldWhileClosed, useSyncedDialog } from "./dialog";
+import {
+  cancelDialog,
+  isBackdropClick,
+  useHeldWhileClosed,
+  useSyncedDialog,
+} from "./dialog";
 import { useMessages } from "./language";
 import "./side-drawer.css";
 
@@ -30,6 +35,7 @@ export type SideDrawerProps = {
 export function SideDrawer(props: SideDrawerProps): React.ReactNode {
   const ownRef = React.useRef<HTMLDialogElement>(null);
   const dialog = props.dialogRef ?? ownRef;
+  const backdropPress = React.useRef(false);
   const headingId = React.useId();
   const common = useMessages(COMMON_MESSAGES);
   const present = useSyncedDialog(dialog, props.open);
@@ -41,8 +47,14 @@ export function SideDrawer(props: SideDrawerProps): React.ReactNode {
       // A drawer slides in from its edge instead of the modal fade.
       data-own-motion=""
       aria-labelledby={headingId}
+      onPointerDown={(event) => {
+        backdropPress.current = isBackdropClick(event);
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) props.close();
+        const startedOnBackdrop = backdropPress.current;
+        backdropPress.current = false;
+        if (event.detail > 0 && !startedOnBackdrop) return;
+        if (isBackdropClick(event)) props.close();
       }}
       onCancel={cancelDialog.bind(null, props.close)}
     >
