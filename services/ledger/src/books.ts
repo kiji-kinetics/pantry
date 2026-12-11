@@ -10,6 +10,7 @@ import {
   type LedgerBooks,
   type LedgerBooksState,
   type LedgerEntry,
+  type LedgerEntryList,
   type LedgerEntryQuery,
   type LedgerErrorCode,
   type LedgerLine,
@@ -43,6 +44,13 @@ export function refused(
   message: string,
 ): LedgerOutcome<never> {
   return { ok: false, refusal: { code, message } };
+}
+
+/** The refusal of a change, thrown only to roll its transaction back. */
+class RolledBack extends Error {
+  constructor(readonly refusal: LedgerRefusal) {
+    super(refusal.code);
+  }
 }
 
 function done<T>(value: T): LedgerOutcome<T> {
@@ -79,6 +87,24 @@ export class LedgerBooksStore {
     this.#clock = clock;
   }
 
+  /**
+   * Runs one change in one transaction. A refusal rolls the whole change
+   * back, so a setup that fails half way keeps no account and no row.
+   */
+  #transaction<T>(run: () => LedgerOutcome<T>): LedgerOutcome<T> {
+    try {
+      return this.#storage.transactionSync(() => {
+        const outcome = run();
+        if (!outcome.ok) throw new RolledBack(outcome.refusal);
+        return outcome;
+      });
+    } catch (error) {
+      if (error instanceof RolledBack)
+        return { ok: false, refusal: error.refusal };
+      throw error;
+    }
+  }
+
   exists(): boolean {
     return schemaExists(this.#sql);
   }
@@ -89,7 +115,7 @@ export class LedgerBooksStore {
     installationId: string,
     scopes: readonly string[],
   ): LedgerOutcome<LedgerBooksState> {
-    return this.#storage.transactionSync(() => {
+    return this.#transaction(() => {
       if (!this.exists()) {
         createSchema(this.#sql);
         this.#sql.exec(
@@ -147,7 +173,7 @@ export class LedgerBooksStore {
 
   /** The setup: the form, the business year, the chart and the opening entry. */
   setUp(input: SetUpLedgerBooks): LedgerOutcome<LedgerBooksState> {
-    return this.#storage.transactionSync(() => {
+    return this.#transaction(() => {
       if (this.#books() !== undefined)
         return refused("books_already_set_up", "The books are set up");
       const pack = ledgerPack(input.pack);
@@ -157,6 +183,18 @@ export class LedgerBooksStore {
         return refused(
           "request_invalid",
           "A plain pack needs the accounts of the chart",
+        );
+      const retainedEarnings =
+        chart?.retainedEarningsAccountCode ?? input.retainedEarningsAccountCode;
+      if (
+        retainedEarnings === undefined ||
+        !accounts.some(
+          (each) => each.code === retainedEarnings && each.kind === "equity",
+        )
+      )
+        return refused(
+          "request_invalid",
+          "The books need an equity account for the profit of earlier years",
         );
       for (const [position, account] of accounts.entries()) {
         const added = this.#insertAccount(pack, account, position);
@@ -171,7 +209,7 @@ export class LedgerBooksStore {
       }
       const openingEntryId = this.#clock.newId("ent");
       this.#sql.exec(
-        "INSERT INTO ledger_books (books_id, form, business_year_start_month, first_month, currency, tax_method, pack, opening_entry_id, set_up_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO ledger_books (books_id, form, business_year_start_month, first_month, currency, tax_method, pack, retained_earnings_account_code, opening_entry_id, set_up_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         this.#booksId,
         input.form,
         input.businessYearStartMonth,
@@ -179,6 +217,7 @@ export class LedgerBooksStore {
         input.currency,
         input.taxMethod,
         input.pack,
+        retainedEarnings,
         openingEntryId,
         this.#clock.now(),
       );
@@ -198,7 +237,7 @@ export class LedgerBooksStore {
   }
 
   addAccount(input: AddLedgerAccount): LedgerOutcome<LedgerBooksState> {
-    return this.#storage.transactionSync(() => {
+    return this.#transaction(() => {
       const books = this.#books();
       if (books === undefined) return notSetUp();
       const position = sqlNumber(
@@ -218,7 +257,7 @@ export class LedgerBooksStore {
     accountCode: string,
     input: RenameLedgerAccount,
   ): LedgerOutcome<LedgerBooksState> {
-    return this.#storage.transactionSync(() => {
+    return this.#transaction(() => {
       if (this.#books() === undefined) return notSetUp();
       const changed = sqlRows(
         this.#sql,
@@ -234,7 +273,7 @@ export class LedgerBooksStore {
   }
 
   addSubAccount(input: AddLedgerSubAccount): LedgerOutcome<LedgerBooksState> {
-    return this.#storage.transactionSync(() => {
+    return this.#transaction(() => {
       const books = this.#books();
       if (books === undefined) return notSetUp();
       const added = this.#insertSubAccount(ledgerPack(books.pack), input);
@@ -243,7 +282,7 @@ export class LedgerBooksStore {
   }
 
   post(input: PostLedgerEntry): LedgerOutcome<LedgerEntry> {
-    return this.#storage.transactionSync(() => {
+    return this.#transaction(() => {
       if (this.#books() === undefined) return notSetUp();
       return this.#post(input, this.#clock.newId("ent"));
     });
@@ -254,7 +293,7 @@ export class LedgerBooksStore {
     entryId: string,
     input: ReverseLedgerEntry,
   ): LedgerOutcome<LedgerEntry> {
-    return this.#storage.transactionSync(() => {
+    return this.#transaction(() => {
       if (this.#books() === undefined) return notSetUp();
       const entry = this.readEntry(entryId);
       if (entry === undefined)
@@ -293,7 +332,7 @@ export class LedgerBooksStore {
     documentId: string,
     actor: LedgerActor,
   ): LedgerOutcome<LedgerEntry> {
-    return this.#storage.transactionSync(() => {
+    return this.#transaction(() => {
       if (this.readEntry(entryId) === undefined)
         return refused("entry_not_found", `No entry ${entryId}`);
       if (!this.#documentExists(documentId))
@@ -320,9 +359,10 @@ export class LedgerBooksStore {
     return row === undefined ? undefined : this.#hydrate(row);
   }
 
-  listEntries(query: LedgerEntryQuery): LedgerEntry[] {
+  /** One page of entries in book order; `nextCursor` names the next page. */
+  listEntries(query: LedgerEntryQuery): LedgerEntryList {
     const conditions: string[] = [];
-    const bindings: string[] = [];
+    const bindings: (string | number)[] = [];
     if (query.month !== undefined) {
       conditions.push("e.period = ?");
       bindings.push(query.month);
@@ -341,13 +381,28 @@ export class LedgerBooksStore {
       );
       bindings.push(query.accountCode);
     }
+    const after = parseEntryCursor(query.cursor);
+    if (after !== undefined) {
+      conditions.push("(e.book_date, e.seq) > (?, ?)");
+      bindings.push(after.bookDate, after.seq);
+    }
     const where =
       conditions.length === 0 ? "" : `WHERE ${conditions.join(" AND ")}`;
-    return sqlRows(
+    const rows = sqlRows(
       this.#sql,
-      `${ENTRY_SELECT} ${where} ORDER BY e.book_date, e.seq LIMIT 500`,
+      `${ENTRY_SELECT} ${where} ORDER BY e.book_date, e.seq LIMIT ?`,
       ...bindings,
-    ).map((row) => this.#hydrate(row));
+      ENTRY_PAGE_SIZE + 1,
+    );
+    const page = rows.slice(0, ENTRY_PAGE_SIZE);
+    const last = page.at(-1);
+    return {
+      entries: page.map((row) => this.#hydrate(row)),
+      nextCursor:
+        rows.length > ENTRY_PAGE_SIZE && last !== undefined
+          ? `${sqlText(last, "book_date")}.${sqlNumber(last, "seq")}`
+          : null,
+    };
   }
 
   listPeriods(): LedgerOutcome<LedgerPeriodList> {
@@ -388,7 +443,7 @@ export class LedgerBooksStore {
     month: string,
     actor: LedgerActor,
   ): LedgerOutcome<LedgerPeriodList> {
-    return this.#storage.transactionSync(() => {
+    return this.#transaction(() => {
       const books = this.#books();
       if (books === undefined) return notSetUp();
       if (month < books.firstMonth)
@@ -755,6 +810,10 @@ export class LedgerBooksStore {
       currency: sqlText(row, "currency") as LedgerBooks["currency"],
       taxMethod: sqlText(row, "tax_method") as LedgerBooks["taxMethod"],
       pack: sqlText(row, "pack") as LedgerPack,
+      retainedEarningsAccountCode: sqlText(
+        row,
+        "retained_earnings_account_code",
+      ),
       openingEntryId: sqlText(row, "opening_entry_id"),
       setUpAt: sqlText(row, "set_up_at"),
     };
@@ -850,6 +909,22 @@ export class LedgerBooksStore {
   }
 }
 
+/** The entries of one page of the entry list. */
+const ENTRY_PAGE_SIZE = 500;
+
+/** The book date and the sequence of the last entry of a page. */
+function parseEntryCursor(
+  cursor: string | undefined,
+): Readonly<{ bookDate: string; seq: number }> | undefined {
+  const match =
+    cursor === undefined
+      ? null
+      : /^([0-9]{4}-[0-9]{2}-[0-9]{2})\.([0-9]{1,15})$/u.exec(cursor);
+  return match === null
+    ? undefined
+    : { bookDate: match[1]!, seq: Number(match[2]) };
+}
+
 const ENTRY_SELECT = `SELECT e.*, (SELECT r.entry_id FROM ledger_entry r WHERE r.reverses_entry_id = e.entry_id) AS reversed_by_entry_id FROM ledger_entry e`;
 
 function reversedLine(line: LedgerLine): LedgerLineInput {
@@ -896,7 +971,7 @@ function validDate(value: string): boolean {
 }
 
 /** Each month from `first` to `last`, both included. */
-export function monthsBetween(first: string, last: string): string[] {
+function monthsBetween(first: string, last: string): string[] {
   const months: string[] = [];
   let [year, month] = first.split("-").map(Number) as [number, number];
   for (let guard = 0; guard < 1200; guard += 1) {

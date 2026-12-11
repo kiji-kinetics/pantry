@@ -17,6 +17,7 @@ import { integrationToolServices } from "@kiji-kinetics/area-integrations/server
 import { jevToolServices } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/turn-services";
 import { hoursToolServices } from "@kiji-kinetics/area-cafe/server/agent-tools/hours/turn-services";
 import { rosterToolServices } from "@kiji-kinetics/area-cafe/server/agent-tools/roster/turn-services";
+import { booksToolServices } from "@kiji-kinetics/area-books/server/agent-tools/books/turn-services";
 import {
   kitchenToolServices,
   pageViewCommandExecutor,
@@ -88,6 +89,7 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
       jev: jevToolServices(turn, stage),
       hours: hoursToolServices(turn, stage),
       roster: rosterToolServices(turn),
+      books: booksToolServices(turn, stage),
       organisation: organisationToolServices(turn),
       menu: {
         ...menuToolServices(turn),

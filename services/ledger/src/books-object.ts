@@ -149,12 +149,14 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         );
       case "list_entries": {
         const query = Object.fromEntries(
-          ["month", "accountCode", "sourceKind", "sourceId"].flatMap((name) => {
-            const value = url.searchParams.get(name);
-            return value === null ? [] : [[name, value]];
-          }),
+          ["month", "accountCode", "sourceKind", "sourceId", "cursor"].flatMap(
+            (name) => {
+              const value = url.searchParams.get(name);
+              return value === null ? [] : [[name, value]];
+            },
+          ),
         );
-        return json(200, { entries: store.listEntries(query) });
+        return json(200, store.listEntries(query));
       }
       case "read_entry": {
         const entry = store.readEntry(route.params.entryId!);
@@ -232,15 +234,16 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
             code: "books_not_set_up",
             message: "Set up the books first",
           });
-        const account = store
-          .accounts()
-          .find((each) => each.code === route.params.accountCode);
+        const accounts = store.accounts();
+        const account = accounts.find(
+          (each) => each.code === route.params.accountCode,
+        );
         if (account === undefined)
           return refusal({
             code: "account_unknown",
             message: "No such account",
           });
-        return json(200, accountLedger(sql, books, account, month));
+        return json(200, accountLedger(sql, books, accounts, account, month));
       }
       case "provision_books":
       case "erase_books":

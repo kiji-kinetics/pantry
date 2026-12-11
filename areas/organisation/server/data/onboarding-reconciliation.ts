@@ -48,6 +48,7 @@ import { resolveActiveOrganisationPlacementRecord } from "@kiji-kinetics/tenancy
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { SessionActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { closeOrganisationCommerceMerchants } from "@kiji-kinetics/area-commerce-contract/server/merchant-closure";
+import { eraseOrganisationBooks } from "@kiji-kinetics/area-books-contract/server/ledger-access";
 import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
@@ -1316,6 +1317,13 @@ async function reconcileArchivedOrganisation(
       db,
       organisation.organisationId,
     );
+    // The books of the Organisation in the ledger engine, and their files,
+    // end with it before the D1 erase removes the binding (Plan 110).
+    const booksErased = await eraseOrganisationBooks(
+      env,
+      db,
+      organisation.organisationId,
+    );
     // The Slack workspaces that this Organisation's Vault serves keep their
     // bot token in the Vault of an Organisation that still uses them.
     const slackCredentialsMoved = await releaseSlackInstallationCredentials({
@@ -1329,6 +1337,7 @@ async function reconcileArchivedOrganisation(
       harnessErasure.repairCount +
       connectorsPurged +
       merchantsClosed +
+      booksErased +
       slackCredentialsMoved +
       (await purgeArchivedOrganisation({
         db,

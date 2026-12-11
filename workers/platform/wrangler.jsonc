@@ -126,6 +126,11 @@
           "binding": "COMMERCE",
           "service": "pantry-commerce",
         },
+        // The ledger engine (Plan 110). It deploys before this Worker.
+        {
+          "binding": "LEDGER",
+          "service": "pantry-ledger",
+        },
         {
           "binding": "MODEL_EXIT",
           "service": "pantry-model-exit-local",
@@ -351,6 +356,11 @@
           "binding": "COMMERCE",
           "service": "pantry-commerce",
         },
+        // The ledger engine (Plan 110). It deploys before this Worker.
+        {
+          "binding": "LEDGER",
+          "service": "pantry-ledger",
+        },
         // Plan 73: every direct model-provider request leaves through this
         // Worker, which runs near AWS Tokyo. It deploys first.
         {
@@ -380,6 +390,7 @@
           "GDRIVE_OAUTH_CLIENT_SECRET",
           "GDRIVE_PICKER_API_KEY",
           "COMMERCE_SERVICE_TOKEN",
+          "LEDGER_SERVICE_TOKEN",
           "OPENROUTER_API_KEY",
           "TYPESAFE_API_KEY",
           "WHATSAPP_APP_SECRET",

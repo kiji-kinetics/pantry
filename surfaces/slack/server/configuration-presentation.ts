@@ -61,6 +61,14 @@ export function presentConfigurationCommand(
     return presentBakeStockLevel(draft.level);
   if (draft.family === "hand_bake") return presentHandBake(draft.bake);
   if (draft.family === "shop_hours") return presentShopHours(draft.change);
+  if (draft.family === "ledger_entry_reverse")
+    return {
+      summary: `Reverse the entry of ${draft.reversal.entryBookDate}, "${draft.reversal.entryMemo}" (${draft.reversal.entryTotalText}). Reason: ${draft.reversal.reason}`,
+      actionLabel: "Reverse the entry",
+      consequence:
+        "The books get a new entry with each line on the other side. The first entry stays in the books; the Books page shows both.",
+      portalSection: "overview",
+    };
   return draft.family === "offer_price_allowance"
     ? presentOfferPriceAllowance(draft.allowance)
     : presentAgentOperation(draft.operation);

@@ -98,7 +98,11 @@
     "@kiji-kinetics/area-cafe-contract": "workspace:*",
     "@kiji-kinetics/area-integrations-contract": "workspace:*",
     "@kiji-kinetics/area-organisation-contract": "workspace:*",
-    "typebox": "1.3.27"
+    "typebox": "1.3.27",
+    "@kiji-kinetics/area-books": "workspace:*",
+    "@kiji-kinetics/area-books-contract": "workspace:*",
+    "@kiji-kinetics/ledger-client": "workspace:*",
+    "@kiji-kinetics/ledger-contracts": "workspace:*"
   },
   "devDependencies": {
     "yjs": "13.6.32",

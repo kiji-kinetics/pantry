@@ -1,0 +1,207 @@
+/* The Books page (Plan 110): plain tables in the table size, with the
+   numbers aligned on the right. Every colour is a theme token. */
+.books {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  color: var(--pantry-ink);
+}
+
+.books-setup {
+  max-width: 760px;
+}
+
+.books-setup h2,
+.books-setup h3,
+.books-detail h3 {
+  margin: 0;
+  color: var(--pantry-ink-strong);
+}
+
+.books-muted {
+  margin: 0;
+  color: var(--pantry-ink-muted);
+}
+
+.books-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: end;
+}
+
+.books-fields label,
+.books-amount,
+.books-reverse label {
+  display: grid;
+  gap: 4px;
+}
+
+.books-memo {
+  flex: 1 1 220px;
+}
+
+.books-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.books-table th,
+.books-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--pantry-border);
+  text-align: start;
+  font-weight: normal;
+}
+
+.books-table thead th {
+  color: var(--pantry-ink-muted);
+}
+
+.books-table tfoot th,
+.books-table tfoot td {
+  color: var(--pantry-ink-strong);
+  border-bottom: none;
+}
+
+.books-number {
+  text-align: end !important;
+  white-space: nowrap;
+}
+
+.books-nowrap {
+  white-space: nowrap;
+}
+
+/* A row link is text in its table: no ring of the global button. */
+.books-row-link {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  min-height: 0;
+  background: none;
+  color: var(--pantry-ink-strong);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.books-row-link:hover,
+.books-row-link:focus-visible {
+  text-decoration: underline;
+}
+
+.books-detail {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.books-entries {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.books-entry {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--pantry-border);
+}
+
+.books-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.books-entry-memo {
+  flex: 1 1 auto;
+  color: var(--pantry-ink-strong);
+}
+
+.books-tag {
+  padding: 0 8px;
+  border-radius: var(--pantry-radius-pill);
+  background: var(--pantry-selected);
+  color: var(--pantry-ink);
+}
+
+.books-lines-table td {
+  border-bottom: none;
+  padding: 2px 8px;
+}
+
+.books-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.books-lines legend {
+  margin-bottom: 4px;
+  color: var(--pantry-ink-muted);
+}
+
+.books-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: end;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--pantry-border);
+}
+
+.books-line > label {
+  display: grid;
+  gap: 4px;
+}
+
+.books-account {
+  flex: 1 1 220px;
+}
+
+.books-line .pantry-select-trigger {
+  inline-size: 100%;
+  min-inline-size: 140px;
+}
+
+.books-lines-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.books-lines-foot p {
+  margin: 0;
+  color: var(--pantry-ink-muted);
+}
+
+.books-reverse {
+  display: grid;
+  gap: 8px;
+}
+
+.books-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* The month, the account ledger and a new entry need the width of a table. */
+.side-drawer.books-drawer[open] {
+  inline-size: min(680px, 100vw);
+}
+
+.books-scroll {
+  overflow-x: auto;
+}

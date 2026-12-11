@@ -12,6 +12,7 @@ import { sameSecret, bearerToken } from "../../src/access.ts";
 
 const SQL_ROUTE = /^\/__test\/books\/([a-z0-9][a-z0-9_.-]{0,63})\/sql$/u;
 
+/** @public workerd reads the class of the books object. */
 export class LedgerBooksDO extends ProductionBooksDO {
   override async fetch(request: Request): Promise<Response> {
     if (!SQL_ROUTE.test(new URL(request.url).pathname))
@@ -26,6 +27,7 @@ export class LedgerBooksDO extends ProductionBooksDO {
   }
 }
 
+/** @public workerd reads the fetch handler of the Worker. */
 export default {
   async fetch(request: Request, env: LedgerEnv): Promise<Response> {
     const match = SQL_ROUTE.exec(new URL(request.url).pathname);

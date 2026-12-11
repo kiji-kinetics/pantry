@@ -89,6 +89,32 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   const erase = await app.erase(BOOKS);
   expect(erase.ok ? "erased" : erase.code).toBe("forbidden");
 
+  // A setup whose opening entry does not balance keeps nothing: the chart,
+  // the books row and the opening go back together, and a second try works.
+  const failedSetUp = await app.setUp(BOOKS, {
+    form: "sole_proprietor",
+    businessYearStartMonth: 7,
+    firstMonth: "2026-07",
+    currency: "AUD",
+    taxMethod: "standard",
+    pack: "plain",
+    retainedEarningsAccountCode: "capital",
+    accounts: [
+      { code: "cash", nameJa: "現金", nameEn: "Cash", kind: "asset" },
+      { code: "capital", nameJa: "元入金", nameEn: "Capital", kind: "equity" },
+    ],
+    opening: {
+      memo: "Opening balances that do not balance",
+      lines: [line("cash", "debit", 50_000), line("capital", "credit", 40_000)],
+    },
+    actor: OWNER,
+  });
+  expect(failedSetUp.ok ? "set up" : failedSetUp.code).toBe("entry_unbalanced");
+  const afterFailure = await app.readBooks(BOOKS);
+  expect(afterFailure.ok && afterFailure.value.state).toBe("not_set_up");
+  const leftRows = await testSql(BOOKS, "SELECT code FROM ledger_account");
+  expect(leftRows.rows).toEqual([]);
+
   const setUp = await app.setUp(BOOKS, {
     form: "sole_proprietor",
     businessYearStartMonth: 7,
@@ -96,6 +122,7 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     currency: "AUD",
     taxMethod: "standard",
     pack: "plain",
+    retainedEarningsAccountCode: "capital",
     accounts: [
       { code: "cash", nameJa: "現金", nameEn: "Cash", kind: "asset" },
       { code: "bank", nameJa: "預金", nameEn: "Bank", kind: "asset" },
@@ -320,6 +347,61 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     closing: 410_000,
   });
 
+  // The next business year starts in July 2027. The sales and the rent
+  // start again at zero, and the loss of the first year (sales 12,000 less
+  // rent 40,000) opens in the owner's capital, so the balances still agree.
+  await app.post(BOOKS, {
+    bookDate: "2027-07-02",
+    source: { kind: "corner.sale_day", id: "2027-07-02" },
+    memo: "Sales of 2 July 2027",
+    actor: OWNER,
+    lines: [line("cash", "debit", 3_000), line("sales", "credit", 3_000)],
+  });
+  const nextYear = await app.trialBalance(BOOKS, "2027-07");
+  const nextRows = nextYear.ok ? nextYear.value.rows : [];
+  expect(
+    Object.fromEntries(nextRows.map((row) => [row.accountCode, row.opening])),
+  ).toEqual({ cash: 62_000, bank: 410_000, capital: 472_000, sales: 0 });
+  const closingOf = (code: string) =>
+    nextRows.find((row) => row.accountCode === code)?.closing ?? 0;
+  expect(closingOf("cash") + closingOf("bank")).toBe(
+    closingOf("capital") + closingOf("sales"),
+  );
+  const capitalLedger = await app.accountLedger(BOOKS, "capital", "2027-07");
+  expect(capitalLedger.ok && capitalLedger.value.opening).toBe(472_000);
+
+  // A month of more than one page: the list says where the next page starts.
+  const busyDays = Array.from({ length: 505 }, (_, index) => index);
+  for (let start = 0; start < busyDays.length; start += 50)
+    await Promise.all(
+      busyDays.slice(start, start + 50).map((index) =>
+        app.post(BOOKS, {
+          bookDate: `2027-08-${String((index % 28) + 1).padStart(2, "0")}`,
+          source: { kind: "corner.sale", id: `sale-${index}` },
+          memo: `Sale ${index}`,
+          actor: OWNER,
+          lines: [line("cash", "debit", 10), line("sales", "credit", 10)],
+        }),
+      ),
+    );
+  const firstPage = await app.listEntries(BOOKS, { month: "2027-08" });
+  const nextCursor = firstPage.ok ? firstPage.value.nextCursor : null;
+  expect(firstPage.ok && firstPage.value.entries.length).toBe(500);
+  expect(nextCursor).not.toBeNull();
+  const lastPage = await app.listEntries(BOOKS, {
+    month: "2027-08",
+    cursor: nextCursor ?? "",
+  });
+  expect(lastPage.ok && lastPage.value.entries.length).toBe(5);
+  expect(lastPage.ok && lastPage.value.nextCursor).toBeNull();
+  const listed = new Set(
+    [
+      ...(firstPage.ok ? firstPage.value.entries : []),
+      ...(lastPage.ok ? lastPage.value.entries : []),
+    ].map((entry) => entry.source.id),
+  );
+  expect(listed.size).toBe(505);
+
   // The end of the books: the operator erases the object and its files.
   const erased = await operator.erase(BOOKS);
   expect(erased).toEqual({
@@ -345,7 +427,10 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
       triggerUpdate: update.error,
       triggerDelete: remove.error,
     },
+    failedSetUp: failedSetUp.ok ? null : failedSetUp.code,
     trialBalanceJuly: julyRows,
+    trialBalanceNextYear: nextRows,
+    pagedMonth: { entries: listed.size, firstPage: 500 },
     cashLedgerJuly: ledger.ok ? ledger.value : null,
     sharedDocument: shared.ok ? shared.value : null,
     erasure: erased.ok ? erased.value : null,

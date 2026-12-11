@@ -8,6 +8,7 @@ import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { configDefaults, defineConfig } from "vitest/config";
 import { unstable_readConfig } from "wrangler";
 
+import { builtWorkerArtifact } from "./tests/built-worker-cache";
 import { commerceFixtureWorkerArtifact } from "./tests/commerce-fixture-worker";
 import { shopGatewayAdapters } from "./tests/shop-gateway-adapters";
 import { simulationContainerAdapters } from "./tests/simulation-container-adapters";
@@ -33,6 +34,7 @@ const TEST_SECRET_BINDINGS = {
   PANTRY_STRIPE_BILLING_WEBHOOK_SECRET: "whsec_pantrybillinge2e",
   ORGANISATION_ADMIN_TOKEN: "organisation-admin-e2e-token-000000000000",
   COMMERCE_SERVICE_TOKEN: "commerce-e2e-token",
+  LEDGER_SERVICE_TOKEN: "ledger-e2e-operator-token",
   PANTRY_FAULT_INJECTION_TOKEN: "fault-injection-e2e-token-0000000000000",
   WHATSAPP_APP_SECRET: "whatsapp-e2e-app-secret",
 } as const;
@@ -225,6 +227,7 @@ async function cloudflareOptions() {
         codeModeSandboxWorker(),
         modelExitWorker(),
         commerceFixtureWorker(),
+        ledgerWorker(),
       ],
       bindings: {
         ...TEST_SECRET_BINDINGS,
@@ -255,6 +258,7 @@ async function cloudflareOptions() {
       },
       serviceBindings: {
         COMMERCE: { name: COMMERCE_FIXTURE_WORKER },
+        LEDGER: { name: LEDGER_WORKER },
         MODEL_EXIT: { name: MODEL_EXIT_WORKER },
         // The E2E runtime cannot run the ChatGPT exit container (Plan 75); an
         // entrypoint of the runner runs its steps instead.
@@ -346,6 +350,48 @@ function commerceFixtureWorker() {
     },
     // Webhook posts to the platform's origin reach the platform Worker.
     outboundService: { name: RUNNER_WORKER, entrypoint: "CommerceNetwork" },
+  };
+}
+
+const LEDGER_WORKER = "ledger-e2e";
+
+/**
+ * The ledger engine (Plan 110): its production Worker, built as a deployment
+ * builds it. The journeys reach it only through the binding `LEDGER`.
+ */
+function ledgerWorker() {
+  const artifact = builtWorkerArtifact({
+    cacheName: "pantry-ledger-worker",
+    sources: [
+      "services/ledger/src",
+      "services/ledger/scripts/build-worker.mjs",
+      "services/ledger/wrangler.jsonc",
+      "packages/ledger-contracts/src",
+      "packages/ledger-client/src",
+      "packages/contract-schema/src",
+      "packages/std/src",
+    ],
+    script: "services/ledger/scripts/build-worker.mjs",
+  });
+  const settings = JSON.parse(
+    readFileSync(join(artifact, "built-worker.json"), "utf8"),
+  ) as { compatibilityDate: string; compatibilityFlags: string[] };
+  const files = readdirSync(artifact).filter((file) => file.endsWith(".js"));
+  return {
+    name: LEDGER_WORKER,
+    modulesRoot: artifact,
+    compatibilityDate: settings.compatibilityDate,
+    compatibilityFlags: settings.compatibilityFlags,
+    modules: ["worker.js", ...files.filter((file) => file !== "worker.js")].map(
+      (file) => ({ type: "ESModule" as const, path: join(artifact, file) }),
+    ),
+    durableObjects: {
+      LEDGER_BOOKS: { className: "LedgerBooksDO", useSQLite: true },
+    },
+    r2Buckets: ["BUCKET"],
+    bindings: {
+      LEDGER_SERVICE_TOKEN: TEST_SECRET_BINDINGS.LEDGER_SERVICE_TOKEN,
+    },
   };
 }
 

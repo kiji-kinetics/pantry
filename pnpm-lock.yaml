@@ -67,6 +67,12 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@kiji-kinetics/area-books':
+        specifier: workspace:*
+        version: link:../../areas/books
+      '@kiji-kinetics/area-books-contract':
+        specifier: workspace:*
+        version: link:../../areas/books/contract
       '@kiji-kinetics/area-brain':
         specifier: workspace:*
         version: link:../../areas/brain
@@ -142,6 +148,9 @@ importers:
       '@kiji-kinetics/kitchen-control-api':
         specifier: workspace:*
         version: link:../../packages/kitchen-control-api
+      '@kiji-kinetics/ledger-contracts':
+        specifier: workspace:*
+        version: link:../../packages/ledger-contracts
       '@kiji-kinetics/mail-reply-crdt':
         specifier: workspace:*
         version: link:../../packages/mail-reply-crdt
@@ -261,6 +270,89 @@ importers:
       vitest:
         specifier: ^4.1.0
         version: 4.1.9(@opentelemetry/api@1.9.1)(@types/node@25.9.3)(msw@2.15.0(@types/node@25.9.3)(typescript@5.9.3))(vite@8.0.16(@types/node@25.9.3)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  areas/books:
+    dependencies:
+      '@kiji-kinetics/agent':
+        specifier: workspace:*
+        version: link:../../foundation/agent
+      '@kiji-kinetics/agent-tools':
+        specifier: workspace:*
+        version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-books-contract':
+        specifier: workspace:*
+        version: link:contract
+      '@kiji-kinetics/authority':
+        specifier: workspace:*
+        version: link:../../foundation/authority
+      '@kiji-kinetics/contract-schema':
+        specifier: workspace:*
+        version: link:../../packages/contract-schema
+      '@kiji-kinetics/control':
+        specifier: workspace:*
+        version: link:../../foundation/control
+      '@kiji-kinetics/kernel':
+        specifier: workspace:*
+        version: link:../../foundation/kernel
+      '@kiji-kinetics/ledger-client':
+        specifier: workspace:*
+        version: link:../../packages/ledger-client
+      '@kiji-kinetics/ledger-contracts':
+        specifier: workspace:*
+        version: link:../../packages/ledger-contracts
+      '@kiji-kinetics/std':
+        specifier: workspace:*
+        version: link:../../packages/std
+      '@kiji-kinetics/tenancy':
+        specifier: workspace:*
+        version: link:../../foundation/tenancy
+      '@kiji-kinetics/tool-handlers':
+        specifier: workspace:*
+        version: link:../../foundation/tool-handlers
+      '@kiji-kinetics/ui':
+        specifier: workspace:*
+        version: link:../../foundation/ui
+      react:
+        specifier: ^19.1.1
+        version: 19.2.7
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20260707.1
+        version: 5.20260707.1
+      '@types/react':
+        specifier: ^19.1.12
+        version: 19.2.17
+      tsrs:
+        specifier: 0.18.0-ts7.1.0-dev.20260929
+        version: 0.18.0-ts7.1.0-dev.20260929
+
+  areas/books/contract:
+    dependencies:
+      '@kiji-kinetics/contract-schema':
+        specifier: workspace:*
+        version: link:../../../packages/contract-schema
+      '@kiji-kinetics/kernel':
+        specifier: workspace:*
+        version: link:../../../foundation/kernel
+      '@kiji-kinetics/ledger-client':
+        specifier: workspace:*
+        version: link:../../../packages/ledger-client
+      '@kiji-kinetics/ledger-contracts':
+        specifier: workspace:*
+        version: link:../../../packages/ledger-contracts
+      typebox:
+        specifier: 1.3.27
+        version: 1.3.27
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20260707.1
+        version: 5.20260707.1
+      tsrs:
+        specifier: 0.18.0-ts7.1.0-dev.20260929
+        version: 0.18.0-ts7.1.0-dev.20260929
 
   areas/brain:
     dependencies:
@@ -1376,6 +1468,9 @@ importers:
       '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-books-contract':
+        specifier: workspace:*
+        version: link:../books/contract
       '@kiji-kinetics/area-brain-contract':
         specifier: workspace:*
         version: link:../brain/contract
@@ -1479,6 +1574,9 @@ importers:
       '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../../foundation/agent
+      '@kiji-kinetics/area-books-contract':
+        specifier: workspace:*
+        version: link:../../books/contract
       '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../commerce/contract
@@ -2664,6 +2762,9 @@ importers:
       '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-books':
+        specifier: workspace:*
+        version: link:../../areas/books
       '@kiji-kinetics/area-brain':
         specifier: workspace:*
         version: link:../../areas/brain
@@ -2815,6 +2916,9 @@ importers:
       '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-books-contract':
+        specifier: workspace:*
+        version: link:../../areas/books/contract
       '@kiji-kinetics/area-brain-contract':
         specifier: workspace:*
         version: link:../../areas/brain/contract
@@ -3089,6 +3193,12 @@ importers:
       '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-books':
+        specifier: workspace:*
+        version: link:../../areas/books
+      '@kiji-kinetics/area-books-contract':
+        specifier: workspace:*
+        version: link:../../areas/books/contract
       '@kiji-kinetics/area-brain':
         specifier: workspace:*
         version: link:../../areas/brain
@@ -3197,6 +3307,12 @@ importers:
       '@kiji-kinetics/kitchen-control-api':
         specifier: workspace:*
         version: link:../../packages/kitchen-control-api
+      '@kiji-kinetics/ledger-client':
+        specifier: workspace:*
+        version: link:../../packages/ledger-client
+      '@kiji-kinetics/ledger-contracts':
+        specifier: workspace:*
+        version: link:../../packages/ledger-contracts
       '@kiji-kinetics/mail-reply-crdt':
         specifier: workspace:*
         version: link:../../packages/mail-reply-crdt

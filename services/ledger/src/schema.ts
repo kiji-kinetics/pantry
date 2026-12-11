@@ -3,7 +3,7 @@
 // rule depends on one: the post function checks each reference, and the
 // triggers and the unique indexes keep the rest.
 
-export const LEDGER_SCHEMA_VERSION = 1;
+const LEDGER_SCHEMA_VERSION = 1;
 
 const TABLES = `
 CREATE TABLE ledger_schema (
@@ -28,6 +28,7 @@ CREATE TABLE ledger_books (
   tax_method TEXT NOT NULL
     CHECK (tax_method IN ('standard', 'simplified', 'exempt')),
   pack TEXT NOT NULL,
+  retained_earnings_account_code TEXT NOT NULL,
   opening_entry_id TEXT NOT NULL,
   set_up_at TEXT NOT NULL
 );

@@ -34,7 +34,8 @@
     "@kiji-kinetics/area-integrations-contract": "workspace:*",
     "@kiji-kinetics/area-inbox-contract": "workspace:*",
     "@kiji-kinetics/area-kitchen-contract": "workspace:*",
-    "@kiji-kinetics/area-organisation-contract": "workspace:*"
+    "@kiji-kinetics/area-organisation-contract": "workspace:*",
+    "@kiji-kinetics/area-books-contract": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260707.1",

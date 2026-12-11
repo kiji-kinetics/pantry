@@ -108,6 +108,12 @@ const JAPANESE_PAGES: Readonly<Record<PortalPage, JapanesePage>> = {
     title: "入金",
     description: "カード売上が銀行口座に入金される日を確認します。",
   },
+  books: {
+    navigationLabel: "帳簿",
+    title: "帳簿",
+    description:
+      "お店の帳簿です。月ごとの残高試算表、仕訳、勘定科目ごとの元帳を確認します。",
+  },
   payments: {
     navigationLabel: "決済",
     title: "決済",
@@ -225,6 +231,7 @@ const JAPANESE_ENTRIES: Readonly<Record<NavigationEntryId, string>> = {
   menus: "メニューデザイナー",
   products: "商品",
   ingredients: "材料",
+  books: "帳簿",
   simulator: "シミュレーター",
   devices: "デバイス",
   inbox: "受信トレイ",

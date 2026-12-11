@@ -293,6 +293,8 @@ function capabilityFromResourceScope(
     case CAPABILITY_KEYS.kitchenScheduleRun:
     case CAPABILITY_KEYS.shopHoursRead:
     case CAPABILITY_KEYS.shopHoursPropose:
+    case CAPABILITY_KEYS.booksLedgerRead:
+    case CAPABILITY_KEYS.booksEntryReverse:
     case CAPABILITY_KEYS.rosterRead:
     case CAPABILITY_KEYS.rosterSave:
     case CAPABILITY_KEYS.kitchenScenarioRead:

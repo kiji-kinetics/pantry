@@ -16,6 +16,8 @@ export type LedgerPackData = Readonly<{
     | Readonly<{
         accounts: readonly AddLedgerAccount[];
         subAccounts: readonly AddLedgerSubAccount[];
+        /** The equity account that takes the profit of earlier years. */
+        retainedEarningsAccountCode: string;
       }>
     | undefined;
 }>;

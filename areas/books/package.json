@@ -1,0 +1,40 @@
+{
+  "name": "@kiji-kinetics/area-books",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server/*": {
+      "types": "./server/*.ts",
+      "default": "./server/*.ts"
+    },
+    "./ui/*.css": "./ui/*.css",
+    "./ui/*": {
+      "types": "./ui/*.ts",
+      "default": "./ui/*.ts"
+    },
+    "./ui/features/books/route": "./ui/features/books/route.tsx"
+  },
+  "dependencies": {
+    "@kiji-kinetics/agent": "workspace:*",
+    "@kiji-kinetics/agent-tools": "workspace:*",
+    "@kiji-kinetics/area-books-contract": "workspace:*",
+    "@kiji-kinetics/authority": "workspace:*",
+    "@kiji-kinetics/contract-schema": "workspace:*",
+    "@kiji-kinetics/control": "workspace:*",
+    "@kiji-kinetics/kernel": "workspace:*",
+    "@kiji-kinetics/ledger-client": "workspace:*",
+    "@kiji-kinetics/ledger-contracts": "workspace:*",
+    "@kiji-kinetics/std": "workspace:*",
+    "@kiji-kinetics/tenancy": "workspace:*",
+    "@kiji-kinetics/tool-handlers": "workspace:*",
+    "@kiji-kinetics/ui": "workspace:*",
+    "react": "^19.1.1",
+    "typebox": "1.3.27"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20260707.1",
+    "@types/react": "^19.1.12",
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929"
+  }
+}

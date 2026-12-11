@@ -47,7 +47,15 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
   method (`standard`, `simplified`, `exempt`) and the pack. In one transaction it adds the
   chart and posts the opening entry (`開始残高`, source `opening`/`opening`) on the first day
   of the first month. Without a balanced opening entry the setup fails and nothing stays.
-- A pack holds the data of one country (`src/packs`). `jp` has the chart templates of a
+- Each change runs in one transaction, and a refusal rolls the whole change back. So a
+  refused setup keeps no account and no books row, and a second setup can follow.
+- The books name one equity account for the profit of earlier business years
+  (`retainedEarningsAccountCode`). The `jp` pack names `retained_earnings` (繰越利益剰余金)
+  for a company and `owner_capital` (元入金) for a sole proprietor. A `plain` pack names its
+  own in the setup.
+- A pack holds the data of one country (`src/packs`). The chart templates of `jp` are
+  in the contract (`jpChartTemplate` of `ledger-contracts`), because an app posts to their
+  account codes. `jp` has the chart templates of a
   company and of a sole proprietor, the sub-accounts of the cash places (`drawer` レジ,
   `safe` 金庫) and of the sales channels, 13 tax categories and 4 invoice states with the
   dates of 経過措置. `plain` has one category (`none`); the app gives its own chart.
@@ -73,6 +81,8 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
   reversed (`entry_not_reversed`), when the source differs
   (`replacement_source_mismatch`), and for a second replacement (`entry_already_replaced`).
 - Each entry names its actor (a person, an agent or the app) and its confirmer.
+- `list_entries` gives at most 500 entries in book order, and `nextCursor` for the next
+  page (the query `cursor`), or null after the last page.
 
 ## 5. Periods and reports
 
@@ -81,7 +91,9 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
 - `read_trial_balance` is the 残高試算表 of one month: for each account with a balance or a
   line, the balance before the month, the debits and the credits of the month and the
   balance after it. A balance is signed on the normal side of its account. An account of
-  revenue or expense starts each business year at zero.
+  revenue or expense starts each business year at zero, and the profit of the earlier
+  business years opens in the retained earnings account of the books. No entry moves it,
+  so the balances agree in each year with no year-end entry.
 - `read_account_ledger` is the 総勘定元帳 of one account in one month, with a running balance
   and the other accounts of each entry.
 

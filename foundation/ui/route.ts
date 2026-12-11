@@ -45,6 +45,7 @@ export type NavigationEntryId =
   | "menus"
   | "products"
   | "ingredients"
+  | "books"
   | "simulator"
   | "devices"
   | "inbox"
@@ -230,6 +231,17 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     navigationLabel: PORTAL_PAGE_LABELS.payouts,
     title: "Payouts",
     description: "When your card sales reach the bank.",
+    group: "commerce",
+    resource: { kind: "none" },
+  },
+  books: {
+    page: "books",
+    segment: "books",
+    navigationLabel: PORTAL_PAGE_LABELS.books,
+    title: "Books",
+    description:
+      "The books of the shop: each month with its trial balance, its entries and the ledger of each account.",
+    titleOnly: true,
     group: "commerce",
     resource: { kind: "none" },
   },
@@ -526,6 +538,14 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
           label: "Ingredients",
           icon: "inventory",
           pages: ["inventory", "suppliers"],
+        },
+        // The money of what the shop sells and buys, as the accountant
+        // reads it (Plan 110). Only an admin and the owner open it.
+        {
+          id: "books",
+          label: "Books",
+          icon: "books",
+          pages: ["books"],
         },
       ],
     ],

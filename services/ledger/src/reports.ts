@@ -1,7 +1,9 @@
 // The trial balance (残高試算表) and the account ledger (総勘定元帳) of one
 // month. A balance is signed on the normal side of its account. An account of
-// revenue or expense starts each business year at zero; the year-end close
-// that moves its balance to the equity is later work.
+// revenue or expense starts each business year at zero, and the profit of the
+// earlier business years opens in the retained earnings account of the books
+// (繰越利益剰余金, or 元入金 for a sole proprietor). No entry moves it, so the
+// balances agree in each year with no year-end entry.
 import type {
   LedgerAccount,
   LedgerAccountLedger,
@@ -12,7 +14,7 @@ import type {
 import { sqlNumber, sqlOptionalText, sqlRows, sqlText } from "./sql.ts";
 
 /** The first month of the business year that holds `month`. */
-export function businessYearStart(books: LedgerBooks, month: string): string {
+function businessYearStart(books: LedgerBooks, month: string): string {
   const [year, monthNumber] = month.split("-").map(Number) as [number, number];
   const startYear =
     monthNumber >= books.businessYearStartMonth ? year : year - 1;
@@ -28,6 +30,31 @@ function balanceFrom(
   return account.kind === "revenue" || account.kind === "expense"
     ? businessYearStart(books, month)
     : "0000-00";
+}
+
+/**
+ * The profit of the business years before the year of `month`: the revenue
+ * less the expenses, as a credit balance. It opens in the retained earnings
+ * account.
+ */
+function earlierProfit(
+  sql: SqlStorage,
+  books: LedgerBooks,
+  accounts: readonly LedgerAccount[],
+  month: string,
+): number {
+  const codes = accounts
+    .filter((each) => each.kind === "revenue" || each.kind === "expense")
+    .map((each) => each.code);
+  if (codes.length === 0) return 0;
+  const row = sqlRows(
+    sql,
+    `SELECT SUM(CASE WHEN side = 'credit' THEN amount ELSE -amount END) AS profit
+     FROM ledger_line WHERE period < ? AND account_code IN (${codes.map(() => "?").join(", ")})`,
+    businessYearStart(books, month),
+    ...codes,
+  )[0];
+  return row === undefined ? 0 : sqlNumber(row, "profit");
 }
 
 function signed(account: LedgerAccount, debit: number, credit: number): number {
@@ -76,12 +103,23 @@ export function trialBalance(
       month: [sqlNumber(row, "debit_month"), sqlNumber(row, "credit_month")],
     });
   }
+  const profit = earlierProfit(sql, books, accounts, month);
   let debitTotal = 0;
   let creditTotal = 0;
   const rows = accounts.flatMap((account) => {
-    const total = totals.get(account.code);
+    const retained = account.code === books.retainedEarningsAccountCode;
+    const total =
+      totals.get(account.code) ??
+      (retained && profit !== 0
+        ? {
+            before: [0, 0] as [number, number],
+            month: [0, 0] as [number, number],
+          }
+        : undefined);
     if (total === undefined) return [];
-    const opening = signed(account, ...total.before);
+    const opening =
+      signed(account, ...total.before) +
+      (retained ? signed(account, 0, profit) : 0);
     const [debit, credit] = total.month;
     if (opening === 0 && debit === 0 && credit === 0) return [];
     debitTotal += debit;
@@ -102,6 +140,7 @@ export function trialBalance(
 export function accountLedger(
   sql: SqlStorage,
   books: LedgerBooks,
+  accounts: readonly LedgerAccount[],
   account: LedgerAccount,
   month: string,
 ): LedgerAccountLedger {
@@ -114,11 +153,11 @@ export function accountLedger(
     balanceFrom(books, account, month),
     month,
   )[0]!;
-  const opening = signed(
-    account,
-    sqlNumber(before, "debit"),
-    sqlNumber(before, "credit"),
-  );
+  const opening =
+    signed(account, sqlNumber(before, "debit"), sqlNumber(before, "credit")) +
+    (account.code === books.retainedEarningsAccountCode
+      ? signed(account, 0, earlierProfit(sql, books, accounts, month))
+      : 0);
   let balance = opening;
   const rows = sqlRows(
     sql,

@@ -31,7 +31,8 @@
     "@kiji-kinetics/tenancy": "workspace:*",
     "@kiji-kinetics/ui": "workspace:*",
     "lucide-react": "^0.542.0",
-    "react": "^19.1.1"
+    "react": "^19.1.1",
+    "@kiji-kinetics/area-books-contract": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260707.1",

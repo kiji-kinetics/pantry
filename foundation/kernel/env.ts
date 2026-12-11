@@ -41,6 +41,8 @@ export interface Env {
   VAULT_ROOT_V2?: SecretsStoreSecret;
   PANTRY_VAULT_ACTIVE_KEY_VERSION: string;
   COMMERCE: Fetcher;
+  /** The ledger engine `pantry-ledger` (Plan 110). Books reaches it only here. */
+  LEDGER: Fetcher;
   /**
    * The model exit Worker, near AWS Tokyo (Plan 73). Each direct request to
    * a model provider goes through it; see `modelProviderFetch`.
@@ -133,6 +135,8 @@ export interface Env {
   PANTRY_PLATFORM_PI_MODEL?: string;
   COMMERCE_BASE_URL?: string;
   COMMERCE_SERVICE_TOKEN?: string;
+  /** The operator token of the ledger engine (Plan 110). */
+  LEDGER_SERVICE_TOKEN?: string;
   /**
    * The origin of a shop's QR order page, with `{name}` for its shop name,
    * such as `https://{name}.menu.example.com` (Plan 40B phase 2). Without

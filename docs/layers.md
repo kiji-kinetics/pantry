@@ -186,6 +186,24 @@ import each of its files. A module with no line for one of these has none.
   - `packages/collaboration/worker/`
 - Packages: `packages/collaboration`
 
+## areas/books
+
+- Folders: 5
+  - `areas/books/server/`
+  - `areas/books/server/agent-tools/books/`
+  - `areas/books/server/control/routes/`
+  - `areas/books/server/data/`
+  - `areas/books/ui/features/books/`
+- Packages: `areas/books`, `packages/ledger-client`, `packages/ledger-contracts`, `services/ledger`
+- Tables (1): `books_binding`
+
+## areas/books/contract
+
+- Folders: 2
+  - `areas/books/contract/server/`
+  - `areas/books/contract/ui/`
+- Packages: `areas/books/contract`
+
 ## areas/brain
 
 - Folders: 8

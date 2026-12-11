@@ -21,6 +21,11 @@ import {
 import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/device-commands";
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import {
+  booksEntries,
+  parseLedgerEntryReverseDraft,
+  type LedgerEntryReverseDraft,
+} from "@kiji-kinetics/area-books-contract/server/books-entries";
+import {
   parseShopHoursChange,
   type ShopHoursChange,
 } from "@kiji-kinetics/control-api";
@@ -555,6 +560,18 @@ async function applyClaimedDraft(
       stored,
       stored.command.bake,
       actorRole,
+      now,
+      scope,
+      boundary,
+    );
+  }
+  if (stored.command.family === "ledger_entry_reverse") {
+    return applyClaimedLedgerReversal(
+      env,
+      execution.value,
+      organisationId,
+      stored,
+      stored.command.reversal,
       now,
       scope,
       boundary,
@@ -1134,6 +1151,47 @@ async function applyClaimedShopHours(
   );
 }
 
+/**
+ * Reverses one ledger entry that the chat agent proposed (Plan 110). An admin
+ * or the owner confirms, as on the Books page; the entry names the person who
+ * asked as its actor.
+ */
+async function applyClaimedLedgerReversal(
+  env: Env,
+  execution: OrganisationExecutionScope,
+  organisationId: OrganisationId,
+  stored: OperatorConfigurationDraft,
+  reversal: LedgerEntryReverseDraft,
+  now: number,
+  scope: ControlMutationReceiptScope,
+  boundary: DraftReceiptBoundary,
+): Promise<
+  Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
+> {
+  const reversed = await booksEntries.use().reverseEntry({
+    env,
+    db: execution.database,
+    organisationId,
+    userId: stored.actorUserId,
+    entryId: reversal.entryId,
+    memo: reversal.reason,
+  });
+  return settleClaimedChange(
+    execution,
+    organisationId,
+    stored,
+    reversed.ok
+      ? { ok: true, value: true }
+      : {
+          ok: false,
+          error: { code: "operator_draft_invalid", field: "reversal" },
+        },
+    now,
+    scope,
+    boundary,
+  );
+}
+
 /** Records the receipt and the settlement of a change that a draft applied. */
 async function settleClaimedChange(
   execution: OrganisationExecutionScope,
@@ -1265,6 +1323,8 @@ function draftMutationScope(
                 ? "kitchen.bake_hand_record.record"
                 : stored.command.family === "shop_hours"
                 ? "shop_hours.change"
+                : stored.command.family === "ledger_entry_reverse"
+                ? "books.entry.reverse"
                 : stored.command.family === "offer_price_allowance"
                 ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
                 : `agent.operations.${stored.command.operation.kind}`,
@@ -1482,6 +1542,15 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "bake" },
           }
         : { ok: true, value: { family: "hand_bake", bake } };
+    }
+    if (body.family === "ledger_entry_reverse") {
+      const reversal = parseLedgerEntryReverseDraft(body.reversal);
+      return reversal === null
+        ? {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "reversal" },
+          }
+        : { ok: true, value: { family: "ledger_entry_reverse", reversal } };
     }
     if (body.family === "shop_hours") {
       const change = parseShopHoursChange(body.change);

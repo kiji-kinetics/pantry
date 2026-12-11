@@ -346,6 +346,9 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.organisationLogoChange,
   // A shift is a record of the roster, which only members read.
   CAPABILITY_KEYS.rosterSave,
+  // The books stay in the Organisation's own ledger (Plan 110); an admin or
+  // the owner confirms the reversal on its card.
+  CAPABILITY_KEYS.booksEntryReverse,
   CAPABILITY_KEYS.marketingEmailDraftEdit,
   CAPABILITY_KEYS.messageLinkRead,
   // A person reads the proposed Slack message before it posts in the

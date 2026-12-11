@@ -2,13 +2,16 @@
 // company and one for a sole proprietor. A supplier, a bank account, a card, a
 // payment provider and a person are sub-accounts (補助科目), so the trial
 // balance stays short. The accountant can add an account and rename one.
+//
+// The template is part of the contract: the `jp` pack of the engine sets up
+// the books with it, and an app reads the account codes that it posts to,
+// such as the accounts of an opening entry, before the books exist.
 import type {
-  AddLedgerAccount,
-  AddLedgerSubAccount,
   LedgerAccountKind,
   LedgerBooksForm,
   LedgerSide,
-} from "@kiji-kinetics/ledger-contracts";
+} from "../records.ts";
+import type { AddLedgerAccount, AddLedgerSubAccount } from "../requests.ts";
 
 function account(
   code: string,
@@ -294,7 +297,8 @@ const SUB_ACCOUNTS: readonly AddLedgerSubAccount[] = [
   },
 ];
 
-export function jpChart(form: LedgerBooksForm) {
+/** The chart of the `jp` pack for one form. */
+export function jpChartTemplate(form: LedgerBooksForm) {
   return {
     accounts: [
       ...ASSETS,
@@ -304,5 +308,9 @@ export function jpChart(form: LedgerBooksForm) {
       ...EXPENSES,
     ],
     subAccounts: SUB_ACCOUNTS,
+    // A company keeps its profit in 繰越利益剰余金. A sole proprietor's
+    // profit goes into 元入金 at the start of each year.
+    retainedEarningsAccountCode:
+      form === "company" ? "retained_earnings" : "owner_capital",
   };
 }

@@ -34,7 +34,7 @@ export function bearerToken(request: Request): string | undefined {
 }
 
 /** The installation id that an app token names, or undefined. */
-export function tokenInstallationId(token: string): string | undefined {
+function tokenInstallationId(token: string): string | undefined {
   const match = new RegExp(
     `^${LEDGER_APP_TOKEN_PREFIX}_([0-9a-f]{24})_[A-Za-z0-9_-]+$`,
     "u",

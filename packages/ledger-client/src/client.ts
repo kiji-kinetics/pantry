@@ -38,7 +38,7 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 import { errorMessage, isRecord } from "@kiji-kinetics/std";
 
-export type LedgerFailureCode =
+type LedgerFailureCode =
   LedgerErrorCode | "engine_unavailable" | "response_invalid";
 
 export type LedgerResult<T> =
@@ -50,7 +50,7 @@ export type LedgerResult<T> =
       message: string;
     }>;
 
-export type LedgerFetcher = Readonly<{
+type LedgerFetcher = Readonly<{
   fetch(request: Request): Promise<Response>;
 }>;
 

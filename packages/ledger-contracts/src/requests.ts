@@ -6,6 +6,7 @@ import {
   PositiveInteger,
   StrictObject,
   recordParser,
+  textLimit,
 } from "@kiji-kinetics/contract-schema";
 
 import {
@@ -23,16 +24,16 @@ import {
   ledgerTaxMethodSchema,
 } from "./records.ts";
 
-const nameSchema = Type.String({ minLength: 1, maxLength: 80 });
-const memoSchema = Type.String({ maxLength: 200 });
+const nameSchema = textLimit(Type.String({ minLength: 1, maxLength: 80 }));
+const memoSchema = textLimit(Type.String({ maxLength: 200 }));
 /** An entry has at most this many lines. */
-export const LEDGER_ENTRY_LINE_LIMIT = 200;
+const LEDGER_ENTRY_LINE_LIMIT = 200;
 
-export const provisionLedgerBooksSchema = StrictObject({
+const provisionLedgerBooksSchema = StrictObject({
   /** The app that uses these books, such as `pantry`. */
   appId: ledgerCodeSchema,
   /** The app's own name for the owner of the books, such as its Organisation id. */
-  externalReference: Type.String({ minLength: 1, maxLength: 128 }),
+  externalReference: textLimit(Type.String({ minLength: 1, maxLength: 128 })),
 });
 export type ProvisionLedgerBooks = Static<typeof provisionLedgerBooksSchema>;
 export const parseProvisionLedgerBooks = recordParser(
@@ -59,17 +60,21 @@ const linesSchema = Type.Array(ledgerLineInputSchema, {
   maxItems: LEDGER_ENTRY_LINE_LIMIT,
 });
 
-export const postLedgerEntrySchema = StrictObject({
+const postLedgerEntrySchema = StrictObject({
   bookDate: ledgerDateSchema,
   source: ledgerSourceSchema,
   memo: memoSchema,
   actor: ledgerActorSchema,
   confirmer: Type.Optional(ledgerActorSchema),
   /** The entry that this one corrects. That entry must be reversed first. */
-  replacesEntryId: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
+  replacesEntryId: Type.Optional(
+    textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+  ),
   lines: linesSchema,
   documentIds: Type.Optional(
-    Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { maxItems: 20 }),
+    Type.Array(textLimit(Type.String({ minLength: 1, maxLength: 64 })), {
+      maxItems: 20,
+    }),
   ),
 });
 export type PostLedgerEntry = Static<typeof postLedgerEntrySchema>;
@@ -78,7 +83,7 @@ export const parsePostLedgerEntry = recordParser(
   "ledger.post",
 );
 
-export const reverseLedgerEntrySchema = StrictObject({
+const reverseLedgerEntrySchema = StrictObject({
   /** The default is the book date of the entry, or the first open month after it. */
   bookDate: Type.Optional(ledgerDateSchema),
   memo: Type.Optional(memoSchema),
@@ -91,7 +96,7 @@ export const parseReverseLedgerEntry = recordParser(
   "ledger.reverse",
 );
 
-export const addLedgerSubAccountSchema = StrictObject({
+const addLedgerSubAccountSchema = StrictObject({
   accountCode: ledgerCodeSchema,
   code: ledgerCodeSchema,
   nameJa: nameSchema,
@@ -105,7 +110,7 @@ export const parseAddLedgerSubAccount = recordParser(
   "ledger.sub_account",
 );
 
-export const addLedgerAccountSchema = StrictObject({
+const addLedgerAccountSchema = StrictObject({
   code: ledgerCodeSchema,
   nameJa: nameSchema,
   nameEn: nameSchema,
@@ -119,7 +124,7 @@ export const parseAddLedgerAccount = recordParser(
   "ledger.account",
 );
 
-export const renameLedgerAccountSchema = StrictObject({
+const renameLedgerAccountSchema = StrictObject({
   nameJa: nameSchema,
   nameEn: nameSchema,
 });
@@ -129,7 +134,7 @@ export const parseRenameLedgerAccount = recordParser(
   "ledger.rename",
 );
 
-export const setUpLedgerBooksSchema = StrictObject({
+const setUpLedgerBooksSchema = StrictObject({
   form: ledgerBooksFormSchema,
   businessYearStartMonth: Type.Integer({ minimum: 1, maximum: 12 }),
   firstMonth: ledgerMonthSchema,
@@ -140,6 +145,11 @@ export const setUpLedgerBooksSchema = StrictObject({
   accounts: Type.Optional(
     Type.Array(addLedgerAccountSchema, { minItems: 2, maxItems: 300 }),
   ),
+  /**
+   * The equity account that takes the profit of earlier business years in
+   * the trial balance, for a `plain` pack. A `jp` pack names its own.
+   */
+  retainedEarningsAccountCode: Type.Optional(ledgerCodeSchema),
   /** Sub-accounts to add before the opening entry, such as a bank account. */
   subAccounts: Type.Optional(
     Type.Array(addLedgerSubAccountSchema, { maxItems: 100 }),
@@ -157,8 +167,8 @@ export const parseSetUpLedgerBooks = recordParser(
   "ledger.setup",
 );
 
-export const linkLedgerDocumentSchema = StrictObject({
-  documentId: Type.String({ minLength: 1, maxLength: 64 }),
+const linkLedgerDocumentSchema = StrictObject({
+  documentId: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
   actor: ledgerActorSchema,
 });
 export type LinkLedgerDocument = Static<typeof linkLedgerDocumentSchema>;
@@ -167,7 +177,7 @@ export const parseLinkLedgerDocument = recordParser(
   "ledger.link_document",
 );
 
-export const closeLedgerPeriodSchema = StrictObject({
+const closeLedgerPeriodSchema = StrictObject({
   actor: ledgerActorSchema,
 });
 export type CloseLedgerPeriod = Static<typeof closeLedgerPeriodSchema>;
@@ -182,6 +192,6 @@ export type LedgerEntryQuery = Readonly<{
   accountCode?: string;
   sourceKind?: string;
   sourceId?: string;
+  /** The `nextCursor` of the page before. */
+  cursor?: string;
 }>;
-
-export { ledgerMonthSchema };

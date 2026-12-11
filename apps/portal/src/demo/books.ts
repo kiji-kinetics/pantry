@@ -1,0 +1,358 @@
+import {
+  jpChartTemplate,
+  type LedgerAccount,
+  type LedgerEntry,
+  type LedgerLine,
+  type LedgerSide,
+} from "@kiji-kinetics/ledger-contracts";
+import type { BooksView } from "@kiji-kinetics/area-books-contract/ui/books-view";
+
+import { NOT_SAVED, isRead, type DemoAnswer, type DemoArea } from "./answers";
+import { DEMO_PERSON } from "./shop";
+
+/*
+ * The Books page of the demo (Plan 110): a café company whose business year
+ * starts in April. The books start three months before this one, from the
+ * accountant's last balances. Each week has the sales of the counter in cash
+ * and by card, and each month the rent, the flour and the wages. One wrong
+ * rent was reversed and posted again. A change is refused, as each change of
+ * the demo is.
+ */
+
+const BOOKS_ID = "books_demo";
+
+const CHART = jpChartTemplate("company");
+
+const ACCOUNTS: readonly LedgerAccount[] = CHART.accounts.map((account) => ({
+  code: account.code,
+  nameJa: account.nameJa,
+  nameEn: account.nameEn,
+  kind: account.kind,
+  normalSide:
+    account.normalSide ??
+    (account.kind === "asset" || account.kind === "expense"
+      ? "debit"
+      : "credit"),
+  defaultTaxCategory: account.defaultTaxCategory ?? "outside_scope",
+  subAccounts: CHART.subAccounts
+    .filter((sub) => sub.accountCode === account.code)
+    .map((sub) => ({
+      code: sub.code,
+      nameJa: sub.nameJa,
+      nameEn: sub.nameEn,
+      role: sub.role,
+      defaultTaxCategory: sub.defaultTaxCategory ?? null,
+    })),
+}));
+
+type Line = readonly [
+  account: string,
+  side: LedgerSide,
+  amount: number,
+  sub?: string,
+];
+
+function monthOf(now: number, back: number): string {
+  const date = new Date(now);
+  const shifted = new Date(date.getFullYear(), date.getMonth() - back, 1);
+  return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function rateOf(category: string): number {
+  return category.endsWith("_10") ? 10 : category.includes("_8_") ? 8 : 0;
+}
+
+function lineOf(line: Line, index: number): LedgerLine {
+  const [accountCode, side, amount, sub] = line;
+  const account = ACCOUNTS.find((each) => each.code === accountCode);
+  const subAccount = account?.subAccounts.find((each) => each.code === sub);
+  const taxCategory =
+    subAccount?.defaultTaxCategory ??
+    account?.defaultTaxCategory ??
+    "outside_scope";
+  const rate = rateOf(taxCategory);
+  return {
+    lineNo: index + 1,
+    accountCode,
+    subAccountCode: sub ?? null,
+    side,
+    amount,
+    taxCategory,
+    taxAmount: Math.floor((amount * rate) / (100 + rate)),
+    invoiceState: null,
+    memo: "",
+  };
+}
+
+/** The entries of the demo books, oldest first. */
+function demoEntries(now: number): LedgerEntry[] {
+  const entries: LedgerEntry[] = [];
+  const add = (
+    bookDate: string,
+    memo: string,
+    source: string,
+    lines: readonly Line[],
+    links: Partial<
+      Pick<LedgerEntry, "reversesEntryId" | "replacesEntryId">
+    > = {},
+  ): string => {
+    const entryId = `ent_${(entries.length + 1).toString(16).padStart(32, "0")}`;
+    entries.push({
+      entryId,
+      bookDate,
+      period: bookDate.slice(0, 7),
+      source: { kind: source.split(":")[0]!, id: source.split(":")[1]! },
+      memo,
+      actor: { kind: "person", id: DEMO_PERSON.userId },
+      confirmer: null,
+      reversesEntryId: links.reversesEntryId ?? null,
+      replacesEntryId: links.replacesEntryId ?? null,
+      reversedByEntryId: null,
+      postedAt: `${bookDate}T09:00:00.000Z`,
+      lines: lines.map(lineOf),
+      documentIds: [],
+    });
+    return entryId;
+  };
+  const today = new Date(now);
+  const todayText = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const first = monthOf(now, 3);
+  add(`${first}-01`, "開始残高", "opening:opening", [
+    ["ordinary_deposits", "debit", 2_400_000],
+    ["cash", "debit", 100_000, "safe"],
+    ["capital_stock", "credit", 2_000_000],
+    ["retained_earnings", "credit", 500_000],
+  ]);
+  for (let back = 3; back >= 0; back -= 1) {
+    const month = monthOf(now, back);
+    for (const [week, day] of [7, 14, 21, 28].entries()) {
+      const date = `${month}-${String(day).padStart(2, "0")}`;
+      if (date > todayText) continue;
+      const cash = 84_000 + week * 6_300;
+      const card = 212_000 + week * 9_100;
+      add(date, `Counter sales to ${date}`, `pantry.sales_week:${date}`, [
+        ["cash", "debit", cash, "drawer"],
+        ["accounts_receivable", "debit", card],
+        ["sales", "credit", cash + card, "counter"],
+      ]);
+    }
+    const rentDate = `${month}-01`;
+    if (rentDate > todayText) continue;
+    const rent: Line[] = [
+      ["rent", "debit", 180_000],
+      ["ordinary_deposits", "credit", 180_000],
+    ];
+    if (back === 1) {
+      const wrong = add(rentDate, "Rent", `manual:rent-${month}`, [
+        ["rent", "debit", 18_000],
+        ["ordinary_deposits", "credit", 18_000],
+      ]);
+      add(
+        rentDate,
+        "Wrong amount: one zero short",
+        `manual:rent-${month}`,
+        [
+          ["rent", "credit", 18_000],
+          ["ordinary_deposits", "debit", 18_000],
+        ],
+        { reversesEntryId: wrong },
+      );
+      add(rentDate, "Rent", `manual:rent-${month}`, rent, {
+        replacesEntryId: wrong,
+      });
+    } else add(rentDate, "Rent", `manual:rent-${month}`, rent);
+    const flourDate = `${month}-10`;
+    if (flourDate <= todayText)
+      add(flourDate, "Flour and butter", `manual:flour-${month}`, [
+        ["purchases", "debit", 146_880],
+        ["ordinary_deposits", "credit", 146_880],
+      ]);
+    const payDate = `${month}-25`;
+    if (payDate <= todayText)
+      add(payDate, "Wages", `manual:wages-${month}`, [
+        ["salaries", "debit", 420_000],
+        ["ordinary_deposits", "credit", 420_000],
+      ]);
+  }
+  const reversals = new Map(
+    entries.flatMap((entry) =>
+      entry.reversesEntryId === null
+        ? []
+        : [[entry.reversesEntryId, entry.entryId] as const],
+    ),
+  );
+  return entries
+    .map((entry) => ({
+      ...entry,
+      reversedByEntryId: reversals.get(entry.entryId) ?? null,
+    }))
+    .sort((a, b) => a.bookDate.localeCompare(b.bookDate));
+}
+
+function account(code: string): LedgerAccount | undefined {
+  return ACCOUNTS.find((each) => each.code === code);
+}
+
+function signed(code: string, side: LedgerSide, amount: number): number {
+  return (account(code)?.normalSide ?? "debit") === side ? amount : -amount;
+}
+
+/** The first month of the business year of `month`: April. */
+function yearStart(month: string): string {
+  const year = Number(month.slice(0, 4));
+  return Number(month.slice(5)) >= 4 ? `${year}-04` : `${year - 1}-04`;
+}
+
+function inYearOnly(code: string): boolean {
+  const kind = account(code)?.kind;
+  return kind === "revenue" || kind === "expense";
+}
+
+function openingOf(
+  entries: readonly LedgerEntry[],
+  code: string,
+  month: string,
+): number {
+  let total = 0;
+  for (const entry of entries)
+    for (const line of entry.lines) {
+      if (entry.period >= month) continue;
+      if (
+        line.accountCode === code &&
+        (!inYearOnly(code) || entry.period >= yearStart(month))
+      )
+        total += signed(code, line.side, line.amount);
+      // The profit of the earlier business years opens in retained earnings.
+      if (
+        code === "retained_earnings" &&
+        inYearOnly(line.accountCode) &&
+        entry.period < yearStart(month)
+      )
+        total += line.side === "credit" ? line.amount : -line.amount;
+    }
+  return total;
+}
+
+function trialBalance(entries: readonly LedgerEntry[], month: string) {
+  let debitTotal = 0;
+  let creditTotal = 0;
+  const rows = ACCOUNTS.flatMap((each) => {
+    const opening = openingOf(entries, each.code, month);
+    let debit = 0;
+    let credit = 0;
+    for (const entry of entries)
+      if (entry.period === month)
+        for (const line of entry.lines)
+          if (line.accountCode === each.code)
+            if (line.side === "debit") debit += line.amount;
+            else credit += line.amount;
+    if (opening === 0 && debit === 0 && credit === 0) return [];
+    debitTotal += debit;
+    creditTotal += credit;
+    return [
+      {
+        accountCode: each.code,
+        opening,
+        debit,
+        credit,
+        closing:
+          opening +
+          signed(each.code, "debit", debit) +
+          signed(each.code, "credit", credit),
+      },
+    ];
+  });
+  return { month, rows, debitTotal, creditTotal };
+}
+
+function accountLedger(
+  entries: readonly LedgerEntry[],
+  code: string,
+  month: string,
+) {
+  const opening = openingOf(entries, code, month);
+  let balance = opening;
+  const rows = entries
+    .filter((entry) => entry.period === month)
+    .flatMap((entry) =>
+      entry.lines
+        .filter((line) => line.accountCode === code)
+        .map((line) => {
+          balance += signed(code, line.side, line.amount);
+          return {
+            entryId: entry.entryId,
+            bookDate: entry.bookDate,
+            memo: entry.memo,
+            subAccountCode: line.subAccountCode,
+            counterAccountCodes: [
+              ...new Set(
+                entry.lines
+                  .map((other) => other.accountCode)
+                  .filter((other) => other !== code),
+              ),
+            ].sort(),
+            side: line.side,
+            amount: line.amount,
+            balance,
+          };
+        }),
+    );
+  return { accountCode: code, month, opening, rows, closing: balance };
+}
+
+function answer(body: object): DemoAnswer {
+  return { status: 200, body };
+}
+
+const MONTH = /^\/books\/months\/([0-9]{4}-[0-9]{2})$/u;
+const LEDGER =
+  /^\/books\/accounts\/([a-z0-9_.-]+)\/ledger\/([0-9]{4}-[0-9]{2})$/u;
+
+export const booksArea: DemoArea = (request) => {
+  if (request.path !== "/books" && !request.path.startsWith("/books/"))
+    return null;
+  if (!isRead(request)) return NOT_SAVED;
+  const now = Date.now();
+  const entries = demoEntries(now);
+  if (request.path === "/books") {
+    const months = [...new Set(entries.map((entry) => entry.period))]
+      .sort()
+      .reverse();
+    const view: BooksView = {
+      state: "set_up",
+      books: {
+        booksId: BOOKS_ID,
+        form: "company",
+        businessYearStartMonth: 4,
+        firstMonth: monthOf(now, 3),
+        currency: "JPY",
+        taxMethod: "standard",
+        pack: "jp",
+        retainedEarningsAccountCode: "retained_earnings",
+        openingEntryId: entries[0]!.entryId,
+        setUpAt: `${monthOf(now, 3)}-01T09:00:00.000Z`,
+      },
+      accounts: [...ACCOUNTS],
+      taxCategories: [],
+      invoiceStates: [],
+      periods: months.map((month) => ({
+        month,
+        state: month < monthOf(now, 1) ? "closed" : "open",
+        entryCount: entries.filter((entry) => entry.period === month).length,
+        closedAt: month < monthOf(now, 1) ? `${month}-28T09:00:00.000Z` : null,
+      })),
+    };
+    return answer(view);
+  }
+  const month = MONTH.exec(request.path);
+  if (month !== null)
+    return answer({
+      month: month[1],
+      trialBalance: trialBalance(entries, month[1]!),
+      entries: entries.filter((entry) => entry.period === month[1]),
+    });
+  const ledger = LEDGER.exec(request.path);
+  if (ledger !== null)
+    return answer(accountLedger(entries, ledger[1]!, ledger[2]!));
+  return null;
+};

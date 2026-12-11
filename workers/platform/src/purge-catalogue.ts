@@ -7,6 +7,7 @@
  */
 import { ACTOR_RUNTIME_PURGE_ENTRIES } from "@kiji-kinetics/actor-runtime/data/purge-entries";
 import { AGENT_PURGE_ENTRIES } from "@kiji-kinetics/agent/data/purge-entries";
+import { BOOKS_PURGE_ENTRIES } from "@kiji-kinetics/area-books/server/data/purge-entries";
 import { CAFE_PURGE_ENTRIES } from "@kiji-kinetics/area-cafe/server/data/purge-entries";
 import { COMMERCE_PURGE_ENTRIES } from "@kiji-kinetics/area-commerce/server/data/purge-entries";
 import { DEVICES_PURGE_ENTRIES } from "@kiji-kinetics/area-devices/server/purge-entries";
@@ -48,6 +49,7 @@ export const PURGE_CATALOGUE = joinPurgeCatalogue(
   AUTHORITY_PURGE_ENTRIES,
   AGENT_PURGE_ENTRIES,
   CONVERSATION_PURGE_ENTRIES,
+  BOOKS_PURGE_ENTRIES,
   CAFE_PURGE_ENTRIES,
   COMMERCE_PURGE_ENTRIES,
   DEVICES_PURGE_ENTRIES,

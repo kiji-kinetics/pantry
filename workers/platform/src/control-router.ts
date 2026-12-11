@@ -250,6 +250,10 @@ import {
   matchShopHoursControlRoute,
 } from "@kiji-kinetics/area-cafe/server/control/routes/shop-hours";
 import {
+  handleBooksControlRoute,
+  matchBooksControlRoute,
+} from "@kiji-kinetics/area-books/server/control/routes/books";
+import {
   handleStaffRosterControlRoute,
   matchStaffRosterControlRoute,
 } from "@kiji-kinetics/area-cafe/server/control/routes/staff-roster";
@@ -477,6 +481,7 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
     handleGoogleProfileControlRoute,
   ),
   controlRouteFamily(matchShopHoursControlRoute, handleShopHoursControlRoute),
+  controlRouteFamily(matchBooksControlRoute, handleBooksControlRoute),
   controlRouteFamily(
     matchStaffRosterControlRoute,
     handleStaffRosterControlRoute,

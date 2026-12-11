@@ -10,7 +10,6 @@
 export type LedgerRouteAccess = "operator" | "books:read" | "books:write";
 
 export const LEDGER_API_SCOPES = ["books:read", "books:write"] as const;
-export type LedgerApiScope = (typeof LEDGER_API_SCOPES)[number];
 
 type RouteDefinition = Readonly<{
   method: "GET" | "POST" | "PATCH" | "DELETE";

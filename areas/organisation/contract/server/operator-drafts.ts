@@ -1,6 +1,7 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { ShopHoursChange } from "@kiji-kinetics/control-api";
+import type { LedgerEntryReverseDraft } from "@kiji-kinetics/area-books-contract/server/books-entries";
 import type {
   ControlSessionId,
   OrganisationId,
@@ -85,7 +86,9 @@ export type OperatorDraftCommand =
   /** A bake that a person made by hand and the chat agent records for them. */
   | Readonly<{ family: "hand_bake"; bake: HandBakeDraft }>
   /** A change of the shop hours that the chat agent proposed (Plan 102). */
-  | Readonly<{ family: "shop_hours"; change: ShopHoursChange }>;
+  | Readonly<{ family: "shop_hours"; change: ShopHoursChange }>
+  /** The reversal of a ledger entry that the chat agent proposed (Plan 110). */
+  | Readonly<{ family: "ledger_entry_reverse"; reversal: LedgerEntryReverseDraft }>;
 
 /**
  * The draft is work of the day, so an operator confirms it. Each other draft

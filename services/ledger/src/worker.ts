@@ -5,8 +5,10 @@ import { parseLedgerRoute } from "@kiji-kinetics/ledger-contracts";
 
 import { json, type LedgerEnv } from "./books-object.ts";
 
+/** @public workerd reads the class of the books object. */
 export { LedgerBooksDO } from "./books-object.ts";
 
+/** @public workerd reads the fetch handler of the Worker. */
 export default {
   async fetch(request: Request, env: LedgerEnv): Promise<Response> {
     const url = new URL(request.url);

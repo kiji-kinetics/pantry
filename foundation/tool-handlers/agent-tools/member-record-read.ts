@@ -30,6 +30,7 @@ export async function readMemberRecord<Value>(
       | "kitchen_scenario"
       | "kitchen_floor_layout"
       | "billing_account"
+      | "books_ledger"
       | "ingress";
     recordId: string;
     /**

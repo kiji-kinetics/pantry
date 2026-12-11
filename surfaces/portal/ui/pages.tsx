@@ -14,6 +14,7 @@ import {
   AgentsRoute,
   BankPayoutsRoute,
   BillingRoute,
+  BooksRoute,
   BrainRoute,
   CheckoutProfilesRoute,
   CommerceEntityPlaneRoute,
@@ -129,6 +130,7 @@ export const PAGES: Record<WorkspaceDetailPage, PageEntry> = {
   "production-requests": { render: (page) => renderProductionRequests(page) },
   orders: { render: (page) => renderOrders(page) },
   payments: { render: (page) => renderPayments(page) },
+  books: { render: (page) => renderBooks(page) },
   payouts: { render: (page) => renderPayouts(page) },
   suppliers: { render: (page) => renderOrders(page) },
   "workflow-simulator": { render: (page) => renderWorkflowSimulator(page) },
@@ -339,6 +341,18 @@ function renderPayouts(page: PageContext): React.ReactNode {
         state.workspace.workspaceHandle,
         "integrations",
       )}
+    />
+  );
+}
+
+function renderBooks(page: PageContext): React.ReactNode {
+  const { state } = page;
+  const { role } = state.organisation.membership;
+  return (
+    <BooksRoute
+      key={state.organisation.organisation.organisationId}
+      organisationId={state.organisation.organisation.organisationId}
+      canRead={role === "owner" || role === "admin"}
     />
   );
 }

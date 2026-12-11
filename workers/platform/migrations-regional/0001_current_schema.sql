@@ -1377,6 +1377,14 @@ CREATE TABLE organisation_commerce_system (
 ) STRICT;
 CREATE UNIQUE INDEX organisation_commerce_system_commerce_binding
 ON organisation_commerce_system (commerce_binding_id);
+-- Plan 110: the books of an Organisation in the ledger engine. The books live
+-- in the engine; this row names them. Books (areas/books) owns it.
+CREATE TABLE books_binding (
+  organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
+  books_id TEXT NOT NULL UNIQUE CHECK (length(books_id) > 0),
+  created_at INTEGER NOT NULL,
+  created_by_user_id TEXT NOT NULL CHECK (length(created_by_user_id) > 0)
+) STRICT;
 CREATE TABLE organisation_communication_destination (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
   integration_account_id TEXT NOT NULL

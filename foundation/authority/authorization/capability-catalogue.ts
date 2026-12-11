@@ -73,6 +73,8 @@ export const CAPABILITY_KEYS = {
   kitchenScheduleRun: "kitchen.schedule.run",
   shopHoursRead: "organisation.shop_hours.read",
   shopHoursPropose: "organisation.shop_hours.propose",
+  booksLedgerRead: "books.ledger.read",
+  booksEntryReverse: "books.entry.reverse",
   rosterRead: "cafe.roster.read",
   rosterSave: "cafe.roster.save",
   kitchenScenarioRead: "kitchen.scenario.read",
@@ -542,6 +544,28 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Propose a change of the shop hours"),
     description: capabilityText(
       "Propose new hours for one date, such as a holiday, or for one weekday. The person who asked confirms the exact hours on a card. The QR order page and the device alerts then use them.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.booksLedgerRead]: {
+    label: capabilityText("Read the books"),
+    description: capabilityText(
+      "Read the books of the shop, as on the Books page: the trial balance of a month, the ledger of an account and the entries of a month or of a source. Only for an admin or the owner.",
+    ),
+    category: "agent_operations",
+    risk: "read",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.booksEntryReverse]: {
+    label: capabilityText("Propose the reversal of an entry of the books"),
+    description: capabilityText(
+      "Propose the reversal of one entry of the books, as on the Books page. An admin or the owner confirms it on a card. The books get a new entry with each line on the other side; the first entry stays.",
     ),
     category: "agent_operations",
     risk: "propose",

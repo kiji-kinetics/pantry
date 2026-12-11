@@ -133,6 +133,12 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Propose a change of the shop hours": "ショップの営業時間の変更を提案する",
   "Propose new hours for one date, such as a holiday, or for one weekday. The person who asked confirms the exact hours on a card. The QR order page and the device alerts then use them.":
     "祝日などの1日、または1つの曜日の新しい営業時間を提案します。依頼した人が、カードで正確な時間を確定します。その後、QR の注文ページとデバイスの通知がその時間を使います。",
+  "Read the books": "帳簿を読む",
+  "Read the books of the shop, as on the Books page: the trial balance of a month, the ledger of an account and the entries of a month or of a source. Only for an admin or the owner.":
+    "「帳簿」のページと同じように、ショップの帳簿を読みます。月の残高試算表、勘定科目の元帳、月または取引元の仕訳が対象です。管理者とオーナーだけが使えます。",
+  "Propose the reversal of an entry of the books": "帳簿の仕訳の取消を提案する",
+  "Propose the reversal of one entry of the books, as on the Books page. An admin or the owner confirms it on a card. The books get a new entry with each line on the other side; the first entry stays.":
+    "「帳簿」のページと同じように、帳簿の1つの仕訳の取消を提案します。管理者またはオーナーがカードで確定します。帳簿には各行の貸借を逆にした新しい仕訳が入り、元の仕訳は残ります。",
   "Read the staff roster": "スタッフのシフトを読む",
   "Read the people of the shop, their shifts in a week and the times when the shop is open and nobody works, as on the Hours & roster page. Only for an operator, an admin or the owner.":
     "「営業時間とシフト」のページと同じように、ショップの人、1週間のシフト、ショップが開いているのに誰も働いていない時間を読みます。オペレーター、管理者、オーナーだけが使えます。",

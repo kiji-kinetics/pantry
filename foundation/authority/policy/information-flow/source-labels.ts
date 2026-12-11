@@ -125,6 +125,12 @@ type CurrentSourceFlowLabelInput =
       authority: RequestAuthority;
     }>
   | Readonly<{
+      /** The books of the Books page (Plan 110), which the owner and an admin may read. */
+      kind: "books_ledger";
+      db: OrganisationDatabase;
+      authority: RequestAuthority;
+    }>
+  | Readonly<{
       /** The billing state of Settings › Billing, which the owner and an admin may read. */
       kind: "billing_account";
       db: OrganisationDatabase;
@@ -188,6 +194,7 @@ export async function createCurrentSourceFlowLabel(
     case "shop_hours":
       return createSavedBakeryRunLabel(input);
     case "billing_account":
+    case "books_ledger":
       return createOrganisationRecordLabel(input, organisationAdminPolicy);
     case "staff_roster":
       return createOrganisationRecordLabel(input, organisationOperatorPolicy);
@@ -926,6 +933,7 @@ type OrganisationRecordInput = Variant<
   | "shop_hours"
   | "staff_roster"
   | "billing_account"
+  | "books_ledger"
 >;
 
 /** Saved bakery runs are readable by every active member of their organisation. */

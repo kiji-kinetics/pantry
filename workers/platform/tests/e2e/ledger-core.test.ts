@@ -1,0 +1,312 @@
+// Plan 110 phase 1: the books of a shop in the ledger engine, through Pantry.
+// The owner sets up the books with an opening entry; a setup whose opening
+// does not balance keeps nothing in the engine. The owner posts a manual
+// entry, and a second send of the same request posts nothing. An operator
+// reads no books. The Portal chat agent reads an entry and proposes its
+// reversal on a card; nothing changes until the owner confirms it, and an
+// operator cannot confirm it. The purge of the Organisation erases the books
+// in the engine. The model answers from a script and only chooses the tool
+// call: product code reads the books, stages the card and posts the reversal.
+import { env } from "cloudflare:workers";
+import { expect, it } from "vitest";
+import { isRecord } from "@kiji-kinetics/std";
+import { LedgerClient } from "@kiji-kinetics/ledger-client";
+import {
+  parseBooksMonthView,
+  parseBooksView,
+  type BooksMonthView,
+  type BooksView,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
+
+import { writeArtifact } from "./bake-support";
+import { draftAction, onlyDraft } from "./chat-journey-support";
+import { controlBase, send } from "./device-fleet-support";
+import {
+  installMemoryFixture,
+  joinMember,
+  type Member,
+  type MemoryFixture,
+} from "./memory-support";
+import { purgeOrganisation } from "./purge-support";
+import {
+  installScriptedModel,
+  lastScriptedOutput,
+  scriptedChat,
+  type ScriptedTools,
+} from "./scripted-agent-support";
+
+const OPENING = [
+  { accountCode: "ordinary_deposits", side: "debit", amount: 3_000_000 },
+  { accountCode: "capital_stock", side: "credit", amount: 3_000_000 },
+];
+
+const RENT = {
+  bookDate: "2026-11-25",
+  memo: "Rent of December",
+  lines: [
+    { accountCode: "rent", side: "debit", amount: 150_000 },
+    { accountCode: "ordinary_deposits", side: "credit", amount: 150_000 },
+  ],
+};
+
+it(
+  "sets up the books, posts a manual entry one time, refuses an operator, and reverses an entry only after the owner confirms the agent's card",
+  { timeout: 300_000 },
+  async (): Promise<void> => {
+    const fixture = await installMemoryFixture();
+    const { author: owner, viewer } = fixture;
+    const operator = await joinMember(
+      fixture.organisationId,
+      "books-operator",
+      "operator",
+    );
+
+    // 1. No books yet. An operator and a viewer read none.
+    expect(await view(fixture, owner)).toEqual({ state: "not_set_up" });
+    for (const person of [operator, viewer])
+      expect((await books(fixture, person, "GET", "")).status).not.toBe(200);
+
+    // 2. A setup whose opening entry does not balance keeps nothing: the
+    //    engine rolls the chart and the books row back with the opening.
+    const unbalanced = await books(fixture, owner, "POST", "/setup", {
+      ...setup(),
+      openingLines: [OPENING[0], { ...OPENING[1], amount: 2_999_000 }],
+    });
+    expect(unbalanced).toMatchObject({
+      status: 422,
+      body: { error: "entry_unbalanced" },
+    });
+    expect(await view(fixture, owner)).toEqual({ state: "not_set_up" });
+
+    // 3. The setup with a balanced opening entry works on the same books.
+    const setUp = await books(fixture, owner, "POST", "/setup", setup());
+    expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
+    const ready = await view(fixture, owner);
+    if (ready.state !== "set_up") throw new Error("The books are not set up");
+    expect(ready.books).toMatchObject({
+      form: "company",
+      businessYearStartMonth: 4,
+      firstMonth: "2026-04",
+      currency: "JPY",
+      pack: "jp",
+      retainedEarningsAccountCode: "retained_earnings",
+    });
+    expect(ready.accounts.map((account) => account.code)).toEqual(
+      expect.arrayContaining(["cash", "sales", "rent", "retained_earnings"]),
+    );
+
+    // 4. A manual entry posts one time for one request; an entry that does
+    //    not balance is refused; an operator posts none.
+    const key = `books-rent-${crypto.randomUUID()}`;
+    const rent = await books(fixture, owner, "POST", "/entries", RENT, key);
+    const again = await books(fixture, owner, "POST", "/entries", RENT, key);
+    expect(rent.status, JSON.stringify(rent.body)).toBe(200);
+    const rentEntryId = entryId(rent.body);
+    expect(entryId(again.body)).toBe(rentEntryId);
+    const wrong = await books(fixture, owner, "POST", "/entries", {
+      ...RENT,
+      lines: [RENT.lines[0], { ...RENT.lines[1], amount: 149_000 }],
+    });
+    expect(wrong).toMatchObject({
+      status: 422,
+      body: { error: "entry_unbalanced" },
+    });
+    const byOperator = await books(fixture, operator, "POST", "/entries", RENT);
+    expect(byOperator.status).not.toBe(200);
+    const november = await month(fixture, owner, "2026-11");
+    expect(november.entries.map((entry) => entry.entryId)).toEqual([
+      rentEntryId,
+    ]);
+    expect(row(november, "ordinary_deposits")).toEqual({
+      accountCode: "ordinary_deposits",
+      opening: 3_000_000,
+      debit: 0,
+      credit: 150_000,
+      closing: 2_850_000,
+    });
+    expect(november.entries[0]?.lines[0]).toMatchObject({
+      accountCode: "rent",
+      taxCategory: "purchase_10",
+      taxAmount: 13_636,
+    });
+
+    // 5. The agent reads the books as the page shows them, and proposes the
+    //    reversal of the rent on a card. Nothing changes until the owner
+    //    confirms it; an operator cannot confirm it.
+    const journey = installScriptedModel(scripts(rentEntryId));
+    await scriptedChat(fixture, owner, "READBOOKS");
+    const agentRead = toolValue(lastScriptedOutput(journey, "READBOOKS"));
+    expect(agentRead).toMatchObject({
+      entries: [
+        {
+          entryId: rentEntryId,
+          memo: RENT.memo,
+          reversedByEntryId: null,
+        },
+      ],
+    });
+    const chat = await scriptedChat(fixture, owner, "REVERSERENT");
+    expect(lastScriptedOutput(journey, "REVERSERENT")).toContain(
+      "configuration_drafted",
+    );
+    const card = await onlyDraft(fixture, owner, chat);
+    expect(card).toMatchObject({
+      state: "pending",
+      actionLabel: "Reverse the entry",
+      staffMayConfirm: false,
+    });
+    expect(card.summary).toBe(
+      `Reverse the entry of 2026-11-25, "Rent of December" (¥150,000). Reason: Paid twice by mistake`,
+    );
+    expect((await month(fixture, owner, "2026-11")).entries).toHaveLength(1);
+    const byStaff = await draftAction(fixture, operator, chat, card, "confirm");
+    expect(byStaff.status).not.toBe(200);
+    expect((await month(fixture, owner, "2026-11")).entries).toHaveLength(1);
+    const confirmed = await draftAction(fixture, owner, chat, card, "confirm");
+    expect(confirmed.status, await confirmed.clone().text()).toBe(200);
+    expect(await confirmed.json()).toMatchObject({
+      draft: { state: "settled", receiptCode: "accepted" },
+    });
+
+    // 6. The month keeps the rent and its reversal; the bank is whole again.
+    const after = await month(fixture, owner, "2026-11");
+    const reversal = after.entries.find(
+      (entry) => entry.reversesEntryId === rentEntryId,
+    );
+    expect(reversal).toMatchObject({
+      memo: "Paid twice by mistake",
+      source: { kind: "manual", id: key },
+      actor: { kind: "person", id: owner.userId },
+    });
+    expect(row(after, "ordinary_deposits")).toMatchObject({
+      debit: 150_000,
+      credit: 150_000,
+      closing: 3_000_000,
+    });
+    expect(row(after, "rent")).toMatchObject({ closing: 0 });
+    expect(after.trialBalance.debitTotal).toBe(after.trialBalance.creditTotal);
+
+    // 7. The purge of the Organisation erases its books in the engine.
+    const booksId = ready.books.booksId;
+    const operatorClient = new LedgerClient({
+      fetcher: env.LEDGER,
+      baseUrl: "https://pantry-ledger",
+      token: env.LEDGER_SERVICE_TOKEN ?? "",
+    });
+    expect((await operatorClient.readBooks(booksId)).ok).toBe(true);
+    await purgeOrganisation({
+      organisationId: fixture.organisationId,
+      userId: owner.userId,
+    });
+    const erased = await operatorClient.readBooks(booksId);
+    expect(erased.ok ? "found" : erased.code).toBe("books_not_found");
+
+    await writeArtifact("plan-110/ledger-core.json", {
+      booksId,
+      refusals: {
+        unbalancedSetup: "entry_unbalanced",
+        unbalancedEntry: "entry_unbalanced",
+        operatorPost: byOperator.status,
+        operatorConfirm: byStaff.status,
+      },
+      card: { summary: card.summary, actionLabel: card.actionLabel },
+      trialBalanceAfterReversal: after.trialBalance,
+      entries: after.entries.map((entry) => ({
+        entryId: entry.entryId,
+        memo: entry.memo,
+        reversesEntryId: entry.reversesEntryId,
+      })),
+      erasedInEngine: true,
+    });
+  },
+);
+
+function setup() {
+  return {
+    form: "company",
+    businessYearStartMonth: 4,
+    firstMonth: "2026-04",
+    taxMethod: "standard",
+    openingMemo: "Opening balances",
+    openingLines: OPENING,
+  };
+}
+
+function scripts(rentEntryId: string): ScriptedTools {
+  return {
+    READBOOKS: {
+      tool: "ledger_read",
+      args: {
+        view: "entries",
+        month: "2026-11",
+        accountCode: null,
+        sourceKind: null,
+        sourceId: null,
+      },
+      ask: ["books.ledger.read"],
+    },
+    REVERSERENT: {
+      tool: "ledger_entry_reverse",
+      args: { entryId: rentEntryId, reason: "Paid twice by mistake" },
+      ask: ["books.entry.reverse"],
+    },
+  };
+}
+
+function books(
+  fixture: MemoryFixture,
+  person: Member,
+  method: "GET" | "POST",
+  path: string,
+  body?: unknown,
+  idempotencyKey?: string,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  return send(
+    `${controlBase(fixture.organisationId)}/books${path}`,
+    person.session,
+    method,
+    body,
+    idempotencyKey,
+  );
+}
+
+async function view(
+  fixture: MemoryFixture,
+  person: Member,
+): Promise<BooksView> {
+  const read = await books(fixture, person, "GET", "");
+  expect(read.status, JSON.stringify(read.body)).toBe(200);
+  const parsed = parseBooksView(read.body);
+  if (!parsed.ok) throw new Error("The books answer is not valid.");
+  return parsed.value;
+}
+
+async function month(
+  fixture: MemoryFixture,
+  person: Member,
+  value: string,
+): Promise<BooksMonthView> {
+  const read = await books(fixture, person, "GET", `/months/${value}`);
+  expect(read.status, JSON.stringify(read.body)).toBe(200);
+  const parsed = parseBooksMonthView(read.body);
+  if (!parsed.ok) throw new Error("The month answer is not valid.");
+  return parsed.value;
+}
+
+function row(view: BooksMonthView, accountCode: string) {
+  return view.trialBalance.rows.find(
+    (each) => each.accountCode === accountCode,
+  );
+}
+
+function entryId(body: unknown): string {
+  if (!isRecord(body) || typeof body.entryId !== "string")
+    throw new Error(`No entry: ${JSON.stringify(body)}`);
+  return body.entryId;
+}
+
+/** The tool's value, which the model receives as JSON inside JSON. */
+function toolValue(raw: string): unknown {
+  const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
+  return JSON.parse(message.output) as unknown;
+}

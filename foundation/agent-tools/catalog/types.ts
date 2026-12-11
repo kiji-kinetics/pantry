@@ -242,6 +242,8 @@ export type HarnessCapabilityName =
   | typeof CAPABILITY_KEYS.kitchenScheduleRun
   | typeof CAPABILITY_KEYS.shopHoursRead
   | typeof CAPABILITY_KEYS.shopHoursPropose
+  | typeof CAPABILITY_KEYS.booksLedgerRead
+  | typeof CAPABILITY_KEYS.booksEntryReverse
   | typeof CAPABILITY_KEYS.rosterRead
   | typeof CAPABILITY_KEYS.rosterSave
   | typeof CAPABILITY_KEYS.kitchenScenarioRead

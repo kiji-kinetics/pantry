@@ -154,6 +154,12 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.shopHoursPropose)
         ? ` When the work changes the shop hours of a date or a weekday, ask for ${CAPABILITY_KEYS.shopHoursPropose}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.booksLedgerRead)
+        ? ` When the work reads the books, a balance or an entry, ask for ${CAPABILITY_KEYS.booksLedgerRead}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.booksEntryReverse)
+        ? ` When the work reverses an entry of the books, ask for ${CAPABILITY_KEYS.booksEntryReverse}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.rosterRead)
         ? ` When the work reads who works in a week, or when nobody works, ask for ${CAPABILITY_KEYS.rosterRead}.`
         : "") +

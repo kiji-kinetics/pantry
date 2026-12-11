@@ -60,6 +60,15 @@
       ],
       "project": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.{ts,mjs}"]
     },
+    "services/ledger": {
+      "entry": [
+        "src/worker.ts",
+        "scripts/**/*.{ts,mjs}",
+        "tests/**/*.test.ts",
+        "tests/test-worker/worker.ts"
+      ],
+      "project": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.{ts,mjs}"]
+    },
     "apps/portal": {
       "entry": [
         "src/bootstrap.tsx",

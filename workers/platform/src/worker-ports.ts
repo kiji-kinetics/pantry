@@ -161,6 +161,8 @@ import {
 import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/device-commands";
 import { runDeviceCommand } from "@kiji-kinetics/area-devices/server/commands";
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
+import { booksEntries } from "@kiji-kinetics/area-books-contract/server/books-entries";
+import { reverseLedgerEntry } from "@kiji-kinetics/area-books/server/books";
 import { readShopHoursAt } from "@kiji-kinetics/area-cafe/server/data/shop-hours";
 import { saveShopHoursChange } from "@kiji-kinetics/area-cafe/server/shop-hours-save";
 import { bakeParts } from "@kiji-kinetics/area-kitchen/server/bakes/parts";
@@ -499,6 +501,20 @@ deviceCommands.register({
 shopHours.register({
   saveChange: (input) => saveShopHoursChange(input),
   readAt: (...input) => readShopHoursAt(...input),
+});
+
+// A confirmed reversal of a ledger entry that the chat agent proposed posts
+// the reversal as the Books page does (Plan 110).
+booksEntries.register({
+  reverseEntry: async ({ env, db, organisationId, userId, entryId, memo }) => {
+    const reversed = await reverseLedgerEntry(
+      { env, db, organisationId },
+      { userId, entryId, memo },
+    );
+    return reversed.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: reversed.error.code };
+  },
 });
 
 // A bake (Plan 24) reads the Devices records and posts its Slack cards. The

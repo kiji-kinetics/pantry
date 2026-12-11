@@ -24,7 +24,7 @@ export async function ledgerAppInstallationId(
 }
 
 /** The text that an installation token signs. */
-export function ledgerAppTokenMessage(
+function ledgerAppTokenMessage(
   installation: LedgerInstallation,
 ): string {
   return `ledger.app-token.v1\n${installation.appId}\n${installation.booksId}\n${installation.externalReference}`;

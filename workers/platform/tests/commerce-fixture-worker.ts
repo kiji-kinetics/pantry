@@ -4,16 +4,14 @@
 // in Miniflare. The fixture Worker is the production Worker with a
 // deterministic payment gateway, an optional fixed clock and named seed
 // scenarios; Platform code talks to it over HTTP exactly as to production.
-import { execFileSync } from "node:child_process";
-import { createHash, generateKeyPairSync } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { generateKeyPairSync } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { Miniflare } from "miniflare";
 
-const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+import { builtWorkerArtifact } from "./built-worker-cache";
+
 const SOURCES = [
   "services/commerce/src",
   "services/commerce/tests/fixture-worker",
@@ -51,20 +49,11 @@ export type CommerceWorker = Readonly<{
 export function commerceFixtureWorkerArtifact(): string {
   const configured = process.env.COMMERCE_FIXTURE_WORKER_ARTIFACT;
   if (configured !== undefined && configured !== "") return resolve(configured);
-  const cache = join(tmpdir(), "pantry-commerce-fixture-worker", sourceKey());
-  if (existsSync(join(cache, "worker.js"))) return cache;
-  const building = `${cache}.building-${process.pid}-${Date.now()}`;
-  mkdirSync(dirname(cache), { recursive: true });
-  execFileSync(process.execPath, [join(repository, "services/commerce/scripts/build-fixture-worker.mjs"), building], {
-    stdio: "ignore",
+  return builtWorkerArtifact({
+    cacheName: "pantry-commerce-fixture-worker",
+    sources: SOURCES,
+    script: "services/commerce/scripts/build-fixture-worker.mjs",
   });
-  try {
-    renameSync(building, cache);
-  } catch {
-    // Another test process built the same sources first.
-    rmSync(building, { recursive: true, force: true });
-  }
-  return cache;
 }
 
 export async function startCommerceWorker(options: CommerceWorkerOptions = {}): Promise<CommerceWorker> {
@@ -141,25 +130,4 @@ function generatedSigningKey(): Readonly<{ keyId: string; privateKeyPkcs8B64: st
     keyId: "key_commerce_fixture",
     privateKeyPkcs8B64: privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
   };
-}
-
-// Paths, sizes and modification times of every input: a cheap key for the
-// built artifact that changes whenever a source changes.
-function sourceKey(): string {
-  const hash = createHash("sha256");
-  for (const source of SOURCES) {
-    for (const file of listFiles(join(repository, source))) {
-      const stat = statSync(file);
-      hash.update(`${relative(repository, file)}:${stat.size}:${stat.mtimeMs}\n`);
-    }
-  }
-  return hash.digest("hex").slice(0, 24);
-}
-
-function listFiles(path: string): string[] {
-  if (!existsSync(path)) return [];
-  if (statSync(path).isFile()) return [path];
-  return readdirSync(path, { withFileTypes: true })
-    .sort((left, right) => left.name.localeCompare(right.name))
-    .flatMap((entry) => listFiles(join(path, entry.name)));
 }

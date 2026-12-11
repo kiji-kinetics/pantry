@@ -33,6 +33,7 @@ const PAGE_NAMES = {
   Vault: "Vault",
   Jev: "Jev",
   Billing: "請求",
+  Books: "帳簿",
   Brain: "Brain",
   Knowledge: "ナレッジ",
   Activity: "アクティビティ",

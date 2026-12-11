@@ -15,6 +15,7 @@ import {
   Landmark,
   LayoutDashboard,
   Mail,
+  NotebookText,
   Package,
   Plug,
   Settings,
@@ -61,6 +62,8 @@ export function workspaceNavigationIcon(page: WorkspaceDetailPage): LucideIcon {
       return ShoppingCart;
     case "payments":
       return CreditCard;
+    case "books":
+      return NotebookText;
     case "payouts":
       return Landmark;
     case "suppliers":

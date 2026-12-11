@@ -22,6 +22,7 @@ import { accessArea } from "./access";
 import { activityArea } from "./activity";
 import { agentsArea } from "./agents";
 import { chatArea, chatStream } from "./chat";
+import { booksArea } from "./books";
 import { cafeArea } from "./cafe";
 import { commerceArea } from "./commerce";
 import { devicesArea } from "./devices";
@@ -61,6 +62,7 @@ const AREAS: readonly DemoArea[] = [
   cafeArea,
   shopHoursArea,
   rosterArea,
+  booksArea,
   menusArea,
   devicesArea,
   agentsArea,

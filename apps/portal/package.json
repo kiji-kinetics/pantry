@@ -55,7 +55,10 @@
     "react-dom": "^19.1.1",
     "react-router": "^7.18.2",
     "sonner": "^2.0.7",
-    "three": "0.180.0"
+    "three": "0.180.0",
+    "@kiji-kinetics/area-books": "workspace:*",
+    "@kiji-kinetics/area-books-contract": "workspace:*",
+    "@kiji-kinetics/ledger-contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.1.12",

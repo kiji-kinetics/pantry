@@ -1,0 +1,40 @@
+# Books — area guide
+
+The books of the shop in the ledger engine: the Pantry adapter of [Plan
+110](../../docs/plan-110-daily-close-and-accountant-pack.md). Read [the root
+guide](../../AGENTS.md) first; this file adds only what is particular to this area.
+
+- **Specs:** none yet. The engine's API is [the ledger spec](../../services/ledger/docs/spec.md);
+  `pnpm lint:ledger-spec` keeps its route table equal to the contract. When phase 1 is in
+  production, its content goes into a spec of this folder.
+- **Packages:** `@kiji-kinetics/area-books` (`server/` for the Worker, `ui/` for the Portal) and
+  `@kiji-kinetics/area-books-contract` (`contract/`). The engine is `services/ledger` (the Worker
+  `pantry-ledger`) with `@kiji-kinetics/ledger-contracts` and `@kiji-kinetics/ledger-client`.
+- **Agent tool family** (`server/agent-tools/books/`): `ledger_read` and `ledger_entry_reverse`.
+- **Portal feature** (`ui/features/books/`): the Books page.
+- **Files, tables and public files:** `node scripts/check-layers.mjs --areas books`, or
+  [the layers page](../../docs/layers.md).
+
+## Rules of the layers
+
+- This area imports the foundation, the ledger packages and the contract package of another
+  area. It imports no surface and no file of another area. `pnpm lint:layers` refuses a new
+  crossing.
+- Another area or a surface reaches this area through `contract/`. The confirmation of an agent's
+  reversal reaches Books through the port `booksEntries`, which the Worker wires.
+- Books owns one D1 table, `books_binding`: the books id of an Organisation. The books
+  themselves are in the engine; Books keeps no copy of an entry.
+
+## Particular to this area
+
+- **The engine is generic.** Pantry is one app of the engine. No Pantry, bakery or shop record
+  goes into the engine; an entry names its source by a kind and an id. A country's chart, tax
+  categories and file formats are a pack of the engine (`services/ledger/src/packs`); the
+  Japan chart template is in `ledger-contracts`, because Pantry posts to its account codes.
+- **An entry never changes.** A correction is a reversal and a new entry that replaces the
+  first. The engine's triggers refuse an `UPDATE` and a `DELETE` of a posted row.
+- **The token.** Pantry's app token on a set of books comes from the operator token
+  `LEDGER_SERVICE_TOKEN` and the Organisation (`organisationLedger`); Pantry stores no token.
+- **The end of the books.** The purge of an Organisation erases its books in the engine before
+  the D1 erase (`eraseOrganisationBooks`).
+- **Only an admin and the owner** read the books, on the page and through the agent.

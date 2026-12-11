@@ -19,6 +19,7 @@ export const PORTAL_PAGE_LABELS = {
   inventory: "Stock levels",
   payouts: "Payouts",
   payments: "Payments",
+  books: "Books",
   orders: "Orders",
   suppliers: "Purchasing",
   "production-requests": "Production requests",

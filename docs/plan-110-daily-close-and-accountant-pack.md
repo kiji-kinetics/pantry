@@ -5,6 +5,15 @@ Status: proposed, 10 December 2026. Nothing is built. The facts are from `origin
 the tax categories, the cash model, the stock entries, the rules for emailed bills and the
 freee push. A second owner decision on that day made the ledger a service of its own.
 
+Phase 1 is built on the branch `plan-110-ledger` (11 December 2026), not released: the engine
+`services/ledger` with the Japan pack, and the Books adapter `areas/books` with the binding,
+the setup, the Books page, manual entries, `ledger_read` and `ledger_entry_reverse`. The
+proofs are `services/ledger/tests/ledger-engine.test.ts` and
+`workers/platform/tests/e2e/ledger-core.test.ts`. The release needs the bucket
+`pantry-ledger-apac`, the secret `LEDGER_SERVICE_TOKEN` on both Workers, the D1 patch
+`plan-110-books-binding-d1-patch.sql` and the capability backfill, with `pantry-ledger`
+deployed before the Platform.
+
 Owner: two parts. The ledger engine (`services/ledger`) is a service of its own: the
 entries, the documents, the month close and the export files. It knows no bakery and no
 Pantry. A new area, Books (`areas/books`), is the Pantry adapter: it turns the events of the
