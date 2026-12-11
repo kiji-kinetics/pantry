@@ -8,12 +8,30 @@ import type {
   LedgerTaxCategory,
 } from "@kiji-kinetics/ledger-contracts";
 
-export type LedgerScannerRule = Readonly<{
+type LedgerScannerRule = Readonly<{
   /** The fewest pixels of a photo that keeps the original. */
   minPixels: number;
   /** The input period after the date of the entry: months, then business days. */
   inputMonths: number;
   inputBusinessDays: number;
+}>;
+
+/** A scanner rule with the time zone of the dates that it compares. */
+export type LocalScannerRule = LedgerScannerRule &
+  Readonly<{ timeZone: string }>;
+
+/**
+ * A temporary account that a month close empties: a debit balance goes to
+ * the loss account, a credit balance to the gain account.
+ */
+type LedgerTemporaryAccount = Readonly<{
+  code: string;
+  gainCode: string;
+  lossCode: string;
+  /** The memo of the entry that empties it. */
+  memo: string;
+  /** The tax category of its lines: a cash difference is outside the tax. */
+  taxCategory: string;
 }>;
 
 export type LedgerPackData = Readonly<{
@@ -32,6 +50,19 @@ export type LedgerPackData = Readonly<{
    * document gets the mark `copy`.
    */
   scannerRule: LedgerScannerRule | null;
+  /**
+   * The time zone of the country's shops. Today, the end of a month and the
+   * day a file arrived are dates on its clock.
+   */
+  timeZone: string;
+  /**
+   * The equity accounts of a form that open each business year at zero.
+   * Their balance of the years before opens in the retained earnings
+   * account, as the profit does: 事業主借 and 事業主貸 into 元入金.
+   */
+  yearEndAccounts(form: LedgerBooksForm): readonly string[];
+  /** The accounts that each month close empties, such as 現金過不足. */
+  temporaryAccounts: readonly LedgerTemporaryAccount[];
   /** The chart of a form, or undefined when the app gives its own chart. */
   chart(form: LedgerBooksForm):
     | Readonly<{

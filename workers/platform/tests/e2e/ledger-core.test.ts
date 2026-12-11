@@ -9,9 +9,12 @@
 // save; the agent proposes the same correction on a card. A receipt that the
 // owner adds waits as a row of the journal with its file; the confirm posts it
 // with the file as its document, one time, and a row that is not for the shop
-// is set aside. The purge of the Organisation erases the books in the engine. The
-// model answers from a script and only chooses the tool call: product code
-// reads the books, stages the card and posts the reversal.
+// is set aside. A setup that stopped before the engine made the books shows
+// the setup again and goes on with the same books. The purge of an
+// Organisation with set-up books does not start: the books are legal records,
+// and the archive of phase 4 does not exist yet. The model answers from a
+// script and only chooses the tool call: product code reads the books, stages
+// the card and posts the reversal.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { LedgerClient } from "@kiji-kinetics/ledger-client";
@@ -32,7 +35,8 @@ import {
 } from "./books-support";
 import { draftAction, onlyDraft } from "./chat-journey-support";
 import { installMemoryFixture, joinMember } from "./memory-support";
-import { purgeOrganisation } from "./purge-support";
+import { archiveAsOwner, deleteAndRunPurge } from "./purge-support";
+import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   installScriptedModel,
   lastScriptedOutput,
@@ -84,10 +88,24 @@ it(
       "operator",
     );
 
-    // 1. No books yet. An operator and a viewer read none.
+    // 1. No books yet. An operator and a viewer read none. A setup that
+    //    stopped after the binding, before the engine made the books, shows
+    //    the setup form again.
     expect(await view(fixture, owner)).toEqual({ state: "not_set_up" });
     for (const person of [operator, viewer])
       expect((await books(fixture, person, "GET", "")).status).not.toBe(200);
+    const stoppedBooksId = `books_${"0".repeat(31)}1`;
+    const scope = await requireOrganisationExecutionScope(
+      env,
+      fixture.organisationId,
+    );
+    await scope.database
+      .prepare(
+        "INSERT INTO books_binding (organisation_id, books_id, created_at, created_by_user_id) VALUES (?, ?, ?, ?)",
+      )
+      .bind(fixture.organisationId, stoppedBooksId, Date.now(), owner.userId)
+      .run();
+    expect(await view(fixture, owner)).toEqual({ state: "not_set_up" });
 
     // 2. A setup whose opening entry does not balance keeps nothing: the
     //    engine rolls the chart and the books row back with the opening.
@@ -108,6 +126,10 @@ it(
     const setUpAgain = await books(fixture, owner, "POST", "/setup", setup());
     expect(setUpAgain).toEqual(setUp);
     const ready = await view(fixture, owner);
+    // The setup went on with the books of the stopped setup.
+    expect(ready.state === "set_up" && ready.books.booksId).toBe(
+      stoppedBooksId,
+    );
     if (ready.state !== "set_up") throw new Error("The books are not set up");
     expect(ready.books).toMatchObject({
       form: "company",
@@ -711,21 +733,24 @@ it(
       body: { error: "draft_not_waiting" },
     });
 
-    // 15. The purge of the Organisation erases its books in the engine; the
-    //    engine keeps a tombstone, so a late call learns that they are gone.
+    // 15. The owner archives and deletes the Organisation, but the purge
+    //     does not start: its books are set up, and they are legal records
+    //     until the archive of phase 4. The books and their files stay.
     const booksId = ready.books.booksId;
     const operatorClient = new LedgerClient({
       fetcher: env.LEDGER,
       baseUrl: "https://pantry-ledger",
       token: env.LEDGER_SERVICE_TOKEN ?? "",
     });
-    expect((await operatorClient.readBooks(booksId)).ok).toBe(true);
-    await purgeOrganisation({
+    const subject = {
       organisationId: fixture.organisationId,
       userId: owner.userId,
-    });
-    const erased = await operatorClient.readBooks(booksId);
-    expect(erased.ok ? "found" : erased.code).toBe("books_erased");
+    };
+    await archiveAsOwner(subject);
+    const purge = await deleteAndRunPurge(subject);
+    expect(purge).toBe("pending_purge");
+    const kept = await operatorClient.readBooks(booksId);
+    expect(kept.ok && kept.value.state).toBe("set_up");
 
     await writeArtifact("plan-110/ledger-core.json", {
       booksId,
@@ -771,7 +796,7 @@ it(
         memo: entry.memo,
         reversesEntryId: entry.reversesEntryId,
       })),
-      erasedInEngine: true,
+      purgeHeldWithBooks: purge === "pending_purge",
     });
   },
 );

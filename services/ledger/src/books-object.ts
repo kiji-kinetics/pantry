@@ -21,6 +21,7 @@ import {
   parseProvisionLedgerBooks,
   parseRenameLedgerAccount,
   parseReverseLedgerEntry,
+  parseCorrectLedgerEntry,
   parseReviseLedgerDraft,
   parseSetUpLedgerBooks,
   type LedgerActor,
@@ -34,7 +35,12 @@ import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
 import { sha256Hex } from "@kiji-kinetics/std";
 
 import { authorize, bearerToken } from "./access.ts";
-import { LedgerBooksStore, refused, type LedgerOutcome } from "./books.ts";
+import {
+  LedgerBooksStore,
+  countChange,
+  refused,
+  type LedgerOutcome,
+} from "./books.ts";
 import { requestDigest } from "./digest.ts";
 import { listWaitingDrafts, readDraft } from "./drafts.ts";
 import {
@@ -149,17 +155,17 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     if (!begun.ok) return refusal(begun.refusal);
     const bucket = this.bucket();
     let step = begun.value;
-    let erasedFiles = 0;
     // A file that a stopped add_document left goes too, also after the end.
     for (let round = 0; round < 3; round += 1) {
-      erasedFiles += await eraseDocumentFiles(bucket, route.booksId);
+      const erased = await eraseDocumentFiles(bucket, route.booksId);
+      if (step.state === "erasing") store.countErasedFiles(erased);
       const left = await bucket.list({
         prefix: documentPrefix(route.booksId),
         limit: 1,
       });
       if (step.state === "erased") break;
       if (left.objects.length > 0) continue;
-      const finished = store.finishErase(erasedFiles, true);
+      const finished = store.finishErase(true);
       if (!finished.ok) return refusal(finished.refusal);
       step = finished.value;
       break;
@@ -242,6 +248,12 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         return answer(
           await withBody(request, parseReverseLedgerEntry, (body, digest) =>
             store.reverse(route.params.entryId!, body, digest),
+          ),
+        );
+      case "correct_entry":
+        return answer(
+          await withBody(request, parseCorrectLedgerEntry, (body, digest) =>
+            store.correct(route.params.entryId!, body, digest),
           ),
         );
       case "link_document":
@@ -331,9 +343,11 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         const month = route.params.month!;
         if (!MONTH.test(month))
           return refusal({ code: "request_invalid", message: "Not a month" });
+        // The digest of the entries that the close posts (現金過不足).
+        const closeDigest = await sha256Hex(`ledger.period_close\n${month}`);
         return answer(
           await withBody(request, parseCloseLedgerPeriod, (body) =>
-            store.closePeriod(month, body.actor),
+            store.closePeriod(month, body.actor, closeDigest),
           ),
         );
       }
@@ -427,19 +441,20 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     const closed = this.ctx.storage.transactionSync(() => {
       const closed = store.lifeRefusal();
       if (closed !== undefined) return closed;
-      if (readDocument(sql, rule, { sha256 }) === undefined)
-        insertDocument(sql, {
-          documentId,
-          kind: kind as LedgerDocumentKind,
-          sha256,
-          r2Key,
-          contentType,
-          byteSize: bytes.byteLength,
-          fileName,
-          receivedAt: this.now(),
-          actor,
-          pixelCount: imagePixelCount(new Uint8Array(bytes)),
-        });
+      if (readDocument(sql, rule, { sha256 }) !== undefined) return undefined;
+      countChange(sql);
+      insertDocument(sql, {
+        documentId,
+        kind: kind as LedgerDocumentKind,
+        sha256,
+        r2Key,
+        contentType,
+        byteSize: bytes.byteLength,
+        fileName,
+        receivedAt: this.now(),
+        actor,
+        pixelCount: imagePixelCount(new Uint8Array(bytes)),
+      });
       return undefined;
     });
     if (closed !== undefined) {

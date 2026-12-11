@@ -59,8 +59,9 @@ type SheetCellElement = HTMLInputElement | HTMLButtonElement | HTMLElement;
  * Handles Excel-style 2D keyboard navigation across spreadsheet cells:
  * - ArrowUp / Shift+Enter: move up one row in the same column
  * - ArrowDown / Enter: move down one row in the same column
- * - ArrowLeft: move left one column in the same row (unless moving the caret inside an active `=` formula)
- * - ArrowRight: move right one column in the same row (unless moving the caret inside an active `=` formula)
+ * - ArrowLeft: move left one column in the same row (unless the caret can move left inside the cell's text)
+ * - ArrowRight: move right one column in the same row (unless the caret can move right inside the cell's text)
+ * - A key of an input method's conversion (Japanese) does nothing here
  * - Tab / Shift+Tab: move right/left and wrap to the next/previous row at row boundaries
  */
 export function handleSheetKeyDown(
@@ -73,12 +74,17 @@ export function handleSheetKeyDown(
   if (altKey || ctrlKey || metaKey) {
     return;
   }
+  // A key of an input method (Japanese kana to kanji) belongs to the
+  // conversion: Enter confirms the word and the arrows choose a candidate.
+  if (event.nativeEvent.isComposing || event.keyCode === 229) {
+    return;
+  }
 
   const current = event.currentTarget;
   if (
     (key === "ArrowLeft" || key === "ArrowRight") &&
     current instanceof HTMLInputElement &&
-    shouldKeepCaretInFormulaInput(current, key)
+    shouldKeepCaretInInput(current, key)
   ) {
     return;
   }
@@ -128,14 +134,16 @@ export function handleSheetKeyDown(
   }
 }
 
-function shouldKeepCaretInFormulaInput(
+/**
+ * Whether Left or Right moves the caret in the text of a cell: inside the
+ * text, yes; at its start or its end, or with all of it selected, the key
+ * moves to the next cell.
+ */
+function shouldKeepCaretInInput(
   input: HTMLInputElement,
   key: "ArrowLeft" | "ArrowRight",
 ): boolean {
   const val = input.value;
-  if (!val.trimStart().startsWith("=")) {
-    return false;
-  }
   try {
     const start = input.selectionStart;
     const end = input.selectionEnd;

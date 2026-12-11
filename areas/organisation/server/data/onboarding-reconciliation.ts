@@ -48,7 +48,10 @@ import { resolveActiveOrganisationPlacementRecord } from "@kiji-kinetics/tenancy
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { SessionActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { closeOrganisationCommerceMerchants } from "@kiji-kinetics/area-commerce-contract/server/merchant-closure";
-import { eraseOrganisationBooks } from "@kiji-kinetics/area-books-contract/server/ledger-access";
+import {
+  eraseOrganisationBooks,
+  organisationBooksHoldPurge,
+} from "@kiji-kinetics/area-books-contract/server/ledger-access";
 import { parseOrganisationPlacement } from "@kiji-kinetics/tenancy/placement";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
@@ -1255,6 +1258,12 @@ async function reconcileArchivedOrganisation(
     // From here no restore is possible: the purge erases the Actors and
     // closes the merchant before its last batch.
     if (organisation.lifecycle === "archived") {
+      // Books that are set up are legal records (Plan 110): the purge does
+      // not start before the archive of phase 4, and nothing is erased.
+      if (
+        await organisationBooksHoldPurge(env, db, organisation.organisationId)
+      )
+        return 0;
       const started = await prepareOrganisationLifecycleMove(
         db.withSession("first-primary"),
         {

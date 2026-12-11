@@ -1,7 +1,8 @@
-// The test Worker of the ledger engine: the production Worker, and two routes
-// on the SQLite of a set of books with the operator token. A journey uses
-// `sql` only to prove that a trigger refuses a change, and `migrate` to run
-// two test migration steps after the released ones. Its R2 list waits a
+// The test Worker of the ledger engine: the production Worker, and three
+// routes on a set of books with the operator token. A journey uses `sql` only
+// to prove that a trigger refuses a change, `migrate` to run two test
+// migration steps after the released ones, and `clock` to fix the time of the
+// books, such as 07:00 in Tokyo on the first day of a month. Its R2 list waits a
 // little, as a slow network does, so that a journey can send a request in
 // the middle of an erase. No deployment builds this file.
 import {
@@ -20,7 +21,7 @@ import production from "../../src/worker.ts";
 import { sameSecret, bearerToken } from "../../src/access.ts";
 
 const TEST_ROUTE =
-  /^\/__test\/books\/([a-z0-9][a-z0-9_.-]{0,63})\/(sql|migrate)$/u;
+  /^\/__test\/books\/([a-z0-9][a-z0-9_.-]{0,63})\/(sql|migrate|clock)$/u;
 
 const NEXT = (LEDGER_MIGRATIONS.at(-1)?.version ?? LEDGER_BASELINE_VERSION) + 1;
 
@@ -55,6 +56,13 @@ const SLOW_LIST_MS = 300;
 
 /** @public workerd reads the class of the books object. */
 export class LedgerBooksDO extends ProductionBooksDO {
+  /** The fixed time of the books, or null for the time of the machine. */
+  #fixedNow: string | null = null;
+
+  protected override now(): string {
+    return this.#fixedNow ?? super.now();
+  }
+
   protected override bucket(): LedgerBucket {
     const bucket = super.bucket();
     return {
@@ -71,6 +79,11 @@ export class LedgerBooksDO extends ProductionBooksDO {
   override async fetch(request: Request): Promise<Response> {
     const route = TEST_ROUTE.exec(new URL(request.url).pathname);
     if (route === null) return super.fetch(request);
+    if (route[2] === "clock") {
+      const { at } = (await request.json()) as { at: string | null };
+      this.#fixedNow = at;
+      return json(200, { ok: true });
+    }
     if (route[2] === "migrate") {
       const { through } = (await request.json()) as { through: string };
       const steps =

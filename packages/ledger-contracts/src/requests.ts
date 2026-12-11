@@ -86,18 +86,20 @@ export const parsePostLedgerEntry = recordParser(
   "ledger.post",
 );
 
+/**
+ * The key of a reversal or a correction: the card or the form of the person.
+ * A repeat with the same key answers what it posted.
+ */
+const requestKeySchema = textLimit(
+  Type.String({
+    minLength: 8,
+    maxLength: 128,
+    pattern: "^[A-Za-z0-9_.:-]+$",
+  }),
+);
+
 const reverseLedgerEntrySchema = StrictObject({
-  /**
-   * The key of the request: the card or the form of the person. A repeat
-   * with the same key answers the reversal that it posted.
-   */
-  requestKey: textLimit(
-    Type.String({
-      minLength: 8,
-      maxLength: 128,
-      pattern: "^[A-Za-z0-9_.:-]+$",
-    }),
-  ),
+  requestKey: requestKeySchema,
   /** The default is the book date of the entry, or today when its month is closed. */
   bookDate: Type.Optional(ledgerDateSchema),
   memo: Type.Optional(memoSchema),
@@ -108,6 +110,30 @@ export type ReverseLedgerEntry = Static<typeof reverseLedgerEntrySchema>;
 export const parseReverseLedgerEntry = recordParser(
   reverseLedgerEntrySchema,
   "ledger.reverse",
+);
+
+/**
+ * The correction of an entry: its reversal and the entry that replaces it, in
+ * one transaction. The replacement keeps the source, the counterparty (unless
+ * given) and the documents of the entry.
+ */
+const correctLedgerEntrySchema = StrictObject({
+  requestKey: requestKeySchema,
+  /** Why the entry changes: the memo of its reversal. */
+  reason: memoSchema,
+  bookDate: ledgerDateSchema,
+  memo: memoSchema,
+  counterparty: Type.Optional(ledgerCounterpartySchema),
+  lines: linesSchema,
+  /** More documents that the corrected entry proves. */
+  documentIds: Type.Optional(documentIdsSchema),
+  actor: ledgerActorSchema,
+  confirmer: Type.Optional(ledgerActorSchema),
+});
+export type CorrectLedgerEntry = Static<typeof correctLedgerEntrySchema>;
+export const parseCorrectLedgerEntry = recordParser(
+  correctLedgerEntrySchema,
+  "ledger.correct",
 );
 
 const addLedgerSubAccountSchema = StrictObject({

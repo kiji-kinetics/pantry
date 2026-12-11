@@ -557,10 +557,11 @@ records for up to 10 years.
 
 - Only the operator token calls the erase route. An app token cannot. The erase follows the
   life of the books (point 7).
-- Pantry calls it only from the purge of an Organisation (ORG-01). Phase 4 adds the rule
-  `books_archive_required` before the purge: when the books have documents, the delete of an
-  archived Organisation waits until the owner downloads the archive or confirms that the
-  shop keeps its records elsewhere.
+- Pantry calls it only from the purge of an Organisation (ORG-01). Until phase 4, the purge
+  does not start for books that are set up. Phase 4 adds the rule `books_archive_required`
+  before the purge: when the books have documents, the delete of an archived Organisation
+  waits until the owner downloads the archive or confirms that the shop keeps its records
+  elsewhere.
 - The pack of each closed month in R2 is the backup of the books (phase 4). The engine keeps
   no other copy.
 
@@ -988,8 +989,20 @@ Each phase ships alone and is useful alone.
    again adds nothing. Still in this phase: the model read with the auto-post limit; the
    office rule template; and a receipt photo from Slack. The model read needs a Session: each
    model call of Pantry runs in the Session of a Case, under its model route, its budget and
-   its admission, and Pantry has no read of one file outside a Case. Plan 111: "No receipt" and a receipt from the Register are writes of the Books
-   that send its `changed` frame.
+   its admission, and Pantry has no read of one file outside a Case. Plan 111: "No receipt"
+   and a receipt from the Register are writes of the Books that send its `changed` frame.
+   **Review fixes (2026-12-11).** A review of phases 1 to 5 found nine faults, now fixed. An
+   edit of an entry is one engine call (`correct_entry`): a refused replacement leaves the
+   entry live, and its documents carry over. A `jp` sole proprietor's 事業主借 and 事業主貸
+   open each business year at zero and close into 元入金. The month close moves 現金過不足
+   to 雑収入 or 雑損失. Today and the end of a month use the shop's time zone, and the month
+   of today is in the month list from its first day. The export chains its digest from the
+   head, pages the documents, and refuses a page after a change (`export_stale`). The erase
+   keeps its file count over its passes. The purge does not start for set-up books until
+   the archive of phase 4. A setup that stopped before the engine shows the setup form
+   again. On the page, the formula of a credit-normal closing balance, the keys of a
+   Japanese input method in a cell, the caret keys inside a cell's text and full-width
+   digits work.
 6. **Fixed entries.** Contracts, loans and their schedules.
 7. **Bank, card and wages.** The statement upload with no line two times, the matching of
    one line to many entries, cards, cash to the bank, the receipt asks, the payroll CSV, the

@@ -60,12 +60,23 @@ export async function purgeOrganisation(
 export async function purgeArchivedOrganisation(
   owner: PurgeOwner | PurgeSubject,
 ): Promise<void> {
+  expect(await deleteAndRunPurge(owner)).toBe("purged");
+}
+
+/**
+ * The owner deletes the archived Organisation and the scheduled run goes
+ * through the purge. Returns the state of the cleanup: `purged`, or
+ * `pending_purge` when something holds the purge, such as set-up books.
+ */
+export async function deleteAndRunPurge(
+  owner: PurgeOwner | PurgeSubject,
+): Promise<unknown> {
   const subject = purgeSubject(owner);
   await runScheduledOnboardingReconciliation(env, Date.now());
   await deleteAsOwner(subject);
   await runScheduledOnboardingReconciliation(env, Date.now() + 1_000);
   await runScheduledOnboardingReconciliation(env, Date.now() + 900_000);
-  expect(await cleanupStatus(subject.organisationId)).toBe("purged");
+  return cleanupStatus(subject.organisationId);
 }
 
 /** The owner archives the Organisation. */

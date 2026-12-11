@@ -49,6 +49,34 @@ export async function organisationLedger(
 }
 
 /**
+ * Whether the purge of an Organisation waits for its books (Plan 110). Books
+ * that are set up are legal records for up to 10 years, and the archive
+ * download and the owner's confirmation of phase 4 do not exist yet; until
+ * then the purge does not start, and the Organisation stays archived. Books
+ * that the engine never set up hold nothing. When the engine does not
+ * answer, the purge waits too.
+ */
+export async function organisationBooksHoldPurge(
+  env: LedgerEnv,
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+): Promise<boolean> {
+  const binding = await db
+    .prepare(
+      "SELECT books_id AS booksId FROM books_binding WHERE organisation_id = ?",
+    )
+    .bind(organisationId)
+    .first<{ booksId: string }>();
+  if (binding === null) return false;
+  const operator = ledgerOperator(env);
+  if (operator === null) return true;
+  const state = await operator.readBooks(binding.booksId);
+  if (!state.ok)
+    return state.code !== "books_not_found" && state.code !== "books_erased";
+  return state.value.state === "set_up";
+}
+
+/**
  * The end of the books of an Organisation that the purge erases (ORG-01):
  * the books in the engine go first, then the D1 erase removes the binding.
  * Returns how many books it erased.

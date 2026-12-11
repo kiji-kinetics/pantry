@@ -165,7 +165,7 @@ function TrialBalanceSheet(
       : selected?.column === "account"
         ? name
         : selected?.column === "closing"
-          ? `= ${chosen.opening} + ${chosen.debit} − ${chosen.credit}`
+          ? closingFormula(view, chosen)
           : String(
               chosen[
                 (selected?.column ?? "opening") as
@@ -394,4 +394,23 @@ function AccountLedgerSheet(
       </div>
     </div>
   );
+}
+
+/**
+ * The formula of a closing balance on the normal side of its account: a
+ * debit-normal account adds its debits, a credit-normal account its credits.
+ */
+function closingFormula(
+  view: SetUpBooks,
+  row: Readonly<{
+    accountCode: string;
+    opening: number;
+    debit: number;
+    credit: number;
+  }>,
+): string {
+  const account = view.accounts.find((each) => each.code === row.accountCode);
+  return account?.normalSide === "credit"
+    ? `= ${row.opening} + ${row.credit} − ${row.debit}`
+    : `= ${row.opening} + ${row.debit} − ${row.credit}`;
 }

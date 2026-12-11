@@ -13,7 +13,8 @@ import type {
   LedgerDocumentQuery,
 } from "@kiji-kinetics/ledger-contracts";
 
-import type { LedgerScannerRule } from "./packs/pack.ts";
+import { localDate } from "./local-date.ts";
+import type { LocalScannerRule } from "./packs/pack.ts";
 import {
   sqlActor,
   sqlNumber,
@@ -43,7 +44,7 @@ export function documentPrefix(booksId: string): string {
 
 export function readDocument(
   sql: SqlStorage,
-  rule: LedgerScannerRule | null,
+  rule: LocalScannerRule | null,
   where: Readonly<{ documentId: string } | { sha256: string }>,
 ): LedgerDocument | undefined {
   const row =
@@ -112,14 +113,18 @@ export async function eraseDocumentFiles(
   return erased;
 }
 
-/** Each document of the books, in the order of arrival. */
-export function listDocuments(
+/** The documents of the books after `afterId`, in the order of their id. */
+export function listDocumentsAfter(
   sql: SqlStorage,
-  rule: LedgerScannerRule | null,
+  rule: LocalScannerRule | null,
+  afterId: string,
+  limit: number,
 ): LedgerDocument[] {
   return sqlRows(
     sql,
-    "SELECT * FROM ledger_document ORDER BY received_at, document_id",
+    "SELECT * FROM ledger_document WHERE document_id > ? ORDER BY document_id LIMIT ?",
+    afterId,
+    limit,
   ).map((row) => documentOf(sql, rule, row));
 }
 
@@ -130,7 +135,7 @@ export function listDocuments(
  */
 export function searchDocuments(
   sql: SqlStorage,
-  rule: LedgerScannerRule | null,
+  rule: LocalScannerRule | null,
   query: LedgerDocumentQuery,
 ): LedgerDocumentList {
   const where: string[] = [];
@@ -196,7 +201,7 @@ export function searchDocuments(
 
 function documentOf(
   sql: SqlStorage,
-  rule: LedgerScannerRule | null,
+  rule: LocalScannerRule | null,
   row: SqlRow,
 ): LedgerDocument {
   const documentId = sqlText(row, "document_id");
@@ -233,7 +238,7 @@ function documentOf(
 
 /** The scanner rules that a photo misses; none for a photo that keeps them. */
 function scannerMisses(
-  rule: LedgerScannerRule,
+  rule: LocalScannerRule,
   pixelCount: number | null,
   receivedAt: string,
   bookDate: string | null,
@@ -242,14 +247,14 @@ function scannerMisses(
   if (pixelCount !== null && pixelCount < rule.minPixels) misses.push("pixels");
   if (
     bookDate !== null &&
-    receivedAt.slice(0, 10) > inputDeadline(rule, bookDate)
+    localDate(receivedAt, rule.timeZone) > inputDeadline(rule, bookDate)
   )
     misses.push("late");
   return misses;
 }
 
 /** The last day of the input period: the months, then the business days. */
-function inputDeadline(rule: LedgerScannerRule, bookDate: string): string {
+function inputDeadline(rule: LocalScannerRule, bookDate: string): string {
   const [year, month, day] = bookDate.split("-").map(Number) as [
     number,
     number,

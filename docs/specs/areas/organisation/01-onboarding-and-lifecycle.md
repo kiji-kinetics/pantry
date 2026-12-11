@@ -265,7 +265,9 @@ never look alike.
   names. It revokes the Slack connections, the credential generations, the connections,
   the Vault secrets, the voice Macs and the devices (DEV-01). The cleanup row becomes
   `pending_purge`.
-- **Purge.** After `purge_after`, the run moves the lifecycle to `purging`. It erases
+- **Purge.** An Organisation whose books are set up (Plan 110) stays archived: the books
+  are legal records, and the run does not start the purge until the archive of Plan 110
+  phase 4 exists. After `purge_after`, the run moves the lifecycle to `purging`. It erases
   the Session Actors and their objects (`organisation_harness_erasure`), each R2
   object of the Organisation (`PURGE_R2_PREFIXES`: attachments, Kitchen runs and
   artifacts, workflow documents, snapshots and exports), the device fleets and the

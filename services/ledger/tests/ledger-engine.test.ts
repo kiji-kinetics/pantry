@@ -28,6 +28,7 @@ const OWNER: LedgerActor = { kind: "person", id: "person_owner" };
 const BOOKS = "books_engine_journey";
 const OTHER_BOOKS = "books_engine_other";
 const ERASE_BOOKS = "books_engine_erase";
+const JP_BOOKS = "books_engine_jp";
 
 let worker: LedgerTestWorker;
 
@@ -59,6 +60,21 @@ async function testSql(booksId: string, statement: string) {
     error?: string;
     rows?: unknown[];
   };
+}
+
+/** Fixes the time of a set of books, or gives it back to the machine. */
+async function testClock(booksId: string, at: string | null) {
+  const response = await worker.fetch(
+    new Request(`${BASE}/__test/books/${booksId}/clock`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${worker.operatorToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ at }),
+    }),
+  );
+  expect(response.status).toBe(200);
 }
 
 async function testMigrate(booksId: string, through: "note" | "broken") {
@@ -642,7 +658,11 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   const end = firstExport.at(-1)?.end;
   expect(firstExport.length).toBeGreaterThan(1);
   expect(head?.books.booksId).toBe(BOOKS);
-  expect(head?.documents.map((each) => each.documentId)).toEqual([documentId]);
+  expect(
+    firstExport
+      .flatMap((page) => page.documents)
+      .map((each) => each.documentId),
+  ).toEqual([documentId]);
   expect(head?.periods.find((each) => each.month === "2026-07")?.state).toBe(
     "closed",
   );
@@ -737,6 +757,249 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   });
 }, 60_000);
 
+test("the books of a Japanese sole proprietor follow the shop's clock, empty 現金過不足, close the owner accounts each year, correct an entry in one step and export one state", async () => {
+  const operator = client(worker.operatorToken);
+  await operator.provision(JP_BOOKS, {
+    appId: "pantry",
+    externalReference: "shop-jp",
+  });
+  const app = client(
+    await ledgerAppInstallationToken(worker.operatorToken, {
+      appId: "pantry",
+      booksId: JP_BOOKS,
+      externalReference: "shop-jp",
+    }),
+  );
+  const drawer = (side: "debit" | "credit", amount: number) => ({
+    accountCode: "cash",
+    subAccountCode: "drawer",
+    side,
+    amount,
+  });
+  const outside = (
+    accountCode: string,
+    side: "debit" | "credit",
+    amount: number,
+  ): LedgerLineInput => ({
+    accountCode,
+    side,
+    amount,
+    taxCategory: "outside_scope",
+  });
+  // 07:00 on 1 December 2025 in Tokyo, which is still 30 November in UTC.
+  await testClock(JP_BOOKS, "2025-11-30T22:00:00.000Z");
+  const setUp = await app.setUp(JP_BOOKS, {
+    form: "sole_proprietor",
+    businessYearStartMonth: 1,
+    firstMonth: "2025-11",
+    currency: "JPY",
+    taxMethod: "standard",
+    pack: "jp",
+    opening: {
+      memo: "開始残高",
+      lines: [
+        drawer("debit", 100_000),
+        line("owner_capital", "credit", 100_000),
+      ],
+    },
+    actor: OWNER,
+  });
+  expect(setUp.ok ? "set_up" : setUp.code).toBe("set_up");
+
+  // The month of today in Tokyo is in the list from its first day.
+  const periods = await app.listPeriods(JP_BOOKS);
+  const months = periods.ok
+    ? periods.value.periods.map((each) => each.month)
+    : [];
+  expect(months).toEqual(["2025-12", "2025-11"]);
+
+  // November: the drawer is ¥500 short, and flour is bought with a receipt.
+  const short = await app.post(JP_BOOKS, {
+    bookDate: "2025-11-25",
+    source: { kind: "manual", id: "short-1125" },
+    memo: "レジの不足",
+    actor: OWNER,
+    lines: [line("cash_over_short", "debit", 500), drawer("credit", 500)],
+  });
+  expect(short.ok).toBe(true);
+  const receipt = await app.addDocument(JP_BOOKS, {
+    kind: "receipt_photo",
+    fileName: "flour.jpg",
+    contentType: "image/jpeg",
+    actor: OWNER,
+    bytes: new TextEncoder().encode("the flour receipt"),
+  });
+  if (!receipt.ok) throw new Error(receipt.code);
+  const receiptId = receipt.value.documentId;
+  const flour = await app.post(JP_BOOKS, {
+    bookDate: "2025-11-20",
+    source: { kind: "manual", id: "flour-1120" },
+    memo: "小麦粉",
+    actor: OWNER,
+    lines: [outside("supplies", "debit", 3_300), drawer("credit", 3_300)],
+    documentIds: [receiptId],
+  });
+  if (!flour.ok) throw new Error(flour.code);
+
+  // At 07:00 on 1 December in Tokyo November has ended, so it closes. The
+  // close moves the shortage of 現金過不足 to 雑損失 on 30 November.
+  const closed = await app.closePeriod(JP_BOOKS, "2025-11", { actor: OWNER });
+  expect(closed.ok ? "closed" : closed.code).toBe("closed");
+  const november = await app.trialBalance(JP_BOOKS, "2025-11");
+  if (!november.ok) throw new Error(november.code);
+  const novemberRow = (code: string) =>
+    november.value.rows.find((row) => row.accountCode === code);
+  expect(novemberRow("cash_over_short")?.closing).toBe(0);
+  expect(novemberRow("miscellaneous_loss")?.closing).toBe(500);
+  const closeEntries = await app.listEntries(JP_BOOKS, {
+    sourceKind: "period_close",
+    sourceId: "2025-11.cash_over_short",
+  });
+  const moved = closeEntries.ok ? closeEntries.value.entries[0] : undefined;
+  expect(moved?.bookDate).toBe("2025-11-30");
+  expect(
+    moved?.lines.map((each) => [each.accountCode, each.side, each.amount]),
+  ).toEqual([
+    ["miscellaneous_loss", "debit", 500],
+    ["cash_over_short", "credit", 500],
+  ]);
+
+  // A correction of the flour entry into the closed month is refused and
+  // changes nothing: the entry stays live, with its receipt.
+  const correction = {
+    reason: "金額の誤り",
+    memo: "小麦粉",
+    lines: [outside("supplies", "debit", 3_520), drawer("credit", 3_520)],
+    actor: OWNER,
+  };
+  const intoClosed = await app.correct(JP_BOOKS, flour.value.entryId, {
+    ...correction,
+    requestKey: "form:flour-fix-closed",
+    bookDate: "2025-11-20",
+  });
+  expect(intoClosed.ok ? "corrected" : intoClosed.code).toBe("period_closed");
+  const still = await app.readEntry(JP_BOOKS, flour.value.entryId);
+  expect(still.ok && ledgerEntryStatus(still.value)).toBe("live");
+  // In December the correction reverses the entry on today's date in Tokyo
+  // and posts the replacement with the receipt, in one step. A repeat
+  // answers the same replacement.
+  const fix = {
+    ...correction,
+    requestKey: "form:flour-fix-december",
+    bookDate: "2025-12-01",
+  };
+  const corrected = await app.correct(JP_BOOKS, flour.value.entryId, fix);
+  if (!corrected.ok) throw new Error(corrected.code);
+  expect(corrected.value.replacesEntryId).toBe(flour.value.entryId);
+  expect(corrected.value.documentIds).toEqual([receiptId]);
+  const again = await app.correct(JP_BOOKS, flour.value.entryId, fix);
+  expect(again.ok && again.value.entryId).toBe(corrected.value.entryId);
+  const replaced = await app.readEntry(JP_BOOKS, flour.value.entryId);
+  if (!replaced.ok) throw new Error(replaced.code);
+  const reversal = await app.readEntry(
+    JP_BOOKS,
+    replaced.value.reversedByEntryId ?? "",
+  );
+  expect(reversal.ok && reversal.value.bookDate).toBe("2025-12-01");
+
+  // December: the owner puts in ¥30,000 and takes out ¥10,000.
+  for (const [id, lines] of [
+    [
+      "owner-in-1205",
+      [drawer("debit", 30_000), line("owner_contributions", "credit", 30_000)],
+    ],
+    [
+      "owner-out-1210",
+      [line("owner_drawings", "debit", 10_000), drawer("credit", 10_000)],
+    ],
+  ] as const) {
+    const posted = await app.post(JP_BOOKS, {
+      bookDate: id === "owner-in-1205" ? "2025-12-05" : "2025-12-10",
+      source: { kind: "manual", id },
+      memo: id,
+      actor: OWNER,
+      lines: [...lines],
+    });
+    expect(posted.ok).toBe(true);
+  }
+  // January 2026 opens a new business year: 事業主借 and 事業主貸 open at
+  // zero, and 元入金 opens with them and the loss of 2025 (¥500 + ¥3,520).
+  const january = await app.trialBalance(JP_BOOKS, "2026-01");
+  if (!january.ok) throw new Error(january.code);
+  const januaryRow = (code: string) =>
+    january.value.rows.find((row) => row.accountCode === code);
+  expect(januaryRow("owner_contributions")).toBeUndefined();
+  expect(januaryRow("owner_drawings")).toBeUndefined();
+  expect(januaryRow("owner_capital")?.opening).toBe(
+    100_000 + 30_000 - 10_000 - 500 - 3_520,
+  );
+  const december = await app.trialBalance(JP_BOOKS, "2025-12");
+  if (!december.ok) throw new Error(december.code);
+  expect(
+    december.value.rows.find((row) => row.accountCode === "owner_contributions")
+      ?.closing,
+  ).toBe(30_000);
+
+  // The export: the entries, then the receipt on its own page. A change
+  // between two pages refuses the next page, and the head is in the digest.
+  const first = await app.exportBooks(JP_BOOKS);
+  if (!first.ok) throw new Error(first.code);
+  expect(first.value.documents).toEqual([]);
+  expect(first.value.nextCursor).not.toBeNull();
+  await app.addSubAccount(JP_BOOKS, {
+    accountCode: "cash",
+    code: "till-2",
+    nameJa: "レジ2",
+    nameEn: "Till 2",
+    role: "cash_place",
+  });
+  const stale = await app.exportBooks(
+    JP_BOOKS,
+    first.value.nextCursor ?? undefined,
+  );
+  expect(stale.ok ? "page" : stale.code).toBe("export_stale");
+  const whole = await exportAll(app, JP_BOOKS);
+  const end = whole.at(-1)?.end;
+  expect(
+    whole.flatMap((page) => page.documents).map((each) => each.documentId),
+  ).toEqual([receiptId]);
+  expect(end?.documentCount).toBe(1);
+  await app.addSubAccount(JP_BOOKS, {
+    accountCode: "cash",
+    code: "till-3",
+    nameJa: "レジ3",
+    nameEn: "Till 3",
+    role: "cash_place",
+  });
+  const afterChart = (await exportAll(app, JP_BOOKS)).at(-1)?.end;
+  expect(afterChart?.entryCount).toBe(end?.entryCount);
+  expect(afterChart?.digest).not.toBe(end?.digest);
+
+  await testClock(JP_BOOKS, null);
+  writeArtifact("plan-110/ledger-engine-jp.json", {
+    status: "passed",
+    clock: "2025-11-30T22:00:00Z (07:00 on 1 December in Tokyo)",
+    months,
+    novemberClose: {
+      cashOverShort: novemberRow("cash_over_short"),
+      miscellaneousLoss: novemberRow("miscellaneous_loss"),
+      movingEntry: moved,
+    },
+    correction: {
+      intoClosedMonth: intoClosed.ok ? null : intoClosed.code,
+      entryAfterRefusal: still.ok ? ledgerEntryStatus(still.value) : null,
+      replacement: corrected.value,
+      reversalDate: reversal.ok ? reversal.value.bookDate : null,
+    },
+    january: january.value.rows,
+    export: {
+      staleAfterChange: stale.ok ? null : stale.code,
+      end,
+      afterChartChange: afterChart,
+    },
+  });
+}, 60_000);
+
 test("an erase refuses each request in its middle and leaves no file", async () => {
   const operator = client(worker.operatorToken);
   await operator.provision(ERASE_BOOKS, {
@@ -811,6 +1074,9 @@ test("an erase refuses each request in its middle and leaves no file", async () 
     },
   });
   expect(await worker.files(`books/${ERASE_BOOKS}/`)).toEqual([]);
+  // A repeat answers the count of the first erase, not the files it found.
+  const eraseAgain = await operator.erase(ERASE_BOOKS);
+  expect(eraseAgain).toEqual(erased);
   const afterwards = await app.post(ERASE_BOOKS, {
     bookDate: "2026-01-06",
     source: { kind: "manual", id: "after" },

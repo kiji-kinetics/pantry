@@ -71,9 +71,12 @@ function draftLineOf(
   };
 }
 
-/** The whole yen of a typed amount, or null when it is not one. */
+/**
+ * The whole yen of a typed amount, or null when it is not one. Full-width
+ * digits and commas of a Japanese input method count (１，２００).
+ */
 function amountOf(text: string): number | null {
-  const digits = text.replace(/[,\s¥円]/gu, "");
+  const digits = text.normalize("NFKC").replace(/[,\s¥円]/gu, "");
   if (!/^[0-9]{1,13}$/u.test(digits)) return null;
   const value = Number(digits);
   return value > 0 ? value : null;

@@ -26,6 +26,7 @@ import {
   type ProvisionLedgerBooks,
   type RenameLedgerAccount,
   type ReverseLedgerEntry,
+  type CorrectLedgerEntry,
   type ReviseLedgerDraft,
   type SetUpLedgerBooks,
   ledgerEntryStatus,
@@ -43,7 +44,8 @@ import {
   writeDraftRevision,
 } from "./drafts.ts";
 import { ledgerPack, type LedgerPackData } from "./packs/index.ts";
-import type { LedgerScannerRule } from "./packs/pack.ts";
+import { localDate } from "./local-date.ts";
+import type { LocalScannerRule } from "./packs/pack.ts";
 import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
 import {
   createSchema,
@@ -140,11 +142,17 @@ export class LedgerBooksStore {
     }
   }
 
-  /** A change of live books: the life check is the first step of its transaction. */
+  /**
+   * A change of live books: the life check is the first step of its
+   * transaction, and a change that passes counts in the revision.
+   */
   #change<T>(run: () => LedgerOutcome<T>): LedgerOutcome<T> {
     return this.#transaction(() => {
       const closed = this.lifeRefusal();
-      return closed === undefined ? run() : { ok: false, refusal: closed };
+      if (closed !== undefined) return { ok: false, refusal: closed };
+      const outcome = run();
+      if (outcome.ok) countChange(this.#sql);
+      return outcome;
     });
   }
 
@@ -350,13 +358,23 @@ export class LedgerBooksStore {
   }
 
   /**
-   * The last step of the erase, after the files: one transaction drops each
-   * table of the books and keeps the life row as the tombstone.
+   * Adds the files that one pass of the erase deleted to the count of the
+   * erase, so a repeat after a stop keeps the files of the first pass.
    */
-  finishErase(
-    erasedFiles: number,
-    noFileLeft: boolean,
-  ): LedgerOutcome<LedgerEraseStep> {
+  countErasedFiles(files: number): void {
+    if (files === 0) return;
+    this.#sql.exec(
+      "UPDATE ledger_life SET erased_files = COALESCE(erased_files, 0) + ? WHERE state = 'erasing'",
+      files,
+    );
+  }
+
+  /**
+   * The last step of the erase, after the files: one transaction drops each
+   * table of the books and keeps the life row as the tombstone, with the
+   * count of the files of each pass.
+   */
+  finishErase(noFileLeft: boolean): LedgerOutcome<LedgerEraseStep> {
     return this.#transaction(() => {
       const life = lifeState(this.#sql);
       if (life === "erased") return done(this.#erasure());
@@ -372,10 +390,9 @@ export class LedgerBooksStore {
         return refused("books_erasing", "Files of the books remain");
       dropBooksTables(this.#sql);
       this.#sql.exec(
-        "UPDATE ledger_life SET state = ?, changed_at = ?, erased_files = ?",
+        "UPDATE ledger_life SET state = ?, changed_at = ?, erased_files = COALESCE(erased_files, 0)",
         move.to,
         this.#clock.now(),
-        erasedFiles,
       );
       return done(this.#erasure());
     });
@@ -482,52 +499,111 @@ export class LedgerBooksStore {
   ): LedgerOutcome<LedgerEntry> {
     return this.#change(() => {
       if (this.#books() === undefined) return notSetUp();
+      return this.#reverseEntry(entryId, input, digest);
+    });
+  }
+
+  /**
+   * Corrects an entry in one transaction: its reversal, then the entry that
+   * replaces it, with the source, the counterparty (unless given) and the
+   * documents of the first. A refusal of either step changes nothing, so an
+   * entry is never left reversed with no replacement. A repeat of the same
+   * request answers the replacement.
+   */
+  correct(
+    entryId: string,
+    input: CorrectLedgerEntry,
+    digest: string,
+  ): LedgerOutcome<LedgerEntry> {
+    return this.#change(() => {
+      if (this.#books() === undefined) return notSetUp();
       const entry = this.readEntry(entryId);
       if (entry === undefined)
         return refused("entry_not_found", `No entry ${entryId}`);
-      const status = ledgerEntryStatus(entry);
-      if (status === "reversal")
-        return refused(
-          "entry_is_reversal",
-          `Entry ${entryId} reverses ${entry.reversesEntryId}; post a new entry instead`,
-        );
-      if (status !== "live") {
-        // A repeat of the request that reversed it answers that reversal.
-        const first = sqlRows(
-          this.#sql,
-          "SELECT request_key, request_digest FROM ledger_entry WHERE entry_id = ?",
-          entry.reversedByEntryId!,
-        )[0];
-        return first !== undefined &&
-          sqlOptionalText(first, "request_key") === input.requestKey &&
-          sqlText(first, "request_digest") === digest
-          ? done(this.readEntry(entry.reversedByEntryId!)!)
-          : refused(
-              "entry_already_reversed",
-              `Entry ${entryId} is reversed by ${entry.reversedByEntryId}`,
-            );
-      }
-      const bookDate =
-        input.bookDate ??
-        (this.#periodState(entry.period) === "open"
-          ? entry.bookDate
-          : this.#clock.now().slice(0, 10));
+      const confirmer =
+        input.confirmer === undefined ? {} : { confirmer: input.confirmer };
+      const reversal = this.#reverseEntry(
+        entryId,
+        {
+          requestKey: input.requestKey,
+          memo: input.reason,
+          actor: input.actor,
+          ...confirmer,
+        },
+        digest,
+      );
+      if (!reversal.ok) return reversal;
       return this.#post(
         {
-          bookDate,
+          bookDate: input.bookDate,
           source: entry.source,
-          memo: input.memo ?? entry.memo,
-          counterparty: entry.counterparty,
+          memo: input.memo,
+          counterparty: input.counterparty ?? entry.counterparty,
           actor: input.actor,
-          ...(input.confirmer === undefined
-            ? {}
-            : { confirmer: input.confirmer }),
-          lines: entry.lines.map(reversedLine),
+          ...confirmer,
+          replacesEntryId: entryId,
+          lines: input.lines,
+          documentIds: [
+            ...new Set([...entry.documentIds, ...(input.documentIds ?? [])]),
+          ],
         },
         this.#clock.newId("ent"),
-        { digest, key: input.requestKey, reverses: entryId },
+        { digest, key: input.requestKey },
       );
     });
+  }
+
+  /** The reversal of an entry, inside the transaction of its caller. */
+  #reverseEntry(
+    entryId: string,
+    input: ReverseLedgerEntry,
+    digest: string,
+  ): LedgerOutcome<LedgerEntry> {
+    const entry = this.readEntry(entryId);
+    if (entry === undefined)
+      return refused("entry_not_found", `No entry ${entryId}`);
+    const status = ledgerEntryStatus(entry);
+    if (status === "reversal")
+      return refused(
+        "entry_is_reversal",
+        `Entry ${entryId} reverses ${entry.reversesEntryId}; post a new entry instead`,
+      );
+    if (status !== "live") {
+      // A repeat of the request that reversed it answers that reversal.
+      const first = sqlRows(
+        this.#sql,
+        "SELECT request_key, request_digest FROM ledger_entry WHERE entry_id = ?",
+        entry.reversedByEntryId!,
+      )[0];
+      return first !== undefined &&
+        sqlOptionalText(first, "request_key") === input.requestKey &&
+        sqlText(first, "request_digest") === digest
+        ? done(this.readEntry(entry.reversedByEntryId!)!)
+        : refused(
+            "entry_already_reversed",
+            `Entry ${entryId} is reversed by ${entry.reversedByEntryId}`,
+          );
+    }
+    const bookDate =
+      input.bookDate ??
+      (this.#periodState(entry.period) === "open"
+        ? entry.bookDate
+        : this.#today(this.#books()!));
+    return this.#post(
+      {
+        bookDate,
+        source: entry.source,
+        memo: input.memo ?? entry.memo,
+        counterparty: entry.counterparty,
+        actor: input.actor,
+        ...(input.confirmer === undefined
+          ? {}
+          : { confirmer: input.confirmer }),
+        lines: entry.lines.map(reversedLine),
+      },
+      this.#clock.newId("ent"),
+      { digest, key: input.requestKey, reverses: entryId },
+    );
   }
 
   /**
@@ -795,7 +871,13 @@ export class LedgerBooksStore {
         "SELECT month, state, closed_at FROM ledger_period",
       ).map((row) => [sqlText(row, "month"), row]),
     );
-    const last = [...counts.keys(), ...stored.keys(), books.firstMonth]
+    // The month of today is in the list from its first day, with no entry.
+    const last = [
+      ...counts.keys(),
+      ...stored.keys(),
+      books.firstMonth,
+      this.#today(books).slice(0, 7),
+    ]
       .sort()
       .at(-1)!;
     const periods = monthsBetween(books.firstMonth, last).map((month) => {
@@ -820,6 +902,7 @@ export class LedgerBooksStore {
   closePeriod(
     month: string,
     actor: LedgerActor,
+    digest: string,
   ): LedgerOutcome<LedgerPeriodList> {
     return this.#change(() => {
       const books = this.#books();
@@ -835,7 +918,7 @@ export class LedgerBooksStore {
         this.#periodState(month),
         "close",
         {
-          month_ended: () => month < this.#clock.now().slice(0, 7),
+          month_ended: () => month < this.#today(books).slice(0, 7),
           earlier_months_closed: () => open === undefined,
         },
       );
@@ -845,6 +928,8 @@ export class LedgerBooksStore {
           : move.refusal.guard === "month_ended"
             ? refused("period_not_ended", `${month} has not ended`)
             : refused("period_not_open", `Close ${open} first`);
+      const emptied = this.#emptyTemporaryAccounts(books, month, actor, digest);
+      if (!emptied.ok) return emptied;
       this.#sql.exec(
         "INSERT INTO ledger_period (month, state, closed_at, closed_by_kind, closed_by_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT (month) DO UPDATE SET state = excluded.state, closed_at = excluded.closed_at, closed_by_kind = excluded.closed_by_kind, closed_by_id = excluded.closed_by_id",
         month,
@@ -857,14 +942,81 @@ export class LedgerBooksStore {
     });
   }
 
+  /**
+   * Empties each temporary account of the pack at the close of `month`, in
+   * the close's transaction: an entry on the last day of the month moves its
+   * balance to the gain or the loss account (現金過不足 to 雑収入 or 雑損失).
+   * An account that the chart lacks, or one with no balance, posts nothing.
+   */
+  #emptyTemporaryAccounts(
+    books: LedgerBooks,
+    month: string,
+    actor: LedgerActor,
+    digest: string,
+  ): LedgerOutcome<null> {
+    const codes = new Set(this.#accounts().map((account) => account.code));
+    for (const temporary of ledgerPack(books.pack).temporaryAccounts) {
+      if (
+        !codes.has(temporary.code) ||
+        !codes.has(temporary.gainCode) ||
+        !codes.has(temporary.lossCode)
+      )
+        continue;
+      const debitBalance = sqlNumber(
+        sqlRows(
+          this.#sql,
+          "SELECT COALESCE(SUM(CASE WHEN side = 'debit' THEN amount ELSE -amount END), 0) AS balance FROM ledger_line WHERE account_code = ? AND period <= ?",
+          temporary.code,
+          month,
+        )[0]!,
+        "balance",
+      );
+      if (debitBalance === 0) continue;
+      const amount = Math.abs(debitBalance);
+      const line = (accountCode: string, side: "debit" | "credit") => ({
+        accountCode,
+        side,
+        amount,
+        taxCategory: temporary.taxCategory,
+      });
+      const lines =
+        debitBalance > 0
+          ? [line(temporary.lossCode, "debit"), line(temporary.code, "credit")]
+          : [line(temporary.code, "debit"), line(temporary.gainCode, "credit")];
+      const sourceId = `${month}.${temporary.code}`;
+      const posted = this.#post(
+        {
+          bookDate: lastDayOf(month),
+          source: { kind: "period_close", id: sourceId },
+          memo: temporary.memo,
+          actor,
+          lines,
+        },
+        this.#clock.newId("ent"),
+        { digest },
+      );
+      if (!posted.ok) return posted;
+    }
+    return done(null);
+  }
+
   books(): LedgerBooks | undefined {
     return this.#books();
   }
 
-  /** The scanner rule of the books' pack, or null. */
-  scannerRule(): LedgerScannerRule | null {
+  /** The scanner rule of the books' pack with its time zone, or null. */
+  scannerRule(): LocalScannerRule | null {
     const books = this.#books();
-    return books === undefined ? null : ledgerPack(books.pack).scannerRule;
+    if (books === undefined) return null;
+    const pack = ledgerPack(books.pack);
+    return pack.scannerRule === null
+      ? null
+      : { ...pack.scannerRule, timeZone: pack.timeZone };
+  }
+
+  /** Today on the clock of the books' time zone, as YYYY-MM-DD. */
+  #today(books: LedgerBooks): string {
+    return localDate(this.#clock.now(), ledgerPack(books.pack).timeZone);
   }
 
   accounts(): LedgerAccount[] {
@@ -1417,4 +1569,27 @@ function monthsBetween(first: string, last: string): string[] {
     }
   }
   return months;
+}
+
+/** The last day of a month (YYYY-MM), as YYYY-MM-DD. */
+function lastDayOf(month: string): string {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  const day = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  return `${month}-${String(day).padStart(2, "0")}`;
+}
+
+/**
+ * Counts one change of live books in their revision, inside the change's
+ * transaction. An export reads it to learn that the books changed.
+ */
+export function countChange(sql: SqlStorage): void {
+  sql.exec("UPDATE ledger_life SET revision = revision + 1");
+}
+
+/** The count of the changes of the books. */
+export function booksRevision(sql: SqlStorage): number {
+  return sqlNumber(
+    sqlRows(sql, "SELECT revision FROM ledger_life")[0]!,
+    "revision",
+  );
 }

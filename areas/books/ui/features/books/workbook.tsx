@@ -127,9 +127,11 @@ function without(waiting: Typed["waiting"], draftId: string): Typed["waiting"] {
 
 /** The months of the books, the newest first, with the month of today. */
 function monthsOf(periods: readonly LedgerPeriod[]): string[] {
-  return [...new Set([...periods.map((period) => period.month)])]
-    .sort()
-    .reverse();
+  const months = periods.map((period) => period.month);
+  // The month of today, from its first day, when the books have begun.
+  const today = currentMonth();
+  const begun = months.some((month) => month <= today);
+  return [...new Set([...months, ...(begun ? [today] : [])])].sort().reverse();
 }
 
 export function Workbook(

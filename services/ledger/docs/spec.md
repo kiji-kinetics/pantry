@@ -57,6 +57,7 @@ across systems is derived by one read each time, and no row stores it.
 | `post_entry`      | the source, with the digest (`request_digest`)        | the first entry                | `source_conflict`           |
 | a replacement     | the replaced entry, with the digest                   | the replacement                | `entry_already_replaced`    |
 | `reverse_entry`   | the `requestKey` of the caller, with the digest       | the reversal                   | `entry_already_reversed`    |
+| `correct_entry`   | the `requestKey` of the caller, with the digest       | the replacement                | `entry_already_reversed`    |
 | `close_period`    | the month                                             | the months                     | none                        |
 | `add_account`     | the code, with its names and its kind                 | the books state                | `account_exists`            |
 | `add_sub_account` | the account and the code, with its names and its role | the books state                | `sub_account_exists`        |
@@ -156,6 +157,10 @@ across systems is derived by one read each time, and no row stores it.
   that month is open, else today. Only a live entry can be reversed: a reversal gets
   `entry_is_reversal`, and a reversed or replaced entry `entry_already_reversed`, unless the
   request is a repeat of the one that reversed it.
+- `correct_entry` is the reversal of an entry and the entry that replaces it, in one
+  transaction: a refusal of the replacement (a closed month, unbalanced lines) leaves the
+  entry live. The replacement keeps the source, the counterparty (unless given) and the
+  documents of the entry, with the given documents too. A repeat answers the replacement.
 - A correction posts with `replacesEntryId`. Only a reversed entry can be replaced: a live
   entry gets `entry_not_reversed`, a reversal `entry_is_reversal`, a replaced entry
   `entry_already_replaced`, and a different source `replacement_source_mismatch`. A
@@ -176,21 +181,33 @@ across systems is derived by one read each time, and no row stores it.
 - The state `closing` and its events `begin_close` and `finish_close` are for the month
   close of Plan 110 phase 7, which posts its own entries into the month. No route sends them
   yet.
+- Today and the end of a month are dates on the clock of the pack's time zone (`Asia/Tokyo`
+  for `jp`, UTC for `plain`), not of UTC. A month ends at midnight of the shop.
+- `close_period` empties each temporary account of the pack in its transaction: an entry
+  on the last day of the month (source `period_close`) moves a debit balance to the loss
+  account and a credit balance to the gain account. For `jp`: 現金過不足 to 雑損失 or 雑収入.
+- `list_periods` ends at the month of today, or at a later month with an entry.
 - `read_trial_balance` is the 残高試算表 of one month: for each account with a balance or a
   line, the balance before the month, the debits and the credits of the month and the
   balance after it. A balance is signed on the normal side of its account. An account of
   revenue or expense starts each business year at zero, and the profit of the earlier
-  business years opens in the retained earnings account of the books. No entry moves it,
-  so the balances agree in each year with no year-end entry.
+  business years opens in the retained earnings account of the books. The pack names the
+  equity accounts of a form that close the same way: for a `jp` sole proprietor, 事業主借
+  and 事業主貸 open at zero and their balance opens in 元入金. No entry moves them, so the
+  balances agree in each year with no year-end entry.
 - `read_account_ledger` is the 総勘定元帳 of one account in one month, with a running balance
   and the other accounts of each entry.
-- `export_books` gives the whole books in pages, in the order of `seq`. It writes nothing; a
-  read token can call it. The first page has the books, the chart, the months and the
-  document rows; each page has at most 500 entries with their lines and their document links,
-  as stored (no derived field). The last page has the count of the entries and the export
-  digest: a SHA-256 chain, `h₀ = sha256("ledger.export.v1")` and `hᵢ = sha256(hᵢ₋₁ + "\n" +`
-  the canonical JSON of entry `i`). The cursor `<seq>.<hash>` carries the chain, so the digest
-  does not depend on the page size. A new entry or a new link changes it. The import (Plan 110,
+- `export_books` gives the whole books in pages. It writes nothing; a read token can call
+  it. The first page has the head: the books, the chart and the months. Then come the
+  entries in the order of `seq`, with their lines and their document links as stored (no
+  derived field), then the document rows in the order of their id, at most 500 on a page.
+  The last page has the counts and the export digest: a SHA-256 chain, `h₀ =
+sha256("ledger.export.v2\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ₋₁ +
+"\n" +` the canonical JSON of entry or document `i`). The cursor
+  `<phase>.<after>.<revision>.<hash>` carries the chain, so the digest does not depend on the
+  page size. Each change of the books counts in `ledger_life.revision`; a page whose
+  revision differs from the first page's answers `export_stale`, and the export starts
+  again. A new entry, link, document or month changes the digest. The import (Plan 110,
   later) ends when its digest equals the export digest.
 
 ## 6. Documents
@@ -256,13 +273,15 @@ around R2 (`src/books-life.machine.ts`):
 2. The erase deletes every file under `books/<booksId>/`, page by page, and lists the prefix
    again. When no file is left, `finish_erase` drops each table of the books in one
    transaction and sets `erased` with the time. When files remain after three rounds, the
-   erase answers `books_erasing`, and a repeat goes on.
+   erase answers `books_erasing`, and a repeat goes on. Each pass adds its count of files to
+   `erased_files`, so a repeat after a stop keeps the files of the first pass.
 
 No `deleteAll`: the life row and the installation stay as the tombstone, for ever. In `erased`
 the provision answers `books_erased` (the id is never used again), the erase answers its first
 result and lists the prefix again for a file that a stopped `add_document` left, and each
 other route answers `books_erased`. The purge of a Pantry Organisation (ORG-01) calls the
-erase before it erases the binding row. The books are legal records for up to 10 years: Plan
+erase before it erases the binding row; until Plan 110 phase 4, Pantry does not start the
+purge of an Organisation whose books are set up. The books are legal records for up to 10 years: Plan
 110 phase 4 adds the archive rule of Pantry before the purge, and the pack of each closed
 month in R2 and the export are the backup.
 
@@ -283,6 +302,7 @@ month in R2 and the export are the backup.
 | `GET`    | `/v1/books/:booksId/entries`                             | `list_entries`        | books:read  |
 | `GET`    | `/v1/books/:booksId/entries/:entryId`                    | `read_entry`          | books:read  |
 | `POST`   | `/v1/books/:booksId/entries/:entryId/reverse`            | `reverse_entry`       | books:write |
+| `POST`   | `/v1/books/:booksId/entries/:entryId/correct`            | `correct_entry`       | books:write |
 | `POST`   | `/v1/books/:booksId/entries/:entryId/documents`          | `link_document`       | books:write |
 | `POST`   | `/v1/books/:booksId/documents`                           | `add_document`        | books:write |
 | `GET`    | `/v1/books/:booksId/documents`                           | `list_documents`      | books:read  |

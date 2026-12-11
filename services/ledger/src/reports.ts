@@ -2,8 +2,9 @@
 // month. A balance is signed on the normal side of its account. An account of
 // revenue or expense starts each business year at zero, and the profit of the
 // earlier business years opens in the retained earnings account of the books
-// (繰越利益剰余金, or 元入金 for a sole proprietor). No entry moves it, so the
-// balances agree in each year with no year-end entry.
+// (繰越利益剰余金, or 元入金 for a sole proprietor). The pack names the equity
+// accounts that close the same way (事業主借 and 事業主貸 into 元入金). No
+// entry moves them, so the balances agree in each year with no year-end entry.
 import type {
   LedgerAccount,
   LedgerAccountLedger,
@@ -11,6 +12,7 @@ import type {
   LedgerTrialBalance,
 } from "@kiji-kinetics/ledger-contracts";
 
+import { ledgerPack } from "./packs/index.ts";
 import { sqlNumber, sqlOptionalText, sqlRows, sqlText } from "./sql.ts";
 
 /** The first month of the business year that holds `month`. */
@@ -21,21 +23,33 @@ function businessYearStart(books: LedgerBooks, month: string): string {
   return `${startYear}-${String(books.businessYearStartMonth).padStart(2, "0")}`;
 }
 
+/**
+ * Whether an account starts each business year at zero: revenue, expense, and
+ * the equity accounts that the pack closes into retained earnings.
+ */
+function closesEachYear(books: LedgerBooks, account: LedgerAccount): boolean {
+  return (
+    account.kind === "revenue" ||
+    account.kind === "expense" ||
+    ledgerPack(books.pack).yearEndAccounts(books.form).includes(account.code)
+  );
+}
+
 /** The first month whose lines count in the balance before `month`. */
 function balanceFrom(
   books: LedgerBooks,
   account: LedgerAccount,
   month: string,
 ): string {
-  return account.kind === "revenue" || account.kind === "expense"
+  return closesEachYear(books, account)
     ? businessYearStart(books, month)
     : "0000-00";
 }
 
 /**
  * The profit of the business years before the year of `month`: the revenue
- * less the expenses, as a credit balance. It opens in the retained earnings
- * account.
+ * less the expenses, and the balance of each equity account that closes each
+ * year, as a credit balance. It opens in the retained earnings account.
  */
 function earlierProfit(
   sql: SqlStorage,
@@ -44,7 +58,7 @@ function earlierProfit(
   month: string,
 ): number {
   const codes = accounts
-    .filter((each) => each.kind === "revenue" || each.kind === "expense")
+    .filter((each) => closesEachYear(books, each))
     .map((each) => each.code);
   if (codes.length === 0) return 0;
   const row = sqlRows(

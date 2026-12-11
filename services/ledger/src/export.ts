@@ -1,15 +1,22 @@
-// The export of a set of books (Plan 110): the whole books in pages, in the
-// order of `seq`, for a backup, the archive download and a move to another
-// engine. It writes nothing. Each page is one synchronous read, and the
-// digest of its entries is computed after it. The digest is a chain over the
-// canonical form of each entry, so it does not depend on the page size and
-// the cursor carries it from page to page.
+// The export of a set of books (Plan 110): the whole books in pages, for a
+// backup, the archive download and a move to another engine. It writes
+// nothing. The first page has the head: the books, the chart and the months.
+// Then come the entries in the order of `seq`, then the document rows in the
+// order of their id, at most 500 on a page. Each page is one synchronous
+// read. The digest is a chain from the canonical form of the head over each
+// entry and then each document, so it does not depend on the page size and
+// the cursor carries it from page to page. The cursor also carries the
+// revision of the books at the first page: a change between two pages
+// refuses the next page (`export_stale`), so the pages are one state of the
+// books.
 import type {
+  LedgerDocument,
   LedgerExportEntry,
   LedgerExportPage,
 } from "@kiji-kinetics/ledger-contracts";
 
 import {
+  booksRevision,
   entryFacts,
   periodState,
   refused,
@@ -17,7 +24,7 @@ import {
   type LedgerOutcome,
 } from "./books.ts";
 import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
-import { listDocuments } from "./documents.ts";
+import { listDocumentsAfter } from "./documents.ts";
 import {
   sqlActor,
   sqlNumber,
@@ -27,7 +34,15 @@ import {
 } from "./sql.ts";
 
 const EXPORT_PAGE_SIZE = 500;
-const CURSOR = /^([0-9]{1,15})\.([0-9a-f]{64})$/u;
+/** `e` or `d` (entries or documents), the last seq or document id, the revision, the chain. */
+const CURSOR = /^([ed])\.([0-9a-z_]{0,64})\.([0-9]{1,15})\.([0-9a-f]{64})$/u;
+
+type ExportCursor = Readonly<{
+  phase: "e" | "d";
+  after: string;
+  revision: number;
+  chain: string;
+}>;
 
 export async function exportBooksPage(
   sql: SqlStorage,
@@ -37,41 +52,18 @@ export async function exportBooksPage(
   const books = store.books();
   if (books === undefined)
     return refused("books_not_set_up", "Set up the books first");
-  const match = cursor === null ? null : CURSOR.exec(cursor);
-  if (cursor !== null && match === null)
+  const parsed = cursor === null ? null : parseCursor(cursor);
+  if (cursor !== null && parsed === null)
     return refused("request_invalid", "Not a cursor of the export");
-  const afterSeq = match === null ? 0 : Number(match[1]);
-  let chain = match === null ? await sha256Hex("ledger.export.v1") : match[2]!;
-  // One synchronous read: no other request runs inside it.
-  const rows = sqlRows(
-    sql,
-    "SELECT * FROM ledger_entry WHERE seq > ? ORDER BY seq LIMIT ?",
-    afterSeq,
-    EXPORT_PAGE_SIZE + 1,
-  );
-  const last = rows.length <= EXPORT_PAGE_SIZE;
-  const entries = rows
-    .slice(0, EXPORT_PAGE_SIZE)
-    .map((row): LedgerExportEntry => {
-      const facts = entryFacts(sql, row);
-      return {
-        seq: sqlNumber(row, "seq"),
-        ...facts,
-        requestKey: sqlOptionalText(row, "request_key"),
-        requestDigest: sqlText(row, "request_digest"),
-        links: sqlRows(
-          sql,
-          "SELECT document_id, linked_at, actor_kind, actor_id FROM ledger_entry_document WHERE entry_id = ? ORDER BY linked_at, document_id",
-          facts.entryId,
-        ).map((link) => ({
-          documentId: sqlText(link, "document_id"),
-          linkedAt: sqlText(link, "linked_at"),
-          actor: sqlActor(link, "actor")!,
-        })),
-      };
-    });
+  // One synchronous read for the page: no other request runs inside it.
+  const revision = booksRevision(sql);
+  if (parsed !== null && parsed.revision !== revision)
+    return refused(
+      "export_stale",
+      "The books changed since the first page; start the export again",
+    );
   const head =
-    afterSeq === 0
+    parsed === null
       ? {
           books,
           accounts: store.accounts(),
@@ -84,25 +76,110 @@ export async function exportBooksPage(
             closedAt: sqlOptionalText(row, "closed_at"),
             closedBy: sqlActor(row, "closed_by"),
           })),
-          documents: listDocuments(sql, store.scannerRule()),
         }
       : null;
-  const entryCount = last
-    ? sqlNumber(
-        sqlRows(sql, "SELECT COUNT(*) AS count FROM ledger_entry")[0]!,
-        "count",
-      )
-    : 0;
-  for (const entry of entries)
-    chain = await sha256Hex(`${chain}\n${canonicalJson(entry)}`);
-  const lastSeq = entries.at(-1)?.seq ?? afterSeq;
+  const phase = parsed?.phase ?? "e";
+  const after = parsed?.after ?? "";
+  const entries = phase === "e" ? readEntries(sql, Number(after || "0")) : [];
+  const documents =
+    phase === "d"
+      ? listDocumentsAfter(
+          sql,
+          store.scannerRule(),
+          after,
+          EXPORT_PAGE_SIZE + 1,
+        )
+      : [];
+  const more =
+    phase === "e"
+      ? entries.length > EXPORT_PAGE_SIZE
+      : documents.length > EXPORT_PAGE_SIZE;
+  const pageEntries = entries.slice(0, EXPORT_PAGE_SIZE);
+  const pageDocuments = documents.slice(0, EXPORT_PAGE_SIZE);
+  // The documents follow the entries; a books with no document ends there.
+  const documentsFollow =
+    phase === "e" &&
+    !more &&
+    sqlRows(sql, "SELECT 1 AS one FROM ledger_document LIMIT 1").length > 0;
+  const count = (table: string) =>
+    sqlNumber(
+      sqlRows(sql, `SELECT COUNT(*) AS count FROM ${table}`)[0]!,
+      "count",
+    );
+  const ends = !more && !documentsFollow;
+  const end = ends
+    ? {
+        entryCount: count("ledger_entry"),
+        documentCount: count("ledger_document"),
+      }
+    : null;
+
+  let chain =
+    parsed?.chain ??
+    (await sha256Hex(`ledger.export.v2\n${canonicalJson(head)}`));
+  for (const each of [...pageEntries, ...pageDocuments])
+    chain = await sha256Hex(`${chain}\n${canonicalJson(each)}`);
+  const next = (nextPhase: "e" | "d", nextAfter: string) =>
+    `${nextPhase}.${nextAfter}.${revision}.${chain}`;
   return {
     ok: true,
     value: {
       head,
-      entries,
-      nextCursor: last ? null : `${lastSeq}.${chain}`,
-      end: last ? { entryCount, digest: chain } : null,
+      entries: pageEntries,
+      documents: pageDocuments,
+      nextCursor: more
+        ? phase === "e"
+          ? next("e", String(pageEntries.at(-1)!.seq))
+          : next("d", lastDocumentId(pageDocuments))
+        : documentsFollow
+          ? next("d", "")
+          : null,
+      end: end === null ? null : { ...end, digest: chain },
     },
   };
+}
+
+function parseCursor(cursor: string): ExportCursor | null {
+  const match = CURSOR.exec(cursor);
+  if (match === null) return null;
+  const phase = match[1] as "e" | "d";
+  const after = match[2]!;
+  if (phase === "e" && !/^[0-9]{1,15}$/u.test(after)) return null;
+  return {
+    phase,
+    after,
+    revision: Number(match[3]),
+    chain: match[4]!,
+  };
+}
+
+function lastDocumentId(documents: readonly LedgerDocument[]): string {
+  return documents.at(-1)!.documentId;
+}
+
+/** The entries after `afterSeq`, one more than a page, with their links. */
+function readEntries(sql: SqlStorage, afterSeq: number): LedgerExportEntry[] {
+  return sqlRows(
+    sql,
+    "SELECT * FROM ledger_entry WHERE seq > ? ORDER BY seq LIMIT ?",
+    afterSeq,
+    EXPORT_PAGE_SIZE + 1,
+  ).map((row): LedgerExportEntry => {
+    const facts = entryFacts(sql, row);
+    return {
+      seq: sqlNumber(row, "seq"),
+      ...facts,
+      requestKey: sqlOptionalText(row, "request_key"),
+      requestDigest: sqlText(row, "request_digest"),
+      links: sqlRows(
+        sql,
+        "SELECT document_id, linked_at, actor_kind, actor_id FROM ledger_entry_document WHERE entry_id = ? ORDER BY linked_at, document_id",
+        facts.entryId,
+      ).map((link) => ({
+        documentId: sqlText(link, "document_id"),
+        linkedAt: sqlText(link, "linked_at"),
+        actor: sqlActor(link, "actor")!,
+      })),
+    };
+  });
 }

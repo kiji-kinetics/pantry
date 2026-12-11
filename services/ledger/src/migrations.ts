@@ -55,6 +55,17 @@ ALTER TABLE ledger_document ADD COLUMN pixel_count INTEGER;
 CREATE INDEX ledger_entry_counterparty ON ledger_entry (counterparty, book_date);`);
     },
   },
+  {
+    version: 4,
+    name: "revision",
+    run(sql) {
+      // The count of the changes of the books: a page of an export checks
+      // that the books did not change since its first page.
+      sql.exec(
+        "ALTER TABLE ledger_life ADD COLUMN revision INTEGER NOT NULL DEFAULT 0",
+      );
+    },
+  },
 ];
 
 type LedgerMigrationResult = Readonly<{

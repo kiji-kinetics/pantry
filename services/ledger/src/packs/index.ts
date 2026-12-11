@@ -22,6 +22,20 @@ const JP: LedgerPackData = {
   // pixels for an A4 page; input within the business cycle (at most about 2
   // months) and then about 7 business days.
   scannerRule: { minPixels: 3_870_000, inputMonths: 2, inputBusinessDays: 7 },
+  timeZone: "Asia/Tokyo",
+  // 青色申告 of a sole proprietor: 事業主借 and 事業主貸 close into 元入金.
+  yearEndAccounts: (form) =>
+    form === "sole_proprietor" ? ["owner_contributions", "owner_drawings"] : [],
+  // 現金過不足 goes to 雑収入 (over) or 雑損失 (short) at the month close.
+  temporaryAccounts: [
+    {
+      code: "cash_over_short",
+      gainCode: "miscellaneous_income",
+      lossCode: "miscellaneous_loss",
+      memo: "現金過不足の振替",
+      taxCategory: "outside_scope",
+    },
+  ],
   chart: jpChartTemplate,
 };
 
@@ -31,6 +45,9 @@ const PLAIN: LedgerPackData = {
   taxCategories: PLAIN_TAX_CATEGORIES,
   invoiceStates: [],
   scannerRule: null,
+  timeZone: "UTC",
+  yearEndAccounts: () => [],
+  temporaryAccounts: [],
   chart: () => undefined,
 };
 

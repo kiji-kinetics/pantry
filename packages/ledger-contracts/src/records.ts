@@ -494,9 +494,11 @@ const ledgerExportPeriodSchema = StrictObject({
 
 /**
  * One page of the export of a set of books (Plan 110). The first page has
- * the books, the chart, the months and the document rows; each page has at
- * most 500 entries in the order of `seq`. The last page has the count of the
- * entries and the export digest.
+ * the books, the chart and the months. Then come the entries in the order
+ * of `seq`, then the document rows in the order of their id, at most 500 on
+ * a page. Each page belongs to the books as they were at the first page: a
+ * change between two pages refuses the next page (`export_stale`). The last
+ * page has the counts and the export digest.
  */
 const ledgerExportPageSchema = StrictObject({
   head: Type.Union([
@@ -504,11 +506,11 @@ const ledgerExportPageSchema = StrictObject({
       books: ledgerBooksSchema,
       accounts: Type.Array(ledgerAccountSchema),
       periods: Type.Array(ledgerExportPeriodSchema),
-      documents: Type.Array(ledgerDocumentSchema),
     }),
     Type.Null(),
   ]),
   entries: Type.Array(ledgerExportEntrySchema),
+  documents: Type.Array(ledgerDocumentSchema),
   nextCursor: Type.Union([
     textLimit(Type.String({ maxLength: 100 })),
     Type.Null(),
@@ -516,7 +518,11 @@ const ledgerExportPageSchema = StrictObject({
   end: Type.Union([
     StrictObject({
       entryCount: NonNegativeInteger,
-      /** SHA-256, chained over the canonical form of each entry in `seq` order. */
+      documentCount: NonNegativeInteger,
+      /**
+       * SHA-256, chained from the head over the canonical form of each entry
+       * in `seq` order, then of each document in the order of its id.
+       */
       digest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
     }),
     Type.Null(),

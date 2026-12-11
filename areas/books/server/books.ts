@@ -43,6 +43,8 @@ export async function readBooksView(
   if (!bound.ok) return bound;
   const { ledger, booksId } = bound.value;
   const state = await ledger.readBooks(booksId);
+  if (!state.ok && (await neverMade(scope, booksId)))
+    return { ok: true, value: { state: "not_set_up" } };
   if (!state.ok) return { ok: false, error: failure(state) };
   if (state.value.state === "not_set_up")
     return { ok: true, value: { state: "not_set_up" } };
@@ -52,6 +54,19 @@ export async function readBooksView(
     ok: true,
     value: { ...state.value, periods: periods.value.periods },
   };
+}
+
+/**
+ * Whether the engine never made the books of a binding: a setup that stopped
+ * after the binding and before the engine. The app token of such books opens
+ * nothing, so the operator asks. The setup form then comes back, and the
+ * next setup goes on with the same id.
+ */
+async function neverMade(scope: BooksScope, booksId: string): Promise<boolean> {
+  const operator = ledgerOperator(scope.env);
+  if (operator === null) return false;
+  const books = await operator.readBooks(booksId);
+  return !books.ok && books.code === "books_not_found";
 }
 
 /**
@@ -221,11 +236,11 @@ export async function postManualEntry(
 }
 
 /**
- * Corrects an entry for a member: the reversal of the entry, then the
- * corrected entry that replaces it, with the source of the first. Each step
- * has a key in the engine (the reversal the form's key, the replacement the
- * replaced entry), so a repeat after a failure between the two steps posts
- * each step once.
+ * Corrects an entry for a member: the reversal of the entry and the corrected
+ * entry that replaces it, in one engine transaction. The replacement keeps
+ * the source, the counterparty and the documents of the first; a refused
+ * replacement leaves the entry as it was. The form's key makes a repeat
+ * answer the same replacement.
  */
 export async function correctLedgerEntry(
   scope: BooksScope,
@@ -238,25 +253,14 @@ export async function correctLedgerEntry(
 ): Promise<BooksResult<LedgerEntry>> {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
-  const { ledger, booksId } = bound.value;
-  const entry = await ledger.readEntry(booksId, input.entryId);
-  if (!entry.ok) return { ok: false, error: failure(entry) };
-  const actor = personActor(input.userId);
-  const reversal = await ledger.reverse(booksId, input.entryId, {
-    requestKey: input.requestKey,
-    memo: input.request.reason,
-    actor,
-  });
-  if (!reversal.ok) return { ok: false, error: failure(reversal) };
   return fromLedger(
-    await ledger.post(booksId, {
+    await bound.value.ledger.correct(bound.value.booksId, input.entryId, {
+      requestKey: input.requestKey,
+      reason: input.request.reason,
       bookDate: input.request.bookDate,
-      source: entry.value.source,
       memo: input.request.memo,
-      counterparty: entry.value.counterparty,
-      actor,
-      replacesEntryId: input.entryId,
       lines: input.request.lines,
+      actor: personActor(input.userId),
     }),
   );
 }

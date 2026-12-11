@@ -43,6 +43,8 @@ export const LEDGER_ERROR_STATUS = {
   draft_not_waiting: 409,
   /** The person saw an older version of the draft. */
   decision_stale: 409,
+  /** The books changed between two pages of an export; start it again. */
+  export_stale: 409,
 } as const;
 
 export type LedgerErrorCode = keyof typeof LEDGER_ERROR_STATUS;

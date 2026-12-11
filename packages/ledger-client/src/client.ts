@@ -48,6 +48,7 @@ import {
   type ProvisionLedgerBooks,
   type RenameLedgerAccount,
   type ReverseLedgerEntry,
+  type CorrectLedgerEntry,
   type SetUpLedgerBooks,
 } from "@kiji-kinetics/ledger-contracts";
 import { errorMessage, isRecord } from "@kiji-kinetics/std";
@@ -192,6 +193,21 @@ export class LedgerClient {
   ): Promise<LedgerResult<LedgerEntry>> {
     return this.#call(
       "reverse_entry",
+      booksId,
+      { entryId },
+      body,
+      parseLedgerEntry,
+    );
+  }
+
+  /** The reversal of an entry and its replacement, in one transaction. */
+  correct(
+    booksId: string,
+    entryId: string,
+    body: CorrectLedgerEntry,
+  ): Promise<LedgerResult<LedgerEntry>> {
+    return this.#call(
+      "correct_entry",
       booksId,
       { entryId },
       body,

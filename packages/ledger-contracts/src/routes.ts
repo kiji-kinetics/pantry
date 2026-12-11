@@ -46,6 +46,11 @@ export const LEDGER_ROUTES = {
     path: "/entries/:entryId/reverse",
     access: "books:write",
   },
+  correct_entry: {
+    method: "POST",
+    path: "/entries/:entryId/correct",
+    access: "books:write",
+  },
   link_document: {
     method: "POST",
     path: "/entries/:entryId/documents",

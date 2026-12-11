@@ -68,7 +68,11 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   from a blob (`controlFile`), never by a direct link. Add a receipt takes a JPEG, PNG, WebP or
   PDF of at most 10 MB.
 - **The end of the books.** The purge of an Organisation erases its books in the engine before
-  the D1 erase (`eraseOrganisationBooks`).
+  the D1 erase (`eraseOrganisationBooks`). Until the archive of phase 4, the purge does not
+  start for books that are set up (`organisationBooksHoldPurge`): they are legal records.
+- **Time.** The engine reads today and the end of a month on the clock of the pack's time zone
+  (`Asia/Tokyo`), not of UTC. An edit of an entry is one engine call (`correct_entry`), so a
+  refused replacement leaves the entry live and its documents carry over.
 - **Only an admin and the owner** read the books, on the page and through the agent. An
   operator may only add a receipt (`POST …/books/receipts`, the Register route); the answer is
   the row of their own file.

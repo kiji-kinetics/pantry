@@ -174,6 +174,31 @@ it(
       copyReasons: [],
       pixelCount: 4_000_000,
     });
+    // An edit of the entry keeps its receipt: the reversal and the corrected
+    // entry post in one step, and the corrected entry proves the same file.
+    const edited = await books(
+      fixture,
+      owner,
+      "POST",
+      `/entries/${registerEntry.entryId}/correct`,
+      {
+        reason: "The memo names the tips too",
+        bookDate: today,
+        memo: "Piping bags and tips",
+        lines: [
+          { accountCode: "supplies", side: "debit", amount: 2_860 },
+          { accountCode: "suspense_payments", side: "credit", amount: 2_860 },
+        ],
+      },
+      `books-fix-${crypto.randomUUID()}`,
+    );
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    const editedEntry = entryOf(edited.body);
+    expect(editedEntry).toMatchObject({
+      replacesEntryId: registerEntry.entryId,
+      counterparty: "合羽橋 道具店",
+      documentIds: [registerDocument],
+    });
 
     // 4. A photo of too few pixels posts its entry; its document is a copy.
     const smallEntry = await confirm(fixture, owner, adminRow.draftId, {
@@ -396,6 +421,7 @@ it(
         operatorReads,
         viewerAdd: viewerAdd.status,
         entry: registerEntry,
+        edited: editedEntry,
       },
       whoPaid: {
         admin: adminCredit,
