@@ -1,5 +1,6 @@
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { LedgerLineInput } from "@kiji-kinetics/ledger-contracts";
 
 /** What the agent asks of the books (Plan 110). */
 export type LedgerReadRequest =
@@ -12,6 +13,12 @@ export type LedgerReadRequest =
 export type LedgerEntryReverseRequest = Readonly<{
   entryId: string;
   reason: string;
+  /** The corrected entry that replaces the entry; null for a reversal only. */
+  correction: Readonly<{
+    bookDate: string;
+    memo: string;
+    lines: readonly LedgerLineInput[];
+  }> | null;
 }>;
 
 /** A request of the books that was refused, in words that the agent can act on. */

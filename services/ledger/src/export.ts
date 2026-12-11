@@ -16,7 +16,7 @@ import {
   type LedgerBooksStore,
   type LedgerOutcome,
 } from "./books.ts";
-import { canonicalJson, sha256Hex } from "./digest.ts";
+import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import { listDocuments } from "./documents.ts";
 import {
   sqlActor,

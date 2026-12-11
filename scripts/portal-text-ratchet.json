@@ -24,7 +24,6 @@
     "areas/integrations/ui/features/vault/onepassword-integration.tsx": 1,
     "areas/integrations/ui/features/vault/store-panel.tsx": 1,
     "areas/integrations/ui/pages/whatsapp.tsx": 1,
-    "areas/kitchen/ui/features/costs/costs-cell-bar.tsx": 1,
     "areas/kitchen/ui/features/costs/costs-formula-bar.tsx": 1,
     "areas/kitchen/ui/features/costs/costs-simulation-overlay.tsx": 2,
     "areas/kitchen/ui/features/costs/route.tsx": 1,

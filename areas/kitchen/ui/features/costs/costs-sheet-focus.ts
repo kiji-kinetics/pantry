@@ -5,7 +5,7 @@
  */
 
 const WORKBOOK_INPUT_SELECTOR =
-  ".sheet-cell, .costs-overhead-chip, .costs-fx-bar, .costs-forecast-inline-field, .costs-pop-field";
+  ".sheet-cell, .costs-overhead-chip, .sheet-bar, .costs-forecast-inline-field, .costs-pop-field";
 const WORKBOOK_OVERLAY_SELECTOR =
   ".costs-assumptions-popover, .costs-bom-side-drawer";
 

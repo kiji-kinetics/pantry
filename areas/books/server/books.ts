@@ -18,6 +18,7 @@ import {
   type LedgerEnv,
 } from "@kiji-kinetics/area-books-contract/server/ledger-access";
 import type {
+  BooksCorrectionRequest,
   BooksManualEntryRequest,
   BooksMonthView,
   BooksSetupRequest,
@@ -253,6 +254,46 @@ export async function postManualEntry(
       source: { kind: "manual", id: input.requestKey },
       memo: input.request.memo,
       actor: personActor(input.userId),
+      lines: input.request.lines,
+    }),
+  );
+}
+
+/**
+ * Corrects an entry for a member: the reversal of the entry, then the
+ * corrected entry that replaces it, with the source of the first. Each step
+ * has a key in the engine (the reversal the form's key, the replacement the
+ * replaced entry), so a repeat after a failure between the two steps posts
+ * each step once.
+ */
+export async function correctLedgerEntry(
+  scope: BooksScope,
+  input: Readonly<{
+    userId: string;
+    entryId: string;
+    requestKey: string;
+    request: BooksCorrectionRequest;
+  }>,
+): Promise<BooksResult<LedgerEntry>> {
+  const bound = await boundLedger(scope);
+  if (!bound.ok) return bound;
+  const { ledger, booksId } = bound.value;
+  const entry = await ledger.readEntry(booksId, input.entryId);
+  if (!entry.ok) return { ok: false, error: failure(entry) };
+  const actor = personActor(input.userId);
+  const reversal = await ledger.reverse(booksId, input.entryId, {
+    requestKey: input.requestKey,
+    memo: input.request.reason,
+    actor,
+  });
+  if (!reversal.ok) return { ok: false, error: failure(reversal) };
+  return fromLedger(
+    await ledger.post(booksId, {
+      bookDate: input.request.bookDate,
+      source: entry.value.source,
+      memo: input.request.memo,
+      actor,
+      replacesEntryId: input.entryId,
       lines: input.request.lines,
     }),
   );

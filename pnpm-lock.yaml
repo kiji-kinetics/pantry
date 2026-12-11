@@ -312,6 +312,9 @@ importers:
       '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
+      lucide-react:
+        specifier: ^0.542.0
+        version: 0.542.0(react@19.2.7)
       react:
         specifier: ^19.1.1
         version: 19.2.7

@@ -103,3 +103,21 @@ export const parseBooksReverseRequest = recordParser(
   booksReverseRequestSchema,
   "books.reverse",
 );
+
+/**
+ * An entry edited in place: why it changes, and the corrected entry. The
+ * books get the reversal of the entry and the corrected entry that replaces it.
+ */
+const booksCorrectionRequestSchema = StrictObject({
+  reason: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+  bookDate: ledgerDateSchema,
+  memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+  lines: linesSchema,
+});
+export type BooksCorrectionRequest = Static<
+  typeof booksCorrectionRequestSchema
+>;
+export const parseBooksCorrectionRequest = recordParser(
+  booksCorrectionRequestSchema,
+  "books.correction",
+);

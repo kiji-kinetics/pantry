@@ -1,0 +1,196 @@
+import React from "react";
+import { X } from "lucide-react";
+import {
+  handleSheetCellMouseDown,
+  handleSheetKeyDown,
+  Select,
+} from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+
+import { BOOKS_MESSAGES } from "./books-messages";
+import {
+  NO_SUB_ACCOUNT,
+  accountName,
+  type DraftLine,
+  type LineAccount,
+} from "./entry-draft";
+
+/*
+ * The cells of a typed line in a Books sheet: the journal's new entry and
+ * entry in edit, and the opening balances of the setup. Each cell is a
+ * `.sheet-cell` of the shared `SheetGrid`, so the keys of a spreadsheet move
+ * between them.
+ */
+
+/** A field that fills its cell: a date, a memo or an amount. */
+export function SheetInputCell(
+  props: Readonly<{
+    row: number;
+    column: string;
+    label: string;
+    value: string;
+    disabled: boolean;
+    type?: "text" | "date";
+    numeric?: boolean;
+    invalid?: boolean;
+    placeholder?: string;
+    maxLength?: number;
+    onChange: (value: string) => void;
+  }>,
+): React.ReactNode {
+  return (
+    <div
+      className={`sheet-cell${props.numeric === true ? "" : " is-align-start"}`}
+      onMouseDown={handleSheetCellMouseDown}
+    >
+      <input
+        className={`sheet-cell-field${props.numeric === true ? " is-number" : ""}`}
+        type={props.type ?? "text"}
+        inputMode={props.numeric === true ? "numeric" : undefined}
+        data-sheet-row={props.row}
+        data-sheet-col={props.column}
+        aria-label={props.label}
+        aria-invalid={props.invalid === true ? true : undefined}
+        placeholder={props.placeholder}
+        maxLength={props.maxLength}
+        value={props.value}
+        disabled={props.disabled}
+        onChange={(event) => props.onChange(event.target.value)}
+        onKeyDown={(event) =>
+          handleSheetKeyDown(event, props.row, props.column)
+        }
+      />
+    </div>
+  );
+}
+
+/** The account of a line and, when the account has them, its sub-account. */
+export function LineAccountCell(
+  props: Readonly<{
+    row: number;
+    accounts: readonly LineAccount[];
+    line: DraftLine;
+    disabled: boolean;
+    onChange: (patch: Partial<DraftLine>) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).lines;
+  const { row, line } = props;
+  const account = props.accounts.find((each) => each.code === line.accountCode);
+  const subAccounts = account?.subAccounts ?? [];
+  const subItems = [
+    { value: NO_SUB_ACCOUNT, label: text.none },
+    ...subAccounts.map((sub) => ({ value: sub.code, label: accountName(sub) })),
+  ];
+  return (
+    <div
+      className="sheet-cell is-select books-account-cell"
+      onMouseDown={handleSheetCellMouseDown}
+    >
+      <Select.Search
+        variant="ghost"
+        className="sheet-cell-select books-account-select"
+        items={props.accounts.map((each) => ({
+          value: each.code,
+          label: accountName(each),
+        }))}
+        value={line.accountCode === "" ? null : line.accountCode}
+        onValueChange={(code) =>
+          props.onChange({ accountCode: code, subAccountCode: NO_SUB_ACCOUNT })
+        }
+        placeholder={text.chooseAccount}
+        searchPlaceholder={text.searchAccounts}
+        emptyLabel={text.noAccount}
+        disabled={props.disabled}
+        aria-label={text.account}
+        cell={{
+          row,
+          column: "account",
+          onKeyDown: (event) => {
+            handleSheetKeyDown(event, row, "account");
+            if (event.defaultPrevented) event.preventBaseUIHandler();
+          },
+        }}
+      />
+      {subAccounts.length === 0 ? null : (
+        <Select.Root
+          items={subItems}
+          value={line.subAccountCode}
+          disabled={props.disabled}
+          onValueChange={(code) =>
+            props.onChange({
+              subAccountCode: typeof code === "string" ? code : NO_SUB_ACCOUNT,
+            })
+          }
+        >
+          <Select.Trigger
+            variant="ghost"
+            className="sheet-cell-select books-sub-select"
+            data-sheet-row={row}
+            data-sheet-col="sub"
+            aria-label={text.subAccount}
+            onKeyDown={(event) => {
+              handleSheetKeyDown(event, row, "sub");
+              if (event.defaultPrevented) event.preventBaseUIHandler();
+            }}
+          >
+            <Select.Value />
+          </Select.Trigger>
+          <Select.ItemsPopup items={subItems} />
+        </Select.Root>
+      )}
+    </div>
+  );
+}
+
+/** The two amount cells of a line: a line has a debit or a credit. */
+export function LineAmountCell(
+  props: Readonly<{
+    row: number;
+    side: "debit" | "credit";
+    label: string;
+    line: DraftLine;
+    disabled: boolean;
+    onChange: (patch: Partial<DraftLine>) => void;
+  }>,
+): React.ReactNode {
+  const { line, side } = props;
+  const other = side === "debit" ? "credit" : "debit";
+  return (
+    <SheetInputCell
+      row={props.row}
+      column={side}
+      label={props.label}
+      numeric
+      value={line[side]}
+      disabled={props.disabled}
+      // A line has one side: an amount on this side clears the other.
+      onChange={(value) =>
+        props.onChange(
+          value.trim() === ""
+            ? { [side]: value }
+            : { [side]: value, [other]: "" },
+        )
+      }
+    />
+  );
+}
+
+/** The button that removes a line, in the last cell of its row. */
+export function RemoveLineCell(
+  props: Readonly<{ disabled: boolean; onRemove: () => void }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).lines;
+  return (
+    <button
+      type="button"
+      className="books-remove-line"
+      aria-label={text.remove}
+      title={text.remove}
+      disabled={props.disabled}
+      onClick={props.onRemove}
+    >
+      <X size={14} aria-hidden="true" />
+    </button>
+  );
+}

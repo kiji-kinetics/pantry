@@ -11,7 +11,11 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `@kiji-kinetics/area-books-contract` (`contract/`). The engine is `services/ledger` (the Worker
   `pantry-ledger`) with `@kiji-kinetics/ledger-contracts` and `@kiji-kinetics/ledger-client`.
 - **Agent tool family** (`server/agent-tools/books/`): `ledger_read` and `ledger_entry_reverse`.
-- **Portal feature** (`ui/features/books/`): the Books page.
+  With `correction`, the reversal card also posts the corrected entry, as an edit on the page does.
+- **Portal feature** (`ui/features/books/`): the Books page, a workbook of one month on the shared
+  `SheetGrid`: the Journal sheet (new entries and edits are rows of the grid) and the Accounts
+  sheet (the trial balance and the ledger of one account). The setup types the opening balances
+  in the same grid.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas books`, or
   [the layers page](../../docs/layers.md).
 
@@ -32,7 +36,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   categories and file formats are a pack of the engine (`services/ledger/src/packs`); the
   Japan chart template is in `ledger-contracts`, because Pantry posts to its account codes.
 - **An entry never changes.** A correction is a reversal and a new entry that replaces the
-  first. The engine's triggers refuse an `UPDATE` and a `DELETE` of a posted row.
+  first. The engine's triggers refuse an `UPDATE` and a `DELETE` of a posted row. "Save changes"
+  on the page and a confirmed correction card send both steps through `correctLedgerEntry`; each
+  step has its key in the engine, so a repeat after a failure between them posts each step once.
 - **No stored status.** The status of an entry is `ledgerEntryStatus` of `ledger-contracts`
   (`live`, `reversal`, `reversed`, `replaced`). Books never keeps a copy of it, nor a status
   that compares Pantry with the engine: one read derives that each time (Plan 110, 1A).

@@ -123,7 +123,7 @@ export function IngredientCell(
       >
         <Select.Trigger
           variant="ghost"
-          className="costs-cell-select"
+          className="sheet-cell-select"
           data-sheet-row={rowIndex}
           data-sheet-col="ingredient"
           aria-label={words.ingredientNumber(props.number)}
@@ -221,7 +221,7 @@ export function unitCell(
       >
         <Select.Trigger
           variant="ghost"
-          className="costs-cell-select"
+          className="sheet-cell-select"
           data-sheet-row={rowIndex}
           data-sheet-col="unit"
           aria-label={props.label}

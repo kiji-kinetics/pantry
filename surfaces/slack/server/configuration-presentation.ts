@@ -15,6 +15,7 @@ import {
 } from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
 
 export { previewCode };
+import type { LedgerEntryReverseDraft } from "@kiji-kinetics/area-books-contract/server/books-entries";
 import type { OfferPriceAllowanceCommand } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 import { presentJevDraftCommand } from "@kiji-kinetics/area-integrations-contract/server/jev-draft";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -62,16 +63,33 @@ export function presentConfigurationCommand(
   if (draft.family === "hand_bake") return presentHandBake(draft.bake);
   if (draft.family === "shop_hours") return presentShopHours(draft.change);
   if (draft.family === "ledger_entry_reverse")
+    return presentLedgerReversal(draft.reversal);
+  return draft.family === "offer_price_allowance"
+    ? presentOfferPriceAllowance(draft.allowance)
+    : presentAgentOperation(draft.operation);
+}
+
+/** A reversal of a ledger entry, or a correction: its reversal and the corrected entry. */
+function presentLedgerReversal(
+  reversal: LedgerEntryReverseDraft,
+): ConfigurationCommandPresentation {
+  const entry = `the entry of ${reversal.entryBookDate}, "${reversal.entryMemo}" (${reversal.entryTotalText})`;
+  const correction = reversal.correction;
+  if (correction === undefined)
     return {
-      summary: `Reverse the entry of ${draft.reversal.entryBookDate}, "${draft.reversal.entryMemo}" (${draft.reversal.entryTotalText}). Reason: ${draft.reversal.reason}`,
+      summary: `Reverse ${entry}. Reason: ${reversal.reason}`,
       actionLabel: "Reverse the entry",
       consequence:
         "The books get a new entry with each line on the other side. The first entry stays in the books; the Books page shows both.",
       portalSection: "overview",
     };
-  return draft.family === "offer_price_allowance"
-    ? presentOfferPriceAllowance(draft.allowance)
-    : presentAgentOperation(draft.operation);
+  return {
+    summary: `Correct ${entry}: post "${correction.memo}" on ${correction.bookDate} with ${correction.linesText}. Reason: ${reversal.reason}`,
+    actionLabel: "Correct the entry",
+    consequence:
+      "The books get the reversal of the entry and the corrected entry, which replaces it. The first entry stays in the books; the Books page shows the corrected entry.",
+    portalSection: "overview",
+  };
 }
 
 /** A stock level names the product that Commerce counts and the admin's values. */

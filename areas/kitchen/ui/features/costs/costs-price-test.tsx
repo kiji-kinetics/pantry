@@ -501,7 +501,7 @@ function PriceTestTable(
             >
               <Select.Trigger
                 variant="ghost"
-                className="costs-cell-select"
+                className="sheet-cell-select"
                 data-sheet-row={rowIndex}
                 data-sheet-col="sensitivity"
                 aria-label={text.sensitivityCell(row.productTitle)}

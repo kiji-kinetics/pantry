@@ -4,13 +4,16 @@
 // entry, and a second send of the same request posts nothing. An operator
 // reads no books. The Portal chat agent reads an entry and proposes its
 // reversal on a card; nothing changes until the owner confirms it, and an
-// operator cannot confirm it. The purge of the Organisation erases the books
-// in the engine. The model answers from a script and only chooses the tool
-// call: product code reads the books, stages the card and posts the reversal.
+// operator cannot confirm it. An entry edited in place on the page becomes
+// its reversal and a corrected entry that replaces it, one time for one
+// save; the agent proposes the same correction on a card. The purge of the Organisation erases the books in the engine. The
+// model answers from a script and only chooses the tool call: product code
+// reads the books, stages the card and posts the reversal.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 import { LedgerClient } from "@kiji-kinetics/ledger-client";
+import { ledgerEntryStatus } from "@kiji-kinetics/ledger-contracts";
 import {
   parseBooksMonthView,
   parseBooksView,
@@ -46,6 +49,15 @@ const RENT = {
   lines: [
     { accountCode: "rent", side: "debit", amount: 150_000 },
     { accountCode: "ordinary_deposits", side: "credit", amount: 150_000 },
+  ],
+};
+
+const ELECTRICITY = {
+  bookDate: "2026-11-28",
+  memo: "Electricity of November",
+  lines: [
+    { accountCode: "utilities", side: "debit", amount: 8_520 },
+    { accountCode: "ordinary_deposits", side: "credit", amount: 8_520 },
   ],
 };
 
@@ -256,6 +268,7 @@ it(
         args: {
           entryId: waterEntryId,
           reason: "The bill was for another shop",
+          correction: null,
         },
         ask: [],
       },
@@ -299,7 +312,168 @@ it(
       ),
     ).toHaveLength(1);
 
-    // 9. The purge of the Organisation erases its books in the engine; the
+    // 9. An entry edited in place on the page: the save posts the reversal
+    //    of the entry and the corrected entry, which has the same source
+    //    and replaces it. A repeat of the save posts nothing more; a second
+    //    save of the replaced entry and an operator's save are refused. The
+    //    trial balance counts only the corrected amount.
+    const electricity = await books(
+      fixture,
+      owner,
+      "POST",
+      "/entries",
+      ELECTRICITY,
+      `books-power-${crypto.randomUUID()}`,
+    );
+    const electricityId = entryId(electricity.body);
+    const correction = {
+      reason: "The bill was 8,250, not 8,520",
+      bookDate: "2026-11-28",
+      memo: "Electricity of November",
+      lines: [
+        { accountCode: "utilities", side: "debit", amount: 8_250 },
+        { accountCode: "ordinary_deposits", side: "credit", amount: 8_250 },
+      ],
+    };
+    const saveKey = `books-fix-${crypto.randomUUID()}`;
+    const saved = await books(
+      fixture,
+      owner,
+      "POST",
+      `/entries/${electricityId}/correct`,
+      correction,
+      saveKey,
+    );
+    const savedAgain = await books(
+      fixture,
+      owner,
+      "POST",
+      `/entries/${electricityId}/correct`,
+      correction,
+      saveKey,
+    );
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(entryId(savedAgain.body)).toBe(entryId(saved.body));
+    const savedTwice = await books(
+      fixture,
+      owner,
+      "POST",
+      `/entries/${electricityId}/correct`,
+      { ...correction, reason: "Another try" },
+      `books-fix-${crypto.randomUUID()}`,
+    );
+    const savedByOperator = await books(
+      fixture,
+      operator,
+      "POST",
+      `/entries/${electricityId}/correct`,
+      correction,
+      `books-fix-${crypto.randomUUID()}`,
+    );
+    expect([savedTwice.status, savedTwice.body]).toEqual([
+      409,
+      { ok: false, error: "entry_already_reversed" },
+    ]);
+    expect(savedByOperator.status).not.toBe(200);
+    const corrected = await month(fixture, owner, "2026-11");
+    const first = corrected.entries.find(
+      (entry) => entry.entryId === electricityId,
+    );
+    const replacement = corrected.entries.find(
+      (entry) => entry.replacesEntryId === electricityId,
+    );
+    expect(
+      corrected.entries.filter(
+        (entry) => entry.reversesEntryId === electricityId,
+      ),
+    ).toHaveLength(1);
+    expect(first === undefined ? null : ledgerEntryStatus(first)).toBe(
+      "replaced",
+    );
+    expect(replacement).toMatchObject({
+      entryId: entryId(saved.body),
+      source: first?.source,
+      memo: "Electricity of November",
+      lines: [
+        expect.objectContaining({ accountCode: "utilities", amount: 8_250 }),
+        expect.objectContaining({
+          accountCode: "ordinary_deposits",
+          amount: 8_250,
+        }),
+      ],
+    });
+    // The water was reversed in step 8, so only the corrected bill counts.
+    expect(row(corrected, "utilities")?.closing).toBe(8_250);
+
+    // 10. The agent proposes a correction on a card, as an edit on the page
+    //     does. Nothing changes until the owner confirms it; then the books
+    //     get the reversal and the corrected entry, which replaces the
+    //     entry. A corrected entry can be corrected again.
+    const correctedId = entryId(saved.body);
+    const fixJourney = installScriptedModel({
+      CORRECTPOWER: {
+        tool: "ledger_entry_reverse",
+        args: {
+          entryId: correctedId,
+          reason: "The bill was 8,205",
+          correction: {
+            bookDate: "2026-11-28",
+            memo: "Electricity of November",
+            lines: [
+              {
+                accountCode: "utilities",
+                subAccountCode: null,
+                side: "debit",
+                amount: 8_205,
+              },
+              {
+                accountCode: "ordinary_deposits",
+                subAccountCode: null,
+                side: "credit",
+                amount: 8_205,
+              },
+            ],
+          },
+        },
+        ask: [],
+      },
+    });
+    const fixChat = await scriptedChat(fixture, owner, "CORRECTPOWER");
+    expect(lastScriptedOutput(fixJourney, "CORRECTPOWER")).toContain(
+      "configuration_drafted",
+    );
+    const fixCard = await onlyDraft(fixture, owner, fixChat);
+    expect(fixCard).toMatchObject({
+      state: "pending",
+      actionLabel: "Correct the entry",
+    });
+    expect(fixCard.summary).toBe(
+      `Correct the entry of 2026-11-28, "Electricity of November" (¥8,250): post "Electricity of November" on 2026-11-28 with Utilities debit ¥8,205; Ordinary deposits credit ¥8,205. Reason: The bill was 8,205`,
+    );
+    const beforeConfirm = await month(fixture, owner, "2026-11");
+    expect(
+      beforeConfirm.entries.some(
+        (entry) => entry.replacesEntryId === correctedId,
+      ),
+    ).toBe(false);
+    const fixConfirmed = await draftAction(
+      fixture,
+      owner,
+      fixChat,
+      fixCard,
+      "confirm",
+    );
+    expect(fixConfirmed.status, await fixConfirmed.clone().text()).toBe(200);
+    const afterFix = await month(fixture, owner, "2026-11");
+    const agentReplacement = afterFix.entries.find(
+      (entry) => entry.replacesEntryId === correctedId,
+    );
+    expect(agentReplacement?.lines.map((line) => line.amount)).toEqual([
+      8_205, 8_205,
+    ]);
+    expect(row(afterFix, "utilities")?.closing).toBe(8_205);
+
+    // 11. The purge of the Organisation erases its books in the engine; the
     //    engine keeps a tombstone, so a late call learns that they are gone.
     const booksId = ready.books.booksId;
     const operatorClient = new LedgerClient({
@@ -326,6 +500,20 @@ it(
         reversalOfReversal: reverseReversal.body,
         otherRequestUnderKey: conflict.body,
         cardAfterPageReversal: staleAnswer,
+        secondCorrection: savedTwice.body,
+        operatorCorrection: savedByOperator.status,
+      },
+      correction: {
+        entryId: electricityId,
+        replacement: replacement?.entryId,
+        statusOfFirst: first === undefined ? null : ledgerEntryStatus(first),
+        utilitiesClosing: row(corrected, "utilities")?.closing,
+        agentCard: {
+          summary: fixCard.summary,
+          actionLabel: fixCard.actionLabel,
+        },
+        agentReplacement: agentReplacement?.entryId,
+        utilitiesClosingAfterAgent: row(afterFix, "utilities")?.closing,
       },
       card: { summary: card.summary, actionLabel: card.actionLabel },
       trialBalanceAfterReversal: after.trialBalance,
@@ -365,12 +553,20 @@ function scripts(rentEntryId: string): ScriptedTools {
     },
     REVERSERENT: {
       tool: "ledger_entry_reverse",
-      args: { entryId: rentEntryId, reason: "Paid twice by mistake" },
+      args: {
+        entryId: rentEntryId,
+        reason: "Paid twice by mistake",
+        correction: null,
+      },
       ask: ["books.entry.reverse"],
     },
     REVERSEAGAIN: {
       tool: "ledger_entry_reverse",
-      args: { entryId: rentEntryId, reason: "Paid twice by mistake" },
+      args: {
+        entryId: rentEntryId,
+        reason: "Paid twice by mistake",
+        correction: null,
+      },
       ask: [],
     },
   };

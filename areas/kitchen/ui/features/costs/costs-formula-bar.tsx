@@ -669,25 +669,25 @@ export function CostsFormulaBar(props: {
   };
 
   return (
-    <div className="costs-fx-bar" role="region" aria-label={words.bar}>
-      <div className="costs-fx-top">
+    <div className="sheet-bar" role="region" aria-label={words.bar}>
+      <div className="sheet-bar-top">
         <div
-          className="costs-fx-coord"
+          className="sheet-bar-coord"
           title={`${row.productTitle} · ${label}`}
         >
-          <span className="costs-fx-coord-cell">{cellCoord}</span>
-          <span className="costs-fx-coord-product">{row.productTitle}</span>
-          <span className="costs-fx-coord-sep">·</span>
-          <span className="costs-fx-coord-col">{label}</span>
+          <span className="sheet-bar-coord-cell">{cellCoord}</span>
+          <span className="sheet-bar-coord-row">{row.productTitle}</span>
+          <span className="sheet-bar-coord-sep">·</span>
+          <span className="sheet-bar-coord-col">{label}</span>
         </div>
 
-        <label className="costs-fx-input-wrap">
-          <span className="costs-fx-badge" aria-hidden="true">
+        <label className="sheet-bar-field">
+          <span className="sheet-bar-badge" aria-hidden="true">
             fx
           </span>
           <input
             type="text"
-            className="costs-fx-input"
+            className="sheet-bar-input"
             disabled={!canEdit || isReadOnlyBarColumn}
             aria-label={words.valueFor(row.productTitle, label)}
             placeholder={words.placeholder(defaultFormula)}
@@ -722,15 +722,15 @@ export function CostsFormulaBar(props: {
           />
         </label>
 
-        <div className="costs-fx-actions">
+        <div className="sheet-bar-actions">
           {solverHint !== null ? (
-            <span className="costs-fx-preview is-solver">
+            <span className="sheet-bar-note is-solver">
               <Sparkles size={12} aria-hidden="true" />
               {solverHint}
             </span>
           ) : liveEval !== null ? (
             <span
-              className={`costs-fx-preview${liveEval.ok ? "" : " is-error"}`}
+              className={`sheet-bar-note${liveEval.ok ? "" : " is-error"}`}
               title={liveEval.ok ? undefined : liveEval.message}
             >
               {liveEval.ok
@@ -742,7 +742,7 @@ export function CostsFormulaBar(props: {
           {hasCustomState && canEdit ? (
             <button
               type="button"
-              className="costs-fx-btn is-reset"
+              className="sheet-bar-button is-reset"
               onClick={props.onResetColumn}
               title={words.resetTitle}
             >
@@ -754,7 +754,7 @@ export function CostsFormulaBar(props: {
           {column === "cogs" ? (
             <button
               type="button"
-              className="costs-fx-btn"
+              className="sheet-bar-button"
               onClick={props.onOpenBom}
             >
               <TableProperties size={12} aria-hidden="true" />

@@ -1154,9 +1154,10 @@ async function applyClaimedShopHours(
 }
 
 /**
- * Reverses one ledger entry that the chat agent proposed (Plan 110). An admin
- * or the owner confirms, as on the Books page; the entry names the person who
- * asked as its actor.
+ * Reverses one ledger entry that the chat agent proposed and, with a
+ * correction, posts the corrected entry (Plan 110). An admin or the owner
+ * confirms, as on the Books page; the entries name the person who asked as
+ * their actor.
  */
 async function applyClaimedLedgerReversal(
   env: Env,
@@ -1178,8 +1179,11 @@ async function applyClaimedLedgerReversal(
     entryId: reversal.entryId,
     memo: reversal.reason,
     // The card is the key: a repeat of the confirmation answers the same
-    // reversal, and another reversal in the meantime is named.
+    // entries, and another reversal in the meantime is named.
     requestKey: `card:${stored.draftId}`,
+    ...(reversal.correction === undefined
+      ? {}
+      : { correction: reversal.correction }),
   });
   return settleClaimedChange(
     execution,
@@ -1188,6 +1192,7 @@ async function applyClaimedLedgerReversal(
     reversed.ok
       ? { ok: true, value: true }
       : reversed.error === "entry_already_reversed" ||
+          reversed.error === "entry_already_replaced" ||
           reversed.error === "entry_is_reversal"
         ? { ok: false, error: { code: "ledger_entry_already_reversed" } }
         : {

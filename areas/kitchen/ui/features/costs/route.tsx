@@ -3,9 +3,7 @@ import {
   ArrowUpRight,
   ChevronRight,
   PanelRight,
-  Redo2,
   Search,
-  Undo2,
   Zap,
 } from "lucide-react";
 import { Link } from "react-router";
@@ -69,6 +67,8 @@ import {
   Select,
   selectInputSafely,
   SheetGrid,
+  SheetHistoryButtons,
+  sheetHistoryStep,
 } from "@kiji-kinetics/ui/index";
 import {
   costsError,
@@ -340,30 +340,19 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
   };
 
   private readonly handleWindowKeyDown = (event: KeyboardEvent): void => {
-    if (
-      event.defaultPrevented ||
-      event.isComposing ||
-      event.altKey ||
-      !(event.ctrlKey || event.metaKey)
-    ) {
+    const step = event.defaultPrevented ? null : sheetHistoryStep(event);
+    if (step === null) {
       return;
     }
     const state = this.state;
     if (state.kind !== "ready" || state.saving || !this.canEditSheet(state)) {
       return;
     }
-    const key = event.key.toLowerCase();
-    const isUndo = key === "z" && !event.shiftKey;
-    const isRedo =
-      (key === "z" && event.shiftKey) || (key === "y" && !event.shiftKey);
-    if (!isUndo && !isRedo) {
-      return;
-    }
     if (!isCostsUndoRedoTarget(this.surfaceRef.current, event.target)) {
       return;
     }
     event.preventDefault();
-    this.applyHistoryStep(isUndo ? "undo" : "redo");
+    this.applyHistoryStep(step);
   };
 
   private beginFocusSession(cellKey: string): void {
@@ -1201,37 +1190,15 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           onDone={this.reloadWithNotice}
         />
         {canEdit && (
-          <span
-            className="costs-history-group"
-            role="group"
-            aria-label={words.undoRedo}
-          >
-            <button
-              type="button"
-              className="costs-icon-btn"
-              aria-label={words.undo}
-              title={words.undoKey}
-              disabled={
-                state.saving ||
-                (!state.sheetView.canUndo && !hasUncommittedFocusEdit)
-              }
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => this.applyHistoryStep("undo")}
-            >
-              <Undo2 size={15} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="costs-icon-btn"
-              aria-label={words.redo}
-              title={words.redoKey}
-              disabled={state.saving || !state.sheetView.canRedo}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => this.applyHistoryStep("redo")}
-            >
-              <Redo2 size={15} aria-hidden="true" />
-            </button>
-          </span>
+          <SheetHistoryButtons
+            canUndo={
+              !state.saving &&
+              (state.sheetView.canUndo || hasUncommittedFocusEdit)
+            }
+            canRedo={!state.saving && state.sheetView.canRedo}
+            onUndo={() => this.applyHistoryStep("undo")}
+            onRedo={() => this.applyHistoryStep("redo")}
+          />
         )}
         {/* Reset and Save changes show only while the draft has a change. */}
         {canEdit &&

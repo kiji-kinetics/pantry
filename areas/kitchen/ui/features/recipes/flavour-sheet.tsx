@@ -361,7 +361,7 @@ export function FlavourSheet(props: Props): React.ReactNode {
                 >
                   <Select.Trigger
                     variant="ghost"
-                    className="costs-cell-select"
+                    className="sheet-cell-select"
                     data-sheet-row={rowIndex}
                     data-sheet-col={column}
                     aria-label={words.outputItemOf(name)}

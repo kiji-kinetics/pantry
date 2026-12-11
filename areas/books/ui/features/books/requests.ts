@@ -4,6 +4,7 @@ import {
   parseBooksMonthView,
   parseBooksView,
   type BooksAccountLedgerView,
+  type BooksCorrectionRequest,
   type BooksManualEntryRequest,
   type BooksMonthView,
   type BooksSetupRequest,
@@ -92,17 +93,19 @@ export async function setUpBooks(
   );
 }
 
-export async function postManualEntry(
+/** A change of one entry: the answer is the entry that the change posted. */
+async function postEntryChange(
   organisationId: string,
-  request: BooksManualEntryRequest,
+  path: readonly string[],
+  body: object,
   idempotencyKey: string,
 ): Promise<LedgerEntry> {
   return valid(
     parseBooksEntryView(
       await controlMutation(
-        booksPath(organisationId, "entries"),
+        booksPath(organisationId, ...path),
         "POST",
-        request,
+        body,
         undefined,
         { kind: "prepared", idempotencyKey },
       ),
@@ -111,22 +114,39 @@ export async function postManualEntry(
   );
 }
 
-export async function reverseEntry(
+export function postManualEntry(
+  organisationId: string,
+  request: BooksManualEntryRequest,
+  idempotencyKey: string,
+): Promise<LedgerEntry> {
+  return postEntryChange(organisationId, ["entries"], request, idempotencyKey);
+}
+
+export function reverseEntry(
   organisationId: string,
   entryId: string,
   memo: string,
   idempotencyKey: string,
 ): Promise<LedgerEntry> {
-  return valid(
-    parseBooksEntryView(
-      await controlMutation(
-        booksPath(organisationId, "entries", entryId, "reverse"),
-        "POST",
-        { memo },
-        undefined,
-        { kind: "prepared", idempotencyKey },
-      ),
-    ),
-    "entry",
+  return postEntryChange(
+    organisationId,
+    ["entries", entryId, "reverse"],
+    { memo },
+    idempotencyKey,
+  );
+}
+
+/** Saves an entry edited in place: its reversal and the corrected entry. */
+export function correctEntry(
+  organisationId: string,
+  entryId: string,
+  request: BooksCorrectionRequest,
+  idempotencyKey: string,
+): Promise<LedgerEntry> {
+  return postEntryChange(
+    organisationId,
+    ["entries", entryId, "correct"],
+    request,
+    idempotencyKey,
   );
 }

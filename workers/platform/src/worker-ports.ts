@@ -162,7 +162,10 @@ import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/devi
 import { runDeviceCommand } from "@kiji-kinetics/area-devices/server/commands";
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import { booksEntries } from "@kiji-kinetics/area-books-contract/server/books-entries";
-import { reverseLedgerEntry } from "@kiji-kinetics/area-books/server/books";
+import {
+  correctLedgerEntry,
+  reverseLedgerEntry,
+} from "@kiji-kinetics/area-books/server/books";
 import { readShopHoursAt } from "@kiji-kinetics/area-cafe/server/data/shop-hours";
 import { saveShopHoursChange } from "@kiji-kinetics/area-cafe/server/shop-hours-save";
 import { bakeParts } from "@kiji-kinetics/area-kitchen/server/bakes/parts";
@@ -503,8 +506,8 @@ shopHours.register({
   readAt: (...input) => readShopHoursAt(...input),
 });
 
-// A confirmed reversal of a ledger entry that the chat agent proposed posts
-// the reversal as the Books page does (Plan 110).
+// A confirmed reversal or correction of a ledger entry that the chat agent
+// proposed posts its entries as the Books page does (Plan 110).
 booksEntries.register({
   reverseEntry: async ({
     env,
@@ -514,14 +517,26 @@ booksEntries.register({
     entryId,
     memo,
     requestKey,
+    correction,
   }) => {
-    const reversed = await reverseLedgerEntry(
-      { env, db, organisationId },
-      { userId, entryId, memo, requestKey },
-    );
-    return reversed.ok
+    const scope = { env, db, organisationId };
+    const posted =
+      correction === undefined
+        ? await reverseLedgerEntry(scope, { userId, entryId, memo, requestKey })
+        : await correctLedgerEntry(scope, {
+            userId,
+            entryId,
+            requestKey,
+            request: {
+              reason: memo,
+              bookDate: correction.bookDate,
+              memo: correction.memo,
+              lines: [...correction.lines],
+            },
+          });
+    return posted.ok
       ? { ok: true, value: true }
-      : { ok: false, error: reversed.error.code };
+      : { ok: false, error: posted.error.code };
   },
 });
 

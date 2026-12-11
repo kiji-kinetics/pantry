@@ -1,19 +1,18 @@
-/* The Books page (Plan 110): plain tables in the table size, with the
-   numbers aligned on the right. Every colour is a theme token. */
+/* The Books page (Plan 110): the setup, then a full-page workbook of the
+   month on the shared SheetGrid. Every colour is a theme token. */
 .books {
   display: grid;
-  gap: 16px;
+  gap: 14px;
   min-width: 0;
   color: var(--pantry-ink);
 }
 
 .books-setup {
-  max-width: 760px;
+  max-width: 900px;
 }
 
 .books-setup h2,
-.books-setup h3,
-.books-detail h3 {
+.books-setup h3 {
   margin: 0;
   color: var(--pantry-ink-strong);
 }
@@ -30,147 +29,215 @@
   align-items: end;
 }
 
-.books-fields label,
-.books-amount,
-.books-reverse label {
-  display: grid;
-  gap: 4px;
+/* The small buttons of the workbook take neither the height nor the ring of
+   a Portal button. */
+.books-month-step,
+.books-remove-line,
+.books-row-link {
+  min-height: 0;
+  box-shadow: none;
 }
 
-.books-memo {
-  flex: 1 1 220px;
-}
-
-.books-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-.books-table th,
-.books-table td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--pantry-border);
-  text-align: start;
-  font-weight: normal;
-}
-
-.books-number {
-  text-align: end !important;
-  white-space: nowrap;
-}
-
-.books-detail {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
-
-.books-entries {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.books-entry {
-  display: grid;
-  gap: 4px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--pantry-border);
-}
-
-.books-entry-head {
+/* The head of the workbook: the month switch and the state of the month. */
+.books-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  align-items: baseline;
+  gap: 8px 14px;
+  align-items: center;
 }
 
-.books-entry-memo {
-  flex: 1 1 auto;
+.books-month {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.books-month-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pantry-ink-muted);
+  cursor: pointer;
+}
+
+.books-month-step:hover:not(:disabled) {
+  background: var(--pantry-hover);
   color: var(--pantry-ink-strong);
 }
 
+.books-month-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.books-month-select {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--pantry-ink-strong);
+}
+
+.books-month-state {
+  color: var(--pantry-ink-muted);
+}
+
+/* A sheet: its tools, the bar and the grid, and a status line. */
+.books-sheet {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.books-sheet-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+
+.books-search {
+  inline-size: min(280px, 100%);
+}
+
+.books-switch {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--pantry-ink-muted);
+}
+
+.books-sheet-name {
+  margin-inline-start: auto;
+  color: var(--pantry-ink-muted);
+}
+
+.books-grid-frame {
+  min-width: 0;
+}
+
+.books-sheet-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  color: var(--pantry-ink-muted);
+}
+
+.books-notice {
+  color: var(--pantry-ink-strong);
+}
+
+/* The rows of the journal: the first line of an entry starts it, a reversed
+   entry is quiet, and a line that a person types is tinted. */
+.books-grid td.books-cell.is-first {
+  border-top: 1px solid var(--sheet-border);
+}
+
+.books-grid td.books-cell.is-dim {
+  color: var(--sheet-ink-faint);
+}
+
+.books-grid td.books-cell.is-draft {
+  background: var(--pantry-selected);
+}
+
+.books-memo {
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.books-memo-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .books-tag {
+  flex: none;
   padding: 0 8px;
   border-radius: var(--pantry-radius-pill);
   background: var(--pantry-selected);
   color: var(--pantry-ink);
+  font-size: 12px;
 }
 
-.books-lines-table td {
-  border-bottom: none;
-  padding: 2px 8px;
+/* The account and its sub-account share one cell. */
+.books-account-cell {
+  display: flex;
+  gap: 2px;
 }
 
-.books-lines {
-  display: grid;
-  gap: 8px;
-  margin: 0;
+.books-account-cell .books-account-select {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.books-account-cell .books-sub-select {
+  flex: 0 1 auto;
+  max-inline-size: 45%;
+  color: var(--sheet-ink-muted);
+}
+
+.books-remove-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  margin-inline: auto;
   padding: 0;
-  border: none;
-  min-width: 0;
-}
-
-.books-lines legend {
-  margin-bottom: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--pantry-ink-muted);
+  cursor: pointer;
 }
 
-.books-line {
+.books-remove-line:hover:not(:disabled) {
+  background: var(--pantry-hover);
+  color: var(--pantry-ink-strong);
+}
+
+.books-row-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.books-row-link:hover {
+  text-decoration: underline;
+}
+
+/* The bar under a new entry, an entry in edit or a reversal. */
+.books-draft {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--pantry-selected);
+}
+
+.books-draft-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 12px;
-  align-items: end;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--pantry-border);
-}
-
-.books-line > label {
-  display: grid;
-  gap: 4px;
-}
-
-.books-account {
-  flex: 1 1 220px;
-}
-
-.books-line .pantry-select-trigger {
-  inline-size: 100%;
-  min-inline-size: 140px;
-}
-
-.books-lines-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
   align-items: center;
 }
 
-.books-lines-foot p {
-  margin: 0;
-  color: var(--pantry-ink-muted);
+.books-reason {
+  flex: 1 1 280px;
 }
 
-.books-reverse {
-  display: grid;
-  gap: 8px;
-}
-
-.books-actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* The month, the account ledger and a new entry need the width of a table. */
-.side-drawer.books-drawer[open] {
-  inline-size: min(760px, 100vw);
-}
-
-.books-ledger-memo {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
+.books-spacer {
+  flex: 1 1 auto;
 }

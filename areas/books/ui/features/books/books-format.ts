@@ -1,0 +1,82 @@
+import type { LedgerAccount } from "@kiji-kinetics/ledger-contracts";
+import { isRecord } from "@kiji-kinetics/std";
+import type { BooksView } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import {
+  ControlApiError,
+  refusalMessage,
+} from "@kiji-kinetics/control/portal/control-client";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+
+import type { BooksText } from "./books-messages";
+import { accountName } from "./entry-draft";
+
+/** The books after their setup: the page's view of them. */
+export type SetUpBooks = Extract<BooksView, { state: "set_up" }>;
+
+export function monthWords(month: string): string {
+  const [year = 0, number = 1] = month.split("-").map(Number);
+  return new Date(year, number - 1, 1).toLocaleDateString(portalLocale(), {
+    year: "numeric",
+    month: "long",
+  });
+}
+
+/** A book date as a short day of its month, such as "Dec 3". */
+export function dayWords(bookDate: string): string {
+  const [year = 0, month = 1, day = 1] = bookDate.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(portalLocale(), {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function currentMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export function money(view: SetUpBooks, amount: number): string {
+  return formatMoneyMinor(amount, view.books.currency);
+}
+
+export function accountLabel(view: SetUpBooks, code: string): string {
+  const account = view.accounts.find((each) => each.code === code);
+  return account === undefined ? code : accountName(account);
+}
+
+export function subAccountLabel(
+  accounts: readonly LedgerAccount[],
+  accountCode: string,
+  code: string,
+): string {
+  const sub = accounts
+    .find((each) => each.code === accountCode)
+    ?.subAccounts.find((each) => each.code === code);
+  return sub === undefined ? code : accountName(sub);
+}
+
+/**
+ * The tax category of a line in words; nothing for a line outside the tax.
+ * The code shows when the books have no name for it.
+ */
+export function taxShown(view: SetUpBooks, code: string): string {
+  const category = view.taxCategories.find((each) => each.code === code);
+  if (category === undefined)
+    return code === "outside_scope" || code === "not_taxable" ? "" : code;
+  return category.group === "outside" ? "" : accountName(category);
+}
+
+export function failureText(error: unknown, messages: BooksText): string {
+  if (error instanceof ControlApiError && error.status === 403)
+    return messages.adminOnly;
+  if (error instanceof ControlApiError && error.status === 503)
+    return messages.unavailable;
+  const code =
+    error instanceof ControlApiError && isRecord(error.details)
+      ? error.details.error
+      : undefined;
+  if (typeof code === "string" && Object.hasOwn(messages.refused, code))
+    return messages.refused[code as keyof BooksText["refused"]];
+  return refusalMessage(error) ?? messages.failed;
+}

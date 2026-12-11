@@ -14,6 +14,7 @@ import {
 const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
 const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
 const ENTRY_ID = /^ent_[0-9a-f]{32}$/u;
+const DATE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u;
 
 export const ledgerRead = defineBooksTool({
   name: "ledger_read",
@@ -103,15 +104,89 @@ export const ledgerRead = defineBooksTool({
     readLedger === undefined ? undefined : (request) => readLedger(request),
 });
 
+/** A corrected entry with a date, codes of the chart and equal sides. */
+function decodeCorrection(
+  correction: Readonly<{
+    bookDate: string;
+    memo: string;
+    lines: readonly Readonly<{
+      accountCode: string;
+      subAccountCode: string | null;
+      side: "debit" | "credit";
+      amount: number;
+    }>[];
+  }>,
+): NonNullable<LedgerEntryReverseRequest["correction"]> {
+  if (!DATE.test(correction.bookDate))
+    throw new ProposalArgumentError(
+      "ledger_entry_reverse needs correction.bookDate as YYYY-MM-DD, such as 2026-12-10.",
+    );
+  const total = (side: "debit" | "credit") =>
+    correction.lines
+      .filter((line) => line.side === side)
+      .reduce((sum, line) => sum + line.amount, 0);
+  if (total("debit") !== total("credit"))
+    throw new ProposalArgumentError(
+      `The debits (${total("debit")}) and the credits (${total("credit")}) of correction.lines differ. Give lines whose debits equal the credits.`,
+    );
+  const lines = correction.lines.map((line) => {
+    if (
+      !CODE.test(line.accountCode) ||
+      (line.subAccountCode !== null && !CODE.test(line.subAccountCode))
+    )
+      throw new ProposalArgumentError(
+        "Each line of correction needs accountCode, and subAccountCode or null, as ledger_read view overview gives them.",
+      );
+    return {
+      accountCode: line.accountCode,
+      ...(line.subAccountCode === null
+        ? {}
+        : { subAccountCode: line.subAccountCode }),
+      side: line.side,
+      amount: line.amount,
+    };
+  });
+  return { bookDate: correction.bookDate, memo: correction.memo.trim(), lines };
+}
+
 export const ledgerEntryReverse = defineBooksTool({
   name: "ledger_entry_reverse",
   description:
-    "Propose the reversal of one entry of the books. It changes nothing: an admin or the owner who asked confirms on a card, and then the books get a new entry with each line on the other side. The first entry stays. " +
-    "Give entryId (ent_…) from ledger_read and reason, the person's words for why. A reversal cannot be reversed, and an entry has one reversal.",
+    "Propose the reversal of one entry of the books, or its correction. It changes nothing: an admin or the owner who asked confirms on a card, and then the books get a new entry with each line on the other side. The first entry stays. " +
+    "Give entryId (ent_…) from ledger_read and reason, the person's words for why. A reversal cannot be reversed, and an entry has one reversal. " +
+    "To correct the entry, as an edit on the Books page does, give correction: the whole corrected entry with bookDate (YYYY-MM-DD), memo and lines (accountCode and subAccountCode from ledger_read view overview, side debit or credit, amount in yen with tax); the debits equal the credits. The confirmation then posts the reversal and the corrected entry, which replaces the first. Give correction null for a reversal only.",
   input: Type.Object(
     {
       entryId: textLimit(Type.String({ maxLength: 64 })),
       reason: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+      correction: Type.Union([
+        Type.Object(
+          {
+            bookDate: textLimit(Type.String({ maxLength: 10 })),
+            memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+            lines: Type.Array(
+              Type.Object(
+                {
+                  accountCode: textLimit(Type.String({ maxLength: 64 })),
+                  subAccountCode: Type.Union([
+                    textLimit(Type.String({ maxLength: 64 })),
+                    Type.Null(),
+                  ]),
+                  side: Type.Union([
+                    Type.Literal("debit"),
+                    Type.Literal("credit"),
+                  ]),
+                  amount: Type.Integer({ minimum: 1 }),
+                },
+                { additionalProperties: false },
+              ),
+              { minItems: 2, maxItems: 40 },
+            ),
+          },
+          { additionalProperties: false },
+        ),
+        Type.Null(),
+      ]),
     },
     { additionalProperties: false },
   ),
@@ -120,7 +195,12 @@ export const ledgerEntryReverse = defineBooksTool({
       throw new ProposalArgumentError(
         "ledger_entry_reverse needs entryId as ledger_read gives it, such as ent_ and 32 hex digits.",
       );
-    return { entryId: input.entryId, reason: input.reason.trim() };
+    return {
+      entryId: input.entryId,
+      reason: input.reason.trim(),
+      correction:
+        input.correction === null ? null : decodeCorrection(input.correction),
+    };
   },
   effect: "proposal",
   rerun: { kind: "none" },

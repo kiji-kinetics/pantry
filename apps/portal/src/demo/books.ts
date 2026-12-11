@@ -4,6 +4,7 @@ import {
   type LedgerEntry,
   type LedgerLine,
   type LedgerSide,
+  type LedgerTaxCategory,
 } from "@kiji-kinetics/ledger-contracts";
 import type { BooksView } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
@@ -44,6 +45,45 @@ const ACCOUNTS: readonly LedgerAccount[] = CHART.accounts.map((account) => ({
       defaultTaxCategory: sub.defaultTaxCategory ?? null,
     })),
 }));
+
+function tax(
+  code: string,
+  nameJa: string,
+  nameEn: string,
+  group: LedgerTaxCategory["group"],
+  ratePercent: number,
+): LedgerTaxCategory {
+  return { code, nameJa, nameEn, group, ratePercent };
+}
+
+/** The tax categories that the chart of the demo names. */
+const TAX_CATEGORIES: readonly LedgerTaxCategory[] = [
+  tax("sales_10", "課税売上 10%", "Taxable sales 10%", "sales", 10),
+  tax(
+    "sales_8_reduced",
+    "課税売上 8% (軽減)",
+    "Taxable sales 8% (reduced)",
+    "sales",
+    8,
+  ),
+  tax("purchase_10", "課税仕入 10%", "Taxable purchases 10%", "purchase", 10),
+  tax(
+    "purchase_8_reduced",
+    "課税仕入 8% (軽減)",
+    "Taxable purchases 8% (reduced)",
+    "purchase",
+    8,
+  ),
+  tax(
+    "purchase_non_taxable",
+    "非課税仕入",
+    "Non-taxable purchases",
+    "purchase",
+    0,
+  ),
+  tax("not_taxable", "不課税", "Not subject to tax", "outside", 0),
+  tax("outside_scope", "対象外", "Outside the scope", "outside", 0),
+];
 
 type Line = readonly [
   account: string,
@@ -338,7 +378,7 @@ export const booksArea: DemoArea = (request) => {
         setUpAt: `${monthOf(now, 3)}-01T09:00:00.000Z`,
       },
       accounts: [...ACCOUNTS],
-      taxCategories: [],
+      taxCategories: [...TAX_CATEGORIES],
       invoiceStates: [],
       periods: months.map((month) => ({
         month,

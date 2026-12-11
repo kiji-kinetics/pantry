@@ -6,6 +6,7 @@ import {
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 import {
+  parseBooksCorrectionRequest,
   parseBooksManualEntryRequest,
   parseBooksReverseRequest,
   parseBooksSetupRequest,
@@ -13,6 +14,7 @@ import {
 import type { Result } from "@kiji-kinetics/kernel/result";
 
 import {
+  correctLedgerEntry,
   postManualEntry,
   readAccountLedger,
   readBooksMonth,
@@ -32,6 +34,7 @@ import {
  *   GET  …/books/accounts/<code>/ledger/<month>   the account ledger
  *   POST …/books/entries                          a manual entry
  *   POST …/books/entries/<entryId>/reverse        the reversal of an entry
+ *   POST …/books/entries/<entryId>/correct        the reversal and the corrected entry
  *
  * A manual entry takes the idempotency key of its request as its source, so a
  * second send posts nothing.
@@ -136,6 +139,19 @@ export async function handleBooksControlRoute(
         entryId: second!,
         memo: reverse.value.memo,
         requestKey: `form:${requestKey!}`,
+      }),
+    );
+  }
+  if (first === "entries" && third === "correct" && length === 3) {
+    const correction = parseBooksCorrectionRequest(body.value);
+    if (!correction.ok || !keyed)
+      return controlError("books_request_invalid", 422);
+    return answer(
+      await correctLedgerEntry(scope, {
+        userId,
+        entryId: second!,
+        requestKey: `form:${requestKey!}`,
+        request: correction.value,
       }),
     );
   }

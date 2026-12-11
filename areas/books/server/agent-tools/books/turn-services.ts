@@ -13,6 +13,7 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   ledgerEntryStatus,
   type LedgerEntry,
+  type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 
 import {
@@ -147,8 +148,9 @@ function entryText(entry: LedgerEntry) {
 }
 
 /**
- * Stages the reversal of one entry, for an admin or the owner who asked to
- * confirm on a card. The entry is read first, so the card names it.
+ * Stages the reversal of one entry, or its correction, for an admin or the
+ * owner who asked to confirm on a card. The entry is read first, so the card
+ * names it.
  */
 async function proposeEntryReverseForEmbeddedHarness(
   context: SessionToolContext,
@@ -178,9 +180,21 @@ async function proposeEntryReverseForEmbeddedHarness(
   const total = entry.lines
     .filter((line) => line.side === "debit")
     .reduce((sum, line) => sum + line.amount, 0);
-  const staging = await beginProposalStaging(context, "Ledger entry reversal", {
-    portalChat: true,
-  });
+  const correction =
+    request.correction === null
+      ? undefined
+      : {
+          ...request.correction,
+          lines: [...request.correction.lines],
+          linesText: await linesInWords(scope, request.correction.lines),
+        };
+  const staging = await beginProposalStaging(
+    context,
+    correction === undefined
+      ? "Ledger entry reversal"
+      : "Ledger entry correction",
+    { portalChat: true },
+  );
   return stageConfigurationDraft(
     staging,
     {
@@ -189,10 +203,45 @@ async function proposeEntryReverseForEmbeddedHarness(
         entryId: entry.entryId,
         entryBookDate: entry.bookDate,
         entryMemo: entry.memo,
-        entryTotalText: `¥${total.toLocaleString("en")}`,
+        entryTotalText: yen(total),
         reason: request.reason,
+        ...(correction === undefined ? {} : { correction }),
       },
     },
     {},
   );
+}
+
+function yen(amount: number): string {
+  return `¥${amount.toLocaleString("en")}`;
+}
+
+/**
+ * The lines of a corrected entry in words for the card, such as "Utilities
+ * debit ¥8,250". A code that the chart of the books lacks is refused.
+ */
+async function linesInWords(
+  scope: ReturnType<typeof scopeOf>,
+  lines: readonly LedgerLineInput[],
+): Promise<string> {
+  const view = valueOf(await readBooksView(scope));
+  const accounts = view.state === "set_up" ? view.accounts : [];
+  return lines
+    .map((line) => {
+      const account = accounts.find((each) => each.code === line.accountCode);
+      const sub =
+        line.subAccountCode === undefined
+          ? null
+          : account?.subAccounts.find(
+              (each) => each.code === line.subAccountCode,
+            );
+      if (account === undefined || sub === undefined)
+        throw new BooksRequestError(
+          `The chart of the books has no account ${line.accountCode}${line.subAccountCode === undefined ? "" : ` with the sub-account ${line.subAccountCode}`}. Read ledger_read view overview for the codes. Nothing changed.`,
+        );
+      const name =
+        sub === null ? account.nameEn : `${account.nameEn} · ${sub.nameEn}`;
+      return `${name} ${line.side} ${yen(line.amount)}`;
+    })
+    .join("; ");
 }

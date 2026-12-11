@@ -3,7 +3,7 @@
    cell. The colours are the Portal tokens of the person's theme; a page that
    draws the sheet on a different ground sets --sheet-bg on the grid. */
 
-:where(.sheet-grid) {
+:where(.sheet-grid, .sheet-bar) {
   --sheet-bg: var(--paper);
   --sheet-subtle: color-mix(in oklch, var(--paper), var(--surface) 55%);
   --sheet-ink: var(--ink-strong);
@@ -12,14 +12,21 @@
   --sheet-ink-faint: var(--ink-3);
   --sheet-border: var(--border);
   --sheet-border-soft: color-mix(in oklch, var(--border) 65%, transparent);
+  --sheet-border-strong: color-mix(
+    in oklch,
+    var(--border),
+    var(--hairline) 18%
+  );
+  --sheet-control-border: var(--pantry-control-border);
   --sheet-shadow-xs: 0 1px 2px rgba(15, 15, 17, 0.03);
   --sheet-focus: #2563eb;
 }
 
 /* In the dark theme the sheet sits flat on the ground. */
-[data-portal-theme="dark"] :where(.sheet-grid) {
+[data-portal-theme="dark"] :where(.sheet-grid, .sheet-bar) {
   --sheet-bg: var(--ground);
   --sheet-subtle: var(--surface);
+  --sheet-border-strong: var(--hairline);
 }
 
 /* The control of a cell shows no focus of its own: the cell draws it. */
@@ -243,4 +250,241 @@
   border: 1px solid var(--sheet-bg);
   pointer-events: none;
   z-index: 6;
+}
+
+/* A select that fills its cell, with no box of its own. */
+.sheet-cell-select {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--sheet-ink);
+  cursor: pointer;
+}
+
+/* A field that fills its cell: the cell draws the edge and the focus. */
+.sheet-cell-field {
+  inline-size: 100%;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--sheet-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-cell-field.is-number {
+  text-align: end;
+}
+
+.sheet-cell-field::placeholder {
+  color: var(--sheet-ink-faint);
+}
+
+/* The bar above a grid: the selected cell, its value and its actions. */
+.sheet-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--sheet-border);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: color-mix(in srgb, var(--sheet-subtle) 58%, var(--sheet-bg));
+}
+
+.sheet-bar + .sheet-grid.crm-table {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.sheet-bar-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sheet-bar-coord {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--sheet-ink-2);
+  max-width: 280px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-bar-coord-cell {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--sheet-subtle);
+  color: var(--sheet-ink);
+}
+
+.sheet-bar-coord-row {
+  font-weight: 500;
+  color: var(--sheet-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-bar-coord-sep {
+  color: var(--sheet-ink-faint);
+}
+
+.sheet-bar-coord-col {
+  font-weight: 500;
+  color: var(--sheet-ink-muted);
+}
+
+.sheet-bar-field {
+  flex: 1 1 280px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--sheet-control-border);
+  background: var(--pantry-control-fill, var(--sheet-bg));
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.sheet-bar-field:focus-within {
+  border-color: var(--sheet-ink);
+  box-shadow: 0 0 0 2px rgba(15, 15, 17, 0.06);
+}
+
+.sheet-bar-badge {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--sheet-focus);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.sheet-bar-input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--sheet-ink);
+}
+
+.sheet-bar-input::placeholder {
+  color: var(--sheet-ink-faint);
+}
+
+.sheet-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sheet-bar-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--sheet-ink-2);
+  white-space: nowrap;
+}
+
+.sheet-bar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--sheet-border);
+  background: var(--sheet-bg);
+  color: var(--sheet-ink-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 100ms ease,
+    color 100ms ease,
+    border-color 100ms ease;
+}
+
+.sheet-bar-button:hover {
+  background: var(--sheet-subtle);
+  color: var(--sheet-ink);
+  border-color: var(--sheet-border-strong);
+}
+
+/* The small buttons of a sheet take neither the height nor the ring of a
+   Portal button. */
+.sheet-bar-button,
+.sheet-history-button {
+  min-height: 0;
+  box-shadow: none;
+}
+
+/* Undo and redo, beside the other actions of the page. */
+.sheet-history {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sheet-history-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.sheet-history > .pantry-button {
+  margin-inline-start: 6px;
+}
+
+.sheet-history-button:hover:not(:disabled) {
+  background: var(--pantry-hover);
+  color: var(--ink-strong);
+}
+
+.sheet-history-button:disabled {
+  opacity: 0.35;
+  cursor: default;
 }

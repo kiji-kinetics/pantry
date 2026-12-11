@@ -26,10 +26,11 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 import { ledgerAppInstallationId } from "@kiji-kinetics/ledger-client";
 import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 import { authorize, bearerToken } from "./access.ts";
 import { LedgerBooksStore, refused, type LedgerOutcome } from "./books.ts";
-import { requestDigest, sha256Hex } from "./digest.ts";
+import { requestDigest } from "./digest.ts";
 import {
   documentPrefix,
   eraseDocumentFiles,

@@ -17,11 +17,11 @@ import {
   handleSheetKeyDown,
   readonlySheetCell,
   Select,
+  SheetBar,
   SheetGrid,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { compatibleUnitsForBase, formatCostQuantity } from "./api";
-import { CostsCellBar } from "./costs-cell-bar";
 import {
   COSTS_MESSAGES,
   COST_UNIT_NAMES,
@@ -286,7 +286,7 @@ export function CostsSuppliesSheet(
             >
               <Select.Trigger
                 variant="ghost"
-                className="costs-cell-select"
+                className="sheet-cell-select"
                 data-sheet-row={rowIndex}
                 data-sheet-col="pack_unit"
                 aria-label={words.packUnitCell(item.name)}
@@ -604,7 +604,7 @@ function SupplyCellBar(
   const unit = text.unitShort[draft.packUnit];
   const price = field === "packPriceMajor";
   return (
-    <CostsCellBar
+    <SheetBar
       label={words.cellBar}
       address={`${BAR_FIELDS[field]}${props.rowNumber}`}
       row={item.name}

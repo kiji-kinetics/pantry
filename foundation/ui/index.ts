@@ -108,6 +108,13 @@ export {
   type DecisionRefusalConfirm,
 } from "./decision-buttons";
 export {
+  SheetBar,
+  SheetHistoryButtons,
+  sheetHistoryKeys,
+  sheetHistoryStep,
+  useSheetHistory,
+} from "./sheet-bar";
+export {
   SheetGrid,
   handleSheetCellMouseDown,
   handleSheetKeyDown,

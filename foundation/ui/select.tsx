@@ -310,6 +310,7 @@ function Search({
   invalid,
   "aria-label": label,
   "aria-describedby": describedBy,
+  cell,
 }: Readonly<{
   items: readonly SearchItem[];
   value?: string | null;
@@ -330,6 +331,12 @@ function Search({
   invalid?: boolean;
   "aria-label"?: string;
   "aria-describedby"?: string;
+  /** In a cell of a `SheetGrid`: the place of the trigger and its keys. */
+  cell?: Readonly<{
+    row: number;
+    column: string;
+    onKeyDown: NonNullable<BaseCombobox.Trigger.Props["onKeyDown"]>;
+  }>;
 }>): React.ReactNode {
   const [container, setContainer] = React.useState<HTMLElement | null>(null);
   const [own, setOwn] = React.useState<string | null>(defaultValue ?? null);
@@ -357,6 +364,9 @@ function Search({
         aria-label={label}
         aria-invalid={invalid === true ? true : undefined}
         aria-describedby={describedBy}
+        data-sheet-row={cell?.row}
+        data-sheet-col={cell?.column}
+        onKeyDown={cell?.onKeyDown}
         className={withClass("pantry-select-trigger", className)}
         ref={(node) => setContainer(node?.closest("dialog") ?? null)}
       >

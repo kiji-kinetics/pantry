@@ -1163,8 +1163,24 @@ The cell modifiers are `is-readonly`, `is-compact`, `is-select` and
 `is-align-start`; `is-target` marks the cell that a formula bar edits. The
 colours are the `--sheet-*` tokens of the grid, from the Portal tokens of the
 theme. A page that draws the sheet on another ground sets `--sheet-bg` on the
-grid, as the recipe sheet of Kitchen does. The Costs & margins workbook and the
-recipe sheets use it.
+grid, as the recipe sheet of Kitchen does. The Costs & margins workbook, the
+recipe sheets and the Books workbook use it.
+
+A field that fills its cell is an `input.sheet-cell-field` (`is-number` aligns
+an amount to the end), and a select in a cell takes `sheet-cell-select`. A long
+list in a cell is `Select.Search` with its `cell` prop (the row, the column and
+the key handler), so that the keys reach it.
+
+`SheetBar` is the bar above a grid: the address, the row and the column of the
+selected cell, a field with its value, a note, and the actions of the row.
+`SheetHistoryButtons` are undo and redo beside the actions of the page, with
+an optional "Back to default". `useSheetHistory(initial)` keeps a draft with
+its history: `change(next, group)` adds a step, and changes of one `group`
+after each other, such as the keys typed in one field, are one step.
+`sheetHistoryKeys(history, enabled)` is the key handler of the frame (⌘Z,
+Shift+⌘Z, Ctrl+Y), and `sheetHistoryStep(event)` reads those keys for a page
+that keeps its own history, as Costs does. The small buttons of a sheet take
+neither the height nor the ring of a Portal button.
 
 ### Reads and writes
 
