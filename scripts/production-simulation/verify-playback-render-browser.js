@@ -210,18 +210,23 @@ async function measureLatte(page, url) {
     exact: true,
   });
   await form.waitFor({ timeout: 30000 });
+  const framesBeforeLatte = (await page.evaluate(readCounters)).frames;
   await form
     .getByRole("button", { name: "Prepare caffe latte", exact: true })
     .click();
   const workspace = page.getByRole("region", { name: "Persistent production" });
   await workspace.waitFor({ timeout: 30000 });
   await progress(page, "latte prepared");
-  // The station draws once its models load; a person waits for the scene.
+  // Wait for the MuJoCo WASM solver and the latte station's own first frame
+  // before measuring steady-state playback render budget.
+  await workspace
+    .locator('[data-mujoco-status="ready"]')
+    .waitFor({ state: "visible", timeout: 120000 });
   await page.waitForFunction(
-    function stationDrawn() {
-      return window.__renderCounters.frames > 0;
+    function stationDrawn(before) {
+      return window.__renderCounters.frames > before;
     },
-    null,
+    framesBeforeLatte,
     { timeout: 240000, polling: 250 },
   );
   await progress(page, "station drawn");
