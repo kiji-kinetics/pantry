@@ -963,22 +963,31 @@ type OrganisationReaderRole = Extract<
   Readonly<{ kind: "organisation_role" }>
 >["role"];
 
-/** The policy of an Organisation record that the members of these roles read. */
-function organisationRolePolicy(
-  roles: readonly OrganisationReaderRole[],
-): (policy: FlowPolicyInput) => FlowPolicyInput {
-  return (policy) => ({
-    owner: policy.owner,
-    readers: roles.map((role) => ({ kind: "organisation_role", role })),
-  });
-}
-/** A record of each member, such as a workspace record. */
-const organisationWorkspacePolicy = organisationRolePolicy([
+const EVERY_READER_ROLE: readonly OrganisationReaderRole[] = [
   "owner",
   "admin",
   "operator",
   "viewer",
-]);
+];
+
+/**
+ * The policy of an Organisation record that the members of these roles read.
+ * A list that leaves a role out states `private`: the record is for its roles
+ * only, so the exit holds it and the Portal hides it from each other role. A
+ * list of every role states no level, and the record is internal.
+ */
+function organisationRolePolicy(
+  roles: readonly OrganisationReaderRole[],
+): (policy: FlowPolicyInput) => FlowPolicyInput {
+  const everyRole = EVERY_READER_ROLE.every((role) => roles.includes(role));
+  return (policy) => ({
+    owner: policy.owner,
+    readers: roles.map((role) => ({ kind: "organisation_role", role })),
+    ...(everyRole ? {} : { level: "private" as const }),
+  });
+}
+/** A record of each member, such as a workspace record. */
+const organisationWorkspacePolicy = organisationRolePolicy(EVERY_READER_ROLE);
 /** A record of the staff and the admins, such as the staff roster. */
 const organisationOperatorPolicy = organisationRolePolicy([
   "owner",

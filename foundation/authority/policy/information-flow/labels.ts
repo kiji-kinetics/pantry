@@ -184,7 +184,9 @@ export function audiencesForDestination(
  * levels, or its source does not need to state one. It is private only when
  * every reader is a person, a Portal chat or a Slack conversation, because
  * Pantry cannot tell from such a reader that the whole Organisation may read.
- * Any other reader belongs to the whole Organisation.
+ * Any other reader belongs to the whole Organisation. A record for some roles
+ * only, such as the books, states `private` with its roles as the readers
+ * (`organisationRolePolicy` in `source-labels.ts`).
  */
 export function policyLevel(policy: CanonicalFlowPolicy): FlowLevel {
   if (policy.level !== undefined) return policy.level;

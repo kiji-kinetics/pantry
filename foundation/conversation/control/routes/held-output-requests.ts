@@ -369,5 +369,7 @@ function sourceName(label: FlowLabel): HeldOutputView["source"] {
   if (kinds.has("person")) return "direct_message";
   if (kinds.has("chat_conversation")) return "portal_chat";
   if (kinds.has("conversation")) return "private_slack";
+  // A record for some roles only, such as the books.
+  if (kinds.has("organisation_role")) return "role_record";
   return "internal";
 }

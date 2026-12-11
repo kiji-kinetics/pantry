@@ -367,6 +367,8 @@ export const ACCESS_MESSAGES = defineMessages({
           "It uses a private Portal chat. People who would see the result cannot see that content now.",
         private_slack:
           "It uses a private Slack conversation. People who would see the result cannot see that content now.",
+        role_record:
+          "It uses a record that only some roles read, such as the books. People who would see the result cannot see that record now.",
         internal:
           "It uses internal content, and the result would reach someone outside the workspace.",
       },
@@ -851,6 +853,8 @@ export const ACCESS_MESSAGES = defineMessages({
           "非公開の Portal のチャットを使います。結果を見る人は、今はその内容を見られません。",
         private_slack:
           "非公開の Slack の会話を使います。結果を見る人は、今はその内容を見られません。",
+        role_record:
+          "帳簿など、一部の役割だけが読める記録を使います。結果を見る人は、今はその記録を見られません。",
         internal:
           "社内の内容を使います。その結果は、ワークスペースの外の人に届きます。",
       },

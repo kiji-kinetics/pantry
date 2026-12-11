@@ -168,7 +168,14 @@ export function evaluateFlowLabelSink(input: FlowSinkCheck): FlowLabelDecision {
       };
     return { kind: "allow" };
   }
-  const exit = decideExit(input.flowLabel, audiences, sink);
+  const exit = decideExit(
+    input.flowLabel,
+    audiences,
+    sink,
+    sink.kind === "tool_effect" && sink.readByEveryMember !== undefined
+      ? sink.readByEveryMember.sharedWith
+      : null,
+  );
   if (exit.kind !== "allow") return exit;
   if (sink.kind !== "tool_effect") return { kind: "allow" };
   // The check type gives every tool effect the current rules.
@@ -273,11 +280,19 @@ export async function approvedOutputDecision(
  * goes there, so an answer may always return to its own conversation, mailbox
  * or WhatsApp line. Other private content goes nowhere. Other internal content
  * goes everywhere inside the Organisation, and needs approval to go outside.
+ *
+ * `audiences` names one reader in each of its ways: a person, their role and
+ * the conversations that they open. An effect that every member reads has
+ * many readers instead, so `sharedWithEveryMember` gives the conversations
+ * that an owner or admin shared with it, and a private policy passes only
+ * when one of those reads it or each role does. A record of the owner and
+ * the admins thus stays out of a draft that an operator reads.
  */
 function decideExit(
   label: FlowLabel,
   audiences: readonly FlowAudience[],
   sink: ConversationDeliverySink | ToolEffectSink,
+  sharedWithEveryMember: readonly FlowAudience[] | null,
 ): FlowLabelDecision {
   const recipientBound = sinkSendsToRecipient(sink);
   const outside = sinkReachesOutside(sink);
@@ -302,7 +317,13 @@ function decideExit(
     const level = policyLevel(policy);
     if (otherService && level === "internal") {
       if (cameFromDestination(policy, sink)) continue;
-    } else if (policyAllowsAudiences(policy, audiences)) continue;
+    } else if (
+      sharedWithEveryMember !== null && level === "private"
+        ? policyAllowsAudiences(policy, sharedWithEveryMember) ||
+          EVERY_ROLE.every((role) => policyAllowsAudiences(policy, [role]))
+        : policyAllowsAudiences(policy, audiences)
+    )
+      continue;
     if (level === "private") return denied();
     if (outside) needsApproval = true;
   }

@@ -117,9 +117,18 @@ export async function joiner() {
   return { client, personId, slot: { client, laterPersonId: personId } };
 }
 
-export async function admin(
+export function admin(
   joining: Awaited<ReturnType<typeof joiner>>,
   displayName: string,
+): Promise<Person> {
+  return member(joining, displayName, "admin");
+}
+
+/** A person who joins the Organisation with this role. */
+export async function member(
+  joining: Awaited<ReturnType<typeof joiner>>,
+  displayName: string,
+  role: "admin" | "operator" | "viewer",
 ): Promise<Person> {
   const userId = joining.client.identity.userId;
   await fixtureDatabase().batch([
@@ -130,9 +139,9 @@ export async function admin(
       .bind(ORGANISATION_ID, joining.personId, displayName),
     fixtureDatabase()
       .prepare(
-        "INSERT INTO service_role_grant (organisation_id, user_id, person_id, role, status, created_at) VALUES (?, ?, ?, 'admin', 'active', ?)",
+        "INSERT INTO service_role_grant (organisation_id, user_id, person_id, role, status, created_at) VALUES (?, ?, ?, ?, 'active', ?)",
       )
-      .bind(ORGANISATION_ID, userId, joining.personId, Date.now()),
+      .bind(ORGANISATION_ID, userId, joining.personId, role, Date.now()),
   ]);
   const granted = await createAccessGrant({
     db: fixtureDatabase(),

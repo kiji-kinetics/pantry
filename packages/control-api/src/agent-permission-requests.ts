@@ -205,7 +205,12 @@ export type HeldOutputView = HeldOutputSummary &
      */
     action: HeldEffectAction | null;
     status: "pending" | "allowed" | "denied" | "expired";
-    source: "direct_message" | "portal_chat" | "private_slack" | "internal";
+    source:
+      | "direct_message"
+      | "portal_chat"
+      | "private_slack"
+      | "role_record"
+      | "internal";
     /**
      * What one Allow covers: one answer or one step, or every such step of
      * one request of the person (a menu board edit).
@@ -273,6 +278,7 @@ export function parseHeldOutputView(raw: unknown): HeldOutputView | null {
     (raw.source !== "direct_message" &&
       raw.source !== "portal_chat" &&
       raw.source !== "private_slack" &&
+      raw.source !== "role_record" &&
       raw.source !== "internal") ||
     (raw.covers !== "step" && raw.covers !== "request") ||
     (raw.answer !== null && typeof raw.answer !== "string")

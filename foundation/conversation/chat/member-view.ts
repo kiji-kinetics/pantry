@@ -6,7 +6,10 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { AuthorizedConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
+import {
+  policyLevel,
+  type FlowLabel,
+} from "@kiji-kinetics/authority/policy/information-flow/index";
 import { slackChannelIsPublic } from "@kiji-kinetics/authority/policy/information-flow/source-labels";
 import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import { slackIdentityLinks } from "../actors/action-mutation-execution";
@@ -31,7 +34,9 @@ export type MemberViewer = Readonly<{
  * from a private source: another person's own input, a Portal chat that they
  * cannot open, or a private Slack conversation that they are not in. A
  * policy is private only when each of its readers is private, so one reader
- * of the whole Organisation opens it. The label shows when each policy does.
+ * of the whole Organisation opens it. A record for some roles only, such as
+ * the books, is private too: its role readers open it only for a member with
+ * one of those roles. The label shows when each policy does.
  */
 export async function memberMaySee(
   viewer: MemberViewer,
@@ -49,9 +54,14 @@ export async function memberMaySee(
   };
   for (const policy of label.policies) {
     if (!ownedHere(policy.owner, viewer.organisationId)) return false;
+    const forItsRolesOnly = policyLevel(policy) === "private";
     let open = false;
     for (const reader of policy.readers)
-      if (await sees(reader)) {
+      if (
+        reader.kind === "organisation_role" && forItsRolesOnly
+          ? reader.role === viewer.authority.role
+          : await sees(reader)
+      ) {
         open = true;
         break;
       }
@@ -71,6 +81,7 @@ async function readerIsOpen(
   switch (reader.kind) {
     // A role, a Case, a schedule, a mailbox and a WhatsApp line belong to
     // the whole Organisation. A Project groups work and hides none of it.
+    // `memberMaySee` judges the role of a record for some roles only.
     case "organisation_role":
     case "case":
     case "workflow":

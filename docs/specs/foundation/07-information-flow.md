@@ -28,7 +28,7 @@ stays beside the code. It tells a developer how to add a source or an output.
 
 | Level      | Rule (`policyLevel`)                                                                    | Sources in the code                                                                                                                  |
 | ---------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `private`  | The policy states it, or each reader is a person, a Portal chat or a Slack conversation | A Slack DM with the agent, a Slack group DM, a private Slack channel, a Portal chat                                                  |
+| `private`  | The policy states it, or each reader is a person, a Portal chat or a Slack conversation | A Slack DM with the agent, a Slack group DM, a private Slack channel, a Portal chat, a record for some roles only                    |
 | `internal` | The policy states it, or one reader is of another kind                                  | A public Slack channel, a Project, a cue or a schedule, an agent mailbox, a WhatsApp support line, the sources that every role reads |
 | Public     | The label has no policy                                                                 | No source adapter makes this label                                                                                                   |
 
@@ -40,6 +40,11 @@ stays beside the code. It tells a developer how to add a source or an output.
   Slack channel also states `internal`.
 - Every role reads a saved bakery run, the device fleet, a recipe workflow and the
   Bakes page. Every role also reads the Jev settings and a workspace canvas chat.
+- A record for some roles only names those roles as its readers and states `private`
+  (`organisationRolePolicy` in `source-labels.ts`): the books and the billing state
+  (owner and admin), and the staff roster (owner, admin and operator). A label that was
+  stored before 12 December 2026 states no level for such a record, and stays
+  `internal`.
 - Pantry knows a public channel from the newest discovery of the Slack account
   (`slackChannelIsPublic`). A conversation that Pantry never listed is not public.
 - The readers of a connected resource (a file, an order, a mailbox) are the subjects of
@@ -105,7 +110,15 @@ the exit decides.
   source. A channel with no known answer counts as outside.
 - An effect with `readByEveryMember` has every role as its audience, not the person
   who acts. Shared drafts and the workflow canvas use it (FND-10). A conversation that
-  an owner or admin shared with a draft joins that audience, and no label changes.
+  an owner or admin shared with a draft joins that audience, and no label changes. A
+  `private` policy passes this exit only when a shared conversation reads it or each
+  role does, so a record of the owner and the admins does not enter a draft that an
+  operator reads.
+- A record for some roles only follows rules 1 and 3. Its answer goes to the own chat
+  or direct message of a person with one of its roles. At a Slack channel, a shared
+  place or a person with another role, the exit stops it and asks
+  (`private_source`). Thus an answer that read the books waits in a public channel
+  until an owner or an admin allows it.
 - Each `tool_effect` also meets the Organisation's capability rules, also with an empty
   label (`organisation-authz.ts`). A denial wins over an approval rule. A label carries
   no tool rule.
@@ -217,7 +230,9 @@ To any other member the request does not exist (`held_output_not_found`).
   record of the Organisation, with one exception.
 - The exception is a record with a policy whose readers are all closed to the member.
   A closed reader is another person or a Portal chat that the member cannot open. A
-  Slack conversation is closed when it is not public and the member is not in it.
+  Slack conversation is closed when it is not public and the member is not in it. A
+  role is closed only as a reader of a `private` policy, and only to a member with
+  another role: an operator sees no Memory and no held request that holds the books.
 - For a private Slack channel, Pantry reads the member list from Slack. The linked
   Slack user of the member must be in it. A conversation whose members Pantry cannot
   read stays hidden.

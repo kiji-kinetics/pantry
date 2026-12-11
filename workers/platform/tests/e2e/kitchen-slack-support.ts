@@ -18,7 +18,7 @@ export async function activateOrganisation(): Promise<void> {
 }
 
 export async function setSlackActorRole(
-  role: "operator" | "viewer",
+  role: "admin" | "operator" | "viewer",
 ): Promise<void> {
   await fixtureDatabase()
     .prepare(

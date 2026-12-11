@@ -16,7 +16,9 @@ may read. Labels decide where the result may go. Keep both at their boundaries.
   verified contact.
 - A **level** is `private` or `internal`. A policy states it, or `policyLevel`
   derives it: a policy whose readers are only persons, Portal chats or Slack
-  conversations is private. Any other is internal.
+  conversations is private. Any other is internal. A record for some roles only,
+  such as the books, names its roles as readers and states `private`
+  (`organisationRolePolicy`), so its roles are its whole audience.
 - **OAC** (`oac.ts`) records one `ObservationEvidence` for each source revision
   and joins the labels. A `FlowBinding` carries a turn's label across a boundary.
 - A **sink** (`sinks.ts`) is an exit: `conversation_delivery`, `native_chat` or
@@ -57,7 +59,9 @@ custom connector write), so the set is empty until a new provider write joins it
 
 An effect with `readByEveryMember` has every role as its audience, not the person
 who acts. A shared draft and a workflow canvas use it, so one person's private
-content cannot enter them without a question. An owner or admin can share a
+content cannot enter them without a question. A record for some roles only cannot
+enter them either: a private policy passes there only when a shared conversation
+reads it or each role does. An owner or admin can share a
 conversation with a draft. That conversation then joins the draft's audience, and
 no label changes.
 
@@ -137,7 +141,9 @@ for each missing approval before it uses a pass (`settleStaffPageEffect`).
 Permissions decide what a member sees, with one rule: `memberMaySee` in
 `chat/member-view.ts`. A member sees each record of the Organisation, unless each
 reader of one of its policies is another person, a Portal chat that they cannot
-open, or a Slack conversation that they are not in. A stored label converts when it
+open, or a Slack conversation that they are not in. A role closes a record only
+when the policy is private: a record for some roles only, such as the books, shows
+to a member with one of those roles. A stored label converts when it
 is read, so no background job runs. A schedule belongs to the whole Organisation.
 
 ## Rules for every surface
