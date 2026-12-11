@@ -12,11 +12,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import {
+  PRODUCTION_ACCOUNT_ID,
   readWorkerEnvironment,
   requireLocalWorkerSecrets,
   validateContainersRolloutOption,
   validateWorkerOrigins,
   workerDeployArguments,
+  wranglerEnvironment,
 } from "./worker-environment.mjs";
 import {
   parseDeployPortalArgs,
@@ -281,6 +283,48 @@ test("shop-gateway reuse verifies SHA-256 digests and avoids partial local skew"
         fetchImpl: mockFetch,
       }),
       /requires an HTTPS origin/u,
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("wranglerEnvironment loads CLOUDFLARE_API_TOKEN from .env.local.kiji for production only", function productionTokenFromKijiEnv() {
+  const directory = mkdtempSync(resolve(tmpdir(), "pantry-kiji-env-"));
+  try {
+    const kijiEnvPath = join(directory, ".env.local.kiji");
+    writeFileSync(
+      kijiEnvPath,
+      `CLOUDFLARE_API_TOKEN=kiji-test-token\nCLOUDFLARE_ACCOUNT_ID=${PRODUCTION_ACCOUNT_ID}\n`,
+    );
+
+    const localEnv = wranglerEnvironment("local", { baseEnv: {}, kijiEnvPath });
+    assert.equal(localEnv.CLOUDFLARE_API_TOKEN, undefined);
+    assert.equal(localEnv.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV, "false");
+
+    const prodEnv = wranglerEnvironment("production", {
+      baseEnv: {},
+      kijiEnvPath,
+    });
+    assert.equal(prodEnv.CLOUDFLARE_API_TOKEN, "kiji-test-token");
+    assert.equal(prodEnv.CLOUDFLARE_ACCOUNT_ID, PRODUCTION_ACCOUNT_ID);
+    assert.equal(prodEnv.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV, "false");
+
+    // Explicit shell env takes precedence over .env.local.kiji.
+    const overrideEnv = wranglerEnvironment("production", {
+      baseEnv: { CLOUDFLARE_API_TOKEN: "shell-override" },
+      kijiEnvPath,
+    });
+    assert.equal(overrideEnv.CLOUDFLARE_API_TOKEN, "shell-override");
+
+    // Wrong CLOUDFLARE_ACCOUNT_ID in .env.local.kiji is refused.
+    writeFileSync(
+      kijiEnvPath,
+      "CLOUDFLARE_API_TOKEN=wrong-acct-token\nCLOUDFLARE_ACCOUNT_ID=ba924da36f2ffc3839e8d323000b66b4\n",
+    );
+    assert.throws(
+      () => wranglerEnvironment("production", { baseEnv: {}, kijiEnvPath }),
+      /does not match production account/u,
     );
   } finally {
     rmSync(directory, { recursive: true, force: true });

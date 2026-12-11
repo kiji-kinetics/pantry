@@ -12,6 +12,7 @@ import {
   validateWorkerOrigins,
   workerDeployArguments,
   workerDirectory,
+  wranglerEnvironment,
 } from "./worker-environment.mjs";
 import { requireGatewayBuilds } from "../services/shop-gateway/check-pack.mjs";
 import { requirePhysicsBundles } from "./check-physics-dist.mjs";
@@ -130,7 +131,7 @@ for (const args of commands) {
   const result = spawnSync("pnpm", ["exec", "wrangler", ...args, ...extra], {
     cwd: workerDirectory(service),
     stdio: "inherit",
-    env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" },
+    env: wranglerEnvironment(environment),
   });
   if (result.error) throw result.error;
   if (result.status !== 0) {

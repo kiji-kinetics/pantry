@@ -10,6 +10,7 @@ import { createRequire } from "node:module";
 import {
   requireReleaseTarget,
   workerDeployArguments,
+  wranglerEnvironment,
 } from "../worker-environment.mjs";
 
 export const platformDirectory = resolve(
@@ -18,11 +19,11 @@ export const platformDirectory = resolve(
 );
 
 /** Runs Wrangler in workers/platform. A failure ends the process. */
-function wrangler(args) {
+function wrangler(args, environment) {
   const result = spawnSync("pnpm", ["exec", "wrangler", ...args], {
     cwd: platformDirectory,
     stdio: "inherit",
-    env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" },
+    env: wranglerEnvironment(environment),
   });
   if (result.error) {
     throw result.error;
@@ -47,13 +48,16 @@ export function checkAndDeploy({
   const target = ["--config", profile];
   const bundle = mkdtempSync(join(tmpdir(), prefix));
   try {
-    wrangler([
-      ...workerDeployArguments(environment),
-      ...target,
-      "--dry-run",
-      "--outdir",
-      bundle,
-    ]);
+    wrangler(
+      [
+        ...workerDeployArguments(environment),
+        ...target,
+        "--dry-run",
+        "--outdir",
+        bundle,
+      ],
+      environment,
+    );
     check(bundle);
   } finally {
     rmSync(bundle, { recursive: true, force: true });
@@ -68,7 +72,7 @@ export function checkAndDeploy({
         env: environment,
       }),
     );
-    wrangler([...workerDeployArguments(environment), ...target]);
+    wrangler([...workerDeployArguments(environment), ...target], environment);
   }
 }
 

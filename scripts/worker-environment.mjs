@@ -700,3 +700,34 @@ export function validateWorkerOrigins(service, environment, config) {
     }
   }
 }
+
+/**
+ * Builds the child-process environment for Wrangler. For production calls, if
+ * `CLOUDFLARE_API_TOKEN` is not already in `baseEnv`, reads it from the
+ * git-ignored `.env.local.kiji` (Plan 99 step 3) so deploys always target the
+ * Kiji Kinetics Cloudflare account without disturbing a personal `wrangler login`.
+ */
+export function wranglerEnvironment(
+  environment,
+  {
+    baseEnv = process.env,
+    kijiEnvPath = resolve(root, ".env.local.kiji"),
+  } = {},
+) {
+  const env = { ...baseEnv, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" };
+  if (environment !== "production") return env;
+  if (env.CLOUDFLARE_API_TOKEN?.trim()) return env;
+  if (!existsSync(kijiEnvPath)) return env;
+  const kiji = parseEnv(readFileSync(kijiEnvPath, "utf8"));
+  const token = kiji.CLOUDFLARE_API_TOKEN?.trim();
+  if (!token) return env;
+  const accountId = kiji.CLOUDFLARE_ACCOUNT_ID?.trim();
+  if (accountId && accountId !== PRODUCTION_ACCOUNT_ID) {
+    throw new Error(
+      `.env.local.kiji CLOUDFLARE_ACCOUNT_ID (${accountId}) does not match production account ${PRODUCTION_ACCOUNT_ID}`,
+    );
+  }
+  env.CLOUDFLARE_API_TOKEN = token;
+  env.CLOUDFLARE_ACCOUNT_ID = PRODUCTION_ACCOUNT_ID;
+  return env;
+}

@@ -3,7 +3,7 @@
 // a Worker profile.
 import { spawnSync } from "node:child_process";
 
-import { workerDirectory } from "./worker-environment.mjs";
+import { workerDirectory, wranglerEnvironment } from "./worker-environment.mjs";
 
 /** The rows of one statement. */
 export function d1Rows(target, binding, query) {
@@ -55,7 +55,7 @@ function wrangler({ service, environment, persistTo }, binding, args) {
       cwd: workerDirectory(service),
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" },
+      env: wranglerEnvironment(environment),
     },
   );
   if (result.error) throw result.error;
