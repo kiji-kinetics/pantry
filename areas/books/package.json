@@ -13,7 +13,8 @@
       "types": "./ui/*.ts",
       "default": "./ui/*.ts"
     },
-    "./ui/features/books/route": "./ui/features/books/route.tsx"
+    "./ui/features/books/route": "./ui/features/books/route.tsx",
+    "./ui/features/books/register-receipt": "./ui/features/books/register-receipt.tsx"
   },
   "dependencies": {
     "@kiji-kinetics/agent": "workspace:*",

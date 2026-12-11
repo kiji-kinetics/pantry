@@ -514,3 +514,49 @@
   font-size: inherit;
   font-weight: 400;
 }
+
+/* A field with its label above it: "No receipt" and who paid. */
+.books-labelled {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+  color: var(--pantry-ink-muted);
+  font-size: 12.5px;
+}
+
+.books-labelled-wide {
+  flex: 1 1 260px;
+}
+
+.books-field-label {
+  color: var(--pantry-ink-muted);
+  font-size: 12.5px;
+}
+
+.books-paid-by {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.books-no-receipt {
+  display: grid;
+  gap: 12px;
+}
+
+.books-no-receipt .books-field {
+  min-inline-size: 0;
+}
+
+/* Two fields of one range, such as two dates or two amounts. */
+.books-pair {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.books-amount-input {
+  inline-size: 120px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

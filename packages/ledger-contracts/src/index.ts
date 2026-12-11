@@ -50,6 +50,7 @@ export {
   type LedgerCopyReason,
   type LedgerDocumentFound,
   type LedgerDocumentList,
+  ledgerDocumentListSchema,
   parseLedgerDocumentList,
   ledgerCounterpartySchema,
   parseLedgerErasure,

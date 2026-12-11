@@ -16,6 +16,7 @@ import {
   ledgerCodeSchema,
   ledgerCounterpartySchema,
   ledgerDateSchema,
+  ledgerDocumentListSchema,
   ledgerDocumentSchema,
   ledgerDraftSchema,
   ledgerEntrySchema,
@@ -140,6 +141,13 @@ export const parseBooksDocumentView = recordParser(
   "books.document",
 );
 
+/** The documents of a search, with the facts of the entries they prove. */
+export type BooksDocumentListView = Static<typeof ledgerDocumentListSchema>;
+export const parseBooksDocumentListView = recordParser(
+  ledgerDocumentListSchema,
+  "books.document_list",
+);
+
 /**
  * A waiting row as the person confirms it: the version of the draft that
  * the page showed, and the entry with the person's changes.
@@ -179,9 +187,11 @@ export const parseBooksDraftDismissRequest = recordParser(
  */
 export const BOOKS_PAID_BY = ["drawer", "card", "me"] as const;
 export type BooksPaidBy = (typeof BOOKS_PAID_BY)[number];
-const booksPaidBySchema = Type.Union(
-  BOOKS_PAID_BY.map((value) => Type.Literal(value)),
-);
+const booksPaidBySchema = Type.Union([
+  Type.Literal("drawer"),
+  Type.Literal("card"),
+  Type.Literal("me"),
+]);
 
 /**
  * "No receipt": an expense whose receipt is lost. The member gives the payee

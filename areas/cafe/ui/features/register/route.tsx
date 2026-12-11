@@ -9,6 +9,7 @@ import type {
 } from "@kiji-kinetics/control-api";
 import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
 import { Button, EmptyState, useLatestRead } from "@kiji-kinetics/ui/index";
+import { PageHeadingActions } from "@kiji-kinetics/ui/page-heading-actions";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -60,6 +61,11 @@ type RegisterRouteProps = Readonly<{
   canCancelSale?: boolean;
   /** Orders, where the approval of a cancellation waits. */
   ordersHref?: string;
+  /**
+   * Actions of another area in the page heading, which the Portal gives,
+   * such as Add a receipt of the Books (Plan 110).
+   */
+  headingActions?: React.ReactNode;
 }>;
 
 /**
@@ -79,11 +85,16 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
     () => readCounterRegister(props.organisationId),
     [props.organisationId],
   );
-  const { read: registerRead, reload } = useLatestRead(loadRegister, REGISTER_POLL);
+  const { read: registerRead, reload } = useLatestRead(
+    loadRegister,
+    REGISTER_POLL,
+  );
   const snapshot = registerRead.kind === "ready" ? registerRead.value : null;
 
   const [selectedSectionId, setSelectedSectionId] = React.useState<string>("");
-  const [basket, setBasket] = React.useState<readonly CounterRegisterBasketLine[]>([]);
+  const [basket, setBasket] = React.useState<
+    readonly CounterRegisterBasketLine[]
+  >([]);
   const [drawerEntry, setDrawerEntry] =
     React.useState<CounterRegisterMenuEntry | null>(null);
   const [cashInput, setCashInput] = React.useState<string>("");
@@ -307,7 +318,9 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
   const taxRule =
     snapshot.policy?.tax.kind === "percentage" ? snapshot.policy.tax : null;
   const taxed =
-    taxRule === null ? undefined : storefrontPercentageTax(subtotalMinor, taxRule);
+    taxRule === null
+      ? undefined
+      : storefrontPercentageTax(subtotalMinor, taxRule);
   const basketTotalMinor = taxed?.total ?? subtotalMinor;
   const most = lineQuantityLimit(snapshot);
   const inBasket = new Map<string, number>();
@@ -343,7 +356,8 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
   }
 
   async function handleCashSale(): Promise<void> {
-    if (snapshot === null || basket.length === 0 || parsedCashMinor === null) return;
+    if (snapshot === null || basket.length === 0 || parsedCashMinor === null)
+      return;
     if (parsedCashMinor < basketTotalMinor) {
       setErrorMessage(messages.lessThanBasket);
       return;
@@ -357,10 +371,14 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
         lines: basket,
       });
       setPinnedSaleId(opened.checkoutId);
-      const settled = await recordCounterSaleCash(props.organisationId, opened, {
-        amountMinor: parsedCashMinor,
-        currency: snapshot.currency,
-      });
+      const settled = await recordCounterSaleCash(
+        props.organisationId,
+        opened,
+        {
+          amountMinor: parsedCashMinor,
+          currency: snapshot.currency,
+        },
+      );
       setActiveSale(settled);
       setBasket([]);
       setCashInput("");
@@ -412,7 +430,10 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
         );
         return;
       }
-      const updated = await readCounterSale(props.organisationId, opened.checkoutId);
+      const updated = await readCounterSale(
+        props.organisationId,
+        opened.checkoutId,
+      );
       setActiveSale(updated);
       reload();
     } catch (error) {
@@ -570,6 +591,9 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
 
   return (
     <div className="register-layout">
+      {props.headingActions === undefined ? null : (
+        <PageHeadingActions>{props.headingActions}</PageHeadingActions>
+      )}
       <section className="register-catalog" aria-label={messages.cafeMenu}>
         <p className="register-facts">
           {messages.facts(
@@ -777,7 +801,9 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
                   <dd>{formatMoney(subtotalMinor, snapshot.currency)}</dd>
                 </div>
               )}
-              {basket.length === 0 || taxRule === null || taxed === undefined ? null : (
+              {basket.length === 0 ||
+              taxRule === null ||
+              taxed === undefined ? null : (
                 <div className="register-total-row">
                   <dt>
                     {messages.tax(
@@ -801,7 +827,9 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
                   <button
                     type="button"
                     className="register-quick-btn"
-                    aria-pressed={cashInput === "" || cashInput === String(basketTotalMinor)}
+                    aria-pressed={
+                      cashInput === "" || cashInput === String(basketTotalMinor)
+                    }
                     disabled={basketTotalMinor === 0}
                     onClick={() => setCashInput(String(basketTotalMinor))}
                   >
@@ -836,7 +864,9 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
                 {changeDueMinor !== null && basketTotalMinor > 0 ? (
                   <div className="register-change-preview">
                     <span>{messages.changeDue}</span>
-                    <strong>{formatMoney(changeDueMinor, snapshot.currency)}</strong>
+                    <strong>
+                      {formatMoney(changeDueMinor, snapshot.currency)}
+                    </strong>
                   </div>
                 ) : null}
                 <Button
@@ -873,7 +903,9 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
                       className="register-method-btn"
                       aria-pressed={
                         paymentMethod === method ||
-                        (onIpad && method === "card" && paymentMethod === "felica")
+                        (onIpad &&
+                          method === "card" &&
+                          paymentMethod === "felica")
                       }
                       onClick={() => setPaymentMethod(method)}
                     >

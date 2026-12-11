@@ -9,6 +9,8 @@ import type {
   BooksCorrectionRequest,
   BooksDraftConfirmRequest,
   BooksManualEntryRequest,
+  BooksNoReceiptRequest,
+  BooksPaidBy,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   Button,
@@ -44,6 +46,7 @@ import {
   type EntryDraft,
 } from "./entry-draft";
 import { AddReceiptBand, DocumentBand, type BandState } from "./document-band";
+import { DocumentsSheet } from "./documents-sheet";
 import {
   changeTarget,
   JournalSheet,
@@ -56,19 +59,20 @@ import {
   correctEntry,
   dismissDraft,
   postManualEntry,
+  postNoReceipt,
   readBooksMonth,
   reverseEntry,
 } from "./requests";
 
 /*
  * The Books workbook (Plan 110): one full page for a month of the books, with
- * a month switch and two sheets, the Journal and the Accounts. A new entry, a
- * correction and the rows that wait for a person are rows of the journal; a
- * document shows in a band above it. Undo, redo and "Back to default" cover
+ * a month switch and three sheets, the Journal, the Accounts and the
+ * Documents. A new entry, a correction and the rows that wait for a person
+ * are rows of the journal; a document shows in a band above the sheet. Undo, redo and "Back to default" cover
  * the changes that are not saved; a save clears the changes of its row.
  */
 
-type Sheet = "journal" | "accounts";
+type Sheet = "journal" | "accounts" | "documents";
 
 /**
  * The typed changes that are not saved: the new entry or the entry in edit,
@@ -102,7 +106,13 @@ type BooksChange =
       version: number;
       reason: string;
     }>
-  | Readonly<{ kind: "receipt"; file: File; bookDate: string }>;
+  | Readonly<{
+      kind: "receipt";
+      file: File;
+      bookDate: string;
+      paidBy: BooksPaidBy | null;
+    }>
+  | Readonly<{ kind: "noReceipt"; request: BooksNoReceiptRequest }>;
 
 /** What a change answers: the month to show, and a new row that waits. */
 type Changed = Readonly<{ month: string; draft: LedgerDraft | null }>;
@@ -209,10 +219,15 @@ export function Workbook(
             organisationId,
             change.file,
             change.bookDate,
+            change.paidBy,
             idempotencyKey,
           );
           return { month: added.bookDate.slice(0, 7), draft: added };
         }
+        case "noReceipt":
+          return entryMonth(
+            await postNoReceipt(organisationId, change.request, idempotencyKey),
+          );
       }
     },
   );
@@ -372,18 +387,30 @@ export function Workbook(
   const bandNode =
     band === null ? null : band.kind === "add" ? (
       <AddReceiptBand
+        view={view}
+        bookDate={defaultBookDate(month, new Date())}
         busy={busy}
         error={error?.at === "receipt" ? error.text : null}
-        choose={(file) =>
+        choose={(file, paidBy) =>
           send(
             {
               kind: "receipt",
               file,
               bookDate: defaultBookDate(month, new Date()),
+              paidBy,
             },
             "receipt",
             messages.band.added,
             (current) => current,
+          )
+        }
+        postNoReceipt={(request) =>
+          send(
+            { kind: "noReceipt", request },
+            "receipt",
+            messages.receipt.posted,
+            (current) => current,
+            () => setBand(null),
           )
         }
         onClose={() => setBand(null)}
@@ -546,6 +573,12 @@ export function Workbook(
             selected: sheet === "accounts",
             select: () => setSheet("accounts"),
           },
+          {
+            id: "documents",
+            label: text.documents,
+            selected: sheet === "documents",
+            select: () => setSheet("documents"),
+          },
         ]}
       />
       {monthRead.read.kind === "loading" ? (
@@ -601,6 +634,24 @@ export function Workbook(
           dismissWaiting={(row) => decide(row, "dismiss")}
           showDocument={(documentId, draftId) =>
             setBand({ kind: "document", documentId, draftId })
+          }
+        />
+      ) : sheet === "documents" ? (
+        <DocumentsSheet
+          organisationId={organisationId}
+          view={view}
+          changes={changes}
+          band={band?.kind === "document" ? bandNode : null}
+          shownDocumentId={band?.kind === "document" ? band.documentId : null}
+          showDocument={(documentId) =>
+            setBand({
+              kind: "document",
+              documentId,
+              draftId:
+                waiting.find((row) =>
+                  row.draft.documentIds.includes(documentId),
+                )?.draft.draftId ?? null,
+            })
           }
         />
       ) : (

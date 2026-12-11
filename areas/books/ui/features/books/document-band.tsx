@@ -1,12 +1,16 @@
 import React from "react";
-import { FileUp, X } from "lucide-react";
-import { BOOKS_RECEIPT_CONTENT_TYPES } from "@kiji-kinetics/area-books-contract/ui/books-view";
-import { useLatestRead } from "@kiji-kinetics/ui/index";
+import { X } from "lucide-react";
+import type {
+  BooksNoReceiptRequest,
+  BooksPaidBy,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
+import { Button, useLatestRead } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 
 import { BOOKS_MESSAGES } from "./books-messages";
-import { failureText } from "./books-format";
+import { failureText, type SetUpBooks } from "./books-format";
+import { NoReceiptForm, PaidByChoice, ReceiptPicker } from "./receipt-forms";
 import { readBooksDocument, readDocumentFile } from "./requests";
 
 /*
@@ -166,6 +170,12 @@ export function DocumentBand(
           <dd>
             {text.entries(document.entryIds.length)} · {text.kept}
           </dd>
+          {document.mark === "copy" ? (
+            <>
+              <dt>{text.original}</dt>
+              <dd>{text.paperOriginal}</dd>
+            </>
+          ) : null}
         </dl>
       )}
       {props.note === null ? null : (
@@ -176,55 +186,63 @@ export function DocumentBand(
   );
 }
 
-/** Add a receipt: one file, which then waits as a row of the journal. */
+/**
+ * Add a receipt: who paid and one file, which then waits as a row of the
+ * journal; or "No receipt", which posts the expense with no file.
+ */
 export function AddReceiptBand(
   props: Readonly<{
+    view: SetUpBooks;
+    bookDate: string;
     busy: boolean;
     error: string | null;
-    choose: (file: File) => void;
+    choose: (file: File, paidBy: BooksPaidBy | null) => void;
+    postNoReceipt: (request: BooksNoReceiptRequest) => void;
     onClose: () => void;
   }>,
 ): React.ReactNode {
-  const text = useMessages(BOOKS_MESSAGES).band;
-  const [over, setOver] = React.useState(false);
-  const pick = (files: FileList | null) => {
-    const file = files?.[0];
-    if (file !== undefined) props.choose(file);
-  };
+  const messages = useMessages(BOOKS_MESSAGES);
+  const text = messages.band;
+  const [noReceipt, setNoReceipt] = React.useState(false);
+  const [paidBy, setPaidBy] = React.useState<BooksPaidBy | null>(null);
   return (
     <Band
-      title={text.addTitle}
-      detail={text.addDetail}
+      title={noReceipt ? messages.receipt.noReceiptTitle : text.addTitle}
+      detail={noReceipt ? "" : text.addDetail}
       picture={null}
       onClose={props.onClose}
     >
-      <label
-        className={`books-drop${over ? " is-over" : ""}${props.busy ? " is-busy" : ""}`}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setOver(false);
-          if (!props.busy) pick(event.dataTransfer.files);
-        }}
-      >
-        <input
-          type="file"
-          className="books-drop-input"
-          accept={BOOKS_RECEIPT_CONTENT_TYPES.join(",")}
-          disabled={props.busy}
-          onChange={(event) => {
-            pick(event.target.files);
-            event.target.value = "";
-          }}
+      {noReceipt ? (
+        <NoReceiptForm
+          view={props.view}
+          bookDate={props.bookDate}
+          busy={props.busy}
+          submit={props.postNoReceipt}
+          back={() => setNoReceipt(false)}
         />
-        <FileUp size={20} aria-hidden="true" />
-        <b>{props.busy ? text.adding : text.choose}</b>
-        <span className="books-muted">{text.addHint}</span>
-      </label>
+      ) : (
+        <>
+          <PaidByChoice
+            value={paidBy}
+            disabled={props.busy}
+            onChange={setPaidBy}
+          />
+          <ReceiptPicker
+            busy={props.busy}
+            hint={text.addHint}
+            choose={(file) => props.choose(file, paidBy)}
+          />
+          <div>
+            <Button
+              variant="link"
+              disabled={props.busy}
+              onClick={() => setNoReceipt(true)}
+            >
+              {messages.receipt.noReceipt}
+            </Button>
+          </div>
+        </>
+      )}
       {props.error === null ? null : (
         <p className="error-text" role="alert">
           {props.error}

@@ -26,7 +26,9 @@ export function SheetGrid<Row>(props: CrmTableProps<Row>): React.ReactNode {
 
 /**
  * A cell that the arrow keys reach and that nobody types in: a computed
- * value, a bar or a share.
+ * value, a bar or a share. `sheetKey` names the cell the same way on each
+ * screen, such as the id of its record and its column, for the presence of
+ * other people: the row index changes with a search, the key does not.
  */
 export function readonlySheetCell(
   rowIndex: number,
@@ -34,6 +36,7 @@ export function readonlySheetCell(
   label: string,
   content: React.ReactNode,
   align: "start" | "end" = "start",
+  sheetKey?: string,
 ): React.ReactNode {
   return (
     <div
@@ -41,6 +44,7 @@ export function readonlySheetCell(
       tabIndex={0}
       data-sheet-row={rowIndex}
       data-sheet-col={column}
+      data-sheet-key={sheetKey}
       aria-label={label}
       onKeyDown={(event) => handleSheetKeyDown(event, rowIndex, column)}
     >

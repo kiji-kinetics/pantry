@@ -2,6 +2,7 @@ import {
   jpChartTemplate,
   type LedgerAccount,
   type LedgerDocument,
+  type LedgerDocumentFound,
   type LedgerDraft,
   type LedgerEntry,
   type LedgerLine,
@@ -18,10 +19,17 @@ import { DEMO_PERSON } from "./shop";
  * starts in April. The books start three months before this one, from the
  * accountant's last balances. Each week has the sales of the counter in cash
  * and by card, and each month the rent, the flour and the wages. One wrong
- * rent was reversed and posted again. Two rows wait in the month of today: a
+ * rent was reversed and posted again. Each rent and each flour purchase has
+ * its bill in the Documents sheet. Two rows wait in the month of today: a
  * receipt photo and a bill, each with its picture. A change is refused, as
  * each change of the demo is.
  */
+
+/** The other party of the demo's entries, by their memo. */
+const COUNTERPARTY_OF: Readonly<Record<string, string>> = {
+  Rent: "Sakura Estate",
+  "Flour and butter": "Kotobuki Flour",
+};
 
 const BOOKS_ID = "books_demo";
 
@@ -146,7 +154,7 @@ function demoEntries(now: number): LedgerEntry[] {
       period: bookDate.slice(0, 7),
       source: { kind: source.split(":")[0]!, id: source.split(":")[1]! },
       memo,
-      counterparty: "",
+      counterparty: COUNTERPARTY_OF[memo] ?? "",
       actor: { kind: "person", id: DEMO_PERSON.userId },
       confirmer: null,
       reversesEntryId: links.reversesEntryId ?? null,
@@ -375,6 +383,99 @@ function paper(title: string, date: string, rows: readonly string[]): Blob {
 
 type DemoDocument = Readonly<{ document: LedgerDocument; file: Blob }>;
 
+/**
+ * The bill of each live rent and flour entry, linked both ways, and the
+ * entries with their bills.
+ */
+function withBills(entries: readonly LedgerEntry[]): Readonly<{
+  entries: LedgerEntry[];
+  bills: DemoDocument[];
+}> {
+  const bills: DemoDocument[] = [];
+  const linked = entries.map((entry) => {
+    const live =
+      entry.reversesEntryId === null && entry.reversedByEntryId === null;
+    if (!live || COUNTERPARTY_OF[entry.memo] === undefined) return entry;
+    const number = 100 + bills.length;
+    const documentId = `doc_${String(number).padStart(32, "0")}`;
+    const total = entry.lines
+      .filter((line) => line.side === "debit")
+      .reduce((sum, line) => sum + line.amount, 0);
+    const file = paper(entry.counterparty, entry.bookDate, [
+      entry.memo,
+      `Total    ¥${total.toLocaleString("en-US")}`,
+      "T9876543210987",
+    ]);
+    bills.push({
+      document: {
+        documentId,
+        kind: "bill",
+        sha256: String(number).repeat(32).slice(0, 64),
+        contentType: file.type,
+        byteSize: file.size,
+        fileName: `${entry.counterparty.toLowerCase().replace(/ /gu, "-")}-${entry.bookDate}.pdf`,
+        receivedAt: `${entry.bookDate}T00:30:00.000Z`,
+        actor: { kind: "person", id: DEMO_PERSON.userId },
+        pixelCount: null,
+        mark: "original",
+        copyReasons: [],
+        entryIds: [entry.entryId],
+      },
+      file,
+    });
+    return { ...entry, documentIds: [documentId] };
+  });
+  return { entries: linked, bills };
+}
+
+/** The search of the Documents sheet over the demo's documents. */
+function searchDemoDocuments(
+  entries: readonly LedgerEntry[],
+  documents: readonly DemoDocument[],
+  query: URLSearchParams,
+): LedgerDocumentFound[] {
+  const number = (name: string) => {
+    const value = query.get(name);
+    return value === null ? null : Number(value);
+  };
+  const from = query.get("from");
+  const to = query.get("to");
+  const min = number("minAmount");
+  const max = number("maxAmount");
+  const who = query.get("counterparty")?.toLowerCase() ?? null;
+  return documents
+    .map(({ document }): LedgerDocumentFound => {
+      const entry = entries.find((each) =>
+        each.documentIds.includes(document.documentId),
+      );
+      return {
+        document,
+        bookDate: entry?.bookDate ?? null,
+        amount:
+          entry === undefined
+            ? null
+            : entry.lines
+                .filter((line) => line.side === "debit")
+                .reduce((sum, line) => sum + line.amount, 0),
+        counterparty: entry?.counterparty ?? null,
+      };
+    })
+    .filter(
+      (found) =>
+        (from === null || (found.bookDate ?? "") >= from) &&
+        (to === null || (found.bookDate !== null && found.bookDate <= to)) &&
+        (min === null || (found.amount ?? -1) >= min) &&
+        (max === null || (found.amount !== null && found.amount <= max)) &&
+        (who === null ||
+          (found.counterparty ?? "").toLowerCase().includes(who)),
+    )
+    .sort((a, b) =>
+      (b.bookDate ?? b.document.receivedAt).localeCompare(
+        a.bookDate ?? a.document.receivedAt,
+      ),
+    );
+}
+
 /** The rows that wait in the month of today, and their documents. */
 function demoWaiting(now: number): Readonly<{
   drafts: LedgerDraft[];
@@ -498,7 +599,7 @@ export const booksArea: DemoArea = (request) => {
     return null;
   if (!isRead(request)) return NOT_SAVED;
   const now = Date.now();
-  const entries = demoEntries(now);
+  const { entries, bills } = withBills(demoEntries(now));
   if (request.path === "/books") {
     const months = [...new Set(entries.map((entry) => entry.period))]
       .sort()
@@ -541,9 +642,15 @@ export const booksArea: DemoArea = (request) => {
         (draft) => draft.bookDate.slice(0, 7) === month[1],
       ),
     });
+  const documents = [...waiting.documents, ...bills];
+  if (request.path === "/books/documents")
+    return answer({
+      documents: searchDemoDocuments(entries, documents, request.query),
+      truncated: false,
+    });
   const document = DOCUMENT.exec(request.path);
   if (document !== null) {
-    const found = waiting.documents.find(
+    const found = documents.find(
       (each) => each.document.documentId === document[1],
     );
     if (found === undefined) return null;

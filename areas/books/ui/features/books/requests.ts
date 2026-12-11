@@ -1,5 +1,6 @@
 import {
   parseBooksAccountLedgerView,
+  parseBooksDocumentListView,
   parseBooksDocumentView,
   parseBooksDraftView,
   parseBooksEntryView,
@@ -7,15 +8,22 @@ import {
   parseBooksView,
   type BooksAccountLedgerView,
   type BooksCorrectionRequest,
+  type BooksDocumentListView,
   type BooksDocumentView,
   type BooksDraftConfirmRequest,
   type BooksDraftDismissRequest,
   type BooksManualEntryRequest,
   type BooksMonthView,
+  type BooksNoReceiptRequest,
+  type BooksPaidBy,
   type BooksSetupRequest,
   type BooksView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
-import type { LedgerDraft, LedgerEntry } from "@kiji-kinetics/ledger-contracts";
+import type {
+  LedgerDocumentQuery,
+  LedgerDraft,
+  LedgerEntry,
+} from "@kiji-kinetics/ledger-contracts";
 import {
   controlFile,
   controlMutation,
@@ -143,6 +151,20 @@ export function reverseEntry(
   );
 }
 
+/** "No receipt": an expense with no document, with its payee and purpose. */
+export function postNoReceipt(
+  organisationId: string,
+  request: BooksNoReceiptRequest,
+  idempotencyKey: string,
+): Promise<LedgerEntry> {
+  return postEntryChange(
+    organisationId,
+    ["no-receipt"],
+    request,
+    idempotencyKey,
+  );
+}
+
 /** Saves an entry edited in place: its reversal and the corrected entry. */
 export function correctEntry(
   organisationId: string,
@@ -188,14 +210,41 @@ export function readDocumentFile(
 }
 
 /** Add a receipt: the file and the date of its row, which then waits. */
+/** The documents by a date range, an amount range and the counterparty. */
+export async function searchDocuments(
+  organisationId: string,
+  query: LedgerDocumentQuery,
+  signal: AbortSignal,
+): Promise<BooksDocumentListView> {
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query))
+    if (value !== undefined) search.set(name, String(value));
+  const suffix = search.size === 0 ? "" : `?${search.toString()}`;
+  return valid(
+    parseBooksDocumentListView(
+      await controlRead(
+        `${booksPath(organisationId, "documents")}${suffix}`,
+        signal,
+      ),
+    ),
+    "documents",
+  );
+}
+
+/**
+ * Add a receipt, from the Books page or the Register: the file, its date and
+ * who paid, when the person said it.
+ */
 export async function addReceipt(
   organisationId: string,
   file: File,
   bookDate: string,
+  paidBy: BooksPaidBy | null,
   idempotencyKey: string,
 ): Promise<LedgerDraft> {
   const form = new FormData();
   form.set("bookDate", bookDate);
+  if (paidBy !== null) form.set("paidBy", paidBy);
   form.set("file", file);
   return valid(
     parseBooksDraftView(

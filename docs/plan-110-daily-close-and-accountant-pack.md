@@ -974,11 +974,15 @@ Each phase ships alone and is useful alone.
    the agent's `ledger_read` view `documents`), `revise_draft`, who paid on **Add a
    receipt**, the upload route for an operator, and "No receipt" (`POST …/books/no-receipt`).
    Phases 2 and 7 are not built, so a drawer payment credits 仮払金 with no day close to
-   clear it yet, and "No receipt" has no bank or card line to match. Still in this phase:
-   the model read with the auto-post limit and `ledger_draft_propose` (slice 2); the page
-   controls for who paid and "No receipt", the Documents sheet, the mark in the band and the
-   Register button (slice 3, after the UI polish); the office rule template; and a receipt
-   photo from Slack.
+   clear it yet, and "No receipt" has no bank or card line to match. Slice 2 (the page,
+   after the UI polish): who paid and "No receipt" in the band of **Add a receipt**, the
+   Documents sheet with its search, the original paper as a fact of a `copy` in the band,
+   and **Add a receipt** on the Register (a slot that the Portal fills, so Café imports no
+   Books file). Each cell of the Documents sheet has a `data-sheet-key` of its document and
+   column, the cell key of Plan 111. Still in this phase: the model read with the auto-post
+   limit and `ledger_draft_propose`; the office rule template; and a receipt photo from
+   Slack. Plan 111: "No receipt" and a receipt from the Register are writes of the Books
+   that send its `changed` frame.
 6. **Fixed entries.** Contracts, loans and their schedules.
 7. **Bank, card and wages.** The statement upload with no line two times, the matching of
    one line to many entries, cards, cash to the bank, the receipt asks, the payroll CSV, the

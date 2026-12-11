@@ -22,7 +22,11 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   sheet (the trial balance and the ledger of one account). The setup types the opening balances
   in the same grid. The rows that wait (engine drafts, such as a receipt from **Add a receipt**)
   are tinted rows on top of the journal with Confirm and "Not for the shop"; a document shows in
-  a band above the sheet (`document-band.tsx`).
+  a band above the sheet (`document-band.tsx`). The band of **Add a receipt** asks who paid and
+  has "No receipt" (`receipt-forms.tsx`). The Documents sheet (`documents-sheet.tsx`) searches
+  every document; each cell has a `data-sheet-key` of its document and column (Plan 111).
+- **The Register** shows **Add a receipt** (`register-receipt.tsx`) for an operator. Café imports
+  no Books file: the Portal surface gives the part to the Register's `headingActions` slot.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas books`, or
   [the layers page](../../docs/layers.md).
 

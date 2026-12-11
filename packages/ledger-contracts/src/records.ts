@@ -445,7 +445,7 @@ const ledgerDocumentFoundSchema = StrictObject({
 });
 export type LedgerDocumentFound = Static<typeof ledgerDocumentFoundSchema>;
 
-const ledgerDocumentListSchema = StrictObject({
+export const ledgerDocumentListSchema = StrictObject({
   documents: Type.Array(ledgerDocumentFoundSchema),
   /** True when the list stopped at its limit. */
   truncated: Type.Boolean(),
