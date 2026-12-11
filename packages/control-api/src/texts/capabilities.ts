@@ -137,6 +137,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Read the books of the shop, as on the Books page: the trial balance of a month, the ledger of an account and the entries of a month or of a source. Only for an admin or the owner.":
     "「帳簿」のページと同じように、ショップの帳簿を読みます。月の残高試算表、勘定科目の元帳、月または取引元の仕訳が対象です。管理者とオーナーだけが使えます。",
   "Propose the reversal of an entry of the books": "帳簿の仕訳の取消を提案する",
+  "Put an expense in the books for a check": "経費を確認待ちで帳簿に入れる",
+  "Put an expense of the shop in the books from the words of the person who asked, as a row that waits on the Books page. It posts nothing: an admin or the owner checks the row and confirms it. For an operator, an admin or the owner.":
+    "依頼した人の言葉から、ショップの経費を「帳簿」のページで確認を待つ行として帳簿に入れます。仕訳は確定しません。管理者またはオーナーが行を確かめて確定します。オペレーター、管理者、オーナーが使えます。",
   "Propose the reversal of one entry of the books, as on the Books page. An admin or the owner confirms it on a card. The books get a new entry with each line on the other side; the first entry stays.":
     "「帳簿」のページと同じように、帳簿の1つの仕訳の取消を提案します。管理者またはオーナーがカードで確定します。帳簿には各行の貸借を逆にした新しい仕訳が入り、元の仕訳は残ります。",
   "Read the staff roster": "スタッフのシフトを読む",

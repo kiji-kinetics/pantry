@@ -7,8 +7,18 @@ import {
   withToolContext,
   type SessionToolContext,
 } from "@kiji-kinetics/agent/agent-tools/context";
-import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
-import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
+import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
+import {
+  roleMayConfigure,
+  roleMayOperate,
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import {
+  readMemberRecord,
+  requireLiveMember,
+} from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
+import type { ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   ledgerEntryStatus,
@@ -24,10 +34,15 @@ import {
   readTrialBalance,
   type BooksFailure,
 } from "../../books";
-import { listWaitingDrafts, searchBooksDocuments } from "../../receipts";
+import {
+  listWaitingDrafts,
+  searchBooksDocuments,
+  stageMessageDraft,
+} from "../../receipts";
 import {
   BooksRequestError,
   type BooksToolServices,
+  type LedgerDraftProposeRequest,
   type LedgerEntryReverseRequest,
   type LedgerReadRequest,
 } from "./services";
@@ -47,6 +62,7 @@ export function booksToolServices(
           request,
         ),
     ),
+    proposeDraft: withToolContext(turn)(proposeDraftForEmbeddedHarness),
   };
 }
 
@@ -261,4 +277,87 @@ async function linesInWords(
       return `${name} ${line.side} ${yen(line.amount)}`;
     })
     .join("; ");
+}
+
+/**
+ * Stages an expense from the person's words as a row that waits on the Books
+ * page. The person who asked must be an operator, an admin or the owner now.
+ * The exit check reads the label of the turn: content that is private to one
+ * person stays out of the books, which every admin reads. The key of the call
+ * is the source of the row, so a call again adds nothing.
+ */
+async function proposeDraftForEmbeddedHarness(
+  context: SessionToolContext,
+  request: LedgerDraftProposeRequest,
+  operationId: string,
+): Promise<ToolEffect<StaffPageToolReceipt>> {
+  const { lease } = context;
+  const member = await requireLiveMember(
+    context,
+    (each) => roleMayOperate(each.role),
+    () =>
+      new BooksRequestError(
+        "Only an operator, an admin or the owner puts an expense in the books, and the person who asked does not have that role now. Nothing changed. Tell the person; do not ask for a permission or retry.",
+      ),
+  );
+  const total = request.lines.reduce((sum, line) => sum + line.amount, 0);
+  const digest = await digestCanonical({
+    sessionId: lease.session.sessionId,
+    turnId: lease.turn.turnId,
+    operationId,
+  });
+  const sourceId = `msg_${digest.replace(/[^0-9a-f]/gu, "").slice(-40)}`;
+  return {
+    kind: "effect",
+    label: {
+      source: "turn",
+      unavailable: "books expense information-flow authority unavailable",
+    },
+    sink: {
+      kind: "tool_effect" as const,
+      destinationAuthority: lease.requestAuthority,
+      capabilityId: CAPABILITY_KEYS.booksEntryPropose,
+      integrationAccountId: "platform",
+      resourceScope: "books:ledger",
+      approvalSatisfied: false,
+    },
+    action: {
+      operation: "books.expense_stage",
+      arguments: {
+        bookDate: request.bookDate,
+        memo: request.memo,
+        amount: total,
+        paidBy: request.paidBy ?? "unknown",
+      },
+    },
+    refusal: (decision) =>
+      `The expense may not go into the books: ${decision}. Nothing changed. Tell the person.`,
+    run: async () => {
+      const staged = await stageMessageDraft(scopeOf(context), {
+        member: {
+          userId: member.userId,
+          isOwner: member.role === "owner",
+          name: member.displayName,
+        },
+        sourceId,
+        draft: request,
+      });
+      if (!staged.ok)
+        throw new BooksRequestError(
+          staged.error.code === "books_not_set_up"
+            ? "The books are not set up. An admin sets them up on the Books page. Nothing changed. Tell the person."
+            : staged.error.code === "books_unavailable"
+              ? "The books do not answer now. Nothing changed. Tell the person to try again later."
+              : `The books refused the expense: ${staged.error.code}. Nothing changed. Read ledger_read view overview for the account codes, or give null.`,
+        );
+      const { draftId } = staged.value;
+      return {
+        receiptId: `books_${sourceId}`,
+        result:
+          draftId === null
+            ? "This expense is already in the books, and a person already confirmed or set aside its row. Nothing changed. Tell the person."
+            : `The expense of ${yen(total)} on ${request.bookDate} waits on the Books page as row ${draftId}. An admin or the owner checks it and confirms it; until then it is not in the books. Tell the person.`,
+      };
+    },
+  };
 }

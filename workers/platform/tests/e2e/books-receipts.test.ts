@@ -9,8 +9,11 @@
 // document: 少額特例 under ¥10,000, 控除不可 above, one time for one request.
 // The search of the documents finds a receipt by a date range and an amount
 // range together, and by part of its counterparty; the agent finds it the
-// same way.
+// same way. The agent puts an expense in the books from the owner's words as
+// a row that waits, with the line of who paid; a viewer's chat message never
+// reaches it.
 import { expect, it } from "vitest";
+import { newConversationId } from "@kiji-kinetics/control-api";
 import {
   parseLedgerDocumentList,
   type LedgerDocumentList,
@@ -33,6 +36,7 @@ import {
 import {
   installMemoryFixture,
   joinMember,
+  post,
   type Member,
   type MemoryFixture,
 } from "./memory-support";
@@ -325,6 +329,19 @@ it(
         },
         ask: ["books.ledger.read"],
       },
+      STAGEMILK: {
+        tool: "ledger_draft_propose",
+        args: {
+          bookDate: today,
+          memo: "Milk for the café",
+          counterparty: "Corner shop",
+          paidBy: "drawer",
+          lines: [
+            { accountCode: "supplies", taxCategory: null, amount: 1_200 },
+          ],
+        },
+        ask: ["books.entry.propose"],
+      },
     });
     await scriptedChat(fixture, owner, "FINDRECEIPT");
     expect(toolValue(lastScriptedOutput(journey, "FINDRECEIPT"))).toMatchObject(
@@ -338,6 +355,38 @@ it(
         ],
       },
     );
+
+    // 9. The agent puts an expense in the books from the owner's words: it
+    //    waits as a row with the line of who paid, and it posts nothing. A
+    //    viewer's chat message does not reach the agent.
+    await scriptedChat(fixture, owner, "STAGEMILK");
+    expect(lastScriptedOutput(journey, "STAGEMILK")).toContain(
+      "waits on the Books page",
+    );
+    const stagedRow = (
+      await month(fixture, owner, today.slice(0, 7))
+    ).drafts.find((each) => each.source.kind === "message");
+    expect(stagedRow).toMatchObject({
+      memo: "Milk for the café",
+      counterparty: "Corner shop",
+      actor: { kind: "agent", id: owner.userId },
+      lines: [
+        { side: "debit", accountCode: "supplies", amount: 1_200 },
+        { side: "credit", accountCode: "suspense_payments", amount: 1_200 },
+      ],
+    });
+    const viewerChat = await post(viewer, fixture.paths.chat, {
+      kind: "message",
+      conversationId: newConversationId(),
+      requestId: "request_viewer_books",
+      model: fixture.route.model,
+      text: "VIEWERSTAGE now.",
+      browserContext: { kind: "unavailable" },
+    });
+    expect(await viewerChat.json()).toMatchObject({
+      error: "organisation_role_insufficient",
+    });
+    expect(journey.outputs.VIEWERSTAGE).toBeUndefined();
 
     const drawerMonth = await month(fixture, owner, today.slice(0, 7));
     await writeArtifact("plan-110/books-receipts.json", {
@@ -368,6 +417,7 @@ it(
         operator: byOperator.status,
       },
       search: byDateAndAmount,
+      staged: stagedRow,
       suspensePayments: drawerMonth.trialBalance.rows.find(
         (row) => row.accountCode === "suspense_payments",
       ),

@@ -160,6 +160,9 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.booksEntryReverse)
         ? ` When the work reverses an entry of the books, ask for ${CAPABILITY_KEYS.booksEntryReverse}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.booksEntryPropose)
+        ? ` When the work puts an expense in the books, ask for ${CAPABILITY_KEYS.booksEntryPropose}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.rosterRead)
         ? ` When the work reads who works in a week, or when nobody works, ask for ${CAPABILITY_KEYS.rosterRead}.`
         : "") +

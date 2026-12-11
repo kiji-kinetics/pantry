@@ -9,7 +9,6 @@ import {
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
 import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
-import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import {
   withToolContext,
@@ -18,11 +17,11 @@ import {
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
 import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
-import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 import {
-  liveDeviceMember,
-  type ToolEffect,
-} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+  readMemberRecord,
+  requireLiveMember,
+} from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
+import type { ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import {
   readStaffRosterWeek,
   setStaffShift,
@@ -138,17 +137,15 @@ async function setRosterShiftForEmbeddedHarness(
   operationId: string,
 ): Promise<ToolEffect<StaffPageToolReceipt>> {
   const { execution, lease } = context;
-  await requireSessionExecution(execution, lease);
-  const { scope } = execution;
-  const member = await liveDeviceMember(
-    scope.database,
-    scope.organisationId,
-    lease,
+  const member = await requireLiveMember(
+    context,
+    (each) => roleMayOperate(each.role),
+    () =>
+      new RosterRequestError(
+        `Only an operator, an admin or the owner changes a shift, ${NOT_STAFF} Nothing changed.`,
+      ),
   );
-  if (member === null || !roleMayOperate(member.role))
-    throw new RosterRequestError(
-      `Only an operator, an admin or the owner changes a shift, ${NOT_STAFF} Nothing changed.`,
-    );
+  const { scope } = execution;
   const { shift } = request;
   return {
     kind: "effect",

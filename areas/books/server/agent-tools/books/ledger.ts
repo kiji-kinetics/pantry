@@ -5,6 +5,7 @@ import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 
 import {
   defineBooksTool,
+  type LedgerDraftProposeRequest,
   type LedgerEntryReverseRequest,
   type LedgerReadRequest,
 } from "./services";
@@ -251,4 +252,82 @@ export const ledgerEntryReverse = defineBooksTool({
     proposeEntryReverse === undefined
       ? undefined
       : (request) => proposeEntryReverse(request),
+});
+
+const nullableText = (maxLength: number) =>
+  Type.Union([
+    textLimit(Type.String({ minLength: 1, maxLength })),
+    Type.Null(),
+  ]);
+
+export const ledgerDraftPropose = defineBooksTool({
+  name: "ledger_draft_propose",
+  description:
+    'Put an expense of the shop in the books from the words of the person who asked, such as "I paid 1,200 for milk from the drawer". It posts nothing: the expense waits as a row on the Books page, and an admin or the owner checks it and confirms it. An operator, an admin or the owner may ask. ' +
+    "Give bookDate (YYYY-MM-DD, the day of the payment), memo (what it was for, in the person's words), counterparty (the shop or the person who was paid, or null), and paidBy: drawer for cash from the register drawer, card for the shop's card, me when the person who asked paid, or null when the person did not say. " +
+    "Give lines: one line for each kind of expense, with amount in yen with tax, accountCode from ledger_read view overview or null when you do not know it, and taxCategory or null for the account's own. The books add the line of who paid. " +
+    "Ask the person for the amount when they did not give it; do not guess it. A receipt file comes through Add a receipt on the Books page or the Register, not through the chat.",
+  input: Type.Object(
+    {
+      bookDate: textLimit(Type.String({ maxLength: 10 })),
+      memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+      counterparty: nullableText(120),
+      paidBy: Type.Union([
+        Type.Literal("drawer"),
+        Type.Literal("card"),
+        Type.Literal("me"),
+        Type.Null(),
+      ]),
+      lines: Type.Array(
+        Type.Object(
+          {
+            accountCode: nullableText(64),
+            taxCategory: nullableText(64),
+            amount: Type.Integer({ minimum: 1, maximum: 100_000_000 }),
+          },
+          { additionalProperties: false },
+        ),
+        { minItems: 1, maxItems: 20 },
+      ),
+    },
+    { additionalProperties: false },
+  ),
+  decode: (input): LedgerDraftProposeRequest => {
+    if (!DATE.test(input.bookDate))
+      throw new ProposalArgumentError(
+        "ledger_draft_propose needs bookDate as YYYY-MM-DD, such as 2026-12-10.",
+      );
+    const code = (value: string | null) => {
+      if (value !== null && !CODE.test(value))
+        throw new ProposalArgumentError(
+          "Give accountCode and taxCategory as ledger_read view overview gives them, or null.",
+        );
+      return value;
+    };
+    return {
+      bookDate: input.bookDate,
+      memo: input.memo.trim(),
+      counterparty: input.counterparty?.trim() || null,
+      paidBy: input.paidBy,
+      lines: input.lines.map((line) => ({
+        accountCode: code(line.accountCode),
+        taxCategory: code(line.taxCategory),
+        amount: line.amount,
+      })),
+    };
+  },
+  effect: "receipt",
+  rerun: {
+    kind: "any_caller",
+    reason: "The same call again adds no second row.",
+  },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.booksEntryPropose,
+  },
+  unavailable: "an expense in the books is unavailable",
+  prepare: ({ proposeDraft }) =>
+    proposeDraft === undefined
+      ? undefined
+      : (request, call) => proposeDraft(request, call.operationId),
 });

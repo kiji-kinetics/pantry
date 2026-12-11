@@ -179,6 +179,91 @@ export async function postNoReceipt(
   );
 }
 
+/** An expense in a person's words, as Sous Chef stages it. */
+export type BooksMessageDraft = Readonly<{
+  bookDate: string;
+  /** What it was for. */
+  memo: string;
+  /** The shop or the person paid. */
+  counterparty: string | null;
+  paidBy: BooksPaidBy | null;
+  /** One line for each expense account; the confirm fills a missing account. */
+  lines: readonly Readonly<{
+    accountCode: string | null;
+    taxCategory: string | null;
+    amount: number;
+  }>[];
+}>;
+
+/**
+ * Stages an expense from a person's words as a row that waits, such as "I
+ * paid 1,200 for milk from the drawer". Sous Chef wrote it for the member who
+ * asked, so its actor is the agent with the member's id. It posts nothing: an
+ * admin or the owner confirms it. The key of the call is its source, so the
+ * same call again adds no second row; the answer then names the row that
+ * waits, or null when a person already confirmed or dismissed it.
+ */
+export async function stageMessageDraft(
+  scope: BooksScope,
+  input: Readonly<{
+    member: BooksMember;
+    sourceId: string;
+    draft: BooksMessageDraft;
+  }>,
+): Promise<BooksResult<Readonly<{ draftId: string | null }>>> {
+  const bound = await boundLedger(scope);
+  if (!bound.ok) return bound;
+  const { ledger, booksId } = bound.value;
+  const { draft } = input;
+  let credit: PayerLine | null = null;
+  if (draft.paidBy !== null) {
+    const state = await setUpState(ledger, booksId);
+    if (!state.ok) return state;
+    const line = await payerLine(
+      ledger,
+      booksId,
+      state.value,
+      draft.paidBy,
+      input.member,
+    );
+    if (!line.ok) return line;
+    credit = line.value;
+  }
+  const source = { kind: "message", id: input.sourceId };
+  const created = await ledger.createDraft(booksId, {
+    bookDate: draft.bookDate,
+    source,
+    memo: draft.memo,
+    ...(draft.counterparty === null
+      ? {}
+      : { counterparty: draft.counterparty }),
+    lines: [
+      ...draft.lines.map((line) => ({
+        side: "debit" as const,
+        amount: line.amount,
+        ...(line.accountCode === null ? {} : { accountCode: line.accountCode }),
+        ...(line.taxCategory === null ? {} : { taxCategory: line.taxCategory }),
+      })),
+      {
+        side: "credit" as const,
+        amount: draft.lines.reduce((sum, line) => sum + line.amount, 0),
+        ...credit,
+      },
+    ],
+    actor: { kind: "agent", id: input.member.userId },
+  });
+  if (created.ok)
+    return { ok: true, value: { draftId: created.value.draftId } };
+  if (created.code !== "draft_exists")
+    return { ok: false, error: failure(created) };
+  const waiting = await listWaitingDrafts(scope);
+  if (!waiting.ok) return waiting;
+  const same = waiting.value.find(
+    (each) => each.source.kind === source.kind && each.source.id === source.id,
+  );
+  return { ok: true, value: { draftId: same?.draftId ?? null } };
+}
+
 /**
  * Posts a waiting row as the member confirms it. The engine refuses a row
  * that changed since the page showed it (`decision_stale`).

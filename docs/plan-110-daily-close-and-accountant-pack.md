@@ -873,7 +873,7 @@ One CSV module writes the three formats from the ledger.
 | `day_close_read`       | read     | `commerce.entity_plane.context` (as `sales_read`) | Operator and up | The summary and the exceptions of a day, or of the open days                      |
 | `day_close_propose`    | proposal | `commerce.day_close.record` (new)                 | Operator and up | Stages the cash count and the close from a message ("52,300 in the drawer")       |
 | `ledger_read`          | read     | `books.ledger.read` (new)                         | Admin and owner | Balances, the trial balance, the entries of an account or of a source, the drafts |
-| `ledger_draft_propose` | proposal | `books.entry.propose` (new)                       | Operator and up | Stages a draft from a document, a bank line or a message                          |
+| `ledger_draft_propose` | receipt  | `books.entry.propose` (new)                       | Operator and up | Stages a draft from a document, a bank line or a message                          |
 | `ledger_entry_reverse` | proposal | `books.entry.reverse` (new)                       | Admin and owner | Stages the reversal of an entry                                                   |
 | `books_month_close`    | receipt  | `books.month.close` (new)                         | Admin and owner | Closes a month when its checks pass; else lists what fails                        |
 | `books_month_export`   | receipt  | `books.export` (new)                              | Admin and owner | Builds the pack. The file opens in the Portal only                                |
@@ -979,9 +979,16 @@ Each phase ships alone and is useful alone.
    Documents sheet with its search, the original paper as a fact of a `copy` in the band,
    and **Add a receipt** on the Register (a slot that the Portal fills, so Café imports no
    Books file). Each cell of the Documents sheet has a `data-sheet-key` of its document and
-   column, the cell key of Plan 111. Still in this phase: the model read with the auto-post
-   limit and `ledger_draft_propose`; the office rule template; and a receipt photo from
-   Slack. Plan 111: "No receipt" and a receipt from the Register are writes of the Books
+   column, the cell key of Plan 111. Slice 3: `ledger_draft_propose` stages an expense from
+   a person's words ("I paid 1,200 for milk from the drawer") as a row that waits, with the
+   line of who paid; it posts nothing. Its effect is `receipt`, not `proposal`, so that the
+   exit check reads the label of the turn: content that is private to one person stays out
+   of the books, which every admin reads. The row is the proposal, and an admin confirms it
+   on the Books page. The key of the call is the source of the row (`message`), so a call
+   again adds nothing. Still in this phase: the model read with the auto-post limit; the
+   office rule template; and a receipt photo from Slack. The model read needs a Session: each
+   model call of Pantry runs in the Session of a Case, under its model route, its budget and
+   its admission, and Pantry has no read of one file outside a Case. Plan 111: "No receipt" and a receipt from the Register are writes of the Books
    that send its `changed` frame.
 6. **Fixed entries.** Contracts, loans and their schedules.
 7. **Bank, card and wages.** The statement upload with no line two times, the matching of

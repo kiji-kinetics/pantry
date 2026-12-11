@@ -10,7 +10,10 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
 - **Packages:** `@kiji-kinetics/area-books` (`server/` for the Worker, `ui/` for the Portal) and
   `@kiji-kinetics/area-books-contract` (`contract/`). The engine is `services/ledger` (the Worker
   `pantry-ledger`) with `@kiji-kinetics/ledger-contracts` and `@kiji-kinetics/ledger-client`.
-- **Agent tool family** (`server/agent-tools/books/`): `ledger_read` and `ledger_entry_reverse`.
+- **Agent tool family** (`server/agent-tools/books/`): `ledger_read`, `ledger_entry_reverse` and
+  `ledger_draft_propose` (an expense from a person's words, as a row that waits; capability
+  `books.entry.propose`, operator and up). A new capability needs
+  `node scripts/capability-policy-backfill-sql.mjs` on each regional database before the release.
   With `correction`, the reversal card also posts the corrected entry, as an edit on the page does.
   `ledger_read` view `drafts` lists the rows that wait; a person confirms them on the page. View
   `documents` searches the receipts and bills by date, amount and counterparty.

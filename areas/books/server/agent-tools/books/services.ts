@@ -1,5 +1,7 @@
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
+import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
+import type { BooksMessageDraft } from "../../receipts";
 import type {
   LedgerDocumentQuery,
   LedgerLineInput,
@@ -26,6 +28,9 @@ export type LedgerEntryReverseRequest = Readonly<{
   }> | null;
 }>;
 
+/** An expense that the agent stages as a row that waits (Plan 110, phase 5). */
+export type LedgerDraftProposeRequest = BooksMessageDraft;
+
 /** A request of the books that was refused, in words that the agent can act on. */
 export class BooksRequestError extends ToolRequestError {}
 
@@ -35,6 +40,10 @@ export type BooksToolServices = {
   readonly proposeEntryReverse: (
     request: LedgerEntryReverseRequest,
   ) => Promise<unknown>;
+  readonly proposeDraft: (
+    request: LedgerDraftProposeRequest,
+    operationId: string,
+  ) => Promise<PreparedEffect>;
 };
 
 export const defineBooksTool = defineToolFamily<BooksToolServices>()("books");

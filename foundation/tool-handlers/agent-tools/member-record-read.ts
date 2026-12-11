@@ -11,6 +11,26 @@ import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/contex
 import { liveDeviceMember } from "./session-support";
 
 /**
+ * The member who asked, now, while the Session still runs the turn. A person
+ * who is no member now, or whom `may` refuses, gets `refusal()`.
+ */
+export async function requireLiveMember(
+  context: Pick<SessionToolContext, "execution" | "lease">,
+  may: ((member: OrganisationMember) => boolean) | undefined,
+  refusal: () => Error,
+): Promise<OrganisationMember> {
+  const { execution, lease } = context;
+  await requireSessionExecution(execution, lease);
+  const member = await liveDeviceMember(
+    execution.scope.database,
+    execution.scope.organisationId,
+    lease,
+  );
+  if (member === null || may?.(member) === false) throw refusal();
+  return member;
+}
+
+/**
  * One agent read of an Organisation record that every member may read, such
  * as the Jev settings or the Bakes page, or of a record that only the person
  * who asked reads (`ingress`: the label of the person's own message). The
@@ -44,15 +64,8 @@ export async function readMemberRecord<Value>(
   }>,
 ): Promise<Value> {
   const { storage, execution, lease, assignment } = context;
-  await requireSessionExecution(execution, lease);
+  const member = await requireLiveMember(context, input.mayRead, input.refusal);
   const { scope } = execution;
-  const member = await liveDeviceMember(
-    scope.database,
-    scope.organisationId,
-    lease,
-  );
-  if (member === null || input.mayRead?.(member) === false)
-    throw input.refusal();
   const label = await createCurrentSourceFlowLabel({
     kind: input.source,
     db: scope.database,
