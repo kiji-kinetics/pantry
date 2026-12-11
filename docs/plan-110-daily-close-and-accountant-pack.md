@@ -124,6 +124,11 @@ The owner's decisions of 10 December 2026:
 - Attachments in R2 `ARCHIVE` have the sources Slack and Portal only, with the retention
   class `session`. The daily collection deletes each object that nothing reaches and that
   is older than one day (FND-05).
+- Pantry downloads a Slack file from `url_private_download` and checks its byte length
+  against `files.info` (`surfaces/slack/server/attachments.ts`). So it keeps the file that
+  Slack stored, not a preview. Whether the Slack phone app makes a photo smaller before the
+  upload is not checked: one guide names an image setting of the app that is on by default,
+  and other sources say that Slack keeps the original.
 - The Worker reads a PDF only as text, from a file of at most 1 MiB. A PDF of scanned pages
   gives no text (FND-05). The WhatsApp webhook takes text only (`unsupported_message`,
   INB-01). An operator sends a file only in a canvas chat (FND-05).
@@ -233,7 +238,7 @@ The owner's decisions of 10 December 2026:
 | `ledger_line`           | One line: the account, the sub-account, debit or credit, the amount with tax, the tax category, the tax amount, the invoice state                                            |
 | `ledger_draft`          | An entry that waits for a person. A draft can change; a posted entry cannot                                                                                                  |
 | `ledger_period`         | One month: `open`, `closing` or `closed` (the machine of 1A, point 4), with the balance proof of the close                                                                   |
-| `ledger_document`       | One version of an evidence file: R2 key, SHA-256, kind (bill, receipt photo, bank file, payroll file), arrival time, person, pixel size                                      |
+| `ledger_document`       | One version of an evidence file: R2 key, SHA-256, kind (bill, receipt photo, bank file, payroll file), arrival time, person, pixel size, the mark `copy`                     |
 | `ledger_entry_document` | One link of an entry to a document. One document can prove many entries, and a late receipt can join an entry that is already posted                                         |
 | `ledger_clearing`       | One link of a clearing line to the line that it clears, with an amount: the open items (1A, point 1; phase 3)                                                                |
 
@@ -611,7 +616,7 @@ The entries of one closed day:
 | Refunds                     | 売上高 with 課税売上返還, at the rate of the order             | 現金 (レジ), 売掛金, or 前受金 for a refund to store credit                                                        |
 | Store credit and gift cards | 現金 (レジ) or 売掛金 for a sold card; 前受金 for an expiry    | 前受金 (対象外) for a sold card; 雑収入 for an expired balance                                                     |
 | Cash count                  | 現金過不足 (short) or 現金 (レジ) (over)                       | 現金 (レジ) (short) or 現金過不足 (over)                                                                           |
-| Cash paid from the drawer   | 仮払金, until the receipt arrives                              | 現金 (レジ)                                                                                                        |
+| Cash paid from the drawer   | 仮払金, until a receipt or a "No receipt" answer posts it      | 現金 (レジ)                                                                                                        |
 | Cash to the safe            | 現金 (金庫): the counted cash less the next float              | 現金 (レジ)                                                                                                        |
 | Waste                       | 廃棄損, at cost                                                | 他勘定振替高                                                                                                       |
 
@@ -687,6 +692,10 @@ A person photographs a receipt and sends it in the Portal. The Books page and th
 the Register have **Add a receipt**: an upload route of Books for the operator role and up,
 because an operator sends no file in a chat. A supplier bill comes as a PDF in an email.
 Each file becomes a `ledger_document`. WhatsApp is not a route: its webhook takes text only.
+A receipt photo that a signed-in member sends in Slack is a later item of phase 5: it needs a
+Books tool that turns a Slack attachment into a document and a row that waits, with its
+capability and its place in the information flow, because a Slack attachment lives one day
+in the session store today.
 
 - Sous Chef reads the file with a small model and writes a draft: the date, the
   counterparty, the T-number, the amount and the tax for each rate, and the account (the
@@ -706,27 +715,35 @@ Each file becomes a `ledger_document`. WhatsApp is not a route: its webhook take
 - **Who paid.** The person marks how the receipt was paid. "From the drawer" clears 仮払金
   of the day close. "With the shop's card" credits 未払金 of the card. "I paid" credits
   未払金 of that person, 役員借入金 for a director, or 事業主借 for a sole proprietor.
+- **No receipt.** A lost receipt does not cost the shop its expense. For cash from the drawer
+  or a bank or card line, the person can answer **No receipt** and give the payee and the
+  purpose. The expense posts: it clears 仮払金 of the day close, or it matches the bank or
+  card line. Its invoice state is 少額特例 under ¥10,000 with tax for a shop that the rule
+  covers, else 控除不可. It needs no document row. The agent asks for a missing receipt one
+  time, and "No receipt" is a normal answer, not an exception.
 - A posted draft keeps its document. A wrong one is reversed.
 
 **The Electronic Bookkeeping Act (電子帳簿保存法).**
 
-| Rule                      | A bill by email (電子取引)                                                                                                                     | A receipt photo (スキャナ保存)                                                                                                                               |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Keep as data              | Required since 1 January 2024. A printout does not replace it                                                                                  | Allowed in place of the paper                                                                                                                                |
-| Unchanged original        | The R2 bucket of the engine, under `books/<booksId>/<sha256>`, never written over. A document row never changes; a correction is a new version | The same. The image keeps its original pixels. A removal is a mark on a new version, not a delete                                                            |
-| Time of arrival and edits | The arrival time and each version, with the person                                                                                             | The same. This replaces a time stamp                                                                                                                         |
-| Input period              | —                                                                                                                                              | Within the business cycle (at most about 2 months) and then about 7 business days. A later photo is refused for this route, and the paper stays the original |
-| Quality                   | —                                                                                                                                              | 200 dpi or more, in colour. Books checks the pixel count at the upload (about 3.87 million pixels for an A4 page). A smaller image stays as a copy only      |
-| Link to the books         | `ledger_entry_document` joins a document to each entry that it proves                                                                          | The same                                                                                                                                                     |
-| Search                    | By date, amount and counterparty, with a range for date and amount, and with two or more of them together (the Documents list)                 | The same                                                                                                                                                     |
-| Retention                 | 7 years after the filing deadline; 10 for a year with a loss carried forward. Pantry keeps 10 years after the end of the business year         | The same                                                                                                                                                     |
+| Rule                      | A bill by email (電子取引)                                                                                                                     | A receipt photo (スキャナ保存)                                                                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep as data              | Required since 1 January 2024. A printout does not replace it                                                                                  | Allowed in place of the paper                                                                                                                               |
+| Unchanged original        | The R2 bucket of the engine, under `books/<booksId>/<sha256>`, never written over. A document row never changes; a correction is a new version | The same. The image keeps its original pixels. A removal is a mark on a new version, not a delete                                                           |
+| Time of arrival and edits | The arrival time and each version, with the person                                                                                             | The same. This replaces a time stamp                                                                                                                        |
+| Input period              | —                                                                                                                                              | Within the business cycle (at most about 2 months) and then about 7 business days. A later photo posts its entry; its document gets the mark `copy`         |
+| Quality                   | —                                                                                                                                              | 200 dpi or more, in colour. Books reads the pixel count at the upload (about 3.87 million pixels for an A4 page). A smaller image posts; its mark is `copy` |
+| Link to the books         | `ledger_entry_document` joins a document to each entry that it proves                                                                          | The same                                                                                                                                                    |
+| Search                    | By date, amount and counterparty, with a range for date and amount, and with two or more of them together (the Documents list)                 | The same                                                                                                                                                    |
+| Retention                 | 7 years after the filing deadline; 10 for a year with a loss carried forward. Pantry keeps 10 years after the end of the business year         | The same                                                                                                                                                    |
 
 - The files are in the R2 bucket of the engine, not in the attachment store of Pantry. So
   the daily attachment collection does not see them.
 - The scanner route needs an office rule (事務処理規程). Phase 5 gives the shop a template of
   it. Before phase 5, read the current NTA questions and answers (July 2026 edition).
-- A chat app makes a photo smaller. So a receipt photo comes through **Add a receipt**,
-  which keeps the file of the phone.
+- **A photo never stops or delays an expense.** A photo with too few pixels, or one after
+  the input period, posts its entry as any other. Its document only gets the silent mark
+  `copy`, and the paper stays the original. There is no refusal, no warning and no question
+  to the baker. **Add a receipt** keeps the file of the phone, so most photos are originals.
 - **The archive.** ORG-01 purges an archived Organisation after 30 days and has no export.
   The archive step gets a download of the books: the pack of each month and one list of all
   files (a manifest). The download is one file for each month. One file of 10 years, about
@@ -753,8 +770,9 @@ the month. The contract file is a `ledger_document`.
   that covers the same dates adds only the new lines.
 - Sous Chef matches each line to an entry: a payout, a supplier payment, a fixed entry, a
   receipt, or a move of cash between the safe and the bank. A line with no entry gets a
-  draft, and the agent asks the person who paid for the missing receipt (in the Portal chat
-  or their own direct message).
+  draft, and the agent asks the person who paid for the missing receipt one time (in the
+  Portal chat or their own direct message). The person adds the receipt, or answers **No
+  receipt** with the payee and the purpose; then the line posts as its expense (section 3).
 - **One line, many entries.** One transfer can pay many invoices of one supplier. A transfer
   fee (振込手数料) is a line of its own or a part of the payment. The match takes all of
   them together.
@@ -944,14 +962,15 @@ Each phase ships alone and is useful alone.
    Yayoi, the pack, the archive download by month, the delete rule of ORG-01,
    `books_month_export`.
 5. **Receipt photos and bills.** **Add a receipt**, the model read of images and PDF pages,
-   the agent drafts, the auto-post limit for Portal receipts, who paid, the scanner rules
-   with the pixel check, the Documents list with its search, the office rule template,
-   `ledger_draft_propose`. Built early (11 December 2026, with the Books workbook): the draft
-   machine of the engine (`ledger_draft`, migration step 2, `decision_stale`), the rows that
-   wait on top of the journal, the document band, and **Add a receipt** on the Books page for
-   an admin and the owner, which makes a row for the person to fill in. Still in this phase:
-   the model read, the auto-post limit, who paid, the scanner rules, the Register route for an
-   operator, the Documents list and `ledger_draft_propose`.
+   the agent drafts, the auto-post limit for Portal receipts, who paid, "No receipt", the
+   silent mark `copy` of the scanner rules, the Documents list with its search, the office
+   rule template, `ledger_draft_propose`, and later a receipt photo from Slack. Built early
+   (11 December 2026, with the Books workbook): the draft machine of the engine
+   (`ledger_draft`, migration step 2, `decision_stale`), the rows that wait on top of the
+   journal, the document band, and **Add a receipt** on the Books page for an admin and the
+   owner, which makes a row for the person to fill in. Still in this phase: the model read,
+   the auto-post limit, who paid, "No receipt", the mark `copy`, the Register route for an
+   operator, the Documents list, `ledger_draft_propose` and a receipt photo from Slack.
 6. **Fixed entries.** Contracts, loans and their schedules.
 7. **Bank, card and wages.** The statement upload with no line two times, the matching of
    one line to many entries, cards, cash to the bank, the receipt asks, the payroll CSV, the
@@ -999,13 +1018,15 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
    files into a freee and a Money Forward test company before the release.
 5. `books-receipts.test.ts`: an operator adds a receipt of a known supplier under the limit,
    and it posts by itself; an unknown one waits; a photo older than the input period or
-   with too few pixels is refused for the scanner route; a corrected draft keeps both
-   versions. The Documents list finds a receipt by a date range and an amount range
+   with too few pixels posts its entry, and its document is a `copy`; a corrected draft
+   keeps both versions. Cash from the drawer with "No receipt", a payee and a purpose posts
+   its expense with 少額特例 under ¥10,000 and clears 仮払金. The Documents list finds a receipt by a date range and an amount range
    together. An owner cannot delete the archived Organisation before the archive download.
 6. `books-month-close.test.ts`: a bank CSV with a payout, a rent line (fixed entry), one
    transfer for two invoices with its fee, a cash deposit, a card line with no receipt and
    a payroll file. A second upload of the same file adds no line. The agent matches the
-   lines and asks for one receipt. The close is refused until the bank balance and the safe
+   lines and asks one time for the receipt of the card line; the person answers "No
+   receipt", and the line posts as an expense with 控除不可. The close is refused until the bank balance and the safe
    count agree, then succeeds; a later entry goes to the next month.
 7. `freee-books-push.test.ts`: OAuth with a company choice, the master map with one account
    that has no match, one manual journal for each entry, no second journal after a lost
@@ -1039,11 +1060,14 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
 - **Recommendation:** a plan of its own for the engine's tax adapter (engine spec, section
   22), after phase 2 and before the café opens in September 2027. A café that sells
   takeaway food at 8% and eat-in at 10% needs a rate for each line and an eat-in choice at
-  the counter. Today the engine charges one rate for each counter.
+  the counter. Today the engine charges one rate for each counter. When the tax adapter is
+  built, a counter sale is takeaway (8%) by default, and the cashier taps "eat-in" for 10%.
 - **Cost:** engine work in checkout, the menu, the Register and the receipt. A refund must
   then store the rate of each amount that it returns, because a part refund of an order
   with two rates names no rate today. The ledger needs no change: each line already has
-  its tax category.
+  its tax category. Until then, with one tax-included price, each takeaway sale booked at
+  10% is tax that the shop overpays: ¥1M of takeaway food a month at 10% in place of 8% is
+  about ¥17,000 a month (¥90,909 against ¥74,074 of tax).
 - **Default:** the day close books the rate that the engine charged. The tax adapter plan
   starts after phase 2.
 
@@ -1069,7 +1093,7 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
 | Statutory outputs: financial statements, tax forms, e-filing, JIIMA certification | Each is a product of its own with legal review. The trial balance and the account ledger are working views, not statements                                                                                                                                                                                                                               |
 | Depreciation                                                                      | The accountant books it at the year end                                                                                                                                                                                                                                                                                                                  |
 | A T-number lookup in the register of the National Tax Agency                      | Phase 3 checks the form only                                                                                                                                                                                                                                                                                                                             |
-| Receipt photos by WhatsApp or Slack                                               | The WhatsApp webhook takes text only (INB-01), and a chat app makes a photo smaller than the scanner rules allow. **Add a receipt** in the Portal is the route                                                                                                                                                                                           |
+| Receipt photos by WhatsApp                                                        | The WhatsApp webhook takes text only (INB-01). **Add a receipt** in the Portal is the route; a photo from Slack is a later item of phase 5                                                                                                                                                                                                               |
 | A ledger in more than one currency                                                | A ledger has the shop currency. A shop outside Japan gets a ledger in its own currency (phase 10)                                                                                                                                                                                                                                                        |
 | A ledger engine in Rust                                                           | The work is storage and rules, not computation. The contract permits a later engine in a different language with no change in Pantry                                                                                                                                                                                                                     |
 | A public product of the ledger engine                                             | No sign-up, no price and no page of its own. A second product can use the engine through its contract when it exists                                                                                                                                                                                                                                     |
