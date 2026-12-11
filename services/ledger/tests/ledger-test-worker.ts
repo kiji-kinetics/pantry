@@ -14,6 +14,8 @@ const service = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export type LedgerTestWorker = Readonly<{
   operatorToken: string;
   fetch(request: Request): Promise<Response>;
+  /** The keys of the files in R2 under a prefix. */
+  files(prefix: string): Promise<string[]>;
   dispose(): Promise<void>;
 }>;
 
@@ -61,6 +63,12 @@ export async function startLedgerTestWorker(): Promise<LedgerTestWorker> {
           ? {}
           : { body: new Uint8Array(await request.arrayBuffer()) }),
       })) as unknown as Response,
+    files: async (prefix) => {
+      const bucket = await miniflare.getR2Bucket("BUCKET");
+      return (await bucket.list({ prefix })).objects.map(
+        (object) => object.key,
+      );
+    },
     dispose: () => miniflare.dispose(),
   };
 }

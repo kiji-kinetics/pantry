@@ -3,8 +3,10 @@ import {
   jpChartTemplate,
   type LedgerAccount,
   type LedgerBooksForm,
+  type LedgerAccountLedger,
   type LedgerEntry,
   type LedgerPeriod,
+  type LedgerTrialBalance,
   ledgerEntryStatus,
 } from "@kiji-kinetics/ledger-contracts";
 import { isRecord } from "@kiji-kinetics/std";
@@ -19,6 +21,8 @@ import {
 } from "@kiji-kinetics/control/portal/control-client";
 import {
   Button,
+  CrmTable,
+  type CrmColumn,
   EmptyState,
   SegmentedChoice,
   SelectField,
@@ -310,35 +314,38 @@ function MonthList(props: {
           {messages.manual.open}
         </Button>
       </PageHeadingActions>
-      <table className="books-table books-months">
-        <caption className="visually-hidden">{text.label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{text.month}</th>
-            <th scope="col">{text.state}</th>
-            <th scope="col" className="books-number">
-              {text.entries}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {props.view.periods.map((period) => (
-            <tr key={period.month}>
-              <th scope="row">
-                <button
-                  type="button"
-                  className="books-row-link"
-                  onClick={() => setOpenMonth(period.month)}
-                >
-                  {monthWords(period.month)}
-                </button>
-              </th>
-              <td>{stateWords[period.state]}</td>
-              <td className="books-number">{period.entryCount}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <CrmTable
+        label={text.label}
+        rows={props.view.periods}
+        rowId={(period) => period.month}
+        rowLabel={(period) => monthWords(period.month)}
+        onRowClick={(period) => setOpenMonth(period.month)}
+        hideCalculations
+        columns={[
+          {
+            id: "month",
+            label: text.month,
+            kind: "text",
+            value: (period) => period.month,
+            render: (period) => monthWords(period.month),
+          },
+          {
+            id: "state",
+            label: text.state,
+            kind: "text",
+            value: (period) => stateWords[period.state],
+            render: (period) => stateWords[period.state],
+          },
+          {
+            id: "entries",
+            label: text.entries,
+            kind: "number",
+            align: "end",
+            value: (period) => period.entryCount,
+            render: (period) => period.entryCount,
+          },
+        ]}
+      />
       <MonthDrawer
         organisationId={props.organisationId}
         view={props.view}
@@ -364,6 +371,35 @@ function MonthList(props: {
 
 function money(view: SetUpBooks, amount: number): string {
   return formatMoneyMinor(amount, view.books.currency);
+}
+
+type TrialRow = LedgerTrialBalance["rows"][number];
+type LedgerRow = LedgerAccountLedger["rows"][number] & { index: number };
+
+/** A column of amounts in the shared table; an empty cell has no amount. */
+function moneyColumn<Row>(
+  view: SetUpBooks,
+  id: string,
+  label: string,
+  amount: (row: Row) => number | null,
+  width = 138,
+): CrmColumn<Row> {
+  return {
+    id,
+    label,
+    width,
+    kind: "number",
+    align: "end",
+    value: amount,
+    render: (row) => {
+      const value = amount(row);
+      return value === null ? "" : money(view, value);
+    },
+  };
+}
+
+function otherAccounts(view: SetUpBooks, codes: readonly string[]): string {
+  return codes.map((code) => accountLabel(view, code)).join(", ");
 }
 
 function accountLabel(view: SetUpBooks, code: string): string {
@@ -442,63 +478,56 @@ function MonthDetail(props: {
   return (
     <div className="side-drawer-body books-detail">
       <h3>{text.trialBalance}</h3>
-      <div className="books-scroll">
-        <table className="books-table">
-          <thead>
-            <tr>
-              <th scope="col">{text.account}</th>
-              <th scope="col" className="books-number">
-                {text.opening}
-              </th>
-              <th scope="col" className="books-number">
-                {text.debit}
-              </th>
-              <th scope="col" className="books-number">
-                {text.credit}
-              </th>
-              <th scope="col" className="books-number">
-                {text.closing}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {trialBalance.rows.map((row) => {
-              const name = accountLabel(view, row.accountCode);
-              return (
-                <tr key={row.accountCode}>
-                  <th scope="row">
-                    <button
-                      type="button"
-                      className="books-row-link"
-                      aria-label={text.openLedger(name)}
-                      onClick={() => props.openAccount(row.accountCode)}
-                    >
-                      {name}
-                    </button>
-                  </th>
-                  <td className="books-number">{money(view, row.opening)}</td>
-                  <td className="books-number">{money(view, row.debit)}</td>
-                  <td className="books-number">{money(view, row.credit)}</td>
-                  <td className="books-number">{money(view, row.closing)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">{text.total}</th>
-              <td />
-              <td className="books-number">
-                {money(view, trialBalance.debitTotal)}
-              </td>
-              <td className="books-number">
-                {money(view, trialBalance.creditTotal)}
-              </td>
-              <td />
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+      <CrmTable
+        label={text.trialBalance}
+        rows={trialBalance.rows}
+        rowId={(row) => row.accountCode}
+        rowLabel={(row) => text.openLedger(accountLabel(view, row.accountCode))}
+        onRowClick={(row) => props.openAccount(row.accountCode)}
+        hideCalculations
+        columns={[
+          {
+            id: "account",
+            label: text.account,
+            width: 148,
+            kind: "text",
+            value: (row) => accountLabel(view, row.accountCode),
+            render: (row) => accountLabel(view, row.accountCode),
+          },
+          moneyColumn<TrialRow>(
+            view,
+            "opening",
+            text.opening,
+            (row) => row.opening,
+          ),
+          moneyColumn<TrialRow>(view, "debit", text.debit, (row) => row.debit),
+          moneyColumn<TrialRow>(
+            view,
+            "credit",
+            text.credit,
+            (row) => row.credit,
+          ),
+          moneyColumn<TrialRow>(
+            view,
+            "closing",
+            text.closing,
+            (row) => row.closing,
+          ),
+        ]}
+        summaryRows={[
+          {
+            id: "total",
+            cell: (column) =>
+              column === "account"
+                ? text.total
+                : column === "debit"
+                  ? money(view, trialBalance.debitTotal)
+                  : column === "credit"
+                    ? money(view, trialBalance.creditTotal)
+                    : "",
+          },
+        ]}
+      />
       <h3>{text.entries}</h3>
       {entries.length === 0 ? (
         <p className="books-muted">{text.noEntries}</p>
@@ -672,52 +701,77 @@ function AccountLedger(props: {
           }
         />
       ) : (
-        <div className="books-scroll">
-          <table className="books-table">
-            <thead>
-              <tr>
-                <th scope="col">{text.date}</th>
-                <th scope="col">{text.memo}</th>
-                <th scope="col">{text.other}</th>
-                <th scope="col" className="books-number">
-                  {messages.month.debit}
-                </th>
-                <th scope="col" className="books-number">
-                  {messages.month.credit}
-                </th>
-                <th scope="col" className="books-number">
-                  {text.balance}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colSpan={5}>{text.openingRow}</td>
-                <td className="books-number">
-                  {money(view, read.value.opening)}
-                </td>
-              </tr>
-              {read.value.rows.map((row, index) => (
-                <tr key={`${row.entryId}:${index}`}>
-                  <td className="books-nowrap">{row.bookDate}</td>
-                  <td>{row.memo}</td>
-                  <td>
-                    {row.counterAccountCodes
-                      .map((code) => accountLabel(view, code))
-                      .join(", ")}
-                  </td>
-                  <td className="books-number">
-                    {row.side === "debit" ? money(view, row.amount) : ""}
-                  </td>
-                  <td className="books-number">
-                    {row.side === "credit" ? money(view, row.amount) : ""}
-                  </td>
-                  <td className="books-number">{money(view, row.balance)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <CrmTable
+          label={text.title(name)}
+          rows={read.value.rows.map((row, index) => ({ ...row, index }))}
+          rowId={(row) => `${row.entryId}:${row.index}`}
+          rowLabel={(row) => `${row.bookDate} ${row.memo}`}
+          hideCalculations
+          columns={[
+            {
+              id: "date",
+              label: text.date,
+              width: 116,
+              kind: "text",
+              value: (row) => row.bookDate,
+              render: (row) => row.bookDate,
+            },
+            {
+              id: "memo",
+              label: text.memo,
+              width: 160,
+              kind: "text",
+              value: (row) => row.memo,
+              // The other accounts of the entry go under its memo.
+              render: (row) => (
+                <span className="books-ledger-memo">
+                  <span>{row.memo}</span>
+                  <span className="books-muted">
+                    {otherAccounts(view, row.counterAccountCodes)}
+                  </span>
+                </span>
+              ),
+            },
+            moneyColumn<LedgerRow>(
+              view,
+              "debit",
+              messages.month.debit,
+              (row) => (row.side === "debit" ? row.amount : null),
+            ),
+            moneyColumn<LedgerRow>(
+              view,
+              "credit",
+              messages.month.credit,
+              (row) => (row.side === "credit" ? row.amount : null),
+            ),
+            moneyColumn<LedgerRow>(
+              view,
+              "balance",
+              text.balance,
+              (row) => row.balance,
+            ),
+          ]}
+          summaryRows={[
+            {
+              id: "opening",
+              cell: (column) =>
+                column === "memo"
+                  ? text.openingRow
+                  : column === "balance"
+                    ? money(view, read.value.opening)
+                    : "",
+            },
+            {
+              id: "closing",
+              cell: (column) =>
+                column === "memo"
+                  ? text.closingRow
+                  : column === "balance"
+                    ? money(view, read.value.closing)
+                    : "",
+            },
+          ]}
+        />
       )}
     </div>
   );

@@ -13,6 +13,7 @@ import {
 import {
   ledgerEntryStatus,
   type LedgerActor,
+  type LedgerExportPage,
   type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -26,6 +27,7 @@ const BASE = "https://ledger.test";
 const OWNER: LedgerActor = { kind: "person", id: "person_owner" };
 const BOOKS = "books_engine_journey";
 const OTHER_BOOKS = "books_engine_other";
+const ERASE_BOOKS = "books_engine_erase";
 
 let worker: LedgerTestWorker;
 
@@ -134,25 +136,35 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   const leftRows = await testSql(BOOKS, "SELECT code FROM ledger_account");
   expect(leftRows.rows).toEqual([]);
 
-  const setUp = await app.setUp(BOOKS, {
-    form: "sole_proprietor",
+  const setUpRequest = {
+    form: "sole_proprietor" as const,
     businessYearStartMonth: 7,
     firstMonth: "2026-07",
-    currency: "AUD",
-    taxMethod: "standard",
-    pack: "plain",
+    currency: "AUD" as const,
+    taxMethod: "standard" as const,
+    pack: "plain" as const,
     retainedEarningsAccountCode: "capital",
     accounts: [
-      { code: "cash", nameJa: "現金", nameEn: "Cash", kind: "asset" },
-      { code: "bank", nameJa: "預金", nameEn: "Bank", kind: "asset" },
+      { code: "cash", nameJa: "現金", nameEn: "Cash", kind: "asset" as const },
+      { code: "bank", nameJa: "預金", nameEn: "Bank", kind: "asset" as const },
       {
         code: "capital",
         nameJa: "元入金",
         nameEn: "Owner's capital",
-        kind: "equity",
+        kind: "equity" as const,
       },
-      { code: "sales", nameJa: "売上", nameEn: "Sales", kind: "revenue" },
-      { code: "rent", nameJa: "家賃", nameEn: "Rent", kind: "expense" },
+      {
+        code: "sales",
+        nameJa: "売上",
+        nameEn: "Sales",
+        kind: "revenue" as const,
+      },
+      {
+        code: "rent",
+        nameJa: "家賃",
+        nameEn: "Rent",
+        kind: "expense" as const,
+      },
     ],
     subAccounts: [
       {
@@ -160,7 +172,7 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
         code: "everyday",
         nameJa: "普通",
         nameEn: "Everyday",
-        role: "bank_account",
+        role: "bank_account" as const,
       },
     ],
     opening: {
@@ -172,22 +184,40 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
       ],
     },
     actor: OWNER,
-  });
+  };
+  const setUp = await app.setUp(BOOKS, setUpRequest);
   expect(setUp.ok && setUp.value.state).toBe("set_up");
+  // A repeat of the setup answers the books; a different setup is refused.
+  const setUpAgain = await app.setUp(BOOKS, setUpRequest);
+  expect(setUpAgain).toEqual(setUp);
+  const otherSetUp = await app.setUp(BOOKS, {
+    ...setUpRequest,
+    businessYearStartMonth: 4,
+  });
+  expect(otherSetUp.ok ? "set up" : otherSetUp.code).toBe(
+    "books_already_set_up",
+  );
   const state =
     setUp.ok && setUp.value.state === "set_up" ? setUp.value : undefined;
   expect(state?.taxCategories.map((each) => each.code)).toEqual(["none"]);
   // The books keep the version of the pack that they started with.
   expect(state?.books.packVersion).toBe(1);
 
-  const sale = await app.post(BOOKS, {
+  const saleRequest = {
     bookDate: "2026-07-03",
     source: { kind: "corner.sale_day", id: "2026-07-03" },
     memo: "Sales of 3 July",
     actor: OWNER,
     lines: [line("cash", "debit", 12_500), line("sales", "credit", 12_500)],
-  });
+  };
+  const sale = await app.post(BOOKS, saleRequest);
   expect(sale.ok).toBe(true);
+  // A repeat of the same request, after a lost answer, answers the first
+  // entry and posts nothing.
+  const saleAgain = await app.post(BOOKS, saleRequest);
+  expect(saleAgain.ok && saleAgain.value.entryId).toBe(
+    sale.ok ? sale.value.entryId : "",
+  );
   const saleEntry = sale.ok ? sale.value : undefined;
   expect(saleEntry?.lines.map((each) => each.taxCategory)).toEqual([
     "none",
@@ -210,7 +240,7 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     actor: OWNER,
     lines: [line("cash", "debit", 12_500), line("sales", "credit", 12_500)],
   });
-  expect(again.ok ? "posted" : again.code).toBe("source_already_posted");
+  expect(again.ok ? "posted" : again.code).toBe("source_conflict");
 
   // A posted row never changes, also for a statement on the SQLite.
   const update = await testSql(
@@ -267,24 +297,44 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   expect(spareChange.ok).toBe(true);
 
   // The correction: a reversal, then a replacement for the same source.
-  const reversal = await app.reverse(BOOKS, saleEntry!.entryId, {
+  const reverseRequest = {
+    requestKey: "form-reverse-sale-1",
     actor: OWNER,
     memo: "Wrong total",
-  });
+  };
+  const reversal = await app.reverse(BOOKS, saleEntry!.entryId, reverseRequest);
   expect(reversal.ok && reversal.value.lines.map((each) => each.side)).toEqual([
     "credit",
     "debit",
   ]);
-  const second = await app.reverse(BOOKS, saleEntry!.entryId, { actor: OWNER });
+  // A repeat with the same key answers the reversal; a request with another
+  // key finds the entry reversed.
+  const reverseAgain = await app.reverse(
+    BOOKS,
+    saleEntry!.entryId,
+    reverseRequest,
+  );
+  expect(reverseAgain.ok && reverseAgain.value.entryId).toBe(
+    reversal.ok ? reversal.value.entryId : "",
+  );
+  const second = await app.reverse(BOOKS, saleEntry!.entryId, {
+    requestKey: "form-reverse-sale-2",
+    actor: OWNER,
+  });
   expect(second.ok ? "reversed" : second.code).toBe("entry_already_reversed");
-  const replacement = await app.post(BOOKS, {
+  const replacementRequest = {
     bookDate: "2026-07-03",
     source: { kind: "corner.sale_day", id: "2026-07-03" },
     memo: "Sales of 3 July, corrected",
     actor: OWNER,
     replacesEntryId: saleEntry!.entryId,
     lines: [line("cash", "debit", 12_000), line("sales", "credit", 12_000)],
-  });
+  };
+  const replacement = await app.post(BOOKS, replacementRequest);
+  const replacementAgain = await app.post(BOOKS, replacementRequest);
+  expect(replacementAgain.ok && replacementAgain.value.entryId).toBe(
+    replacement.ok ? replacement.value.entryId : "",
+  );
   expect(replacement.ok && replacement.value.replacesEntryId).toBe(
     saleEntry!.entryId,
   );
@@ -305,6 +355,7 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   // in the same way.
   const reversalId = reversal.ok ? reversal.value.entryId : "";
   const reverseReversal = await app.reverse(BOOKS, reversalId, {
+    requestKey: "form-reverse-reversal",
     actor: OWNER,
   });
   expect(reverseReversal.ok ? "reversed" : reverseReversal.code).toBe(
@@ -334,6 +385,7 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     "entry_not_reversed",
   );
   await app.reverse(BOOKS, replacementId, {
+    requestKey: "form-reverse-replacement",
     actor: OWNER,
     memo: "Counted again",
   });
@@ -437,10 +489,10 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     lines: [line("rent", "debit", 100), line("cash", "credit", 100)],
   });
   expect(late.ok ? "posted" : late.code).toBe("period_closed");
-  // A closed month does not open again, and a month closes only after its
-  // end.
+  // A closed month does not open again: a repeat of the close answers the
+  // months. A month closes only after its end.
   const closeAgain = await app.closePeriod(BOOKS, "2026-07", { actor: OWNER });
-  expect(closeAgain.ok ? "closed" : closeAgain.code).toBe("period_not_open");
+  expect(closeAgain).toEqual(closed);
   const thisMonth = new Date().toISOString().slice(0, 7);
   const early = await app.closePeriod(BOOKS, thisMonth, { actor: OWNER });
   expect(early.ok ? "closed" : early.code).toBe("period_not_ended");
@@ -581,16 +633,66 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   const september = await app.trialBalance(BOOKS, "2027-09");
   expect(september.ok && september.value.debitTotal).toBe(700);
 
-  // The end of the books: the operator erases the object and its files.
+  // The export gives the whole books in pages of entries in `seq` order:
+  // the reversal, the replacement and the linked document are in it. Two
+  // exports agree, and one more entry changes the digest.
+  const firstExport = await exportAll(app, BOOKS);
+  const head = firstExport[0]?.head;
+  const exported = firstExport.flatMap((page) => page.entries);
+  const end = firstExport.at(-1)?.end;
+  expect(firstExport.length).toBeGreaterThan(1);
+  expect(head?.books.booksId).toBe(BOOKS);
+  expect(head?.documents.map((each) => each.documentId)).toEqual([documentId]);
+  expect(head?.periods.find((each) => each.month === "2026-07")?.state).toBe(
+    "closed",
+  );
+  expect(end?.entryCount).toBe(exported.length);
+  expect(
+    exported.every(
+      (entry, index) => index === 0 || entry.seq > exported[index - 1]!.seq,
+    ),
+  ).toBe(true);
+  expect(exported.some((entry) => entry.reversesEntryId !== null)).toBe(true);
+  expect(exported.some((entry) => entry.replacesEntryId !== null)).toBe(true);
+  expect(
+    exported.filter((entry) =>
+      entry.links.some((link) => link.documentId === documentId),
+    ),
+  ).toHaveLength(2);
+  const secondExport = await exportAll(app, BOOKS);
+  expect(secondExport.at(-1)?.end).toEqual(end);
+  await app.post(BOOKS, {
+    bookDate: "2027-09-02",
+    source: { kind: "corner.sale_day", id: "2027-09-02" },
+    memo: "Sales of 2 September 2027",
+    actor: OWNER,
+    lines: [line("cash", "debit", 900), line("sales", "credit", 900)],
+  });
+  const thirdExport = await exportAll(app, BOOKS);
+  const thirdEnd = thirdExport.at(-1)?.end;
+  expect(thirdEnd?.entryCount).toBe((end?.entryCount ?? 0) + 1);
+  expect(thirdEnd?.digest).not.toBe(end?.digest);
+
+  // The end of the books: the operator erases the object and its files. The
+  // books keep a tombstone: a repeat of the erase answers the first result,
+  // and the id is never used again.
   const erased = await operator.erase(BOOKS);
   expect(erased).toEqual({
     ok: true,
-    value: { booksId: BOOKS, erasedFiles: 1 },
+    value: { booksId: BOOKS, erasedFiles: 1, erasedAt: expect.any(String) },
   });
+  const eraseAgain = await operator.erase(BOOKS);
+  expect(eraseAgain).toEqual(erased);
+  expect(await worker.files(`books/${BOOKS}/`)).toEqual([]);
   const gone = await operator.readBooks(BOOKS);
-  expect(gone.ok ? "found" : gone.code).toBe("books_not_found");
+  expect(gone.ok ? "found" : gone.code).toBe("books_erased");
   const goneFile = await operator.readDocumentFile(BOOKS, documentId);
-  expect(goneFile.ok ? "found" : goneFile.code).toBe("books_not_found");
+  expect(goneFile.ok ? "found" : goneFile.code).toBe("books_erased");
+  const reused = await operator.provision(BOOKS, {
+    appId: "corner-shop",
+    externalReference: "shop-42",
+  });
+  expect(reused.ok ? "provisioned" : reused.code).toBe("books_erased");
 
   writeArtifact("plan-110/ledger-engine.json", {
     status: "passed",
@@ -598,13 +700,15 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     currency: "AUD",
     refusals: {
       unbalanced: "entry_unbalanced",
-      secondFirstEntry: "source_already_posted",
+      secondFirstEntry: "source_conflict",
       secondReversal: "entry_already_reversed",
       secondReplacement: "entry_already_replaced",
       reverseReversal: "entry_is_reversal",
       replaceReversal: "entry_is_reversal",
       replaceLiveEntry: "entry_not_reversed",
-      closeAgain: "period_not_open",
+      closeAgain: "the months, as the first close",
+      setUpAgain: otherSetUp.ok ? null : otherSetUp.code,
+      reuseOfErasedId: "books_erased",
       closeBeforeEnd: "period_not_ended",
       accountUnderLines: kindChange.error,
       closedMonth: "period_closed",
@@ -624,9 +728,122 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     },
     cashLedgerJuly: ledger.ok ? ledger.value : null,
     sharedDocument: shared.ok ? shared.value : null,
+    export: {
+      pages: firstExport.length,
+      end,
+      afterOneMoreEntry: thirdEnd,
+    },
     erasure: erased.ok ? erased.value : null,
   });
 }, 60_000);
+
+test("an erase refuses each request in its middle and leaves no file", async () => {
+  const operator = client(worker.operatorToken);
+  await operator.provision(ERASE_BOOKS, {
+    appId: "corner-shop",
+    externalReference: "shop-44",
+  });
+  const app = client(
+    await ledgerAppInstallationToken(worker.operatorToken, {
+      appId: "corner-shop",
+      booksId: ERASE_BOOKS,
+      externalReference: "shop-44",
+    }),
+  );
+  await app.setUp(ERASE_BOOKS, {
+    form: "sole_proprietor",
+    businessYearStartMonth: 1,
+    firstMonth: "2026-01",
+    currency: "AUD",
+    taxMethod: "standard",
+    pack: "plain",
+    retainedEarningsAccountCode: "capital",
+    accounts: [
+      { code: "cash", nameJa: "現金", nameEn: "Cash", kind: "asset" },
+      { code: "capital", nameJa: "元入金", nameEn: "Capital", kind: "equity" },
+    ],
+    opening: {
+      memo: "Opening balances",
+      lines: [line("cash", "debit", 1_000), line("capital", "credit", 1_000)],
+    },
+    actor: OWNER,
+  });
+  const receipt = await app.addDocument(ERASE_BOOKS, {
+    kind: "receipt_photo",
+    fileName: "first.txt",
+    contentType: "text/plain",
+    actor: OWNER,
+    bytes: new TextEncoder().encode("the first receipt"),
+  });
+  expect(receipt.ok).toBe(true);
+
+  // The erase lists the files slowly. A post and a document that arrive in
+  // its middle are refused, and no file stays after it.
+  const erasing = operator.erase(ERASE_BOOKS);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const [late, lateDocument] = await Promise.all([
+    app.post(ERASE_BOOKS, {
+      bookDate: "2026-01-05",
+      source: { kind: "manual", id: "late" },
+      memo: "Late",
+      actor: OWNER,
+      lines: [line("cash", "debit", 10), line("capital", "credit", 10)],
+    }),
+    app.addDocument(ERASE_BOOKS, {
+      kind: "receipt_photo",
+      fileName: "late.txt",
+      contentType: "text/plain",
+      actor: OWNER,
+      bytes: new TextEncoder().encode("a late receipt"),
+    }),
+  ]);
+  const erased = await erasing;
+  expect([
+    late.ok ? "posted" : late.code,
+    lateDocument.ok ? "added" : lateDocument.code,
+  ]).toEqual(["books_erasing", "books_erasing"]);
+  expect(erased).toEqual({
+    ok: true,
+    value: {
+      booksId: ERASE_BOOKS,
+      erasedFiles: 1,
+      erasedAt: expect.any(String),
+    },
+  });
+  expect(await worker.files(`books/${ERASE_BOOKS}/`)).toEqual([]);
+  const afterwards = await app.post(ERASE_BOOKS, {
+    bookDate: "2026-01-06",
+    source: { kind: "manual", id: "after" },
+    memo: "After",
+    actor: OWNER,
+    lines: [line("cash", "debit", 10), line("capital", "credit", 10)],
+  });
+  expect(afterwards.ok ? "posted" : afterwards.code).toBe("books_erased");
+
+  writeArtifact("plan-110/ledger-engine-erase.json", {
+    status: "passed",
+    duringErase: {
+      post: late.ok ? null : late.code,
+      addDocument: lateDocument.ok ? null : lateDocument.code,
+    },
+    erasure: erased.ok ? erased.value : null,
+    filesLeft: 0,
+    afterErase: afterwards.ok ? null : afterwards.code,
+  });
+}, 60_000);
+
+/** Each page of the export of a set of books. */
+async function exportAll(app: LedgerClient, booksId: string) {
+  const pages: LedgerExportPage[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await app.exportBooks(booksId, cursor);
+    if (!page.ok) throw new Error(`The export failed: ${page.code}`);
+    pages.push(page.value);
+    cursor = page.value.nextCursor ?? undefined;
+  } while (cursor !== undefined);
+  return pages;
+}
 
 function writeArtifact(path: string, value: unknown): void {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");

@@ -72,9 +72,9 @@ export const BOOKS_MESSAGES = defineMessages({
       title: (account: string) => `${account} (総勘定元帳)`,
       date: "Date",
       memo: "Memo",
-      other: "Other accounts",
       balance: "Balance",
-      openingRow: "Balance before the month",
+      openingRow: "Opening balance",
+      closingRow: "Closing balance",
       noRows: "No lines in this month.",
     },
     entry: {
@@ -182,9 +182,9 @@ export const BOOKS_MESSAGES = defineMessages({
       title: (account: string) => `${account}（総勘定元帳）`,
       date: "日付",
       memo: "摘要",
-      other: "相手科目",
       balance: "残高",
       openingRow: "前月繰越",
+      closingRow: "次月繰越",
       noRows: "この月の明細はありません。",
     },
     entry: {

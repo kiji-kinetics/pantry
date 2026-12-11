@@ -233,8 +233,9 @@ export async function readTrialBalance(scope: BooksScope, month: string) {
 }
 
 /**
- * Posts a manual entry (振替伝票). The key of the request is the source id, so
- * a second send of the same request answers the entry of the first.
+ * Posts a manual entry (振替伝票). The key of the request is the source id: the
+ * engine answers a repeat of the same request with the first entry, and
+ * refuses a different request under the key (`source_conflict`).
  */
 export async function postManualEntry(
   scope: BooksScope,
@@ -246,39 +247,36 @@ export async function postManualEntry(
 ): Promise<BooksResult<LedgerEntry>> {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
-  const { ledger, booksId } = bound.value;
-  const source = { kind: "manual", id: input.requestKey };
-  const posted = await ledger.post(booksId, {
-    bookDate: input.request.bookDate,
-    source,
-    memo: input.request.memo,
-    actor: personActor(input.userId),
-    lines: input.request.lines,
-  });
-  if (posted.ok || posted.code !== "source_already_posted")
-    return fromLedger(posted);
-  const earlier = await ledger.listEntries(booksId, {
-    sourceKind: source.kind,
-    sourceId: source.id,
-  });
-  const first = earlier.ok
-    ? earlier.value.entries.find(
-        (entry) =>
-          entry.reversesEntryId === null && entry.replacesEntryId === null,
-      )
-    : undefined;
-  return first === undefined ? fromLedger(posted) : { ok: true, value: first };
+  return fromLedger(
+    await bound.value.ledger.post(bound.value.booksId, {
+      bookDate: input.request.bookDate,
+      source: { kind: "manual", id: input.requestKey },
+      memo: input.request.memo,
+      actor: personActor(input.userId),
+      lines: input.request.lines,
+    }),
+  );
 }
 
-/** Reverses one entry for a member. The engine refuses a second reversal. */
+/**
+ * Reverses one entry for a member. The key is the form's request or the
+ * card: a repeat with it answers the reversal that it posted, and the engine
+ * refuses a reversal under another key (`entry_already_reversed`).
+ */
 export async function reverseLedgerEntry(
   scope: BooksScope,
-  input: Readonly<{ userId: string; entryId: string; memo: string }>,
+  input: Readonly<{
+    userId: string;
+    entryId: string;
+    memo: string;
+    requestKey: string;
+  }>,
 ): Promise<BooksResult<LedgerEntry>> {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
   return fromLedger(
     await bound.value.ledger.reverse(bound.value.booksId, input.entryId, {
+      requestKey: input.requestKey,
       memo: input.memo,
       actor: personActor(input.userId),
     }),

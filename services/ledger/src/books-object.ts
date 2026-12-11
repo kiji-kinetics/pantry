@@ -29,14 +29,15 @@ import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
 
 import { authorize, bearerToken } from "./access.ts";
 import { LedgerBooksStore, refused, type LedgerOutcome } from "./books.ts";
+import { requestDigest, sha256Hex } from "./digest.ts";
 import {
   documentPrefix,
   eraseDocumentFiles,
   insertDocument,
   readDocument,
-  sha256Hex,
   type LedgerBucket,
 } from "./documents.ts";
+import { exportBooksPage } from "./export.ts";
 import {
   LEDGER_MIGRATIONS,
   migrateBooks,
@@ -72,14 +73,16 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     });
     if (!authorized.ok) return refusal(authorized.refusal);
     if (route.kind === "erase_books") return this.#erase(route, store);
-    if (store.exists()) this.#migrate();
     if (route.kind === "provision_books") {
       const provisioned = await this.#provision(request, route, store);
-      if (store.exists()) this.#migrate();
+      if (store.lifeRefusal() === undefined) this.#migrate();
       return provisioned;
     }
-    if (!store.exists())
-      return refusal({ code: "books_not_found", message: "No such books" });
+    // A first check for the reads. Each change checks again inside its own
+    // transaction, because the body is read after this point.
+    const closed = store.lifeRefusal();
+    if (closed !== undefined) return refusal(closed);
+    this.#migrate();
     return this.#route(request, url, route, store);
   }
 
@@ -103,6 +106,11 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     return new Date().toISOString();
   }
 
+  /** The files of the books; a test Worker makes its list slow. */
+  protected bucket(): LedgerBucket {
+    return this.env.BUCKET;
+  }
+
   async #provision(
     request: Request,
     route: LedgerRoute,
@@ -119,17 +127,42 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     );
   }
 
-  /** The end of the books: the whole storage of the object and its files. */
+  /**
+   * The end of the books, in two steps around the outside I/O of R2:
+   * `erasing` first, then the files page by page, then one transaction drops
+   * the tables and keeps the tombstone. A repeat goes on from where the
+   * erase stands, and after the end it answers the first result.
+   */
   async #erase(route: LedgerRoute, store: LedgerBooksStore) {
-    if (!store.exists())
-      return refusal({ code: "books_not_found", message: "No such books" });
-    const erasedFiles = await eraseDocumentFiles(
-      this.env.BUCKET,
-      route.booksId,
-    );
-    await this.ctx.storage.deleteAll();
-    this.#migrated = false;
-    return json(200, { booksId: route.booksId, erasedFiles });
+    const begun = store.beginErase();
+    if (!begun.ok) return refusal(begun.refusal);
+    const bucket = this.bucket();
+    let step = begun.value;
+    let erasedFiles = 0;
+    // A file that a stopped add_document left goes too, also after the end.
+    for (let round = 0; round < 3; round += 1) {
+      erasedFiles += await eraseDocumentFiles(bucket, route.booksId);
+      const left = await bucket.list({
+        prefix: documentPrefix(route.booksId),
+        limit: 1,
+      });
+      if (step.state === "erased") break;
+      if (left.objects.length > 0) continue;
+      const finished = store.finishErase(erasedFiles, true);
+      if (!finished.ok) return refusal(finished.refusal);
+      step = finished.value;
+      break;
+    }
+    if (step.state !== "erased")
+      return refusal({
+        code: "books_erasing",
+        message: "Files of the books remain; send the erase again",
+      });
+    return json(200, {
+      booksId: route.booksId,
+      erasedFiles: step.erasedFiles,
+      erasedAt: step.erasedAt,
+    });
   }
 
   async #route(
@@ -144,8 +177,8 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         return json(200, store.readState());
       case "set_up_books":
         return answer(
-          await withBody(request, parseSetUpLedgerBooks, (body) =>
-            store.setUp(body),
+          await withBody(request, parseSetUpLedgerBooks, (body, digest) =>
+            store.setUp(body, digest),
           ),
         );
       case "add_account":
@@ -168,8 +201,8 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         );
       case "post_entry":
         return answer(
-          await withBody(request, parsePostLedgerEntry, (body) =>
-            store.post(body),
+          await withBody(request, parsePostLedgerEntry, (body, digest) =>
+            store.post(body, digest),
           ),
         );
       case "list_entries": {
@@ -191,8 +224,8 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       }
       case "reverse_entry":
         return answer(
-          await withBody(request, parseReverseLedgerEntry, (body) =>
-            store.reverse(route.params.entryId!, body),
+          await withBody(request, parseReverseLedgerEntry, (body, digest) =>
+            store.reverse(route.params.entryId!, body, digest),
           ),
         );
       case "link_document":
@@ -218,7 +251,7 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       case "read_document_file": {
         const key = store.documentKey(route.params.documentId!);
         const object =
-          key === undefined ? null : await this.env.BUCKET.get(key.r2Key);
+          key === undefined ? null : await this.bucket().get(key.r2Key);
         return key === undefined || object === null
           ? refusal({ code: "document_not_found", message: "No such document" })
           : new Response(object.body, {
@@ -227,6 +260,10 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       }
       case "list_periods":
         return answer(store.listPeriods());
+      case "export_books":
+        return answer(
+          await exportBooksPage(sql, store, url.searchParams.get("cursor")),
+        );
       case "close_period": {
         const month = route.params.month!;
         if (!MONTH.test(month))
@@ -317,10 +354,15 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     const existing = readDocument(sql, { sha256 });
     if (existing !== undefined) return json(200, existing);
     const r2Key = `${documentPrefix(route.booksId)}${sha256}`;
-    await this.env.BUCKET.put(r2Key, bytes, { httpMetadata: { contentType } });
+    // The safe form of outside I/O with no intent state: put the file, then
+    // insert the row with a second check. The books may have begun their
+    // erase while the file went up; then the file goes again.
+    await this.bucket().put(r2Key, bytes, { httpMetadata: { contentType } });
     const actor: LedgerActor = { kind: actorKind, id: actorId };
     const documentId = `doc_${sha256.slice(0, 32)}`;
-    this.ctx.storage.transactionSync(() => {
+    const closed = this.ctx.storage.transactionSync(() => {
+      const closed = store.lifeRefusal();
+      if (closed !== undefined) return closed;
       if (readDocument(sql, { sha256 }) === undefined)
         insertDocument(sql, {
           documentId,
@@ -333,7 +375,12 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
           receivedAt: this.now(),
           actor,
         });
+      return undefined;
     });
+    if (closed !== undefined) {
+      await this.bucket().delete(r2Key);
+      return refusal(closed);
+    }
     return json(200, readDocument(sql, { sha256 }));
   }
 }
@@ -354,13 +401,14 @@ async function readBody<T>(
     : refused("request_invalid", parsed.error.reason);
 }
 
+/** Reads the body and its request digest, then runs the change. */
 async function withBody<T, R>(
   request: Request,
   parse: (input: unknown) => ContractDecodeResult<T>,
-  run: (body: T) => LedgerOutcome<R>,
+  run: (body: T, digest: string) => LedgerOutcome<R>,
 ): Promise<LedgerOutcome<R>> {
   const body = await readBody(request, parse);
-  return body.ok ? run(body.value) : body;
+  return body.ok ? run(body.value, await requestDigest(body.value)) : body;
 }
 
 function answer<T>(outcome: LedgerOutcome<T>): Response {

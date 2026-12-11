@@ -53,8 +53,10 @@ export function parseLedgerEntryReverseDraft(
 
 export type BooksEntriesPort = Readonly<{
   /**
-   * Reverses one entry for a person; the engine refuses a second reversal.
-   * The error is the code of the refusal.
+   * Reverses one entry for a person. The key is the card: a repeat of the
+   * confirmation answers the same reversal, and a reversal under another
+   * key in the meantime gives `entry_already_reversed`. The error is the
+   * code of the refusal.
    */
   reverseEntry: (
     input: Readonly<{
@@ -64,6 +66,7 @@ export type BooksEntriesPort = Readonly<{
       userId: string;
       entryId: string;
       memo: string;
+      requestKey: string;
     }>,
   ) => Promise<Result<true, string>>;
 }>;

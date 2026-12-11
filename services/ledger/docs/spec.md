@@ -14,7 +14,10 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
   The Worker sends each request to the object of the books id in its path.
 - The object has no alarm and no timer. Its constructor writes nothing, and a request to
   books that do not exist writes nothing. The tables exist only after `provision_books`.
-- The tables: `ledger_schema`, `ledger_installation`, `ledger_books`, `ledger_account`,
+- The object never waits on a slow outside service: an open request is billed time. Its only
+  outside calls are R2, for a document and for the erase. A push to an accounting provider
+  runs in the app's Worker.
+- The tables: `ledger_life`, `ledger_schema`, `ledger_installation`, `ledger_books`, `ledger_account`,
   `ledger_sub_account`, `ledger_entry`, `ledger_line`, `ledger_period`, `ledger_document` and
   `ledger_entry_document` (`src/schema.ts`). The SQLite of a Durable Object enforces no
   foreign key, so the post function checks each reference.
@@ -31,8 +34,39 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
 **Three kinds of state.** A fact has no state column: the rows that name it give its status
 (an entry, section 4). Work in progress is a machine in the shape of
 `@kiji-kinetics/std/state-machine`, with one owner module that writes its state column (the
-month, `src/period.machine.ts`). A state across systems is derived by one read each time,
-and no row stores it.
+life of the books, `src/books-life.machine.ts`; the month, `src/period.machine.ts`). A state
+across systems is derived by one read each time, and no row stores it.
+
+**Safety under asynchrony.**
+
+- One transaction for each transition, with no await between the check and the write. Each
+  change checks the life of the books as the first step of its own transaction, after the
+  body is read.
+- Outside I/O splits a transition in two: an intent state, the I/O, then the end state (the
+  erase, section 7). `add_document` is the pattern with no intent state: put the file, then
+  insert the row with a second check; when that check refuses, the file goes again.
+- Each command has a key. A repeat of the same request answers the first result; a different
+  request under the key is refused. The request digest is a SHA-256 over the canonical JSON of
+  the parsed body.
+
+| Command           | Key                                                   | A repeat                       | A different request         |
+| ----------------- | ----------------------------------------------------- | ------------------------------ | --------------------------- |
+| `provision_books` | the books id and the app                              | the same books                 | `books_already_provisioned` |
+| `set_up_books`    | the books, with the digest of the request             | the books state                | `books_already_set_up`      |
+| `post_entry`      | the source, with the digest (`request_digest`)        | the first entry                | `source_conflict`           |
+| a replacement     | the replaced entry, with the digest                   | the replacement                | `entry_already_replaced`    |
+| `reverse_entry`   | the `requestKey` of the caller, with the digest       | the reversal                   | `entry_already_reversed`    |
+| `close_period`    | the month                                             | the months                     | none                        |
+| `add_account`     | the code, with its names and its kind                 | the books state                | `account_exists`            |
+| `add_sub_account` | the account and the code, with its names and its role | the books state                | `sub_account_exists`        |
+| `link_document`   | the entry and the document                            | the entry                      | none                        |
+| `add_document`    | the SHA-256 of the file                               | the first document             | none                        |
+| `erase_books`     | the books id                                          | goes on, then the first result | none                        |
+
+- No state ends only by time. Each state names who moves it on: a person, a repeat of the
+  command (`repeat` in the machine shape), a queue retry or the next request.
+- Arrival order means nothing: an app may send a command more than one time, in any order,
+  after its month closed and after the erase.
 
 **Migrations** (`src/migrations.ts`).
 
@@ -72,6 +106,11 @@ and no row stores it.
   of the first month. Without a balanced opening entry the setup fails and nothing stays.
 - Each change runs in one transaction, and a refusal rolls the whole change back. So a
   refused setup keeps no account and no books row, and a second setup can follow.
+- The life of the books (`src/books-life.machine.ts`): `provision_books` makes them in
+  `provisioned`, and `set_up_books` moves them to `set_up` in the transaction of the opening
+  entry. A repeat of the same setup answers the books.
+- `openingEntryId` is the live opening entry, read by its source (`opening`/`opening`); it is
+  null while a reversed opening waits for its replacement. No column stores it.
 - The books name one equity account for the profit of earlier business years
   (`retainedEarningsAccountCode`). The `jp` pack names `retained_earnings` (繰越利益剰余金)
   for a company and `owner_capital` (元入金) for a sole proprietor. A `plain` pack names its
@@ -105,9 +144,11 @@ and no row stores it.
   names it, else `live`. Each entry carries `reversedByEntryId` and `replacedByEntryId`; no
   row stores the status.
 - `reverse_entry` posts a new entry with each line on the other side and the same source.
-  It names the entry that it reverses. Its book date is the given date, else the date of
-  the entry while that month is open, else today. Only a live entry can be reversed: a
-  reversal gets `entry_is_reversal`, a reversed or replaced entry `entry_already_reversed`.
+  It names the entry that it reverses, and it stores the `requestKey` of the caller: the card
+  or the form of a person. Its book date is the given date, else the date of the entry while
+  that month is open, else today. Only a live entry can be reversed: a reversal gets
+  `entry_is_reversal`, and a reversed or replaced entry `entry_already_reversed`, unless the
+  request is a repeat of the one that reversed it.
 - A correction posts with `replacesEntryId`. Only a reversed entry can be replaced: a live
   entry gets `entry_not_reversed`, a reversal `entry_is_reversal`, a replaced entry
   `entry_already_replaced`, and a different source `replacement_source_mismatch`. A
@@ -133,6 +174,14 @@ and no row stores it.
   so the balances agree in each year with no year-end entry.
 - `read_account_ledger` is the 総勘定元帳 of one account in one month, with a running balance
   and the other accounts of each entry.
+- `export_books` gives the whole books in pages, in the order of `seq`. It writes nothing; a
+  read token can call it. The first page has the books, the chart, the months and the
+  document rows; each page has at most 500 entries with their lines and their document links,
+  as stored (no derived field). The last page has the count of the entries and the export
+  digest: a SHA-256 chain, `h₀ = sha256("ledger.export.v1")` and `hᵢ = sha256(hᵢ₋₁ + "\n" +`
+  the canonical JSON of entry `i`). The cursor `<seq>.<hash>` carries the chain, so the digest
+  does not depend on the page size. A new entry or a new link changes it. The import (Plan 110,
+  later) ends when its digest equals the export digest.
 
 ## 6. Documents
 
@@ -144,11 +193,23 @@ and no row stores it.
 
 ## 7. The end of the books
 
-`erase_books` (operator only; an app token gets `forbidden`) deletes every file under
-`books/<booksId>/` in R2 and the whole storage of the object. The purge of a Pantry
-Organisation (ORG-01) calls it before it erases the binding row. The books are legal records
-for up to 10 years: Plan 110 phase 4 adds the archive rule of Pantry before the purge, and
-the pack of each closed month in R2 is the backup.
+`erase_books` (operator only; an app token gets `forbidden`) ends the books in two steps
+around R2 (`src/books-life.machine.ts`):
+
+1. `begin_erase` writes `erasing` in one synchronous step. From then each other route
+   answers `books_erasing`.
+2. The erase deletes every file under `books/<booksId>/`, page by page, and lists the prefix
+   again. When no file is left, `finish_erase` drops each table of the books in one
+   transaction and sets `erased` with the time. When files remain after three rounds, the
+   erase answers `books_erasing`, and a repeat goes on.
+
+No `deleteAll`: the life row and the installation stay as the tombstone, for ever. In `erased`
+the provision answers `books_erased` (the id is never used again), the erase answers its first
+result and lists the prefix again for a file that a stopped `add_document` left, and each
+other route answers `books_erased`. The purge of a Pantry Organisation (ORG-01) calls the
+erase before it erases the binding row. The books are legal records for up to 10 years: Plan
+110 phase 4 adds the archive rule of Pantry before the purge, and the pack of each closed
+month in R2 and the export are the backup.
 
 ## 8. Routes
 
@@ -172,6 +233,7 @@ the pack of each closed month in R2 is the backup.
 | `GET`    | `/v1/books/:booksId/documents/:documentId`               | `read_document`       | books:read  |
 | `GET`    | `/v1/books/:booksId/documents/:documentId/file`          | `read_document_file`  | books:read  |
 | `GET`    | `/v1/books/:booksId/periods`                             | `list_periods`        | books:read  |
+| `GET`    | `/v1/books/:booksId/export`                              | `export_books`        | books:read  |
 | `POST`   | `/v1/books/:booksId/periods/:month/close`                | `close_period`        | books:write |
 | `GET`    | `/v1/books/:booksId/trial-balance/:month`                | `read_trial_balance`  | books:read  |
 | `GET`    | `/v1/books/:booksId/accounts/:accountCode/ledger/:month` | `read_account_ledger` | books:read  |

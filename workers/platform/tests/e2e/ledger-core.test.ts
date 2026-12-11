@@ -49,6 +49,15 @@ const RENT = {
   ],
 };
 
+const WATER = {
+  bookDate: "2026-11-27",
+  memo: "Water of November",
+  lines: [
+    { accountCode: "utilities", side: "debit", amount: 8_800 },
+    { accountCode: "ordinary_deposits", side: "credit", amount: 8_800 },
+  ],
+};
+
 it(
   "sets up the books, posts a manual entry one time, refuses an operator, and reverses an entry only after the owner confirms the agent's card",
   { timeout: 300_000 },
@@ -81,6 +90,9 @@ it(
     // 3. The setup with a balanced opening entry works on the same books.
     const setUp = await books(fixture, owner, "POST", "/setup", setup());
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
+    // A repeat of the same setup, after a lost answer, answers the books.
+    const setUpAgain = await books(fixture, owner, "POST", "/setup", setup());
+    expect(setUpAgain).toEqual(setUp);
     const ready = await view(fixture, owner);
     if (ready.state !== "set_up") throw new Error("The books are not set up");
     expect(ready.books).toMatchObject({
@@ -113,6 +125,19 @@ it(
     });
     const byOperator = await books(fixture, operator, "POST", "/entries", RENT);
     expect(byOperator.status).not.toBe(200);
+    // A different request under a used key is refused.
+    const conflict = await books(
+      fixture,
+      owner,
+      "POST",
+      "/entries",
+      { ...RENT, memo: "Rent of January" },
+      key,
+    );
+    expect(conflict).toMatchObject({
+      status: 409,
+      body: { error: "source_conflict" },
+    });
     const november = await month(fixture, owner, "2026-11");
     expect(november.entries.map((entry) => entry.entryId)).toEqual([
       rentEntryId,
@@ -219,7 +244,63 @@ it(
       "already reversed",
     );
 
-    // 8. The purge of the Organisation erases its books in the engine.
+    // 8. A card that waits while a person reverses the same entry on the
+    //    page: its confirmation says that the entry is reversed already, and
+    //    nothing changes. A repeat of the page's request answers its
+    //    reversal.
+    const water = await books(fixture, owner, "POST", "/entries", WATER);
+    const waterEntryId = entryId(water.body);
+    const waterJourney = installScriptedModel({
+      REVERSEWATER: {
+        tool: "ledger_entry_reverse",
+        args: {
+          entryId: waterEntryId,
+          reason: "The bill was for another shop",
+        },
+        ask: [],
+      },
+    });
+    const waterChat = await scriptedChat(fixture, owner, "REVERSEWATER");
+    expect(lastScriptedOutput(waterJourney, "REVERSEWATER")).toContain(
+      "configuration_drafted",
+    );
+    const waterCard = await onlyDraft(fixture, owner, waterChat);
+    const pageKey = `books-water-${crypto.randomUUID()}`;
+    const onPage = await books(
+      fixture,
+      owner,
+      "POST",
+      `/entries/${waterEntryId}/reverse`,
+      { memo: "Sent to us by mistake" },
+      pageKey,
+    );
+    const onPageAgain = await books(
+      fixture,
+      owner,
+      "POST",
+      `/entries/${waterEntryId}/reverse`,
+      { memo: "Sent to us by mistake" },
+      pageKey,
+    );
+    expect(onPage.status, JSON.stringify(onPage.body)).toBe(200);
+    expect(entryId(onPageAgain.body)).toBe(entryId(onPage.body));
+    const staleConfirm = await draftAction(
+      fixture,
+      owner,
+      waterChat,
+      waterCard,
+      "confirm",
+    );
+    const staleAnswer = await staleConfirm.text();
+    expect(staleAnswer).toContain("ledger_entry_already_reversed");
+    expect(
+      (await month(fixture, owner, "2026-11")).entries.filter(
+        (entry) => entry.reversesEntryId === waterEntryId,
+      ),
+    ).toHaveLength(1);
+
+    // 9. The purge of the Organisation erases its books in the engine; the
+    //    engine keeps a tombstone, so a late call learns that they are gone.
     const booksId = ready.books.booksId;
     const operatorClient = new LedgerClient({
       fetcher: env.LEDGER,
@@ -232,7 +313,7 @@ it(
       userId: owner.userId,
     });
     const erased = await operatorClient.readBooks(booksId);
-    expect(erased.ok ? "found" : erased.code).toBe("books_not_found");
+    expect(erased.ok ? "found" : erased.code).toBe("books_erased");
 
     await writeArtifact("plan-110/ledger-core.json", {
       booksId,
@@ -243,6 +324,8 @@ it(
         operatorConfirm: byStaff.status,
         secondReversal: reverseAgain.body,
         reversalOfReversal: reverseReversal.body,
+        otherRequestUnderKey: conflict.body,
+        cardAfterPageReversal: staleAnswer,
       },
       card: { summary: card.summary, actionLabel: card.actionLabel },
       trialBalanceAfterReversal: after.trialBalance,

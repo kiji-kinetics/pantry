@@ -8,11 +8,14 @@ type MachineStateKind = "initial" | "intermediate" | "terminal" | "external";
 /**
  * How a state that is not terminal ends. `due`: the named alarm reconciler
  * moves it after `afterMs` at the latest. `person`: a person sees the state on
- * `surface` and acts on it there.
+ * `surface` and acts on it there. `repeat`: the caller sends `command` again,
+ * as a purge or a queue retry does, and the command goes on from the state.
+ * No state ends only by time without a reconciler.
  */
 export type MachineExit =
   | Readonly<{ kind: "due"; reconciler: string; afterMs: number }>
-  | Readonly<{ kind: "person"; surface: string }>;
+  | Readonly<{ kind: "person"; surface: string }>
+  | Readonly<{ kind: "repeat"; command: string }>;
 
 /**
  * Where the state is stored: a column, or a JSON path inside a column.

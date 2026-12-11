@@ -165,7 +165,11 @@ export const ledgerBooksSchema = StrictObject({
   packVersion: Type.Integer({ minimum: 1 }),
   /** The equity account that takes the profit of earlier business years. */
   retainedEarningsAccountCode: ledgerCodeSchema,
-  openingEntryId: Type.String(),
+  /**
+   * The live opening entry, read by its source (`opening`/`opening`). It is
+   * null while a reversed opening waits for its replacement.
+   */
+  openingEntryId: Type.Union([Type.String(), Type.Null()]),
   setUpAt: Type.String(),
 });
 export type LedgerBooks = Static<typeof ledgerBooksSchema>;
@@ -201,7 +205,8 @@ const ledgerLineSchema = StrictObject({
 });
 export type LedgerLine = Static<typeof ledgerLineSchema>;
 
-export const ledgerEntrySchema = StrictObject({
+/** The stored facts of an entry: the read and the export share them. */
+const ENTRY_FACTS = {
   entryId: Type.String(),
   bookDate: ledgerDateSchema,
   period: ledgerMonthSchema,
@@ -211,12 +216,16 @@ export const ledgerEntrySchema = StrictObject({
   confirmer: Type.Union([ledgerActorSchema, Type.Null()]),
   reversesEntryId: Type.Union([Type.String(), Type.Null()]),
   replacesEntryId: Type.Union([Type.String(), Type.Null()]),
+  postedAt: Type.String(),
+  lines: Type.Array(ledgerLineSchema),
+};
+
+export const ledgerEntrySchema = StrictObject({
+  ...ENTRY_FACTS,
   /** The entry that reverses this one, when there is one. */
   reversedByEntryId: Type.Union([Type.String(), Type.Null()]),
   /** The entry that replaces this one, when there is one. */
   replacedByEntryId: Type.Union([Type.String(), Type.Null()]),
-  postedAt: Type.String(),
-  lines: Type.Array(ledgerLineSchema),
   documentIds: Type.Array(Type.String()),
 });
 export type LedgerEntry = Static<typeof ledgerEntrySchema>;
@@ -353,8 +362,72 @@ export const parseLedgerDocument = recordParser(
 const ledgerErasureSchema = StrictObject({
   booksId: ledgerCodeSchema,
   erasedFiles: NonNegativeInteger,
+  erasedAt: Type.String(),
 });
 export const parseLedgerErasure = recordParser(
   ledgerErasureSchema,
   "ledger.erasure",
+);
+
+/** One link of an entry to a document, as the export gives it. */
+const ledgerExportLinkSchema = StrictObject({
+  documentId: Type.String(),
+  linkedAt: Type.String(),
+  actor: ledgerActorSchema,
+});
+
+/**
+ * One entry as the books store it, for the export: no derived field, so a
+ * later entry changes only its own form.
+ */
+const ledgerExportEntrySchema = StrictObject({
+  seq: PositiveInteger,
+  ...ENTRY_FACTS,
+  requestKey: Type.Union([Type.String(), Type.Null()]),
+  requestDigest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
+  links: Type.Array(ledgerExportLinkSchema),
+});
+
+const ledgerExportPeriodSchema = StrictObject({
+  month: ledgerMonthSchema,
+  state: literalUnion(LEDGER_PERIOD_STATES),
+  closedAt: Type.Union([Type.String(), Type.Null()]),
+  closedBy: Type.Union([ledgerActorSchema, Type.Null()]),
+});
+
+/**
+ * One page of the export of a set of books (Plan 110). The first page has
+ * the books, the chart, the months and the document rows; each page has at
+ * most 500 entries in the order of `seq`. The last page has the count of the
+ * entries and the export digest.
+ */
+const ledgerExportPageSchema = StrictObject({
+  head: Type.Union([
+    StrictObject({
+      books: ledgerBooksSchema,
+      accounts: Type.Array(ledgerAccountSchema),
+      periods: Type.Array(ledgerExportPeriodSchema),
+      documents: Type.Array(ledgerDocumentSchema),
+    }),
+    Type.Null(),
+  ]),
+  entries: Type.Array(ledgerExportEntrySchema),
+  nextCursor: Type.Union([
+    textLimit(Type.String({ maxLength: 100 })),
+    Type.Null(),
+  ]),
+  end: Type.Union([
+    StrictObject({
+      entryCount: NonNegativeInteger,
+      /** SHA-256, chained over the canonical form of each entry in `seq` order. */
+      digest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
+    }),
+    Type.Null(),
+  ]),
+});
+export type LedgerExportPage = Static<typeof ledgerExportPageSchema>;
+export type LedgerExportEntry = Static<typeof ledgerExportEntrySchema>;
+export const parseLedgerExportPage = recordParser(
+  ledgerExportPageSchema,
+  "ledger.export",
 );

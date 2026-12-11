@@ -88,7 +88,10 @@ export type OperatorDraftCommand =
   /** A change of the shop hours that the chat agent proposed (Plan 102). */
   | Readonly<{ family: "shop_hours"; change: ShopHoursChange }>
   /** The reversal of a ledger entry that the chat agent proposed (Plan 110). */
-  | Readonly<{ family: "ledger_entry_reverse"; reversal: LedgerEntryReverseDraft }>;
+  | Readonly<{
+      family: "ledger_entry_reverse";
+      reversal: LedgerEntryReverseDraft;
+    }>;
 
 /**
  * The draft is work of the day, so an operator confirms it. Each other draft
@@ -148,7 +151,12 @@ export type OperatorDraftError =
    */
   | Readonly<{ code: "bake_stock_unavailable" }>
   /** The shop has no saved hours, so a change of one day has no week to go into. */
-  | Readonly<{ code: "shop_hours_not_set" }>;
+  | Readonly<{ code: "shop_hours_not_set" }>
+  /**
+   * A reversal under another key came first, after the card was written:
+   * the entry that the person saw is reversed already.
+   */
+  | Readonly<{ code: "ledger_entry_already_reversed" }>;
 
 const HAND_BAKE_REFUSALS = [
   "bake_level_missing",

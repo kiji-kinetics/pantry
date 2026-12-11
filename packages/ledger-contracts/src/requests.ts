@@ -84,7 +84,18 @@ export const parsePostLedgerEntry = recordParser(
 );
 
 const reverseLedgerEntrySchema = StrictObject({
-  /** The default is the book date of the entry, or the first open month after it. */
+  /**
+   * The key of the request: the card or the form of the person. A repeat
+   * with the same key answers the reversal that it posted.
+   */
+  requestKey: textLimit(
+    Type.String({
+      minLength: 8,
+      maxLength: 128,
+      pattern: "^[A-Za-z0-9_.:-]+$",
+    }),
+  ),
+  /** The default is the book date of the entry, or today when its month is closed. */
   bookDate: Type.Optional(ledgerDateSchema),
   memo: Type.Optional(memoSchema),
   actor: ledgerActorSchema,

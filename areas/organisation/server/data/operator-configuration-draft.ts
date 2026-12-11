@@ -10,8 +10,14 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { roleMayConfigure, type ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
-import type { ControlSessionId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import {
+  roleMayConfigure,
+  type ControlRole,
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type {
+  ControlSessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { runAgentOperation } from "@kiji-kinetics/conversation/data/agent-operation-runner";
 import {
@@ -766,14 +772,16 @@ async function applyClaimedWorkflowChange(
   const db = execution.database;
   if (approver === null)
     return { ok: false, error: { code: "workflow_approver_required" } };
-  const applied = await workflowChanges.use().applyApprovedWorkflowChange(
-    env,
-    execution,
-    organisationId,
-    stored.draftId,
-    change,
-    approver,
-  );
+  const applied = await workflowChanges
+    .use()
+    .applyApprovedWorkflowChange(
+      env,
+      execution,
+      organisationId,
+      stored.draftId,
+      change,
+      approver,
+    );
   switch (applied.kind) {
     case "applied":
       break;
@@ -994,11 +1002,7 @@ export interface OrganisationBakesRpc {
   >;
 }
 
-function bakesOf(
-  env: Env,
-  organisationId: OrganisationId,
-  now: number,
-) {
+function bakesOf(env: Env, organisationId: OrganisationId, now: number) {
   return requireActiveOrganisationActor<PlacedActorRpc & OrganisationBakesRpc>({
     env,
     organisationId,
@@ -1100,9 +1104,7 @@ async function applyClaimedHandBake(
     execution,
     organisationId,
     stored,
-    code === null
-      ? { ok: true, value: true }
-      : { ok: false, error: { code } },
+    code === null ? { ok: true, value: true } : { ok: false, error: { code } },
     now,
     scope,
     boundary,
@@ -1175,6 +1177,9 @@ async function applyClaimedLedgerReversal(
     userId: stored.actorUserId,
     entryId: reversal.entryId,
     memo: reversal.reason,
+    // The card is the key: a repeat of the confirmation answers the same
+    // reversal, and another reversal in the meantime is named.
+    requestKey: `card:${stored.draftId}`,
   });
   return settleClaimedChange(
     execution,
@@ -1182,10 +1187,13 @@ async function applyClaimedLedgerReversal(
     stored,
     reversed.ok
       ? { ok: true, value: true }
-      : {
-          ok: false,
-          error: { code: "operator_draft_invalid", field: "reversal" },
-        },
+      : reversed.error === "entry_already_reversed" ||
+          reversed.error === "entry_is_reversal"
+        ? { ok: false, error: { code: "ledger_entry_already_reversed" } }
+        : {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "reversal" },
+          },
     now,
     scope,
     boundary,
@@ -1322,12 +1330,12 @@ function draftMutationScope(
               : stored.command.family === "hand_bake"
                 ? "kitchen.bake_hand_record.record"
                 : stored.command.family === "shop_hours"
-                ? "shop_hours.change"
-                : stored.command.family === "ledger_entry_reverse"
-                ? "books.entry.reverse"
-                : stored.command.family === "offer_price_allowance"
-                ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
-                : `agent.operations.${stored.command.operation.kind}`,
+                  ? "shop_hours.change"
+                  : stored.command.family === "ledger_entry_reverse"
+                    ? "books.entry.reverse"
+                    : stored.command.family === "offer_price_allowance"
+                      ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
+                      : `agent.operations.${stored.command.operation.kind}`,
   };
 }
 
@@ -1372,6 +1380,8 @@ function recordedFailure(
     case "bake_level_invalid":
     case "bake_recipe_missing":
     case "bake_level_stale":
+    case "shop_hours_not_set":
+    case "ledger_entry_already_reversed":
       return { code: receiptCode };
     case "agent_operation_conflict":
       return { code: "agent_operation_conflict", field: "record" };

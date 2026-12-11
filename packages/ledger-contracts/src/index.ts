@@ -40,6 +40,9 @@ export {
   type LedgerDocument,
   parseLedgerDocument,
   parseLedgerErasure,
+  type LedgerExportPage,
+  type LedgerExportEntry,
+  parseLedgerExportPage,
 } from "./records.ts";
 export {
   type ProvisionLedgerBooks,

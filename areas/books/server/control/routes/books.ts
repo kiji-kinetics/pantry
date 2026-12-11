@@ -45,6 +45,7 @@ export type BooksControlRoute = Readonly<{
 
 const BOOKS_PATH = /^\/v1\/control\/organisations\/([^/]+)\/books(\/.*)?$/u;
 const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
+const REQUEST_KEY = /^[A-Za-z0-9_-]{8,120}$/u;
 
 export function matchBooksControlRoute(
   pathname: string,
@@ -111,31 +112,30 @@ export async function handleBooksControlRoute(
       }),
     );
   }
+  // Each change carries the key of its request, so a repeat is safe.
+  const requestKey = request.headers.get("idempotency-key");
+  const keyed = requestKey !== null && REQUEST_KEY.test(requestKey);
   if (first === "entries" && length === 1) {
     const entry = parseBooksManualEntryRequest(body.value);
-    const requestKey = request.headers.get("idempotency-key");
-    if (
-      !entry.ok ||
-      requestKey === null ||
-      !/^[A-Za-z0-9_-]{8,128}$/u.test(requestKey)
-    )
-      return controlError("books_request_invalid", 422);
+    if (!entry.ok || !keyed) return controlError("books_request_invalid", 422);
     return answer(
       await postManualEntry(scope, {
         userId,
-        requestKey,
+        requestKey: requestKey!,
         request: entry.value,
       }),
     );
   }
   if (first === "entries" && third === "reverse" && length === 3) {
     const reverse = parseBooksReverseRequest(body.value);
-    if (!reverse.ok) return controlError("books_request_invalid", 422);
+    if (!reverse.ok || !keyed)
+      return controlError("books_request_invalid", 422);
     return answer(
       await reverseLedgerEntry(scope, {
         userId,
         entryId: second!,
         memo: reverse.value.memo,
+        requestKey: `form:${requestKey!}`,
       }),
     );
   }

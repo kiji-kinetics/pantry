@@ -7,8 +7,8 @@ freee push. A second owner decision on that day made the ledger a service of its
 
 Phase 1 is built on the branch `plan-110-ledger` (11 December 2026), not released: the engine
 `services/ledger` with the Japan pack, and the Books adapter `areas/books` with the binding,
-the setup, the Books page, manual entries, `ledger_read` and `ledger_entry_reverse`. The
-proofs are `services/ledger/tests/ledger-engine.test.ts` and
+the setup, the Books page, manual entries, `ledger_read` and `ledger_entry_reverse`, and the
+rules of section 1A with the export route. The proofs are `services/ledger/tests/ledger-engine.test.ts` and
 `workers/platform/tests/e2e/ledger-core.test.ts`. The release needs the bucket
 `pantry-ledger-apac`, the secret `LEDGER_SERVICE_TOKEN` on both Workers, the D1 patch
 `plan-110-books-binding-d1-patch.sql` and the capability backfill, with `pantry-ledger`
@@ -331,19 +331,33 @@ Plain numbers in the table size; no large figure.
 
 ### 1A. State machines and schema rules
 
-A review on 11 December 2026 added these rules. Points 2, 3, 5 and 6 are in the phase 1
-code; the others are the design for their phases.
+Two reviews on 11 December 2026 added these rules, with two owner decisions: the books stay
+in Durable Objects, and the engine gets an export route. Points 2, 3, 5, 6, 7 and 8 are in the
+phase 1 code; the others are the design for their phases.
 
 **Three kinds of state.** Each kind has one rule.
 
 | Kind                 | Rule                                                                                                                                                                                                                                           | In the ledger                                                                                                                                                        |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A fact               | No state column. The rows that name a fact give its status, and one named function computes it. No row stores a copy                                                                                                                           | An entry: `ledgerEntryStatus` of `ledger-contracts` gives `live`, `reversal`, `reversed` or `replaced` from the entries that name it                                 |
-| Work in progress     | An explicit machine in the `MachineDefinition` shape of `@kiji-kinetics/std/state-machine`: named states, events, guards, and one owner module that writes the state column. `pnpm lint:state-machines` and `pnpm lint:state-writers` check it | The month (`services/ledger/src/period.machine.ts`), a draft (phase 2), an export to a provider (phase 8), a bank line (phase 7)                                     |
+| Work in progress     | An explicit machine in the `MachineDefinition` shape of `@kiji-kinetics/std/state-machine`: named states, events, guards, and one owner module that writes the state column. `pnpm lint:state-machines` and `pnpm lint:state-writers` check it | The life of the books (`books-life.machine.ts`), the month (`period.machine.ts`), a draft (phase 2), an export to a provider (phase 8), a bank line (phase 7)        |
 | State across systems | One read function derives it each time. No status row                                                                                                                                                                                          | The month close compares the closed days of the commerce engine with the ledger entries by source key, and uses the result as a guard. Pantry D1 keeps no copy of it |
 
 The engine may import `@kiji-kinetics/std`: it is a neutral package of
 `pnpm lint:runtime-boundary`, as for the commerce engine.
+
+**The storage decision** (owner decision, 11 December 2026).
+
+- The books stay in one SQLite Durable Object for each shop. A D1 database for each shop was
+  compared and not chosen: a Worker reaches a D1 database only through a binding of its
+  config, and D1 has no transaction with a read and a decision inside it.
+- The cost rule: the books object never waits on a slow outside service, because an open
+  request is billed time. A push to a provider runs in the Pantry Worker. The only outside
+  calls in the object are R2, for a document and for the erase.
+- The path to Postgres is the contract. A later engine on Postgres has the same routes, each
+  set of books moves by export and replay, and the export digest proves the move (point 8).
+  On Postgres the one-writer rule is a lock on the books id. The SQL stays plain: integer
+  money, text dates, no function that only SQLite has.
 
 **1. Open items (phases 3 and 7).** The ledger has the balance of a supplier (買掛金), a
 payment provider (売掛金), 仮払金 and a card (未払金). It does not have which invoice, day or
@@ -384,13 +398,14 @@ itself.
 **3. Reversal rules (phase 1).** Only a live entry can be reversed. Only a reversed entry can
 be replaced.
 
-| Request                          | Refusal                  |
-| -------------------------------- | ------------------------ |
-| A second reversal of an entry    | `entry_already_reversed` |
-| The reversal of a reversal       | `entry_is_reversal`      |
-| The replacement of a live entry  | `entry_not_reversed`     |
-| The replacement of a reversal    | `entry_is_reversal`      |
-| A second replacement of an entry | `entry_already_replaced` |
+| Request                                      | Answer                    |
+| -------------------------------------------- | ------------------------- |
+| A reversal under another request key         | `entry_already_reversed`  |
+| The reversal of a reversal                   | `entry_is_reversal`       |
+| The replacement of a live entry              | `entry_not_reversed`      |
+| The replacement of a reversal                | `entry_is_reversal`       |
+| A different replacement of a replaced entry  | `entry_already_replaced`  |
+| A repeat of the same reversal or replacement | the first entry (point 7) |
 
 - The post function returns each refusal as a `Result` before it writes. The unique indexes
   stay only as a second guard.
@@ -404,12 +419,19 @@ be replaced.
 | `close`        | `open`    | `closed`  | the month has ended (`period_not_ended`); each earlier month is closed | 1     |
 | `begin_close`  | `open`    | `closing` | the same                                                               | 7     |
 | `finish_close` | `closing` | `closed`  | the balance proof of the close                                         | 7     |
+| `stop_close`   | `closing` | `open`    | none: a check failed, or an admin stops the close                      | 7     |
 
-- The month close posts entries into the month that it closes: the stock entries and the
-  fixed entries. In `closing`, the post function takes only the source kinds of the close
-  and refuses the others.
-- Phase 1 closes an open month at once, because no close entry exists yet. No route sends
-  `begin_close` before phase 7, so no month can be in `closing`.
+- `closing` is a lock. The month close posts entries into the month that it closes: the
+  stock entries and the fixed entries. In `closing`, the post function takes only the source
+  kinds of the close and refuses the others.
+- The checks of the close (no draft waits, each closed day has its entry, cash and bank
+  agree) run inside `closing`, not as reads of the adapter before a close call.
+- `stop_close` happens when a check fails or an admin stops the close. The close entries that
+  were posted stay; the next close finds them by their source keys. A close that stopped half
+  way stays in `closing` until the next close call goes on or a person stops it.
+- Phase 1 closes an open month at once, because no close entry exists yet. A repeat of the
+  close answers the months. No route sends `begin_close` before phase 7, so no month can be
+  in `closing`.
 - `closed` is terminal: a closed month never opens again. A later change goes to an open
   month. The reversal of an entry of a closed month takes the date of today, or a date that
   the person gives in an open month.
@@ -430,10 +452,106 @@ second guard.
 - `pnpm lint:ledger-spec` compares each pack with `services/ledger/src/packs/published.json`.
   It fails when a code is gone or changed, and when a new code comes without a new version.
 
+**7. Safety under asynchrony (phase 1).** The owner's goal: each state transition is safe
+under asynchrony. The rules:
+
+1. One transaction for each transition, with no await between the check and the write. The
+   state check of a command is inside its transaction, not in the route before the body is
+   read.
+2. Outside I/O splits a transition in two. The first writes an intent state, then the I/O
+   runs, then the second writes the end state. A repeat of the same command goes on from the
+   intent state. `add_document` is the pattern when no intent state is needed: put the file,
+   then insert the row with a second check; when that check refuses, the file goes again.
+3. Each command has a key. A repeat of the same request answers the first result. A
+   different request under the same key is refused.
+4. A command that follows a decision of a person carries what the person saw. For a draft
+   (phase 5) that is its version, and the engine refuses with `decision_stale` when it
+   differs. For a reversal card it is the request key of the card (below).
+5. No state ends only by time, because the object has no alarm. Each state of each machine
+   names who moves it on: a person, a repeat of the command (`repeat` in the machine shape),
+   a queue retry or the next request.
+6. Arrival order means nothing. A queue message can come more than one time, in any order,
+   after its month closed and after the books were erased.
+
+_The life of the books_ is an explicit machine (`books-life.machine.ts`). Its state is in one
+small table that the erase keeps.
+
+| Event          | From                    | To            | Guards                                        | Who moves it on               |
+| -------------- | ----------------------- | ------------- | --------------------------------------------- | ----------------------------- |
+| provision      | none                    | `provisioned` | the id was never erased (`books_erased`)      | the setup of the app          |
+| `set_up`       | `provisioned`           | `set_up`      | the chart and a balanced opening entry        | a person                      |
+| `begin_erase`  | `provisioned`, `set_up` | `erasing`     | the operator token                            | the erase call, or its repeat |
+| `finish_erase` | `erasing`               | `erased`      | no file is left under the prefix of the books | terminal                      |
+
+- `erasing` is written first, in one synchronous step. From then each other route answers
+  `books_erasing`, also a post and an `add_document` that were already past the
+  authorization. The erase then deletes the files page by page. A repeat of the erase goes
+  on.
+- `finish_erase` is one transaction: it drops each ledger table and sets the state to
+  `erased` with the time. No `deleteAll`: the life row and the installation stay as the
+  tombstone, for ever, so the app's token still learns `books_erased`.
+- In `erased`, provision answers `books_erased` (the id is never used again), the erase
+  answers its first result, and each other route answers `books_erased`. A queue consumer
+  drops a message on `books_erased` and retries on `books_not_found`.
+- Before this rule, the erase awaited R2 and then called `deleteAll`: an `add_document` in
+  between left a file after the purge, a post in between answered 200 and was gone, a stop in
+  between left rows with no files, and the empty object was equal to one that never had books.
+
+_A repeated command_ (its answer lost, then sent again):
+
+| Command        | Key                                                                                    | A repeat of the same request                    | A different request under the key |
+| -------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------- |
+| provision      | the books id and the app                                                               | the same books                                  | `books_already_provisioned`       |
+| `set_up`       | the books id, with the digest of the request                                           | the books state                                 | `books_already_set_up`            |
+| post           | the source kind and id, with the digest of the request (`request_digest` of the entry) | the first entry, also when it is reversed since | `source_conflict`                 |
+| replacement    | the replaced entry, with the digest of the request                                     | the replacement                                 | `entry_already_replaced`          |
+| reverse        | a request key that the caller gives (the card or the form), stored on the reversal     | the existing reversal                           | `entry_already_reversed`          |
+| close          | the month                                                                              | the months                                      | none                              |
+| add account    | the code, with its names and its kind                                                  | the books state                                 | `account_exists`                  |
+| link document  | the entry and the document                                                             | the entry                                       | none                              |
+| `add_document` | the SHA-256 of the file                                                                | the first document                              | none                              |
+| erase          | the books id                                                                           | goes on, then the first result                  | none                              |
+
+The adapter needs no second read after a refusal: `postManualEntry` passes the engine's
+answer on.
+
+_A stale decision_ ends as `stale` in place of `applied`:
+
+- A reversal card: the confirmation carries the request key of the card (`card:<draft id>`).
+  When a different request reversed the entry in the meantime, the answer is
+  `entry_already_reversed`, and the card says that the entry is reversed already. A month that
+  closed in the meantime does not block it: the reversal takes the date of today (point 4).
+- A draft (phase 5): the confirmation carries the version of the draft that the person saw;
+  a newer version answers `decision_stale`.
+
+_The opening entry_ is read by its source (`opening`/`opening`): `openingEntryId` is the live
+opening, and null while a reversed opening waits for its replacement. No column stores it.
+
+**8. The export route (phase 1).**
+
+- One read route gives the whole books in pages, in the order of `seq`: the books row, the
+  accounts, the sub-accounts, the months and the document rows (not the files) on the first
+  page, and each entry with its lines and its document links. A file comes from the document
+  file route.
+- It writes nothing. The app token with the read scope and the operator token can call it.
+- The last page has the count of the entries and the export digest: a SHA-256 chain over the
+  canonical form of each entry in `seq` order. The cursor carries the chain from page to page,
+  so the digest does not depend on the page size. Two exports of the same books have the same
+  digest; a new entry or a new link changes it.
+- Uses: the backup of the books beside the monthly pack (phase 4), the archive download
+  (phase 4) and a move to a different engine.
+- Not built now: the import. Its design: operator only, into books that are provisioned and
+  empty; it keeps each id, `seq` and `posted_at`, and it ends when its digest equals the
+  export digest.
+- Open for the owner, default not built: a hash chain in the books (each entry stores the hash
+  of the entry before it). The export digest gives the proof of a move without a schema
+  change.
+
 **The erase route.** The books of a shop are in one Durable Object, and they are legal
 records for up to 10 years.
 
-- Only the operator token calls the erase route. An app token cannot.
+- Only the operator token calls the erase route. An app token cannot. The erase follows the
+  life of the books (point 7).
 - Pantry calls it only from the purge of an Organisation (ORG-01). Phase 4 adds the rule
   `books_archive_required` before the purge: when the books have documents, the delete of an
   archived Organisation waits until the owner downloads the archive or confirms that the
@@ -811,7 +929,8 @@ Each phase ships alone and is useful alone.
    the binding, the setup with the business year and the opening entry, the Books page with
    the trial balance and the account ledger, manual entries, `ledger_read` and
    `ledger_entry_reverse`. The rules of 1A: the migration runner, the reversal rules, the
-   month machine with `close` only, the triggers of the chart and the pack version.
+   month machine with `close` only, the triggers of the chart, the pack version, the life of
+   the books with its tombstone, the repeat answers and the export route.
 2. **The day close.** The engine close and summary, the cash step with the drawer and the
    safe, the Register entry, the posting from the feed through the queue of Books with a
    draft on a failure and a retry when the engine does not answer, store

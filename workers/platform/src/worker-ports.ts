@@ -506,10 +506,18 @@ shopHours.register({
 // A confirmed reversal of a ledger entry that the chat agent proposed posts
 // the reversal as the Books page does (Plan 110).
 booksEntries.register({
-  reverseEntry: async ({ env, db, organisationId, userId, entryId, memo }) => {
+  reverseEntry: async ({
+    env,
+    db,
+    organisationId,
+    userId,
+    entryId,
+    memo,
+    requestKey,
+  }) => {
     const reversed = await reverseLedgerEntry(
       { env, db, organisationId },
-      { userId, entryId, memo },
+      { userId, entryId, memo, requestKey },
     );
     return reversed.ok
       ? { ok: true, value: true }

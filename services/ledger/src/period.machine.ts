@@ -2,11 +2,12 @@ import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
 /**
  * A month of the books (Plan 110). A month with no row is open. Phase 1
- * closes an open month at once (`close`). The month close of phase 7 posts
- * its own entries first: `begin_close` moves the month to `closing`, where
- * the engine takes only the entries of the close, and `finish_close` closes
- * it. No route sends `begin_close` before phase 7. A closed month never opens
- * again: a later change goes to an open month.
+ * closes an open month at once (`close`); a repeat of the close answers the
+ * months. The month close of phase 7 is a lock: `begin_close` moves the month
+ * to `closing`, where the engine takes only the entries of the close and runs
+ * its checks; `finish_close` closes it, and `stop_close` opens it again when
+ * a check fails or an admin stops it. No route sends these before phase 7. A
+ * closed month never opens again: a later change goes to an open month.
  */
 export const LEDGER_PERIOD_MACHINE = {
   name: "ledger_period",
@@ -20,8 +21,9 @@ export const LEDGER_PERIOD_MACHINE = {
     },
     closing: {
       kind: "intermediate",
-      meaning: "The close posts its entries; the month takes no other entry.",
-      exit: { kind: "person", surface: "app_books" },
+      meaning:
+        "The close posts its entries and runs its checks; the month takes no other entry.",
+      exit: { kind: "repeat", command: "close_period" },
     },
     closed: {
       kind: "terminal",
@@ -49,6 +51,13 @@ export const LEDGER_PERIOD_MACHINE = {
       to: "closed",
       by: ["app", "person"],
       guards: ["balance_proved"],
+    },
+    {
+      event: "stop_close",
+      from: ["closing"],
+      to: "open",
+      by: ["app", "person"],
+      guards: [],
     },
   ],
 } as const satisfies MachineDefinition<"open" | "closing" | "closed">;

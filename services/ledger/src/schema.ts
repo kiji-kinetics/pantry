@@ -7,6 +7,19 @@
 /** The version of the baseline. Each migration step adds one. */
 export const LEDGER_BASELINE_VERSION = 1;
 
+/**
+ * The life of the books (books-life.machine.ts): one row. The erase drops
+ * every other table and keeps this one as the tombstone of the books.
+ */
+const LIFE_TABLE = `
+CREATE TABLE ledger_life (
+  state TEXT NOT NULL
+    CHECK (state IN ('provisioned', 'set_up', 'erasing', 'erased')),
+  changed_at TEXT NOT NULL,
+  erased_files INTEGER
+);
+`;
+
 const TABLES = `
 CREATE TABLE ledger_schema (
   version INTEGER NOT NULL
@@ -32,7 +45,7 @@ CREATE TABLE ledger_books (
   pack TEXT NOT NULL,
   pack_version INTEGER NOT NULL CHECK (pack_version >= 1),
   retained_earnings_account_code TEXT NOT NULL,
-  opening_entry_id TEXT NOT NULL,
+  setup_digest TEXT NOT NULL,
   set_up_at TEXT NOT NULL
 );
 
@@ -72,6 +85,8 @@ CREATE TABLE ledger_entry (
   confirmer_id TEXT,
   reverses_entry_id TEXT,
   replaces_entry_id TEXT,
+  request_key TEXT,
+  request_digest TEXT NOT NULL,
   posted_at TEXT NOT NULL,
   CHECK (reverses_entry_id IS NULL OR replaces_entry_id IS NULL)
 );
@@ -194,17 +209,58 @@ BEGIN SELECT RAISE(ABORT, 'account_has_lines'); END;
 
 /** True when the object holds books. A read; it writes nothing. */
 export function schemaExists(sql: SqlStorage): boolean {
+  return tableExists(sql, "ledger_schema");
+}
+
+/** True when the object has an installation, also after the erase. */
+export function installationExists(sql: SqlStorage): boolean {
+  return tableExists(sql, "ledger_installation");
+}
+
+/** The state of the life of the books, or `none` before the provision. */
+export function lifeState(
+  sql: SqlStorage,
+): "none" | "provisioned" | "set_up" | "erasing" | "erased" {
+  if (!tableExists(sql, "ledger_life")) return "none";
+  const state = sql.exec("SELECT state FROM ledger_life").toArray()[0]?.state;
+  return state === "provisioned" ||
+    state === "set_up" ||
+    state === "erasing" ||
+    state === "erased"
+    ? state
+    : "none";
+}
+
+function tableExists(sql: SqlStorage, name: string): boolean {
   return (
     sql
       .exec(
-        "SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = 'ledger_schema'",
+        "SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = ?",
+        name,
       )
       .toArray().length > 0
   );
 }
 
+/**
+ * Drops each table of the books but the life row and the installation, in
+ * the transaction of the erase. They stay as the tombstone, so the app's
+ * token still opens the books and reads `books_erased`. A dropped table
+ * takes its triggers and its indexes with it.
+ */
+export function dropBooksTables(sql: SqlStorage): void {
+  const tables = sql
+    .exec(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'ledger\\_%' ESCAPE '\\' AND name NOT IN ('ledger_life', 'ledger_installation')",
+    )
+    .toArray()
+    .map((row) => String(row.name));
+  for (const table of tables) sql.exec(`DROP TABLE ${table}`);
+}
+
 /** Creates the baseline tables of a new set of books. */
 export function createSchema(sql: SqlStorage): void {
+  sql.exec(LIFE_TABLE);
   sql.exec(TABLES);
   sql.exec(INDEXES);
   sql.exec(IMMUTABLE_TABLES.map(immutableTriggers).join("\n"));

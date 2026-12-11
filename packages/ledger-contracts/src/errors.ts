@@ -6,6 +6,10 @@ export const LEDGER_ERROR_STATUS = {
   unauthorized: 401,
   forbidden: 403,
   books_not_found: 404,
+  /** The erase of the books runs; a repeat of the erase goes on. */
+  books_erasing: 409,
+  /** The books were erased. The id is never used again. */
+  books_erased: 410,
   entry_not_found: 404,
   document_not_found: 404,
   books_already_provisioned: 409,
@@ -23,7 +27,8 @@ export const LEDGER_ERROR_STATUS = {
   period_before_books: 422,
   period_not_open: 409,
   period_not_ended: 409,
-  source_already_posted: 409,
+  /** A different request under the source key of a posted entry. */
+  source_conflict: 409,
   entry_already_reversed: 409,
   entry_is_reversal: 409,
   entry_not_reversed: 409,

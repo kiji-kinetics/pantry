@@ -55,42 +55,9 @@
   font-weight: normal;
 }
 
-.books-table thead th {
-  color: var(--pantry-ink-muted);
-}
-
-.books-table tfoot th,
-.books-table tfoot td {
-  color: var(--pantry-ink-strong);
-  border-bottom: none;
-}
-
 .books-number {
   text-align: end !important;
   white-space: nowrap;
-}
-
-.books-nowrap {
-  white-space: nowrap;
-}
-
-/* A row link is text in its table: no ring of the global button. */
-.books-row-link {
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  min-height: 0;
-  background: none;
-  color: var(--pantry-ink-strong);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.books-row-link:hover,
-.books-row-link:focus-visible {
-  text-decoration: underline;
 }
 
 .books-detail {
@@ -199,9 +166,11 @@
 
 /* The month, the account ledger and a new entry need the width of a table. */
 .side-drawer.books-drawer[open] {
-  inline-size: min(680px, 100vw);
+  inline-size: min(760px, 100vw);
 }
 
-.books-scroll {
-  overflow-x: auto;
+.books-ledger-memo {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }

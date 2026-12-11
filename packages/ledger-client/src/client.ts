@@ -12,6 +12,7 @@ import {
   parseLedgerEntry,
   parseLedgerEntryList,
   parseLedgerErasure,
+  parseLedgerExportPage,
   parseLedgerPeriodList,
   parseLedgerTrialBalance,
   type AddLedgerAccount,
@@ -26,6 +27,7 @@ import {
   type LedgerEntryList,
   type LedgerEntryQuery,
   type LedgerErrorCode,
+  type LedgerExportPage,
   type LedgerPeriodList,
   type LedgerRouteKind,
   type LedgerTrialBalance,
@@ -255,6 +257,21 @@ export class LedgerClient {
       {},
       undefined,
       parseLedgerPeriodList,
+    );
+  }
+
+  /** One page of the export; give the `nextCursor` of a page for the next one. */
+  exportBooks(
+    booksId: string,
+    cursor?: string,
+  ): Promise<LedgerResult<LedgerExportPage>> {
+    return this.#call(
+      "export_books",
+      booksId,
+      {},
+      undefined,
+      parseLedgerExportPage,
+      new URLSearchParams(cursor === undefined ? {} : { cursor }),
     );
   }
 

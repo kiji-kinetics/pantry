@@ -6,7 +6,10 @@ import {
   controlWrite,
   readCookie,
 } from "@kiji-kinetics/control/portal/control-client";
-import { type ConfigurationDraftView, parseConfigurationDraft } from "@kiji-kinetics/control-api/portal/configuration-drafts";
+import {
+  type ConfigurationDraftView,
+  parseConfigurationDraft,
+} from "@kiji-kinetics/control-api/portal/configuration-drafts";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { chatText } from "./chat-messages";
@@ -52,6 +55,8 @@ export const CONFIGURATION_MESSAGES = defineMessages({
       requesterOnly: "Only the person who asked can confirm this change.",
       shopHoursNotSet:
         "The shop has no saved hours yet. Set the week on the Hours & roster page first.",
+      entryAlreadyReversed:
+        "This entry was reversed after this card was written. Nothing changed. See it on the Books page.",
       failed: "Pantry could not make this change. Nothing changed. Try again.",
     },
   },
@@ -95,6 +100,8 @@ export const CONFIGURATION_MESSAGES = defineMessages({
       requesterOnly: "この変更を確認できるのは、依頼した本人だけです。",
       shopHoursNotSet:
         "お店の営業時間がまだ保存されていません。先に「営業時間とシフト」ページで1週間の時間を設定してください。",
+      entryAlreadyReversed:
+        "このカードを作った後に、この仕訳は取り消されました。何も変わっていません。帳簿ページで確認してください。",
       failed:
         "Pantry はこの変更を行えませんでした。何も変わっていません。もう一度お試しください。",
     },
@@ -172,6 +179,8 @@ function configurationRefusalText(code: unknown): string {
       return text.requesterOnly;
     case "shop_hours_not_set":
       return text.shopHoursNotSet;
+    case "ledger_entry_already_reversed":
+      return text.entryAlreadyReversed;
     default:
       return text.failed;
   }

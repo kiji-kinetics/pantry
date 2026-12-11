@@ -7,7 +7,7 @@ import type {
   LedgerDocumentKind,
 } from "@kiji-kinetics/ledger-contracts";
 
-import { sqlNumber, sqlRows, sqlText, type SqlRow } from "./sql.ts";
+import { sqlActor, sqlNumber, sqlRows, sqlText, type SqlRow } from "./sql.ts";
 
 export type LedgerBucket = Readonly<{
   put(
@@ -22,13 +22,6 @@ export type LedgerBucket = Readonly<{
 
 export function documentPrefix(booksId: string): string {
   return `books/${booksId}/`;
-}
-
-export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
 }
 
 export function readDocument(
@@ -99,9 +92,16 @@ export async function eraseDocumentFiles(
   return erased;
 }
 
+/** Each document of the books, in the order of arrival. */
+export function listDocuments(sql: SqlStorage): LedgerDocument[] {
+  return sqlRows(
+    sql,
+    "SELECT * FROM ledger_document ORDER BY received_at, document_id",
+  ).map((row) => documentOf(sql, row));
+}
+
 function documentOf(sql: SqlStorage, row: SqlRow): LedgerDocument {
   const documentId = sqlText(row, "document_id");
-  const actorKind = sqlText(row, "actor_kind");
   return {
     documentId,
     kind: sqlText(row, "kind") as LedgerDocumentKind,
@@ -110,15 +110,7 @@ function documentOf(sql: SqlStorage, row: SqlRow): LedgerDocument {
     byteSize: sqlNumber(row, "byte_size"),
     fileName: sqlText(row, "file_name"),
     receivedAt: sqlText(row, "received_at"),
-    actor: {
-      kind:
-        actorKind === "agent"
-          ? "agent"
-          : actorKind === "app"
-            ? "app"
-            : "person",
-      id: sqlText(row, "actor_id"),
-    },
+    actor: sqlActor(row, "actor")!,
     entryIds: sqlRows(
       sql,
       "SELECT entry_id FROM ledger_entry_document WHERE document_id = ? ORDER BY linked_at, entry_id",

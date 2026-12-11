@@ -27,11 +27,19 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 import { machineTransition } from "@kiji-kinetics/std/state-machine";
 
+import { LEDGER_BOOKS_LIFE_MACHINE } from "./books-life.machine.ts";
 import { ledgerPack, type LedgerPackData } from "./packs/index.ts";
 import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
-import { createSchema, schemaExists } from "./schema.ts";
+import {
+  createSchema,
+  dropBooksTables,
+  installationExists,
+  lifeState,
+  schemaExists,
+} from "./schema.ts";
 import {
   type SqlRow,
+  sqlActor,
   sqlRows,
   sqlText,
   sqlNumber,
@@ -72,7 +80,16 @@ export type LedgerInstallationRow = Readonly<{
   scopes: readonly string[];
 }>;
 
-/** The domain of the books in one object. Each change runs in one transaction. */
+/** What a call of the erase finds: the erase goes on, or it ended before. */
+export type LedgerEraseStep =
+  | Readonly<{ state: "erasing" }>
+  | Readonly<{ state: "erased"; erasedFiles: number; erasedAt: string }>;
+
+/**
+ * The domain of the books in one object. Each change runs in one transaction
+ * with its state check inside it, so no await comes between the check and
+ * the write.
+ */
 export class LedgerBooksStore {
   readonly #storage: DurableObjectStorage;
   readonly #sql: SqlStorage;
@@ -108,8 +125,30 @@ export class LedgerBooksStore {
     }
   }
 
+  /** A change of live books: the life check is the first step of its transaction. */
+  #change<T>(run: () => LedgerOutcome<T>): LedgerOutcome<T> {
+    return this.#transaction(() => {
+      const closed = this.lifeRefusal();
+      return closed === undefined ? run() : { ok: false, refusal: closed };
+    });
+  }
+
   exists(): boolean {
     return schemaExists(this.#sql);
+  }
+
+  /** The refusal of each route but the erase when the books are not live. */
+  lifeRefusal(): LedgerRefusal | undefined {
+    switch (lifeState(this.#sql)) {
+      case "none":
+        return { code: "books_not_found", message: "No such books" };
+      case "erasing":
+        return { code: "books_erasing", message: "The books are being erased" };
+      case "erased":
+        return { code: "books_erased", message: "The books were erased" };
+      default:
+        return undefined;
+    }
   }
 
   /** Makes the books of an app, or answers the same books to the same app. */
@@ -119,8 +158,14 @@ export class LedgerBooksStore {
     scopes: readonly string[],
   ): LedgerOutcome<LedgerBooksState> {
     return this.#transaction(() => {
-      if (!this.exists()) {
+      const life = lifeState(this.#sql);
+      if (life === "erased" || life === "erasing") return this.#closed();
+      if (life === "none") {
         createSchema(this.#sql);
+        this.#sql.exec(
+          "INSERT INTO ledger_life (state, changed_at) VALUES ('provisioned', ?)",
+          this.#clock.now(),
+        );
         this.#sql.exec(
           "INSERT INTO ledger_installation (installation_id, app_id, external_reference, scopes, installed_at) VALUES (?, ?, ?, ?, ?)",
           installationId,
@@ -145,7 +190,7 @@ export class LedgerBooksStore {
   }
 
   installation(installationId: string): LedgerInstallationRow | undefined {
-    if (!this.exists()) return undefined;
+    if (!installationExists(this.#sql)) return undefined;
     const row = sqlRows(
       this.#sql,
       "SELECT installation_id, app_id, external_reference, scopes FROM ledger_installation WHERE installation_id = ?",
@@ -174,11 +219,22 @@ export class LedgerBooksStore {
     };
   }
 
-  /** The setup: the form, the business year, the chart and the opening entry. */
-  setUp(input: SetUpLedgerBooks): LedgerOutcome<LedgerBooksState> {
-    return this.#transaction(() => {
+  /**
+   * The setup: the form, the business year, the chart and the opening entry.
+   * A repeat of the same request answers the books.
+   */
+  setUp(
+    input: SetUpLedgerBooks,
+    digest: string,
+  ): LedgerOutcome<LedgerBooksState> {
+    return this.#change(() => {
       if (this.#books() !== undefined)
-        return refused("books_already_set_up", "The books are set up");
+        return sqlText(
+          sqlRows(this.#sql, "SELECT setup_digest FROM ledger_books")[0]!,
+          "setup_digest",
+        ) === digest
+          ? done(this.readState())
+          : refused("books_already_set_up", "The books are set up");
       const pack = ledgerPack(input.pack);
       const chart = pack.chart(input.form);
       const accounts = chart?.accounts ?? input.accounts;
@@ -210,9 +266,8 @@ export class LedgerBooksStore {
         const added = this.#insertSubAccount(pack, subAccount);
         if (!added.ok) return added;
       }
-      const openingEntryId = this.#clock.newId("ent");
       this.#sql.exec(
-        "INSERT INTO ledger_books (books_id, form, business_year_start_month, first_month, currency, tax_method, pack, pack_version, retained_earnings_account_code, opening_entry_id, set_up_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO ledger_books (books_id, form, business_year_start_month, first_month, currency, tax_method, pack, pack_version, retained_earnings_account_code, setup_digest, set_up_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         this.#booksId,
         input.form,
         input.businessYearStartMonth,
@@ -222,7 +277,7 @@ export class LedgerBooksStore {
         input.pack,
         pack.version,
         retainedEarnings,
-        openingEntryId,
+        digest,
         this.#clock.now(),
       );
       const opening = this.#post(
@@ -233,17 +288,115 @@ export class LedgerBooksStore {
           actor: input.actor,
           lines: input.opening.lines,
         },
-        openingEntryId,
+        this.#clock.newId("ent"),
+        { digest },
+      );
+      const move = machineTransition(
+        LEDGER_BOOKS_LIFE_MACHINE,
+        "provisioned",
+        "set_up",
+        { opening_balanced: () => opening.ok },
       );
       if (!opening.ok) return opening;
+      if (!move.allowed)
+        return refused("books_already_set_up", "The books are set up");
+      this.#sql.exec(
+        "UPDATE ledger_life SET state = ?, changed_at = ?",
+        move.to,
+        this.#clock.now(),
+      );
       return done(this.readState());
     });
   }
 
-  addAccount(input: AddLedgerAccount): LedgerOutcome<LedgerBooksState> {
+  /**
+   * The first step of the erase: the books move to `erasing`, so each other
+   * route refuses from now. A repeat finds the erase as it stands.
+   */
+  beginErase(): LedgerOutcome<LedgerEraseStep> {
     return this.#transaction(() => {
+      const life = lifeState(this.#sql);
+      if (life === "none") return refused("books_not_found", "No such books");
+      if (life === "erased") return done(this.#erasure());
+      if (life === "erasing") return done({ state: "erasing" });
+      const move = machineTransition(
+        LEDGER_BOOKS_LIFE_MACHINE,
+        life,
+        "begin_erase",
+      );
+      if (!move.allowed) return refused("books_not_found", "No such books");
+      this.#sql.exec(
+        "UPDATE ledger_life SET state = ?, changed_at = ?",
+        move.to,
+        this.#clock.now(),
+      );
+      return done({ state: "erasing" });
+    });
+  }
+
+  /**
+   * The last step of the erase, after the files: one transaction drops each
+   * table of the books and keeps the life row as the tombstone.
+   */
+  finishErase(
+    erasedFiles: number,
+    noFileLeft: boolean,
+  ): LedgerOutcome<LedgerEraseStep> {
+    return this.#transaction(() => {
+      const life = lifeState(this.#sql);
+      if (life === "erased") return done(this.#erasure());
+      if (life !== "erasing")
+        return refused("books_not_found", "No such books");
+      const move = machineTransition(
+        LEDGER_BOOKS_LIFE_MACHINE,
+        life,
+        "finish_erase",
+        { no_file_left: () => noFileLeft },
+      );
+      if (!move.allowed)
+        return refused("books_erasing", "Files of the books remain");
+      dropBooksTables(this.#sql);
+      this.#sql.exec(
+        "UPDATE ledger_life SET state = ?, changed_at = ?, erased_files = ?",
+        move.to,
+        this.#clock.now(),
+        erasedFiles,
+      );
+      return done(this.#erasure());
+    });
+  }
+
+  #erasure(): LedgerEraseStep {
+    const row = sqlRows(
+      this.#sql,
+      "SELECT changed_at, erased_files FROM ledger_life",
+    )[0]!;
+    return {
+      state: "erased",
+      erasedFiles: sqlNumber(row, "erased_files"),
+      erasedAt: sqlText(row, "changed_at"),
+    };
+  }
+
+  #closed(): LedgerOutcome<never> {
+    const refusal = this.lifeRefusal()!;
+    return refused(refusal.code, refusal.message);
+  }
+
+  addAccount(input: AddLedgerAccount): LedgerOutcome<LedgerBooksState> {
+    return this.#change(() => {
       const books = this.#books();
       if (books === undefined) return notSetUp();
+      // A repeat of the same account answers the books.
+      const same = sqlRows(
+        this.#sql,
+        "SELECT 1 AS same FROM ledger_account WHERE code = ? AND name_ja = ? AND name_en = ? AND kind = ?",
+        input.code,
+        input.nameJa,
+        input.nameEn,
+        input.kind,
+      );
+      if (same.length > 0) return done(this.readState());
       const position = sqlNumber(
         sqlRows(this.#sql, "SELECT COUNT(*) AS count FROM ledger_account")[0]!,
         "count",
@@ -261,7 +414,7 @@ export class LedgerBooksStore {
     accountCode: string,
     input: RenameLedgerAccount,
   ): LedgerOutcome<LedgerBooksState> {
-    return this.#transaction(() => {
+    return this.#change(() => {
       if (this.#books() === undefined) return notSetUp();
       const changed = sqlRows(
         this.#sql,
@@ -277,18 +430,29 @@ export class LedgerBooksStore {
   }
 
   addSubAccount(input: AddLedgerSubAccount): LedgerOutcome<LedgerBooksState> {
-    return this.#transaction(() => {
+    return this.#change(() => {
       const books = this.#books();
       if (books === undefined) return notSetUp();
+      const same = sqlRows(
+        this.#sql,
+        "SELECT 1 AS same FROM ledger_sub_account WHERE account_code = ? AND code = ? AND name_ja = ? AND name_en = ? AND role = ?",
+        input.accountCode,
+        input.code,
+        input.nameJa,
+        input.nameEn,
+        input.role,
+      );
+      if (same.length > 0) return done(this.readState());
       const added = this.#insertSubAccount(ledgerPack(books.pack), input);
       return added.ok ? done(this.readState()) : added;
     });
   }
 
-  post(input: PostLedgerEntry): LedgerOutcome<LedgerEntry> {
-    return this.#transaction(() => {
+  /** Posts an entry. A repeat of the same request answers the first entry. */
+  post(input: PostLedgerEntry, digest: string): LedgerOutcome<LedgerEntry> {
+    return this.#change(() => {
       if (this.#books() === undefined) return notSetUp();
-      return this.#post(input, this.#clock.newId("ent"));
+      return this.#post(input, this.#clock.newId("ent"), { digest });
     });
   }
 
@@ -299,8 +463,9 @@ export class LedgerBooksStore {
   reverse(
     entryId: string,
     input: ReverseLedgerEntry,
+    digest: string,
   ): LedgerOutcome<LedgerEntry> {
-    return this.#transaction(() => {
+    return this.#change(() => {
       if (this.#books() === undefined) return notSetUp();
       const entry = this.readEntry(entryId);
       if (entry === undefined)
@@ -311,11 +476,22 @@ export class LedgerBooksStore {
           "entry_is_reversal",
           `Entry ${entryId} reverses ${entry.reversesEntryId}; post a new entry instead`,
         );
-      if (status !== "live")
-        return refused(
-          "entry_already_reversed",
-          `Entry ${entryId} is reversed by ${entry.reversedByEntryId}`,
-        );
+      if (status !== "live") {
+        // A repeat of the request that reversed it answers that reversal.
+        const first = sqlRows(
+          this.#sql,
+          "SELECT request_key, request_digest FROM ledger_entry WHERE entry_id = ?",
+          entry.reversedByEntryId!,
+        )[0];
+        return first !== undefined &&
+          sqlOptionalText(first, "request_key") === input.requestKey &&
+          sqlText(first, "request_digest") === digest
+          ? done(this.readEntry(entry.reversedByEntryId!)!)
+          : refused(
+              "entry_already_reversed",
+              `Entry ${entryId} is reversed by ${entry.reversedByEntryId}`,
+            );
+      }
       const bookDate =
         input.bookDate ??
         (this.#periodState(entry.period) === "open"
@@ -333,7 +509,7 @@ export class LedgerBooksStore {
           lines: entry.lines.map(reversedLine),
         },
         this.#clock.newId("ent"),
-        entryId,
+        { digest, key: input.requestKey, reverses: entryId },
       );
     });
   }
@@ -343,7 +519,7 @@ export class LedgerBooksStore {
     documentId: string,
     actor: LedgerActor,
   ): LedgerOutcome<LedgerEntry> {
-    return this.#transaction(() => {
+    return this.#change(() => {
       if (this.readEntry(entryId) === undefined)
         return refused("entry_not_found", `No entry ${entryId}`);
       if (!this.#documentExists(documentId))
@@ -354,8 +530,8 @@ export class LedgerBooksStore {
         entryId,
         documentId,
       );
-      if (linked.length > 0)
-        return refused("document_already_linked", "The document is linked");
+      // A repeat of the link answers the entry; a link changes nothing else.
+      if (linked.length > 0) return done(this.readEntry(entryId)!);
       this.#insertLink(entryId, documentId, actor);
       return done(this.readEntry(entryId)!);
     });
@@ -457,11 +633,13 @@ export class LedgerBooksStore {
     month: string,
     actor: LedgerActor,
   ): LedgerOutcome<LedgerPeriodList> {
-    return this.#transaction(() => {
+    return this.#change(() => {
       const books = this.#books();
       if (books === undefined) return notSetUp();
       if (month < books.firstMonth)
         return refused("period_before_books", `${month} is before the books`);
+      // A repeat of the close answers the months.
+      if (this.#periodState(month) === "closed") return this.listPeriods();
       const earlier = monthsBetween(books.firstMonth, month).slice(0, -1);
       const open = earlier.find((each) => this.#periodState(each) !== "closed");
       const move = machineTransition(
@@ -538,11 +716,20 @@ export class LedgerBooksStore {
     );
   }
 
+  /**
+   * The one post function. A repeat of the request that posted the first
+   * entry of a source, or the replacement of an entry, answers that entry,
+   * also when it was reversed since; a different request under the same key
+   * is refused.
+   */
   #post(
     input: PostLedgerEntry,
     entryId: string,
-    reversesEntryId?: string,
+    request: Readonly<{ digest: string; key?: string; reverses?: string }>,
   ): LedgerOutcome<LedgerEntry> {
+    const reversesEntryId = request.reverses;
+    const repeated = this.#repeatOf(input, request.digest, reversesEntryId);
+    if (repeated !== undefined) return repeated;
     const books = this.#books()!;
     const period = input.bookDate.slice(0, 7);
     if (!validDate(input.bookDate))
@@ -554,19 +741,6 @@ export class LedgerBooksStore {
     const lines = this.#lines(ledgerPack(books.pack), input.lines);
     if (!lines.ok) return lines;
     const replaces = input.replacesEntryId;
-    if (reversesEntryId === undefined && replaces === undefined) {
-      const first = sqlRows(
-        this.#sql,
-        "SELECT entry_id FROM ledger_entry WHERE source_kind = ? AND source_id = ? AND reverses_entry_id IS NULL AND replaces_entry_id IS NULL",
-        input.source.kind,
-        input.source.id,
-      )[0];
-      if (first !== undefined)
-        return refused(
-          "source_already_posted",
-          `The source has the entry ${sqlText(first, "entry_id")}`,
-        );
-    }
     if (replaces !== undefined) {
       // Only a reversed entry can be replaced, one time.
       const target = this.readEntry(replaces);
@@ -577,11 +751,6 @@ export class LedgerBooksStore {
         return refused("entry_is_reversal", "A reversal cannot be replaced");
       if (status === "live")
         return refused("entry_not_reversed", `Reverse ${replaces} first`);
-      if (status === "replaced")
-        return refused(
-          "entry_already_replaced",
-          `Entry ${replaces} is replaced by ${target.replacedByEntryId}`,
-        );
       if (
         target.source.kind !== input.source.kind ||
         target.source.id !== input.source.id
@@ -603,7 +772,7 @@ export class LedgerBooksStore {
         "seq",
       ) + 1;
     this.#sql.exec(
-      "INSERT INTO ledger_entry (entry_id, seq, book_date, period, source_kind, source_id, memo, actor_kind, actor_id, confirmer_kind, confirmer_id, reverses_entry_id, replaces_entry_id, posted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO ledger_entry (entry_id, seq, book_date, period, source_kind, source_id, memo, actor_kind, actor_id, confirmer_kind, confirmer_id, reverses_entry_id, replaces_entry_id, request_key, request_digest, posted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       entryId,
       seq,
       input.bookDate,
@@ -617,6 +786,8 @@ export class LedgerBooksStore {
       input.confirmer?.id ?? null,
       reversesEntryId ?? null,
       replaces ?? null,
+      request.key ?? null,
+      request.digest,
       this.#clock.now(),
     );
     for (const line of lines.value)
@@ -637,6 +808,42 @@ export class LedgerBooksStore {
     for (const documentId of new Set(input.documentIds ?? []))
       this.#insertLink(entryId, documentId, input.actor);
     return done(this.readEntry(entryId)!);
+  }
+
+  /**
+   * The answer to a repeat: the first entry of the source or the replacement
+   * of the entry, when the same request posted it, else the refusal of a
+   * different request under the same key. Undefined when the key is free.
+   */
+  #repeatOf(
+    input: PostLedgerEntry,
+    digest: string,
+    reversesEntryId: string | undefined,
+  ): LedgerOutcome<LedgerEntry> | undefined {
+    if (reversesEntryId !== undefined) return undefined;
+    const replaces = input.replacesEntryId;
+    const first = sqlRows(
+      this.#sql,
+      replaces === undefined
+        ? "SELECT entry_id, request_digest FROM ledger_entry WHERE source_kind = ? AND source_id = ? AND reverses_entry_id IS NULL AND replaces_entry_id IS NULL"
+        : "SELECT entry_id, request_digest FROM ledger_entry WHERE replaces_entry_id = ?",
+      ...(replaces === undefined
+        ? [input.source.kind, input.source.id]
+        : [replaces]),
+    )[0];
+    if (first === undefined) return undefined;
+    const firstId = sqlText(first, "entry_id");
+    if (sqlText(first, "request_digest") === digest)
+      return done(this.readEntry(firstId)!);
+    return replaces === undefined
+      ? refused(
+          "source_conflict",
+          `The source has the entry ${firstId} of a different request`,
+        )
+      : refused(
+          "entry_already_replaced",
+          `Entry ${replaces} is replaced by ${firstId}`,
+        );
   }
 
   #lines(
@@ -838,9 +1045,18 @@ export class LedgerBooksStore {
         row,
         "retained_earnings_account_code",
       ),
-      openingEntryId: sqlText(row, "opening_entry_id"),
+      openingEntryId: this.#liveOpening(),
       setUpAt: sqlText(row, "set_up_at"),
     };
+  }
+
+  /** The live opening entry, by its source: none while a reversed one waits. */
+  #liveOpening(): string | null {
+    const row = sqlRows(
+      this.#sql,
+      "SELECT e.entry_id FROM ledger_entry e WHERE e.source_kind = 'opening' AND e.source_id = 'opening' AND e.reverses_entry_id IS NULL AND NOT EXISTS (SELECT 1 FROM ledger_entry r WHERE r.reverses_entry_id = e.entry_id) ORDER BY e.seq DESC LIMIT 1",
+    )[0];
+    return row === undefined ? null : sqlText(row, "entry_id");
   }
 
   #accounts(): LedgerAccount[] {
@@ -879,59 +1095,58 @@ export class LedgerBooksStore {
 
   #hydrate(row: SqlRow): LedgerEntry {
     const entryId = sqlText(row, "entry_id");
-    const lines = sqlRows(
-      this.#sql,
-      "SELECT * FROM ledger_line WHERE entry_id = ? ORDER BY line_no",
-      entryId,
-    ).map((line) => ({
-      lineNo: sqlNumber(line, "line_no"),
-      accountCode: sqlText(line, "account_code"),
-      subAccountCode: sqlOptionalText(line, "sub_account_code"),
-      side:
-        sqlText(line, "side") === "credit"
-          ? ("credit" as const)
-          : ("debit" as const),
-      amount: sqlNumber(line, "amount"),
-      taxCategory: sqlText(line, "tax_category"),
-      taxAmount: sqlNumber(line, "tax_amount"),
-      invoiceState: sqlOptionalText(line, "invoice_state"),
-      memo: sqlText(line, "memo"),
-    }));
     const documentIds = sqlRows(
       this.#sql,
       "SELECT document_id FROM ledger_entry_document WHERE entry_id = ? ORDER BY linked_at, document_id",
       entryId,
     ).map((link) => sqlText(link, "document_id"));
-    const confirmerKind = sqlOptionalText(row, "confirmer_kind");
     return {
-      entryId,
-      bookDate: sqlText(row, "book_date"),
-      period: sqlText(row, "period"),
-      source: {
-        kind: sqlText(row, "source_kind"),
-        id: sqlText(row, "source_id"),
-      },
-      memo: sqlText(row, "memo"),
-      actor: {
-        kind: actorKind(sqlText(row, "actor_kind")),
-        id: sqlText(row, "actor_id"),
-      },
-      confirmer:
-        confirmerKind === null
-          ? null
-          : {
-              kind: actorKind(confirmerKind),
-              id: sqlText(row, "confirmer_id"),
-            },
-      reversesEntryId: sqlOptionalText(row, "reverses_entry_id"),
-      replacesEntryId: sqlOptionalText(row, "replaces_entry_id"),
+      ...entryFacts(this.#sql, row),
       reversedByEntryId: sqlOptionalText(row, "reversed_by_entry_id"),
       replacedByEntryId: sqlOptionalText(row, "replaced_by_entry_id"),
-      postedAt: sqlText(row, "posted_at"),
-      lines,
       documentIds,
     };
   }
+}
+
+/** The stored facts of an entry row with its lines: the read and the export share them. */
+export function entryFacts(sql: SqlStorage, row: SqlRow) {
+  const entryId = sqlText(row, "entry_id");
+  return {
+    entryId,
+    bookDate: sqlText(row, "book_date"),
+    period: sqlText(row, "period"),
+    source: {
+      kind: sqlText(row, "source_kind"),
+      id: sqlText(row, "source_id"),
+    },
+    memo: sqlText(row, "memo"),
+    actor: sqlActor(row, "actor")!,
+    confirmer: sqlActor(row, "confirmer"),
+    reversesEntryId: sqlOptionalText(row, "reverses_entry_id"),
+    replacesEntryId: sqlOptionalText(row, "replaces_entry_id"),
+    postedAt: sqlText(row, "posted_at"),
+    lines: entryLines(sql, entryId),
+  };
+}
+
+/** The lines of one entry, in their order. */
+function entryLines(sql: SqlStorage, entryId: string): LedgerLine[] {
+  return sqlRows(
+    sql,
+    "SELECT * FROM ledger_line WHERE entry_id = ? ORDER BY line_no",
+    entryId,
+  ).map((line) => ({
+    lineNo: sqlNumber(line, "line_no"),
+    accountCode: sqlText(line, "account_code"),
+    subAccountCode: sqlOptionalText(line, "sub_account_code"),
+    side: sqlText(line, "side") === "credit" ? "credit" : "debit",
+    amount: sqlNumber(line, "amount"),
+    taxCategory: sqlText(line, "tax_category"),
+    taxAmount: sqlNumber(line, "tax_amount"),
+    invoiceState: sqlOptionalText(line, "invoice_state"),
+    memo: sqlText(line, "memo"),
+  }));
 }
 
 /** The entries of one page of the entry list. */
@@ -975,16 +1190,12 @@ function normalSideOf(kind: AddLedgerAccount["kind"]): "debit" | "credit" {
   return kind === "asset" || kind === "expense" ? "debit" : "credit";
 }
 
-function periodState(value: string): "open" | "closing" | "closed" {
+export function periodState(value: string): "open" | "closing" | "closed" {
   return value === "closed"
     ? "closed"
     : value === "closing"
       ? "closing"
       : "open";
-}
-
-function actorKind(value: string): LedgerActor["kind"] {
-  return value === "agent" ? "agent" : value === "app" ? "app" : "person";
 }
 
 function validDate(value: string): boolean {

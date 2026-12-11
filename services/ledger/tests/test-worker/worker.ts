@@ -1,13 +1,15 @@
 // The test Worker of the ledger engine: the production Worker, and two routes
 // on the SQLite of a set of books with the operator token. A journey uses
 // `sql` only to prove that a trigger refuses a change, and `migrate` to run
-// two test migration steps after the released ones. No deployment builds
-// this file.
+// two test migration steps after the released ones. Its R2 list waits a
+// little, as a slow network does, so that a journey can send a request in
+// the middle of an erase. No deployment builds this file.
 import {
   LedgerBooksDO as ProductionBooksDO,
   json,
   type LedgerEnv,
 } from "../../src/books-object.ts";
+import type { LedgerBucket } from "../../src/documents.ts";
 import {
   LEDGER_MIGRATIONS,
   migrateBooks,
@@ -48,8 +50,24 @@ const BROKEN_STEP: LedgerMigration = {
   },
 };
 
+/** How long the test R2 list waits. */
+const SLOW_LIST_MS = 300;
+
 /** @public workerd reads the class of the books object. */
 export class LedgerBooksDO extends ProductionBooksDO {
+  protected override bucket(): LedgerBucket {
+    const bucket = super.bucket();
+    return {
+      put: (...input) => bucket.put(...input),
+      get: (...input) => bucket.get(...input),
+      delete: (...input) => bucket.delete(...input),
+      list: async (options) => {
+        await new Promise((resolve) => setTimeout(resolve, SLOW_LIST_MS));
+        return bucket.list(options);
+      },
+    };
+  }
+
   override async fetch(request: Request): Promise<Response> {
     const route = TEST_ROUTE.exec(new URL(request.url).pathname);
     if (route === null) return super.fetch(request);

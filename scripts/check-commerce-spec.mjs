@@ -365,6 +365,7 @@ function machineText(list) {
 // that reads it again, or the surface where staff act on it.
 function exitText(exit) {
   if (exit === undefined) return "none";
+  if (exit.kind === "repeat") return `repeat: \`${exit.command}\``;
   return exit.kind === "due"
     ? `due: \`${exit.reconciler}\``
     : `staff: \`${exit.surface}\``;

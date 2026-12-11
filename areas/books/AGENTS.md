@@ -38,6 +38,10 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   that compares Pantry with the engine: one read derives that each time (Plan 110, 1A).
 - **The token.** Pantry's app token on a set of books comes from the operator token
   `LEDGER_SERVICE_TOKEN` and the Organisation (`organisationLedger`); Pantry stores no token.
+- **Each change has a key.** A manual entry takes the idempotency key of its request as its
+  source; a reversal sends `form:<key>` from the page and `card:<draft id>` from a card. The
+  engine answers a repeat with the first result and refuses a different request under the key
+  (Plan 110, 1A point 7), so Books needs no second read after a refusal.
 - **The end of the books.** The purge of an Organisation erases its books in the engine before
   the D1 erase (`eraseOrganisationBooks`).
 - **Only an admin and the owner** read the books, on the page and through the agent.
