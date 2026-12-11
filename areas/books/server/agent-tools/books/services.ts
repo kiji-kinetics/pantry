@@ -29,7 +29,14 @@ export type LedgerEntryReverseRequest = Readonly<{
 }>;
 
 /** An expense that the agent stages as a row that waits (Plan 110, phase 5). */
-export type LedgerDraftProposeRequest = BooksMessageDraft;
+export type LedgerDraftProposeRequest = BooksMessageDraft &
+  Readonly<{
+    /**
+     * The place of the receipt among the files of the person's message, 1
+     * for the first; null when no file of the message is the receipt.
+     */
+    receiptFile: number | null;
+  }>;
 
 /** A request of the books that was refused, in words that the agent can act on. */
 export class BooksRequestError extends ToolRequestError {}

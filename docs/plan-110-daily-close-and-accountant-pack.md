@@ -693,10 +693,10 @@ A person photographs a receipt and sends it in the Portal. The Books page and th
 the Register have **Add a receipt**: an upload route of Books for the operator role and up,
 because an operator sends no file in a chat. A supplier bill comes as a PDF in an email.
 Each file becomes a `ledger_document`. WhatsApp is not a route: its webhook takes text only.
-A receipt photo that a signed-in member sends in Slack is a later item of phase 5: it needs a
-Books tool that turns a Slack attachment into a document and a row that waits, with its
-capability and its place in the information flow, because a Slack attachment lives one day
-in the session store today.
+A member can also send the photo or the PDF in Slack or in the Portal chat: Sous Chef reads
+the file in its turn and calls `ledger_draft_propose` with the place of the file in the
+message (`receiptFile`). The books keep the file as the document of the row that waits, so
+the one day of a Slack attachment in the session store does not matter.
 
 - Sous Chef reads the file with a small model and writes a draft: the date, the
   counterparty, the T-number, the amount and the tax for each rate, and the account (the
@@ -965,7 +965,7 @@ Each phase ships alone and is useful alone.
 5. **Receipt photos and bills.** **Add a receipt**, the model read of images and PDF pages,
    the agent drafts, the auto-post limit for Portal receipts, who paid, "No receipt", the
    silent mark `copy` of the scanner rules, the Documents list with its search, the office
-   rule template, `ledger_draft_propose`, and later a receipt photo from Slack. Built early
+   rule template, `ledger_draft_propose`, and a receipt photo from Slack. Built early
    (11 December 2026, with the Books workbook): the draft machine of the engine
    (`ledger_draft`, migration step 2, `decision_stale`), the rows that wait on top of the
    journal, the document band, and **Add a receipt** on the Books page for an admin and the
@@ -986,11 +986,16 @@ Each phase ships alone and is useful alone.
    exit check reads the label of the turn: content that is private to one person stays out
    of the books, which every admin reads. The row is the proposal, and an admin confirms it
    on the Books page. The key of the call is the source of the row (`message`), so a call
-   again adds nothing. Still in this phase: the model read with the auto-post limit; the
-   office rule template; and a receipt photo from Slack. The model read needs a Session: each
-   model call of Pantry runs in the Session of a Case, under its model route, its budget and
-   its admission, and Pantry has no read of one file outside a Case. Plan 111: "No receipt"
-   and a receipt from the Register are writes of the Books that send its `changed` frame.
+   again adds nothing. Slice 4: a receipt photo or PDF that a member sends in Slack or in the
+   Portal chat. Sous Chef reads the file in its turn and gives `receiptFile`; the books keep
+   the file, and the file is the source of the row, as for **Add a receipt**. So the same
+   photo again adds no row, a repeat after a confirm answers that the expense is in the
+   books, and a file that is not a photo or a PDF stays out. Still in this phase: the model
+   read with the auto-post limit, and the office rule template. The model read needs a
+   Session: each model call of Pantry runs in the Session of a Case, under its model route,
+   its budget and its admission, and Pantry has no read of one file outside a Case. Plan
+   111: "No receipt", a receipt from the Register and a row that Sous Chef stages are writes
+   of the Books that send its `changed` frame.
    **Review fixes (2026-12-11).** A review of phases 1 to 5 found nine faults, now fixed. An
    edit of an entry is one engine call (`correct_entry`): a refused replacement leaves the
    entry live, and its documents carry over. A `jp` sole proprietor's 事業主借 and 事業主貸
@@ -1125,7 +1130,7 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
 | Statutory outputs: financial statements, tax forms, e-filing, JIIMA certification | Each is a product of its own with legal review. The trial balance and the account ledger are working views, not statements                                                                                                                                                                                                                               |
 | Depreciation                                                                      | The accountant books it at the year end                                                                                                                                                                                                                                                                                                                  |
 | A T-number lookup in the register of the National Tax Agency                      | Phase 3 checks the form only                                                                                                                                                                                                                                                                                                                             |
-| Receipt photos by WhatsApp                                                        | The WhatsApp webhook takes text only (INB-01). **Add a receipt** in the Portal is the route; a photo from Slack is a later item of phase 5                                                                                                                                                                                                               |
+| Receipt photos by WhatsApp                                                        | The WhatsApp webhook takes text only (INB-01). **Add a receipt** in the Portal is the route; a photo in Slack or the chat goes to `ledger_draft_propose`                                                                                                                                                                                                 |
 | A ledger in more than one currency                                                | A ledger has the shop currency. A shop outside Japan gets a ledger in its own currency (phase 10)                                                                                                                                                                                                                                                        |
 | A ledger engine in Rust                                                           | The work is storage and rules, not computation. The contract permits a later engine in a different language with no change in Pantry                                                                                                                                                                                                                     |
 | A public product of the ledger engine                                             | No sign-up, no price and no page of its own. A second product can use the engine through its contract when it exists                                                                                                                                                                                                                                     |

@@ -489,6 +489,36 @@ export async function readVerifiedAttachment(
   return { ok: true, value: bytes as VerifiedAttachmentBytes };
 }
 
+/**
+ * The verified bytes of a file of a message that a tool keeps, such as a logo
+ * or a receipt. `not_taken` is a file whose media type the tool does not take,
+ * or that is larger than its limit; `unavailable` is a file that cannot be
+ * read or verified now.
+ */
+export async function readKeptAttachment<ContentType extends string>(
+  archive: R2Bucket,
+  attachment: StoredMessageAttachment,
+  rule: Readonly<{
+    contentTypes: readonly ContentType[];
+    maxBytes: number;
+  }>,
+): Promise<
+  Result<
+    Readonly<{ bytes: VerifiedAttachmentBytes; contentType: ContentType }>,
+    "not_taken" | "unavailable"
+  >
+> {
+  const contentType = rule.contentTypes.find(
+    (type) => type === String(attachment.descriptor.media.mediaType),
+  );
+  if (contentType === undefined || attachment.byteLength > rule.maxBytes)
+    return { ok: false, error: "not_taken" };
+  const bytes = await readVerifiedAttachment(archive, attachment);
+  return bytes.ok
+    ? { ok: true, value: { bytes: bytes.value, contentType } }
+    : { ok: false, error: "unavailable" };
+}
+
 /** True only for formats whose bytes are already text. */
 function canExtractHere(attachment: StoredMessageAttachment): boolean {
   if (attachment.descriptor.kind !== "document") {

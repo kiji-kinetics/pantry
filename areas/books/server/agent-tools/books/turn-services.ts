@@ -3,6 +3,7 @@ import {
   type StageConfigurationDraft,
 } from "@kiji-kinetics/agent/actors/session/proposal-staging";
 import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
+import { readKeptAttachment } from "@kiji-kinetics/agent/messages/attachment-inspection";
 import {
   withToolContext,
   type SessionToolContext,
@@ -21,10 +22,12 @@ import {
 import type { ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
+  LEDGER_DOCUMENT_BYTE_LIMIT,
   ledgerEntryStatus,
   type LedgerEntry,
   type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
+import { BOOKS_RECEIPT_CONTENT_TYPES } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import {
   listLedgerEntries,
@@ -38,6 +41,7 @@ import {
   listWaitingDrafts,
   searchBooksDocuments,
   stageMessageDraft,
+  type BooksReceiptFile,
 } from "../../receipts";
 import {
   BooksRequestError,
@@ -281,13 +285,15 @@ async function linesInWords(
 
 /**
  * Stages an expense from the person's words as a row that waits on the Books
- * page. The person who asked must be an operator, an admin or the owner now.
- * The exit check reads the label of the turn: content that is private to one
- * person stays out of the books, which every admin reads. The key of the call
- * is the source of the row, so a call again adds nothing.
+ * page, with the photo or the PDF of the receipt when the person's message
+ * carries it (the Portal chat or Slack). The person who asked must be an
+ * operator, an admin or the owner now. The exit check reads the label of the
+ * turn: content that is private to one person stays out of the books, which
+ * every admin reads. The file, else the key of the call, is the source of the
+ * row, so a call again adds nothing.
  */
 async function proposeDraftForEmbeddedHarness(
-  context: SessionToolContext,
+  context: ToolTurnContext,
   request: LedgerDraftProposeRequest,
   operationId: string,
 ): Promise<ToolEffect<StaffPageToolReceipt>> {
@@ -300,6 +306,10 @@ async function proposeDraftForEmbeddedHarness(
         "Only an operator, an admin or the owner puts an expense in the books, and the person who asked does not have that role now. Nothing changed. Tell the person; do not ask for a permission or retry.",
       ),
   );
+  const file =
+    request.receiptFile === null
+      ? null
+      : await receiptFileOf(context, request.receiptFile);
   const total = request.lines.reduce((sum, line) => sum + line.amount, 0);
   const digest = await digestCanonical({
     sessionId: lease.session.sessionId,
@@ -328,6 +338,7 @@ async function proposeDraftForEmbeddedHarness(
         memo: request.memo,
         amount: total,
         paidBy: request.paidBy ?? "unknown",
+        receiptSha256: file?.sha256 ?? null,
       },
     },
     refusal: (decision) =>
@@ -341,6 +352,7 @@ async function proposeDraftForEmbeddedHarness(
         },
         sourceId,
         draft: request,
+        file,
       });
       if (!staged.ok)
         throw new BooksRequestError(
@@ -356,8 +368,41 @@ async function proposeDraftForEmbeddedHarness(
         result:
           draftId === null
             ? "This expense is already in the books, and a person already confirmed or set aside its row. Nothing changed. Tell the person."
-            : `The expense of ${yen(total)} on ${request.bookDate} waits on the Books page as row ${draftId}. An admin or the owner checks it and confirms it; until then it is not in the books. Tell the person.`,
+            : `The expense of ${yen(total)} on ${request.bookDate} waits on the Books page as row ${draftId}${file === null ? "" : ", with its receipt"}. An admin or the owner checks it and confirms it; until then it is not in the books. Tell the person.`,
       };
     },
+  };
+}
+
+/**
+ * The receipt file at `place` among the files of the turn's own message: a
+ * photo or a PDF of at most 10 MB, after its digest check.
+ */
+async function receiptFileOf(
+  context: ToolTurnContext,
+  place: number,
+): Promise<BooksReceiptFile & Readonly<{ sha256: string }>> {
+  const attachment = context.attachments[place - 1];
+  if (attachment === undefined)
+    throw new BooksRequestError(
+      context.attachments.length === 0
+        ? "The person's current message has no file. Give receiptFile null, or ask the person to send the photo of the receipt. Nothing changed."
+        : `The person's current message has ${context.attachments.length} file(s), so receiptFile is 1 to ${context.attachments.length}. Nothing changed.`,
+    );
+  const kept = await readKeptAttachment(context.env.ARCHIVE, attachment, {
+    contentTypes: BOOKS_RECEIPT_CONTENT_TYPES,
+    maxBytes: LEDGER_DOCUMENT_BYTE_LIMIT,
+  });
+  if (!kept.ok)
+    throw new BooksRequestError(
+      kept.error === "not_taken"
+        ? "The books keep a receipt as a JPEG, PNG or WebP photo or a PDF of at most 10 MB, and this file is not one. Nothing changed. Call again with receiptFile null to put the expense in the books without the file, and tell the person that the books did not keep the file."
+        : "The file cannot be read now. Nothing changed. Ask the person to send the receipt again.",
+    );
+  return {
+    bytes: kept.value.bytes,
+    contentType: kept.value.contentType,
+    fileName: String(attachment.displayName),
+    sha256: String(attachment.sha256),
   };
 }

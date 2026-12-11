@@ -10,7 +10,7 @@ import {
   type LogoImage,
   type LogoSubject,
 } from "@kiji-kinetics/agent/data/organisation-logos";
-import { readVerifiedAttachment } from "@kiji-kinetics/agent/messages/attachment-inspection";
+import { readKeptAttachment } from "@kiji-kinetics/agent/messages/attachment-inspection";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { parseWorkspaceId } from "@kiji-kinetics/kernel/ids";
 import { sha256Hex } from "@kiji-kinetics/std";
@@ -129,22 +129,20 @@ async function attachedImage(
         ? "The current message has no image. Ask the person to attach the logo image to the message. Nothing changed."
         : "The current message has more than one image. Ask the person to attach only the logo. Nothing changed.",
     );
-  const contentType = LOGO_CONTENT_TYPES.find(
-    (type) => type === String(attachment.descriptor.media.mediaType),
-  );
-  if (contentType === undefined || attachment.byteLength > LOGO_MAX_BYTES)
+  const kept = await readKeptAttachment(archive, attachment, {
+    contentTypes: LOGO_CONTENT_TYPES,
+    maxBytes: LOGO_MAX_BYTES,
+  });
+  if (!kept.ok)
     throw new LogoRequestError(
-      "A logo is a PNG, JPEG or WebP image of 1 MB or less, and this image is not. Nothing changed. Tell the person.",
-    );
-  const bytes = await readVerifiedAttachment(archive, attachment);
-  if (!bytes.ok)
-    throw new LogoRequestError(
-      "The attached image cannot be read now. Nothing changed. Ask the person to attach it again.",
+      kept.error === "not_taken"
+        ? "A logo is a PNG, JPEG or WebP image of 1 MB or less, and this image is not. Nothing changed. Tell the person."
+        : "The attached image cannot be read now. Nothing changed. Ask the person to attach it again.",
     );
   return {
-    contentType,
-    bytes: bytes.value,
-    sha256: await sha256Hex(bytes.value),
+    contentType: kept.value.contentType,
+    bytes: kept.value.bytes,
+    sha256: await sha256Hex(kept.value.bytes),
   };
 }
 

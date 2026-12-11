@@ -266,7 +266,8 @@ export const ledgerDraftPropose = defineBooksTool({
     'Put an expense of the shop in the books from the words of the person who asked, such as "I paid 1,200 for milk from the drawer". It posts nothing: the expense waits as a row on the Books page, and an admin or the owner checks it and confirms it. An operator, an admin or the owner may ask. ' +
     "Give bookDate (YYYY-MM-DD, the day of the payment), memo (what it was for, in the person's words), counterparty (the shop or the person who was paid, or null), and paidBy: drawer for cash from the register drawer, card for the shop's card, me when the person who asked paid, or null when the person did not say. " +
     "Give lines: one line for each kind of expense, with amount in yen with tax, accountCode from ledger_read view overview or null when you do not know it, and taxCategory or null for the account's own. The books add the line of who paid. " +
-    "Ask the person for the amount when they did not give it; do not guess it. A receipt file comes through Add a receipt on the Books page or the Register, not through the chat.",
+    "Ask the person for the amount when they did not give it; do not guess it. " +
+    "When the person's current message carries the receipt as a photo or a PDF, read the date, the counterparty and the amounts from it, and give receiptFile: the place of the receipt among the files of the message, 1 for the first. The books keep the file with the row. Give receiptFile null when no file of the message is the receipt. One call is one receipt.",
   input: Type.Object(
     {
       bookDate: textLimit(Type.String({ maxLength: 10 })),
@@ -289,6 +290,10 @@ export const ledgerDraftPropose = defineBooksTool({
         ),
         { minItems: 1, maxItems: 20 },
       ),
+      receiptFile: Type.Union([
+        Type.Integer({ minimum: 1, maximum: 20 }),
+        Type.Null(),
+      ]),
     },
     { additionalProperties: false },
   ),
@@ -314,12 +319,13 @@ export const ledgerDraftPropose = defineBooksTool({
         taxCategory: code(line.taxCategory),
         amount: line.amount,
       })),
+      receiptFile: input.receiptFile,
     };
   },
   effect: "receipt",
   rerun: {
     kind: "any_caller",
-    reason: "The same call again adds no second row.",
+    reason: "The same call or the same file again adds no second row.",
   },
   selection: {
     kind: "capability",

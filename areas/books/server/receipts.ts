@@ -6,6 +6,7 @@
 // a member credits 未払金 of that person, or 役員借入金 or 事業主借 for the owner.
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import type {
+  LedgerActor,
   LedgerBooksState,
   LedgerDocument,
   LedgerDocumentList,
@@ -49,6 +50,13 @@ const SMALL_AMOUNT_LIMIT = 10_000;
 type SetUpState = Extract<LedgerBooksState, { state: "set_up" }>;
 type PayerLine = Readonly<{ accountCode: string; subAccountCode?: string }>;
 
+/** The file of a receipt: a photo or a PDF, at most 10 MB. */
+export type BooksReceiptFile = Readonly<{
+  bytes: Uint8Array;
+  contentType: string;
+  fileName: string;
+}>;
+
 /** Each draft that waits for a person, of every month. */
 export async function listWaitingDrafts(
   scope: BooksScope,
@@ -74,44 +82,23 @@ export async function addReceipt(
     member: BooksMember;
     bookDate: string;
     paidBy: BooksPaidBy | null;
-    file: Readonly<{
-      bytes: Uint8Array;
-      contentType: string;
-      fileName: string;
-    }>;
+    file: BooksReceiptFile;
   }>,
 ): Promise<BooksResult<LedgerDraft>> {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
   const { ledger, booksId } = bound.value;
   const actor = personActor(input.member.userId);
-  let credit: PayerLine | null = null;
-  if (input.paidBy !== null) {
-    const state = await setUpState(ledger, booksId);
-    if (!state.ok) return state;
-    const line = await payerLine(
-      ledger,
-      booksId,
-      state.value,
-      input.paidBy,
-      input.member,
-    );
-    if (!line.ok) return line;
-    credit = line.value;
-  }
-  const document = await ledger.addDocument(booksId, {
-    ...input.file,
-    kind:
-      input.file.contentType === "application/pdf" ? "bill" : "receipt_photo",
-    actor,
-  });
-  if (!document.ok) return { ok: false, error: failure(document) };
-  const { documentId } = document.value;
+  const credit = await creditOf(ledger, booksId, input.paidBy, input.member);
+  if (!credit.ok) return credit;
+  const document = await keepReceiptFile(ledger, booksId, input.file, actor);
+  if (!document.ok) return document;
+  const documentId = document.value;
   const draft = await ledger.createDraft(booksId, {
     bookDate: input.bookDate,
     source: { kind: "receipt", id: documentId },
     memo: "",
-    lines: [{ side: "debit" }, { side: "credit", ...credit }],
+    lines: [{ side: "debit" }, { side: "credit", ...credit.value }],
     documentIds: [documentId],
     actor,
   });
@@ -197,11 +184,13 @@ export type BooksMessageDraft = Readonly<{
 
 /**
  * Stages an expense from a person's words as a row that waits, such as "I
- * paid 1,200 for milk from the drawer". Sous Chef wrote it for the member who
- * asked, so its actor is the agent with the member's id. It posts nothing: an
- * admin or the owner confirms it. The key of the call is its source, so the
- * same call again adds no second row; the answer then names the row that
- * waits, or null when a person already confirmed or dismissed it.
+ * paid 1,200 for milk from the drawer", with the photo or the PDF of the
+ * receipt when the person sent one in the chat or in Slack. Sous Chef wrote it
+ * for the member who asked, so its actor is the agent with the member's id. It
+ * posts nothing: an admin or the owner confirms it. The source of the row is
+ * the file, as for Add a receipt, else the key of the call; so the same call
+ * again, or the same file again, adds no second row. The answer then names the
+ * row that waits, or null when a person already confirmed or dismissed it.
  */
 export async function stageMessageDraft(
   scope: BooksScope,
@@ -209,27 +198,25 @@ export async function stageMessageDraft(
     member: BooksMember;
     sourceId: string;
     draft: BooksMessageDraft;
+    file: BooksReceiptFile | null;
   }>,
 ): Promise<BooksResult<Readonly<{ draftId: string | null }>>> {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
   const { ledger, booksId } = bound.value;
   const { draft } = input;
-  let credit: PayerLine | null = null;
-  if (draft.paidBy !== null) {
-    const state = await setUpState(ledger, booksId);
-    if (!state.ok) return state;
-    const line = await payerLine(
-      ledger,
-      booksId,
-      state.value,
-      draft.paidBy,
-      input.member,
-    );
-    if (!line.ok) return line;
-    credit = line.value;
-  }
-  const source = { kind: "message", id: input.sourceId };
+  const actor = { kind: "agent" as const, id: input.member.userId };
+  const credit = await creditOf(ledger, booksId, draft.paidBy, input.member);
+  if (!credit.ok) return credit;
+  const document =
+    input.file === null
+      ? null
+      : await keepReceiptFile(ledger, booksId, input.file, actor);
+  if (document !== null && !document.ok) return document;
+  const source =
+    document === null
+      ? { kind: "message", id: input.sourceId }
+      : { kind: "receipt", id: document.value };
   const created = await ledger.createDraft(booksId, {
     bookDate: draft.bookDate,
     source,
@@ -247,13 +234,22 @@ export async function stageMessageDraft(
       {
         side: "credit" as const,
         amount: draft.lines.reduce((sum, line) => sum + line.amount, 0),
-        ...credit,
+        ...credit.value,
       },
     ],
-    actor: { kind: "agent", id: input.member.userId },
+    ...(document === null ? {} : { documentIds: [document.value] }),
+    actor,
   });
+  // A repeat of the same request answers the first row, also after a person
+  // posted or dismissed it.
   if (created.ok)
-    return { ok: true, value: { draftId: created.value.draftId } };
+    return {
+      ok: true,
+      value: {
+        draftId:
+          created.value.state === "waiting" ? created.value.draftId : null,
+      },
+    };
   if (created.code !== "draft_exists")
     return { ok: false, error: failure(created) };
   const waiting = await listWaitingDrafts(scope);
@@ -339,6 +335,36 @@ export async function readBooksDocumentFile(
   return fromLedger(
     await bound.value.ledger.readDocumentFile(bound.value.booksId, documentId),
   );
+}
+
+/** Keeps the file of a receipt as a document of the books: its id. */
+async function keepReceiptFile(
+  ledger: LedgerClient,
+  booksId: string,
+  file: BooksReceiptFile,
+  actor: LedgerActor,
+): Promise<BooksResult<string>> {
+  const document = await ledger.addDocument(booksId, {
+    ...file,
+    kind: file.contentType === "application/pdf" ? "bill" : "receipt_photo",
+    actor,
+  });
+  return document.ok
+    ? { ok: true, value: document.value.documentId }
+    : { ok: false, error: failure(document) };
+}
+
+/** The credit line of who paid, or null when the member did not say. */
+async function creditOf(
+  ledger: LedgerClient,
+  booksId: string,
+  paidBy: BooksPaidBy | null,
+  member: BooksMember,
+): Promise<BooksResult<PayerLine | null>> {
+  if (paidBy === null) return { ok: true, value: null };
+  const state = await setUpState(ledger, booksId);
+  if (!state.ok) return state;
+  return payerLine(ledger, booksId, state.value, paidBy, member);
 }
 
 async function setUpState(

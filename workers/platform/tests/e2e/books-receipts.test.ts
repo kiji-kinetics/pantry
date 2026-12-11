@@ -28,8 +28,10 @@ import { writeArtifact } from "./bake-support";
 import {
   addReceipt,
   books,
+  confirm,
   draftOf,
   month,
+  photo,
   toolValue,
   view,
 } from "./books-support";
@@ -364,6 +366,7 @@ it(
           lines: [
             { accountCode: "supplies", taxCategory: null, amount: 1_200 },
           ],
+          receiptFile: null,
         },
         ask: ["books.entry.propose"],
       },
@@ -451,64 +454,8 @@ it(
   },
 );
 
-/**
- * A PNG that states width × height pixels. The engine reads only the header,
- * so the image needs no pixel data; `salt` makes each file new.
- */
-function photo(width: number, height: number, salt: number): Uint8Array {
-  const bytes = new Uint8Array(34);
-  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
-  const header = new DataView(bytes.buffer);
-  header.setUint32(8, 13);
-  bytes.set([0x49, 0x48, 0x44, 0x52], 12);
-  header.setUint32(16, width);
-  header.setUint32(20, height);
-  bytes[24] = 8;
-  bytes[25] = 2;
-  bytes[33] = salt;
-  return bytes;
-}
-
 function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
-}
-
-/** Confirms a waiting row as one expense of supplies and its credit line. */
-async function confirm(
-  fixture: MemoryFixture,
-  person: Member,
-  draftId: string,
-  row: Readonly<{
-    bookDate: string;
-    memo: string;
-    counterparty: string;
-    amount: number;
-    credit: Readonly<{ accountCode: string; subAccountCode?: string }>;
-  }>,
-): Promise<LedgerEntry> {
-  const confirmed = await books(
-    fixture,
-    person,
-    "POST",
-    `/drafts/${draftId}/confirm`,
-    {
-      version: 1,
-      bookDate: row.bookDate,
-      memo: row.memo,
-      counterparty: row.counterparty,
-      lines: [
-        { accountCode: "supplies", side: "debit", amount: row.amount },
-        { ...row.credit, side: "credit", amount: row.amount },
-      ],
-    },
-  );
-  expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
-  const draft = draftOf(confirmed.body);
-  const entries = (await month(fixture, person, row.bookDate.slice(0, 7)))
-    .entries;
-  const entry = entries.find((each) => each.entryId === draft.entryId);
-  if (entry === undefined) throw new Error(`No entry for ${draftId}`);
-  return entry;
 }
 
 async function documentMark(
