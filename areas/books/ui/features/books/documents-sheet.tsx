@@ -1,11 +1,11 @@
 import React from "react";
-import { Search } from "lucide-react";
 import type {
   LedgerDocumentFound,
   LedgerDocumentQuery,
 } from "@kiji-kinetics/ledger-contracts";
 import {
   Button,
+  SearchField,
   DateField,
   readonlySheetCell,
   SheetGrid,
@@ -257,16 +257,14 @@ export function DocumentsSheet(
             onChange={(event) => change({ maxAmount: event.target.value })}
           />
         </span>
-        <label className="books-search">
-          <Search size={15} aria-hidden="true" />
-          <input
-            value={search.counterparty}
-            maxLength={120}
-            aria-label={text.counterparty}
-            placeholder={text.counterpartyHint}
-            onChange={(event) => change({ counterparty: event.target.value })}
-          />
-        </label>
+        <SearchField
+          className="books-search"
+          label={text.counterparty}
+          placeholder={text.counterpartyHint}
+          maxLength={120}
+          value={search.counterparty}
+          onChange={(event) => change({ counterparty: event.target.value })}
+        />
         {searching ? (
           <Button variant="link" onClick={() => setSearch(NO_SEARCH)}>
             {text.clear}

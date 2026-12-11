@@ -100,8 +100,7 @@
   align-items: center;
 }
 
-/* The search of a sheet and the reason of a change: Portal fields. */
-.books-search,
+/* The reason of a change and an amount of a search: Portal fields. */
 .books-field {
   box-sizing: border-box;
   block-size: 36px;
@@ -114,28 +113,7 @@
 }
 
 .books-search {
-  display: flex;
-  gap: 8px;
-  align-items: center;
   inline-size: min(300px, 100%);
-  padding: 0 11px;
-  color: var(--pantry-ink-muted);
-}
-
-.books-search > svg {
-  flex: none;
-}
-
-.books-search > input {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--pantry-ink-strong);
-  font: inherit;
 }
 
 .books-field {
@@ -144,12 +122,10 @@
   box-shadow: none;
 }
 
-.books-search > input::placeholder,
 .books-field::placeholder {
   color: var(--pantry-ink-muted);
 }
 
-.books-search:focus-within,
 .books-field:focus-visible {
   border-color: var(--pantry-focus);
 }

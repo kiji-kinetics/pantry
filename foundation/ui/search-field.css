@@ -1,0 +1,40 @@
+/* The Portal search field (`SearchField`). The page sets its width. */
+.pantry-search-field {
+  box-sizing: border-box;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  block-size: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--pantry-select-border, var(--hairline));
+  border-radius: var(--pantry-radius-control);
+  background: var(--pantry-control-fill, var(--paper));
+  color: var(--pantry-ink-muted);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.pantry-search-field > svg {
+  flex: none;
+}
+
+.pantry-search-field > input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pantry-ink-strong);
+  font: inherit;
+}
+
+.pantry-search-field > input::placeholder {
+  color: var(--pantry-ink-muted);
+}
+
+/* The field shows the focus, so the cancel cross of the system is enough. */
+.pantry-search-field:focus-within {
+  border-color: var(--pantry-focus);
+}

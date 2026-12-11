@@ -378,6 +378,14 @@ and its keys. In the calendar the arrow keys move the day, Page Up and Page
 Down change the month, and Enter chooses. The Books journal uses it for the
 date of a typed entry.
 
+### SearchField
+
+`SearchField` (`search-field.tsx` + `search-field.css`) is the search box of
+a page: the search icon and one text input in a field of the Portal look.
+`label` names it for a screen reader, and is the hint when no `placeholder`
+is set. The page gives the width through `className`. The Books sheets and
+the Costs toolbar use it.
+
 ### Canvas pages
 
 A canvas page gives its whole window to one working surface, such as the menu

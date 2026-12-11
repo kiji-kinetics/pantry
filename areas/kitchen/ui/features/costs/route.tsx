@@ -1,11 +1,5 @@
 import React from "react";
-import {
-  ArrowUpRight,
-  ChevronRight,
-  PanelRight,
-  Search,
-  Zap,
-} from "lucide-react";
+import { ArrowUpRight, ChevronRight, PanelRight, Zap } from "lucide-react";
 import { Link } from "react-router";
 import {
   calculateBakery12WeekForecast,
@@ -149,7 +143,7 @@ import {
   type PresenceIndex,
 } from "./costs-sheet-presence";
 import { CostsAssumptionsPopover, CostsKpiStrip } from "./costs-ui";
-import { ProductThumb } from "@kiji-kinetics/ui/index";
+import { ProductThumb, SearchField } from "@kiji-kinetics/ui/index";
 import { CostsGoogleSheetsPopover } from "./costs-google-sheets-popover";
 import {
   CostsChainStrip,
@@ -1467,24 +1461,21 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               >
                 {stage !== "profit" && stageViews}
                 {oneRecipe ? null : (
-                  <label className="costs-search-box">
-                    <Search size={14} aria-hidden="true" />
-                    <input
-                      type="search"
-                      placeholder={
-                        state.tab === "supplies"
-                          ? words.searchSupplies
-                          : words.searchMenu
-                      }
-                      value={state.search}
-                      onChange={(event) =>
-                        this.setState({
-                          ...state,
-                          search: event.currentTarget.value,
-                        })
-                      }
-                    />
-                  </label>
+                  <SearchField
+                    className="costs-search-box"
+                    label={
+                      state.tab === "supplies"
+                        ? words.searchSupplies
+                        : words.searchMenu
+                    }
+                    value={state.search}
+                    onChange={(event) =>
+                      this.setState({
+                        ...state,
+                        search: event.currentTarget.value,
+                      })
+                    }
+                  />
                 )}
 
                 {state.tab !== "supplies" && !oneRecipe && (

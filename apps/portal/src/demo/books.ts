@@ -9,9 +9,11 @@ import {
   type LedgerSide,
   type LedgerTaxCategory,
 } from "@kiji-kinetics/ledger-contracts";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import type { BooksView } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import { NOT_SAVED, isRead, type DemoAnswer, type DemoArea } from "./answers";
+import { DEMO_LOCALE, demoText } from "./language";
 import { DEMO_PERSON } from "./shop";
 
 /*
@@ -25,11 +27,63 @@ import { DEMO_PERSON } from "./shop";
  * each change of the demo is.
  */
 
-/** The other party of the demo's entries, by their memo. */
-const COUNTERPARTY_OF: Readonly<Record<string, string>> = {
-  Rent: "Sakura Estate",
-  "Flour and butter": "Kotobuki Flour",
+/** The words that the demo person and the demo's papers wrote. */
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      counterSales: (date: string) => `Counter sales to ${date}`,
+      rent: "Rent",
+      wrongAmount: "Wrong amount: one zero short",
+      flour: "Flour and butter",
+      cardPaid: "Card sales paid in",
+      wages: "Wages",
+      landlord: "Sakura Estate",
+      mill: "Kotobuki Flour",
+      dairy: "Hinata Dairy",
+      toolShop: "Kappabashi Tool Shop",
+      total: "Total",
+      totalTax: (percent: number) => `Total (tax ${percent}%)`,
+      moulds: "Tart moulds ×6",
+      mat: "Silicone mat ×1",
+      butter: "Butter 450 g ×20",
+      cream: "Cream 1 L ×12",
+      billReason:
+        "A bill by email. Check the account and the tax, then confirm.",
+    },
+    ja: {
+      counterSales: (date: string) => `${date} までの店頭売上`,
+      rent: "家賃",
+      wrongAmount: "金額の誤り:ゼロが一つ不足",
+      flour: "小麦粉とバター",
+      cardPaid: "カード売上の入金",
+      wages: "給与",
+      landlord: "さくら不動産",
+      mill: "ことぶき製粉",
+      dairy: "ひなた乳業",
+      toolShop: "合羽橋 道具店",
+      total: "合計",
+      totalTax: (percent: number) => `合計(税${percent}%)`,
+      moulds: "タルト型 ×6",
+      mat: "シリコンマット ×1",
+      butter: "バター 450 g ×20",
+      cream: "生クリーム 1 L ×12",
+      billReason:
+        "メールで届いた請求書です。勘定科目と税区分を確かめてから確定してください。",
+    },
+  }),
+);
+
+/** The other party of the demo's entries, by their memo, and its file name. */
+const COUNTERPARTY_OF: Readonly<
+  Record<string, Readonly<{ name: string; file: string }>>
+> = {
+  [TEXT.rent]: { name: TEXT.landlord, file: "sakura-estate" },
+  [TEXT.flour]: { name: TEXT.mill, file: "kotobuki-flour" },
 };
+
+function yen(amount: number): string {
+  return `¥${amount.toLocaleString(DEMO_LOCALE)}`;
+}
 
 const BOOKS_ID = "books_demo";
 
@@ -154,7 +208,7 @@ function demoEntries(now: number): LedgerEntry[] {
       period: bookDate.slice(0, 7),
       source: { kind: source.split(":")[0]!, id: source.split(":")[1]! },
       memo,
-      counterparty: COUNTERPARTY_OF[memo] ?? "",
+      counterparty: COUNTERPARTY_OF[memo]?.name ?? "",
       actor: { kind: "person", id: DEMO_PERSON.userId },
       confirmer: null,
       reversesEntryId: links.reversesEntryId ?? null,
@@ -183,7 +237,7 @@ function demoEntries(now: number): LedgerEntry[] {
       if (date > todayText) continue;
       const cash = 84_000 + week * 6_300;
       const card = 212_000 + week * 9_100;
-      add(date, `Counter sales to ${date}`, `pantry.sales_week:${date}`, [
+      add(date, TEXT.counterSales(date), `pantry.sales_week:${date}`, [
         ["cash", "debit", cash, "drawer"],
         ["accounts_receivable", "debit", card],
         ["sales", "credit", cash + card, "counter"],
@@ -196,13 +250,13 @@ function demoEntries(now: number): LedgerEntry[] {
       ["ordinary_deposits", "credit", 180_000],
     ];
     if (back === 1) {
-      const wrong = add(rentDate, "Rent", `manual:rent-${month}`, [
+      const wrong = add(rentDate, TEXT.rent, `manual:rent-${month}`, [
         ["rent", "debit", 18_000],
         ["ordinary_deposits", "credit", 18_000],
       ]);
       add(
         rentDate,
-        "Wrong amount: one zero short",
+        TEXT.wrongAmount,
         `manual:rent-${month}`,
         [
           ["rent", "credit", 18_000],
@@ -210,26 +264,26 @@ function demoEntries(now: number): LedgerEntry[] {
         ],
         { reversesEntryId: wrong },
       );
-      add(rentDate, "Rent", `manual:rent-${month}`, rent, {
+      add(rentDate, TEXT.rent, `manual:rent-${month}`, rent, {
         replacesEntryId: wrong,
       });
-    } else add(rentDate, "Rent", `manual:rent-${month}`, rent);
+    } else add(rentDate, TEXT.rent, `manual:rent-${month}`, rent);
     const flourDate = `${month}-10`;
     if (flourDate <= todayText)
-      add(flourDate, "Flour and butter", `manual:flour-${month}`, [
+      add(flourDate, TEXT.flour, `manual:flour-${month}`, [
         ["purchases", "debit", 146_880],
         ["ordinary_deposits", "credit", 146_880],
       ]);
     // The card company pays the card sales of the month into the bank.
     const cardDate = `${month}-20`;
     if (cardDate <= todayText)
-      add(cardDate, "Card sales paid in", `manual:card-${month}`, [
+      add(cardDate, TEXT.cardPaid, `manual:card-${month}`, [
         ["ordinary_deposits", "debit", 880_000],
         ["accounts_receivable", "credit", 880_000],
       ]);
     const payDate = `${month}-25`;
     if (payDate <= todayText)
-      add(payDate, "Wages", `manual:wages-${month}`, [
+      add(payDate, TEXT.wages, `manual:wages-${month}`, [
         ["salaries", "debit", 420_000],
         ["ordinary_deposits", "credit", 420_000],
       ]);
@@ -395,7 +449,8 @@ function withBills(entries: readonly LedgerEntry[]): Readonly<{
   const linked = entries.map((entry) => {
     const live =
       entry.reversesEntryId === null && entry.reversedByEntryId === null;
-    if (!live || COUNTERPARTY_OF[entry.memo] === undefined) return entry;
+    const party = COUNTERPARTY_OF[entry.memo];
+    if (!live || party === undefined) return entry;
     const number = 100 + bills.length;
     const documentId = `doc_${String(number).padStart(32, "0")}`;
     const total = entry.lines
@@ -403,7 +458,7 @@ function withBills(entries: readonly LedgerEntry[]): Readonly<{
       .reduce((sum, line) => sum + line.amount, 0);
     const file = paper(entry.counterparty, entry.bookDate, [
       entry.memo,
-      `Total    ¥${total.toLocaleString("en-US")}`,
+      `${TEXT.total}    ${yen(total)}`,
       "T9876543210987",
     ]);
     bills.push({
@@ -413,7 +468,7 @@ function withBills(entries: readonly LedgerEntry[]): Readonly<{
         sha256: String(number).repeat(32).slice(0, 64),
         contentType: file.type,
         byteSize: file.size,
-        fileName: `${entry.counterparty.toLowerCase().replace(/ /gu, "-")}-${entry.bookDate}.pdf`,
+        fileName: `${party.file}-${entry.bookDate}.pdf`,
         receivedAt: `${entry.bookDate}T00:30:00.000Z`,
         actor: { kind: "person", id: DEMO_PERSON.userId },
         pixelCount: null,
@@ -511,20 +566,20 @@ function demoWaiting(now: number): Readonly<{
       1,
       "receipt_photo",
       "receipt.jpg",
-      paper("合羽橋 道具店", date, [
-        "Tart moulds ×6    ¥1,980",
-        "Silicone mat ×1    ¥880",
-        "Total (tax 10%)    ¥2,860",
+      paper(TEXT.toolShop, date, [
+        `${TEXT.moulds}    ${yen(1_980)}`,
+        `${TEXT.mat}    ${yen(880)}`,
+        `${TEXT.totalTax(10)}    ${yen(2_860)}`,
       ]),
     ),
     documentOf(
       2,
       "bill",
       "hinata-dairy-invoice.pdf",
-      paper("Hinata Dairy", date, [
-        "Butter 450 g ×20    ¥27,000",
-        "Cream 1 L ×12    ¥16,200",
-        "Total (tax 8%)    ¥43,200",
+      paper(TEXT.dairy, date, [
+        `${TEXT.butter}    ${yen(27_000)}`,
+        `${TEXT.cream}    ${yen(16_200)}`,
+        `${TEXT.totalTax(8)}    ${yen(43_200)}`,
         "T1234567890123",
       ]),
     ),
@@ -568,19 +623,14 @@ function demoWaiting(now: number): Readonly<{
   return {
     documents,
     drafts: [
-      draftOf(1, "合羽橋 道具店", "", [
+      draftOf(1, TEXT.toolShop, "", [
         line("debit", "supplies", 2_860),
         line("credit", null, 2_860),
       ]),
-      draftOf(
-        2,
-        "Hinata Dairy",
-        "A bill by email. Check the account and the tax, then confirm.",
-        [
-          line("debit", "purchases", 43_200, "purchase_8_reduced"),
-          line("credit", "accounts_payable", 43_200),
-        ],
-      ),
+      draftOf(2, TEXT.dairy, TEXT.billReason, [
+        line("debit", "purchases", 43_200, "purchase_8_reduced"),
+        line("credit", "accounts_payable", 43_200),
+      ]),
     ],
   };
 }

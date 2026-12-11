@@ -1,5 +1,5 @@
 import React from "react";
-import { FileText, Search } from "lucide-react";
+import { FileText } from "lucide-react";
 import {
   ledgerEntryStatus,
   type LedgerDraft,
@@ -9,6 +9,7 @@ import {
 import type { BooksMonthView } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   Button,
+  SearchField,
   type CrmColumn,
   readonlySheetCell,
   SheetBar,
@@ -560,16 +561,12 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
   return (
     <div className="books-sheet">
       <div className="books-sheet-tools">
-        <label className="books-search">
-          <Search size={14} aria-hidden="true" />
-          <input
-            type="search"
-            placeholder={text.search}
-            aria-label={text.search}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
+        <SearchField
+          className="books-search"
+          label={text.search}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
         <label className="books-switch">
           <Switch checked={showAll} onCheckedChange={setShowAll} />
           {text.showReversed}

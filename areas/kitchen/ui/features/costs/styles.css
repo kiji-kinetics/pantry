@@ -536,44 +536,11 @@
   box-shadow: var(--costs-shadow-xs);
 }
 
+/* The search is a `SearchField`; the toolbar gives its place and height. */
 .costs-search-box {
   flex: 1;
   min-width: 180px;
-  height: 34px;
-  padding: 0 11px;
-  border-radius: 9px;
-  border: 1px solid var(--costs-control-border);
-  background: var(--pantry-control-fill, var(--costs-bg));
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  transition:
-    border-color 120ms ease,
-    box-shadow 120ms ease;
-}
-
-.costs-search-box:focus-within {
-  border-color: var(--costs-ink);
-  box-shadow: 0 0 0 3px rgba(15, 15, 17, 0.05);
-}
-
-.costs-search-box svg {
-  color: var(--costs-ink-faint);
-  flex-shrink: 0;
-}
-
-.costs-search-box input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  font-size: 13px;
-  color: var(--costs-ink);
-}
-
-.costs-search-box input::placeholder {
-  color: var(--costs-ink-faint);
+  block-size: 34px;
 }
 
 button:where(.pantry-select-trigger).costs-scenario-select {
