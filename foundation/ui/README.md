@@ -195,6 +195,8 @@ list. In a form, give `name` and `defaultValue` in place of `value`, and the
 form submits the chosen value; `id`, `invalid` and `aria-describedby` go to the
 trigger. An item with `disabled: true` stays in the list with the
 "Unavailable" note, and nobody can choose it (the Slack channel field).
+`footer` is a quiet part under the list, such as how to find an item that is
+missing ("Not in the list? … Refresh list").
 
 ```tsx
 const LOCATIONS = [
@@ -311,7 +313,10 @@ consequence and two buttons, in place. Only the second press runs
 `danger` by default; use `primary` or `secondary` for an action that removes
 nothing. `labelVariant` changes only the idle button: use `secondary` where a
 grid has one such button for each record. `data` gives the confirm button `data-*` attributes, for a page
-action that reads its record from the button.
+action that reads its record from the button. When a menu item starts the
+action, give `confirming` and `onCancel`: the component then has no idle
+button, and shows the question while `confirming` is true (`AccountLine` of
+the Integrations area does this for "Remove this Slack workspace…").
 
 ```tsx
 <ConfirmInPlace

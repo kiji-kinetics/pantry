@@ -226,6 +226,35 @@ body:has(.connection-dialog[open]) {
   margin: 0;
   color: var(--ink-2);
 }
+/* One healthy account sits under the title as a line: its name, its state
+   and "…" for the rare commands. The panel gap would set it apart from the
+   title it belongs to, so it moves up. */
+.account-line {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-top: -16px;
+}
+.account-line-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ink);
+}
+.account-line-head > strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-line-more {
+  flex: none;
+}
+.account-line > .pantry-confirm {
+  justify-self: stretch;
+}
 /* As on the consent sheet, the one filled action spans the sheet, and the
    actions beside it stack under it at the same width. */
 .connection-dialog

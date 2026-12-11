@@ -330,6 +330,8 @@ export type IntegrationsPageProps = {
   readonly organisationId: string;
   readonly komojuSetup: KomojuSetupPart;
   readonly organisationHandle: string;
+  /** The organisation's own name, for sentences ("go to Demo Pâtisserie"). */
+  readonly organisationName: string;
   readonly workspaceHandle: string;
   readonly commerceSystem: CommerceSystem | null;
   readonly commerceSyncProblem: string | null;

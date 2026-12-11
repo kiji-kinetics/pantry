@@ -34,6 +34,12 @@ export type ConfirmInPlaceProps = {
    * reads the record it changes from them, for example `account-id`.
    */
   readonly data?: Readonly<Record<string, string>>;
+  /**
+   * The question without its idle button, for an action that a menu starts:
+   * true shows the question, false shows nothing. `onCancel` closes it.
+   */
+  readonly confirming?: boolean;
+  readonly onCancel?: () => void;
 };
 
 /**
@@ -42,10 +48,18 @@ export type ConfirmInPlaceProps = {
  * opens on top of the page or the drawer.
  */
 export function ConfirmInPlace(props: ConfirmInPlaceProps): React.ReactNode {
-  const [confirming, setConfirming] = React.useState(false);
+  const [asked, setAsked] = React.useState(false);
   const common = useMessages(COMMON_MESSAGES);
   const variant = props.variant ?? "danger";
+  const controlled = props.confirming !== undefined;
+  const confirming = controlled ? props.confirming === true : asked;
+  const setConfirming = (value: boolean): void => {
+    if (controlled) {
+      if (!value) props.onCancel?.();
+    } else setAsked(value);
+  };
   if (!confirming) {
+    if (controlled) return null;
     return (
       <Button
         variant={props.labelVariant ?? variant}

@@ -736,6 +736,7 @@ export function IntegrationsRouteView(props: {
             }
             integrationBasePath={props.props.integrationBasePath}
             organisationHandle={props.props.organisationHandle}
+            organisationName={props.props.organisationName}
             workspaceHandle={props.props.workspaceHandle}
             commerceSystem={props.content.data.commerceSystem}
             commerceSyncProblem={props.content.data.commerceSyncProblem}

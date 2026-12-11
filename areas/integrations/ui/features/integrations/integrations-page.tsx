@@ -1,6 +1,4 @@
-import {
-  useClaudeConnection,
-} from "./claude-connection";
+import { useClaudeConnection } from "./claude-connection";
 import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
 import {
@@ -99,6 +97,9 @@ export type IntegrationEntry = {
   readonly id: string;
   readonly label: string;
   readonly description: string;
+  /** The line under the title in the dialog, when it differs from the
+   * catalogue's: null for none, because the panel says more. */
+  readonly dialogDescription?: string | null;
   /** The shop works without it; the catalog says so in the place of the state. */
   readonly optional?: true;
   readonly tile: ProviderTileName;
@@ -270,7 +271,13 @@ export function IntegrationsPage(
               <ProviderTile provider={active.tile} label={active.label} />
             )
           }
-          description={active?.description ?? null}
+          description={
+            active === null
+              ? null
+              : active.dialogDescription === undefined
+                ? active.description
+                : active.dialogDescription
+          }
           close={closeConnection}
           language={language}
         >

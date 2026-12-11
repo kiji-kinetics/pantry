@@ -6,6 +6,7 @@ import type {
 } from "@kiji-kinetics/contracts";
 import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
+import { AccountLine } from "./accounts";
 import { Link } from "react-router";
 import { workspacePagePath } from "@kiji-kinetics/ui/route";
 import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
@@ -16,6 +17,7 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
+  awaitingAccountAuthorization,
   mutationBlocked,
   providerConnectionBusy,
   providerConnectionState,
@@ -36,8 +38,7 @@ const MESSAGES = defineMessages({
     addChannel: "Add a channel",
     chooseChannel: "Choose a channel",
     searchChannels: "Search channels…",
-    noChannelsYet: (app: string) =>
-      `No channels yet. Invite the ${app} app to a channel in Slack, then refresh the list.`,
+    noChannelsYet: "No channels yet.",
     noChannelMatches: "No channel matches this search.",
     add: "Add",
     notInList: (app: string) =>
@@ -52,11 +53,11 @@ const MESSAGES = defineMessages({
     sharedWorkspace: (organisation: string) =>
       `Another organisation uses this Slack workspace too. Choose ${organisation} to start your new DMs with the agent here. Open DM threads keep their organisation.`,
     startDms: (organisation: string) => `Start my DMs in ${organisation}`,
-    posting: "Posting",
     connectSlack: "Connect Slack",
     waitForSlack:
       "Finish in the Slack window. The channel step opens here when Slack approves.",
     connectAnother: "Connect another Slack workspace",
+    connectAnotherShort: "Connect another workspace",
     connectAnotherInPopup: "Connect another Slack workspace in a popup",
     connectInPopup: "Connect Slack in a popup",
     activationRunning: (phase: string) => `Activation in progress: ${phase}…`,
@@ -82,8 +83,7 @@ const MESSAGES = defineMessages({
     addChannel: "チャンネルを追加",
     chooseChannel: "チャンネルを選ぶ",
     searchChannels: "チャンネルを検索…",
-    noChannelsYet: (app) =>
-      `チャンネルがまだありません。Slack で ${app} アプリをチャンネルに招待してから、一覧を更新してください。`,
+    noChannelsYet: "チャンネルはまだありません。",
     noChannelMatches: "この検索に一致するチャンネルはありません。",
     add: "追加",
     notInList: (app) =>
@@ -99,11 +99,11 @@ const MESSAGES = defineMessages({
     sharedWorkspace: (organisation) =>
       `この Slack ワークスペースは、ほかの組織も使っています。エージェントとの新しい DM をここで始めるには、${organisation} を選んでください。進行中の DM スレッドは、元の組織のままです。`,
     startDms: (organisation) => `${organisation} で DM を始める`,
-    posting: "投稿中",
     connectSlack: "Slack を接続",
     waitForSlack:
       "Slack のウィンドウで操作を完了してください。Slack が承認すると、ここでチャンネルの設定が開きます。",
     connectAnother: "別の Slack ワークスペースを接続",
+    connectAnotherShort: "別のワークスペースを接続",
     connectAnotherInPopup: "別の Slack ワークスペースをポップアップで接続",
     connectInPopup: "Slack をポップアップで接続",
     activationRunning: (phase) => `有効化しています: ${phase}…`,
@@ -283,14 +283,34 @@ export function SlackSetup(props: {
               searchPlaceholder={messages.searchChannels}
               emptyLabel={
                 channels.length === 0
-                  ? messages.noChannelsYet(SLACK_APP_NAME)
+                  ? messages.noChannelsYet
                   : messages.noChannelMatches
               }
               invalid={setupFieldHasError(props.setupFeedback, "channel")}
               aria-describedby={
                 setupFieldHasError(props.setupFeedback, "channel")
                   ? "setup-channel-error"
-                  : "slack-add-hint"
+                  : undefined
+              }
+              footer={
+                <p className="slack-add-hint">
+                  <span>{messages.notInList(SLACK_APP_NAME)}</span>
+                  <Button
+                    variant="link"
+                    data-account-id={selectedAccount?.integrationAccountId}
+                    onClick={props.actions.refreshAccountResources}
+                    disabled={
+                      selectedAccount === null ||
+                      mutationBlocked(props.mutations, {
+                        kind: "integration_account",
+                        integrationAccountId:
+                          selectedAccount?.integrationAccountId ?? "",
+                      })
+                    }
+                  >
+                    {messages.refreshList}
+                  </Button>
+                </p>
               }
             />
             <Button
@@ -314,24 +334,6 @@ export function SlackSetup(props: {
             "channel",
             "setup-channel-error",
           )}
-          <p id="slack-add-hint" className="slack-add-hint">
-            <span>{messages.notInList(SLACK_APP_NAME)}</span>
-            <Button
-              variant="link"
-              data-account-id={selectedAccount?.integrationAccountId}
-              onClick={props.actions.refreshAccountResources}
-              disabled={
-                selectedAccount === null ||
-                mutationBlocked(props.mutations, {
-                  kind: "integration_account",
-                  integrationAccountId:
-                    selectedAccount?.integrationAccountId ?? "",
-                })
-              }
-            >
-              {messages.refreshList}
-            </Button>
-          </p>
         </form>
       ) : (
         <p className="slack-add-hint">{messages.ownerAddsChannel}</p>
@@ -508,10 +510,6 @@ function renderSlackRoutingDefault(
           <span>{account?.displayName ?? route.workspaceId}</span>
         ) : null}
       </span>
-      <span className="slack-channel-status">
-        <span className="slack-channel-dot" aria-hidden="true" />
-        {messages.posting}
-      </span>
     </li>
   );
 }
@@ -579,6 +577,60 @@ export function renderSlackFirstConnection(
       waitingHint={messages.waitForSlack}
       language={portalLanguage()}
     />
+  );
+}
+
+/**
+ * The Slack account that shows as one line under the title: the only
+ * workspace, when it works and no sign-in waits on it. Otherwise null, and
+ * the cards show, with their repair commands in sight.
+ */
+export function slackWorkspaceLineAccount(
+  props: IntegrationsPageProps,
+  slack: readonly IntegrationAccount[],
+): IntegrationAccount | null {
+  const only = slack.length === 1 ? slack[0] : undefined;
+  if (only === undefined || only.lifecycle.kind !== "active") return null;
+  return awaitingAccountAuthorization(
+    props.pendingAuthorization,
+    only.integrationAccountId,
+  )
+    ? null
+    : only;
+}
+
+export function renderSlackWorkspaceLine(
+  props: IntegrationsPageProps,
+  account: IntegrationAccount,
+): React.ReactNode {
+  const messages = slackMessages();
+  return (
+    <>
+      <AccountLine
+        account={account}
+        actions={props.actions}
+        mutations={props.mutations}
+        pendingAuthorization={props.pendingAuthorization}
+        feedback={props.feedback}
+        canManage={props.canManage}
+        items={[
+          {
+            id: "connect-another",
+            label: messages.connectAnotherShort,
+            disabled: providerConnectionBusy(
+              props.mutations,
+              props.pendingAuthorization,
+              "slack",
+            ),
+            onSelect: () => void props.actions.connectSlack(),
+          },
+        ]}
+      />
+      {renderMutationFeedback(props.feedback, {
+        kind: "connect_provider",
+        provider: "slack",
+      })}
+    </>
   );
 }
 

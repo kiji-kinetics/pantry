@@ -1,4 +1,5 @@
 import React from "react";
+import { MoreHorizontal } from "lucide-react";
 import { StatusChip } from "@kiji-kinetics/ui/page-components";
 import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
 import {
@@ -23,7 +24,12 @@ import type {
 } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type { IntegrationAccount } from "@kiji-kinetics/control-api/portal/settings";
 import { ConfirmButton } from "./workspace";
-import { Button, ConfirmInPlace } from "@kiji-kinetics/ui/index";
+import {
+  ActionMenu,
+  Button,
+  ConfirmInPlace,
+  type ActionMenuSection,
+} from "@kiji-kinetics/ui/index";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
@@ -93,6 +99,7 @@ const MESSAGES = defineMessages({
     removeConsequence:
       "Kiji Pantry stops using it at once and deletes its access. To use it again, connect it again.",
     removeConfirm: (subject: string) => `Remove ${subject}`,
+    accountOptions: (account: string) => `Options for ${account}`,
     disable: "Disable",
     disableSubject: (subject: string) => `Disable ${subject}`,
     confirmDisable: "Confirm disable",
@@ -159,6 +166,7 @@ const MESSAGES = defineMessages({
     removeConsequence:
       "Kiji Pantry はすぐに使用を停止し、アクセスを削除します。もう一度使うには、再接続してください。",
     removeConfirm: (subject) => `${nameBeforeParticle(subject)}を削除`,
+    accountOptions: (account) => `${account} のオプション`,
     disable: "無効にする",
     disableSubject: (subject) => `${nameBeforeParticle(subject)}を無効にする`,
     confirmDisable: "無効化を確定",
@@ -304,6 +312,92 @@ function renderIntegrationAccountRow(
 }
 
 /**
+ * One healthy account in a dialog that is about something else (the Slack
+ * channels): a single line with the account and its state. The routine
+ * commands that a card shows wait behind "…", with the given items first.
+ * An account that needs a repair keeps its full card instead.
+ */
+export function AccountLine(props: {
+  readonly account: IntegrationAccount;
+  readonly actions: IntegrationsPageActions;
+  readonly mutations: MutationLedger;
+  readonly pendingAuthorization: PendingProviderAuthorization | null;
+  readonly feedback: SettingsMutationFeedback;
+  readonly canManage: boolean;
+  /** Items before the remove action, such as "Connect another workspace". */
+  readonly items: ActionMenuSection["items"];
+}): React.ReactNode {
+  const [confirming, setConfirming] = React.useState(false);
+  const account = props.account;
+  const messages = accountMessages();
+  const busy = integrationAccountBusy(
+    props.mutations,
+    props.pendingAuthorization,
+    account.integrationAccountId,
+  );
+  const noun = accountNoun(messages, account);
+  return (
+    <div
+      className="account-line"
+      id={`integration-account-${account.integrationAccountId}`}
+      tabIndex={-1}
+    >
+      <div className="account-line-head">
+        <strong title={account.displayName}>{account.displayName}</strong>
+        <StatusChip
+          status={integrationLifecycleStatus(account.lifecycle.kind)}
+        />
+        {props.canManage ? (
+          <ActionMenu
+            label={messages.accountOptions(account.displayName)}
+            align="end"
+            trigger={
+              <button
+                type="button"
+                className="icon-button account-line-more"
+                aria-label={messages.accountOptions(account.displayName)}
+              >
+                <MoreHorizontal size={18} aria-hidden="true" />
+              </button>
+            }
+            sections={[
+              {
+                id: "account",
+                items: [
+                  ...props.items,
+                  {
+                    id: "remove",
+                    label: messages.removeOpen(noun),
+                    tone: "danger",
+                    disabled: busy,
+                    onSelect: () => setConfirming(true),
+                  },
+                ],
+              },
+            ]}
+          />
+        ) : null}
+      </div>
+      <ConfirmInPlace
+        confirming={confirming}
+        onCancel={() => setConfirming(false)}
+        label={messages.removeOpen(noun)}
+        question={messages.removeQuestion(account.displayName)}
+        consequence={messages.removeConsequence}
+        confirmLabel={messages.removeConfirm(account.displayName)}
+        busy={busy}
+        onConfirm={props.actions.removeAccount}
+        data={{ "account-id": account.integrationAccountId }}
+      />
+      {renderMutationFeedback(props.feedback, {
+        kind: "integration_account",
+        integrationAccountId: account.integrationAccountId,
+      })}
+    </div>
+  );
+}
+
+/**
  * The dialog's title already names the app, so the card leads with the account.
  * "Default" only means something beside another account of the same app.
  */
@@ -330,7 +424,9 @@ function renderConnectionHead(
   );
 }
 
-export function renderConnectionProblem(account: IntegrationAccount): React.ReactNode {
+export function renderConnectionProblem(
+  account: IntegrationAccount,
+): React.ReactNode {
   const problem = connectionProblem(account);
   if (problem === null) return null;
   return (

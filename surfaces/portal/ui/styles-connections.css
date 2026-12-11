@@ -1638,22 +1638,6 @@ label.inference-choice-row {
   font-size: 12px;
 }
 
-.slack-channel-status {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
-  color: var(--ink-2);
-  font-size: 12px;
-}
-
-.slack-channel-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--ok-text);
-}
-
 .slack-channel-note,
 .slack-channel-empty,
 .slack-add-hint {
@@ -1661,6 +1645,40 @@ label.inference-choice-row {
   color: var(--ink-2);
   font-size: 13px;
   line-height: 1.5;
+}
+
+/* The thinking level of Slack answers: a setting that is rarely changed,
+   so one row under a rule, not a card of choices. */
+.integration-setup.slack-effort {
+  gap: 8px;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--hairline);
+  border-radius: 0;
+  background: none;
+}
+
+.slack-effort-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.slack-effort-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.slack-effort-text p {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.slack-effort-select {
+  flex: none;
+  width: 168px;
 }
 
 /* Only a Slack workspace shared with another organisation shows this. */
@@ -1719,6 +1737,12 @@ label.inference-choice-row {
   flex-wrap: wrap;
   align-items: center;
   gap: 0 6px;
+}
+
+/* In the channel menu the hint takes the menu's quiet type. */
+.pantry-select-footer > .slack-add-hint {
+  color: inherit;
+  font-size: inherit;
 }
 
 /* The text action sits in the line of the hint. */

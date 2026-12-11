@@ -35,6 +35,7 @@ import { demoRoom, menusArea, participant } from "./menus";
 import { storedDocument, storeDocument } from "./preferences";
 import { installRooms } from "./rooms";
 import { settingsArea } from "./settings";
+import { slackArea } from "./slack";
 import { DEMO_PERSON, DemoShop } from "./shop";
 import { stockArea } from "./stock";
 import { stockDialogsArea } from "./stock-dialogs";
@@ -70,6 +71,7 @@ const AREAS: readonly DemoArea[] = [
   evalsArea,
   inboxArea,
   settingsArea,
+  slackArea,
   accessArea,
   vaultArea,
   voiceArea,

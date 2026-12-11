@@ -617,8 +617,10 @@ describe("Café settings page ownership", () => {
 
     expect(markup).toContain('id="setup-form-error"');
     expect(markup).toContain('aria-describedby="setup-form-error"');
+    // Remove waits behind the workspace's "…" menu, which a failed save
+    // leaves usable.
     expect(markup).toMatch(
-      /<button(?![^>]*disabled)[^>]*>Remove this Slack workspace…<\/button>/u,
+      /<button(?![^>]*disabled)[^>]*aria-label="Options for Cafe workspace"/u,
     );
   });
 

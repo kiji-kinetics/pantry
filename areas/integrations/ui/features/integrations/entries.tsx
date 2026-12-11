@@ -60,6 +60,8 @@ import {
   SlackSetup,
   renderSlackConnectAction,
   renderSlackFirstConnection,
+  renderSlackWorkspaceLine,
+  slackWorkspaceLineAccount,
 } from "./slack";
 import { InstalledAgentsWhatsAppPanel } from "./whatsapp";
 import { INTEGRATIONS_MESSAGES } from "./integrations-messages";
@@ -166,6 +168,7 @@ function integrationEntries(
     props.feedback,
   );
   const activeSlack = slack.filter(isActiveIntegrationAccount);
+  const slackLine = slackWorkspaceLineAccount(props, slack);
   const accountList = renderIntegrationAccounts.bind(null);
   const list = (accounts: readonly IntegrationAccount[]): React.ReactNode =>
     accounts.length === 0 ? null : (
@@ -390,12 +393,19 @@ function integrationEntries(
       ...app("slack"),
       accounts: slack,
       connected: slack.some(integrationAccountIsConnected),
+      // One healthy workspace is a line under the title, so the line replaces
+      // the sentence about what Slack is for.
+      dialogDescription: slackLine === null ? undefined : null,
       // Before a workspace is connected the panel offers the connection. After
-      // that the channel is the task, so it comes first and adding another
-      // workspace comes last.
+      // that the channel is the task, so it comes first. One healthy workspace
+      // keeps its rare commands behind "…"; a workspace that needs a repair,
+      // or several, keep their cards and "Connect another" at the end.
       panel: (
         <>
           {slack.length === 0 ? renderSlackFirstConnection(props) : null}
+          {slackLine === null
+            ? null
+            : renderSlackWorkspaceLine(props, slackLine)}
           <SlackSetup
             defaults={props.setupDefaults}
             accounts={activeSlack}
@@ -406,7 +416,7 @@ function integrationEntries(
             )}
             destinations={props.destinations}
             routing={props.slackRouting}
-            organisationName={props.organisationHandle}
+            organisationName={props.organisationName}
             setupFeedback={props.setupFeedback}
             organisationIsActive={props.organisationIsActive}
             canManage={props.canManage}
@@ -421,8 +431,10 @@ function integrationEntries(
               canManage={props.canManage}
             />
           )}
-          {list(slack)}
-          {slack.length === 0 ? null : renderSlackConnectAction(props)}
+          {slackLine === null ? list(slack) : null}
+          {slack.length === 0 || slackLine !== null
+            ? null
+            : renderSlackConnectAction(props)}
         </>
       ),
     },

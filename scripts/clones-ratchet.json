@@ -1,5 +1,5 @@
 {
-  "total": {"copies":510,"lines":8223},
+  "total": {"copies":509,"lines":8213},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -256,7 +256,6 @@
     "surfaces/portal/server/control/routes/chat/conversation.ts = surfaces/portal/server/control/routes/chat/conversation.ts": {"copies":3,"lines":43},
     "surfaces/portal/ui/features/chat/chat-composer.tsx = surfaces/portal/ui/features/chat/chat-composer.tsx": {"copies":1,"lines":15},
     "surfaces/portal/ui/features/chat/underlay.tsx = surfaces/portal/ui/features/chat/underlay.tsx": {"copies":1,"lines":9},
-    "surfaces/portal/ui/pages.tsx = surfaces/portal/ui/pages.tsx": {"copies":1,"lines":10},
     "surfaces/portal/ui/portal-reads.ts = surfaces/portal/ui/portal-reads.ts": {"copies":1,"lines":18},
     "surfaces/slack/server/attachments.ts = surfaces/slack/server/attachments.ts": {"copies":1,"lines":17},
     "surfaces/slack/server/interactions.ts = surfaces/slack/server/interactions.ts": {"copies":2,"lines":33},

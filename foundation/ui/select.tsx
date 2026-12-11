@@ -308,6 +308,7 @@ function Search({
   id,
   name,
   invalid,
+  footer,
   "aria-label": label,
   "aria-describedby": describedBy,
   cell,
@@ -329,6 +330,8 @@ function Search({
   id?: string;
   name?: string;
   invalid?: boolean;
+  /** A quiet part under the list, such as how to find a missing item. */
+  footer?: React.ReactNode;
   "aria-label"?: string;
   "aria-describedby"?: string;
   /** In a cell of a `SheetGrid`: the place of the trigger and its keys. */
@@ -426,6 +429,9 @@ function Search({
                 </BaseCombobox.Item>
               )}
             </BaseCombobox.List>
+            {footer === undefined ? null : (
+              <div className="pantry-select-footer">{footer}</div>
+            )}
           </BaseCombobox.Popup>
         </BaseCombobox.Positioner>
       </BaseCombobox.Portal>

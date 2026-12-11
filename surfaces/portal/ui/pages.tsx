@@ -108,6 +108,22 @@ type PageContext = Readonly<{
   >;
 }>;
 
+/** The props that the Integrations page and the mailbox settings share. */
+function integrationsRouteBase(page: PageContext) {
+  const { state, canManage } = page;
+  return {
+    organisationId: state.organisation.organisation.organisationId,
+    organisationHandle: state.organisation.membership.organisationHandle,
+    organisationName: state.organisation.organisation.name,
+    workspaceHandle: state.workspace.workspaceHandle,
+    refreshKey: String(state.configurationVersion),
+    canManage,
+    canConnectCodex: state.organisation.membership.role === "owner",
+    transport: INTEGRATIONS_ROUTE_TRANSPORT,
+    signedInAs: state.identity.displayName,
+  } as const;
+}
+
 interface PageEntry {
   readonly render: (page: PageContext) => React.ReactNode;
 }
@@ -254,16 +270,7 @@ function renderInbox(page: PageContext): React.ReactNode {
           }
         >
           <MailboxSettingsRoute
-            organisationId={state.organisation.organisation.organisationId}
-            organisationHandle={
-              state.organisation.membership.organisationHandle
-            }
-            workspaceHandle={state.workspace.workspaceHandle}
-            refreshKey={String(state.configurationVersion)}
-            canManage={canManage}
-            canConnectCodex={state.organisation.membership.role === "owner"}
-            transport={INTEGRATIONS_ROUTE_TRANSPORT}
-            signedInAs={state.identity.displayName}
+            {...integrationsRouteBase(page)}
             accountId={accountId}
             back={{
               href: backHref,
@@ -851,16 +858,7 @@ function renderWorkspaceHome(page: PageContext): React.ReactNode {
   return (
     <>
       {setupHomePage || integrationsPage ? (
-        <IntegrationsRoute
-          organisationId={state.organisation.organisation.organisationId}
-          organisationHandle={state.organisation.membership.organisationHandle}
-          workspaceHandle={state.workspace.workspaceHandle}
-          refreshKey={String(state.configurationVersion)}
-          canManage={canManage}
-          canConnectCodex={state.organisation.membership.role === "owner"}
-          transport={INTEGRATIONS_ROUTE_TRANSPORT}
-          signedInAs={state.identity.displayName}
-        />
+        <IntegrationsRoute {...integrationsRouteBase(page)} />
       ) : null}
       {homePage ? (
         <HomePage

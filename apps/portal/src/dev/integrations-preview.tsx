@@ -912,6 +912,7 @@ function buildProps(
     organisationId: "organisation_preview",
     ...PAYMENT_ACCOUNT_SETUP_PARTS,
     organisationHandle: "nuki",
+    organisationName: "Nuki Inc.",
     workspaceHandle: "cafe",
     commerceSystem: previewCommerceSystem(),
     commerceSyncProblem: null,
@@ -1454,6 +1455,7 @@ function RoutePreview(props: {
     <IntegrationsRoute
       organisationId="organisation_preview"
       organisationHandle="nuki"
+      organisationName="Nuki Inc."
       workspaceHandle="cafe"
       refreshKey={`${props.scenario}:${props.provider}:${refreshVersion}`}
       canManage={true}
@@ -1495,6 +1497,7 @@ function MailboxPreview(props: {
           <MailboxSettingsRoute
             organisationId="organisation_preview"
             organisationHandle="nuki"
+            organisationName="Nuki Inc."
             workspaceHandle="cafe"
             refreshKey={`${props.scenario}:${props.provider}`}
             canManage={true}
