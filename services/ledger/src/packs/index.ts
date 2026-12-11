@@ -6,10 +6,16 @@ import {
   type LedgerPack,
 } from "@kiji-kinetics/ledger-contracts";
 
-import { JP_INVOICE_STATES, JP_TAX_CATEGORIES } from "./jp/tax.ts";
+import {
+  JP_INVOICE_STATES,
+  JP_PACK_VERSION,
+  JP_TAX_CATEGORIES,
+} from "./jp/tax.ts";
 import type { LedgerPackData } from "./pack.ts";
+import { PLAIN_PACK_VERSION, PLAIN_TAX_CATEGORIES } from "./plain.ts";
 
 const JP: LedgerPackData = {
+  version: JP_PACK_VERSION,
   taxCategories: JP_TAX_CATEGORIES,
   invoiceStates: JP_INVOICE_STATES,
   chart: jpChartTemplate,
@@ -17,15 +23,8 @@ const JP: LedgerPackData = {
 
 /** A pack with no tax: the app gives its own chart at the setup. */
 const PLAIN: LedgerPackData = {
-  taxCategories: [
-    {
-      code: "none",
-      nameJa: "税なし",
-      nameEn: "No tax",
-      group: "outside",
-      ratePercent: 0,
-    },
-  ],
+  version: PLAIN_PACK_VERSION,
+  taxCategories: PLAIN_TAX_CATEGORIES,
   invoiceStates: [],
   chart: () => undefined,
 };

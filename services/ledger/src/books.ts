@@ -23,9 +23,12 @@ import {
   type RenameLedgerAccount,
   type ReverseLedgerEntry,
   type SetUpLedgerBooks,
+  ledgerEntryStatus,
 } from "@kiji-kinetics/ledger-contracts";
+import { machineTransition } from "@kiji-kinetics/std/state-machine";
 
 import { ledgerPack, type LedgerPackData } from "./packs/index.ts";
+import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
 import { createSchema, schemaExists } from "./schema.ts";
 import {
   type SqlRow,
@@ -209,7 +212,7 @@ export class LedgerBooksStore {
       }
       const openingEntryId = this.#clock.newId("ent");
       this.#sql.exec(
-        "INSERT INTO ledger_books (books_id, form, business_year_start_month, first_month, currency, tax_method, pack, retained_earnings_account_code, opening_entry_id, set_up_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO ledger_books (books_id, form, business_year_start_month, first_month, currency, tax_method, pack, pack_version, retained_earnings_account_code, opening_entry_id, set_up_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         this.#booksId,
         input.form,
         input.businessYearStartMonth,
@@ -217,6 +220,7 @@ export class LedgerBooksStore {
         input.currency,
         input.taxMethod,
         input.pack,
+        pack.version,
         retainedEarnings,
         openingEntryId,
         this.#clock.now(),
@@ -288,7 +292,10 @@ export class LedgerBooksStore {
     });
   }
 
-  /** A new entry with each line on the other side. It names the entry it reverses. */
+  /**
+   * A new entry with each line on the other side. It names the entry it
+   * reverses. Only a live entry can be reversed (`ledgerEntryStatus`).
+   */
   reverse(
     entryId: string,
     input: ReverseLedgerEntry,
@@ -298,9 +305,13 @@ export class LedgerBooksStore {
       const entry = this.readEntry(entryId);
       if (entry === undefined)
         return refused("entry_not_found", `No entry ${entryId}`);
-      if (entry.reversesEntryId !== null)
-        return refused("request_invalid", "A reversal cannot be reversed");
-      if (entry.reversedByEntryId !== null)
+      const status = ledgerEntryStatus(entry);
+      if (status === "reversal")
+        return refused(
+          "entry_is_reversal",
+          `Entry ${entryId} reverses ${entry.reversesEntryId}; post a new entry instead`,
+        );
+      if (status !== "live")
         return refused(
           "entry_already_reversed",
           `Entry ${entryId} is reversed by ${entry.reversedByEntryId}`,
@@ -438,7 +449,10 @@ export class LedgerBooksStore {
     return done({ periods: periods.reverse() });
   }
 
-  /** Closes a month. The months before it must be closed first. */
+  /**
+   * Closes a month that has ended, after the months before it
+   * (LEDGER_PERIOD_MACHINE). This module is the only writer of the state.
+   */
   closePeriod(
     month: string,
     actor: LedgerActor,
@@ -448,15 +462,27 @@ export class LedgerBooksStore {
       if (books === undefined) return notSetUp();
       if (month < books.firstMonth)
         return refused("period_before_books", `${month} is before the books`);
-      if (this.#periodState(month) !== "open")
-        return refused("period_not_open", `${month} is closed`);
       const earlier = monthsBetween(books.firstMonth, month).slice(0, -1);
       const open = earlier.find((each) => this.#periodState(each) !== "closed");
-      if (open !== undefined)
-        return refused("period_not_open", `Close ${open} first`);
+      const move = machineTransition(
+        LEDGER_PERIOD_MACHINE,
+        this.#periodState(month),
+        "close",
+        {
+          month_ended: () => month < this.#clock.now().slice(0, 7),
+          earlier_months_closed: () => open === undefined,
+        },
+      );
+      if (!move.allowed)
+        return move.refusal.code === "invalid_transition"
+          ? refused("period_not_open", `${month} is not open`)
+          : move.refusal.guard === "month_ended"
+            ? refused("period_not_ended", `${month} has not ended`)
+            : refused("period_not_open", `Close ${open} first`);
       this.#sql.exec(
-        "INSERT INTO ledger_period (month, state, closed_at, closed_by_kind, closed_by_id) VALUES (?, 'closed', ?, ?, ?) ON CONFLICT (month) DO UPDATE SET state = 'closed', closed_at = excluded.closed_at, closed_by_kind = excluded.closed_by_kind, closed_by_id = excluded.closed_by_id",
+        "INSERT INTO ledger_period (month, state, closed_at, closed_by_kind, closed_by_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT (month) DO UPDATE SET state = excluded.state, closed_at = excluded.closed_at, closed_by_kind = excluded.closed_by_kind, closed_by_id = excluded.closed_by_id",
         month,
+        move.to,
         this.#clock.now(),
         actor.kind,
         actor.id,
@@ -542,13 +568,20 @@ export class LedgerBooksStore {
         );
     }
     if (replaces !== undefined) {
+      // Only a reversed entry can be replaced, one time.
       const target = this.readEntry(replaces);
       if (target === undefined)
         return refused("entry_not_found", `No entry ${replaces}`);
-      if (target.reversesEntryId !== null)
-        return refused("request_invalid", "A reversal cannot be replaced");
-      if (target.reversedByEntryId === null)
+      const status = ledgerEntryStatus(target);
+      if (status === "reversal")
+        return refused("entry_is_reversal", "A reversal cannot be replaced");
+      if (status === "live")
         return refused("entry_not_reversed", `Reverse ${replaces} first`);
+      if (status === "replaced")
+        return refused(
+          "entry_already_replaced",
+          `Entry ${replaces} is replaced by ${target.replacedByEntryId}`,
+        );
       if (
         target.source.kind !== input.source.kind ||
         target.source.id !== input.source.id
@@ -556,16 +589,6 @@ export class LedgerBooksStore {
         return refused(
           "replacement_source_mismatch",
           "A replacement has the source of the entry that it replaces",
-        );
-      const replacedBy = sqlRows(
-        this.#sql,
-        "SELECT entry_id FROM ledger_entry WHERE replaces_entry_id = ?",
-        replaces,
-      )[0];
-      if (replacedBy !== undefined)
-        return refused(
-          "entry_already_replaced",
-          `Entry ${replaces} is replaced by ${sqlText(replacedBy, "entry_id")}`,
         );
     }
     for (const documentId of input.documentIds ?? [])
@@ -810,6 +833,7 @@ export class LedgerBooksStore {
       currency: sqlText(row, "currency") as LedgerBooks["currency"],
       taxMethod: sqlText(row, "tax_method") as LedgerBooks["taxMethod"],
       pack: sqlText(row, "pack") as LedgerPack,
+      packVersion: sqlNumber(row, "pack_version"),
       retainedEarningsAccountCode: sqlText(
         row,
         "retained_earnings_account_code",
@@ -902,6 +926,7 @@ export class LedgerBooksStore {
       reversesEntryId: sqlOptionalText(row, "reverses_entry_id"),
       replacesEntryId: sqlOptionalText(row, "replaces_entry_id"),
       reversedByEntryId: sqlOptionalText(row, "reversed_by_entry_id"),
+      replacedByEntryId: sqlOptionalText(row, "replaced_by_entry_id"),
       postedAt: sqlText(row, "posted_at"),
       lines,
       documentIds,
@@ -925,7 +950,7 @@ function parseEntryCursor(
     : { bookDate: match[1]!, seq: Number(match[2]) };
 }
 
-const ENTRY_SELECT = `SELECT e.*, (SELECT r.entry_id FROM ledger_entry r WHERE r.reverses_entry_id = e.entry_id) AS reversed_by_entry_id FROM ledger_entry e`;
+const ENTRY_SELECT = `SELECT e.*, (SELECT r.entry_id FROM ledger_entry r WHERE r.reverses_entry_id = e.entry_id) AS reversed_by_entry_id, (SELECT n.entry_id FROM ledger_entry n WHERE n.replaces_entry_id = e.entry_id) AS replaced_by_entry_id FROM ledger_entry e`;
 
 function reversedLine(line: LedgerLine): LedgerLineInput {
   return {

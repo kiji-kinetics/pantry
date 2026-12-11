@@ -14,8 +14,8 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
   The Worker sends each request to the object of the books id in its path.
 - The object has no alarm and no timer. Its constructor writes nothing, and a request to
   books that do not exist writes nothing. The tables exist only after `provision_books`.
-- The tables: `ledger_installation`, `ledger_books`, `ledger_account`, `ledger_sub_account`,
-  `ledger_entry`, `ledger_line`, `ledger_period`, `ledger_document` and
+- The tables: `ledger_schema`, `ledger_installation`, `ledger_books`, `ledger_account`,
+  `ledger_sub_account`, `ledger_entry`, `ledger_line`, `ledger_period`, `ledger_document` and
   `ledger_entry_document` (`src/schema.ts`). The SQLite of a Durable Object enforces no
   foreign key, so the post function checks each reference.
 - A trigger refuses each `UPDATE` and each `DELETE` of `ledger_entry`, `ledger_line`,
@@ -23,7 +23,30 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
   `erase_books` removes a posted row: it deletes the whole storage of the object.
 - Three partial unique indexes: one first entry for each source (an entry that reverses
   nothing and replaces nothing), one reversal for each entry, one replacement for each
-  entry.
+  entry. They are a second guard: the post function refuses each case first (section 4).
+- Triggers refuse a change of the code, the kind or the normal side of an account under a
+  posted line, and its removal, with `account_has_lines`. The same applies to the code and
+  the account of a sub-account. A rename stays possible.
+
+**Three kinds of state.** A fact has no state column: the rows that name it give its status
+(an entry, section 4). Work in progress is a machine in the shape of
+`@kiji-kinetics/std/state-machine`, with one owner module that writes its state column (the
+month, `src/period.machine.ts`). A state across systems is derived by one read each time,
+and no row stores it.
+
+**Migrations** (`src/migrations.ts`).
+
+- `ledger_schema` holds the version of the tables. New books get the baseline of
+  `schema.ts` and then each step. Older books run their missing steps on their first call
+  after a release.
+- The steps run in the order of their versions, each in one transaction with its new
+  version. A step that fails leaves the books at the version before it, and the call fails.
+- A call on current books reads the version and writes nothing.
+- A step only adds: a table, a column with a default, an index, a trigger. So an older
+  Worker still reads newer books.
+- The one way to fill a new column of an immutable table is the `backfill` of a step. It
+  drops the triggers of that table, runs one statement and makes them again, inside the
+  transaction of the step. No other code drops a trigger.
 
 ## 2. Access
 
@@ -59,8 +82,12 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
   company and of a sole proprietor, the sub-accounts of the cash places (`drawer` レジ,
   `safe` 金庫) and of the sales channels, 13 tax categories and 4 invoice states with the
   dates of 経過措置. `plain` has one category (`none`); the app gives its own chart.
-- `add_account` and `rename_account` change the chart. No route removes an account, so an
-  account with lines stays. `add_sub_account` adds a 補助科目, such as a bank account, a
+- A pack has a version, and the books keep the version of their setup (`packVersion`). A
+  pack only adds a tax category or an invoice state. It never renames, removes or changes
+  the group or the rate of one, so each posted line reads as it was posted.
+  `pnpm lint:ledger-spec` compares each pack with `src/packs/published.json`.
+- `add_account` and `rename_account` change the chart. No route removes an account or
+  changes its code, kind or side; the triggers of section 1 keep an account with lines. `add_sub_account` adds a 補助科目, such as a bank account, a
   card or a supplier.
 
 ## 4. Entries
@@ -73,21 +100,31 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
   `account_unknown`, `sub_account_unknown`, `tax_category_unknown`,
   `invoice_state_invalid`, `entry_line_invalid`, `period_before_books`, `period_closed`,
   `source_already_posted` (a second first entry of a source), `document_not_found`.
+- The status of an entry is `ledgerEntryStatus` of the contract: `reversal` when it reverses
+  another entry, `replaced` when a replacement names it, `reversed` when only a reversal
+  names it, else `live`. Each entry carries `reversedByEntryId` and `replacedByEntryId`; no
+  row stores the status.
 - `reverse_entry` posts a new entry with each line on the other side and the same source.
   It names the entry that it reverses. Its book date is the given date, else the date of
-  the entry while that month is open, else today. A reversal cannot be reversed, and an
-  entry has one reversal (`entry_already_reversed`).
-- A correction posts with `replacesEntryId`. The engine refuses it until the entry is
-  reversed (`entry_not_reversed`), when the source differs
-  (`replacement_source_mismatch`), and for a second replacement (`entry_already_replaced`).
+  the entry while that month is open, else today. Only a live entry can be reversed: a
+  reversal gets `entry_is_reversal`, a reversed or replaced entry `entry_already_reversed`.
+- A correction posts with `replacesEntryId`. Only a reversed entry can be replaced: a live
+  entry gets `entry_not_reversed`, a reversal `entry_is_reversal`, a replaced entry
+  `entry_already_replaced`, and a different source `replacement_source_mismatch`. A
+  replacement is a live entry, so it can be reversed and replaced in its turn.
 - Each entry names its actor (a person, an agent or the app) and its confirmer.
 - `list_entries` gives at most 500 entries in book order, and `nextCursor` for the next
   page (the query `cursor`), or null after the last page.
 
 ## 5. Periods and reports
 
-- A month is `open` until `close_period` closes it. The months before it must be closed
-  first. Phase 7 of Plan 110 adds the balance proof of the close.
+- A month is the machine `ledger_period` (`src/period.machine.ts`). A month with no row is
+  `open`. `close_period` sends `close`: the month must have ended (`period_not_ended`), and
+  each month before it must be closed (`period_not_open`). `closed` is terminal; a later
+  change goes to an open month.
+- The state `closing` and its events `begin_close` and `finish_close` are for the month
+  close of Plan 110 phase 7, which posts its own entries into the month. No route sends them
+  yet.
 - `read_trial_balance` is the 残高試算表 of one month: for each account with a balance or a
   line, the balance before the month, the debits and the credits of the month and the
   balance after it. A balance is signed on the normal side of its account. An account of
@@ -107,9 +144,11 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
 
 ## 7. The end of the books
 
-`erase_books` (operator only) deletes every file under `books/<booksId>/` in R2 and the
-whole storage of the object. The purge of a Pantry Organisation (ORG-01) calls it before it
-erases the binding row.
+`erase_books` (operator only; an app token gets `forbidden`) deletes every file under
+`books/<booksId>/` in R2 and the whole storage of the object. The purge of a Pantry
+Organisation (ORG-01) calls it before it erases the binding row. The books are legal records
+for up to 10 years: Plan 110 phase 4 adds the archive rule of Pantry before the purge, and
+the pack of each closed month in R2 is the backup.
 
 ## 8. Routes
 

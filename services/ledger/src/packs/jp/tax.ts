@@ -5,6 +5,9 @@ import type {
   LedgerTaxCategory,
 } from "@kiji-kinetics/ledger-contracts";
 
+/** The version of the Japan pack; raise it with each new code. */
+export const JP_PACK_VERSION = 1;
+
 export const JP_TAX_CATEGORIES: readonly LedgerTaxCategory[] = [
   {
     code: "sales_10",

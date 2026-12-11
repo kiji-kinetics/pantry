@@ -1,0 +1,70 @@
+{
+  "jp": {
+    "version": 1,
+    "taxCategories": {
+      "sales_10": {
+        "group": "sales",
+        "ratePercent": 10
+      },
+      "sales_8_reduced": {
+        "group": "sales",
+        "ratePercent": 8
+      },
+      "sales_export": {
+        "group": "sales",
+        "ratePercent": 0
+      },
+      "sales_non_taxable": {
+        "group": "sales",
+        "ratePercent": 0
+      },
+      "sales_return_10": {
+        "group": "sales_return",
+        "ratePercent": 10
+      },
+      "sales_return_8_reduced": {
+        "group": "sales_return",
+        "ratePercent": 8
+      },
+      "purchase_10": {
+        "group": "purchase",
+        "ratePercent": 10
+      },
+      "purchase_8_reduced": {
+        "group": "purchase",
+        "ratePercent": 8
+      },
+      "purchase_return_10": {
+        "group": "purchase_return",
+        "ratePercent": 10
+      },
+      "purchase_return_8_reduced": {
+        "group": "purchase_return",
+        "ratePercent": 8
+      },
+      "purchase_non_taxable": {
+        "group": "purchase",
+        "ratePercent": 0
+      },
+      "not_taxable": {
+        "group": "outside",
+        "ratePercent": 0
+      },
+      "outside_scope": {
+        "group": "outside",
+        "ratePercent": 0
+      }
+    },
+    "invoiceStates": ["qualified", "small_amount", "transitional", "no_credit"]
+  },
+  "plain": {
+    "version": 1,
+    "taxCategories": {
+      "none": {
+        "group": "outside",
+        "ratePercent": 0
+      }
+    },
+    "invoiceStates": []
+  }
+}

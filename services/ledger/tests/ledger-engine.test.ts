@@ -10,9 +10,10 @@ import {
   LedgerClient,
   ledgerAppInstallationToken,
 } from "@kiji-kinetics/ledger-client";
-import type {
-  LedgerActor,
-  LedgerLineInput,
+import {
+  ledgerEntryStatus,
+  type LedgerActor,
+  type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
@@ -55,6 +56,24 @@ async function testSql(booksId: string, statement: string) {
     ok: boolean;
     error?: string;
     rows?: unknown[];
+  };
+}
+
+async function testMigrate(booksId: string, through: "note" | "broken") {
+  const response = await worker.fetch(
+    new Request(`${BASE}/__test/books/${booksId}/migrate`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${worker.operatorToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ through }),
+    }),
+  );
+  return (await response.json()) as {
+    ok: boolean;
+    error?: string;
+    result?: { from: number; to: number; applied: number[] };
   };
 }
 
@@ -158,6 +177,8 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   const state =
     setUp.ok && setUp.value.state === "set_up" ? setUp.value : undefined;
   expect(state?.taxCategories.map((each) => each.code)).toEqual(["none"]);
+  // The books keep the version of the pack that they started with.
+  expect(state?.books.packVersion).toBe(1);
 
   const sale = await app.post(BOOKS, {
     bookDate: "2026-07-03",
@@ -202,6 +223,49 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   expect(update.error).toContain("ledger_row_immutable");
   expect(remove.error).toContain("ledger_row_immutable");
 
+  // An account under a posted line keeps its code, its kind and its side,
+  // and it stays, so each line reads as it was posted. A rename works, and
+  // an account with no line can still change.
+  const kindChange = await testSql(
+    BOOKS,
+    "UPDATE ledger_account SET kind = 'expense', normal_side = 'debit' WHERE code = 'sales'",
+  );
+  const accountRemove = await testSql(
+    BOOKS,
+    "DELETE FROM ledger_account WHERE code = 'cash'",
+  );
+  const subAccountRemove = await testSql(
+    BOOKS,
+    "DELETE FROM ledger_sub_account WHERE account_code = 'bank' AND code = 'everyday'",
+  );
+  expect(
+    [kindChange, accountRemove, subAccountRemove].map((each) => each.error),
+  ).toEqual([
+    expect.stringContaining("account_has_lines"),
+    expect.stringContaining("account_has_lines"),
+    expect.stringContaining("account_has_lines"),
+  ]);
+  const renamed = await app.renameAccount(BOOKS, "cash", {
+    nameJa: "現金",
+    nameEn: "Cash in the till",
+  });
+  expect(
+    renamed.ok &&
+      renamed.value.state === "set_up" &&
+      renamed.value.accounts.find((each) => each.code === "cash")?.nameEn,
+  ).toBe("Cash in the till");
+  await app.addAccount(BOOKS, {
+    code: "spare",
+    nameJa: "予備",
+    nameEn: "Spare",
+    kind: "expense",
+  });
+  const spareChange = await testSql(
+    BOOKS,
+    "UPDATE ledger_account SET kind = 'asset' WHERE code = 'spare'",
+  );
+  expect(spareChange.ok).toBe(true);
+
   // The correction: a reversal, then a replacement for the same source.
   const reversal = await app.reverse(BOOKS, saleEntry!.entryId, {
     actor: OWNER,
@@ -235,6 +299,65 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   expect(secondReplacement.ok ? "posted" : secondReplacement.code).toBe(
     "entry_already_replaced",
   );
+
+  // Only a live entry can be reversed, and only a reversed one replaced. A
+  // reversal is neither. A replacement is a live entry, so it is corrected
+  // in the same way.
+  const reversalId = reversal.ok ? reversal.value.entryId : "";
+  const reverseReversal = await app.reverse(BOOKS, reversalId, {
+    actor: OWNER,
+  });
+  expect(reverseReversal.ok ? "reversed" : reverseReversal.code).toBe(
+    "entry_is_reversal",
+  );
+  const replaceReversal = await app.post(BOOKS, {
+    bookDate: "2026-07-03",
+    source: { kind: "corner.sale_day", id: "2026-07-03" },
+    memo: "A replacement of the reversal",
+    actor: OWNER,
+    replacesEntryId: reversalId,
+    lines: [line("cash", "debit", 12_000), line("sales", "credit", 12_000)],
+  });
+  expect(replaceReversal.ok ? "posted" : replaceReversal.code).toBe(
+    "entry_is_reversal",
+  );
+  const replacementId = replacement.ok ? replacement.value.entryId : "";
+  const replaceLive = await app.post(BOOKS, {
+    bookDate: "2026-07-03",
+    source: { kind: "corner.sale_day", id: "2026-07-03" },
+    memo: "A replacement before the reversal",
+    actor: OWNER,
+    replacesEntryId: replacementId,
+    lines: [line("cash", "debit", 12_000), line("sales", "credit", 12_000)],
+  });
+  expect(replaceLive.ok ? "posted" : replaceLive.code).toBe(
+    "entry_not_reversed",
+  );
+  await app.reverse(BOOKS, replacementId, {
+    actor: OWNER,
+    memo: "Counted again",
+  });
+  const recount = await app.post(BOOKS, {
+    bookDate: "2026-07-03",
+    source: { kind: "corner.sale_day", id: "2026-07-03" },
+    memo: "Sales of 3 July, counted again",
+    actor: OWNER,
+    replacesEntryId: replacementId,
+    lines: [line("cash", "debit", 12_000), line("sales", "credit", 12_000)],
+  });
+  expect(recount.ok && recount.value.replacesEntryId).toBe(replacementId);
+  const chain = await app.listEntries(BOOKS, {
+    sourceKind: "corner.sale_day",
+    sourceId: "2026-07-03",
+  });
+  const statuses = chain.ok ? chain.value.entries.map(ledgerEntryStatus) : [];
+  expect(statuses).toEqual([
+    "replaced",
+    "reversal",
+    "replaced",
+    "reversal",
+    "live",
+  ]);
 
   // One document proves two entries.
   const rent = await app.post(BOOKS, {
@@ -314,6 +437,13 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     lines: [line("rent", "debit", 100), line("cash", "credit", 100)],
   });
   expect(late.ok ? "posted" : late.code).toBe("period_closed");
+  // A closed month does not open again, and a month closes only after its
+  // end.
+  const closeAgain = await app.closePeriod(BOOKS, "2026-07", { actor: OWNER });
+  expect(closeAgain.ok ? "closed" : closeAgain.code).toBe("period_not_open");
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  const early = await app.closePeriod(BOOKS, thisMonth, { actor: OWNER });
+  expect(early.ok ? "closed" : early.code).toBe("period_not_ended");
 
   const july = await app.trialBalance(BOOKS, "2026-07");
   const august2 = await app.trialBalance(BOOKS, "2026-08");
@@ -322,19 +452,19 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     july.ok ? july.value.creditTotal : -1,
   );
   const julyRows = july.ok ? july.value.rows : [];
-  // The sale and its reversal give zero; the replacement stays.
+  // Each entry and its reversal give zero; the last replacement stays.
   expect(julyRows.find((row) => row.accountCode === "sales")).toEqual({
     accountCode: "sales",
     opening: 0,
-    debit: 12_500,
-    credit: 24_500,
+    debit: 24_500,
+    credit: 36_500,
     closing: 12_000,
   });
   expect(julyRows.find((row) => row.accountCode === "cash")?.closing).toBe(
     62_000,
   );
   expect(ledger.ok && ledger.value.rows.map((row) => row.balance)).toEqual([
-    50_000, 62_500, 50_000, 62_000,
+    50_000, 62_500, 50_000, 62_000, 50_000, 62_000,
   ]);
   const augustBank = august2.ok
     ? august2.value.rows.find((row) => row.accountCode === "bank")
@@ -402,6 +532,55 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   );
   expect(listed.size).toBe(505);
 
+  // A migration step adds a column to the posted lines and fills it: it
+  // lifts the triggers of the table inside its own transaction, and the
+  // triggers refuse a change again after it. A second call on current books
+  // applies no step. A step that fails leaves the books as they were.
+  const before = await testSql(BOOKS, "SELECT version FROM ledger_schema");
+  const from = (before.rows?.[0] as { version: number }).version;
+  const migrated = await testMigrate(BOOKS, "note");
+  expect(migrated).toEqual({
+    ok: true,
+    result: { from, to: from + 1, applied: [from + 1] },
+  });
+  const wrongNotes = await testSql(
+    BOOKS,
+    "SELECT COUNT(*) AS wrong FROM ledger_line WHERE test_note <> account_code || ':' || amount",
+  );
+  expect(wrongNotes.rows).toEqual([{ wrong: 0 }]);
+  const noteChange = await testSql(
+    BOOKS,
+    "UPDATE ledger_line SET test_note = 'changed'",
+  );
+  expect(noteChange.error).toContain("ledger_row_immutable");
+  const current = await testMigrate(BOOKS, "note");
+  expect(current.result).toEqual({ from: from + 1, to: from + 1, applied: [] });
+  const broken = await testMigrate(BOOKS, "broken");
+  expect(broken.ok ? "migrated" : broken.error).toContain(
+    "test_broken fails half way",
+  );
+  const afterBroken = await testSql(
+    BOOKS,
+    "SELECT (SELECT version FROM ledger_schema) AS version, (SELECT COUNT(*) FROM pragma_table_info('ledger_entry') WHERE name = 'test_broken') AS brokenColumns",
+  );
+  expect(afterBroken.rows).toEqual([{ version: from + 1, brokenColumns: 0 }]);
+  const entryChange = await testSql(
+    BOOKS,
+    "UPDATE ledger_entry SET memo = 'changed'",
+  );
+  expect(entryChange.error).toContain("ledger_row_immutable");
+  // The engine posts and reads the migrated books as before.
+  const afterMigration = await app.post(BOOKS, {
+    bookDate: "2027-09-01",
+    source: { kind: "corner.sale_day", id: "2027-09-01" },
+    memo: "Sales of 1 September 2027",
+    actor: OWNER,
+    lines: [line("cash", "debit", 700), line("sales", "credit", 700)],
+  });
+  expect(afterMigration.ok).toBe(true);
+  const september = await app.trialBalance(BOOKS, "2027-09");
+  expect(september.ok && september.value.debitTotal).toBe(700);
+
   // The end of the books: the operator erases the object and its files.
   const erased = await operator.erase(BOOKS);
   expect(erased).toEqual({
@@ -422,6 +601,12 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
       secondFirstEntry: "source_already_posted",
       secondReversal: "entry_already_reversed",
       secondReplacement: "entry_already_replaced",
+      reverseReversal: "entry_is_reversal",
+      replaceReversal: "entry_is_reversal",
+      replaceLiveEntry: "entry_not_reversed",
+      closeAgain: "period_not_open",
+      closeBeforeEnd: "period_not_ended",
+      accountUnderLines: kindChange.error,
       closedMonth: "period_closed",
       foreignToken: "unauthorized",
       triggerUpdate: update.error,
@@ -431,6 +616,12 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     trialBalanceJuly: julyRows,
     trialBalanceNextYear: nextRows,
     pagedMonth: { entries: listed.size, firstPage: 500 },
+    statusesOfOneSource: statuses,
+    migration: {
+      step: migrated.result,
+      again: current.result,
+      failedStep: broken.error,
+    },
     cashLedgerJuly: ledger.ok ? ledger.value : null,
     sharedDocument: shared.ok ? shared.value : null,
     erasure: erased.ok ? erased.value : null,

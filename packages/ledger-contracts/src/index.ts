@@ -21,6 +21,7 @@ export {
   type LedgerLine,
   ledgerEntrySchema,
   type LedgerEntry,
+  ledgerEntryStatus,
   parseLedgerEntry,
   type LedgerEntryList,
   parseLedgerEntryList,

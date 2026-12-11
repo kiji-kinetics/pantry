@@ -9,6 +9,13 @@ import type {
 } from "@kiji-kinetics/ledger-contracts";
 
 export type LedgerPackData = Readonly<{
+  /**
+   * The version of the pack. A new version only adds a tax category or an
+   * invoice state; it never renames, removes or changes one, so each posted
+   * line reads as it was posted. `pnpm lint:ledger-spec` compares the pack
+   * with `published.json`.
+   */
+  version: number;
   taxCategories: readonly LedgerTaxCategory[];
   invoiceStates: readonly LedgerInvoiceState[];
   /** The chart of a form, or undefined when the app gives its own chart. */

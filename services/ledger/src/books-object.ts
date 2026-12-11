@@ -37,6 +37,11 @@ import {
   sha256Hex,
   type LedgerBucket,
 } from "./documents.ts";
+import {
+  LEDGER_MIGRATIONS,
+  migrateBooks,
+  type LedgerMigration,
+} from "./migrations.ts";
 import { accountLedger, trialBalance } from "./reports.ts";
 
 export type LedgerEnv = Readonly<{
@@ -66,12 +71,31 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       installation: (id) => store.installation(id),
     });
     if (!authorized.ok) return refusal(authorized.refusal);
-    if (route.kind === "provision_books")
-      return this.#provision(request, route, store);
     if (route.kind === "erase_books") return this.#erase(route, store);
+    if (store.exists()) this.#migrate();
+    if (route.kind === "provision_books") {
+      const provisioned = await this.#provision(request, route, store);
+      if (store.exists()) this.#migrate();
+      return provisioned;
+    }
     if (!store.exists())
       return refusal({ code: "books_not_found", message: "No such books" });
     return this.#route(request, url, route, store);
+  }
+
+  /** True once this instance found its books at the last version. */
+  #migrated = false;
+
+  /** Brings the books to the last version, once for each instance. */
+  #migrate(): void {
+    if (this.#migrated) return;
+    migrateBooks(this.ctx.storage, this.migrations());
+    this.#migrated = true;
+  }
+
+  /** The migration steps of the books; a test Worker adds its own. */
+  protected migrations(): readonly LedgerMigration[] {
+    return LEDGER_MIGRATIONS;
   }
 
   /** The clock of every timestamp; a test Worker may fix it. */
@@ -104,6 +128,7 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       route.booksId,
     );
     await this.ctx.storage.deleteAll();
+    this.#migrated = false;
     return json(200, { booksId: route.booksId, erasedFiles });
   }
 

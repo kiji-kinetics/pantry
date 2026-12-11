@@ -14,6 +14,18 @@ export const BOOKS_MESSAGES = defineMessages({
     adminOnly: "Only an admin or the owner can see the books.",
     unavailable:
       "The books do not answer now. Nothing changed. Try again in a minute.",
+    refused: {
+      entry_unbalanced:
+        "The debits and the credits differ. Nothing was posted.",
+      period_closed: "That month is closed. Use a date in an open month.",
+      period_before_books:
+        "The date is before the first month of the books. Nothing was posted.",
+      entry_already_reversed:
+        "This entry is already reversed. Nothing changed.",
+      entry_is_reversal:
+        "This entry is a reversal, and a reversal cannot be reversed. Post a new entry instead.",
+      books_already_set_up: "The books are already set up. Nothing changed.",
+    },
     setUp: {
       title: "Set up the books",
       detail:
@@ -111,6 +123,19 @@ export const BOOKS_MESSAGES = defineMessages({
     adminOnly: "帳簿を見られるのは管理者とオーナーだけです。",
     unavailable:
       "帳簿が今は応答しません。何も変わっていません。1分後にもう一度試してください。",
+    refused: {
+      entry_unbalanced: "借方と貸方が一致しません。仕訳は記帳されていません。",
+      period_closed:
+        "その月は締められています。開いている月の日付にしてください。",
+      period_before_books:
+        "日付が帳簿の最初の月より前です。仕訳は記帳されていません。",
+      entry_already_reversed:
+        "この仕訳はすでに取り消されています。何も変わっていません。",
+      entry_is_reversal:
+        "この仕訳は取消の仕訳なので、取り消せません。新しい仕訳を記帳してください。",
+      books_already_set_up:
+        "帳簿はすでに始まっています。何も変わっていません。",
+    },
     setUp: {
       title: "帳簿を始める",
       detail:

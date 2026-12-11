@@ -108,6 +108,7 @@ function demoEntries(now: number): LedgerEntry[] {
       reversesEntryId: links.reversesEntryId ?? null,
       replacesEntryId: links.replacesEntryId ?? null,
       reversedByEntryId: null,
+      replacedByEntryId: null,
       postedAt: `${bookDate}T09:00:00.000Z`,
       lines: lines.map(lineOf),
       documentIds: [],
@@ -174,17 +175,20 @@ function demoEntries(now: number): LedgerEntry[] {
         ["ordinary_deposits", "credit", 420_000],
       ]);
   }
-  const reversals = new Map(
-    entries.flatMap((entry) =>
-      entry.reversesEntryId === null
-        ? []
-        : [[entry.reversesEntryId, entry.entryId] as const],
-    ),
-  );
+  const namedBy = (field: "reversesEntryId" | "replacesEntryId") =>
+    new Map(
+      entries.flatMap((entry) => {
+        const named = entry[field];
+        return named === null ? [] : [[named, entry.entryId] as const];
+      }),
+    );
+  const reversals = namedBy("reversesEntryId");
+  const replacements = namedBy("replacesEntryId");
   return entries
     .map((entry) => ({
       ...entry,
       reversedByEntryId: reversals.get(entry.entryId) ?? null,
+      replacedByEntryId: replacements.get(entry.entryId) ?? null,
     }))
     .sort((a, b) => a.bookDate.localeCompare(b.bookDate));
 }
@@ -328,6 +332,7 @@ export const booksArea: DemoArea = (request) => {
         currency: "JPY",
         taxMethod: "standard",
         pack: "jp",
+        packVersion: 1,
         retainedEarningsAccountCode: "retained_earnings",
         openingEntryId: entries[0]!.entryId,
         setUpAt: `${monthOf(now, 3)}-01T09:00:00.000Z`,

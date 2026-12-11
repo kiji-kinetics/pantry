@@ -223,17 +223,19 @@ The owner's decisions of 10 December 2026:
 
 **The tables** (the SQLite of one books object in the engine):
 
-| Table                   | Holds                                                                                                                                   |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `ledger_books`          | One row: the first month of the business year, the first month of the books, the form, the currency, the tax method                     |
-| `ledger_account`        | The chart of accounts: code, Japanese and English name, kind (asset, liability, equity, revenue, expense), default tax category         |
-| `ledger_sub_account`    | A sub-account (補助科目) of an account: one bank account, one card, one payment provider, one supplier, one person or one cash place    |
-| `ledger_entry`          | One entry: the book date, the source (kind and id), the period, the person or agent, the confirmer, the entry it reverses or replaces   |
-| `ledger_line`           | One line: the account, the sub-account, debit or credit, the amount with tax, the tax category, the tax amount, the invoice state       |
-| `ledger_draft`          | An entry that waits for a person. A draft can change; a posted entry cannot                                                             |
-| `ledger_period`         | One month: `open`, `closing` or `closed`, with the balance proof of the close                                                           |
-| `ledger_document`       | One version of an evidence file: R2 key, SHA-256, kind (bill, receipt photo, bank file, payroll file), arrival time, person, pixel size |
-| `ledger_entry_document` | One link of an entry to a document. One document can prove many entries, and a late receipt can join an entry that is already posted    |
+| Table                   | Holds                                                                                                                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ledger_schema`         | The version of the tables of these books (1A, point 2)                                                                                                                       |
+| `ledger_books`          | One row: the first month of the business year, the first month of the books, the form, the currency, the tax method, the pack and its version, the retained earnings account |
+| `ledger_account`        | The chart of accounts: code, Japanese and English name, kind (asset, liability, equity, revenue, expense), default tax category                                              |
+| `ledger_sub_account`    | A sub-account (補助科目) of an account: one bank account, one card, one payment provider, one supplier, one person or one cash place                                         |
+| `ledger_entry`          | One entry: the book date, the source (kind and id), the period, the person or agent, the confirmer, the entry it reverses or replaces                                        |
+| `ledger_line`           | One line: the account, the sub-account, debit or credit, the amount with tax, the tax category, the tax amount, the invoice state                                            |
+| `ledger_draft`          | An entry that waits for a person. A draft can change; a posted entry cannot                                                                                                  |
+| `ledger_period`         | One month: `open`, `closing` or `closed` (the machine of 1A, point 4), with the balance proof of the close                                                                   |
+| `ledger_document`       | One version of an evidence file: R2 key, SHA-256, kind (bill, receipt photo, bank file, payroll file), arrival time, person, pixel size                                      |
+| `ledger_entry_document` | One link of an entry to a document. One document can prove many entries, and a late receipt can join an entry that is already posted                                         |
+| `ledger_clearing`       | One link of a clearing line to the line that it clears, with an amount: the open items (1A, point 1; phase 3)                                                                |
 
 **The rules of an entry.**
 
@@ -273,7 +275,8 @@ this entry the first month cannot close, so the setup requires it.
 
 **The chart of accounts.** A template for a bakery or café, in Japanese and English, for a
 company and for a sole proprietor. The accountant can add an account and rename one; an
-account with lines cannot be removed. A supplier, a bank account, a card, a payment
+account with lines keeps its code, its kind and its side, and it cannot be removed (1A,
+point 5). A supplier, a bank account, a card, a payment
 provider and a person are sub-accounts, not accounts. So the trial balance stays short and
 maps to 補助科目 of Yayoi and Money Forward and to the partner (取引先) of freee.
 
@@ -325,6 +328,124 @@ Each purchase line also has an invoice state:
   search (検索要件), and an index on each of the three serves it.
 
 Plain numbers in the table size; no large figure.
+
+### 1A. State machines and schema rules
+
+A review on 11 December 2026 added these rules. Points 2, 3, 5 and 6 are in the phase 1
+code; the others are the design for their phases.
+
+**Three kinds of state.** Each kind has one rule.
+
+| Kind                 | Rule                                                                                                                                                                                                                                           | In the ledger                                                                                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A fact               | No state column. The rows that name a fact give its status, and one named function computes it. No row stores a copy                                                                                                                           | An entry: `ledgerEntryStatus` of `ledger-contracts` gives `live`, `reversal`, `reversed` or `replaced` from the entries that name it                                 |
+| Work in progress     | An explicit machine in the `MachineDefinition` shape of `@kiji-kinetics/std/state-machine`: named states, events, guards, and one owner module that writes the state column. `pnpm lint:state-machines` and `pnpm lint:state-writers` check it | The month (`services/ledger/src/period.machine.ts`), a draft (phase 2), an export to a provider (phase 8), a bank line (phase 7)                                     |
+| State across systems | One read function derives it each time. No status row                                                                                                                                                                                          | The month close compares the closed days of the commerce engine with the ledger entries by source key, and uses the result as a guard. Pantry D1 keeps no copy of it |
+
+The engine may import `@kiji-kinetics/std`: it is a neutral package of
+`pnpm lint:runtime-boundary`, as for the commerce engine.
+
+**1. Open items (phases 3 and 7).** The ledger has the balance of a supplier (買掛金), a
+payment provider (売掛金), 仮払金 and a card (未払金). It does not have which invoice, day or
+receipt is still open. An append-only table gives it:
+
+| Table             | Holds                                                                                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ledger_clearing` | One link: the clearing line (entry id, line number), the line that it clears (entry id, line number), the amount, the date, the actor. No row ever changes |
+
+- The two lines have the same account and sub-account and opposite sides.
+- A part payment is one link with a part of the amount. A payment of three invoices is
+  three links. The cleared amounts of one line never exceed its amount.
+- The open amount of a line is its amount less the links whose two entries are both live.
+  So a reversal of a payment opens the invoice again, and no row changes. The open amount
+  is derived; no row stores it.
+- Bank matching (phase 7), "which payout cleared which day" (phase 3) and the list of unpaid
+  invoices (phase 3) read it. Phase 3 builds it as a migration step.
+
+**2. Migrations (phase 1).** Each books object has its own SQLite, so each object migrates by
+itself.
+
+- `ledger_schema` holds the version. A new set of books gets the baseline (`schema.ts`) and
+  then each step of `migrations.ts`. Older books run their missing steps on their first call
+  after a release.
+- The steps run in the order of their versions. Each step runs in one transaction with its
+  new version. A step that fails leaves the books at the version before it, and the call
+  fails; the next call tries again.
+- A call on current books reads the version and writes nothing.
+- A step only adds: a table, a column with a default, an index, a trigger. So a Worker that
+  is rolled back to an older release still reads newer books.
+- The triggers refuse each change of a posted row. The one way to fill a new column of an
+  immutable table is the `backfill` of a step: it drops the triggers of that table, runs one
+  statement and makes the triggers again, inside the transaction of the step. No other code
+  drops a trigger.
+- The engine journey proves a step from one version to the next with a test step, and a test
+  step that fails half way.
+
+**3. Reversal rules (phase 1).** Only a live entry can be reversed. Only a reversed entry can
+be replaced.
+
+| Request                          | Refusal                  |
+| -------------------------------- | ------------------------ |
+| A second reversal of an entry    | `entry_already_reversed` |
+| The reversal of a reversal       | `entry_is_reversal`      |
+| The replacement of a live entry  | `entry_not_reversed`     |
+| The replacement of a reversal    | `entry_is_reversal`      |
+| A second replacement of an entry | `entry_already_replaced` |
+
+- The post function returns each refusal as a `Result` before it writes. The unique indexes
+  stay only as a second guard.
+- A replacement is a live entry. So a replacement can itself be reversed and replaced, and
+  one source can have a chain of corrections.
+
+**4. The meaning of closing (phase 7).** The month is the machine `ledger_period`:
+
+| Event          | From      | To        | Guards                                                                 | Phase |
+| -------------- | --------- | --------- | ---------------------------------------------------------------------- | ----- |
+| `close`        | `open`    | `closed`  | the month has ended (`period_not_ended`); each earlier month is closed | 1     |
+| `begin_close`  | `open`    | `closing` | the same                                                               | 7     |
+| `finish_close` | `closing` | `closed`  | the balance proof of the close                                         | 7     |
+
+- The month close posts entries into the month that it closes: the stock entries and the
+  fixed entries. In `closing`, the post function takes only the source kinds of the close
+  and refuses the others.
+- Phase 1 closes an open month at once, because no close entry exists yet. No route sends
+  `begin_close` before phase 7, so no month can be in `closing`.
+- `closed` is terminal: a closed month never opens again. A later change goes to an open
+  month. The reversal of an entry of a closed month takes the date of today, or a date that
+  the person gives in an open month.
+
+**5. Accounts under posted lines (phase 1).** Triggers on `ledger_account` and
+`ledger_sub_account` refuse a change of the code, the kind or the normal side of an account
+under a posted line, and its removal (`account_has_lines`). The same applies to the code and
+the account of a sub-account. A rename stays possible. No route changes these fields today. A
+later route returns the refusal as a `Result` before it writes, and the trigger stays as the
+second guard.
+
+**6. Pack versions (phase 1).**
+
+- `ledger_books.pack_version` holds the version of the pack at the setup. The books read it
+  as `packVersion`.
+- A pack only adds a tax category or an invoice state. It never renames, removes or changes
+  the group or the rate of one. So a read of old lines never fails on a pack change.
+- `pnpm lint:ledger-spec` compares each pack with `services/ledger/src/packs/published.json`.
+  It fails when a code is gone or changed, and when a new code comes without a new version.
+
+**The erase route.** The books of a shop are in one Durable Object, and they are legal
+records for up to 10 years.
+
+- Only the operator token calls the erase route. An app token cannot.
+- Pantry calls it only from the purge of an Organisation (ORG-01). Phase 4 adds the rule
+  `books_archive_required` before the purge: when the books have documents, the delete of an
+  archived Organisation waits until the owner downloads the archive or confirms that the
+  shop keeps its records elsewhere.
+- The pack of each closed month in R2 is the backup of the books (phase 4). The engine keeps
+  no other copy.
+
+**Document versions.** `ledger_document.sha256` is unique, so one file has one row. A
+correction of a document (a new scan, a copy with a part hidden) is a new file and a new row.
+The column `replaces_document_id` names the document that it replaces, and a partial unique
+index allows one replacement for each document. Phase 3 adds the column as a migration step:
+a nullable column needs no backfill.
 
 ### 2. Inputs from the shop's operations (automatic)
 
@@ -689,7 +810,8 @@ Each phase ships alone and is useful alone.
    categories; post and reverse, the periods, the erase route. In Pantry: the `books` area,
    the binding, the setup with the business year and the opening entry, the Books page with
    the trial balance and the account ledger, manual entries, `ledger_read` and
-   `ledger_entry_reverse`.
+   `ledger_entry_reverse`. The rules of 1A: the migration runner, the reversal rules, the
+   month machine with `close` only, the triggers of the chart and the pack version.
 2. **The day close.** The engine close and summary, the cash step with the drawer and the
    safe, the Register entry, the posting from the feed through the queue of Books with a
    draft on a failure and a retry when the engine does not answer, store
@@ -697,7 +819,8 @@ Each phase ships alone and is useful alone.
    `day_close_read` and `day_close_propose`.
 3. **Purchases, payouts and stock.** The supplier T-number and the invoice state by date,
    invoices from the Inbox as documents (電子取引) that a person confirms, the lot cost
-   through Kitchen, each payout entry type and the fees, disputes, the month-end stock.
+   through Kitchen, each payout entry type and the fees, disputes, the month-end stock. The
+   open items (`ledger_clearing`) and the document versions, as migration steps.
 4. **The accountant pack.** The CSV module with a writer for freee, Money Forward and
    Yayoi, the pack, the archive download by month, the delete rule of ORG-01,
    `books_month_export`.
@@ -708,7 +831,7 @@ Each phase ships alone and is useful alone.
 6. **Fixed entries.** Contracts, loans and their schedules.
 7. **Bank, card and wages.** The statement upload with no line two times, the matching of
    one line to many entries, cards, cash to the bank, the receipt asks, the payroll CSV, the
-   month close with its balance proof, `books_month_close`.
+   month close with its balance proof and the `closing` state, `books_month_close`.
 8. **freee.** The provider and the D1 patches for its name, the shared lease, the master
    map, the push of manual journals, the double-count check.
 9. **Money Forward.** The same, with the API key route.

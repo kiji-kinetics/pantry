@@ -1,0 +1,77 @@
+// The migrations of a set of books (Plan 110). Each books object holds its
+// own SQLite, so each object migrates by itself, on its first call after a
+// release. The steps run in the order of their versions, each in one
+// transaction with the new version: a step that fails leaves the books at the
+// version before it, and the call fails. A call on current books reads the
+// version and writes nothing.
+//
+// A step only adds: a table, a column with a default, an index, a trigger.
+// So a Worker rolled back to an older release still reads newer books. The
+// triggers refuse each change of a posted row, so the one way to fill a new
+// column of an immutable table is `backfill`: it drops the triggers of that
+// table, runs one statement and makes them again, inside the transaction of
+// the step. No other code drops a trigger.
+import {
+  dropImmutableTriggers,
+  immutableTriggers,
+  type LedgerImmutableTable,
+} from "./schema.ts";
+import { sqlNumber, sqlRows } from "./sql.ts";
+
+type LedgerMigrationTools = Readonly<{
+  /** Runs `statement` on posted rows of `table`, in this step only. */
+  backfill(
+    table: LedgerImmutableTable,
+    statement: string,
+    ...bindings: (string | number | null)[]
+  ): void;
+}>;
+
+export type LedgerMigration = Readonly<{
+  version: number;
+  name: string;
+  run(sql: SqlStorage, tools: LedgerMigrationTools): void;
+}>;
+
+/** The released steps, in order. The first has the version after the baseline. */
+export const LEDGER_MIGRATIONS: readonly LedgerMigration[] = [];
+
+type LedgerMigrationResult = Readonly<{
+  from: number;
+  to: number;
+  applied: readonly number[];
+}>;
+
+/** Brings the books to the last version of `migrations`. */
+export function migrateBooks(
+  storage: DurableObjectStorage,
+  migrations: readonly LedgerMigration[],
+): LedgerMigrationResult {
+  const sql = storage.sql;
+  const from = sqlNumber(
+    sqlRows(sql, "SELECT version FROM ledger_schema")[0]!,
+    "version",
+  );
+  let version = from;
+  const applied: number[] = [];
+  for (const migration of migrations) {
+    if (migration.version <= version) continue;
+    if (migration.version !== version + 1)
+      throw new Error(
+        `Ledger migration ${migration.version} (${migration.name}) does not follow version ${version}`,
+      );
+    storage.transactionSync(() => {
+      migration.run(sql, {
+        backfill(table, statement, ...bindings) {
+          sql.exec(dropImmutableTriggers(table));
+          sql.exec(statement, ...bindings);
+          sql.exec(immutableTriggers(table));
+        },
+      });
+      sql.exec("UPDATE ledger_schema SET version = ?", migration.version);
+    });
+    version = migration.version;
+    applied.push(version);
+  }
+  return { from, to: version, applied };
+}

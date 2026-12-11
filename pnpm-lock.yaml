@@ -2706,6 +2706,9 @@ importers:
       '@kiji-kinetics/ledger-contracts':
         specifier: workspace:*
         version: link:../../packages/ledger-contracts
+      '@kiji-kinetics/std':
+        specifier: workspace:*
+        version: link:../../packages/std
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 5.20260707.1

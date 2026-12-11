@@ -10,7 +10,10 @@ import {
 import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
 import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
+import {
+  ledgerEntryStatus,
+  type LedgerEntry,
+} from "@kiji-kinetics/ledger-contracts";
 
 import {
   listLedgerEntries,
@@ -128,9 +131,11 @@ function entryText(entry: LedgerEntry) {
     bookDate: entry.bookDate,
     memo: entry.memo,
     source: entry.source,
+    status: ledgerEntryStatus(entry),
     reversesEntryId: entry.reversesEntryId,
     reversedByEntryId: entry.reversedByEntryId,
     replacesEntryId: entry.replacesEntryId,
+    replacedByEntryId: entry.replacedByEntryId,
     lines: entry.lines.map((line) => ({
       account: line.accountCode,
       subAccount: line.subAccountCode,
@@ -161,11 +166,12 @@ async function proposeEntryReverseForEmbeddedHarness(
       ),
     read: async () => valueOf(await readLedgerEntry(scope, request.entryId)),
   });
-  if (entry.reversesEntryId !== null)
+  const status = ledgerEntryStatus(entry);
+  if (status === "reversal")
     throw new BooksRequestError(
-      "This entry is a reversal; a reversal cannot be reversed. Nothing changed. Tell the person.",
+      "This entry is a reversal; a reversal cannot be reversed. To change the amount, post a new entry. Nothing changed. Tell the person.",
     );
-  if (entry.reversedByEntryId !== null)
+  if (status !== "live")
     throw new BooksRequestError(
       `This entry is already reversed by ${entry.reversedByEntryId}. Nothing changed. Tell the person.`,
     );

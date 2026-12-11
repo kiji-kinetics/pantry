@@ -33,6 +33,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   Japan chart template is in `ledger-contracts`, because Pantry posts to its account codes.
 - **An entry never changes.** A correction is a reversal and a new entry that replaces the
   first. The engine's triggers refuse an `UPDATE` and a `DELETE` of a posted row.
+- **No stored status.** The status of an entry is `ledgerEntryStatus` of `ledger-contracts`
+  (`live`, `reversal`, `reversed`, `replaced`). Books never keeps a copy of it, nor a status
+  that compares Pantry with the engine: one read derives that each time (Plan 110, 1A).
 - **The token.** Pantry's app token on a set of books comes from the operator token
   `LEDGER_SERVICE_TOKEN` and the Organisation (`organisationLedger`); Pantry stores no token.
 - **The end of the books.** The purge of an Organisation erases its books in the engine before

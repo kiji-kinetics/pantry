@@ -1,9 +1,11 @@
 // The SQLite of one books object (Plan 110). The object is the only writer of
 // these tables. The SQLite of a Durable Object enforces no foreign key, so no
 // rule depends on one: the post function checks each reference, and the
-// triggers and the unique indexes keep the rest.
+// triggers and the unique indexes keep the rest. This is the baseline of a
+// new set of books; each later change is a step of migrations.ts.
 
-const LEDGER_SCHEMA_VERSION = 1;
+/** The version of the baseline. Each migration step adds one. */
+export const LEDGER_BASELINE_VERSION = 1;
 
 const TABLES = `
 CREATE TABLE ledger_schema (
@@ -28,6 +30,7 @@ CREATE TABLE ledger_books (
   tax_method TEXT NOT NULL
     CHECK (tax_method IN ('standard', 'simplified', 'exempt')),
   pack TEXT NOT NULL,
+  pack_version INTEGER NOT NULL CHECK (pack_version >= 1),
   retained_earnings_account_code TEXT NOT NULL,
   opening_entry_id TEXT NOT NULL,
   set_up_at TEXT NOT NULL
@@ -145,15 +148,49 @@ const IMMUTABLE_TABLES = [
   "ledger_entry_document",
 ] as const;
 
-function immutableTriggers(): string {
-  return IMMUTABLE_TABLES.map(
-    (table) => `
+export type LedgerImmutableTable = (typeof IMMUTABLE_TABLES)[number];
+
+/** The triggers that refuse each change of a posted row of `table`. */
+export function immutableTriggers(table: LedgerImmutableTable): string {
+  return `
 CREATE TRIGGER ${table}_no_update BEFORE UPDATE ON ${table}
 BEGIN SELECT RAISE(ABORT, 'ledger_row_immutable'); END;
 CREATE TRIGGER ${table}_no_delete BEFORE DELETE ON ${table}
-BEGIN SELECT RAISE(ABORT, 'ledger_row_immutable'); END;`,
-  ).join("\n");
+BEGIN SELECT RAISE(ABORT, 'ledger_row_immutable'); END;`;
 }
+
+/** Drops the triggers of `table`; only a migration step does it (migrations.ts). */
+export function dropImmutableTriggers(table: LedgerImmutableTable): string {
+  return `
+DROP TRIGGER ${table}_no_update;
+DROP TRIGGER ${table}_no_delete;`;
+}
+
+/**
+ * An account or a sub-account under a posted line keeps its code, its kind
+ * and its normal side, and it stays: a line must always read as it was
+ * posted. A rename stays possible.
+ */
+const ACCOUNT_TRIGGERS = `
+CREATE TRIGGER ledger_account_fixed_under_lines
+BEFORE UPDATE OF code, kind, normal_side ON ledger_account
+WHEN EXISTS (SELECT 1 FROM ledger_line WHERE account_code = OLD.code)
+BEGIN SELECT RAISE(ABORT, 'account_has_lines'); END;
+CREATE TRIGGER ledger_account_kept_under_lines
+BEFORE DELETE ON ledger_account
+WHEN EXISTS (SELECT 1 FROM ledger_line WHERE account_code = OLD.code)
+BEGIN SELECT RAISE(ABORT, 'account_has_lines'); END;
+CREATE TRIGGER ledger_sub_account_fixed_under_lines
+BEFORE UPDATE OF account_code, code ON ledger_sub_account
+WHEN EXISTS (SELECT 1 FROM ledger_line
+  WHERE account_code = OLD.account_code AND sub_account_code = OLD.code)
+BEGIN SELECT RAISE(ABORT, 'account_has_lines'); END;
+CREATE TRIGGER ledger_sub_account_kept_under_lines
+BEFORE DELETE ON ledger_sub_account
+WHEN EXISTS (SELECT 1 FROM ledger_line
+  WHERE account_code = OLD.account_code AND sub_account_code = OLD.code)
+BEGIN SELECT RAISE(ABORT, 'account_has_lines'); END;
+`;
 
 /** True when the object holds books. A read; it writes nothing. */
 export function schemaExists(sql: SqlStorage): boolean {
@@ -166,13 +203,14 @@ export function schemaExists(sql: SqlStorage): boolean {
   );
 }
 
-/** Creates the tables of a new set of books. */
+/** Creates the baseline tables of a new set of books. */
 export function createSchema(sql: SqlStorage): void {
   sql.exec(TABLES);
   sql.exec(INDEXES);
-  sql.exec(immutableTriggers());
+  sql.exec(IMMUTABLE_TABLES.map(immutableTriggers).join("\n"));
+  sql.exec(ACCOUNT_TRIGGERS);
   sql.exec(
     "INSERT INTO ledger_schema (version) VALUES (?)",
-    LEDGER_SCHEMA_VERSION,
+    LEDGER_BASELINE_VERSION,
   );
 }

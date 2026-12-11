@@ -161,6 +161,8 @@ export const ledgerBooksSchema = StrictObject({
   currency: ledgerCurrencySchema,
   taxMethod: ledgerTaxMethodSchema,
   pack: ledgerPackSchema,
+  /** The version of the pack at the setup. A pack only adds a code later. */
+  packVersion: Type.Integer({ minimum: 1 }),
   /** The equity account that takes the profit of earlier business years. */
   retainedEarningsAccountCode: ledgerCodeSchema,
   openingEntryId: Type.String(),
@@ -211,12 +213,34 @@ export const ledgerEntrySchema = StrictObject({
   replacesEntryId: Type.Union([Type.String(), Type.Null()]),
   /** The entry that reverses this one, when there is one. */
   reversedByEntryId: Type.Union([Type.String(), Type.Null()]),
+  /** The entry that replaces this one, when there is one. */
+  replacedByEntryId: Type.Union([Type.String(), Type.Null()]),
   postedAt: Type.String(),
   lines: Type.Array(ledgerLineSchema),
   documentIds: Type.Array(Type.String()),
 });
 export type LedgerEntry = Static<typeof ledgerEntrySchema>;
 export const parseLedgerEntry = recordParser(ledgerEntrySchema, "ledger.entry");
+
+/**
+ * The status of an entry. No row stores it: the entries that name an entry
+ * give it. `reversal` is the counter-entry of another one. A `live` entry
+ * counts and can be reversed; a `reversed` entry can be replaced; a
+ * `replaced` entry is done. A replacement is a live entry, so it can be
+ * reversed and replaced in its turn.
+ */
+type LedgerEntryStatus = "live" | "reversal" | "reversed" | "replaced";
+
+export function ledgerEntryStatus(
+  entry: Pick<
+    LedgerEntry,
+    "reversesEntryId" | "reversedByEntryId" | "replacedByEntryId"
+  >,
+): LedgerEntryStatus {
+  if (entry.reversesEntryId !== null) return "reversal";
+  if (entry.replacedByEntryId !== null) return "replaced";
+  return entry.reversedByEntryId === null ? "live" : "reversed";
+}
 
 /** One page of at most 500 entries in book order. */
 const ledgerEntryListSchema = StrictObject({

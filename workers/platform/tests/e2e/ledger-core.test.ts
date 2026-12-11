@@ -141,6 +141,7 @@ it(
         {
           entryId: rentEntryId,
           memo: RENT.memo,
+          status: "live",
           reversedByEntryId: null,
         },
       ],
@@ -186,7 +187,39 @@ it(
     expect(row(after, "rent")).toMatchObject({ closing: 0 });
     expect(after.trialBalance.debitTotal).toBe(after.trialBalance.creditTotal);
 
-    // 7. The purge of the Organisation erases its books in the engine.
+    // 7. Only a live entry can be reversed. On the page, a second reversal
+    //    of the rent and a reversal of the reversal are refused, and the
+    //    month stays as it was. The agent makes no card for them.
+    const reverseAgain = await books(
+      fixture,
+      owner,
+      "POST",
+      `/entries/${rentEntryId}/reverse`,
+      { memo: "Paid twice by mistake" },
+      crypto.randomUUID(),
+    );
+    const reverseReversal = await books(
+      fixture,
+      owner,
+      "POST",
+      `/entries/${reversal!.entryId}/reverse`,
+      { memo: "Undo the correction" },
+      crypto.randomUUID(),
+    );
+    expect([
+      [reverseAgain.status, reverseAgain.body],
+      [reverseReversal.status, reverseReversal.body],
+    ]).toEqual([
+      [409, { ok: false, error: "entry_already_reversed" }],
+      [409, { ok: false, error: "entry_is_reversal" }],
+    ]);
+    expect((await month(fixture, owner, "2026-11")).entries).toHaveLength(2);
+    await scriptedChat(fixture, owner, "REVERSEAGAIN");
+    expect(lastScriptedOutput(journey, "REVERSEAGAIN")).toContain(
+      "already reversed",
+    );
+
+    // 8. The purge of the Organisation erases its books in the engine.
     const booksId = ready.books.booksId;
     const operatorClient = new LedgerClient({
       fetcher: env.LEDGER,
@@ -208,6 +241,8 @@ it(
         unbalancedEntry: "entry_unbalanced",
         operatorPost: byOperator.status,
         operatorConfirm: byStaff.status,
+        secondReversal: reverseAgain.body,
+        reversalOfReversal: reverseReversal.body,
       },
       card: { summary: card.summary, actionLabel: card.actionLabel },
       trialBalanceAfterReversal: after.trialBalance,
@@ -249,6 +284,11 @@ function scripts(rentEntryId: string): ScriptedTools {
       tool: "ledger_entry_reverse",
       args: { entryId: rentEntryId, reason: "Paid twice by mistake" },
       ask: ["books.entry.reverse"],
+    },
+    REVERSEAGAIN: {
+      tool: "ledger_entry_reverse",
+      args: { entryId: rentEntryId, reason: "Paid twice by mistake" },
+      ask: [],
     },
   };
 }

@@ -56,7 +56,7 @@
     "lint:runtime-boundary": "node scripts/check-runtime-boundary.mjs",
     "lint:state-machines": "node scripts/check-state-machines.mjs",
     "lint:commerce-spec": "node scripts/check-commerce-spec.mjs",
-    "lint:ledger-spec": "node scripts/check-ledger-spec.mjs",
+    "lint:ledger-spec": "node scripts/check-ledger-spec.mjs && node services/ledger/scripts/check-packs.mjs",
     "lint:d1-patch": "node scripts/check-d1-patch.mjs",
     "lint:file-size": "node scripts/check-file-size-ratchet.mjs",
     "lint:journey-index": "node scripts/production-simulation/run-journeys.mjs --check",

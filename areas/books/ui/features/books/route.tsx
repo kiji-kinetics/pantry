@@ -5,7 +5,9 @@ import {
   type LedgerBooksForm,
   type LedgerEntry,
   type LedgerPeriod,
+  ledgerEntryStatus,
 } from "@kiji-kinetics/ledger-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 import type {
   BooksManualEntryRequest,
   BooksSetupRequest,
@@ -88,6 +90,12 @@ function failureText(error: unknown, messages: BooksText): string {
     return messages.adminOnly;
   if (error instanceof ControlApiError && error.status === 503)
     return messages.unavailable;
+  const code =
+    error instanceof ControlApiError && isRecord(error.details)
+      ? error.details.error
+      : undefined;
+  if (typeof code === "string" && Object.hasOwn(messages.refused, code))
+    return messages.refused[code as keyof BooksText["refused"]];
   return refusalMessage(error) ?? messages.failed;
 }
 
@@ -529,16 +537,16 @@ function EntryRow(props: {
   );
   const state = reverse.state("reverse");
   const busy = state.kind === "running";
+  const status = ledgerEntryStatus(entry);
   const tag =
-    entry.reversesEntryId !== null
+    status === "reversal"
       ? text.reversal
-      : entry.reversedByEntryId !== null
+      : status !== "live"
         ? text.reversed
         : entry.replacesEntryId !== null
           ? text.replacement
           : null;
-  const mayReverse =
-    entry.reversesEntryId === null && entry.reversedByEntryId === null;
+  const mayReverse = status === "live";
   return (
     <li className="books-entry">
       <div className="books-entry-head">
