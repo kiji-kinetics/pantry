@@ -7,10 +7,6 @@ import type {
 import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
 import { Link } from "react-router";
-import {
-  Combobox,
-  type ComboboxOption,
-} from "@kiji-kinetics/ui/combobox";
 import { workspacePagePath } from "@kiji-kinetics/ui/route";
 import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
 import { ProviderConnectAction } from "../../provider-onboarding";
@@ -38,6 +34,7 @@ const MESSAGES = defineMessages({
     channels: "Channels",
     slackWorkspace: "Slack workspace",
     addChannel: "Add a channel",
+    chooseChannel: "Choose a channel",
     searchChannels: "Search channels…",
     noChannelsYet: (app: string) =>
       `No channels yet. Invite the ${app} app to a channel in Slack, then refresh the list.`,
@@ -83,6 +80,7 @@ const MESSAGES = defineMessages({
     channels: "チャンネル",
     slackWorkspace: "Slack ワークスペース",
     addChannel: "チャンネルを追加",
+    chooseChannel: "チャンネルを選ぶ",
     searchChannels: "チャンネルを検索…",
     noChannelsYet: (app) =>
       `チャンネルがまだありません。Slack で ${app} アプリをチャンネルに招待してから、一覧を更新してください。`,
@@ -270,32 +268,30 @@ export function SlackSetup(props: {
             {messages.addChannel}
           </label>
           <div className="slack-add-row">
-            <Combobox
+            <Select.Search
               key={selectedWorkspaceId}
               id="setup-channel"
               name="channelId"
-              options={destinationOptions(channels)}
+              className="slack-channel-select"
+              items={channels.map(destinationItem)}
               defaultValue={
                 selectedWorkspaceId === props.defaults.workspaceId
                   ? props.defaults.channelId
                   : ""
               }
-              placeholder={messages.searchChannels}
+              placeholder={messages.chooseChannel}
+              searchPlaceholder={messages.searchChannels}
               emptyLabel={
                 channels.length === 0
                   ? messages.noChannelsYet(SLACK_APP_NAME)
                   : messages.noChannelMatches
               }
-              invalid={
-                setupFieldHasError(props.setupFeedback, "channel") === true
-              }
-              describedBy={
+              invalid={setupFieldHasError(props.setupFeedback, "channel")}
+              aria-describedby={
                 setupFieldHasError(props.setupFeedback, "channel")
                   ? "setup-channel-error"
                   : "slack-add-hint"
               }
-              disabled={false}
-              onSelect={null}
             />
             <Button
               type="submit"
@@ -759,17 +755,14 @@ function renderSlackWorkspaceOption(
   );
 }
 
-function destinationOptions(
-  destinations: readonly ProviderResource[],
-): readonly ComboboxOption[] {
-  return destinations.map(destinationOption);
-}
-
-function destinationOption(destination: ProviderResource): ComboboxOption {
+function destinationItem(destination: ProviderResource): {
+  value: string;
+  label: string;
+  disabled: boolean;
+} {
   return {
     value: destination.canonicalResourceId,
     label: destination.displayLabel,
-    detail: null,
-    unavailable: destination.accessState !== "accessible",
+    disabled: destination.accessState !== "accessible",
   };
 }

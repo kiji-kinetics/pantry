@@ -11,8 +11,16 @@ import rackUrl from "../production-run/models/cooling-rack-16.glb?url";
 import squareRegisterUrl from "../../../../../assets/bakery-mujoco/square-register-2g/square-register-2g.glb?url";
 import starPrinterUrl from "../../../../../assets/bakery-mujoco/star-mcp31lb/star-mcp31lb.glb?url";
 import starDrawerUrl from "../../../../../assets/bakery-mujoco/star-mjd36m/star-mjd36m.glb?url";
+import lineaUrl from "../../../../../assets/bakery-mujoco/la-marzocco-linea-classic-s-2g/la-marzocco-linea-classic-s-2g.glb?url";
+import eagleUrl from "../../../../../assets/bakery-mujoco/victoria-arduino-eagle-one-2g/victoria-arduino-eagle-one-2g.glb?url";
+import df64Url from "../../../../../assets/bakery-mujoco/miicoffee-df64-gen2/miicoffee-df64-gen2.glb?url";
+import lagomUrl from "../../../../../assets/bakery-mujoco/option-o-lagom-casa/option-o-lagom-casa.glb?url";
+import bricksUrl from "../../../../../assets/bakery-mujoco/timemore-bricks-01s/timemore-bricks-01s.glb?url";
+import opusUrl from "../../../../../assets/bakery-mujoco/fellow-opus-2/fellow-opus-2.glb?url";
 import { inductionHobUrl } from "../production-run/appliance-sample-three";
 import type { InductionHob } from "../production-run/shared/induction-hob";
+import type { EspressoMachine } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
+import type { CafeShiftGrinder } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
 import type { FinancierMixerTool } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import type {
   FinancierBakeMode,
@@ -41,6 +49,11 @@ const STAGE_HOB_SLOT = "stage_hob_slot";
 const STAGE_MIXER_BEATER = "stage_mixer_beater";
 const BAKE_PREVIEW_TRAY = "bake_preview_tray";
 const PACK_GIFT_BOXES = "pack_gift_boxes";
+const PORTION_DEFAULT_PROPS = "portion_default_props";
+const PORTION_ESPRESSO_PREVIEW = "portion_espresso_preview";
+const ESPRESSO_MACHINE_SLOT = "espresso_machine_slot";
+const ESPRESSO_GRINDER_SLOT = "espresso_grinder_slot";
+const ESPRESSO_LATTE_PROPS = "espresso_latte_props";
 
 /** Live equipment choices shown on the Batter staging bench. */
 type StageEquipmentPreview = Readonly<{
@@ -62,11 +75,18 @@ type PackEquipmentPreview = Readonly<{
   crumbSamplePieces?: 0 | 1;
 }>;
 
+/** Live espresso bar choices shown on the maple counter during latte & café-shift setup. */
+type EspressoBarEquipmentPreview = Readonly<{
+  appliance?: EspressoMachine;
+  grinder?: CafeShiftGrinder | null;
+}>;
+
 /** Live equipment preview routed to the matching 3D kitchen station. */
 export type StationEquipmentPreview =
   | ({ readonly kind: "stage" } & StageEquipmentPreview)
   | ({ readonly kind: "bake" } & BakeEquipmentPreview)
-  | ({ readonly kind: "pack" } & PackEquipmentPreview);
+  | ({ readonly kind: "pack" } & PackEquipmentPreview)
+  | ({ readonly kind: "espresso-bar" } & EspressoBarEquipmentPreview);
 
 function stageHobTopY(hob: InductionHob): number {
   const unscaled =
@@ -498,6 +518,146 @@ export function applyPackEquipmentPreview(
   packRoot.updateMatrixWorld(true);
 }
 
+function espressoMachineAssetUrl(appliance: EspressoMachine): string {
+  return appliance === "eagle-one" ? eagleUrl : lineaUrl;
+}
+
+function coffeeGrinderAssetUrl(grinder: CafeShiftGrinder): string {
+  switch (grinder) {
+    case "option-o-lagom-casa":
+      return lagomUrl;
+    case "timemore-bricks-01s":
+      return bricksUrl;
+    case "fellow-opus-2":
+      return opusUrl;
+    case "miicoffee-df64-gen2":
+      return df64Url;
+  }
+}
+
+function buildLatteCounterProps(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = ESPRESSO_LATTE_PROPS;
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: 0xd4dbe2,
+    roughness: 0.22,
+    metalness: 0.88,
+  });
+  const pitcher = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.042, 0.052, 0.115, 28),
+    steelMat,
+  );
+  pitcher.position.set(-0.34, 0.058, 0.05);
+  const milk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.039, 0.039, 0.008, 24),
+    new THREE.MeshStandardMaterial({ color: 0xfbf8f1, roughness: 0.28 }),
+  );
+  milk.position.set(-0.34, 0.104, 0.05);
+  const cup = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.048, 0.032, 0.062, 28),
+    new THREE.MeshStandardMaterial({ color: 0xf5f2eb, roughness: 0.18 }),
+  );
+  cup.position.set(-0.22, 0.031, 0.14);
+  const crema = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.044, 0.044, 0.004, 24),
+    new THREE.MeshStandardMaterial({ color: 0xb67b48, roughness: 0.32 }),
+  );
+  crema.position.set(-0.22, 0.058, 0.14);
+  group.add(pitcher, milk, cup, crema);
+  enableStationShadows(group);
+  return group;
+}
+
+function ensureEspressoBarPreviewGroup(portionRoot: THREE.Group): THREE.Group {
+  const existing = portionRoot.getObjectByName(PORTION_ESPRESSO_PREVIEW);
+  if (existing instanceof THREE.Group) return existing;
+  const previewGroup = new THREE.Group();
+  previewGroup.name = PORTION_ESPRESSO_PREVIEW;
+  previewGroup.visible = false;
+
+  const machineSlot = new THREE.Group();
+  machineSlot.name = ESPRESSO_MACHINE_SLOT;
+  machineSlot.position.set(0.14, COUNTER_Y, -0.02);
+  machineSlot.scale.setScalar(0.84);
+
+  const grinderSlot = new THREE.Group();
+  grinderSlot.name = ESPRESSO_GRINDER_SLOT;
+  grinderSlot.position.set(-0.36, COUNTER_Y, 0.04);
+  grinderSlot.scale.setScalar(0.95);
+
+  const latteProps = buildLatteCounterProps();
+  latteProps.position.set(0, COUNTER_Y, 0);
+
+  previewGroup.add(machineSlot, grinderSlot, latteProps);
+  portionRoot.add(previewGroup);
+  return previewGroup;
+}
+
+/** Toggles the maple bench between normal portioning props and the live espresso bar preview. */
+export function setPortionEspressoInspection(
+  portionRoot: THREE.Group,
+  inspecting: boolean,
+): void {
+  const defaults = portionRoot.getObjectByName(PORTION_DEFAULT_PROPS);
+  if (defaults !== undefined) defaults.visible = !inspecting;
+  const preview = portionRoot.getObjectByName(PORTION_ESPRESSO_PREVIEW);
+  if (preview !== undefined) preview.visible = inspecting;
+}
+
+/** Loads and swaps the live 3D espresso machine and optional grinder on the maple counter. */
+export async function applyEspressoBarEquipmentPreview(
+  portionRoot: THREE.Group,
+  preview: Readonly<{
+    appliance: EspressoMachine;
+    grinder: CafeShiftGrinder | null;
+  }>,
+): Promise<boolean> {
+  const host = ensureEspressoBarPreviewGroup(portionRoot);
+  const machineSlot = host.getObjectByName(ESPRESSO_MACHINE_SLOT);
+  const grinderSlot = host.getObjectByName(ESPRESSO_GRINDER_SLOT);
+  const latteProps = host.getObjectByName(ESPRESSO_LATTE_PROPS);
+  if (machineSlot === undefined || grinderSlot === undefined) return false;
+
+  const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+  const loader = new GLTFLoader();
+
+  const machineName = `espresso_machine_model:${preview.appliance}`;
+  if (machineSlot.getObjectByName(machineName) === undefined) {
+    const gltf = await loader.loadAsync(
+      espressoMachineAssetUrl(preview.appliance),
+    );
+    gltf.scene.name = machineName;
+    enableStationShadows(gltf.scene);
+    machineSlot.add(gltf.scene);
+  }
+  for (const child of machineSlot.children) {
+    child.visible = child.name === machineName;
+  }
+
+  if (preview.grinder !== null) {
+    const grinderName = `espresso_grinder_model:${preview.grinder}`;
+    if (grinderSlot.getObjectByName(grinderName) === undefined) {
+      const gltf = await loader.loadAsync(
+        coffeeGrinderAssetUrl(preview.grinder),
+      );
+      gltf.scene.name = grinderName;
+      enableStationShadows(gltf.scene);
+      grinderSlot.add(gltf.scene);
+    }
+    for (const child of grinderSlot.children) {
+      child.visible = child.name === grinderName;
+    }
+    grinderSlot.visible = true;
+    if (latteProps !== undefined) latteProps.visible = false;
+  } else {
+    grinderSlot.visible = false;
+    if (latteProps !== undefined) latteProps.visible = true;
+  }
+
+  portionRoot.updateMatrixWorld(true);
+  return true;
+}
+
 const STATION_FOOTPRINT = "station_footprint";
 
 /**
@@ -607,6 +767,8 @@ export async function loadBakeryStation(
 
       root.add(scaleGltf.scene, hobSlot, pan, mixerGltf.scene, mixerBatter);
     } else if (item.id === "portion") {
+      const defaults = new THREE.Group();
+      defaults.name = PORTION_DEFAULT_PROPS;
       const scaleGltf = await loader.loadAsync(scaleUrl);
       scaleGltf.scene.position.set(-0.36, COUNTER_Y, 0.04);
       const mouldOnScale = buildMatsunagaMouldProp(true, false);
@@ -618,7 +780,8 @@ export async function loadBakeryStation(
       const secondMould = buildMatsunagaMouldProp(true, false);
       secondMould.position.set(0.32, COUNTER_Y + 0.01, 0.04);
 
-      root.add(scaleGltf.scene, mouldOnScale, depositor, secondMould);
+      defaults.add(scaleGltf.scene, mouldOnScale, depositor, secondMould);
+      root.add(defaults);
     } else if (item.id === "pack") {
       const [scaleGltf, drawerGltf, registerGltf, printerGltf] =
         await Promise.all([

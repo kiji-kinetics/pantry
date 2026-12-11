@@ -218,20 +218,27 @@ export function addWorkcellLights(
   );
 }
 
-/** The steel bench and the dark floor of a dark FR10 workcell scene. */
+/** The steel bench, dark floor, and optional FR10 pedestal of a dark workcell scene. */
 export function addWorkcellBench(
   scene: THREE.Scene,
-  bench: Readonly<{ width: number; x: number; floor: number }>,
+  bench: Readonly<{
+    width: number;
+    x: number;
+    floor: number;
+    depth?: number;
+    z?: number;
+    robotBase?: readonly [number, number, number];
+  }>,
 ): void {
   const benchTop = new THREE.Mesh(
-    new THREE.BoxGeometry(bench.width, 0.036, 0.96),
+    new THREE.BoxGeometry(bench.width, 0.036, bench.depth ?? 0.96),
     new THREE.MeshStandardMaterial({
       color: 0xc8cfd6,
       metalness: 0.78,
       roughness: 0.26,
     }),
   );
-  benchTop.position.set(bench.x, -0.018, 0.04);
+  benchTop.position.set(bench.x, -0.018, bench.z ?? 0.04);
   benchTop.receiveShadow = true;
   scene.add(benchTop);
 
@@ -246,6 +253,21 @@ export function addWorkcellBench(
   floor.position.y = -0.82;
   floor.receiveShadow = true;
   scene.add(floor);
+
+  if (bench.robotBase) {
+    const pedestal = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.82, 0.28),
+      new THREE.MeshStandardMaterial({
+        color: 0x343b42,
+        roughness: 0.45,
+        metalness: 0.55,
+      }),
+    );
+    pedestal.position.set(bench.robotBase[0], -0.41, -bench.robotBase[1]);
+    pedestal.castShadow = true;
+    pedestal.receiveShadow = true;
+    scene.add(pedestal);
+  }
 }
 
 /** The floor and its grid under a light Z-up recipe scene. */
@@ -439,15 +461,15 @@ export function inductionCoilGlow(
   );
   glow.rotation.x = -Math.PI / 2;
   glow.position.set(
-    x,
+    hob === "rinnai-rsb-150pj" ? x - 0.012 : x,
     hob === "maruzen"
-      ? 0.122
+      ? 0.1058
       : hob === "vollrath"
-        ? 0.084
+        ? 0.0768
         : hob === "rinnai-rsb-150pj"
-          ? 0.1065
-          : 0.0545,
-    0.18,
+          ? 0.076
+          : 0.0548,
+    hob === "vollrath" ? 0.16 : hob === "panasonic-kz-ck1402" ? 0.1555 : 0.18,
   );
   return glow;
 }

@@ -1,12 +1,14 @@
 import {
   RecipePlayback,
+  arcVec3,
   clamp,
-  smoothstep,
+  cobotSample,
   lerp,
   lerpVec3,
+  recipeStages,
+  smoothstep,
   stageAt,
   stageSpan,
-  recipeStages,
 } from "../recipe-playback";
 
 /** The stages of the playback (Refactor 18, step 16B). */
@@ -157,6 +159,7 @@ export type FinancierBakeSample = Readonly<{
   mouldTray: Readonly<{
     trayPosZUp: readonly [number, number, number];
     mouldPosZUp: readonly [number, number, number];
+    trayYawRad: number;
     mouldCount: FinancierMouldCount;
     cavitiesFilled: number;
     depositedG: number;
@@ -181,12 +184,56 @@ export type FinancierBakeSample = Readonly<{
   }>;
   cobot: Readonly<{
     toolZUp: readonly [number, number, number];
+    wristYawRad: number;
     wristPitchRad: number;
+    wristRollRad: number;
     fingerOpeningM: number;
     holding: "depositor" | "mould" | "carrier-tray" | "oven-handle" | "none";
   }>;
   outcome: FinancierBakeOutcome | null;
 }>;
+
+type Vec3 = readonly [number, number, number];
+
+/**
+ * Shared Z-up workcell geometry calibrated to Ohaus Ranger 3000, Matsunaga 8P mould,
+ * piston depositor, cooling wire grid, Maruzen MBCO-4ME oven, and FAIRINO FR10.
+ */
+export const FINANCIER_BAKE_GEOMETRY = {
+  robotBaseZUp: [-0.36, 0.48, 0.0] as Vec3,
+  scaleMouldZUp: [-0.58, -0.142, 0.117] as Vec3,
+  depositorRestZUp: [-0.58, 0.14, 0.048] as Vec3,
+  depositorHandleOffsetZUp: [0, 0.064, 0.085] as Vec3,
+  mouldRearFlangeOffsetY: 0.145,
+  stagingTrayZUp: [-0.16, -0.18, 0.03] as Vec3,
+  /** Carrier tray rests lengthwise on the cooling grid facing the oven mouth (zero wrist wrap). */
+  trayGridYawRad: Math.PI / 2,
+  ovenRootYup: [0.56, 0, 0.08] as Vec3,
+  /** Oven angled 75 deg inward toward the cobot & cooling grid for singularity- and collision-free loading. */
+  ovenYawRad: (75 * Math.PI) / 180,
+} as const;
+
+/** Maps oven-local Y-up `(lx, ly, lz)` into world Z-up for the angled Maruzen MBCO-4ME. */
+function ovenLocalToWorldZUp(lx: number, ly: number, lz: number): Vec3 {
+  const c = Math.cos(FINANCIER_BAKE_GEOMETRY.ovenYawRad);
+  const s = Math.sin(FINANCIER_BAKE_GEOMETRY.ovenYawRad);
+  const wx = FINANCIER_BAKE_GEOMETRY.ovenRootYup[0] + lx * c - lz * s;
+  const wzYup = FINANCIER_BAKE_GEOMETRY.ovenRootYup[2] + lx * s + lz * c;
+  return [wx, -wzYup, ly];
+}
+
+/** World Z-up position of the angled Maruzen MBCO-4ME door handle drop grip at `doorAngleRad`. */
+function ovenDoorHandleZUp(doorAngleRad: number): Vec3 {
+  // Hinge in oven local Y-up: (-0.340, 0.316, 0.338); drop grip center: (0.146, 0.245, 0.380)
+  // Door rotates by -doorAngleRad around +Y.
+  const dx = 0.146 - -0.34;
+  const dz = 0.38 - 0.338;
+  const c = Math.cos(doorAngleRad);
+  const s = Math.sin(doorAngleRad);
+  const xLocal = -0.34 + dx * c - dz * s;
+  const zLocal = 0.338 + dx * s + dz * c;
+  return ovenLocalToWorldZUp(xLocal, 0.245, zLocal);
+}
 
 export type FinancierBakeTimelineStage = Readonly<{
   id: string;
@@ -256,62 +303,59 @@ export class FinancierBakeSimulationEngine {
   }
 
   private computeSample(t: number): FinancierBakeSample {
+    const G = FINANCIER_BAKE_GEOMETRY;
     const rackZ = RACK_SLOT_HEIGHT_M[this.recipe.rackSlot];
 
-    // Workcell Z-up coordinates on the stainless patisserie bench (Z = 0 is bench top)
-    // Ohaus Ranger 3000 scale on left: [-0.58, -0.18, 0.118]
-    const scaleMouldZUp: readonly [number, number, number] = [
-      -0.58, -0.18, 0.118,
+    const ovenFrontEntryZUp: Vec3 = ovenLocalToWorldZUp(-0.09, rackZ, 0.5);
+    const ovenSlotChamberZUp: Vec3 = ovenLocalToWorldZUp(-0.09, rackZ, 0.08);
+    const doorGripMaxRad = 1.15;
+    const doorOpenFullRad = (95 * Math.PI) / 180;
+    const ovenIntoYaw = Math.PI / 2 - G.ovenYawRad; // +0.5236 rad: straight into angled oven mouth
+    const ovenHandleClosedTcp = ovenDoorHandleZUp(0);
+    const ovenHandleGripEndTcp = ovenDoorHandleZUp(doorGripMaxRad);
+    const homeParkZUp: Vec3 = [-0.36, 0.06, 0.4];
+
+    const depositorTcp = (nozzle: Vec3): Vec3 => [
+      nozzle[0] + G.depositorHandleOffsetZUp[0],
+      nozzle[1] + G.depositorHandleOffsetZUp[1],
+      nozzle[2] + G.depositorHandleOffsetZUp[2],
     ];
-    // 600x400 mm carrier tray on cooling/staging wire grid in center-left: [-0.20, -0.18, 0.032]
-    const stagingTrayZUp: readonly [number, number, number] = [
-      -0.2, -0.18, 0.032,
+    const mouldTcp = (pos: Vec3): Vec3 => [
+      pos[0],
+      pos[1] + G.mouldRearFlangeOffsetY,
+      pos[2] + 0.005,
     ];
-    // Maruzen MBCO-5E oven sits at [0.42, 0.04, 0], so its chamber center is at X = +0.32, Y = +0.027
-    const ovenFrontEntryZUp: readonly [number, number, number] = [
-      0.32,
-      -0.46,
-      rackZ,
+    /** Front-edge lip of the carrier tray (local `(0, 0.012, +0.228)` rotated by `-trayYaw`). */
+    const carrierFrontTcp = (tray: Vec3, trayYaw: number): Vec3 => [
+      tray[0] - 0.228 * Math.sin(trayYaw),
+      tray[1] - 0.228 * Math.cos(trayYaw),
+      tray[2] + 0.012,
     ];
-    const ovenSlotChamberZUp: readonly [number, number, number] = [
-      0.32,
-      0.027,
-      rackZ,
-    ];
-    const ovenHandleClosedZUp: readonly [number, number, number] = [
-      0.55, -0.4, 0.34,
-    ];
-    const ovenHandleOpenZUp: readonly [number, number, number] = [
-      -0.06, -0.68, 0.34,
-    ];
-    const depositorRestZUp: readonly [number, number, number] = [
-      -0.58, 0.14, 0.16,
-    ];
-    const homeParkZUp: readonly [number, number, number] = [-0.38, 0.08, 0.38];
 
     const totalCavities = this.recipe.mouldCount * 8;
     const portionG = this.recipe.portionG;
     const targetDepositedG = Number((totalCavities * portionG).toFixed(1));
     const initialBatterPoolG = 726.0;
-    const targetEvapG = Number((targetDepositedG * 0.06).toFixed(1)); // 6% bake moisture loss (12 g per 200 g load)
+    const targetEvapG = Number((targetDepositedG * 0.06).toFixed(1));
 
     let phase: FinancierBakePhase = "deposit-moulds";
     let stage =
       "Prepared Matsunaga 8P silicone-coated mould on Ohaus scale & preheated Maruzen MBCO-5E";
 
-    let tared = true;
+    const tared = true;
     let mouldOnScale = true;
     let displayedG = 0;
     let panDeflectionM = 0.0004;
 
-    let nozzlePosZUp: readonly [number, number, number] = depositorRestZUp;
+    let nozzlePosZUp: Vec3 = G.depositorRestZUp;
     let funnelBatterG = initialBatterPoolG;
     let activeCavityIndex = -1;
     let pouringRateGS = 0;
     const cavityFillFractions: number[] = [0, 0, 0, 0, 0, 0, 0, 0];
 
-    let trayPosZUp: readonly [number, number, number] = stagingTrayZUp;
-    let mouldPosZUp: readonly [number, number, number] = scaleMouldZUp;
+    let trayPosZUp: Vec3 = G.stagingTrayZUp;
+    let mouldPosZUp: Vec3 = G.scaleMouldZUp;
+    let trayYawRad: number = G.trayGridYawRad;
     let depositedG = 0;
     let evaporatedG = 0;
     let bosseRise = 0;
@@ -331,9 +375,11 @@ export class FinancierBakeSimulationEngine {
     let fanRpm = this.recipe.mode === "convection" ? 1450 : 0;
     let lampActive = true;
 
-    let toolZUp: readonly [number, number, number] = homeParkZUp;
-    const wristPitchRad = Math.PI * 0.46;
-    let fingerOpeningM = 0.028;
+    let toolZUp: Vec3 = homeParkZUp;
+    let wristYawRad = -Math.PI / 2;
+    let wristPitchRad = 0.42;
+    const wristRollRad = 0;
+    let fingerOpeningM = 0.026;
     let holding:
       "depositor" | "mould" | "carrier-tray" | "oven-handle" | "none" = "none";
     let outcome: FinancierBakeOutcome | null = null;
@@ -350,34 +396,83 @@ export class FinancierBakeSimulationEngine {
       [0.048, 0.096],
     ];
 
+    const depositorRestTcp = depositorTcp(G.depositorRestZUp);
+    const mouldOnCarrierPos: Vec3 = [
+      G.stagingTrayZUp[0],
+      G.stagingTrayZUp[1],
+      G.stagingTrayZUp[2] + 0.004,
+    ];
+
+    const applyOpenDoorArm = (
+      u: number,
+      fromTcp: Vec3,
+      fromPitch: number,
+      toTcp: Vec3,
+      toArcHeight: number,
+      toYaw: number,
+    ): void => {
+      if (u < 0.32) {
+        const s = u / 0.32;
+        toolZUp = arcVec3(fromTcp, ovenHandleClosedTcp, s, 0.1);
+        wristYawRad = lerp(-Math.PI / 2, ovenIntoYaw, smoothstep(s));
+        wristPitchRad = lerp(fromPitch, 0.2, smoothstep(s));
+        fingerOpeningM = lerp(0.026, 0.008, smoothstep(s));
+        holding = s > 0.85 ? "oven-handle" : "none";
+      } else if (u < 0.8) {
+        const s = smoothstep((u - 0.32) / 0.48);
+        handleAngleRad = Math.sin(s * Math.PI) * 0.36;
+        doorAngleRad = lerp(0, doorGripMaxRad, s);
+        toolZUp = ovenDoorHandleZUp(doorAngleRad);
+        wristYawRad = lerp(ovenIntoYaw, ovenIntoYaw - 0.35, s);
+        wristPitchRad = 0.2;
+        fingerOpeningM = 0.008;
+        holding = "oven-handle";
+      } else {
+        const s = (u - 0.8) / 0.2;
+        doorAngleRad = lerp(doorGripMaxRad, doorOpenFullRad, smoothstep(s));
+        toolZUp = arcVec3(ovenHandleGripEndTcp, toTcp, s, toArcHeight);
+        wristYawRad = lerp(ovenIntoYaw - 0.35, toYaw, smoothstep(s));
+        wristPitchRad = 0.2;
+        fingerOpeningM = lerp(0.024, 0.006, smoothstep(s));
+        holding = s > 0.85 ? "carrier-tray" : "none";
+      }
+    };
+
     const at = stageAt(FINANCIER_BAKE_STAGES, t);
     if (t <= 0.0001) {
       this.peakOvenTempC = baseTargetTempC;
     } else if (at.id === "deposit-moulds") {
       // STAGE 1: Ohaus Tare & Confectionery Piston Funnel Dosing across 8 cavities (0..16 s)
       phase = "deposit-moulds";
-      holding = "depositor";
-      fingerOpeningM = 0.018;
+      const firstCavity: Vec3 = [
+        G.scaleMouldZUp[0] + cavityOffsets[0]![0],
+        G.scaleMouldZUp[1] + cavityOffsets[0]![1],
+        G.scaleMouldZUp[2] + 0.115,
+      ];
 
-      if (t < 1.2) {
-        // Move depositor from rest stand to Cavity 1 over Ohaus scale
-        const u = smoothstep(t / 1.2);
-        const firstCavity: readonly [number, number, number] = [
-          scaleMouldZUp[0] + cavityOffsets[0]![0],
-          scaleMouldZUp[1] + cavityOffsets[0]![1],
-          scaleMouldZUp[2] + 0.115,
-        ];
-        nozzlePosZUp = lerpVec3(depositorRestZUp, firstCavity, u);
-        toolZUp = [
-          nozzlePosZUp[0],
-          nozzlePosZUp[1] + 0.03,
-          nozzlePosZUp[2] + 0.06,
-        ];
-        stage = `FR10 positioning piston confectionery funnel over Matsunaga 8P Cavity 1 · Ohaus tared (0.0 g)`;
-      } else if (t < 13.2) {
-        // Dose all 8 visual cavities sequentially over 12.0 s (1.5 s per cavity)
-        const doseElapsed = t - 1.2;
-        const rawIdx = doseElapsed / 1.5;
+      if (t < 0.9) {
+        // Move cleanly from park hover to depositor black handle on stand
+        const s = t / 0.9;
+        toolZUp = arcVec3(homeParkZUp, depositorRestTcp, s, 0.05);
+        wristPitchRad = lerp(0.42, 0.25, smoothstep(s));
+        fingerOpeningM = lerp(0.026, 0.004, smoothstep(s));
+        holding = s > 0.85 ? "depositor" : "none";
+        stage =
+          "FR10 grasping confectionery piston funnel handle on stainless stand";
+      } else if (t < 2.2) {
+        // Lift depositor smoothly out of funnel stand ring and position over Cavity 1
+        const s = (t - 0.9) / 1.3;
+        nozzlePosZUp = arcVec3(G.depositorRestZUp, firstCavity, s, 0.09);
+        toolZUp = depositorTcp(nozzlePosZUp);
+        wristPitchRad = 0.25;
+        fingerOpeningM = 0.004;
+        holding = "depositor";
+        stage =
+          "FR10 positioning piston confectionery funnel over Matsunaga 8P Cavity 1 · Ohaus tared (0.0 g)";
+      } else if (t < 12.6) {
+        // Dose all 8 visual cavities sequentially over 10.4 s (1.3 s per cavity)
+        const doseElapsed = t - 2.2;
+        const rawIdx = doseElapsed / 1.3;
         const cIdx = Math.min(7, Math.floor(rawIdx));
         const withinCavity = rawIdx - cIdx;
         activeCavityIndex = cIdx;
@@ -400,15 +495,14 @@ export class FinancierBakeSimulationEngine {
         const ny = lerp(currOffset[1], nextOffset[1], moveFrac);
 
         nozzlePosZUp = [
-          scaleMouldZUp[0] + nx,
-          scaleMouldZUp[1] + ny,
-          scaleMouldZUp[2] + 0.115,
+          G.scaleMouldZUp[0] + nx,
+          G.scaleMouldZUp[1] + ny,
+          G.scaleMouldZUp[2] + 0.115,
         ];
-        toolZUp = [
-          nozzlePosZUp[0],
-          nozzlePosZUp[1] + 0.03,
-          nozzlePosZUp[2] + 0.06,
-        ];
+        toolZUp = depositorTcp(nozzlePosZUp);
+        wristPitchRad = 0.25;
+        fingerOpeningM = 0.004;
+        holding = "depositor";
 
         const totalFillProgress =
           cavityFillFractions.reduce((acc, v) => acc + v, 0) / 8;
@@ -417,56 +511,68 @@ export class FinancierBakeSimulationEngine {
         displayedG = depositedG;
         panDeflectionM = 0.0004 + (depositedG / 600) * 0.0014;
         pouringRateGS =
-          withinCavity <= 0.78 ? (portionG * this.recipe.mouldCount) / 1.17 : 0;
+          withinCavity <= 0.78 ? (portionG * this.recipe.mouldCount) / 1.01 : 0;
 
         stage = `Dosing ${portionG.toFixed(0)} g golden financier batter into Matsunaga cavity ${cIdx + 1} / 8 (78% depth · ${depositedG.toFixed(1)} g / ${targetDepositedG.toFixed(0)} g)`;
       } else {
-        // 13.2..16.0 s: Return depositor funnel to stand, then transfer filled Matsunaga mould onto 600x400 mm carrier tray
+        // 12.6..16.0 s: Return depositor funnel to stand, reach to mould flange, transfer mould onto carrier tray
         for (let i = 0; i < 8; i++) cavityFillFractions[i] = 1.0;
         depositedG = targetDepositedG;
         funnelBatterG = initialBatterPoolG - targetDepositedG;
+        const sub = (t - 12.6) / 3.4;
 
-        const sub = (t - 13.2) / 2.8;
-        if (sub < 0.45) {
-          const u = smoothstep(sub / 0.45);
-          const lastCavity: readonly [number, number, number] = [
-            scaleMouldZUp[0] + cavityOffsets[7]![0],
-            scaleMouldZUp[1] + cavityOffsets[7]![1],
-            scaleMouldZUp[2] + 0.092,
+        if (sub < 0.34) {
+          const s = sub / 0.34;
+          const lastCavity: Vec3 = [
+            G.scaleMouldZUp[0] + cavityOffsets[7]![0],
+            G.scaleMouldZUp[1] + cavityOffsets[7]![1],
+            G.scaleMouldZUp[2] + 0.115,
           ];
-          nozzlePosZUp = lerpVec3(lastCavity, depositorRestZUp, u);
-          toolZUp = [
-            nozzlePosZUp[0],
-            nozzlePosZUp[1] + 0.03,
-            nozzlePosZUp[2] + 0.06,
-          ];
+          nozzlePosZUp = arcVec3(lastCavity, G.depositorRestZUp, s, 0.08);
+          toolZUp = depositorTcp(nozzlePosZUp);
+          wristPitchRad = 0.25;
+          fingerOpeningM =
+            s > 0.88 ? lerp(0.004, 0.024, (s - 0.88) / 0.12) : 0.004;
+          holding = s < 0.9 ? "depositor" : "none";
           displayedG = targetDepositedG;
           panDeflectionM = 0.0016;
           stage = `All ${totalCavities} cavities filled (${targetDepositedG.toFixed(1)} g) · parking piston funnel`;
+        } else if (sub < 0.56) {
+          // Reach cleanly from funnel stand to Matsunaga mould rear flange on scale
+          const s = (sub - 0.34) / 0.22;
+          nozzlePosZUp = G.depositorRestZUp;
+          displayedG = targetDepositedG;
+          panDeflectionM = 0.0016;
+          toolZUp = arcVec3(
+            depositorRestTcp,
+            mouldTcp(G.scaleMouldZUp),
+            s,
+            0.08,
+          );
+          wristPitchRad = lerp(0.25, 0.35, smoothstep(s));
+          fingerOpeningM = lerp(0.024, 0.006, smoothstep(s));
+          holding = s > 0.85 ? "mould" : "none";
+          stage =
+            "FR10 gripping filled Matsunaga 8P mould flange on Ohaus scale";
         } else {
-          const u = smoothstep((sub - 0.45) / 0.55);
-          nozzlePosZUp = depositorRestZUp;
-          holding = "mould";
+          // Lift filled Matsunaga mould onto 600x400 mm Maruzen oven carrier tray
+          const s = (sub - 0.56) / 0.44;
+          nozzlePosZUp = G.depositorRestZUp;
+          holding = s < 0.92 ? "mould" : "none";
           mouldOnScale = false;
           displayedG = 0;
           panDeflectionM = 0;
-          const base = lerpVec3(
-            scaleMouldZUp,
-            [stagingTrayZUp[0], stagingTrayZUp[1], stagingTrayZUp[2] + 0.006],
-            u,
-          );
-          mouldPosZUp = [
-            base[0],
-            base[1],
-            base[2] + Math.sin(u * Math.PI) * 0.065,
-          ];
-          toolZUp = [mouldPosZUp[0], mouldPosZUp[1], mouldPosZUp[2] + 0.045];
+          mouldPosZUp = arcVec3(G.scaleMouldZUp, mouldOnCarrierPos, s, 0.09);
+          toolZUp = mouldTcp(mouldPosZUp);
+          wristPitchRad = 0.35;
+          fingerOpeningM =
+            s > 0.9 ? lerp(0.006, 0.026, (s - 0.9) / 0.1) : 0.006;
           stage =
             "FR10 seating filled Matsunaga 8P mould onto 600 × 400 mm Maruzen oven carrier";
         }
       }
     } else if (at.id === "load-oven") {
-      // STAGE 2: Unlatch & open Maruzen MBCO-5E door, load 600x400 mm carrier into rack slot, close door (16..28 s)
+      // STAGE 2: Unlatch & open Maruzen MBCO-5E door, load carrier into rack slot, close door (16..28 s)
       phase = "load-oven";
       for (let i = 0; i < 8; i++) cavityFillFractions[i] = 1.0;
       depositedG = targetDepositedG;
@@ -476,20 +582,29 @@ export class FinancierBakeSimulationEngine {
       panDeflectionM = 0;
 
       const loadT = at.elapsedS;
-      if (loadT < 3.2) {
-        // 16..19.2 s: Rotate handle & swing Maruzen MBCO-5E door open to 100 deg
-        const u = smoothstep(loadT / 3.2);
-        handleAngleRad = Math.sin(u * Math.PI) * 0.36;
-        doorAngleRad = lerp(0, (100 * Math.PI) / 180, u);
-        trayPosZUp = stagingTrayZUp;
-        mouldPosZUp = [
-          stagingTrayZUp[0],
-          stagingTrayZUp[1],
-          stagingTrayZUp[2] + 0.006,
-        ];
-        holding = "oven-handle";
-        fingerOpeningM = 0.016;
-        toolZUp = lerpVec3(ovenHandleClosedZUp, ovenHandleOpenZUp, u);
+      const trayGridFrontTcp = carrierFrontTcp(
+        G.stagingTrayZUp,
+        G.trayGridYawRad,
+      );
+      const trayGridGripYaw = Math.PI / 2 - G.trayGridYawRad;
+      const trayOvenFrontTcp = carrierFrontTcp(
+        ovenSlotChamberZUp,
+        G.ovenYawRad,
+      );
+
+      if (loadT < 3.6) {
+        // 16..19.6 s: Reach to angled oven handle, unlatch & swing door open cleanly (zero cabinet clip!)
+        const u = loadT / 3.6;
+        trayPosZUp = G.stagingTrayZUp;
+        mouldPosZUp = mouldOnCarrierPos;
+        applyOpenDoorArm(
+          u,
+          mouldTcp(mouldOnCarrierPos),
+          0.35,
+          trayGridFrontTcp,
+          0.08,
+          trayGridGripYaw,
+        );
         chamberTempC = lerp(baseTargetTempC, baseTargetTempC - 8.0, u);
 
         if (this.recipe.check === "under-preheated" && loadT >= 2.6) {
@@ -502,50 +617,61 @@ export class FinancierBakeSimulationEngine {
           stage = `FR10 releasing mbco_handle & opening Maruzen MBCO-5E door (${Math.round((doorAngleRad * 180) / Math.PI)}°)`;
         }
       } else if (loadT < 9.2) {
-        // 19.2..25.2 s: Lift 600x400 mm carrier tray and slide along Slot rails into chamber
-        doorAngleRad = (100 * Math.PI) / 180;
+        // 19.6..25.2 s: Lift 600x400 mm carrier tray, align with oven mouth, slide straight onto rack rails
+        doorAngleRad = doorOpenFullRad;
         handleAngleRad = 0;
         holding = "carrier-tray";
-        fingerOpeningM = 0.022;
-        const slideT = (loadT - 3.2) / 6.0;
-        if (slideT < 0.45) {
-          const u = smoothstep(slideT / 0.45);
-          const base = lerpVec3(stagingTrayZUp, ovenFrontEntryZUp, u);
-          trayPosZUp = [
-            base[0],
-            base[1],
-            base[2] + Math.sin(u * Math.PI) * 0.04,
-          ];
+        fingerOpeningM = 0.006;
+        const slideT = (loadT - 3.6) / 5.6;
+        if (slideT < 0.48) {
+          const s = slideT / 0.48;
+          trayPosZUp = arcVec3(G.stagingTrayZUp, ovenFrontEntryZUp, s, 0.05);
+          trayYawRad = lerp(G.trayGridYawRad, G.ovenYawRad, smoothstep(s));
           stage = `Aligning 600 × 400 mm carrier with Maruzen MBCO-5E Slot ${this.recipe.rackSlot} rails (Z = ${(rackZ * 1000).toFixed(0)} mm)`;
         } else {
-          const u = smoothstep((slideT - 0.45) / 0.55);
-          trayPosZUp = lerpVec3(ovenFrontEntryZUp, ovenSlotChamberZUp, u);
+          const s = smoothstep((slideT - 0.48) / 0.52);
+          trayPosZUp = lerpVec3(ovenFrontEntryZUp, ovenSlotChamberZUp, s);
+          trayYawRad = G.ovenYawRad;
           stage = `Sliding Matsunaga 8P carrier into Maruzen MBCO-5E Slot ${this.recipe.rackSlot} (414 mm upright gap · 7 mm side clearance)`;
         }
-        mouldPosZUp = [trayPosZUp[0], trayPosZUp[1], trayPosZUp[2] + 0.006];
-        toolZUp = [
-          trayPosZUp[0] - 0.12,
-          trayPosZUp[1] - 0.24,
-          trayPosZUp[2] + 0.03,
-        ];
+        mouldPosZUp = [trayPosZUp[0], trayPosZUp[1], trayPosZUp[2] + 0.004];
+        toolZUp = carrierFrontTcp(trayPosZUp, trayYawRad);
+        wristYawRad = Math.PI / 2 - trayYawRad;
+        wristPitchRad = 0.2;
         chamberTempC = lerp(
           baseTargetTempC - 8.0,
           baseTargetTempC - 14.0,
           slideT,
         );
       } else {
-        // 25.2..28.0 s: Retract arm and swing Maruzen MBCO-5E door closed
-        const u = smoothstep((loadT - 9.2) / 2.8);
+        // 25.2..28.0 s: Retract cleanly from tray front lip to oven handle and swing door closed
+        const u = (loadT - 9.2) / 2.8;
         trayPosZUp = ovenSlotChamberZUp;
+        trayYawRad = G.ovenYawRad;
         mouldPosZUp = [
           ovenSlotChamberZUp[0],
           ovenSlotChamberZUp[1],
-          ovenSlotChamberZUp[2] + 0.006,
+          ovenSlotChamberZUp[2] + 0.004,
         ];
-        doorAngleRad = lerp((100 * Math.PI) / 180, 0, u);
-        handleAngleRad = Math.sin(u * Math.PI) * 0.32;
-        holding = u < 0.85 ? "oven-handle" : "none";
-        toolZUp = lerpVec3(ovenHandleOpenZUp, ovenHandleClosedZUp, u);
+        if (u < 0.35) {
+          const s = u / 0.35;
+          doorAngleRad = lerp(doorOpenFullRad, doorGripMaxRad, smoothstep(s));
+          toolZUp = arcVec3(trayOvenFrontTcp, ovenHandleGripEndTcp, s, 0.05);
+          wristYawRad = lerp(ovenIntoYaw, ovenIntoYaw - 0.35, smoothstep(s));
+          wristPitchRad = 0.2;
+          fingerOpeningM = lerp(0.024, 0.008, smoothstep(s));
+          holding = s > 0.85 ? "oven-handle" : "none";
+        } else {
+          const s = smoothstep((u - 0.35) / 0.65);
+          doorAngleRad = lerp(doorGripMaxRad, 0, s);
+          handleAngleRad = Math.sin(s * Math.PI) * 0.32;
+          toolZUp = ovenDoorHandleZUp(doorAngleRad);
+          wristYawRad = lerp(ovenIntoYaw - 0.35, ovenIntoYaw, s);
+          wristPitchRad = 0.2;
+          fingerOpeningM =
+            s > 0.9 ? lerp(0.008, 0.026, (s - 0.9) / 0.1) : 0.008;
+          holding = s < 0.9 ? "oven-handle" : "none";
+        }
         chamberTempC = lerp(baseTargetTempC - 14.0, baseTargetTempC - 10.0, u);
         stage =
           "Closing Maruzen MBCO-5E double-glazed door · starting 12–15 min bake program";
@@ -560,30 +686,28 @@ export class FinancierBakeSimulationEngine {
       displayedG = 0;
       panDeflectionM = 0;
       trayPosZUp = ovenSlotChamberZUp;
+      trayYawRad = G.ovenYawRad;
       mouldPosZUp = [
         ovenSlotChamberZUp[0],
         ovenSlotChamberZUp[1],
-        ovenSlotChamberZUp[2] + 0.006,
+        ovenSlotChamberZUp[2] + 0.004,
       ];
       doorAngleRad = 0;
       handleAngleRad = 0;
       holding = "none";
 
       const bakeU = clamp(at.progress, 0, 1);
-      toolZUp = lerpVec3(
-        ovenHandleClosedZUp,
-        homeParkZUp,
-        smoothstep(clamp(at.elapsedS / 3.0, 0, 1)),
-      );
+      const parkFrac = clamp(at.elapsedS / 3.0, 0, 1);
+      toolZUp = arcVec3(ovenHandleClosedTcp, homeParkZUp, parkFrac, 0.1);
+      wristYawRad = lerp(ovenIntoYaw, -Math.PI / 2, smoothstep(parkFrac));
+      wristPitchRad = lerp(0.2, 0.42, smoothstep(parkFrac));
+      fingerOpeningM = 0.026;
 
-      // Chamber temperature recovers from door-open dip (-10 °C) back to target
       const recoveryU = smoothstep(clamp(bakeU / 0.35, 0, 1));
       chamberTempC = lerp(baseTargetTempC - 10.0, baseTargetTempC, recoveryU);
       this.peakOvenTempC = Math.max(this.peakOvenTempC, chamberTempC);
 
-      // Bosse hump rises strongly during first 65% of bake as steam expands under set rim
       bosseRise = smoothstep(clamp((bakeU - 0.08) / 0.65, 0, 1));
-      // Crust Maillard browning accelerates in second half of bake
       crustBrowning =
         this.recipe.check === "over-baked"
           ? clamp(smoothstep((bakeU - 0.12) / 0.72) * 1.35, 0, 1.35)
@@ -621,31 +745,47 @@ export class FinancierBakeSimulationEngine {
       fanRpm = 0;
       ovenState = "ready";
 
-      if (endT < 2.6) {
+      const trayGridFrontTcp = carrierFrontTcp(
+        G.stagingTrayZUp,
+        G.trayGridYawRad,
+      );
+      const trayGridGripYaw = Math.PI / 2 - G.trayGridYawRad;
+      const trayOvenFrontTcp = carrierFrontTcp(
+        ovenSlotChamberZUp,
+        G.ovenYawRad,
+      );
+
+      if (endT < 3.0) {
         // Open Maruzen MBCO-5E door for inspection & extraction
         phase = "unload-cool";
-        const u = smoothstep(endT / 2.6);
-        handleAngleRad = Math.sin(u * Math.PI) * 0.36;
-        doorAngleRad = lerp(0, (100 * Math.PI) / 180, u);
+        const u = endT / 3.0;
         trayPosZUp = ovenSlotChamberZUp;
+        trayYawRad = G.ovenYawRad;
         mouldPosZUp = [
           ovenSlotChamberZUp[0],
           ovenSlotChamberZUp[1],
-          ovenSlotChamberZUp[2] + 0.006,
+          ovenSlotChamberZUp[2] + 0.004,
         ];
-        holding = "oven-handle";
-        toolZUp = lerpVec3(homeParkZUp, ovenHandleOpenZUp, u);
+        applyOpenDoorArm(
+          u,
+          homeParkZUp,
+          0.42,
+          trayOvenFrontTcp,
+          0.05,
+          ovenIntoYaw,
+        );
         coreTempC = 96.4;
         chamberTempC = lerp(baseTargetTempC, baseTargetTempC - 9.0, u);
         stage =
           "12–15 min inspection window passed · FR10 opening Maruzen MBCO-5E door for carrier unload";
       } else if (endT < 8.4) {
-        // Slide 600x400 mm carrier out of Slot and set onto wire cooling grid
+        // Slide carrier out of Slot and set onto wire cooling grid
         phase = "unload-cool";
-        doorAngleRad = (100 * Math.PI) / 180;
+        doorAngleRad = doorOpenFullRad;
         handleAngleRad = 0;
         holding = "carrier-tray";
-        const u = smoothstep((endT - 2.6) / 5.8);
+        fingerOpeningM = 0.006;
+        const u = smoothstep((endT - 3.0) / 5.4);
         const handoffPreset = handoffPresetForBakeCheck(this.recipe.check);
         const isRecoveryPreset = handoffPreset !== "nominal-handoff";
         const slipMeters =
@@ -653,58 +793,81 @@ export class FinancierBakeSimulationEngine {
         if (u < 0.5) {
           const s = smoothstep(u / 0.5);
           trayPosZUp = lerpVec3(ovenSlotChamberZUp, ovenFrontEntryZUp, s);
+          trayYawRad = G.ovenYawRad;
           stage = `Extracting ${(targetDepositedG - targetEvapG).toFixed(1)} g baked financiers (${totalCavities} pieces @ 23.5 g) from Maruzen MBCO-5E Slot ${this.recipe.rackSlot}`;
         } else if (isRecoveryPreset && u < 0.78) {
           const s = smoothstep((u - 0.5) / 0.28);
-          const base = lerpVec3(ovenFrontEntryZUp, stagingTrayZUp, s);
+          const base = lerpVec3(ovenFrontEntryZUp, G.stagingTrayZUp, s);
           const slipY = Math.sin(s * Math.PI) * slipMeters;
           trayPosZUp = [base[0], base[1] + slipY, base[2] + 0.018];
+          trayYawRad = lerp(G.ovenYawRad, G.trayGridYawRad, s);
           stage = `Carrier rail slip detected (+${Math.round(slipMeters * 1000)} mm lateral offset at handoff datum) · FR10 engaging closed-loop clamp recovery`;
         } else if (isRecoveryPreset) {
           const s = smoothstep((u - 0.78) / 0.22);
-          const slippedPose: readonly [number, number, number] = [
-            stagingTrayZUp[0],
-            stagingTrayZUp[1] + slipMeters * (1 - s),
-            stagingTrayZUp[2] + (1 - s) * 0.014,
+          trayPosZUp = [
+            G.stagingTrayZUp[0],
+            G.stagingTrayZUp[1] + slipMeters * (1 - s),
+            G.stagingTrayZUp[2] + (1 - s) * 0.014,
           ];
-          trayPosZUp = slippedPose;
+          trayYawRad = G.trayGridYawRad;
           stage =
             handoffPreset === "cell-2-restage-recovery"
               ? "FR10 re-registering 600 × 400 mm carrier datum (0.0 mm) · preparing Cell 1 → Cell 2 restage failover (+60 s re-registration · 120 s hold release)"
               : "FR10 re-seating 600 × 400 mm carrier on wire cooling grid datum (0.0 mm residual offset · +45 s Tier 3 cell handoff buffer)";
         } else {
-          const s = smoothstep((u - 0.5) / 0.5);
-          const base = lerpVec3(ovenFrontEntryZUp, stagingTrayZUp, s);
-          trayPosZUp = [
-            base[0],
-            base[1],
-            base[2] + Math.sin(s * Math.PI) * 0.04,
-          ];
+          const s = (u - 0.5) / 0.5;
+          trayPosZUp = arcVec3(ovenFrontEntryZUp, G.stagingTrayZUp, s, 0.05);
+          trayYawRad = lerp(G.ovenYawRad, G.trayGridYawRad, smoothstep(s));
           stage = `Extracting ${(targetDepositedG - targetEvapG).toFixed(1)} g baked financiers (${totalCavities} pieces @ 23.5 g) to wire cooling grid`;
         }
-        mouldPosZUp = [trayPosZUp[0], trayPosZUp[1], trayPosZUp[2] + 0.006];
-        toolZUp = [
-          trayPosZUp[0] - 0.12,
-          trayPosZUp[1] - 0.24,
-          trayPosZUp[2] + 0.03,
-        ];
+        mouldPosZUp = [trayPosZUp[0], trayPosZUp[1], trayPosZUp[2] + 0.004];
+        toolZUp = carrierFrontTcp(trayPosZUp, trayYawRad);
+        wristYawRad = Math.PI / 2 - trayYawRad;
+        wristPitchRad = 0.2;
         coreTempC = lerp(96.4, 88.0, u);
         chamberTempC = baseTargetTempC - 12.0;
       } else {
-        // Close oven door and park arm while financiers cool 2–3 min in mould before demoulding
-        const u = smoothstep((endT - 8.4) / 3.6);
-        trayPosZUp = stagingTrayZUp;
-        mouldPosZUp = [
-          stagingTrayZUp[0],
-          stagingTrayZUp[1],
-          stagingTrayZUp[2] + 0.006,
-        ];
-        doorAngleRad = lerp((100 * Math.PI) / 180, 0, u);
-        handleAngleRad = Math.sin(u * Math.PI) * 0.28;
-        holding = u < 0.7 ? "oven-handle" : "none";
-        toolZUp = lerpVec3(ovenHandleOpenZUp, homeParkZUp, u);
-        coreTempC = lerp(88.0, 82.4, u);
-        chamberTempC = lerp(baseTargetTempC - 12.0, baseTargetTempC - 6.0, u);
+        // Close oven door and park arm cleanly
+        const u = (endT - 8.4) / 3.6;
+        trayPosZUp = G.stagingTrayZUp;
+        trayYawRad = G.trayGridYawRad;
+        mouldPosZUp = mouldOnCarrierPos;
+        if (u < 0.28) {
+          const s = u / 0.28;
+          doorAngleRad = lerp(doorOpenFullRad, doorGripMaxRad, smoothstep(s));
+          toolZUp = arcVec3(trayGridFrontTcp, ovenHandleGripEndTcp, s, 0.08);
+          wristYawRad = lerp(
+            trayGridGripYaw,
+            ovenIntoYaw - 0.35,
+            smoothstep(s),
+          );
+          wristPitchRad = 0.2;
+          fingerOpeningM = lerp(0.024, 0.008, smoothstep(s));
+          holding = s > 0.85 ? "oven-handle" : "none";
+        } else if (u < 0.68) {
+          const s = smoothstep((u - 0.28) / 0.4);
+          doorAngleRad = lerp(doorGripMaxRad, 0, s);
+          handleAngleRad = Math.sin(s * Math.PI) * 0.28;
+          toolZUp = ovenDoorHandleZUp(doorAngleRad);
+          wristYawRad = lerp(ovenIntoYaw - 0.35, ovenIntoYaw, s);
+          wristPitchRad = 0.2;
+          fingerOpeningM = 0.008;
+          holding = "oven-handle";
+        } else {
+          const s = (u - 0.68) / 0.32;
+          doorAngleRad = 0;
+          toolZUp = arcVec3(ovenHandleClosedTcp, homeParkZUp, s, 0.1);
+          wristYawRad = lerp(ovenIntoYaw, -Math.PI / 2, smoothstep(s));
+          wristPitchRad = lerp(0.2, 0.42, smoothstep(s));
+          fingerOpeningM = lerp(0.008, 0.026, smoothstep(s));
+          holding = "none";
+        }
+        coreTempC = lerp(88.0, 82.4, smoothstep(u));
+        chamberTempC = lerp(
+          baseTargetTempC - 12.0,
+          baseTargetTempC - 6.0,
+          smoothstep(u),
+        );
         ovenState = u >= 0.95 ? "idle" : "ready";
         lampActive = u < 0.95;
 
@@ -776,6 +939,7 @@ export class FinancierBakeSimulationEngine {
       mouldTray: {
         trayPosZUp,
         mouldPosZUp,
+        trayYawRad: Number(trayYawRad.toFixed(4)),
         mouldCount: this.recipe.mouldCount,
         cavitiesFilled: totalCavities,
         depositedG: Number(depositedG.toFixed(1)),
@@ -798,12 +962,14 @@ export class FinancierBakeSimulationEngine {
         lampActive,
         steamLossG: Number(evaporatedG.toFixed(1)),
       },
-      cobot: {
+      cobot: cobotSample(
         toolZUp,
-        wristPitchRad: Number(wristPitchRad.toFixed(4)),
-        fingerOpeningM: Number(fingerOpeningM.toFixed(4)),
+        wristYawRad,
+        wristPitchRad,
+        wristRollRad,
+        fingerOpeningM,
         holding,
-      },
+      ),
       outcome,
     };
   }

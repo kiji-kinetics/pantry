@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
 import {
-  fr10GripperKinematics,
   fr10Links,
-  fr10ShoulderIk,
+  fr10PoseIk,
+  fr10ToolKinematics,
+  fr10WristIk,
   type Fr10Link,
   type JointVector,
   type Pose7,
@@ -25,15 +26,31 @@ type Fr10Arm = Readonly<{
   ): Readonly<{ joints: JointVector; gripper: Pose7 }>;
 }>;
 
-/** The FR10 arm on a base; the shoulder solver and the gripper chain by default. */
+/** Full 6-DOF FR10 arm on a base using exact `fr10PoseIk` and `fr10ToolKinematics`. */
+type Fr10PoseArm = Readonly<{
+  solve(tool: Vec3, yaw?: number, pitch?: number, roll?: number): JointVector;
+  forward(
+    joints: JointVector,
+  ): Readonly<{ joints: JointVector; gripper: Pose7 }>;
+}>;
+
+/** The FR10 arm on a base; horizontal wrist IK and exact tool chain by default. */
 export function fr10Arm(
   base: Vec3,
-  solve: (base: Vec3) => Fr10Arm["solve"] = fr10ShoulderIk,
+  solve: (base: Vec3) => Fr10Arm["solve"] = fr10WristIk,
   forward: (
     links: readonly Fr10Link[],
-  ) => Fr10Arm["forward"] = fr10GripperKinematics,
+  ) => Fr10Arm["forward"] = fr10ToolKinematics,
 ): Fr10Arm {
   return { forward: forward(fr10Links(base)), solve: solve(base) };
+}
+
+/** Exact 6-DOF FR10 arm mounted flush on `wrist3_link` with `tipOffsetM` along gripper `+X`. */
+export function fr10PoseArm(base: Vec3, tipOffsetM = 0.082): Fr10PoseArm {
+  return {
+    forward: fr10ToolKinematics(fr10Links(base)),
+    solve: fr10PoseIk(base, tipOffsetM),
+  };
 }
 
 /** The cobot pose of a recipe sample. */
@@ -41,6 +58,8 @@ type CobotPose = Readonly<{
   toolZUp: Vec3;
   wristPitchRad: number;
   fingerOpeningM: number;
+  wristYawRad?: number;
+  wristRollRad?: number;
 }>;
 
 /** The cobot pose between two samples. */
@@ -55,6 +74,12 @@ export function lerpCobot<Cobot extends CobotPose>(
     toolZUp: lerpVec3(a.toolZUp, b.toolZUp, u),
     wristPitchRad: lerp(a.wristPitchRad, b.wristPitchRad, u),
     fingerOpeningM: lerp(a.fingerOpeningM, b.fingerOpeningM, u),
+    ...(a.wristYawRad !== undefined && b.wristYawRad !== undefined
+      ? { wristYawRad: lerp(a.wristYawRad, b.wristYawRad, u) }
+      : {}),
+    ...(a.wristRollRad !== undefined && b.wristRollRad !== undefined
+      ? { wristRollRad: lerp(a.wristRollRad, b.wristRollRad, u) }
+      : {}),
   };
 }
 
@@ -92,9 +117,9 @@ export function mountFr10Visual(
   return pivots;
 }
 
-/** Applies a 6-DOF joint vector directly (e.g. from MuJoCo WASM) to the FR10 visual and gripper mount. */
-export function poseFr10Joints(
-  arm: Fr10Arm,
+/** Applies a 6-DOF joint vector directly to the FR10 visual and gripper mount. */
+function poseFr10Joints(
+  arm: Pick<Fr10Arm, "forward">,
   pivots: readonly Fr10Pivot[],
   gripper: THREE.Object3D,
   joints: JointVector,
@@ -126,6 +151,27 @@ export function reachFr10(
   poseFr10Joints(arm, pivots, gripper, arm.solve(tool, wristPitch));
 }
 
+/** Solves exact 6-DOF pose IK and places the FR10 visual and flush gripper mount. */
+export function reachFr10Pose(
+  arm: Fr10PoseArm,
+  pivots: readonly Fr10Pivot[],
+  gripper: THREE.Object3D,
+  cobot: CobotPose,
+  defaultYaw = -Math.PI / 2,
+): void {
+  poseFr10Joints(
+    arm,
+    pivots,
+    gripper,
+    arm.solve(
+      cobot.toolZUp,
+      cobot.wristYawRad ?? defaultYaw,
+      cobot.wristPitchRad,
+      cobot.wristRollRad ?? 0,
+    ),
+  );
+}
+
 /** Opens the parallel fingers: each sits 14 mm off the axis plus the opening. */
 export function openFr10Fingers(
   leftFinger: THREE.Object3D,
@@ -136,7 +182,7 @@ export function openFr10Fingers(
   rightFinger.position.set(0, -0.014 - openingM, 0);
 }
 
-/** The plain parallel gripper of a dark FR10 workcell: a palm and two finger meshes. */
+/** The plain parallel gripper of a dark FR10 workcell: a flush palm and two finger meshes (pad center x = 0.082 m). */
 export function buildWorkcellGripper(
   gripper: THREE.Object3D,
   leftFinger: THREE.Mesh,
@@ -151,9 +197,11 @@ export function buildWorkcellGripper(
     new THREE.BoxGeometry(0.048, 0.082, 0.036),
     bodyMat,
   );
+  palm.position.set(0.024, 0, 0);
   gripper.add(palm);
 
   const fingerGeom = new THREE.BoxGeometry(0.062, 0.01, 0.022);
+  fingerGeom.translate(0.078, 0, 0);
   const fingerMat = new THREE.MeshStandardMaterial({
     color: 0x565d66,
     metalness: 0.75,

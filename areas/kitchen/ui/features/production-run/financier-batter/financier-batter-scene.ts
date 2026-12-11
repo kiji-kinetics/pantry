@@ -5,10 +5,11 @@ import { loadRobotVisual } from "../../scene/robot-visual";
 import kpl9000sUrl from "../../../../../../assets/bakery-mujoco/aicohsha-kpl9000s/aicohsha-kpl9000s.glb?url";
 import kpl9000sBeaterUrl from "../../../../../../assets/bakery-mujoco/hobart-hl200/hobart-hl200-beater.glb?url";
 import ohausScaleUrl from "../../../../../../assets/bakery-mujoco/ohaus-ranger-3000/ohaus-r31pe6.glb?url";
-import type {
-  FinancierBatterSample,
-  FinancierHobModel,
-  FinancierMixerTool,
+import {
+  FINANCIER_BATTER_GEOMETRY,
+  type FinancierBatterSample,
+  type FinancierHobModel,
+  type FinancierMixerTool,
 } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import {
   addPatisserieBench,
@@ -22,11 +23,11 @@ import {
 } from "../appliance-sample-three";
 import {
   buildPaddedGripper,
-  fr10Arm,
+  fr10PoseArm,
   lerpCobot,
   mountFr10Visual,
   openFr10Fingers,
-  reachFr10,
+  reachFr10Pose,
   type Fr10Pivot,
 } from "../shared/cobot-rig";
 
@@ -62,11 +63,11 @@ const CAMERA_PRESETS: Readonly<
   },
 };
 
-const ROBOT_BASE_ZUP: Vec3 = [-0.22, 0.48, 0.0];
+const ROBOT_BASE_ZUP: Vec3 = FINANCIER_BATTER_GEOMETRY.robotBaseZUp;
 const INTERPOLATION_MS = 55;
-const ARM = fr10Arm(ROBOT_BASE_ZUP);
+const ARM = fr10PoseArm(ROBOT_BASE_ZUP, 0.082);
 
-/** The silicone staging mat of the tempered egg-white pitcher (`[-0.42, -0.41, 0.002]`). */
+/** The silicone staging mat of the tempered egg-white pitcher. */
 function stagingMat(): THREE.Mesh {
   const mat = new THREE.Mesh(
     new THREE.CylinderGeometry(0.068, 0.068, 0.004, 36),
@@ -76,7 +77,8 @@ function stagingMat(): THREE.Mesh {
     }),
   );
   mat.rotation.x = Math.PI / 2;
-  mat.position.set(-0.42, -0.41, 0.002);
+  const [mx, my] = FINANCIER_BATTER_GEOMETRY.whitesMatCenterXY;
+  mat.position.set(mx, my, FINANCIER_BATTER_GEOMETRY.whitesMatTopZ / 2);
   return mat;
 }
 
@@ -121,6 +123,8 @@ function interpolateSample(
       spinAngleRad: lerp(a.mixer.spinAngleRad, b.mixer.spinAngleRad, u),
       bowlLiftM: lerp(a.mixer.bowlLiftM, b.mixer.bowlLiftM, u),
       guardAngleRad: lerp(a.mixer.guardAngleRad, b.mixer.guardAngleRad, u),
+      headTiltRad: lerp(a.mixer.headTiltRad, b.mixer.headTiltRad, u),
+      speedDialRad: lerp(a.mixer.speedDialRad, b.mixer.speedDialRad, u),
       bowlMassG: lerp(a.mixer.bowlMassG, b.mixer.bowlMassG, u),
       dryChargedG: lerp(a.mixer.dryChargedG, b.mixer.dryChargedG, u),
       whitesChargedG: lerp(a.mixer.whitesChargedG, b.mixer.whitesChargedG, u),
@@ -320,7 +324,9 @@ export class FinancierBatterScene extends StationScene<
   >;
 
   private readonly mixerRoot = new THREE.Group();
+  private hlHeadNode: THREE.Object3D | null = null;
   private hlBowlLiftNode: THREE.Object3D | null = null;
+  private hlBowlIsLiftCarriage = false;
   private hlBowlBaseY = 0.012;
   private hlGuardNode: THREE.Object3D | null = null;
   private hlPlanetaryNode: THREE.Object3D | null = null;
@@ -450,24 +456,21 @@ export class FinancierBatterScene extends StationScene<
       padY: 0.006,
     });
 
-    // Glowing induction ring on the hob surface
+    // Glowing heating ring aligned to the selected hob's cooking surface
+    const hobCenterZUp = FINANCIER_BATTER_GEOMETRY.hobPanRestZUp[this.hobModel];
     this.coilGlowMesh = new THREE.Mesh(
       new THREE.RingGeometry(0.042, 0.095, 48).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
-        color: 0xff5a1f,
+        color: this.hobModel === "rinnai-rsb-150pj" ? 0x38a3ff : 0xff5a1f,
         transparent: true,
         opacity: 0.0,
         side: THREE.DoubleSide,
       }),
     );
     this.coilGlowMesh.position.set(
-      -0.02,
-      this.hobModel === "maruzen" || this.hobModel === "rinnai-rsb-150pj"
-        ? 0.1065
-        : this.hobModel === "vollrath"
-          ? 0.084
-          : 0.0545,
-      0.18,
+      hobCenterZUp[0],
+      this.hobModel === "rinnai-rsb-150pj" ? 0.077 : hobCenterZUp[2] + 0.0008,
+      -hobCenterZUp[1],
     );
     this.model.add(this.coilGlowMesh);
 
@@ -480,7 +483,7 @@ export class FinancierBatterScene extends StationScene<
     const bowlBuilt = this.buildMixerBowlBatter();
     this.bowlBatterBody = bowlBuilt.batterBody;
     this.bowlBatterTop = bowlBuilt.batterTop;
-    this.bowlBatterGroup.position.set(0.38, 0.02, 0.226);
+    this.bowlBatterGroup.position.set(0.38, 0.018, 0.226);
     this.model.add(this.bowlBatterGroup);
 
     this.dryVesselContent = this.buildDryVessel();
@@ -489,15 +492,20 @@ export class FinancierBatterScene extends StationScene<
     this.whitesVesselContent = this.buildWhitesVessel();
     this.model.add(this.whitesVesselGroup);
 
-    // 3D Pour streams into the Hobart HL200 20 qt bowl (`x = 0.38, z = 0.224`)
-    const streamCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.075, 0.15, 0.02),
-      new THREE.Vector3(-0.035, 0.1, 0.012),
-      new THREE.Vector3(-0.01, 0.048, 0.004),
-      new THREE.Vector3(0.0, 0.0, 0),
+    // 3D Pour streams anchored to each spout's exact tilted lip position into the mixer bowl
+    const dryLip = FINANCIER_BATTER_GEOMETRY.dryBowlLipZUp;
+    const dryCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(dryLip[0] - 0.004, dryLip[2] - 0.004, -dryLip[1]),
+      new THREE.Vector3(
+        dryLip[0] + 0.018,
+        dryLip[2] - 0.06,
+        -dryLip[1] - 0.012,
+      ),
+      new THREE.Vector3(0.336, 0.145, 0.27),
+      new THREE.Vector3(0.342, 0.032, 0.258),
     ]);
     this.dryPourStream = new THREE.Mesh(
-      new THREE.TubeGeometry(streamCurve, 20, 0.0085, 14, false),
+      new THREE.TubeGeometry(dryCurve, 22, 0.0085, 14, false),
       new THREE.MeshStandardMaterial({
         color: 0xf5ebd6,
         roughness: 0.78,
@@ -506,8 +514,23 @@ export class FinancierBatterScene extends StationScene<
     );
     this.dryPourStream.visible = false;
 
+    const whitesLip = FINANCIER_BATTER_GEOMETRY.whitesBowlLipZUp;
+    const whitesCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(
+        whitesLip[0] - 0.004,
+        whitesLip[2] - 0.004,
+        -whitesLip[1],
+      ),
+      new THREE.Vector3(
+        whitesLip[0] + 0.016,
+        whitesLip[2] - 0.06,
+        -whitesLip[1] - 0.012,
+      ),
+      new THREE.Vector3(0.338, 0.145, 0.27),
+      new THREE.Vector3(0.344, 0.032, 0.258),
+    ]);
     this.whitesPourStream = new THREE.Mesh(
-      new THREE.TubeGeometry(streamCurve, 20, 0.0055, 14, false),
+      new THREE.TubeGeometry(whitesCurve, 22, 0.0055, 14, false),
       new THREE.MeshPhysicalMaterial({
         color: 0xf7e7b4,
         roughness: 0.08,
@@ -518,8 +541,15 @@ export class FinancierBatterScene extends StationScene<
     );
     this.whitesPourStream.visible = false;
 
+    const panLip = FINANCIER_BATTER_GEOMETRY.panBowlLipZUp;
+    const butterCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(panLip[0], panLip[2], -panLip[1]),
+      new THREE.Vector3(panLip[0] + 0.007, 0.232, -panLip[1]),
+      new THREE.Vector3(0.298, 0.155, -panLip[1]),
+      new THREE.Vector3(0.316, 0.045, -panLip[1]),
+    ]);
     this.butterPourStream = new THREE.Mesh(
-      new THREE.TubeGeometry(streamCurve, 24, 0.0052, 16, false),
+      new THREE.TubeGeometry(butterCurve, 24, 0.0052, 16, false),
       new THREE.MeshPhysicalMaterial({
         color: 0xb8641b,
         emissive: 0x4a2005,
@@ -574,9 +604,9 @@ export class FinancierBatterScene extends StationScene<
     panMesh.castShadow = true;
     panMesh.receiveShadow = true;
 
-    // Riveted stainless + black silicone handle on `-X` so Cobot approaches from the left
+    // Riveted stainless + black silicone handle flush on `-X` outer wall
     const handleShaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.011, 0.013, 0.16, 20).rotateZ(
+      new THREE.CylinderGeometry(0.011, 0.013, 0.138, 20).rotateZ(
         Math.PI * 0.44,
       ),
       new THREE.MeshStandardMaterial({
@@ -585,7 +615,8 @@ export class FinancierBatterScene extends StationScene<
         metalness: 0.2,
       }),
     );
-    handleShaft.position.set(-0.165, 0.058, 0);
+    const [phx, phz] = FINANCIER_BATTER_GEOMETRY.panHandleLocalXZ;
+    handleShaft.position.set(phx, phz, 0);
     handleShaft.castShadow = true;
 
     const butterBody = new THREE.Mesh(
@@ -667,21 +698,41 @@ export class FinancierBatterScene extends StationScene<
       metalness: 0.85,
       side: THREE.DoubleSide,
     });
+    const gripMat = new THREE.MeshStandardMaterial({
+      color: 0x262d34,
+      roughness: 0.52,
+      metalness: 0.18,
+    });
     const vesselMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.068, 0.056, 0.095, 36, 1, true),
+      new THREE.CylinderGeometry(0.064, 0.052, 0.095, 36, 1, true),
       stainlessMat,
     );
     vesselMesh.position.y = 0.0475;
     vesselMesh.castShadow = true;
 
     const bottomDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.056, 36).rotateX(-Math.PI / 2),
+      new THREE.CircleGeometry(0.052, 36).rotateX(-Math.PI / 2),
       stainlessMat,
     );
     bottomDisc.position.y = 0.001;
 
+    // Rear handle on -Z (Z-up +Y) matching FINANCIER_BATTER_GEOMETRY.dryHandleLocalYZ
+    const [hy, hz] = FINANCIER_BATTER_GEOMETRY.dryHandleLocalYZ;
+    const handleBar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.014, 0.054, 0.018),
+      gripMat,
+    );
+    handleBar.position.set(0, hz, -hy);
+    handleBar.castShadow = true;
+
+    const strutGeo = new THREE.BoxGeometry(0.012, 0.008, 0.032);
+    const upperStrut = new THREE.Mesh(strutGeo, stainlessMat);
+    upperStrut.position.set(0, hz + 0.022, -hy + 0.016);
+    const lowerStrut = new THREE.Mesh(strutGeo, stainlessMat);
+    lowerStrut.position.set(0, hz - 0.022, -hy + 0.016);
+
     const powderMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.064, 0.054, 0.072, 32),
+      new THREE.CylinderGeometry(0.06, 0.05, 0.072, 32),
       new THREE.MeshStandardMaterial({
         color: 0xf6eedb,
         roughness: 0.82,
@@ -689,7 +740,14 @@ export class FinancierBatterScene extends StationScene<
     );
     powderMesh.position.y = 0.038;
 
-    this.dryVesselGroup.add(vesselMesh, bottomDisc, powderMesh);
+    this.dryVesselGroup.add(
+      vesselMesh,
+      bottomDisc,
+      handleBar,
+      upperStrut,
+      lowerStrut,
+      powderMesh,
+    );
     return powderMesh;
   }
 
@@ -705,14 +763,40 @@ export class FinancierBatterScene extends StationScene<
       opacity: 0.55,
       side: THREE.DoubleSide,
     });
+    const gripMat = new THREE.MeshStandardMaterial({
+      color: 0x2c343c,
+      roughness: 0.48,
+      metalness: 0.22,
+    });
     const vesselMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.052, 0.046, 0.092, 32, 1, true),
+      new THREE.CylinderGeometry(0.05, 0.044, 0.092, 32, 1, true),
       glassMat,
     );
     vesselMesh.position.y = 0.046;
 
+    const bottomDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.044, 32).rotateX(-Math.PI / 2),
+      glassMat,
+    );
+    bottomDisc.position.y = 0.001;
+
+    // Rear pitcher handle on -Z (Z-up +Y) matching FINANCIER_BATTER_GEOMETRY.whitesHandleLocalYZ
+    const [hy, hz] = FINANCIER_BATTER_GEOMETRY.whitesHandleLocalYZ;
+    const handleBar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.014, 0.044, 0.016),
+      gripMat,
+    );
+    handleBar.position.set(0, hz, -hy);
+    handleBar.castShadow = true;
+
+    const strutGeo = new THREE.BoxGeometry(0.01, 0.007, 0.028);
+    const upperStrut = new THREE.Mesh(strutGeo, gripMat);
+    upperStrut.position.set(0, hz + 0.018, -hy + 0.014);
+    const lowerStrut = new THREE.Mesh(strutGeo, gripMat);
+    lowerStrut.position.set(0, hz - 0.018, -hy + 0.014);
+
     const whitesMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.049, 0.044, 0.066, 32),
+      new THREE.CylinderGeometry(0.046, 0.042, 0.066, 32),
       new THREE.MeshPhysicalMaterial({
         color: 0xf4df9e,
         roughness: 0.12,
@@ -723,7 +807,14 @@ export class FinancierBatterScene extends StationScene<
     );
     whitesMesh.position.y = 0.034;
 
-    this.whitesVesselGroup.add(vesselMesh, whitesMesh);
+    this.whitesVesselGroup.add(
+      vesselMesh,
+      bottomDisc,
+      handleBar,
+      upperStrut,
+      lowerStrut,
+      whitesMesh,
+    );
     return whitesMesh;
   }
 
@@ -758,10 +849,11 @@ export class FinancierBatterScene extends StationScene<
     this.hobRoot.add(parts.hob);
 
     enableShadows(parts.mixer);
+    this.hlHeadNode = parts.mixer.getObjectByName("kpl_head") ?? null;
+    const liftCarriage = parts.mixer.getObjectByName("hl_bowl_lift") ?? null;
+    this.hlBowlIsLiftCarriage = liftCarriage !== null;
     this.hlBowlLiftNode =
-      parts.mixer.getObjectByName("kpl_bowl") ??
-      parts.mixer.getObjectByName("hl_bowl_lift") ??
-      null;
+      liftCarriage ?? parts.mixer.getObjectByName("kpl_bowl") ?? null;
     if (this.hlBowlLiftNode) {
       this.hlBowlBaseY = this.hlBowlLiftNode.position.y;
     }
@@ -875,13 +967,16 @@ export class FinancierBatterScene extends StationScene<
 
     // 3. Aicohsha Kenmix KPL9000S planetary mixer articulations & 6.7 L bowl batter
     const { mixer } = sample;
-    if (this.hlBowlLiftNode) {
+    if (this.hlHeadNode) {
+      this.hlHeadNode.rotation.x = -mixer.headTiltRad;
+    }
+    if (this.hlBowlLiftNode && this.hlBowlIsLiftCarriage) {
       this.hlBowlLiftNode.position.y = this.hlBowlBaseY + mixer.bowlLiftM * 0.4;
     }
     if (this.hlLiftLeverNode) {
-      this.hlLiftLeverNode.rotation.x = mixer.speedSetting * 1.45;
+      this.hlLiftLeverNode.rotation.x = mixer.speedDialRad;
     }
-    if (this.hlGuardNode) {
+    if (this.hlGuardNode && this.hlHeadNode === null) {
       this.hlGuardNode.rotation.x =
         (Math.min(0, mixer.guardAngleRad) / -1.95) * 0.35;
     }
@@ -895,15 +990,14 @@ export class FinancierBatterScene extends StationScene<
     const hasBatter = mixer.bowlMassG > 2;
     this.bowlBatterBody.visible = hasBatter;
     this.bowlBatterTop.visible = hasBatter;
-    this.bowlBatterGroup.position.y = 0.02 + mixer.bowlLiftM * 0.4;
-    let batterSurfaceY = 0.08 + mixer.bowlLiftM * 0.4;
+    const liftOffsetY = this.hlBowlIsLiftCarriage ? mixer.bowlLiftM * 0.4 : 0;
+    this.bowlBatterGroup.position.y = 0.018 + liftOffsetY;
     if (hasBatter) {
       const fillFrac = THREE.MathUtils.clamp(mixer.bowlMassG / 756, 0.08, 1.0);
       const height = THREE.MathUtils.lerp(0.038, 0.102, fillFrac);
       this.bowlBatterBody.scale.set(1, height, 1);
       this.bowlBatterBody.position.y = height / 2;
       this.bowlBatterTop.position.y = height + 0.001;
-      batterSurfaceY = this.bowlBatterGroup.position.y + height;
 
       const batterBucket =
         Math.round(mixer.emulsification * 50) * 100 +
@@ -935,7 +1029,8 @@ export class FinancierBatterScene extends StationScene<
     this.dryVesselContent.visible = dryVessel.massG > 2;
     if (this.dryVesselContent.visible) {
       const frac = THREE.MathUtils.clamp(dryVessel.massG / 395, 0.08, 1.0);
-      this.dryVesselContent.scale.set(1, frac, 1);
+      const radialScale = THREE.MathUtils.lerp(0.84, 1.0, frac);
+      this.dryVesselContent.scale.set(radialScale, frac, radialScale);
       this.dryVesselContent.position.y = 0.002 + 0.036 * frac;
     }
 
@@ -948,31 +1043,17 @@ export class FinancierBatterScene extends StationScene<
     this.whitesVesselContent.visible = whitesVessel.massG > 2;
     if (this.whitesVesselContent.visible) {
       const frac = THREE.MathUtils.clamp(whitesVessel.massG / 181, 0.08, 1.0);
-      this.whitesVesselContent.scale.set(1, frac, 1);
+      const radialScale = THREE.MathUtils.lerp(0.9, 1.0, frac);
+      this.whitesVesselContent.scale.set(radialScale, frac, radialScale);
       this.whitesVesselContent.position.y = 0.002 + 0.033 * frac;
     }
 
     this.dryPourStream.visible = dryVessel.pouringRateGS > 1;
-    if (this.dryPourStream.visible) {
-      this.dryPourStream.position.set(0.35, batterSurfaceY, 0.23);
-    }
     this.whitesPourStream.visible = whitesVessel.pouringRateGS > 1;
-    if (this.whitesPourStream.visible) {
-      this.whitesPourStream.position.set(0.35, batterSurfaceY, 0.23);
-    }
     this.butterPourStream.visible = induction.pouringRateGS > 1;
-    if (this.butterPourStream.visible) {
-      this.butterPourStream.position.set(0.34, batterSurfaceY, 0.23);
-    }
 
-    // 5. FAIRINO FR10 6-DOF inverse kinematics & parallel gripper
-    reachFr10(
-      ARM,
-      this.pivots,
-      this.gripper,
-      sample.cobot.toolZUp,
-      sample.cobot.wristPitchRad,
-    );
+    // 5. FAIRINO FR10 exact 6-DOF inverse kinematics & parallel gripper
+    reachFr10Pose(ARM, this.pivots, this.gripper, sample.cobot);
     openFr10Fingers(
       this.leftFinger,
       this.rightFinger,

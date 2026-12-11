@@ -9,7 +9,10 @@ import {
 } from "../../scene/oven-visual";
 import maruzenOvenUrl from "../../../../../../assets/bakery-mujoco/maruzen-mbco-4me/maruzen-mbco-4me.glb?url";
 import ohausScaleUrl from "../../../../../../assets/bakery-mujoco/ohaus-ranger-3000/ohaus-r31pe6.glb?url";
-import type { FinancierBakeSample } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
+import {
+  FINANCIER_BAKE_GEOMETRY,
+  type FinancierBakeSample,
+} from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import {
   addPatisserieBench,
   enableSceneShadows as enableShadows,
@@ -21,18 +24,14 @@ import {
 } from "../appliance-sample-three";
 import {
   buildPaddedGripper,
-  fr10Arm,
+  fr10PoseArm,
   lerpCobot,
   mountFr10Visual,
   openFr10Fingers,
-  poseFr10Joints,
-  reachFr10,
+  reachFr10Pose,
   type Fr10Pivot,
 } from "../shared/cobot-rig";
-import {
-  sampleMuJoCoFr10Joints,
-  type FinancierBakeMuJoCoProof,
-} from "./financier-bake-mujoco";
+import type { FinancierBakeMuJoCoProof } from "./financier-bake-mujoco";
 
 export type FinancierBakeCameraPreset =
   "station" | "depositor" | "oven" | "cooling";
@@ -57,8 +56,8 @@ const CAMERA_PRESETS: Readonly<
     target: [-0.58, 0.16, 0.18],
   },
   oven: {
-    position: [0.06, 0.62, 0.96],
-    target: [0.34, 0.36, 0.02],
+    position: [-0.06, 0.66, 1.12],
+    target: [0.36, 0.34, 0.08],
   },
   cooling: {
     position: [-0.2, 0.58, 0.72],
@@ -66,9 +65,9 @@ const CAMERA_PRESETS: Readonly<
   },
 };
 
-const ROBOT_BASE_ZUP: Vec3 = [-0.36, 0.48, 0.0];
+const ROBOT_BASE_ZUP: Vec3 = FINANCIER_BAKE_GEOMETRY.robotBaseZUp;
 const INTERPOLATION_MS = 55;
-const ARM = fr10Arm(ROBOT_BASE_ZUP);
+const ARM = fr10PoseArm(ROBOT_BASE_ZUP, 0.082);
 
 /** The stainless funnel rest stand behind the Ohaus scale (`[-0.58, 0.14, 0]`). */
 function funnelStand(
@@ -81,12 +80,19 @@ function funnelStand(
   funnelStandBase.rotation.x = Math.PI / 2;
   funnelStandBase.position.set(-0.58, 0.14, 0.006);
 
+  const funnelStandPost = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.005, 0.005, 0.142, 12),
+    legMat,
+  );
+  funnelStandPost.rotation.x = Math.PI / 2;
+  funnelStandPost.position.set(-0.58, 0.14 - 0.05, 0.075);
+
   const funnelStandRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.048, 0.0045, 12, 32),
     legMat,
   );
   funnelStandRing.position.set(-0.58, 0.14, 0.145);
-  return [funnelStandBase, funnelStandRing];
+  return [funnelStandBase, funnelStandPost, funnelStandRing];
 }
 
 function interpolateSample(
@@ -127,6 +133,7 @@ function interpolateSample(
       ...b.mouldTray,
       trayPosZUp: lv3(a.mouldTray.trayPosZUp, b.mouldTray.trayPosZUp),
       mouldPosZUp: lv3(a.mouldTray.mouldPosZUp, b.mouldTray.mouldPosZUp),
+      trayYawRad: lerp(a.mouldTray.trayYawRad, b.mouldTray.trayYawRad, u),
       depositedG: lerp(a.mouldTray.depositedG, b.mouldTray.depositedG, u),
       currentMassG: lerp(a.mouldTray.currentMassG, b.mouldTray.currentMassG, u),
       evaporatedG: lerp(a.mouldTray.evaporatedG, b.mouldTray.evaporatedG, u),
@@ -289,7 +296,6 @@ export class FinancierBakeScene extends StationScene<
   private readonly crustCanvas = document.createElement("canvas");
   private readonly crustTexture: THREE.CanvasTexture;
   private lastCrustBucket = -1;
-  private mujocoProof: FinancierBakeMuJoCoProof | null = null;
 
   constructor(view: HTMLElement) {
     super(financierStationHost(view), PLAYBACK);
@@ -305,9 +311,9 @@ export class FinancierBakeScene extends StationScene<
       rimAt: [-1.5, 1.8, -1.2],
     });
 
-    // Warm interior halogen chamber lamp inside the Maruzen MBCO-5E
+    // Warm interior halogen chamber lamp inside the angled Maruzen MBCO-5E
     this.chamberPointLight = new THREE.PointLight(0xffb454, 1.8, 0.95);
-    this.chamberPointLight.position.set(0.32, 0.46, -0.02);
+    this.chamberPointLight.position.set(0.51, 0.44, 0.04);
 
     this.zUpRoot.rotation.x = -Math.PI / 2;
     this.robot.position.set(...ROBOT_BASE_ZUP);
@@ -329,19 +335,19 @@ export class FinancierBakeScene extends StationScene<
     this.crustTexture = this.texture(new THREE.CanvasTexture(this.crustCanvas));
     this.crustTexture.colorSpace = THREE.SRGBColorSpace;
 
-    // 1.76 m wide brushed stainless patisserie worktable (`Z = 0` top surface)
+    // 1.96 m wide brushed stainless patisserie worktable (`Z = 0` top surface) supporting angled oven
     addPatisserieBench(this.zUpRoot, {
       floor: 6.0,
       grid: [4.6, 23],
-      centre: [0.06, -0.06],
-      top: [1.78, 0.92],
-      shelf: [1.68, 0.82],
+      centre: [0.14, -0.06],
+      top: [1.98, 0.98],
+      shelf: [1.88, 0.88],
       legRadius: 0.024,
       legs: [
-        [-0.76, -0.46],
-        [0.88, -0.46],
-        [-0.76, 0.34],
-        [0.88, 0.34],
+        [-0.76, -0.48],
+        [1.02, -0.48],
+        [-0.76, 0.36],
+        [1.02, 0.36],
       ],
       robotBase: ROBOT_BASE_ZUP,
       extras: funnelStand,
@@ -363,9 +369,10 @@ export class FinancierBakeScene extends StationScene<
     this.cavityBosseMeshes = builtMould.cavityBosseMeshes;
     this.model.add(this.carrierTrayGroup, this.mouldGroup);
 
-    // Appliance root placements (Three.js Y-up)
+    // Appliance root placements (Three.js Y-up); oven angled -60 deg toward cobot for collision-free loading
     this.scaleRoot.position.set(-0.58, 0, 0.18);
-    this.ovenRoot.position.set(0.42, 0, -0.04);
+    this.ovenRoot.position.set(...FINANCIER_BAKE_GEOMETRY.ovenRootYup);
+    this.ovenRoot.rotation.y = -FINANCIER_BAKE_GEOMETRY.ovenYawRad;
     this.model.add(this.scaleRoot, this.ovenRoot);
 
     this.host.requestFrame();
@@ -373,7 +380,12 @@ export class FinancierBakeScene extends StationScene<
 
   private buildCoolingWireGrid(): void {
     const wireGroup = new THREE.Group();
-    wireGroup.position.set(-0.2, 0.0, 0.18);
+    wireGroup.position.set(
+      FINANCIER_BAKE_GEOMETRY.stagingTrayZUp[0],
+      0.0,
+      -FINANCIER_BAKE_GEOMETRY.stagingTrayZUp[1],
+    );
+    wireGroup.rotation.y = -FINANCIER_BAKE_GEOMETRY.trayGridYawRad;
     const wireMat = new THREE.MeshStandardMaterial({
       color: 0xc8d0d8,
       roughness: 0.24,
@@ -660,9 +672,10 @@ export class FinancierBakeScene extends StationScene<
     this.host.moveCameraTo(CAMERA_PRESETS[preset]);
   }
 
-  /** Attaches verified MuJoCo 4.0.0 FR10 transfer & oven telemetry to drive 6-DOF joints. */
-  setMuJoCoProof(proof: FinancierBakeMuJoCoProof | null): void {
-    this.mujocoProof = proof;
+  /** Attaches verified MuJoCo 4.0.0 thermal/transfer proof metadata (bench kinematics use exact 6-DOF pose IK). */
+  setMuJoCoProof(_proof: FinancierBakeMuJoCoProof | null): void {
+    // Thermal curve telemetry is read in FinancierBakePhysicsView; bench kinematics remain
+    // locked to the angled oven layout via exact closed-form FR10 6-DOF pose IK.
   }
 
   protected show(sample: FinancierBakeSample): void {
@@ -698,10 +711,14 @@ export class FinancierBakeScene extends StationScene<
       mouldTray.trayPosZUp[2],
       -mouldTray.trayPosZUp[1],
     );
+    this.carrierTrayGroup.rotation.y = -mouldTray.trayYawRad;
     this.mouldGroup.position.set(
       mouldTray.mouldPosZUp[0],
       mouldTray.mouldPosZUp[2],
       -mouldTray.mouldPosZUp[1],
+    );
+    this.mouldGroup.rotation.y = -(
+      mouldTray.trayYawRad - FINANCIER_BAKE_GEOMETRY.trayGridYawRad
     );
 
     const crustBucket =
@@ -755,32 +772,8 @@ export class FinancierBakeScene extends StationScene<
     }
     this.chamberPointLight.intensity = oven.lampActive ? 2.1 : 0.15;
 
-    // 5. FAIRINO FR10 6-DOF joints: drive directly from MuJoCo 4.0.0 transfer.rs
-    // during oven load/unload when verified, falling back to bench IK during dosing.
-    let posedFromMuJoCo = false;
-    if (
-      this.mujocoProof !== null &&
-      (sample.phase === "load-oven" || sample.phase === "unload-cool")
-    ) {
-      const phaseProgress =
-        sample.phase === "load-oven"
-          ? THREE.MathUtils.clamp((sample.timeS - 18) / 14, 0, 1)
-          : 1 - THREE.MathUtils.clamp((sample.timeS - 48) / 12, 0, 1);
-      const joints = sampleMuJoCoFr10Joints(this.mujocoProof, phaseProgress);
-      if (joints !== null) {
-        poseFr10Joints(ARM, this.pivots, this.gripper, joints);
-        posedFromMuJoCo = true;
-      }
-    }
-    if (!posedFromMuJoCo) {
-      reachFr10(
-        ARM,
-        this.pivots,
-        this.gripper,
-        sample.cobot.toolZUp,
-        sample.cobot.wristPitchRad,
-      );
-    }
+    // 5. FAIRINO FR10 exact 6-DOF inverse kinematics & flush parallel gripper
+    reachFr10Pose(ARM, this.pivots, this.gripper, sample.cobot);
     openFr10Fingers(
       this.leftFinger,
       this.rightFinger,

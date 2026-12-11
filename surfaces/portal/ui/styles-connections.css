@@ -1486,113 +1486,6 @@ label.inference-choice-row {
   font-size: 12px;
 }
 
-/* Typeahead resource picker (channels, accounts, catalogs). */
-.combobox {
-  position: relative;
-  width: 100%;
-}
-
-.combobox-input {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 46px 0 14px;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  color: var(--ink);
-  background: var(--paper);
-  font: inherit;
-}
-
-.combobox-input:focus-visible {
-  border-color: var(--pantry-focus);
-}
-
-.combobox-input::placeholder {
-  color: var(--ink-3);
-}
-
-.combobox-input:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.combobox-caret {
-  position: absolute;
-  inset-block-start: 16px;
-  inset-inline-end: 18px;
-  width: 12px;
-  height: 12px;
-  color: var(--ink-2);
-  pointer-events: none;
-}
-
-/* The popup floats, so it carries the card shadow the flat fields do not. */
-.combobox-listbox {
-  position: absolute;
-  z-index: 5;
-  inset-block-start: calc(100% + 6px);
-  inset-inline: 0;
-  max-height: 264px;
-  overflow-y: auto;
-  overscroll-behavior: var(--portal-contained-overscroll);
-  padding: 6px;
-  border-radius: 12px;
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
-}
-
-.combobox-option {
-  width: 100%;
-  min-height: 40px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 8px;
-  color: var(--ink);
-  background: none;
-  box-shadow: none;
-  font: inherit;
-  font-size: 14px;
-  text-align: start;
-  cursor: pointer;
-}
-
-.combobox-option-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.combobox-option small {
-  color: var(--ink-3);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.combobox-option-note {
-  margin-inline-start: auto;
-}
-
-/* Keyboard and pointer share one highlight, so the active row is unambiguous. */
-.combobox-option-active {
-  background: var(--surface);
-}
-
-.combobox-option-unavailable {
-  color: var(--ink-3);
-  cursor: not-allowed;
-}
-
-.combobox-empty {
-  margin: 0;
-  padding: 10px 12px;
-  color: var(--ink-2);
-  font-size: 13px;
-}
-
 /*
  * Stacked provider forms: bare label/control siblings in source order
  * (agent assignment, ingress policy, reply editing, operator bootstrap).
@@ -1812,7 +1705,7 @@ label.inference-choice-row {
   gap: 8px;
 }
 
-.slack-add-row > :first-child {
+.slack-add-row > .slack-channel-select {
   flex: 1;
   min-width: 0;
 }

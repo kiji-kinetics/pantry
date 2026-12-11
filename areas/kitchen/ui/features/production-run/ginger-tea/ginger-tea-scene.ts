@@ -5,9 +5,10 @@ import { loadRobotVisual } from "../../scene/robot-visual";
 import ohausScaleUrl from "../../../../../../assets/bakery-mujoco/ohaus-ranger-3000/ohaus-r31pe6.glb?url";
 import coolingRackUrl from "../models/cooling-rack-16.glb?url";
 import washSinkUrl from "../models/wash-sink.glb?url";
-import type {
-  GingerTeaCobotSample,
-  GingerTeaHobModel,
+import {
+  GINGER_TEA_GEOMETRY,
+  type GingerTeaCobotSample,
+  type GingerTeaHobModel,
 } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
 import {
   addWorkcellBench,
@@ -20,10 +21,11 @@ import {
 } from "../appliance-sample-three";
 import {
   buildWorkcellGripper,
-  fr10Arm,
-  fr10Pivots,
+  fr10PoseArm,
   lerpCobot,
-  reachFr10,
+  mountFr10Visual,
+  openFr10Fingers,
+  reachFr10Pose,
   type Fr10Pivot,
 } from "../shared/cobot-rig";
 
@@ -59,8 +61,8 @@ const CAMERA_PRESETS: Readonly<
   },
 };
 
-const ROBOT_BASE_ZUP: Vec3 = [-0.12, 0.48, 0.0];
-const ARM = fr10Arm(ROBOT_BASE_ZUP);
+const ROBOT_BASE_ZUP: Vec3 = GINGER_TEA_GEOMETRY.robotBaseZUp;
+const ARM = fr10PoseArm(ROBOT_BASE_ZUP, 0.082);
 
 function interpolateSample(
   a: GingerTeaCobotSample,
@@ -87,6 +89,12 @@ function interpolateSample(
       gingerG: lerp(a.scale.gingerG, b.scale.gingerG, u),
       teaG: lerp(a.scale.teaG, b.scale.teaG, u),
       sugarG: lerp(a.scale.sugarG, b.scale.sugarG, u),
+      weighBowlPosZUp: lv3(a.scale.weighBowlPosZUp, b.scale.weighBowlPosZUp),
+      weighBowlTiltRad: lerp(
+        a.scale.weighBowlTiltRad,
+        b.scale.weighBowlTiltRad,
+        u,
+      ),
     },
     hobStation: {
       ...b.hobStation,
@@ -143,6 +151,7 @@ export class GingerTeaScene extends StationScene<
   GingerTeaCameraPreset,
   GingerTeaParts
 > {
+  private readonly zUpRoot = new THREE.Group();
   private readonly robot = new THREE.Group();
   private readonly gripper = new THREE.Group();
   private readonly leftFinger = new THREE.Mesh();
@@ -159,6 +168,11 @@ export class GingerTeaScene extends StationScene<
   private readonly coilGlowMesh: THREE.Mesh<
     THREE.RingGeometry,
     THREE.MeshBasicMaterial
+  >;
+  private readonly weighBowlGroup = new THREE.Group();
+  private readonly weighBowlContents: THREE.Mesh<
+    THREE.CylinderGeometry,
+    THREE.MeshStandardMaterial
   >;
   private readonly panAGroup = new THREE.Group();
   private readonly panALidGroup = new THREE.Group();
@@ -222,12 +236,19 @@ export class GingerTeaScene extends StationScene<
     });
 
     addWorkcellLights(this.scene, 1.15);
-    addWorkcellBench(this.scene, { width: 1.48, x: 0.12, floor: 4.6 });
+    // Stainless bench starts flush at X = -0.36 right beside wash-sink (X = [-0.96, -0.36])
+    addWorkcellBench(this.scene, {
+      width: 1.22,
+      x: 0.25,
+      floor: 4.6,
+      robotBase: ROBOT_BASE_ZUP,
+    });
 
     const stainlessMat = new THREE.MeshStandardMaterial({
       color: 0xd4d9de,
       metalness: 0.88,
       roughness: 0.22,
+      side: THREE.DoubleSide,
     });
     const darkHandleMat = new THREE.MeshStandardMaterial({
       color: 0x24282c,
@@ -235,9 +256,9 @@ export class GingerTeaScene extends StationScene<
       metalness: 0.2,
     });
 
-    // Sink tap water stream (X = -0.62, Z = +0.18 in Three Y-up)
+    // Sink tap water stream directly beneath tap outlet (-0.66, 0.298, 0.218)
     this.sinkWaterStream = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.005, 0.007, 0.22, 16),
+      new THREE.CylinderGeometry(0.0045, 0.006, 0.36, 16),
       new THREE.MeshStandardMaterial({
         color: 0xa8d8ff,
         transparent: true,
@@ -245,15 +266,19 @@ export class GingerTeaScene extends StationScene<
         roughness: 0.08,
       }),
     );
-    this.sinkWaterStream.position.set(-0.62, 0.14, 0.18);
+    this.sinkWaterStream.position.set(-0.66, 0.115, 0.218);
     this.sinkWaterStream.visible = false;
     this.scene.add(this.sinkWaterStream);
 
-    // Induction coil glow on hob surface (X = +0.22, Z = +0.18 in Three Y-up)
-    this.coilGlowMesh = inductionCoilGlow(0.22, this.hobModel);
+    // Induction coil glow aligned flush on hob surface (shifted Z_yup = 0.10 to match hobRoot)
+    this.coilGlowMesh = inductionCoilGlow(
+      GINGER_TEA_GEOMETRY.hobRootXY[0],
+      this.hobModel,
+    );
+    this.coilGlowMesh.position.z += -GINGER_TEA_GEOMETRY.hobRootXY[1] - 0.18;
     this.scene.add(this.coilGlowMesh);
 
-    // Heatproof resting pad in front of the hob (X = +0.22, Z = +0.38)
+    // Heatproof resting pad cleanly in front of the hob (X = +0.22, Z = +0.40)
     const corkPad = new THREE.Mesh(
       new THREE.CylinderGeometry(0.105, 0.105, 0.012, 36),
       new THREE.MeshStandardMaterial({
@@ -261,11 +286,47 @@ export class GingerTeaScene extends StationScene<
         roughness: 0.78,
       }),
     );
-    corkPad.position.set(0.22, 0.006, 0.38);
+    corkPad.position.set(
+      GINGER_TEA_GEOMETRY.corkPadPanZUp[0],
+      0.006,
+      -GINGER_TEA_GEOMETRY.corkPadPanZUp[1],
+    );
     corkPad.receiveShadow = true;
     this.scene.add(corkPad);
 
-    // Pan A (200 mm lidded ginger/tea extraction saucepan)
+    // Small stainless spice/tea weigh bowl on the Ohaus Ranger 3000 scale pan
+    const bowlWall = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.046, 0.038, 0.046, 28, 1, true),
+      stainlessMat,
+    );
+    bowlWall.position.y = 0.023;
+    const bowlBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.038, 0.038, 0.004, 28),
+      stainlessMat,
+    );
+    bowlBase.position.y = 0.002;
+    const bowlTab = new THREE.Mesh(
+      new THREE.BoxGeometry(0.016, 0.026, 0.016),
+      darkHandleMat,
+    );
+    // Rear handle lug at +Y_zup = -Z_yup (`-0.052`)
+    bowlTab.position.set(0, 0.028, -0.052);
+    this.weighBowlContents = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.036, 0.024, 24),
+      new THREE.MeshStandardMaterial({ color: 0xd4a85c, roughness: 0.65 }),
+    );
+    this.weighBowlContents.position.y = 0.014;
+    this.weighBowlContents.visible = false;
+    this.weighBowlGroup.add(
+      bowlWall,
+      bowlBase,
+      bowlTab,
+      this.weighBowlContents,
+    );
+    enableShadows(this.weighBowlGroup);
+    this.scene.add(this.weighBowlGroup);
+
+    // Pan A (200 mm lidded ginger/tea extraction saucepan; handle riveted outside `-X` wall)
     const panAWall = new THREE.Mesh(
       new THREE.CylinderGeometry(0.095, 0.086, 0.056, 40, 1, true),
       stainlessMat,
@@ -277,11 +338,11 @@ export class GingerTeaScene extends StationScene<
     );
     panABottom.position.y = 0.0025;
     const panAHandle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.009, 0.011, 0.16, 16),
+      new THREE.CylinderGeometry(0.009, 0.01, 0.16, 16),
       darkHandleMat,
     );
     panAHandle.rotation.z = Math.PI / 2;
-    panAHandle.position.set(-0.155, 0.038, 0);
+    panAHandle.position.set(-0.174, 0.038, 0);
 
     const lidDisc = new THREE.Mesh(
       new THREE.CylinderGeometry(0.096, 0.096, 0.005, 36),
@@ -316,7 +377,7 @@ export class GingerTeaScene extends StationScene<
     enableShadows(this.panAGroup);
     this.scene.add(this.panAGroup);
 
-    // Rigid 600 × 400 mm pan-staging tray + 200 mm circular insert ring (`persistent-pan-staging/1`)
+    // Rigid pan-staging tray + 200 mm circular insert ring + rear grip lip
     const trayPlate = new THREE.Mesh(
       new THREE.BoxGeometry(0.32, 0.008, 0.24),
       new THREE.MeshStandardMaterial({
@@ -337,11 +398,16 @@ export class GingerTeaScene extends StationScene<
     );
     insertRing.rotation.x = -Math.PI / 2;
     insertRing.position.y = 0.009;
-    this.panInsertTrayGroup.add(trayPlate, insertRing);
+    const trayRearLip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.018, 0.012),
+      darkHandleMat,
+    );
+    trayRearLip.position.set(0, 0.012, -0.115);
+    this.panInsertTrayGroup.add(trayPlate, insertRing, trayRearLip);
     enableShadows(this.panInsertTrayGroup);
     this.scene.add(this.panInsertTrayGroup);
 
-    // Pan B (200 mm receiving saucepan / serving vessel)
+    // Pan B (200 mm receiving saucepan / serving vessel; handle riveted outside `+X` wall)
     const panBWall = new THREE.Mesh(
       new THREE.CylinderGeometry(0.095, 0.086, 0.056, 40, 1, true),
       stainlessMat,
@@ -353,11 +419,11 @@ export class GingerTeaScene extends StationScene<
     );
     panBBottom.position.y = 0.0025;
     const panBHandle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.009, 0.011, 0.16, 16),
+      new THREE.CylinderGeometry(0.009, 0.01, 0.16, 16),
       darkHandleMat,
     );
     panBHandle.rotation.z = Math.PI / 2;
-    panBHandle.position.set(0.155, 0.038, 0);
+    panBHandle.position.set(0.174, 0.038, 0);
 
     this.panBLiquidMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.084, 0.082, 0.034, 36),
@@ -373,7 +439,7 @@ export class GingerTeaScene extends StationScene<
     enableShadows(this.panBGroup);
     this.scene.add(this.panBGroup);
 
-    // Fine mesh tea strainer suspended over the receiving station
+    // Fine mesh tea strainer
     const strainerRim = new THREE.Mesh(
       new THREE.TorusGeometry(0.048, 0.004, 12, 32),
       stainlessMat,
@@ -393,7 +459,6 @@ export class GingerTeaScene extends StationScene<
         color: 0xc2c9d0,
         metalness: 0.7,
         roughness: 0.35,
-        wireframe: false,
         side: THREE.DoubleSide,
       }),
     );
@@ -401,7 +466,7 @@ export class GingerTeaScene extends StationScene<
       new THREE.BoxGeometry(0.095, 0.005, 0.012),
       stainlessMat,
     );
-    strainerHandle.position.set(0.09, 0, 0);
+    strainerHandle.position.set(0.095, 0, 0);
     this.strainerSolidsMesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.028, 18, 12),
       new THREE.MeshStandardMaterial({
@@ -421,9 +486,9 @@ export class GingerTeaScene extends StationScene<
     enableShadows(this.strainerGroup);
     this.scene.add(this.strainerGroup);
 
-    // Straining pour stream (Pan A -> Strainer -> Pan B)
+    // Straining pour stream emerging cleanly from tilted Pan A spout -> Strainer -> Pan B
     this.strainPourStream = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.005, 0.008, 0.16, 16),
+      new THREE.CylinderGeometry(0.005, 0.0075, 0.115, 16),
       new THREE.MeshStandardMaterial({
         color: 0x8c3b14,
         roughness: 0.16,
@@ -431,11 +496,15 @@ export class GingerTeaScene extends StationScene<
         opacity: 0.88,
       }),
     );
-    this.strainPourStream.position.set(0.5, 0.14, 0.2);
+    this.strainPourStream.position.set(
+      GINGER_TEA_GEOMETRY.strainPourLipZUp[0],
+      0.092,
+      -GINGER_TEA_GEOMETRY.strainPourLipZUp[1],
+    );
     this.strainPourStream.visible = false;
     this.scene.add(this.strainPourStream);
 
-    // Two porcelain service cups at front-right (X = +0.54 and +0.64, Z = +0.38)
+    // Two porcelain service cups at front-right (X = +0.52 and +0.62, Z = +0.38)
     const cupMat = new THREE.MeshStandardMaterial({
       color: 0xfaf6ee,
       roughness: 0.2,
@@ -469,25 +538,26 @@ export class GingerTeaScene extends StationScene<
       this.scene.add(group);
       return liquid;
     };
-    this.cupALiquidMesh = makeCup(0.53);
-    this.cupBLiquidMesh = makeCup(0.63);
+    this.cupALiquidMesh = makeCup(GINGER_TEA_GEOMETRY.cupACenterXY[0]);
+    this.cupBLiquidMesh = makeCup(GINGER_TEA_GEOMETRY.cupBCenterXY[0]);
 
     this.servicePourStream = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.005, 0.008, 0.14, 16),
+      new THREE.CylinderGeometry(0.005, 0.0075, 0.11, 16),
       new THREE.MeshStandardMaterial({
-        color: 0xb87338,
+        color: 0xc88d55,
         roughness: 0.2,
       }),
     );
-    this.servicePourStream.position.set(0.58, 0.11, 0.38);
+    this.servicePourStream.position.set(0.52, 0.092, 0.38);
     this.servicePourStream.visible = false;
     this.scene.add(this.servicePourStream);
 
-    // Robot + parallel gripper
-    this.robot.rotation.x = -Math.PI / 2;
-    this.scene.add(this.robot);
+    // Z-up root hosting FAIRINO FR10 upright at ROBOT_BASE_ZUP and flush parallel gripper
+    this.zUpRoot.rotation.x = -Math.PI / 2;
+    this.robot.position.set(...ROBOT_BASE_ZUP);
     buildWorkcellGripper(this.gripper, this.leftFinger, this.rightFinger);
-    this.robot.add(this.gripper);
+    this.zUpRoot.add(this.robot, this.gripper);
+    this.scene.add(this.zUpRoot);
 
     this.host.requestFrame();
   }
@@ -511,37 +581,41 @@ export class GingerTeaScene extends StationScene<
   }
 
   protected attach(parts: GingerTeaParts): void {
-    // 1. Wash sink at far left (X = -0.66, Y = -0.82, Z = +0.18)
+    // 1. Wash sink at far left (X = [-0.96, -0.36], flush with bench left edge)
     const sinkRoot = parts.sink;
     sinkRoot.position.set(-0.66, -0.82, 0.18);
     enableShadows(sinkRoot);
     this.scene.add(sinkRoot);
 
-    // 2. Clean pan staging rack behind-left (X = -0.52, Y = -0.82, Z = -0.32)
+    // 2. Clean pan staging rack behind sink (Shelf 9 at Y_world = +0.154, zero sink overlap)
     const rackRoot = parts.rack;
-    rackRoot.position.set(-0.52, -0.82, -0.32);
+    rackRoot.position.set(-0.66, -0.82, -0.44);
     enableShadows(rackRoot);
     this.scene.add(rackRoot);
 
-    // 3. Ohaus Ranger 3000 bench scale (X = -0.04, Y = 0, Z = +0.18)
+    // 3. Ohaus Ranger 3000 bench scale (X = -0.14, Z = +0.14, cleanly spaced left of hob)
     const scaleRoot = parts.scale;
-    scaleRoot.position.set(-0.04, 0, 0.18);
+    scaleRoot.position.set(
+      GINGER_TEA_GEOMETRY.scaleRootXY[0],
+      0,
+      -GINGER_TEA_GEOMETRY.scaleRootXY[1],
+    );
     enableShadows(scaleRoot);
     this.scalePan.bind(scaleRoot);
     this.scene.add(scaleRoot);
 
-    // 4. Maruzen MIH-02C / Vollrath 59500P induction hob (X = +0.22, Y = 0, Z = +0.18)
+    // 4. Induction hob (X = +0.22, Z = +0.10, cleanly behind cork resting pad)
     const hobRoot = parts.hob;
-    hobRoot.position.set(0.22, 0, 0.18);
+    hobRoot.position.set(
+      GINGER_TEA_GEOMETRY.hobRootXY[0],
+      0,
+      -GINGER_TEA_GEOMETRY.hobRootXY[1],
+    );
     enableShadows(hobRoot);
     this.scene.add(hobRoot);
 
-    // 5. FAIRINO FR10 Cobot
-    parts.robot.position.set(...ROBOT_BASE_ZUP);
-    enableShadows(parts.robot);
-    this.robot.add(parts.robot);
-
-    this.pivots = fr10Pivots(parts.robot, true);
+    // 5. FAIRINO FR10 Cobot mounted upright via mountFr10Visual inside Z-up robot root
+    this.pivots = mountFr10Visual(this.robot, parts.robot);
   }
 
   setCameraPreset(preset: GingerTeaCameraPreset): void {
@@ -549,22 +623,44 @@ export class GingerTeaScene extends StationScene<
   }
 
   protected show(sample: GingerTeaCobotSample): void {
-    // 1. Cobot IK & parallel gripper
-    reachFr10(
-      ARM,
-      this.pivots,
-      this.gripper,
-      sample.cobot.toolZUp,
-      sample.cobot.wristPitchRad,
+    // 1. FAIRINO FR10 exact 6-DOF pose IK & flush parallel gripper
+    reachFr10Pose(ARM, this.pivots, this.gripper, sample.cobot);
+    openFr10Fingers(
+      this.leftFinger,
+      this.rightFinger,
+      sample.cobot.fingerOpeningM,
     );
-    const halfOpen = Math.max(0.008, sample.cobot.fingerOpeningM);
-    this.leftFinger.position.set(0.036, halfOpen, 0);
-    this.rightFinger.position.set(0.036, -halfOpen, 0);
 
     // 2. Wash sink tap stream
     this.sinkWaterStream.visible = sample.sink.tapActive;
 
-    // 3. Induction hob coil glow & Pan A (Z-up -> Three Y-up: X = x, Y = z, Z = -y)
+    // 3. Ohaus scale weighing pan & spice/tea weigh bowl
+    this.scalePan.deflect(sample.scale.panDeflectionM);
+    const [wbx, wby, wbz] = sample.scale.weighBowlPosZUp;
+    const bowlOnScale =
+      Math.hypot(
+        wbx - GINGER_TEA_GEOMETRY.scalePanZUp[0],
+        wby - GINGER_TEA_GEOMETRY.scalePanZUp[1],
+      ) < 0.01;
+    this.weighBowlGroup.position.set(
+      wbx,
+      wbz - (bowlOnScale ? sample.scale.panDeflectionM : 0),
+      -wby,
+    );
+    this.weighBowlGroup.rotation.set(0, 0, -sample.scale.weighBowlTiltRad);
+    const hasWeighItem =
+      (sample.phase === "weigh-and-simmer-ginger" &&
+        sample.scale.gingerG > 1 &&
+        sample.hobStation.panAMassG < 410) ||
+      (sample.phase === "extract-tea" && sample.scale.teaG > 0.5);
+    this.weighBowlContents.visible = hasWeighItem;
+    if (hasWeighItem) {
+      this.weighBowlContents.material.color.setHex(
+        sample.phase === "extract-tea" ? 0x3b2214 : 0xd4a85c,
+      );
+    }
+
+    // 4. Induction hob coil glow & Pan A
     this.coilGlowMesh.material.opacity = sample.hobStation.coilActive
       ? 0.55 + 0.25 * Math.sin(sample.timeS * 8)
       : 0.0;
@@ -578,27 +674,43 @@ export class GingerTeaScene extends StationScene<
       1,
     );
     this.panALiquidMesh.visible = panAFillRatio > 0.02;
-    this.panALiquidMesh.scale.y = Math.max(0.08, panAFillRatio);
+    if (this.panALiquidMesh.visible) {
+      const rScale = THREE.MathUtils.lerp(0.92, 1.0, panAFillRatio);
+      this.panALiquidMesh.scale.set(
+        rScale,
+        Math.max(0.08, panAFillRatio),
+        rScale,
+      );
+      this.panALiquidMesh.position.y = 0.004 + 0.015 * panAFillRatio;
+    }
 
-    // 4. Rigid pan-staging tray insert & Pan B
+    // 5. Rigid pan-staging tray insert & Pan B (tilts +Z so -X rim pours left into cups)
     const [tx, ty, tz] = sample.panStaging.trayPosZUp;
     this.panInsertTrayGroup.position.set(tx, tz, -ty);
     const [pbx, pby, pbz] = sample.panStaging.panBPosZUp;
-    this.panBGroup.position.set(pbx, pbz + 0.006, -pby);
-    this.panBGroup.rotation.set(0, 0, -sample.panStaging.panBTiltRad);
+    this.panBGroup.position.set(pbx, pbz, -pby);
+    this.panBGroup.rotation.set(0, 0, sample.panStaging.panBTiltRad);
     const panBFillRatio = THREE.MathUtils.clamp(
       sample.finishing.panBMassG / 580,
       0,
       1,
     );
     this.panBLiquidMesh.visible = panBFillRatio > 0.02;
-    this.panBLiquidMesh.scale.y = Math.max(0.08, panBFillRatio);
+    if (this.panBLiquidMesh.visible) {
+      const rScale = THREE.MathUtils.lerp(0.92, 1.0, panBFillRatio);
+      this.panBLiquidMesh.scale.set(
+        rScale,
+        Math.max(0.08, panBFillRatio),
+        rScale,
+      );
+      this.panBLiquidMesh.position.y = 0.004 + 0.016 * panBFillRatio;
+    }
     const isMilkColor = sample.finishing.milkAddedG > 10;
     this.panBLiquidMesh.material.color.setHex(
       isMilkColor ? 0xc88d55 : 0x8e3b14,
     );
 
-    // 5. Fine mesh strainer & pour streams
+    // 6. Fine mesh strainer & straining pour stream
     const [sx, sy, sz] = sample.straining.strainerPosZUp;
     this.strainerGroup.position.set(sx, sz, -sy);
     this.strainerSolidsMesh.visible = sample.straining.retainedSolidsG > 2;
@@ -606,23 +718,53 @@ export class GingerTeaScene extends StationScene<
       sample.phase === "strain-and-inspect" &&
       sample.hobStation.pouringRateGS > 0;
 
-    // 6. Ohaus scale weighing pan deflection
-    this.scalePan.deflect(sample.scale.panDeflectionM);
-
-    // 7. Service cups & pour stream
-    this.servicePourStream.visible =
+    // 7. Service cups & pour stream tracking Pan B's tilted -X lip
+    const servingStream =
       sample.phase === "finish-and-serve" &&
       sample.hobStation.pouringRateGS > 0;
-    this.servicePourStream.material.color.setHex(0xc88d55);
-    const cupFill = THREE.MathUtils.clamp(
-      sample.finishing.servedMassG / 570,
+    this.servicePourStream.visible = servingStream;
+    if (servingStream) {
+      const t = sample.panStaging.panBTiltRad;
+      const lipX =
+        pbx +
+        GINGER_TEA_GEOMETRY.panBLipLocalXZ[0] * Math.cos(t) -
+        GINGER_TEA_GEOMETRY.panBLipLocalXZ[1] * Math.sin(t);
+      const lipZ =
+        pbz +
+        GINGER_TEA_GEOMETRY.panBLipLocalXZ[0] * Math.sin(t) +
+        GINGER_TEA_GEOMETRY.panBLipLocalXZ[1] * Math.cos(t);
+      const streamBottom = 0.035;
+      const streamTop = lipZ - 0.012;
+      const streamH = Math.max(0.025, streamTop - streamBottom);
+      this.servicePourStream.position.set(
+        lipX,
+        streamBottom + streamH / 2,
+        -pby,
+      );
+      this.servicePourStream.scale.set(1, streamH / 0.11, 1);
+    }
+
+    const cupAFill = THREE.MathUtils.clamp(
+      sample.finishing.servedMassG / 285,
       0,
       1,
     );
-    for (const cupMesh of [this.cupALiquidMesh, this.cupBLiquidMesh]) {
-      cupMesh.visible = cupFill > 0.02;
-      cupMesh.scale.y = Math.max(0.08, cupFill);
-      cupMesh.material.color.setHex(0xc88d55);
+    const cupBFill = THREE.MathUtils.clamp(
+      (sample.finishing.servedMassG - 285) / 285,
+      0,
+      1,
+    );
+    for (const [cupMesh, fill] of [
+      [this.cupALiquidMesh, cupAFill],
+      [this.cupBLiquidMesh, cupBFill],
+    ] as const) {
+      cupMesh.visible = fill > 0.02;
+      if (cupMesh.visible) {
+        const rScale = THREE.MathUtils.lerp(0.88, 1.0, fill);
+        cupMesh.scale.set(rScale, Math.max(0.08, fill), rScale);
+        cupMesh.position.y = 0.005 + 0.034 * fill;
+        cupMesh.material.color.setHex(0xc88d55);
+      }
     }
   }
 }

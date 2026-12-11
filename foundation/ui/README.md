@@ -191,7 +191,10 @@ For a long list that a person finds by name, use `Select.Search`: the same
 trigger and popup, with a search field above the items (the Base UI Combobox
 with its input inside the popup). It is one part that takes `items`, `value`,
 `onValueChange`, and the texts of the trigger, the search field and the empty
-list.
+list. In a form, give `name` and `defaultValue` in place of `value`, and the
+form submits the chosen value; `id`, `invalid` and `aria-describedby` go to the
+trigger. An item with `disabled: true` stays in the list with the
+"Unavailable" note, and nobody can choose it (the Slack channel field).
 
 ```tsx
 const LOCATIONS = [
@@ -249,7 +252,7 @@ buttons excludes it with `button:not(:where(.pantry-select-trigger))`.
 `pnpm lint:portal-select` refuses a raw `<select>`, an `<option>` outside a
 `<datalist>`, a `<Select.Root>` without `items`, a direct
 `@base-ui/react/select` import, and page CSS for a `select` element or
-`.pantry-select-icon`. Use `Combobox` for searchable resource lists and
+`.pantry-select-icon`. Use `Select.Search` for searchable resource lists and
 `ActionMenu` for commands rather than form values.
 
 ### Button

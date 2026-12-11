@@ -12,7 +12,6 @@
     "./action-menu": "./action-menu.tsx",
     "./charts": "./charts.tsx",
     "./choice-cards": "./choice-cards.tsx",
-    "./combobox": "./combobox.tsx",
     "./page-link": "./page-link.tsx",
     "./console-sidebar": "./console-sidebar.tsx",
     "./canvas-chrome": "./canvas-chrome.tsx",

@@ -1,12 +1,15 @@
 import {
   RecipePlayback,
   clamp,
+  cobotSample,
   smoothstep,
   lerp,
   lerpVec3,
   stageAt,
   stageSpan,
   recipeStages,
+  tipBackedTcp,
+  vesselOriginFromLip,
 } from "../recipe-playback";
 
 /** The stages of the playback (Refactor 18, step 16B). */
@@ -104,6 +107,8 @@ export type FinancierBatterSample = Readonly<{
     spinAngleRad: number;
     bowlLiftM: number;
     guardAngleRad: number;
+    headTiltRad: number;
+    speedDialRad: number;
     bowlMassG: number;
     dryChargedG: number;
     whitesChargedG: number;
@@ -125,12 +130,80 @@ export type FinancierBatterSample = Readonly<{
   }>;
   cobot: Readonly<{
     toolZUp: readonly [number, number, number];
+    wristYawRad: number;
     wristPitchRad: number;
+    wristRollRad: number;
     fingerOpeningM: number;
     holding: "dry-vessel" | "whites-vessel" | "pan" | "none";
   }>;
   outcome: FinancierBatterOutcome | null;
 }>;
+
+type Vec3 = readonly [number, number, number];
+
+/**
+ * Shared Z-up workcell geometry calibrated to the loaded GLB meshes
+ * (Ohaus Ranger 3000, Maruzen/Vollrath/Panasonic/Rinnai hobs,
+ * Aicohsha KPL9000S mixer, and FAIRINO FR10 cobot).
+ */
+export const FINANCIER_BATTER_GEOMETRY = {
+  robotBaseZUp: [-0.04, 0.54, 0.0] as Vec3,
+  scalePanCenterXY: [-0.42, -0.122] as readonly [number, number],
+  scalePanTopZ: 0.117,
+  whitesMatCenterXY: [-0.42, -0.425] as readonly [number, number],
+  whitesMatTopZ: 0.004,
+  dryHandleLocalYZ: [0.095, 0.055] as readonly [number, number],
+  dryLipLocalXZ: [0.064, 0.095] as readonly [number, number],
+  dryBowlLipZUp: [0.305, -0.295, 0.305] as Vec3,
+  whitesHandleLocalYZ: [0.081, 0.064] as readonly [number, number],
+  whitesLipLocalXZ: [0.05, 0.092] as readonly [number, number],
+  whitesBowlLipZUp: [0.31, -0.295, 0.305] as Vec3,
+  panHandleLocalXZ: [-0.172, 0.058] as readonly [number, number],
+  panLipLocalXZ: [0.106, 0.056] as readonly [number, number],
+  panBowlLipZUp: [0.272, -0.232, 0.268] as Vec3,
+  hobPanRestZUp: {
+    maruzen: [-0.02, -0.18, 0.105] as Vec3,
+    vollrath: [-0.02, -0.16, 0.076] as Vec3,
+    "panasonic-kz-ck1402": [-0.02, -0.156, 0.054] as Vec3,
+    "rinnai-rsb-150pj": [-0.032, -0.18, 0.111] as Vec3,
+  } as Readonly<Record<FinancierHobModel, Vec3>>,
+} as const;
+
+function panHandleTcp(panPos: Vec3, tiltRad: number): Vec3 {
+  const [hx, hz] = FINANCIER_BATTER_GEOMETRY.panHandleLocalXZ;
+  const c = Math.cos(tiltRad);
+  const s = Math.sin(tiltRad);
+  return [panPos[0] + hx * c + hz * s, panPos[1], panPos[2] - hx * s + hz * c];
+}
+
+function vesselHandleTcp(
+  pos: Vec3,
+  tiltRad: number,
+  handleYZ: readonly [number, number],
+): Vec3 {
+  const [hy, hz] = handleYZ;
+  return [
+    pos[0] + hz * Math.sin(tiltRad),
+    pos[1] + hy,
+    pos[2] + hz * Math.cos(tiltRad),
+  ];
+}
+
+/** Fingertip-backed TCP touching the front-top of the Aicohsha KPL9000S tilt head. */
+function mixerHeadTouchTcp(headTiltRad: number, pitchRad: number): Vec3 {
+  const dy = 0.35 - 0.1847;
+  const dz = 0.14 - -0.1488;
+  const c = Math.cos(-headTiltRad);
+  const s = Math.sin(-headTiltRad);
+  const wy = 0.1847 + c * dy - s * dz;
+  const wz = -0.1488 + s * dy + c * dz;
+  return tipBackedTcp(
+    [0.38, -(0.146 + wz), wy + 0.003],
+    -Math.PI / 2,
+    pitchRad,
+    0.028,
+  );
+}
 
 export type FinancierBatterTimelineStage = Readonly<{
   id: string;
@@ -205,24 +278,94 @@ export class FinancierBatterSimulationEngine {
   }
 
   private computeSample(t: number): FinancierBatterSample {
-    // Workcell Z-up station coordinates on the 0.902 m stainless prep table (Z = 0 is table top)
-    const scalePanZUp: readonly [number, number, number] = [
-      -0.42, -0.16, 0.125,
+    const geom = FINANCIER_BATTER_GEOMETRY;
+    const loadedScalePanZUp: Vec3 = [
+      geom.scalePanCenterXY[0],
+      geom.scalePanCenterXY[1],
+      geom.scalePanTopZ - 0.0014,
     ];
-    const scaleTareBtnZUp: readonly [number, number, number] = [
-      -0.33, -0.31, 0.075,
+    const emptyScalePanZUp: Vec3 = [
+      geom.scalePanCenterXY[0],
+      geom.scalePanCenterXY[1],
+      geom.scalePanTopZ - 0.0003,
     ];
-    const whitesRestZUp: readonly [number, number, number] = [
-      -0.42, -0.41, 0.055,
+    const whitesRestZUp: Vec3 = [
+      geom.whitesMatCenterXY[0],
+      geom.whitesMatCenterXY[1],
+      geom.whitesMatTopZ,
     ];
-    const hobPanZUp: readonly [number, number, number] = [-0.02, -0.18, 0.106];
-    // Bowl rim pour target above Hobart HL200 bowl (centered at X = +0.38, Y = -0.22)
-    const bowlPourZUp: readonly [number, number, number] = [0.22, -0.25, 0.45];
-    const guardHandleZUp: readonly [number, number, number] = [
-      0.26, -0.32, 0.45,
+    const whitesLiftedZUp: Vec3 = [
+      geom.whitesMatCenterXY[0],
+      geom.whitesMatCenterXY[1],
+      0.24,
     ];
-    const liftLeverZUp: readonly [number, number, number] = [0.51, -0.05, 0.49];
-    const homeParkZUp: readonly [number, number, number] = [-0.22, 0.08, 0.38];
+    const hobPanZUp: Vec3 = geom.hobPanRestZUp[this.recipe.hob];
+    const homeParkZUp: Vec3 = [-0.06, 0.06, 0.38];
+    const homeYaw = -Math.PI / 2;
+    const homePitch = 0.25;
+
+    const tarePitch = 1.32;
+    const tareBtnTcp = tipBackedTcp(
+      [-0.328, -0.289, 0.066],
+      -Math.PI / 2,
+      tarePitch,
+      0.032,
+    );
+    const tareApproachTcp: Vec3 = [
+      tareBtnTcp[0],
+      tareBtnTcp[1],
+      tareBtnTcp[2] + 0.09,
+    ];
+
+    const dryLoadedGraspTcp = vesselHandleTcp(
+      loadedScalePanZUp,
+      0,
+      geom.dryHandleLocalYZ,
+    );
+    const dryEmptyGraspTcp = vesselHandleTcp(
+      emptyScalePanZUp,
+      0,
+      geom.dryHandleLocalYZ,
+    );
+    const dryPreLoadedTcp: Vec3 = [
+      dryLoadedGraspTcp[0],
+      dryLoadedGraspTcp[1] + 0.09,
+      dryLoadedGraspTcp[2] + 0.04,
+    ];
+    const dryPreEmptyTcp: Vec3 = [
+      dryEmptyGraspTcp[0],
+      dryEmptyGraspTcp[1] + 0.09,
+      dryEmptyGraspTcp[2] + 0.04,
+    ];
+
+    const whitesGraspTcp = vesselHandleTcp(
+      whitesRestZUp,
+      0,
+      geom.whitesHandleLocalYZ,
+    );
+    const whitesAboveTcp: Vec3 = [
+      whitesGraspTcp[0],
+      whitesGraspTcp[1] + 0.02,
+      0.25,
+    ];
+    const whitesApproachPitch = 1.24;
+
+    const panGraspTcp = panHandleTcp(hobPanZUp, 0);
+    const panPreTcp: Vec3 = [
+      panGraspTcp[0],
+      panGraspTcp[1] + 0.09,
+      panGraspTcp[2] + 0.06,
+    ];
+
+    const dialPitch = 1.32;
+    const dialRoll = -Math.PI / 2;
+    const speedDialTouchTcp: Vec3 = [0.494, -0.061, 0.288];
+    const speedDialHoverTcp: Vec3 = [0.535, 0.01, 0.395];
+    const headClearRightTcp: Vec3 = [0.51, -0.08, 0.43];
+    const headOpenPitch = 0.65;
+    const headClosedPitch = 0.85;
+    const headOpenTouchTcp = mixerHeadTouchTcp(0.68, headOpenPitch);
+    const headClosedTouchTcp = mixerHeadTouchTcp(0, headClosedPitch);
 
     const rawButterG = this.recipe.butterG;
     const targetEvapG = Number((rawButterG * (22 / 180)).toFixed(1));
@@ -255,15 +398,17 @@ export class FinancierBatterSimulationEngine {
 
     let speedSetting: 0 | 1 | 2 = 0;
     let rpm = 0;
-    let bowlLiftM = -0.02; // lowered for ingredient charging
-    let guardAngleRad = -1.95; // open (-112 deg) for charging
+    let bowlLiftM = -0.02;
+    let guardAngleRad = -1.95;
+    let headTiltRad = 0.68; // Tilted open for unobstructed bowl charging
+    let speedDialRad = 0;
     let dryChargedG = 0;
     let whitesChargedG = 0;
     let butterChargedG = 0;
     let batterTempC = 22.0;
     let emulsification = 0;
 
-    let dryPosZUp = scalePanZUp;
+    let dryPosZUp = loadedScalePanZUp;
     let dryTiltRad = 0;
     let dryRemainingG = dryMixG;
     let dryPourRateGS = 0;
@@ -274,8 +419,10 @@ export class FinancierBatterSimulationEngine {
     let whitesPourRateGS = 0;
 
     let toolZUp = homeParkZUp;
-    let wristPitchRad = Math.PI * 0.45;
-    let fingerOpeningM = 0.032;
+    let wristYawRad = homeYaw;
+    let wristPitchRad = homePitch;
+    let wristRollRad = 0;
+    let fingerOpeningM = 0.018;
     let holding: "dry-vessel" | "whites-vessel" | "pan" | "none" = "none";
     let outcome: FinancierBatterOutcome | null = null;
 
@@ -302,7 +449,6 @@ export class FinancierBatterSimulationEngine {
         this.recipe.check === "burnt-butter"
           ? 181.0
           : this.recipe.targetButterC;
-      // Realistic two-slope heating curve: water boiling plateau around 108..120 °C, then Maillard climb to 152 °C
       if (u < 0.45) {
         const sub = u / 0.45;
         butterTempC = lerp(64.0, 114.0, sub);
@@ -319,22 +465,64 @@ export class FinancierBatterSimulationEngine {
       butterMassG = rawButterG - evaporatedG;
       this.peakButterTempC = Math.max(this.peakButterTempC, butterTempC);
 
-      // Cobot tares scale and grasps dry vessel handle
-      if (t < 3.2) {
-        const moveU = smoothstep(t / 3.2);
-        toolZUp = lerpVec3(homeParkZUp, scaleTareBtnZUp, moveU);
-        tared = t > 2.2;
+      // Cobot taps Ohaus Tare button, arcs cleanly behind scale, and clamps dry pitcher handle
+      if (t < 1.8) {
+        const moveU = smoothstep(t / 1.8);
+        const base = lerpVec3(homeParkZUp, tareApproachTcp, moveU);
+        toolZUp = [
+          base[0],
+          base[1],
+          base[2] + Math.sin(moveU * Math.PI) * 0.08,
+        ];
+        wristPitchRad = lerp(homePitch, tarePitch, moveU);
+        fingerOpeningM = lerp(0.018, 0.0, moveU);
+        stage = `FR10 approaching Ohaus Ranger 3000 tare button · butter melting (${butterTempC.toFixed(0)} °C)`;
+      } else if (t < 2.6) {
+        const moveU = smoothstep((t - 1.8) / 0.8);
+        toolZUp = lerpVec3(tareApproachTcp, tareBtnTcp, moveU);
+        wristPitchRad = tarePitch;
+        fingerOpeningM = 0.0;
+        tared = t >= 2.4;
         stage = `FR10 verifying 395 g almond-sugar tare on Ohaus scale · butter foaming (${butterTempC.toFixed(0)} °C)`;
+      } else if (t < 3.4) {
+        tared = true;
+        const moveU = smoothstep((t - 2.6) / 0.8);
+        toolZUp = lerpVec3(tareBtnTcp, tareApproachTcp, moveU);
+        wristPitchRad = tarePitch;
+        fingerOpeningM = 0.0;
+        stage = `Ohaus tare confirmed (395 g dry blend) · water evaporating (${evaporatedG.toFixed(1)} g steam)`;
+      } else if (t < 5.6) {
+        tared = true;
+        const moveU = smoothstep((t - 3.4) / 2.2);
+        const base = lerpVec3(tareApproachTcp, dryPreLoadedTcp, moveU);
+        toolZUp = [
+          base[0],
+          base[1],
+          base[2] + Math.sin(moveU * Math.PI) * 0.14,
+        ];
+        wristPitchRad = lerp(tarePitch, 0.0, moveU);
+        fingerOpeningM = lerp(0.0, 0.022, moveU);
+        stage = `Water evaporating from butter (${evaporatedG.toFixed(1)} g steam) · milk solids toasting (${butterTempC.toFixed(0)} °C)`;
+      } else if (t < 6.5) {
+        tared = true;
+        const moveU = smoothstep((t - 5.6) / 0.9);
+        toolZUp = lerpVec3(dryPreLoadedTcp, dryLoadedGraspTcp, moveU);
+        wristPitchRad = 0.0;
+        fingerOpeningM = 0.022;
+        stage = `FR10 aligning gripper on dry-blend pitcher handle · butter browning (${butterTempC.toFixed(0)} °C)`;
       } else if (t < 7.0) {
         tared = true;
-        const moveU = smoothstep((t - 3.2) / 3.8);
-        toolZUp = lerpVec3(scaleTareBtnZUp, scalePanZUp, moveU);
-        fingerOpeningM = lerp(0.032, 0.024, moveU);
-        stage = `Water evaporating from butter (${evaporatedG.toFixed(1)} g steam) · milk solids toasting (${butterTempC.toFixed(0)} °C)`;
+        const clampU = smoothstep((t - 6.5) / 0.5);
+        toolZUp = dryLoadedGraspTcp;
+        wristPitchRad = 0.0;
+        fingerOpeningM = lerp(0.022, 0.002, clampU);
+        holding = clampU > 0.6 ? "dry-vessel" : "none";
+        stage = `FR10 gripping dry-blend pitcher handle · milk solids toasting (${butterTempC.toFixed(0)} °C)`;
       } else {
         tared = true;
-        toolZUp = scalePanZUp;
-        fingerOpeningM = 0.022;
+        toolZUp = dryLoadedGraspTcp;
+        wristPitchRad = 0.0;
+        fingerOpeningM = 0.002;
         holding = "dry-vessel";
         if (this.recipe.check === "burnt-butter" && t >= 13.2) {
           phase = "failed";
@@ -348,7 +536,7 @@ export class FinancierBatterSimulationEngine {
         }
       }
     } else if (at.id === "charge-dry-whites") {
-      // STAGE 2: Charge 395 g almond-sugar dry blend & 181 g egg whites into Hobart HL200 bowl (14..28 s)
+      // STAGE 2: Charge 395 g almond-sugar dry blend & 181 g egg whites into open mixer bowl (14..28 s)
       phase = "charge-dry-whites";
       tared = true;
       evaporatedG = targetEvapG;
@@ -356,94 +544,285 @@ export class FinancierBatterSimulationEngine {
       browningProgress = 1.0;
       foamIntensity = 0.15;
       butterTempC = lerp(this.recipe.targetButterC, 143.0, at.progress);
+      headTiltRad = 0.68;
 
       const subT = at.elapsedS;
+      const dryPourStartPos = vesselOriginFromLip(
+        [
+          geom.dryBowlLipZUp[0],
+          geom.dryBowlLipZUp[1],
+          geom.dryBowlLipZUp[2] + 0.04,
+        ],
+        0.35,
+        geom.dryLipLocalXZ,
+      );
+      const dryPourEndPos = vesselOriginFromLip(
+        geom.dryBowlLipZUp,
+        1.18,
+        geom.dryLipLocalXZ,
+      );
+      const whitesPourStartPos = vesselOriginFromLip(
+        [
+          geom.whitesBowlLipZUp[0],
+          geom.whitesBowlLipZUp[1],
+          geom.whitesBowlLipZUp[2] + 0.04,
+        ],
+        0.35,
+        geom.whitesLipLocalXZ,
+      );
+      const whitesPourEndPos = vesselOriginFromLip(
+        geom.whitesBowlLipZUp,
+        1.18,
+        geom.whitesLipLocalXZ,
+      );
+
       if (subT < 7.0) {
-        // 14..21 s: Lift dry vessel off Ohaus scale, pour 395 g into Hobart bowl, return vessel
-        dryVesselOnScale = false;
-        displayedG = 0;
-        panDeflectionM = 0;
-        holding = "dry-vessel";
-        fingerOpeningM = 0.022;
+        // 14..21 s: Carry dry pitcher over open bowl, spout-anchored pour, return & release
+        wristPitchRad = 0.0;
         if (subT < 2.0) {
+          dryVesselOnScale = false;
+          displayedG = 0;
+          panDeflectionM = 0;
           const u = smoothstep(subT / 2.0);
-          const arcZ = Math.sin(u * Math.PI) * 0.08;
-          const base = lerpVec3(scalePanZUp, bowlPourZUp, u);
-          dryPosZUp = [base[0], base[1], base[2] + arcZ];
-          dryTiltRad = lerp(0, 0.45, u);
+          const base = lerpVec3(loadedScalePanZUp, dryPourStartPos, u);
+          dryPosZUp = [
+            base[0],
+            base[1],
+            base[2] + Math.sin(u * Math.PI) * 0.12,
+          ];
+          dryTiltRad = lerp(0, 0.35, u);
+          toolZUp = vesselHandleTcp(
+            dryPosZUp,
+            dryTiltRad,
+            geom.dryHandleLocalYZ,
+          );
+          wristRollRad = -dryTiltRad;
+          fingerOpeningM = 0.002;
+          holding = "dry-vessel";
           stage =
-            "FR10 lifting 395 g sifted almond flour & icing sugar to Hobart HL200 bowl";
-        } else if (subT < 5.2) {
-          const pourU = clamp((subT - 2.0) / 3.2, 0, 1);
-          dryPosZUp = bowlPourZUp;
-          dryTiltRad = lerp(0.55, 1.18, smoothstep(pourU));
-          dryPourRateGS = 123.0;
+            "FR10 lifting 395 g sifted almond flour & icing sugar to open mixer bowl";
+        } else if (subT < 4.6) {
+          dryVesselOnScale = false;
+          displayedG = 0;
+          panDeflectionM = 0;
+          const pourU = clamp((subT - 2.0) / 2.6, 0, 1);
+          dryTiltRad = lerp(0.35, 1.18, smoothstep(pourU));
+          const lipZ = lerp(
+            geom.dryBowlLipZUp[2] + 0.04,
+            geom.dryBowlLipZUp[2],
+            smoothstep(clamp(pourU * 2.5, 0, 1)),
+          );
+          dryPosZUp = vesselOriginFromLip(
+            [geom.dryBowlLipZUp[0], geom.dryBowlLipZUp[1], lipZ],
+            dryTiltRad,
+            geom.dryLipLocalXZ,
+          );
+          dryPourRateGS = 152.0;
           dryChargedG = dryMixG * pourU;
           dryRemainingG = dryMixG * (1 - pourU);
-          stage = `Charging tant-pour-tant almond-sugar blend into 20 qt bowl (${dryChargedG.toFixed(0)} g / ${dryMixG} g)`;
-        } else {
-          const retU = smoothstep((subT - 5.2) / 1.8);
-          dryPosZUp = lerpVec3(bowlPourZUp, scalePanZUp, retU);
+          toolZUp = vesselHandleTcp(
+            dryPosZUp,
+            dryTiltRad,
+            geom.dryHandleLocalYZ,
+          );
+          wristRollRad = -dryTiltRad;
+          fingerOpeningM = 0.002;
+          holding = "dry-vessel";
+          stage = `Charging tant-pour-tant almond-sugar blend into mixer bowl (${dryChargedG.toFixed(0)} g / ${dryMixG} g)`;
+        } else if (subT < 6.2) {
+          const retU = smoothstep((subT - 4.6) / 1.6);
+          const base = lerpVec3(dryPourEndPos, emptyScalePanZUp, retU);
+          dryPosZUp = [
+            base[0],
+            base[1],
+            base[2] + Math.sin(retU * Math.PI) * 0.12,
+          ];
           dryTiltRad = lerp(1.18, 0, retU);
           dryChargedG = dryMixG;
           dryRemainingG = 0;
-          dryVesselOnScale = retU > 0.9;
-          holding = retU < 0.85 ? "dry-vessel" : "none";
+          dryVesselOnScale = retU > 0.95;
+          displayedG = 0;
+          panDeflectionM = dryVesselOnScale ? 0.0003 : 0;
+          toolZUp = vesselHandleTcp(
+            dryPosZUp,
+            dryTiltRad,
+            geom.dryHandleLocalYZ,
+          );
+          wristRollRad = -dryTiltRad;
+          fingerOpeningM = 0.002;
+          holding = "dry-vessel";
           stage =
-            "Dry blend charged (395 g) · returning stainless vessel to scale";
+            "Dry blend charged (395 g) · returning stainless pitcher to Ohaus scale";
+        } else if (subT < 6.5) {
+          const openU = smoothstep((subT - 6.2) / 0.3);
+          dryPosZUp = emptyScalePanZUp;
+          dryTiltRad = 0;
+          dryChargedG = dryMixG;
+          dryRemainingG = 0;
+          dryVesselOnScale = true;
+          displayedG = 0;
+          panDeflectionM = 0.0003;
+          toolZUp = dryEmptyGraspTcp;
+          wristRollRad = 0;
+          fingerOpeningM = lerp(0.002, 0.022, openU);
+          holding = "none";
+          stage = "Releasing dry-blend pitcher on Ohaus scale";
+        } else {
+          const backU = smoothstep((subT - 6.5) / 0.5);
+          dryPosZUp = emptyScalePanZUp;
+          dryTiltRad = 0;
+          dryChargedG = dryMixG;
+          dryRemainingG = 0;
+          dryVesselOnScale = true;
+          displayedG = 0;
+          panDeflectionM = 0.0003;
+          toolZUp = lerpVec3(dryEmptyGraspTcp, dryPreEmptyTcp, backU);
+          wristRollRad = 0;
+          fingerOpeningM = 0.022;
+          holding = "none";
+          stage = "Moving to tempered egg-white glass pitcher";
         }
-        toolZUp = [
-          dryPosZUp[0] - 0.03,
-          dryPosZUp[1] - 0.02,
-          dryPosZUp[2] + 0.02,
-        ];
       } else {
-        // 21..28 s: Grasp 181 g egg-whites vessel, pour into Hobart bowl, return vessel
+        // 21..28 s: Approach egg-white pitcher from above, lift clear of scale, pour, return to mat
+        dryPosZUp = emptyScalePanZUp;
         dryVesselOnScale = true;
         displayedG = 0;
         panDeflectionM = 0.0003;
         dryChargedG = dryMixG;
         dryRemainingG = 0;
+
         const wT = subT - 7.0;
-        holding = "whites-vessel";
-        fingerOpeningM = 0.022;
-        if (wT < 1.8) {
-          const u = smoothstep(wT / 1.8);
-          const base = lerpVec3(whitesRestZUp, bowlPourZUp, u);
+        if (wT < 1.0) {
+          const u = smoothstep(wT / 1.0);
+          const base = lerpVec3(dryPreEmptyTcp, whitesAboveTcp, u);
+          toolZUp = [base[0], base[1], base[2] + Math.sin(u * Math.PI) * 0.14];
+          wristPitchRad = lerp(0.0, whitesApproachPitch, u);
+          fingerOpeningM = 0.022;
+          stage = "FR10 clearing Ohaus scale toward tempered egg-white pitcher";
+        } else if (wT < 1.5) {
+          const u = smoothstep((wT - 1.0) / 0.5);
+          toolZUp = lerpVec3(whitesAboveTcp, whitesGraspTcp, u);
+          wristPitchRad = whitesApproachPitch;
+          fingerOpeningM = 0.022;
+          stage = "FR10 descending onto egg-white pitcher handle";
+        } else if (wT < 1.7) {
+          const u = smoothstep((wT - 1.5) / 0.2);
+          toolZUp = whitesGraspTcp;
+          wristPitchRad = whitesApproachPitch;
+          fingerOpeningM = lerp(0.022, 0.002, u);
+          holding = u > 0.5 ? "whites-vessel" : "none";
+          stage = "FR10 gripping 181 g tempered egg-white pitcher";
+        } else if (wT < 2.3) {
+          const u = smoothstep((wT - 1.7) / 0.6);
+          whitesPosZUp = lerpVec3(whitesRestZUp, whitesLiftedZUp, u);
+          toolZUp = vesselHandleTcp(whitesPosZUp, 0, geom.whitesHandleLocalYZ);
+          wristPitchRad = lerp(whitesApproachPitch, 0.0, u);
+          fingerOpeningM = 0.002;
+          holding = "whites-vessel";
+          stage = "FR10 lifting tempered egg whites & vanilla clear of bench";
+        } else if (wT < 3.4) {
+          const u = smoothstep((wT - 2.3) / 1.1);
+          const base = lerpVec3(whitesLiftedZUp, whitesPourStartPos, u);
           whitesPosZUp = [
             base[0],
             base[1],
-            base[2] + Math.sin(u * Math.PI) * 0.07,
+            base[2] + Math.sin(u * Math.PI) * 0.08,
           ];
-          whitesTiltRad = lerp(0, 0.45, u);
+          whitesTiltRad = lerp(0, 0.35, u);
+          toolZUp = vesselHandleTcp(
+            whitesPosZUp,
+            whitesTiltRad,
+            geom.whitesHandleLocalYZ,
+          );
+          wristPitchRad = 0.0;
+          wristRollRad = -whitesTiltRad;
+          fingerOpeningM = 0.002;
+          holding = "whites-vessel";
           stage =
-            "FR10 transferring 181 g tempered egg whites & vanilla to Hobart HL200";
-        } else if (wT < 5.0) {
-          const pourU = clamp((wT - 1.8) / 3.2, 0, 1);
-          whitesPosZUp = bowlPourZUp;
-          whitesTiltRad = lerp(0.55, 1.2, smoothstep(pourU));
-          whitesPourRateGS = 56.5;
+            "FR10 transferring 181 g tempered egg whites & vanilla to mixer bowl";
+        } else if (wT < 5.2) {
+          const pourU = clamp((wT - 3.4) / 1.8, 0, 1);
+          whitesTiltRad = lerp(0.35, 1.18, smoothstep(pourU));
+          const lipZ = lerp(
+            geom.whitesBowlLipZUp[2] + 0.04,
+            geom.whitesBowlLipZUp[2],
+            smoothstep(clamp(pourU * 2.5, 0, 1)),
+          );
+          whitesPosZUp = vesselOriginFromLip(
+            [geom.whitesBowlLipZUp[0], geom.whitesBowlLipZUp[1], lipZ],
+            whitesTiltRad,
+            geom.whitesLipLocalXZ,
+          );
+          whitesPourRateGS = 100.5;
           whitesChargedG = eggWhitesG * pourU;
           whitesRemainingG = eggWhitesG * (1 - pourU);
+          toolZUp = vesselHandleTcp(
+            whitesPosZUp,
+            whitesTiltRad,
+            geom.whitesHandleLocalYZ,
+          );
+          wristPitchRad = 0.0;
+          wristRollRad = -whitesTiltRad;
+          fingerOpeningM = 0.002;
+          holding = "whites-vessel";
           stage = `Streaming tempered egg whites into almond-sugar blend (${whitesChargedG.toFixed(0)} g / ${eggWhitesG} g)`;
-        } else {
-          const retU = smoothstep((wT - 5.0) / 2.0);
-          whitesPosZUp = lerpVec3(bowlPourZUp, whitesRestZUp, retU);
-          whitesTiltRad = lerp(1.2, 0, retU);
+        } else if (wT < 6.1) {
+          const u = smoothstep((wT - 5.2) / 0.9);
+          const base = lerpVec3(whitesPourEndPos, whitesLiftedZUp, u);
+          whitesPosZUp = [
+            base[0],
+            base[1],
+            base[2] + Math.sin(u * Math.PI) * 0.08,
+          ];
+          whitesTiltRad = lerp(1.18, 0, u);
           whitesChargedG = eggWhitesG;
           whitesRemainingG = 0;
-          holding = retU < 0.85 ? "whites-vessel" : "none";
-          stage = "576 g almond-egg base charged · returning egg-white vessel";
+          toolZUp = vesselHandleTcp(
+            whitesPosZUp,
+            whitesTiltRad,
+            geom.whitesHandleLocalYZ,
+          );
+          wristPitchRad = 0.0;
+          wristRollRad = -whitesTiltRad;
+          fingerOpeningM = 0.002;
+          holding = "whites-vessel";
+          stage = "576 g almond-egg base charged · returning egg-white pitcher";
+        } else if (wT < 6.6) {
+          const u = smoothstep((wT - 6.1) / 0.5);
+          whitesPosZUp = lerpVec3(whitesLiftedZUp, whitesRestZUp, u);
+          whitesChargedG = eggWhitesG;
+          whitesRemainingG = 0;
+          toolZUp = vesselHandleTcp(whitesPosZUp, 0, geom.whitesHandleLocalYZ);
+          wristPitchRad = lerp(0.0, whitesApproachPitch, u);
+          fingerOpeningM = 0.002;
+          holding = "whites-vessel";
+          stage = "Seating egg-white pitcher flush on silicone staging mat";
+        } else if (wT < 6.75) {
+          const u = smoothstep((wT - 6.6) / 0.15);
+          whitesPosZUp = whitesRestZUp;
+          whitesChargedG = eggWhitesG;
+          whitesRemainingG = 0;
+          toolZUp = whitesGraspTcp;
+          wristPitchRad = whitesApproachPitch;
+          fingerOpeningM = lerp(0.002, 0.022, u);
+          holding = "none";
+          stage = "Releasing egg-white pitcher";
+        } else {
+          const u = smoothstep((wT - 6.75) / 0.25);
+          whitesPosZUp = whitesRestZUp;
+          whitesChargedG = eggWhitesG;
+          whitesRemainingG = 0;
+          toolZUp = lerpVec3(whitesGraspTcp, whitesAboveTcp, u);
+          wristPitchRad = whitesApproachPitch;
+          fingerOpeningM = 0.022;
+          holding = "none";
+          stage = "Retracting clear to close mixer head";
         }
-        toolZUp = [
-          whitesPosZUp[0] - 0.03,
-          whitesPosZUp[1] - 0.02,
-          whitesPosZUp[2] + 0.02,
-        ];
       }
     } else if (at.id === "mix-paste") {
-      // STAGE 3: Close wire guard, lift bowl carriage & run Speed 1 -> Speed 2 planetary mixing (28..40 s)
+      // STAGE 3: Lower tilt head & guard, actuate speed dial (Speed 1 -> Speed 2), stage on pan handle (28..40 s)
       phase = "mix-paste";
+      dryPosZUp = emptyScalePanZUp;
       tared = true;
       displayedG = 0;
       panDeflectionM = 0.0003;
@@ -457,49 +836,150 @@ export class FinancierBatterSimulationEngine {
       whitesRemainingG = 0;
 
       const mixT = at.elapsedS;
-      if (mixT < 2.4) {
-        // Close wire safety guard & raise bowl lift
-        const u = smoothstep(mixT / 2.4);
+      if (mixT < 1.3) {
+        const u = smoothstep(mixT / 1.3);
+        headTiltRad = 0.68;
+        guardAngleRad = -1.95;
+        bowlLiftM = -0.02;
+        const base = lerpVec3(whitesAboveTcp, headOpenTouchTcp, u);
+        toolZUp = [base[0], base[1], base[2] + Math.sin(u * Math.PI) * 0.08];
+        wristPitchRad = lerp(whitesApproachPitch, headOpenPitch, u);
+        fingerOpeningM = lerp(0.022, 0.0, u);
+        stage = "FR10 reaching mixer head to lower agitator into bowl";
+      } else if (mixT < 2.6) {
+        const u = smoothstep((mixT - 1.3) / 1.3);
+        headTiltRad = lerp(0.68, 0.0, u);
         guardAngleRad = lerp(-1.95, 0, u);
         bowlLiftM = lerp(-0.02, 0, u);
-        toolZUp = lerpVec3(guardHandleZUp, liftLeverZUp, u);
-        fingerOpeningM = 0.016;
+        wristPitchRad = lerp(headOpenPitch, headClosedPitch, u);
+        toolZUp = mixerHeadTouchTcp(headTiltRad, wristPitchRad);
+        fingerOpeningM = 0.0;
         stage =
-          "FR10 closing Hobart HL200 wire safety cage & raising 20 qt bowl lift (+20 mm)";
+          "FR10 lowering mixer head & locking safety guard over 20 qt bowl";
       } else {
+        headTiltRad = 0;
+        guardAngleRad = 0;
         bowlLiftM = 0;
-        const runT = mixT - 2.4;
-        speedSetting = runT < 3.0 ? 1 : 2;
-        rpm = speedSetting === 1 ? 59 : 107;
-        const omega = (rpm * 2 * Math.PI) / 60;
-        this.orbitAngleRad += omega * this.dt;
-        this.spinAngleRad = -4 * this.orbitAngleRad;
-        emulsification = lerp(0.05, 0.52, clamp(runT / 9.6, 0, 1));
-        batterTempC = 23.5;
-        toolZUp = lerpVec3(
-          liftLeverZUp,
-          [-0.08, -0.32, 0.28],
-          smoothstep(clamp(runT / 2.5, 0, 1)),
-        );
-        fingerOpeningM = 0.03;
 
-        if (this.recipe.check === "guard-interlock" && runT > 4.8) {
-          guardAngleRad = -0.65;
-          speedSetting = 0;
-          rpm = 0;
-          phase = "failed";
-          const reason =
-            "Hobart HL200 wire guard interlock tripped during Speed 2 (107 RPM) agitation — motor halted immediately.";
-          stage = reason;
-          outcome = { kind: "failed", reason };
+        if (mixT < 3.6) {
+          const u = smoothstep((mixT - 2.6) / 1.0);
+          toolZUp = lerpVec3(headClosedTouchTcp, headClearRightTcp, u);
+          wristPitchRad = lerp(headClosedPitch, dialPitch, u);
+          wristRollRad = lerp(0, dialRoll, u);
+          fingerOpeningM = lerp(0.0, 0.028, u);
+          stage = "FR10 moving to mixer speed control dial";
+        } else if (mixT < 4.5) {
+          const u = smoothstep((mixT - 3.6) / 0.9);
+          toolZUp = lerpVec3(headClearRightTcp, speedDialTouchTcp, u);
+          wristPitchRad = dialPitch;
+          wristRollRad = dialRoll;
+          fingerOpeningM = lerp(
+            0.028,
+            0.017,
+            smoothstep(clamp((u - 0.65) / 0.35, 0, 1)),
+          );
+          if (mixT >= 4.2) {
+            speedSetting = 1;
+            rpm = 59;
+            speedDialRad = lerp(0, 1.45, smoothstep((mixT - 4.2) / 0.3));
+          }
+          stage = "FR10 engaging Speed 1 (59 RPM) on mixer speed dial";
+        } else if (mixT < 9.2) {
+          const runT = mixT - 4.2;
+          if (mixT < 5.6) {
+            speedSetting = 1;
+            rpm = 59;
+            speedDialRad = 1.45;
+            toolZUp = speedDialTouchTcp;
+            wristPitchRad = dialPitch;
+            wristRollRad = dialRoll;
+            fingerOpeningM = 0.017;
+          } else if (mixT < 6.0) {
+            const dialU = smoothstep((mixT - 5.6) / 0.4);
+            speedSetting = 2;
+            rpm = 107;
+            speedDialRad = lerp(1.45, 2.9, dialU);
+            toolZUp = speedDialTouchTcp;
+            wristPitchRad = dialPitch;
+            wristRollRad = dialRoll;
+            fingerOpeningM = 0.017;
+          } else {
+            speedSetting = 2;
+            rpm = 107;
+            speedDialRad = 2.9;
+            const retU = smoothstep(clamp((mixT - 6.0) / 1.2, 0, 1));
+            toolZUp = lerpVec3(speedDialTouchTcp, speedDialHoverTcp, retU);
+            wristPitchRad = lerp(dialPitch, 0.35, retU);
+            wristRollRad = dialRoll;
+            fingerOpeningM = lerp(
+              0.017,
+              0.028,
+              smoothstep(clamp((mixT - 6.0) / 0.3, 0, 1)),
+            );
+          }
+
+          if (this.recipe.check === "guard-interlock" && runT > 3.2) {
+            headTiltRad = 0.22;
+            guardAngleRad = -0.65;
+            speedSetting = 0;
+            rpm = 0;
+            phase = "failed";
+            const reason =
+              "Hobart HL200 wire guard interlock tripped during Speed 2 (107 RPM) agitation — motor halted immediately.";
+            stage = reason;
+            outcome = { kind: "failed", reason };
+          } else {
+            const omega = (rpm * 2 * Math.PI) / 60;
+            this.orbitAngleRad += omega * this.dt;
+            this.spinAngleRad = -4 * this.orbitAngleRad;
+            emulsification = lerp(0.05, 0.52, clamp(runT / 7.8, 0, 1));
+            batterTempC = 23.5;
+            stage = `Hobart HL200 Speed ${speedSetting} (${rpm} RPM planetary / ${rpm * 4} RPM ${this.recipe.tool}) · hydrating almond-egg paste (${Math.round(emulsification * 100)}%)`;
+          }
+        } else if (mixT < 11.1) {
+          const runT = mixT - 4.2;
+          speedSetting = 2;
+          rpm = 107;
+          speedDialRad = 2.9;
+          const omega = (rpm * 2 * Math.PI) / 60;
+          this.orbitAngleRad += omega * this.dt;
+          this.spinAngleRad = -4 * this.orbitAngleRad;
+          emulsification = lerp(0.05, 0.52, clamp(runT / 7.8, 0, 1));
+          batterTempC = 23.5;
+
+          const u = smoothstep((mixT - 9.2) / 1.9);
+          const base = lerpVec3(speedDialHoverTcp, panPreTcp, u);
+          toolZUp = [base[0], base[1], base[2] + Math.sin(u * Math.PI) * 0.14];
+          wristPitchRad = lerp(0.35, 0.0, u);
+          wristRollRad = -Math.PI / 2;
+          fingerOpeningM = lerp(0.028, 0.024, u);
+          stage = `Almond-egg paste hydrated (${Math.round(emulsification * 100)}%) · FR10 approaching beurre noisette pan handle`;
         } else {
-          guardAngleRad = 0;
-          stage = `Hobart HL200 Speed ${speedSetting} (${rpm} RPM planetary / ${rpm * 4} RPM ${this.recipe.tool}) · hydrating almond-egg paste (${Math.round(emulsification * 100)}%)`;
+          const runT = mixT - 4.2;
+          speedSetting = 1;
+          rpm = 59;
+          speedDialRad = 1.45;
+          const omega = (rpm * 2 * Math.PI) / 60;
+          this.orbitAngleRad += omega * this.dt;
+          this.spinAngleRad = -4 * this.orbitAngleRad;
+          emulsification = lerp(0.05, 0.52, clamp(runT / 7.8, 0, 1));
+          batterTempC = 23.5;
+
+          const slideU = smoothstep(clamp((mixT - 11.1) / 0.6, 0, 1));
+          const clampU = smoothstep(clamp((mixT - 11.7) / 0.3, 0, 1));
+          toolZUp = lerpVec3(panPreTcp, panGraspTcp, slideU);
+          wristPitchRad = 0.0;
+          wristRollRad = -Math.PI / 2;
+          fingerOpeningM = lerp(0.024, 0.007, clampU);
+          holding = clampU > 0.6 ? "pan" : "none";
+          stage =
+            "FR10 clamping beurre noisette saucepan silicone handle for slow butter incorporation";
         }
       }
     } else if (at.id === "temper-butter") {
-      // STAGE 4: Grasp induction pan & stream 150 g warm beurre noisette into Hobart HL200 on Speed 1 (40..51 s)
+      // STAGE 4: Lift induction pan & stream 150 g warm beurre noisette into mixer on Speed 1 (40..51 s)
       phase = "temper-butter";
+      dryPosZUp = emptyScalePanZUp;
       tared = true;
       displayedG = 0;
       panDeflectionM = 0.0003;
@@ -510,33 +990,56 @@ export class FinancierBatterSimulationEngine {
       whitesChargedG = eggWhitesG;
       whitesRemainingG = 0;
       bowlLiftM = 0;
-      guardAngleRad = -1.45; // Chute clearance for pouring warm butter stream
+      headTiltRad = 0;
+      guardAngleRad = 0;
       speedSetting = 1;
       rpm = 59;
+      speedDialRad = 1.45;
       const omega = (rpm * 2 * Math.PI) / 60;
       this.orbitAngleRad += omega * this.dt;
       this.spinAngleRad = -4 * this.orbitAngleRad;
 
       const subT = at.elapsedS;
-      const panPourZUp: readonly [number, number, number] = [0.19, -0.25, 0.46];
+      const panPourStartPos = vesselOriginFromLip(
+        [
+          geom.panBowlLipZUp[0],
+          geom.panBowlLipZUp[1],
+          geom.panBowlLipZUp[2] + 0.04,
+        ],
+        0.3,
+        geom.panLipLocalXZ,
+      );
+      const panPourEndPos = vesselOriginFromLip(
+        geom.panBowlLipZUp,
+        1.02,
+        geom.panLipLocalXZ,
+      );
 
       if (subT < 2.2) {
         const u = smoothstep(subT / 2.2);
-        const arcZ = Math.sin(u * Math.PI) * 0.07;
-        const base = lerpVec3(hobPanZUp, panPourZUp, u);
-        panPosZUp = [base[0], base[1], base[2] + arcZ];
-        panTiltRad = lerp(0, 0.42, u);
+        const base = lerpVec3(hobPanZUp, panPourStartPos, u);
+        panPosZUp = [base[0], base[1], base[2] + Math.sin(u * Math.PI) * 0.1];
+        panTiltRad = lerp(0, 0.3, u);
         butterMassG = rawButterG - targetEvapG;
         butterTempC = 135.0;
         emulsification = 0.52;
         batterTempC = 23.5;
         stage =
           "FR10 lifting 200 mm stainless pan of warm amber beurre noisette (135 °C) to mixer";
-      } else if (subT < 8.8) {
-        const pourU = clamp((subT - 2.2) / 6.6, 0, 1);
-        panPosZUp = panPourZUp;
-        panTiltRad = lerp(0.48, 1.08, smoothstep(pourU));
-        butterPourRateGS = netBrownedButterG / 6.6;
+      } else if (subT < 8.6) {
+        const pourU = clamp((subT - 2.2) / 6.4, 0, 1);
+        panTiltRad = lerp(0.3, 1.02, smoothstep(pourU));
+        const lipZ = lerp(
+          geom.panBowlLipZUp[2] + 0.04,
+          geom.panBowlLipZUp[2],
+          smoothstep(clamp(pourU * 2.5, 0, 1)),
+        );
+        panPosZUp = vesselOriginFromLip(
+          [geom.panBowlLipZUp[0], geom.panBowlLipZUp[1], lipZ],
+          panTiltRad,
+          geom.panLipLocalXZ,
+        );
+        butterPourRateGS = netBrownedButterG / 6.4;
         butterChargedG = netBrownedButterG * pourU;
         butterMassG = residueG + netBrownedButterG * (1 - pourU);
         butterTempC = lerp(135.0, 128.0, pourU);
@@ -544,9 +1047,14 @@ export class FinancierBatterSimulationEngine {
         batterTempC = lerp(23.5, 38.8, pourU);
         stage = `Streaming warm beurre noisette into Speed 1 planetary fold (${butterChargedG.toFixed(0)} g / ${netBrownedButterG.toFixed(0)} g · ${batterTempC.toFixed(1)} °C)`;
       } else {
-        const retU = smoothstep((subT - 8.8) / 2.2);
-        panPosZUp = lerpVec3(panPourZUp, hobPanZUp, retU);
-        panTiltRad = lerp(1.08, 0, retU);
+        const retU = smoothstep((subT - 8.6) / 2.4);
+        const base = lerpVec3(panPourEndPos, hobPanZUp, retU);
+        panPosZUp = [
+          base[0],
+          base[1],
+          base[2] + Math.sin(retU * Math.PI) * 0.1,
+        ];
+        panTiltRad = lerp(1.02, 0, retU);
         butterChargedG = netBrownedButterG;
         butterMassG = residueG;
         butterTempC = 96.0;
@@ -556,11 +1064,14 @@ export class FinancierBatterSimulationEngine {
           "150 g beurre noisette incorporated (8 g toasted residue retained in pan) · returning pan";
       }
       holding = "pan";
-      fingerOpeningM = 0.018;
-      toolZUp = [panPosZUp[0] - 0.16, panPosZUp[1] - 0.02, panPosZUp[2] + 0.05];
+      fingerOpeningM = 0.007;
+      wristPitchRad = 0.0;
+      wristRollRad = -Math.PI / 2 - panTiltRad;
+      toolZUp = panHandleTcp(panPosZUp, panTiltRad);
     } else {
-      // STAGE 5: Final Speed 1 ribbon homogenization, lower bowl & complete (51..60 s)
+      // STAGE 5: Final Speed 1 ribbon fold, stop speed dial, tilt mixer head open & park (51..60 s)
       const endT = clamp(at.elapsedS, 0, at.seconds);
+      dryPosZUp = emptyScalePanZUp;
       tared = true;
       displayedG = 0;
       panDeflectionM = 0.0003;
@@ -576,37 +1087,111 @@ export class FinancierBatterSimulationEngine {
       panPosZUp = hobPanZUp;
       panTiltRad = 0;
 
-      if (endT < 6.2) {
+      if (endT < 6.1) {
         phase = "homogenize";
-        const u = clamp(endT / 6.2, 0, 1);
-        guardAngleRad = lerp(-0.78, 0, smoothstep(clamp(endT / 1.2, 0, 1)));
+        const u = clamp(endT / 6.1, 0, 1);
+        headTiltRad = 0;
+        guardAngleRad = 0;
         bowlLiftM = 0;
         speedSetting = 1;
         rpm = 59;
+        speedDialRad = 1.45;
         const omega = (rpm * 2 * Math.PI) / 60;
         this.orbitAngleRad += omega * this.dt;
         this.spinAngleRad = -4 * this.orbitAngleRad;
         emulsification = lerp(0.86, 1.0, u);
         batterTempC = lerp(38.8, 36.4, u);
-        toolZUp = lerpVec3(
-          [hobPanZUp[0] - 0.16, hobPanZUp[1] - 0.02, hobPanZUp[2] + 0.05],
-          homeParkZUp,
-          smoothstep(u),
-        );
-        fingerOpeningM = 0.032;
         holding = "none";
+
+        if (endT < 0.3) {
+          const openU = smoothstep(endT / 0.3);
+          toolZUp = panGraspTcp;
+          wristPitchRad = 0.0;
+          wristRollRad = -Math.PI / 2;
+          fingerOpeningM = lerp(0.007, 0.024, openU);
+        } else if (endT < 0.9) {
+          const backU = smoothstep((endT - 0.3) / 0.6);
+          toolZUp = lerpVec3(panGraspTcp, panPreTcp, backU);
+          wristPitchRad = 0.0;
+          wristRollRad = -Math.PI / 2;
+          fingerOpeningM = 0.024;
+        } else if (endT < 2.6) {
+          const arcU = smoothstep((endT - 0.9) / 1.7);
+          const base = lerpVec3(panPreTcp, speedDialHoverTcp, arcU);
+          toolZUp = [
+            base[0],
+            base[1],
+            base[2] + Math.sin(arcU * Math.PI) * 0.14,
+          ];
+          wristPitchRad = lerp(0.0, 0.35, arcU);
+          wristRollRad = dialRoll;
+          fingerOpeningM = lerp(0.024, 0.028, arcU);
+        } else if (endT < 5.3) {
+          toolZUp = speedDialHoverTcp;
+          wristPitchRad = 0.35;
+          wristRollRad = dialRoll;
+          fingerOpeningM = 0.028;
+        } else {
+          const dialU = smoothstep((endT - 5.3) / 0.8);
+          toolZUp = lerpVec3(speedDialHoverTcp, speedDialTouchTcp, dialU);
+          wristPitchRad = lerp(0.35, dialPitch, dialU);
+          wristRollRad = dialRoll;
+          fingerOpeningM = lerp(
+            0.028,
+            0.017,
+            smoothstep(clamp((dialU - 0.65) / 0.35, 0, 1)),
+          );
+          if (endT >= 5.9) {
+            speedDialRad = lerp(1.45, 0.0, smoothstep((endT - 5.9) / 0.2));
+          }
+        }
         stage = `Final Speed 1 (59 RPM) ribbon fold · glossy golden financier batter (${Math.round(emulsification * 100)}% homogenized)`;
       } else {
-        const finishU = smoothstep(clamp((endT - 6.2) / 2.8, 0, 1));
         speedSetting = 0;
         rpm = 0;
-        bowlLiftM = lerp(0, -0.02, finishU);
-        guardAngleRad = lerp(0, -1.65, finishU);
+        speedDialRad = 0;
         emulsification = 1.0;
         batterTempC = 36.2;
-        toolZUp = homeParkZUp;
-        fingerOpeningM = 0.032;
         holding = "none";
+
+        if (endT < 6.7) {
+          const u = smoothstep((endT - 6.1) / 0.6);
+          headTiltRad = 0;
+          guardAngleRad = 0;
+          bowlLiftM = 0;
+          toolZUp = lerpVec3(speedDialTouchTcp, headClearRightTcp, u);
+          wristPitchRad = dialPitch;
+          wristRollRad = dialRoll;
+          fingerOpeningM = lerp(0.017, 0.028, smoothstep(clamp(u * 3, 0, 1)));
+        } else if (endT < 7.2) {
+          const u = smoothstep((endT - 6.7) / 0.5);
+          headTiltRad = 0;
+          guardAngleRad = 0;
+          bowlLiftM = 0;
+          toolZUp = lerpVec3(headClearRightTcp, headClosedTouchTcp, u);
+          wristPitchRad = lerp(dialPitch, headClosedPitch, u);
+          wristRollRad = lerp(dialRoll, 0, u);
+          fingerOpeningM = lerp(0.028, 0.0, u);
+        } else if (endT < 8.1) {
+          const u = smoothstep((endT - 7.2) / 0.9);
+          headTiltRad = lerp(0, 0.68, u);
+          guardAngleRad = lerp(0, -1.65, u);
+          bowlLiftM = lerp(0, -0.02, u);
+          wristPitchRad = lerp(headClosedPitch, headOpenPitch, u);
+          wristRollRad = 0;
+          toolZUp = mixerHeadTouchTcp(headTiltRad, wristPitchRad);
+          fingerOpeningM = 0.0;
+        } else {
+          const u = smoothstep((endT - 8.1) / 0.9);
+          headTiltRad = 0.68;
+          guardAngleRad = -1.65;
+          bowlLiftM = -0.02;
+          const base = lerpVec3(headOpenTouchTcp, homeParkZUp, u);
+          toolZUp = [base[0], base[1], base[2] + Math.sin(u * Math.PI) * 0.06];
+          wristPitchRad = lerp(headOpenPitch, homePitch, u);
+          wristRollRad = 0;
+          fingerOpeningM = lerp(0.0, 0.018, u);
+        }
 
         const totalBatterG = Number(
           (dryMixG + eggWhitesG + netBrownedButterG).toFixed(1),
@@ -633,7 +1218,7 @@ export class FinancierBatterSimulationEngine {
         } else {
           phase = "homogenize";
           stage =
-            "Stopping Hobart HL200 planetary drive · lowering 20 qt bowl & opening guard";
+            "Stopping planetary drive · tilting mixer head open to release batter";
         }
       }
     }
@@ -672,6 +1257,8 @@ export class FinancierBatterSimulationEngine {
         spinAngleRad: Number(this.spinAngleRad.toFixed(4)),
         bowlLiftM: Number(bowlLiftM.toFixed(4)),
         guardAngleRad: Number(guardAngleRad.toFixed(4)),
+        headTiltRad: Number(headTiltRad.toFixed(4)),
+        speedDialRad: Number(speedDialRad.toFixed(4)),
         bowlMassG: Number(bowlMassG.toFixed(1)),
         dryChargedG: Number(dryChargedG.toFixed(1)),
         whitesChargedG: Number(whitesChargedG.toFixed(1)),
@@ -691,12 +1278,14 @@ export class FinancierBatterSimulationEngine {
         massG: Number(whitesRemainingG.toFixed(1)),
         pouringRateGS: Number(whitesPourRateGS.toFixed(1)),
       },
-      cobot: {
+      cobot: cobotSample(
         toolZUp,
-        wristPitchRad: Number(wristPitchRad.toFixed(4)),
-        fingerOpeningM: Number(fingerOpeningM.toFixed(4)),
+        wristYawRad,
+        wristPitchRad,
+        wristRollRad,
+        fingerOpeningM,
         holding,
-      },
+      ),
       outcome,
     };
   }

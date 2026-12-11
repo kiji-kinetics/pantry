@@ -9,8 +9,10 @@ import { preloadEspressoVisual } from "../linea/espresso-scene";
 import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import modelUrl from "../../../../../../assets/bakery-mujoco/la-marzocco-linea-classic-s-2g/la-marzocco-linea-classic-s-2g.glb?url";
 import eagleUrl from "../../../../../../assets/bakery-mujoco/victoria-arduino-eagle-one-2g/victoria-arduino-eagle-one-2g.glb?url";
-import type { LatteSample } from "@kiji-kinetics/production-simulation/recipes/latte/model";
-import { fr10PlanarIk } from "@kiji-kinetics/production-simulation/kinematics/fr10";
+import {
+  LATTE_GEOMETRY,
+  type LatteSample,
+} from "@kiji-kinetics/production-simulation/recipes/latte/model";
 import {
   baristaCounter,
   enableSceneShadows as enableShadows,
@@ -18,10 +20,11 @@ import {
   studioLights,
 } from "../appliance-sample-three";
 import {
-  fr10Arm,
+  fr10PoseArm,
+  lerpCobot,
   mountFr10Visual,
   openFr10Fingers,
-  reachFr10,
+  reachFr10Pose,
   type Fr10Pivot,
 } from "../shared/cobot-rig";
 
@@ -56,9 +59,9 @@ const CAMERA_PRESETS: Readonly<
   },
 };
 
-const ROBOT_BASE_ZUP: Vec3 = [-0.56, -0.66, -0.03];
+const ROBOT_BASE_ZUP: Vec3 = LATTE_GEOMETRY.robotBaseZUp;
 const INTERPOLATION_MS = 55;
-const ARM = fr10Arm(ROBOT_BASE_ZUP, fr10PlanarIk);
+const ARM = fr10PoseArm(ROBOT_BASE_ZUP, LATTE_GEOMETRY.gripperTipOffsetM);
 
 /**
  * Draws the procedural 512x512 espresso crema + multi-leaf Rosetta & Heart latte art canvas.
@@ -253,12 +256,7 @@ function interpolateLatteSample(
       vortexRadPerS: l(a.pitcher.vortexRadPerS, b.pitcher.vortexRadPerS),
       pouringRateGS: l(a.pitcher.pouringRateGS, b.pitcher.pouringRateGS),
     },
-    cobot: {
-      ...base.cobot,
-      toolZUp: lv(a.cobot.toolZUp, b.cobot.toolZUp),
-      wristPitchRad: l(a.cobot.wristPitchRad, b.cobot.wristPitchRad),
-      fingerOpeningM: l(a.cobot.fingerOpeningM, b.cobot.fingerOpeningM),
-    },
+    cobot: lerpCobot(a.cobot, b.cobot, t),
   };
 }
 
@@ -621,25 +619,25 @@ export class LatteScene extends StationScene<
       new THREE.CylinderGeometry(0.036, 0.038, 0.022, 32).rotateZ(Math.PI / 2),
       titaniumMat,
     );
-    changerCoupling.position.set(-0.048, 0, 0);
+    changerCoupling.position.set(0.011, 0, 0);
 
     const statusLedRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.037, 0.0022, 12, 36).rotateY(Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0x38d962 }),
     );
-    statusLedRing.position.set(-0.044, 0, 0);
+    statusLedRing.position.set(0.015, 0, 0);
 
     const palmBody = new THREE.Mesh(
       new THREE.BoxGeometry(0.034, 0.098, 0.044),
       gunmetalMat,
     );
-    palmBody.position.set(-0.02, 0, 0);
+    palmBody.position.set(0.039, 0, 0);
 
     const guideRail = new THREE.Mesh(
       new THREE.BoxGeometry(0.01, 0.092, 0.016),
       titaniumMat,
     );
-    guideRail.position.set(-0.001, 0, 0);
+    guideRail.position.set(0.058, 0, 0);
 
     this.gripper.add(changerCoupling, statusLedRing, palmBody, guideRail);
 
@@ -648,19 +646,19 @@ export class LatteScene extends StationScene<
         new THREE.BoxGeometry(0.018, 0.018, 0.028),
         tealMat,
       );
-      carriage.position.set(0.008, 0, 0);
+      carriage.position.set(0.067, 0, 0);
 
       const arm = new THREE.Mesh(
         new THREE.BoxGeometry(0.068, 0.007, 0.022),
         titaniumMat,
       );
-      arm.position.set(0.046, sign * 0.002, 0);
+      arm.position.set(0.105, sign * 0.002, 0);
 
       const cradlePad = new THREE.Mesh(
         new THREE.BoxGeometry(0.036, 0.009, 0.034),
         siliconePadMat,
       );
-      cradlePad.position.set(0.068, -sign * 0.0025, 0);
+      cradlePad.position.set(0.127, -sign * 0.0025, 0);
       target.add(carriage, arm, cradlePad);
     };
 
@@ -944,14 +942,16 @@ export class LatteScene extends StationScene<
   protected show(sample: LatteSample, now: number): void {
     const prefix = this.appliance === "linea" ? "lcs" : "eo";
 
-    // 1. Actuate steam wand & steam knob on the Espresso machine `.glb`
+    // 1. Actuate steam wand (negative X swings forward out toward pitcher) & steam valve/lever
     const rightWand = this.model.getObjectByName(`${prefix}_right_steam_wand`);
     if (rightWand) {
-      rightWand.rotation.x = THREE.MathUtils.degToRad(
+      rightWand.rotation.x = -THREE.MathUtils.degToRad(
         sample.espresso.wandAngleDeg,
       );
     }
-    const rightKnob = this.model.getObjectByName(`${prefix}_right_steam_knob`);
+    const rightKnob =
+      this.model.getObjectByName(`${prefix}_right_steam_knob`) ??
+      this.model.getObjectByName(`${prefix}_right_steam_lever`);
     if (rightKnob) {
       rightKnob.rotation.z = sample.espresso.steamValveOpen
         ? Math.PI * 0.65
@@ -1066,29 +1066,32 @@ export class LatteScene extends StationScene<
       this.steamPlumeGroup.scale.set(pulse, 1, pulse);
     }
 
-    // 5. Glossy white steamed milk free-pour stream during `pour-latte`
+    // 5. Glossy white steamed milk free-pour stream anchored to pitcher's tilted `-X` V-spout
     const pouringMilk = pitcher.pouringRateGS > 0.5;
     this.milkPourStream.visible = pouringMilk;
     if (pouringMilk) {
-      const pourHeight = Math.max(
-        0.025,
-        this.pitcherGroup.position.y - cupSurfaceWorldY,
-      );
+      const [sx, sy] = LATTE_GEOMETRY.pitcherSpoutLocalXZ;
+      const c = Math.cos(pitcher.tiltRad);
+      const s = Math.sin(pitcher.tiltRad);
+      const spoutWorldX = this.pitcherGroup.position.x + sx * c - sy * s;
+      const spoutWorldY = this.pitcherGroup.position.y + sx * s + sy * c;
+      const pourHeight = Math.max(0.02, spoutWorldY - cupSurfaceWorldY);
       this.milkPourStream.position.set(
-        this.cupGroup.position.x + Math.sin(now * 0.015) * 0.004,
+        this.cupGroup.position.x +
+          (spoutWorldX - this.cupGroup.position.x) * 0.35,
         cupSurfaceWorldY,
-        this.cupGroup.position.z + Math.cos(now * 0.015) * 0.004,
+        this.pitcherGroup.position.z,
       );
       this.milkPourStream.scale.set(1, pourHeight / 0.068, 1);
     }
 
-    // 6. Solve FAIRINO FR10 6-DOF inverse kinematics & parallel gripper
-    reachFr10(
+    // 6. Solve FAIRINO FR10 exact 6-DOF inverse kinematics & flush parallel gripper
+    reachFr10Pose(
       ARM,
       this.pivots,
       this.gripper,
-      sample.cobot.toolZUp,
-      sample.cobot.wristPitchRad,
+      sample.cobot,
+      LATTE_GEOMETRY.cupYawRad,
     );
     openFr10Fingers(
       this.leftFinger,

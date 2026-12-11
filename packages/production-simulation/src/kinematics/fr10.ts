@@ -1,11 +1,10 @@
 /**
  * Kinematics of the FAIRINO FR10 arm, in Z-up station coordinates.
  *
- * The recipe scenes had 8 copies of these functions. Two quaternion formulas
- * remain: the scene arms use the plain product and the cross-product rotation;
- * the espresso arm uses the normalized product and the expanded
- * rotation, which match MuJoCo 3.13.0 to under 1 nm. Each recipe keeps the
- * formula that it used, so no recorded pose moves by a bit.
+ * All forward kinematics use the normalized quaternion product and expanded
+ * rotation matching MuJoCo 3.13.0 / `assets/bakery-mujoco/fairino-fr10/robot.xml`
+ * to under 1 nm, paired with closed-form 6-DOF inverse kinematics (`fr10WristIk`
+ * for horizontal yaw-controlled poses and `fr10PoseIk` for full 6-DOF poses).
  */
 
 export type Vec3 = readonly [number, number, number];
@@ -41,175 +40,7 @@ export function fr10Links(base: Vec3): readonly Fr10Link[] {
   ];
 }
 
-function quatMul(a: Quat, b: Quat): Quat {
-  const [aw, ax, ay, az] = a;
-  const [bw, bx, by, bz] = b;
-  return [
-    aw * bw - ax * bx - ay * by - az * bz,
-    aw * bx + ax * bw + ay * bz - az * by,
-    aw * by - ax * bz + ay * bw + az * bx,
-    aw * bz + ax * by - ay * bx + az * bw,
-  ];
-}
-
-function quatRotate(q: Quat, v: Vec3): Vec3 {
-  const [w, qx, qy, qz] = q;
-  const [vx, vy, vz] = v;
-  const tx = 2 * (qy * vz - qz * vy);
-  const ty = 2 * (qz * vx - qx * vz);
-  const tz = 2 * (qx * vy - qy * vx);
-  return [
-    vx + w * tx + (qy * tz - qz * ty),
-    vy + w * ty + (qz * tx - qx * tz),
-    vz + w * tz + (qx * ty - qy * tx),
-  ];
-}
-
-function addVec3(a: Vec3, b: Vec3): Vec3 {
-  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-}
-
-function quatFromAxisZ(angle: number): Quat {
-  return [Math.cos(angle / 2), 0, 0, Math.sin(angle / 2)];
-}
-
-const GRIPPER_MOUNT_POS: Vec3 = [0, 0, 0.125];
-const GRIPPER_MOUNT_QUAT: Quat = [0.5, 0.5, -0.5, 0.5];
-
-/** Forward kinematics to the gripper mount of a scene arm. */
-export function fr10GripperKinematics(
-  links: readonly Fr10Link[],
-): (joints: JointVector) => Readonly<{ joints: JointVector; gripper: Pose7 }> {
-  return (joints) => {
-    let pos: Vec3 = [0, 0, 0];
-    let quat: Quat = [1, 0, 0, 0];
-    for (let i = 0; i < 6; i++) {
-      const link = links[i]!;
-      pos = addVec3(pos, quatRotate(quat, link.pos));
-      quat = quatMul(quat, link.quat);
-      quat = quatMul(quat, quatFromAxisZ(joints[i]!));
-    }
-    const gPos = addVec3(pos, quatRotate(quat, GRIPPER_MOUNT_POS));
-    const gQuat = quatMul(quat, GRIPPER_MOUNT_QUAT);
-    return {
-      joints,
-      gripper: [
-        gPos[0],
-        gPos[1],
-        gPos[2],
-        gQuat[0],
-        gQuat[1],
-        gQuat[2],
-        gQuat[3],
-      ],
-    };
-  };
-}
-
-/** Shoulder-first inverse kinematics of a scene arm: the wrist pitch sets j5. */
-export function fr10ShoulderIk(
-  base: Vec3,
-): (toolTargetZUp: Vec3, wristPitch?: number) => JointVector {
-  return (toolTargetZUp, wristPitch = Math.PI / 2) => {
-    const bx = base[0];
-    const by = base[1];
-    const bz = base[2];
-
-    const dx = toolTargetZUp[0] - bx;
-    const dy = toolTargetZUp[1] - by;
-    const d1 = 0.18;
-    const a2 = 0.7;
-    const a3 = 0.586;
-    const d4 = 0.159;
-
-    const rHoriz = Math.max(0.22, Math.hypot(dx, dy));
-    const phi = Math.atan2(dy, dx);
-    const offsetAsin = Math.asin(Math.min(0.95, d4 / rHoriz));
-    const j1 = phi - offsetAsin + Math.PI;
-
-    const dirX = -Math.cos(j1);
-    const dirY = -Math.sin(j1);
-    const reachForward = dx * dirX + dy * dirY;
-
-    const wristExtend = 0.21;
-    const rWrist = Math.max(0.16, reachForward - wristExtend);
-    const zWrist = toolTargetZUp[2] - (bz + d1) + 0.04;
-
-    const c = Math.min(
-      a2 + a3 - 0.02,
-      Math.max(0.18, Math.hypot(rWrist, zWrist)),
-    );
-    const cosKnee = Math.max(
-      -0.99,
-      Math.min(0.99, (c * c - a2 * a2 - a3 * a3) / (2 * a2 * a3)),
-    );
-    const j3 = Math.acos(cosKnee);
-
-    const alpha = Math.atan2(zWrist, rWrist);
-    const cosBeta = Math.max(
-      -0.99,
-      Math.min(0.99, (a2 * a2 + c * c - a3 * a3) / (2 * a2 * c)),
-    );
-    const beta = Math.acos(cosBeta);
-    const theta2FromForward = alpha + beta;
-    const j2 = theta2FromForward - Math.PI;
-
-    const j4 = -theta2FromForward - j3;
-    const j5 = wristPitch;
-    const j6 = j1 - phi;
-    return [j1, j2, j3, j4, j5, j6];
-  };
-}
-
-/** Planar inverse kinematics of the latte arm: the wrist pitch folds into j4. */
-export function fr10PlanarIk(
-  base: Vec3,
-): (targetToolPos: Vec3, wristPitch?: number) => JointVector {
-  return (targetToolPos, wristPitch = Math.PI * 0.44) => {
-    const dx = targetToolPos[0] - base[0];
-    const dy = targetToolPos[1] - base[1];
-    const dz = targetToolPos[2] - (base[2] + 0.18);
-
-    const d4 = 0.159;
-    const rHoriz = Math.max(0.18, Math.hypot(dx, dy));
-    const phi = Math.atan2(dy, dx);
-    const offsetAngle = Math.asin(Math.min(0.95, d4 / rHoriz));
-    const j1 = phi - Math.PI + offsetAngle;
-
-    const planarReach = Math.max(
-      0.16,
-      Math.sqrt(Math.max(0.02, rHoriz * rHoriz - d4 * d4)) - 0.155,
-    );
-    const planarZ = dz + 0.045;
-    const a2 = 0.7;
-    const a3 = 0.586;
-    const d = Math.min(
-      a2 + a3 - 0.015,
-      Math.max(0.18, Math.hypot(planarReach, planarZ)),
-    );
-
-    const cosElbow = Math.max(
-      -1,
-      Math.min(1, (d * d - a2 * a2 - a3 * a3) / (2 * a2 * a3)),
-    );
-    const elbowAngle = Math.acos(cosElbow);
-    const alpha = Math.atan2(planarZ, planarReach);
-    const cosBeta = Math.max(
-      -1,
-      Math.min(1, (d * d + a2 * a2 - a3 * a3) / (2 * a2 * d)),
-    );
-    const beta = Math.acos(cosBeta);
-
-    const q2 = -(alpha + beta);
-    const q3 = elbowAngle;
-    const q4 = -q2 - q3 - wristPitch;
-    const j5 = -Math.PI * 0.5;
-    const j6 = 0;
-    return [j1, q2, q3, q4, j5, j6];
-  };
-}
-
-/** The normalized product of the espresso arm. */
+/** Normalized quaternion product matching MuJoCo. */
 function quatMultiplyNormalized(a: Quat, b: Quat): Quat {
   const [w1, x1, y1, z1] = a;
   const [w2, x2, y2, z2] = b;
@@ -321,6 +152,133 @@ export function fr10WristIk(
     const j4 = -Math.PI * 2 - j2 - j3;
     const j5 = j1 - psi - Math.PI / 2;
     const j6 = Math.PI / 2;
+    return [j1, j2, j3, j4, j5, j6];
+  };
+}
+
+function wrapJointRange(angle: number, min: number, max: number): number {
+  let out = angle;
+  while (out > max) out -= Math.PI * 2;
+  while (out < min) out += Math.PI * 2;
+  return out;
+}
+
+/**
+ * Closed-form 6-DOF inverse kinematics for FAIRINO FR10 matching `robot.xml`
+ * and `PARALLEL_GRIPPER_MOUNT` for any 3D TCP pose `(targetTool, yaw, pitch, roll)`.
+ * `tipOffsetM` is the pad center offset along gripper `+X` (0.082 m for the padded gripper).
+ */
+export function fr10PoseIk(
+  base: Vec3,
+  tipOffsetM = 0.082,
+): (
+  targetTool: Vec3,
+  yaw?: number,
+  pitch?: number,
+  roll?: number,
+) => JointVector {
+  return (targetTool, yaw = -Math.PI / 2, pitch = 0, roll = 0) => {
+    const d1 = 0.18;
+    const a2 = 0.7;
+    const a3 = 0.586;
+    const d4 = 0.159;
+    const d5 = 0.114;
+    const d6 = 0.106;
+
+    const cy = Math.cos(yaw);
+    const sy = Math.sin(yaw);
+    const cp = Math.cos(pitch);
+    const sp = Math.sin(pitch);
+    const cr = Math.cos(roll);
+    const sr = Math.sin(roll);
+
+    // Gripper orientation columns: R_grip = Rz(yaw) * Ry(pitch) * Rx(roll)
+    // With PARALLEL_GRIPPER_MOUNT (x->z6, y->-y6, z->x6):
+    const z6x = cy * cp;
+    const z6y = sy * cp;
+    const z6z = -sp;
+
+    const y6x = -(cy * sp * sr - sy * cr);
+    const y6y = -(sy * sp * sr + cy * cr);
+    const y6z = -(cp * sr);
+
+    const x6x = cy * sp * cr + sy * sr;
+    const x6y = sy * sp * cr - cy * sr;
+    const x6z = cp * cr;
+
+    const toolLen = d6 + tipOffsetM;
+    const p6x = targetTool[0] - toolLen * z6x;
+    const p6y = targetTool[1] - toolLen * z6y;
+    const p6z = targetTool[2] - toolLen * z6z;
+
+    const dx = p6x - base[0];
+    const dy = p6y - base[1];
+    const r = Math.hypot(dx, dy);
+    const ratio = Math.max(-0.999, Math.min(0.999, d4 / Math.max(r, 1e-6)));
+    const j1Raw = Math.atan2(dy, dx) + Math.asin(ratio);
+    const j1 = Math.atan2(Math.sin(j1Raw), Math.cos(j1Raw));
+
+    const s1 = Math.sin(j1);
+    const c1 = Math.cos(j1);
+    const z4x = s1;
+    const z4y = -c1;
+
+    const cosJ5 = Math.max(-1, Math.min(1, z6x * z4x + z6y * z4y));
+    const j5 = -Math.acos(cosJ5);
+    const s5 = Math.sin(j5);
+    const j6 =
+      Math.abs(s5) > 1e-6
+        ? Math.atan2(
+            -(z4x * y6x + z4y * y6y) / s5,
+            (z4x * x6x + z4y * x6y) / s5,
+          )
+        : 0;
+
+    const s6 = Math.sin(j6);
+    const c6 = Math.cos(j6);
+    const z5x = -s6 * x6x - c6 * y6x;
+    const z5y = -s6 * x6y - c6 * y6y;
+    const z5z = -s6 * x6z - c6 * y6z;
+
+    const p4x = p6x - d5 * z5x - d4 * z4x;
+    const p4y = p6y - d5 * z5y - d4 * z4y;
+    const p4z = p6z - d5 * z5z;
+
+    const vx = p4x - base[0];
+    const vy = p4y - base[1];
+    const vz = p4z - (base[2] + d1);
+    const tx = -(vx * c1 + vy * s1);
+    const ty = -vz;
+
+    const cosJ3 = Math.max(
+      -0.9995,
+      Math.min(0.9995, (tx * tx + ty * ty - a2 * a2 - a3 * a3) / (2 * a2 * a3)),
+    );
+    const acosJ3 = Math.acos(cosJ3);
+
+    // Choose the elbow-up branch (higher Z at the elbow joint) within joint limits.
+    let j2 = 0;
+    let j3 = -acosJ3;
+    let bestElbowZ = -Infinity;
+    for (const sgn of [1, -1] as const) {
+      const candJ3 = sgn * acosJ3;
+      const candJ2 = wrapJointRange(
+        Math.atan2(ty, tx) -
+          Math.atan2(a3 * Math.sin(candJ3), a2 + a3 * Math.cos(candJ3)),
+        -4.6251,
+        1.4835,
+      );
+      const elbowZ = base[2] + d1 - a2 * Math.sin(candJ2);
+      if (elbowZ > bestElbowZ) {
+        bestElbowZ = elbowZ;
+        j2 = candJ2;
+        j3 = candJ3;
+      }
+    }
+
+    const z5PlaneX = z5x * c1 + z5y * s1;
+    const j234 = Math.atan2(z5PlaneX, -z5z);
+    const j4 = wrapJointRange(j234 - j2 - j3, -4.6251, 1.4835);
     return [j1, j2, j3, j4, j5, j6];
   };
 }

@@ -17,7 +17,12 @@ import {
   RECIPE_VIEW_WORDS,
 } from "../recipe-view-words";
 
-type Props = Readonly<{ prepared(recipe: LatteRecipeConfig): void }>;
+type Props = Readonly<{
+  prepared(recipe: LatteRecipeConfig): void;
+  previewChanged?: (
+    preview: Readonly<{ appliance: EspressoMachine; grinder: null }>,
+  ) => void;
+}>;
 const MESSAGES = defineMessages({
   en: {
     form: "Caffe latte recipe",
@@ -74,12 +79,17 @@ export class LatteRecipeAuthor extends React.Component<Props, State> {
 
   componentDidMount(): void {
     preloadEspressoVisual(this.state.appliance);
+    this.props.previewChanged?.({
+      appliance: this.state.appliance,
+      grinder: null,
+    });
   }
 
   private changeMachine(value: string | null): void {
     if (value === "linea" || value === "eagle-one") {
       preloadEspressoVisual(value);
       this.setState({ appliance: value });
+      this.props.previewChanged?.({ appliance: value, grinder: null });
     }
   }
 

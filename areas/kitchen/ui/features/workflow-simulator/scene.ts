@@ -37,26 +37,14 @@ import {
   type LabelSwatch,
 } from "./scene-labels";
 import {
-  applyBakeEquipmentPreview,
-  applyPackEquipmentPreview,
-  applyStageHobModel,
-  applyStageMixerTool,
   loadBakeryStation,
-  setStageEquipmentInspectionPose,
   stationFootprintModel,
   type StationEquipmentPreview,
 } from "./bakery-assets";
-import type { InductionHob } from "../production-run/shared/induction-hob";
-import type { FinancierMixerTool } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
-import type {
-  FinancierBakeMode,
-  FinancierMouldCount,
-  FinancierRackSlot,
-} from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
-import type {
-  FinancierBoxStyle,
-  FinancierPackLoadPreset,
-} from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
+import {
+  StationEquipmentPreviewState,
+  type StationPreviewHost,
+} from "./station-equipment-preview";
 import {
   setupBakeryLightingAndPost,
   type BakeryLightingRig,
@@ -273,31 +261,7 @@ export class BakeryScene {
     null;
   private coolRackSteam: ReturnType<typeof buildSteamPlumeGroup> | null = null;
   private stageMixerBatter: THREE.Mesh | null = null;
-  private stagePreview: { hob: InductionHob; tool: FinancierMixerTool } = {
-    hob: "maruzen",
-    tool: "beater",
-  };
-  private bakePreview: {
-    mode: FinancierBakeMode;
-    mouldCount: FinancierMouldCount;
-    rackSlot: FinancierRackSlot;
-  } = {
-    mode: "convection",
-    mouldCount: 1,
-    rackSlot: 3,
-  };
-  private packPreview: {
-    loadPreset: FinancierPackLoadPreset;
-    boxStyle: FinancierBoxStyle;
-    crumbSamplePieces: 0 | 1;
-  } = {
-    loadPreset: "two-accepted-16",
-    boxStyle: "atelier-15",
-    crumbSamplePieces: 1,
-  };
-  private stageEquipmentInspecting = false;
-  private bakeEquipmentInspecting = false;
-  private stagePreviewGeneration = 0;
+  private readonly equipmentPreviews = new StationEquipmentPreviewState();
   private pendingFocusStation: StationId | null = null;
   private portionDepositor: THREE.Object3D | null = null;
   private readonly picks = new WeakMap<THREE.Object3D, Selection>();
@@ -657,14 +621,6 @@ export class BakeryScene {
     this.stationContactShadows.set(item.id, shadowPad);
     if (item.id === "bake") {
       this.oven = bindOvenVisual(root);
-      applyBakeEquipmentPreview(
-        root,
-        this.bakePreview,
-        this.bakeEquipmentInspecting,
-      );
-    }
-    if (item.id === "pack") {
-      applyPackEquipmentPreview(root, this.packPreview);
     }
     if (item.id === "stage") {
       this.stagePlanetary =
@@ -699,15 +655,6 @@ export class BakeryScene {
       butterSteam.group.position.set(hobPos.x, hobPos.y + 0.12, hobPos.z);
       root.add(butterSteam.group);
       this.stageButterSteam = butterSteam;
-      applyStageMixerTool(root, this.stagePreview.tool);
-      setStageEquipmentInspectionPose(
-        root,
-        this.stageEquipmentInspecting,
-        this.stagePreview.hob,
-      );
-      if (this.stagePreview.hob !== "maruzen") {
-        void this.syncStageHobModel(root, this.stagePreview.hob);
-      }
     }
     if (item.id === "cool") {
       const coolSteam = buildSteamPlumeGroup("cool-rack-steam", 3);
@@ -718,6 +665,7 @@ export class BakeryScene {
     if (item.id === "portion") {
       this.portionDepositor = root.getObjectByName("portion_depositor") ?? null;
     }
+    this.equipmentPreviews.onStationLoaded(item.id, root, this.previewHost());
     this.update(this.frame);
     if (this.pendingFocusStation === item.id) {
       this.pendingFocusStation = null;
@@ -747,10 +695,10 @@ export class BakeryScene {
     if (turned) this.cameraSettled();
     const context = selectionContext(frame.run, frame.selection, frame.time);
     if (this.oven) {
-      const bakeState = this.bakeEquipmentInspecting
+      const bakeState = this.equipmentPreviews.bakeInspecting
         ? "running"
         : machineAt(frame.run, "bake", frame.time).state;
-      const bakeDoor = this.bakeEquipmentInspecting
+      const bakeDoor = this.equipmentPreviews.bakeInspecting
         ? 0.78
         : doorAt(frame.run, "bake", frame.time, this.reduced.matches);
       updateOvenVisual(
@@ -760,12 +708,14 @@ export class BakeryScene {
         frame.time,
         this.reduced.matches,
       );
-      if (this.bakeEquipmentInspecting) {
+      if (this.equipmentPreviews.bakeInspecting) {
         this.oven.chamberLight.color.setHex(
-          this.bakePreview.mode === "conventional" ? 0xff6e24 : 0xffa03d,
+          this.equipmentPreviews.bake.mode === "conventional"
+            ? 0xff6e24
+            : 0xffa03d,
         );
         this.oven.chamberLight.intensity =
-          this.bakePreview.mode === "conventional" ? 1.55 : 1.25;
+          this.equipmentPreviews.bake.mode === "conventional" ? 1.55 : 1.25;
       }
     }
     const activeStageInterval = frame.run.intervals.find(
@@ -849,7 +799,7 @@ export class BakeryScene {
       this.stageToolAxis.rotation.y = mixing ? -frame.time * 2.75 : 0;
     }
     if (this.stageMixerBatter) {
-      this.stageMixerBatter.visible = !this.stageEquipmentInspecting;
+      this.stageMixerBatter.visible = !this.equipmentPreviews.stageInspecting;
       const batterScale =
         stageSubstep === null
           ? 1
@@ -878,7 +828,7 @@ export class BakeryScene {
       }
       const snapshot = batchAt(frame.run, batch, frame.time);
       const hideStageTray =
-        this.stageEquipmentInspecting &&
+        this.equipmentPreviews.stageInspecting &&
         frame.time <= 0 &&
         (snapshot.kind === "unreleased" ||
           snapshot.kind === "unfinished" ||
@@ -1014,7 +964,7 @@ export class BakeryScene {
       const point = resolvedPoints[k];
       if (!worker || !resource || !label || !state || !point) continue;
       if (
-        this.stageEquipmentInspecting &&
+        this.equipmentPreviews.stageInspecting &&
         frame.time <= 0 &&
         stageModel !== undefined &&
         Math.hypot(
@@ -1581,8 +1531,13 @@ export class BakeryScene {
         localPosition = new THREE.Vector3(-0.2, 1.46, 1.06);
         break;
       case "portion":
-        localTarget = new THREE.Vector3(0, 0.94, 0.03);
-        localPosition = new THREE.Vector3(-0.26, 1.34, 0.8);
+        if (this.equipmentPreviews.espressoBarInspecting) {
+          localTarget = new THREE.Vector3(0.06, 1.06, 0.02);
+          localPosition = new THREE.Vector3(-0.24, 1.52, 1.46);
+        } else {
+          localTarget = new THREE.Vector3(0, 0.94, 0.03);
+          localPosition = new THREE.Vector3(-0.26, 1.34, 0.8);
+        }
         break;
       default:
         localTarget = new THREE.Vector3(0, 0.98, 0);
@@ -1647,28 +1602,29 @@ export class BakeryScene {
     }
     return false;
   }
-  private setStageInspection(active: boolean): void {
-    if (this.stageEquipmentInspecting === active) return;
-    this.stageEquipmentInspecting = active;
-    const stage = this.stationModels.get("stage");
-    if (stage !== undefined) {
-      setStageEquipmentInspectionPose(stage, active, this.stagePreview.hob);
-    }
-    this.update(this.frame);
-  }
-  private setBakeInspection(active: boolean): void {
-    if (this.bakeEquipmentInspecting === active) return;
-    this.bakeEquipmentInspecting = active;
-    const bake = this.stationModels.get("bake");
-    if (bake !== undefined) {
-      applyBakeEquipmentPreview(bake, this.bakePreview, active);
-    }
-    this.update(this.frame);
+  private previewHost(): StationPreviewHost {
+    return {
+      isDisposed: () => this.life === "disposed",
+      station: (id) => this.stationModels.get(id),
+      bindStationPicks: (id, root) => {
+        for (const node of root.getObjectsByProperty("isObject3D", true)) {
+          this.picks.set(node, { kind: "station", id });
+        }
+      },
+      setPendingFocus: (id) => {
+        this.pendingFocusStation = id;
+      },
+      focusStation: (id) => this.focusStation(id),
+      setStageToolAxis: (axis) => {
+        if (axis !== null) this.stageToolAxis = axis;
+      },
+      refreshScene: () => this.update(this.frame),
+      requestFrame: () => this.host.requestFrame(),
+    };
   }
   /** Moves the camera to a station inside the visible canvas area. */
   focusStation(id: StationId): void {
-    this.setStageInspection(id === "stage");
-    this.setBakeInspection(id === "bake");
+    this.equipmentPreviews.onFocusStation(id, this.previewHost());
     const model = this.stationModels.get(id);
     if (model === undefined) {
       this.pendingFocusStation = id;
@@ -1683,104 +1639,10 @@ export class BakeryScene {
   }
   /** Live-previews equipment options on the matching 3D kitchen station. */
   previewEquipment(preview: StationEquipmentPreview): void {
-    if (preview.kind === "bake") {
-      this.bakePreview = {
-        mode: preview.mode ?? this.bakePreview.mode,
-        mouldCount: preview.mouldCount ?? this.bakePreview.mouldCount,
-        rackSlot: preview.rackSlot ?? this.bakePreview.rackSlot,
-      };
-      this.setStageInspection(false);
-      this.bakeEquipmentInspecting = true;
-      const bake = this.stationModels.get("bake");
-      if (bake === undefined) {
-        this.pendingFocusStation = "bake";
-        return;
-      }
-      applyBakeEquipmentPreview(bake, this.bakePreview, true);
-      for (const node of bake.getObjectsByProperty("isObject3D", true)) {
-        this.picks.set(node, { kind: "station", id: "bake" });
-      }
-      this.update(this.frame);
-      this.focusStation("bake");
-      this.host.requestFrame();
-      return;
-    }
-    if (preview.kind === "pack") {
-      this.packPreview = {
-        loadPreset: preview.loadPreset ?? this.packPreview.loadPreset,
-        boxStyle: preview.boxStyle ?? this.packPreview.boxStyle,
-        crumbSamplePieces:
-          preview.crumbSamplePieces ?? this.packPreview.crumbSamplePieces,
-      };
-      this.setStageInspection(false);
-      this.setBakeInspection(false);
-      const pack = this.stationModels.get("pack");
-      if (pack === undefined) {
-        this.pendingFocusStation = "pack";
-        return;
-      }
-      applyPackEquipmentPreview(pack, this.packPreview);
-      for (const node of pack.getObjectsByProperty("isObject3D", true)) {
-        this.picks.set(node, { kind: "station", id: "pack" });
-      }
-      this.focusStation("pack");
-      this.host.requestFrame();
-      return;
-    }
-    const nextHob = preview.hob ?? this.stagePreview.hob;
-    const nextTool = preview.tool ?? this.stagePreview.tool;
-    const hobChanged = nextHob !== this.stagePreview.hob;
-    this.stagePreview = { hob: nextHob, tool: nextTool };
-    this.setBakeInspection(false);
-    this.setStageInspection(true);
-    const stage = this.stationModels.get("stage");
-    if (stage === undefined) {
-      this.pendingFocusStation = "stage";
-      return;
-    }
-    applyStageMixerTool(stage, nextTool);
-    this.stageToolAxis =
-      (nextTool === "beater"
-        ? stage.getObjectByName("stage_mixer_beater")
-        : (stage.getObjectByName("kpl_whip") ??
-          stage.getObjectByName("hl_whip"))) ?? this.stageToolAxis;
-    this.focusStation("stage");
-    if (hobChanged) {
-      void this.syncStageHobModel(stage, nextHob);
-    } else {
-      this.host.requestFrame();
-    }
-  }
-  private async syncStageHobModel(
-    stage: THREE.Group,
-    hob: InductionHob,
-  ): Promise<void> {
-    const generation = ++this.stagePreviewGeneration;
-    try {
-      const updated = await applyStageHobModel(stage, hob);
-      if (
-        !updated ||
-        this.life === "disposed" ||
-        generation !== this.stagePreviewGeneration
-      ) {
-        return;
-      }
-      setStageEquipmentInspectionPose(
-        stage,
-        this.stageEquipmentInspecting,
-        hob,
-      );
-      for (const node of stage.getObjectsByProperty("isObject3D", true)) {
-        this.picks.set(node, { kind: "station", id: "stage" });
-      }
-      this.host.requestFrame();
-    } catch {
-      // Keep the current floor bench model if a preview GLB fails to load.
-    }
+    this.equipmentPreviews.apply(preview, this.previewHost());
   }
   resetView(): void {
-    this.setStageInspection(false);
-    this.setBakeInspection(false);
+    this.equipmentPreviews.reset(this.previewHost());
     this.camera.zoom = 1;
     this.camera.position.copy(angledCamera);
     this.controls.target.copy(cameraTarget);

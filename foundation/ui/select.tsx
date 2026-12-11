@@ -8,6 +8,8 @@ import {
   Search as SearchIcon,
 } from "lucide-react";
 import { withClass } from "./class-name";
+import { COMMON_MESSAGES } from "./common-messages";
+import { useMessages } from "./language";
 import "./select.css";
 
 // The Portal dropdown: the Base UI Select parts
@@ -50,6 +52,10 @@ import "./select.css";
 //     searchPlaceholder="Search products…"
 //     emptyLabel="No product has this name."
 //   />
+//
+// In a form, give `name` and `defaultValue` in place of `value`: the form
+// submits the chosen value. An item with `disabled` stays in the list with
+// the "Unavailable" note, and nobody can choose it.
 
 // A popup inside a modal <dialog> must render inside it: the dialog sits in
 // the top layer, above anything portalled to the body.
@@ -274,16 +280,23 @@ function Separator({
   );
 }
 
-type SearchItem = Readonly<{ value: string; label: string }>;
+type SearchItem = Readonly<{
+  value: string;
+  label: string;
+  /** Shown with the "Unavailable" note, never chosen. */
+  disabled?: boolean;
+}>;
 
 /**
  * The dropdown of a long list: the trigger shows the label of the value, and
  * the popup has a search field above the items. The list shows the items
- * whose label contains the typed text.
+ * whose label contains the typed text. Give `value` and `onValueChange`, or
+ * `defaultValue` alone; with `name`, a form submits the chosen value.
  */
 function Search({
   items,
   value,
+  defaultValue,
   onValueChange,
   placeholder,
   searchPlaceholder,
@@ -292,11 +305,16 @@ function Search({
   size = "default",
   variant = "default",
   disabled,
+  id,
+  name,
+  invalid,
   "aria-label": label,
+  "aria-describedby": describedBy,
 }: Readonly<{
   items: readonly SearchItem[];
-  value: string | null;
-  onValueChange: (value: string) => void;
+  value?: string | null;
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
   /** The text of the trigger when no value is chosen. */
   placeholder: string;
   searchPlaceholder: string;
@@ -306,25 +324,39 @@ function Search({
   size?: "sm" | "default";
   variant?: "default" | "ghost";
   disabled?: boolean;
-  "aria-label": string;
+  /** The id of the trigger, for a <label htmlFor>. */
+  id?: string;
+  name?: string;
+  invalid?: boolean;
+  "aria-label"?: string;
+  "aria-describedby"?: string;
 }>): React.ReactNode {
   const [container, setContainer] = React.useState<HTMLElement | null>(null);
-  const chosen = items.find((item) => item.value === value) ?? null;
+  const [own, setOwn] = React.useState<string | null>(defaultValue ?? null);
+  const unavailable = useMessages(COMMON_MESSAGES).unavailable;
+  const current = value === undefined ? own : value;
+  const chosen = items.find((item) => item.value === current) ?? null;
   return (
     <BaseCombobox.Root
       items={items}
       value={chosen}
+      name={name}
       disabled={disabled}
       autoHighlight
       onValueChange={(next) => {
-        if (next !== null) onValueChange(next.value);
+        if (next === null) return;
+        setOwn(next.value);
+        onValueChange?.(next.value);
       }}
     >
       <BaseCombobox.Trigger
+        id={id}
         data-size={size}
         data-variant={variant}
-        data-value={value ?? ""}
+        data-value={current ?? ""}
         aria-label={label}
+        aria-invalid={invalid === true ? true : undefined}
+        aria-describedby={describedBy}
         className={withClass("pantry-select-trigger", className)}
         ref={(node) => setContainer(node?.closest("dialog") ?? null)}
       >
@@ -347,7 +379,7 @@ function Search({
           className="pantry-select-positioner"
         >
           <BaseCombobox.Popup
-            aria-label={label}
+            aria-label={label ?? placeholder}
             className="pantry-select-popup pantry-select-search-popup"
           >
             <label className="pantry-select-search">
@@ -365,10 +397,16 @@ function Search({
                 <BaseCombobox.Item
                   key={item.value}
                   value={item}
+                  disabled={item.disabled === true}
                   data-value={item.value}
                   className="pantry-select-item"
                 >
                   <span className="pantry-select-item-text">{item.label}</span>
+                  {item.disabled === true ? (
+                    <small className="pantry-select-item-note">
+                      {unavailable}
+                    </small>
+                  ) : null}
                   <BaseCombobox.ItemIndicator
                     className="pantry-select-item-indicator"
                     render={<span />}
