@@ -1,14 +1,21 @@
 import React from "react";
 import { X } from "lucide-react";
 import {
+  DateField,
   handleSheetCellMouseDown,
   handleSheetKeyDown,
   Select,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
 
 import { BOOKS_MESSAGES } from "./books-messages";
-import { defaultTaxOf, taxShown, type SetUpBooks } from "./books-format";
+import {
+  dayWords,
+  defaultTaxOf,
+  taxShown,
+  type SetUpBooks,
+} from "./books-format";
 import {
   DEFAULT_TAX,
   NO_SUB_ACCOUNT,
@@ -24,7 +31,15 @@ import {
  * between them.
  */
 
-/** A field that fills its cell: a date, a memo or an amount. */
+/** Whole digits with their thousands apart; other text stays as it is. */
+function groupedAmount(text: string): string {
+  const digits = text.replace(/[,\s]/gu, "");
+  return /^[0-9]{4,13}$/u.test(digits)
+    ? Number(digits).toLocaleString(portalLocale())
+    : text;
+}
+
+/** A field that fills its cell: a memo or an amount. */
 export function SheetInputCell(
   props: Readonly<{
     row: number;
@@ -32,7 +47,6 @@ export function SheetInputCell(
     label: string;
     value: string;
     disabled: boolean;
-    type?: "text" | "date";
     numeric?: boolean;
     invalid?: boolean;
     placeholder?: string;
@@ -40,6 +54,12 @@ export function SheetInputCell(
     onChange: (value: string) => void;
   }>,
 ): React.ReactNode {
+  // An amount shows with its thousands apart, and as it was typed in edit.
+  const [editing, setEditing] = React.useState(false);
+  const shown =
+    props.numeric === true && !editing
+      ? groupedAmount(props.value)
+      : props.value;
   return (
     <div
       className={`sheet-cell${props.numeric === true ? "" : " is-align-start"}`}
@@ -47,7 +67,7 @@ export function SheetInputCell(
     >
       <input
         className={`sheet-cell-field${props.numeric === true ? " is-number" : ""}`}
-        type={props.type ?? "text"}
+        type="text"
         inputMode={props.numeric === true ? "numeric" : undefined}
         data-sheet-row={props.row}
         data-sheet-col={props.column}
@@ -55,12 +75,51 @@ export function SheetInputCell(
         aria-invalid={props.invalid === true ? true : undefined}
         placeholder={props.placeholder}
         maxLength={props.maxLength}
-        value={props.value}
+        value={shown}
         disabled={props.disabled}
+        onFocus={() => setEditing(true)}
+        onBlur={() => setEditing(false)}
         onChange={(event) => props.onChange(event.target.value)}
         onKeyDown={(event) =>
           handleSheetKeyDown(event, props.row, props.column)
         }
+      />
+    </div>
+  );
+}
+
+/** The book date of an entry: the day in words, and a calendar to choose it. */
+export function SheetDateCell(
+  props: Readonly<{
+    row: number;
+    column: string;
+    label: string;
+    value: string;
+    disabled: boolean;
+    onChange: (value: string) => void;
+  }>,
+): React.ReactNode {
+  const { row, column } = props;
+  return (
+    <div
+      className="sheet-cell is-select"
+      onMouseDown={handleSheetCellMouseDown}
+    >
+      <DateField
+        className="sheet-cell-select books-date"
+        label={props.label}
+        value={props.value}
+        disabled={props.disabled}
+        format={dayWords}
+        onChange={props.onChange}
+        trigger={{
+          "data-sheet-row": row,
+          "data-sheet-col": column,
+          onKeyDown: (event) => {
+            handleSheetKeyDown(event, row, column);
+            if (event.defaultPrevented) event.preventBaseUIHandler();
+          },
+        }}
       />
     </div>
   );

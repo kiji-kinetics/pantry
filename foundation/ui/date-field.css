@@ -1,0 +1,171 @@
+/* The Portal date field: a button with the date in words, and a calendar of
+   one month in a popover. The small buttons of the calendar take neither the
+   height nor the ring of a Portal button. */
+
+.pantry-date-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--pantry-select-border, var(--hairline));
+  border-radius: var(--pantry-radius-control);
+  color: var(--ink);
+  background-color: var(--pantry-control-fill, var(--paper));
+  box-shadow: none;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pantry-date-trigger[data-popup-open] {
+  border-color: var(--pantry-focus);
+}
+
+.pantry-date-trigger:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.pantry-date-trigger > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.pantry-date-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pantry-date-value.is-empty {
+  color: var(--ink-3);
+}
+
+.pantry-date-popup {
+  inline-size: 268px;
+  padding: 10px;
+  border-radius: 10px;
+}
+
+.pantry-date-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: 6px;
+}
+
+.pantry-date-title {
+  color: var(--ink-strong);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.pantry-date-step,
+.pantry-date-day,
+.pantry-date-today {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pantry-date-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 8px;
+  color: var(--ink-2);
+}
+
+.pantry-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.pantry-date-weekday {
+  padding-block: 4px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+.pantry-date-day {
+  block-size: 32px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pantry-date-day[data-outside] {
+  color: var(--ink-3);
+}
+
+.pantry-date-day[aria-current="date"] {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.pantry-date-step:hover,
+.pantry-date-day:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.pantry-date-day[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink-strong);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+.pantry-date-step:focus-visible,
+.pantry-date-day:focus-visible,
+.pantry-date-today:focus-visible {
+  outline: 2px solid var(--pantry-focus);
+  outline-offset: 1px;
+}
+
+.pantry-date-day:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.pantry-date-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: 6px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--border);
+}
+
+.pantry-date-today {
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: var(--ink-strong);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pantry-date-today:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (forced-colors: active) {
+  .pantry-date-day[aria-pressed="true"] {
+    color: HighlightText;
+    background: Highlight;
+  }
+}

@@ -57,6 +57,7 @@ export { ViewTabs, type ViewTab } from "./view-tabs";
 export { PantryMark } from "./pantry-mark";
 export { KijiIcon, KijiMark, type KijiMarkProps } from "./kiji-mark";
 export { KijiArrow } from "./kiji-arrow";
+export { DateField } from "./date-field";
 export { Popover } from "./popover";
 export { Select } from "./select";
 export { SelectField } from "./select-field";

@@ -307,15 +307,14 @@ export function handleSheetCellMouseDown(
   event: React.MouseEvent<HTMLElement>,
 ): void {
   const clicked = event.target;
-  if (
-    clicked instanceof HTMLInputElement ||
-    clicked instanceof HTMLButtonElement
-  ) {
-    return;
-  }
   // A select's popup renders in a portal, but its React events still reach
   // the cell: a press on an option must not take the focus back.
-  if (!(clicked instanceof Node) || !event.currentTarget.contains(clicked)) {
+  if (!(clicked instanceof Element) || !event.currentTarget.contains(clicked)) {
+    return;
+  }
+  // A press on a control of the cell is the control's own: the text or the
+  // caret of a select is a part of its button, and the press opens its list.
+  if (clicked.closest("input, button") !== null) {
     return;
   }
   const inner = event.currentTarget.querySelector<

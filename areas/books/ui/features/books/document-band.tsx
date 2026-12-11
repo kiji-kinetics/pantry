@@ -146,9 +146,7 @@ export function DocumentBand(
   return (
     <Band
       title={props.title ?? document?.fileName ?? text.loading}
-      detail={
-        document === null ? "" : `${text.kinds[document.kind]} · ${arrived}`
-      }
+      detail={document === null ? "" : text.kinds[document.kind]}
       picture={picture}
       onClose={props.onClose}
     >

@@ -100,8 +100,58 @@
   align-items: center;
 }
 
+/* The search of a sheet and the reason of a change: Portal fields. */
+.books-search,
+.books-field {
+  box-sizing: border-box;
+  block-size: 36px;
+  border: 1px solid var(--pantry-select-border, var(--hairline));
+  border-radius: var(--pantry-radius-control);
+  background: var(--pantry-control-fill, var(--paper));
+  color: var(--pantry-ink-strong);
+  font: inherit;
+  font-size: 13.5px;
+}
+
 .books-search {
-  inline-size: min(280px, 100%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  inline-size: min(300px, 100%);
+  padding: 0 11px;
+  color: var(--pantry-ink-muted);
+}
+
+.books-search > svg {
+  flex: none;
+}
+
+.books-search > input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pantry-ink-strong);
+  font: inherit;
+}
+
+.books-field {
+  padding: 0 11px;
+  outline: 0;
+  box-shadow: none;
+}
+
+.books-search > input::placeholder,
+.books-field::placeholder {
+  color: var(--pantry-ink-muted);
+}
+
+.books-search:focus-within,
+.books-field:focus-visible {
+  border-color: var(--pantry-focus);
 }
 
 .books-switch {
@@ -114,10 +164,13 @@
 .books-sheet-name {
   margin-inline-start: auto;
   color: var(--pantry-ink-muted);
+  font-size: 13px;
 }
 
+/* The frame is the measure of the bars under the rows of its grid. */
 .books-grid-frame {
   min-width: 0;
+  container-type: inline-size;
 }
 
 .books-sheet-status {
@@ -144,6 +197,13 @@
 
 .books-grid td.books-cell.is-draft {
   background: var(--pantry-selected);
+}
+
+.books-cell-text {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .books-memo {
@@ -220,9 +280,15 @@
 }
 
 /* The bar under a new entry, an entry in edit or a reversal. */
+/* In a window that is narrower than the grid, the bar stays in view while
+   the grid moves sideways: its buttons need no sideways move. */
 .books-draft {
+  position: sticky;
+  inset-inline-start: 0;
+  box-sizing: border-box;
   display: grid;
   gap: 6px;
+  inline-size: min(100%, 100cqi - 2px);
   padding: 8px 12px;
   background: var(--pantry-selected);
 }
@@ -347,6 +413,7 @@
   align-content: start;
   gap: 10px;
   min-width: 0;
+  font-size: 13.5px;
 }
 
 .books-band-head {
@@ -358,6 +425,7 @@
 
 .books-band-title {
   color: var(--pantry-ink-strong);
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -429,4 +497,20 @@
 
 .books-tax-select {
   color: var(--sheet-ink-2);
+}
+
+/* The date of a typed entry: the day in words, and the calendar on a press. */
+.books-date {
+  justify-content: flex-start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  font-size: inherit;
+  font-weight: 400;
+}
+
+/* A cell with a list reads as the cells beside it: the same size and weight. */
+.books-grid .sheet-cell-select {
+  font-size: inherit;
+  font-weight: 400;
 }

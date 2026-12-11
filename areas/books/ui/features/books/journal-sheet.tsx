@@ -1,5 +1,5 @@
 import React from "react";
-import { FileText } from "lucide-react";
+import { FileText, Search } from "lucide-react";
 import {
   ledgerEntryStatus,
   type LedgerDraft,
@@ -39,6 +39,7 @@ import {
   LineAmountCell,
   LineTaxCell,
   RemoveLineCell,
+  SheetDateCell,
   SheetInputCell,
 } from "./line-cells";
 
@@ -270,7 +271,19 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
     label: string,
     content: React.ReactNode,
     align: "start" | "end" = "start",
-  ) => readonlySheetCell(index, id, label, content, align);
+  ) =>
+    readonlySheetCell(
+      index,
+      id,
+      label,
+      // Words that are longer than their cell end in an ellipsis.
+      typeof content === "string" && content !== "" ? (
+        <span className="books-cell-text">{content}</span>
+      ) : (
+        content
+      ),
+      align,
+    );
 
   const columns: CrmColumn<JournalRow>[] = [
     column(
@@ -279,10 +292,9 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
       (row, index) =>
         row.kind === "draft" ? (
           row.index === 0 ? (
-            <SheetInputCell
+            <SheetDateCell
               row={index}
               column="date"
-              type="date"
               label={text.date}
               value={row.entry.bookDate}
               disabled={busy}
@@ -299,7 +311,7 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
             row.first ? dayWords(row.entry.bookDate) : "",
           )
         ),
-      { width: 124 },
+      { width: 104, minWidth: 96 },
     ),
     column(
       "number",
@@ -324,7 +336,7 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
               text.number,
               row.first ? `#${row.number}` : "",
             ),
-      { width: 64 },
+      { width: 88, minWidth: 56 },
     ),
     column(
       "memo",
@@ -386,7 +398,7 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
           </div>
         );
       },
-      { minWidth: 180 },
+      { width: 190, minWidth: 160 },
     ),
     column(
       "account",
@@ -420,7 +432,7 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
             onChange={(patch) => changeLine(row.entry, row.line.key, patch)}
           />
         ),
-      { width: 150 },
+      { width: 236 },
     ),
     ...(["debit", "credit"] as const).map((side) =>
       column(
@@ -471,7 +483,7 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
                   }
                 />
               ) : null,
-            { width: 44 },
+            { width: 44, minWidth: 40 },
           ),
         ]),
   ];
@@ -548,14 +560,16 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
   return (
     <div className="books-sheet">
       <div className="books-sheet-tools">
-        <input
-          type="search"
-          className="books-search"
-          placeholder={text.search}
-          aria-label={text.search}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
+        <label className="books-search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            type="search"
+            placeholder={text.search}
+            aria-label={text.search}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
         <label className="books-switch">
           <Switch checked={showAll} onCheckedChange={setShowAll} />
           {text.showReversed}
@@ -792,7 +806,7 @@ function DraftBar(
       <div className="books-draft-bar">
         {correction ? (
           <input
-            className="books-reason"
+            className="books-field books-reason"
             aria-label={text.correctionReason}
             placeholder={text.correctionReason}
             maxLength={200}
@@ -908,7 +922,7 @@ function ReverseBar(
         <input
           // The reason is the one field of a reversal.
           autoFocus
-          className="books-reason"
+          className="books-field books-reason"
           aria-label={text.reverseReason}
           placeholder={text.reverseReason}
           maxLength={200}

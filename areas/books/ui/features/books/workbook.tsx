@@ -531,6 +531,14 @@ export function Workbook(
             label: text.journal,
             selected: sheet === "journal",
             select: () => setSheet("journal"),
+            ...(waiting.length === 0
+              ? {}
+              : {
+                  attention: {
+                    count: waiting.length,
+                    label: messages.journal.waitingCount(waiting.length),
+                  },
+                }),
           },
           {
             id: "accounts",

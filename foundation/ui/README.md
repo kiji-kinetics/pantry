@@ -366,6 +366,18 @@ The preview at `/gradients-preview.html` shows both on a hero panel.
 (`Switch.Root` + `Switch.Thumb`) for accessible boolean toggles with form input
 support. Import both from `../../ui`.
 
+### DateField
+
+`DateField` (`date-field.tsx` + `date-field.css`) is the date control of the
+Portal: a button that shows a date in words and opens a calendar of one month
+in a `Popover`. Use it in place of `<input type="date">`, which opens the date
+picker of the system. The value is a calendar date as `YYYY-MM-DD`. `format`
+changes the words on the button, `min` and `max` limit the choice, and
+`trigger` passes more props to the button, such as the cell of a `SheetGrid`
+and its keys. In the calendar the arrow keys move the day, Page Up and Page
+Down change the month, and Enter chooses. The Books journal uses it for the
+date of a typed entry.
+
 ### Canvas pages
 
 A canvas page gives its whole window to one working surface, such as the menu

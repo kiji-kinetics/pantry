@@ -211,6 +211,13 @@ function demoEntries(now: number): LedgerEntry[] {
         ["purchases", "debit", 146_880],
         ["ordinary_deposits", "credit", 146_880],
       ]);
+    // The card company pays the card sales of the month into the bank.
+    const cardDate = `${month}-20`;
+    if (cardDate <= todayText)
+      add(cardDate, "Card sales paid in", `manual:card-${month}`, [
+        ["ordinary_deposits", "debit", 880_000],
+        ["accounts_receivable", "credit", 880_000],
+      ]);
     const payDate = `${month}-25`;
     if (payDate <= todayText)
       add(payDate, "Wages", `manual:wages-${month}`, [
