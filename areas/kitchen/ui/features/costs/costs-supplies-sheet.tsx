@@ -11,10 +11,13 @@ import {
 } from "@kiji-kinetics/ui/formatting";
 import {
   CrmBar,
-  CrmTable,
-  CrmTag,
-  Select,
   type CrmColumn,
+  CrmTag,
+  handleSheetCellMouseDown,
+  handleSheetKeyDown,
+  readonlySheetCell,
+  Select,
+  SheetGrid,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { compatibleUnitsForBase, formatCostQuantity } from "./api";
@@ -30,10 +33,6 @@ import {
   type ProjectedCostsSheet,
   type SupplyRowDraft,
 } from "./costs-sheet-draft";
-import {
-  handleCellBoxMouseDown,
-  handleSheetKeyDown,
-} from "./costs-sheet-focus";
 import { type DirtyInspection } from "./costs-sheet-grid";
 import {
   CellPeerOutline,
@@ -41,7 +40,6 @@ import {
   type PresenceIndex,
 } from "./costs-sheet-presence";
 import { SupplyBadge } from "./costs-ui";
-import { readonlyGridCell } from "./costs-grid-cells";
 
 type SupplyNumberField = Exclude<keyof SupplyRowDraft, "packUnit">;
 
@@ -168,9 +166,9 @@ export function CostsSuppliesSheet(
     const peers = presence.peersByCell.get(key);
     return (
       <div
-        className={`costs-cell-box${peers?.length ? " has-peer" : ""}`}
+        className={`sheet-cell${peers?.length ? " has-peer" : ""}`}
         style={peerCellStyle(peers)}
-        onMouseDown={handleCellBoxMouseDown}
+        onMouseDown={handleSheetCellMouseDown}
       >
         <CellPeerOutline peers={peers} below={rowIndex === 0} />
         {cell.prefix}
@@ -267,9 +265,9 @@ export function CostsSuppliesSheet(
         const allowedUnits = compatibleUnitsForBase(item.baseUnit);
         return (
           <div
-            className={`costs-cell-box is-select${peers?.length ? " has-peer" : ""}`}
+            className={`sheet-cell is-select${peers?.length ? " has-peer" : ""}`}
             style={peerCellStyle(peers)}
-            onMouseDown={handleCellBoxMouseDown}
+            onMouseDown={handleSheetCellMouseDown}
           >
             <CellPeerOutline peers={peers} below={rowIndex === 0} />
             <Select.Root
@@ -346,7 +344,7 @@ export function CostsSuppliesSheet(
       value: (item) => usageByItemId.get(item.id)?.usedInProductCount ?? 0,
       cellProps: (item) => ({ cellKey: `supply:${item.id}:usedIn` }),
       render: (item, rowIndex) =>
-        readonlyGridCell(
+        readonlySheetCell(
           rowIndex,
           "usedIn",
           words.usedInCell(item.name),
@@ -367,7 +365,7 @@ export function CostsSuppliesSheet(
         cellKey: `supply:${item.id}:dailySpend`,
       }),
       render: (item, rowIndex) =>
-        readonlyGridCell(
+        readonlySheetCell(
           rowIndex,
           "dailySpend",
           words.dailySpendCell(item.name),
@@ -402,7 +400,7 @@ export function CostsSuppliesSheet(
         const daily = Math.round(
           (usageByItemId.get(item.id)?.tenPctHikeWeeklyImpactMinor ?? 0) / 7,
         );
-        return readonlyGridCell(
+        return readonlySheetCell(
           rowIndex,
           "priceRise",
           words.priceRiseCell(item.name),
@@ -428,7 +426,7 @@ export function CostsSuppliesSheet(
       }),
       render: (item, rowIndex) => {
         const usage = usageByItemId.get(item.id);
-        return readonlyGridCell(
+        return readonlySheetCell(
           rowIndex,
           "usage7d",
           words.usageCell(item.name),
@@ -530,7 +528,7 @@ export function CostsSuppliesSheet(
         return (
           <button
             type="button"
-            className="costs-cell-box is-readonly is-align-start costs-tier-cell-btn"
+            className="sheet-cell is-readonly is-align-start costs-tier-cell-btn"
             data-sheet-row={rowIndex}
             data-sheet-col="tier"
             aria-label={words.tierCell(item.name)}
@@ -560,7 +558,7 @@ export function CostsSuppliesSheet(
           onChange={(raw) => updateNumber(pickedItem, pickedField, raw)}
         />
       )}
-      <CrmTable
+      <SheetGrid
         key="supplies"
         className="costs-crm-sheet"
         label={words.sheet}
@@ -694,7 +692,7 @@ function renderSupplyCoverageCell(
       : words.notCounted;
 
   return (
-    <div className="costs-cell-box is-lot-cell">
+    <div className="sheet-cell is-lot-cell">
       <button
         type="button"
         className="costs-lot-cell-btn"

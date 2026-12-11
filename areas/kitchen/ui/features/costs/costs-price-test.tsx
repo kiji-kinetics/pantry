@@ -22,12 +22,15 @@ import {
 import {
   Button,
   CrmBar,
-  CrmTable,
-  CrmTag,
-  ProductThumb,
-  Select,
   type CrmColumn,
   type CrmSummaryRow,
+  CrmTag,
+  handleSheetCellMouseDown,
+  handleSheetKeyDown,
+  ProductThumb,
+  readonlySheetCell,
+  Select,
+  SheetGrid,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import type { CostsEngineInput } from "./costs-engine-input";
@@ -36,11 +39,6 @@ import {
   changesForPriceSensitivity,
   changesForPriceTest,
 } from "./costs-sheet-draft";
-import { readonlyGridCell } from "./costs-grid-cells";
-import {
-  handleCellBoxMouseDown,
-  handleSheetKeyDown,
-} from "./costs-sheet-focus";
 import {
   CellPeerOutline,
   peerCellStyle,
@@ -377,7 +375,7 @@ function PriceTestTable(
     content: React.ReactNode,
     align: "start" | "end" = "end",
   ): React.ReactNode =>
-    readonlyGridCell(
+    readonlySheetCell(
       rowIndex,
       column,
       `${row.productTitle}: ${label}`,
@@ -484,9 +482,9 @@ function PriceTestTable(
         const level = props.sensitivityOf(row.productId);
         return (
           <div
-            className={`costs-cell-box is-select${peers?.length ? " has-peer" : ""}`}
+            className={`sheet-cell is-select${peers?.length ? " has-peer" : ""}`}
             style={peerCellStyle(peers)}
-            onMouseDown={handleCellBoxMouseDown}
+            onMouseDown={handleSheetCellMouseDown}
           >
             <CellPeerOutline peers={peers} below={rowIndex === 0} />
             <Select.Root
@@ -608,7 +606,7 @@ function PriceTestTable(
       ) : null,
   };
   return (
-    <CrmTable
+    <SheetGrid
       key="pricing"
       className="costs-crm-sheet costs-price-table"
       label={text.table}

@@ -210,7 +210,7 @@ export function renderSupplyLotCostCell(
   const words = COSTS_MESSAGES[portalLanguage()].lots;
 
   return (
-    <div className="costs-cell-box is-lot-cell">
+    <div className="sheet-cell is-lot-cell">
       <button
         type="button"
         className="costs-lot-cell-btn"

@@ -14,12 +14,12 @@ import type {
 } from "@kiji-kinetics/kitchen-control-api";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
-  CrmTable,
-  Select,
   type CrmColumn,
   type CrmRowAction,
+  handleSheetKeyDown,
+  Select,
+  SheetGrid,
 } from "@kiji-kinetics/ui/index";
-import { handleSheetKeyDown } from "./costs-sheet-focus";
 import {
   CellPeerOutline,
   peerCellStyle,
@@ -365,7 +365,7 @@ export function CostsActualsSheet(
     const peers = presence.peersByCell.get(cellKey);
     return (
       <div
-        className={`costs-cell-box is-readonly${opts.alignStart ? " is-align-start" : ""}${peers?.length ? " has-peer" : ""}`}
+        className={`sheet-cell is-readonly${opts.alignStart ? " is-align-start" : ""}${peers?.length ? " has-peer" : ""}`}
         style={peerCellStyle(peers)}
         tabIndex={0}
         data-sheet-row={opts.rowIndex}
@@ -709,7 +709,7 @@ export function CostsActualsSheet(
   ];
 
   return (
-    <CrmTable
+    <SheetGrid
       key={`actuals-${windowDays}`}
       className="costs-crm-sheet"
       label={words.sheet(windowDays)}

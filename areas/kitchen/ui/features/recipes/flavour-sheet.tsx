@@ -9,16 +9,14 @@ import type {
 } from "@kiji-kinetics/kitchen-control-api";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
-  CrmTable,
-  Select,
   type CrmColumn,
   type CrmSummaryRow,
-} from "@kiji-kinetics/ui/index";
-import { readonlyGridCell } from "../costs/costs-grid-cells";
-import {
-  handleCellBoxMouseDown,
+  handleSheetCellMouseDown,
   handleSheetKeyDown,
-} from "../costs/costs-sheet-focus";
+  readonlySheetCell,
+  Select,
+  SheetGrid,
+} from "@kiji-kinetics/ui/index";
 import { unitCostText } from "./api";
 import {
   draftCost,
@@ -192,7 +190,7 @@ export function FlavourSheet(props: Props): React.ReactNode {
         entry.kind === "line" ? (itemOf(entry.row.itemId)?.name ?? null) : null,
       render: (entry, rowIndex) => {
         if (entry.kind !== "line")
-          return readonlyGridCell(
+          return readonlySheetCell(
             rowIndex,
             "ingredient",
             entry.kind === "name" ? words.flavourName : words.outputItem,
@@ -275,7 +273,7 @@ export function FlavourSheet(props: Props): React.ReactNode {
                 props.chooseUnit(entry.row, unit);
               },
             })
-          : readonlyGridCell(rowIndex, "unit", words.unit, ""),
+          : readonlySheetCell(rowIndex, "unit", words.unit, ""),
     },
     ...members.map((member): CrmColumn<GridRow> => {
       const column = columnOf(member);
@@ -305,8 +303,8 @@ export function FlavourSheet(props: Props): React.ReactNode {
           if (entry.kind === "name")
             return (
               <div
-                className="costs-cell-box recipe-flavour-name"
-                onMouseDown={handleCellBoxMouseDown}
+                className="sheet-cell recipe-flavour-name"
+                onMouseDown={handleSheetCellMouseDown}
               >
                 <input
                   type="text"
@@ -343,8 +341,8 @@ export function FlavourSheet(props: Props): React.ReactNode {
             const { output } = member.draft;
             return (
               <div
-                className="costs-cell-box is-select"
-                onMouseDown={handleCellBoxMouseDown}
+                className="sheet-cell is-select"
+                onMouseDown={handleSheetCellMouseDown}
               >
                 <Select.Root
                   items={[
@@ -392,10 +390,7 @@ export function FlavourSheet(props: Props): React.ReactNode {
           const { row } = entry;
           const tone = flavourCellTone(member, base, row.itemId, items);
           return (
-            <div
-              className="costs-cell-box"
-              onMouseDown={handleCellBoxMouseDown}
-            >
+            <div className="sheet-cell" onMouseDown={handleSheetCellMouseDown}>
               <input
                 type="text"
                 inputMode="decimal"
@@ -604,7 +599,7 @@ export function FlavourSheet(props: Props): React.ReactNode {
         ) : null}
       </fieldset>
       <div className="costs-sheet-page recipe-sheet-grid">
-        <CrmTable
+        <SheetGrid
           key={`flavour-sheet:${base.id}`}
           className="costs-crm-sheet recipe-sheet-table recipe-flavour-table"
           label={words.linesOf(

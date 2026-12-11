@@ -346,8 +346,8 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
   the labels. **COM-05** owns configuration drafts and their chat card.
 - The Recipes page (`features/recipes/`) edits commerce recipes. A row opens its
   recipe as a sheet in the list (`recipe-sheet.tsx`): the name, the output, and one
-  grid row for each ingredient with its quantity, its unit and its cost. The grid is a
-  Costs & margins sheet (`costs-sheet-focus.ts` moves the focus). A save makes a new
+  grid row for each ingredient with its quantity, its unit and its cost. The grid is the
+  shared `SheetGrid` of `@kiji-kinetics/ui`, as in Costs & margins. A save makes a new
   revision; changes that are not saved stay with their row. A person chooses the unit
   that a line shows (g or kg, ml or L); the choice stays on the device, and the engine
   keeps each quantity in the base unit of its item. The page does not read a workflow.

@@ -245,7 +245,7 @@ button:where(.pantry-select-trigger).costs-recipe-picker {
   height: 40px;
 }
 
-.costs-recipe-lines-table tbody .costs-cell-box {
+.costs-recipe-lines-table tbody .sheet-cell {
   min-height: 39px;
 }
 

@@ -161,14 +161,17 @@
   gap: 8px;
   min-width: 0;
 }
+.recipe-sheet-grid .sheet-grid {
+  --sheet-bg: var(--ground);
+}
 /* The sheet is as tall as its lines: the page scrolls, not the grid. */
 .recipe-sheet-grid .recipe-sheet-table .crm-scroll {
   min-block-size: 0;
   max-block-size: none;
 }
 .recipe-sheet-grid .recipe-sheet-table tfoot .crm-summary-row td {
-  border-block-start-color: var(--costs-border);
-  background: var(--costs-subtle);
+  border-block-start-color: var(--sheet-border);
+  background: var(--sheet-subtle);
   font-weight: 600;
 }
 .recipe-sheet-grid .recipe-sheet-table .crm-table-status {
@@ -261,7 +264,7 @@
  * A part: an ingredient that another recipe makes. Its row links to that
  * recipe, and a second line says how much of the recipe it needs.
  */
-.recipe-sheet-grid .costs-cell-box.recipe-sheet-part {
+.recipe-sheet-grid .sheet-cell.recipe-sheet-part {
   flex-wrap: wrap;
   align-content: center;
   row-gap: 1px;
@@ -571,7 +574,7 @@
   font-weight: 500;
 }
 /* The name of a flavour, and the button that takes the flavour out. */
-.recipe-sheet-grid .costs-cell-box.recipe-flavour-name {
+.recipe-sheet-grid .sheet-cell.recipe-flavour-name {
   display: flex;
   align-items: center;
 }

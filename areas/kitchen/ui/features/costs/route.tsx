@@ -62,10 +62,13 @@ import {
   RecoverableError,
 } from "@kiji-kinetics/ui/page-components";
 import {
-  CrmTable,
-  Select,
   type CrmColumn,
   type CrmRowAction,
+  handleSheetCellMouseDown,
+  handleSheetKeyDown,
+  Select,
+  selectInputSafely,
+  SheetGrid,
 } from "@kiji-kinetics/ui/index";
 import {
   costsError,
@@ -100,12 +103,7 @@ import {
   selectionKeyForProductColumn,
   type CostFormulaBarColumn,
 } from "./costs-formula-bar";
-import {
-  handleCellBoxMouseDown,
-  handleSheetKeyDown,
-  isCostsUndoRedoTarget,
-  selectInputSafely,
-} from "./costs-sheet-focus";
+import { isCostsUndoRedoTarget } from "./costs-sheet-focus";
 import {
   buildSheetWritePayload,
   inspectDirtyCells,
@@ -2138,10 +2136,10 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
 
     return (
       <div
-        className={`costs-cell-box${compact ? " is-compact" : ""}${peers?.length ? " has-peer" : ""}${hasCustomFx ? " has-formula" : ""}${isOverridden ? " is-overridden" : ""}${isActiveBarTarget ? " is-fx-target" : ""}`}
+        className={`sheet-cell${compact ? " is-compact" : ""}${peers?.length ? " has-peer" : ""}${hasCustomFx ? " has-formula" : ""}${isOverridden ? " is-overridden" : ""}${isActiveBarTarget ? " is-target" : ""}`}
         style={peerCellStyle(peers)}
         title={titleText}
-        onMouseDown={handleCellBoxMouseDown}
+        onMouseDown={handleSheetCellMouseDown}
       >
         <CellPeerOutline peers={peers} below={rowIndex === 0} />
         {leadAdornment}
@@ -2317,7 +2315,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               state.activeFormulaColumn === "spoil";
             return (
               <div
-                className={`costs-cell-box is-readonly${peers?.length ? " has-peer" : ""}${isActiveBarTarget ? " is-fx-target" : ""}`}
+                className={`sheet-cell is-readonly${peers?.length ? " has-peer" : ""}${isActiveBarTarget ? " is-target" : ""}`}
                 style={peerCellStyle(peers)}
                 tabIndex={0}
                 data-sheet-row={rowIndex}
@@ -2491,7 +2489,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           );
           return (
             <div
-              className={`costs-cell-box is-readonly${peers?.length ? " has-peer" : ""}${isActiveBarTarget ? " is-fx-target" : ""}`}
+              className={`sheet-cell is-readonly${peers?.length ? " has-peer" : ""}${isActiveBarTarget ? " is-target" : ""}`}
               style={peerCellStyle(peers)}
               tabIndex={0}
               data-sheet-row={rowIndex}
@@ -2620,7 +2618,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     ];
 
     return (
-      <CrmTable
+      <SheetGrid
         key="margins"
         className="costs-crm-sheet"
         label={words.marginsSheet}
@@ -2680,9 +2678,9 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           const dayFormatted = String(row.weekUnits[dayIdx] ?? 0);
           return (
             <div
-              className={`costs-cell-box is-compact${dayPeers?.length ? " has-peer" : ""}`}
+              className={`sheet-cell is-compact${dayPeers?.length ? " has-peer" : ""}`}
               style={peerCellStyle(dayPeers)}
-              onMouseDown={handleCellBoxMouseDown}
+              onMouseDown={handleSheetCellMouseDown}
             >
               <CellPeerOutline peers={dayPeers} below={rowIndex === 0} />
               <input
@@ -2753,7 +2751,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         }),
         render: (row, rowIndex) => (
           <div
-            className="costs-cell-box is-readonly"
+            className="sheet-cell is-readonly"
             tabIndex={0}
             data-sheet-row={rowIndex}
             data-sheet-col="sevenDayUnits"
@@ -2779,7 +2777,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         }),
         render: (row, rowIndex) => (
           <div
-            className="costs-cell-box is-readonly"
+            className="sheet-cell is-readonly"
             tabIndex={0}
             data-sheet-row={rowIndex}
             data-sheet-col="avgDay"
@@ -2805,7 +2803,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         }),
         render: (row, rowIndex) => (
           <div
-            className="costs-cell-box is-readonly"
+            className="sheet-cell is-readonly"
             tabIndex={0}
             data-sheet-row={rowIndex}
             data-sheet-col="sevenDayGross"
@@ -2836,7 +2834,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         }),
         render: (row, rowIndex) => (
           <div
-            className="costs-cell-box is-readonly"
+            className="sheet-cell is-readonly"
             tabIndex={0}
             data-sheet-row={rowIndex}
             data-sheet-col="sevenDayContrib"
@@ -2863,7 +2861,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     ];
 
     return (
-      <CrmTable
+      <SheetGrid
         key="weekly"
         className="costs-crm-sheet"
         label={words.weeklySheet}

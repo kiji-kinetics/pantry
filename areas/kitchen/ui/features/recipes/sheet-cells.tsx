@@ -8,13 +8,14 @@ import {
   type MadeItems,
   type RecipeCollection,
 } from "@kiji-kinetics/kitchen-control-api";
-import { Button, Select } from "@kiji-kinetics/ui/index";
-import { compatibleUnitsForBase } from "../costs/api";
-import { readonlyGridCell } from "../costs/costs-grid-cells";
 import {
-  handleCellBoxMouseDown,
+  Button,
+  handleSheetCellMouseDown,
   handleSheetKeyDown,
-} from "../costs/costs-sheet-focus";
+  readonlySheetCell,
+  Select,
+} from "@kiji-kinetics/ui/index";
+import { compatibleUnitsForBase } from "../costs/api";
 import type { RecipesText } from "./recipes-messages";
 
 /*
@@ -109,8 +110,8 @@ export function IngredientCell(
   const others = choices.filter((choice) => !choice.part);
   return (
     <div
-      className={`costs-cell-box is-select${maker === undefined ? "" : " recipe-sheet-part"}`}
-      onMouseDown={handleCellBoxMouseDown}
+      className={`sheet-cell is-select${maker === undefined ? "" : " recipe-sheet-part"}`}
+      onMouseDown={handleSheetCellMouseDown}
     >
       <Select.Root
         items={[{ value: "", label: words.chooseIngredient }, ...choices]}
@@ -195,7 +196,7 @@ export function unitCell(
   const units =
     props.baseUnit === undefined ? [] : compatibleUnitsForBase(props.baseUnit);
   if (unit === null || units.length < 2)
-    return readonlyGridCell(
+    return readonlySheetCell(
       rowIndex,
       "unit",
       props.label,
@@ -203,8 +204,8 @@ export function unitCell(
     );
   return (
     <div
-      className="costs-cell-box is-select"
-      onMouseDown={handleCellBoxMouseDown}
+      className="sheet-cell is-select"
+      onMouseDown={handleSheetCellMouseDown}
     >
       <Select.Root
         items={units.map((choice) => ({

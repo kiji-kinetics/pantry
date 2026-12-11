@@ -14,17 +14,15 @@ import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
   CrmBar,
-  CrmTable,
-  Select,
   type CrmColumn,
   type CrmSummaryRow,
+  handleSheetCellMouseDown,
+  handleSheetKeyDown,
+  readonlySheetCell,
+  Select,
+  SheetGrid,
 } from "@kiji-kinetics/ui/index";
 import { formatCostQuantity, formatCostRate } from "../costs/api";
-import { readonlyGridCell } from "../costs/costs-grid-cells";
-import {
-  handleCellBoxMouseDown,
-  handleSheetKeyDown,
-} from "../costs/costs-sheet-focus";
 import {
   blankLine,
   draftCost,
@@ -253,7 +251,7 @@ export function RecipeSheet(props: Props): React.ReactNode {
         return line.amount !== "" && Number.isFinite(amount) ? amount : null;
       },
       render: (line, rowIndex) => (
-        <div className="costs-cell-box" onMouseDown={handleCellBoxMouseDown}>
+        <div className="sheet-cell" onMouseDown={handleSheetCellMouseDown}>
           <input
             type="text"
             inputMode="decimal"
@@ -315,7 +313,7 @@ export function RecipeSheet(props: Props): React.ReactNode {
           }
         : {}),
       render: (line, rowIndex) =>
-        readonlyGridCell(
+        readonlySheetCell(
           rowIndex,
           "share",
           words.shareOf(lineName(line, rowIndex)),
@@ -355,7 +353,7 @@ export function RecipeSheet(props: Props): React.ReactNode {
       format: money,
       render: (line, rowIndex) => {
         const value = cost.lines.get(line.key) ?? null;
-        return readonlyGridCell(
+        return readonlySheetCell(
           rowIndex,
           "cost",
           words.costOf(lineName(line, rowIndex)),
@@ -541,7 +539,7 @@ export function RecipeSheet(props: Props): React.ReactNode {
         ) : null}
       </fieldset>
       <div className="costs-sheet-page recipe-sheet-grid">
-        <CrmTable
+        <SheetGrid
           key={`recipe-sheet:${props.recipeId}`}
           className="costs-crm-sheet recipe-sheet-table"
           label={words.linesOf(

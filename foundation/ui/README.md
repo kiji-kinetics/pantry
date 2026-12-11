@@ -1142,6 +1142,30 @@ inbox use this table with their existing filters, pagination, record links,
 detail panels, and governed status controls. Commerce quantities use display
 columns to retain exact source formatting and units.
 
+### Sheet grids
+
+`SheetGrid` is a `CrmTable` drawn as a spreadsheet: it takes the same props, and
+its cells are dense, fill their column and have one hairline edge. Build an
+editable cell as a `.sheet-cell` around one control. The control carries
+`data-sheet-row` (the row index) and `data-sheet-col` (the column id) and calls
+`handleSheetKeyDown(event, row, column, commit?)` on a key, and the cell calls
+`handleSheetCellMouseDown` on a press, so that a press anywhere in the cell
+selects its control. `readonlySheetCell(row, column, label, content, align?)`
+makes a cell that the keys reach and nobody types in, such as a total.
+
+The keys are those of a spreadsheet: Enter and the down arrow go down,
+Shift+Enter and the up arrow go up, the left and right arrows go across, and Tab
+wraps to the next row. In a field that starts with `=` (a formula), the left and
+right arrows move the caret until it reaches an end of the text. The moves stay
+inside the table of the cell and skip a disabled control.
+
+The cell modifiers are `is-readonly`, `is-compact`, `is-select` and
+`is-align-start`; `is-target` marks the cell that a formula bar edits. The
+colours are the `--sheet-*` tokens of the grid, from the Portal tokens of the
+theme. A page that draws the sheet on another ground sets `--sheet-bg` on the
+grid, as the recipe sheet of Kitchen does. The Costs & margins workbook and the
+recipe sheets use it.
+
 ### Reads and writes
 
 `useLatestRead` and `useMutation` are the one way to read and to change a

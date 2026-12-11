@@ -16,12 +16,15 @@ import {
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
   CrmBar,
-  CrmTable,
-  ProductThumb,
-  Select,
-  crmHeatBackground,
   type CrmColumn,
+  crmHeatBackground,
   type CrmSummaryRow,
+  handleSheetCellMouseDown,
+  handleSheetKeyDown,
+  ProductThumb,
+  readonlySheetCell,
+  Select,
+  SheetGrid,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { quantityText } from "../recipes/api";
@@ -29,15 +32,10 @@ import { COSTS_MESSAGES } from "./costs-messages";
 import { COSTS_RECIPES_MESSAGES } from "./costs-recipes-messages";
 import { changesForSupplyPatch, currencyDigits } from "./costs-sheet-draft";
 import {
-  handleCellBoxMouseDown,
-  handleSheetKeyDown,
-} from "./costs-sheet-focus";
-import {
   CellPeerOutline,
   peerCellStyle,
   type PresenceIndex,
 } from "./costs-sheet-presence";
-import { readonlyGridCell } from "./costs-grid-cells";
 import type { WhatIfResult } from "./costs-what-if";
 import "./costs-recipes.css";
 
@@ -388,7 +386,7 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
     const unitShort = costsText.unitShort[line.unit];
     const cell = editable.get(line.inventoryItemId);
     if (cell === undefined)
-      return readonlyGridCell(
+      return readonlySheetCell(
         rowIndex,
         "in_batch",
         text.inBatchCell(line.name),
@@ -397,9 +395,9 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
     const peers = props.presence.peersByCell.get(cell.cellKey);
     return (
       <div
-        className={`costs-cell-box${peers?.length ? " has-peer" : ""}`}
+        className={`sheet-cell${peers?.length ? " has-peer" : ""}`}
         style={peerCellStyle(peers)}
-        onMouseDown={handleCellBoxMouseDown}
+        onMouseDown={handleSheetCellMouseDown}
       >
         <CellPeerOutline peers={peers} below={rowIndex === 0} />
         {props.dirtyRecipeKeys.has(cell.cellKey) ? (
@@ -462,7 +460,7 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
       value: (line) => line.effectiveRatePerBaseUnitMinor,
       // The source of the price stands before it in a word; the hover has it in full.
       render: (line, rowIndex) =>
-        readonlyGridCell(
+        readonlySheetCell(
           rowIndex,
           "price",
           text.priceCell(line.name),
@@ -494,7 +492,7 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
       value: (line) => Math.round(line.costPerBatchMinor),
       format: money,
       render: (line, rowIndex) =>
-        readonlyGridCell(
+        readonlySheetCell(
           rowIndex,
           "cost_batch",
           text.costBatchCell(line.name),
@@ -523,7 +521,7 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
       value: (line) => Math.round(line.costPerUnitMinor),
       format: money,
       render: (line, rowIndex) =>
-        readonlyGridCell(
+        readonlySheetCell(
           rowIndex,
           "per_piece",
           text.perPieceCell(line.name),
@@ -548,7 +546,7 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
       ) : null,
   };
   return (
-    <CrmTable
+    <SheetGrid
       key={`recipe-lines:${product.productId}`}
       className="costs-crm-sheet costs-recipe-lines-table"
       label={text.lines}
@@ -982,7 +980,7 @@ function AllRecipesGrid(
           <ProductSelect {...props} className="costs-matrix-picker" size="sm" />
         </span>
       </div>
-      <CrmTable
+      <SheetGrid
         key="recipes-matrix"
         className="costs-crm-sheet costs-matrix-table"
         label={text.grid}

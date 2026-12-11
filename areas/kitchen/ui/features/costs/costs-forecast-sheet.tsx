@@ -15,7 +15,13 @@ import {
   forecastReadonlySelectionKey,
   forecastWeekIndexCellKey,
 } from "@kiji-kinetics/costs-sheet-crdt";
-import { CrmTable, Select, type CrmColumn } from "@kiji-kinetics/ui/index";
+import {
+  type CrmColumn,
+  handleSheetCellMouseDown,
+  handleSheetKeyDown,
+  Select,
+  SheetGrid,
+} from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
@@ -26,10 +32,6 @@ import {
 import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
 import { CostsSimulationOverlay } from "./costs-simulation-overlay";
 import { minorToMajorString } from "./costs-sheet-draft";
-import {
-  handleCellBoxMouseDown,
-  handleSheetKeyDown,
-} from "./costs-sheet-focus";
 import {
   CellPeerOutline,
   peerCellStyle,
@@ -247,14 +249,8 @@ export function CostsForecastControlsBar(
     onChangeCapexRaw: (raw: string) => void;
   }>,
 ): React.ReactNode {
-  const {
-    plan,
-    currencySymbol,
-    digits,
-    canEdit,
-    focusedCell,
-    presence,
-  } = props;
+  const { plan, currencySymbol, digits, canEdit, focusedCell, presence } =
+    props;
 
   const words = useMessages(COSTS_MESSAGES).forecast;
   const curveItems = DEMAND_CURVES.map((value) => ({
@@ -547,7 +543,10 @@ export function CostsForecastTrajectoryChart(
 
   let peakWeekIdx = 0;
   for (let i = 1; i < weeks.length; i += 1) {
-    if ((weeks[i]?.demandIndexPct ?? 0) > (weeks[peakWeekIdx]?.demandIndexPct ?? 0)) {
+    if (
+      (weeks[i]?.demandIndexPct ?? 0) >
+      (weeks[peakWeekIdx]?.demandIndexPct ?? 0)
+    ) {
       peakWeekIdx = i;
     }
   }
@@ -738,9 +737,7 @@ export function CostsForecastTrajectoryChart(
                 x={xForWeek(idx)}
                 y={109}
                 fill={
-                  isHighlighted
-                    ? "var(--costs-ink)"
-                    : "var(--costs-ink-muted)"
+                  isHighlighted ? "var(--costs-ink)" : "var(--costs-ink-muted)"
                 }
                 fontWeight={isHighlighted ? 600 : 400}
               >
@@ -860,9 +857,9 @@ export function CostsForecastSheet(
           const formatted = String(wk.demandIndexPct);
           return (
             <div
-              className={`costs-cell-box is-compact${peers?.length ? " has-peer" : ""}`}
+              className={`sheet-cell is-compact${peers?.length ? " has-peer" : ""}`}
               style={peerCellStyle(peers)}
-              onMouseDown={handleCellBoxMouseDown}
+              onMouseDown={handleSheetCellMouseDown}
             >
               <CellPeerOutline peers={peers} below={rowIndex === 0} />
               <input
@@ -902,7 +899,7 @@ export function CostsForecastSheet(
 
         return (
           <div
-            className={`costs-cell-box is-readonly${row.emphasis === "section" ? " is-forecast-section" : ""}${peers?.length ? " has-peer" : ""}`}
+            className={`sheet-cell is-readonly${row.emphasis === "section" ? " is-forecast-section" : ""}${peers?.length ? " has-peer" : ""}`}
             style={peerCellStyle(peers)}
             tabIndex={0}
             data-sheet-row={rowIndex}
@@ -930,9 +927,7 @@ export function CostsForecastSheet(
       minWidth: 214,
       value: (row) => row.label,
       render: (row) => (
-        <span
-          className={`costs-forecast-row-label is-${row.emphasis}`}
-        >
+        <span className={`costs-forecast-row-label is-${row.emphasis}`}>
           {row.label}
         </span>
       ),
@@ -954,7 +949,7 @@ export function CostsForecastSheet(
         const rendered = renderForecastTotalValue(row.id, forecast, words);
         return (
           <div
-            className={`costs-cell-box is-readonly is-forecast-total${row.emphasis === "section" ? " is-forecast-section" : ""}${peers?.length ? " has-peer" : ""}`}
+            className={`sheet-cell is-readonly is-forecast-total${row.emphasis === "section" ? " is-forecast-section" : ""}${peers?.length ? " has-peer" : ""}`}
             style={peerCellStyle(peers)}
             tabIndex={0}
             data-sheet-row={rowIndex}
@@ -974,7 +969,7 @@ export function CostsForecastSheet(
   ];
 
   return (
-    <CrmTable
+    <SheetGrid
       key="forecast"
       className="costs-crm-sheet costs-forecast-crm-sheet"
       label={words.sheet}
@@ -1067,7 +1062,8 @@ function renderForecastWeekValue(
   plainText: string;
   tooltip: string;
 }> {
-  const exact = (minor: number) => formatMoneyMinor(Math.round(minor), currency);
+  const exact = (minor: number) =>
+    formatMoneyMinor(Math.round(minor), currency);
   const compact = (minor: number) => formatCompactMoney(minor, currency);
 
   switch (rowId) {
@@ -1224,7 +1220,8 @@ function renderForecastTotalValue(
 }> {
   const s = forecast.summary;
   const { currency } = s;
-  const exact = (minor: number) => formatMoneyMinor(Math.round(minor), currency);
+  const exact = (minor: number) =>
+    formatMoneyMinor(Math.round(minor), currency);
   const compact = (minor: number) => formatCompactMoney(minor, currency);
 
   switch (rowId) {
@@ -1291,7 +1288,10 @@ function renderForecastTotalValue(
       };
     }
     case "operating_profit": {
-      const txt = formatCompactSignedMoney(s.totalOperatingProfitMinor, currency);
+      const txt = formatCompactSignedMoney(
+        s.totalOperatingProfitMinor,
+        currency,
+      );
       const cls =
         s.totalOperatingProfitMinor >= 0 ? "costs-val-pos" : "costs-val-neg";
       return {

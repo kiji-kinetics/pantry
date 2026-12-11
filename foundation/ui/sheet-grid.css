@@ -1,0 +1,246 @@
+/* SheetGrid: the shared table drawn as a spreadsheet. A cell fills its
+   column, its control has no edge of its own, and the focus is a ring on the
+   cell. The colours are the Portal tokens of the person's theme; a page that
+   draws the sheet on a different ground sets --sheet-bg on the grid. */
+
+:where(.sheet-grid) {
+  --sheet-bg: var(--paper);
+  --sheet-subtle: color-mix(in oklch, var(--paper), var(--surface) 55%);
+  --sheet-ink: var(--ink-strong);
+  --sheet-ink-2: var(--ink);
+  --sheet-ink-muted: var(--ink-2);
+  --sheet-ink-faint: var(--ink-3);
+  --sheet-border: var(--border);
+  --sheet-border-soft: color-mix(in oklch, var(--border) 65%, transparent);
+  --sheet-shadow-xs: 0 1px 2px rgba(15, 15, 17, 0.03);
+  --sheet-focus: #2563eb;
+}
+
+/* In the dark theme the sheet sits flat on the ground. */
+[data-portal-theme="dark"] :where(.sheet-grid) {
+  --sheet-bg: var(--ground);
+  --sheet-subtle: var(--surface);
+}
+
+/* The control of a cell shows no focus of its own: the cell draws it. */
+.sheet-grid.crm-table
+  :is(input, button:where(.pantry-select-trigger)):is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+.sheet-grid.crm-table {
+  border: 1px solid var(--sheet-border);
+  border-radius: 12px;
+  background: var(--sheet-bg);
+  box-shadow: var(--sheet-shadow-xs);
+  font-size: 13px;
+}
+
+.sheet-grid :is(th, td) {
+  border-inline-end: 1px solid var(--sheet-border-soft);
+  border-block-end: 1px solid var(--sheet-border-soft);
+  background: var(--sheet-bg);
+  padding: 0 11px;
+  block-size: 52px;
+}
+
+.sheet-grid :is(th, td):last-child {
+  border-inline-end: 0;
+}
+
+.sheet-grid :is(th, td):first-child {
+  padding-inline-start: 16px;
+}
+
+.sheet-grid thead th {
+  block-size: 38px;
+  background: var(--sheet-subtle);
+  border-block-end: 1px solid var(--sheet-border);
+  color: var(--sheet-ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+  padding-inline: 9px;
+}
+
+.sheet-grid thead th:first-child {
+  padding-inline-start: 16px;
+}
+
+.sheet-grid thead th:not(:first-child) .crm-pin {
+  display: none;
+}
+
+.sheet-grid thead th:first-child .crm-pin {
+  padding: 0;
+  min-height: 0;
+  width: 22px;
+  height: 22px;
+}
+
+.sheet-grid thead th .crm-sort {
+  padding: 0;
+  min-height: 0;
+  height: auto;
+  gap: 4px;
+}
+
+/* A sort mark shows only on a sorted column, or under the pointer or the
+   focus. At rest it is out of the layout: a mark of no width still added its
+   13px to the scroll width of a grid whose last column is a number. */
+.sheet-grid thead th[aria-sort="none"] .crm-sort .crm-icon-stack {
+  display: none;
+}
+
+.sheet-grid thead th[aria-sort="none"]:hover .crm-sort .crm-icon-stack,
+.sheet-grid thead th[aria-sort="none"]:focus-within .crm-sort .crm-icon-stack {
+  display: inline-grid;
+  opacity: 0.7;
+}
+
+.sheet-grid thead th:not([aria-sort="none"]) {
+  color: var(--sheet-ink);
+}
+
+/* Right-align numeric headers and footer totals */
+.sheet-grid thead th[data-numeric="true"] .crm-column-heading,
+.sheet-grid thead th[data-numeric="true"] .crm-sort {
+  justify-content: flex-end;
+  text-align: end;
+}
+
+.sheet-grid tbody tr:hover td {
+  background: color-mix(in srgb, var(--sheet-subtle) 75%, var(--sheet-bg));
+}
+
+.sheet-grid tbody tr[data-active="true"] td {
+  background: color-mix(in srgb, var(--sheet-focus) 5%, var(--sheet-bg));
+}
+
+/* Full-cell Excel grid cells and peer tags */
+.sheet-grid tbody td[data-cell-key],
+.sheet-grid tbody td:has(.sheet-cell) {
+  padding: 0;
+  position: relative;
+  overflow: visible;
+}
+
+.sheet-grid tfoot td {
+  block-size: 42px;
+  background: var(--sheet-subtle);
+  border-block-start: 1px solid var(--sheet-border);
+  border-block-end: 0;
+  color: var(--sheet-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  padding-inline: 6px;
+}
+
+.sheet-grid tfoot td[data-numeric="true"] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-grid tfoot .crm-calculation {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--sheet-ink-2);
+  padding: 0 2px;
+  min-height: 0;
+  height: auto;
+  max-width: none;
+  white-space: nowrap;
+}
+
+.sheet-grid tfoot .crm-calculation[data-active="false"] {
+  opacity: 0;
+  font-weight: 400;
+  color: var(--sheet-ink-faint);
+  transition: opacity 120ms ease;
+}
+
+.sheet-grid tfoot:hover .crm-calculation[data-active="false"],
+.sheet-grid tfoot .crm-calculation[data-active="false"]:focus-visible {
+  opacity: 0.85;
+}
+
+.sheet-grid .crm-table-status {
+  padding: 7px 16px;
+  background: var(--sheet-subtle);
+  border-block-start: 1px solid var(--sheet-border-soft);
+  color: var(--sheet-ink-muted);
+  font-size: 11.5px;
+}
+
+/* A cell of the sheet */
+.sheet-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  width: 100%;
+  height: 100%;
+  min-height: 51px;
+  padding: 0 11px;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  box-sizing: border-box;
+  cursor: cell;
+  outline: none;
+  transition:
+    background 80ms ease,
+    box-shadow 80ms ease;
+}
+
+.sheet-cell.is-compact {
+  padding: 0 8px;
+}
+
+.sheet-cell.is-select,
+.sheet-cell.is-align-start {
+  justify-content: flex-start;
+}
+
+.sheet-cell.is-readonly {
+  cursor: default;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-grid
+  tbody
+  td
+  .sheet-cell:hover:not(:focus-within):not(:focus):not(.is-target) {
+  background: color-mix(in srgb, var(--sheet-focus) 3.5%, var(--sheet-bg));
+}
+
+.sheet-cell.is-target {
+  background: color-mix(in srgb, var(--sheet-focus) 5%, var(--sheet-bg));
+  box-shadow: inset 0 0 0 1.5px
+    color-mix(in srgb, var(--sheet-focus) 55%, transparent);
+  z-index: 2;
+}
+
+.sheet-cell:is(:focus-within, :focus) {
+  background: color-mix(
+    in srgb,
+    var(--sheet-focus) 6%,
+    var(--sheet-bg)
+  ) !important;
+  box-shadow: inset 0 0 0 2px var(--sheet-focus) !important;
+  z-index: 3;
+}
+
+.sheet-cell:is(:focus-within, :focus)::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 6px;
+  height: 6px;
+  background: var(--sheet-focus);
+  border: 1px solid var(--sheet-bg);
+  pointer-events: none;
+  z-index: 6;
+}
