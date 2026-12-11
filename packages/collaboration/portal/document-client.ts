@@ -1,11 +1,15 @@
-import {
-  COLLABORATION_POINTER_IDLE_MS,
-  type CollaborationAgentActivity,
-  type CollaborationParticipant,
-  type CollaborationPointerPosition,
-  type SyncClientMessage,
+import type {
+  CollaborationAgentActivity,
+  CollaborationParticipant,
+  SyncClientMessage,
 } from "@kiji-kinetics/collaboration";
 import { assertNever, backoffDelay } from "@kiji-kinetics/std";
+import {
+  PointerTracker,
+  withPointerAnchors,
+  type PointerAnchorFinder,
+  type TrackedPointer,
+} from "./pointer-tracker";
 import { SocketLiveness } from "./socket-liveness";
 
 /**
@@ -279,6 +283,12 @@ type DocumentClientConfig<
   url: string;
   /** Pointer positions go to the room as fractions of this element. */
   surface: HTMLElement;
+  /**
+   * Finds the named element under the pointer, such as a sheet cell. A page
+   * that gives it also reads a pointer with an anchor, and says so to the
+   * room in its socket URL.
+   */
+  pointerAnchor?: PointerAnchorFinder;
   create(): Replica;
   /**
    * `Room` is not inferred from here: a parser returns the whole message
@@ -353,13 +363,7 @@ export class DocumentClient<
   #revision = 0;
   #acknowledgedRevision = 0;
   #syncFailures = 0;
-  #pointerSurface: HTMLElement;
-  #pointer: CollaborationPointerPosition | null = null;
-  #pointerTimer: ReturnType<typeof setTimeout> | null = null;
-  #pointerIdle: ReturnType<typeof setTimeout> | null = null;
-  readonly #pointerMove = this.#movePointer.bind(this);
-  readonly #pointerHide = this.hidePointer.bind(this);
-  readonly #pointerSend = this.#sendPointer.bind(this);
+  readonly #pointer: PointerTracker;
   readonly #beforeUnload = this.#onBeforeUnload.bind(this);
 
   /** Call `connect` once the page holds the client. */
@@ -375,16 +379,24 @@ export class DocumentClient<
   ) {
     this.#config = config;
     this.#replica = config.create();
-    this.#pointerSurface = config.surface;
-    this.#socket = new DocumentSocket(config.url, config.encode, {
-      connecting: this.emit.bind(this),
-      opened: this.#requestSync.bind(this),
-      received: this.#received.bind(this),
-      closed: this.#closed.bind(this),
+    this.#socket = new DocumentSocket(
+      config.pointerAnchor === undefined
+        ? config.url
+        : withPointerAnchors(config.url),
+      config.encode,
+      {
+        connecting: this.emit.bind(this),
+        opened: this.#requestSync.bind(this),
+        received: this.#received.bind(this),
+        closed: this.#closed.bind(this),
+      },
+    );
+    this.#pointer = new PointerTracker({
+      surface: config.surface,
+      anchor: config.pointerAnchor,
+      hasCompany: this.#hasCompany.bind(this),
+      send: this.#sendPointer.bind(this),
     });
-    config.surface.addEventListener("pointermove", this.#pointerMove);
-    config.surface.addEventListener("pointerleave", this.#pointerHide);
-    config.surface.addEventListener("pointercancel", this.#pointerHide);
     window.addEventListener("beforeunload", this.#beforeUnload);
   }
 
@@ -410,12 +422,8 @@ export class DocumentClient<
   }
 
   dispose(): void {
-    this.hidePointer();
+    this.#pointer.dispose();
     this.#socket.close();
-    const surface = this.#config.surface;
-    surface.removeEventListener("pointermove", this.#pointerMove);
-    surface.removeEventListener("pointerleave", this.#pointerHide);
-    surface.removeEventListener("pointercancel", this.#pointerHide);
     window.removeEventListener("beforeunload", this.#beforeUnload);
     this.#replica.destroy();
   }
@@ -498,23 +506,11 @@ export class DocumentClient<
 
   /** Pointer positions go as fractions of `element`, or of the surface. */
   setPointerSurface(element: HTMLElement | null): void {
-    this.#pointerSurface = element ?? this.#config.surface;
+    this.#pointer.setSurface(element);
   }
 
   hidePointer(): void {
-    if (this.#pointerTimer !== null) {
-      clearTimeout(this.#pointerTimer);
-    }
-    if (this.#pointerIdle !== null) {
-      clearTimeout(this.#pointerIdle);
-    }
-    this.#pointerTimer = null;
-    this.#pointerIdle = null;
-    if (this.#pointer === null) {
-      return;
-    }
-    this.#pointer = null;
-    this.#sendPointer();
+    this.#pointer.hide();
   }
 
   fail(code: Code): void {
@@ -524,6 +520,7 @@ export class DocumentClient<
       return;
     }
     this.#socket.fail(code);
+    this.#pointer.lost();
     this.#config.lost?.();
     this.emit();
   }
@@ -696,6 +693,7 @@ export class DocumentClient<
   }
 
   #closed(): void {
+    this.#pointer.lost();
     this.#participants = [];
     if (this.#config.keepAgents !== true) {
       this.#agents = [];
@@ -725,35 +723,24 @@ export class DocumentClient<
     );
   }
 
-  #movePointer(event: PointerEvent): void {
-    if (event.pointerType === "touch") {
-      return;
-    }
-    const rect = this.#pointerSurface.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) {
-      return;
-    }
-    this.#pointer = {
-      x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
-      y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
-    };
-    if (this.#pointerTimer === null) {
-      this.#pointerTimer = setTimeout(this.#pointerSend, 50);
-    }
-    if (this.#pointerIdle !== null) {
-      clearTimeout(this.#pointerIdle);
-    }
-    this.#pointerIdle = setTimeout(
-      this.#pointerHide,
-      COLLABORATION_POINTER_IDLE_MS,
+  /** A participant other than this page's own session is in the room. */
+  #hasCompany(): boolean {
+    const sessionId = this.#sessionId;
+    return this.#participants.some(
+      (participant) => participant.sessionId !== sessionId,
     );
   }
 
-  #sendPointer(): void {
-    this.#pointerTimer = null;
-    if (this.#live()) {
-      this.#send({ kind: "pointer_update", position: this.#pointer });
+  #sendPointer(pointer: TrackedPointer | null): boolean {
+    if (!this.#live()) {
+      return false;
     }
+    this.#send(
+      pointer === null
+        ? { kind: "pointer_update", position: null }
+        : { kind: "pointer_update", ...pointer },
+    );
+    return true;
   }
 
   #onBeforeUnload(event: BeforeUnloadEvent): void {

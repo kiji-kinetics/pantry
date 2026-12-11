@@ -109,12 +109,17 @@ export class CostsSheetRoomClient {
     );
   }
 
-  sendPointer(position: CollaborationPointerPosition | null): void {
+  /** A pointer, with the key of the cell under it when the page names one. */
+  sendPointer(
+    position: CollaborationPointerPosition | null,
+    anchor?: string,
+  ): void {
     this.socket.send(
-      encodeCostsSheetClientMessage({
-        kind: "pointer_update",
-        position,
-      }),
+      encodeCostsSheetClientMessage(
+        position === null || anchor === undefined
+          ? { kind: "pointer_update", position }
+          : { kind: "pointer_update", position, anchor },
+      ),
     );
   }
 

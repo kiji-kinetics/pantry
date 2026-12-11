@@ -27,10 +27,10 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { COSTS_MESSAGES } from "./costs-messages";
 import {
-  CellPeerOutline,
-  peerCellStyle,
-  type PresenceIndex,
-} from "./costs-sheet-presence";
+  SheetCellPeerTag,
+  sheetPeerCellStyle,
+  type CostsPresenceIndex,
+} from "./costs-presence";
 
 export type FocusedCellLike = Readonly<{
   cellKey: string;
@@ -101,7 +101,7 @@ export function CostsKpiStrip(
     rentDirty: boolean;
     canEdit: boolean;
     focusedCell: FocusedCellLike;
-    presence: PresenceIndex;
+    presence: CostsPresenceIndex;
     onFocusCell: (
       cellKey: string,
       raw: string,
@@ -232,10 +232,11 @@ export function CostsKpiStrip(
           <label
             data-cell-key={OVERHEAD_LABOR_CELL_KEY}
             className={`costs-overhead-chip${props.laborDirty ? " is-dirty" : ""}${laborPeers?.length ? " has-peer-focus" : ""}`}
-            style={peerCellStyle(laborPeers)}
+            style={sheetPeerCellStyle(laborPeers)}
+            data-sheet-key={OVERHEAD_LABOR_CELL_KEY}
             title={text.laborTitle}
           >
-            <CellPeerOutline peers={laborPeers} />
+            <SheetCellPeerTag peers={laborPeers} />
             <span className="costs-overhead-tag">
               {text.labor(currencySymbol)}
             </span>
@@ -262,10 +263,11 @@ export function CostsKpiStrip(
           <label
             data-cell-key={OVERHEAD_RENT_CELL_KEY}
             className={`costs-overhead-chip${props.rentDirty ? " is-dirty" : ""}${rentPeers?.length ? " has-peer-focus" : ""}`}
-            style={peerCellStyle(rentPeers)}
+            style={sheetPeerCellStyle(rentPeers)}
+            data-sheet-key={OVERHEAD_RENT_CELL_KEY}
             title={text.rentTitle}
           >
-            <CellPeerOutline peers={rentPeers} />
+            <SheetCellPeerTag peers={rentPeers} />
             <span className="costs-overhead-tag">
               {text.rent(currencySymbol)}
             </span>
@@ -346,7 +348,7 @@ export function CostsAssumptionsPopover(
     canEdit: boolean;
     assumptions: CostAssumptions;
     focusedCell: FocusedCellLike;
-    presence: PresenceIndex;
+    presence: CostsPresenceIndex;
     actualShelfText: string;
     actualRejectText: string;
     onOpenChange: (open: boolean) => void;
@@ -417,9 +419,10 @@ export function CostsAssumptionsPopover(
           <label
             data-cell-key={SCENARIO_BAKE_WASTE_CELL_KEY}
             className={`costs-pop-field${bakeWastePeers?.length ? " has-peer-focus" : ""}`}
-            style={peerCellStyle(bakeWastePeers)}
+            style={sheetPeerCellStyle(bakeWastePeers)}
+            data-sheet-key={SCENARIO_BAKE_WASTE_CELL_KEY}
           >
-            <CellPeerOutline peers={bakeWastePeers} />
+            <SheetCellPeerTag peers={bakeWastePeers} />
             <span className="costs-pop-field-label">{text.spoilage}</span>
             <span className="costs-pop-input-wrap">
               <input
@@ -460,9 +463,10 @@ export function CostsAssumptionsPopover(
           <label
             data-cell-key={SCENARIO_PREP_REJECT_CELL_KEY}
             className={`costs-pop-field${prepRejectPeers?.length ? " has-peer-focus" : ""}`}
-            style={peerCellStyle(prepRejectPeers)}
+            style={sheetPeerCellStyle(prepRejectPeers)}
+            data-sheet-key={SCENARIO_PREP_REJECT_CELL_KEY}
           >
-            <CellPeerOutline peers={prepRejectPeers} />
+            <SheetCellPeerTag peers={prepRejectPeers} />
             <span className="costs-pop-field-label">{text.reject}</span>
             <span className="costs-pop-input-wrap">
               <input
@@ -503,9 +507,10 @@ export function CostsAssumptionsPopover(
           <label
             data-cell-key={SCENARIO_CHANNEL_FEE_CELL_KEY}
             className={`costs-pop-field${channelFeePeers?.length ? " has-peer-focus" : ""}`}
-            style={peerCellStyle(channelFeePeers)}
+            style={sheetPeerCellStyle(channelFeePeers)}
+            data-sheet-key={SCENARIO_CHANNEL_FEE_CELL_KEY}
           >
-            <CellPeerOutline peers={channelFeePeers} />
+            <SheetCellPeerTag peers={channelFeePeers} />
             <span className="costs-pop-field-label">{text.fee}</span>
             <span className="costs-pop-input-wrap">
               <input
@@ -541,9 +546,10 @@ export function CostsAssumptionsPopover(
           <label
             data-cell-key={SCENARIO_INCLUDED_TAX_CELL_KEY}
             className={`costs-pop-field${includedTaxPeers?.length ? " has-peer-focus" : ""}`}
-            style={peerCellStyle(includedTaxPeers)}
+            style={sheetPeerCellStyle(includedTaxPeers)}
+            data-sheet-key={SCENARIO_INCLUDED_TAX_CELL_KEY}
           >
-            <CellPeerOutline peers={includedTaxPeers} />
+            <SheetCellPeerTag peers={includedTaxPeers} />
             <span className="costs-pop-field-label">{text.tax}</span>
             <span className="costs-pop-input-wrap">
               <input

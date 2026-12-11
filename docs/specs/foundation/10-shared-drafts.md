@@ -78,6 +78,14 @@ to the spec of its area.
   edit and each broadcast check live. So a person whose access ends gets no more content
   at once, but can see pointers and selections for up to 10 s. A wake starts with no
   reused checks.
+- A presence refresh also reuses the room's last admitted scope for the same 10 s
+  (Plan 111). A live admission reads the Actor registry and the placement in D1, and
+  the check of the placement fence reads D1 again. With a reused scope, the room checks
+  only the Actor's own record of a move (`organisationExecutionAdmissionOpen`), with no
+  read of D1. So after a move of the Organisation, a page can see pointers and
+  selections for up to 10 s more, and no content. Two people who move their pointers
+  for 12 s cost 22 D1 statements or fewer, not two for each frame
+  (`e2e/collaboration-drafts.test.ts`).
 - If an access check cannot run, the room closes the socket with no failure frame. The
   client connects again and keeps its unsent changes.
 - When the Organisation moves or its state is erased, the Actor closes each socket with
@@ -116,11 +124,52 @@ to the spec of its area.
 - A text selection is two Yjs relative positions and a direction. The positions move
   with the text when other people or agents change it.
 - A pointer is a position from 0 to 1 on each axis of the draft workspace. The client
-  sends it at most every 50 ms, and not for a touch. It clears the pointer after 5 s
-  with no motion, and on blur, scroll, resize and a lost socket.
+  (`pointer-tracker.ts`) sends it at most every 50 ms, and not for a touch. It clears
+  the pointer after 5 s with no motion, when the pointer leaves the workspace, when the
+  window loses the focus and on a lost socket. A text draft also clears it on a scroll
+  and on a resize (`text-client.ts`); the other rooms do not.
+- A client sends pointer frames only while a second participant is in the room. A
+  person who works alone sends none.
+- A pointer can name what it is over: the optional `anchor`, a text of 1 to 256
+  characters that the room keeps and does not read. On a sheet, it is the key of the
+  cell, and the position is then a place inside that cell. A page of a bundle from
+  before Plan 111 refuses a pointer with a third key. So a page that reads the anchor
+  says so in its socket URL (`?pointerAnchor=1`, `collaborationSocketFeatures`), and
+  the room sends a pointer with an anchor only to such a socket. To another socket, it
+  sends that participant with no pointer. Today the Costs room reads the query.
+- The pages send the anchor only when `SHEET_POINTER_ANCHORS_SENT`
+  (`sheet-pointer-release.ts`) is true. It is false in the first release of Plan 111,
+  which only teaches the pages and the room to read the anchor, and true from the
+  second release on, at least one day later.
 - The Portal draws a caret, a tinted selection and a name label for each other person.
-  The label fades after 5 s with no activity. A hash of the user id selects one of
-  eight colours, so a person has the same colour on each client.
+  The label fades after 5 s with no activity.
+- One rule gives the colours of the people in a room (`participant-colors.ts`): a hash
+  of the user id selects one of eight colours, and a person whose colour is taken gets
+  the next free one. The order is by session id, so each client gives the same colours,
+  and two people in one room have different colours. The text drafts and the sheets
+  use this rule. The menu board has its own six colours (`canvas-editor.tsx`).
+
+### The presence parts of a sheet
+
+`sheet-presence.tsx` holds the presence parts of a page that is a spreadsheet
+(Plan 111). Costs & margins uses them (KIT-04).
+
+- A page gives each cell a text key that is the same on each screen, in the attribute
+  `data-sheet-key`. The selection of a sheet room is `{ sheet, cellKey }`.
+- `SheetPeople` shows a chip for each person and each agent in the room, and the words
+  of the connection when they say more than "Synced". A click on the chip of a person
+  with a selection goes to the place of that person.
+- `SheetPointers` shows the pointer of each other person: an arrow and a name label in
+  the colour of the person. A pointer with an anchor shows on the cell of that key on
+  this page, wherever the cell is here, and stays on it when the page scrolls. If the
+  page does not show the cell, or a scrolled container hides it, the pointer does not
+  show. A pointer with no anchor shows at its share of the page surface.
+- A pointer glides to each new place in 80 ms. With "reduce motion", it does not glide.
+- `SheetCellPeerTag` and `sheetPeerCellStyle` mark a cell that another person selected:
+  a border of 2 px and a light tint in the colour of the person, and a name tag. Two
+  people on one cell show as the first name and "+1". An agent that edits a cell shows
+  its tag and its cursor.
+- `SheetTabPeers` shows the dots of the people on a tab.
 
 ### Agents in a room
 
@@ -240,8 +289,9 @@ to the spec of its area.
   `inbox-collaboration-rooms.ts` join the two drafts of this spec to the dispatch.
   `product-description-draft.ts` and `email-draft.ts` hold their storage and rules.
 - **Portal.** `packages/collaboration/portal/`: `document-client.ts`,
-  `text-client.ts`, `socket-liveness.ts`, `draft-presence.tsx`, `agent-cursors.tsx` and
-  `draft-leave-dialog.tsx`. The description editor and its Slack thread control
+  `text-client.ts`, `socket-liveness.ts`, `pointer-tracker.ts`,
+  `participant-colors.ts`, `draft-presence.tsx`, `sheet-presence.tsx`,
+  `sheet-pointer-release.ts`, `agent-cursors.tsx` and `draft-leave-dialog.tsx`. The description editor and its Slack thread control
   (`slack-thread-control.tsx`, with its requests in `requests.ts`) are in
   `areas/commerce/ui/features/commerce/description-draft/`.
 - **Layers.** In `scripts/layers.json`, the module is `foundation/collaboration`:
@@ -275,7 +325,7 @@ field or another version fails with `invalid_message`.
 | Client | `sync_request`     | `stateVector`                                                                                 |
 | Client | `submit_update`    | `updateId` (1 to 64 of `A-Z a-z 0-9 _ -`), `update`                                           |
 | Client | `presence_update`  | `state`, `selection`                                                                          |
-| Client | `pointer_update`   | `position` (`x`, `y`) or null                                                                 |
+| Client | `pointer_update`   | `position` (`x`, `y`) or null; with a position, optionally `anchor`                           |
 | Server | `sync_response`    | `serverStateVector`, `missingUpdate`, the room fields, `access` (`read`, `edit`), `sessionId` |
 | Server | `update_accepted`  | `updateId`                                                                                    |
 | Server | `update_broadcast` | `update`                                                                                      |

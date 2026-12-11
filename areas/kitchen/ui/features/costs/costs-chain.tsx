@@ -6,9 +6,10 @@ import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { COSTS_CHAIN_MESSAGES } from "./costs-chain-messages";
 import {
-  CostsTabPresenceDots,
-  type PresenceIndex,
-} from "./costs-sheet-presence";
+  SheetTabPeers,
+  costsStagePeers,
+  type CostsPresenceIndex,
+} from "./costs-presence";
 import "./costs-chain.css";
 
 /**
@@ -80,7 +81,7 @@ export function CostsChainStrip(
     /** The suppliers that the pack prices name. */
     supplierCount: number;
     recipeCount: number;
-    presence: PresenceIndex;
+    presence: CostsPresenceIndex;
     /** Shows on the Profit step when a cash week falls below zero. */
     profitAlert: string | null;
     onSelectTab: (tab: CostsSheetTab) => void;
@@ -136,11 +137,9 @@ export function CostsChainStrip(
       <div className="costs-chain-track" role="tablist" aria-label={text.label}>
         {STAGES.map((stage, index) => {
           const card = cards[stage];
-          const peers = STAGE_TABS[stage].flatMap(
-            (tab) => props.presence.peersByTab[tab],
-          );
-          const uniquePeers = peers.filter(
-            (peer, at) => peers.findIndex((p) => p.id === peer.id) === at,
+          const uniquePeers = costsStagePeers(
+            props.presence,
+            STAGE_TABS[stage],
           );
           const selected = stage === active;
           return (
@@ -165,7 +164,7 @@ export function CostsChainStrip(
               >
                 <span className="costs-chain-step">
                   {text.stages[stage]}
-                  <CostsTabPresenceDots peers={uniquePeers} />
+                  <SheetTabPeers peers={uniquePeers} />
                 </span>
                 <span className="costs-chain-value">{card.value}</span>
                 {card.warning === null ? null : (

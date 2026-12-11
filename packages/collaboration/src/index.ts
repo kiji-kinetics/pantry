@@ -32,6 +32,7 @@ export {
   COLLABORATION_FRAME_LIMIT,
   COLLABORATION_PING,
   COLLABORATION_PING_INTERVAL_MS,
+  COLLABORATION_POINTER_ANCHOR_QUERY,
   COLLABORATION_POINTER_IDLE_MS,
   COLLABORATION_PONG,
   COLLABORATION_PONG_TIMEOUT_MS,
@@ -50,6 +51,7 @@ export {
   snapshotFrameLimit,
   type CollaborationParticipant,
   type CollaborationPointer,
+  type CollaborationPointerAnchor,
   type CollaborationPointerPosition,
   type CollaborationPresenceState,
 } from "./wire.ts";

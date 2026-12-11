@@ -35,10 +35,10 @@ import {
   type SupplyRowDraft,
 } from "./costs-sheet-draft";
 import {
-  CellPeerOutline,
-  peerCellStyle,
-  type PresenceIndex,
-} from "./costs-sheet-presence";
+  SheetCellPeerTag,
+  sheetPeerCellStyle,
+  type CostsPresenceIndex,
+} from "./costs-presence";
 import { SupplyBadge, type FocusedCellLike } from "./costs-ui";
 
 export function inspectDirtyLots(
@@ -262,7 +262,7 @@ export function CostsLotsDrawer(
     lots: readonly SupplyLotCost[];
     projected: ProjectedCostsSheet;
     dirtyLots: ReadonlySet<string>;
-    presence: PresenceIndex;
+    presence: CostsPresenceIndex;
     focusedCell: FocusedCellLike;
     canEdit: boolean;
     currency: string;
@@ -447,9 +447,10 @@ export function CostsLotsDrawer(
               <label
                 data-cell-key={bulkMinKey}
                 className={`costs-pop-field${bulkMinPeers?.length ? " has-peer-focus" : ""}`}
-                style={peerCellStyle(bulkMinPeers)}
+                style={sheetPeerCellStyle(bulkMinPeers)}
+                data-sheet-key={bulkMinKey}
               >
-                <CellPeerOutline peers={bulkMinPeers} />
+                <SheetCellPeerTag peers={bulkMinPeers} />
                 <span className="costs-pop-field-label">
                   {words.bulkMin(packUnit)}
                 </span>
@@ -487,9 +488,10 @@ export function CostsLotsDrawer(
               <label
                 data-cell-key={bulkQtyKey}
                 className={`costs-pop-field${bulkQtyPeers?.length ? " has-peer-focus" : ""}`}
-                style={peerCellStyle(bulkQtyPeers)}
+                style={sheetPeerCellStyle(bulkQtyPeers)}
+                data-sheet-key={bulkQtyKey}
               >
-                <CellPeerOutline peers={bulkQtyPeers} />
+                <SheetCellPeerTag peers={bulkQtyPeers} />
                 <span className="costs-pop-field-label">
                   {words.bulkQty(packUnit)}
                 </span>
@@ -527,9 +529,10 @@ export function CostsLotsDrawer(
               <label
                 data-cell-key={bulkPriceKey}
                 className={`costs-pop-field${bulkPricePeers?.length ? " has-peer-focus" : ""}`}
-                style={peerCellStyle(bulkPricePeers)}
+                style={sheetPeerCellStyle(bulkPricePeers)}
+                data-sheet-key={bulkPriceKey}
               >
-                <CellPeerOutline peers={bulkPricePeers} />
+                <SheetCellPeerTag peers={bulkPricePeers} />
                 <span className="costs-pop-field-label">
                   {words.bulkPrice(currencySymbol)}
                 </span>
@@ -798,9 +801,10 @@ export function CostsLotsDrawer(
                       <label
                         data-cell-key={refKey}
                         className={`costs-pop-field${refPeers?.length ? " has-peer-focus" : ""}`}
-                        style={peerCellStyle(refPeers)}
+                        style={sheetPeerCellStyle(refPeers)}
+                        data-sheet-key={refKey}
                       >
-                        <CellPeerOutline peers={refPeers} />
+                        <SheetCellPeerTag peers={refPeers} />
                         <span className="costs-pop-field-label">
                           {words.invoiceReference}
                         </span>
@@ -836,9 +840,10 @@ export function CostsLotsDrawer(
                       <label
                         data-cell-key={totalKey}
                         className={`costs-pop-field${totalPeers?.length ? " has-peer-focus" : ""}`}
-                        style={peerCellStyle(totalPeers)}
+                        style={sheetPeerCellStyle(totalPeers)}
+                        data-sheet-key={totalKey}
                       >
-                        <CellPeerOutline peers={totalPeers} />
+                        <SheetCellPeerTag peers={totalPeers} />
                         <span className="costs-pop-field-label">
                           {words.invoiceTotal(
                             formatCostQuantity(

@@ -10,7 +10,8 @@
     "./portal/*": "./portal/*.ts",
     "./portal/agent-cursors": "./portal/agent-cursors.tsx",
     "./portal/draft-leave-dialog": "./portal/draft-leave-dialog.tsx",
-    "./portal/draft-presence": "./portal/draft-presence.tsx"
+    "./portal/draft-presence": "./portal/draft-presence.tsx",
+    "./portal/sheet-presence": "./portal/sheet-presence.tsx"
   },
   "scripts": {
     "check:types": "tsrs --noEmit",

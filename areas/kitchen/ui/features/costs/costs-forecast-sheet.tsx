@@ -33,10 +33,10 @@ import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
 import { CostsSimulationOverlay } from "./costs-simulation-overlay";
 import { minorToMajorString } from "./costs-sheet-draft";
 import {
-  CellPeerOutline,
-  peerCellStyle,
-  type PresenceIndex,
-} from "./costs-sheet-presence";
+  SheetCellPeerTag,
+  sheetPeerCellStyle,
+  type CostsPresenceIndex,
+} from "./costs-presence";
 
 type FocusedCell = Readonly<{
   cellKey: string;
@@ -232,7 +232,7 @@ export function CostsForecastControlsBar(
     digits: number;
     canEdit: boolean;
     focusedCell: FocusedCell | null;
-    presence: PresenceIndex;
+    presence: CostsPresenceIndex;
     onFocusCell: (
       cellKey: string,
       raw: string,
@@ -372,9 +372,10 @@ export function CostsForecastControlsBar(
 
       <label
         className={`costs-forecast-inline-field${openingPeers?.length ? " has-peer" : ""}`}
-        style={peerCellStyle(openingPeers)}
+        style={sheetPeerCellStyle(openingPeers)}
+        data-sheet-key={FORECAST_OPENING_CASH_CELL_KEY}
       >
-        <CellPeerOutline peers={openingPeers} />
+        <SheetCellPeerTag peers={openingPeers} />
         <span className="costs-forecast-field-tag">{words.openingCash}</span>
         <span className="costs-forecast-field-affix">{currencySymbol}</span>
         <input
@@ -402,9 +403,10 @@ export function CostsForecastControlsBar(
       <div className="costs-forecast-shift-pair">
         <label
           className={`costs-forecast-inline-field is-narrow${thresholdPeers?.length ? " has-peer" : ""}`}
-          style={peerCellStyle(thresholdPeers)}
+          style={sheetPeerCellStyle(thresholdPeers)}
+          data-sheet-key={FORECAST_EXTRA_SHIFT_THRESHOLD_PCT_CELL_KEY}
         >
-          <CellPeerOutline peers={thresholdPeers} />
+          <SheetCellPeerTag peers={thresholdPeers} />
           <span className="costs-forecast-field-tag">{words.extraShift}</span>
           <input
             type="number"
@@ -437,9 +439,10 @@ export function CostsForecastControlsBar(
 
         <label
           className={`costs-forecast-inline-field${shiftCostPeers?.length ? " has-peer" : ""}`}
-          style={peerCellStyle(shiftCostPeers)}
+          style={sheetPeerCellStyle(shiftCostPeers)}
+          data-sheet-key={FORECAST_EXTRA_SHIFT_WEEKLY_MINOR_CELL_KEY}
         >
-          <CellPeerOutline peers={shiftCostPeers} />
+          <SheetCellPeerTag peers={shiftCostPeers} />
           <span className="costs-forecast-field-tag">{words.shiftCost}</span>
           <span className="costs-forecast-field-affix">{currencySymbol}</span>
           <input
@@ -471,9 +474,10 @@ export function CostsForecastControlsBar(
 
       <label
         className={`costs-forecast-inline-field${capexPeers?.length ? " has-peer" : ""}`}
-        style={peerCellStyle(capexPeers)}
+        style={sheetPeerCellStyle(capexPeers)}
+        data-sheet-key={FORECAST_CAPEX_MINOR_CELL_KEY}
       >
-        <CellPeerOutline peers={capexPeers} />
+        <SheetCellPeerTag peers={capexPeers} />
         <span className="costs-forecast-field-tag">
           <Sparkles size={11} aria-hidden="true" />
           <span>{words.capex}</span>
@@ -816,7 +820,7 @@ export function CostsForecastSheet(
     forecast: Bakery12WeekForecastCalculation;
     canEdit: boolean;
     focusedCell: FocusedCell | null;
-    presence: PresenceIndex;
+    presence: CostsPresenceIndex;
     onFocusCell: (
       cellKey: string,
       raw: string,
@@ -858,10 +862,11 @@ export function CostsForecastSheet(
           return (
             <div
               className={`sheet-cell is-compact${peers?.length ? " has-peer" : ""}`}
-              style={peerCellStyle(peers)}
+              style={sheetPeerCellStyle(peers)}
+              data-sheet-key={cellKey}
               onMouseDown={handleSheetCellMouseDown}
             >
-              <CellPeerOutline peers={peers} below={rowIndex === 0} />
+              <SheetCellPeerTag peers={peers} below={rowIndex === 0} />
               <input
                 type="number"
                 className="costs-cell-input is-day"
@@ -900,7 +905,8 @@ export function CostsForecastSheet(
         return (
           <div
             className={`sheet-cell is-readonly${row.emphasis === "section" ? " is-forecast-section" : ""}${peers?.length ? " has-peer" : ""}`}
-            style={peerCellStyle(peers)}
+            style={sheetPeerCellStyle(peers)}
+            data-sheet-key={selKey}
             tabIndex={0}
             data-sheet-row={rowIndex}
             data-sheet-col={`w_${wIdx}`}
@@ -910,7 +916,7 @@ export function CostsForecastSheet(
             onBlur={() => props.onBlurCell(selKey)}
             onKeyDown={(e) => handleSheetKeyDown(e, rowIndex, `w_${wIdx}`)}
           >
-            <CellPeerOutline peers={peers} below={rowIndex === 0} />
+            <SheetCellPeerTag peers={peers} below={rowIndex === 0} />
             {rendered.node}
           </div>
         );
@@ -950,7 +956,8 @@ export function CostsForecastSheet(
         return (
           <div
             className={`sheet-cell is-readonly is-forecast-total${row.emphasis === "section" ? " is-forecast-section" : ""}${peers?.length ? " has-peer" : ""}`}
-            style={peerCellStyle(peers)}
+            style={sheetPeerCellStyle(peers)}
+            data-sheet-key={selKey}
             tabIndex={0}
             data-sheet-row={rowIndex}
             data-sheet-col="total"
@@ -960,7 +967,7 @@ export function CostsForecastSheet(
             onBlur={() => props.onBlurCell(selKey)}
             onKeyDown={(e) => handleSheetKeyDown(e, rowIndex, "total")}
           >
-            <CellPeerOutline peers={peers} below={rowIndex === 0} />
+            <SheetCellPeerTag peers={peers} below={rowIndex === 0} />
             {rendered.node}
           </div>
         );

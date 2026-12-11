@@ -30,10 +30,25 @@ export function snapshotFrameLimit(
 
 export type CollaborationPresenceState = "viewing" | "editing";
 export type CollaborationPointerPosition = Readonly<{ x: number; y: number }>;
+/**
+ * What a pointer is over, in the words of its page: on a sheet, the key of a
+ * cell. The position is then a place inside that element, so that the pointer
+ * lands on the same cell of a window of another size. The room keeps the text
+ * and does not read it.
+ */
+export type CollaborationPointerAnchor = string;
+const COLLABORATION_POINTER_ANCHOR_LIMIT = 256;
 export type CollaborationPointer = Readonly<{
   position: CollaborationPointerPosition;
   updatedAt: number;
+  anchor?: CollaborationPointerAnchor;
 }>;
+/**
+ * The query of a socket URL whose page reads a pointer with an `anchor`. A
+ * page of an older bundle refuses a pointer with a third key, so a room sends
+ * the anchor only to a socket that opened with this query (Plan 111).
+ */
+export const COLLABORATION_POINTER_ANCHOR_QUERY = "pointerAnchor";
 export type CollaborationParticipant<Selection> = Readonly<{
   sessionId: string;
   userId: string;
@@ -115,10 +130,20 @@ export function isCollaborationPointerPosition(
     isUnitCoordinate(value.y);
 }
 
+export function isCollaborationPointerAnchor(
+  value: unknown,
+): value is CollaborationPointerAnchor {
+  return typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= COLLABORATION_POINTER_ANCHOR_LIMIT;
+}
+
 export function isCollaborationPointer(value: unknown): value is CollaborationPointer | null {
   return value === null ||
     isRecord(value) &&
-    Object.keys(value).length === 2 &&
+    (Object.keys(value).length === 2 ||
+      Object.keys(value).length === 3 &&
+      isCollaborationPointerAnchor(value.anchor)) &&
     value.position !== null &&
     isCollaborationPointerPosition(value.position) &&
     typeof value.updatedAt === "number" &&

@@ -1,0 +1,602 @@
+import React from "react";
+import { MousePointer2, Sparkles } from "lucide-react";
+import {
+  COLLABORATION_AGENT_COLORS,
+  COLLABORATION_POINTER_IDLE_MS,
+  type CollaborationAgentActivity,
+  type CollaborationAgentColor,
+} from "@kiji-kinetics/collaboration";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import type { DocumentParticipant } from "./document-client";
+import { participantColor, participantColors } from "./participant-colors";
+import type { PointerAnchorFinder } from "./pointer-tracker";
+import { SHEET_POINTER_ANCHORS_SENT } from "./sheet-pointer-release";
+import "./sheet-presence.css";
+
+/*
+ * The presence parts of a sheet page (Plan 111): the people of the room, the
+ * pointer of each other person, the mark of a cell that a person selected
+ * and the dots on a tab. Costs & margins, the Books and the recipe sheets
+ * use them; no page draws its own.
+ *
+ * A page gives each cell a text key that is the same on each screen, in
+ * `data-sheet-key`. A selection names its cell by that key, and a pointer
+ * over a cell names the key as its anchor.
+ */
+
+const MESSAGES = defineMessages({
+  en: {
+    editing: (name: string) => `${name} · editing`,
+    you: (name: string) => `${name} (you)`,
+    jump: (name: string, place: string) => `${name} · ${place} (click to jump)`,
+    liveUnsaved: (live: number, unsaved: number) =>
+      `${live > 0 ? `${live} live · ` : ""}${unsaved} unsaved`,
+    liveStatus: (live: number, status: string) => `${live} live · ${status}`,
+    retry: "Retry",
+    status: {
+      connecting: "Connecting",
+      reconnecting: "Reconnecting",
+      syncing: "Syncing",
+      viewOnly: "View only",
+      synced: "Synced",
+      paused: "Paused",
+    },
+  },
+  ja: {
+    editing: (name) => `${name} · 編集中`,
+    you: (name) => `${name}（あなた）`,
+    jump: (name, place) => `${name} · ${place}（クリックで移動）`,
+    liveUnsaved: (live, unsaved) =>
+      `${live > 0 ? `${live}人が参加中 · ` : ""}未保存 ${unsaved}件`,
+    liveStatus: (live, status) => `${live}人が参加中 · ${status}`,
+    retry: "再試行",
+    status: {
+      connecting: "接続中",
+      reconnecting: "再接続中",
+      syncing: "同期中",
+      viewOnly: "閲覧のみ",
+      synced: "同期済み",
+      paused: "一時停止",
+    },
+  },
+});
+
+/** Where a person is on a sheet page: the sheet, and the cell or none. */
+type SheetSelection<Sheet extends string = string> = Readonly<{
+  sheet: Sheet;
+  cellKey: string | null;
+}>;
+
+type SheetParticipant<
+  Selection extends SheetSelection = SheetSelection,
+> = DocumentParticipant<Selection>;
+
+/** A person or an agent on a cell or a sheet. */
+export type SheetPeer = Readonly<{
+  id: string;
+  label: string;
+  /** The line around the cell and the dot on the tab. */
+  color: string;
+  /** An agent's pastel tag: its fill and the ink on it. A person has none. */
+  agent: CollaborationAgentColor | null;
+}>;
+
+export type SheetPresence<Sheet extends string = string> = Readonly<{
+  colorBySession: ReadonlyMap<string, string>;
+  peersByCell: ReadonlyMap<string, readonly SheetPeer[]>;
+  peersBySheet: ReadonlyMap<Sheet, readonly SheetPeer[]>;
+}>;
+
+const NO_PEERS: readonly SheetPeer[] = [];
+
+/**
+ * The other people and the agents of a room, by cell and by sheet.
+ * `agentSheet` names the sheet of the cell that an agent edits.
+ */
+export function buildSheetPresence<Sheet extends string>(
+  participants: readonly SheetParticipant<SheetSelection<Sheet>>[],
+  agents: readonly CollaborationAgentActivity[],
+  agentSheet: (cellKey: string) => Sheet | null,
+): SheetPresence<Sheet> {
+  const colorBySession = participantColors(participants);
+  const peersByCell = new Map<string, SheetPeer[]>();
+  const peersBySheet = new Map<Sheet, SheetPeer[]>();
+
+  for (const participant of participants) {
+    const selection = participant.selection;
+    if (participant.isSelf || selection === null) continue;
+    const peer: SheetPeer = {
+      id: participant.sessionId,
+      label: participant.displayName,
+      color: participantColor(colorBySession, participant.sessionId),
+      agent: null,
+    };
+    append(peersBySheet, selection.sheet, peer);
+    if (selection.cellKey !== null) {
+      append(peersByCell, selection.cellKey, peer);
+    }
+  }
+
+  for (const activity of agents) {
+    if (activity.target.length === 0) continue;
+    const color = agentColor(activity);
+    const peer: SheetPeer = {
+      id: `agent:${activity.operationId}`,
+      label: activity.agent.displayName,
+      color: color.line,
+      agent: color,
+    };
+    append(peersByCell, activity.target, peer);
+    const sheet = agentSheet(activity.target);
+    if (sheet !== null) {
+      append(peersBySheet, sheet, peer);
+    }
+  }
+
+  return { colorBySession, peersByCell, peersBySheet };
+}
+
+/** The peers of one sheet. */
+export function sheetPeers<Sheet extends string>(
+  presence: SheetPresence<Sheet>,
+  sheet: Sheet,
+): readonly SheetPeer[] {
+  return presence.peersBySheet.get(sheet) ?? NO_PEERS;
+}
+
+function append<Key>(map: Map<Key, SheetPeer[]>, key: Key, peer: SheetPeer) {
+  const list = map.get(key);
+  if (list === undefined) map.set(key, [peer]);
+  else list.push(peer);
+}
+
+/** Each agent in its own colours, apart from the colours of people. */
+function agentColor(
+  activity: CollaborationAgentActivity,
+): CollaborationAgentColor {
+  return COLLABORATION_AGENT_COLORS[activity.agent.colorKey ?? "violet"];
+}
+
+/** The connection of a sheet page to its room. */
+type SheetSyncStatus = Readonly<{
+  kind: "connecting" | "reconnecting" | "syncing" | "synced" | "failed";
+  access: "read" | "edit";
+  /** Why the room paused, for a failed connection. */
+  message?: string;
+  /** A failed connection that a retry can repair. */
+  canRetry?: boolean;
+}>;
+
+/**
+ * The chips of the people in the room and the words of the connection. The
+ * words show only when they say more than "Synced": a connection that is not
+ * ready, a pause, view only, or unsaved changes.
+ */
+export function SheetPeople<Selection extends SheetSelection>(
+  props: Readonly<{
+    status: SheetSyncStatus;
+    participants: readonly SheetParticipant<Selection>[];
+    agents: readonly CollaborationAgentActivity[];
+    colorBySession: ReadonlyMap<string, string>;
+    unsavedCount?: number;
+    /** Where a person is, in the words of the page. */
+    placeLabel: (selection: Selection) => string;
+    onJump: (participant: SheetParticipant<Selection>) => void;
+    onRetry: () => void;
+  }>,
+): React.ReactNode {
+  const { status, participants, agents, unsavedCount = 0 } = props;
+  const words = useMessages(MESSAGES);
+  const statusLabel = syncStatusLabel(status, words.status);
+  const liveCount = participants.length + agents.length;
+
+  // In sync with nothing unsaved, the avatars say enough: the words stay for
+  // a screen reader.
+  const quiet =
+    status.kind === "synced" && status.access !== "read" && unsavedCount === 0;
+  const summary =
+    unsavedCount > 0
+      ? words.liveUnsaved(liveCount, unsavedCount)
+      : liveCount > 1
+        ? words.liveStatus(liveCount, statusLabel)
+        : statusLabel;
+
+  return (
+    <div className="sheet-people">
+      {liveCount > 0 && (
+        <div className="sheet-people-stack">
+          {agents.map((activity) => (
+            <span
+              key={activity.operationId}
+              className="sheet-peer-avatar is-agent"
+              style={{
+                backgroundColor: agentColor(activity).fill,
+                color: agentColor(activity).ink,
+              }}
+              title={words.editing(activity.agent.displayName)}
+            >
+              <Sparkles size={11} aria-hidden="true" />
+            </span>
+          ))}
+          {participants.map((participant) => {
+            const initials = avatarInitials(participant.displayName);
+            if (participant.isSelf) {
+              return (
+                <span
+                  key={participant.sessionId}
+                  className="sheet-peer-avatar"
+                  style={{ backgroundColor: "#18181b" }}
+                  title={words.you(participant.displayName)}
+                >
+                  {initials}
+                </span>
+              );
+            }
+            const color = participantColor(
+              props.colorBySession,
+              participant.sessionId,
+            );
+            const selection = participant.selection;
+            if (selection === null) {
+              return (
+                <span
+                  key={participant.sessionId}
+                  className="sheet-peer-avatar"
+                  style={{ backgroundColor: color }}
+                  title={participant.displayName}
+                >
+                  {initials}
+                </span>
+              );
+            }
+            const tooltip = words.jump(
+              participant.displayName,
+              props.placeLabel(selection),
+            );
+            return (
+              <button
+                key={participant.sessionId}
+                type="button"
+                className="sheet-peer-avatar is-clickable"
+                style={{ backgroundColor: color }}
+                title={tooltip}
+                aria-label={tooltip}
+                onClick={() => props.onJump(participant)}
+              >
+                {initials}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <span
+        className="sheet-people-status"
+        data-sync-state={status.kind}
+        data-has-unsaved={unsavedCount > 0}
+        data-quiet={quiet}
+        title={status.kind === "failed" ? status.message : undefined}
+      >
+        <span className="sheet-status-dot" aria-hidden="true" />
+        <span className={quiet ? "crm-sr-only" : undefined}>{summary}</span>
+      </span>
+
+      {status.kind === "failed" && status.canRetry === true && (
+        <button
+          type="button"
+          className="sheet-people-retry"
+          onClick={props.onRetry}
+        >
+          {words.retry}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The dots of the people on a tab or a sheet name. */
+export function SheetTabPeers(
+  props: Readonly<{ peers: readonly SheetPeer[] }>,
+): React.ReactNode {
+  if (props.peers.length === 0) return null;
+  return (
+    <span className="sheet-tab-peers" aria-hidden="true">
+      {props.peers.slice(0, 4).map((peer) => (
+        <span
+          key={peer.id}
+          className="sheet-tab-peer-dot"
+          style={{ backgroundColor: peer.color }}
+          title={peer.label}
+        />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * The name tag of a cell that other people selected, inside the cell. The
+ * cell takes `sheetPeerCellStyle` and the class `has-peer`.
+ */
+export function SheetCellPeerTag(
+  props: Readonly<{
+    peers: readonly SheetPeer[] | undefined;
+    below?: boolean;
+  }>,
+): React.ReactNode {
+  const primary = props.peers?.[0];
+  if (props.peers === undefined || primary === undefined) return null;
+  const extraCount = props.peers.length - 1;
+  const text =
+    extraCount > 0 ? `${primary.label} +${extraCount}` : primary.label;
+
+  return (
+    <span
+      className={`sheet-cell-peer-tag${props.below === true ? " is-below" : ""}`}
+      style={peerColorStyle(primary.color, primary.agent)}
+      aria-hidden="true"
+    >
+      {primary.agent !== null && <Sparkles size={9.5} />}
+      <span>{text}</span>
+      {/* An agent also shows its cursor at the corner of the cell that it
+          edits, as on the menu board canvas. */}
+      {primary.agent !== null && (
+        <span className="sheet-cell-agent-cursor">
+          <MousePointer2
+            size={16}
+            fill="currentColor"
+            stroke={primary.agent.ink}
+            strokeWidth={1.7}
+          />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** The colours of the first peer of a cell, for the cell's own style. */
+export function sheetPeerCellStyle(
+  peers: readonly SheetPeer[] | undefined,
+): React.CSSProperties | undefined {
+  const primary = peers?.[0];
+  if (primary === undefined) return undefined;
+  return peerColorStyle(primary.color, primary.agent);
+}
+
+function peerColorStyle(
+  color: string,
+  agent: CollaborationAgentColor | null,
+): React.CSSProperties {
+  if (agent === null) {
+    return {
+      ["--peer-color" as string]: color,
+      ["--peer-tint" as string]: `${color}12`,
+    };
+  }
+  return {
+    ["--peer-color" as string]: color,
+    ["--peer-tint" as string]: `color-mix(in srgb, ${agent.fill} 40%, transparent)`,
+    ["--peer-fill" as string]: agent.fill,
+    ["--peer-ink" as string]: agent.ink,
+  };
+}
+
+/**
+ * The cell under a pointer event, for the client of a sheet page. A page
+ * that gives this to its client also reads the pointers that name a cell.
+ * The pages send the cell only from the second release of Plan 111 on.
+ */
+export const sheetPointerAnchor: PointerAnchorFinder = (target) => {
+  if (!SHEET_POINTER_ANCHORS_SENT || !(target instanceof Element)) return null;
+  const element = target.closest("[data-sheet-key]");
+  const anchor = element?.getAttribute("data-sheet-key") ?? "";
+  return element === null || anchor.length === 0 || anchor.length > 256
+    ? null
+    : { anchor, element };
+};
+
+/** The cell of a key inside `surface`, or null when the page does not show it. */
+function findSheetCell(
+  surface: ParentNode,
+  cellKey: string,
+): HTMLElement | null {
+  return surface.querySelector<HTMLElement>(
+    `[data-sheet-key="${CSS.escape(cellKey)}"]`,
+  );
+}
+
+/**
+ * The pointers of the other people. The layer fills its parent, which is the
+ * surface that the page gave to its client. A pointer that names a cell
+ * shows on that cell of this page, wherever the cell is here; a pointer with
+ * no cell shows at its share of the surface. A pointer whose cell is not on
+ * the screen does not show.
+ */
+export function SheetPointers<Selection extends SheetSelection>(
+  props: Readonly<{
+    participants: readonly SheetParticipant<Selection>[];
+    colorBySession: ReadonlyMap<string, string>;
+  }>,
+): React.ReactNode {
+  const layer = React.useRef<HTMLDivElement>(null);
+  const [, setClock] = React.useState(Date.now);
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Each frame of the room renders the layer again, and the pointers glide
+  // to their new places.
+  React.useLayoutEffect(() => {
+    if (layer.current !== null) placePointers(layer.current, true);
+  });
+
+  // The page scrolled or changed its size: a cell is at a new place, and the
+  // pointer goes with it at once.
+  React.useEffect(() => {
+    let frame: number | null = null;
+    const place = () => {
+      frame = null;
+      if (layer.current !== null) placePointers(layer.current, false);
+    };
+    const schedule = () => {
+      if (frame === null) frame = requestAnimationFrame(place);
+    };
+    window.addEventListener("scroll", schedule, true);
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("resize", schedule);
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  const now = Date.now();
+  return (
+    <div ref={layer} className="sheet-pointer-layer" aria-hidden="true">
+      {props.participants.map((participant) => {
+        const pointer = participant.pointer;
+        if (
+          participant.isSelf ||
+          pointer === null ||
+          now - pointer.updatedAt >= COLLABORATION_POINTER_IDLE_MS
+        ) {
+          return null;
+        }
+        const color = participantColor(
+          props.colorBySession,
+          participant.sessionId,
+        );
+        return (
+          <span
+            key={participant.sessionId}
+            className="sheet-pointer"
+            data-pointer-session={participant.sessionId}
+            data-pointer-x={pointer.position.x}
+            data-pointer-y={pointer.position.y}
+            data-pointer-anchor={pointer.anchor}
+            style={peerColorStyle(color, null)}
+          >
+            <MousePointer2
+              size={16}
+              fill="currentColor"
+              stroke="#ffffff"
+              strokeWidth={1.7}
+            />
+            <span className="sheet-pointer-name">
+              {participant.displayName}
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Puts each pointer of the layer at its place. With `glide`, a pointer that
+ * has a place moves there in the time of its CSS transition; without, and
+ * for its first place, it is there at once.
+ */
+function placePointers(layer: HTMLElement, glide: boolean): void {
+  const surface = layer.parentElement;
+  if (surface === null) return;
+  const frame = layer.getBoundingClientRect();
+  for (const node of layer.children) {
+    if (!(node instanceof HTMLElement)) continue;
+    const x = Number(node.dataset.pointerX);
+    const y = Number(node.dataset.pointerY);
+    const anchor = node.dataset.pointerAnchor;
+    let left: number;
+    let top: number;
+    if (anchor === undefined) {
+      left = x * frame.width;
+      top = y * frame.height;
+    } else {
+      const cell = findSheetCell(surface, anchor);
+      const point = cell === null ? null : visiblePoint(cell, x, y, surface);
+      if (point === null) {
+        node.hidden = true;
+        delete node.dataset.placed;
+        continue;
+      }
+      left = point.x - frame.left;
+      top = point.y - frame.top;
+    }
+    if (!glide) delete node.dataset.placed;
+    node.hidden = false;
+    node.dataset.labelLeft = String(left > frame.width * 0.78);
+    node.dataset.labelAbove = String(top > frame.height * 0.88);
+    node.style.transform = `translate(${left}px, ${top}px)`;
+    if (node.dataset.placed !== "true") {
+      // The first place applies with no transition, then the glide is on.
+      void node.offsetWidth;
+      node.dataset.placed = "true";
+    }
+  }
+}
+
+/**
+ * The point of a cell on the screen, or null when a scrolled container
+ * between the cell and the surface hides it.
+ */
+function visiblePoint(
+  cell: HTMLElement,
+  x: number,
+  y: number,
+  surface: HTMLElement,
+): Readonly<{ x: number; y: number }> | null {
+  const rect = cell.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return null;
+  const point = {
+    x: rect.left + x * rect.width,
+    y: rect.top + y * rect.height,
+  };
+  for (
+    let parent = cell.parentElement;
+    parent !== null && parent !== surface.parentElement;
+    parent = parent.parentElement
+  ) {
+    const style = getComputedStyle(parent);
+    if (style.overflowX === "visible" && style.overflowY === "visible")
+      continue;
+    const clip = parent.getBoundingClientRect();
+    if (
+      point.x < clip.left ||
+      point.x > clip.right ||
+      point.y < clip.top ||
+      point.y > clip.bottom
+    )
+      return null;
+  }
+  return point;
+}
+
+function avatarInitials(displayName: string): string {
+  const words = displayName.trim().split(/\s+/u).filter(Boolean);
+  if (words.length === 0) return "?";
+  if (words.length === 1) {
+    return (words[0] ?? "?").slice(0, 2).toUpperCase();
+  }
+  const first = words[0]?.[0] ?? "";
+  const last = words[words.length - 1]?.[0] ?? "";
+  return `${first}${last}`.toUpperCase();
+}
+
+function syncStatusLabel(
+  status: SheetSyncStatus,
+  words: (typeof MESSAGES)["en"]["status"],
+): string {
+  switch (status.kind) {
+    case "connecting":
+      return words.connecting;
+    case "reconnecting":
+      return words.reconnecting;
+    case "syncing":
+      return words.syncing;
+    case "synced":
+      return status.access === "read" ? words.viewOnly : words.synced;
+    case "failed":
+      return words.paused;
+  }
+}

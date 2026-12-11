@@ -11,6 +11,7 @@ import {
   authorizeProductionPlanSocket,
   matchProductionPlanRoute,
 } from "../control/admission/production-plan";
+import { collaborationSocketFeatures } from "@kiji-kinetics/collaboration/worker/collaboration-room";
 import type {
   CollaborationRoomRoute,
   CollaborationSocketRooms,
@@ -53,7 +54,11 @@ export function kitchenCollaborationRooms(
               case "snapshot":
                 return rooms.costsSheets.snapshot();
               case "socket":
-                return rooms.costsSheets.open(authorized, scope);
+                return rooms.costsSheets.open(
+                  authorized,
+                  scope,
+                  collaborationSocketFeatures(request),
+                );
               case "reset":
                 return rooms.costsSheets.reset(authorized, scope);
               default:

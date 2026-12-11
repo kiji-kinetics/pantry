@@ -11,11 +11,13 @@ import {
   hasExactMessageFields,
   isCollaborationOperationId,
   isCollaborationPointer,
+  isCollaborationPointerAnchor,
   isCollaborationPointerPosition,
   isCollaborationPresenceState,
   isShortProtocolText,
   parseProtocolFrame,
   type CollaborationParticipant,
+  type CollaborationPointerAnchor,
   type CollaborationPointerPosition,
 } from "./wire.ts";
 
@@ -109,6 +111,8 @@ export type SyncClientMessage<Selection, StateVector, Update> =
   | Readonly<{
       kind: "pointer_update";
       position: CollaborationPointerPosition | null;
+      /** What the pointer is over. Only with a position. */
+      anchor?: CollaborationPointerAnchor;
     }>
   | Readonly<{
       kind: "presence_update";
@@ -280,11 +284,26 @@ export function createSyncProtocol<
     if (raw === null) return invalid();
     switch (raw.kind) {
       case "pointer_update":
-        return hasExactMessageFields(raw, "position") &&
+        if (
+          hasExactMessageFields(raw, "position") &&
           isCollaborationPointerPosition(raw.position)
+        )
+          return {
+            ok: true,
+            value: { kind: "pointer_update", position: raw.position },
+          };
+        // Plan 111: a pointer over a named element, such as a sheet cell.
+        return hasExactMessageFields(raw, "position", "anchor") &&
+          raw.position !== null &&
+          isCollaborationPointerPosition(raw.position) &&
+          isCollaborationPointerAnchor(raw.anchor)
           ? {
               ok: true,
-              value: { kind: "pointer_update", position: raw.position },
+              value: {
+                kind: "pointer_update",
+                position: raw.position,
+                anchor: raw.anchor,
+              },
             }
           : invalid();
       case "presence_update":

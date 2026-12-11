@@ -6,6 +6,7 @@ import {
 } from "@kiji-kinetics/collaboration";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
+import { participantColor, participantColors } from "./participant-colors";
 import "./draft-presence.css";
 
 const MESSAGES = defineMessages({
@@ -40,16 +41,7 @@ type MirrorStyle = Readonly<{ cssText: string; width: number; height: number }>;
 
 const IDLE_AFTER_MS = 5_000;
 const EMPTY_GEOMETRY: OverlayGeometry = { carets: [], selections: [] };
-const PRESENCE_COLORS = [
-  "#b45309",
-  "#0f766e",
-  "#2563eb",
-  "#be185d",
-  "#7c3aed",
-  "#15803d",
-  "#c2410c",
-  "#0369a1",
-] as const;
+type Colors = ReadonlyMap<string, string>;
 
 export function DraftPresenceOverlay(props: OverlayProps): React.ReactNode {
   const [geometry, setGeometry] = React.useState<OverlayGeometry>(EMPTY_GEOMETRY);
@@ -65,13 +57,14 @@ export function DraftPresenceOverlay(props: OverlayProps): React.ReactNode {
   React.useEffect(bindOverlayTracking.bind(null, props.textarea, schedule, frame), [props.textarea, schedule, frame]);
   React.useEffect(setSelfCaretColor.bind(null, props.textarea, props.participants), [props.textarea, props.participants]);
   React.useEffect(bindIdleClock.bind(null, setNow), []);
+  const colors = participantColors(props.participants);
 
   return (
     <div className="description-draft-presence-overlay" aria-hidden="true">
       <div ref={mirror} className="description-draft-presence-mirror" />
       <div className="description-draft-presence-marks">
-        {geometry.selections.map(renderSelectionMark)}
-        {geometry.carets.map(renderCaretMark)}
+        {geometry.selections.map(renderSelectionMark.bind(null, colors))}
+        {geometry.carets.map(renderCaretMark.bind(null, colors))}
       </div>
     </div>
   );
@@ -82,7 +75,14 @@ export function DraftParticipants(props: Readonly<{ participants: readonly Draft
   if (props.participants.length === 0) return null;
   return (
     <div className="description-draft-participants">
-      {props.participants.map(renderParticipant.bind(null, states, props.participants.length))}
+      {props.participants.map(
+        renderParticipant.bind(
+          null,
+          states,
+          participantColors(props.participants),
+          props.participants.length,
+        ),
+      )}
     </div>
   );
 }
@@ -91,17 +91,22 @@ export function DraftMousePointers(props: Readonly<{ participants: readonly Draf
   const [, setNow] = React.useState(Date.now);
   React.useEffect(bindIdleClock.bind(null, setNow), []);
   return <div className="description-draft-mouse-layer" aria-hidden="true">
-    {props.participants.map(renderMousePointer)}
+    {props.participants.map(
+      renderMousePointer.bind(null, participantColors(props.participants)),
+    )}
   </div>;
 }
 
-function renderMousePointer(participant: DraftPresenceView): React.ReactNode {
+function renderMousePointer(
+  colors: Colors,
+  participant: DraftPresenceView,
+): React.ReactNode {
   const pointer = participant.pointer;
   if (participant.isSelf || pointer === null || Date.now() - pointer.updatedAt >= POINTER_IDLE_MS) return null;
   const { x, y } = pointer.position;
   return <span key={participant.sessionId}
     className={`description-draft-mouse-pointer${x > 0.75 ? " label-left" : ""}${y > 0.85 ? " label-above" : ""}`}
-    style={{ ...colorStyle(participant), left: `${x * 100}%`, top: `${y * 100}%` }}>
+    style={{ ...colorStyle(colors, participant), left: `${x * 100}%`, top: `${y * 100}%` }}>
     <MousePointer2 size={20} fill="currentColor" stroke="white" strokeWidth={1.5} />
     <span className="description-draft-mouse-name">{participant.displayName}</span>
   </span>;
@@ -109,11 +114,12 @@ function renderMousePointer(participant: DraftPresenceView): React.ReactNode {
 
 function renderParticipant(
   states: Readonly<Record<DraftPresenceView["state"], string>>,
+  colors: Colors,
   total: number,
   participant: DraftPresenceView,
 ): React.ReactNode {
   return (
-    <span key={participant.sessionId} className="description-draft-participant" style={colorStyle(participant)}>
+    <span key={participant.sessionId} className="description-draft-participant" style={colorStyle(colors, participant)}>
       <span className="description-draft-participant-dot" />
       <span>{participant.displayName}</span>
       {total < 4 && (
@@ -125,44 +131,40 @@ function renderParticipant(
   );
 }
 
-function renderSelectionMark(mark: SelectionMark): React.ReactNode {
+function renderSelectionMark(
+  colors: Colors,
+  mark: SelectionMark,
+): React.ReactNode {
   return (
     <span
       key={`${mark.participant.sessionId}-selection-${mark.left}-${mark.top}`}
       className="description-draft-presence-selection"
-      style={{ ...colorStyle(mark.participant), left: mark.left, top: mark.top, width: mark.width, height: mark.height }}
+      style={{ ...colorStyle(colors, mark.participant), left: mark.left, top: mark.top, width: mark.width, height: mark.height }}
     />
   );
 }
 
-function renderCaretMark(mark: CaretMark): React.ReactNode {
+function renderCaretMark(colors: Colors, mark: CaretMark): React.ReactNode {
   const idle = Date.now() - mark.participant.activeAt >= IDLE_AFTER_MS;
   const labelPlacement = mark.top < 24 ? " is-below" : "";
   return (
     <span
       key={`${mark.participant.sessionId}-caret-${mark.left}-${mark.top}`}
       className={`description-draft-presence-caret${idle ? " is-idle" : ""}${labelPlacement}`}
-      style={{ ...colorStyle(mark.participant), left: mark.left, top: mark.top, height: mark.height }}
+      style={{ ...colorStyle(colors, mark.participant), left: mark.left, top: mark.top, height: mark.height }}
     >
       <span className="description-draft-presence-label">{mark.participant.displayName}</span>
     </span>
   );
 }
 
-function colorStyle(participant: DraftPresenceView): React.CSSProperties {
-  const color = participantColor(participant);
+/** The module's one colour rule: two people in a room differ (Plan 111). */
+function colorStyle(
+  colors: Colors,
+  participant: DraftPresenceView,
+): React.CSSProperties {
+  const color = participantColor(colors, participant.sessionId);
   return { ["--presence-color" as string]: color, ["--presence-tint" as string]: `${color}2e` };
-}
-
-function participantColor(participant: DraftPresenceView): string {
-  let hash = 2166136261;
-  for (const character of participant.userId) {
-    hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
-  }
-  return (
-    PRESENCE_COLORS[Math.abs(hash) % PRESENCE_COLORS.length] ??
-    PRESENCE_COLORS[0]
-  );
 }
 
 function bindOverlayTracking(
@@ -328,7 +330,10 @@ function setSelfCaretColor(textarea: React.RefObject<HTMLTextAreaElement | null>
   const self = findSelfParticipant(participants);
   if (element === null || self === undefined) return noCleanup;
   const previous = element.style.caretColor;
-  element.style.caretColor = participantColor(self);
+  element.style.caretColor = participantColor(
+    participantColors(participants),
+    self.sessionId,
+  );
   return restoreCaretColor.bind(null, element, previous);
 }
 

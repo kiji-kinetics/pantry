@@ -21,10 +21,10 @@ import {
   SheetGrid,
 } from "@kiji-kinetics/ui/index";
 import {
-  CellPeerOutline,
-  peerCellStyle,
-  type PresenceIndex,
-} from "./costs-sheet-presence";
+  SheetCellPeerTag,
+  sheetPeerCellStyle,
+  type CostsPresenceIndex,
+} from "./costs-presence";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { sectionName } from "./api";
@@ -334,7 +334,7 @@ export function CostsActualsSheet(
     rows: readonly ProductPlanVsActualRow[];
     selectedProductId: string | null;
     bomOpen: boolean;
-    presence: PresenceIndex;
+    presence: CostsPresenceIndex;
     onSelectProduct: (productId: string) => void;
     onOpenBomDrawer: (productId: string, open: boolean) => void;
     onEditOnMarginsTab: (productId: string) => void;
@@ -366,7 +366,8 @@ export function CostsActualsSheet(
     return (
       <div
         className={`sheet-cell is-readonly${opts.alignStart ? " is-align-start" : ""}${peers?.length ? " has-peer" : ""}`}
-        style={peerCellStyle(peers)}
+        style={sheetPeerCellStyle(peers)}
+        data-sheet-key={cellKey}
         tabIndex={0}
         data-sheet-row={opts.rowIndex}
         data-sheet-col={opts.col}
@@ -380,7 +381,7 @@ export function CostsActualsSheet(
           handleSheetKeyDown(event, opts.rowIndex, opts.col)
         }
       >
-        <CellPeerOutline peers={peers} below={opts.rowIndex === 0} />
+        <SheetCellPeerTag peers={peers} below={opts.rowIndex === 0} />
         {opts.children}
       </div>
     );

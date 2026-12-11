@@ -29,6 +29,9 @@ import { bakePreviewAnswer, installBakePreview } from "./kitchen-preview-bakes";
  * but a recipe save changes the recipes of the preview.
  * `?page=bakes&scenario=hand` is a shop with no robots, whose hand bakes the
  * preview answers (`kitchen-preview-bakes.ts`).
+ * `?organisation=<id>` names an Organisation of the Worker behind this
+ * origin: the shared room of a sheet is then the real one, for a journey
+ * with more than one person (Plan 111).
  */
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
@@ -46,7 +49,7 @@ const PAGES = [
 type PreviewPage = (typeof PAGES)[number];
 const page: PreviewPage =
   PAGES.find((name) => name === params.get("page")) ?? "recipes";
-const ORGANISATION = "organisation_preview";
+const ORGANISATION = params.get("organisation") ?? "organisation_preview";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

@@ -659,21 +659,6 @@ export const COSTS_MESSAGES = defineMessages({
     },
     presence: {
       region: "Live workbook collaborators",
-      editing: (name: string) => `${name} · editing`,
-      you: (name: string) => `${name} (you)`,
-      jump: (name: string, tab: string) => `${name} · ${tab} (click to jump)`,
-      liveUnsaved: (live: number, unsaved: number) =>
-        `${live > 0 ? `${live} live · ` : ""}${unsaved} unsaved`,
-      liveStatus: (live: number, status: string) => `${live} live · ${status}`,
-      retry: "Retry",
-      status: {
-        connecting: "Connecting",
-        reconnecting: "Reconnecting",
-        syncing: "Syncing",
-        viewOnly: "View only",
-        synced: "Synced",
-        paused: "Paused",
-      },
     },
     sync: {
       accessRevoked: "Your access to this workbook has ended.",
@@ -1267,21 +1252,6 @@ export const COSTS_MESSAGES = defineMessages({
     },
     presence: {
       region: "ブックを編集中の人",
-      editing: (name) => `${name} · 編集中`,
-      you: (name) => `${name}（あなた）`,
-      jump: (name, tab) => `${name} · ${tab}（クリックで移動）`,
-      liveUnsaved: (live, unsaved) =>
-        `${live > 0 ? `${live}人が参加中 · ` : ""}未保存 ${unsaved}件`,
-      liveStatus: (live, status) => `${live}人が参加中 · ${status}`,
-      retry: "再試行",
-      status: {
-        connecting: "接続中",
-        reconnecting: "再接続中",
-        syncing: "同期中",
-        viewOnly: "閲覧のみ",
-        synced: "同期済み",
-        paused: "一時停止",
-      },
     },
     sync: {
       accessRevoked: "このブックへのアクセス権がなくなりました。",

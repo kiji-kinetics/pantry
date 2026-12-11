@@ -289,15 +289,22 @@ The columns that take a formula are `COST_FORMULA_COLUMNS`: `units`, `spoil`, `p
   cell at the same time, the Yjs map keeps one value, the same on each replica.
 - `CostsSheetClient` (`costs-sheet-client.ts`) opens the socket. It sends the pointer
   and the selected `{ sheet, cellKey }` of the person. It sends the selection only when
-  the socket has `edit` access, and the room shows a reader as viewing. It also keeps
+  the socket has `edit` access, and the room shows a reader as viewing. It sends pointer
+  frames only while a second person is in the room. It also keeps
   at most 100 local undo and redo steps (`HISTORY_LIMIT`) as inverse cell updates, so
   undo reverses only this person's own draft edits and syncs the reversal to the room.
   A saved baseline (`meta:savedAt` change or completed **Save changes**) or a room
   generation replacement clears both stacks.
-- `costs-sheet-presence.tsx` shows the pointer and name of each other person, a colored
-  border on the cell that each person selected, dots on the tabs and the collaborator
-  chips. The sync words show beside the chips only when they say more than "Synced": a
-  connection that is not ready, a pause, view only, or unsaved changes. A pointer hides after 5 s with no move (`COLLABORATION_POINTER_IDLE_MS`).
+- The presence parts are those of the multiplayer module (`sheet-presence.tsx`, FND-10):
+  the pointer and name of each other person, a colored border and a name tag on the
+  cell that each person selected, dots on the tabs and the collaborator chips.
+  `costs-presence.tsx` holds only what Costs knows: the sheet of a cell key, the name of
+  each place and the heading row. Each cell that a person can select carries its cell
+  key in `data-sheet-key`, so a pointer over a cell shows on the same cell of a window
+  of another size. The sync words show beside the chips only when they say more than
+  "Synced": a connection that is not ready, a pause, view only, or unsaved changes. A
+  pointer hides after 5 s with no move (`COLLABORATION_POINTER_IDLE_MS`) and when its
+  window loses the focus.
 - A save removes the cells that it committed. It keeps the other draft cells, such as a
   scenario cell, and stamps `meta:savedAt`. Each open tab then reads the saved baseline
   again. A save whose price writes all saved also removes every draft price cell.

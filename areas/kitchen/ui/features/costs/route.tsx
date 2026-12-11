@@ -135,13 +135,13 @@ import {
   type SupplyRowDraft,
 } from "./costs-sheet-draft";
 import {
-  CellPeerOutline,
-  CostsMousePointerLayer,
   CostsPresenceBar,
-  buildPresenceIndex,
-  peerCellStyle,
-  type PresenceIndex,
-} from "./costs-sheet-presence";
+  SheetCellPeerTag,
+  SheetPointers,
+  buildCostsPresence,
+  sheetPeerCellStyle,
+  type CostsPresenceIndex,
+} from "./costs-presence";
 import { CostsAssumptionsPopover, CostsKpiStrip } from "./costs-ui";
 import { ProductThumb, SearchField } from "@kiji-kinetics/ui/index";
 import { CostsGoogleSheetsPopover } from "./costs-google-sheets-popover";
@@ -183,7 +183,7 @@ type MenuSheet = Readonly<{
   calculation: ReturnType<typeof calculateBakeryCostsAndMargins>;
   projected: ProjectedCostsSheet;
   dirtyInfo: DirtyInspection;
-  presence: PresenceIndex;
+  presence: CostsPresenceIndex;
   canEdit: boolean;
 }>;
 
@@ -998,7 +998,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       state.tab === "weekly" ? "weekly" : "daily",
     );
     const { projected, effectiveOverview, calculation } = sheet;
-    const presence = buildPresenceIndex(
+    const presence = buildCostsPresence(
       state.sheetView.participants,
       state.sheetView.agents,
     );
@@ -1244,7 +1244,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
 
     return (
       <div ref={this.surfaceRef} className="costs-sheet-page">
-        <CostsMousePointerLayer
+        <SheetPointers
           participants={state.sheetView.participants}
           colorBySession={presence.colorBySession}
         />
@@ -2030,7 +2030,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       allRows: readonly CalculatedProductMargin[];
       projected: ProjectedCostsSheet;
       dirtyInfo: DirtyInspection;
-      presence: PresenceIndex;
+      presence: CostsPresenceIndex;
       canEdit: boolean;
       column: CostFormulaColumn;
       ariaLabel: string;
@@ -2095,11 +2095,12 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     return (
       <div
         className={`sheet-cell${compact ? " is-compact" : ""}${peers?.length ? " has-peer" : ""}${hasCustomFx ? " has-formula" : ""}${isOverridden ? " is-overridden" : ""}${isActiveBarTarget ? " is-target" : ""}`}
-        style={peerCellStyle(peers)}
+        style={sheetPeerCellStyle(peers)}
+        data-sheet-key={cellKey}
         title={titleText}
         onMouseDown={handleSheetCellMouseDown}
       >
-        <CellPeerOutline peers={peers} below={rowIndex === 0} />
+        <SheetCellPeerTag peers={peers} below={rowIndex === 0} />
         {leadAdornment}
         {isDirty ? (
           <span className="costs-dirty-dot" aria-hidden="true" />
@@ -2274,7 +2275,8 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
             return (
               <div
                 className={`sheet-cell is-readonly${peers?.length ? " has-peer" : ""}${isActiveBarTarget ? " is-target" : ""}`}
-                style={peerCellStyle(peers)}
+                style={sheetPeerCellStyle(peers)}
+                data-sheet-key={cellKey}
                 tabIndex={0}
                 data-sheet-row={rowIndex}
                 data-sheet-col="spoil"
@@ -2285,7 +2287,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                   handleSheetKeyDown(event, rowIndex, "spoil")
                 }
               >
-                <CellPeerOutline peers={peers} below={rowIndex === 0} />
+                <SheetCellPeerTag peers={peers} below={rowIndex === 0} />
                 <span className="costs-cell-muted">—</span>
               </div>
             );
@@ -2448,7 +2450,8 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           return (
             <div
               className={`sheet-cell is-readonly${peers?.length ? " has-peer" : ""}${isActiveBarTarget ? " is-target" : ""}`}
-              style={peerCellStyle(peers)}
+              style={sheetPeerCellStyle(peers)}
+              data-sheet-key={cellKey}
               tabIndex={0}
               data-sheet-row={rowIndex}
               data-sheet-col="taxFee"
@@ -2466,7 +2469,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                 handleSheetKeyDown(event, rowIndex, "taxFee")
               }
             >
-              <CellPeerOutline peers={peers} below={rowIndex === 0} />
+              <SheetCellPeerTag peers={peers} below={rowIndex === 0} />
               <span className="costs-cell-muted">{formattedTaxFee}</span>
             </div>
           );
@@ -2637,10 +2640,11 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           return (
             <div
               className={`sheet-cell is-compact${dayPeers?.length ? " has-peer" : ""}`}
-              style={peerCellStyle(dayPeers)}
+              style={sheetPeerCellStyle(dayPeers)}
+              data-sheet-key={dayKey}
               onMouseDown={handleSheetCellMouseDown}
             >
-              <CellPeerOutline peers={dayPeers} below={rowIndex === 0} />
+              <SheetCellPeerTag peers={dayPeers} below={rowIndex === 0} />
               <input
                 type="number"
                 className="costs-cell-input is-day"

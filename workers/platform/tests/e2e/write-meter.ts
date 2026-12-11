@@ -54,6 +54,7 @@ export class WriteMeter {
   readonly env: Env = env;
   readonly #sends: Record<string, number> = {};
   readonly #statements = new Map<string, number>();
+  #d1Statements = 0;
   readonly #merchantId: string | null;
 
   constructor(options: Readonly<{ commerceMerchantId?: string }> = {}) {
@@ -88,6 +89,14 @@ export class WriteMeter {
     )
       throw new Error("The Commerce merchant object did not stop");
     return written(before, after);
+  }
+
+  /**
+   * The D1 statements that ran so far, reads and writes. Each one is a
+   * round trip to a database.
+   */
+  d1Statements(): number {
+    return this.#d1Statements;
   }
 
   /** The D1 statements that wrote rows since the last call, most rows first. */
@@ -163,6 +172,7 @@ export class WriteMeter {
   }
 
   #record(line: string, amount: number, query: string | null): void {
+    if (query !== null) this.#d1Statements++;
     this.#sends[line] = (this.#sends[line] ?? 0) + amount;
     if (query === null || amount === 0) return;
     const statement = `${line.slice("rows ".length)}: ${query.replace(/\s+/gu, " ").trim().slice(0, 160)}`;
@@ -442,9 +452,7 @@ async function commerceFixtureAnswer(
   );
   const answer: unknown = await response.json();
   if (!response.ok || !isRecord(answer))
-    throw new Error(
-      `Commerce fixture ${body.kind}: ${JSON.stringify(answer)}`,
-    );
+    throw new Error(`Commerce fixture ${body.kind}: ${JSON.stringify(answer)}`);
   return answer;
 }
 

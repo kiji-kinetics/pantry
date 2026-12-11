@@ -35,6 +35,7 @@ import {
   type CollaborationRoomBacking,
   type CollaborationRoomProtocol,
   type CollaborationRoomServerMessage,
+  type CollaborationSocketFeatures,
   type CollaborationSocketRoom,
 } from "@kiji-kinetics/collaboration/worker/collaboration-room";
 
@@ -139,6 +140,7 @@ export class CostsSheetRooms {
   async open(
     authorized: AuthorizedOrganisationRequest,
     scope: OrganisationExecutionScope,
+    features: CollaborationSocketFeatures,
   ): Promise<Response> {
     const identity = await resolveUser({
       db: this.#env.DB,
@@ -151,6 +153,7 @@ export class CostsSheetRooms {
       authorized,
       identity.displayName,
       scope,
+      features,
     );
   }
 

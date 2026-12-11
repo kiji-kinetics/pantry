@@ -40,10 +40,10 @@ import {
   changesForPriceTest,
 } from "./costs-sheet-draft";
 import {
-  CellPeerOutline,
-  peerCellStyle,
-  type PresenceIndex,
-} from "./costs-sheet-presence";
+  SheetCellPeerTag,
+  sheetPeerCellStyle,
+  type CostsPresenceIndex,
+} from "./costs-presence";
 import "./costs-price-test.css";
 
 type Props = Readonly<{
@@ -59,7 +59,7 @@ type Props = Readonly<{
   sensitivities: Readonly<Record<string, PriceSensitivity | null>>;
   selectedProductId: string | null;
   canEdit: boolean;
-  presence: PresenceIndex;
+  presence: CostsPresenceIndex;
   onSelectProduct: (productId: string) => void;
   onApplyChanges: (changes: readonly CostsSheetCellChange[]) => void;
 }>;
@@ -354,7 +354,7 @@ function PriceTestTable(
     selectedProductId: string | null;
     currency: string;
     canEdit: boolean;
-    presence: PresenceIndex;
+    presence: CostsPresenceIndex;
     sensitivityOf: (productId: string) => PriceSensitivity;
     onSelectProduct: (productId: string) => void;
     onSetSensitivity: (productId: string, level: PriceSensitivity) => void;
@@ -483,10 +483,11 @@ function PriceTestTable(
         return (
           <div
             className={`sheet-cell is-select${peers?.length ? " has-peer" : ""}`}
-            style={peerCellStyle(peers)}
+            style={sheetPeerCellStyle(peers)}
+            data-sheet-key={key}
             onMouseDown={handleSheetCellMouseDown}
           >
-            <CellPeerOutline peers={peers} below={rowIndex === 0} />
+            <SheetCellPeerTag peers={peers} below={rowIndex === 0} />
             <Select.Root
               items={PRICE_SENSITIVITIES.map((value) => ({
                 value,

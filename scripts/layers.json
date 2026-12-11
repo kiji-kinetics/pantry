@@ -166,6 +166,7 @@
     "scripts/plan-40b/": "areas/cafe",
     "scripts/plan-42J/": "areas/brain",
     "scripts/plan-53/": "foundation/tenancy",
+    "scripts/plan-111/": "foundation/collaboration",
     "scripts/plan-74/": "foundation/conversation",
     "scripts/plan-81/": "foundation/agent-tools",
     "scripts/plan-82-g04/": "surfaces/voice",

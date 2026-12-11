@@ -5,12 +5,14 @@ import {
 } from "@kiji-kinetics/conversation/chat/turn-access";
 import { createContinueSerialQueue } from "@kiji-kinetics/async-control/serial-queue";
 import {
+  COLLABORATION_POINTER_ANCHOR_QUERY,
   COLLABORATION_SOCKET_LIMIT,
   type CollaborationAgentActivity,
   isCollaborationPointer,
   isCollaborationPresenceState,
   type CollaborationParticipant,
   type CollaborationPointer,
+  type CollaborationPointerAnchor,
   type CollaborationPointerPosition,
   type CollaborationPresenceState,
   type EncodedValue,
@@ -34,7 +36,10 @@ import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { admitActorRecovery } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
-import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import {
+  isOrganisationExecutionActive,
+  organisationExecutionAdmissionOpen,
+} from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   SOCKET_MOVED,
   SOCKET_SILENCE_LIMIT_MS,
@@ -53,6 +58,7 @@ type CollaborationRoomClientMessage<Update, StateVector, Selection> =
   | Readonly<{
       kind: "pointer_update";
       position: CollaborationPointerPosition | null;
+      anchor?: CollaborationPointerAnchor;
     }>
   | Readonly<{
       kind: "presence_update";
@@ -257,7 +263,30 @@ type CollaborationSocketAttachment<Selection> = Readonly<{
   activeAt: number;
   pointer: CollaborationPointer | null;
   lastMessageAt: number;
+  /** The page of this socket reads a pointer with an anchor. */
+  pointerAnchors: boolean;
 }>;
+
+/** What the page of a socket said at the open that it can read. */
+export type CollaborationSocketFeatures = Readonly<{
+  pointerAnchors: boolean;
+}>;
+
+const NO_SOCKET_FEATURES: CollaborationSocketFeatures = {
+  pointerAnchors: false,
+};
+
+/** The features that the query of a socket request names. */
+export function collaborationSocketFeatures(
+  request: Request,
+): CollaborationSocketFeatures {
+  return {
+    pointerAnchors:
+      new URL(request.url).searchParams.get(
+        COLLABORATION_POINTER_ANCHOR_QUERY,
+      ) === "1",
+  };
+}
 
 /** What the Actor's socket handlers need from a room of any kind. */
 export interface CollaborationSocketRoom {
@@ -282,15 +311,20 @@ type CollaborationAccess = Result<
 >;
 
 /**
- * How long a presence refresh reuses a socket's last passed access check. A
- * moving pointer refreshes presence up to 20 times a second, and a live check
- * reads D1 twice for each peer. A sync, an edit and its broadcast, and the
+ * How long a presence refresh reuses a socket's last passed access check and
+ * the Actor's last admitted scope. A moving pointer refreshes presence up to
+ * 20 times a second; a live access check reads D1 twice for each peer, and a
+ * live admission of the scope reads D1 twice more. A sync, an edit and its broadcast, and the
  * sweep always check live. A person whose access ends can still see pointers
  * and selections for up to this long, but no content.
  */
 export const PRESENCE_ACCESS_REUSE_MS = 10_000;
 
 type CheckedAccess = Readonly<{ access: "read" | "edit"; checkedAt: number }>;
+type CheckedScope = Readonly<{
+  scope: OrganisationExecutionScope;
+  checkedAt: number;
+}>;
 
 export class CollaborationRoom<
   Update,
@@ -323,6 +357,10 @@ export class CollaborationRoom<
   // The last live access check of each socket that passed. A wake starts
   // empty, so the first presence refresh after it checks live.
   readonly #checkedAccess = new WeakMap<WebSocket, CheckedAccess>();
+  // The last admitted scope of the Actor. A presence refresh reuses it for
+  // `PRESENCE_ACCESS_REUSE_MS`: the admission reads D1 twice, and a moving
+  // pointer refreshes presence up to 20 times a second. A wake starts empty.
+  #checkedScope: CheckedScope | null = null;
   // Set while one presence refresh waits in the queue. Pointer and presence
   // frames between them only change their socket's own state.
   #presenceQueued = false;
@@ -371,10 +409,11 @@ export class CollaborationRoom<
     authorized: AuthorizedOrganisationRequest,
     displayName: string,
     scope: OrganisationExecutionScope,
+    features: CollaborationSocketFeatures = NO_SOCKET_FEATURES,
   ): Promise<Response> {
     this.#pendingOpens++;
     return this.#queue
-      .enqueue(this.#open.bind(this, authorized, displayName, scope))
+      .enqueue(this.#open.bind(this, authorized, displayName, scope, features))
       .then(this.#opened.bind(this), this.#openFailed.bind(this));
   }
 
@@ -433,7 +472,13 @@ export class CollaborationRoom<
         pointer:
           message.position === null
             ? null
-            : { position: message.position, updatedAt: now },
+            : message.anchor === undefined
+              ? { position: message.position, updatedAt: now }
+              : {
+                  position: message.position,
+                  updatedAt: now,
+                  anchor: message.anchor,
+                },
       };
     } else {
       const state = current.openedAccess === "read" ? "viewing" : message.state;
@@ -682,6 +727,7 @@ export class CollaborationRoom<
     authorized: AuthorizedOrganisationRequest,
     displayName: string,
     scope: OrganisationExecutionScope,
+    features: CollaborationSocketFeatures,
   ): Promise<Response> {
     if (
       scope.organisationId !== this.#organisationId ||
@@ -726,6 +772,7 @@ export class CollaborationRoom<
       activeAt: 0,
       pointer: null,
       lastMessageAt: Date.now(),
+      pointerAnchors: features.pointerAnchors,
     };
     return (
       acceptSocket(this.#ctx, tag, attachment) ??
@@ -1109,7 +1156,13 @@ export class CollaborationRoom<
    * recent check (`PRESENCE_ACCESS_REUSE_MS`).
    */
   async #refreshPresence(checks: "live" | "reuse"): Promise<void> {
-    const admission = await this.#captureScope();
+    const reused = checks === "reuse" ? this.#recentScope() : null;
+    const admission: Result<
+      OrganisationExecutionScope,
+      Readonly<{ code: "organisation_placement_conflict" }>
+    > = reused === null
+      ? await this.#captureScope()
+      : { ok: true, value: reused };
     if (!admission.ok) {
       await this.#closeAll();
       return;
@@ -1153,8 +1206,15 @@ export class CollaborationRoom<
         if (!access.ok) this.#refuse(peer.socket, access.error.code);
       }
     }
+    // With a reused scope, the Actor's own record of a move is the check:
+    // the placement in D1 was read with the scope, at most 10 s ago.
     if (
-      !(await isOrganisationExecutionActive(this.#storage.sql, admission.value))
+      reused === null
+        ? !(await isOrganisationExecutionActive(
+            this.#storage.sql,
+            admission.value,
+          ))
+        : !organisationExecutionAdmissionOpen(this.#storage.sql)
     ) {
       await this.#closeAll();
       return;
@@ -1214,8 +1274,12 @@ export class CollaborationRoom<
   async #publishPresence(): Promise<void> {
     const peers = await this.#peers();
     const participants: CollaborationParticipant<Selection>[] = [];
+    // The same people for a page of an older bundle, which refuses a pointer
+    // with an anchor. Without the anchor, the position is a place inside a
+    // cell and means nothing on the page, so that pointer does not show.
+    const withoutAnchors: CollaborationParticipant<Selection>[] = [];
     for (const peer of peers) {
-      participants.push({
+      const participant: CollaborationParticipant<Selection> = {
         sessionId: peer.attachment.sessionId,
         userId: peer.attachment.userId,
         displayName: peer.attachment.displayName,
@@ -1223,13 +1287,22 @@ export class CollaborationRoom<
         selection: peer.attachment.selection,
         activeAt: peer.attachment.activeAt,
         pointer: peer.attachment.pointer,
-      });
+      };
+      participants.push(participant);
+      withoutAnchors.push(
+        participant.pointer?.anchor === undefined
+          ? participant
+          : { ...participant, pointer: null },
+      );
     }
+    const agents = this.#visibleAgents();
     for (const peer of peers) {
       this.#send(peer.socket, {
         kind: "presence_changed",
-        participants,
-        agents: this.#visibleAgents(),
+        participants: peer.attachment.pointerAnchors
+          ? participants
+          : withoutAnchors,
+        agents,
       });
     }
   }
@@ -1245,9 +1318,27 @@ export class CollaborationRoom<
       admission.kind !== "admitted" ||
       admission.scope.organisationId !== this.#organisationId ||
       !(await isOrganisationExecutionActive(this.#storage.sql, admission.scope))
-    )
+    ) {
+      this.#checkedScope = null;
       return placementConflict();
+    }
+    this.#checkedScope = { scope: admission.scope, checkedAt: Date.now() };
     return { ok: true, value: admission.scope };
+  }
+
+  /**
+   * The last admitted scope, for a presence refresh that reuses checks: only
+   * when it is recent and the Actor's own record says that no move started.
+   * A move of the Organisation can thus show presence, and no content, for
+   * up to `PRESENCE_ACCESS_REUSE_MS` more.
+   */
+  #recentScope(): OrganisationExecutionScope | null {
+    const checked = this.#checkedScope;
+    return checked !== null &&
+      Date.now() - checked.checkedAt < PRESENCE_ACCESS_REUSE_MS &&
+      organisationExecutionAdmissionOpen(this.#storage.sql)
+      ? checked.scope
+      : null;
   }
 
   async #peers(): Promise<CollaborationPeer<Selection>[]> {
@@ -1516,6 +1607,8 @@ function parseSocketAttachment<Selection>(
     activeAt: value.activeAt,
     pointer: value.pointer,
     lastMessageAt: value.lastMessageAt,
+    // A socket from before Plan 111 has no such field.
+    pointerAnchors: value.pointerAnchors === true,
   };
 }
 

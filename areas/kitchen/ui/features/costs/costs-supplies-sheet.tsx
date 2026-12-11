@@ -35,10 +35,10 @@ import {
 } from "./costs-sheet-draft";
 import { type DirtyInspection } from "./costs-sheet-grid";
 import {
-  CellPeerOutline,
-  peerCellStyle,
-  type PresenceIndex,
-} from "./costs-sheet-presence";
+  SheetCellPeerTag,
+  sheetPeerCellStyle,
+  type CostsPresenceIndex,
+} from "./costs-presence";
 import { SupplyBadge } from "./costs-ui";
 
 type SupplyNumberField = Exclude<keyof SupplyRowDraft, "packUnit">;
@@ -66,7 +66,7 @@ export function CostsSuppliesSheet(
     usages: readonly CalculatedSupplyUsage[];
     projected: ProjectedCostsSheet;
     dirtyInfo: DirtyInspection;
-    presence: PresenceIndex;
+    presence: CostsPresenceIndex;
     focusedCell: SheetFocusedCell | null;
     canEdit: boolean;
     currency: string;
@@ -167,10 +167,11 @@ export function CostsSuppliesSheet(
     return (
       <div
         className={`sheet-cell${peers?.length ? " has-peer" : ""}`}
-        style={peerCellStyle(peers)}
+        style={sheetPeerCellStyle(peers)}
+        data-sheet-key={key}
         onMouseDown={handleSheetCellMouseDown}
       >
-        <CellPeerOutline peers={peers} below={rowIndex === 0} />
+        <SheetCellPeerTag peers={peers} below={rowIndex === 0} />
         {cell.prefix}
         <input
           type="number"
@@ -266,10 +267,11 @@ export function CostsSuppliesSheet(
         return (
           <div
             className={`sheet-cell is-select${peers?.length ? " has-peer" : ""}`}
-            style={peerCellStyle(peers)}
+            style={sheetPeerCellStyle(peers)}
+            data-sheet-key={key}
             onMouseDown={handleSheetCellMouseDown}
           >
-            <CellPeerOutline peers={peers} below={rowIndex === 0} />
+            <SheetCellPeerTag peers={peers} below={rowIndex === 0} />
             <Select.Root
               items={allowedUnits.map((unitOption) => ({
                 value: unitOption,

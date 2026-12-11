@@ -282,6 +282,14 @@ Other browser scripts are outside this index. They are in folders such as
 `scripts/frontend-foundation`, `scripts/plan-40b`, `scripts/plan-53`, `scripts/plan-81` and
 `scripts/mail-inbox`, and CI does not run them.
 
+The sheet multiplayer journeys (Plan 111) are in `scripts/plan-111`. `node
+scripts/plan-111/run-browser.mjs` starts a local Worker with its own D1 and the Portal
+from source, signs three people in, and runs one journey with a browser context for each
+person. `browser-costs.js` is the journey of Costs & margins: no pointer frame from a
+person alone, the pointer of one person on the same cell of a window of another size,
+the cell mark, a viewer with no cell, and a page of each release of the pointer anchor
+in one room. The screenshots and `results.json` go to `output/playwright/plan-111`.
+
 ### Journeys on real services
 
 Fixture journeys do not prove that real Slack, model providers or payment providers

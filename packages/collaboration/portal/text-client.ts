@@ -279,7 +279,6 @@ export class TextCollaborationClient<
     for (const field of this.#document.fields) {
       this.#bindField(field);
     }
-    window.addEventListener("blur", this.#pointerHide);
     window.addEventListener("scroll", this.#pointerHide, true);
     window.addEventListener("resize", this.#pointerHide);
     this.#client.connect();
@@ -293,7 +292,6 @@ export class TextCollaborationClient<
     for (const field of this.#document.fields) {
       this.#unbindField(field);
     }
-    window.removeEventListener("blur", this.#pointerHide);
     window.removeEventListener("scroll", this.#pointerHide, true);
     window.removeEventListener("resize", this.#pointerHide);
     if (this.#composition.kind === "composing") {

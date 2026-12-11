@@ -1,0 +1,239 @@
+/* The presence parts of a sheet (Plan 111): the people of the room, the
+   pointers of the other people, the mark of a cell that a person selected
+   and the dots on a tab. The colours are the Portal tokens of the person's
+   theme; --peer-color and --peer-tint are the colour of one person. */
+
+/* The people in the room and the state of the connection. */
+.sheet-people {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 3px 11px 3px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--sheet-people-bg);
+  --sheet-people-bg: var(--paper);
+  --sheet-people-unsaved: #2563eb;
+}
+
+[data-portal-theme="dark"] .sheet-people {
+  --sheet-people-bg: var(--ground);
+  --sheet-people-unsaved: #60a5fa;
+}
+
+.sheet-people-stack {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 2px;
+}
+
+.sheet-peer-avatar {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  max-height: 24px;
+  padding: 0;
+  line-height: 1;
+  border-radius: 999px;
+  border: 2px solid var(--sheet-people-bg);
+  margin-left: -6px;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: none;
+}
+
+.sheet-peer-avatar:first-child {
+  margin-left: 0;
+}
+
+.sheet-peer-avatar.is-clickable {
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.sheet-peer-avatar.is-clickable:hover {
+  transform: translateY(-1px);
+  z-index: 2;
+}
+
+.sheet-people-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-people-status[data-quiet="true"] .sheet-status-dot {
+  display: none;
+}
+
+.sheet-people:has(> .sheet-people-status[data-quiet="true"]) {
+  gap: 0;
+  padding-inline-end: 4px;
+}
+
+.sheet-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ok-text);
+  flex-shrink: 0;
+}
+
+.sheet-people-status[data-has-unsaved="true"] .sheet-status-dot {
+  background: var(--sheet-people-unsaved);
+}
+
+.sheet-people-status[data-sync-state="failed"] .sheet-status-dot {
+  background: var(--danger-text);
+}
+
+.sheet-people-status[data-sync-state="connecting"] .sheet-status-dot,
+.sheet-people-status[data-sync-state="reconnecting"] .sheet-status-dot,
+.sheet-people-status[data-sync-state="syncing"] .sheet-status-dot {
+  background: #f59e0b;
+}
+
+.sheet-people-retry {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklch, var(--paper), var(--surface) 55%);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-strong);
+  box-shadow: none;
+}
+
+/* The dots of the people on a tab or a sheet name. */
+.sheet-tab-peers {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 1px;
+}
+
+.sheet-tab-peer-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+
+/* A cell that another person selected. */
+.sheet-cell.has-peer {
+  background: var(--peer-tint) !important;
+  box-shadow: inset 0 0 0 2px var(--peer-color);
+  z-index: 2;
+}
+
+.sheet-cell-peer-tag {
+  position: absolute;
+  top: -15px;
+  right: -1px;
+  height: 16px;
+  padding: 0 5.5px;
+  border-radius: 4px;
+  background: var(--peer-fill, var(--peer-color));
+  color: var(--peer-ink, #ffffff);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  z-index: 9;
+  pointer-events: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+.sheet-cell-peer-tag.is-below {
+  top: auto;
+  bottom: -15px;
+}
+
+/* The cursor of an agent points at the cell from the left of its name tag. */
+.sheet-cell-agent-cursor {
+  position: absolute;
+  top: 6px;
+  left: -13px;
+  display: flex;
+  color: var(--peer-fill, var(--peer-color));
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
+}
+
+.sheet-cell-peer-tag.is-below .sheet-cell-agent-cursor {
+  top: -10px;
+}
+
+/* The pointers of the other people, over the whole surface of the page. */
+.sheet-pointer-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 35;
+}
+
+.sheet-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: -2px 0 0 -2px;
+  color: var(--peer-color);
+  display: inline-flex;
+  align-items: flex-start;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.16));
+  will-change: transform;
+}
+
+.sheet-pointer[hidden] {
+  display: none;
+}
+
+/* A frame arrives every 50 ms: the pointer glides to each new place. */
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-pointer[data-placed="true"] {
+    transition: transform 80ms linear;
+  }
+}
+
+.sheet-pointer-name {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--peer-color);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
+}
+
+/* Near the right or the bottom edge, the name goes to the other side. */
+.sheet-pointer[data-label-left="true"] .sheet-pointer-name {
+  left: auto;
+  right: 100%;
+}
+
+.sheet-pointer[data-label-above="true"] .sheet-pointer-name {
+  top: auto;
+  bottom: 100%;
+}

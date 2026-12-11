@@ -53,6 +53,9 @@ import { requiredPlacement } from "./slack-journey-support";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 import { PRESENCE_ACCESS_REUSE_MS } from "@kiji-kinetics/collaboration/worker/collaboration-room";
+import { COLLABORATION_POINTER_ANCHOR_QUERY } from "@kiji-kinetics/collaboration";
+import { CostsSheetRoomClient } from "./costs-sheet-room-support";
+import { WriteMeter } from "./write-meter";
 
 const TEST_PLACEMENT = requiredPlacement();
 
@@ -88,6 +91,11 @@ it(
   "refuses menu content at once to a person who loses access, and ends their presence within ten seconds",
   { timeout: 60_000 },
   presenceAccessReuseJourney,
+);
+it(
+  "keeps a page of an older bundle in a sheet room while a newer page sends the cell under its pointer, and reads D1 for moving pointers a few times in ten seconds",
+  { timeout: 90_000 },
+  pointerAnchorJourney,
 );
 
 /** The owner's open tabs of the menu. The room sends an edit to each in turn. */
@@ -1045,6 +1053,129 @@ async function presenceAccessReuseJourney({
     contentDoc.destroy();
     presenceDoc.destroy();
     await Promise.all([owner, contentTab, presenceTab].map(closeSocket));
+  }
+}
+
+/**
+ * Three pages have the Costs workbook open (Plan 111). The owner's page is
+ * of the release that sends the cell under the pointer. The first tab of the
+ * editor is of the release that only reads it. The second tab of the editor
+ * is of a bundle from before both: it refuses a pointer with a third key, so
+ * the room must send it none. Each page keeps its socket, each newer page
+ * sees the cell of the owner's pointer, and the old page sees the pointers
+ * that name no cell. A cell key that is too long ends only its own socket.
+ * Then the owner and the editor move their pointers for twelve seconds: the
+ * room reads D1 for its scope and for each socket at most one time in ten
+ * seconds, not one time for each frame.
+ */
+async function pointerAnchorJourney({ task }: TestContext): Promise<void> {
+  const scenario = await installCollaborationScenario("pointer-anchor");
+  const meter = new WriteMeter();
+  const base = `https://localhost/v1/control/organisations/${scenario.organisationId}/commerce/costs/sheet/socket`;
+  const reading = `${base}?${COLLABORATION_POINTER_ANCHOR_QUERY}=1`;
+  const owner = new CostsSheetRoomClient(
+    await openSocket(reading, scenario.owner.session),
+  );
+  const editor = new CostsSheetRoomClient(
+    await openSocket(reading, scenario.editor.session),
+  );
+  const oldSocket = await openSocket(base, scenario.editor.session);
+  const oldFrames: string[] = [];
+  oldSocket.addEventListener("message", (event: MessageEvent) => {
+    if (typeof event.data === "string") oldFrames.push(event.data);
+  });
+  const oldPage = new CostsSheetRoomClient(oldSocket);
+  const longKey = new CostsSheetRoomClient(
+    await openSocket(reading, scenario.editor.session),
+  );
+  const pointerOf = (page: CostsSheetRoomClient, sessionId: string): unknown =>
+    page.participants.find((entry) => entry.sessionId === sessionId)?.pointer ??
+    null;
+  try {
+    const ownerSync = await owner.sync();
+    await editor.sync();
+    const oldSync = await oldPage.sync();
+    await longKey.sync();
+
+    // 1. The owner's pointer is over a price cell.
+    const cell = "product:prod_croissant:price";
+    owner.sendPointer({ x: 0.25, y: 0.5 }, cell);
+    await expect
+      .poll(() => pointerOf(editor, ownerSync.sessionId))
+      .toMatchObject({ position: { x: 0.25, y: 0.5 }, anchor: cell });
+    // The old page gets the same people, and no pointer that names a cell.
+    await expect.poll(() => oldPage.participants.length).toBe(4);
+    expect(pointerOf(oldPage, ownerSync.sessionId)).toBeNull();
+    expect(oldFrames.join("")).not.toContain('"anchor"');
+
+    // 2. The owner's pointer leaves the cells: each page sees it.
+    owner.sendPointer({ x: 0.4, y: 0.6 });
+    await expect
+      .poll(() => pointerOf(oldPage, ownerSync.sessionId))
+      .toMatchObject({ position: { x: 0.4, y: 0.6 } });
+    expect(
+      Object.keys(pointerOf(oldPage, ownerSync.sessionId) as object).sort(),
+    ).toEqual(["position", "updatedAt"]);
+
+    // 3. The old page's own pointer reaches the newer pages.
+    oldPage.sendPointer({ x: 0.1, y: 0.2 });
+    await expect
+      .poll(() => pointerOf(owner, oldSync.sessionId))
+      .toMatchObject({ position: { x: 0.1, y: 0.2 } });
+    expect(oldPage.failures).toEqual([]);
+    expect(oldSocket.readyState).toBe(WebSocket.OPEN);
+
+    // 4. A key of 257 characters is no cell key: only that socket ends.
+    const refused = nextCloseCode(longKey.socket);
+    longKey.sendPointer({ x: 0.5, y: 0.5 }, "k".repeat(257));
+    await refused;
+    expect(longKey.failures).toEqual(["invalid_message"]);
+    await expect.poll(() => owner.participants.length).toBe(3);
+
+    // 5. Twelve seconds of two moving pointers, one frame each 100 ms.
+    const before = meter.d1Statements();
+    const startedAt = Date.now();
+    let frames = 0;
+    while (Date.now() - startedAt < 12_000) {
+      const x = (frames % 100) / 100;
+      owner.sendPointer({ x, y: 0.5 }, cell);
+      editor.sendPointer({ x, y: 0.25 });
+      frames += 2;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    await expect
+      .poll(() => pointerOf(editor, ownerSync.sessionId))
+      .toMatchObject({ anchor: cell });
+    const statements = meter.d1Statements() - before;
+    // Three sockets and one scope, checked at most two times in 12 s. One
+    // check of a socket is at most three statements, one of the scope two.
+    expect(
+      statements,
+      `D1 statements for ${frames} pointer frames`,
+    ).toBeLessThanOrEqual(2 * (2 + 3 * 3));
+    expect(frames).toBeGreaterThan(150);
+
+    const evidence = {
+      pages: {
+        owner: "sends the cell under the pointer",
+        editor: "reads the cell",
+        old: "a bundle from before Plan 111",
+      },
+      oldPageFrames: oldFrames.length,
+      oldPageFailures: oldPage.failures,
+      pointerFramesIn12Seconds: frames,
+      d1StatementsIn12Seconds: statements,
+    };
+    Object.assign(task.meta, { pointerAnchor: evidence });
+    const written = await env.JOURNEY_ARTIFACTS.fetch(
+      "http://artifacts/plan-111/pointer-anchor.json",
+      { method: "PUT", body: JSON.stringify(evidence) },
+    );
+    expect(written.status).toBe(200);
+  } finally {
+    await Promise.all(
+      [owner, editor, oldPage, longKey].map((page) => page.close()),
+    );
   }
 }
 

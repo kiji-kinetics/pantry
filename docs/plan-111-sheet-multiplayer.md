@@ -1,7 +1,8 @@
 # Plan 111 — Multiplayer on the sheets: the Books, Costs and the recipe sheets
 
 Status: accepted by the owner on 11 December 2026, with the default of each decision (see
-"Decisions of the owner"). The build is on the branch `plan-111-sheet-multiplayer`; nothing is
+"Decisions of the owner"). Phase 1 is built on the branch `plan-111-sheet-multiplayer`, with
+the pointer anchor in its first release (read only); phases 2 to 4 are not built. Nothing is
 released. The facts are from `origin/dev` `79b52b1bb`. This plan follows Plan 110 (the Books)
 and uses the multiplayer module of FND-10. A review by Gemini on the same day changed six
 points: the room class, the sweep row, the access reads, the cell key, the release order of
@@ -72,9 +73,12 @@ each page that is a spreadsheet: the Books, Costs & margins and the recipe sheet
   (`scheduleSocketSweep`): one row in `hibernatable_socket_sweep`. Each sweep writes the row
   again, and the last one deletes it. The sweep runs every 90 s with two sockets in a room
   and every 5 minutes otherwise.
-- **Each presence refresh reads D1 two times.** `#refreshPresence` calls `#captureScope`,
-  and `admitActorRecovery` reads the registry entry and the placement from the primary. A
-  moving pointer refreshes presence up to 20 times a second. This is true for Costs today.
+- **Each presence refresh reads D1.** `#refreshPresence` calls `#captureScope`, and
+  `admitActorRecovery` reads the registry entry and the placement from the primary. The
+  check of the placement fence (`isOrganisationExecutionActive`) reads D1 again, two times
+  in one refresh. A moving pointer refreshes presence up to 20 times a second. The journey
+  of phase 1 counted 494 D1 statements for 238 pointer frames before the reuse, and 22 or
+  fewer after it.
 - **The wire is exact.** A pointer is valid only with two keys (`isCollaborationPointer`),
   and a frame only with its exact fields (`hasExactMessageFields`). A page with an old
   bundle refuses a frame with a new field.

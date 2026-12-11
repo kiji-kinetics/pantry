@@ -32,10 +32,10 @@ import { COSTS_MESSAGES } from "./costs-messages";
 import { COSTS_RECIPES_MESSAGES } from "./costs-recipes-messages";
 import { changesForSupplyPatch, currencyDigits } from "./costs-sheet-draft";
 import {
-  CellPeerOutline,
-  peerCellStyle,
-  type PresenceIndex,
-} from "./costs-sheet-presence";
+  SheetCellPeerTag,
+  sheetPeerCellStyle,
+  type CostsPresenceIndex,
+} from "./costs-presence";
 import type { WhatIfResult } from "./costs-what-if";
 import "./costs-recipes.css";
 
@@ -63,7 +63,7 @@ export type RecipesStageProps = Readonly<{
   selectedProduct: CalculatedProductMargin | null;
   canEdit: boolean;
   focusedCell: FocusedCell;
-  presence: PresenceIndex;
+  presence: CostsPresenceIndex;
   dirtyRecipeKeys: ReadonlySet<string>;
   /** The plan with these draft cells on top, against the plan as it is. */
   whatIf: (
@@ -396,10 +396,11 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
     return (
       <div
         className={`sheet-cell${peers?.length ? " has-peer" : ""}`}
-        style={peerCellStyle(peers)}
+        style={sheetPeerCellStyle(peers)}
+        data-sheet-key={cell.cellKey}
         onMouseDown={handleSheetCellMouseDown}
       >
-        <CellPeerOutline peers={peers} below={rowIndex === 0} />
+        <SheetCellPeerTag peers={peers} below={rowIndex === 0} />
         {props.dirtyRecipeKeys.has(cell.cellKey) ? (
           <span className="costs-dirty-dot" aria-hidden="true" />
         ) : null}
