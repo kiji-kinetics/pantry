@@ -113,7 +113,8 @@ function materializeUserContent(
           case "text":
             parts.push({ type: "text", text: input.text });
             break;
-          case "image": {
+          case "image":
+          case "record_image": {
             const encoded =
               /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/]*={0,2})$/u.exec(
                 input.dataUrl,

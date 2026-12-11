@@ -1,6 +1,5 @@
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { createTransientGoalExecution } from "@kiji-kinetics/agent/actors/session-goal-usage";
-import type { HarnessToolHost } from "@kiji-kinetics/agent/actors/embedded-harness";
 import {
   parseMailAssistantResult,
   type MailAssistantResult,
@@ -54,7 +53,10 @@ import {
   KNOWN_ZERO_MODEL_USAGE,
   transientModelAdmissionError,
 } from "@kiji-kinetics/agent/actors/session/transient-turns";
-import { runTransientMailHarness } from "./transient-mail-harness";
+import {
+  runTransientHarness,
+  runTransientRead,
+} from "@kiji-kinetics/agent/actors/session/transient-harness";
 import {
   admitTransientHarnessTurn,
   boundRecipients,
@@ -71,7 +73,6 @@ import {
   completeTransientWhatsAppTurn,
   reauthorizeTransientEmail,
   reauthorizeTransientMailAssistant,
-  rejectMailAssistantTool,
   startTransientWhatsAppSessionLifecycle,
 } from "./support";
 import {
@@ -278,7 +279,7 @@ export async function prepareTransientEmailTurn(
     fetcher: runtimeFetch,
     informationFlow: informationFlow.value,
   });
-  const result = await runTransientMailHarness(
+  const result = await runTransientHarness(
     execution,
     transient,
     {
@@ -524,7 +525,7 @@ export async function prepareTransientEvalTurn(
     informationFlow: informationFlow.value,
     fixture: async () => ({ ok: true, value: fixtureMessage }),
   });
-  const result = await runTransientMailHarness(
+  const result = await runTransientHarness(
     execution,
     transient,
     {
@@ -584,18 +585,6 @@ export async function prepareTransientMailAssistant(
     Readonly<{ code: string }>
   >
 > {
-  const execution = await SessionExecutionAdmission.resolve(
-    host.env,
-    host.ctx.storage,
-    input.requestingOrganisationId,
-  );
-  if (execution === null || !(await execution.isActive()))
-    return {
-      ok: false,
-      error: transientModelAdmissionError(
-        new Error("session_placement_conflict"),
-      ),
-    };
   const authorized = await authorizeMailAssistant(host.env, input.mailbox);
   if (!authorized.ok) return authorized;
   if (
@@ -607,49 +596,12 @@ export async function prepareTransientMailAssistant(
       ok: false,
       error: { code: "mail_assistant_authority_changed" },
     };
-  const session = await readCanonicalSessionForPersistence(
-    host.persistence,
-    host.ctx.storage.sql,
-    input.requestingOrganisationId,
-  );
-  if (!session.ok) return { ok: false, error: { code: session.error.code } };
-  const lifecycle = session.value.lifecycle;
-  if (
-    lifecycle.kind !== "sleeping" ||
-    (await digestModelRoute(lifecycle.state.contract.modelRoute)) !==
-      input.modelRouteDigest
-  )
-    return {
-      ok: false,
-      error: { code: "mail_assistant_session_unavailable" },
-    };
-  const toolHost: HarnessToolHost = {
-    mode: "hybrid",
-    catalogDigest: await digestCanonical({
-      kind: "mail_assistant_read_only_v1",
-      definitions: [],
-    }),
-    definitions: [],
-    codeMode: { kind: "disabled" },
-    executeTool: rejectMailAssistantTool,
-  };
-  const result = await runTransientMailHarness(
-    execution,
+  const result = await runTransientRead(
+    host,
     transient,
-    {
-      env: host.env,
-      storage: host.ctx.storage,
-      liveRuns: host.liveGoalRuns,
-    },
-    lifecycle.state.identity,
-    lifecycle.state.contract,
-    input,
-    toolHost,
-    host.toolRules,
+    { ...input, readKind: "mail_assistant_read_only_v1" },
     reauthorizeTransientMailAssistant.bind(null, host.env, input),
   );
-  if (!(await execution.isActive()))
-    return transientPlacementFailure(transientResultModelUsage(result));
   if (!result.ok) return result;
   let raw: unknown;
   try {

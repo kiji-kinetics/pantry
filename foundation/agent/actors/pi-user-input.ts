@@ -21,7 +21,8 @@ export function toPiPrompt(
 
   for (const item of input) {
     switch (item.kind) {
-      case "image": {
+      case "image":
+      case "record_image": {
         const encoded =
           /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/]*={0,2})$/u.exec(
             item.dataUrl,
@@ -78,6 +79,8 @@ export function toHistoryContent(
       };
     case "text":
       return { kind: "text", text: input.text };
+    case "record_image":
+      return { kind: "text", text: `[image: ${input.label}]` };
     case "image":
     case "attachment_manifest":
     case "attachment_text":

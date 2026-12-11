@@ -18,10 +18,7 @@ import {
 } from "../session-execution-admission";
 import type { SessionTurnContext } from "../actor-journal";
 import { MAX_HARNESS_HISTORY_ENTRY_BYTES } from "../agent-session-harness-authority";
-import {
-  encodeHarnessHistoryEntry,
-  type HarnessHistoryContent,
-} from "../harness-history";
+import { encodeHarnessHistoryEntry } from "../harness-history";
 import {
   modelContextPrompt,
   renderModelContext,
@@ -50,6 +47,7 @@ import {
   type MessagePreparationAttempt,
 } from "../message-preparation";
 import type { EmbeddedHarnessUserInput } from "../embedded-harness";
+import { toHistoryContent } from "../pi-user-input";
 import type { CanonicalEmbeddedHarnessInput } from "../canonical-embedded-harness-input";
 import { parseStoredAttachmentJson } from "../../messages/stored-attachment";
 import { reachableAttachmentObjectKeys } from "../../messages/attachment-reachability";
@@ -223,7 +221,7 @@ export async function materializeEmbeddedHarnessUserInput(input: {
     kind: "user_input",
     turn: input.lease.turn,
     input: input.input.acceptedInput,
-    content: content.map(userInputHistoryContent),
+    content: content.map(toHistoryContent),
     acceptedAt: Number.MAX_SAFE_INTEGER,
   });
   // Replace the empty JSON string, including its two quote bytes.
@@ -258,19 +256,6 @@ export async function materializeEmbeddedHarnessUserInput(input: {
     });
   }
   return { ok: true, value: content };
-}
-
-function userInputHistoryContent(
-  input: EmbeddedHarnessUserInput,
-): HarnessHistoryContent {
-  if (input.kind === "project_context")
-    return {
-      kind: "project_context",
-      snapshotDigest: input.snapshotDigest,
-      text: input.text,
-    };
-  if (input.kind === "text") return { kind: "text", text: input.text };
-  return { kind: "attachment", attachment: input.attachment };
 }
 
 /** The bytes that one group of attachments may hold in memory together. */

@@ -127,6 +127,13 @@ function describePreparedPart(
         includedInInitialNativeModelInput: true,
         note: "image already part of initial native model input",
       };
+    case "record_image":
+      return {
+        kind: "image",
+        label: part.label,
+        mediaType: imageMediaType(part.dataUrl),
+        includedInInitialNativeModelInput: true,
+      };
     case "attachment_manifest":
       return {
         kind: part.kind,

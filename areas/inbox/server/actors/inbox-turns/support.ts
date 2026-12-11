@@ -8,7 +8,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { authorizeMailAssistant } from "../../mail-inbox/assistant-eligibility";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { TransientSessionExecution } from "@kiji-kinetics/agent/actors/session/support";
 import type {
@@ -16,19 +15,6 @@ import type {
   TransientWhatsAppTurnReply,
   TransientWhatsAppTurnResult,
 } from "./rpc";
-
-export async function rejectMailAssistantTool(): Promise<
-  import("@kiji-kinetics/contracts").AuthorizedHarnessToolResult
-> {
-  const text = "Inbox assistance has no action or code tools.";
-  const digest = await digestCanonical({ text });
-  return {
-    kind: "read",
-    output: { kind: "inline", content: [{ kind: "text", text }], digest },
-    authority: { kind: "read", resultDigest: digest },
-    status: "failed",
-  };
-}
 
 export async function reauthorizeTransientMailAssistant(
   env: Env,

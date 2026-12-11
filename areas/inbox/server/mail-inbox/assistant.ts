@@ -1,8 +1,5 @@
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
-import {
-  turnMemoryReaderWithoutSubjects,
-} from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
-import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
+import { turnMemoryReaderWithoutSubjects } from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
 import type { MailConnectorContext } from "./execution";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
 import type {
@@ -11,35 +8,16 @@ import type {
   MailAssistantStatus,
   MailDecision,
 } from "@kiji-kinetics/control-api";
-import type { SessionProposal } from "@kiji-kinetics/contracts";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import {
-  newRequestId,
-  parseCaseId,
-  parseSessionId,
-  parseAssignmentId,
-  type ControlSessionId,
-} from "@kiji-kinetics/kernel/ids";
+import type { ControlSessionId } from "@kiji-kinetics/kernel/ids";
+import { runOneTimeRead } from "@kiji-kinetics/conversation/actors/one-time-read";
 import {
   loadOrganisationPolicyOrDefaultDeny,
   type PinnedSessionPolicy,
 } from "@kiji-kinetics/authority/policy-snapshot";
-import { ensureOrganisationDefaultWorkspace } from "@kiji-kinetics/agent/data/organisation-workspace";
 import { readMailboxIngressPolicy } from "../data/email-mailbox";
 import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
-import {
-  resolveActiveCaseActor,
-  resolveActiveSessionActor,
-} from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import {
-  prepareTransientEmailAssignment,
-  settleTransientEmailAssignment,
-} from "@kiji-kinetics/conversation/actors/case-walking-path";
-import {
-  prepareTurnContext,
-  prepareTurnAuthority,
-} from "@kiji-kinetics/agent/context/turn-context";
 import {
   reserveEmailTokens,
   settleEmailReservation,
@@ -47,11 +25,7 @@ import {
   utcDayKey,
 } from "../actors/connector-email";
 import { resolveConnectorGmailAccess } from "../actors/connector-email-evaluation";
-import {
-  FlowBinding,
-  InformationFlowContext,
-  digestCanonical,
-} from "@kiji-kinetics/authority/policy/information-flow/index";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/index";
 import type { MailOrganizationActorInput } from "./commands";
 import {
   authorizeMailAssistant,
@@ -59,7 +33,6 @@ import {
 } from "./assistant-eligibility";
 import { readDecision } from "./reads";
 import { mailClassificationEvidence } from "./evidence";
-import { bindOperatorTurnAccess } from "@kiji-kinetics/conversation/chat/turn-access";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type MailAssistantActorInput = MailOrganizationActorInput &
@@ -194,266 +167,72 @@ async function executeAssistant(
   allowance: number,
   reservationId: string,
 ): Promise<Result<MailAssistantResult, AssistantError>> {
-  const caseId = parseCaseId(`case_inbox_${operationId}`);
-  const sessionId = parseSessionId(`session_inbox_${operationId}`);
-  const assignmentId = parseAssignmentId(`assignment_inbox_${operationId}`);
-  if (!caseId.ok || !sessionId.ok || !assignmentId.ok)
-    return failure("mail_assistant_identity_invalid");
-  const workspace = await ensureOrganisationDefaultWorkspace({
-    scope: context.scope,
-    archive: context.env.ARCHIVE,
-    now: Date.now(),
-  });
-  if (!workspace.ok) {
-    releaseEmailReservation(context.storage.sql, reservationId);
-    return failure(workspace.error.code);
-  }
-  const placed = await ensureCaseProject({
-    scope: context.scope,
-    caseId: caseId.value,
-    origin: "inbox_assistant",
-    now: Date.now(),
-  });
-  if (!placed.ok) {
-    releaseEmailReservation(context.storage.sql, reservationId);
-    return failure(placed.error.code);
-  }
-  const turnId = `turn_inbox_${operationId}`;
-  const bound = await bindOperatorTurnAccess(
-    context.scope,
-    sessionId.value,
-    turnId,
-    input.authority,
-    { kind: "control_session", controlSessionId: input.controlSessionId },
-  );
-  if (!bound) {
-    releaseEmailReservation(context.storage.sql, reservationId);
-    return failure("session_origin_conflict");
-  }
-  const [caseActor, session] = await Promise.all([
-    resolveActiveCaseActor({
-      env: context.env,
-      namespace: context.env.CASE,
-      organisationId: input.identity.organisationId,
-      caseId: caseId.value,
-      now: Date.now(),
-    }),
-    resolveActiveSessionActor({
-      env: context.env,
-      namespace: context.env.SESSION,
-      organisationId: input.identity.organisationId,
-      sessionId: sessionId.value,
-      now: Date.now(),
-    }),
-  ]);
-  if (!caseActor.ok || !session.ok) {
-    releaseEmailReservation(context.storage.sql, reservationId);
-    return failure("mail_assistant_unavailable");
-  }
-  const objective =
-    "Complete one read-only Inbox assistance operation. Retain operation metadata only.";
-  const ensured = await caseActor.value.ensure({
-    identity: {
-      organisationId: input.identity.organisationId,
-      caseId: caseId.value,
-    },
-    purpose: "Inbox assistance",
-    workspaceRevision: workspace.value.revision,
-    lifecycle: { kind: "open", openedAt: Date.now() },
-  });
-  if (!ensured.ok) {
-    releaseEmailReservation(context.storage.sql, reservationId);
-    return failure(ensured.error.code);
-  }
-  const preparedContext = await prepareTurnContext({
-    db: context.scope.database,
-    accountAccess: context.scope.accountAccess,
-    userAuthority: {
-      kind: "authenticated_session",
-      nativeSessionId: input.controlSessionId,
-    },
-    action: "execute",
+  let turnStarted = false;
+  const result = await runOneTimeRead<MailAssistantResult>(context, {
     organisationId: input.identity.organisationId,
-    caseId: caseId.value,
-    assignmentId: assignmentId.value,
-    sessionId: sessionId.value,
-    requestAuthority: input.authority,
+    idPrefix: "inbox",
+    operationId,
+    origin: "inbox_assistant",
+    purpose: "Inbox assistance",
+    objective:
+      "Complete one read-only Inbox assistance operation. Retain operation metadata only.",
+    principal: { kind: "system", componentId: "mail_inbox" },
+    authority: input.authority,
+    controlSessionId: input.controlSessionId,
     policy,
-    query: objective,
-    now: Date.now(),
-    tailReader: caseActor.value,
     // No verified subject is in scope, so no Memory scope can match.
     memoryReader: turnMemoryReaderWithoutSubjects(),
-  });
-  if (!preparedContext.ok) {
-    releaseEmailReservation(context.storage.sql, reservationId);
-    return failure(preparedContext.error.code);
-  }
-  const inputId = `input_inbox_${operationId}`;
-  const prepared = await prepareTransientEmailAssignment({
-    env: context.env,
-    scope: context.scope,
-    connectorSql: context.storage.sql,
-    projectContext: null,
-    evidenceDependency: { kind: "source_only" },
-    pinnedAgent: null,
-    caseActor: caseActor.value,
-    session: session.value,
-    organisationId: input.identity.organisationId,
-    requestId: newRequestId(),
-    sessionId: sessionId.value,
-    caseId: caseId.value,
-    inputId,
-    assignmentId: assignmentId.value,
-    purpose: "Inbox assistance",
-    objective,
-    principal: { kind: "system", componentId: "mail_inbox" },
-    policy,
-    workspaceRevisionReceipt: workspace.value,
-    receivedAt: Date.now(),
-    turnAuthority: preparedContext.value.turnAuthority,
-    revalidateTurnAuthority: prepareTurnAuthority.bind(null, {
-      db: context.scope.database,
-      accountAccess: context.scope.accountAccess,
-      userAuthority: {
-        kind: "authenticated_session",
-        nativeSessionId: input.controlSessionId,
-      },
-      action: "execute",
-      organisationId: input.identity.organisationId,
-      requestAuthority: input.authority,
-      policy,
-    }),
-    context: preparedContext.value.context,
-  });
-  if (!prepared.ok) {
-    releaseEmailReservation(context.storage.sql, reservationId);
-    return failure(prepared.error.code);
-  }
-  let disposition: Parameters<
-    typeof settleTransientEmailAssignment
-  >[0]["disposition"] = {
-    kind: "failed",
-    code: "mail_assistant_failed",
-    settledAt: Date.now(),
-  };
-  try {
-    const turn = await session.value.runTransientMailAssistant({
-      requestingOrganisationId: input.identity.organisationId,
-      turnId,
-      inputId,
-      caseId: caseId.value,
-      assignmentId: assignmentId.value,
-      caseRevision: prepared.value.assignment.caseRevision,
-      contentDigest: preparedContext.value.context.bundleDigest,
-      workspaceRevision: workspace.value.revision,
-      contextBundleDigest: preparedContext.value.context.bundleDigest,
-      requestAuthority: input.authority,
-      authorityPartitionDigest:
-        prepared.value.assignment.authority.authorityPartitionDigest,
-      harnessInstructions: assistantInstructions(input.command),
-      turnPrompt: prompt.prompt,
-      allowanceTokens: allowance,
-      maxWallMs: Math.min(60_000, prepared.value.budget.maxWallMs),
-      maxBodyChars: 8000,
-      mailbox: input,
-      modelRouteDigest: authority.modelRouteDigest,
-      sourcePin: authority.sourcePin,
-    });
-    settleEmailReservation(context.storage.sql, {
-      reservationId,
-      actualTokens: turn.ok ? turn.value.modelUsage.totalTokens : allowance,
-    });
-    if (!turn.ok) {
-      disposition = {
-        kind: "failed",
-        code: turn.error.code,
-        settledAt: Date.now(),
-      };
-      return failure(turn.error.code);
-    }
-    const live = await authorizeMailAssistant(context.env, input);
-    const valid =
-      live.ok &&
-      live.value.sourcePin === authority.sourcePin &&
-      live.value.modelRouteDigest === authority.modelRouteDigest;
-    const response = turn.value.response;
-    const matches =
-      input.command.kind === "proposeRule"
-        ? response.kind === "ruleProposal"
-        : response.kind === "explanation";
-    const fresh =
-      prompt.kind === "rule" ||
-      (await decisionStillCurrent(context, input, prompt));
-    const code = !valid
-      ? "mail_assistant_authority_changed"
-      : !matches
-        ? "mail_assistant_output_invalid"
-        : !fresh
-          ? "mail_assistant_evidence_changed"
-          : null;
-    if (code !== null) {
-      disposition = { kind: "failed", code, settledAt: Date.now() };
-      return failure(code);
-    }
-    const flow = await InformationFlowContext.create({
-      organisationId: input.identity.organisationId,
-      sessionId: sessionId.value,
-      authorityPartitionDigest:
-        prepared.value.assignment.authority.authorityPartitionDigest,
-    });
-    if (!flow.ok) return failure("mail_assistant_unavailable");
-    const proposal: SessionProposal = {
-      proposalId: `proposal_inbox_${operationId}`,
-      assignmentId: assignmentId.value,
-      caseId: caseId.value,
-      sessionId: sessionId.value,
-      turnId,
-      basedOnRevision: prepared.value.assignment.caseRevision,
-      entries: [
-        {
-          kind: "observation",
-          entryId: `entry_inbox_${operationId}`,
-          content: {
-            kind: "text",
-            text: "Completed read-only Inbox assistance. Response was transient.",
+    completion: "Completed read-only Inbox assistance. Response was transient.",
+    run: async (turn) => {
+      turnStarted = true;
+      const answered = await turn.session.runTransientMailAssistant({
+        ...turn.identity,
+        harnessInstructions: assistantInstructions(input.command),
+        turnPrompt: prompt.prompt,
+        allowanceTokens: allowance,
+        maxWallMs: Math.min(60_000, turn.maxWallMs),
+        maxBodyChars: 8000,
+        mailbox: input,
+        modelRouteDigest: authority.modelRouteDigest,
+        sourcePin: authority.sourcePin,
+      });
+      settleEmailReservation(context.storage.sql, {
+        reservationId,
+        actualTokens: answered.ok
+          ? answered.value.modelUsage.totalTokens
+          : allowance,
+      });
+      if (!answered.ok) return failure(answered.error.code);
+      const live = await authorizeMailAssistant(context.env, input);
+      const valid =
+        live.ok &&
+        live.value.sourcePin === authority.sourcePin &&
+        live.value.modelRouteDigest === authority.modelRouteDigest;
+      const response = answered.value.response;
+      const matches =
+        input.command.kind === "proposeRule"
+          ? response.kind === "ruleProposal"
+          : response.kind === "explanation";
+      const fresh =
+        prompt.kind === "rule" ||
+        (await decisionStillCurrent(context, input, prompt));
+      if (!valid) return failure("mail_assistant_authority_changed");
+      if (!matches) return failure("mail_assistant_output_invalid");
+      if (!fresh) return failure("mail_assistant_evidence_changed");
+      if (response.kind === "explanation" && prompt.kind === "decision")
+        return {
+          ok: true,
+          value: {
+            kind: "explanation",
+            text: response.text,
+            evidence: prompt.decision.evidence,
           },
-        },
-      ],
-      requestedEffects: [],
-    };
-    const accepted = await caseActor.value.acceptSessionProposal({
-      proposal,
-      requestAuthority: input.authority,
-      acceptedAt: Date.now(),
-      flowBinding: FlowBinding.fromContext(flow.value, turnId).toJSON(),
-    });
-    if (!accepted.ok || accepted.value.disposition.kind !== "accepted")
-      return failure("mail_assistant_completion_failed");
-    disposition = {
-      kind: "completed",
-      proposalId: proposal.proposalId,
-      settledAt: Date.now(),
-    };
-    if (response.kind === "explanation" && prompt.kind === "decision")
-      return {
-        ok: true,
-        value: {
-          kind: "explanation",
-          text: response.text,
-          evidence: prompt.decision.evidence,
-        },
-      };
-    return { ok: true, value: response };
-  } finally {
-    const settled = await settleTransientEmailAssignment({
-      caseActor: caseActor.value,
-      assignment: prepared.value.assignment,
-      startId: prepared.value.startId,
-      disposition,
-    });
-    if (!settled.ok) throw new Error("mail_assistant_completion_failed");
-  }
+        };
+      return { ok: true, value: response };
+    },
+  });
+  if (!turnStarted) releaseEmailReservation(context.storage.sql, reservationId);
+  return result;
 }
 
 async function prepareAssistantPrompt(

@@ -1,56 +1,63 @@
 import {
   createTransientGoalExecution,
   type GoalUsageContext,
-} from "@kiji-kinetics/agent/actors/session-goal-usage";
+} from "../session-goal-usage";
 import type {
   EmbeddedHarnessConstructionInput,
   HarnessToolHost,
-} from "@kiji-kinetics/agent/actors/embedded-harness";
+} from "../embedded-harness";
 import type {
   AcceptedInputRef,
+  AuthorizedHarnessToolResult,
   SessionIdentity,
   SessionContract,
   HarnessTurnLease,
 } from "@kiji-kinetics/contracts";
+import { readCanonicalSessionForPersistence } from "../agent-session-canonical";
+import type { SessionTransientHost } from "./transient-host";
 import { parseSessionId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   SessionExecutionAdmission,
   admittedSessionModelRoute,
   admittedSessionToolHost,
-} from "@kiji-kinetics/agent/actors/session-execution-admission";
-import { digestModelRoute } from "@kiji-kinetics/agent/models/route";
+} from "../session-execution-admission";
+import { digestModelRoute } from "../../models/route";
 import {
-  runTransientEmailTurn as runTransientEmailTurnWithSinks,
-  type TransientEmailTurnSuccess,
-} from "./transient-email-turn";
-import { selectEmbeddedHarnessAdapterForModelRoute } from "@kiji-kinetics/agent/actors/embedded-harness-adapter";
+  runTransientBodyTurn as runTransientBodyTurnWithSinks,
+  type TransientBodyTurnSuccess,
+} from "./transient-body-turn";
+import { selectEmbeddedHarnessAdapterForModelRoute } from "../embedded-harness-adapter";
 import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
 import {
   authorizedTransientModelLease,
   createEmbeddedHarnessModelRouteLease,
-} from "@kiji-kinetics/agent/actors/session/model-route";
-import type { TransientSessionExecution } from "@kiji-kinetics/agent/actors/session/support";
+} from "./model-route";
+import type { TransientSessionExecution } from "./support";
 import {
   KNOWN_ZERO_MODEL_USAGE,
   transientModelAdmissionError,
-} from "@kiji-kinetics/agent/actors/session/transient-turns";
+} from "./transient-turns";
 import {
   admitTransientHarnessTurn,
   isTransientHarnessOpen,
   settleTransientHarnessTurn,
   startNoTransientTeardown,
-} from "@kiji-kinetics/agent/actors/session/turn-completion";
+  transientPlacementFailure,
+  transientResultModelUsage,
+} from "./turn-completion";
 import type {
   TransientHarnessTurnInput,
   TransientModelTurnError,
-} from "@kiji-kinetics/agent/actors/session/types";
+} from "./types";
 
 /**
- * The mail turn of a session: one transient harness turn whose final message
- * is the body of an email, bound to the Case input that the Inbox gives.
+ * One transient harness turn of a session, bound to the Case input that its
+ * caller gives: the Inbox's email and assistant turns, and a one-time read of
+ * a record, such as a receipt of the books. Its final message is the body,
+ * within the caller's bound. A record image goes to the model after the text.
  */
-export async function runTransientMailHarness(
+export async function runTransientHarness(
   execution: SessionExecutionAdmission,
   transient: TransientSessionExecution,
   context: GoalUsageContext,
@@ -60,7 +67,7 @@ export async function runTransientMailHarness(
   toolHost: HarnessToolHost,
   toolRules: EmbeddedHarnessConstructionInput["toolRules"],
   reauthorize: () => Promise<Result<null, Readonly<{ code: string }>>>,
-): Promise<Result<TransientEmailTurnSuccess, TransientModelTurnError>> {
+): Promise<Result<TransientBodyTurnSuccess, TransientModelTurnError>> {
   const { env } = context;
   const parsedSessionId = parseSessionId(identity.sessionId);
   if (!parsedSessionId.ok)
@@ -144,7 +151,7 @@ export async function runTransientMailHarness(
     return { ok: false, error: transientModelAdmissionError(error) };
   }
   try {
-    const result = await runTransientEmailTurnWithSinks({
+    const result = await runTransientBodyTurnWithSinks({
       adapter: adapter.value,
       construction: {
         persistence: { kind: "transient" },
@@ -182,7 +189,14 @@ export async function runTransientMailHarness(
         turnLease,
         now: Date.now,
       },
-      input: [{ kind: "text", text: input.turnPrompt }],
+      input: [
+        { kind: "text", text: input.turnPrompt },
+        ...(input.recordImages ?? []).map((image) => ({
+          kind: "record_image" as const,
+          dataUrl: image.dataUrl,
+          label: image.label,
+        })),
+      ],
       onTurnStarted: admitTransientHarnessTurn.bind(null, execution, transient),
       onTurnSettled: settleTransientHarnessTurn.bind(null, transient),
       maxBodyChars: input.maxBodyChars,
@@ -202,4 +216,91 @@ export async function runTransientMailHarness(
   } finally {
     await goalExecution.close();
   }
+}
+
+/**
+ * A read-only transient turn: no tools, in a Session that sleeps under the
+ * model route that the caller pinned. The Inbox assistant and the receipt read
+ * of the Books run here. The caller checks its own authority first, gives the
+ * same check again as `reauthorize` for each model call, and parses the body.
+ */
+export async function runTransientRead(
+  host: SessionTransientHost,
+  transient: TransientSessionExecution,
+  input: TransientHarnessTurnInput &
+    Readonly<{
+      modelRouteDigest: string;
+      /** What the turn reads, for the digest of its empty tool catalogue. */
+      readKind: string;
+    }>,
+  reauthorize: () => Promise<Result<null, Readonly<{ code: string }>>>,
+): Promise<Result<TransientBodyTurnSuccess, TransientModelTurnError>> {
+  const execution = await SessionExecutionAdmission.resolve(
+    host.env,
+    host.ctx.storage,
+    input.requestingOrganisationId,
+  );
+  if (execution === null || !(await execution.isActive()))
+    return {
+      ok: false,
+      error: transientModelAdmissionError(
+        new Error("session_placement_conflict"),
+      ),
+    };
+  const session = await readCanonicalSessionForPersistence(
+    host.persistence,
+    host.ctx.storage.sql,
+    input.requestingOrganisationId,
+  );
+  if (!session.ok)
+    return { ok: false, error: { code: session.error.code, modelUsage: null } };
+  const lifecycle = session.value.lifecycle;
+  if (
+    lifecycle.kind !== "sleeping" ||
+    (await digestModelRoute(lifecycle.state.contract.modelRoute)) !==
+      input.modelRouteDigest
+  )
+    return {
+      ok: false,
+      error: { code: "transient_read_session_unavailable", modelUsage: null },
+    };
+  const toolHost: HarnessToolHost = {
+    mode: "hybrid",
+    catalogDigest: await digestCanonical({
+      kind: input.readKind,
+      definitions: [],
+    }),
+    definitions: [],
+    codeMode: { kind: "disabled" },
+    executeTool: rejectReadTool,
+  };
+  const result = await runTransientHarness(
+    execution,
+    transient,
+    {
+      env: host.env,
+      storage: host.ctx.storage,
+      liveRuns: host.liveGoalRuns,
+    },
+    lifecycle.state.identity,
+    lifecycle.state.contract,
+    input,
+    toolHost,
+    host.toolRules,
+    reauthorize,
+  );
+  if (!(await execution.isActive()))
+    return transientPlacementFailure(transientResultModelUsage(result));
+  return result;
+}
+
+async function rejectReadTool(): Promise<AuthorizedHarnessToolResult> {
+  const text = "A read has no action or code tools.";
+  const digest = await digestCanonical({ text });
+  return {
+    kind: "read",
+    output: { kind: "inline", content: [{ kind: "text", text }], digest },
+    authority: { kind: "read", resultDigest: digest },
+    status: "failed",
+  };
 }

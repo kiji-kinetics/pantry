@@ -96,6 +96,17 @@ export type EmbeddedHarnessUserInput =
     }
   | {
       /**
+       * An image of a record of the Organisation that a transient turn reads
+       * once, such as the photo of a receipt of the books. It is no message
+       * file, and the turn keeps no history of it.
+       */
+      readonly kind: "record_image";
+      readonly dataUrl: string;
+      /** What the image is, for the turn's history line, such as `receipt doc_…`. */
+      readonly label: string;
+    }
+  | {
+      /**
        * A file admitted and verified whose contents no handler could read.
        *
        * The agent sees the file's identity, class, exact media type, size, and

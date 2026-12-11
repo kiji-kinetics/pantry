@@ -27,9 +27,9 @@ import type {
 } from "@kiji-kinetics/agent/actors/embedded-harness";
 import {
   createTransientHarnessSinks,
-  runTransientEmailTurn,
-  type TransientEmailTeardownOutcome,
-} from "@kiji-kinetics/area-inbox/server/actors/inbox-turns/transient-email-turn";
+  runTransientBodyTurn,
+  type TransientBodyTeardownOutcome,
+} from "@kiji-kinetics/agent/actors/session/transient-body-turn";
 import { piToolRules } from "@kiji-kinetics/agent/actors/pi-tool-replay";
 import { TOOL_REGISTRY } from "../src/agent-tools/registry";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -52,7 +52,7 @@ function transientEmailTurnSuite(): void {
 
 async function startDeadlineTest(): Promise<void> {
   const script = newScript({ hangStart: true });
-  const result = await runTransientEmailTurn({
+  const result = await runTransientBodyTurn({
     adapter: script.adapter,
     construction: constructionInput(),
     input: [{ kind: "text", text: "cue" }],
@@ -72,7 +72,7 @@ async function startDeadlineTest(): Promise<void> {
 
 async function teardownDeadlineTest(): Promise<void> {
   const script = newScript({ finalMessage: "A reply.", hangTeardown: true });
-  const result = await runTransientEmailTurn({
+  const result = await runTransientBodyTurn({
     adapter: script.adapter,
     construction: constructionInput(),
     input: [{ kind: "text", text: "cue" }],
@@ -92,7 +92,7 @@ async function teardownDeadlineTest(): Promise<void> {
 
 async function deadlineTest(): Promise<void> {
   const script = newScript({ hangCompletion: true });
-  const result = await runTransientEmailTurn({
+  const result = await runTransientBodyTurn({
     adapter: script.adapter,
     construction: constructionInput(),
     input: [{ kind: "text", text: "cue" }],
@@ -114,7 +114,7 @@ async function successTest(): Promise<void> {
   const script = newScript({
     finalMessage: "  Thanks for reaching out — your order ships Monday.  ",
   });
-  const result = await runTransientEmailTurn({
+  const result = await runTransientBodyTurn({
     adapter: script.adapter,
     construction: constructionInput(),
     input: [{ kind: "text", text: "customer asked about order status" }],
@@ -137,7 +137,7 @@ async function successTest(): Promise<void> {
 
 async function bodyValidationTest(): Promise<void> {
   const empty = newScript({ finalMessage: "   " });
-  const emptyResult = await runTransientEmailTurn({
+  const emptyResult = await runTransientBodyTurn({
     adapter: empty.adapter,
     construction: constructionInput(),
     input: [{ kind: "text", text: "cue" }],
@@ -152,7 +152,7 @@ async function bodyValidationTest(): Promise<void> {
   expect(empty.teardownCalls).toEqual(["failed"]);
 
   const oversized = newScript({ finalMessage: "x".repeat(51) });
-  const oversizedResult = await runTransientEmailTurn({
+  const oversizedResult = await runTransientBodyTurn({
     adapter: oversized.adapter,
     construction: constructionInput(),
     input: [{ kind: "text", text: "cue" }],
@@ -169,7 +169,7 @@ async function bodyValidationTest(): Promise<void> {
 
 async function turnFailureTest(): Promise<void> {
   const script = newScript({ failCompletion: true });
-  const result = await runTransientEmailTurn({
+  const result = await runTransientBodyTurn({
     adapter: script.adapter,
     construction: constructionInput(),
     input: [{ kind: "text", text: "cue" }],
@@ -186,7 +186,7 @@ async function turnFailureTest(): Promise<void> {
 
 async function constructionFailureTest(): Promise<void> {
   const script = newScript({ failConstruction: true });
-  const result = await runTransientEmailTurn({
+  const result = await runTransientBodyTurn({
     adapter: script.adapter,
     construction: constructionInput(),
     input: [{ kind: "text", text: "cue" }],
@@ -205,7 +205,7 @@ async function cleanupFailureTest(): Promise<void> {
     finalMessage: "A perfectly good reply.",
     failTeardown: true,
   });
-  const result = await runTransientEmailTurn({
+  const result = await runTransientBodyTurn({
     adapter: script.adapter,
     construction: constructionInput(),
     input: [{ kind: "text", text: "cue" }],
@@ -267,12 +267,12 @@ async function sinkTest(): Promise<void> {
 type Script = {
   readonly adapter: EmbeddedHarnessAdapter;
   readonly teardown: (
-    outcome: TransientEmailTeardownOutcome,
+    outcome: TransientBodyTeardownOutcome,
   ) => CancellableTask<
     Result<null, { readonly detail: string }>,
     Result<null, { readonly detail: string }>
   >;
-  readonly teardownCalls: TransientEmailTeardownOutcome[];
+  readonly teardownCalls: TransientBodyTeardownOutcome[];
   readonly sinkWrites: { events: number; history: number };
   readonly closedBeforeTeardown: boolean;
   readonly cancelled: boolean;
@@ -294,7 +294,7 @@ type ScriptState = {
   closedBeforeTeardown: boolean;
   cancelled: boolean;
   teardownCancelled: boolean;
-  readonly teardownCalls: TransientEmailTeardownOutcome[];
+  readonly teardownCalls: TransientBodyTeardownOutcome[];
   readonly sinkWrites: { events: number; history: number };
   startDeferred: Deferred<
     Result<EmbeddedHarnessActiveTurn, EmbeddedHarnessTurnError>
@@ -310,7 +310,7 @@ function newScript(options: ScriptOptions): Script {
     closedBeforeTeardown: false,
     cancelled: false,
     teardownCancelled: false,
-    teardownCalls: [] as TransientEmailTeardownOutcome[],
+    teardownCalls: [] as TransientBodyTeardownOutcome[],
     sinkWrites: { events: 0, history: 0 },
     startDeferred: null,
     completionDeferred: null,
@@ -471,7 +471,7 @@ function closeScriptedRuntime(state: ScriptState): void {
 function startScriptedTeardown(
   options: ScriptOptions,
   state: ScriptState,
-  outcome: TransientEmailTeardownOutcome,
+  outcome: TransientBodyTeardownOutcome,
 ): CancellableTask<
   Result<null, { readonly detail: string }>,
   Result<null, { readonly detail: string }>

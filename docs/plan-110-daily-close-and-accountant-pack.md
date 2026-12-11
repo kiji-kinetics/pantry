@@ -708,6 +708,24 @@ the one day of a Slack attachment in the session store does not matter.
 - **A receipt from the Portal** posts without a person when each field is read, the
   counterparty is known, the account comes from its earlier entries, the sums agree and the
   amount is under the limit (D4). A member of the shop sent it, signed in.
+- **The one-time read** (owner decision, 11 December 2026). The read is one transient turn
+  in the Session of a Case of its own: no tools, no stored transcript, a token allowance,
+  and the Organisation's model route, budget and admission, as the Inbox assistant runs.
+  The turn sees the instructions, the expense codes of the chart and the photo, and answers
+  one JSON object. A chat turn for each receipt was the other way; it costs about 15 to 25
+  times more, because it carries the tool descriptions. The parts:
+  - The foundation runs a one-time read: the caller part (the Case, the assignment, the
+    turn, the settle) and the Session part (the transient harness with no tools). The Inbox
+    assistant moves onto the same parts. A photo of a record reaches the model as a
+    `record_image` input, which has no message file and no history.
+  - The Organisation actor starts the read after **Add a receipt** of a photo, and the
+    upload answers at once. A PDF waits for a person until the model reads PDF pages.
+  - Books fills the row that waits: the date, the counterparty, the lines by tax rate with
+    their invoice state (a T-number gives `qualified`), and the account of the
+    counterparty's earlier entries, else the model's choice from the chart. When each rule
+    above holds, Books posts the row as Sous Chef for the member. A failed read leaves the
+    row as it was, for a person.
+  - The limit of D4 is ¥10,000 until the Books page has its setting.
 - **A bill from an email never posts without a person.** Anybody can send an email with
   the name of a known supplier, and a Session that read an email cannot write without a
   person (FND-07). The draft waits on the Books page and in the agent's list. A bill from a
@@ -993,7 +1011,8 @@ Each phase ships alone and is useful alone.
    books, and a file that is not a photo or a PDF stays out. Still in this phase: the model
    read with the auto-post limit, and the office rule template. The model read needs a
    Session: each model call of Pantry runs in the Session of a Case, under its model route,
-   its budget and its admission, and Pantry has no read of one file outside a Case. Plan
+   its budget and its admission, and Pantry has no read of one file outside a Case. The
+   owner chose the one-time read on 11 December 2026 (section 3 gives its parts). Plan
    111: "No receipt", a receipt from the Register and a row that Sous Chef stages are writes
    of the Books that send its `changed` frame.
    **Review fixes (2026-12-11).** A review of phases 1 to 5 found nine faults, now fixed. An

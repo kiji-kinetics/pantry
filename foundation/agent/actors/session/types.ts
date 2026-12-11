@@ -72,6 +72,11 @@ export type TransientHarnessTurnInput = {
   readonly authorityPartitionDigest: string;
   readonly harnessInstructions: string;
   readonly turnPrompt: string;
+  /** Images of records that the turn shows after the prompt, such as a receipt. */
+  readonly recordImages?: readonly Readonly<{
+    dataUrl: string;
+    label: string;
+  }>[];
   readonly allowanceTokens: number;
   readonly maxWallMs: number;
   readonly maxBodyChars: number;

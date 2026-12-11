@@ -1,5 +1,5 @@
 import type { EmbeddedHarnessTurnError } from "@kiji-kinetics/agent/actors/embedded-harness";
-import type { TransientEmailTurnError } from "@kiji-kinetics/area-inbox/server/actors/inbox-turns/transient-email-turn";
+import type { TransientBodyTurnError } from "@kiji-kinetics/agent/actors/session/transient-body-turn";
 import type { EmbeddedHarnessModelUsage } from "@kiji-kinetics/contracts";
 
 declare const modelUsage: EmbeddedHarnessModelUsage;
@@ -24,20 +24,20 @@ export const mixedFailure: EmbeddedHarnessTurnError = {
 };
 
 // @ts-expect-error Usage cannot be discarded from an email budget failure.
-export const unknownBudgetUsage: TransientEmailTurnError = {
+export const unknownBudgetUsage: TransientBodyTurnError = {
   code: "transient_email_token_budget_exhausted",
   modelUsage: null,
 };
 
 // @ts-expect-error Construction failure cannot claim a completed model receipt.
-export const constructedUsage: TransientEmailTurnError = {
+export const constructedUsage: TransientBodyTurnError = {
   code: "transient_email_construction_failed",
   detail: "construction_failed",
   modelUsage,
 };
 
 // @ts-expect-error Invalid output comes from a completed turn with reported usage.
-export const unreportedInvalidBody: TransientEmailTurnError = {
+export const unreportedInvalidBody: TransientBodyTurnError = {
   code: "transient_email_body_invalid",
   modelUsage: null,
 };

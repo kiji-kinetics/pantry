@@ -6,18 +6,19 @@ import {
   runTransientTurn,
   type TransientTeardownOutcome,
   type TransientTurnInput,
-} from "@kiji-kinetics/agent/actors/transient-turn";
+} from "../transient-turn";
 
-export { createTransientHarnessSinks } from "@kiji-kinetics/agent/actors/transient-turn";
+export { createTransientHarnessSinks } from "../transient-turn";
 
 /**
- * The email flavour of a transient turn: the reply body is the harness's
- * final message, so the body bound is enforced here rather than in the shared
- * runner. Transcripts are not persisted; teardown failure still supersedes
- * the outcome.
+ * A transient turn whose result is the harness's final message: the body of
+ * an email, or the JSON answer of a one-time read. The body bound is enforced
+ * here rather than in the shared runner. Transcripts are not persisted;
+ * teardown failure still supersedes the outcome. The error codes keep the
+ * names of the Inbox, where this turn began.
  */
 
-export type TransientEmailTurnError =
+export type TransientBodyTurnError =
   | {
       readonly code: "transient_email_construction_failed";
       readonly detail: string;
@@ -42,20 +43,20 @@ export type TransientEmailTurnError =
       readonly modelUsage: EmbeddedHarnessModelUsage;
     };
 
-export type TransientEmailTurnSuccess = {
+export type TransientBodyTurnSuccess = {
   readonly body: string;
   readonly modelUsage: EmbeddedHarnessModelUsage;
 };
 
-export type TransientEmailTeardownOutcome = TransientTeardownOutcome;
+export type TransientBodyTeardownOutcome = TransientTeardownOutcome;
 
 type TransientEmailTurnInput = Omit<TransientTurnInput<string>, "complete"> & {
   readonly maxBodyChars: number;
 };
 
-export async function runTransientEmailTurn(
+export async function runTransientBodyTurn(
   input: TransientEmailTurnInput,
-): Promise<Result<TransientEmailTurnSuccess, TransientEmailTurnError>> {
+): Promise<Result<TransientBodyTurnSuccess, TransientBodyTurnError>> {
   const result = await runTransientTurn<string>({
     adapter: input.adapter,
     construction: input.construction,
