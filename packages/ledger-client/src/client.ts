@@ -9,6 +9,8 @@ import {
   parseLedgerAccountLedger,
   parseLedgerBooksState,
   parseLedgerDocument,
+  parseLedgerDraft,
+  parseLedgerDraftList,
   parseLedgerEntry,
   parseLedgerEntryList,
   parseLedgerErasure,
@@ -18,6 +20,12 @@ import {
   type AddLedgerAccount,
   type AddLedgerSubAccount,
   type CloseLedgerPeriod,
+  type ConfirmLedgerDraft,
+  type CreateLedgerDraft,
+  type DismissLedgerDraft,
+  type LedgerDraft,
+  type LedgerDraftList,
+  type LedgerDraftQuery,
   type LedgerAccountLedger,
   type LedgerActor,
   type LedgerBooksState,
@@ -248,6 +256,73 @@ export class LedgerClient {
     if (!response.ok) return response;
     if (response.value.ok) return { ok: true, value: response.value };
     return failure(response.value);
+  }
+
+  /** Makes a draft that waits for a person. */
+  createDraft(
+    booksId: string,
+    body: CreateLedgerDraft,
+  ): Promise<LedgerResult<LedgerDraft>> {
+    return this.#call("create_draft", booksId, {}, body, parseLedgerDraft);
+  }
+
+  /** The waiting drafts, of one month or of all. */
+  listDrafts(
+    booksId: string,
+    query: LedgerDraftQuery = {},
+  ): Promise<LedgerResult<LedgerDraftList>> {
+    const search = new URLSearchParams();
+    if (query.month !== undefined) search.set("month", query.month);
+    return this.#call(
+      "list_drafts",
+      booksId,
+      {},
+      undefined,
+      parseLedgerDraftList,
+      search,
+    );
+  }
+
+  readDraft(
+    booksId: string,
+    draftId: string,
+  ): Promise<LedgerResult<LedgerDraft>> {
+    return this.#call(
+      "read_draft",
+      booksId,
+      { draftId },
+      undefined,
+      parseLedgerDraft,
+    );
+  }
+
+  /** Posts a draft as the person confirms it. */
+  confirmDraft(
+    booksId: string,
+    draftId: string,
+    body: ConfirmLedgerDraft,
+  ): Promise<LedgerResult<LedgerDraft>> {
+    return this.#call(
+      "confirm_draft",
+      booksId,
+      { draftId },
+      body,
+      parseLedgerDraft,
+    );
+  }
+
+  dismissDraft(
+    booksId: string,
+    draftId: string,
+    body: DismissLedgerDraft,
+  ): Promise<LedgerResult<LedgerDraft>> {
+    return this.#call(
+      "dismiss_draft",
+      booksId,
+      { draftId },
+      body,
+      parseLedgerDraft,
+    );
   }
 
   listPeriods(booksId: string): Promise<LedgerResult<LedgerPeriodList>> {

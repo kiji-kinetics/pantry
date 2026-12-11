@@ -34,7 +34,8 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
 **Three kinds of state.** A fact has no state column: the rows that name it give its status
 (an entry, section 4). Work in progress is a machine in the shape of
 `@kiji-kinetics/std/state-machine`, with one owner module that writes its state column (the
-life of the books, `src/books-life.machine.ts`; the month, `src/period.machine.ts`). A state
+life of the books, `src/books-life.machine.ts`; the month, `src/period.machine.ts`; a draft,
+`src/draft.machine.ts`). A state
 across systems is derived by one read each time, and no row stores it.
 
 **Safety under asynchrony.**
@@ -60,6 +61,9 @@ across systems is derived by one read each time, and no row stores it.
 | `add_account`     | the code, with its names and its kind                 | the books state                | `account_exists`            |
 | `add_sub_account` | the account and the code, with its names and its role | the books state                | `sub_account_exists`        |
 | `link_document`   | the entry and the document                            | the entry                      | none                        |
+| `create_draft`    | the source, with the digest                           | the first draft                | `draft_exists`              |
+| `confirm_draft`   | the draft, with the digest of the posted entry        | the posted draft               | `draft_not_waiting`         |
+| `dismiss_draft`   | the draft, with the reason                            | the dismissed draft            | `draft_not_waiting`         |
 | `add_document`    | the SHA-256 of the file                               | the first document             | none                        |
 | `erase_books`     | the books id                                          | goes on, then the first result | none                        |
 
@@ -139,6 +143,8 @@ across systems is derived by one read each time, and no row stores it.
   `account_unknown`, `sub_account_unknown`, `tax_category_unknown`,
   `invoice_state_invalid`, `entry_line_invalid`, `period_before_books`, `period_closed`,
   `source_already_posted` (a second first entry of a source), `document_not_found`.
+- The refusals of a draft (section 6A): `draft_not_found`, `draft_exists`,
+  `draft_not_waiting`, `decision_stale`.
 - The status of an entry is `ledgerEntryStatus` of the contract: `reversal` when it reverses
   another entry, `replaced` when a replacement names it, `reversed` when only a reversal
   names it, else `live`. Each entry carries `reversedByEntryId` and `replacedByEntryId`; no
@@ -191,6 +197,29 @@ across systems is derived by one read each time, and no row stores it.
 - `link_document` links a document to a posted entry; a post can link documents too. One
   document can prove many entries.
 
+## 6A. Drafts
+
+- A draft is an entry that waits for a person (`ledger_draft`, step 2 of the migrations): a
+  receipt that a person added, later a bill or a day that could not post. It has a date, a
+  source, a memo, the counterparty, the reason why it waits, its documents and lines. A line
+  may lack its account, its tax category or its amount, but it names no code that the chart
+  or the pack lacks. A draft changes no balance, and the export does not carry it.
+- A draft is the machine `ledger_draft` (`src/draft.machine.ts`), owned by `src/drafts.ts`:
+  `waiting`, then `posted` (`confirm`) or `dismissed` (`dismiss`). Each decision carries
+  the `version` of the draft that the person saw; another version answers
+  `decision_stale`, and a draft that is not waiting answers `draft_not_waiting`.
+- `create_draft` is keyed by the source: a repeat answers the first draft, and a different
+  request for the source answers `draft_exists`.
+- `confirm_draft` carries the entry as the person confirms it: the date, the memo and whole
+  lines. In one transaction it posts the entry with the draft's source, actor and documents,
+  with the person as the confirmer, and moves the draft to `posted` with the entry id. A
+  refusal of the post (`period_closed`, `entry_unbalanced`) leaves the draft waiting. A
+  repeat of the same confirm answers the draft. The draft keeps the values that it had, so
+  the entry shows what the person changed.
+- `dismiss_draft` sets a waiting draft aside with a reason. Its documents stay.
+- `list_drafts` gives the waiting drafts (at most 500), of one month with the query `month`,
+  in the order of their dates.
+
 ## 7. The end of the books
 
 `erase_books` (operator only; an app token gets `forbidden`) ends the books in two steps
@@ -232,6 +261,11 @@ month in R2 and the export are the backup.
 | `POST`   | `/v1/books/:booksId/documents`                           | `add_document`        | books:write |
 | `GET`    | `/v1/books/:booksId/documents/:documentId`               | `read_document`       | books:read  |
 | `GET`    | `/v1/books/:booksId/documents/:documentId/file`          | `read_document_file`  | books:read  |
+| `POST`   | `/v1/books/:booksId/drafts`                              | `create_draft`        | books:write |
+| `GET`    | `/v1/books/:booksId/drafts`                              | `list_drafts`         | books:read  |
+| `GET`    | `/v1/books/:booksId/drafts/:draftId`                     | `read_draft`          | books:read  |
+| `POST`   | `/v1/books/:booksId/drafts/:draftId/confirm`             | `confirm_draft`       | books:write |
+| `POST`   | `/v1/books/:booksId/drafts/:draftId/dismiss`             | `dismiss_draft`       | books:write |
 | `GET`    | `/v1/books/:booksId/periods`                             | `list_periods`        | books:read  |
 | `GET`    | `/v1/books/:booksId/export`                              | `export_books`        | books:read  |
 | `POST`   | `/v1/books/:booksId/periods/:month/close`                | `close_period`        | books:write |

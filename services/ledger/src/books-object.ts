@@ -12,6 +12,9 @@ import {
   parseAddLedgerAccount,
   parseAddLedgerSubAccount,
   parseCloseLedgerPeriod,
+  parseConfirmLedgerDraft,
+  parseCreateLedgerDraft,
+  parseDismissLedgerDraft,
   parseLedgerRoute,
   parseLinkLedgerDocument,
   parsePostLedgerEntry,
@@ -31,6 +34,7 @@ import { sha256Hex } from "@kiji-kinetics/std";
 import { authorize, bearerToken } from "./access.ts";
 import { LedgerBooksStore, refused, type LedgerOutcome } from "./books.ts";
 import { requestDigest } from "./digest.ts";
+import { listWaitingDrafts, readDraft } from "./drafts.ts";
 import {
   documentPrefix,
   eraseDocumentFiles,
@@ -259,6 +263,38 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
               headers: { "content-type": key.contentType },
             });
       }
+      case "create_draft":
+        return answer(
+          await withBody(request, parseCreateLedgerDraft, (body, digest) =>
+            store.createDraft(body, digest),
+          ),
+        );
+      case "list_drafts": {
+        const month = url.searchParams.get("month");
+        if (month !== null && !MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        return json(200, {
+          drafts: listWaitingDrafts(sql, month === null ? {} : { month }),
+        });
+      }
+      case "read_draft": {
+        const draft = readDraft(sql, route.params.draftId!);
+        return draft === undefined
+          ? refusal({ code: "draft_not_found", message: "No such draft" })
+          : json(200, draft);
+      }
+      case "confirm_draft":
+        return answer(
+          await withBody(request, parseConfirmLedgerDraft, (body, digest) =>
+            store.confirmDraft(route.params.draftId!, body, digest),
+          ),
+        );
+      case "dismiss_draft":
+        return answer(
+          await withBody(request, parseDismissLedgerDraft, (body) =>
+            store.dismissDraft(route.params.draftId!, body),
+          ),
+        );
       case "list_periods":
         return answer(store.listPeriods());
       case "export_books":

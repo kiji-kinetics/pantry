@@ -6,15 +6,20 @@
 // reversal on a card; nothing changes until the owner confirms it, and an
 // operator cannot confirm it. An entry edited in place on the page becomes
 // its reversal and a corrected entry that replaces it, one time for one
-// save; the agent proposes the same correction on a card. The purge of the Organisation erases the books in the engine. The
+// save; the agent proposes the same correction on a card. A receipt that the
+// owner adds waits as a row of the journal with its file; the confirm posts it
+// with the file as its document, one time, and a row that is not for the shop
+// is set aside. The purge of the Organisation erases the books in the engine. The
 // model answers from a script and only chooses the tool call: product code
 // reads the books, stages the card and posts the reversal.
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 import { LedgerClient } from "@kiji-kinetics/ledger-client";
 import { ledgerEntryStatus } from "@kiji-kinetics/ledger-contracts";
 import {
+  parseBooksDocumentView,
+  parseBooksDraftView,
   parseBooksMonthView,
   parseBooksView,
   type BooksMonthView,
@@ -23,6 +28,7 @@ import {
 
 import { writeArtifact } from "./bake-support";
 import { draftAction, onlyDraft } from "./chat-journey-support";
+import { commerceHeaders } from "./commerce-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   installMemoryFixture,
@@ -473,7 +479,237 @@ it(
     ]);
     expect(row(afterFix, "utilities")?.closing).toBe(8_205);
 
-    // 11. The purge of the Organisation erases its books in the engine; the
+    // 11. Add a receipt: the file becomes a document of the books and a row
+    //     that waits in the journal of its date. The same file a second time
+    //     adds nothing, and an operator adds none.
+    const added = await addReceipt(fixture, owner, RECEIPT_PNG, "2026-11-29");
+    expect(added.status, JSON.stringify(added.body)).toBe(200);
+    const receipt = draftOf(added.body);
+    const documentId = receipt.documentIds[0] ?? "";
+    expect(receipt).toMatchObject({
+      state: "waiting",
+      version: 1,
+      bookDate: "2026-11-29",
+      source: { kind: "receipt", id: documentId },
+      actor: { kind: "person", id: owner.userId },
+    });
+    const addedAgain = await addReceipt(
+      fixture,
+      owner,
+      RECEIPT_PNG,
+      "2026-11-29",
+    );
+    expect(draftOf(addedAgain.body).draftId).toBe(receipt.draftId);
+    const addedByOperator = await addReceipt(
+      fixture,
+      operator,
+      OTHER_RECEIPT_PNG,
+      "2026-11-29",
+    );
+    expect(addedByOperator.status).not.toBe(200);
+    expect(
+      (await month(fixture, owner, "2026-11")).drafts.map(
+        (draft) => draft.draftId,
+      ),
+    ).toEqual([receipt.draftId]);
+    // The page shows the file from its bytes, as the engine stored them.
+    const facts = await books(
+      fixture,
+      owner,
+      "GET",
+      `/documents/${documentId}`,
+    );
+    const document = parseBooksDocumentView(facts.body);
+    if (!document.ok) throw new Error(JSON.stringify(facts.body));
+    expect(document.value).toMatchObject({
+      kind: "receipt_photo",
+      fileName: "receipt.png",
+      contentType: "image/png",
+      byteSize: RECEIPT_PNG.byteLength,
+      entryIds: [],
+    });
+    const file = await documentFile(fixture, owner, documentId);
+    expect(file.status).toBe(200);
+    expect(file.headers.get("content-type")).toBe("image/png");
+    expect(file.headers.get("content-disposition")).toBe("attachment");
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(RECEIPT_PNG);
+    expect((await documentFile(fixture, operator, documentId)).status).not.toBe(
+      200,
+    );
+
+    // 12. The agent reads what waits, as the page shows it.
+    const draftsJourney = installScriptedModel({
+      READDRAFTS: {
+        tool: "ledger_read",
+        args: {
+          view: "drafts",
+          month: null,
+          accountCode: null,
+          sourceKind: null,
+          sourceId: null,
+        },
+        ask: [],
+      },
+    });
+    await scriptedChat(fixture, owner, "READDRAFTS");
+    expect(
+      toolValue(lastScriptedOutput(draftsJourney, "READDRAFTS")),
+    ).toMatchObject({
+      drafts: [
+        {
+          draftId: receipt.draftId,
+          bookDate: "2026-11-29",
+          documentCount: 1,
+          addedBy: "person",
+        },
+      ],
+    });
+
+    // 13. The owner fills in the row and confirms it. A confirm of a version
+    //     that the row no longer has, and lines that do not balance, change
+    //     nothing. The confirm posts the entry with the file as its document
+    //     and the owner as its confirmer; a repeat posts nothing more.
+    const confirmation = {
+      version: 1,
+      bookDate: "2026-11-29",
+      memo: "Milk for the café",
+      lines: [
+        {
+          accountCode: "purchases",
+          taxCategory: "purchase_8_reduced",
+          side: "debit",
+          amount: 1_280,
+        },
+        {
+          accountCode: "cash",
+          subAccountCode: "drawer",
+          side: "credit",
+          amount: 1_280,
+        },
+      ],
+    };
+    const confirmPath = `/drafts/${receipt.draftId}/confirm`;
+    const stale = await books(fixture, owner, "POST", confirmPath, {
+      ...confirmation,
+      version: 2,
+    });
+    expect(stale).toMatchObject({
+      status: 409,
+      body: { error: "decision_stale" },
+    });
+    const unbalancedRow = await books(fixture, owner, "POST", confirmPath, {
+      ...confirmation,
+      lines: [
+        confirmation.lines[0],
+        { ...confirmation.lines[1], amount: 1_200 },
+      ],
+    });
+    expect(unbalancedRow).toMatchObject({
+      status: 422,
+      body: { error: "entry_unbalanced" },
+    });
+    expect((await month(fixture, owner, "2026-11")).drafts).toHaveLength(1);
+    const confirmedByOperator = await books(
+      fixture,
+      operator,
+      "POST",
+      confirmPath,
+      confirmation,
+    );
+    expect(confirmedByOperator.status).not.toBe(200);
+    const rowConfirmed = await books(
+      fixture,
+      owner,
+      "POST",
+      confirmPath,
+      confirmation,
+    );
+    expect(rowConfirmed.status, JSON.stringify(rowConfirmed.body)).toBe(200);
+    const postedRow = draftOf(rowConfirmed.body);
+    expect(postedRow).toMatchObject({
+      state: "posted",
+      decidedBy: { kind: "person", id: owner.userId },
+    });
+    const confirmedAgain = await books(
+      fixture,
+      owner,
+      "POST",
+      confirmPath,
+      confirmation,
+    );
+    expect(draftOf(confirmedAgain.body).entryId).toBe(postedRow.entryId);
+    const withReceipt = await month(fixture, owner, "2026-11");
+    expect(withReceipt.drafts).toEqual([]);
+    const receiptEntries = withReceipt.entries.filter(
+      (entry) => entry.source.kind === "receipt",
+    );
+    expect(receiptEntries).toHaveLength(1);
+    expect(receiptEntries[0]).toMatchObject({
+      entryId: postedRow.entryId,
+      memo: "Milk for the café",
+      source: { kind: "receipt", id: documentId },
+      actor: { kind: "person", id: owner.userId },
+      confirmer: { kind: "person", id: owner.userId },
+      documentIds: [documentId],
+      lines: [
+        {
+          accountCode: "purchases",
+          taxCategory: "purchase_8_reduced",
+          taxAmount: 94,
+          amount: 1_280,
+        },
+        { accountCode: "cash", subAccountCode: "drawer", amount: 1_280 },
+      ],
+    });
+    const provedBy = parseBooksDocumentView(
+      (await books(fixture, owner, "GET", `/documents/${documentId}`)).body,
+    );
+    expect(provedBy.ok ? provedBy.value.entryIds : null).toEqual([
+      postedRow.entryId,
+    ]);
+
+    // 14. A receipt that is not for the shop is set aside: its row stops
+    //     waiting, its file stays, and a confirm of it is refused.
+    const second = draftOf(
+      (await addReceipt(fixture, owner, OTHER_RECEIPT_PNG, "2026-11-30")).body,
+    );
+    const dismissed = await books(
+      fixture,
+      owner,
+      "POST",
+      `/drafts/${second.draftId}/dismiss`,
+      { version: 1, reason: "Not for the shop" },
+    );
+    expect(dismissed.status, JSON.stringify(dismissed.body)).toBe(200);
+    expect(draftOf(dismissed.body)).toMatchObject({
+      state: "dismissed",
+      dismissReason: "Not for the shop",
+      entryId: null,
+    });
+    expect((await month(fixture, owner, "2026-11")).drafts).toEqual([]);
+    expect(
+      (
+        await books(
+          fixture,
+          owner,
+          "GET",
+          `/documents/${second.documentIds[0] ?? ""}`,
+        )
+      ).status,
+    ).toBe(200);
+    const confirmSetAside = await books(
+      fixture,
+      owner,
+      "POST",
+      `/drafts/${second.draftId}/confirm`,
+      { ...confirmation, memo: "Not for the shop" },
+    );
+    expect(confirmSetAside).toMatchObject({
+      status: 409,
+      body: { error: "draft_not_waiting" },
+    });
+
+    // 15. The purge of the Organisation erases its books in the engine; the
     //    engine keeps a tombstone, so a late call learns that they are gone.
     const booksId = ready.books.booksId;
     const operatorClient = new LedgerClient({
@@ -515,6 +751,17 @@ it(
         agentReplacement: agentReplacement?.entryId,
         utilitiesClosingAfterAgent: row(afterFix, "utilities")?.closing,
       },
+      receipt: {
+        draftId: receipt.draftId,
+        documentId,
+        operatorAdd: addedByOperator.status,
+        operatorConfirm: confirmedByOperator.status,
+        stale: stale.body,
+        unbalanced: unbalancedRow.body,
+        entry: receiptEntries[0],
+        setAside: dismissed.body,
+        confirmSetAside: confirmSetAside.body,
+      },
       card: { summary: card.summary, actionLabel: card.actionLabel },
       trialBalanceAfterReversal: after.trialBalance,
       entries: after.entries.map((entry) => ({
@@ -526,6 +773,52 @@ it(
     });
   },
 );
+
+/** A photo of one pixel: the engine keeps any bytes of an allowed type. */
+const RECEIPT_PNG = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  ),
+  (char) => char.charCodeAt(0),
+);
+const OTHER_RECEIPT_PNG = Uint8Array.from([...RECEIPT_PNG, 0]);
+
+/** Add a receipt as the Portal sends it: a form with the file and its date. */
+async function addReceipt(
+  fixture: MemoryFixture,
+  person: Member,
+  bytes: Uint8Array,
+  bookDate: string,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  const form = new FormData();
+  form.set("bookDate", bookDate);
+  form.set("file", new File([bytes], "receipt.png", { type: "image/png" }));
+  const headers = commerceHeaders(person.session);
+  headers.delete("content-type");
+  headers.set("idempotency-key", crypto.randomUUID());
+  const response = await exports.default.fetch(
+    `${controlBase(fixture.organisationId)}/books/receipts`,
+    { method: "POST", headers, body: form },
+  );
+  return { status: response.status, body: await response.json() };
+}
+
+function documentFile(
+  fixture: MemoryFixture,
+  person: Member,
+  documentId: string,
+): Promise<Response> {
+  return exports.default.fetch(
+    `${controlBase(fixture.organisationId)}/books/documents/${documentId}/file`,
+    { headers: commerceHeaders(person.session) },
+  );
+}
+
+function draftOf(body: unknown) {
+  const parsed = parseBooksDraftView(body);
+  if (!parsed.ok) throw new Error(`No draft: ${JSON.stringify(body)}`);
+  return parsed.value;
+}
 
 function setup() {
   return {

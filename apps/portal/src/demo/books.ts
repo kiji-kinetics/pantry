@@ -1,6 +1,8 @@
 import {
   jpChartTemplate,
   type LedgerAccount,
+  type LedgerDocument,
+  type LedgerDraft,
   type LedgerEntry,
   type LedgerLine,
   type LedgerSide,
@@ -16,8 +18,9 @@ import { DEMO_PERSON } from "./shop";
  * starts in April. The books start three months before this one, from the
  * accountant's last balances. Each week has the sales of the counter in cash
  * and by card, and each month the rent, the flour and the wages. One wrong
- * rent was reversed and posted again. A change is refused, as each change of
- * the demo is.
+ * rent was reversed and posted again. Two rows wait in the month of today: a
+ * receipt photo and a bill, each with its picture. A change is refused, as
+ * each change of the demo is.
  */
 
 const BOOKS_ID = "books_demo";
@@ -344,11 +347,138 @@ function accountLedger(
   return { accountCode: code, month, opening, rows, closing: balance };
 }
 
+/** A paper document as a picture: a receipt or a bill with its lines. */
+function paper(title: string, date: string, rows: readonly string[]): Blob {
+  const height = 120 + rows.length * 26;
+  const text = (y: number, value: string, size = 14, weight = 400) =>
+    `<text x="24" y="${y}" font-size="${size}" font-weight="${weight}" font-family="sans-serif" fill="#2b2622">${value}</text>`;
+  return new Blob(
+    [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="${height}" viewBox="0 0 320 ${height}">`,
+      `<rect width="320" height="${height}" fill="#fffdf8" stroke="#e4dfd7"/>`,
+      text(40, title, 18, 600),
+      text(64, date, 12),
+      ...rows.map((row, index) => text(100 + index * 26, row)),
+      "</svg>",
+    ],
+    { type: "image/svg+xml" },
+  );
+}
+
+type DemoDocument = Readonly<{ document: LedgerDocument; file: Blob }>;
+
+/** The rows that wait in the month of today, and their documents. */
+function demoWaiting(now: number): Readonly<{
+  drafts: LedgerDraft[];
+  documents: DemoDocument[];
+}> {
+  const today = new Date(now);
+  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const person = { kind: "person", id: DEMO_PERSON.userId } as const;
+  const documentOf = (
+    number: number,
+    kind: LedgerDocument["kind"],
+    fileName: string,
+    file: Blob,
+  ): DemoDocument => ({
+    document: {
+      documentId: `doc_${String(number).padStart(32, "0")}`,
+      kind,
+      sha256: String(number).repeat(64).slice(0, 64),
+      contentType: file.type,
+      byteSize: file.size,
+      fileName,
+      receivedAt: `${date}T01:${String(10 + number).padStart(2, "0")}:00.000Z`,
+      actor: person,
+      entryIds: [],
+    },
+    file,
+  });
+  const documents = [
+    documentOf(
+      1,
+      "receipt_photo",
+      "receipt.jpg",
+      paper("合羽橋 道具店", date, [
+        "Tart moulds ×6    ¥1,980",
+        "Silicone mat ×1    ¥880",
+        "Total (tax 10%)    ¥2,860",
+      ]),
+    ),
+    documentOf(
+      2,
+      "bill",
+      "hinata-dairy-invoice.pdf",
+      paper("Hinata Dairy", date, [
+        "Butter 450 g ×20    ¥27,000",
+        "Cream 1 L ×12    ¥16,200",
+        "Total (tax 8%)    ¥43,200",
+        "T1234567890123",
+      ]),
+    ),
+  ];
+  const draftOf = (
+    number: number,
+    counterparty: string,
+    reason: string,
+    lines: LedgerDraft["lines"],
+  ): LedgerDraft => ({
+    draftId: `drf_${String(number).padStart(32, "0")}`,
+    state: "waiting",
+    version: 1,
+    bookDate: date,
+    source: { kind: "receipt", id: documents[number - 1]!.document.documentId },
+    memo: "",
+    counterparty,
+    reason,
+    lines,
+    documentIds: [documents[number - 1]!.document.documentId],
+    actor: person,
+    createdAt: documents[number - 1]!.document.receivedAt,
+    entryId: null,
+    decidedBy: null,
+    decidedAt: null,
+    dismissReason: null,
+  });
+  const line = (
+    side: "debit" | "credit",
+    accountCode: string | null,
+    amount: number | null,
+    taxCategory: string | null = null,
+  ) => ({
+    accountCode,
+    subAccountCode: null,
+    side,
+    amount,
+    taxCategory,
+    memo: "",
+  });
+  return {
+    documents,
+    drafts: [
+      draftOf(1, "合羽橋 道具店", "", [
+        line("debit", "supplies", 2_860),
+        line("credit", null, 2_860),
+      ]),
+      draftOf(
+        2,
+        "Hinata Dairy",
+        "A bill by email. Check the account and the tax, then confirm.",
+        [
+          line("debit", "purchases", 43_200, "purchase_8_reduced"),
+          line("credit", "accounts_payable", 43_200),
+        ],
+      ),
+    ],
+  };
+}
+
 function answer(body: object): DemoAnswer {
   return { status: 200, body };
 }
 
 const MONTH = /^\/books\/months\/([0-9]{4}-[0-9]{2})$/u;
+const DOCUMENT = /^\/books\/documents\/(doc_[0-9a-f]{32})(\/file)?$/u;
 const LEDGER =
   /^\/books\/accounts\/([a-z0-9_.-]+)\/ledger\/([0-9]{4}-[0-9]{2})$/u;
 
@@ -389,13 +519,27 @@ export const booksArea: DemoArea = (request) => {
     };
     return answer(view);
   }
+  const waiting = demoWaiting(now);
   const month = MONTH.exec(request.path);
   if (month !== null)
     return answer({
       month: month[1],
       trialBalance: trialBalance(entries, month[1]!),
       entries: entries.filter((entry) => entry.period === month[1]),
+      drafts: waiting.drafts.filter(
+        (draft) => draft.bookDate.slice(0, 7) === month[1],
+      ),
     });
+  const document = DOCUMENT.exec(request.path);
+  if (document !== null) {
+    const found = waiting.documents.find(
+      (each) => each.document.documentId === document[1],
+    );
+    if (found === undefined) return null;
+    return document[2] === undefined
+      ? answer(found.document)
+      : { status: 200, body: found.file };
+  }
   const ledger = LEDGER.exec(request.path);
   if (ledger !== null)
     return answer(accountLedger(entries, ledger[1]!, ledger[2]!));

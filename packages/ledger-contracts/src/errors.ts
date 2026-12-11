@@ -36,6 +36,13 @@ export const LEDGER_ERROR_STATUS = {
   replacement_source_mismatch: 422,
   document_too_large: 413,
   document_already_linked: 409,
+  draft_not_found: 404,
+  /** A different draft request under the source of an existing draft. */
+  draft_exists: 409,
+  /** The draft was posted or set aside. */
+  draft_not_waiting: 409,
+  /** The person saw an older version of the draft. */
+  decision_stale: 409,
 } as const;
 
 export type LedgerErrorCode = keyof typeof LEDGER_ERROR_STATUS;

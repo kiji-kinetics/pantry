@@ -214,7 +214,13 @@ export function installDemoBackend(): void {
       url.pathname,
     );
     init?.signal?.throwIfAborted();
-    return Response.json(body, { status });
+    // A file, such as a document of the books, answers as its bytes.
+    return body instanceof Blob
+      ? new Response(body, {
+          status,
+          headers: { "content-type": body.type },
+        })
+      : Response.json(body, { status });
   };
   installRooms((path) => workflowRoom(path, participant) ?? demoRoom(path));
 }

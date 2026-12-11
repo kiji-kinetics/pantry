@@ -8,7 +8,9 @@ import {
 import { useMessages } from "@kiji-kinetics/ui/language";
 
 import { BOOKS_MESSAGES } from "./books-messages";
+import { defaultTaxOf, taxShown, type SetUpBooks } from "./books-format";
 import {
+  DEFAULT_TAX,
   NO_SUB_ACCOUNT,
   accountName,
   type DraftLine,
@@ -96,7 +98,11 @@ export function LineAccountCell(
         }))}
         value={line.accountCode === "" ? null : line.accountCode}
         onValueChange={(code) =>
-          props.onChange({ accountCode: code, subAccountCode: NO_SUB_ACCOUNT })
+          props.onChange({
+            accountCode: code,
+            subAccountCode: NO_SUB_ACCOUNT,
+            taxCategory: DEFAULT_TAX,
+          })
         }
         placeholder={text.chooseAccount}
         searchPlaceholder={text.searchAccounts}
@@ -120,6 +126,7 @@ export function LineAccountCell(
           onValueChange={(code) =>
             props.onChange({
               subAccountCode: typeof code === "string" ? code : NO_SUB_ACCOUNT,
+              taxCategory: DEFAULT_TAX,
             })
           }
         >
@@ -139,6 +146,73 @@ export function LineAccountCell(
           <Select.ItemsPopup items={subItems} />
         </Select.Root>
       )}
+    </div>
+  );
+}
+
+/**
+ * The tax category of a line. The first choice is the default of its account,
+ * so a line changes only when the person chooses another category, such as
+ * 8% for food on a receipt.
+ */
+export function LineTaxCell(
+  props: Readonly<{
+    row: number;
+    view: SetUpBooks;
+    line: DraftLine;
+    disabled: boolean;
+    onChange: (patch: Partial<DraftLine>) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).lines;
+  const { row, view, line } = props;
+  const fallback = defaultTaxOf(view, line);
+  const fallbackWords = fallback === undefined ? "" : taxShown(view, fallback);
+  const items = [
+    {
+      value: DEFAULT_TAX,
+      label:
+        line.accountCode === ""
+          ? text.taxFromAccount
+          : fallbackWords === ""
+            ? text.noTax
+            : text.taxOfAccount(fallbackWords),
+    },
+    ...view.taxCategories.map((each) => ({
+      value: each.code,
+      label: accountName(each),
+    })),
+  ];
+  return (
+    <div
+      className="sheet-cell is-select"
+      onMouseDown={handleSheetCellMouseDown}
+    >
+      <Select.Root
+        items={items}
+        value={line.taxCategory}
+        disabled={props.disabled}
+        onValueChange={(code) =>
+          props.onChange({
+            taxCategory: typeof code === "string" ? code : DEFAULT_TAX,
+          })
+        }
+      >
+        <Select.Trigger
+          variant="ghost"
+          className="sheet-cell-select books-tax-select"
+          data-sheet-row={row}
+          data-sheet-col="tax"
+          aria-label={text.tax}
+          onKeyDown={(event) => {
+            handleSheetKeyDown(event, row, "tax");
+            if (event.defaultPrevented) event.preventBaseUIHandler();
+          }}
+        >
+          <Select.Value />
+        </Select.Trigger>
+        <Select.ItemsPopup items={items} />
+      </Select.Root>
     </div>
   );
 }

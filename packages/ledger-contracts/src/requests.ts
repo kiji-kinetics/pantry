@@ -60,6 +60,11 @@ const linesSchema = Type.Array(ledgerLineInputSchema, {
   maxItems: LEDGER_ENTRY_LINE_LIMIT,
 });
 
+const documentIdsSchema = Type.Array(
+  textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+  { maxItems: 20 },
+);
+
 const postLedgerEntrySchema = StrictObject({
   bookDate: ledgerDateSchema,
   source: ledgerSourceSchema,
@@ -71,11 +76,7 @@ const postLedgerEntrySchema = StrictObject({
     textLimit(Type.String({ minLength: 1, maxLength: 64 })),
   ),
   lines: linesSchema,
-  documentIds: Type.Optional(
-    Type.Array(textLimit(Type.String({ minLength: 1, maxLength: 64 })), {
-      maxItems: 20,
-    }),
-  ),
+  documentIds: Type.Optional(documentIdsSchema),
 });
 export type PostLedgerEntry = Static<typeof postLedgerEntrySchema>;
 export const parsePostLedgerEntry = recordParser(
@@ -188,6 +189,63 @@ export const parseLinkLedgerDocument = recordParser(
   "ledger.link_document",
 );
 
+const draftLineInputSchema = StrictObject({
+  accountCode: Type.Optional(ledgerCodeSchema),
+  subAccountCode: Type.Optional(ledgerCodeSchema),
+  side: ledgerSideSchema,
+  amount: Type.Optional(PositiveInteger),
+  taxCategory: Type.Optional(ledgerCodeSchema),
+  memo: Type.Optional(memoSchema),
+});
+
+const createLedgerDraftSchema = StrictObject({
+  bookDate: ledgerDateSchema,
+  /** The key of the draft, and the source of the entry that it posts. */
+  source: ledgerSourceSchema,
+  memo: memoSchema,
+  counterparty: Type.Optional(textLimit(Type.String({ maxLength: 120 }))),
+  reason: Type.Optional(memoSchema),
+  /** A line may lack its account or its amount; the confirm completes it. */
+  lines: Type.Array(draftLineInputSchema, {
+    minItems: 1,
+    maxItems: LEDGER_ENTRY_LINE_LIMIT,
+  }),
+  documentIds: Type.Optional(documentIdsSchema),
+  actor: ledgerActorSchema,
+});
+export type CreateLedgerDraft = Static<typeof createLedgerDraftSchema>;
+export const parseCreateLedgerDraft = recordParser(
+  createLedgerDraftSchema,
+  "ledger.create_draft",
+);
+
+const confirmLedgerDraftSchema = StrictObject({
+  /** The version of the draft that the person saw. */
+  version: PositiveInteger,
+  /** The entry as the person confirms it: the draft's values or their edit. */
+  bookDate: ledgerDateSchema,
+  memo: memoSchema,
+  lines: linesSchema,
+  /** The person who confirms; the entry keeps the draft's actor. */
+  actor: ledgerActorSchema,
+});
+export type ConfirmLedgerDraft = Static<typeof confirmLedgerDraftSchema>;
+export const parseConfirmLedgerDraft = recordParser(
+  confirmLedgerDraftSchema,
+  "ledger.confirm_draft",
+);
+
+const dismissLedgerDraftSchema = StrictObject({
+  version: PositiveInteger,
+  reason: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+  actor: ledgerActorSchema,
+});
+export type DismissLedgerDraft = Static<typeof dismissLedgerDraftSchema>;
+export const parseDismissLedgerDraft = recordParser(
+  dismissLedgerDraftSchema,
+  "ledger.dismiss_draft",
+);
+
 const closeLedgerPeriodSchema = StrictObject({
   actor: ledgerActorSchema,
 });
@@ -196,6 +254,9 @@ export const parseCloseLedgerPeriod = recordParser(
   closeLedgerPeriodSchema,
   "ledger.close_period",
 );
+
+/** The query of the draft list: the waiting drafts, of one month or of all. */
+export type LedgerDraftQuery = Readonly<{ month?: string }>;
 
 /** The query of the entry list. One filter or more. */
 export type LedgerEntryQuery = Readonly<{

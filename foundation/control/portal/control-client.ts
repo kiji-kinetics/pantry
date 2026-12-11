@@ -529,6 +529,19 @@ export function readCookie(name: string): string | null {
 }
 
 /**
+ * The bytes of a file that a route answers, such as a document of the books,
+ * for the page to show from a blob. A refusal throws as a read does.
+ */
+export async function controlFile(
+  path: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const response = await fetch(path, { signal });
+  if (!response.ok) await responseJson(response);
+  return response.blob();
+}
+
+/**
  * Sends a form that carries a file. The browser writes the multipart
  * boundary, so the request names no content type of its own.
  */

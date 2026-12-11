@@ -8,7 +8,8 @@ export type LedgerReadRequest =
   | Readonly<{ view: "trial_balance"; month: string }>
   | Readonly<{ view: "account_ledger"; month: string; accountCode: string }>
   | Readonly<{ view: "entries"; month: string }>
-  | Readonly<{ view: "source"; sourceKind: string; sourceId: string }>;
+  | Readonly<{ view: "source"; sourceKind: string; sourceId: string }>
+  | Readonly<{ view: "drafts" }>;
 
 export type LedgerEntryReverseRequest = Readonly<{
   entryId: string;

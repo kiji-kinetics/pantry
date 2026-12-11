@@ -241,3 +241,192 @@
 .books-spacer {
   flex: 1 1 auto;
 }
+
+/* A row that waits for a person (a receipt that somebody added): a warm tint,
+   its tag, and its bar of decisions. */
+.books-grid td.books-cell.is-waiting,
+.books-draft.is-waiting {
+  background: color-mix(
+    in oklch,
+    var(--pantry-warning-surface) 60%,
+    transparent
+  );
+}
+
+.books-tag.is-waiting {
+  background: var(--pantry-warning-surface);
+  color: var(--pantry-warning-text);
+}
+
+/* The memo cell with the button of its document. */
+.books-with-clip {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.books-with-clip > .sheet-cell {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.books-clip,
+.books-band-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pantry-ink-muted);
+  cursor: pointer;
+}
+
+.books-clip {
+  inline-size: 26px;
+  block-size: 26px;
+  margin-inline-end: 4px;
+}
+
+.books-band-close {
+  inline-size: 30px;
+  block-size: 30px;
+}
+
+.books-clip:hover,
+.books-band-close:hover {
+  background: var(--pantry-hover);
+  color: var(--pantry-ink-strong);
+}
+
+/* The band above the sheet: the picture of a document, its facts and the
+   actions of its row, or Add a receipt. It covers no row. */
+.books-band {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 16px;
+  margin-block-end: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.books-band:has(> .books-band-body:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.books-band-picture {
+  display: grid;
+  place-items: center;
+  min-block-size: 160px;
+  max-block-size: 300px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.books-band-picture img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 300px;
+  object-fit: contain;
+}
+
+.books-band-picture object {
+  inline-size: 100%;
+  block-size: 300px;
+}
+
+.books-band-body {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.books-band-head {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+  justify-content: space-between;
+}
+
+.books-band-title {
+  color: var(--pantry-ink-strong);
+  font-weight: 600;
+}
+
+.books-band-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.books-band-facts dt {
+  color: var(--pantry-ink-muted);
+}
+
+.books-band-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.books-band-note {
+  margin: 0;
+  color: var(--pantry-ink-muted);
+  font-size: 13px;
+}
+
+.books-band-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+/* The choice of a receipt file: a whole box to click or to drop a file on. */
+.books-drop {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  color: var(--pantry-ink);
+  text-align: center;
+  cursor: pointer;
+}
+
+.books-drop:hover,
+.books-drop.is-over {
+  background: var(--pantry-hover);
+}
+
+.books-drop.is-busy {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.books-drop-input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.books-drop:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.books-tax-select {
+  color: var(--sheet-ink-2);
+}

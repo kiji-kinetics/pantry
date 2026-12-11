@@ -11,6 +11,7 @@
 // column of an immutable table is `backfill`: it drops the triggers of that
 // table, runs one statement and makes them again, inside the transaction of
 // the step. No other code drops a trigger.
+import { LEDGER_DRAFT_TABLE } from "./drafts.ts";
 import {
   dropImmutableTriggers,
   immutableTriggers,
@@ -34,7 +35,15 @@ export type LedgerMigration = Readonly<{
 }>;
 
 /** The released steps, in order. The first has the version after the baseline. */
-export const LEDGER_MIGRATIONS: readonly LedgerMigration[] = [];
+export const LEDGER_MIGRATIONS: readonly LedgerMigration[] = [
+  {
+    version: 2,
+    name: "drafts",
+    run(sql) {
+      sql.exec(LEDGER_DRAFT_TABLE);
+    },
+  },
+];
 
 type LedgerMigrationResult = Readonly<{
   from: number;

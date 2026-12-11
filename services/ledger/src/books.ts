@@ -4,6 +4,10 @@
 // and a new entry that names the entry that it replaces.
 import {
   type AddLedgerAccount,
+  type ConfirmLedgerDraft,
+  type CreateLedgerDraft,
+  type DismissLedgerDraft,
+  type LedgerDraft,
   type AddLedgerSubAccount,
   type LedgerAccount,
   type LedgerActor,
@@ -28,6 +32,14 @@ import {
 import { machineTransition } from "@kiji-kinetics/std/state-machine";
 
 import { LEDGER_BOOKS_LIFE_MACHINE } from "./books-life.machine.ts";
+import {
+  draftLineRefusal,
+  draftMove,
+  draftOfSource,
+  insertDraft,
+  readDraft,
+  writeDraftDecision,
+} from "./drafts.ts";
 import { ledgerPack, type LedgerPackData } from "./packs/index.ts";
 import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
 import {
@@ -510,6 +522,132 @@ export class LedgerBooksStore {
         },
         this.#clock.newId("ent"),
         { digest, key: input.requestKey, reverses: entryId },
+      );
+    });
+  }
+
+  /**
+   * Makes a draft that waits for a person. A repeat of the same request
+   * answers the first draft; a different request for its source is refused.
+   */
+  createDraft(
+    input: CreateLedgerDraft,
+    digest: string,
+  ): LedgerOutcome<LedgerDraft> {
+    return this.#change(() => {
+      const books = this.#books();
+      if (books === undefined) return notSetUp();
+      const existing = draftOfSource(this.#sql, input.source);
+      if (existing !== undefined)
+        return existing.digest === digest
+          ? done(existing.draft)
+          : refused(
+              "draft_exists",
+              `The source has the draft ${existing.draft.draftId}`,
+            );
+      if (!validDate(input.bookDate))
+        return refused("request_invalid", `${input.bookDate} is not a date`);
+      if (input.bookDate.slice(0, 7) < books.firstMonth)
+        return refused(
+          "period_before_books",
+          `${input.bookDate} is before the books`,
+        );
+      const lineRefusal = draftLineRefusal(
+        this.#sql,
+        ledgerPack(books.pack).taxCategories,
+        input.lines,
+      );
+      if (lineRefusal !== undefined) return { ok: false, refusal: lineRefusal };
+      for (const documentId of input.documentIds ?? [])
+        if (!this.#documentExists(documentId))
+          return refused("document_not_found", `No document ${documentId}`);
+      const draftId = this.#clock.newId("drf");
+      insertDraft(this.#sql, {
+        draftId,
+        input,
+        digest,
+        createdAt: this.#clock.now(),
+      });
+      return done(readDraft(this.#sql, draftId)!);
+    });
+  }
+
+  /**
+   * Posts a waiting draft as the person confirms it, in one transaction: the
+   * entry keeps the draft's source, actor and documents, with the person as
+   * its confirmer. A repeat of the same confirm answers the draft.
+   */
+  confirmDraft(
+    draftId: string,
+    input: ConfirmLedgerDraft,
+    digest: string,
+  ): LedgerOutcome<LedgerDraft> {
+    return this.#change(() => {
+      if (this.#books() === undefined) return notSetUp();
+      const draft = readDraft(this.#sql, draftId);
+      if (draft === undefined)
+        return refused("draft_not_found", `No draft ${draftId}`);
+      if (draft.state === "posted" && draft.entryId !== null) {
+        const posted = sqlRows(
+          this.#sql,
+          "SELECT request_digest FROM ledger_entry WHERE entry_id = ?",
+          draft.entryId,
+        )[0];
+        if (
+          posted !== undefined &&
+          sqlText(posted, "request_digest") === digest
+        )
+          return done(draft);
+      }
+      const move = draftMove(draft, "confirm", input.version);
+      if (!move.ok) return move;
+      const entry = this.#post(
+        {
+          bookDate: input.bookDate,
+          source: draft.source,
+          memo: input.memo,
+          actor: draft.actor,
+          confirmer: input.actor,
+          lines: input.lines,
+          documentIds: draft.documentIds,
+        },
+        this.#clock.newId("ent"),
+        { digest },
+      );
+      if (!entry.ok) return entry;
+      return done(
+        writeDraftDecision(this.#sql, draft, {
+          to: move.to,
+          actor: input.actor,
+          at: this.#clock.now(),
+          entryId: entry.value.entryId,
+        }),
+      );
+    });
+  }
+
+  /** Sets a waiting draft aside. Its documents stay in the books. */
+  dismissDraft(
+    draftId: string,
+    input: DismissLedgerDraft,
+  ): LedgerOutcome<LedgerDraft> {
+    return this.#change(() => {
+      if (this.#books() === undefined) return notSetUp();
+      const draft = readDraft(this.#sql, draftId);
+      if (draft === undefined)
+        return refused("draft_not_found", `No draft ${draftId}`);
+      // A repeat of the same decision answers the draft.
+      if (draft.state === "dismissed" && draft.dismissReason === input.reason)
+        return done(draft);
+      const move = draftMove(draft, "dismiss", input.version);
+      if (!move.ok) return move;
+      return done(
+        writeDraftDecision(this.#sql, draft, {
+          to: move.to,
+          actor: input.actor,
+          at: this.#clock.now(),
+          dismissReason: input.reason,
+        }),
       );
     });
   }

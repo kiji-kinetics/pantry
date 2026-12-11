@@ -946,7 +946,12 @@ Each phase ships alone and is useful alone.
 5. **Receipt photos and bills.** **Add a receipt**, the model read of images and PDF pages,
    the agent drafts, the auto-post limit for Portal receipts, who paid, the scanner rules
    with the pixel check, the Documents list with its search, the office rule template,
-   `ledger_draft_propose`.
+   `ledger_draft_propose`. Built early (11 December 2026, with the Books workbook): the draft
+   machine of the engine (`ledger_draft`, migration step 2, `decision_stale`), the rows that
+   wait on top of the journal, the document band, and **Add a receipt** on the Books page for
+   an admin and the owner, which makes a row for the person to fill in. Still in this phase:
+   the model read, the auto-post limit, who paid, the scanner rules, the Register route for an
+   operator, the Documents list and `ledger_draft_propose`.
 6. **Fixed entries.** Contracts, loans and their schedules.
 7. **Bank, card and wages.** The statement upload with no line two times, the matching of
    one line to many entries, cards, cash to the bank, the receipt asks, the payroll CSV, the

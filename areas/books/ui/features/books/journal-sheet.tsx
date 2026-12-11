@@ -1,6 +1,8 @@
 import React from "react";
+import { FileText } from "lucide-react";
 import {
   ledgerEntryStatus,
+  type LedgerDraft,
   type LedgerEntry,
   type LedgerLine,
 } from "@kiji-kinetics/ledger-contracts";
@@ -35,21 +37,35 @@ import {
 import {
   LineAccountCell,
   LineAmountCell,
+  LineTaxCell,
   RemoveLineCell,
   SheetInputCell,
 } from "./line-cells";
 
 /*
  * The Journal sheet of the Books workbook (仕訳帳): each line of each entry of
- * the month is a row, the newest entry on top. A new entry and an entry in
- * edit are rows of the same grid with fields in their cells. The bar above
- * the grid shows the selected cell and the actions of its entry.
+ * the month is a row, the newest entry on top. A new entry, an entry in edit
+ * and the rows that wait for a person (such as a receipt that a person added)
+ * are rows of the same grid with fields in their cells. The bar above the
+ * grid shows the selected cell and the actions of its entry; the band above
+ * the bar shows a document.
  */
 
 type Status = ReturnType<typeof ledgerEntryStatus>;
 
+/** A row that waits: its draft as the engine keeps it, and the person's edit. */
+export type WaitingRow = Readonly<{ draft: LedgerDraft; current: EntryDraft }>;
+
 type JournalRow =
-  | Readonly<{ kind: "draft"; line: DraftLine; index: number; last: boolean }>
+  | Readonly<{
+      kind: "draft";
+      /** The typed entry of the row: a new entry, an edit or a row that waits. */
+      entry: EntryDraft;
+      waiting: LedgerDraft | null;
+      line: DraftLine;
+      index: number;
+      last: boolean;
+    }>
   | Readonly<{
       kind: "line";
       entry: LedgerEntry;
@@ -68,11 +84,14 @@ type JournalProps = Readonly<{
   month: string;
   read: BooksMonthView;
   draft: EntryDraft | null;
+  waiting: readonly WaitingRow[];
   reversing: ReverseDraft | null;
-  /** A post, a save or a reversal runs. */
+  /** The band above the sheet: a document or Add a receipt. */
+  band: React.ReactNode;
+  /** A post, a save, a reversal or a decision on a waiting row runs. */
   busy: boolean;
-  /** The refusal of the last change, in words. */
-  error: string | null;
+  /** The refusal of the last change, in words, and the row that it is about. */
+  error: Readonly<{ at: string; text: string }> | null;
   notice: string | null;
   changeDraft: (next: EntryDraft, group?: string) => void;
   edit: (entry: LedgerEntry) => void;
@@ -82,7 +101,15 @@ type JournalProps = Readonly<{
   changeReverse: (next: ReverseDraft) => void;
   cancelReverse: () => void;
   confirmReverse: () => void;
+  confirmWaiting: (row: WaitingRow) => void;
+  dismissWaiting: (row: WaitingRow) => void;
+  showDocument: (documentId: string, draftId: string | null) => void;
 }>;
+
+/** The key of the error of a typed entry: the draft id of a waiting row. */
+export function changeTarget(entry: EntryDraft): string {
+  return entry.waiting?.draftId ?? "entry";
+}
 
 function bookOrder(a: LedgerEntry, b: LedgerEntry): number {
   if (a.bookDate !== b.bookDate) return a.bookDate < b.bookDate ? -1 : 1;
@@ -140,9 +167,14 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
         ((showAll || ledgerEntryStatus(entry) === "live") && matches(entry)),
     );
 
-  const draftRows = (current: EntryDraft): JournalRow[] =>
+  const draftRows = (
+    current: EntryDraft,
+    waiting: LedgerDraft | null = null,
+  ): JournalRow[] =>
     current.lines.map((line, index) => ({
       kind: "draft",
+      entry: current,
+      waiting,
       line,
       index,
       last: index === current.lines.length - 1,
@@ -154,6 +186,10 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
       !shown.some((entry) => entry.entryId === draft.entryId))
   )
     rows.push(...draftRows(draft));
+  // What waits for a person is on top of the entries, while no search runs.
+  if (needle === "")
+    for (const row of props.waiting)
+      rows.push(...draftRows(row.current, row.draft));
   for (const entry of shown) {
     if (entry.entryId === draft?.entryId) {
       rows.push(...draftRows(draft));
@@ -175,21 +211,35 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
 
   const busy = props.busy;
   const changeLine = (
+    current: EntryDraft,
     key: string,
     patch: Partial<DraftLine>,
     group?: string,
-  ) => {
-    if (draft === null) return;
+  ) =>
     props.changeDraft(
       {
-        ...draft,
-        lines: draft.lines.map((line) =>
+        ...current,
+        lines: current.lines.map((line) =>
           line.key === key ? { ...line, ...patch } : line,
         ),
       },
       group === undefined ? undefined : `${key}:${group}`,
     );
-  };
+  const errorOf = (current: EntryDraft): string | null =>
+    props.error !== null && props.error.at === changeTarget(current)
+      ? props.error.text
+      : null;
+  const clip = (documentId: string, draftId: string | null, what: string) => (
+    <button
+      type="button"
+      className="books-clip"
+      aria-label={text.documentOf(what)}
+      title={text.showDocument}
+      onClick={() => props.showDocument(documentId, draftId)}
+    >
+      <FileText size={14} aria-hidden="true" />
+    </button>
+  );
   const editedNumber =
     draft?.entryId === null || draft === null
       ? null
@@ -197,7 +247,7 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
 
   const cellClass = (row: JournalRow): string =>
     row.kind === "draft"
-      ? `books-cell is-draft${row.index === 0 ? " is-first" : ""}`
+      ? `books-cell ${row.waiting === null ? "is-draft" : "is-waiting"}${row.index === 0 ? " is-first" : ""}`
       : `books-cell${row.first ? " is-first" : ""}${row.status === "live" ? "" : " is-dim"}`;
   const column = (
     id: string,
@@ -228,16 +278,16 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
       text.date,
       (row, index) =>
         row.kind === "draft" ? (
-          row.index === 0 && draft !== null ? (
+          row.index === 0 ? (
             <SheetInputCell
               row={index}
               column="date"
               type="date"
               label={text.date}
-              value={draft.bookDate}
+              value={row.entry.bookDate}
               disabled={busy}
               onChange={(bookDate) =>
-                props.changeDraft({ ...draft, bookDate }, "date")
+                props.changeDraft({ ...row.entry, bookDate }, "date")
               }
             />
           ) : null
@@ -256,9 +306,18 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
       text.number,
       (row, index) =>
         row.kind === "draft"
-          ? row.index === 0 && editedNumber !== null
-            ? readonly(index, "number", text.number, `#${editedNumber}`)
-            : null
+          ? row.index !== 0
+            ? null
+            : row.waiting !== null
+              ? readonly(
+                  index,
+                  "number",
+                  text.number,
+                  <span className="books-tag is-waiting">{text.waits}</span>,
+                )
+              : row.entry.entryId !== null && editedNumber !== null
+                ? readonly(index, "number", text.number, `#${editedNumber}`)
+                : null
           : readonly(
               index,
               "number",
@@ -271,32 +330,60 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
       "memo",
       text.memo,
       (row, index) => {
-        if (row.kind === "draft")
-          return row.index === 0 && draft !== null ? (
+        if (row.kind === "draft") {
+          if (row.index !== 0) return null;
+          const current = row.entry;
+          const field = (
             <SheetInputCell
               row={index}
               column="memo"
               label={text.memo}
-              placeholder={draft.entryId === null ? text.newRow : text.memo}
+              placeholder={
+                current.entryId === null && current.waiting === null
+                  ? text.newRow
+                  : text.memo
+              }
               maxLength={200}
-              value={draft.memo}
+              value={current.memo}
               disabled={busy}
-              onChange={(memo) => props.changeDraft({ ...draft, memo }, "memo")}
+              onChange={(memo) =>
+                props.changeDraft({ ...current, memo }, "memo")
+              }
             />
-          ) : null;
-        const tag = tagOf(text, row);
-        return readonly(
-          index,
-          "memo",
-          text.memo,
-          row.first ? (
-            <span className="books-memo">
-              <span className="books-memo-text">{row.entry.memo}</span>
-              {tag === null ? null : <span className="books-tag">{tag}</span>}
-            </span>
+          );
+          const documentId = row.waiting?.documentIds[0];
+          return documentId === undefined ? (
+            field
           ) : (
-            ""
-          ),
+            <div className="books-with-clip">
+              {field}
+              {clip(documentId, row.waiting!.draftId, current.memo)}
+            </div>
+          );
+        }
+        const tag = tagOf(text, row);
+        const documentId = row.first ? row.entry.documentIds[0] : undefined;
+        return (
+          <div className="books-with-clip">
+            {readonly(
+              index,
+              "memo",
+              text.memo,
+              row.first ? (
+                <span className="books-memo">
+                  <span className="books-memo-text">{row.entry.memo}</span>
+                  {tag === null ? null : (
+                    <span className="books-tag">{tag}</span>
+                  )}
+                </span>
+              ) : (
+                ""
+              ),
+            )}
+            {documentId === undefined
+              ? null
+              : clip(documentId, null, row.entry.memo)}
+          </div>
         );
       },
       { minWidth: 180 },
@@ -311,7 +398,7 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
             accounts={view.accounts}
             line={row.line}
             disabled={busy}
-            onChange={(patch) => changeLine(row.line.key, patch)}
+            onChange={(patch) => changeLine(row.entry, row.line.key, patch)}
           />
         ) : (
           readonly(index, "account", text.account, lineAccount(view, row.line))
@@ -321,32 +408,18 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
     column(
       "tax",
       text.tax,
-      (row, index) => {
-        if (row.kind === "line")
-          return readonly(
-            index,
-            "tax",
-            text.tax,
-            taxShown(view, row.line.taxCategory),
-          );
-        const account = view.accounts.find(
-          (each) => each.code === row.line.accountCode,
-        );
-        const sub = account?.subAccounts.find(
-          (each) => each.code === row.line.subAccountCode,
-        );
-        const code = sub?.defaultTaxCategory ?? account?.defaultTaxCategory;
-        return readonly(
-          index,
-          "tax",
-          text.tax,
-          code === undefined ? (
-            ""
-          ) : (
-            <span className="books-muted">{taxShown(view, code)}</span>
-          ),
-        );
-      },
+      (row, index) =>
+        row.kind === "line" ? (
+          readonly(index, "tax", text.tax, taxShown(view, row.line.taxCategory))
+        ) : (
+          <LineTaxCell
+            row={index}
+            view={view}
+            line={row.line}
+            disabled={busy}
+            onChange={(patch) => changeLine(row.entry, row.line.key, patch)}
+          />
+        ),
       { width: 150 },
     ),
     ...(["debit", "credit"] as const).map((side) =>
@@ -361,7 +434,9 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
               label={text[side]}
               line={row.line}
               disabled={busy}
-              onChange={(patch) => changeLine(row.line.key, patch, side)}
+              onChange={(patch) =>
+                changeLine(row.entry, row.line.key, patch, side)
+              }
             />
           ) : (
             readonly(
@@ -375,23 +450,21 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
         { width: 112, align: "end" },
       ),
     ),
-    // The last column removes a typed line; it shows while a draft is open.
-    ...(draft === null
+    // The last column removes a typed line; it shows while typed rows show.
+    ...(rows.every((row) => row.kind !== "draft")
       ? []
       : [
           column(
             "remove",
             "",
             (row) =>
-              row.kind === "draft" &&
-              draft !== null &&
-              draft.lines.length > 2 ? (
+              row.kind === "draft" && row.entry.lines.length > 2 ? (
                 <RemoveLineCell
                   disabled={busy}
                   onRemove={() =>
                     props.changeDraft({
-                      ...draft,
-                      lines: draft.lines.filter(
+                      ...row.entry,
+                      lines: row.entry.lines.filter(
                         (line) => line.key !== row.line.key,
                       ),
                     })
@@ -404,26 +477,44 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
   ];
 
   const expanded = (row: JournalRow): React.ReactNode => {
-    if (row.kind === "draft" && row.last && draft !== null)
+    if (row.kind === "draft" && row.last) {
+      const current = row.entry;
+      const addLine = () =>
+        props.changeDraft({
+          ...current,
+          lines: [...current.lines, blankLine()],
+        });
+      const waiting = props.waiting.find(
+        (each) => each.draft.draftId === row.waiting?.draftId,
+      );
+      if (waiting !== undefined)
+        return (
+          <WaitingBar
+            view={view}
+            row={waiting}
+            busy={busy}
+            error={errorOf(current)}
+            addLine={addLine}
+            showDocument={props.showDocument}
+            confirm={() => props.confirmWaiting(waiting)}
+            dismiss={() => props.dismissWaiting(waiting)}
+          />
+        );
       return (
         <DraftBar
           view={view}
-          draft={draft}
+          draft={current}
           busy={busy}
-          error={props.error}
-          addLine={() =>
-            props.changeDraft({
-              ...draft,
-              lines: [...draft.lines, blankLine()],
-            })
-          }
+          error={errorOf(current)}
+          addLine={addLine}
           changeReason={(reason) =>
-            props.changeDraft({ ...draft, reason }, "reason")
+            props.changeDraft({ ...current, reason }, "reason")
           }
           discard={props.discard}
           submit={props.submit}
         />
       );
+    }
     if (
       row.kind === "line" &&
       row.last &&
@@ -434,7 +525,9 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
         <ReverseBar
           reversing={reversing}
           busy={busy}
-          error={props.error}
+          error={
+            props.error?.at === reversing.entryId ? props.error.text : null
+          }
           change={props.changeReverse}
           cancel={props.cancelReverse}
           confirm={props.confirmReverse}
@@ -446,6 +539,10 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
   const chosen = selected === null ? undefined : rows[selected.row];
   const chosenColumn = columns.find((each) => each.id === selected?.column);
   const bar = barOf(text, view, chosen, selected?.column ?? "", editedNumber);
+  const chosenDocument =
+    chosen?.kind === "draft"
+      ? chosen.waiting?.documentIds[0]
+      : chosen?.entry.documentIds[0];
   const live = chosen?.kind === "line" && chosen.status === "live";
 
   return (
@@ -489,6 +586,7 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
             props.edit(row.entry);
         }}
       >
+        {props.band}
         <SheetBar
           label={messages.workbook.bar}
           row={bar.row}
@@ -498,8 +596,30 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
           canEdit={false}
           {...(bar.note === undefined ? {} : { note: bar.note })}
           actions={
-            chosen?.kind === "line" && live && draft === null ? (
+            chosen?.kind === "draft" && chosenDocument !== undefined ? (
+              <button
+                type="button"
+                className="sheet-bar-button"
+                onClick={() =>
+                  props.showDocument(
+                    chosenDocument,
+                    chosen.waiting?.draftId ?? null,
+                  )
+                }
+              >
+                {text.showDocument}
+              </button>
+            ) : chosen?.kind === "line" && live && draft === null ? (
               <>
+                {chosenDocument === undefined ? null : (
+                  <button
+                    type="button"
+                    className="sheet-bar-button"
+                    onClick={() => props.showDocument(chosenDocument, null)}
+                  >
+                    {text.showDocument}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="sheet-bar-button"
@@ -532,7 +652,9 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
           }
           rowLabel={(row) =>
             row.kind === "draft"
-              ? text.newRow
+              ? row.waiting === null
+                ? text.newRow
+                : text.waitingRow(row.entry.memo)
               : `#${row.number} ${row.entry.memo}`
           }
           renderExpandedRow={expanded}
@@ -542,7 +664,11 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
       </div>
       <p className="books-sheet-status">
         <span>
-          {text.entries(shown.length)} · {text.hint}
+          {text.entries(shown.length)}
+          {props.waiting.length === 0
+            ? null
+            : ` · ${text.waitingCount(props.waiting.length)}`}{" "}
+          · {text.hint}
         </span>
         {props.notice === null ? null : (
           <span role="status" className="books-notice">
@@ -563,21 +689,36 @@ function barOf(
   editedNumber: number | null,
 ): Readonly<{ row: string; value: string; note?: string }> {
   if (row === undefined) return { row: "", value: "" };
-  if (row.kind === "draft")
+  if (row.kind === "draft") {
+    const value =
+      column === "account"
+        ? row.line.accountCode === ""
+          ? ""
+          : accountLabel(view, row.line.accountCode)
+        : column === "debit" || column === "credit"
+          ? row.line[column]
+          : column === "memo"
+            ? row.entry.memo
+            : column === "date"
+              ? row.entry.bookDate
+              : "";
+    if (row.waiting !== null)
+      return {
+        row: text.waitingRow(row.entry.memo),
+        value,
+        note: text.waitingNote(
+          text.sources[row.waiting.source.kind] ?? text.otherSource,
+          text.addedBy[row.waiting.actor.kind],
+        ),
+      };
     return {
       row:
-        editedNumber === null
+        row.entry.entryId === null || editedNumber === null
           ? text.newRow
           : `#${editedNumber} · ${text.edited}`,
-      value:
-        column === "account"
-          ? row.line.accountCode === ""
-            ? ""
-            : accountLabel(view, row.line.accountCode)
-          : column === "debit" || column === "credit"
-            ? row.line[column]
-            : "",
+      value,
     };
+  }
   const { entry, line } = row;
   const value =
     column === "date"
@@ -601,6 +742,36 @@ function barOf(
   };
 }
 
+/** "Add a line" and the totals of typed lines, at the start of their bar. */
+function LineTotals(
+  props: Readonly<{
+    view: SetUpBooks;
+    lines: readonly DraftLine[];
+    busy: boolean;
+    addLine: () => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).journal;
+  const totals = draftTotals(props.lines);
+  const sum = (amount: number) => money(props.view, amount);
+  return (
+    <>
+      <Button variant="link" disabled={props.busy} onClick={props.addLine}>
+        {text.addLine}
+      </Button>
+      <span className="books-muted" aria-live="polite">
+        {text.totals(sum(totals.debit), sum(totals.credit))}{" "}
+        {totals.debit === totals.credit
+          ? totals.debit > 0
+            ? text.balanced
+            : null
+          : text.unbalanced(sum(Math.abs(totals.debit - totals.credit)))}
+      </span>
+      <span className="books-spacer" />
+    </>
+  );
+}
+
 function DraftBar(
   props: Readonly<{
     view: SetUpBooks;
@@ -615,8 +786,6 @@ function DraftBar(
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).journal;
   const { draft, busy } = props;
-  const totals = draftTotals(draft.lines);
-  const sum = (amount: number) => money(props.view, amount);
   const correction = draft.entryId !== null;
   return (
     <div className="books-draft">
@@ -632,18 +801,12 @@ function DraftBar(
             onChange={(event) => props.changeReason(event.target.value)}
           />
         ) : null}
-        <Button variant="link" disabled={busy} onClick={props.addLine}>
-          {text.addLine}
-        </Button>
-        <span className="books-muted" aria-live="polite">
-          {text.totals(sum(totals.debit), sum(totals.credit))}{" "}
-          {totals.debit === totals.credit
-            ? totals.debit > 0
-              ? text.balanced
-              : null
-            : text.unbalanced(sum(Math.abs(totals.debit - totals.credit)))}
-        </span>
-        <span className="books-spacer" />
+        <LineTotals
+          view={props.view}
+          lines={draft.lines}
+          busy={busy}
+          addLine={props.addLine}
+        />
         <Button variant="secondary" disabled={busy} onClick={props.discard}>
           {text.discard}
         </Button>
@@ -662,6 +825,62 @@ function DraftBar(
         </Button>
       </div>
       {correction ? <p className="books-muted">{text.correctionNote}</p> : null}
+      {props.error === null ? null : (
+        <p className="error-text" role="alert">
+          {props.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The bar under a row that waits: confirm it, or set it aside. */
+function WaitingBar(
+  props: Readonly<{
+    view: SetUpBooks;
+    row: WaitingRow;
+    busy: boolean;
+    error: string | null;
+    addLine: () => void;
+    showDocument: (documentId: string, draftId: string | null) => void;
+    confirm: () => void;
+    dismiss: () => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).journal;
+  const { row, busy } = props;
+  const documentId = row.draft.documentIds[0];
+  return (
+    <div className="books-draft is-waiting">
+      <div className="books-draft-bar">
+        <LineTotals
+          view={props.view}
+          lines={row.current.lines}
+          busy={busy}
+          addLine={props.addLine}
+        />
+        {documentId === undefined ? null : (
+          <Button
+            variant="link"
+            onClick={() => props.showDocument(documentId, row.draft.draftId)}
+          >
+            {text.showDocument}
+          </Button>
+        )}
+        <Button variant="secondary" disabled={busy} onClick={props.dismiss}>
+          {text.notForShop}
+        </Button>
+        <Button
+          variant="primary"
+          disabled={busy || readyEntry(row.current) === null}
+          onClick={props.confirm}
+        >
+          {busy ? text.confirming : text.confirm}
+        </Button>
+      </div>
+      <p className="books-muted">
+        {row.draft.reason === "" ? text.fillIn : row.draft.reason}
+      </p>
       {props.error === null ? null : (
         <p className="error-text" role="alert">
           {props.error}

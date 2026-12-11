@@ -18,6 +18,7 @@ import {
 
 import {
   listLedgerEntries,
+  listWaitingDrafts,
   readAccountLedger,
   readBooksView,
   readLedgerEntry,
@@ -119,6 +120,20 @@ function readLedgerForEmbeddedHarness(
                 sourceId: request.sourceId,
               }),
             ).map(entryText),
+          };
+        case "drafts":
+          return {
+            drafts: valueOf(await listWaitingDrafts(scope)).map((draft) => ({
+              draftId: draft.draftId,
+              bookDate: draft.bookDate,
+              source: draft.source,
+              memo: draft.memo,
+              counterparty: draft.counterparty,
+              reason: draft.reason,
+              lines: draft.lines,
+              documentCount: draft.documentIds.length,
+              addedBy: draft.actor.kind,
+            })),
           };
       }
     },

@@ -67,6 +67,18 @@ export function taxShown(view: SetUpBooks, code: string): string {
   return category.group === "outside" ? "" : accountName(category);
 }
 
+/** The tax category that a line takes from its sub-account or its account. */
+export function defaultTaxOf(
+  view: SetUpBooks,
+  line: Readonly<{ accountCode: string; subAccountCode: string }>,
+): string | undefined {
+  const account = view.accounts.find((each) => each.code === line.accountCode);
+  const sub = account?.subAccounts.find(
+    (each) => each.code === line.subAccountCode,
+  );
+  return sub?.defaultTaxCategory ?? account?.defaultTaxCategory;
+}
+
 export function failureText(error: unknown, messages: BooksText): string {
   if (error instanceof ControlApiError && error.status === 403)
     return messages.adminOnly;

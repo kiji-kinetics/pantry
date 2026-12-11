@@ -13,6 +13,8 @@ import {
   ledgerBooksFormSchema,
   ledgerBooksSchema,
   ledgerDateSchema,
+  ledgerDocumentSchema,
+  ledgerDraftSchema,
   ledgerEntrySchema,
   ledgerInvoiceStateSchema,
   ledgerLineInputSchema,
@@ -40,6 +42,8 @@ const booksMonthViewSchema = StrictObject({
   month: ledgerMonthSchema,
   trialBalance: ledgerTrialBalanceSchema,
   entries: Type.Array(ledgerEntrySchema),
+  /** The drafts of the month that wait for a person, on top of the journal. */
+  drafts: Type.Array(ledgerDraftSchema),
 });
 export type BooksMonthView = Static<typeof booksMonthViewSchema>;
 export const parseBooksMonthView = recordParser(
@@ -121,3 +125,53 @@ export const parseBooksCorrectionRequest = recordParser(
   booksCorrectionRequestSchema,
   "books.correction",
 );
+
+export const parseBooksDraftView = recordParser(
+  ledgerDraftSchema,
+  "books.draft",
+);
+
+export type BooksDocumentView = Static<typeof ledgerDocumentSchema>;
+export const parseBooksDocumentView = recordParser(
+  ledgerDocumentSchema,
+  "books.document",
+);
+
+/**
+ * A waiting row as the person confirms it: the version of the draft that
+ * the page showed, and the entry with the person's changes.
+ */
+const booksDraftConfirmRequestSchema = StrictObject({
+  version: Type.Integer({ minimum: 1 }),
+  bookDate: ledgerDateSchema,
+  memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+  lines: linesSchema,
+});
+export type BooksDraftConfirmRequest = Static<
+  typeof booksDraftConfirmRequestSchema
+>;
+export const parseBooksDraftConfirmRequest = recordParser(
+  booksDraftConfirmRequestSchema,
+  "books.draft_confirm",
+);
+
+/** A waiting row that is not for the shop. Its file stays in the books. */
+const booksDraftDismissRequestSchema = StrictObject({
+  version: Type.Integer({ minimum: 1 }),
+  reason: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+});
+export type BooksDraftDismissRequest = Static<
+  typeof booksDraftDismissRequestSchema
+>;
+export const parseBooksDraftDismissRequest = recordParser(
+  booksDraftDismissRequestSchema,
+  "books.draft_dismiss",
+);
+
+/** The files that Add a receipt takes: a photo or a PDF, at most 10 MB. */
+export const BOOKS_RECEIPT_CONTENT_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+] as const;

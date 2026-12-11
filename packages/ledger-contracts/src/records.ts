@@ -333,6 +333,60 @@ export const parseLedgerAccountLedger = recordParser(
   "ledger.account_ledger",
 );
 
+/**
+ * A draft is an entry that waits for a person (Plan 110): a receipt that a
+ * person added, later a bill or a day that could not post. It can lack an
+ * account or an amount. A person confirms it, and it posts as an entry, or
+ * sets it aside. The machine is `ledger_draft` of the engine.
+ */
+const LEDGER_DRAFT_STATES = ["waiting", "posted", "dismissed"] as const;
+
+const ledgerDraftLineSchema = StrictObject({
+  accountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+  subAccountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+  side: ledgerSideSchema,
+  amount: Type.Union([PositiveInteger, Type.Null()]),
+  taxCategory: Type.Union([ledgerCodeSchema, Type.Null()]),
+  memo: memoSchema,
+});
+export type LedgerDraftLine = Static<typeof ledgerDraftLineSchema>;
+
+export const ledgerDraftSchema = StrictObject({
+  draftId: Type.String(),
+  state: literalUnion(LEDGER_DRAFT_STATES),
+  /** The version that a person saw; a confirm with an older one is stale. */
+  version: PositiveInteger,
+  bookDate: ledgerDateSchema,
+  /** The source of the entry that the draft posts. */
+  source: ledgerSourceSchema,
+  memo: memoSchema,
+  /** Who the money went to or came from, as the document names it. */
+  counterparty: textLimit(Type.String({ maxLength: 120 })),
+  /** Why the draft waits, for the person who confirms it. */
+  reason: memoSchema,
+  lines: Type.Array(ledgerDraftLineSchema),
+  documentIds: Type.Array(Type.String()),
+  actor: ledgerActorSchema,
+  createdAt: Type.String(),
+  /** The posted entry, once a person confirmed the draft. */
+  entryId: Type.Union([Type.String(), Type.Null()]),
+  decidedBy: Type.Union([ledgerActorSchema, Type.Null()]),
+  decidedAt: Type.Union([Type.String(), Type.Null()]),
+  /** Why a person set the draft aside. */
+  dismissReason: Type.Union([memoSchema, Type.Null()]),
+});
+export type LedgerDraft = Static<typeof ledgerDraftSchema>;
+export const parseLedgerDraft = recordParser(ledgerDraftSchema, "ledger.draft");
+
+const ledgerDraftListSchema = StrictObject({
+  drafts: Type.Array(ledgerDraftSchema),
+});
+export type LedgerDraftList = Static<typeof ledgerDraftListSchema>;
+export const parseLedgerDraftList = recordParser(
+  ledgerDraftListSchema,
+  "ledger.drafts",
+);
+
 export const LEDGER_DOCUMENT_KINDS = [
   "bill",
   "receipt_photo",
@@ -342,7 +396,7 @@ export const LEDGER_DOCUMENT_KINDS = [
 ] as const;
 export type LedgerDocumentKind = (typeof LEDGER_DOCUMENT_KINDS)[number];
 
-const ledgerDocumentSchema = StrictObject({
+export const ledgerDocumentSchema = StrictObject({
   documentId: Type.String(),
   kind: literalUnion(LEDGER_DOCUMENT_KINDS),
   sha256: Type.String({ pattern: "^[0-9a-f]{64}$" }),

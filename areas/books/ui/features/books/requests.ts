@@ -1,19 +1,26 @@
 import {
   parseBooksAccountLedgerView,
+  parseBooksDocumentView,
+  parseBooksDraftView,
   parseBooksEntryView,
   parseBooksMonthView,
   parseBooksView,
   type BooksAccountLedgerView,
   type BooksCorrectionRequest,
+  type BooksDocumentView,
+  type BooksDraftConfirmRequest,
+  type BooksDraftDismissRequest,
   type BooksManualEntryRequest,
   type BooksMonthView,
   type BooksSetupRequest,
   type BooksView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
-import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
+import type { LedgerDraft, LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import {
+  controlFile,
   controlMutation,
   controlRead,
+  controlUpload,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 
@@ -146,6 +153,109 @@ export function correctEntry(
   return postEntryChange(
     organisationId,
     ["entries", entryId, "correct"],
+    request,
+    idempotencyKey,
+  );
+}
+
+/** The facts of one document of the books. */
+export async function readBooksDocument(
+  organisationId: string,
+  documentId: string,
+  signal: AbortSignal,
+): Promise<BooksDocumentView> {
+  return valid(
+    parseBooksDocumentView(
+      await controlRead(
+        booksPath(organisationId, "documents", documentId),
+        signal,
+      ),
+    ),
+    "document",
+  );
+}
+
+/** The file of one document, for the page to show. */
+export function readDocumentFile(
+  organisationId: string,
+  documentId: string,
+  signal: AbortSignal,
+): Promise<Blob> {
+  return controlFile(
+    booksPath(organisationId, "documents", documentId, "file"),
+    signal,
+  );
+}
+
+/** Add a receipt: the file and the date of its row, which then waits. */
+export async function addReceipt(
+  organisationId: string,
+  file: File,
+  bookDate: string,
+  idempotencyKey: string,
+): Promise<LedgerDraft> {
+  const form = new FormData();
+  form.set("bookDate", bookDate);
+  form.set("file", file);
+  return valid(
+    parseBooksDraftView(
+      await controlUpload(
+        booksPath(organisationId, "receipts"),
+        form,
+        idempotencyKey,
+      ),
+    ),
+    "receipt",
+  );
+}
+
+/** A decision of the person on a row that waits: confirm or set aside. */
+async function decideDraft(
+  organisationId: string,
+  draftId: string,
+  decision: "confirm" | "dismiss",
+  body: BooksDraftConfirmRequest | BooksDraftDismissRequest,
+  idempotencyKey: string,
+): Promise<LedgerDraft> {
+  return valid(
+    parseBooksDraftView(
+      await controlMutation(
+        booksPath(organisationId, "drafts", draftId, decision),
+        "POST",
+        body,
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "draft",
+  );
+}
+
+export function confirmDraft(
+  organisationId: string,
+  draftId: string,
+  request: BooksDraftConfirmRequest,
+  idempotencyKey: string,
+): Promise<LedgerDraft> {
+  return decideDraft(
+    organisationId,
+    draftId,
+    "confirm",
+    request,
+    idempotencyKey,
+  );
+}
+
+export function dismissDraft(
+  organisationId: string,
+  draftId: string,
+  request: BooksDraftDismissRequest,
+  idempotencyKey: string,
+): Promise<LedgerDraft> {
+  return decideDraft(
+    organisationId,
+    draftId,
+    "dismiss",
     request,
     idempotencyKey,
   );

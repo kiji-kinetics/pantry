@@ -62,6 +62,23 @@ export const LEDGER_ROUTES = {
     path: "/documents/:documentId/file",
     access: "books:read",
   },
+  create_draft: { method: "POST", path: "/drafts", access: "books:write" },
+  list_drafts: { method: "GET", path: "/drafts", access: "books:read" },
+  read_draft: {
+    method: "GET",
+    path: "/drafts/:draftId",
+    access: "books:read",
+  },
+  confirm_draft: {
+    method: "POST",
+    path: "/drafts/:draftId/confirm",
+    access: "books:write",
+  },
+  dismiss_draft: {
+    method: "POST",
+    path: "/drafts/:draftId/dismiss",
+    access: "books:write",
+  },
   list_periods: { method: "GET", path: "/periods", access: "books:read" },
   export_books: { method: "GET", path: "/export", access: "books:read" },
   close_period: {

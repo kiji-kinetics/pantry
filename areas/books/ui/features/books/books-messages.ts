@@ -27,6 +27,15 @@ export const BOOKS_MESSAGES = defineMessages({
       entry_is_reversal:
         "This entry is a reversal, and a reversal cannot be changed. Post a new entry instead.",
       books_already_set_up: "The books are already set up. Nothing changed.",
+      draft_not_waiting:
+        "This row no longer waits: somebody confirmed it or set it aside. Nothing changed.",
+      decision_stale:
+        "This row changed since the page showed it. Look at it again, then confirm.",
+      receipt_already_added:
+        "This file is already in the books. Nothing changed.",
+      books_receipt_invalid:
+        "Pantry takes a photo (JPEG, PNG or WebP) or a PDF of at most 10 MB. Nothing was added.",
+      document_not_found: "The file is not in the books.",
     },
     setUp: {
       title: "Set up the books",
@@ -58,6 +67,7 @@ export const BOOKS_MESSAGES = defineMessages({
       closing: "Closing",
       closed: "Closed",
       newEntry: "New entry",
+      addReceipt: "Add a receipt",
       bar: "The selected cell",
     },
     journal: {
@@ -91,6 +101,7 @@ export const BOOKS_MESSAGES = defineMessages({
       sources: {
         manual: "Manual entry",
         opening: "Opening balances",
+        receipt: "Receipt",
       } as Readonly<Record<string, string>>,
       otherSource: "From the shop",
       addLine: "Add a line",
@@ -116,6 +127,27 @@ export const BOOKS_MESSAGES = defineMessages({
       posted: "The entry is in the books.",
       saved: "The correction is in the books.",
       reversedNotice: "The reversal is in the books.",
+      waits: "Waits",
+      waitingCount: (count: number) =>
+        count === 1 ? "1 row waits for you" : `${count} rows wait for you`,
+      waitingRow: (what: string) => `Waits · ${what}`,
+      waitingNote: (source: string, by: string) =>
+        `${source}, added ${by}. Not posted yet.`,
+      addedBy: {
+        person: "by a person",
+        agent: "by Sous Chef",
+        app: "by Pantry",
+      },
+      fillIn:
+        "Fill in the memo, the account, the tax and the amounts, then confirm.",
+      showDocument: "Show the document",
+      documentOf: (what: string) => `Show the document of ${what}`,
+      confirm: "Confirm",
+      confirming: "Confirming…",
+      notForShop: "Not for the shop",
+      notForShopReason: "Not for the shop",
+      confirmed: "The row is in the books.",
+      setAside: "The row is set aside. Its file stays in the books.",
     },
     accounts: {
       label: (month: string) => `Trial balance (残高試算表), ${month}`,
@@ -145,6 +177,39 @@ export const BOOKS_MESSAGES = defineMessages({
       closingRow: "Closing balance",
       noRows: "No lines in this month.",
     },
+    band: {
+      close: "Close the document",
+      kinds: {
+        bill: "Bill",
+        receipt_photo: "Receipt photo",
+        bank_file: "Bank file",
+        payroll_file: "Payroll file",
+        other: "File",
+      },
+      file: "File",
+      arrived: "Arrived",
+      proves: "Proves",
+      entries: (count: number) =>
+        count === 0
+          ? "No entry yet"
+          : count === 1
+            ? "1 entry"
+            : `${count} entries`,
+      kept: "The file stays in the books unchanged.",
+      loading: "Loading the file",
+      failed: "The file could not be read.",
+      pdf: "The PDF of the document",
+      openPdf: "Open the PDF",
+      addTitle: "Add a receipt",
+      addDetail: "A photo or a PDF, at most 10 MB.",
+      choose: "Take a photo or choose a file",
+      addHint:
+        "Lay the receipt flat and take all of it. It then waits in this journal for you to fill in and confirm.",
+      adding: "Adding the receipt…",
+      added:
+        "The receipt waits in the journal. Fill in its row and confirm it.",
+      inBooks: "This file is already in the books.",
+    },
     lines: {
       account: "Account",
       chooseAccount: "Choose an account",
@@ -153,6 +218,10 @@ export const BOOKS_MESSAGES = defineMessages({
       subAccount: "Sub-account",
       none: "None",
       remove: "Remove the line",
+      tax: "Tax",
+      taxFromAccount: "From the account",
+      noTax: "No tax",
+      taxOfAccount: (tax: string) => `${tax} · default`,
     },
   },
   ja: {
@@ -177,6 +246,15 @@ export const BOOKS_MESSAGES = defineMessages({
         "この仕訳は取消の仕訳なので、変更できません。新しい仕訳を記帳してください。",
       books_already_set_up:
         "帳簿はすでに始まっています。何も変わっていません。",
+      draft_not_waiting:
+        "この行はもう確認待ちではありません。誰かが確認したか、除外しました。何も変わっていません。",
+      decision_stale:
+        "この行は表示した後に変わりました。もう一度見てから確認してください。",
+      receipt_already_added:
+        "このファイルはすでに帳簿にあります。何も変わっていません。",
+      books_receipt_invalid:
+        "写真（JPEG、PNG、WebP）または PDF で、10 MB までのファイルを使えます。何も追加していません。",
+      document_not_found: "そのファイルは帳簿にありません。",
     },
     setUp: {
       title: "帳簿を始める",
@@ -208,6 +286,7 @@ export const BOOKS_MESSAGES = defineMessages({
       closing: "締め処理中",
       closed: "締め済み",
       newEntry: "新しい仕訳",
+      addReceipt: "領収書を追加",
       bar: "選んだセル",
     },
     journal: {
@@ -240,6 +319,7 @@ export const BOOKS_MESSAGES = defineMessages({
       sources: {
         manual: "振替伝票",
         opening: "開始残高",
+        receipt: "領収書",
       } as Readonly<Record<string, string>>,
       otherSource: "お店の記録から",
       addLine: "行を追加",
@@ -265,6 +345,25 @@ export const BOOKS_MESSAGES = defineMessages({
       posted: "仕訳を帳簿に記帳しました。",
       saved: "訂正を帳簿に記帳しました。",
       reversedNotice: "取消を帳簿に記帳しました。",
+      waits: "確認待ち",
+      waitingCount: (count: number) => `確認待ち ${count}件`,
+      waitingRow: (what: string) => `確認待ち・${what}`,
+      waitingNote: (source: string, by: string) =>
+        `${source}、${by}追加。まだ記帳していません。`,
+      addedBy: {
+        person: "人が",
+        agent: "Sous Chef が",
+        app: "Pantry が",
+      },
+      fillIn: "摘要、勘定科目、税区分、金額を入力してから確認してください。",
+      showDocument: "書類を表示",
+      documentOf: (what: string) => `${what}の書類を表示`,
+      confirm: "確認",
+      confirming: "確認しています…",
+      notForShop: "店の取引ではない",
+      notForShopReason: "店の取引ではない",
+      confirmed: "この行を帳簿に記帳しました。",
+      setAside: "この行を除外しました。ファイルは帳簿に残ります。",
     },
     accounts: {
       label: (month: string) => `残高試算表・${month}`,
@@ -293,6 +392,34 @@ export const BOOKS_MESSAGES = defineMessages({
       closingRow: "次月繰越",
       noRows: "この月の明細はありません。",
     },
+    band: {
+      close: "書類を閉じる",
+      kinds: {
+        bill: "請求書",
+        receipt_photo: "領収書の写真",
+        bank_file: "銀行の明細ファイル",
+        payroll_file: "給与のファイル",
+        other: "ファイル",
+      },
+      file: "ファイル",
+      arrived: "受領",
+      proves: "証憑となる仕訳",
+      entries: (count: number) =>
+        count === 0 ? "まだ仕訳はありません" : `仕訳 ${count}件`,
+      kept: "ファイルは変更されずに帳簿に残ります。",
+      loading: "ファイルを読み込んでいます",
+      failed: "ファイルを読み込めませんでした。",
+      pdf: "書類の PDF",
+      openPdf: "PDF を開く",
+      addTitle: "領収書を追加",
+      addDetail: "写真または PDF、10 MB まで。",
+      choose: "写真を撮るか、ファイルを選ぶ",
+      addHint:
+        "領収書を平らに置き、全体を写してください。その後、この仕訳帳で入力して確認します。",
+      adding: "領収書を追加しています…",
+      added: "領収書は仕訳帳で確認待ちです。行を入力して確認してください。",
+      inBooks: "このファイルはすでに帳簿にあります。",
+    },
     lines: {
       account: "勘定科目",
       chooseAccount: "勘定科目を選ぶ",
@@ -301,6 +428,10 @@ export const BOOKS_MESSAGES = defineMessages({
       subAccount: "補助科目",
       none: "なし",
       remove: "行を削除",
+      tax: "税区分",
+      taxFromAccount: "勘定科目から",
+      noTax: "対象外",
+      taxOfAccount: (tax: string) => `${tax}（既定）`,
     },
   },
 });

@@ -1,5 +1,6 @@
 import type {
   AddLedgerAccount,
+  LedgerDraft,
   LedgerEntry,
   LedgerLine,
   LedgerLineInput,
@@ -8,14 +9,17 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 /*
  * The lines of an entry as a person types them in the Books workbook (Plan
- * 110). A line is a row of the grid: an account, a sub-account, and an
- * amount in its debit or its credit cell. An amount stays text until it posts.
+ * 110). A line is a row of the grid: an account, a sub-account, a tax
+ * category, and an amount in its debit or its credit cell. An amount stays
+ * text until it posts.
  */
 
 export type DraftLine = Readonly<{
   key: string;
   accountCode: string;
   subAccountCode: string;
+  /** The tax category of the line; empty for the default of its account. */
+  taxCategory: string;
   debit: string;
   credit: string;
 }>;
@@ -31,23 +35,37 @@ type Named = Readonly<{
 export type LineAccount = Named & Readonly<{ subAccounts: readonly Named[] }>;
 
 export const NO_SUB_ACCOUNT = "";
+/** The tax category of a line that takes the default of its account. */
+export const DEFAULT_TAX = "";
 
 export function blankLine(accountCode = ""): DraftLine {
   return {
     key: crypto.randomUUID(),
     accountCode,
     subAccountCode: NO_SUB_ACCOUNT,
+    taxCategory: DEFAULT_TAX,
     debit: "",
     credit: "",
   };
 }
 
-function draftLineOf(line: LedgerLine): DraftLine {
-  const amount = String(line.amount);
+/** A typed line of a posted line or of a line that waits. */
+function draftLineOf(
+  key: string,
+  line: Readonly<{
+    accountCode: string | null;
+    subAccountCode: string | null;
+    taxCategory: string | null;
+    side: "debit" | "credit";
+    amount: number | null;
+  }>,
+): DraftLine {
+  const amount = line.amount === null ? "" : String(line.amount);
   return {
-    key: crypto.randomUUID(),
-    accountCode: line.accountCode,
+    key,
+    accountCode: line.accountCode ?? "",
     subAccountCode: line.subAccountCode ?? NO_SUB_ACCOUNT,
+    taxCategory: line.taxCategory ?? DEFAULT_TAX,
     debit: line.side === "debit" ? amount : "",
     credit: line.side === "credit" ? amount : "",
   };
@@ -108,6 +126,9 @@ export function postableLines(
       ...(line.subAccountCode === NO_SUB_ACCOUNT
         ? {}
         : { subAccountCode: line.subAccountCode }),
+      ...(line.taxCategory === DEFAULT_TAX
+        ? {}
+        : { taxCategory: line.taxCategory }),
       side: debit === null ? "credit" : "debit",
       amount: debit ?? credit ?? 0,
     });
@@ -120,10 +141,18 @@ export function postableLines(
     : null;
 }
 
-/** An entry as a person types it: a new entry, or a posted one in edit. */
+/** A row that waits in the journal, as the page read it. */
+type WaitingRef = Readonly<{ draftId: string; version: number }>;
+
+/**
+ * An entry as a person types it: a new entry, a posted one in edit, or a
+ * row that waits for the person to confirm it.
+ */
 export type EntryDraft = Readonly<{
   /** The entry that the draft corrects; null for a new entry. */
   entryId: string | null;
+  /** The row that waits, which a confirm posts; null for the others. */
+  waiting: WaitingRef | null;
   bookDate: string;
   memo: string;
   /** Why the entry changes: asked for a correction only. */
@@ -134,6 +163,7 @@ export type EntryDraft = Readonly<{
 export function newEntryDraft(bookDate: string): EntryDraft {
   return {
     entryId: null,
+    waiting: null,
     bookDate,
     memo: "",
     reason: "",
@@ -144,10 +174,30 @@ export function newEntryDraft(bookDate: string): EntryDraft {
 export function correctionDraft(entry: LedgerEntry): EntryDraft {
   return {
     entryId: entry.entryId,
+    waiting: null,
     bookDate: entry.bookDate,
     memo: entry.memo,
     reason: "",
-    lines: entry.lines.map(draftLineOf),
+    lines: entry.lines.map((line: LedgerLine) =>
+      draftLineOf(crypto.randomUUID(), line),
+    ),
+  };
+}
+
+/**
+ * A row that waits, as its draft has it. The keys of its lines come from the
+ * draft, so the row keeps its cells from one read to the next.
+ */
+export function waitingDraft(draft: LedgerDraft): EntryDraft {
+  return {
+    entryId: null,
+    waiting: { draftId: draft.draftId, version: draft.version },
+    bookDate: draft.bookDate,
+    memo: draft.memo === "" ? draft.counterparty : draft.memo,
+    reason: "",
+    lines: draft.lines.map((line, index) =>
+      draftLineOf(`${draft.draftId}:${index}`, line),
+    ),
   };
 }
 

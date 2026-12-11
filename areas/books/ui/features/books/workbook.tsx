@@ -1,11 +1,13 @@
 import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type {
+  LedgerDraft,
   LedgerEntry,
   LedgerPeriod,
 } from "@kiji-kinetics/ledger-contracts";
 import type {
   BooksCorrectionRequest,
+  BooksDraftConfirmRequest,
   BooksManualEntryRequest,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
@@ -38,11 +40,21 @@ import {
   defaultBookDate,
   newEntryDraft,
   readyEntry,
+  waitingDraft,
   type EntryDraft,
 } from "./entry-draft";
-import { JournalSheet, type ReverseDraft } from "./journal-sheet";
+import { AddReceiptBand, DocumentBand, type BandState } from "./document-band";
 import {
+  changeTarget,
+  JournalSheet,
+  type ReverseDraft,
+  type WaitingRow,
+} from "./journal-sheet";
+import {
+  addReceipt,
+  confirmDraft,
   correctEntry,
+  dismissDraft,
   postManualEntry,
   readBooksMonth,
   reverseEntry,
@@ -50,12 +62,25 @@ import {
 
 /*
  * The Books workbook (Plan 110): one full page for a month of the books, with
- * a month switch and two sheets, the Journal and the Accounts. A new entry
- * and a correction are rows of the journal. Undo, redo and "Back to default"
- * cover the changes that are not saved; a save clears them.
+ * a month switch and two sheets, the Journal and the Accounts. A new entry, a
+ * correction and the rows that wait for a person are rows of the journal; a
+ * document shows in a band above it. Undo, redo and "Back to default" cover
+ * the changes that are not saved; a save clears the changes of its row.
  */
 
 type Sheet = "journal" | "accounts";
+
+/**
+ * The typed changes that are not saved: the new entry or the entry in edit,
+ * and the edits of the rows that wait, by their draft. One history keeps
+ * them, so undo walks back through each of them.
+ */
+type Typed = Readonly<{
+  entry: EntryDraft | null;
+  waiting: Readonly<Record<string, EntryDraft>>;
+}>;
+
+const NOTHING_TYPED: Typed = { entry: null, waiting: {} };
 
 /** A change of the books that the workbook sends. */
 type BooksChange =
@@ -65,9 +90,30 @@ type BooksChange =
       entryId: string;
       request: BooksCorrectionRequest;
     }>
-  | Readonly<{ kind: "reverse"; entryId: string; memo: string }>;
+  | Readonly<{ kind: "reverse"; entryId: string; memo: string }>
+  | Readonly<{
+      kind: "confirm";
+      draftId: string;
+      request: BooksDraftConfirmRequest;
+    }>
+  | Readonly<{
+      kind: "dismiss";
+      draftId: string;
+      version: number;
+      reason: string;
+    }>
+  | Readonly<{ kind: "receipt"; file: File; bookDate: string }>;
+
+/** What a change answers: the month to show, and a new row that waits. */
+type Changed = Readonly<{ month: string; draft: LedgerDraft | null }>;
 
 const CHANGE = "change";
+
+function without(waiting: Typed["waiting"], draftId: string): Typed["waiting"] {
+  return Object.fromEntries(
+    Object.entries(waiting).filter(([id]) => id !== draftId),
+  );
+}
 
 /** The months of the books, the newest first, with the month of today. */
 function monthsOf(periods: readonly LedgerPeriod[]): string[] {
@@ -94,78 +140,184 @@ export function Workbook(
   );
   const [sheet, setSheet] = React.useState<Sheet>("journal");
   const [account, setAccount] = React.useState<string | null>(null);
-  const history = useSheetHistory<EntryDraft | null>(null);
-  const draft = history.value;
+  const history = useSheetHistory<Typed>(NOTHING_TYPED);
+  const typed = history.value;
+  const draft = typed.entry;
   const [reversing, setReversing] = React.useState<ReverseDraft | null>(null);
+  const [band, setBand] = React.useState<BandState | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [changes, setChanges] = React.useState(0);
+  /** The row that the last change was about, for its error. */
+  const [changeAt, setChangeAt] = React.useState("entry");
 
   const reader = React.useCallback(
     (signal: AbortSignal) => readBooksMonth(organisationId, month, signal),
     [organisationId, month],
   );
   const monthRead = useLatestRead(reader, { reloadOn: changes });
-  const write = useMutation((change: BooksChange, idempotencyKey: string) => {
-    switch (change.kind) {
-      case "post":
-        return postManualEntry(organisationId, change.request, idempotencyKey);
-      case "correct":
-        return correctEntry(
-          organisationId,
-          change.entryId,
-          change.request,
-          idempotencyKey,
-        );
-      case "reverse":
-        return reverseEntry(
-          organisationId,
-          change.entryId,
-          change.memo,
-          idempotencyKey,
-        );
-    }
-  });
+  const write = useMutation(
+    async (change: BooksChange, idempotencyKey: string): Promise<Changed> => {
+      const entryMonth = (entry: LedgerEntry): Changed => ({
+        month: entry.period,
+        draft: null,
+      });
+      switch (change.kind) {
+        case "post":
+          return entryMonth(
+            await postManualEntry(
+              organisationId,
+              change.request,
+              idempotencyKey,
+            ),
+          );
+        case "correct":
+          return entryMonth(
+            await correctEntry(
+              organisationId,
+              change.entryId,
+              change.request,
+              idempotencyKey,
+            ),
+          );
+        case "reverse":
+          return entryMonth(
+            await reverseEntry(
+              organisationId,
+              change.entryId,
+              change.memo,
+              idempotencyKey,
+            ),
+          );
+        case "confirm":
+          await confirmDraft(
+            organisationId,
+            change.draftId,
+            change.request,
+            idempotencyKey,
+          );
+          return { month: change.request.bookDate.slice(0, 7), draft: null };
+        case "dismiss":
+          await dismissDraft(
+            organisationId,
+            change.draftId,
+            { version: change.version, reason: change.reason },
+            idempotencyKey,
+          );
+          return { month, draft: null };
+        case "receipt": {
+          const added = await addReceipt(
+            organisationId,
+            change.file,
+            change.bookDate,
+            idempotencyKey,
+          );
+          return { month: added.bookDate.slice(0, 7), draft: added };
+        }
+      }
+    },
+  );
   const state = write.state(CHANGE);
   const busy = state.kind === "running";
   const error =
-    state.kind === "failed" ? failureText(state.error, messages) : null;
+    state.kind === "failed"
+      ? { at: changeAt, text: failureText(state.error, messages) }
+      : null;
 
-  const send = (change: BooksChange, done: string) => {
+  /**
+   * Sends one change. On success the history starts again from what stays
+   * typed: a decision on a waiting row keeps the other typed rows.
+   */
+  const send = (
+    change: BooksChange,
+    at: string,
+    done: string,
+    keep: (current: Typed) => Typed = () => NOTHING_TYPED,
+    after?: () => void,
+  ) => {
+    setChangeAt(at);
     void write.run(CHANGE, change).then((outcome) => {
       if (outcome.kind !== "done") return;
-      history.start(null);
+      after?.();
+      history.start(keep(history.value));
       setReversing(null);
       setNotice(done);
       setChanges((count) => count + 1);
       void props.reload();
-      if (outcome.value.period !== month) setMonth(outcome.value.period);
+      if (outcome.value.month !== month) setMonth(outcome.value.month);
+      const added = outcome.value.draft;
+      if (added !== null) {
+        const documentId = added.documentIds[0];
+        setSheet("journal");
+        setBand(
+          documentId === undefined
+            ? null
+            : { kind: "document", documentId, draftId: added.draftId },
+        );
+        setNotice(
+          added.state === "waiting"
+            ? messages.band.added
+            : messages.band.inBooks,
+        );
+      }
     });
   };
   const openDraft = (next: EntryDraft | null) => {
     write.reset(CHANGE);
     setNotice(null);
     setReversing(null);
-    history.change(next);
+    history.change({ ...history.value, entry: next });
   };
-  const entries: readonly LedgerEntry[] =
-    monthRead.read.kind === "ready" ? monthRead.read.value.entries : [];
-  const backToDefault = () => {
-    if (draft === null) return;
-    const entry = entries.find((each) => each.entryId === draft.entryId);
+  const read = monthRead.read.kind === "ready" ? monthRead.read.value : null;
+  const entries: readonly LedgerEntry[] = read?.entries ?? [];
+  // A row's edit counts while the row keeps the version that it was typed on.
+  const waiting: WaitingRow[] = (read?.drafts ?? []).map((each) => {
+    const edited = typed.waiting[each.draftId];
+    return {
+      draft: each,
+      current:
+        edited !== undefined && edited.waiting?.version === each.version
+          ? edited
+          : waitingDraft(each),
+    };
+  });
+  const changeTyped = (next: EntryDraft, group?: string) => {
+    const draftId = next.waiting?.draftId;
     history.change(
-      draft.entryId === null
-        ? newEntryDraft(draft.bookDate)
-        : entry === undefined
-          ? null
-          : correctionDraft(entry),
+      draftId === undefined
+        ? { ...history.value, entry: next }
+        : {
+            ...history.value,
+            waiting: { ...history.value.waiting, [draftId]: next },
+          },
+      group === undefined ? undefined : `${draftId ?? "entry"}:${group}`,
     );
+  };
+  const backToDefault = () => {
+    const entry = entries.find((each) => each.entryId === draft?.entryId);
+    history.change({
+      entry:
+        draft === null
+          ? null
+          : draft.entryId === null
+            ? newEntryDraft(draft.bookDate)
+            : entry === undefined
+              ? null
+              : correctionDraft(entry),
+      waiting: {},
+    });
   };
   const submit = () => {
     if (draft === null) return;
     const ready = readyEntry(draft);
     if (ready === null) return;
+    const keep = (current: Typed): Typed => ({ ...current, entry: null });
     if (draft.entryId === null)
-      send({ kind: "post", request: ready }, messages.journal.posted);
+      send(
+        { kind: "post", request: ready },
+        "entry",
+        messages.journal.posted,
+        keep,
+      );
     else
       send(
         {
@@ -173,9 +325,105 @@ export function Workbook(
           entryId: draft.entryId,
           request: { ...ready, reason: draft.reason.trim() },
         },
+        "entry",
         messages.journal.saved,
+        keep,
       );
   };
+  const decide = (row: WaitingRow, kind: "confirm" | "dismiss") => {
+    const { draftId, version } = row.draft;
+    const keep = (current: Typed): Typed => ({
+      ...current,
+      waiting: without(current.waiting, draftId),
+    });
+    const closeBand = () =>
+      setBand((shown) =>
+        shown?.kind === "document" && shown.draftId === draftId ? null : shown,
+      );
+    if (kind === "dismiss") {
+      send(
+        {
+          kind: "dismiss",
+          draftId,
+          version,
+          reason: messages.journal.notForShopReason,
+        },
+        changeTarget(row.current),
+        messages.journal.setAside,
+        keep,
+        closeBand,
+      );
+      return;
+    }
+    const ready = readyEntry(row.current);
+    if (ready === null) return;
+    send(
+      { kind: "confirm", draftId, request: { version, ...ready } },
+      changeTarget(row.current),
+      messages.journal.confirmed,
+      keep,
+      closeBand,
+    );
+  };
+  const waitingOfBand =
+    band?.kind === "document" && band.draftId !== null
+      ? waiting.find((each) => each.draft.draftId === band.draftId)
+      : undefined;
+  const bandNode =
+    band === null ? null : band.kind === "add" ? (
+      <AddReceiptBand
+        busy={busy}
+        error={error?.at === "receipt" ? error.text : null}
+        choose={(file) =>
+          send(
+            {
+              kind: "receipt",
+              file,
+              bookDate: defaultBookDate(month, new Date()),
+            },
+            "receipt",
+            messages.band.added,
+            (current) => current,
+          )
+        }
+        onClose={() => setBand(null)}
+      />
+    ) : (
+      <DocumentBand
+        key={band.documentId}
+        organisationId={organisationId}
+        documentId={band.documentId}
+        title={
+          waitingOfBand === undefined
+            ? null
+            : waitingOfBand.current.memo ||
+              waitingOfBand.draft.counterparty ||
+              null
+        }
+        note={waitingOfBand === undefined ? null : messages.journal.fillIn}
+        actions={
+          waitingOfBand === undefined ? null : (
+            <div className="books-band-actions">
+              <Button
+                variant="primary"
+                disabled={busy || readyEntry(waitingOfBand.current) === null}
+                onClick={() => decide(waitingOfBand, "confirm")}
+              >
+                {busy ? messages.journal.confirming : messages.journal.confirm}
+              </Button>
+              <Button
+                variant="link"
+                disabled={busy}
+                onClick={() => decide(waitingOfBand, "dismiss")}
+              >
+                {messages.journal.notForShop}
+              </Button>
+            </div>
+          )
+        }
+        onClose={() => setBand(null)}
+      />
+    );
 
   const index = months.indexOf(month);
   const period = view.periods.find((each) => each.month === month);
@@ -200,9 +448,23 @@ export function Workbook(
           canRedo={!busy && history.canRedo}
           onUndo={history.undo}
           onRedo={history.redo}
-          canReset={!busy && draft !== null}
+          canReset={
+            !busy && (draft !== null || Object.keys(typed.waiting).length > 0)
+          }
           onReset={backToDefault}
         />
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => {
+            write.reset(CHANGE);
+            setNotice(null);
+            setSheet("journal");
+            setBand({ kind: "add" });
+          }}
+        >
+          {text.addReceipt}
+        </Button>
         <Button
           variant="primary"
           disabled={busy}
@@ -295,11 +557,13 @@ export function Workbook(
           month={month}
           read={monthRead.read.value}
           draft={draft}
+          waiting={waiting}
           reversing={reversing}
+          band={bandNode}
           busy={busy}
           error={error}
           notice={notice}
-          changeDraft={(next, group) => history.change(next, group)}
+          changeDraft={changeTyped}
           edit={(entry) => openDraft(correctionDraft(entry))}
           discard={() => openDraft(null)}
           submit={submit}
@@ -320,9 +584,16 @@ export function Workbook(
                 entryId: reversing.entryId,
                 memo: reversing.reason.trim(),
               },
+              reversing.entryId,
               messages.journal.reversedNotice,
+              (current) => current,
             );
           }}
+          confirmWaiting={(row) => decide(row, "confirm")}
+          dismissWaiting={(row) => decide(row, "dismiss")}
+          showDocument={(documentId, draftId) =>
+            setBand({ kind: "document", documentId, draftId })
+          }
         />
       ) : (
         <AccountsSheet

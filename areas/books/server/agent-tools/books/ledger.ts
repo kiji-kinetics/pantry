@@ -22,7 +22,9 @@ export const ledgerRead = defineBooksTool({
     "Read the books of the shop, as the Books page shows them. Only an admin or the owner may read them. view overview: the setup, the chart of accounts and the months with their state and entry count. " +
     "view trial_balance: the 残高試算表 of month (YYYY-MM): for each account the balance before the month, the debits, the credits and the balance after it. " +
     "view account_ledger: the 総勘定元帳 of accountCode in month, with a running balance. view entries: each entry of month with its lines. " +
-    "view source: the entries of one source (sourceKind and sourceId), such as a reversal and its replacement. Amounts are yen, with tax. Do not post amounts to a Slack channel.",
+    "view source: the entries of one source (sourceKind and sourceId), such as a reversal and its replacement. " +
+    "view drafts: the rows that wait for a person on the Books page, of every month, such as a receipt that a person added; a line may lack its account or its amount. A person fills them in and confirms them on the Books page: say what waits, and what to fill in. " +
+    "Amounts are yen, with tax. Do not post amounts to a Slack channel.",
   input: Type.Object(
     {
       view: Type.Union([
@@ -31,6 +33,7 @@ export const ledgerRead = defineBooksTool({
         Type.Literal("account_ledger"),
         Type.Literal("entries"),
         Type.Literal("source"),
+        Type.Literal("drafts"),
       ]),
       month: Type.Union([
         textLimit(Type.String({ maxLength: 7 })),
@@ -62,6 +65,8 @@ export const ledgerRead = defineBooksTool({
     switch (input.view) {
       case "overview":
         return { view: "overview" };
+      case "drafts":
+        return { view: "drafts" };
       case "trial_balance":
         return { view: "trial_balance", month: month() };
       case "entries":
