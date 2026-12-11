@@ -32,13 +32,14 @@
   color: var(--ink-2);
   line-height: 1.6;
 }
-.recipes-page label {
+/* The search is a `SearchField`: it keeps the look of the Portal field. */
+.recipes-page label:not(.pantry-search-field) {
   display: grid;
   gap: 8px;
   font-size: 14px;
   font-weight: 500;
 }
-.recipes-page input:not(.costs-cell-input) {
+.recipes-page input:not(.costs-cell-input, [type="search"]) {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -51,9 +52,8 @@
 }
 .recipes-page .recipes-search {
   flex: 1 1 240px;
-  width: auto;
   max-width: 420px;
-  background: var(--paper);
+  block-size: 42px;
 }
 .recipe-list {
   margin: 0;

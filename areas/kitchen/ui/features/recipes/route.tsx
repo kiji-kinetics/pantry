@@ -51,7 +51,11 @@ import {
   RecoverableError,
 } from "@kiji-kinetics/ui/page-components";
 import { RECIPES_MESSAGES, type RecipesText } from "./recipes-messages";
-import { ProductThumb, SegmentedChoice } from "@kiji-kinetics/ui/index";
+import {
+  ProductThumb,
+  SearchField,
+  SegmentedChoice,
+} from "@kiji-kinetics/ui/index";
 import "./styles.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
@@ -860,13 +864,11 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         <div className="recipes-toolbar">
           {/* What the page shows is on one side, what a person does on the other. */}
           <div className="recipes-toolbar-view">
-            <input
+            <SearchField
               className="recipes-search"
-              type="search"
-              aria-label={text.search}
+              label={text.search}
               value={state.query}
               onChange={this.search.bind(this)}
-              placeholder={text.search}
             />
             <SegmentedChoice
               label={text.view}

@@ -383,8 +383,8 @@ date of a typed entry.
 `SearchField` (`search-field.tsx` + `search-field.css`) is the search box of
 a page: the search icon and one text input in a field of the Portal look.
 `label` names it for a screen reader, and is the hint when no `placeholder`
-is set. The page gives the width through `className`. The Books sheets and
-the Costs toolbar use it.
+is set. The page gives the width through `className`. The Books sheets, the
+Costs toolbar and the Recipes list use it.
 
 ### Canvas pages
 
