@@ -1,9 +1,11 @@
 # Plan 111 — Multiplayer on the sheets: the Books, Costs and the recipe sheets
 
-Status: proposed, 11 December 2026. Nothing is built. The facts are from `origin/dev`
-`79b52b1bb`. This plan follows Plan 110 (the Books) and uses the multiplayer module of
-FND-10. A review by Gemini on the same day changed six points: the room class, the sweep row,
-the access reads, the cell key, the release order of the wire and the edit mark.
+Status: accepted by the owner on 11 December 2026, with the default of each decision (see
+"Decisions of the owner"). The build is on the branch `plan-111-sheet-multiplayer`; nothing is
+released. The facts are from `origin/dev` `79b52b1bb`. This plan follows Plan 110 (the Books)
+and uses the multiplayer module of FND-10. A review by Gemini on the same day changed six
+points: the room class, the sweep row, the access reads, the cell key, the release order of
+the wire and the edit mark.
 
 Owner: three parts. The multiplayer module (`packages/collaboration`) gets the presence parts
 of a sheet. Kitchen (`areas/kitchen`) gives its Costs presence code to the module and gets a
@@ -289,7 +291,7 @@ Each phase ships alone and is useful alone.
 3. **The recipe sheets.** The room, the parts and the "new revision" line. About 2 days.
 4. **Follow a person**, on the three pages. About 1 day.
 
-Later, and only if the owner asks: shared draft cells in the Books (D1), an agent's cursor on
+Later, and only if the owner asks: shared draft cells in the Books (D1, option B), an agent's cursor on
 a Books row while its tool runs, and a second person in the demo shop.
 
 ## Proof
@@ -318,26 +320,24 @@ screenshot of both pages as its artifact.
 8. **Follow.** B follows A. A changes the month. The page of B shows that month and the
    cell of A. B scrolls, and the follow stops.
 
-## Decisions for the owner
+## Decisions of the owner
 
-### D1 — What a second person sees of an edit in the Books
+The owner decided on 11 December 2026: "let's start plan 111 with the defaults".
 
-- **A. Where, not what (recommended).** The second person sees the pointer, the cell and
-  "Aiko edits this entry". The numbers show after **Save changes**. This is phase 2.
-- **B. Each typed character, as on Costs.** The Books then need a shared draft document, a
-  second save model and rules for who posts whose rows. About 3 more weeks, and each key
-  press that the room accepts is a row write.
-- The default is A. The Books have two or three people at most, and an entry is a draft for
-  a minute.
+### D1 — What a second person sees of an edit in the Books: A
 
-### D2 — Follow a person
+**Where, not what.** The second person sees the pointer, the cell and "Aiko edits this
+entry". The numbers show after **Save changes**. This is phase 2. The Books get no shared
+typing in draft cells: that needs a shared draft document, a second save model and about
+3 more weeks, and the Books have two or three people at most.
 
-Recommended: build it as phase 4. About 1 day, and no server cost. The default is to build
-it.
+### D2 — Follow a person: yes
 
-### D3 — The recipe sheets in this plan
+Phase 4 builds it. It is client code only, with no server cost.
 
-Recommended: yes, as phase 3. About 2 days. The default is yes.
+### D3 — The recipe sheets in this plan: yes
+
+Phase 3 builds the room and the parts for the recipe sheets.
 
 ## Not in this plan
 
