@@ -18,13 +18,13 @@ import {
 
 import {
   listLedgerEntries,
-  listWaitingDrafts,
   readAccountLedger,
   readBooksView,
   readLedgerEntry,
   readTrialBalance,
   type BooksFailure,
 } from "../../books";
+import { listWaitingDrafts, searchBooksDocuments } from "../../receipts";
 import {
   BooksRequestError,
   type BooksToolServices,
@@ -121,6 +121,8 @@ function readLedgerForEmbeddedHarness(
               }),
             ).map(entryText),
           };
+        case "documents":
+          return valueOf(await searchBooksDocuments(scope, request.query));
         case "drafts":
           return {
             drafts: valueOf(await listWaitingDrafts(scope)).map((draft) => ({

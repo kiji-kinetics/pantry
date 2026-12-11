@@ -1,6 +1,7 @@
 // The public names of the package. Each one has an importer;
 // `pnpm lint:entry-exports` keeps this list to them.
 export {
+  ledgerCodeSchema,
   ledgerDateSchema,
   ledgerMonthSchema,
   type LedgerSide,
@@ -46,6 +47,11 @@ export {
   ledgerDocumentSchema,
   type LedgerDocument,
   parseLedgerDocument,
+  type LedgerCopyReason,
+  type LedgerDocumentFound,
+  type LedgerDocumentList,
+  parseLedgerDocumentList,
+  ledgerCounterpartySchema,
   parseLedgerErasure,
   type LedgerExportPage,
   type LedgerExportEntry,
@@ -76,10 +82,13 @@ export {
   parseConfirmLedgerDraft,
   type DismissLedgerDraft,
   parseDismissLedgerDraft,
+  type ReviseLedgerDraft,
+  parseReviseLedgerDraft,
   type LedgerDraftQuery,
   type CloseLedgerPeriod,
   parseCloseLedgerPeriod,
   type LedgerEntryQuery,
+  type LedgerDocumentQuery,
 } from "./requests.ts";
 export {
   LEDGER_ERROR_STATUS,

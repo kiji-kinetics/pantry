@@ -21,9 +21,11 @@ import {
   parseProvisionLedgerBooks,
   parseRenameLedgerAccount,
   parseReverseLedgerEntry,
+  parseReviseLedgerDraft,
   parseSetUpLedgerBooks,
   type LedgerActor,
   type LedgerDocumentKind,
+  type LedgerDocumentQuery,
   type LedgerRefusal,
   type LedgerRoute,
 } from "@kiji-kinetics/ledger-contracts";
@@ -40,9 +42,11 @@ import {
   eraseDocumentFiles,
   insertDocument,
   readDocument,
+  searchDocuments,
   type LedgerBucket,
 } from "./documents.ts";
 import { exportBooksPage } from "./export.ts";
+import { imagePixelCount } from "./image-size.ts";
 import {
   LEDGER_MIGRATIONS,
   migrateBooks,
@@ -58,6 +62,8 @@ export type LedgerEnv = Readonly<{
 }>;
 
 const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
+const DATE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u;
+const AMOUNT = /^(0|[1-9][0-9]{0,14})$/u;
 
 export class LedgerBooksDO extends DurableObject<LedgerEnv> {
   async fetch(request: Request): Promise<Response> {
@@ -212,12 +218,17 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         );
       case "list_entries": {
         const query = Object.fromEntries(
-          ["month", "accountCode", "sourceKind", "sourceId", "cursor"].flatMap(
-            (name) => {
-              const value = url.searchParams.get(name);
-              return value === null ? [] : [[name, value]];
-            },
-          ),
+          [
+            "month",
+            "accountCode",
+            "sourceKind",
+            "sourceId",
+            "counterparty",
+            "cursor",
+          ].flatMap((name) => {
+            const value = url.searchParams.get(name);
+            return value === null ? [] : [[name, value]];
+          }),
         );
         return json(200, store.listEntries(query));
       }
@@ -245,8 +256,17 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         );
       case "add_document":
         return this.#addDocument(request, url, route, store);
+      case "list_documents": {
+        const query = documentQuery(url.searchParams);
+        return query === undefined
+          ? refusal({
+              code: "request_invalid",
+              message: "A search takes dates, whole amounts and a short name",
+            })
+          : json(200, searchDocuments(sql, store.scannerRule(), query));
+      }
       case "read_document": {
-        const document = readDocument(sql, {
+        const document = readDocument(sql, store.scannerRule(), {
           documentId: route.params.documentId!,
         });
         return document === undefined
@@ -287,6 +307,12 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         return answer(
           await withBody(request, parseConfirmLedgerDraft, (body, digest) =>
             store.confirmDraft(route.params.draftId!, body, digest),
+          ),
+        );
+      case "revise_draft":
+        return answer(
+          await withBody(request, parseReviseLedgerDraft, (body) =>
+            store.reviseDraft(route.params.draftId!, body),
           ),
         );
       case "dismiss_draft":
@@ -388,7 +414,8 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       });
     const sha256 = await sha256Hex(bytes);
     const sql = this.ctx.storage.sql;
-    const existing = readDocument(sql, { sha256 });
+    const rule = store.scannerRule();
+    const existing = readDocument(sql, rule, { sha256 });
     if (existing !== undefined) return json(200, existing);
     const r2Key = `${documentPrefix(route.booksId)}${sha256}`;
     // The safe form of outside I/O with no intent state: put the file, then
@@ -400,7 +427,7 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     const closed = this.ctx.storage.transactionSync(() => {
       const closed = store.lifeRefusal();
       if (closed !== undefined) return closed;
-      if (readDocument(sql, { sha256 }) === undefined)
+      if (readDocument(sql, rule, { sha256 }) === undefined)
         insertDocument(sql, {
           documentId,
           kind: kind as LedgerDocumentKind,
@@ -411,6 +438,7 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
           fileName,
           receivedAt: this.now(),
           actor,
+          pixelCount: imagePixelCount(new Uint8Array(bytes)),
         });
       return undefined;
     });
@@ -418,8 +446,35 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       await this.bucket().delete(r2Key);
       return refusal(closed);
     }
-    return json(200, readDocument(sql, { sha256 }));
+    return json(200, readDocument(sql, rule, { sha256 }));
   }
+}
+
+/** The document search of the query string, or undefined when it is not valid. */
+function documentQuery(
+  params: URLSearchParams,
+): LedgerDocumentQuery | undefined {
+  const from = params.get("from");
+  const to = params.get("to");
+  const minAmount = params.get("minAmount");
+  const maxAmount = params.get("maxAmount");
+  const counterparty = params.get("counterparty");
+  if (
+    (from !== null && !DATE.test(from)) ||
+    (to !== null && !DATE.test(to)) ||
+    (minAmount !== null && !AMOUNT.test(minAmount)) ||
+    (maxAmount !== null && !AMOUNT.test(maxAmount)) ||
+    (counterparty !== null &&
+      (counterparty.length === 0 || counterparty.length > 120))
+  )
+    return undefined;
+  return {
+    ...(from === null ? {} : { from }),
+    ...(to === null ? {} : { to }),
+    ...(minAmount === null ? {} : { minAmount: Number(minAmount) }),
+    ...(maxAmount === null ? {} : { maxAmount: Number(maxAmount) }),
+    ...(counterparty === null ? {} : { counterparty }),
+  };
 }
 
 async function readBody<T>(

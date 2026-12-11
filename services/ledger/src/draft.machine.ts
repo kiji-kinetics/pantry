@@ -2,9 +2,11 @@ import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
 /**
  * A draft of the books (Plan 110): an entry that waits for a person, such as
- * a receipt that a person added. A person confirms it on the Books page, and
+ * a receipt that a person added. A model read of the receipt fills it in
+ * (`revise`, the next version). A person confirms it on the Books page, and
  * it posts as an entry in the same transaction (`confirm`), or sets it aside
- * (`dismiss`). Each decision carries the version that the person saw; an
+ * (`dismiss`). The app confirms a receipt that passes its rule for a post
+ * with no person. Each decision carries the version that its maker saw; an
  * older version is stale. A posted or a dismissed draft does not change
  * again: a wrong entry is reversed.
  */
@@ -29,10 +31,17 @@ export const LEDGER_DRAFT_MACHINE = {
   },
   transitions: [
     {
+      event: "revise",
+      from: ["waiting"],
+      to: "waiting",
+      by: ["agent", "app", "person"],
+      guards: ["version_seen"],
+    },
+    {
       event: "confirm",
       from: ["waiting"],
       to: "posted",
-      by: ["person"],
+      by: ["person", "app"],
       guards: ["version_seen"],
     },
     {

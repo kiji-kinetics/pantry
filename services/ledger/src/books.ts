@@ -26,6 +26,7 @@ import {
   type ProvisionLedgerBooks,
   type RenameLedgerAccount,
   type ReverseLedgerEntry,
+  type ReviseLedgerDraft,
   type SetUpLedgerBooks,
   ledgerEntryStatus,
 } from "@kiji-kinetics/ledger-contracts";
@@ -39,8 +40,10 @@ import {
   insertDraft,
   readDraft,
   writeDraftDecision,
+  writeDraftRevision,
 } from "./drafts.ts";
 import { ledgerPack, type LedgerPackData } from "./packs/index.ts";
+import type { LedgerScannerRule } from "./packs/pack.ts";
 import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
 import {
   createSchema,
@@ -514,6 +517,7 @@ export class LedgerBooksStore {
           bookDate,
           source: entry.source,
           memo: input.memo ?? entry.memo,
+          counterparty: entry.counterparty,
           actor: input.actor,
           ...(input.confirmer === undefined
             ? {}
@@ -545,19 +549,8 @@ export class LedgerBooksStore {
               "draft_exists",
               `The source has the draft ${existing.draft.draftId}`,
             );
-      if (!validDate(input.bookDate))
-        return refused("request_invalid", `${input.bookDate} is not a date`);
-      if (input.bookDate.slice(0, 7) < books.firstMonth)
-        return refused(
-          "period_before_books",
-          `${input.bookDate} is before the books`,
-        );
-      const lineRefusal = draftLineRefusal(
-        this.#sql,
-        ledgerPack(books.pack).taxCategories,
-        input.lines,
-      );
-      if (lineRefusal !== undefined) return { ok: false, refusal: lineRefusal };
+      const valuesRefusal = this.#draftValuesRefusal(books, input);
+      if (valuesRefusal !== undefined) return valuesRefusal;
       for (const documentId of input.documentIds ?? [])
         if (!this.#documentExists(documentId))
           return refused("document_not_found", `No document ${documentId}`);
@@ -606,6 +599,7 @@ export class LedgerBooksStore {
           bookDate: input.bookDate,
           source: draft.source,
           memo: input.memo,
+          counterparty: input.counterparty ?? draft.counterparty,
           actor: draft.actor,
           confirmer: input.actor,
           lines: input.lines,
@@ -624,6 +618,58 @@ export class LedgerBooksStore {
         }),
       );
     });
+  }
+
+  /**
+   * Gives a waiting draft new values and the next version, such as the
+   * fields that a model read from its receipt. A person who saw the version
+   * before gets `decision_stale` and sees the new values.
+   */
+  reviseDraft(
+    draftId: string,
+    input: ReviseLedgerDraft,
+  ): LedgerOutcome<LedgerDraft> {
+    return this.#change(() => {
+      const books = this.#books();
+      if (books === undefined) return notSetUp();
+      const draft = readDraft(this.#sql, draftId);
+      if (draft === undefined)
+        return refused("draft_not_found", `No draft ${draftId}`);
+      const move = draftMove(draft, "revise", input.version);
+      if (!move.ok) return move;
+      const valuesRefusal = this.#draftValuesRefusal(books, input);
+      if (valuesRefusal !== undefined) return valuesRefusal;
+      return done(writeDraftRevision(this.#sql, draft, input));
+    });
+  }
+
+  /**
+   * The refusal of the values of a draft, or undefined: a date that is not
+   * one or is before the books, or a line with a code that the chart or the
+   * pack lacks.
+   */
+  #draftValuesRefusal(
+    books: LedgerBooks,
+    input: Readonly<{
+      bookDate: string;
+      lines: CreateLedgerDraft["lines"];
+    }>,
+  ): LedgerOutcome<never> | undefined {
+    if (!validDate(input.bookDate))
+      return refused("request_invalid", `${input.bookDate} is not a date`);
+    if (input.bookDate.slice(0, 7) < books.firstMonth)
+      return refused(
+        "period_before_books",
+        `${input.bookDate} is before the books`,
+      );
+    const lineRefusal = draftLineRefusal(
+      this.#sql,
+      ledgerPack(books.pack).taxCategories,
+      input.lines,
+    );
+    return lineRefusal === undefined
+      ? undefined
+      : { ok: false, refusal: lineRefusal };
   }
 
   /** Sets a waiting draft aside. Its documents stay in the books. */
@@ -699,6 +745,10 @@ export class LedgerBooksStore {
     if (query.sourceId !== undefined) {
       conditions.push("e.source_id = ?");
       bindings.push(query.sourceId);
+    }
+    if (query.counterparty !== undefined) {
+      conditions.push("e.counterparty = ?");
+      bindings.push(query.counterparty);
     }
     if (query.accountCode !== undefined) {
       conditions.push(
@@ -811,6 +861,12 @@ export class LedgerBooksStore {
     return this.#books();
   }
 
+  /** The scanner rule of the books' pack, or null. */
+  scannerRule(): LedgerScannerRule | null {
+    const books = this.#books();
+    return books === undefined ? null : ledgerPack(books.pack).scannerRule;
+  }
+
   accounts(): LedgerAccount[] {
     return this.#accounts();
   }
@@ -910,7 +966,7 @@ export class LedgerBooksStore {
         "seq",
       ) + 1;
     this.#sql.exec(
-      "INSERT INTO ledger_entry (entry_id, seq, book_date, period, source_kind, source_id, memo, actor_kind, actor_id, confirmer_kind, confirmer_id, reverses_entry_id, replaces_entry_id, request_key, request_digest, posted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO ledger_entry (entry_id, seq, book_date, period, source_kind, source_id, memo, counterparty, actor_kind, actor_id, confirmer_kind, confirmer_id, reverses_entry_id, replaces_entry_id, request_key, request_digest, posted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       entryId,
       seq,
       input.bookDate,
@@ -918,6 +974,7 @@ export class LedgerBooksStore {
       input.source.kind,
       input.source.id,
       input.memo,
+      input.counterparty ?? "",
       input.actor.kind,
       input.actor.id,
       input.confirmer?.kind ?? null,
@@ -1259,6 +1316,7 @@ export function entryFacts(sql: SqlStorage, row: SqlRow) {
       id: sqlText(row, "source_id"),
     },
     memo: sqlText(row, "memo"),
+    counterparty: sqlText(row, "counterparty"),
     actor: sqlActor(row, "actor")!,
     confirmer: sqlActor(row, "confirmer"),
     reversesEntryId: sqlOptionalText(row, "reverses_entry_id"),

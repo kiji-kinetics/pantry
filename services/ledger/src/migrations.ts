@@ -43,6 +43,18 @@ export const LEDGER_MIGRATIONS: readonly LedgerMigration[] = [
       sql.exec(LEDGER_DRAFT_TABLE);
     },
   },
+  {
+    // The counterparty of an entry, for the account of a known supplier and
+    // the document search; the pixel count of a photo, for the mark `copy`.
+    version: 3,
+    name: "receipts",
+    run(sql) {
+      sql.exec(`
+ALTER TABLE ledger_entry ADD COLUMN counterparty TEXT NOT NULL DEFAULT '';
+ALTER TABLE ledger_document ADD COLUMN pixel_count INTEGER;
+CREATE INDEX ledger_entry_counterparty ON ledger_entry (counterparty, book_date);`);
+    },
+  },
 ];
 
 type LedgerMigrationResult = Readonly<{

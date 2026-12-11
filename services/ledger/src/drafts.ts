@@ -4,6 +4,7 @@
 // posts the entry of a confirm in the same transaction.
 import type {
   CreateLedgerDraft,
+  ReviseLedgerDraft,
   LedgerActor,
   LedgerDraft,
   LedgerDraftLine,
@@ -162,14 +163,6 @@ export function insertDraft(
   }>,
 ): void {
   const { input } = row;
-  const lines: LedgerDraftLine[] = input.lines.map((line) => ({
-    accountCode: line.accountCode ?? null,
-    subAccountCode: line.subAccountCode ?? null,
-    side: line.side,
-    amount: line.amount ?? null,
-    taxCategory: line.taxCategory ?? null,
-    memo: line.memo ?? "",
-  }));
   sql.exec(
     "INSERT INTO ledger_draft (draft_id, state, version, book_date, period, source_kind, source_id, memo, counterparty, reason, lines, document_ids, actor_kind, actor_id, request_digest, created_at) VALUES (?, 'waiting', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     row.draftId,
@@ -180,7 +173,7 @@ export function insertDraft(
     input.memo,
     input.counterparty ?? "",
     input.reason ?? "",
-    JSON.stringify(lines),
+    storedLines(input.lines),
     JSON.stringify([...new Set(input.documentIds ?? [])]),
     input.actor.kind,
     input.actor.id,
@@ -189,21 +182,43 @@ export function insertDraft(
   );
 }
 
+/** The state that each event of a waiting draft moves it to. */
+const DRAFT_EVENT_TARGET = {
+  revise: "waiting",
+  confirm: "posted",
+  dismiss: "dismissed",
+} as const;
+
+/** The lines of a draft as the table keeps them: each field, null when absent. */
+function storedLines(lines: CreateLedgerDraft["lines"]): string {
+  return JSON.stringify(
+    lines.map((line): LedgerDraftLine => ({
+      accountCode: line.accountCode ?? null,
+      subAccountCode: line.subAccountCode ?? null,
+      side: line.side,
+      amount: line.amount ?? null,
+      taxCategory: line.taxCategory ?? null,
+      memo: line.memo ?? "",
+    })),
+  );
+}
+
 /**
- * The move of a waiting draft by a person's decision, or the refusal: a
- * draft that is not waiting, or a version that the draft no longer has.
+ * The move of a waiting draft by a decision or a revision, or the refusal:
+ * a draft that is not waiting, or a version that the draft no longer has.
  */
-export function draftMove(
+export function draftMove<Event extends keyof typeof DRAFT_EVENT_TARGET>(
   draft: LedgerDraft,
-  event: "confirm" | "dismiss",
+  event: Event,
   versionSeen: number,
 ):
-  | Readonly<{ ok: true; to: "posted" | "dismissed" }>
+  | Readonly<{ ok: true; to: (typeof DRAFT_EVENT_TARGET)[Event] }>
   | Readonly<{ ok: false; refusal: LedgerRefusal }> {
-  const move = machineTransition(LEDGER_DRAFT_MACHINE, draft.state, event, {
+  const anyEvent: keyof typeof DRAFT_EVENT_TARGET = event;
+  const move = machineTransition(LEDGER_DRAFT_MACHINE, draft.state, anyEvent, {
     version_seen: () => versionSeen === draft.version,
   });
-  if (move.allowed) return { ok: true, to: move.to };
+  if (move.allowed) return { ok: true, to: DRAFT_EVENT_TARGET[event] };
   return move.refusal.code === "invalid_transition"
     ? {
         ok: false,
@@ -222,6 +237,26 @@ export function draftMove(
 }
 
 /** Writes the decision of a person on a waiting draft. */
+/** Writes the new values of a waiting draft with the next version. */
+export function writeDraftRevision(
+  sql: SqlStorage,
+  draft: LedgerDraft,
+  input: ReviseLedgerDraft,
+): LedgerDraft {
+  sql.exec(
+    "UPDATE ledger_draft SET version = version + 1, book_date = ?, period = ?, memo = ?, counterparty = ?, reason = ?, lines = ? WHERE draft_id = ? AND state = 'waiting' AND version = ?",
+    input.bookDate,
+    input.bookDate.slice(0, 7),
+    input.memo,
+    input.counterparty,
+    input.reason,
+    storedLines(input.lines),
+    draft.draftId,
+    draft.version,
+  );
+  return readDraft(sql, draft.draftId)!;
+}
+
 export function writeDraftDecision(
   sql: SqlStorage,
   draft: LedgerDraft,

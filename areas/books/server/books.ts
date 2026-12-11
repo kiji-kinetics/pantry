@@ -1,29 +1,19 @@
 // The Books adapter (Plan 110): the books of an Organisation in the ledger
 // engine. One Organisation has one set of books with the Japan pack. An admin
 // sets them up with the business year and the opening entry, posts a manual
-// entry, reverses an entry, adds a receipt and confirms the rows that wait.
-// Each entry names the member as its actor.
-import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
-import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import type { Result } from "@kiji-kinetics/kernel/result";
-import type { LedgerClient, LedgerResult } from "@kiji-kinetics/ledger-client";
+// entry and reverses or corrects an entry. Each entry names the member as its
+// actor. The receipts and the rows that wait are in `receipts.ts`.
 import type {
   LedgerAccountLedger,
-  LedgerActor,
-  LedgerDocument,
-  LedgerDraft,
   LedgerEntry,
 } from "@kiji-kinetics/ledger-contracts";
+import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
   PANTRY_LEDGER_APP_ID,
   ledgerOperator,
-  organisationLedger,
-  type LedgerEnv,
 } from "@kiji-kinetics/area-books-contract/server/ledger-access";
 import type {
   BooksCorrectionRequest,
-  BooksDraftConfirmRequest,
-  BooksDraftDismissRequest,
   BooksManualEntryRequest,
   BooksMonthView,
   BooksSetupRequest,
@@ -31,58 +21,17 @@ import type {
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import { bindBooks, readBooksBinding } from "./data/books-binding";
+import {
+  UNAVAILABLE,
+  boundLedger,
+  failure,
+  fromLedger,
+  personActor,
+  type BooksResult,
+  type BooksScope,
+} from "./ledger-scope";
 
-/** A refusal of Books, with the HTTP status of the control route. */
-export type BooksFailure = Readonly<{ code: string; status: number }>;
-
-type BooksResult<T> = Result<T, BooksFailure>;
-
-type BooksScope = Readonly<{
-  env: LedgerEnv;
-  db: OrganisationDatabase;
-  organisationId: OrganisationId;
-}>;
-
-const UNAVAILABLE: BooksFailure = { code: "books_unavailable", status: 503 };
-const NOT_SET_UP: BooksFailure = { code: "books_not_set_up", status: 409 };
-
-function personActor(userId: string): LedgerActor {
-  return { kind: "person", id: userId };
-}
-
-/** The client of the Organisation's books, or a refusal when it has none. */
-async function boundLedger(
-  scope: BooksScope,
-): Promise<BooksResult<Readonly<{ ledger: LedgerClient; booksId: string }>>> {
-  const binding = await readBooksBinding(scope.db, scope.organisationId);
-  if (binding === null) return { ok: false, error: NOT_SET_UP };
-  const ledger = await organisationLedger(
-    scope.env,
-    scope.organisationId,
-    binding.booksId,
-  );
-  return ledger === null
-    ? { ok: false, error: UNAVAILABLE }
-    : { ok: true, value: { ledger, booksId: binding.booksId } };
-}
-
-function failure(result: LedgerResult<unknown> & { ok: false }): BooksFailure {
-  if (
-    result.code === "engine_unavailable" ||
-    result.code === "response_invalid"
-  )
-    return UNAVAILABLE;
-  return {
-    code: result.code,
-    status: result.status === 400 ? 422 : result.status,
-  };
-}
-
-function fromLedger<T>(result: LedgerResult<T>): BooksResult<T> {
-  return result.ok
-    ? { ok: true, value: result.value }
-    : { ok: false, error: failure(result) };
-}
+export type { BooksFailure } from "./ledger-scope";
 
 /** The state of the books, the chart and the months. */
 export async function readBooksView(
@@ -169,132 +118,6 @@ export async function readBooksMonth(
       drafts: drafts.value.drafts,
     },
   };
-}
-
-/** Each draft that waits for a person, of every month. */
-export async function listWaitingDrafts(
-  scope: BooksScope,
-): Promise<BooksResult<readonly LedgerDraft[]>> {
-  const bound = await boundLedger(scope);
-  if (!bound.ok) return bound;
-  const listed = await bound.value.ledger.listDrafts(bound.value.booksId);
-  return listed.ok
-    ? { ok: true, value: listed.value.drafts }
-    : { ok: false, error: failure(listed) };
-}
-
-/**
- * Adds a receipt for a member (Add a receipt): the file becomes a document
- * of the books, and a row waits in the journal of its date for the person to
- * fill in and confirm. The document is the source of the row, so the same
- * file a second time adds nothing.
- */
-export async function addReceipt(
-  scope: BooksScope,
-  input: Readonly<{
-    userId: string;
-    bookDate: string;
-    file: Readonly<{
-      bytes: Uint8Array;
-      contentType: string;
-      fileName: string;
-    }>;
-  }>,
-): Promise<BooksResult<LedgerDraft>> {
-  const bound = await boundLedger(scope);
-  if (!bound.ok) return bound;
-  const { ledger, booksId } = bound.value;
-  const actor = personActor(input.userId);
-  const document = await ledger.addDocument(booksId, {
-    ...input.file,
-    kind:
-      input.file.contentType === "application/pdf" ? "bill" : "receipt_photo",
-    actor,
-  });
-  if (!document.ok) return { ok: false, error: failure(document) };
-  const { documentId } = document.value;
-  const draft = await ledger.createDraft(booksId, {
-    bookDate: input.bookDate,
-    source: { kind: "receipt", id: documentId },
-    memo: "",
-    lines: [{ side: "debit" }, { side: "credit" }],
-    documentIds: [documentId],
-    actor,
-  });
-  if (!draft.ok)
-    return {
-      ok: false,
-      error:
-        draft.code === "draft_exists"
-          ? { code: "receipt_already_added", status: 409 }
-          : failure(draft),
-    };
-  return { ok: true, value: draft.value };
-}
-
-/**
- * Posts a waiting row as the member confirms it. The engine refuses a row
- * that changed since the page showed it (`decision_stale`).
- */
-export async function confirmBooksDraft(
-  scope: BooksScope,
-  input: Readonly<{
-    userId: string;
-    draftId: string;
-    request: BooksDraftConfirmRequest;
-  }>,
-): Promise<BooksResult<LedgerDraft>> {
-  const bound = await boundLedger(scope);
-  if (!bound.ok) return bound;
-  return fromLedger(
-    await bound.value.ledger.confirmDraft(bound.value.booksId, input.draftId, {
-      ...input.request,
-      actor: personActor(input.userId),
-    }),
-  );
-}
-
-/** Sets a waiting row aside for a member. Its file stays in the books. */
-export async function dismissBooksDraft(
-  scope: BooksScope,
-  input: Readonly<{
-    userId: string;
-    draftId: string;
-    request: BooksDraftDismissRequest;
-  }>,
-): Promise<BooksResult<LedgerDraft>> {
-  const bound = await boundLedger(scope);
-  if (!bound.ok) return bound;
-  return fromLedger(
-    await bound.value.ledger.dismissDraft(bound.value.booksId, input.draftId, {
-      ...input.request,
-      actor: personActor(input.userId),
-    }),
-  );
-}
-
-/** The facts of one document: its file, its arrival and its entries. */
-export async function readBooksDocument(
-  scope: BooksScope,
-  documentId: string,
-): Promise<BooksResult<LedgerDocument>> {
-  const bound = await boundLedger(scope);
-  if (!bound.ok) return bound;
-  return fromLedger(
-    await bound.value.ledger.readDocument(bound.value.booksId, documentId),
-  );
-}
-
-/** The bytes of one document, as the engine answers them. */
-export async function readBooksDocumentFile(
-  scope: BooksScope,
-  documentId: string,
-): Promise<BooksResult<Response>> {
-  const bound = await boundLedger(scope);
-  if (!bound.ok) return bound;
-  return fromLedger(
-    await bound.value.ledger.readDocumentFile(bound.value.booksId, documentId),
-  );
 }
 
 /** The most pages of a month that the Books page reads: 5,000 entries. */
@@ -430,6 +253,7 @@ export async function correctLedgerEntry(
       bookDate: input.request.bookDate,
       source: entry.value.source,
       memo: input.request.memo,
+      counterparty: entry.value.counterparty,
       actor,
       replacesEntryId: input.entryId,
       lines: input.request.lines,

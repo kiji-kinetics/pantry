@@ -18,6 +18,10 @@ const JP: LedgerPackData = {
   version: JP_PACK_VERSION,
   taxCategories: JP_TAX_CATEGORIES,
   invoiceStates: JP_INVOICE_STATES,
+  // 電子帳簿保存法 (スキャナ保存): 200 dpi in colour, about 3.87 million
+  // pixels for an A4 page; input within the business cycle (at most about 2
+  // months) and then about 7 business days.
+  scannerRule: { minPixels: 3_870_000, inputMonths: 2, inputBusinessDays: 7 },
   chart: jpChartTemplate,
 };
 
@@ -26,6 +30,7 @@ const PLAIN: LedgerPackData = {
   version: PLAIN_PACK_VERSION,
   taxCategories: PLAIN_TAX_CATEGORIES,
   invoiceStates: [],
+  scannerRule: null,
   chart: () => undefined,
 };
 

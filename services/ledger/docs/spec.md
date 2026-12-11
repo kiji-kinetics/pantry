@@ -63,6 +63,7 @@ across systems is derived by one read each time, and no row stores it.
 | `link_document`   | the entry and the document                            | the entry                      | none                        |
 | `create_draft`    | the source, with the digest                           | the first draft                | `draft_exists`              |
 | `confirm_draft`   | the draft, with the digest of the posted entry        | the posted draft               | `draft_not_waiting`         |
+| `revise_draft`    | the draft and the version that its maker saw          | none: the version moves on     | `decision_stale`            |
 | `dismiss_draft`   | the draft, with the reason                            | the dismissed draft            | `draft_not_waiting`         |
 | `add_document`    | the SHA-256 of the file                               | the first document             | none                        |
 | `erase_books`     | the books id                                          | goes on, then the first result | none                        |
@@ -159,9 +160,12 @@ across systems is derived by one read each time, and no row stores it.
   entry gets `entry_not_reversed`, a reversal `entry_is_reversal`, a replaced entry
   `entry_already_replaced`, and a different source `replacement_source_mismatch`. A
   replacement is a live entry, so it can be reversed and replaced in its turn.
-- Each entry names its actor (a person, an agent or the app) and its confirmer.
+- Each entry names its actor (a person, an agent or the app) and its confirmer, and its
+  `counterparty`: the supplier, the shop or the person on the other side, or "" (step 3 of
+  the migrations). A reversal keeps the counterparty of its entry.
 - `list_entries` gives at most 500 entries in book order, and `nextCursor` for the next
-  page (the query `cursor`), or null after the last page.
+  page (the query `cursor`), or null after the last page. The queries `month`,
+  `accountCode`, `sourceKind`, `sourceId` and `counterparty` (exact) narrow it.
 
 ## 5. Periods and reports
 
@@ -196,6 +200,21 @@ across systems is derived by one read each time, and no row stores it.
   give the same document.
 - `link_document` links a document to a posted entry; a post can link documents too. One
   document can prove many entries.
+- `add_document` reads the pixel count of a JPEG, PNG or WebP photo from its header
+  (`pixelCount`; null for another file). Step 3 of the migrations adds the column.
+- **The mark `copy`.** A pack can have a scanner rule: the `jp` pack keeps a receipt photo
+  in place of its paper (電子帳簿保存法, スキャナ保存) when it has at least 3,870,000 pixels
+  (200 dpi on A4) and arrived within the input period: 2 months after the date of the
+  first entry that it proves, then 7 business days. A `receipt_photo` that misses a rule
+  has `mark: "copy"` and its `copyReasons` (`pixels`, `late`); else `original`. The mark is
+  not stored: it follows from the pixel count, the arrival and that date, so it never
+  stops a post. The paper of a `copy` stays the original.
+- `list_documents` searches the documents (電子帳簿保存法) by the facts of the live entry
+  that each one proves, the last one linked: `from` and `to` for its date, `minAmount` and
+  `maxAmount` for its debit total, and part of its `counterparty`. Each filter narrows the
+  list, and they work together. With no filter it lists each document. A document that no
+  live entry proves has null facts. It gives at most 500, newest date first, and
+  `truncated` when more match.
 
 ## 6A. Drafts
 
@@ -205,14 +224,21 @@ across systems is derived by one read each time, and no row stores it.
   may lack its account, its tax category or its amount, but it names no code that the chart
   or the pack lacks. A draft changes no balance, and the export does not carry it.
 - A draft is the machine `ledger_draft` (`src/draft.machine.ts`), owned by `src/drafts.ts`:
-  `waiting`, then `posted` (`confirm`) or `dismissed` (`dismiss`). Each decision carries
-  the `version` of the draft that the person saw; another version answers
+  `waiting`, then `posted` (`confirm`) or `dismissed` (`dismiss`). `revise` keeps it
+  waiting with new values and the next version. Each decision and each revision carries
+  the `version` of the draft that its maker saw; another version answers
   `decision_stale`, and a draft that is not waiting answers `draft_not_waiting`.
+- `revise_draft` gives a waiting draft a new date, memo, counterparty, reason and lines,
+  such as the fields that a model read from its receipt. A person who saw the version
+  before gets `decision_stale` on a confirm and sees the new values.
 - `create_draft` is keyed by the source: a repeat answers the first draft, and a different
   request for the source answers `draft_exists`.
-- `confirm_draft` carries the entry as the person confirms it: the date, the memo and whole
-  lines. In one transaction it posts the entry with the draft's source, actor and documents,
-  with the person as the confirmer, and moves the draft to `posted` with the entry id. A
+- `confirm_draft` carries the entry as the person confirms it: the date, the memo, the
+  counterparty (the draft's, when it gives none) and whole lines. In one transaction it
+  posts the entry with the draft's source, actor and documents, with the confirmer as the
+  entry's confirmer, and moves the draft to `posted` with the entry id. The confirmer is a
+  person, or the app when its own rule posts a draft with no person (a receipt under the
+  limit of the shop). A
   refusal of the post (`period_closed`, `entry_unbalanced`) leaves the draft waiting. A
   repeat of the same confirm answers the draft. The draft keeps the values that it had, so
   the entry shows what the person changed.
@@ -259,12 +285,14 @@ month in R2 and the export are the backup.
 | `POST`   | `/v1/books/:booksId/entries/:entryId/reverse`            | `reverse_entry`       | books:write |
 | `POST`   | `/v1/books/:booksId/entries/:entryId/documents`          | `link_document`       | books:write |
 | `POST`   | `/v1/books/:booksId/documents`                           | `add_document`        | books:write |
+| `GET`    | `/v1/books/:booksId/documents`                           | `list_documents`      | books:read  |
 | `GET`    | `/v1/books/:booksId/documents/:documentId`               | `read_document`       | books:read  |
 | `GET`    | `/v1/books/:booksId/documents/:documentId/file`          | `read_document_file`  | books:read  |
 | `POST`   | `/v1/books/:booksId/drafts`                              | `create_draft`        | books:write |
 | `GET`    | `/v1/books/:booksId/drafts`                              | `list_drafts`         | books:read  |
 | `GET`    | `/v1/books/:booksId/drafts/:draftId`                     | `read_draft`          | books:read  |
 | `POST`   | `/v1/books/:booksId/drafts/:draftId/confirm`             | `confirm_draft`       | books:write |
+| `POST`   | `/v1/books/:booksId/drafts/:draftId/revise`              | `revise_draft`        | books:write |
 | `POST`   | `/v1/books/:booksId/drafts/:draftId/dismiss`             | `dismiss_draft`       | books:write |
 | `GET`    | `/v1/books/:booksId/periods`                             | `list_periods`        | books:read  |
 | `GET`    | `/v1/books/:booksId/export`                              | `export_books`        | books:read  |

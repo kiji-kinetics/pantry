@@ -84,7 +84,7 @@ export async function exportBooksPage(
             closedAt: sqlOptionalText(row, "closed_at"),
             closedBy: sqlActor(row, "closed_by"),
           })),
-          documents: listDocuments(sql),
+          documents: listDocuments(sql, store.scannerRule()),
         }
       : null;
   const entryCount = last

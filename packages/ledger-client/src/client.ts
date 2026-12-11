@@ -9,6 +9,7 @@ import {
   parseLedgerAccountLedger,
   parseLedgerBooksState,
   parseLedgerDocument,
+  parseLedgerDocumentList,
   parseLedgerDraft,
   parseLedgerDraftList,
   parseLedgerEntry,
@@ -23,6 +24,7 @@ import {
   type ConfirmLedgerDraft,
   type CreateLedgerDraft,
   type DismissLedgerDraft,
+  type ReviseLedgerDraft,
   type LedgerDraft,
   type LedgerDraftList,
   type LedgerDraftQuery,
@@ -31,6 +33,8 @@ import {
   type LedgerBooksState,
   type LedgerDocument,
   type LedgerDocumentKind,
+  type LedgerDocumentList,
+  type LedgerDocumentQuery,
   type LedgerEntry,
   type LedgerEntryList,
   type LedgerEntryQuery,
@@ -232,6 +236,24 @@ export class LedgerClient {
     );
   }
 
+  /** The documents by the date, the amount and the counterparty of their entries. */
+  listDocuments(
+    booksId: string,
+    query: LedgerDocumentQuery = {},
+  ): Promise<LedgerResult<LedgerDocumentList>> {
+    const search = new URLSearchParams();
+    for (const [name, value] of Object.entries(query))
+      if (value !== undefined) search.set(name, String(value));
+    return this.#call(
+      "list_documents",
+      booksId,
+      {},
+      undefined,
+      parseLedgerDocumentList,
+      search,
+    );
+  }
+
   readDocument(booksId: string, documentId: string) {
     return this.#call(
       "read_document",
@@ -304,6 +326,20 @@ export class LedgerClient {
   ): Promise<LedgerResult<LedgerDraft>> {
     return this.#call(
       "confirm_draft",
+      booksId,
+      { draftId },
+      body,
+      parseLedgerDraft,
+    );
+  }
+
+  reviseDraft(
+    booksId: string,
+    draftId: string,
+    body: ReviseLedgerDraft,
+  ): Promise<LedgerResult<LedgerDraft>> {
+    return this.#call(
+      "revise_draft",
       booksId,
       { draftId },
       body,

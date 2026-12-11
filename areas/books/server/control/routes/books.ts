@@ -6,37 +6,48 @@ import {
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 import {
+  BOOKS_PAID_BY,
   BOOKS_RECEIPT_CONTENT_TYPES,
   parseBooksCorrectionRequest,
   parseBooksDraftConfirmRequest,
   parseBooksDraftDismissRequest,
   parseBooksManualEntryRequest,
+  parseBooksNoReceiptRequest,
   parseBooksReverseRequest,
   parseBooksSetupRequest,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { LEDGER_DOCUMENT_BYTE_LIMIT } from "@kiji-kinetics/ledger-contracts";
+import {
+  LEDGER_DOCUMENT_BYTE_LIMIT,
+  type LedgerDocumentQuery,
+} from "@kiji-kinetics/ledger-contracts";
 import { readImageForm } from "@kiji-kinetics/control/worker/image-form";
+import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
 
 import {
-  addReceipt,
-  confirmBooksDraft,
   correctLedgerEntry,
-  dismissBooksDraft,
   postManualEntry,
   readAccountLedger,
-  readBooksDocument,
-  readBooksDocumentFile,
   readBooksMonth,
   readBooksView,
   reverseLedgerEntry,
   setUpBooks,
   type BooksFailure,
 } from "../../books";
+import {
+  addReceipt,
+  confirmBooksDraft,
+  dismissBooksDraft,
+  postNoReceipt,
+  readBooksDocument,
+  readBooksDocumentFile,
+  searchBooksDocuments,
+  type BooksMember,
+} from "../../receipts";
 
 /**
  * The books of the shop (Plan 110). Only an admin and the owner read or
- * change them:
+ * change them; an operator may add a receipt, from the Register:
  *
  *   GET  …/books                                  the state, the chart, the months
  *   POST …/books/setup                            the setup and the opening entry
@@ -45,9 +56,11 @@ import {
  *   POST …/books/entries                          a manual entry
  *   POST …/books/entries/<entryId>/reverse        the reversal of an entry
  *   POST …/books/entries/<entryId>/correct        the reversal and the corrected entry
- *   POST …/books/receipts                         Add a receipt: a file and its row that waits
+ *   POST …/books/receipts                         Add a receipt: a file, who paid, and its row that waits
+ *   POST …/books/no-receipt                       "No receipt": an expense with no document
  *   POST …/books/drafts/<draftId>/confirm         a waiting row, posted as the person confirms it
  *   POST …/books/drafts/<draftId>/dismiss         a waiting row set aside
+ *   GET  …/books/documents                        the documents by date, amount and counterparty
  *   GET  …/books/documents/<documentId>           the facts of a document
  *   GET  …/books/documents/<documentId>/file      the file of a document
  *
@@ -68,6 +81,7 @@ const REQUEST_KEY = /^[A-Za-z0-9_-]{8,120}$/u;
 const DATE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u;
 const DRAFT_ID = /^drf_[0-9a-f]{32}$/u;
 const DOCUMENT_ID = /^doc_[0-9a-f]{32}$/u;
+const AMOUNT = /^(0|[1-9][0-9]{0,14})$/u;
 
 export function matchBooksControlRoute(
   pathname: string,
@@ -93,11 +107,13 @@ export async function handleBooksControlRoute(
   const mutation = request.method === "POST";
   if (!mutation && request.method !== "GET")
     return controlError("method_not_allowed", 405);
+  // An operator sends a receipt from the Register; no file goes in a chat.
+  const receipt = mutation && first === "receipts" && route.rest.length === 1;
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
     route.organisationIdRaw,
-    "admin",
+    receipt ? "operator" : "admin",
     mutation,
   );
   if (!authorized.ok) return authorized.response;
@@ -107,6 +123,11 @@ export async function handleBooksControlRoute(
     organisationId: authorized.organisationId,
   };
   const userId = authorized.authenticated.session.userId;
+  const member = async (): Promise<BooksMember> => ({
+    userId,
+    isOwner: authorized.membership.role === "owner",
+    name: (await resolveUser({ db: env.DB, userId }))?.displayName ?? "",
+  });
   const length = route.rest.length;
   if (!mutation) {
     if (length === 0) return answer(await readBooksView(scope));
@@ -119,6 +140,12 @@ export async function handleBooksControlRoute(
       MONTH.test(fourth ?? "")
     )
       return answer(await readAccountLedger(scope, second!, fourth!));
+    if (first === "documents" && length === 1) {
+      const query = documentQuery(new URL(request.url).searchParams);
+      return query === null
+        ? controlError("books_request_invalid", 422)
+        : answer(await searchBooksDocuments(scope, query));
+    }
     if (first === "documents" && DOCUMENT_ID.test(second ?? "")) {
       if (length === 2) return answer(await readBooksDocument(scope, second!));
       if (length === 3 && third === "file")
@@ -126,10 +153,10 @@ export async function handleBooksControlRoute(
     }
     return controlError("not_found", 404);
   }
-  if (first === "receipts" && length === 1) {
-    const receipt = await readReceiptForm(request);
-    if (receipt === null) return controlError("books_receipt_invalid", 422);
-    return answer(await addReceipt(scope, { userId, ...receipt }));
+  if (receipt) {
+    const form = await readReceiptForm(request);
+    if (form === null) return controlError("books_receipt_invalid", 422);
+    return answer(await addReceipt(scope, { member: await member(), ...form }));
   }
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("books_request_invalid", 422);
@@ -155,6 +182,18 @@ export async function handleBooksControlRoute(
         userId,
         requestKey: requestKey!,
         request: entry.value,
+      }),
+    );
+  }
+  if (first === "no-receipt" && length === 1) {
+    const expense = parseBooksNoReceiptRequest(body.value);
+    if (!expense.ok || !keyed)
+      return controlError("books_request_invalid", 422);
+    return answer(
+      await postNoReceipt(scope, {
+        member: await member(),
+        requestKey: requestKey!,
+        request: expense.value,
       }),
     );
   }
@@ -211,7 +250,33 @@ export async function handleBooksControlRoute(
   return controlError("not_found", 404);
 }
 
-/** The file of Add a receipt and its date: a photo or a PDF, at most 10 MB. */
+/** The search of the documents in the query, or null when it is not valid. */
+function documentQuery(params: URLSearchParams): LedgerDocumentQuery | null {
+  const query: Record<string, string | number> = {};
+  for (const name of ["from", "to"] as const) {
+    const value = params.get(name);
+    if (value === null) continue;
+    if (!DATE.test(value)) return null;
+    query[name] = value;
+  }
+  for (const name of ["minAmount", "maxAmount"] as const) {
+    const value = params.get(name);
+    if (value === null) continue;
+    if (!AMOUNT.test(value)) return null;
+    query[name] = Number(value);
+  }
+  const counterparty = params.get("counterparty");
+  if (counterparty !== null) {
+    if (counterparty.length === 0 || counterparty.length > 120) return null;
+    query["counterparty"] = counterparty;
+  }
+  return query;
+}
+
+/**
+ * The file of Add a receipt, its date and who paid (optional): a photo or a
+ * PDF, at most 10 MB.
+ */
 async function readReceiptForm(request: Request) {
   const read = await readImageForm(request, {
     field: "file",
@@ -220,16 +285,20 @@ async function readReceiptForm(request: Request) {
   });
   const bookDate = read?.form.get("bookDate");
   const file = read?.form.get("file");
+  const paidBy = read?.form.get("paidBy") ?? null;
+  const payer = BOOKS_PAID_BY.find((each) => each === paidBy) ?? null;
   if (
     read === null ||
     typeof bookDate !== "string" ||
     !DATE.test(bookDate) ||
     typeof file !== "object" ||
-    file === null
+    file === null ||
+    (paidBy !== null && payer === null)
   )
     return null;
   return {
     bookDate,
+    paidBy: payer,
     file: {
       bytes: read.image.bytes,
       contentType: read.image.contentType,

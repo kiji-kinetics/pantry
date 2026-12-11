@@ -29,6 +29,10 @@ function literalUnion<const Values extends readonly string[]>(values: Values) {
   );
 }
 const memoSchema = textLimit(Type.String({ maxLength: 200 }));
+/** The other party of an entry: the shop, the supplier or the person. */
+export const ledgerCounterpartySchema = textLimit(
+  Type.String({ maxLength: 120 }),
+);
 
 const LEDGER_ACCOUNT_KINDS = [
   "asset",
@@ -212,6 +216,8 @@ const ENTRY_FACTS = {
   period: ledgerMonthSchema,
   source: ledgerSourceSchema,
   memo: memoSchema,
+  /** "" when the entry names no other party. */
+  counterparty: ledgerCounterpartySchema,
   actor: ledgerActorSchema,
   confirmer: Type.Union([ledgerActorSchema, Type.Null()]),
   reversesEntryId: Type.Union([Type.String(), Type.Null()]),
@@ -361,7 +367,7 @@ export const ledgerDraftSchema = StrictObject({
   source: ledgerSourceSchema,
   memo: memoSchema,
   /** Who the money went to or came from, as the document names it. */
-  counterparty: textLimit(Type.String({ maxLength: 120 })),
+  counterparty: ledgerCounterpartySchema,
   /** Why the draft waits, for the person who confirms it. */
   reason: memoSchema,
   lines: Type.Array(ledgerDraftLineSchema),
@@ -396,6 +402,10 @@ export const LEDGER_DOCUMENT_KINDS = [
 ] as const;
 export type LedgerDocumentKind = (typeof LEDGER_DOCUMENT_KINDS)[number];
 
+const LEDGER_DOCUMENT_MARKS = ["original", "copy"] as const;
+const LEDGER_COPY_REASONS = ["pixels", "late"] as const;
+export type LedgerCopyReason = (typeof LEDGER_COPY_REASONS)[number];
+
 export const ledgerDocumentSchema = StrictObject({
   documentId: Type.String(),
   kind: literalUnion(LEDGER_DOCUMENT_KINDS),
@@ -405,12 +415,45 @@ export const ledgerDocumentSchema = StrictObject({
   fileName: textLimit(Type.String({ maxLength: 200 })),
   receivedAt: Type.String(),
   actor: ledgerActorSchema,
+  /** The pixels of a photo, read at the upload; null for a PDF or a file. */
+  pixelCount: Type.Union([NonNegativeInteger, Type.Null()]),
+  /**
+   * `copy` when a photo misses a scanner rule of the pack: too few pixels,
+   * or added after the input period of its entry. The entry posts all the
+   * same; the paper stays the original.
+   */
+  mark: literalUnion(LEDGER_DOCUMENT_MARKS),
+  copyReasons: Type.Array(literalUnion(LEDGER_COPY_REASONS)),
   entryIds: Type.Array(Type.String()),
 });
 export type LedgerDocument = Static<typeof ledgerDocumentSchema>;
 export const parseLedgerDocument = recordParser(
   ledgerDocumentSchema,
   "ledger.document",
+);
+
+/**
+ * A document with the facts of the live entry that it proves, for the
+ * search by date, amount and counterparty. The facts are null while no live
+ * entry has the document.
+ */
+const ledgerDocumentFoundSchema = StrictObject({
+  document: ledgerDocumentSchema,
+  bookDate: Type.Union([ledgerDateSchema, Type.Null()]),
+  amount: Type.Union([PositiveInteger, Type.Null()]),
+  counterparty: Type.Union([ledgerCounterpartySchema, Type.Null()]),
+});
+export type LedgerDocumentFound = Static<typeof ledgerDocumentFoundSchema>;
+
+const ledgerDocumentListSchema = StrictObject({
+  documents: Type.Array(ledgerDocumentFoundSchema),
+  /** True when the list stopped at its limit. */
+  truncated: Type.Boolean(),
+});
+export type LedgerDocumentList = Static<typeof ledgerDocumentListSchema>;
+export const parseLedgerDocumentList = recordParser(
+  ledgerDocumentListSchema,
+  "ledger.document_list",
 );
 
 const ledgerErasureSchema = StrictObject({

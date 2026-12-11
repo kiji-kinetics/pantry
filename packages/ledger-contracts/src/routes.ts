@@ -52,6 +52,7 @@ export const LEDGER_ROUTES = {
     access: "books:write",
   },
   add_document: { method: "POST", path: "/documents", access: "books:write" },
+  list_documents: { method: "GET", path: "/documents", access: "books:read" },
   read_document: {
     method: "GET",
     path: "/documents/:documentId",
@@ -72,6 +73,11 @@ export const LEDGER_ROUTES = {
   confirm_draft: {
     method: "POST",
     path: "/drafts/:draftId/confirm",
+    access: "books:write",
+  },
+  revise_draft: {
+    method: "POST",
+    path: "/drafts/:draftId/revise",
     access: "books:write",
   },
   dismiss_draft: {

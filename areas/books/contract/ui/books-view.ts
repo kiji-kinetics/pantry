@@ -3,6 +3,7 @@
 import { Type, type Static } from "typebox";
 
 import {
+  PositiveInteger,
   StrictObject,
   recordParser,
   textLimit,
@@ -12,6 +13,8 @@ import {
   ledgerAccountSchema,
   ledgerBooksFormSchema,
   ledgerBooksSchema,
+  ledgerCodeSchema,
+  ledgerCounterpartySchema,
   ledgerDateSchema,
   ledgerDocumentSchema,
   ledgerDraftSchema,
@@ -145,6 +148,8 @@ const booksDraftConfirmRequestSchema = StrictObject({
   version: Type.Integer({ minimum: 1 }),
   bookDate: ledgerDateSchema,
   memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+  /** The draft's counterparty when the page sends none. */
+  counterparty: Type.Optional(ledgerCounterpartySchema),
   lines: linesSchema,
 });
 export type BooksDraftConfirmRequest = Static<
@@ -166,6 +171,37 @@ export type BooksDraftDismissRequest = Static<
 export const parseBooksDraftDismissRequest = recordParser(
   booksDraftDismissRequestSchema,
   "books.draft_dismiss",
+);
+
+/**
+ * Who paid an expense: the cash drawer, a card of the shop, or the member
+ * with their own money. It names the credit line of the entry.
+ */
+export const BOOKS_PAID_BY = ["drawer", "card", "me"] as const;
+export type BooksPaidBy = (typeof BOOKS_PAID_BY)[number];
+const booksPaidBySchema = Type.Union(
+  BOOKS_PAID_BY.map((value) => Type.Literal(value)),
+);
+
+/**
+ * "No receipt": an expense whose receipt is lost. The member gives the payee
+ * and the purpose, and the expense posts with no document.
+ */
+const booksNoReceiptRequestSchema = StrictObject({
+  bookDate: ledgerDateSchema,
+  payee: textLimit(Type.String({ minLength: 1, maxLength: 120 })),
+  purpose: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+  /** With tax, in yen. */
+  amount: PositiveInteger,
+  /** The expense account; the tax category is its own when none is given. */
+  accountCode: ledgerCodeSchema,
+  taxCategory: Type.Optional(ledgerCodeSchema),
+  paidBy: booksPaidBySchema,
+});
+export type BooksNoReceiptRequest = Static<typeof booksNoReceiptRequestSchema>;
+export const parseBooksNoReceiptRequest = recordParser(
+  booksNoReceiptRequestSchema,
+  "books.no_receipt",
 );
 
 /** The files that Add a receipt takes: a photo or a PDF, at most 10 MB. */

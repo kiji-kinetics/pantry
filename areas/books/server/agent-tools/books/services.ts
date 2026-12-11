@@ -1,6 +1,9 @@
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
-import type { LedgerLineInput } from "@kiji-kinetics/ledger-contracts";
+import type {
+  LedgerDocumentQuery,
+  LedgerLineInput,
+} from "@kiji-kinetics/ledger-contracts";
 
 /** What the agent asks of the books (Plan 110). */
 export type LedgerReadRequest =
@@ -9,7 +12,8 @@ export type LedgerReadRequest =
   | Readonly<{ view: "account_ledger"; month: string; accountCode: string }>
   | Readonly<{ view: "entries"; month: string }>
   | Readonly<{ view: "source"; sourceKind: string; sourceId: string }>
-  | Readonly<{ view: "drafts" }>;
+  | Readonly<{ view: "drafts" }>
+  | Readonly<{ view: "documents"; query: LedgerDocumentQuery }>;
 
 export type LedgerEntryReverseRequest = Readonly<{
   entryId: string;

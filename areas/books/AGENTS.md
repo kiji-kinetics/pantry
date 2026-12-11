@@ -12,7 +12,11 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `pantry-ledger`) with `@kiji-kinetics/ledger-contracts` and `@kiji-kinetics/ledger-client`.
 - **Agent tool family** (`server/agent-tools/books/`): `ledger_read` and `ledger_entry_reverse`.
   With `correction`, the reversal card also posts the corrected entry, as an edit on the page does.
-  `ledger_read` view `drafts` lists the rows that wait; a person confirms them on the page.
+  `ledger_read` view `drafts` lists the rows that wait; a person confirms them on the page. View
+  `documents` searches the receipts and bills by date, amount and counterparty.
+- **Server modules:** `server/books.ts` (setup, months, manual entries, reversals, corrections),
+  `server/receipts.ts` (Add a receipt with who paid, the rows that wait, "No receipt", the
+  document search) and `server/ledger-scope.ts` (the client of the books and the refusals).
 - **Portal feature** (`ui/features/books/`): the Books page, a workbook of one month on the shared
   `SheetGrid`: the Journal sheet (new entries and edits are rows of the grid) and the Accounts
   sheet (the trial balance and the ledger of one account). The setup types the opening balances
@@ -58,4 +62,15 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   PDF of at most 10 MB.
 - **The end of the books.** The purge of an Organisation erases its books in the engine before
   the D1 erase (`eraseOrganisationBooks`).
-- **Only an admin and the owner** read the books, on the page and through the agent.
+- **Only an admin and the owner** read the books, on the page and through the agent. An
+  operator may only add a receipt (`POST …/books/receipts`, the Register route); the answer is
+  the row of their own file.
+- **Who paid** names the credit line: the drawer is 仮払金 (the day close clears it), a card of
+  the shop is 未払金 (its one card sub-account, else none), and a member's own money is 未払金 of
+  a person sub-account `member-<user id>` that the first payment adds, or 役員借入金 (company)
+  or 事業主借 (sole proprietor) for the owner.
+- **"No receipt"** posts an expense with no document, keyed by the request: the payee is the
+  counterparty, the purpose the memo. A purchase line takes 少額特例 under ¥10,000 with tax, else
+  控除不可. Books never warns about tax on the page (owner rule).
+- **The mark `copy`** of a receipt photo comes from the engine (the pack's scanner rule); it
+  never stops a post.

@@ -1,13 +1,30 @@
 // The evidence files of the books (Plan 110). A file lives in R2 under
 // `books/<booksId>/<sha256>`; its row never changes. The same bytes give the
-// same document, so a second upload adds nothing.
+// same document, so a second upload adds nothing. The mark `copy` is not
+// stored: it follows from the pixel count, the arrival and the date of the
+// first entry that the document proves, by the scanner rule of the pack.
 import type {
   LedgerActor,
+  LedgerCopyReason,
   LedgerDocument,
+  LedgerDocumentFound,
   LedgerDocumentKind,
+  LedgerDocumentList,
+  LedgerDocumentQuery,
 } from "@kiji-kinetics/ledger-contracts";
 
-import { sqlActor, sqlNumber, sqlRows, sqlText, type SqlRow } from "./sql.ts";
+import type { LedgerScannerRule } from "./packs/pack.ts";
+import {
+  sqlActor,
+  sqlNumber,
+  sqlOptionalText,
+  sqlRows,
+  sqlText,
+  type SqlRow,
+} from "./sql.ts";
+
+/** A document search answers at most this many documents. */
+const DOCUMENT_LIST_LIMIT = 500;
 
 export type LedgerBucket = Readonly<{
   put(
@@ -26,6 +43,7 @@ export function documentPrefix(booksId: string): string {
 
 export function readDocument(
   sql: SqlStorage,
+  rule: LedgerScannerRule | null,
   where: Readonly<{ documentId: string } | { sha256: string }>,
 ): LedgerDocument | undefined {
   const row =
@@ -40,7 +58,7 @@ export function readDocument(
           "SELECT * FROM ledger_document WHERE sha256 = ?",
           where.sha256,
         )[0];
-  return row === undefined ? undefined : documentOf(sql, row);
+  return row === undefined ? undefined : documentOf(sql, rule, row);
 }
 
 export function insertDocument(
@@ -55,10 +73,11 @@ export function insertDocument(
     fileName: string;
     receivedAt: string;
     actor: LedgerActor;
+    pixelCount: number | null;
   }>,
 ): void {
   sql.exec(
-    "INSERT INTO ledger_document (document_id, kind, sha256, r2_key, content_type, byte_size, file_name, received_at, actor_kind, actor_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO ledger_document (document_id, kind, sha256, r2_key, content_type, byte_size, file_name, received_at, actor_kind, actor_id, pixel_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     row.documentId,
     row.kind,
     row.sha256,
@@ -69,6 +88,7 @@ export function insertDocument(
     row.receivedAt,
     row.actor.kind,
     row.actor.id,
+    row.pixelCount,
   );
 }
 
@@ -93,28 +113,159 @@ export async function eraseDocumentFiles(
 }
 
 /** Each document of the books, in the order of arrival. */
-export function listDocuments(sql: SqlStorage): LedgerDocument[] {
+export function listDocuments(
+  sql: SqlStorage,
+  rule: LedgerScannerRule | null,
+): LedgerDocument[] {
   return sqlRows(
     sql,
     "SELECT * FROM ledger_document ORDER BY received_at, document_id",
-  ).map((row) => documentOf(sql, row));
+  ).map((row) => documentOf(sql, rule, row));
 }
 
-function documentOf(sql: SqlStorage, row: SqlRow): LedgerDocument {
+/**
+ * The documents with the facts of the live entry that each one proves (the
+ * last one linked), newest date first. Each filter narrows the list; the
+ * filters work together.
+ */
+export function searchDocuments(
+  sql: SqlStorage,
+  rule: LedgerScannerRule | null,
+  query: LedgerDocumentQuery,
+): LedgerDocumentList {
+  const where: string[] = [];
+  const bindings: (string | number)[] = [];
+  if (query.from !== undefined) {
+    where.push("facts.book_date >= ?");
+    bindings.push(query.from);
+  }
+  if (query.to !== undefined) {
+    where.push("facts.book_date <= ?");
+    bindings.push(query.to);
+  }
+  if (query.minAmount !== undefined) {
+    where.push("facts.amount >= ?");
+    bindings.push(query.minAmount);
+  }
+  if (query.maxAmount !== undefined) {
+    where.push("facts.amount <= ?");
+    bindings.push(query.maxAmount);
+  }
+  if (query.counterparty !== undefined) {
+    where.push("instr(lower(facts.counterparty), lower(?)) > 0");
+    bindings.push(query.counterparty);
+  }
+  const rows = sqlRows(
+    sql,
+    `WITH live AS (
+      SELECT d.document_id,
+        (SELECT e.entry_id FROM ledger_entry_document x
+          JOIN ledger_entry e ON e.entry_id = x.entry_id
+          WHERE x.document_id = d.document_id
+            AND NOT EXISTS (SELECT 1 FROM ledger_entry r WHERE r.reverses_entry_id = e.entry_id)
+          ORDER BY x.linked_at DESC, x.entry_id DESC LIMIT 1) AS entry_id
+      FROM ledger_document d
+    ), dated AS (
+      SELECT live.document_id, e.book_date, e.counterparty,
+        (SELECT SUM(l.amount) FROM ledger_line l WHERE l.entry_id = e.entry_id AND l.side = 'debit') AS amount
+      FROM live LEFT JOIN ledger_entry e ON e.entry_id = live.entry_id
+    )
+    SELECT d.*, facts.book_date AS fact_date, facts.amount AS fact_amount, facts.counterparty AS fact_counterparty
+    FROM ledger_document d JOIN dated facts ON facts.document_id = d.document_id
+    ${where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`}
+    ORDER BY COALESCE(facts.book_date, substr(d.received_at, 1, 10)) DESC, d.document_id
+    LIMIT ?`,
+    ...bindings,
+    DOCUMENT_LIST_LIMIT + 1,
+  );
+  return {
+    documents: rows
+      .slice(0, DOCUMENT_LIST_LIMIT)
+      .map((row): LedgerDocumentFound => {
+        const amount = row["fact_amount"];
+        return {
+          document: documentOf(sql, rule, row),
+          bookDate: sqlOptionalText(row, "fact_date"),
+          amount: typeof amount === "number" ? amount : null,
+          counterparty: sqlOptionalText(row, "fact_counterparty"),
+        };
+      }),
+    truncated: rows.length > DOCUMENT_LIST_LIMIT,
+  };
+}
+
+function documentOf(
+  sql: SqlStorage,
+  rule: LedgerScannerRule | null,
+  row: SqlRow,
+): LedgerDocument {
   const documentId = sqlText(row, "document_id");
+  const kind = sqlText(row, "kind") as LedgerDocumentKind;
+  const receivedAt = sqlText(row, "received_at");
+  const pixels = row["pixel_count"];
+  const pixelCount = typeof pixels === "number" ? pixels : null;
+  const links = sqlRows(
+    sql,
+    "SELECT x.entry_id, e.book_date FROM ledger_entry_document x JOIN ledger_entry e ON e.entry_id = x.entry_id WHERE x.document_id = ? ORDER BY x.linked_at, x.entry_id",
+    documentId,
+  );
+  const firstDate =
+    links[0] === undefined ? null : sqlText(links[0], "book_date");
+  const copyReasons =
+    rule === null || kind !== "receipt_photo"
+      ? []
+      : scannerMisses(rule, pixelCount, receivedAt, firstDate);
   return {
     documentId,
-    kind: sqlText(row, "kind") as LedgerDocumentKind,
+    kind,
     sha256: sqlText(row, "sha256"),
     contentType: sqlText(row, "content_type"),
     byteSize: sqlNumber(row, "byte_size"),
     fileName: sqlText(row, "file_name"),
-    receivedAt: sqlText(row, "received_at"),
+    receivedAt,
     actor: sqlActor(row, "actor")!,
-    entryIds: sqlRows(
-      sql,
-      "SELECT entry_id FROM ledger_entry_document WHERE document_id = ? ORDER BY linked_at, entry_id",
-      documentId,
-    ).map((link) => sqlText(link, "entry_id")),
+    pixelCount,
+    mark: copyReasons.length === 0 ? "original" : "copy",
+    copyReasons,
+    entryIds: links.map((link) => sqlText(link, "entry_id")),
   };
+}
+
+/** The scanner rules that a photo misses; none for a photo that keeps them. */
+function scannerMisses(
+  rule: LedgerScannerRule,
+  pixelCount: number | null,
+  receivedAt: string,
+  bookDate: string | null,
+): LedgerCopyReason[] {
+  const misses: LedgerCopyReason[] = [];
+  if (pixelCount !== null && pixelCount < rule.minPixels) misses.push("pixels");
+  if (
+    bookDate !== null &&
+    receivedAt.slice(0, 10) > inputDeadline(rule, bookDate)
+  )
+    misses.push("late");
+  return misses;
+}
+
+/** The last day of the input period: the months, then the business days. */
+function inputDeadline(rule: LedgerScannerRule, bookDate: string): string {
+  const [year, month, day] = bookDate.split("-").map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  const monthEnd = new Date(
+    Date.UTC(year, month - 1 + rule.inputMonths + 1, 0),
+  ).getUTCDate();
+  const date = new Date(
+    Date.UTC(year, month - 1 + rule.inputMonths, Math.min(day, monthEnd)),
+  );
+  let left = rule.inputBusinessDays;
+  while (left > 0) {
+    date.setUTCDate(date.getUTCDate() + 1);
+    const weekday = date.getUTCDay();
+    if (weekday !== 0 && weekday !== 6) left -= 1;
+  }
+  return date.toISOString().slice(0, 10);
 }

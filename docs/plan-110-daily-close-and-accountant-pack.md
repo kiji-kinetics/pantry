@@ -968,9 +968,17 @@ Each phase ships alone and is useful alone.
    (11 December 2026, with the Books workbook): the draft machine of the engine
    (`ledger_draft`, migration step 2, `decision_stale`), the rows that wait on top of the
    journal, the document band, and **Add a receipt** on the Books page for an admin and the
-   owner, which makes a row for the person to fill in. Still in this phase: the model read,
-   the auto-post limit, who paid, "No receipt", the mark `copy`, the Register route for an
-   operator, the Documents list, `ledger_draft_propose` and a receipt photo from Slack.
+   owner, which makes a row for the person to fill in. Slice 1 (11 December 2026, server
+   only): migration step 3 (the counterparty of an entry, the pixel count of a photo), the
+   mark `copy` derived from the pack's scanner rule, the document search (`list_documents`,
+   the agent's `ledger_read` view `documents`), `revise_draft`, who paid on **Add a
+   receipt**, the upload route for an operator, and "No receipt" (`POST …/books/no-receipt`).
+   Phases 2 and 7 are not built, so a drawer payment credits 仮払金 with no day close to
+   clear it yet, and "No receipt" has no bank or card line to match. Still in this phase:
+   the model read with the auto-post limit and `ledger_draft_propose` (slice 2); the page
+   controls for who paid and "No receipt", the Documents sheet, the mark in the band and the
+   Register button (slice 3, after the UI polish); the office rule template; and a receipt
+   photo from Slack.
 6. **Fixed entries.** Contracts, loans and their schedules.
 7. **Bank, card and wages.** The statement upload with no line two times, the matching of
    one line to many entries, cards, cash to the bank, the receipt asks, the payroll CSV, the

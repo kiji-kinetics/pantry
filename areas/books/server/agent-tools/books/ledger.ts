@@ -24,6 +24,7 @@ export const ledgerRead = defineBooksTool({
     "view account_ledger: the 総勘定元帳 of accountCode in month, with a running balance. view entries: each entry of month with its lines. " +
     "view source: the entries of one source (sourceKind and sourceId), such as a reversal and its replacement. " +
     "view drafts: the rows that wait for a person on the Books page, of every month, such as a receipt that a person added; a line may lack its account or its amount. A person fills them in and confirms them on the Books page: say what waits, and what to fill in. " +
+    "view documents: the receipts and bills of the books, with the date, the amount and the counterparty of the entry that each one proves; search with from and to (YYYY-MM-DD), minAmount and maxAmount (yen), and part of counterparty, alone or together. mark copy means that the paper stays the original. " +
     "Amounts are yen, with tax. Do not post amounts to a Slack channel.",
   input: Type.Object(
     {
@@ -34,6 +35,7 @@ export const ledgerRead = defineBooksTool({
         Type.Literal("entries"),
         Type.Literal("source"),
         Type.Literal("drafts"),
+        Type.Literal("documents"),
       ]),
       month: Type.Union([
         textLimit(Type.String({ maxLength: 7 })),
@@ -49,6 +51,17 @@ export const ledgerRead = defineBooksTool({
       ]),
       sourceId: Type.Union([
         textLimit(Type.String({ maxLength: 128 })),
+        Type.Null(),
+      ]),
+      from: Type.Union([
+        textLimit(Type.String({ maxLength: 10 })),
+        Type.Null(),
+      ]),
+      to: Type.Union([textLimit(Type.String({ maxLength: 10 })), Type.Null()]),
+      minAmount: Type.Union([Type.Integer({ minimum: 0 }), Type.Null()]),
+      maxAmount: Type.Union([Type.Integer({ minimum: 0 }), Type.Null()]),
+      counterparty: Type.Union([
+        textLimit(Type.String({ maxLength: 120 })),
         Type.Null(),
       ]),
     },
@@ -67,6 +80,25 @@ export const ledgerRead = defineBooksTool({
         return { view: "overview" };
       case "drafts":
         return { view: "drafts" };
+      case "documents": {
+        for (const date of [input.from, input.to])
+          if (date !== null && !DATE.test(date))
+            throw new ProposalArgumentError(
+              "ledger_read view documents needs from and to as YYYY-MM-DD, such as 2026-12-01, or null.",
+            );
+        return {
+          view: "documents",
+          query: {
+            ...(input.from === null ? {} : { from: input.from }),
+            ...(input.to === null ? {} : { to: input.to }),
+            ...(input.minAmount === null ? {} : { minAmount: input.minAmount }),
+            ...(input.maxAmount === null ? {} : { maxAmount: input.maxAmount }),
+            ...(input.counterparty === null || input.counterparty.trim() === ""
+              ? {}
+              : { counterparty: input.counterparty.trim() }),
+          },
+        };
+      }
       case "trial_balance":
         return { view: "trial_balance", month: month() };
       case "entries":

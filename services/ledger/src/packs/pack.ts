@@ -8,6 +8,14 @@ import type {
   LedgerTaxCategory,
 } from "@kiji-kinetics/ledger-contracts";
 
+export type LedgerScannerRule = Readonly<{
+  /** The fewest pixels of a photo that keeps the original. */
+  minPixels: number;
+  /** The input period after the date of the entry: months, then business days. */
+  inputMonths: number;
+  inputBusinessDays: number;
+}>;
+
 export type LedgerPackData = Readonly<{
   /**
    * The version of the pack. A new version only adds a tax category or an
@@ -18,6 +26,12 @@ export type LedgerPackData = Readonly<{
   version: number;
   taxCategories: readonly LedgerTaxCategory[];
   invoiceStates: readonly LedgerInvoiceState[];
+  /**
+   * The rules of a receipt photo kept in place of its paper, or null when
+   * the country has none. A photo that misses one still proves its entry; its
+   * document gets the mark `copy`.
+   */
+  scannerRule: LedgerScannerRule | null;
   /** The chart of a form, or undefined when the app gives its own chart. */
   chart(form: LedgerBooksForm):
     | Readonly<{

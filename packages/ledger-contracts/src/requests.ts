@@ -14,6 +14,7 @@ import {
   ledgerActorSchema,
   ledgerBooksFormSchema,
   ledgerCodeSchema,
+  ledgerCounterpartySchema,
   ledgerCurrencySchema,
   ledgerDateSchema,
   ledgerMonthSchema,
@@ -69,6 +70,7 @@ const postLedgerEntrySchema = StrictObject({
   bookDate: ledgerDateSchema,
   source: ledgerSourceSchema,
   memo: memoSchema,
+  counterparty: Type.Optional(ledgerCounterpartySchema),
   actor: ledgerActorSchema,
   confirmer: Type.Optional(ledgerActorSchema),
   /** The entry that this one corrects. That entry must be reversed first. */
@@ -198,18 +200,20 @@ const draftLineInputSchema = StrictObject({
   memo: Type.Optional(memoSchema),
 });
 
+const draftLinesSchema = Type.Array(draftLineInputSchema, {
+  minItems: 1,
+  maxItems: LEDGER_ENTRY_LINE_LIMIT,
+});
+
 const createLedgerDraftSchema = StrictObject({
   bookDate: ledgerDateSchema,
   /** The key of the draft, and the source of the entry that it posts. */
   source: ledgerSourceSchema,
   memo: memoSchema,
-  counterparty: Type.Optional(textLimit(Type.String({ maxLength: 120 }))),
+  counterparty: Type.Optional(ledgerCounterpartySchema),
   reason: Type.Optional(memoSchema),
   /** A line may lack its account or its amount; the confirm completes it. */
-  lines: Type.Array(draftLineInputSchema, {
-    minItems: 1,
-    maxItems: LEDGER_ENTRY_LINE_LIMIT,
-  }),
+  lines: draftLinesSchema,
   documentIds: Type.Optional(documentIdsSchema),
   actor: ledgerActorSchema,
 });
@@ -225,14 +229,39 @@ const confirmLedgerDraftSchema = StrictObject({
   /** The entry as the person confirms it: the draft's values or their edit. */
   bookDate: ledgerDateSchema,
   memo: memoSchema,
+  /** The default is the draft's counterparty. */
+  counterparty: Type.Optional(ledgerCounterpartySchema),
   lines: linesSchema,
-  /** The person who confirms; the entry keeps the draft's actor. */
+  /**
+   * Who confirms: a person, or the app when its rule posts the draft with no
+   * person (a receipt under the limit). The entry keeps the draft's actor.
+   */
   actor: ledgerActorSchema,
 });
 export type ConfirmLedgerDraft = Static<typeof confirmLedgerDraftSchema>;
 export const parseConfirmLedgerDraft = recordParser(
   confirmLedgerDraftSchema,
   "ledger.confirm_draft",
+);
+
+/**
+ * New values of a waiting draft, such as the fields that a model read from
+ * its receipt. The draft gets the next version, so a person who saw the
+ * version before gets `decision_stale` and sees the new values.
+ */
+const reviseLedgerDraftSchema = StrictObject({
+  version: PositiveInteger,
+  bookDate: ledgerDateSchema,
+  memo: memoSchema,
+  counterparty: ledgerCounterpartySchema,
+  reason: memoSchema,
+  lines: draftLinesSchema,
+  actor: ledgerActorSchema,
+});
+export type ReviseLedgerDraft = Static<typeof reviseLedgerDraftSchema>;
+export const parseReviseLedgerDraft = recordParser(
+  reviseLedgerDraftSchema,
+  "ledger.revise_draft",
 );
 
 const dismissLedgerDraftSchema = StrictObject({
@@ -264,6 +293,22 @@ export type LedgerEntryQuery = Readonly<{
   accountCode?: string;
   sourceKind?: string;
   sourceId?: string;
+  /** The exact counterparty of the entry. */
+  counterparty?: string;
   /** The `nextCursor` of the page before. */
   cursor?: string;
+}>;
+
+/**
+ * The search of the documents (電子帳簿保存法): by the date, the amount and
+ * the counterparty of the entry that a document proves, each with a range,
+ * alone or together. No filter lists each document.
+ */
+export type LedgerDocumentQuery = Readonly<{
+  from?: string;
+  to?: string;
+  minAmount?: number;
+  maxAmount?: number;
+  /** Part of the counterparty. */
+  counterparty?: string;
 }>;
