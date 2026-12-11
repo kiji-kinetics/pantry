@@ -1,9 +1,10 @@
 # Plan 112 — Chat expiry, and chat history as a part of a plan
 
-Status: proposed, 11 December 2026. Nothing is built. The facts are from `origin/dev`
-`074c91a59`. The owner decided the periods of the base rule on the same day: 30 days with
-no activity, then 30 more days, then the delete. The owner also decided the business model:
-a more expensive plan keeps the chats, as Slack does.
+Status: proposed, 11 December 2026. Phase 1 done on 12 December 2026: the sizes and the
+prices below are measured (see "Measured in production"). Nothing else is built. The facts
+are from `origin/dev` `074c91a59`. The owner decided the periods of the base rule on 11
+December: 30 days with no activity, then 30 more days, then the delete. The owner also
+decided the business model: a more expensive plan keeps the chats, as Slack does.
 
 Owner: three parts. Conversations (`foundation/conversation`) gets the expiry rule and the
 system delete. The Actor runtime (`foundation/actor-runtime`) gets a way to retire an erased
@@ -18,34 +19,41 @@ to pay for the higher plan.
 
 ## Economics
 
-The sizes are estimates: 10 staff, 5 new chats a day for each person, 100 KB and 8 messages
-for each chat. Phase 1 measures the real values in production.
+The rate of use is an estimate: a busy shop has 10 staff, and each person starts 5 chats a
+day, so 18,250 chats a year. Production has one test Organisation, so the rate cannot be
+measured yet. The size of a chat is measured: about 1.6 MB, and 99% of it is outside D1
+(see "Measured in production"). The costs below count only the part above the amounts
+that the account includes.
 
-- **Value.** The chat list stays short with no work of a person. The database of a cell
+- **Value.** The chat list stays short with no work of a person. The storage of a shop
   stops its growth. The higher plan gets a feature that costs almost nothing to give.
 - **Shop cost.** None on the base plan. The price of the higher plan is a later decision
   (D2), because Pantry billing is closed in production today.
-- **Platform cost today, with no expiry.** One shop adds 18,250 chats and about 1.8 GB to
-  the regional D1 each year: $1.37 more each month, for each year of history. The money is
-  small. The limits are not: see "Why the growth matters".
-- **Platform cost with the base rule.** One shop holds about 3,000 chats and 0.3 GB at each
-  time: $0.23 a month. With 7 + 7 days it is $0.05. The owner chose 30 + 30, because a
-  person who returns from two weeks of leave must find their chats.
-- **Platform cost of the higher plan.** A kept chat that is older than 60 days moves to R2
-  (phase 4). One year of history of one shop is then $0.03 a month, not $1.37. Five years
-  cost $0.14 a month.
+- **Platform cost today, with no expiry.** A busy shop adds about 26 GB of Durable Object
+  storage, 2.6 GB of R2 and 180 MB of D1 each year. That is $5.40 more each month, for
+  each year of history, and $5.23 of it is the storage of the Case and Session Actors.
+- **Platform cost with the base rule.** A busy shop holds about 3,000 chats at each time:
+  4.3 GB of Actor storage, $0.89 a month. With 7 + 7 days it is $0.21. The owner chose
+  30 + 30, because a person who returns from two weeks of leave must find their chats.
+- **Platform cost of the higher plan.** A kept chat that is older than 60 days goes cold
+  (phase 4): its Actors are erased and its transcript moves to R2. One year of history of a
+  busy shop is then about 180 MB of R2, $0.003 a month. Five years cost $0.02 a month.
+  Without cold chats, each year of history costs $5.40 a month.
 - **Build cost.** About 16 work days for phases 1 to 5. Phases 1 to 3 are 8 days and give
   the base rule.
 
 ## Why the growth matters
 
+- **The storage of the Actors.** Each chat has one Case Actor and, on average, 1.6
+  Session Actors. Together they store about 1.43 MB in Durable Object SQLite, which
+  Cloudflare bills since January 2026. This is the cost that grows.
 - **The database limit.** The text of each chat is one `state_json` value of at most
   960,000 bytes in the regional D1 of the cell. All Organisations of a cell share that
-  database. One D1 database holds 10 GB at most. With no expiry, six shops of the estimated
-  size fill one cell in about one year.
-- **The Actor count.** Each step of a chat request runs in a new Session Actor. One chat of
-  8 messages has at least 9 Actors: one Case and 8 Sessions. One shop adds about 160,000
-  Actors each year.
+  database, and it holds 10 GB at most. A chat has about 9.8 kB there, so one cell holds
+  about 56 years of a busy shop. With no expiry, 50 busy shops fill a cell in about one
+  year.
+- **The Actor count.** Each step of a chat request runs in a new Session Actor. A chat has
+  2.6 Actors on average, so a busy shop adds about 47,000 Actors each year.
 - **The daily file collection calls each Actor.** `collectOrganisationAttachments` reads the
   whole Actor registry of the Organisation. It calls each Case and Session Actor that is not
   `retired`, one after another, in one cron run. A run with 100,000 calls does not end in
@@ -81,10 +89,14 @@ for each chat. Phase 1 measures the real values in production.
 - **The delete by a person** (`deleteArchivedChat` in
   `foundation/conversation/chat/deletion.ts`). Only the owner of the chat deletes it, and
   only when their own state is `archived`, the work is `ready` or `failed`, and no input
-  waits. The delete erases each
-  fork, empties each Session Actor of the Case with its R2 objects
-  (`erasePortalChatSession`), and deletes the `portal_conversation` row and the
+  waits. The delete erases each fork, empties each Session Actor of the Case with its R2
+  objects (`erasePortalChatSession`), and deletes the `portal_conversation` row and the
   `case_project` row. A `portal_chat_deletion` row keeps the receipt.
+- **How a Session is emptied.** `eraseActorContentSql` deletes the rows of each table, but
+  keeps the tables and the indexes. The Session then writes its erasure record as a new
+  storage key. The SQLite file can keep its size after a row delete. Other erases
+  (`eraseUnregisteredState`, the discard of a quarantined Case) use `deleteAll()`, which
+  removes the whole database.
 - **What the delete leaves.** The Case Actor keeps its journal. The registry rows of the
   Case and of each Session stay `active`, so the daily collection still calls each one. The
   receipt row stays for all time.
@@ -101,11 +113,61 @@ for each chat. Phase 1 measures the real values in production.
   Organisation. Paid use is closed in production (ORG-02).
 - **Books documents are safe.** The Books keep their own copy of each receipt photo and
   bill, under `books/<booksId>/<sha256>` in the bucket of the engine (Plan 110).
-- **Memory evidence** names records of a Case, and the Case stays after a delete today.
+- **Memory evidence** names records of a Case. The Memory page reads the Case Actor
+  (`readMetadata` in `areas/brain/server/memory/access.ts`) at each read of the evidence.
+  An erased or missing Case shows the evidence as `unreadable`.
+- **The Activity graph** reads the records of the Case Actor. The Activity list reads
+  `case_project`, which the delete removes, so a deleted chat leaves the list.
+- **A fork reads the Sessions.** `foundation/conversation/chat/forks.ts` resolves the
+  Session Actors of the source chat at the time of the fork and copies their history into
+  `portal_chat_fork.history_json`. A chat with erased Sessions has no source for a fork.
+- **The chat tables have no index on the age.** `portal_conversation` has its primary key
+  and two unique keys only. The list read orders by `last_activity_at` through a view. The
+  two indexes of `portal_conversation_user` are for the pin and the archive order of one
+  member.
 
-Not checked, for phase 1: the indexes of `portal_conversation`, the size of a Case journal,
-what a fork needs from the Sessions of a finished step, and what the Brain pages show for
-a Case with no chat.
+## Measured in production
+
+Read on 12 December 2026 from the Kiji account, read-only: `pantry-organisation-apac`
+(D1), `pantry-archive-apac` (R2) and the Durable Object SQLite storage of 11 December.
+Production has one Organisation, a test shop that is 10 days old. It has 9 Portal chats
+from 5 days, 15 Cases and 24 Sessions. The sample is small: it gives the size of a chat,
+not the rate of use.
+
+| Store                              | Measured                                     | For each chat          |
+| ---------------------------------- | -------------------------------------------- | ---------------------- |
+| D1, `portal_conversation`          | 9 chats, 88,594 bytes; p50 6.9 kB, max 30 kB | 9.8 kB                 |
+| D1, the whole regional database    | 3.3 MB (schema, menu, Organisation rows)     | not for each chat      |
+| Durable Objects, `SessionDO`       | 17,360 kB for 24 Sessions: 723 kB each       | 1.16 MB (1.6 Sessions) |
+| Durable Objects, `CaseDO`          | 3,612 kB for 15 Cases: 241 kB each           | 0.25 MB                |
+| R2, `harness-checkpoints/`         | 21 objects, 2,118 kB: 88 kB for each Session | 0.14 MB                |
+| Actors in the registry, all active | 15 Cases, 24 Sessions, 1 Connector, 1 Org    | 2.6                    |
+
+- A chat is about 1.6 MB, and 99% of it is outside D1. The Session Actors are 74% of it,
+  and 83% with their R2 checkpoints.
+- A timeline entry is about 1.5 kB of `state_json`. The largest chat has 25 entries.
+- No chat is pinned, archived, forked or deleted. Each chat is younger than 30 days.
+- A part of the 723 kB of a Session is fixed: the tables and indexes of an empty Session.
+  The size of that part is not measured. If it is large, the bytes of a chat follow the
+  number of Sessions, not the number of messages, and a row delete frees little (see
+  section 2).
+- Not measured: the rate of use of real staff, the bytes of an empty and of an erased
+  Session, and the Organisation-level growth of `OrganisationDO` (824 kB).
+
+Prices, read on 12 December 2026 from the Cloudflare pages for Workers Paid:
+
+| Item                         | Included each month | Price above it    |
+| ---------------------------- | ------------------- | ----------------- |
+| D1 storage                   | 5 GB                | $0.75 a GB-month  |
+| D1 rows written              | 50 million          | $1.00 a million   |
+| Durable Object SQLite stored | 5 GB-month          | $0.20 a GB-month  |
+| Durable Object requests      | 1 million           | $0.15 a million   |
+| R2 Standard storage          | 10 GB-month         | $0.015 a GB-month |
+
+- D1: one database holds 10 GB, and Cloudflare does not raise it. A row holds 2 MB.
+- Durable Objects: one object holds 10 GB. SQLite storage billing started in January 2026.
+- R2: the price becomes $0.0185 a GB-month on 15 March 2027 for this account.
+- The included amounts are for the whole account, not for one shop.
 
 ## Design
 
@@ -138,10 +200,16 @@ is the time in the list.
 - `deleteArchivedChat` becomes two admissions on one shared erase: the request of a person
   (the checks of today) and the expiry (the checks of this plan). The expiry uses the
   operation id `expire_<digest>` and the user id of the chat's owner for the receipt row.
-- The shared erase gets two more steps, for both admissions:
+- The shared erase gets three more steps, for both admissions:
   1. It empties the Case Actor, unless a record cites the Case (see section 3).
-  2. It retires the registry rows of the Case and of its Sessions, through a new registry
-     function for an Actor that is `active` and empty.
+  2. It removes the whole SQLite database of each erased Actor with `deleteAll()`, if
+     phase 2 shows that the row delete of today keeps the stored bytes. Most of the bytes
+     of a chat are in its Sessions, so the expiry saves money only when this step frees
+     them.
+  3. It retires the registry rows of the Case and of its Sessions, through a new registry
+     function for an Actor that is `active` and empty. The retired row is then the record
+     of the erase, in place of the storage key of the Session. A repeated erase that finds
+     a retired row is complete.
 - The pass deletes a `portal_chat_deletion` receipt that is older than 90 days.
 - **The first run.** No chat is deleted in the first 30 days after the release. In that
   time, each old chat shows its date, and the Portal shows one notice about the rule.
@@ -163,16 +231,19 @@ is the time in the list.
 
 ### 5. Cold chats (the higher plan)
 
-A plan that keeps each chat in the D1 of the cell brings the database limit back. Thus a
-kept chat goes cold at the age at which the base plan deletes it.
+A plan that keeps each chat as it is keeps its Case and Session Actors: about 1.43 MB of
+Actor storage for each chat, $5.23 a month for each year of a busy shop. Thus a kept chat
+goes cold at the age at which the base plan deletes it.
 
-- The transcript moves to one R2 object. The `portal_conversation` row keeps the title, the
-  times and the key. The Sessions are erased and retired, as in a delete.
+- The transcript moves to one R2 object of about 10 kB. The `portal_conversation` row keeps
+  the title, the times and the key. The Sessions are erased and retired, as in a delete.
 - A person opens a cold chat and reads it, with one more read from R2.
 - A new message in a cold chat moves the transcript back. The new step runs in a new
   Session, which reads the Case journal, as each step does today.
+- A fork reads the Sessions of its source today, and a cold chat has none. Phase 4 decides
+  between a fork from the R2 transcript and no fork of a cold chat.
 - A pinned chat on the base plan also goes cold at that age. A pin then costs R2 size, not
-  D1 size.
+  Actor storage.
 
 ### 6. Hide, then delete (the Slack model)
 
@@ -181,7 +252,7 @@ delete at 60 days gives no such moment: an upgrade keeps only the chats of the f
 
 - With cold chats, the base plan can hide a chat at 60 days and delete it at one year. The
   archived view then shows "12 older chats. Upgrade to read them."
-- The cost is the R2 size of one year of chats: about $0.03 a month for each shop.
+- The cost is the R2 size of one year of cold chats: about $0.003 a month for a busy shop.
 - This is decision D3. It needs phase 4.
 
 ### 7. The agent
@@ -192,30 +263,29 @@ delete at 60 days gives no such moment: an upgrade keeps only the chats of the f
 
 ## Cost of each tenant
 
-Prices of the Workers Paid plan, from memory: D1 size $0.75 a GB-month, D1 rows written $1
-a million, Durable Object requests $0.15 a million, R2 size $0.015 a GB-month. Phase 1
-checks these numbers and the 10 GB limit against the price page.
+The prices are in "Measured in production".
 
 - **An idle Organisation, 30 days: $0 more.** The daily pass exists. The new step makes one
   indexed read, finds no chat, and writes nothing. It wakes no Actor.
 - **A busy shop on the base plan.** The pass deletes about 50 chats a day. Each delete is
-  about 9 Actor requests and about 15 row writes: 13,500 requests and 22,500 rows in 30
-  days, which is $0.002 and $0.023.
+  about 5 Actor requests and about 15 row writes: 7,500 requests and 22,500 rows in 30
+  days, which is $0.001 and less than the included rows. The storage that the deletes free
+  saves about $4.50 a month for each year that the shop runs.
 - **The file collection.** The retire of erased Actors lowers its calls from all Actors of
-  all time to the Actors of the last 60 days: about 27,000 for the estimated shop. This is
-  still too many for one run. See "Not in this plan".
+  all time to the Actors of the last 60 days: about 7,800 for a busy shop. See "Not in this
+  plan".
 - **No new cron, alarm, poll or queue.**
 
 ## Phases
 
-1. **Measure and check** (1 day). Read the sizes in production: chats for each
-   Organisation, `length(state_json)`, Sessions for each Case, the size of a Case journal.
-   Check the four open facts and the prices. Correct this plan.
-2. **The base rule** (6 days). The index and its D1 patch. The calculated age in the list
-   read. The old rows and **Keep** in the archived view and in an open chat, in English and
-   Japanese. The daily step, the shared erase, the Case erase, the registry retire and the
-   receipt cleanup. The 30 days of notice. The agent tool. Correct FND-02, FND-03 and
-   FND-05.
+1. **Measure and check** (1 day). DONE on 12 December 2026: see "Measured in production"
+   and the facts about evidence, the Activity graph, forks and indexes.
+2. **The base rule** (6 days). First, measure the stored bytes of an empty Session and of a
+   Session after the erase of today, in local workerd. Then the index and its D1 patch. The
+   calculated age in the list read. The old rows and **Keep** in the archived view and in
+   an open chat, in English and Japanese. The daily step, the shared erase, the Case erase,
+   `deleteAll()` if the measurement needs it, the registry retire and the receipt cleanup.
+   The 30 days of notice. The agent tool. Correct FND-02, FND-03 and FND-05.
 3. **The plan field** (1 day). `chatHistoryDays`, the line in Settings › Billing, and the
    rule for a plan change.
 4. **Cold chats** (6 days). The R2 transcript, the read, the move back, and a plan entry
@@ -232,7 +302,8 @@ One E2E journey for each phase from 2, with the clock as an input and a file of 
   a shared chat, one with a permission prompt that waits, one that a Memory cites, one with
   a file, and one plain chat. The daily pass runs. The members see the first two. The Memory
   opens its evidence. The next file collection deletes the file and calls no Actor of a
-  deleted chat. A second pass writes nothing.
+  deleted chat. The stored bytes of each erased Case and Session fall to almost 0. A second
+  pass writes nothing.
 - **Phase 2, cost.** The guard journey `tests/e2e/idle-tenant-cost.test.ts` stays green.
 - **Phase 2, agent.** A chat journey: the agent keeps the chat on request, and the chat
   survives the pass.
@@ -249,15 +320,16 @@ Decided on 11 December 2026: 30 days in the list, then 30 days as an old chat.
 ### D2 — What the higher plan sells, and its price
 
 Recommendation: the higher plan keeps each chat (`chatHistoryDays: null`). Decide the price
-when Pantry billing opens. The platform cost is $0.03 a month for each shop and year of
-history, so the price does not depend on the cost. Default: this recommendation.
+when Pantry billing opens. With cold chats, the platform cost is $0.003 a month for each
+busy shop and year of history, so the price does not depend on the cost. Without cold chats
+it is $5.40, so phase 4 must come before the plan is sold. Default: this recommendation.
 
 ### D3 — Delete or hide on the base plan
 
-Recommendation: delete at 60 days in phase 2, because the database limit needs the delete
-now. Then hide for one year in phase 5, after cold chats exist. The cost is $0.03 a month
-for each shop. The benefit is that an upgrade gives the old chats back. Default: phase 5 is
-built after phase 4.
+Recommendation: delete at 60 days in phase 2, because the Actor storage costs about $5 a
+month for each year of a busy shop. Then hide for one year in phase 5, after cold chats
+exist. The cost is $0.003 a month for a busy shop. The benefit is that an upgrade gives the
+old chats back. Default: phase 5 is built after phase 4.
 
 ### D4 — The Organisations of today
 
@@ -280,10 +352,12 @@ text is gone. Default: this recommendation.
 
 - **Slack, email and WhatsApp conversations.** They need a retention decision of their own.
 - **The loop of the file collection.** It calls each Actor one after another in one cron
-  run. With the base rule, the estimated shop still has about 27,000 Actors. A separate
-  plan must make the collection ask only the Actors that hold a file, or work in parts.
+  run. With the base rule, a busy shop still has about 7,800 Actors. A separate plan must
+  make the collection ask only the Actors that hold a file, or work in parts.
 - **One Session for each step.** A finished step leaves an Actor that a later step does not
-  use. A release of that Actor at the end of a step can lower the Actor count by a factor
-  of about 9. It touches FND-02 and FND-04 and needs its own plan.
+  use, and the Sessions with their checkpoints are 83% of the bytes of a chat. A release of
+  that Actor at the end of its step lowers the storage and the Actor count of each chat,
+  also of a pinned one. A fork reads the Sessions today, so the release needs another source
+  for a fork. It touches FND-02 and FND-04 and needs its own plan.
 - **A period that the owner of a shop sets.** The plan gives the period.
 - **An export of old chats to a file.**
