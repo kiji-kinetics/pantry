@@ -17,7 +17,12 @@ import {
   RECIPE_VIEW_WORDS,
 } from "../recipe-view-words";
 
-type Props = Readonly<{ prepared(source: OvenRunSource): void }>;
+type Props = Readonly<{
+  prepared(source: OvenRunSource): void;
+  previewChanged?: (
+    preview: Readonly<{ appliance: EspressoMachine; grinder: null }>,
+  ) => void;
+}>;
 const MESSAGES = defineMessages({
   en: {
     frame: {
@@ -64,6 +69,10 @@ export class EspressoRecipeAuthor extends React.Component<Props, State> {
   componentDidMount(): void {
     this.mounted = true;
     preloadEspressoVisual(this.state.appliance);
+    this.props.previewChanged?.({
+      appliance: this.state.appliance,
+      grinder: null,
+    });
   }
   componentWillUnmount(): void {
     this.mounted = false;
@@ -72,6 +81,7 @@ export class EspressoRecipeAuthor extends React.Component<Props, State> {
     if (value === "linea" || value === "eagle-one") {
       preloadEspressoVisual(value);
       this.setState({ appliance: value });
+      this.props.previewChanged?.({ appliance: value, grinder: null });
     }
   }
   private orders(event: React.ChangeEvent<HTMLInputElement>): void {
