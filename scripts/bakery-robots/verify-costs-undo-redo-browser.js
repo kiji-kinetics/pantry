@@ -196,7 +196,7 @@ async function verifyCostsUndoRedoBrowser(page) {
 
   // Formula bar Escape must cancel rather than commit.
   await priceCell.click();
-  const fxInput = page.locator(".costs-fx-input");
+  const fxInput = page.locator(".sheet-bar-input");
   await selectAllAndType(page, fxInput, "= PRICE * 2");
   await page.keyboard.press("Escape");
   await expectValue(
