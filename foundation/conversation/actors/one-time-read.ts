@@ -48,16 +48,16 @@ type OneTimeReadError = Readonly<{ code: string }>;
 
 export type OneTimeReadContext = Readonly<{
   env: Env;
-  /** The storage of the Organisation's actor that runs the read. */
-  storage: DurableObjectStorage;
   scope: OrganisationExecutionScope;
+  /** Whether the actor that runs the read may still run. */
+  isActive: () => Promise<boolean>;
 }>;
 
 /** The Session actor of the Case, with the transient turns of the areas. */
 type ActiveSession = ReturnType<Env["SESSION"]["get"]>;
 
 /** What the turn of a one-time read gets from its Case. */
-export type OneTimeReadTurn = Readonly<{
+type OneTimeReadTurn = Readonly<{
   session: ActiveSession;
   /** The budget's wall time of the Case; the turn takes at most this. */
   maxWallMs: number;
@@ -91,6 +91,11 @@ export type OneTimeReadInput<T> = Readonly<{
   controlSessionId: ControlSessionId;
   policy: PinnedSessionPolicy;
   memoryReader: TurnMemoryReader;
+  /**
+   * The read sees its own Case only: no Memory and no workspace search. The
+   * person then needs no grant of `context.case.read`.
+   */
+  ownCaseOnly?: true;
   /** The observation that closes the Case: what happened, with no content. */
   completion: string;
   /** Runs the transient turn in the Session and checks its answer. */
@@ -179,13 +184,14 @@ export async function runOneTimeRead<T>(
     now: Date.now(),
     tailReader: caseActor.value,
     memoryReader: input.memoryReader,
+    ...(input.ownCaseOnly === true ? { ownChatCase: ownCase } : {}),
   });
   if (!preparedContext.ok) return failure(preparedContext.error.code);
   const inputId = `input_${idPrefix}_${operationId}`;
   const prepared = await prepareTransientEmailAssignment({
     env,
     scope,
-    connectorSql: context.storage.sql,
+    isActive: context.isActive,
     projectContext: null,
     evidenceDependency: { kind: "source_only" },
     pinnedAgent: null,
@@ -296,6 +302,11 @@ export async function runOneTimeRead<T>(
     });
     if (!settled.ok) throw new Error("one_time_read_completion_failed");
   }
+}
+
+/** The Case of a one-time read is the person's own: the read opened it. */
+async function ownCase(): Promise<boolean> {
+  return true;
 }
 
 function failure(code: string): Result<never, OneTimeReadError> {

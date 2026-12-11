@@ -43,6 +43,13 @@ OpenRouter route of Kiji AI goes direct.
   `fresh_after_abandoned_inputs`, `fresh_lineage` or `restore`.
 - Persistence is `actor` (Session SQLite) or `transient` (no durable history, for
   example an email turn).
+- A one-time read is one transient turn with no tools in the Session of a Case of its
+  own (`foundation/conversation/actors/one-time-read.ts` for the Case, and
+  `runTransientRead` of `foundation/agent/actors/session/transient-harness.ts` for the
+  turn). The Inbox assistant and the receipt read of the Books run here. A photo of a
+  record reaches the model as a `record_image` input, which has no message file and
+  no history. A read that the person started sees its own Case only: no Memory and no
+  workspace search.
 - The adapter writes through two Actor sinks. `appendHarnessHistory` accepts completed
   user, assistant, tool-call and tool-result entries. `acceptCanonicalHarnessEvent`
   accepts progress and terminal events. The Actor refuses a stale lease or cursor.

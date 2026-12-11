@@ -188,8 +188,9 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/books
 
-- Folders: 5
+- Folders: 6
   - `areas/books/server/`
+  - `areas/books/server/actors/`
   - `areas/books/server/agent-tools/books/`
   - `areas/books/server/control/routes/`
   - `areas/books/server/data/`

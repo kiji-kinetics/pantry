@@ -1008,11 +1008,17 @@ Each phase ships alone and is useful alone.
    Portal chat. Sous Chef reads the file in its turn and gives `receiptFile`; the books keep
    the file, and the file is the source of the row, as for **Add a receipt**. So the same
    photo again adds no row, a repeat after a confirm answers that the expense is in the
-   books, and a file that is not a photo or a PDF stays out. Still in this phase: the model
-   read with the auto-post limit, and the office rule template. The model read needs a
+   books, and a file that is not a photo or a PDF stays out. Still in this phase: the
+   office rule template, the setting of the limit on the Books page, and the read of a
+   PDF. The model read needs a
    Session: each model call of Pantry runs in the Session of a Case, under its model route,
    its budget and its admission, and Pantry has no read of one file outside a Case. The
-   owner chose the one-time read on 11 December 2026 (section 3 gives its parts). Plan
+   owner chose the one-time read on 11 December 2026 (section 3 gives its parts). Slice 5
+   builds it: after **Add a receipt** of a photo, the read fills the row, and the rule of
+   D4 posts a receipt of a known counterparty under ¥10,000 when the member said who
+   paid. The read uses the Organisation's chat model route; a smaller model for reads
+   is later. The Case of a read has the origin `direct`, because a new origin needs a
+   change of the D1 schema. Plan
    111: "No receipt", a receipt from the Register and a row that Sous Chef stages are writes
    of the Books that send its `changed` frame.
    **Review fixes (2026-12-11).** A review of phases 1 to 5 found nine faults, now fixed. An

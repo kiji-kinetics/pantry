@@ -54,6 +54,7 @@ import {
   transientModelAdmissionError,
 } from "@kiji-kinetics/agent/actors/session/transient-turns";
 import {
+  admitTransientSession,
   runTransientHarness,
   runTransientRead,
 } from "@kiji-kinetics/agent/actors/session/transient-harness";
@@ -97,29 +98,12 @@ export async function prepareTransientEmailTurn(
   input: TransientEmailTurnRequest,
   transient: TransientSessionExecution,
 ): Promise<Result<TransientEmailTurnReply, TransientModelTurnError>> {
-  const execution = await SessionExecutionAdmission.resolve(
-    host.env,
-    host.ctx.storage,
+  const admitted = await admitTransientSession(
+    host,
     input.requestingOrganisationId,
   );
-  if (execution === null || !(await execution.isActive()))
-    return {
-      ok: false,
-      error: transientModelAdmissionError(
-        new Error("session_placement_conflict"),
-      ),
-    };
-  const session = await readCanonicalSessionForPersistence(
-    host.persistence,
-    host.ctx.storage.sql,
-    input.requestingOrganisationId,
-  );
-  if (!session.ok)
-    return {
-      ok: false,
-      error: { code: session.error.code, modelUsage: null },
-    };
-  const lifecycle = session.value.lifecycle;
+  if (!admitted.ok) return admitted;
+  const { execution, lifecycle } = admitted.value;
   if (lifecycle.kind !== "sleeping" && lifecycle.kind !== "processing") {
     return {
       ok: false,

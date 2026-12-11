@@ -797,7 +797,11 @@ async function runEmailTurn(
   const prepared = await prepareTransientEmailAssignment({
     env,
     scope: input.scope,
-    connectorSql: input.connectorSql,
+    isActive: isActorExecutionActive.bind(
+      null,
+      input.connectorSql,
+      input.scope,
+    ),
     projectContext: null,
     evidenceDependency,
     pinnedAgent: agent.profile,

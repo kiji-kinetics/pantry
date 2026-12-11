@@ -1,5 +1,11 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import {
+  authorizeOrganisationRequest,
+  type AuthorizedOrganisationRequest,
+} from "@kiji-kinetics/control/worker/authorization";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
+import type { BooksReceiptReadActor } from "../../actors/receipt-read";
 import {
   controlError,
   controlJson,
@@ -20,6 +26,7 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   LEDGER_DOCUMENT_BYTE_LIMIT,
   type LedgerDocumentQuery,
+  type LedgerDraft,
 } from "@kiji-kinetics/ledger-contracts";
 import { readImageForm } from "@kiji-kinetics/control/worker/image-form";
 import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
@@ -156,7 +163,9 @@ export async function handleBooksControlRoute(
   if (receipt) {
     const form = await readReceiptForm(request);
     if (form === null) return controlError("books_receipt_invalid", 422);
-    return answer(await addReceipt(scope, { member: await member(), ...form }));
+    const added = await addReceipt(scope, { member: await member(), ...form });
+    if (added.ok) await startReceiptRead(env, authorized, added.value);
+    return answer(added);
   }
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("books_request_invalid", 422);
@@ -329,4 +338,38 @@ function answer<T>(result: Result<T, BooksFailure>): Response {
   return result.ok
     ? controlJson(result.value)
     : controlError(result.error.code, result.error.status);
+}
+
+/**
+ * Sous Chef reads the photo of a new receipt once (Plan 110, phase 5). The
+ * Organisation actor starts the read and answers at once, so the row shows
+ * now and fills when the read ends. A start that fails leaves the row for a
+ * person: a photo never stops an expense.
+ */
+async function startReceiptRead(
+  env: Env,
+  authorized: AuthorizedOrganisationRequest,
+  draft: LedgerDraft,
+): Promise<void> {
+  const documentId = draft.documentIds[0];
+  if (documentId === undefined) return;
+  try {
+    const authority = await mailControlAuthority(authorized);
+    if (authority === null) return;
+    const organisation =
+      await requireActiveOrganisationActor<BooksReceiptReadActor>({
+        env,
+        organisationId: authorized.organisationId,
+        now: Date.now(),
+      });
+    await organisation.startBooksReceiptRead({
+      organisationId: authorized.organisationId,
+      draftId: draft.draftId,
+      documentId,
+      authority,
+      controlSessionId: authorized.authenticated.session.controlSessionId,
+    });
+  } catch {
+    // The row waits for a person.
+  }
 }

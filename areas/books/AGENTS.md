@@ -20,7 +20,11 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `documents` searches the receipts and bills by date, amount and counterparty.
 - **Server modules:** `server/books.ts` (setup, months, manual entries, reversals, corrections),
   `server/receipts.ts` (Add a receipt with who paid, the rows that wait, "No receipt", the
-  document search) and `server/ledger-scope.ts` (the client of the books and the refusals).
+  document search), `server/receipt-read.ts` (the one-time read of a receipt photo: its
+  instructions, its answer, the fill of the row and the rule of D4 that posts it) and
+  `server/ledger-scope.ts` (the client of the books and the refusals). `server/actors/` holds
+  the two actor parts of the read: the Organisation actor starts it after **Add a receipt**
+  (`receipt-read.ts`), and the Session runs the turn (`receipt-read-turn.ts`).
 - **Portal feature** (`ui/features/books/`): the Books page, a workbook of one month on the shared
   `SheetGrid`: the Journal sheet (new entries and edits are rows of the grid) and the Accounts
   sheet (the trial balance and the ledger of one account). The setup types the opening balances

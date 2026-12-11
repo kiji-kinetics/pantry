@@ -210,6 +210,10 @@ import {
 import { createCodeModeBudgetSchema } from "@kiji-kinetics/agent/actors/code-mode-budget";
 import type { CaseExecutionEffectRecords } from "@kiji-kinetics/agent/case-execution/records";
 import type { OrganisationBrainRpc } from "@kiji-kinetics/area-brain/server/actors/organisation-brain-rpc";
+import {
+  readBooksReceipt,
+  type BooksReceiptReadInput,
+} from "@kiji-kinetics/area-books/server/actors/receipt-read";
 import type { OrganisationInboxRpc } from "@kiji-kinetics/area-inbox/server/actors/organisation/organisation-inbox-rpc";
 import type { OrganisationKitchenRpc } from "@kiji-kinetics/area-kitchen/server/actors/organisation-kitchen-rpc";
 import type { OrganisationMenuBoardRpc } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
@@ -317,6 +321,13 @@ import type { InventoryPositionStock } from "@kiji-kinetics/area-commerce-contra
 
 /** The Portal pages that keep a signal socket in this Actor. */
 const SIGNAL_SOCKETS = [CHAT_SIGNAL_SOCKETS, ORDER_QUEUE_SOCKETS] as const;
+
+function traceBooksReceiptRead(reason: string): void {
+  traceWarn("books.receipt_read_failed", {
+    requestId: newRequestId(),
+    reason,
+  });
+}
 
 export class OrganisationDO
   extends OrganisationActorBase
@@ -1406,6 +1417,26 @@ export class OrganisationDO
         this.ctx.storage.sql,
       ),
     });
+  }
+
+  /**
+   * Plan 110: starts the one-time read of a receipt photo of the books and
+   * answers at once. The read runs as tracked work of the actor; when it
+   * fails, or the actor stops, the row waits for a person as it was.
+   */
+  async startBooksReceiptRead(input: BooksReceiptReadInput) {
+    void this.command(input.organisationId, (scope) =>
+      readBooksReceipt(
+        { env: this.env, scope, isActive: () => scope.isActive() },
+        input,
+      ),
+    ).then(
+      (outcome) => {
+        if (!outcome.ok) traceBooksReceiptRead(outcome.error.code);
+      },
+      (error: unknown) => traceBooksReceiptRead(errorMessage(error)),
+    );
+    return { ok: true as const, value: null };
   }
 
   async readCostsSheetDraft(

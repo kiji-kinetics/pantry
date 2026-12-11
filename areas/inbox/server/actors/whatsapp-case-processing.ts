@@ -1,7 +1,6 @@
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
-import {
-  turnMemoryReaderWithoutSubjects,
-} from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { turnMemoryReaderWithoutSubjects } from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
 import type { SqlStorage } from "@cloudflare/workers-types";
 import type { WhatsAppAgentMode } from "@kiji-kinetics/control-api";
 
@@ -12,7 +11,10 @@ import {
 } from "../data/whatsapp";
 import { ensureOrganisationDefaultWorkspace } from "@kiji-kinetics/agent/data/organisation-workspace";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type { CaseActorStub, SessionActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type {
+  CaseActorStub,
+  SessionActorStub,
+} from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   newRequestId,
@@ -420,7 +422,10 @@ async function prepareReservedWhatsAppTurn(
   const preparedContext = await prepareTurnContext({
     db: input.scope.database,
     accountAccess: input.scope.accountAccess,
-    userAuthority: acceptedExecutionAuthority(identity.sessionId, identity.assignmentId),
+    userAuthority: acceptedExecutionAuthority(
+      identity.sessionId,
+      identity.assignmentId,
+    ),
     action: "execute",
     organisationId: identity.organisationId,
     caseId: identity.caseId,
@@ -440,7 +445,7 @@ async function prepareReservedWhatsAppTurn(
   const assignmentInput: TransientEmailAssignmentInput = {
     env,
     scope,
-    connectorSql: input.connectorSql,
+    isActive: isActorExecutionActive.bind(null, input.connectorSql, scope),
     projectContext: null,
     evidenceDependency: { kind: "source_only" },
     pinnedAgent: null,
@@ -462,7 +467,10 @@ async function prepareReservedWhatsAppTurn(
     revalidateTurnAuthority: prepareTurnAuthority.bind(null, {
       db: input.scope.database,
       accountAccess: input.scope.accountAccess,
-      userAuthority: acceptedExecutionAuthority(identity.sessionId, identity.assignmentId),
+      userAuthority: acceptedExecutionAuthority(
+        identity.sessionId,
+        identity.assignmentId,
+      ),
       action: "execute",
       organisationId: identity.organisationId,
       requestAuthority: authority,

@@ -12,6 +12,7 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { ControlSessionId } from "@kiji-kinetics/kernel/ids";
 import { runOneTimeRead } from "@kiji-kinetics/conversation/actors/one-time-read";
+import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   loadOrganisationPolicyOrDefaultDeny,
   type PinnedSessionPolicy,
@@ -168,7 +169,16 @@ async function executeAssistant(
   reservationId: string,
 ): Promise<Result<MailAssistantResult, AssistantError>> {
   let turnStarted = false;
-  const result = await runOneTimeRead<MailAssistantResult>(context, {
+  const reader = {
+    env: context.env,
+    scope: context.scope,
+    isActive: isActorExecutionActive.bind(
+      null,
+      context.storage.sql,
+      context.scope,
+    ),
+  };
+  const result = await runOneTimeRead<MailAssistantResult>(reader, {
     organisationId: input.identity.organisationId,
     idPrefix: "inbox",
     operationId,

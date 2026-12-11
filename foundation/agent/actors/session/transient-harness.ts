@@ -15,7 +15,7 @@ import type {
 } from "@kiji-kinetics/contracts";
 import { readCanonicalSessionForPersistence } from "../agent-session-canonical";
 import type { SessionTransientHost } from "./transient-host";
-import { parseSessionId } from "@kiji-kinetics/kernel/ids";
+import { parseSessionId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   SessionExecutionAdmission,
@@ -235,26 +235,12 @@ export async function runTransientRead(
     }>,
   reauthorize: () => Promise<Result<null, Readonly<{ code: string }>>>,
 ): Promise<Result<TransientBodyTurnSuccess, TransientModelTurnError>> {
-  const execution = await SessionExecutionAdmission.resolve(
-    host.env,
-    host.ctx.storage,
+  const admitted = await admitTransientSession(
+    host,
     input.requestingOrganisationId,
   );
-  if (execution === null || !(await execution.isActive()))
-    return {
-      ok: false,
-      error: transientModelAdmissionError(
-        new Error("session_placement_conflict"),
-      ),
-    };
-  const session = await readCanonicalSessionForPersistence(
-    host.persistence,
-    host.ctx.storage.sql,
-    input.requestingOrganisationId,
-  );
-  if (!session.ok)
-    return { ok: false, error: { code: session.error.code, modelUsage: null } };
-  const lifecycle = session.value.lifecycle;
+  if (!admitted.ok) return admitted;
+  const { execution, lifecycle } = admitted.value;
   if (
     lifecycle.kind !== "sleeping" ||
     (await digestModelRoute(lifecycle.state.contract.modelRoute)) !==
@@ -302,5 +288,51 @@ async function rejectReadTool(): Promise<AuthorizedHarnessToolResult> {
     output: { kind: "inline", content: [{ kind: "text", text }], digest },
     authority: { kind: "read", resultDigest: digest },
     status: "failed",
+  };
+}
+
+type CanonicalSessionLifecycle = Extract<
+  Awaited<ReturnType<typeof readCanonicalSessionForPersistence>>,
+  { ok: true }
+>["value"]["lifecycle"];
+
+/**
+ * The start of a transient turn: the Session's execution is active, and its
+ * canonical record is read. The caller checks the lifecycle that it needs.
+ */
+export async function admitTransientSession(
+  host: SessionTransientHost,
+  organisationId: OrganisationId,
+): Promise<
+  Result<
+    Readonly<{
+      execution: SessionExecutionAdmission;
+      lifecycle: CanonicalSessionLifecycle;
+    }>,
+    TransientModelTurnError
+  >
+> {
+  const execution = await SessionExecutionAdmission.resolve(
+    host.env,
+    host.ctx.storage,
+    organisationId,
+  );
+  if (execution === null || !(await execution.isActive()))
+    return {
+      ok: false,
+      error: transientModelAdmissionError(
+        new Error("session_placement_conflict"),
+      ),
+    };
+  const session = await readCanonicalSessionForPersistence(
+    host.persistence,
+    host.ctx.storage.sql,
+    organisationId,
+  );
+  if (!session.ok)
+    return { ok: false, error: { code: session.error.code, modelUsage: null } };
+  return {
+    ok: true,
+    value: { execution, lifecycle: session.value.lifecycle },
   };
 }

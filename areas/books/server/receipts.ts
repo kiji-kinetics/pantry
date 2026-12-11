@@ -45,7 +45,7 @@ export type BooksMember = Readonly<{
  * with tax keeps its input tax with no qualified invoice, for a shop with
  * sales of ¥100M or less, until 30 September 2029 (the pack's date).
  */
-const SMALL_AMOUNT_LIMIT = 10_000;
+export const SMALL_AMOUNT_LIMIT = 10_000;
 
 type SetUpState = Extract<LedgerBooksState, { state: "set_up" }>;
 type PayerLine = Readonly<{ accountCode: string; subAccountCode?: string }>;
@@ -367,7 +367,8 @@ async function creditOf(
   return payerLine(ledger, booksId, state.value, paidBy, member);
 }
 
-async function setUpState(
+/** The state of books that are set up, or `books_not_set_up`. */
+export async function setUpState(
   ledger: LedgerClient,
   booksId: string,
 ): Promise<BooksResult<SetUpState>> {

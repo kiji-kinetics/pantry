@@ -35,13 +35,15 @@ import {
 import type { PinnedSessionPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import {
   decideCaseConversationSink,
   type AllowFlowDecision,
 } from "./case-conversation-sink";
 import { traceLog } from "@kiji-kinetics/kernel/observability";
-import { FlowBinding, sinkRefusalAsksPerson } from "@kiji-kinetics/authority/policy/index";
+import {
+  FlowBinding,
+  sinkRefusalAsksPerson,
+} from "@kiji-kinetics/authority/policy/index";
 import type { SerializedFlowBinding } from "@kiji-kinetics/authority/policy/index";
 import {
   slackCaseOutputIdempotencyKey,
@@ -92,7 +94,9 @@ export type OngoingCaseWalkingConnector = CaseWalkingConnector & {
   streamCaseTurn(
     raw: unknown,
     release: ConnectorCaseStreamRelease,
-  ): Promise<Result<ConnectorCaseTurnStreamResult, ConnectorCaseTurnStreamError>>;
+  ): Promise<
+    Result<ConnectorCaseTurnStreamResult, ConnectorCaseTurnStreamError>
+  >;
   /** The Connector's warm Case and Session slots (Plan 55F). */
   readonly warmActorSlots: ConnectorWarmActorSlots;
 };
@@ -499,7 +503,12 @@ export async function restoreFlowBinding(
 export type TransientEmailAssignmentInput = {
   readonly env: Env;
   readonly scope: OrganisationExecutionScope;
-  readonly connectorSql: SqlStorage;
+  /**
+   * Whether the actor that prepares the assignment may still run: its own
+   * placement and execution barrier, such as a connector's, or the
+   * Organisation's placement.
+   */
+  readonly isActive: () => Promise<boolean>;
   readonly evidenceDependency: import("@kiji-kinetics/contracts").CaseEvidenceDependency;
   readonly pinnedAgent: PinnedAgentProfile | null;
   readonly caseActor: CaseWalkingCase;
@@ -550,13 +559,11 @@ export async function prepareTransientEmailAssignment(
 > {
   if (input.scope.organisationId !== input.organisationId)
     return failure("case_admission_identity_mismatch");
-  if (!(await isActorExecutionActive(input.connectorSql, input.scope)))
-    return deferredTransientAssignment();
+  if (!(await input.isActive())) return deferredTransientAssignment();
   const budget = boundedSessionBudget(input.policy);
   if (!budget.ok) return budget;
   const snapshot = await input.caseActor.inspect();
-  if (!(await isActorExecutionActive(input.connectorSql, input.scope)))
-    return deferredTransientAssignment();
+  if (!(await input.isActive())) return deferredTransientAssignment();
   if (!snapshot.ok) return failure(snapshot.error.code);
   if (
     snapshot.value.identity.organisationId !== input.organisationId ||
@@ -573,8 +580,7 @@ export async function prepareTransientEmailAssignment(
     return failure("case_assignment_in_progress");
   if (existing?.kind === "settled") return failure("case_assignment_settled");
   const authority = await input.revalidateTurnAuthority();
-  if (!(await isActorExecutionActive(input.connectorSql, input.scope)))
-    return deferredTransientAssignment();
+  if (!(await input.isActive())) return deferredTransientAssignment();
   if (!authority.ok) return failure(authority.error.code);
   if (
     authority.value.authorityPartition.digest !==
@@ -641,12 +647,10 @@ export async function prepareTransientEmailAssignment(
       return failure("case_assignment_conflict");
     emailAssignment = existing.assignment;
   }
-  if (!(await isActorExecutionActive(input.connectorSql, input.scope)))
-    return deferredTransientAssignment();
+  if (!(await input.isActive())) return deferredTransientAssignment();
   if (existing === undefined) {
     const assigned = await input.caseActor.assignSession(emailAssignment);
-    if (!(await isActorExecutionActive(input.connectorSql, input.scope)))
-      return deferredTransientAssignment();
+    if (!(await input.isActive())) return deferredTransientAssignment();
     if (!assigned.ok) return failure(assigned.error.code);
   }
   const initialized = initializedSession(sessionInput, emailAssignment);
@@ -662,16 +666,14 @@ export async function prepareTransientEmailAssignment(
     // Reuse the accepted initialization; replay would change its request metadata.
     const previous =
       await input.session.inspectCaseSessionInitialization(initialization);
-    if (!(await isActorExecutionActive(input.connectorSql, input.scope)))
-      return deferredTransientAssignment();
+    if (!(await input.isActive())) return deferredTransientAssignment();
     if (!previous.ok) return failure(previous.error.code);
     initializationState = previous.value;
   }
   if (initializationState.kind === "missing") {
     const initialized =
       await input.session.initializeCaseSession(initialization);
-    if (!(await isActorExecutionActive(input.connectorSql, input.scope)))
-      return deferredTransientAssignment();
+    if (!(await input.isActive())) return deferredTransientAssignment();
     if (!initialized.ok)
       return failure(`session_initialize:${initialized.error.code}`);
   }
@@ -688,8 +690,7 @@ export async function prepareTransientEmailAssignment(
     },
   });
   if (!begun.ok) {
-    if (!(await isActorExecutionActive(input.connectorSql, input.scope)))
-      return deferredTransientAssignment();
+    if (!(await input.isActive())) return deferredTransientAssignment();
     return failure(begun.error.code);
   }
   // The caller needs an issued start to settle its exact assignment during freeze.
@@ -1203,10 +1204,7 @@ export async function runOngoingCaseTurn(
     });
     if (!begun.ok) return failure(begun.error.code);
   }
-  const authored = caseContentInstruction(
-    input.ingress.content,
-    input.purpose,
-  );
+  const authored = caseContentInstruction(input.ingress.content, input.purpose);
   const instruction =
     input.answerLanguage === undefined
       ? authored
@@ -2008,7 +2006,9 @@ async function holdRefusedOutput(
     refusal: refusal.code,
     requestAuthority: input.turnAuthority.requestAuthority,
   });
-  return held.ok ? { ok: true, value: held.requestId } : failure(held.error.code);
+  return held.ok
+    ? { ok: true, value: held.requestId }
+    : failure(held.error.code);
 }
 
 export async function deliverAndSettleCaseOutput(
@@ -2234,7 +2234,11 @@ function directParticipant(
 async function resumeDirectCaseDelivery(
   input: Pick<
     DirectTwoSessionCasePathInput,
-    "env" | "caseActor" | "delivery" | "turnAuthority" | "revalidateTurnAuthority"
+    | "env"
+    | "caseActor"
+    | "delivery"
+    | "turnAuthority"
+    | "revalidateTurnAuthority"
   >,
   snapshot: CaseSnapshot,
 ): Promise<Result<null, CaseWalkingPathError>> {
@@ -2290,7 +2294,11 @@ async function resumeDirectCaseDelivery(
 async function completeCaseOutput(
   input: Pick<
     AssignedCaseSessionInput,
-    "env" | "caseActor" | "delivery" | "turnAuthority" | "revalidateTurnAuthority"
+    | "env"
+    | "caseActor"
+    | "delivery"
+    | "turnAuthority"
+    | "revalidateTurnAuthority"
   >,
   outputs: readonly CaseOutput[],
 ): Promise<Result<CompletedCaseParticipant["delivery"], CaseWalkingPathError>> {
@@ -2500,7 +2508,8 @@ function traceDirectSessionPreparation(
 export async function finalizeAssignedCaseSession(
   input: Pick<
     AssignedCaseSessionInput,
-    "env" | "caseActor"
+    | "env"
+    | "caseActor"
     | "turnAuthority"
     | "receivedAt"
     | "delivery"
@@ -2668,7 +2677,10 @@ function boundedSessionBudget(
 function initializedSession(
   input: AssignedCaseSessionInput,
   assignment: CaseAssignment,
-): Result<InitializedCaseSessionCommit["initialization"], CaseWalkingPathError> {
+): Result<
+  InitializedCaseSessionCommit["initialization"],
+  CaseWalkingPathError
+> {
   const selected = selectEmbeddedHarnessAdapterForModelRoute(
     input.policy.modelRoute,
   );
@@ -2699,33 +2711,33 @@ function initializedSession(
   return {
     ok: true,
     value: {
-    source: "case_actor",
-    commandId,
-    event: {
-      envelopeVersion: "actor-envelope.v1",
-      payloadVersion: "session-transition.v1",
-      eventId: `${commandId}_accepted`,
-      organisationId: input.organisationId,
-      actorId: input.sessionId,
-      streamId: state.state.identity.streamId,
-      sequence: 0,
-      sourceTime: { kind: "pantry", issuedAt: input.receivedAt },
-      acceptedAt: input.receivedAt,
-      correlationId: input.requestId,
-      causation: { kind: "command", commandId },
-      idempotencyKey: commandId,
-      runtimeRevision: adapter.manifest.harnessBuild,
-      principal: input.principal,
-      sensitivity: "organisation_private",
-      retention: "session",
-      body: { kind: "session_initialized", state: state.state },
-    },
-    state,
-    projection: {
-      threadKey: `case:${assignment.caseId}`,
-      track: "managed-agents",
-      startedAt: input.receivedAt,
-    },
+      source: "case_actor",
+      commandId,
+      event: {
+        envelopeVersion: "actor-envelope.v1",
+        payloadVersion: "session-transition.v1",
+        eventId: `${commandId}_accepted`,
+        organisationId: input.organisationId,
+        actorId: input.sessionId,
+        streamId: state.state.identity.streamId,
+        sequence: 0,
+        sourceTime: { kind: "pantry", issuedAt: input.receivedAt },
+        acceptedAt: input.receivedAt,
+        correlationId: input.requestId,
+        causation: { kind: "command", commandId },
+        idempotencyKey: commandId,
+        runtimeRevision: adapter.manifest.harnessBuild,
+        principal: input.principal,
+        sensitivity: "organisation_private",
+        retention: "session",
+        body: { kind: "session_initialized", state: state.state },
+      },
+      state,
+      projection: {
+        threadKey: `case:${assignment.caseId}`,
+        track: "managed-agents",
+        startedAt: input.receivedAt,
+      },
     },
   };
 }

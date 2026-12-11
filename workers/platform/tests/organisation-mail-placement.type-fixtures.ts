@@ -19,10 +19,10 @@ const { scope: assignmentScope, ...unscopedAssignment } = assignmentPreparation;
 void assignmentScope;
 // @ts-expect-error Assignment preparation requires its originating placement.
 void prepareTransientEmailAssignment(unscopedAssignment);
-const { connectorSql: assignmentSql, ...unownedAssignment } =
+const { isActive: assignmentActive, ...unownedAssignment } =
   assignmentPreparation;
-void assignmentSql;
-// @ts-expect-error Assignment preparation must check the owning Actor's export barrier.
+void assignmentActive;
+// @ts-expect-error Assignment preparation must check that the owning Actor may still run.
 void prepareTransientEmailAssignment(unownedAssignment);
 declare const input: Parameters<typeof evaluateMail>[0];
 const { scope, ...withoutScope } = input;

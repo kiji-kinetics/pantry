@@ -505,7 +505,10 @@ async function processEvalTask(
   const preparedContext = await prepareTurnContext({
     db: input.scope.database,
     accountAccess: input.scope.accountAccess,
-    userAuthority: acceptedExecutionAuthority(sessionId.value, assignmentId.value),
+    userAuthority: acceptedExecutionAuthority(
+      sessionId.value,
+      assignmentId.value,
+    ),
     action: "execute",
     organisationId: organisationId.value,
     caseId: caseId.value,
@@ -592,7 +595,7 @@ async function processEvalTask(
   const prepared = await prepareTransientEmailAssignment({
     env,
     scope: input.scope,
-    connectorSql: sql,
+    isActive: isActorExecutionActive.bind(null, sql, input.scope),
     projectContext: null,
     evidenceDependency: { kind: "source_only" },
     pinnedAgent: agent.profile,
@@ -614,7 +617,10 @@ async function processEvalTask(
     revalidateTurnAuthority: prepareTurnAuthority.bind(null, {
       db: input.scope.database,
       accountAccess: input.scope.accountAccess,
-      userAuthority: acceptedExecutionAuthority(sessionId.value, assignmentId.value),
+      userAuthority: acceptedExecutionAuthority(
+        sessionId.value,
+        assignmentId.value,
+      ),
       action: "execute",
       organisationId: organisationId.value,
       requestAuthority: authority,

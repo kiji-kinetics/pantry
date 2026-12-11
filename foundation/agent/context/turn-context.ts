@@ -85,9 +85,10 @@ export async function prepareTurnContext(
      */
     readonly memoryDeadlineMs?: number;
     /**
-     * Whether the turn is a step of the requester's own private Portal chat.
-     * Such a turn with no grant of `context.case.read` reads the tail of its
-     * own Case only: no Memory and no workspace search.
+     * Whether the turn is a step of the requester's own private Case: a
+     * Portal chat, or a one-time read that the person started. Such a turn
+     * with no grant of `context.case.read` reads the tail of its own Case
+     * only: no Memory and no workspace search.
      */
     readonly ownChatCase?: () => Promise<boolean>;
   }>,

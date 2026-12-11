@@ -273,6 +273,9 @@ importers:
 
   areas/books:
     dependencies:
+      '@kiji-kinetics/actor-runtime':
+        specifier: workspace:*
+        version: link:../../foundation/actor-runtime
       '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
@@ -282,15 +285,27 @@ importers:
       '@kiji-kinetics/area-books-contract':
         specifier: workspace:*
         version: link:contract
+      '@kiji-kinetics/area-brain-contract':
+        specifier: workspace:*
+        version: link:../brain/contract
+      '@kiji-kinetics/area-inbox-contract':
+        specifier: workspace:*
+        version: link:../inbox/contract
       '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
       '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
+      '@kiji-kinetics/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
+      '@kiji-kinetics/conversation':
+        specifier: workspace:*
+        version: link:../../foundation/conversation
       '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
@@ -309,6 +324,9 @@ importers:
       '@kiji-kinetics/tool-handlers':
         specifier: workspace:*
         version: link:../../foundation/tool-handlers
+      '@kiji-kinetics/type-utils':
+        specifier: workspace:*
+        version: link:../../packages/type-utils
       '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
