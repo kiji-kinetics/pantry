@@ -2,7 +2,8 @@
 
 Status: proposed, 11 December 2026. Nothing is built. The facts are from `origin/dev`
 `79b52b1bb`. This plan follows Plan 110 (the Books) and uses the multiplayer module of
-FND-10.
+FND-10. A review by Gemini on the same day changed six points: the room class, the sweep row,
+the access reads, the cell key, the release order of the wire and the edit mark.
 
 Owner: three parts. The multiplayer module (`packages/collaboration`) gets the presence parts
 of a sheet. Kitchen (`areas/kitchen`) gives its Costs presence code to the module and gets a
@@ -24,7 +25,7 @@ each page that is a spreadsheet: the Books, Costs & margins and the recipe sheet
 - **Shop cost.** None. The feature is a part of each plan.
 - **Platform cost.** An idle shop costs $0. One hour of shared work costs less than $0.01
   (see "Cost of each tenant").
-- **Build cost.** About 10 work days for phases 1 to 4. Most of the parts exist: the Costs
+- **Build cost.** About 12 work days for phases 1 to 4. Most of the parts exist: the Costs
   page has the three things that the owner asked for, but only in Kitchen code.
 
 ## Rules
@@ -38,7 +39,8 @@ each page that is a spreadsheet: the Books, Costs & margins and the recipe sheet
   size and scroll to different places. A pointer that is a share of the window then points at
   a wrong cell.
 - **Presence stores nothing.** No table and no document holds a pointer, a selection or a
-  name. A room with no socket runs no code.
+  name. A room with no socket runs no code. The one write is the sweep row of the Actor, which
+  each open socket has today (see "Cost of each tenant").
 - **No pointer without company.** A page sends pointer frames only while a second person is
   in the room. A person who works alone, which is the usual case in a small shop, sends none.
 - **The ledger rules do not change.** An entry never changes, and a correction is a reversal
@@ -57,8 +59,26 @@ each page that is a spreadsheet: the Books, Costs & margins and the recipe sheet
   server sets the identity. No table stores presence (FND-10).
 - **The pointer today.** It is a position from 0 to 1 on each axis of one element
   (`setPointerSurface` of `document-client.ts`). The client sends it at most every 50 ms,
-  not for a touch, and clears it after 5 s with no motion and on a scroll or a resize. The
-  client sends it also when it is alone in the room.
+  not for a touch, and clears it after 5 s with no motion. FND-10 says that a blur, a scroll
+  and a resize clear it too, but the client has no such listener: it hears only
+  `pointermove`, `pointerleave` and `pointercancel`. The client sends the pointer also when
+  it is alone in the room.
+- **The room class has a document.** `CollaborationRoom` restores, checks and stores a Yjs
+  document, and its server messages without fields carry only a kind (`SyncSignal`). A room
+  with no document and a frame with a month do not fit it as it is.
+- **The sweep writes a row.** Each accepted socket schedules the sweep of the Actor
+  (`scheduleSocketSweep`): one row in `hibernatable_socket_sweep`. Each sweep writes the row
+  again, and the last one deletes it. The sweep runs every 90 s with two sockets in a room
+  and every 5 minutes otherwise.
+- **Each presence refresh reads D1 two times.** `#refreshPresence` calls `#captureScope`,
+  and `admitActorRecovery` reads the registry entry and the placement from the primary. A
+  moving pointer refreshes presence up to 20 times a second. This is true for Costs today.
+- **The wire is exact.** A pointer is valid only with two keys (`isCollaborationPointer`),
+  and a frame only with its exact fields (`hasExactMessageFields`). A page with an old
+  bundle refuses a frame with a new field.
+- **A selection means `editing`.** The client sends the state `editing` when it has a
+  selection, and the room keeps a selection only in that state. So the state cannot also say
+  "this person edits an entry".
 - **Costs has all three things.** `areas/kitchen/ui/features/costs/costs-sheet-presence.tsx`
   draws the pointer with a name (`CostsMousePointerLayer`), the border and the name tag of a
   selected cell (`CellPeerOutline`), the dots on the tabs and the chips of the people. Nine
@@ -68,7 +88,9 @@ each page that is a spreadsheet: the Books, Costs & margins and the recipe sheet
   and take the hash of the user id only (`participantColor` of `draft-presence.tsx`), so two
   people can get the same colour.
 - **The shared spreadsheet.** `SheetGrid` (`foundation/ui/sheet-grid.tsx`) knows no presence.
-  Each cell control carries `data-sheet-row` and `data-sheet-col`.
+  Each cell control carries `data-sheet-row` and `data-sheet-col`. In the Books, the row is
+  the index of the row on this page, not an id: a search or "Show reversed" changes it. Costs
+  has a text key for each cell (`cellKey`).
 - **The Books page has no room.** `workbook.tsx` reads the month through the control route
   (`useLatestRead`, `reloadOn` a local counter). A second person sees a new entry only after
   a reload or after a change of their own. An edit lives in the page until **Save changes**
@@ -87,7 +109,7 @@ each page that is a spreadsheet: the Books, Costs & margins and the recipe sheet
 ### 1. The presence parts of a sheet (the module)
 
 A new Portal file of the module, `packages/collaboration/portal/sheet-presence.tsx`, with its
-CSS. It takes the participants of a room and the cell addresses of the page. It holds:
+CSS. It takes the participants of a room and the cell keys of the page. It holds:
 
 - `SheetPointers`: the pointers of the other people.
 - `SheetCellPeers`: the border and the name tag of each selected cell.
@@ -101,15 +123,35 @@ is a short text and `cellKey` is the text key of the cell or null. Costs has thi
 (`CostsSheetSelection`). The code moves out of Kitchen; Costs keeps only its own words and its
 tab names.
 
+**The cell key.** A page gives each cell control a text key that is the same on each screen:
+`data-sheet-key`. In the Books it is the id of the entry or of the row that waits, the line
+and the column. The parts find a cell by this key. The row index of `SheetGrid` stays for the
+keys of the keyboard only.
+
+**The presence room.** The module gets a second room class, `PresenceRoom`, for a page with
+no shared document. It shares the socket, presence, access and sweep code of
+`CollaborationRoom`, and it has no Yjs document, no sync and no storage. It can send a frame
+with fields, such as `changed`. The Books and the recipe sheets use it. Costs keeps its
+`CollaborationRoom`.
+
+**The access reads.** A room keeps the admitted scope of `#captureScope` for 10 s, as it
+keeps the access check of a socket today (`PRESENCE_ACCESS_REUSE_MS`). An open, a sync, an
+edit, a broadcast of content and the sweep still check live. A moving pointer then reads D1 at
+most two times in 10 s, not 40 times a second. Costs gets this too.
+
 ### 2. The pointer
 
 - **Anchored to a cell.** When the pointer is over a cell, the client sends the key of the
   cell and the place inside the cell, from 0 to 1 on each axis. The receiver draws the
   pointer on the same cell of its own page. When the pointer is over no cell (a toolbar, the
   document band), the client sends the share of the surface, as today.
-- **The wire.** The frame `pointer_update` gets one optional field, `anchor`: a text of at
-  most 256 characters that the room does not read. The room keeps it with the position and
-  sends it on. The server accepts both forms before a client sends the new one.
+- **The wire.** The frame `pointer_update` and the pointer in a presence frame get one
+  optional field, `anchor`: a text of at most 256 characters that the room does not read.
+  The room keeps it with the position and sends it on.
+- **Two releases.** A page with an old bundle refuses a pointer with a third key. So the
+  first release only teaches the client and the room to accept `anchor`. The second release,
+  at least one day later, starts to send it. The room sends `anchor` only to a socket whose
+  client said at the open that it knows the field.
 - **A cell that is not on the screen.** The receiver draws no pointer. The chip of the person
   stays, and a click on the chip goes to the cell of that person.
 - **Motion.** A frame arrives every 50 ms. The pointer glides to each new place in about
@@ -117,8 +159,9 @@ tab names.
   glide.
 - **The look.** An arrow in the colour of the person and a name label beside it, as Costs
   draws it today. The label flips to the left and above near an edge.
-- **It hides** after 5 s with no motion, on a blur and on a lost socket. A touch sends no
-  pointer. These are the module's rules today.
+- **It hides** after 5 s with no motion, on a blur of the window and on a lost socket. A
+  touch sends no pointer. The blur listener is new, and FND-10 gets the correct text. A
+  scroll does not hide an anchored pointer: the pointer stays on its cell.
 - **No pointer without company.** The client sends pointer frames only when the room has a
   second participant.
 
@@ -135,35 +178,42 @@ tab names.
 
 - **The room.** One room for the Books of an Organisation, of a new kind `books`. The
   admission check is the check of the Books routes: an admin or the owner.
-- **It stores nothing.** The room has no document content. An open, a pointer, a selection
-  and a close write no row. Phase 2 proves this with the idle cost journey.
+- **It stores nothing.** The room is a `PresenceRoom`. A pointer and a selection write no
+  row. An open and a sweep write the sweep row of the Actor only. Phase 2 proves this with
+  the idle cost journey.
 - **The selection** is `{ sheet, cellKey }` with `sheet` = the month and the sheet name
-  (`2026-12/journal`) and `cellKey` = the row and the column. A row is a posted entry, a row
-  that waits, or a line of one of them. A new row that is not posted has no id that a second
+  (`2026-12/journal`) and `cellKey` = the cell key of section 1. A row is a posted entry, a
+  row that waits, or a line of one of them. A new row that is not posted has no id that a second
   page knows: its person shows on the chip as "new entry", with no cell mark.
 - **People in a different month or sheet** show as chips only. A click on a chip goes to
   the month, the sheet and the cell of that person.
-- **A person edits an entry.** The state `editing` with the id of the entry marks the row
-  for each other person: "Aiko edits this entry". **Edit** on that row is off for the others
-  until the first person saves, cancels or leaves. The mark is in the memory of the room
-  only. A lost socket ends it.
+- **A person edits an entry.** The selection gets one more field, `editing`: the id of the
+  entry or of the row that waits, or null. The row then shows a mark for each other person:
+  "Aiko edits this entry". It is a warning, not a lock: **Edit** and **Confirm** stay on. A
+  sleeping laptop keeps its socket for up to 90 s, and a lock would then stop the work of the
+  others. The engine refuses the second of two saves (see "A stale save"). A second tab of
+  the same person shows no mark.
 - **Live data.** After each write of the Books (a post, a correction, a reversal, a confirm,
   "Not for the shop", a new receipt, the setup), the Books tell the room, and the room sends
-  the frame `changed` with the month and no content. Each page that shows the month reads it
-  again through its checked route. A write by an agent and, later, the posting of a day
-  close send the same frame.
+  the frame `changed` with the month, the last sequence number of the ledger and no content.
+  Each page that shows the month reads it again through its checked route. A write by an
+  agent and, later, the posting of a day close send the same frame.
+- **No storm, no lost signal.** A page waits 300 ms after a `changed` frame and reads one
+  time for all frames of that time: a day close posts up to seven entries. A page also reads
+  one time after each open of the socket, so a signal that did not arrive does not leave a
+  page old. A page whose last read has the sequence number of the frame does not read.
 - **A stale save.** If a person saves a change to an entry that a second person changed in
   the same moment, the engine refuses the second save (Plan 110, 1A). The page then reads
   the month again and says who changed the entry. No typed row is lost: the draft stays in
   the page.
 - **Undo and redo** stay the person's own, as today.
 - **The sheets that come later** (Documents, Close) get the same parts with no new server
-  code, because the parts read the cell addresses of `SheetGrid`.
+  code, when each cell has its cell key.
 
 ### 5. The recipe sheets
 
-- One room for each recipe, of a new kind `recipe_sheet`, with the access check of the
-  recipe routes. It stores nothing.
+- One `PresenceRoom` for each recipe, of a new kind `recipe_sheet`, with the access check of
+  the recipe routes.
 - The pointer, the cell mark and the chips as on the Books.
 - The draft of a person stays the person's own. After a save, the room sends `changed`, and
   each other page shows one line: "Mina saved a new revision" with **Load it**. The page
@@ -182,14 +232,15 @@ tab names.
 - Each new sentence goes into a catalogue in English and Japanese: "{name} edits this
   entry", "new entry", "Following {name}", "Stop", "{name} saved a new revision", "Load it".
 - The presence parts are in the module, which is a foundation package. `SheetGrid` stays
-  without presence: the parts find a cell by its `data-sheet-row` and `data-sheet-col`.
+  without presence: the parts find a cell by its `data-sheet-key`.
 - The Books reach their room through a port of the Organisation actor, as Kitchen and Café
   reach theirs (`*-collaboration-rooms.ts`). The Books area gets
   `server/actors/books-collaboration-rooms.ts`.
 - A cell key holds an entry id and a column name, and no amount and no payee. A name comes
   from the server. So a pointer or a selection carries no content of the books.
 - The room checks access again as the module does today: at each sweep, and at most 10 s
-  late for a pointer (`PRESENCE_ACCESS_REUSE_MS`).
+  late for a pointer (`PRESENCE_ACCESS_REUSE_MS`). A person whose admin role ends can thus
+  see pointers and cell marks for 10 s more, and no content of the books.
 
 ## Cost of each tenant
 
@@ -201,15 +252,24 @@ checks these numbers against the price page.
   and no write.
 - **One person alone on a sheet: close to $0.** The socket sleeps. The client sends no
   pointer frame (rule "No pointer without company"). The sweep runs every 5 minutes while
-  the socket is open and ends with it.
+  the socket is open and ends with it: 12 row writes and 12 short wakes of the Actor in an
+  hour, about $0.00001.
 - **Two people, one hour, and both move the pointer the whole time.** 2 × 20 frames a second
   × 3,600 s = 144,000 frames = 7,200 requests = $0.0011. The Actor is awake for the hour:
   3,600 s × 0.128 GB = 461 GB-seconds = $0.0058. The sum is about $0.007, less than ¥2.
 - **A shop with 10 hours of shared work a month: about $0.07.**
 - **The `changed` frame of the Books**: one Actor request for each write to the ledger. A
   café with 300 entries a month: 300 requests = $0.00005. With no write, no request.
-- **Row writes: none.** Presence is in the socket attachment. The Books room and the recipe
-  room store no document.
+- **Row writes: the sweep row only.** One write at each open of a socket and one at each
+  sweep: 40 an hour with two people, 12 an hour with one. At $1 for a million rows, 10 hours
+  of shared work are 400 writes = $0.0004. Presence is in the socket attachment, and a
+  `PresenceRoom` stores no document.
+- **D1 reads.** With the 10 s reuse of the admitted scope, two people cost about 2,200 row
+  reads in an hour (the scope and the access of each socket), which is under $0.00001.
+  Without the reuse, as Costs runs today, a moving pointer costs up to 144,000 reads in an
+  hour: still about $0.0001, but each read delays the pointer by the time of a D1 query.
+- **Reads after `changed`.** Each open page reads the month one time for each group of
+  writes: one Worker request, one Actor request of the ledger and no row write.
 - **No new alarm, cron or poll.** The sweep of the module is the only timer, and it ends
   when the last socket closes.
 
@@ -218,11 +278,13 @@ checks these numbers against the price page.
 Each phase ships alone and is useful alone.
 
 1. **The parts in the module, and Costs on them.** `sheet-presence.tsx`, one colour rule,
-   the anchored pointer with the new wire field, the glide, no pointer without company.
-   Costs & margins uses the parts and loses its own presence file. About 3 days. It touches
-   no Books file, so it can start now.
-2. **The Books.** The room, the chips, the pointers, the cell marks, "edits this entry", the
-   `changed` frame and the live read. About 4 days. It starts after the UI review branch of
+   the cell key, the glide, no pointer without company, the blur listener, the 10 s reuse of
+   the admitted scope, and the first release of `anchor` (accept only). Costs & margins uses
+   the parts and loses its own presence file. Then the second release sends `anchor`. About
+   4 days. It touches no Books file, so it can start now.
+2. **The Books.** `PresenceRoom` in the module, the Books room, the chips, the pointers, the
+   cell keys and marks, "edits this entry", the `changed` frame and the live read. About
+   5 days. It starts after the UI review branch of
    the Books is on dev, because both change the same files.
 3. **The recipe sheets.** The room, the parts and the "new revision" line. About 2 days.
 4. **Follow a person**, on the three pages. About 1 day.
@@ -241,13 +303,19 @@ screenshot of both pages as its artifact.
 2. **The selected cell.** A selects a cell. B sees the border in the colour of A and the
    name tag under the cell. A viewer of Costs shows no cell.
 3. **Live data in the Books.** A posts an entry. The journal of B shows it with no reload.
-   A edits an entry: B sees "A edits this entry" and cannot open the edit.
+   A edits an entry: B sees "A edits this entry". B saves a change to the same entry after
+   A: the engine refuses it, and the draft of B stays in the page. A day close with seven
+   entries makes one read on the page of B.
 4. **Access.** A member who is not an admin gets no socket of the Books room. A person whose
    admin role ends gets `access_revoked`.
 5. **Idle cost.** `tests/e2e/idle-tenant-cost.test.ts`: an open, a pointer, a selection and
-   a close of the Books room write no row. A person alone sends no pointer frame.
-6. **Costs is the same.** The journey of the Costs sheet passes on the shared parts.
-7. **Follow.** B follows A. A changes the month. The page of B shows that month and the
+   a close of the Books room write the sweep row only, and the close deletes it. A person
+   alone sends no pointer frame. A minute of pointer motion reads D1 at most 36 times.
+6. **An old page stays in the room.** A page with the bundle of the first release and a page
+   that sends `anchor` share a room. No socket closes, and each page draws the pointer of
+   the other.
+7. **Costs is the same.** The journey of the Costs sheet passes on the shared parts.
+8. **Follow.** B follows A. A changes the month. The page of B shows that month and the
    cell of A. B scrolls, and the follow stops.
 
 ## Decisions for the owner
