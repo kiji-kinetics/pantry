@@ -300,8 +300,18 @@
         "production-plan-slack",
         "provider-refusal-slack",
         "chatgpt-subscription-slack",
-        "sous-chef-language"
+        "sous-chef-language",
+        "books-slack-*"
       ]
+    },
+    "books": {
+      "paths": [
+        "areas/books/",
+        "services/ledger/",
+        "packages/ledger-client/",
+        "packages/ledger-contracts/"
+      ],
+      "journeys": ["books-*", "ledger-*"]
     },
     "voice": {
       "paths": ["surfaces/voice/", "services/shop-voice/"],
