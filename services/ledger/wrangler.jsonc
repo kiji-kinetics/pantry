@@ -25,6 +25,9 @@
   "env": {
     "local": {
       "name": "pantry-ledger",
+      "vars": {
+        "PANTRY_DEPLOYMENT_PROFILE": "local",
+      },
       "secrets": {
         "required": ["LEDGER_SERVICE_TOKEN"],
       },
@@ -39,6 +42,9 @@
     "production": {
       "name": "pantry-ledger",
       "account_id": "b381df26ac06e153a7aea0ea5189a23b",
+      "vars": {
+        "PANTRY_DEPLOYMENT_PROFILE": "production",
+      },
       "secrets": {
         "required": ["LEDGER_SERVICE_TOKEN"],
       },
