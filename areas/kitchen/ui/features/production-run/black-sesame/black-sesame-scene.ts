@@ -20,6 +20,7 @@ import {
   inductionHobUrl,
   lerpVec3,
   ScalePan,
+  workcellStationHost,
 } from "../appliance-sample-three";
 import {
   buildWorkcellGripper,
@@ -260,23 +261,7 @@ export class BlackSesameScene extends StationScene<
     view: HTMLElement,
     private readonly hobModel: BlackSesameHobModel,
   ) {
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.04, 18);
-    super(
-      {
-        view,
-        camera,
-        renderer: { antialias: true, powerPreference: "high-performance" },
-        look: {
-          exposure: 1.12,
-          background: 0x161412,
-          environmentIntensity: null,
-          outputColorSpace: THREE.SRGBColorSpace,
-        },
-        attach: "replace",
-        size: { minHeight: 560 },
-      },
-      PLAYBACK,
-    );
+    super(workcellStationHost(view), PLAYBACK);
 
     this.host.startAt(CAMERA_PRESETS.station, {
       minDistance: 0.3,

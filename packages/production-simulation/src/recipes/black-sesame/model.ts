@@ -184,7 +184,7 @@ export const BLACK_SESAME_GEOMETRY = {
   scalePanZUp: [0.36, -0.042, 0.117] as Vec3,
   coldStagingZUp: [0.36, -0.355, 0.0] as Vec3,
   carrierHandleLocalZ: 0.145,
-  hoshizakiShelfZUp: [0.38, -0.43, -0.3] as Vec3,
+  hoshizakiShelfZUp: [0.38, -0.34, -0.3] as Vec3,
   severinRootXY: [0.58, -0.18] as readonly [number, number],
   severinJugHomeZUp: [0.58, -0.18, 0.176] as Vec3,
   severinHandleLocalXYZ: [0.112, 0, 0.025] as Vec3,
@@ -870,7 +870,7 @@ export class BlackSesameCobotSimulationEngine {
         } else {
           const p = smoothstep((s - 0.68) / 0.32);
           carrierPosZUp = lerpVec3(carrierFrontLowPos, G.hoshizakiShelfZUp, p);
-          wristPitchRad = lerp(1.54, 1.56, p);
+          wristPitchRad = lerp(1.54, 1.94, p);
         }
         toolZUp = [
           carrierPosZUp[0],
@@ -891,7 +891,7 @@ export class BlackSesameCobotSimulationEngine {
           const p = smoothstep(s / 0.35);
           rightDoorAngleRad = doorOpenRad;
           toolZUp = lerpVec3(carrierShelfHandleTcp, fridgeHandleOpenTcp, p);
-          wristPitchRad = lerp(1.56, 1.46, p);
+          wristPitchRad = lerp(1.94, 1.46, p);
           fingerOpeningM = lerp(0.026, 0.008, p);
         } else if (s < 0.72) {
           const p = smoothstep((s - 0.35) / 0.37);

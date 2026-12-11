@@ -186,7 +186,7 @@ export class FinancierPackScene extends StationScene<
         look: { exposure: 1.08, background: null, environmentIntensity: null },
         attach: "replace",
         pointer: "pan",
-        size: { style: false },
+        size: { minHeight: 560 },
       },
       PLAYBACK,
     );

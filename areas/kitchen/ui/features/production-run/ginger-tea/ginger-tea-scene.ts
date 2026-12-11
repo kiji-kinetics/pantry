@@ -18,6 +18,7 @@ import {
   inductionHobUrl,
   lerpVec3,
   ScalePan,
+  workcellStationHost,
 } from "../appliance-sample-three";
 import {
   buildWorkcellGripper,
@@ -212,23 +213,7 @@ export class GingerTeaScene extends StationScene<
     view: HTMLElement,
     private readonly hobModel: GingerTeaHobModel,
   ) {
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.04, 18);
-    super(
-      {
-        view,
-        camera,
-        renderer: { antialias: true, powerPreference: "high-performance" },
-        look: {
-          exposure: 1.12,
-          background: 0x161412,
-          environmentIntensity: null,
-          outputColorSpace: THREE.SRGBColorSpace,
-        },
-        attach: "replace",
-        size: { style: false },
-      },
-      PLAYBACK,
-    );
+    super(workcellStationHost(view), PLAYBACK);
 
     this.host.startAt(CAMERA_PRESETS.station, {
       minDistance: 0.3,
