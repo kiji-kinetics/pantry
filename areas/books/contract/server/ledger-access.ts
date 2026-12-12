@@ -49,12 +49,14 @@ export async function organisationLedger(
 }
 
 /**
- * Whether the purge of an Organisation waits for its books (Plan 110). Books
- * that are set up are legal records for up to 10 years, and the archive
- * download and the owner's confirmation of phase 4 do not exist yet; until
- * then the purge does not start, and the Organisation stays archived. Books
- * that the engine never set up hold nothing. When the engine does not
- * answer, the purge waits too.
+ * Whether the purge of an Organisation waits for its books (Plan 110 phase
+ * 4). Books that are set up are legal records for up to 10 years. So the
+ * purge, and the delete of an archived Organisation, wait until the owner
+ * answers after the archive: the archive is downloaded, or the shop keeps
+ * its records elsewhere (`books_binding.archive_release`). An answer counts
+ * only for the archive in which it was given: a restore and a later archive
+ * ask again. Books that the engine never set up hold nothing. When the engine
+ * does not answer, the purge waits too.
  */
 export async function organisationBooksHoldPurge(
   env: LedgerEnv,
@@ -63,11 +65,16 @@ export async function organisationBooksHoldPurge(
 ): Promise<boolean> {
   const binding = await db
     .prepare(
-      "SELECT books_id AS booksId FROM books_binding WHERE organisation_id = ?",
+      `SELECT b.books_id AS booksId,
+         CASE WHEN b.archive_released_at >= o.archived_at THEN 1 ELSE 0 END AS released
+       FROM books_binding b
+       LEFT JOIN organisation_onboarding o ON o.organisation_id = b.organisation_id
+       WHERE b.organisation_id = ?`,
     )
     .bind(organisationId)
-    .first<{ booksId: string }>();
+    .first<{ booksId: string; released: number }>();
   if (binding === null) return false;
+  if (binding.released === 1) return false;
   const operator = ledgerOperator(env);
   if (operator === null) return true;
   const state = await operator.readBooks(binding.booksId);

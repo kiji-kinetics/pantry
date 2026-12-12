@@ -102,27 +102,13 @@ export async function openCounterShop(
   if (salesChannel === undefined) throw new Error("No café sales channel");
   const at = new Date().toISOString();
   const { product } = day;
-  await applied(
-    admin.createInventoryItem({
-      ...(await base("item")),
-      inventoryItemId: product.inventoryItemId,
-      merchantCode: "COUNTER-FINANCIER",
-      name: product.name,
-      baseUnit: "each",
-      category: "finished_good",
-      tracking: { kind: "aggregate" },
-    }),
-  );
-  await applied(
-    admin.openInventoryPosition({
-      ...(await base("position")),
-      inventoryPositionId: product.positionId,
-      inventoryItemId: product.inventoryItemId,
-      inventoryItemRevision: 1,
-      locationId: "location_cafe",
-      locationRevision: 1,
-    }),
-  );
+  await openCountedItem(merchantId, {
+    inventoryItemId: product.inventoryItemId,
+    positionId: product.positionId,
+    merchantCode: "COUNTER-FINANCIER",
+    name: product.name,
+    category: "finished_good",
+  });
   await applied(
     admin.prepareCatalogListing({
       ...(await base("listing")),
@@ -269,6 +255,55 @@ export async function openCounterShop(
       throw new Error(`No checkpoint ${checkpoint}`);
     },
   };
+}
+
+/**
+ * An item that the café counts in pieces, with its position at the café:
+ * the financier of the counter, or an ingredient such as a box of eggs.
+ */
+export async function openCountedItem(
+  merchantId: string,
+  item: Readonly<{
+    inventoryItemId: string;
+    positionId: string;
+    merchantCode: string;
+    name: string;
+    category: "ingredient" | "packaging" | "finished_good";
+  }>,
+): Promise<void> {
+  const admin = new CommerceAdminClient({
+    baseUrl: "http://commerce.test",
+    serviceToken: "commerce-e2e-token",
+    fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
+  });
+  const base = async (key: string) => ({
+    merchantId,
+    expectedMerchantRevision: (
+      await required(admin.readStockSnapshot(merchantId))
+    ).commerce.merchantRevision,
+    idempotencyKey: `counted_${item.inventoryItemId}_${key}`,
+  });
+  await applied(
+    admin.createInventoryItem({
+      ...(await base("item")),
+      inventoryItemId: item.inventoryItemId,
+      merchantCode: item.merchantCode,
+      name: item.name,
+      baseUnit: "each",
+      category: item.category,
+      tracking: { kind: "aggregate" },
+    }),
+  );
+  await applied(
+    admin.openInventoryPosition({
+      ...(await base("position")),
+      inventoryPositionId: item.positionId,
+      inventoryItemId: item.inventoryItemId,
+      inventoryItemRevision: 1,
+      locationId: "location_cafe",
+      locationRevision: 1,
+    }),
+  );
 }
 
 export async function reconcileFeed(): Promise<void> {

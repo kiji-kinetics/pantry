@@ -57,16 +57,29 @@ function monthChoices(): readonly string[] {
 export function BooksRoute(props: {
   readonly organisationId: string;
   readonly canRead: boolean;
+  /**
+   * Whether the month pack downloads. The download is a link of the browser
+   * to the server, so the demo, whose data live in the tab, has none.
+   */
+  readonly packDownload: boolean;
 }): React.ReactNode {
   const messages = useMessages(BOOKS_MESSAGES);
   if (!props.canRead)
     return (
       <EmptyState title={messages.page} description={messages.adminOnly} />
     );
-  return <BooksPage organisationId={props.organisationId} />;
+  return (
+    <BooksPage
+      organisationId={props.organisationId}
+      packDownload={props.packDownload}
+    />
+  );
 }
 
-function BooksPage(props: { readonly organisationId: string }) {
+function BooksPage(props: {
+  readonly organisationId: string;
+  readonly packDownload: boolean;
+}) {
   const { organisationId } = props;
   const messages = useMessages(BOOKS_MESSAGES);
   const reader = React.useCallback(
@@ -90,6 +103,7 @@ function BooksPage(props: { readonly organisationId: string }) {
   ) : (
     <Workbook
       organisationId={organisationId}
+      packDownload={props.packDownload}
       view={read.value}
       reload={books.reload}
     />

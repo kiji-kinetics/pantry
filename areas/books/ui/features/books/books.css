@@ -92,6 +92,11 @@
   color: var(--pantry-ink-muted);
 }
 
+/* The pack of the month: at the end of the line of the month. */
+.books-month-download {
+  margin-inline-start: auto;
+}
+
 /* A sheet: its tools, the bar and the grid, and a status line. */
 .books-sheet {
   display: grid;
@@ -541,4 +546,63 @@
   inline-size: 120px;
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+
+/* The books in the delete dialog of an organisation (Plan 110 phase 4). */
+.books-archive {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 16px;
+}
+
+.books-archive-title {
+  margin: 0;
+  color: var(--pantry-ink-strong);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.books-archive-note {
+  margin: 0;
+  color: var(--pantry-ink-muted);
+  font-size: 13px;
+}
+
+.books-archive-months {
+  display: grid;
+  max-block-size: 240px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border-block: 1px solid var(--border);
+  list-style: none;
+}
+
+.books-archive-month {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding-block: 8px;
+  color: var(--pantry-ink);
+  font-size: 13px;
+}
+
+.books-archive-month + .books-archive-month {
+  border-block-start: 1px solid var(--border);
+}
+
+.books-archive-facts {
+  color: var(--pantry-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.books-archive-download {
+  color: var(--pantry-ink-strong);
+  font-weight: 500;
+}
+
+.books-archive-answer {
+  display: grid;
+  gap: 8px;
 }

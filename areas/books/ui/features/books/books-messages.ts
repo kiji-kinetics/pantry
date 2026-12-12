@@ -71,6 +71,36 @@ export const BOOKS_MESSAGES = defineMessages({
       newEntry: "New entry",
       addReceipt: "Add a receipt",
       bar: "The selected cell",
+      download: "Download the month",
+      downloadTitle:
+        "A ZIP file of the month: the journal, the trial balance, the documents and the waste list",
+    },
+    archive: {
+      title: "The books of this shop",
+      intro:
+        "The books and their documents are records that the law keeps for up to 10 years. Download each month before you delete the organisation. After the delete, Pantry keeps no copy.",
+      archiveFirst:
+        "Archive the organisation first. Then download each month here and answer.",
+      months: "Months of the books",
+      entries: (count: number) =>
+        count === 1 ? "1 entry" : `${count} entries`,
+      download: "Download",
+      downloadMonth: (month: string) => `Download ${month}`,
+      list: "Download the list of months",
+      listFile: "books-months.csv",
+      listHeader: ["Month", "State", "Entries", "Closed at", "File"],
+      state: { open: "Open", closing: "Closing", closed: "Closed" },
+      answer: "When you have the files, answer:",
+      downloaded: "I downloaded the archive",
+      keptElsewhere: "The shop keeps its records elsewhere",
+      answered: {
+        downloaded:
+          "You downloaded the archive. You can delete the organisation.",
+        kept_elsewhere:
+          "The shop keeps its records elsewhere. You can delete the organisation.",
+      },
+      loading: "Loading the books",
+      failed: "The books could not be read. Try again.",
     },
     journal: {
       label: (month: string) => `Journal (仕訳帳), ${month}`,
@@ -376,6 +406,34 @@ export const BOOKS_MESSAGES = defineMessages({
       newEntry: "新しい仕訳",
       addReceipt: "領収書を追加",
       bar: "選んだセル",
+      download: "この月をダウンロード",
+      downloadTitle:
+        "この月のZIPファイル：仕訳帳、残高試算表、書類、廃棄の一覧",
+    },
+    archive: {
+      title: "この店の帳簿",
+      intro:
+        "帳簿と書類は、法律で最長10年の保存が必要な記録です。組織を削除する前に、各月をダウンロードしてください。削除の後、Pantry は写しを残しません。",
+      archiveFirst:
+        "先に組織をアーカイブしてください。その後、ここで各月をダウンロードして回答してください。",
+      months: "帳簿の月",
+      entries: (count: number) => `仕訳 ${count} 件`,
+      download: "ダウンロード",
+      downloadMonth: (month: string) => `${month} をダウンロード`,
+      list: "月の一覧をダウンロード",
+      listFile: "books-months.csv",
+      listHeader: ["月", "状態", "仕訳の数", "締めた日時", "ファイル"],
+      state: { open: "記帳中", closing: "締め処理中", closed: "締め済み" },
+      answer: "ファイルを保存したら、回答してください：",
+      downloaded: "アーカイブをダウンロードしました",
+      keptElsewhere: "記録は店が別の場所で保存しています",
+      answered: {
+        downloaded: "アーカイブをダウンロードしました。組織を削除できます。",
+        kept_elsewhere:
+          "記録は店が別の場所で保存しています。組織を削除できます。",
+      },
+      loading: "帳簿を読み込み中",
+      failed: "帳簿を読めませんでした。もう一度お試しください。",
     },
     journal: {
       label: (month: string) => `仕訳帳・${month}`,

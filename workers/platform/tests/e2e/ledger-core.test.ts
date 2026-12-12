@@ -12,7 +12,8 @@
 // is set aside. A setup that stopped before the engine made the books shows
 // the setup again and goes on with the same books. The purge of an
 // Organisation with set-up books does not start: the books are legal records,
-// and the archive of phase 4 does not exist yet. The model answers from a
+// and the owner has not answered after the archive (phase 4,
+// books-month-pack.test.ts). The model answers from a
 // script and only chooses the tool call: product code reads the books, stages
 // the card and posts the reversal.
 import { env } from "cloudflare:workers";
@@ -735,7 +736,8 @@ it(
 
     // 15. The owner archives and deletes the Organisation, but the purge
     //     does not start: its books are set up, and they are legal records
-    //     until the archive of phase 4. The books and their files stay.
+    //     until the owner answers after the archive. The books and their
+    //     files stay.
     const booksId = ready.books.booksId;
     const operatorClient = new LedgerClient({
       fetcher: env.LEDGER,

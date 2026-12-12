@@ -1,5 +1,6 @@
 import {
   parseBooksAccountLedgerView,
+  parseBooksArchiveView,
   parseBooksDocumentListView,
   parseBooksDocumentView,
   parseBooksDraftView,
@@ -8,6 +9,8 @@ import {
   parseBooksReceiptPostLimitRequest,
   parseBooksView,
   type BooksAccountLedgerView,
+  type BooksArchiveRelease,
+  type BooksArchiveView,
   type BooksCorrectionRequest,
   type BooksDocumentListView,
   type BooksDocumentView,
@@ -130,6 +133,48 @@ export async function setReceiptPostLimit(
     ),
     "limit",
   ).receiptPostLimit;
+}
+
+/**
+ * The address of the pack of a month (Plan 110 phase 4). The browser
+ * downloads the ZIP file from it with the session cookie, straight to the
+ * disk, so a month of photos never sits in the memory of the tab.
+ */
+export function monthPackPath(organisationId: string, month: string): string {
+  return booksPath(organisationId, "months", month, "pack");
+}
+
+/** The archive of the books, for the owner of an archived Organisation. */
+export async function readBooksArchive(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<BooksArchiveView> {
+  return valid(
+    parseBooksArchiveView(
+      await controlRead(booksPath(organisationId, "archive"), signal),
+    ),
+    "archive",
+  );
+}
+
+/** The owner's answer after the archive download. */
+export async function releaseBooksArchive(
+  organisationId: string,
+  release: BooksArchiveRelease,
+  idempotencyKey: string,
+): Promise<BooksArchiveView> {
+  return valid(
+    parseBooksArchiveView(
+      await controlMutation(
+        booksPath(organisationId, "archive", "release"),
+        "POST",
+        { release },
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "archive",
+  );
 }
 
 /** A change of one entry: the answer is the entry that the change posted. */

@@ -92,6 +92,11 @@ export const LEDGER_ROUTES = {
   },
   list_periods: { method: "GET", path: "/periods", access: "books:read" },
   export_books: { method: "GET", path: "/export", access: "books:read" },
+  read_month_pack: {
+    method: "GET",
+    path: "/periods/:month/pack",
+    access: "books:read",
+  },
   close_period: {
     method: "POST",
     path: "/periods/:month/close",

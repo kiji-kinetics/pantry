@@ -20,6 +20,8 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   With `correction`, the reversal card also posts the corrected entry, as an edit on the page does.
   `ledger_read` view `drafts` lists the rows that wait; a person confirms them on the page. View
   `documents` searches the receipts and bills by date, amount and counterparty.
+  `books_month_export` (phase 4) answers what the pack of a month holds, with the capability of
+  `ledger_read`; it sends no file, and the pack downloads on the Books page only.
 - **Server modules:** `server/books.ts` (setup, months, manual entries, reversals, corrections),
   `server/receipts.ts` (Add a receipt with who paid, the rows that wait, "No receipt", the
   document search), `server/receipt-read.ts` (the one-time read of a receipt photo: its
@@ -28,6 +30,12 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `server/ledger-scope.ts` (the client of the books and the refusals). `server/actors/` holds
   the two actor parts of the read: the Organisation actor starts it after **Add a receipt**
   (`receipt-read.ts`), and the Session runs the turn (`receipt-read-turn.ts`).
+  `server/month-pack.ts` streams the ZIP file of a month (phase 4): the engine's CSV files
+  (`read_month_pack`), `waste.csv` through the port `booksWasteList` (Kitchen's
+  `readKitchenWasteList`, which the Worker wires) and each document, checked against its size
+  and SHA-256. `server/archive.ts` is the archive for the owner of an archived Organisation
+  and the owner's answer (`books_binding.archive_release`), which releases the purge and the
+  delete (`organisationBooksHoldPurge` of the contract).
 - **Portal feature** (`ui/features/books/`): the Books page, a workbook of one month on the shared
   `SheetGrid`: the Journal sheet (new entries and edits are rows of the grid) and the Accounts
   sheet (the trial balance and the ledger of one account). The setup types the opening balances

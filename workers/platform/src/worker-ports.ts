@@ -168,6 +168,8 @@ import {
   type BooksPortScope,
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
 import { booksChanged } from "@kiji-kinetics/area-books/server/actors/books-collaboration-rooms";
+import { booksWasteList } from "@kiji-kinetics/area-books/server/waste-list";
+import { readKitchenWasteList } from "@kiji-kinetics/area-kitchen/server/waste-list";
 import {
   correctLedgerEntry,
   reverseLedgerEntry,
@@ -526,6 +528,10 @@ const booksPortScope = (input: BooksPortScope) => ({
   changed: (month: string | null) =>
     booksChanged(input.env, input.organisationId, month),
 });
+
+// The waste list of the month pack (Plan 110 phase 4): Kitchen owns the
+// stock movements and their costs.
+booksWasteList.register(readKitchenWasteList);
 
 booksEntries.register({
   reverseEntry: async ({

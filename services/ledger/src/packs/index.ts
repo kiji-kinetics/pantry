@@ -23,6 +23,7 @@ const JP: LedgerPackData = {
   // months) and then about 7 business days.
   scannerRule: { minPixels: 3_870_000, inputMonths: 2, inputBusinessDays: 7 },
   timeZone: "Asia/Tokyo",
+  language: "ja",
   // 青色申告 of a sole proprietor: 事業主借 and 事業主貸 close into 元入金.
   yearEndAccounts: (form) =>
     form === "sole_proprietor" ? ["owner_contributions", "owner_drawings"] : [],
@@ -46,6 +47,7 @@ const PLAIN: LedgerPackData = {
   invoiceStates: [],
   scannerRule: null,
   timeZone: "UTC",
+  language: "en",
   yearEndAccounts: () => [],
   temporaryAccounts: [],
   chart: () => undefined,

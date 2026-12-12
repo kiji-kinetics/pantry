@@ -133,6 +133,44 @@ export function listDocumentsAfter(
  * last one linked), newest date first. Each filter narrows the list; the
  * filters work together.
  */
+/**
+ * The documents of one month, in the order of their arrival: each document
+ * that an entry of the month names, and each document with no entry that
+ * arrived in the month on the clock of the books. A document that entries
+ * of two months name is in the pack of each month.
+ */
+export function monthDocuments(
+  sql: SqlStorage,
+  rule: LocalScannerRule | null,
+  month: string,
+  timeZone: string,
+): LedgerDocument[] {
+  const linked = sqlRows(
+    sql,
+    "SELECT d.* FROM ledger_document d WHERE EXISTS (SELECT 1 FROM ledger_entry_document x JOIN ledger_entry e ON e.entry_id = x.entry_id WHERE x.document_id = d.document_id AND e.period = ?)",
+    month,
+  );
+  // A day of margin on each side in UTC; the clock of the books decides.
+  const [year, monthNumber] = month.split("-").map(Number) as [number, number];
+  const from = new Date(Date.UTC(year, monthNumber - 1, 0)).toISOString();
+  const to = new Date(Date.UTC(year, monthNumber, 2)).toISOString();
+  const unlinked = sqlRows(
+    sql,
+    "SELECT d.* FROM ledger_document d WHERE d.received_at >= ? AND d.received_at < ? AND NOT EXISTS (SELECT 1 FROM ledger_entry_document x WHERE x.document_id = d.document_id)",
+    from,
+    to,
+  ).filter((row) =>
+    ledgerLocalDate(sqlText(row, "received_at"), timeZone).startsWith(month),
+  );
+  return [...linked, ...unlinked]
+    .map((row) => documentOf(sql, rule, row))
+    .sort(
+      (left, right) =>
+        left.receivedAt.localeCompare(right.receivedAt) ||
+        left.documentId.localeCompare(right.documentId),
+    );
+}
+
 export function searchDocuments(
   sql: SqlStorage,
   rule: LocalScannerRule | null,

@@ -5,6 +5,7 @@ import type {
   AddLedgerSubAccount,
   LedgerBooksForm,
   LedgerInvoiceState,
+  LedgerPackLanguage,
   LedgerTaxCategory,
 } from "@kiji-kinetics/ledger-contracts";
 
@@ -55,6 +56,8 @@ export type LedgerPackData = Readonly<{
    * day a file arrived are dates on its clock.
    */
   timeZone: string;
+  /** The language of the names and headers in the CSV files of a month pack. */
+  language: LedgerPackLanguage;
   /**
    * The equity accounts of a form that open each business year at zero.
    * Their balance of the years before opens in the retained earnings

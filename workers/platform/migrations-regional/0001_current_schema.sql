@@ -1387,7 +1387,14 @@ CREATE TABLE books_binding (
   -- D4: a receipt that a member adds posts by itself under this total, in
   -- yen with tax; 0 posts none. At most the limit of the small-amount rule.
   receipt_post_limit INTEGER NOT NULL DEFAULT 10000
-    CHECK (receipt_post_limit BETWEEN 0 AND 10000)
+    CHECK (receipt_post_limit BETWEEN 0 AND 10000),
+  -- Plan 110 phase 4: the owner's answer that lets the purge erase books that
+  -- are set up: `downloaded` (the owner has the archive) or `kept_elsewhere`
+  -- (the shop keeps its records elsewhere). Null holds the purge.
+  archive_release TEXT
+    CHECK (archive_release IN ('downloaded', 'kept_elsewhere')),
+  archive_released_at INTEGER,
+  archive_released_by_user_id TEXT
 ) STRICT;
 CREATE TABLE organisation_communication_destination (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),

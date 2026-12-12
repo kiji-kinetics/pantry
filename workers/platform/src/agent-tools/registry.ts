@@ -94,6 +94,7 @@ import {
   rosterShiftSet,
 } from "@kiji-kinetics/area-cafe/server/agent-tools/roster/roster";
 import {
+  booksMonthExport,
   ledgerDraftPropose,
   ledgerEntryReverse,
   ledgerRead,
@@ -271,6 +272,7 @@ export const TOOLS = [
   ledgerEntryReverse,
   ledgerDraftPropose,
   ledgerReceiptLimitSet,
+  booksMonthExport,
   // The tools that a page command selects (Plan 87): the Kitchen workspace,
   // Costs & margins, the Pastry Bench, Café › Register and the navigation of
   // the Portal frame.

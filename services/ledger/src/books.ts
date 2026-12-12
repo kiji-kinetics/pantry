@@ -31,6 +31,7 @@ import {
   type SetUpLedgerBooks,
   ledgerEntryStatus,
   ledgerLocalDate,
+  ledgerNextMonth,
 } from "@kiji-kinetics/ledger-contracts";
 import { machineTransition } from "@kiji-kinetics/std/state-machine";
 
@@ -1031,6 +1032,31 @@ export class LedgerBooksStore {
     return this.#accounts();
   }
 
+  /** Each entry of a month in book order, with its number (`seq`), for the month pack. */
+  monthEntries(month: string): (LedgerEntry & Readonly<{ seq: number }>)[] {
+    return sqlRows(
+      this.#sql,
+      `${ENTRY_SELECT} WHERE e.period = ? ORDER BY e.book_date, e.seq`,
+      month,
+    ).map((row) => ({ ...this.#hydrate(row), seq: sqlNumber(row, "seq") }));
+  }
+
+  /** The number (`seq`) of each entry of the list, by its id. */
+  entryNumbers(entryIds: readonly string[]): ReadonlyMap<string, number> {
+    const numbers = new Map<string, number>();
+    // Few bindings in one query: SQLite of a Durable Object takes 100.
+    for (let start = 0; start < entryIds.length; start += 90) {
+      const part = entryIds.slice(start, start + 90);
+      for (const row of sqlRows(
+        this.#sql,
+        `SELECT entry_id, seq FROM ledger_entry WHERE entry_id IN (${part.map(() => "?").join(", ")})`,
+        ...part,
+      ))
+        numbers.set(sqlText(row, "entry_id"), sqlNumber(row, "seq"));
+    }
+    return numbers;
+  }
+
   /** The documents of the books with no posted reference: for the R2 key only. */
   documentKey(
     documentId: string,
@@ -1574,17 +1600,12 @@ function validDate(value: string): boolean {
 /** Each month from `first` to `last`, both included. */
 function monthsBetween(first: string, last: string): string[] {
   const months: string[] = [];
-  let [year, month] = first.split("-").map(Number) as [number, number];
-  for (let guard = 0; guard < 1200; guard += 1) {
-    const value = `${year}-${String(month).padStart(2, "0")}`;
-    if (value > last) break;
-    months.push(value);
-    month += 1;
-    if (month > 12) {
-      month = 1;
-      year += 1;
-    }
-  }
+  for (
+    let month = first, guard = 0;
+    month <= last && guard < 1200;
+    month = ledgerNextMonth(month), guard += 1
+  )
+    months.push(month);
   return months;
 }
 

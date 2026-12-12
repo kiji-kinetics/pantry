@@ -65,3 +65,74 @@ export async function bindBooks(
   if (binding === null) throw new Error("books_binding_missing_after_insert");
   return binding;
 }
+
+/**
+ * The owner's answer after the archive (Plan 110 phase 4), when it counts:
+ * the Organisation is archived and the answer came in this archive. An
+ * answer of an earlier archive, before a restore, does not count.
+ */
+export type BooksArchiveAnswer = Readonly<{
+  archived: boolean;
+  release: Readonly<{
+    release: "downloaded" | "kept_elsewhere";
+    releasedAt: number;
+  }> | null;
+}>;
+
+const ARCHIVE_ANSWER_SELECT = `SELECT o.lifecycle AS lifecycle,
+     CASE WHEN b.archive_released_at >= o.archived_at THEN b.archive_release END AS release,
+     CASE WHEN b.archive_released_at >= o.archived_at THEN b.archive_released_at END AS releasedAt
+   FROM books_binding b
+   LEFT JOIN organisation_onboarding o ON o.organisation_id = b.organisation_id
+   WHERE b.organisation_id = ?`;
+
+export async function readArchiveAnswer(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+): Promise<BooksArchiveAnswer | null> {
+  const row = await db
+    .prepare(ARCHIVE_ANSWER_SELECT)
+    .bind(organisationId)
+    .first<{
+      lifecycle: string | null;
+      release: "downloaded" | "kept_elsewhere" | null;
+      releasedAt: number | null;
+    }>();
+  if (row === null) return null;
+  return {
+    archived: row.lifecycle === "archived",
+    release:
+      row.release === null || row.releasedAt === null
+        ? null
+        : { release: row.release, releasedAt: row.releasedAt },
+  };
+}
+
+/**
+ * Stores the owner's answer in an archived Organisation. An answer that
+ * already counts in this archive stays, so a repeat writes nothing.
+ */
+export async function writeArchiveAnswer(
+  db: OrganisationDatabase,
+  input: Readonly<{
+    organisationId: OrganisationId;
+    release: "downloaded" | "kept_elsewhere";
+    userId: string;
+    now: number;
+  }>,
+): Promise<BooksArchiveAnswer | null> {
+  await db
+    .prepare(
+      `UPDATE books_binding
+       SET archive_release = ?, archive_released_at = ?, archive_released_by_user_id = ?
+       WHERE organisation_id = ? AND EXISTS (
+         SELECT 1 FROM organisation_onboarding o
+         WHERE o.organisation_id = books_binding.organisation_id
+           AND o.lifecycle = 'archived'
+           AND (books_binding.archive_released_at IS NULL
+             OR books_binding.archive_released_at < o.archived_at))`,
+    )
+    .bind(input.release, input.now, input.userId, input.organisationId)
+    .run();
+  return readArchiveAnswer(db, input.organisationId);
+}

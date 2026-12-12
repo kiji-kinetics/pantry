@@ -20,6 +20,15 @@ writers for freee, Money Forward and Yayoi (phase 4) and the connectors (phases 
 stopped by D6 of Plan 113, until a paying shop asks. Phase 4 keeps the archive download and
 one plain journal CSV for a shop that still has an accountant.
 
+Phase 4 is built on the branch `plan-110-phase-4` (12 December 2026), not released: the
+engine route `read_month_pack` with the CSV module (`@kiji-kinetics/std/csv`), the ZIP stream
+(`@kiji-kinetics/std/zip`), the month download on the Books page, the waste list of Kitchen
+through the port `booksWasteList`, the archive and the owner's answer in the delete dialog,
+the delete rule `books_archive_required`, and `books_month_export`. The proof is
+`workers/platform/tests/e2e/books-month-pack.test.ts`. The release needs the D1 patch
+`plan-110-books-archive-release-d1-patch.sql`, with `pantry-ledger` deployed before the
+Platform. No new capability: `books_month_export` reads with `books.ledger.read`.
+
 Owner: two parts. The ledger engine (`services/ledger`) is a service of its own: the
 entries, the documents, the month close and the export files. It knows no bakery and no
 Pantry. A new area, Books (`areas/books`), is the Pantry adapter: it turns the events of the
@@ -568,13 +577,14 @@ records for up to 10 years.
 
 - Only the operator token calls the erase route. An app token cannot. The erase follows the
   life of the books (point 7).
-- Pantry calls it only from the purge of an Organisation (ORG-01). Until phase 4, the purge
-  does not start for books that are set up. Phase 4 adds the rule `books_archive_required`
-  before the purge: when the books have documents, the delete of an archived Organisation
-  waits until the owner downloads the archive or confirms that the shop keeps its records
-  elsewhere.
-- The pack of each closed month in R2 is the backup of the books (phase 4). The engine keeps
-  no other copy.
+- Pantry calls it only from the purge of an Organisation (ORG-01). Phase 4 adds the rule
+  `books_archive_required`: when the books are set up, the delete of an archived
+  Organisation and its purge of day 30 wait until the owner answers that the archive is
+  downloaded or that the shop keeps its records elsewhere. Set-up books always have an
+  opening entry, and the books are records as the documents are, so the rule does not
+  wait for a first document. An answer counts only in the archive where the owner gave it.
+- Not built: a backup of each closed month in R2 by the engine. The download of a month is
+  the shop's copy, and the export route stays the way to move the books.
 
 **Document versions.** `ledger_document.sha256` is unique, so one file has one row. A
 correction of a document (a new scan, a copy with a part hidden) is a new file and a new row.
@@ -827,8 +837,10 @@ the one day of a Slack attachment in the session store does not matter.
   16 GB, does not fit in the memory of a Worker. The duty to keep the records then stays
   with the shop.
 - **No delete before the download.** An owner can delete an archived Organisation at once.
-  When the ledger has documents, the delete is refused (`books_archive_required`) until the
-  owner downloads the archive or confirms that the shop keeps its records elsewhere.
+  When the books are set up, the delete is refused (`books_archive_required`) until the
+  owner answers in the delete dialog: the archive is downloaded, or the shop keeps its
+  records elsewhere. The dialog lists each month with its download and a list of the
+  months as a CSV file; each pack's `documents.csv` lists its files with their SHA-256.
 
 ### 4. Fixed entries from contracts
 
@@ -884,9 +896,17 @@ proof (the balances and the statement figures) stays in `ledger_period`.
 | `documents/`        | Each document of the month, and `documents.csv`: date, counterparty, T-number, amounts, entry, SHA-256. The T-number is `registrationNumber` of the entry (engine step 5) |
 | `waste.csv`         | Each waste and damage movement of the month: date, item, quantity, reason, cost (section 2). No entry posts it                                                            |
 | `trial-balance.csv` | The trial balance at the end of the month                                                                                                                                 |
-| `stock-value.csv`   | Each item: quantity, unit cost, value, the date of its last count (the stored list of the close)                                                                          |
+| `stock-value.csv`   | Each item: quantity, unit cost, value, the date of its last count (the stored list of the close). It comes with the stock of phase 3                                      |
 
 One CSV module writes the plain journal from the ledger.
+
+- The engine writes `journal.csv`, `trial-balance.csv` and `documents.csv` (`read_month_pack`)
+  in the language of the pack, UTF-8 with a byte order mark and CRLF, so a spreadsheet in
+  Japan opens them. Books adds `waste.csv` and streams the ZIP file, one document at a time,
+  each checked against its size and SHA-256. A document is in the pack of each month whose
+  entry names it; a document with no entry is in the month of its arrival.
+- The cost in `waste.csv` is the cost that Kitchen knows at the download: Kitchen keeps no
+  cost history, and no day close stores one before phase 2.
 
 - A cell of text that starts with `=`, `+`, `-` or `@` is written so that a spreadsheet
   runs no formula.
@@ -961,7 +981,7 @@ their design for that day.
 | `ledger_entry_reverse`     | proposal | `books.entry.reverse` (new)                       | Admin and owner | Stages the reversal of an entry                                                   |
 | `ledger_receipt_limit_set` | proposal | `books.settings.change` (new)                     | Admin and owner | Stages a new limit of D4 on a card                                                |
 | `books_month_close`        | receipt  | `books.month.close` (new)                         | Admin and owner | Closes a month when its checks pass; else lists what fails                        |
-| `books_month_export`       | receipt  | `books.export` (new)                              | Admin and owner | Builds the pack. The file opens in the Portal only                                |
+| `books_month_export`       | read     | `books.ledger.read` (as `ledger_read`)            | Admin and owner | What the pack of a month holds. The file opens in the Portal only                 |
 
 - The Books tools are the family `books` in `areas/books/server/agent-tools/`, at the end of
   the list in `registry.ts`. The new capabilities go into `capability-catalogue.ts`, and
@@ -1046,7 +1066,8 @@ Each phase ships alone and is useful alone.
 4. **The accountant pack.** The CSV module with the plain journal, the pack with its waste
    list, the archive download by month, the delete rule of ORG-01, `books_month_export`.
    The writers for freee, Money Forward and Yayoi are stopped by D6 of Plan 113, until a
-   paying shop asks.
+   paying shop asks. Built (12 December 2026, not released); `stock-value.csv` waits for
+   the stock of phase 3.
 5. **Receipt photos and bills.** **Add a receipt**, the model read of images and PDF pages,
    the agent drafts, the auto-post limit for Portal receipts, who paid, "No receipt", the
    silent mark `copy` of the scanner rules, the Documents list with its search, the office
@@ -1154,10 +1175,16 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
    business year.
 4. `books-month-pack.test.ts`: a closed month with a refund on a later day. Assert that the
    journal CSV has one row for each line, that an entry of five lines keeps its five rows
-   under one entry, and that its totals equal the trial balance. A second pack of the month
-   has the same stock list after a price change. The checks of the product formats (the
-   columns of each sample file, the row marks, an import into a freee and a Money Forward
-   test company) wait with the writers (D6 of Plan 113).
+   under one entry, and that its totals equal the trial balance; a memo that starts with
+   `=` runs no formula; the document is the same bytes under its SHA-256; the waste list
+   has a discard of the month with its standing cost, and no entry. An operator and a
+   viewer get no pack, and the owner's agent names the pack and sends no file. The delete
+   and the purge of day 30 wait until the owner answers after the archive; then the purge
+   erases the books. The ZIP file is an artifact that `unzip -t` checks. Later, with
+   phase 3: a second pack of the month has the same stock list after a price change. The
+   checks of the product formats (the columns of each sample file, the row marks, an
+   import into a freee and a Money Forward test company) wait with the writers (D6 of
+   Plan 113).
 5. `books-receipts.test.ts`: an operator adds a receipt of a known supplier under the limit,
    and it posts by itself; an unknown one waits; a photo older than the input period or
    with too few pixels posts its entry, and its document is a `copy`; a corrected draft

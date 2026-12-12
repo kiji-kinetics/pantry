@@ -476,6 +476,52 @@ export const parseLedgerDocumentList = recordParser(
   "ledger.document_list",
 );
 
+const LEDGER_PACK_LANGUAGES = ["ja", "en"] as const;
+export type LedgerPackLanguage = (typeof LEDGER_PACK_LANGUAGES)[number];
+
+/** One CSV file of a month pack: its path in the pack and its text. */
+const ledgerPackFileSchema = StrictObject({
+  path: Type.String({ pattern: "^[a-z0-9-]+\\.csv$" }),
+  text: Type.String(),
+});
+
+/** One document of a month pack. Its bytes come from the document file route. */
+const ledgerPackDocumentSchema = StrictObject({
+  documentId: Type.String(),
+  /** `documents/<date>-<first 12 of the SHA-256>.<ext>`. */
+  path: Type.String({ pattern: "^documents/[0-9a-z.-]+$" }),
+  sha256: Type.String({ pattern: "^[0-9a-f]{64}$" }),
+  byteSize: NonNegativeInteger,
+  /** The arrival on the clock of the books, `YYYY-MM-DDTHH:MM:SS`. */
+  receivedLocal: Type.String(),
+});
+
+/**
+ * The ledger part of the pack of one month (Plan 110 phase 4): the journal
+ * with one row for each line, the trial balance and the list of documents,
+ * as CSV, and the documents that the month's entries name. The app adds its
+ * own files, such as the waste list, and builds the ZIP file.
+ */
+const ledgerMonthPackSchema = StrictObject({
+  month: ledgerMonthSchema,
+  state: literalUnion(LEDGER_PERIOD_STATES),
+  closedAt: Type.Union([Type.String(), Type.Null()]),
+  /** The language of the CSV headers and names, from the pack. */
+  language: literalUnion(LEDGER_PACK_LANGUAGES),
+  timeZone: Type.String(),
+  entryCount: NonNegativeInteger,
+  lineCount: NonNegativeInteger,
+  debitTotal: NonNegativeInteger,
+  creditTotal: NonNegativeInteger,
+  files: Type.Array(ledgerPackFileSchema),
+  documents: Type.Array(ledgerPackDocumentSchema),
+});
+export type LedgerMonthPack = Static<typeof ledgerMonthPackSchema>;
+export const parseLedgerMonthPack = recordParser(
+  ledgerMonthPackSchema,
+  "ledger.month_pack",
+);
+
 const ledgerErasureSchema = StrictObject({
   booksId: ledgerCodeSchema,
   erasedFiles: NonNegativeInteger,

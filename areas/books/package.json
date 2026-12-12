@@ -14,7 +14,8 @@
       "default": "./ui/*.ts"
     },
     "./ui/features/books/route": "./ui/features/books/route.tsx",
-    "./ui/features/books/register-receipt": "./ui/features/books/register-receipt.tsx"
+    "./ui/features/books/register-receipt": "./ui/features/books/register-receipt.tsx",
+    "./ui/features/books/archive-panel": "./ui/features/books/archive-panel.tsx"
   },
   "dependencies": {
     "@kiji-kinetics/actor-runtime": "workspace:*",

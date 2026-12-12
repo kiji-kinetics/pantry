@@ -14,6 +14,7 @@ import type {
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   Button,
+  ButtonLink,
   Select,
   SheetHistoryButtons,
   sheetHistoryKeys,
@@ -62,6 +63,7 @@ import {
 } from "./journal-sheet";
 import {
   addReceipt,
+  monthPackPath,
   confirmDraft,
   correctEntry,
   dismissDraft,
@@ -160,6 +162,8 @@ function monthsOf(periods: readonly LedgerPeriod[]): string[] {
 export function Workbook(
   props: Readonly<{
     organisationId: string;
+    /** Whether the month pack downloads (not in the demo). */
+    packDownload: boolean;
     view: SetUpBooks;
     reload: () => Promise<void>;
   }>,
@@ -650,6 +654,18 @@ export function Workbook(
           </button>
         </div>
         <span className="books-month-state">{stateWords}</span>
+        {props.packDownload ? (
+          <ButtonLink
+            variant="secondary"
+            className="books-month-download"
+            to={monthPackPath(organisationId, month)}
+            reloadDocument
+            download={`books-${month}.zip`}
+            title={text.downloadTitle}
+          >
+            {text.download}
+          </ButtonLink>
+        ) : null}
       </div>
       <ViewTabs
         label={text.sheets}

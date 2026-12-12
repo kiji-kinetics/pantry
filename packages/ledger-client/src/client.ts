@@ -16,6 +16,7 @@ import {
   parseLedgerEntryList,
   parseLedgerErasure,
   parseLedgerExportPage,
+  parseLedgerMonthPack,
   parseLedgerPeriodList,
   parseLedgerTrialBalance,
   type AddLedgerAccount,
@@ -42,6 +43,7 @@ import {
   type LedgerExportPage,
   type LedgerPeriodList,
   type LedgerRouteKind,
+  type LedgerMonthPack,
   type LedgerTrialBalance,
   type LinkLedgerDocument,
   type PostLedgerEntry,
@@ -409,6 +411,20 @@ export class LedgerClient {
       { month },
       body,
       parseLedgerPeriodList,
+    );
+  }
+
+  /** The ledger part of the pack of one month: its CSV files and its documents. */
+  monthPack(
+    booksId: string,
+    month: string,
+  ): Promise<LedgerResult<LedgerMonthPack>> {
+    return this.#call(
+      "read_month_pack",
+      booksId,
+      { month },
+      undefined,
+      parseLedgerMonthPack,
     );
   }
 

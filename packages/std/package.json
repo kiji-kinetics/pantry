@@ -16,6 +16,14 @@
     "./language": {
       "types": "./src/language.ts",
       "default": "./src/language.ts"
+    },
+    "./csv": {
+      "types": "./src/csv.ts",
+      "default": "./src/csv.ts"
+    },
+    "./zip": {
+      "types": "./src/zip.ts",
+      "default": "./src/zip.ts"
     }
   },
   "scripts": {

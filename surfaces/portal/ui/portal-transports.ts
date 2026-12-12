@@ -1,3 +1,4 @@
+import { renderBooksArchive } from "./page-code";
 import type { MailboxSetupPlan } from "@kiji-kinetics/control-api";
 import {
   controlRead,
@@ -66,6 +67,7 @@ export const ORGANISATION_ACTIONS: OrganisationActions = {
   archive: archiveControlOrganisation,
   restore: restoreControlOrganisation,
   delete: deleteControlOrganisation,
+  booksArchive: renderBooksArchive,
 };
 
 const WHATSAPP_ROUTE_TRANSPORT: WhatsAppRouteTransport = {

@@ -1257,7 +1257,8 @@ async function reconcileArchivedOrganisation(
     // closes the merchant before its last batch.
     if (organisation.lifecycle === "archived") {
       // Books that are set up are legal records (Plan 110): the purge does
-      // not start before the archive of phase 4, and nothing is erased.
+      // not start before the owner answers after the archive (phase 4), and
+      // nothing is erased.
       if (
         await organisationBooksHoldPurge(env, db, organisation.organisationId)
       )

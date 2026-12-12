@@ -1,8 +1,8 @@
 import type { LedgerAccount } from "@kiji-kinetics/ledger-contracts";
-import { isRecord } from "@kiji-kinetics/std";
 import type { BooksView } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   ControlApiError,
+  controlRefusalCode,
   refusalMessage,
 } from "@kiji-kinetics/control/portal/control-client";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
@@ -84,19 +84,10 @@ export function failureText(error: unknown, messages: BooksText): string {
     return messages.adminOnly;
   if (error instanceof ControlApiError && error.status === 503)
     return messages.unavailable;
-  const code = refusalCode(error);
+  const code = controlRefusalCode(error);
   if (code !== null && Object.hasOwn(messages.refused, code))
     return messages.refused[code as keyof BooksText["refused"]];
   return refusalMessage(error) ?? messages.failed;
-}
-
-/** The code of a refusal of the Books routes, or null. */
-function refusalCode(error: unknown): string | null {
-  return error instanceof ControlApiError &&
-    isRecord(error.details) &&
-    typeof error.details.error === "string"
-    ? error.details.error
-    : null;
 }
 
 /** The refusals of a row that changed since the page showed it. */
@@ -112,6 +103,6 @@ const STALE = new Set([
  * again, and the typed row stays (Plan 111).
  */
 export function isStaleRefusal(error: unknown): boolean {
-  const code = refusalCode(error);
+  const code = controlRefusalCode(error);
   return code !== null && STALE.has(code);
 }

@@ -53,6 +53,7 @@ import {
 } from "./documents.ts";
 import { exportBooksPage } from "./export.ts";
 import { imagePixelCount } from "./image-size.ts";
+import { monthPack } from "./month-pack.ts";
 import {
   LEDGER_MIGRATIONS,
   migrateBooks,
@@ -340,6 +341,12 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         return answer(
           await exportBooksPage(sql, store, url.searchParams.get("cursor")),
         );
+      case "read_month_pack": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        return answer(monthPack(sql, store, month));
+      }
       case "close_period": {
         const month = route.params.month!;
         if (!MONTH.test(month))

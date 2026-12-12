@@ -861,6 +861,27 @@ export function scaledQuantityAmount(
   return quantity.amount / 10 ** quantity.scale;
 }
 
+/**
+ * The invoice cost of one base unit of a lot, in minor units. Null when the
+ * lot has no invoice or the invoiced unit does not convert.
+ */
+export function lotCostPerBaseUnitMinor(
+  invoice: SupplyLotInvoiceCost | null,
+  baseUnit: CostUnit,
+): number | null {
+  if (invoice === null || invoice.invoicedQuantity <= 0) {
+    return null;
+  }
+  const invoicedInBase = convertCostQuantity(
+    invoice.invoicedQuantity,
+    invoice.invoicedUnit,
+    baseUnit,
+  );
+  return invoicedInBase === null || invoicedInBase <= 0
+    ? null
+    : invoice.invoiceTotalMinor / invoicedInBase;
+}
+
 export type CostScenarioAssumptions = Readonly<{
   bakeShelfWastePct: number;
   prepRejectPct: number;
@@ -1714,22 +1735,15 @@ export function calculateBakeryCostsAndMargins(
       }
       activeLotCount += 1;
       availableLotBaseQuantity += remInBase;
-      if (lot.invoiceCost !== null && lot.invoiceCost.invoicedQuantity > 0) {
-        const invInBase = convertCostQuantity(
-          lot.invoiceCost.invoicedQuantity,
-          lot.invoiceCost.invoicedUnit,
-          item.baseUnit,
-        );
-        if (invInBase !== null && invInBase > 0) {
-          const parsedTime = Date.parse(lot.receivedAt);
-          pricedLots.push({
-            lotId: lot.id,
-            occurredAtMs: Number.isFinite(parsedTime) ? parsedTime : 0,
-            remainingBase: remInBase,
-            unitCostMinorPerBaseUnit:
-              lot.invoiceCost.invoiceTotalMinor / invInBase,
-          });
-        }
+      const lotRate = lotCostPerBaseUnitMinor(lot.invoiceCost, item.baseUnit);
+      if (lotRate !== null) {
+        const parsedTime = Date.parse(lot.receivedAt);
+        pricedLots.push({
+          lotId: lot.id,
+          occurredAtMs: Number.isFinite(parsedTime) ? parsedTime : 0,
+          remainingBase: remInBase,
+          unitCostMinorPerBaseUnit: lotRate,
+        });
       }
     }
 

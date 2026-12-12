@@ -219,6 +219,33 @@ sha256("ledger.export.v3\n" +` the canonical JSON of the head`)` and `hᵢ = sha
   with `registrationNumber` (step 5): each entry carries it, so the digest of the same
   books differs from a `v2` digest. The import (Plan 110,
   later) ends when its digest equals the export digest.
+- `read_month_pack` gives the ledger part of the pack of one month (Plan 110 phase 4). It
+  writes nothing; a read token can call it, for each month, open or closed. It answers the
+  state of the month, the language and the time zone of the pack, the counts and the debit
+  and credit totals of the month's lines, three CSV files and the list of the month's
+  documents:
+  - `journal.csv`: one row for each line of each entry of the month, in book order (the
+    date, then `seq`). The rows of one entry share its number (`seq`). The columns: the
+    entry number, the date, the line, the account code and name, the sub-account, the
+    debit, the credit, the tax category, the tax, the invoice state, the counterparty, the
+    registration number, the memo (the line's, else the entry's), the status of the entry
+    (`ledgerEntryStatus`), the numbers of the entries that it reverses and replaces, the
+    source and the entry id. A reversal and the entry that it reverses are both rows, so
+    the totals equal the debit and credit totals of the trial balance.
+  - `trial-balance.csv`: the rows of `read_trial_balance`, with the name and the kind of
+    each account, and a total row.
+  - `documents.csv`: each document of the month: each document that an entry of the month
+    names, and each document with no entry that arrived in the month on the clock of the
+    books. A row has the date, the counterparty, the registration number and the debit
+    total of the first such entry, the entry numbers, the kind, the path in the pack, the
+    original file name, the SHA-256, the size, the arrival and the mark.
+  - The names and the headers are in the language of the pack (`ja` for `jp`, `en` for
+    `plain`). Amounts are whole numbers in the minor unit of the books currency. The CSV
+    module (`@kiji-kinetics/std/csv`) writes UTF-8 with a byte order mark and CRLF, and a
+    text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a
+    leading apostrophe, so that a spreadsheet runs no formula.
+  - A document's path is `documents/<date of arrival>-<first 16 of the SHA-256>.<ext>`.
+    The app reads its bytes from `read_document_file` and builds the ZIP file.
 
 ## 6. Documents
 
@@ -329,6 +356,7 @@ month in R2 and the export are the backup.
 | `POST`   | `/v1/books/:booksId/drafts/:draftId/dismiss`             | `dismiss_draft`       | books:write |
 | `GET`    | `/v1/books/:booksId/periods`                             | `list_periods`        | books:read  |
 | `GET`    | `/v1/books/:booksId/export`                              | `export_books`        | books:read  |
+| `GET`    | `/v1/books/:booksId/periods/:month/pack`                 | `read_month_pack`     | books:read  |
 | `POST`   | `/v1/books/:booksId/periods/:month/close`                | `close_period`        | books:write |
 | `GET`    | `/v1/books/:booksId/trial-balance/:month`                | `read_trial_balance`  | books:read  |
 | `GET`    | `/v1/books/:booksId/accounts/:accountCode/ledger/:month` | `read_account_ledger` | books:read  |

@@ -257,7 +257,13 @@ never look alike.
 - **Delete** (`DELETE /v1/control/organisations/:id`, owner) accepts only an `archived`
   Organisation. It sets `purge_after` to now, renames the Organisation to "Deleted
   organisation" and deletes each `service_role_grant` and Project member row. The
-  Portal sends an archive first when the Organisation is not archived.
+  Portal sends an archive first when the Organisation is not archived. When the
+  Organisation has books that are set up (Plan 110), the route refuses with
+  `books_archive_required` until the owner answers after the archive download of the
+  books (`POST …/books/archive/release`: `downloaded` or `kept_elsewhere`). An answer
+  counts only in the archive where the owner gave it: a restore and a later archive ask
+  again. The delete dialog shows the months of the books, a download of each month's pack
+  and the two answers.
 - **Automatic archive.** Each scheduled run archives, with the reason
   `automatic_inactivity`, an Organisation that is `configuring`, unchanged for 30 days,
   with no `provider_connection` and no connection attempt in the last 30 days.
@@ -266,8 +272,9 @@ never look alike.
   the Vault secrets, the voice Macs and the devices (DEV-01). The cleanup row becomes
   `pending_purge`.
 - **Purge.** An Organisation whose books are set up (Plan 110) stays archived: the books
-  are legal records, and the run does not start the purge until the archive of Plan 110
-  phase 4 exists. After `purge_after`, the run moves the lifecycle to `purging`. It erases
+  are legal records, and the run does not start the purge until the owner answers after
+  the archive download (`organisationBooksHoldPurge`). After `purge_after`, the run moves
+  the lifecycle to `purging`. It erases
   the Session Actors and their objects (`organisation_harness_erasure`), each R2
   object of the Organisation (`PURGE_R2_PREFIXES`: attachments, Kitchen runs and
   artifacts, workflow documents, snapshots and exports), the device fleets and the

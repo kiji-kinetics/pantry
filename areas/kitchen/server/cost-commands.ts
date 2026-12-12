@@ -78,19 +78,41 @@ export type SupplyCostSaveResult =
       detail: string;
     }>;
 
+type CostsOverviewInput = Readonly<{
+  adminClient: CommerceAdminClient;
+  entityPlaneClient: CommerceEntityPlaneClient;
+  organisationId: string;
+  merchantId: string;
+  nowMs: number;
+  db?: OrganisationDatabase;
+  canEditPrices?: boolean;
+  commerceBaseUrl?: string | undefined;
+}>;
+
 export async function readCostsOverview(
-  input: Readonly<{
-    adminClient: CommerceAdminClient;
-    entityPlaneClient: CommerceEntityPlaneClient;
-    organisationId: string;
-    merchantId: string;
-    nowMs: number;
-    db?: OrganisationDatabase;
-    canEditPrices?: boolean;
-    commerceBaseUrl?: string | undefined;
-  }>,
+  input: CostsOverviewInput,
 ): Promise<
   | Readonly<{ ok: true; value: CostsOverview }>
+  | Readonly<{ ok: false; error: CostReadError }>
+> {
+  const read = await readCostsOverviewAndSnapshot(input);
+  return read.ok ? { ok: true, value: read.value.overview } : read;
+}
+
+/**
+ * The Costs overview and the stock snapshot that it comes from, for a reader
+ * that also needs the movements (the waste list of Books).
+ */
+export async function readCostsOverviewAndSnapshot(
+  input: CostsOverviewInput,
+): Promise<
+  | Readonly<{
+      ok: true;
+      value: Readonly<{
+        overview: CostsOverview;
+        snapshot: CommerceStockSnapshot;
+      }>;
+    }>
   | Readonly<{ ok: false; error: CostReadError }>
 > {
   const [
@@ -214,25 +236,23 @@ export async function readCostsOverview(
   );
   const options = costProductOptions(snapshot);
 
-  return {
+  const overview: CostsOverview = {
     ok: true,
-    value: {
-      ok: true,
-      merchantRevision: snapshot.commerce.merchantRevision,
-      currency,
-      canEditPrices: input.canEditPrices ?? false,
-      defaultIncludedTaxBps: tax.basisPoints,
-      includedTaxSource: tax.source,
-      recipes: [...snapshot.foodService.resources.recipeRevisions],
-      items,
-      products,
-      measuredWaste,
-      costPlan,
-      lots,
-      actuals,
-      ...(options.length > 0 ? { options } : {}),
-    },
+    merchantRevision: snapshot.commerce.merchantRevision,
+    currency,
+    canEditPrices: input.canEditPrices ?? false,
+    defaultIncludedTaxBps: tax.basisPoints,
+    includedTaxSource: tax.source,
+    recipes: [...snapshot.foodService.resources.recipeRevisions],
+    items,
+    products,
+    measuredWaste,
+    costPlan,
+    lots,
+    actuals,
+    ...(options.length > 0 ? { options } : {}),
   };
+  return { ok: true, value: { overview, snapshot } };
 }
 
 /**

@@ -39,6 +39,18 @@ export class ControlApiError extends Error {
   }
 }
 
+/** The code of a refusal that a control route answered (`{ error }`), or null. */
+export function controlRefusalCode(error: unknown): string | null {
+  if (!(error instanceof ControlApiError)) return null;
+  const details = error.details;
+  return typeof details === "object" &&
+    details !== null &&
+    "error" in details &&
+    typeof details.error === "string"
+    ? details.error
+    : null;
+}
+
 /**
  * One read of a path. A read that is in flight serves every caller that asks
  * for its path before it ends. A read that the Portal started early, before

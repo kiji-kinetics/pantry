@@ -37,6 +37,7 @@ import {
   readTrialBalance,
   type BooksFailure,
 } from "../../books";
+import { readBooksMonthPackSummary } from "../../month-pack";
 import {
   listWaitingDrafts,
   searchBooksDocuments,
@@ -157,6 +158,12 @@ function readLedgerForEmbeddedHarness(
           };
         case "documents":
           return valueOf(await searchBooksDocuments(scope, request.query));
+        case "pack":
+          return {
+            ...valueOf(await readBooksMonthPackSummary(scope, request.month)),
+            download:
+              "An admin or the owner downloads the pack on the Books page: open the month and choose Download the month. The file opens in the Portal only, not in a chat.",
+          };
         case "drafts":
           return {
             drafts: valueOf(await listWaitingDrafts(scope)).map((draft) => ({

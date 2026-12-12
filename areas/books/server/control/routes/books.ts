@@ -21,6 +21,7 @@ import {
   parseBooksNoReceiptRequest,
   parseBooksReceiptPostLimitRequest,
   parseBooksReverseRequest,
+  parseBooksArchiveReleaseRequest,
   parseBooksSetupRequest,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -47,6 +48,8 @@ import {
   setUpBooks,
   type BooksFailure,
 } from "../../books";
+import { readBooksArchive, releaseBooksArchive } from "../../archive";
+import { readBooksMonthPack, type BooksMonthPackFile } from "../../month-pack";
 import {
   addReceipt,
   confirmBooksDraft,
@@ -60,11 +63,15 @@ import {
 
 /**
  * The books of the shop (Plan 110). Only an admin and the owner read or
- * change them; an operator may add a receipt, from the Register:
+ * change them; an operator may add a receipt, from the Register; the archive
+ * is the owner's:
  *
  *   GET  …/books                                  the state, the chart, the months
  *   POST …/books/setup                            the setup and the opening entry
  *   GET  …/books/months/<month>                   the trial balance and the entries
+ *   GET  …/books/months/<month>/pack              the pack of the month, a ZIP file
+ *   GET  …/books/archive                          the archive: each month and the owner's answer
+ *   POST …/books/archive/release                  the owner's answer after the archive download
  *   GET  …/books/accounts/<code>/ledger/<month>   the account ledger
  *   POST …/books/entries                          a manual entry
  *   POST …/books/entries/<entryId>/reverse        the reversal of an entry
@@ -137,11 +144,13 @@ export async function handleBooksControlRoute(
     return controlError("method_not_allowed", 405);
   // An operator sends a receipt from the Register; no file goes in a chat.
   const receipt = mutation && first === "receipts" && route.rest.length === 1;
+  // The archive of an archived Organisation is the owner's (ORG-01).
+  const archive = first === "archive";
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
     route.organisationIdRaw,
-    receipt ? "operator" : "admin",
+    receipt ? "operator" : archive ? "owner" : "admin",
     mutation,
   );
   if (!authorized.ok) return authorized.response;
@@ -160,8 +169,22 @@ export async function handleBooksControlRoute(
   const length = route.rest.length;
   if (!mutation) {
     if (length === 0) return answer(await readBooksView(scope));
+    if (archive && length === 1) return answer(await readBooksArchive(scope));
     if (first === "months" && length === 2 && MONTH.test(second ?? ""))
       return answer(await readBooksMonth(scope, second!));
+    if (
+      first === "months" &&
+      length === 3 &&
+      third === "pack" &&
+      MONTH.test(second ?? "")
+    )
+      return packFile(
+        await readBooksMonthPack(scope, {
+          month: second!,
+          env,
+          now: Date.now(),
+        }),
+      );
     if (
       first === "accounts" &&
       third === "ledger" &&
@@ -198,6 +221,17 @@ export async function handleBooksControlRoute(
       await setUpBooks(scope, {
         userId,
         request: setup.value,
+        now: Date.now(),
+      }),
+    );
+  }
+  if (archive && second === "release" && length === 2) {
+    const release = parseBooksArchiveReleaseRequest(body.value);
+    if (!release.ok) return controlError("books_request_invalid", 422);
+    return answer(
+      await releaseBooksArchive(scope, {
+        userId,
+        release: release.value.release,
         now: Date.now(),
       }),
     );
@@ -359,6 +393,23 @@ function documentFile(result: Result<Response, BooksFailure>): Response {
       "content-disposition": "attachment",
       "x-content-type-options": "nosniff",
       "cache-control": "private, max-age=3600",
+    },
+  });
+}
+
+/**
+ * The pack of a month as a download. The ZIP file streams: a refusal answers
+ * before the first byte, and a document that the engine cannot give stops
+ * the stream, so the browser keeps no archive that looks whole.
+ */
+function packFile(result: Result<BooksMonthPackFile, BooksFailure>): Response {
+  if (!result.ok) return controlError(result.error.code, result.error.status);
+  return new Response(result.value.body, {
+    headers: {
+      "content-type": "application/zip",
+      "content-disposition": `attachment; filename="${result.value.fileName}"`,
+      "x-content-type-options": "nosniff",
+      "cache-control": "private, no-store",
     },
   });
 }

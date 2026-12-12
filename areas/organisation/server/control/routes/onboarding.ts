@@ -1,3 +1,4 @@
+import { organisationBooksHoldPurge } from "@kiji-kinetics/area-books-contract/server/ledger-access";
 import {
   organisationPath,
   organisationPathPair,
@@ -441,6 +442,16 @@ async function handleOrganisationDelete(
   const body = await readJsonRecord(request);
   if (!body.ok || Object.keys(body.value).length !== 0)
     return controlError("organisation_delete_request_invalid", 422);
+  // Books that are set up wait for the owner's answer after the archive
+  // download (Plan 110 phase 4).
+  if (
+    await organisationBooksHoldPurge(
+      env,
+      authorized.executionScope.database,
+      authorized.organisationId,
+    )
+  )
+    return controlError("books_archive_required", 409);
   const admitted = await admitUserMutation({
     request,
     env,

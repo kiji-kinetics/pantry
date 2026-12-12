@@ -24,6 +24,7 @@ export {
   isFormulaExpression,
   isValidCostFormulaString,
   lotCostLineProblem,
+  lotCostPerBaseUnitMinor,
   normalizeCostForecastPlan,
   normalizeFormulaExpression,
   parseCostsOverview,

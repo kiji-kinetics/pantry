@@ -157,6 +157,50 @@ export const parseBooksReceiptPostLimitRequest = recordParser(
   "books.receipt_post_limit",
 );
 
+/**
+ * The owner's answer after the archive (Plan 110 phase 4): the archive is
+ * downloaded, or the shop keeps its records elsewhere. Either one lets the
+ * purge of the archived Organisation erase its books.
+ */
+const booksArchiveReleaseSchema = Type.Union([
+  Type.Literal("downloaded"),
+  Type.Literal("kept_elsewhere"),
+]);
+export type BooksArchiveRelease = Static<typeof booksArchiveReleaseSchema>;
+
+/**
+ * The archive of the books for the owner of an archived Organisation: a
+ * month pack for each month, and the owner's answer, which counts only in
+ * the archive where it was given.
+ */
+const booksArchiveViewSchema = Type.Union([
+  StrictObject({ state: Type.Literal("not_set_up") }),
+  StrictObject({
+    state: Type.Literal("set_up"),
+    periods: Type.Array(ledgerPeriodSchema),
+    release: Type.Union([
+      StrictObject({
+        release: booksArchiveReleaseSchema,
+        releasedAt: PositiveInteger,
+      }),
+      Type.Null(),
+    ]),
+  }),
+]);
+export type BooksArchiveView = Static<typeof booksArchiveViewSchema>;
+export const parseBooksArchiveView = recordParser(
+  booksArchiveViewSchema,
+  "books.archive",
+);
+
+const booksArchiveReleaseRequestSchema = StrictObject({
+  release: booksArchiveReleaseSchema,
+});
+export const parseBooksArchiveReleaseRequest = recordParser(
+  booksArchiveReleaseRequestSchema,
+  "books.archive_release",
+);
+
 /** A manual entry (振替伝票) of an admin. */
 const booksManualEntryRequestSchema = StrictObject({
   bookDate: ledgerDateSchema,

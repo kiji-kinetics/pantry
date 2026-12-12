@@ -64,7 +64,19 @@ export type OrganisationActions = {
   readonly delete: (organisation: OrganisationListItem) => Promise<void>;
   /** The logo calls; the control API when absent. A preview gives its own. */
   readonly logos?: LogoActions;
+  /**
+   * The archive of the books in the delete dialog (Plan 110 phase 4): the
+   * Portal fills it with the Books part, so this area imports no Books file.
+   * It calls `onReady(true)` when nothing of the books holds the delete.
+   */
+  readonly booksArchive?: (props: BooksArchiveSlotProps) => React.ReactNode;
 };
+
+export type BooksArchiveSlotProps = Readonly<{
+  organisationId: string;
+  archived: boolean;
+  onReady: (ready: boolean) => void;
+}>;
 
 /** Where the account setup leads once the organisation is in the list. */
 export type AccountSetupListing =

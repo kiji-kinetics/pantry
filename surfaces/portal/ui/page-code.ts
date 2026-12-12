@@ -1,4 +1,5 @@
 // The code of each Portal page, loaded when the page first renders.
+import type { BooksArchiveSlotProps } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import React from "react";
 import type { WorkspaceDetailPage } from "@kiji-kinetics/ui/route";
 
@@ -54,6 +55,21 @@ export const RegisterRoute = React.lazy(loadRegisterRoute);
 export const ShopHoursRoute = React.lazy(loadShopHoursRoute);
 export const BooksRoute = React.lazy(loadBooksRoute);
 export const RegisterReceipt = React.lazy(loadRegisterReceipt);
+const BooksArchivePanel = React.lazy(loadBooksArchivePanel);
+
+/**
+ * The books in the delete dialog of an organisation (Plan 110 phase 4): the
+ * slot of the Organisations page, filled with the Books part.
+ */
+export function renderBooksArchive(
+  props: BooksArchiveSlotProps,
+): React.ReactNode {
+  return React.createElement(
+    React.Suspense,
+    { fallback: null },
+    React.createElement(BooksArchivePanel, props),
+  );
+}
 export const DevicesRoute = React.lazy(loadDevicesRoute);
 export const BakesRoute = React.lazy(loadBakesRoute);
 export const PaymentsRoute = React.lazy(loadPaymentsRoute);
@@ -242,6 +258,12 @@ async function loadBooksRoute() {
   const { BooksRoute } =
     await import("@kiji-kinetics/area-books/ui/features/books/route");
   return { default: BooksRoute };
+}
+
+async function loadBooksArchivePanel() {
+  const { BooksArchivePanel } =
+    await import("@kiji-kinetics/area-books/ui/features/books/archive-panel");
+  return { default: BooksArchivePanel };
 }
 
 async function loadRegisterReceipt() {

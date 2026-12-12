@@ -366,3 +366,30 @@ export const ledgerReceiptLimitSet = defineBooksTool({
       ? undefined
       : (request) => proposeReceiptLimit(request),
 });
+
+export const booksMonthExport = defineBooksTool({
+  name: "books_month_export",
+  description:
+    "The pack of one month of the books, for a shop that still has an accountant or for the archive: one ZIP file with the journal (one row for each line), the trial balance, the list of documents with their files, and the waste list. " +
+    "Give month as YYYY-MM. It answers the state of the month, the counts and the totals of the pack and its files; it sends no file. An admin or the owner downloads the pack on the Books page. A month that is still open can change after the download.",
+  input: Type.Object(
+    { month: textLimit(Type.String({ minLength: 7, maxLength: 7 })) },
+    { additionalProperties: false },
+  ),
+  decode: (input): LedgerReadRequest => {
+    if (!MONTH.test(input.month))
+      throw new ProposalArgumentError(
+        "books_month_export needs month as YYYY-MM, such as 2026-11.",
+      );
+    return { view: "pack", month: input.month };
+  },
+  effect: "read",
+  rerun: { kind: "any_caller", reason: "A read changes nothing." },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.booksLedgerRead,
+  },
+  unavailable: "the pack of the books is unavailable",
+  handler: ({ readLedger }) =>
+    readLedger === undefined ? undefined : (request) => readLedger(request),
+});

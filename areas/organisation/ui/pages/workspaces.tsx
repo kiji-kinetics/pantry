@@ -19,7 +19,10 @@ import type {
   OnboardingEnvironment,
   OrganisationOnboardingLifecycle,
 } from "@kiji-kinetics/contracts";
-import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import {
+  ControlApiError,
+  controlRefusalCode,
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   logoPath,
   signInPath,
@@ -104,6 +107,8 @@ const MESSAGES = defineMessages({
       `Enter an organisation name of ${min} to ${max} characters.`,
     renameFailed: "Pantry could not rename this organisation. Try again.",
     deleteFailed: "Pantry could not delete this organisation. Try again.",
+    booksArchiveRequired:
+      "The books of this shop wait for your answer. Download them, answer, then delete. Nothing was deleted.",
     updateFailed: "Pantry could not update this organisation. Try again.",
     noWorkspaces: "No workspaces yet.",
     workspacesOf: (name: string) => `Workspaces of ${name}`,
@@ -159,6 +164,8 @@ const MESSAGES = defineMessages({
       "Pantry はこの組織の名前を変更できませんでした。もう一度お試しください。",
     deleteFailed:
       "Pantry はこの組織を削除できませんでした。もう一度お試しください。",
+    booksArchiveRequired:
+      "この店の帳簿があなたの回答を待っています。ダウンロードして回答してから削除してください。何も削除されていません。",
     updateFailed:
       "Pantry はこの組織を更新できませんでした。もう一度お試しください。",
     noWorkspaces: "ワークスペースはまだありません。",
@@ -874,6 +881,10 @@ function DeleteOrganisationDialog(props: {
   const language = useLanguage();
   const messages = MESSAGES[language];
   const busy = props.request.kind === "busy";
+  // The books of the shop hold the delete until the owner answers (Plan 110).
+  const [booksReady, setBooksReady] = React.useState(
+    props.actions.booksArchive === undefined,
+  );
   return (
     <AgentModal
       title={messages.deleteTitle(props.item.name)}
@@ -898,7 +909,7 @@ function DeleteOrganisationDialog(props: {
               props.item,
               props.setState,
             )}
-            disabled={busy}
+            disabled={busy || !booksReady}
           >
             {busy ? messages.deleting : messages.deleteOrganisation}
           </button>
@@ -909,6 +920,11 @@ function DeleteOrganisationDialog(props: {
         <Trash2 size={18} strokeWidth={1.5} aria-hidden="true" />
         <p>{messages.deleteWarning}</p>
       </div>
+      {props.actions.booksArchive?.({
+        organisationId: props.item.organisationId,
+        archived: props.item.lifecycle === "archived",
+        onReady: setBooksReady,
+      })}
       {props.request.kind === "failed" ? (
         <p className="error-text" role="alert">
           {props.request.message}
@@ -1061,12 +1077,16 @@ async function runOrganisationDelete(
   try {
     await actions.delete(item);
     window.location.reload();
-  } catch {
+  } catch (error) {
+    const messages = currentMessages();
     setState({
       kind: "confirming_delete",
       request: {
         kind: "failed",
-        message: currentMessages().deleteFailed,
+        message:
+          controlRefusalCode(error) === "books_archive_required"
+            ? messages.booksArchiveRequired
+            : messages.deleteFailed,
       },
     });
   }
