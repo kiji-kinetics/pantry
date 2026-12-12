@@ -23,20 +23,23 @@ export async function readBooksBinding(
 
 /**
  * Sets the limit of D4. The same limit again writes nothing. Null when the
- * Organisation has no books.
+ * Organisation has no books; `changed` is false for the same limit.
  */
 export async function writeReceiptPostLimit(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   limit: number,
-): Promise<BooksBinding | null> {
-  await db
+): Promise<Readonly<{ binding: BooksBinding; changed: boolean }> | null> {
+  const written = await db
     .prepare(
       "UPDATE books_binding SET receipt_post_limit = ? WHERE organisation_id = ? AND receipt_post_limit != ?",
     )
     .bind(limit, organisationId, limit)
     .run();
-  return readBooksBinding(db, organisationId);
+  const binding = await readBooksBinding(db, organisationId);
+  return binding === null
+    ? null
+    : { binding, changed: (written.meta.changes ?? 0) > 0 };
 }
 
 /**

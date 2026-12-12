@@ -67,20 +67,24 @@ export async function readBooksView(
 
 /**
  * Sets the limit of D4: a receipt that a member adds posts by itself under
- * it. The same limit again writes nothing.
+ * it. The same limit again writes nothing and tells no open page.
  */
 export async function setReceiptPostLimit(
   scope: BooksScope,
   limit: number,
 ): Promise<BooksResult<Readonly<{ receiptPostLimit: number }>>> {
-  const binding = await writeReceiptPostLimit(
+  const written = await writeReceiptPostLimit(
     scope.db,
     scope.organisationId,
     limit,
   );
-  return binding === null
-    ? { ok: false, error: NOT_SET_UP }
-    : { ok: true, value: { receiptPostLimit: binding.receiptPostLimit } };
+  if (written === null) return { ok: false, error: NOT_SET_UP };
+  // The other open pages read the books again: their band shows the limit.
+  if (written.changed) await scope.changed?.(null);
+  return {
+    ok: true,
+    value: { receiptPostLimit: written.binding.receiptPostLimit },
+  };
 }
 
 /**

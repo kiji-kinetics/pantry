@@ -138,6 +138,13 @@ export function parseBooksReceiptLimitDraft(
     : { receiptPostLimit, previousLimit };
 }
 
+/** The books of an Organisation as a confirmed card changes them. */
+export type BooksPortScope = Readonly<{
+  env: LedgerEnv & BooksRoomEnv;
+  db: OrganisationDatabase;
+  organisationId: OrganisationId;
+}>;
+
 export type BooksEntriesPort = Readonly<{
   /**
    * Reverses one entry for a person and, with a correction, posts the
@@ -147,25 +154,18 @@ export type BooksEntriesPort = Readonly<{
    * the refusal.
    */
   reverseEntry: (
-    input: Readonly<{
-      env: LedgerEnv & BooksRoomEnv;
-      db: OrganisationDatabase;
-      organisationId: OrganisationId;
-      userId: string;
-      entryId: string;
-      memo: string;
-      requestKey: string;
-      correction?: LedgerEntryCorrection;
-    }>,
+    input: BooksPortScope &
+      Readonly<{
+        userId: string;
+        entryId: string;
+        memo: string;
+        requestKey: string;
+        correction?: LedgerEntryCorrection;
+      }>,
   ) => Promise<Result<true, string>>;
   /** Sets the limit of D4. The error is the code of the refusal. */
   setReceiptPostLimit: (
-    input: Readonly<{
-      env: LedgerEnv;
-      db: OrganisationDatabase;
-      organisationId: OrganisationId;
-      receiptPostLimit: number;
-    }>,
+    input: BooksPortScope & Readonly<{ receiptPostLimit: number }>,
   ) => Promise<Result<true, string>>;
 }>;
 

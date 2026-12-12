@@ -163,7 +163,10 @@ import {
 import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/device-commands";
 import { runDeviceCommand } from "@kiji-kinetics/area-devices/server/commands";
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
-import { booksEntries } from "@kiji-kinetics/area-books-contract/server/books-entries";
+import {
+  booksEntries,
+  type BooksPortScope,
+} from "@kiji-kinetics/area-books-contract/server/books-entries";
 import { booksChanged } from "@kiji-kinetics/area-books/server/actors/books-collaboration-rooms";
 import {
   correctLedgerEntry,
@@ -516,7 +519,14 @@ shopHours.register({
 
 // A confirmed reversal or correction of a ledger entry that the chat agent
 // proposed posts its entries as the Books page does, and a confirmed setting
-// changes as on the Books page (Plan 110).
+// changes as on the Books page (Plan 110). Each tells the open Books pages
+// (Plan 111).
+const booksPortScope = (input: BooksPortScope) => ({
+  ...input,
+  changed: (month: string | null) =>
+    booksChanged(input.env, input.organisationId, month),
+});
+
 booksEntries.register({
   reverseEntry: async ({
     env,
@@ -528,13 +538,7 @@ booksEntries.register({
     requestKey,
     correction,
   }) => {
-    const scope = {
-      env,
-      db,
-      organisationId,
-      changed: (month: string | null) =>
-        booksChanged(env, organisationId, month),
-    };
+    const scope = booksPortScope({ env, db, organisationId });
     const posted =
       correction === undefined
         ? await reverseLedgerEntry(scope, { userId, entryId, memo, requestKey })
@@ -560,7 +564,7 @@ booksEntries.register({
     receiptPostLimit,
   }) => {
     const set = await setReceiptPostLimit(
-      { env, db, organisationId },
+      booksPortScope({ env, db, organisationId }),
       receiptPostLimit,
     );
     return set.ok

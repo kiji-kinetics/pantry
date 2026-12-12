@@ -49,8 +49,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
 - **Live data.** After each change that the engine accepts, `boundLedger` tells the room the
   month (`BooksScope.changed`), and the room sends `changed` to each open page. A page waits
   300 ms for more frames, then reads the month once; it also reads once after each reopen of
-  its socket. The route, the agent tools, the agent's confirmed reversal (`booksEntries`) and
-  the receipt read all give `changed`. A save that another person's change refused reads the
+  its socket. The route, the agent tools, the agent's confirmed card (`booksEntries`) and
+  the receipt read all give `changed`. A new limit of D4 gives `changed` with no month, so
+  that each band shows it; the same limit again gives nothing. A save that another person's change refused reads the
   month again and names that person; the typed row stays.
 - **The Register** shows **Add a receipt** (`register-receipt.tsx`) for an operator. Café imports
   no Books file: the Portal surface gives the part to the Register's `headingActions` slot.

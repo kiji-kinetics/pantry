@@ -3,7 +3,8 @@
 // other's chip, the cell that the other selected, the entry that the other
 // edits and the pointer over a cell. Each accepted change of the books, from
 // the page, from the agent or from Add a receipt, tells each open page the
-// month that changed and nothing more; a refused save tells nothing. A save
+// month that changed and nothing more; a new limit of D4 tells it with no
+// month, and a refused save or the same limit again tells nothing. A save
 // of an entry that the other person corrected first is refused by the
 // engine. When the admin's role ends, the room ends the admin's socket with
 // `access_revoked`. The room stores nothing: an open, a pointer, a selection
@@ -253,7 +254,23 @@ it(
     );
     expect(receipt.status, JSON.stringify(receipt.body)).toBe(200);
     await expect.poll(() => changed(adminOn).at(-1)).toBe(today.slice(0, 7));
-    const beforeAgent = changed(adminOn).length;
+    // A new limit of D4 tells the pages with no month, so that each band
+    // shows it; the same limit again writes nothing and tells nothing.
+    const beforeLimit = changed(adminOn).length;
+    const setLimit = () =>
+      books(
+        fixture,
+        owner,
+        "POST",
+        "/receipt-post-limit",
+        { receiptPostLimit: 5_000 },
+        crypto.randomUUID(),
+      );
+    const limits = [await setLimit(), await setLimit()];
+    expect(limits.map((each) => [each.status, each.body])).toEqual([
+      [200, { receiptPostLimit: 5_000 }],
+      [200, { receiptPostLimit: 5_000 }],
+    ]);
     const journey = installScriptedModel({
       STAGEMILK: {
         tool: "ledger_draft_propose",
@@ -274,8 +291,13 @@ it(
     expect(lastScriptedOutput(journey, "STAGEMILK")).toContain(
       "waits on the Books page",
     );
-    await expect.poll(() => changed(adminOn).length).toBe(beforeAgent + 1);
-    expect(changed(adminOn).at(-1)).toBe(today.slice(0, 7));
+    // The frames come in order: a frame of the same limit would come before
+    // the frame of the agent's row.
+    await expect.poll(() => changed(adminOn).length).toBe(beforeLimit + 2);
+    expect(changed(adminOn).slice(beforeLimit)).toEqual([
+      null,
+      today.slice(0, 7),
+    ]);
 
     // No frame of the room carries a memo, a payee or an amount.
     const frames = [...ownerOn.frames, ...adminOn.frames].join("\n");

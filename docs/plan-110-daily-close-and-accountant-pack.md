@@ -729,8 +729,8 @@ the one day of a Slack attachment in the session store does not matter.
     under ¥5,000 or under ¥10,000. The agent stages another limit on a card
     (`ledger_receipt_limit_set`). The limit is a column of `books_binding`, at most
     ¥10,000, the limit of the small-amount rule: so a receipt that posts with no T-number
-    keeps 少額特例. The page reads the month again 5, 12 and 25 seconds after a photo,
-    because the read sends no event to the page until Plan 111.
+    keeps 少額特例. The room of the page (Plan 111) tells each open page when Sous Chef
+    fills a row, and tells it with no month when the limit changes.
   - A PDF waits for a person. Pi 1.6.0 sends the model only text and image parts, so the
     read of PDF pages waits for a file part in Pi or for a renderer of PDF pages.
 - **A bill from an email never posts without a person.** Anybody can send an email with
