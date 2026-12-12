@@ -491,6 +491,9 @@ function page(open: DemoChat | null, search: string): object {
     pendingDeletions: [],
     nextActiveCursor: null,
     nextArchivedCursor: null,
+    // The example shop keeps each chat: no expiry rule, no old chat (Plan 112).
+    nextOldCursor: null,
+    chatHistory: null,
     configurationVersion: 1,
     unreadCount: 0,
     emailReviews: [],
@@ -500,6 +503,7 @@ function page(open: DemoChat | null, search: string): object {
     sideCaseSource: null,
     conversations: list.map(summary),
     archivedConversations: [],
+    oldConversations: [],
     conversation: open === null ? null : conversation(open),
   };
 }
