@@ -5,7 +5,13 @@ Status: proposed, 10 December 2026. Nothing is built. The facts are from `origin
 the tax categories, the cash model, the stock entries, the rules for emailed bills and the
 freee push. A second owner decision on that day made the ledger a service of its own.
 
-Phase 1 is built on the branch `plan-110-ledger` (11 December 2026), not released: the engine
+Releases: phase 1 and phase 5 slices 1 to 4 are live since 11 December 2026, 15:00 UTC
+(`pantry` `9985ec49`, `pantry-ledger` `4f637b1b`). Phase 5 slices 5 to 7 are live since
+12 December 2026, 14:11 UTC (`pantry` `3f999bde`, `pantry-ledger` `54bb6552`, whole `dev`
+`c7ed2c600`), with the D1 patch `plan-110-receipt-post-limit-d1-patch.sql` and the
+capability backfill applied. Phase 4 is not released.
+
+Phase 1 is built on the branch `plan-110-ledger` (11 December 2026): the engine
 `services/ledger` with the Japan pack, and the Books adapter `areas/books` with the binding,
 the setup, the Books page, manual entries, `ledger_read` and `ledger_entry_reverse`, and the
 rules of section 1A with the export route. The proofs are `services/ledger/tests/ledger-engine.test.ts` and
@@ -1110,7 +1116,7 @@ Each phase ships alone and is useful alone.
    is later. The Case of a read has the origin `direct`, because a new origin needs a
    change of the D1 schema. Plan
    111: "No receipt", a receipt from the Register and a row that Sous Chef stages are writes
-   of the Books that send its `changed` frame. Slice 7 (12 December 2026, not released): the
+   of the Books that send its `changed` frame. Slice 7 (12 December 2026, released the same day): the
    checks of a receipt that posts by itself (section 3): the printed tax of each rate, the
    date in the last 60 days, no duplicate, the known shop by T-number first, and the reason
    of a row that waits in English and Japanese. The engine keeps the T-number of an entry
