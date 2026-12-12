@@ -27,6 +27,7 @@ import {
 } from "./movements.ts";
 import { writeSoldOutMark } from "./sold-out-marks.ts";
 import { deleteSellOutAsk, writeSellOutAsk } from "./sell-out-asks.ts";
+import { writeShopDayClose } from "./shop-day-close.ts";
 import type { FoodServiceCommitRequest } from "./food-service-commands.ts";
 import type { ProductionCommitRequest } from "./production-commands.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -70,6 +71,19 @@ export function foodServiceMutation(
             : deleteSellOutAsk(database, merchantId, change.askId),
       };
     }
+    case "shop_day_close":
+      return {
+        command: request.command,
+        merchant: request.merchant,
+        commandKind: "close_shop_day",
+        resource: {
+          kind: "shop_day_close",
+          id: request.close.closeId,
+          revision: 1,
+        },
+        observations: [],
+        write: (database) => writeShopDayClose(database, request.close),
+      };
     case "production_batch":
       return productionBatchMutation(request);
     case "resource": {

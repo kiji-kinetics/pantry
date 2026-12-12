@@ -1,4 +1,8 @@
 import {
+  REDUCED_RATE_BASIS_POINTS,
+  lineTaxRateBasisPoints,
+} from "@kiji-kinetics/commerce-contracts/percentage-tax";
+import {
   RECEIPT_COLUMNS,
   type CounterRegisterPaymentMethod,
   type ReceiptLayout,
@@ -52,11 +56,6 @@ type CounterReceiptInput = Readonly<{
   tender: CounterReceiptTender;
   copy: "original" | "reprint";
 }>;
-
-const REDUCED_RATE = 800;
-const KNOWN_RATES = [800, 1_000] as const;
-/** Yen rounding moves a small line's implied rate by up to this much. */
-const RATE_TOLERANCE = 150;
 
 type Labels = Readonly<{
   registration: string;
@@ -143,11 +142,17 @@ export function renderCounterReceipt(
 
   const rated = input.lines.map((line) => ({
     line,
-    rate: lineRate(line, input.taxIncluded, input.configuredRateBasisPoints),
+    rate: lineTaxRateBasisPoints(
+      line,
+      input.taxIncluded,
+      input.configuredRateBasisPoints,
+    ),
   }));
-  const hasReduced = rated.some(({ rate }) => rate === REDUCED_RATE);
+  const hasReduced = rated.some(
+    ({ rate }) => rate === REDUCED_RATE_BASIS_POINTS,
+  );
   for (const { line, rate } of rated) {
-    const mark = hasReduced && rate === REDUCED_RATE ? "※" : "";
+    const mark = hasReduced && rate === REDUCED_RATE_BASIS_POINTS ? "※" : "";
     const quantity = line.quantity === 1 ? "" : ` x${line.quantity}`;
     columns(`${mark}${line.title}${quantity}`, money(line.lineTotalMinor));
     for (const modifier of line.modifiers) text(`  ${modifier}`);
@@ -192,28 +197,6 @@ export function renderCounterReceipt(
   text(`${labels.order} ${input.orderId}`, "center");
   text(labels.thanks, "center");
   return { columns: RECEIPT_COLUMNS, lines };
-}
-
-/** The rate of one line in basis points, from its own tax and price. */
-function lineRate(
-  line: CounterReceiptLine,
-  taxIncluded: boolean,
-  configured: number | null,
-): number {
-  const net = taxIncluded
-    ? line.lineTotalMinor - line.taxMinor
-    : line.lineTotalMinor;
-  if (line.taxMinor <= 0 || net <= 0) return 0;
-  const implied = (line.taxMinor * 10_000) / net;
-  const candidates =
-    configured === null ? KNOWN_RATES : [configured, ...KNOWN_RATES];
-  let best = candidates[0] ?? REDUCED_RATE;
-  for (const candidate of candidates)
-    if (Math.abs(candidate - implied) < Math.abs(best - implied))
-      best = candidate;
-  return Math.abs(best - implied) <= RATE_TOLERANCE
-    ? best
-    : Math.round(implied / 100) * 100;
 }
 
 function formatRate(basisPoints: number): string {

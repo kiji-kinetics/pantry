@@ -166,16 +166,23 @@ export function orderBalance(
 
 /** The money of a refund attempt: its allocations added up. */
 export function refundAttemptMoney(attempt: RefundAttempt): Money {
-  const currency = attempt.allocation.shippingAllocation.currency;
-  let amountMinor = attempt.allocation.shippingAllocation.amountMinor;
-  for (const allocation of [
-    ...attempt.allocation.lineAllocations,
-    ...attempt.allocation.taxAllocations,
-    ...attempt.allocation.dutyAllocations,
+  return refundAllocationMoney(attempt.allocation);
+}
+
+/** The money of a refund allocation: its shipping, lines, tax and duty. */
+export function refundAllocationMoney(
+  allocation: RefundAttempt["allocation"],
+): Money {
+  const currency = allocation.shippingAllocation.currency;
+  let amountMinor = allocation.shippingAllocation.amountMinor;
+  for (const part of [
+    ...allocation.lineAllocations,
+    ...allocation.taxAllocations,
+    ...allocation.dutyAllocations,
   ]) {
-    if (allocation.amount.currency !== currency)
+    if (part.amount.currency !== currency)
       throw new Error("Refund allocation currencies must match");
-    amountMinor = safeMoneySum(amountMinor, allocation.amount.amountMinor);
+    amountMinor = safeMoneySum(amountMinor, part.amount.amountMinor);
   }
   return { amountMinor, currency };
 }

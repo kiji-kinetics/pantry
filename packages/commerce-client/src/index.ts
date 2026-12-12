@@ -674,6 +674,14 @@ export {
   type CommerceBankPayoutV1,
   type CommerceBankPayoutsV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-bank-payouts";
+// The shop day and its close (Plan 110 phase 2). The day records are in
+// @kiji-kinetics/commerce-contracts/records/api-shop-day.
+export {
+  parseCloseShopDayCommand,
+  type CloseShopDayCommand,
+  type CommerceShopDayCloseV1,
+  type CommerceShopDayV1,
+} from "./shop-days.ts";
 
 export {
   attachFirstProductPhotos,

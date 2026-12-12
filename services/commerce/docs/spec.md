@@ -1144,6 +1144,10 @@ Shopify: order cancellation, refunds, returns and exchanges. Status:
   refused with `invalid_transition` (`preparation_ticket`, `completed`,
   `cancel`): its stock was used. An order that was handed over is refused
   with `invalid_transition` (`order`, `fulfilled`, `cancel`).
+- A refund moves the payment to `partially_refunded` or `refunded` and keeps
+  its `capturedAt` (Plan 110 phase 2), so the day close counts the sale on
+  the day of its capture. A payment refunded before then has no
+  `capturedAt`.
 - A cancellation names the revisions of the order, its payment and its
   fulfillment, and a stale one is refused with `stale_resource_revision`. It
   does not compare its `expectedMerchantRevision`, so another change in the
@@ -1547,6 +1551,53 @@ who paused the plugin ships nothing either.
   example on a holiday. The table is `food_service_shop_hours` (schema 98).
   The hours are not in the feed. A paused plugin
   shows no hours and refuses no checkout. Proof: `shop-hours-journey.test.ts`.
+- Shop day close (Plan 110 phase 2): a day of the shop runs from the close
+  of the day before, or from midnight in the time zone of the shop hours
+  when that day had no close, to now. So a day with no close runs from
+  midnight to midnight, a sale after a close goes into the next day, and no
+  sale counts in two days. A sale belongs to the day of its capture: the
+  payment's `capturedAt`, which a refunded payment keeps since this change
+  (section 15), or else the `recorded_at` of its cash or bank transfer. An
+  order counts in a day when every captured payment of it falls in the
+  window. `GET …/food-service/shop-days/open` gives the open day: the sales
+  for each channel (`counter`, `online`, `marketplace`, `agent`, from the
+  order's origin) and rate (0, 8 or 10 %, from each line's tax and price with
+  the rule of the counter receipt, `lineTaxRateBasisPoints`), with tax
+  included and the sum of the line taxes; the order charges (shipping with
+  the order's tax beyond its lines, duty, service fee, tip, rounding); the
+  tenders (`cash` or `bank_transfer` from the manual tender, `stored_value`,
+  or `provider` with the `payment_provider` of the captured payment attempt
+  of the order's checkout, `square_pos` for a Point of Sale handoff, and the
+  method when known); the refunds whose attempt succeeded in the window or
+  whose manual cash refund was recorded in it, one time each (cash for a
+  manual cash refund, else the tender of its payment), with the rate of the
+  order when it has one; the cash (the float that the close before left, the
+  cash sales, the cash refunds); and the exceptions. An order with an
+  exception adds no sales and no tenders: `capture_time_unknown`,
+  `order_paid_across_days`, `currency_mismatch`, `payment_kind_unknown`,
+  `rate_unknown` and `order_totals_unmatched` (its sales and charges do not
+  add up to its total). A refund of an order with several rates keeps no
+  rate and gives `refund_rate_unknown`. Every sum is an integer in minor
+  units. The read answers 409 `shop_hours_not_set` with no hours, and 409
+  `shop_currency_unknown` for a shop with no offer and no close.
+  `POST …/food-service/shop-days/close` (`commerce.close-shop-day.v1`, body
+  `countedCash`, `cashPaidOut`, `nextFloat`) computes the day at the
+  command's time and keeps it in `shop_day_close` (schema 104): the window,
+  the time zone, the float, the cash sales and refunds, the cash paid out,
+  the expected cash (float + cash sales − cash refunds − cash paid out), the
+  counted cash, the difference (counted − expected), the next float and the
+  frozen summary. The close id comes from the idempotency key, so a repeat
+  answers the first close. It refuses `shop_hours_not_set`,
+  `day_already_closed` (with the `businessDate` and the `closeId`) for a
+  second close of the shop's local date, and `resource_relationship_invalid`
+  for money in another currency than the day. The feed gives
+  `shop_day.closed` with the resource `shop_day_close`.
+  `GET …/food-service/shop-days/closes/:closeId` reads one close, and
+  `GET …/food-service/shop-days?from=&to=` lists the closes of those local
+  dates, newest first, at most 100. Schema 104 also indexes each payment by
+  its `capturedAt` (`payment_captured_at`), so the day reads only its own
+  payments. The reads write nothing; a close writes one row and one event.
+  Proof: `shop-day-close-journey.test.ts`.
 - Menu hours: a menu's `validity` is `always`, one `window`, or a repeating
   `schedule`: an IANA time zone and 1 to 28 slots. Each slot names its days and
   a start and an end (`HH:MM`, `24:00` for the end of a day) on that day; a slot
@@ -1840,6 +1891,10 @@ and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 | `PUT`    | `/v1/admin/merchants/:merchantId/food-service/shop-hours`                                                    | `set_shop_hours`                           | settings:write     |                                                  | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/sell-out-asks`                                                 | `record_sell_out_ask`                      | inventory:write    | `commerce.record-sell-out-ask.v1`                | §21     |
 | `GET`    | `/v1/admin/merchants/:merchantId/food-service/reports/sell-outs`                                             | `read_sell_out_report`                     | orders:read        |                                                  | §21     |
+| `POST`   | `/v1/admin/merchants/:merchantId/food-service/shop-days/close`                                               | `close_shop_day`                           | orders:write       | `commerce.close-shop-day.v1`                     | §21     |
+| `GET`    | `/v1/admin/merchants/:merchantId/food-service/shop-days/open`                                                | `read_shop_day`                            | orders:read        |                                                  | §21     |
+| `GET`    | `/v1/admin/merchants/:merchantId/food-service/shop-days/closes/:closeId`                                     | `read_shop_day_close`                      | orders:read        |                                                  | §21     |
+| `GET`    | `/v1/admin/merchants/:merchantId/food-service/shop-days`                                                     | `list_shop_day_closes`                     | orders:read        |                                                  | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/preparation-tickets`                                           | `manage_preparation_ticket`                | orders:write       | `commerce.manage-preparation-ticket.v1`          | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/production-batches`                                            | `complete_production_batch`                | inventory:write    | `commerce.complete-production-batch.v1`          | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/markets`                                                                    | `create_market`                            | settings:write     | `commerce.create-market.v1`                      | §9      |
@@ -1969,6 +2024,7 @@ The kind of each event comes from the command that made it.
 | `return.requested`                    | `request_return`                    | §15     |
 | `shipment.updated`                    | `attach_fulfillment_tracking`       | §14     |
 | `shipment.updated`                    | `record_shipping_tracking`          | §14     |
+| `shop_day.closed`                     | `close_shop_day`                    | §21     |
 | `store_credit.credited`               | `credit_store_credit`               | §17     |
 | `stored_value_account.disabled`       | `disable_stored_value_account`      | §17     |
 | `storefront.updated`                  | `update_storefront_tax`             | §4      |

@@ -686,6 +686,22 @@ export function readCheckoutPaymentAttemptForCheckout(
   );
 }
 
+/** The captured payment attempts of a checkout, newest first. */
+export function listCapturedPaymentAttemptsForCheckout(
+  database: CommerceDatabase,
+  merchantId: string,
+  checkoutId: string,
+): readonly CheckoutPaymentAttempt[] {
+  return database
+    .prepare(
+      `SELECT payment_attempt_json AS storedJson FROM checkout_payment_attempt
+       WHERE merchant_id = ? AND checkout_id = ? AND lifecycle_state = 'captured'
+       ORDER BY rowid DESC`,
+    )
+    .all<StoredJsonRow>(merchantId, checkoutId)
+    .map((row) => parseCheckoutPaymentAttempt(parseJson(row.storedJson)));
+}
+
 /**
  * How a commit changes one allocation: `open` writes a new allocation at
  * revision 1 in an initial state; any other value is the machine event that

@@ -6,6 +6,7 @@ import {
   parsePublishMenuCommand,
   parseMarkSoldOutCommand,
   parseRecordSellOutAskCommand,
+  parseCloseShopDayCommand,
   parseManagePreparationTicketCommand,
   type CreatePreparationStationCommand,
   type CreateModifierGroupRevisionCommand,
@@ -14,6 +15,8 @@ import {
   type PublishMenuCommand,
   type MarkSoldOutCommand,
   type RecordSellOutAskCommand,
+  type CloseShopDayCommand,
+  type CommerceShopDayCloseV1,
   type ManagePreparationTicketCommand,
   type CommerceFoodServiceSnapshotV1,
   type CommerceMerchantSnapshotV1,
@@ -74,6 +77,7 @@ import {
 } from "./sold-out-marks.ts";
 import { readSellOutAsk, type SellOutAsk } from "./sell-out-asks.ts";
 import { variantOnSaleAt } from "./menus.ts";
+import { planShopDayClose } from "./shop-day-close.ts";
 
 type FoodServiceCommand =
   | CreatePreparationStationCommand
@@ -83,11 +87,12 @@ type FoodServiceCommand =
   | PublishMenuCommand
   | MarkSoldOutCommand
   | RecordSellOutAskCommand
+  | CloseShopDayCommand
   | ManagePreparationTicketCommand;
 
 type FoodServiceResourceCommand = Exclude<
   FoodServiceCommand,
-  ManagePreparationTicketCommand | RecordSellOutAskCommand
+  ManagePreparationTicketCommand | RecordSellOutAskCommand | CloseShopDayCommand
 >;
 
 type FoodServiceResourceKind = FoodServiceResourceWrite["kind"];
@@ -139,6 +144,12 @@ export type FoodServiceCommitRequest =
       change:
         | Readonly<{ kind: "asked"; ask: SellOutAsk }>
         | Readonly<{ kind: "withdrawn"; askId: string }>;
+    }>
+  | Readonly<{
+      kind: "shop_day_close";
+      command: CloseShopDayCommand;
+      merchant: MerchantRow;
+      close: CommerceShopDayCloseV1;
     }>
   | Readonly<{
       kind: "preparation_ticket";
@@ -884,6 +895,29 @@ export class FoodServiceCommandAuthority {
           source: ask.source,
         },
       },
+    });
+  }
+
+  /**
+   * Closes the shop day that is open at the command's time (Plan 110 phase
+   * 2): the engine computes the day, and the person gives the cash count.
+   * A repeat of the idempotency key answers the first close.
+   */
+  closeShopDay(rawCommand: unknown): CommerceMutationResultV1 {
+    const start = beginMerchantCommand(
+      this.#options,
+      rawCommand,
+      parseCloseShopDayCommand,
+    );
+    if (start.kind !== "ready") return start.result;
+    const { command, merchant } = start;
+    const plan = planShopDayClose(this.#options.database, command);
+    if (plan.kind === "rejected") return this.#options.rejected(plan.error);
+    return this.#options.commit({
+      kind: "shop_day_close",
+      command,
+      merchant,
+      close: plan.close,
     });
   }
 

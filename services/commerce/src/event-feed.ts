@@ -19,6 +19,7 @@ import { DISCOUNTS_COMMAND_EVENTS } from "./plugins/discounts/index.ts";
 import { CUSTOMERS_COMMAND_EVENTS } from "./plugins/customers/index.ts";
 import { RETURNS_COMMAND_EVENTS } from "./plugins/returns/index.ts";
 import { STORED_VALUE_COMMAND_EVENTS } from "./plugins/stored-value/index.ts";
+import { FOOD_SERVICE_COMMAND_EVENTS } from "./plugins/food-service/index.ts";
 
 const MAXIMUM_PAGE = 200;
 
@@ -73,6 +74,7 @@ const COMMAND_EVENTS: Readonly<Partial<Record<CommandKind, string>>> = {
   ...CUSTOMERS_COMMAND_EVENTS,
   ...RETURNS_COMMAND_EVENTS,
   ...STORED_VALUE_COMMAND_EVENTS,
+  ...FOOD_SERVICE_COMMAND_EVENTS,
 };
 
 type OutboxRow = Readonly<{

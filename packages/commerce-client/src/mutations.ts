@@ -17,13 +17,9 @@ import type {
   CommerceEngineTimestamp,
   CommerceVariantV1,
 } from "./commerce-resources.ts";
-import type {
-  CommerceEntityPlaneObservationV1,
-} from "./entity-plane/parsers.ts";
+import type { CommerceEntityPlaneObservationV1 } from "./entity-plane/parsers.ts";
 import type { CommerceFoodServiceObservationV1 } from "./food-service.ts";
-import {
-  requireObject,
-} from "./wire-readers.ts";
+import { requireObject } from "./wire-readers.ts";
 import {
   parseAcknowledgeCommerceDeliveryV1 as parseAcknowledgeCommerceDeliveryV1Record,
   parseCommerceDeliveryV1 as parseCommerceDeliveryV1Record,
@@ -84,7 +80,14 @@ export type CommerceMutationErrorV1 =
     }>
   | Readonly<{ code: "resource_not_found"; kind: string; id: string }>
   | Readonly<{ code: "resource_relationship_invalid"; field: string }>
-  | Readonly<{ code: "inventory_count_shortage"; inventoryPositionId: string; observedAmount: number; reservedAmount: number; scale: number; unit: CommerceQuantityUnit }>
+  | Readonly<{
+      code: "inventory_count_shortage";
+      inventoryPositionId: string;
+      observedAmount: number;
+      reservedAmount: number;
+      scale: number;
+      unit: CommerceQuantityUnit;
+    }>
   | Readonly<{ code: "resource_already_exists"; kind: string; id: string }>
   | Readonly<{ code: "offer_not_prepared"; offerId: string; state: string }>
   | Readonly<{
@@ -118,6 +121,14 @@ export type CommerceMutationErrorV1 =
       code: "shop_closed";
       /** On the shop's clock; null when it opens in none of the next 60 days. */
       nextOpening: Readonly<{ date: string; minute: number }> | null;
+    }>
+  /** A day close needs the shop hours' time zone (Plan 110 phase 2). */
+  | Readonly<{ code: "shop_hours_not_set" }>
+  | Readonly<{
+      /** The shop closed this business date already. */
+      code: "day_already_closed";
+      businessDate: string;
+      closeId: string;
     }>
   | CommerceInvalidTransition;
 
@@ -155,8 +166,7 @@ export type CommerceObservationV1 =
  * A signed delivery: version 2 (Plan 80 step 2), or version 1, which also
  * named the owner, as it was signed.
  */
-export type CommerceDeliveryV1 =
-  contracts.CommerceDeliveryV1;
+export type CommerceDeliveryV1 = contracts.CommerceDeliveryV1;
 
 /**
  * A delivery read from Commerce. `signedObservations` keeps the observations
@@ -273,11 +283,15 @@ export function parseCommerceDelivery(value: unknown): CommerceDeliveryV1 {
   return decodeRecord(parseCommerceDeliveryV1Record, value);
 }
 
-export function parseAcknowledgeDeliveryCommand(value: unknown): AcknowledgeCommerceDeliveryV1 {
+export function parseAcknowledgeDeliveryCommand(
+  value: unknown,
+): AcknowledgeCommerceDeliveryV1 {
   return decodeRecord(parseAcknowledgeCommerceDeliveryV1Record, value);
 }
 
-export function parseDeliveryAcknowledgement(value: unknown): CommerceDeliveryAcknowledgementV1 {
+export function parseDeliveryAcknowledgement(
+  value: unknown,
+): CommerceDeliveryAcknowledgementV1 {
   return decodeRecord(parseCommerceDeliveryAcknowledgementV1Record, value);
 }
 

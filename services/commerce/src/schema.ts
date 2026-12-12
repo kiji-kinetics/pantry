@@ -13,7 +13,7 @@ import { STORED_VALUE_SCHEMA } from "./plugins/stored-value/index.ts";
 import { FOOD_SERVICE_SCHEMA } from "./plugins/food-service/index.ts";
 import { indexAllEventResources } from "./event-resources.ts";
 
-const SCHEMA_VERSION = 103;
+const SCHEMA_VERSION = 104;
 
 // Schema 93: every refund waits for a merchant approval. A checkout profile
 // revision or a counter policy that let refunds up to a threshold run without
@@ -1819,7 +1819,8 @@ export function initializeCommerceSchema(
       if (from < 100) applySchemaV100(database, appliedAt);
       if (from < 101) applySchemaV101(database, appliedAt);
       if (from < 102) applySchemaV102(database, appliedAt);
-      applySchemaV103(database, appliedAt);
+      if (from < 103) applySchemaV103(database, appliedAt);
+      applySchemaV104(database, appliedAt);
     });
   } else if (row.version !== SCHEMA_VERSION) {
     throw new Error(`Unsupported Commerce schema version: ${row.version}`);
@@ -1850,7 +1851,7 @@ function applySchemaBaseline(
   appliedAt: string,
 ): void {
   database.exec(
-    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}\n${PICKUP_AHEAD_SCHEMA_V96}\n${EVENT_RESOURCE_SCHEMA_V103}`,
+    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}\n${PICKUP_AHEAD_SCHEMA_V96}\n${EVENT_RESOURCE_SCHEMA_V103}\n${PAYMENT_CAPTURE_INDEX_V104}`,
   );
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
@@ -2377,6 +2378,55 @@ function applySchemaV103(database: CommerceDatabase, appliedAt: string): void {
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
     .run(103, appliedAt);
+}
+
+// Schema 104 (Plan 110 phase 2) indexes each payment by its capture time,
+// so that the day close reads the payments of one day and not every payment
+// of the merchant, and adds the closed shop days, which the food service
+// plugin keeps (src/plugins/food-service/schema.ts). No row moves. A payment
+// with no capture time (pending, failed, or refunded before the refund kept
+// it) is indexed under NULL. Frozen DDL.
+const PAYMENT_CAPTURE_INDEX_V104 = `
+CREATE INDEX IF NOT EXISTS payment_captured_at
+  ON payment (merchant_id, json_extract(payment_snapshot_json, '$.lifecycle.capturedAt'));`;
+
+const SHOP_DAY_CLOSE_SCHEMA_V104 = `
+CREATE TABLE shop_day_close (
+  merchant_id TEXT NOT NULL,
+  close_id TEXT NOT NULL,
+  business_date TEXT NOT NULL,
+  window_start TEXT NOT NULL,
+  window_end TEXT NOT NULL,
+  time_zone TEXT NOT NULL,
+  opening_float_minor INTEGER NOT NULL CHECK (opening_float_minor >= 0),
+  cash_sales_minor INTEGER NOT NULL CHECK (cash_sales_minor >= 0),
+  cash_refunds_minor INTEGER NOT NULL CHECK (cash_refunds_minor >= 0),
+  cash_paid_out_minor INTEGER NOT NULL CHECK (cash_paid_out_minor >= 0),
+  expected_cash_minor INTEGER NOT NULL,
+  counted_cash_minor INTEGER NOT NULL CHECK (counted_cash_minor >= 0),
+  difference_minor INTEGER NOT NULL,
+  next_float_minor INTEGER NOT NULL CHECK (next_float_minor >= 0),
+  currency TEXT NOT NULL,
+  summary_json TEXT NOT NULL CHECK (json_valid(summary_json)),
+  closed_at TEXT NOT NULL,
+  PRIMARY KEY (merchant_id, close_id),
+  UNIQUE (merchant_id, business_date),
+  CHECK (
+    expected_cash_minor = opening_float_minor + cash_sales_minor
+      - cash_refunds_minor - cash_paid_out_minor
+  ),
+  CHECK (difference_minor = counted_cash_minor - expected_cash_minor),
+  FOREIGN KEY (merchant_id) REFERENCES merchant (merchant_id) ON DELETE CASCADE
+) STRICT;
+CREATE INDEX shop_day_close_closed_at
+  ON shop_day_close (merchant_id, closed_at);`;
+
+function applySchemaV104(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(PAYMENT_CAPTURE_INDEX_V104);
+  database.exec(SHOP_DAY_CLOSE_SCHEMA_V104);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(104, appliedAt);
 }
 
 // Schema 92 (Plan 90 Phase 3B) only adds a table and its indexes, so no

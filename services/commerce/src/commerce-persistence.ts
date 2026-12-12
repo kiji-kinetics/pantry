@@ -24,6 +24,11 @@ import { writeCommerceEntityRelationText } from "./entity-plane/relation-text.ts
 import { refreshOrderRelationships } from "./entity-plane/commerce-relationship-relation.ts";
 import { refreshCommerceAttributeRelation } from "./entity-plane/commerce-attribute-relation.ts";
 import { parseJson } from "@kiji-kinetics/std";
+import {
+  holdsTimestamp,
+  textKeyRange,
+  type InstantWindow,
+} from "./instant-window.ts";
 
 type LocationRow = Readonly<{
   id: string;
@@ -528,6 +533,62 @@ export function listPayments(
   );
 }
 
+/**
+ * The payments captured in a window (Plan 110 phase 2): by `capturedAt`,
+ * which a captured payment has and a refunded one keeps, through the index
+ * `payment_captured_at`.
+ */
+export function listPaymentsCapturedIn(
+  database: CommerceDatabase,
+  merchantId: string,
+  window: InstantWindow,
+): readonly CommercePaymentV1[] {
+  const { low, high } = textKeyRange(window);
+  const rows = database
+    .prepare(
+      `SELECT payment_snapshot_json AS snapshotJson FROM payment
+       WHERE merchant_id = ?
+         AND json_extract(payment_snapshot_json, '$.lifecycle.capturedAt') >= ?
+         AND json_extract(payment_snapshot_json, '$.lifecycle.capturedAt') < ?
+       ORDER BY resource_id`,
+    )
+    .all<SnapshotRow>(merchantId, low, high);
+  const payments: CommercePaymentV1[] = [];
+  for (const row of rows) {
+    const payment = parsePayment(parseJson(row.snapshotJson));
+    const { lifecycle } = payment;
+    if (
+      (lifecycle.state === "captured" ||
+        lifecycle.state === "partially_refunded" ||
+        lifecycle.state === "refunded") &&
+      lifecycle.capturedAt !== undefined &&
+      holdsTimestamp(window, lifecycle.capturedAt)
+    )
+      payments.push(payment);
+  }
+  return payments;
+}
+
+/**
+ * The refunded payments with no capture time: a refund before Plan 110
+ * phase 2 dropped it. The index `payment_captured_at` holds them under NULL.
+ */
+export function listRefundedPaymentsWithoutCaptureTime(
+  database: CommerceDatabase,
+  merchantId: string,
+): readonly CommercePaymentV1[] {
+  return database
+    .prepare(
+      `SELECT payment_snapshot_json AS snapshotJson FROM payment
+       WHERE merchant_id = ?
+         AND json_extract(payment_snapshot_json, '$.lifecycle.capturedAt') IS NULL
+         AND lifecycle_state IN ('partially_refunded', 'refunded')
+       ORDER BY resource_id`,
+    )
+    .all<SnapshotRow>(merchantId)
+    .map((row) => parsePayment(parseJson(row.snapshotJson)));
+}
+
 export function writeFulfillment(
   database: CommerceDatabase,
   merchantId: string,
@@ -793,9 +854,7 @@ function listSnapshots<T>(
   return resources;
 }
 
-function requireDefinition(
-  value: unknown,
-): Readonly<{
+function requireDefinition(value: unknown): Readonly<{
   options: unknown;
   media: unknown;
   barcode: unknown;

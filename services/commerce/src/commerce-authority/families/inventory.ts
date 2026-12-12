@@ -9,12 +9,16 @@ import type {
   CommerceInventoryMovementV1,
   CommerceMerchantCatalogV1,
   CommerceResourcesV1,
+  CommerceShopDayCloseV1,
   CommerceShopHoursChangeV1,
   CommerceShopHoursV1,
   CommerceStockSnapshot,
   SetCommerceShopHoursV1,
 } from "@kiji-kinetics/commerce-client";
 import {
+  listShopDayCloses,
+  readShopDay,
+  readShopDayClose,
   readShopHours,
   setShopHours,
 } from "../../plugins/food-service/index.ts";
@@ -68,6 +72,30 @@ export abstract class InventoryFamily extends IntegrationFamily {
     input: SetCommerceShopHoursV1,
   ): CommerceShopHoursChangeV1 {
     return setShopHours(this.database, merchantId, input, this.now());
+  }
+
+  closeShopDay(rawCommand: unknown): CommerceMutationResultV1 {
+    return this.kitchen().closeShopDay(rawCommand);
+  }
+
+  /** The shop day open now (Plan 110 phase 2); the caller checks the merchant. */
+  readShopDay(merchantId: string): ReturnType<typeof readShopDay> {
+    return readShopDay(this.database, merchantId, this.now());
+  }
+
+  readShopDayClose(
+    merchantId: string,
+    closeId: string,
+  ): CommerceShopDayCloseV1 | undefined {
+    return readShopDayClose(this.database, merchantId, closeId);
+  }
+
+  listShopDayCloses(
+    merchantId: string,
+    from: string,
+    to: string,
+  ): readonly CommerceShopDayCloseV1[] {
+    return listShopDayCloses(this.database, merchantId, from, to);
   }
 
   managePreparationTicket(rawCommand: unknown): CommerceMutationResultV1 {

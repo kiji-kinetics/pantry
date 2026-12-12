@@ -5,6 +5,11 @@
 import type { CommerceManualTenderV1 } from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../database.ts";
+import {
+  holdsTimestamp,
+  textKeyRange,
+  type InstantWindow,
+} from "../instant-window.ts";
 
 export type ManualTender = CommerceManualTenderV1 &
   Readonly<{
@@ -148,4 +153,40 @@ export function listManualCashRefundsForOrder(
        ORDER BY recorded_at, refund_attempt_id`,
     )
     .all<ManualCashRefund>(merchantId, orderId);
+}
+
+/** The cash that staff handed back in a window (Plan 110 phase 2). */
+export function listManualCashRefundsIn(
+  database: CommerceDatabase,
+  merchantId: string,
+  window: InstantWindow,
+): readonly ManualCashRefund[] {
+  const { low, high } = textKeyRange(window);
+  return database
+    .prepare(
+      `SELECT refund_attempt_id AS refundAttemptId, order_id AS orderId,
+              payment_id AS paymentId, amount_minor AS amountMinor,
+              currency, recorded_at AS recordedAt
+       FROM manual_cash_refund
+       WHERE merchant_id = ? AND recorded_at >= ? AND recorded_at < ?
+       ORDER BY recorded_at, refund_attempt_id`,
+    )
+    .all<ManualCashRefund>(merchantId, low, high)
+    .filter((refund) => holdsTimestamp(window, refund.recordedAt));
+}
+
+/** Whether a refund attempt was a manual cash refund: cash went back. */
+export function isManualCashRefund(
+  database: CommerceDatabase,
+  merchantId: string,
+  refundAttemptId: string,
+): boolean {
+  return (
+    database
+      .prepare(
+        `SELECT 1 AS present FROM manual_cash_refund
+         WHERE merchant_id = ? AND refund_attempt_id = ?`,
+      )
+      .get(merchantId, refundAttemptId) !== undefined
+  );
 }

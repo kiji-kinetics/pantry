@@ -2,9 +2,9 @@
 // modifier groups, recipes, stations, preparation tickets, production
 // batches and stock policies, each revision as one JSON row; the "sold out
 // today" marks; the sell-outs of Plan 106: each period that a mark held, and
-// each customer who asked for a product off sale; and the shop's opening
-// hours (Plan 102). The core schema builds them right after the merchant
-// tables.
+// each customer who asked for a product off sale; the shop's opening
+// hours (Plan 102); and each closed shop day (Plan 110 phase 2). The core
+// schema builds them right after the merchant tables.
 export const FOOD_SERVICE_SCHEMA = `CREATE TABLE IF NOT EXISTS food_service_resource (
   merchant_id TEXT NOT NULL,
   resource_kind TEXT NOT NULL CHECK (
@@ -57,4 +57,33 @@ CREATE TABLE IF NOT EXISTS food_service_shop_hours (
   updated_at TEXT NOT NULL,
   FOREIGN KEY (merchant_id) REFERENCES merchant (merchant_id) ON DELETE CASCADE
 ) STRICT;
+CREATE TABLE IF NOT EXISTS shop_day_close (
+  merchant_id TEXT NOT NULL,
+  close_id TEXT NOT NULL,
+  business_date TEXT NOT NULL,
+  window_start TEXT NOT NULL,
+  window_end TEXT NOT NULL,
+  time_zone TEXT NOT NULL,
+  opening_float_minor INTEGER NOT NULL CHECK (opening_float_minor >= 0),
+  cash_sales_minor INTEGER NOT NULL CHECK (cash_sales_minor >= 0),
+  cash_refunds_minor INTEGER NOT NULL CHECK (cash_refunds_minor >= 0),
+  cash_paid_out_minor INTEGER NOT NULL CHECK (cash_paid_out_minor >= 0),
+  expected_cash_minor INTEGER NOT NULL,
+  counted_cash_minor INTEGER NOT NULL CHECK (counted_cash_minor >= 0),
+  difference_minor INTEGER NOT NULL,
+  next_float_minor INTEGER NOT NULL CHECK (next_float_minor >= 0),
+  currency TEXT NOT NULL,
+  summary_json TEXT NOT NULL CHECK (json_valid(summary_json)),
+  closed_at TEXT NOT NULL,
+  PRIMARY KEY (merchant_id, close_id),
+  UNIQUE (merchant_id, business_date),
+  CHECK (
+    expected_cash_minor = opening_float_minor + cash_sales_minor
+      - cash_refunds_minor - cash_paid_out_minor
+  ),
+  CHECK (difference_minor = counted_cash_minor - expected_cash_minor),
+  FOREIGN KEY (merchant_id) REFERENCES merchant (merchant_id) ON DELETE CASCADE
+) STRICT;
+CREATE INDEX IF NOT EXISTS shop_day_close_closed_at
+  ON shop_day_close (merchant_id, closed_at);
 `;

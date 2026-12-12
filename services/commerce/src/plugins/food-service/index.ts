@@ -10,6 +10,7 @@ import type {
   PublishMenuCommand,
   MarkSoldOutCommand,
   RecordSellOutAskCommand,
+  CloseShopDayCommand,
   ManagePreparationTicketCommand,
   CompleteProductionBatchCommand,
 } from "@kiji-kinetics/commerce-client";
@@ -40,6 +41,7 @@ export const foodServiceExtension: FoodServiceExtension = {
       publishMenu: (raw) => kitchen.publishMenu(raw),
       markSoldOut: (raw) => kitchen.markSoldOut(raw),
       recordSellOutAsk: (raw) => kitchen.recordSellOutAsk(raw),
+      closeShopDay: (raw) => kitchen.closeShopDay(raw),
       managePreparationTicket: (raw) => kitchen.managePreparationTicket(raw),
       completeProductionBatch: (raw) => production.completeProductionBatch(raw),
     };
@@ -72,6 +74,12 @@ export {
 } from "./sell-out-report.ts";
 export { readShopHours, setShopHours, shopHoursOf } from "./shop-hours.ts";
 export { writeSellOutAsk } from "./sell-out-asks.ts";
+export {
+  listShopDayCloses,
+  readShopDay,
+  readShopDayClose,
+} from "./shop-day-close.ts";
+export { FOOD_SERVICE_COMMAND_EVENTS } from "./events.ts";
 export * from "./entity-plane.ts";
 export { FOOD_SERVICE_SCHEMA } from "./schema.ts";
 export {
@@ -90,5 +98,6 @@ export type FoodServiceCommand =
   | PublishMenuCommand
   | MarkSoldOutCommand
   | RecordSellOutAskCommand
+  | CloseShopDayCommand
   | ManagePreparationTicketCommand
   | CompleteProductionBatchCommand;

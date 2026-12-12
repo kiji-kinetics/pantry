@@ -267,6 +267,15 @@ export const commerceMutationErrorV1Schema = Type.Union([
     code: Type.Literal("shop_closed"),
     nextOpening: Type.Union([shopOpeningSchema, Type.Null()]),
   }),
+  // A day close needs the shop's time zone, which the shop hours give
+  // (Plan 110 phase 2).
+  ReadonlyOpenObject({ code: Type.Literal("shop_hours_not_set") }),
+  // The shop closed this business date already.
+  ReadonlyOpenObject({
+    code: Type.Literal("day_already_closed"),
+    businessDate: text,
+    closeId: text,
+  }),
   invalidTransitionSchema,
 ]);
 export type CommerceMutationErrorV1 = Static<

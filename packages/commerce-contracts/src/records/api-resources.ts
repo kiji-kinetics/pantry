@@ -409,11 +409,21 @@ const commercePaymentLifecycleV1Schema = Type.Union([
     state: Type.Literal("partially_refunded"),
     refundedAt: utcTimestampSchema,
     refundedAmount: wireMoneySchema,
+    /**
+     * When the payment was captured, carried from the captured lifecycle
+     * (Plan 110 phase 2). A payment refunded before then has none.
+     */
+    capturedAt: Type.Optional(utcTimestampSchema),
   }),
   ReadonlyOpenObject({
     state: Type.Literal("refunded"),
     refundedAt: utcTimestampSchema,
     refundedAmount: wireMoneySchema,
+    /**
+     * When the payment was captured, carried from the captured lifecycle
+     * (Plan 110 phase 2). A payment refunded before then has none.
+     */
+    capturedAt: Type.Optional(utcTimestampSchema),
   }),
 ]);
 export type CommercePaymentLifecycleV1 = Static<

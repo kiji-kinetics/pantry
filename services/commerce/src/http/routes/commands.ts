@@ -50,6 +50,7 @@ export async function merchantCommandRoute(
     | "publish_menu"
     | "mark_sold_out"
     | "record_sell_out_ask"
+    | "close_shop_day"
     | "manage_preparation_ticket"
     | "complete_production_batch"
     | "purchase_shipping_label"
@@ -177,6 +178,8 @@ async function runMerchantCommand(
       return authority.markSoldOut(body);
     case "record_sell_out_ask":
       return authority.recordSellOutAsk(body);
+    case "close_shop_day":
+      return authority.closeShopDay(body);
     case "manage_preparation_ticket":
       return authority.managePreparationTicket(body);
     case "complete_production_batch":

@@ -284,11 +284,15 @@ const paymentLifecycleSchema = Type.Union([
     state: Type.Literal("partially_refunded"),
     refundedAt: commerceTimestampSchema,
     refundedAmount: moneySchema,
+    /** Carried from the captured lifecycle (Plan 110 phase 2); absent before then. */
+    capturedAt: Type.Optional(commerceTimestampSchema),
   }),
   OpenObject({
     state: Type.Literal("refunded"),
     refundedAt: commerceTimestampSchema,
     refundedAmount: moneySchema,
+    /** Carried from the captured lifecycle (Plan 110 phase 2); absent before then. */
+    capturedAt: Type.Optional(commerceTimestampSchema),
   }),
 ]);
 export type PaymentLifecycle = Static<typeof paymentLifecycleSchema>;

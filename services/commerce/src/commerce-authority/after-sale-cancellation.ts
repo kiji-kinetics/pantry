@@ -45,6 +45,7 @@ import {
 } from "@kiji-kinetics/commerce-contracts";
 
 import {
+  refundAllocationMoney,
   refundAttemptMoney,
   refundFits,
   safeMoneySum,
@@ -1833,21 +1834,6 @@ function orderIsAccepted(
   return accepted !== undefined && orderMatchesAccepted(order, accepted);
 }
 
-function refundAllocationMoney(allocation: RefundAllocation): Money {
-  const currency = allocation.shippingAllocation.currency;
-  let amountMinor = allocation.shippingAllocation.amountMinor;
-  for (const item of [
-    ...allocation.lineAllocations,
-    ...allocation.taxAllocations,
-    ...allocation.dutyAllocations,
-  ]) {
-    if (item.amount.currency !== currency)
-      throw new Error("Refund allocation currencies must match");
-    amountMinor = safeMoneySum(amountMinor, item.amount.amountMinor);
-  }
-  return { amountMinor, currency };
-}
-
 function cancellationRelationshipsAreValid(
   command: CancelCommerceOrderV1,
   order: CommerceOrderV1,
@@ -2601,6 +2587,11 @@ function refundedPayment(
   if (!move.allowed)
     throw new Error("A resolved refund met a payment that cannot refund");
   const state = move.to;
+  const capturedAt =
+    payment.lifecycle.state === "captured" ||
+    payment.lifecycle.state === "partially_refunded"
+      ? payment.lifecycle.capturedAt
+      : undefined;
   return parsePayment({
     id: payment.id,
     revision: payment.revision + 1,
@@ -2613,6 +2604,8 @@ function refundedPayment(
         amountMinor: refundedAmountMinor,
         currency: payment.amount.currency,
       },
+      // The day close counts a sale at its capture (Plan 110 phase 2).
+      ...(capturedAt === undefined ? {} : { capturedAt }),
     },
     occurredAt: result.refundedAt,
     ...(payment.method === undefined ? {} : { method: payment.method }),

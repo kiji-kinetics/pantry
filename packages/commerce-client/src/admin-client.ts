@@ -264,6 +264,20 @@ import {
   type ShipmentLabelRateResult,
 } from "./shipping-operations.ts";
 import {
+  closeShopDayPath,
+  openShopDayPath,
+  parseShopDay,
+  parseShopDayClose,
+  parseShopDayCloses,
+  shopDayClosePath,
+  shopDayClosesPath,
+  type CloseShopDayCommand,
+  type CommerceShopDayCloseV1,
+  type CommerceShopDayClosesV1,
+  type CommerceShopDayV1,
+  type ShopDayCloseListInput,
+} from "./shop-days.ts";
+import {
   readJsonResponse,
   requireArray,
   requireBaseUrl,
@@ -2148,6 +2162,45 @@ export class CommerceAdminClient {
       { method: "PUT", body: JSON.stringify(input) },
       parseShopHoursChange,
     );
+  }
+
+  /**
+   * Closes the shop day that is open now (Plan 110 phase 2): the engine
+   * computes the day and keeps it with the counted cash, the cash paid out
+   * and the next float. Refused with `shop_hours_not_set` or
+   * `day_already_closed`.
+   */
+  async closeShopDay(
+    command: CommerceCommandInput<CloseShopDayCommand>,
+  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
+    return this.#command(
+      closeShopDayPath(command.merchantId),
+      "POST",
+      command,
+      [],
+    );
+  }
+
+  /** The shop day that is open now, with the cash that the drawer should hold. */
+  async readShopDay(
+    merchantId: string,
+  ): Promise<CommerceClientResult<CommerceShopDayV1>> {
+    return this.#read(openShopDayPath(merchantId), parseShopDay);
+  }
+
+  async readShopDayClose(
+    merchantId: string,
+    closeId: string,
+  ): Promise<CommerceClientResult<CommerceShopDayCloseV1>> {
+    return this.#read(shopDayClosePath(merchantId, closeId), parseShopDayClose);
+  }
+
+  /** The closes of the shop's local dates `from` to `to`, newest first, at most 100. */
+  async listShopDayCloses(
+    merchantId: string,
+    input: ShopDayCloseListInput,
+  ): Promise<CommerceClientResult<CommerceShopDayClosesV1>> {
+    return this.#read(shopDayClosesPath(merchantId, input), parseShopDayCloses);
   }
 
   async readPreparationTicket(

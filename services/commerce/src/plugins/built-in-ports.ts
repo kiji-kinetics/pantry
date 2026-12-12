@@ -18,6 +18,7 @@ import type {
   PublishMenuCommand,
   MarkSoldOutCommand,
   RecordSellOutAskCommand,
+  CloseShopDayCommand,
   ReceiveCommerceInventoryV3,
   CommerceAggregateObservationV1,
   CommerceBuyerMenuV1,
@@ -116,6 +117,7 @@ export type FoodServiceMutationCommand =
   | PublishMenuCommand
   | MarkSoldOutCommand
   | RecordSellOutAskCommand
+  | CloseShopDayCommand
   | ManagePreparationTicketCommand
   | CompleteProductionBatchCommand;
 
@@ -147,6 +149,7 @@ export type FoodServiceCommands = Readonly<{
   publishMenu: RawCommand;
   markSoldOut: RawCommand;
   recordSellOutAsk: RawCommand;
+  closeShopDay: RawCommand;
   managePreparationTicket: RawCommand;
   completeProductionBatch: RawCommand;
 }>;

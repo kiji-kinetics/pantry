@@ -9,6 +9,11 @@ import {
 } from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../database.ts";
+import {
+  holdsTimestamp,
+  textKeyRange,
+  type InstantWindow,
+} from "../instant-window.ts";
 import { assertNever } from "@kiji-kinetics/std";
 
 type RefundAttemptRow = Readonly<{
@@ -241,6 +246,35 @@ export function listRefundAttemptsForOrder(
     )
     .all<RefundAttemptRow>(merchantId, orderId);
   return rows.map(readRequiredRefundAttemptRow);
+}
+
+/** The refund attempts that succeeded in a window, by `refundedAt` (Plan 110 phase 2). */
+export function listRefundAttemptsSucceededIn(
+  database: CommerceDatabase,
+  merchantId: string,
+  window: InstantWindow,
+): readonly RefundAttempt[] {
+  const { low, high } = textKeyRange(window);
+  const rows = database
+    .prepare(
+      `SELECT command_digest AS commandDigest, attempt_json AS attemptJson
+       FROM refund_attempt
+       WHERE merchant_id = ? AND lifecycle_state = 'succeeded'
+         AND json_extract(attempt_json, '$.lifecycle.refundedAt') >= ?
+         AND json_extract(attempt_json, '$.lifecycle.refundedAt') < ?
+       ORDER BY refund_attempt_id`,
+    )
+    .all<RefundAttemptRow>(merchantId, low, high);
+  const attempts: RefundAttempt[] = [];
+  for (const row of rows) {
+    const { attempt } = readRequiredRefundAttemptRow(row);
+    if (
+      attempt.lifecycle.state === "succeeded" &&
+      holdsTimestamp(window, attempt.lifecycle.refundedAt)
+    )
+      attempts.push(attempt);
+  }
+  return attempts;
 }
 
 export function reservePaymentDispute(

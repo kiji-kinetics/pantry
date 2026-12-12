@@ -18,6 +18,14 @@ export type FoodServiceRoute =
   | Readonly<{ kind: "read_sell_out_report"; merchantId: string }>
   | Readonly<{ kind: "read_shop_hours"; merchantId: string }>
   | Readonly<{ kind: "set_shop_hours"; merchantId: string }>
+  | Readonly<{ kind: "close_shop_day"; merchantId: string }>
+  | Readonly<{ kind: "read_shop_day"; merchantId: string }>
+  | Readonly<{
+      kind: "read_shop_day_close";
+      merchantId: string;
+      closeId: string;
+    }>
+  | Readonly<{ kind: "list_shop_day_closes"; merchantId: string }>
   | Readonly<{ kind: "create_preparation_station"; merchantId: string }>
   | Readonly<{ kind: "create_modifier_group_revision"; merchantId: string }>
   | Readonly<{ kind: "create_recipe_revision"; merchantId: string }>
@@ -109,6 +117,27 @@ export const FOOD_SERVICE_ROUTES: readonly RouteDefinition<FoodServiceRoute>[] =
     ),
     route(
       "POST",
+      "/v1/admin/merchants/:merchantId/food-service/shop-days/close",
+      "close_shop_day",
+      "commerce.close-shop-day.v1",
+    ),
+    route(
+      "GET",
+      "/v1/admin/merchants/:merchantId/food-service/shop-days/open",
+      "read_shop_day",
+    ),
+    route(
+      "GET",
+      "/v1/admin/merchants/:merchantId/food-service/shop-days/closes/:closeId",
+      "read_shop_day_close",
+    ),
+    route(
+      "GET",
+      "/v1/admin/merchants/:merchantId/food-service/shop-days",
+      "list_shop_day_closes",
+    ),
+    route(
+      "POST",
       "/v1/admin/merchants/:merchantId/food-service/preparation-tickets",
       "manage_preparation_ticket",
       "commerce.manage-preparation-ticket.v1",
@@ -154,4 +183,8 @@ export const FOOD_SERVICE_ROUTE_ACCESS: Readonly<
   read_sell_out_report: "orders:read",
   read_shop_hours: "settings:read",
   set_shop_hours: "settings:write",
+  close_shop_day: "orders:write",
+  read_shop_day: "orders:read",
+  read_shop_day_close: "orders:read",
+  list_shop_day_closes: "orders:read",
 };
