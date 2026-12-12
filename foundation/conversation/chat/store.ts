@@ -8,6 +8,12 @@ import {
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isProjectRole, type ProjectRole } from "@kiji-kinetics/control-api";
 import { VISIBLE_CONVERSATIONS_SQL } from "./conversation-access";
+import type { ChatRetention } from "@kiji-kinetics/tenancy/chat-retention";
+import {
+  CHAT_MAY_EXPIRE_SQL,
+  chatExpiryDates,
+  oldChatCutoff,
+} from "./expiry-rule";
 import {
   conversationCaseId,
   initialConversationCaseIdentity,
@@ -55,7 +61,8 @@ export type ConversationScope = {
 export type ConversationMetadata =
   ActiveConversationMetadata | ArchivedConversationMetadata;
 
-type ConversationSummary = Readonly<{
+/** A chat in a list: the summary without the personal metadata. */
+type DirectoryChat = Readonly<{
   id: ConversationId;
   title: string;
   revision: number;
@@ -69,50 +76,40 @@ type ConversationSummary = Readonly<{
   parentConversationId: ConversationId | null;
   /** Where the chat started (Plan 87); null when its first message carried no page. */
   origin: ChatOrigin | null;
-}> &
-  ConversationMetadata;
+  /** When the expiry deletes this old chat (Plan 112); null for a chat that stays. */
+  deleteAt: number | null;
+}>;
+
+type ConversationSummary = DirectoryChat & ConversationMetadata;
 
 export type ChatDirectoryCursors = Readonly<{
   active: { id: string; lastActivityAt: number } | null;
   archived: { id: string; archivedAt: number } | null;
+  old: { id: string; lastActivityAt: number } | null;
 }>;
+
+const NO_CURSORS: ChatDirectoryCursors = {
+  active: null,
+  archived: null,
+  old: null,
+};
+
+/** The rule that makes a chat old and deletes it, at the time of the read. */
+export type ChatListExpiry = Readonly<{
+  retention: ChatRetention;
+  now: number;
+}> | null;
+
+type ActiveDirectoryChat = DirectoryChat & ActiveConversationMetadata;
+type ArchivedDirectoryChat = DirectoryChat & ArchivedConversationMetadata;
 type ConversationDirectory = Readonly<{
   nextActiveCursor: string | null;
   nextArchivedCursor: string | null;
-  active: readonly (Readonly<
-    Pick<
-      ConversationSummary,
-      | "id"
-      | "title"
-      | "revision"
-      | "latestSequence"
-      | "lastReadSequence"
-      | "activity"
-      | "placement"
-      | "updatedAt"
-      | "sharing"
-      | "parentConversationId"
-      | "origin"
-    >
-  > &
-    ActiveConversationMetadata)[];
-  archived: readonly (Readonly<
-    Pick<
-      ConversationSummary,
-      | "id"
-      | "title"
-      | "revision"
-      | "latestSequence"
-      | "lastReadSequence"
-      | "activity"
-      | "placement"
-      | "updatedAt"
-      | "sharing"
-      | "parentConversationId"
-      | "origin"
-    >
-  > &
-    ArchivedConversationMetadata)[];
+  nextOldCursor: string | null;
+  active: readonly ActiveDirectoryChat[];
+  archived: readonly ArchivedDirectoryChat[];
+  /** The old chats that the person did not archive, soonest delete first. */
+  old: readonly ActiveDirectoryChat[];
 }>;
 
 type ConversationSharing = Readonly<{
@@ -135,6 +132,8 @@ export type StoredConversation = {
 export type ConversationMetadataAction =
   | { readonly kind: "pin" }
   | { readonly kind: "unpin" }
+  /** Plan 112: the chat stays current. It restores and pins in one change. */
+  | { readonly kind: "keep" }
   | { readonly kind: "archive"; readonly expectedRevision: number }
   | { readonly kind: "restore"; readonly expectedRevision: number };
 
@@ -228,6 +227,8 @@ type ConversationSummaryRow = ConversationPlacementRow & {
   readonly access_kind: unknown;
   readonly member_role: unknown;
   readonly state_json: unknown;
+  /** 1 when the chat is old under the expiry rule (Plan 112). */
+  readonly expiring?: unknown;
 };
 
 export async function readConversation(
@@ -743,57 +744,58 @@ function personalizeConversation(
 
 /**
  * One page of the chat list. A search gives the normalized `title`; the
- * page then holds only the chats whose title holds it.
+ * page then holds only the chats whose title holds it. With an expiry rule,
+ * an old chat leaves the current list for the old list (Plan 112).
  */
 export async function listConversationDirectory(
   db: D1Database,
   scope: ConversationScope,
-  cursors: ChatDirectoryCursors = { active: null, archived: null },
+  cursors: ChatDirectoryCursors = NO_CURSORS,
   title = "",
+  expiry: ChatListExpiry = null,
 ): Promise<ConversationDirectory> {
-  const [activeRows, archivedRows] = await Promise.all([
-    listConversationRows(db, scope, "active", title, cursors),
-    listConversationRows(db, scope, "archived", title, cursors),
+  const [activeRows, archivedRows, oldRows] = await Promise.all([
+    listConversationRows(db, scope, "active", title, cursors, expiry),
+    listConversationRows(db, scope, "archived", title, cursors, expiry),
+    expiry === null
+      ? []
+      : listConversationRows(db, scope, "old", title, cursors, expiry),
   ]);
-  const active: (Readonly<
-    Pick<
-      ConversationSummary,
-      | "id"
-      | "title"
-      | "revision"
-      | "latestSequence"
-      | "lastReadSequence"
-      | "activity"
-      | "placement"
-      | "updatedAt"
-      | "sharing"
-      | "parentConversationId"
-      | "origin"
-    >
-  > &
-    ActiveConversationMetadata)[] = [];
-  for (const row of activeRows)
-    active.push(parseConversationSummary(row, "active"));
-  const archived: (Readonly<
-    Pick<
-      ConversationSummary,
-      | "id"
-      | "title"
-      | "revision"
-      | "latestSequence"
-      | "lastReadSequence"
-      | "activity"
-      | "placement"
-      | "updatedAt"
-      | "sharing"
-      | "parentConversationId"
-      | "origin"
-    >
-  > &
-    ArchivedConversationMetadata)[] = [];
-  for (const row of archivedRows)
-    archived.push(parseConversationSummary(row, "archived"));
-  return directoryPage(active, archived);
+  return directoryPage(
+    activeRows.map((row) => parseConversationSummary(row, "active", expiry)),
+    archivedRows.map((row) =>
+      parseConversationSummary(row, "archived", expiry),
+    ),
+    oldRows.map((row) => parseConversationSummary(row, "active", expiry)),
+  );
+}
+
+/**
+ * When the expiry deletes this chat, or null when the chat is not old: it
+ * is recent, kept or busy, or no rule applies (Plan 112).
+ */
+export async function readChatDeleteAt(
+  db: OrganisationDatabase,
+  scope: ConversationScope,
+  conversationId: ConversationId,
+  expiry: ChatListExpiry,
+): Promise<number | null> {
+  if (expiry === null) return null;
+  const row = await db
+    .prepare(
+      `SELECT c.last_activity_at FROM portal_conversation c
+      WHERE c.organisation_id = ? AND c.conversation_id = ?
+        AND c.last_activity_at <= ? AND ${CHAT_MAY_EXPIRE_SQL}`,
+    )
+    .bind(
+      scope.organisationId,
+      conversationId,
+      oldChatCutoff(expiry.retention, expiry.now),
+    )
+    .first<{ last_activity_at: number }>();
+  return row === null
+    ? null
+    : chatExpiryDates(row.last_activity_at, expiry.retention).deleteAt;
 }
 
 /**
@@ -829,12 +831,16 @@ export async function searchConversationDirectory(
   db: D1Database,
   scope: ConversationScope,
   query: string,
-  cursors: ChatDirectoryCursors = { active: null, archived: null },
+  cursors: ChatDirectoryCursors = NO_CURSORS,
+  expiry: ChatListExpiry = null,
 ): Promise<ConversationDirectory> {
-  const normalized = normalizeConversationTitle(query);
-  if (normalized.length === 0)
-    return listConversationDirectory(db, scope, cursors);
-  return listConversationDirectory(db, scope, cursors, normalized);
+  return listConversationDirectory(
+    db,
+    scope,
+    cursors,
+    normalizeConversationTitle(query),
+    expiry,
+  );
 }
 
 export async function updateConversationMetadata(
@@ -875,25 +881,35 @@ export async function updateConversationMetadata(
   if (!result.ok) return result;
   const updated = await readConversation(db, scope, conversationId);
   if (updated === null) return { ok: false, code: "chat_metadata_conflict" };
+  return { ok: true, summary: changedSummary(updated, now) };
+}
+
+/**
+ * The summary of a chat that a person just changed. It shows no delete date:
+ * a Keep pins the chat, and the next list read checks each other change.
+ */
+function changedSummary(
+  stored: StoredConversation,
+  now: number,
+): ConversationSummary {
+  const latestSequence = latestPublicTimelineSequence(stored.conversation);
   return {
-    ok: true,
-    summary: {
-      sharing: updated.sharing,
-      parentConversationId: sideCaseParent(updated.conversation),
-      origin: conversationOrigin(updated.conversation),
-      id: updated.conversation.id,
-      title: updated.conversation.title,
-      revision: updated.revision,
-      latestSequence: latestPublicTimelineSequence(updated.conversation),
-      lastReadSequence: Math.min(
-        updated.conversation.lastReadSequence,
-        latestPublicTimelineSequence(updated.conversation),
-      ),
-      activity: chatThreadActivity(updated.conversation.work.kind),
-      placement: updated.placement,
-      updatedAt: now,
-      ...updated.metadata,
-    },
+    sharing: stored.sharing,
+    parentConversationId: sideCaseParent(stored.conversation),
+    origin: conversationOrigin(stored.conversation),
+    id: stored.conversation.id,
+    title: stored.conversation.title,
+    revision: stored.revision,
+    latestSequence,
+    lastReadSequence: Math.min(
+      stored.conversation.lastReadSequence,
+      latestSequence,
+    ),
+    activity: chatThreadActivity(stored.conversation.work.kind),
+    placement: stored.placement,
+    updatedAt: now,
+    deleteAt: null,
+    ...stored.metadata,
   };
 }
 
@@ -1051,26 +1067,7 @@ export async function renameConversation(
     return { ok: false, code: "chat_revision_conflict" };
   const latest = await readConversation(db, scope, conversationId);
   if (latest === null) return { ok: false, code: "chat_revision_conflict" };
-  return {
-    ok: true,
-    summary: {
-      sharing: latest.sharing,
-      parentConversationId: sideCaseParent(latest.conversation),
-      origin: conversationOrigin(latest.conversation),
-      id: latest.conversation.id,
-      title: latest.conversation.title,
-      revision: latest.revision,
-      latestSequence: latestPublicTimelineSequence(latest.conversation),
-      lastReadSequence: Math.min(
-        latest.conversation.lastReadSequence,
-        latestPublicTimelineSequence(latest.conversation),
-      ),
-      activity: chatThreadActivity(latest.conversation.work.kind),
-      placement: latest.placement,
-      updatedAt: now,
-      ...latest.metadata,
-    },
-  };
+  return { ok: true, summary: changedSummary(latest, now) };
 }
 
 async function updateConversationProjection(
@@ -1124,38 +1121,75 @@ async function updateConversationProjection(
   return { kind: "saved" };
 }
 
+/** The chat `v` is old: the expiry rule may delete it (Plan 112). */
+const OLD_CHAT_SQL = `EXISTS (SELECT 1 FROM portal_conversation c
+  WHERE c.organisation_id = v.organisation_id
+    AND c.conversation_id = v.conversation_id
+    AND c.last_activity_at <= ? AND ${CHAT_MAY_EXPIRE_SQL})`;
+
+/** A `(time, id)` cursor: one null value for the first page. */
+const AFTER_SQL = (column: string, direction: "<" | ">"): string =>
+  `(? IS NULL OR v.${column} ${direction} ? OR (v.${column} = ? AND v.conversation_id > ?))`;
+
 async function listConversationRows(
   db: D1Database,
   scope: ConversationScope,
-  lifecycle: "active" | "archived",
-  query = "",
-  cursors: ChatDirectoryCursors = { active: null, archived: null },
+  list: "active" | "archived" | "old",
+  query: string,
+  cursors: ChatDirectoryCursors,
+  expiry: ChatListExpiry,
 ): Promise<readonly ConversationSummaryRow[]> {
-  const order =
-    lifecycle === "active"
-      ? "last_activity_at DESC, conversation_id ASC"
-      : "archived_at DESC, conversation_id ASC";
+  // With no rule, no chat is old: no `last_activity_at` is below zero.
+  const oldCutoff =
+    expiry === null ? -1 : oldChatCutoff(expiry.retention, expiry.now);
+  const page =
+    list === "active"
+      ? {
+          where: `v.lifecycle = 'active' AND NOT ${OLD_CHAT_SQL} AND ${AFTER_SQL("last_activity_at", "<")}`,
+          order: "v.last_activity_at DESC, v.conversation_id ASC",
+          bindings: [
+            oldCutoff,
+            ...cursorBindings(cursors.active?.lastActivityAt, cursors.active?.id),
+          ],
+        }
+      : list === "archived"
+        ? {
+            where: `v.lifecycle = 'archived' AND ${AFTER_SQL("archived_at", "<")}`,
+            order: "v.archived_at DESC, v.conversation_id ASC",
+            bindings: cursorBindings(
+              cursors.archived?.archivedAt,
+              cursors.archived?.id,
+            ),
+          }
+        : {
+            where: `v.lifecycle = 'active' AND ${OLD_CHAT_SQL} AND ${AFTER_SQL("last_activity_at", ">")}`,
+            order: "v.last_activity_at ASC, v.conversation_id ASC",
+            bindings: [
+              oldCutoff,
+              ...cursorBindings(cursors.old?.lastActivityAt, cursors.old?.id),
+            ],
+          };
   const rows = await db
     .prepare(
-      `${VISIBLE_CONVERSATIONS_SQL} SELECT *, conversation_id AS id, json_extract(state_json, '$.title') AS title FROM visible_conversation WHERE lifecycle = ? AND (? = '' OR title_normalized LIKE ?) AND (lifecycle <> 'active' OR ? IS NULL OR last_activity_at < ? OR (last_activity_at = ? AND conversation_id > ?)) AND (lifecycle <> 'archived' OR ? IS NULL OR archived_at < ? OR (archived_at = ? AND conversation_id > ?)) ORDER BY ${order} LIMIT 51`,
+      `${VISIBLE_CONVERSATIONS_SQL} SELECT v.*, v.conversation_id AS id, json_extract(v.state_json, '$.title') AS title, ${OLD_CHAT_SQL} AS expiring FROM visible_conversation v WHERE (? = '' OR v.title_normalized LIKE ?) AND ${page.where} ORDER BY ${page.order} LIMIT 51`,
     )
     .bind(
       scope.organisationId,
       scope.userId,
-      lifecycle,
+      oldCutoff,
       query,
       `%${query}%`,
-      cursors.active?.lastActivityAt ?? null,
-      cursors.active?.lastActivityAt ?? null,
-      cursors.active?.lastActivityAt ?? null,
-      cursors.active?.id ?? null,
-      cursors.archived?.archivedAt ?? null,
-      cursors.archived?.archivedAt ?? null,
-      cursors.archived?.archivedAt ?? null,
-      cursors.archived?.id ?? null,
+      ...page.bindings,
     )
     .all<ConversationSummaryRow>();
   return rows.results;
+}
+
+function cursorBindings(
+  at: number | undefined,
+  id: string | undefined,
+): readonly (number | string | null)[] {
+  return [at ?? null, at ?? null, at ?? null, id ?? null];
 }
 
 async function executeMetadataUpdate(
@@ -1180,12 +1214,17 @@ async function executeMetadataUpdate(
   const assignments =
     action.kind === "pin"
       ? "pinned_at = COALESCE(pinned_at, ?)"
-      : action.kind === "unpin"
-        ? "pinned_at = NULL"
-        : action.kind === "archive"
-          ? "lifecycle = 'archived', archived_at = COALESCE(archived_at, ?)"
-          : "lifecycle = 'active', archived_at = NULL";
-  const value = action.kind === "pin" || action.kind === "archive" ? [now] : [];
+      : action.kind === "keep"
+        ? "lifecycle = 'active', archived_at = NULL, pinned_at = COALESCE(pinned_at, ?)"
+        : action.kind === "unpin"
+          ? "pinned_at = NULL"
+          : action.kind === "archive"
+            ? "lifecycle = 'archived', archived_at = COALESCE(archived_at, ?)"
+            : "lifecycle = 'active', archived_at = NULL";
+  const value =
+    action.kind === "pin" || action.kind === "keep" || action.kind === "archive"
+      ? [now]
+      : [];
   const [, , mutation] = await db.batch([
     prepareChatDirectoryInitialization(execution, userId, 0),
     prepareConversationUser(execution, userId, stored.conversation.id),
@@ -1284,46 +1323,17 @@ function normalizeConversationTitle(raw: string): string {
 function parseConversationSummary(
   row: ConversationSummaryRow,
   lifecycle: "active",
-): Readonly<
-  Pick<
-    ConversationSummary,
-    | "id"
-    | "title"
-    | "revision"
-    | "latestSequence"
-    | "lastReadSequence"
-    | "activity"
-    | "placement"
-    | "updatedAt"
-    | "sharing"
-    | "parentConversationId"
-    | "origin"
-  >
-> &
-  ActiveConversationMetadata;
+  expiry?: ChatListExpiry,
+): ActiveDirectoryChat;
 function parseConversationSummary(
   row: ConversationSummaryRow,
   lifecycle: "archived",
-): Readonly<
-  Pick<
-    ConversationSummary,
-    | "id"
-    | "title"
-    | "revision"
-    | "latestSequence"
-    | "lastReadSequence"
-    | "activity"
-    | "placement"
-    | "updatedAt"
-    | "sharing"
-    | "parentConversationId"
-    | "origin"
-  >
-> &
-  ArchivedConversationMetadata;
+  expiry?: ChatListExpiry,
+): ArchivedDirectoryChat;
 function parseConversationSummary(
   row: ConversationSummaryRow,
   lifecycle: "active" | "archived",
+  expiry: ChatListExpiry = null,
 ): ConversationSummary {
   if (
     !isConversationId(row.id) ||
@@ -1371,6 +1381,12 @@ function parseConversationSummary(
       history.kind === "available"
         ? conversationOrigin(history.conversation)
         : null,
+    deleteAt:
+      expiry !== null &&
+      row.expiring === 1 &&
+      typeof row.last_activity_at === "number"
+        ? chatExpiryDates(row.last_activity_at, expiry.retention).deleteAt
+        : null,
     ...parseConversationMetadata(row),
   };
 }
@@ -1416,6 +1432,7 @@ export function conversationSummary(
     updatedAt: stored.conversation.timeline.at(-1)?.createdAt ?? 0,
     parentConversationId: sideCaseParent(stored.conversation),
     origin: conversationOrigin(stored.conversation),
+    deleteAt: null,
     ...stored.metadata,
   };
 }
@@ -1423,12 +1440,15 @@ export function conversationSummary(
 function directoryPage(
   active: ConversationDirectory["active"],
   archived: ConversationDirectory["archived"],
+  old: ConversationDirectory["old"],
 ): ConversationDirectory {
   const lastActive = active[49];
   const lastArchived = archived[49];
+  const lastOld = old[49];
   return {
     active: active.slice(0, 50),
     archived: archived.slice(0, 50),
+    old: old.slice(0, 50),
     nextActiveCursor:
       active.length > 50 && lastActive !== undefined
         ? `${lastActive.updatedAt}.${lastActive.id}`
@@ -1436,6 +1456,10 @@ function directoryPage(
     nextArchivedCursor:
       archived.length > 50 && lastArchived !== undefined
         ? `${lastArchived.archivedAt}.${lastArchived.id}`
+        : null,
+    nextOldCursor:
+      old.length > 50 && lastOld !== undefined
+        ? `${lastOld.updatedAt}.${lastOld.id}`
         : null,
   };
 }

@@ -1,13 +1,11 @@
 import { assertNever } from "@kiji-kinetics/std";
 
 
-import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import { authorizeConversation } from "@kiji-kinetics/conversation/chat/conversation-access";
 import { storeSideCaseProposal } from "@kiji-kinetics/conversation/chat/side-cases";
 import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
-import { readAdmittedChatInput } from "@kiji-kinetics/conversation/chat/turn-access";
 import { parseUserId } from "@kiji-kinetics/control-api/ids";
-import { validateLiveRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { readLiveTurnChat } from "./turn-chat";
 import { readSessionTurnFlowBinding } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import type {
   HarnessSideCaseProposalRequest,
@@ -46,20 +44,12 @@ export async function proposeSideCaseForHarness(
   const scope = input.execution.scope;
   const sessionId = String(input.lease.session.sessionId);
   const turnId = String(input.lease.turn.turnId);
-  const live = await validateLiveRequestAuthority({
-    db: scope.database,
-    accountAccess: scope.accountAccess,
-    userAuthority: acceptedExecutionAuthority(
-      input.lease.session.sessionId,
-      input.lease.turn.turnId,
-    ),
-    action: "execute",
+  const chat = await readLiveTurnChat(
+    input,
     authority,
-  });
-  if (!live.ok) throw new Error("side case proposal authority has changed");
-  // The read also checks that the person may still open the conversation.
-  const chat = await readAdmittedChatInput(scope.database, authority, turnId);
-  if (chat === null || !turnId.startsWith("turn_trigger_"))
+    "side case proposal authority has changed",
+  );
+  if (chat === null)
     return notProposed(
       "This turn did not start from a message in a Portal chat.",
     );

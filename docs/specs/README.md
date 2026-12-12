@@ -202,6 +202,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 109    | A plan      | [plan-109-costs-chain.md](../plan-109-costs-chain.md)                                                                     |       16 |
 | Plan 110    | A plan      | [plan-110-daily-close-and-accountant-pack.md](../plan-110-daily-close-and-accountant-pack.md)                             |        0 |
 | Plan 111    | A plan      | [plan-111-sheet-multiplayer.md](../plan-111-sheet-multiplayer.md)                                                         |        0 |
+| Plan 112    | A plan      | [plan-112-chat-expiry-and-history-plans.md](../plan-112-chat-expiry-and-history-plans.md)                                 |       49 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |
 | Refactor 3  | The archive | —                                                                                                                         |       11 |

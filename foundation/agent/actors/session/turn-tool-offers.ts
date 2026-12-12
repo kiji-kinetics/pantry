@@ -52,8 +52,23 @@ export function turnMayProposeSideCase(
 ): boolean {
   return (
     turnMayScheduleFollowUp(authority, turnId) ||
-    (authority.kind === "control" &&
-      conversationSession &&
-      turnId.startsWith("turn_trigger_"))
+    turnMayKeepChat(authority, turnId, conversationSession)
+  );
+}
+
+/**
+ * Whether a turn may keep its chat from the expiry (Plan 112): a step of a
+ * Portal chat that a person's message started. The call checks the chat
+ * and the person again.
+ */
+export function turnMayKeepChat(
+  authority: HarnessTurnLease["requestAuthority"],
+  turnId: string,
+  conversationSession: boolean,
+): boolean {
+  return (
+    authority.kind === "control" &&
+    conversationSession &&
+    turnId.startsWith("turn_trigger_")
   );
 }

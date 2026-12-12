@@ -26,7 +26,7 @@ import { parseEmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-r
 import { parseCodexAllowance } from "@kiji-kinetics/control-api/portal/codex";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import type { ChatEffort } from "@kiji-kinetics/control-api";
-import { type Chat, type ChatConversationSummary, type ChatPageData, type ChatWork, parseChat, parseChatModelOptions, parseChatSummary, parseChatWork, parseDerivedThreads, parsePendingChatDeletions, parsePinnedConversations } from "@kiji-kinetics/control-api/portal/chat";
+import { type Chat, type ChatConversationSummary, type ChatPageData, type ChatWork, parseChat, parseChatHistoryRule, parseChatModelOptions, parseChatSummary, parseChatWork, parseDerivedThreads, parsePendingChatDeletions, parsePinnedConversations } from "@kiji-kinetics/control-api/portal/chat";
 
 declare const document: Readonly<{ cookie: string }>;
 
@@ -64,19 +64,57 @@ export class ChatDraftConflictError extends Error {
   }
 }
 
+type ListedChat<L extends ChatConversationSummary["lifecycle"]> = Extract<
+  ChatConversationSummary,
+  { readonly lifecycle: L }
+>;
+
+/** One chat list of the page; each chat must have the list's lifecycle. */
+function parseListedChats<L extends ChatConversationSummary["lifecycle"]>(
+  items: readonly unknown[],
+  lifecycle: L,
+): ListedChat<L>[] {
+  const chats: ListedChat<L>[] = [];
+  for (const item of items) {
+    const summary = parseChatSummary(item);
+    if (!hasLifecycle(summary, lifecycle))
+      throw new Error(`Invalid ${lifecycle} conversation list.`);
+    chats.push(summary);
+  }
+  return chats;
+}
+
+function hasLifecycle<L extends ChatConversationSummary["lifecycle"]>(
+  summary: ChatConversationSummary,
+  lifecycle: L,
+): summary is ListedChat<L> {
+  return summary.lifecycle === lifecycle;
+}
+
+/** The next page of each chat list; null asks for the first page. */
+export type ChatListCursors = Readonly<{
+  active: string | null;
+  archived: string | null;
+  old: string | null;
+}>;
+
+const NO_CHAT_LIST_CURSORS: ChatListCursors = {
+  active: null,
+  archived: null,
+  old: null,
+};
+
 export async function readChat(
   organisationId: string,
   conversationId: ConversationId | null,
   search = "",
   mode: "reconnect" | "observe" = "reconnect",
-  cursors: Readonly<{ active: string | null; archived: string | null }> = {
-    active: null,
-    archived: null,
-  },
+  cursors: ChatListCursors = NO_CHAT_LIST_CURSORS,
 ): Promise<ChatPageData> {
   const params = new URLSearchParams();
   if (cursors.active !== null) params.set("activeAfter", cursors.active);
   if (cursors.archived !== null) params.set("archivedAfter", cursors.archived);
+  if (cursors.old !== null) params.set("oldAfter", cursors.old);
   if (conversationId !== null) params.set("conversation", conversationId);
   if (search.length > 0) params.set("search", search);
   if (mode === "observe") params.set("observe", "true");
@@ -87,6 +125,7 @@ export async function readChat(
     !isRecord(raw.model) ||
     !Array.isArray(raw.conversations) ||
     !Array.isArray(raw.archivedConversations) ||
+    !Array.isArray(raw.oldConversations) ||
     !Array.isArray(raw.emailReviews) ||
     typeof raw.configurationVersion !== "number" ||
     typeof raw.unreadCount !== "number" ||
@@ -94,21 +133,12 @@ export async function readChat(
     raw.unreadCount < 0
   )
     throw new Error(chatText().request.readConversation);
-  const conversations: ChatPageData["conversations"][number][] = [];
-  for (const item of raw.conversations) {
-    const summary = parseChatSummary(item);
-    if (summary.lifecycle !== "active")
-      throw new Error("Invalid active conversation list.");
-    conversations.push(summary);
-  }
-  const archivedConversations: ChatPageData["archivedConversations"][number][] =
-    [];
-  for (const item of raw.archivedConversations) {
-    const summary = parseChatSummary(item);
-    if (summary.lifecycle !== "archived")
-      throw new Error("Invalid archived conversation list.");
-    archivedConversations.push(summary);
-  }
+  const conversations = parseListedChats(raw.conversations, "active");
+  const archivedConversations = parseListedChats(
+    raw.archivedConversations,
+    "archived",
+  );
+  const oldConversations = parseListedChats(raw.oldConversations, "active");
   let model: ChatPageData["model"];
   if (
     raw.model.kind === "ready" &&
@@ -152,8 +182,12 @@ export async function readChat(
       typeof raw.nextArchivedCursor === "string"
         ? raw.nextArchivedCursor
         : null,
+    nextOldCursor:
+      typeof raw.nextOldCursor === "string" ? raw.nextOldCursor : null,
     conversations,
     archivedConversations,
+    oldConversations,
+    chatHistory: parseChatHistoryRule(raw.chatHistory),
     conversation:
       raw.conversation === null ? null : parseChat(raw.conversation),
     emailReview: parseEmailReviewQueue(raw.emailReviews),
@@ -186,6 +220,7 @@ export async function updateChatConversation(
   action:
     | "pin"
     | "unpin"
+    | "keep"
     | {
         readonly kind: "archive" | "restore";
         readonly expectedRevision: number;

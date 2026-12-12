@@ -1,8 +1,6 @@
 import { assertNever } from "@kiji-kinetics/std";
 
-import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
-import { readAdmittedChatInput } from "@kiji-kinetics/conversation/chat/turn-access";
-import { validateLiveRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { readLiveTurnChat } from "./turn-chat";
 import { readSessionTurnFlowBinding } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
 import type {
   HarnessMemoryProposalRequest,
@@ -37,21 +35,13 @@ export async function proposeMemoryForHarness(
   if (authority.kind !== "control" || !turnMayProposeMemory(authority))
     throw new Error("memory proposal authority unavailable");
   const scope = input.execution.scope;
-  const live = await validateLiveRequestAuthority({
-    db: scope.database,
-    accountAccess: scope.accountAccess,
-    userAuthority: acceptedExecutionAuthority(
-      input.lease.session.sessionId,
-      input.lease.turn.turnId,
-    ),
-    action: "execute",
-    authority,
-  });
-  if (!live.ok) throw new Error("memory proposal authority has changed");
   const turnId = String(input.lease.turn.turnId);
-  // The read also checks that the person may still open the conversation.
-  const chat = await readAdmittedChatInput(scope.database, authority, turnId);
-  if (chat === null || !turnId.startsWith("turn_trigger_"))
+  const chat = await readLiveTurnChat(
+    input,
+    authority,
+    "memory proposal authority has changed",
+  );
+  if (chat === null)
     return notProposed(
       "This turn did not start from a message in a Portal chat.",
     );

@@ -5,10 +5,12 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { RequestableCapability } from "@kiji-kinetics/authority/authorization/requestable-capabilities";
 import { createCatalogHarnessCodeMode, harnessCapabilitiesFromCapabilityKeys } from "@kiji-kinetics/agent-tools/catalog/code-mode";
 import { catalogHarnessToolCatalogDigest, harnessBaseCapabilities } from "@kiji-kinetics/agent-tools/catalog/selection";
-import type {
-  HarnessCapabilityClaim,
-  HarnessCapabilityName,
-  HarnessSourceAuthorization,
+import {
+  NO_TURN_TOOLS,
+  type HarnessCapabilityClaim,
+  type HarnessCapabilityName,
+  type HarnessSourceAuthorization,
+  type TurnToolFlags,
 } from "@kiji-kinetics/agent-tools/catalog/types";
 import { type HarnessPermissionRequest, type HarnessPermissionRequestResult, type HarnessPermissionRequestTool, missingRequestableCapabilities } from "@kiji-kinetics/agent-tools/catalog/permission";
 import type {
@@ -40,18 +42,12 @@ export function harnessToolCatalogDigest(
     registry,
   ),
   bakerySurfaceCommands: readonly string[] = [],
-  memoryProposal = false,
-  followUp = false,
-  permissionRequest = false,
-  sideCaseProposal = false,
+  turnTools: TurnToolFlags = NO_TURN_TOOLS,
 ): Promise<string> {
   return catalogHarnessToolCatalogDigest(registry, {
     allowedCapabilities,
     bakerySurfaceCommands,
-    memoryProposal,
-    followUp,
-    permissionRequest,
-    sideCaseProposal,
+    ...turnTools,
   });
 }
 
@@ -63,14 +59,8 @@ export async function createCatalogHarnessToolHost(input: {
   readonly expectedCatalogDigest: string;
   readonly capabilityKeys: readonly string[];
   readonly bakerySurfaceCommands: readonly string[];
-  /** True when the turn's authority may propose a Memory. */
-  readonly memoryProposal: boolean;
-  /** True for a Slack thread turn, which may schedule a follow-up. */
-  readonly followUp: boolean;
-  /** True for a Slack thread or Portal chat turn, which may ask a person. */
-  readonly permissionRequest: boolean;
-  /** True for a Portal chat or Slack thread turn, which may propose a side Case. */
-  readonly sideCaseProposal: boolean;
+  /** The tools that the turn offers by its origin. */
+  readonly turnTools: TurnToolFlags;
   /** The one list of the agent tools. The Worker gives it to the Session. */
   readonly registry: ToolRegistry;
   /**
@@ -108,10 +98,7 @@ export async function createCatalogHarnessToolHost(input: {
     catalogSelection: {
       allowedCapabilities: capabilities.value,
       bakerySurfaceCommands: input.bakerySurfaceCommands,
-      memoryProposal: input.memoryProposal,
-      followUp: input.followUp,
-      permissionRequest: input.permissionRequest,
-      sideCaseProposal: input.sideCaseProposal,
+      ...input.turnTools,
     },
     nativeSandbox: codeModeSandbox(input.env),
     authorizeSources: input.authorizeSources,

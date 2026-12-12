@@ -28,7 +28,7 @@ export type ChatRetention = Readonly<{
 }>;
 
 /** The bounds of a setting: one week of notice at least, ten years at most. */
-export const CHAT_RETENTION_BOUNDS = Object.freeze({
+const CHAT_RETENTION_BOUNDS = Object.freeze({
   minListDays: 1,
   minOldDays: 7,
   maxDays: 3650,
@@ -78,7 +78,7 @@ export async function listPlanChatRetention(
   }));
 }
 
-export type ChatRetentionChange = Readonly<{
+type ChatRetentionChange = Readonly<{
   planId: OrganisationPlanId;
   /** Null keeps each chat of the plan. */
   periods: Readonly<{ listDays: number; oldDays: number }> | null;

@@ -42,6 +42,7 @@ type TurnToolFlag =
   | "memoryProposal"
   | "followUp"
   | "sideCaseProposal"
+  | "chatKeep"
   | "permissionRequest";
 
 /**

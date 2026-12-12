@@ -189,6 +189,36 @@ then reports its usage (`actors/session-goal-usage.ts`).
   Project (`chat_work_unfinished`, `case_work_unfinished`). A person can delete only an
   archived chat. The delete also erases each fork of it.
 
+### Chat expiry (Plan 112)
+
+- The rule is a row of `plan_chat_retention` in the global D1, for each plan: `list_days`
+  (1 to 3650) and `old_days` (7 to 3650). A plan with no row keeps each chat. Kiji staff
+  with the support role `support_admin` set or remove the row through
+  `PUT /v1/control/operator/chat-retention`; each support role reads it with `GET`. The
+  same values again write nothing.
+- A chat may expire when no member pinned it, it is not a workspace canvas chat, its
+  work is `ready` or `failed` with no queued message, no delete of it is under way, and
+  no fork of it exists (`CHAT_MAY_EXPIRE_SQL`, `chat/expiry-rule.ts`). Such a chat is
+  old `list_days` after its last activity. It is deleted `old_days` later, but never
+  before `old_days` after the last change of the rule, so each change gives the whole
+  old period as notice. No job writes the age: each read calculates it.
+- The chat list leaves out an old chat. The page gives `oldConversations` (soonest
+  delete first, cursor `oldAfter`), the `deleteAt` of each old chat and `chatHistory`
+  (the two periods). The archived view shows the rule in one line, then the old chats
+  with "Deleted on …" and **Keep**, then the archived chats. An open old chat shows the
+  same line and **Keep** above its timeline.
+- **Keep** (the action `keep`) restores the chat for the person and sets their pin in one
+  change. The agent tool `keep_chat` does the same in a chat turn that a person's
+  message started.
+- The daily step `deleteOldChats` (`chat/expiry.ts`) deletes at most 100 chats that are
+  past their date, oldest first. It shares the erase of a person's delete
+  (`chat/deletion.ts`): the receipt uses the operation id `expire_<digest>` and the user
+  id of the chat's owner. A receipt is removed 90 days after its `deleted_at`.
+- Each erase, by a person or by the expiry, retires the Sessions of the chat and its
+  Case and removes their databases (FND-02). It keeps the Case of a chat when a Memory
+  cites it, a started side Case names it, or it waits for an approval that a person
+  can still decide; such a Case keeps its journal.
+
 ### Thread forks
 
 1. A person selects **Branch in new chat** on a completed answer. The dialog of the
@@ -352,7 +382,7 @@ exceptions: `POST /cases/commands` checks only the Organisation role, and
 | `POST /cases/commands`                                                   | Open a Case from one instruction                                                                 |
 | `GET`, `POST /chat/projects`                                             | The personal sidebar; `set_project_placement`, `move_chat`                                       |
 | `POST /chat/projects/chats`                                              | Start a new chat in a Project                                                                    |
-| `PATCH /chat/conversations/:id`                                          | The actions `fork`, `delete`, `rate_response`, `rename`, `archive`, `restore`, `pin` and `unpin` |
+| `PATCH /chat/conversations/:id`                                          | The actions `fork`, `delete`, `rate_response`, `rename`, `archive`, `restore`, `pin`, `unpin` and `keep` |
 | `GET`, `POST /chat/conversations/:id/goal`                               | Read the goal of the chat's Case; a goal command                                                 |
 | `GET`, `POST /chat/conversations/:id/access`                             | `share_conversation`, `move_shared_conversation`                                                 |
 | `POST /chat/conversations/:id/side-cases/:proposalId/start`, `…/dismiss` | Start or dismiss a side Case                                                                     |

@@ -129,6 +129,11 @@ export type HarnessCatalogSelection = {
    */
   readonly sideCaseProposal?: boolean;
   /**
+   * True for a Portal chat step that a person's message started, which may
+   * keep its chat from the expiry (Plan 112).
+   */
+  readonly chatKeep?: boolean;
+  /**
    * True for a Slack thread or Portal chat turn, which may ask a person for
    * a capability it lacks.
    */
@@ -206,6 +211,39 @@ export type HarnessSideCaseProposalResult =
 export type HarnessSideCaseProposal = (
   request: HarnessSideCaseProposalRequest,
 ) => Promise<HarnessSideCaseProposalResult>;
+
+/** The tools that a turn offers by its origin, each on or off. */
+export type TurnToolFlags = Required<
+  Pick<
+    HarnessCatalogSelection,
+    | "memoryProposal"
+    | "followUp"
+    | "permissionRequest"
+    | "sideCaseProposal"
+    | "chatKeep"
+  >
+>;
+
+/** A turn that offers no tool by its origin. */
+export const NO_TURN_TOOLS: TurnToolFlags = {
+  memoryProposal: false,
+  followUp: false,
+  permissionRequest: false,
+  sideCaseProposal: false,
+  chatKeep: false,
+};
+
+/**
+ * What the keep of a chat did (Plan 112). The receipt names the chat whose
+ * pin the call set. A refusal throws with its reason.
+ */
+export type HarnessChatKeepResult = Readonly<{
+  kind: "chat_kept";
+  receiptId: string;
+  detail: string;
+}>;
+
+export type HarnessChatKeep = () => Promise<HarnessChatKeepResult>;
 
 export type HarnessCapabilityName =
   | typeof CAPABILITY_KEYS.integrationDiscoveryRead

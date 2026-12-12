@@ -231,8 +231,9 @@ The link reader (`messages/link-reader.ts`) works as follows:
   (`runOrganisationDailyPass`). After the record, while the placement of the
   Organisation is active, the pass runs the other daily steps of the Worker
   (`ORGANISATION_DAILY_STEPS`): the retention of the page effects and of the relevance
-  records (FND-09). A step that fails does not stop the others. No other cron wakes an
-  idle Organisation each day.
+  records (FND-09), and the delete of old Portal chats (`deleteOldChats`, FND-03). A
+  step that fails does not stop the others. No other cron wakes an idle Organisation
+  each day.
 - The erasure of an Organisation deletes each R2 prefix of `PURGE_R2_PREFIXES`
   (`data/purge-catalogue.ts`). Two of them are `attachments/<organisationId>/` and
   `attachment-collection/<organisationId>/`.
@@ -431,7 +432,9 @@ The agent loads more context with its tools, when the task needs it.
   collection record. Each daily collection writes two R2 objects, the record and
   `latest.json`, which pace the next pass. An Organisation with no file older than one
   day costs one R2 list and these two writes a day and wakes no Actor. Otherwise one
-  collection calls each of its Case and Session Actors that is not retired.
+  collection calls each of its Case and Session Actors that is not retired. The erase
+  of a chat retires its Sessions and, unless a record cites it, its Case (FND-03), so
+  the next collection asks none of them and deletes the files that they named.
 - **Untrusted content.** The text of a file, a frame, the facts of a media file and the
   text of a link are message input. They give no tool, no capability and no authority.
   Pantry never runs a file. It reads one entry of a DOCX or ODT file and expands no

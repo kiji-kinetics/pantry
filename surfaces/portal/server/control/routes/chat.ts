@@ -46,8 +46,9 @@ import {
   type Conversation,
 } from "@kiji-kinetics/conversation/chat/conversation";
 import {
-  listConversationDirectory,
   conversationSummary,
+  readChatDeleteAt,
+  type ChatListExpiry,
   listPinnedConversations,
   searchConversationDirectory,
   readConversation,
@@ -87,6 +88,7 @@ import {
   publicConversationWork,
 } from "../../chat/public-conversation";
 import { readOnboardingRow } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
+import { readOrganisationChatRetention } from "@kiji-kinetics/tenancy/chat-retention";
 import {
   readConversationLinks,
   unreadConversationCount,
@@ -248,6 +250,10 @@ async function handlePortalChatRequest(
         scope.userId,
         stored,
       );
+    // The expiry rule of the plan decides which chats are old (Plan 112).
+    const readExpiry = operatorOnly
+      ? Promise.resolve(null)
+      : chatListExpiry(env, scope.organisationId);
     // Nothing below depends on another read, so they all share one wait.
     const readActiveRevision = readActiveOrganisationMembershipRevision({
       db: placement.database,
@@ -265,6 +271,8 @@ async function handlePortalChatRequest(
       pinnedConversations,
       [derivedThreads, sideCases, sideCaseSource],
       chatGptAllowance,
+      expiry,
+      selectedDeleteAt,
     ] = await Promise.all([
       stored === null
         ? { ok: true as const, value: [] }
@@ -294,14 +302,15 @@ async function handlePortalChatRequest(
       // An operator reads this one chat, and no list of the workspace.
       operatorOnly
         ? OPERATOR_DIRECTORY
-        : search.length === 0
-          ? listConversationDirectory(placement.database, scope, cursors)
-          : searchConversationDirectory(
+        : readExpiry.then((expiry) =>
+            searchConversationDirectory(
               placement.database,
               scope,
               search,
               cursors,
+              expiry,
             ),
+          ),
       operatorOnly
         ? []
         : readAuthorizedProjectDirectory(env, readPlacement, scope),
@@ -325,6 +334,17 @@ async function handlePortalChatRequest(
             now: Date.now(),
           })
         : null,
+      readExpiry,
+      stored === null
+        ? null
+        : readExpiry.then((expiry) =>
+            readChatDeleteAt(
+              placement.database,
+              scope,
+              stored.conversation.id,
+              expiry,
+            ),
+          ),
     ]);
     if (!emailReviews.ok) {
       return controlError("chat_email_reviews_unavailable", 500);
@@ -341,13 +361,20 @@ async function handlePortalChatRequest(
         : model;
     let active = directory.active;
     let archived = directory.archived;
+    let old = directory.old;
     if (search.length === 0 && stored !== null) {
-      const selected = conversationSummary(stored);
+      const selected = {
+        ...conversationSummary(stored),
+        deleteAt: selectedDeleteAt,
+      };
+      const list = selected.deleteAt === null ? active : old;
       if (
         selected.lifecycle === "active" &&
-        !active.some(summaryHasId.bind(null, selected.id))
-      )
-        active = [selected, ...active];
+        !list.some(summaryHasId.bind(null, selected.id))
+      ) {
+        if (selected.deleteAt === null) active = [selected, ...active];
+        else old = [selected, ...old];
+      }
       if (
         selected.lifecycle === "archived" &&
         !archived.some(summaryHasId.bind(null, selected.id))
@@ -378,8 +405,17 @@ async function handlePortalChatRequest(
             },
       nextActiveCursor: directory.nextActiveCursor,
       nextArchivedCursor: directory.nextArchivedCursor,
+      nextOldCursor: directory.nextOldCursor,
       conversations: active,
       archivedConversations: archived,
+      oldConversations: old,
+      chatHistory:
+        expiry === null
+          ? null
+          : {
+              listDays: expiry.retention.listDays,
+              oldDays: expiry.retention.oldDays,
+            },
       pendingDeletions,
       pinnedConversations,
       conversation:
@@ -926,9 +962,20 @@ async function handlePortalChatRequest(
 const OPERATOR_DIRECTORY = {
   nextActiveCursor: null,
   nextArchivedCursor: null,
+  nextOldCursor: null,
   active: [],
   archived: [],
+  old: [],
 } as const;
+
+/** The expiry rule of the Organisation's plan, at this read (Plan 112). */
+async function chatListExpiry(
+  env: Pick<Env, "DB">,
+  organisationId: ConversationScope["organisationId"],
+): Promise<ChatListExpiry> {
+  const retention = await readOrganisationChatRetention(env.DB, organisationId);
+  return retention === null ? null : { retention, now: Date.now() };
+}
 
 /**
  * Whether an operator reads this chat: a private chat of their own whose
@@ -1013,11 +1060,14 @@ function chatDirectoryCursors(
 ): import("@kiji-kinetics/conversation/chat/store").ChatDirectoryCursors | null {
   const activeRaw = url.searchParams.get("activeAfter");
   const archivedRaw = url.searchParams.get("archivedAfter");
+  const oldRaw = url.searchParams.get("oldAfter");
   const active = activeRaw === null ? null : timedCursor(activeRaw);
   const archived = archivedRaw === null ? null : timedCursor(archivedRaw);
+  const old = oldRaw === null ? null : timedCursor(oldRaw);
   if (
     (activeRaw !== null && (active === null || !isChatId(active.id))) ||
-    (archivedRaw !== null && archived === null)
+    (archivedRaw !== null && archived === null) ||
+    (oldRaw !== null && (old === null || !isChatId(old.id)))
   )
     return null;
   return {
@@ -1025,6 +1075,7 @@ function chatDirectoryCursors(
       active === null ? null : { lastActivityAt: active.at, id: active.id },
     archived:
       archived === null ? null : { archivedAt: archived.at, id: archived.id },
+    old: old === null ? null : { lastActivityAt: old.at, id: old.id },
   };
 }
 
