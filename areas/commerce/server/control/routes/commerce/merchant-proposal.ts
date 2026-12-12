@@ -14,7 +14,6 @@ import type { CommerceSystemRevision } from "@kiji-kinetics/connections/data/org
 import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
-import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import type {
   UnversionedControlMutationBoundary,
   ControlMutationReceiptScope,
@@ -28,7 +27,10 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import { loadOrganisationPolicyOrDefaultDeny } from "@kiji-kinetics/authority/policy-snapshot";
 import { resolveOrganisationModelRoute } from "@kiji-kinetics/agent/models/route";
-import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import {
+  memberControlAuthority,
+  type AuthorizedOrganisationRequest,
+} from "@kiji-kinetics/control/worker/authorization";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import type { CommerceActionRequest } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
@@ -104,7 +106,7 @@ export async function recordMerchantProposal(
   if (!sessionId.ok || names === null)
     return controlError("commerce_action_identity_invalid", 500);
   const { caseId, proposalId } = names;
-  const requestAuthority = await mailControlAuthority(authorized);
+  const requestAuthority = await memberControlAuthority(authorized);
   if (requestAuthority === null)
     return controlError("commerce_action_authority_unavailable", 503);
   const modelRoute = await resolveOrganisationModelRoute({

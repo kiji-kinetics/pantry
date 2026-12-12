@@ -7,11 +7,11 @@ import {
   type OrganisationId,
   type IntegrationAccountId,
 } from "@kiji-kinetics/kernel/ids";
-import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
-import { controlError, controlJson, readBoundedJsonRecord } from "@kiji-kinetics/control/worker/http";
 import {
-  mailControlAuthority,
-} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
+  authorizeOrganisationRequest,
+  memberControlAuthority,
+} from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson, readBoundedJsonRecord } from "@kiji-kinetics/control/worker/http";
 import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import { gmailConnectorId } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
 import { resolveActiveConnectorActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
@@ -55,7 +55,7 @@ export async function handleMailAssistantRoute(
   );
   if (!authorized.ok) return authorized.response;
   try {
-    const authority = await mailControlAuthority(authorized);
+    const authority = await memberControlAuthority(authorized);
     const source =
       authority === null
         ? null
@@ -96,7 +96,7 @@ export async function handleMailAssistantRoute(
       false,
     );
     if (!live.ok) return controlError("mail_inbox_not_found", 404);
-    const currentAuthority = await mailControlAuthority(live);
+    const currentAuthority = await memberControlAuthority(live);
     const currentSource =
       currentAuthority === null
         ? null

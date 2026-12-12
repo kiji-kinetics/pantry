@@ -16,10 +16,10 @@ import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/m
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
+  memberControlAuthority,
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
-import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
@@ -57,7 +57,7 @@ export async function readEmailReplyHeadlines(
 ): Promise<ReadonlyMap<string, EmailReplyHeadline>> {
   const mailboxes = waitingThreads(reviews);
   if (mailboxes.length === 0) return new Map();
-  const authority = await mailControlAuthority(authorized);
+  const authority = await memberControlAuthority(authorized);
   if (authority === null) return new Map();
   const read = await Promise.all(
     mailboxes.map(
@@ -78,7 +78,7 @@ export async function readEmailReplyHeadlines(
     false,
   );
   if (!current.ok) return new Map();
-  const liveAuthority = await mailControlAuthority(current);
+  const liveAuthority = await memberControlAuthority(current);
   if (liveAuthority === null) return new Map();
   const standing = await Promise.all(
     read.map(mailboxStillReadable.bind(null, env, liveAuthority)),

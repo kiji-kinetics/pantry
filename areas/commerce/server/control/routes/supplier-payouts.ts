@@ -7,6 +7,7 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
+  memberControlAuthority,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
 import {
@@ -37,9 +38,6 @@ import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
 import { selectActiveGrants } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
 import { evaluateFlowLabelSink } from "@kiji-kinetics/authority/policy/index";
 import { supplierPayoutLabel } from "../../payouts/supplier-payout-access";
-import {
-  mailControlAuthority,
-} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
@@ -337,7 +335,7 @@ async function payoutReadAllowed(
   const db = authorized.executionScope.database;
   const organisationId = authorized.organisationId;
   const [authority, grants] = await Promise.all([
-    mailControlAuthority(authorized),
+    memberControlAuthority(authorized),
     listAccessGrants({ db, organisationId, lifecycle: "active" }),
   ]);
   if (authority === null || !grants.ok) return false;

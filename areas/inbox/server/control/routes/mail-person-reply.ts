@@ -29,7 +29,10 @@ import {
   replayControlMutation,
   resolveMutationUser,
 } from "@kiji-kinetics/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import {
+  authorizeOrganisationRequest,
+  memberControlAuthority,
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
@@ -37,9 +40,6 @@ import {
   type JsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
-import {
-  mailControlAuthority,
-} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 
 export type MailPersonReplyRoute = Readonly<{
   kind: "mailPersonReply";
@@ -132,7 +132,7 @@ export async function handleMailPersonReplyRoute(
     authorized.authenticated.session.userId,
   );
   if (identity instanceof Response) return identity;
-  const authority = await mailControlAuthority(authorized);
+  const authority = await memberControlAuthority(authorized);
   if (
     authority === null ||
     (await authorizeMailSource(env, authority, accountId.value)) === null

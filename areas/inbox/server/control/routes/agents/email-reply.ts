@@ -1,9 +1,6 @@
 import { authenticatedConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import {
-  mailControlAuthority,
-} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import { readReplySourceViews } from "../../../mail-inbox/reply-source-views";
 import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import {
@@ -17,7 +14,10 @@ import { emailReviewQueueItemWire } from "../../email-review";
 import { readEmailReplyHeadlines } from "../../email-review-headlines";
 import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import {
+  authorizeOrganisationRequest,
+  memberControlAuthority,
+} from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
@@ -121,7 +121,7 @@ export async function handleEmailReply(
   if (projection === null) return controlError("email_reply_not_found", 404);
   const accountId = parseIntegrationAccountId(projection.integrationAccountId);
   if (!accountId.ok) return controlError("email_reply_not_found", 404);
-  const authority = await mailControlAuthority(authorized);
+  const authority = await memberControlAuthority(authorized);
   if (
     authority === null ||
     (await authorizeMailSource(env, authority, accountId.value)) === null

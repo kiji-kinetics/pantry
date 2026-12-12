@@ -35,14 +35,12 @@ import {
 } from "../../whatsapp/read-authorization";
 import {
   authorizeOrganisationRequest,
+  memberControlAuthority,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
 import { readEmailReplyHeadlines } from "../email-review-headlines";
 import { emailReviewQueueItemWire } from "../email-review";
 import { controlError, noStoreJson } from "@kiji-kinetics/control/worker/http";
-import {
-  mailControlAuthority,
-} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 
 export type InboxConversationsRoute = Readonly<{
   kind: "inboxConversations";
@@ -131,7 +129,7 @@ async function readEmailSource(
     organisationId: authorized.organisationId,
     limit: EMAIL_REVIEW_LIMIT,
   });
-  const authority = await mailControlAuthority(authorized);
+  const authority = await memberControlAuthority(authorized);
   if (authority === null) return { kind: "read", reviews: [], unanswered: [] };
   const readable = new Map<string, boolean>();
   for (const review of reviews) {
@@ -172,7 +170,7 @@ async function readEmailSource(
 async function readUnansweredThreads(
   env: Env,
   authorized: AuthorizedOrganisationRequest,
-  authority: NonNullable<Awaited<ReturnType<typeof mailControlAuthority>>>,
+  authority: NonNullable<Awaited<ReturnType<typeof memberControlAuthority>>>,
 ): Promise<InboxUnansweredThread[]> {
   const accounts = await listIntegrationAccounts({
     db: authorized.executionScope.database,
@@ -262,7 +260,7 @@ async function readWhatsAppSource(
     })
   ).filter(isSelected);
   if (accounts.length === 0) return { kind: "none" };
-  const authority = await mailControlAuthority(authorized);
+  const authority = await memberControlAuthority(authorized);
   if (authority === null) return { kind: "failed" };
   const proposals = await listWhatsAppReplyProposalProjections({
     db: authorized.executionScope.database,

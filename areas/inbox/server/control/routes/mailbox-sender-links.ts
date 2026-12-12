@@ -24,6 +24,7 @@ import {
 import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
+  memberControlAuthority,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
 import { commerceGraphReads } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
@@ -34,9 +35,6 @@ import {
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
-import {
-  mailControlAuthority,
-} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 
 /**
@@ -90,7 +88,7 @@ async function readSenderLink(
   if (address === null) return controlError("mailbox_sender_link_invalid", 422);
   // The sender of a message is mail content: only a person who may read the
   // mailbox learns how its senders are linked.
-  const authority = await mailControlAuthority(authorized);
+  const authority = await memberControlAuthority(authorized);
   const source =
     authority === null
       ? null

@@ -24,9 +24,9 @@ import {
   parseOrganisationId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import {
   authorizeOrganisationRequest,
+  memberControlAuthority,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
 import { controlError, controlJson, readBoundedJsonRecord } from "@kiji-kinetics/control/worker/http";
@@ -73,7 +73,7 @@ export async function handleMailInboxRoute(
       return controlError("mail_inbox_request_invalid", 422);
     const accountId = parseIntegrationAccountId(command.integrationAccountId);
     if (!accountId.ok) return controlError("mail_inbox_not_found", 404);
-    const authority = await mailControlAuthority(authorized);
+    const authority = await memberControlAuthority(authorized);
     if (authority === null) return controlError("mail_inbox_not_found", 404);
     const source = await authorizeMailSource(env, authority, accountId.value);
     if (source === null)
@@ -247,7 +247,7 @@ export async function handleMailInboxRoute(
       false,
     );
     if (!current.ok) return controlError("mail_inbox_not_found", 404);
-    const liveAuthority = await mailControlAuthority(current);
+    const liveAuthority = await memberControlAuthority(current);
     const liveSource =
       liveAuthority === null
         ? null
@@ -315,7 +315,7 @@ async function listMailboxes(
     db: authorized.executionScope.database,
     organisationId: authorized.organisationId,
   });
-  const authority = await mailControlAuthority(authorized);
+  const authority = await memberControlAuthority(authorized);
   for (const account of connected) {
     if (account.provider !== "gmail" || authority === null) continue;
     const access =

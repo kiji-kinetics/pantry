@@ -1,6 +1,5 @@
 import { currentGrantedCapabilityIds } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import {
   parseDeviceAlertSetting,
   parseDeviceStationId,
@@ -51,6 +50,7 @@ import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 import { shopMacDevices } from "../../contract/shop-mac-devices";
 import {
+  memberControlAuthority,
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
@@ -291,7 +291,7 @@ async function mayReadSnapshots(
   authorized: AuthorizedOrganisationRequest,
 ): Promise<boolean> {
   if (roleMayConfigure(authorized.membership.role)) return true;
-  const requestAuthority = await mailControlAuthority(authorized);
+  const requestAuthority = await memberControlAuthority(authorized);
   if (requestAuthority === null) return false;
   const granted = await currentGrantedCapabilityIds({
     db: authorized.executionScope.database,

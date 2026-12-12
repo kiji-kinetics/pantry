@@ -11,6 +11,7 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
+  memberControlAuthority,
   authorizeOrganisationJsonPost,
   authorizeOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
@@ -24,7 +25,6 @@ import {
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import { hasExactKeys, isPositiveInteger } from "@kiji-kinetics/std";
 import { agentMailboxConnector } from "../../../mail-inbox/agent-mailbox-connector";
-import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import { mayReadOperationalEmailDraft } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import {
   emailApprovalChallenge,
@@ -143,7 +143,7 @@ export async function handleEmailOperational(
   if (!accountId.ok) return controlError("email_operational_not_found", 404);
   // A member who may not read the draft gets the answer of an unknown id.
   if (action === null) {
-    const authority = await mailControlAuthority(authorized);
+    const authority = await memberControlAuthority(authorized);
     if (
       authority === null ||
       !(await mayReadOperationalEmailDraft(env, authority, accountId.value))

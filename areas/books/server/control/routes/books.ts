@@ -1,10 +1,10 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
+  memberControlAuthority,
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import type { BooksReceiptReadActor } from "../../actors/receipt-read";
 import {
   controlError,
@@ -392,7 +392,7 @@ async function startReceiptRead(
   const documentId = draft.documentIds[0];
   if (documentId === undefined) return;
   try {
-    const authority = await mailControlAuthority(authorized);
+    const authority = await memberControlAuthority(authorized);
     if (authority === null) return;
     const organisation =
       await requireActiveOrganisationActor<BooksReceiptReadActor>({

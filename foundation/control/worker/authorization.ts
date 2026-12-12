@@ -1,9 +1,15 @@
-import type { OrganisationAdmissionAction } from "@kiji-kinetics/contracts";
+import type {
+  OrganisationAdmissionAction,
+  RequestAuthority,
+} from "@kiji-kinetics/contracts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   activeOrganisationMembershipFencedRead,
   authorizeOrganisationControl,
   parseFencedOrganisationMembership,
+  readActiveOrganisationMembershipRevision,
   resolveControlSession,
   resolveControlSessionById,
   validateControlCsrf,
@@ -40,6 +46,27 @@ export type AuthorizedOrganisationRequest = {
   readonly authenticated: AuthenticatedControlRequest;
   readonly membership: ActiveOrganisationMembership;
 };
+
+/**
+ * The control authority of a member request: the person, the role and the
+ * current membership revision. Null when the membership is not active.
+ */
+export async function memberControlAuthority(
+  authorized: AuthorizedOrganisationRequest,
+): Promise<Variant<RequestAuthority, "control"> | null> {
+  const membershipRevision = await readActiveOrganisationMembershipRevision({
+    db: authorized.executionScope.database,
+    organisationId: authorized.organisationId,
+  });
+  if (membershipRevision === null) return null;
+  return buildControlAuthority({
+    organisationId: authorized.organisationId,
+    requesterPersonId: authorized.membership.personId,
+    userId: authorized.authenticated.session.userId,
+    membershipRevision,
+    role: authorized.membership.role,
+  }).requestAuthority;
+}
 
 /**
  * The person behind a read of the stores of a page: the Organisation, its

@@ -1,14 +1,15 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { processDirectCaseCommand } from "../../../actors/case-direct-processing";
-import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
 import { prepareControlMutationReceipt } from "@kiji-kinetics/tenancy/data/control-mutation";
 import { parseRequestId } from "@kiji-kinetics/kernel/ids";
-import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   admitUserMutation,
   controlMutationIdentity,
 } from "@kiji-kinetics/control/worker/admission/control-mutation";
-import { authorizeOrganisationJsonPost } from "@kiji-kinetics/control/worker/authorization";
+import {
+  authorizeOrganisationJsonPost,
+  memberControlAuthority,
+} from "@kiji-kinetics/control/worker/authorization";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 
 export async function handleCaseCommand(
@@ -48,19 +49,9 @@ export async function handleCaseCommand(
   const requestId = parseRequestId(`request_case_api_${digest}`);
   if (!requestId.ok) return controlError("case_command_identity_invalid", 500);
   const now = Date.now();
-  const membershipRevision = await readActiveOrganisationMembershipRevision({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-  });
-  if (membershipRevision === null)
+  const requestAuthority = await memberControlAuthority(authorized);
+  if (requestAuthority === null)
     return controlError("case_command_authority_unavailable", 503);
-  const requestAuthority = buildControlAuthority({
-    organisationId: authorized.organisationId,
-    requesterPersonId: authorized.membership.personId,
-    userId: authorized.authenticated.session.userId,
-    membershipRevision,
-    role: authorized.membership.role,
-  }).requestAuthority;
   const processed = await processDirectCaseCommand(env, {
     scope: authorized.executionScope,
     projectContext: null,

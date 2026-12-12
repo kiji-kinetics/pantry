@@ -4,6 +4,7 @@ import { readInstallationPins } from "@kiji-kinetics/control/worker/installation
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import {
   authorizeOrganisationRequest,
+  memberControlAuthority,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
 import {
@@ -41,7 +42,6 @@ import {
 } from "../../../data/whatsapp";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { permissionRequiredResponse } from "@kiji-kinetics/control/worker/permission-required";
-import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import { whatsappConnector } from "../../../mail-inbox/agent-mailbox-connector";
 import {
   authorizeWhatsAppSupportRead,
@@ -759,7 +759,7 @@ async function whatsappTextReadable(
   authorized: AuthorizedOrganisationRequest,
   integrationAccountId: IntegrationAccountId,
 ): Promise<Response | null> {
-  const authority = await mailControlAuthority(authorized);
+  const authority = await memberControlAuthority(authorized);
   if (
     authority !== null &&
     (await authorizeWhatsAppSupportRead(
