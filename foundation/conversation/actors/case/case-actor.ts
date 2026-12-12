@@ -779,6 +779,36 @@ export abstract class CaseActor
    * again. A Case that a later call woke after the release has no
    * activation: its constructor made empty tables, which go too.
    */
+  /**
+   * Whether this Case waits for an approval that a person can still decide
+   * (Plan 112). The erase of a chat keeps such a Case. A wait whose action
+   * the ledger decided or expired ends here first.
+   */
+  async holdsOpenApproval(
+    activation: ActorActivationIdentity,
+  ): Promise<Result<boolean, { readonly code: "case_release_conflict" }>> {
+    if (this.discarded) return { ok: true, value: false };
+    const current = this.ctx.storage.transactionSync(
+      inspectActorActivation.bind(null, this.ctx.storage.sql, activation),
+    );
+    if (activation.identity.objectKind !== "case" || current.kind === "mismatch")
+      return { ok: false, error: { code: "case_release_conflict" } };
+    if (current.kind !== "match") return { ok: true, value: false };
+    const meta = readMeta(this.ctx.storage.sql);
+    if (meta === null) return { ok: true, value: false };
+    const organisationId = parseOrganisationId(meta.organisation_id);
+    if (!organisationId.ok)
+      return { ok: false, error: { code: "case_release_conflict" } };
+    await this.reconcileCommerceApprovalWait(organisationId.value);
+    const settled = readMeta(this.ctx.storage.sql);
+    return {
+      ok: true,
+      value:
+        settled !== null &&
+        parseLifecycle(settled.lifecycle_json)?.kind === "waiting",
+    };
+  }
+
   async releaseErasedChatCase(
     activation: ActorActivationIdentity,
   ): Promise<

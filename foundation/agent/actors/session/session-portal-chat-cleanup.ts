@@ -14,7 +14,10 @@ import {
 import { eraseActorContentSql } from "@kiji-kinetics/actor-runtime/actors/placement-execution-quiescence";
 import type { ActorExportError } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import type { ActorActivationIdentity } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
-import { inspectActorActivation } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
+import {
+  hasActorActivation,
+  inspectActorActivation,
+} from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { errorMessage } from "@kiji-kinetics/std";
 import { sessionPlacementR2Keys } from "./support";
@@ -119,35 +122,44 @@ export class SessionPortalChatCleanup {
    * Removes the whole database of an erased Session (Plan 112). The row
    * erase keeps the tables and indexes, about 80% of the stored bytes. The
    * caller retired the registry row first, so no route wakes the Actor
-   * again. A Session that a later call woke after the release has no
-   * activation: its constructor made empty tables, which go too.
+   * again. Only the erasure record stays, so that a later call still knows
+   * that this Session held a chat that is gone. An object with no
+   * activation holds no history: an earlier release emptied it, or a
+   * placement move copied the retired row to a new, empty object. The
+   * tables that this call's wake made go too.
    */
   async releaseErasedPortalChatStorage(
     activation: ActorActivationIdentity,
   ): Promise<Result<void, PortalChatCleanupError>> {
     try {
       const identity = activation.identity;
-      const sql = this.shared.ctx.storage.sql;
-      const current = inspectActorActivation(sql, activation);
-      if (identity.objectKind !== "session" || current.kind === "mismatch")
+      const storage = this.shared.ctx.storage;
+      if (identity.objectKind !== "session")
         return { ok: false, error: { code: "chat_cleanup_conflict" } };
-      if (current.kind === "match") {
-        const erasure = await readPortalChatErasure(this.shared.ctx.storage);
+      const erasure = await readPortalChatErasure(storage);
+      if (
+        erasure !== null &&
+        (erasure.organisationId !== identity.organisationId ||
+          erasure.sessionId !== identity.logicalObjectId)
+      )
+        return { ok: false, error: { code: "chat_cleanup_conflict" } };
+      if (hasActorActivation(storage.sql)) {
+        const current = inspectActorActivation(storage.sql, activation);
         // A placement move that exports this Actor keeps its database.
         if (
-          !canAdmitSessionWork(sql, {
+          erasure?.kind !== "erased" ||
+          current.kind !== "match" ||
+          !canAdmitSessionWork(storage.sql, {
             requestingOrganisationId: identity.organisationId,
             sessionId: identity.logicalObjectId,
             placement: activation.placement,
-          }) ||
-          erasure?.kind !== "erased" ||
-          erasure.organisationId !== identity.organisationId ||
-          erasure.sessionId !== identity.logicalObjectId
+          })
         )
           return { ok: false, error: { code: "chat_cleanup_conflict" } };
       }
-      await this.shared.ctx.storage.deleteAlarm();
-      await this.shared.ctx.storage.deleteAll();
+      await storage.deleteAlarm();
+      await storage.deleteAll();
+      if (erasure !== null) await storage.put(PORTAL_CHAT_ERASURE_KEY, erasure);
       return { ok: true, value: undefined };
     } catch (error) {
       return {

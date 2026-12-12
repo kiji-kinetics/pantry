@@ -144,7 +144,10 @@ import {
   type CanonicalTextTurnTransitionError,
 } from "../agent-session-text-turn";
 import { readSessionBudgetAccount } from "../agent-session-budget";
-import { admitActorRecovery } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
+import {
+  admitActorRecovery,
+  hasActorActivation,
+} from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import {
   canAdmitSessionWork,
   closePortalChatCleanupAdmission,
@@ -472,6 +475,17 @@ export abstract class SessionActor
     }
   }
 
+  /**
+   * True when the erase of this Session's chat released its storage (Plan
+   * 112): only the erasure record stays, and the Session holds no history.
+   */
+  private async releasedChatSession(): Promise<boolean> {
+    const erasure = await readPortalChatErasure(this.ctx.storage);
+    return (
+      erasure?.kind === "erased" && !hasActorActivation(this.ctx.storage.sql)
+    );
+  }
+
   /** Plan 112: removes the database of an erased, retired Session. */
   async releaseErasedPortalChatSession(
     activation: ActorActivationIdentity,
@@ -484,6 +498,8 @@ export abstract class SessionActor
   async quiescePortalChatCleanup(input: {
     readonly expectedFenceToken: ActorFenceToken;
   }): Promise<Result<null, ActorExportError>> {
+    // A released Session runs no work (Plan 112).
+    if (await this.releasedChatSession()) return { ok: true, value: null };
     const closed = closePortalChatCleanupAdmission(
       this.ctx.storage.sql,
       input.expectedFenceToken,
@@ -505,6 +521,17 @@ export abstract class SessionActor
       CanonicalHarnessHistoryErasureError | OrganisationArchiveCleanupError
     >
   > {
+    if (await this.releasedChatSession())
+      return {
+        ok: true,
+        value: {
+          historyRows: 0,
+          checkpointRows: 0,
+          leaseRows: 0,
+          deliveryRows: 0,
+          objectKeys: [],
+        },
+      };
     if (
       !(await canEraseArchivedHarnessHistory(
         this.env,
