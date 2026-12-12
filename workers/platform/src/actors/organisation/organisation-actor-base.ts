@@ -50,6 +50,7 @@ import {
   readAcceptedMemories,
   readAcceptedMemoryRevisions,
   readMemory,
+  readMemoryCitedCaseIds,
   readMemoryCommandReceipt,
   serializeMemory,
   type AcceptedMemoryCursor,
@@ -308,6 +309,28 @@ export abstract class OrganisationActorBase extends PlacedActor<OrganisationId> 
       input.applicabilityKeys,
       input.after,
       input.limit,
+    );
+  }
+
+  protected async admittedReadMemoryCitedCases(
+    caseIds: readonly string[],
+    scope: OrganisationExecutionScope,
+  ) {
+    const organisation = validateActionOrganisation(
+      this.ctx.storage.sql,
+      scope.organisationId,
+    );
+    if (!organisation.ok) return organisation;
+    if (
+      !Array.isArray(caseIds) ||
+      caseIds.length > 128 ||
+      !caseIds.every(identifier)
+    )
+      return { ok: false as const, error: { code: "memory_invalid" as const } };
+    return readMemoryCitedCaseIds(
+      this.ctx.storage.sql,
+      scope.organisationId,
+      caseIds,
     );
   }
 

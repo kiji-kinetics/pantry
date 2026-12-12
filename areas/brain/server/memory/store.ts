@@ -431,6 +431,44 @@ export function readAcceptedMemoryRevisions(
   return { ok: true, value: accepted };
 }
 
+/**
+ * The Cases of `caseIds` that a Memory in use cites: as evidence, as a
+ * dependency or as its source (Plan 112). The delete of a chat keeps such a
+ * Case, so that the Memory still opens what it cites.
+ */
+export function readMemoryCitedCaseIds(
+  sql: SqlStorage,
+  organisationId: OrganisationId,
+  caseIds: readonly string[],
+): Result<readonly string[], MemoryReadError> {
+  const wanted = new Set(caseIds);
+  const cited = new Set<string>();
+  if (wanted.size === 0) return { ok: true, value: [] };
+  const rows = sql
+    .exec<Pick<RevisionRow, "content_json">>(
+      `SELECT content_json FROM memory_revision
+       WHERE organisation_id = ? AND state IN ('candidate', 'accepted')`,
+      organisationId,
+    )
+    .toArray();
+  for (const row of rows) {
+    const content = parseMemoryContent(
+      parseJsonOrNull(row.content_json),
+      entityRefOrNull,
+    );
+    if (content === null)
+      return { ok: false, error: { code: "memory_persisted_state_invalid" } };
+    for (const evidence of [
+      ...content.evidence,
+      ...content.validity.dependsOn,
+    ])
+      if (evidence.caseId !== undefined && wanted.has(evidence.caseId))
+        cited.add(evidence.caseId);
+    if (wanted.has(content.sourceCaseId)) cited.add(content.sourceCaseId);
+  }
+  return { ok: true, value: [...cited] };
+}
+
 /** Rebuilds one accepted revision, verifying its label. */
 export async function restoreAcceptedMemory(
   raw: SerializedAcceptedMemory,

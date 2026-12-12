@@ -17,6 +17,17 @@ import {
   resolveActiveSessionActor,
 } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
+  actorActivationIdentity,
+  readActorRegistryEntryAtEpoch,
+  retireErasedActorRegistryEntry,
+  type ActorRegistryEntry,
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { chatCaseCitations } from "./case-citations";
+import { CHAT_MAY_EXPIRE_SQL } from "./expiry-rule";
+import {
+  parseCaseId,
   parseSessionId,
   type OrganisationId,
   type SessionId,
@@ -119,6 +130,104 @@ export async function deleteArchivedChat(
     if (admitted.meta.changes !== 1)
       return { kind: "rejected", code: "chat_delete_conflict" };
   } else cleanup = existing.cleanup;
+  return eraseAdmittedChat(
+    env,
+    execution,
+    { userId, conversationId, ...command },
+    cleanup,
+    Date.now(),
+  );
+}
+
+/** A chat of the daily expiry step, as its candidate read found it. */
+export type ExpiryCandidate = Readonly<{
+  conversationId: ConversationId;
+  /** The owner of the chat. The receipt of the delete names them. */
+  userId: UserId;
+  revision: number;
+}>;
+
+/**
+ * The expiry of one chat by the daily step (Plan 112). The admission repeats
+ * the rule in one statement, so a chat that changed after the step read it
+ * stays. A repeated pass finds its own receipt and finishes the erase.
+ */
+export async function expireChat(
+  env: Env,
+  execution: OrganisationExecutionScope,
+  candidate: ExpiryCandidate,
+  cutoff: number,
+  now: number,
+): Promise<ChatDeletionResult> {
+  const db = execution.database;
+  const { conversationId, userId } = candidate;
+  const operationId = `expire_${await sha256Hex(
+    `${execution.organisationId}:${conversationId}:${candidate.revision}`,
+  )}`;
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO portal_chat_deletion (organisation_id, user_id, conversation_id, operation_id, expected_revision, status, cleanup_json)
+      SELECT c.organisation_id, c.user_id, c.conversation_id, ?, c.revision, 'cleaning', 'null' FROM portal_conversation c
+      WHERE c.organisation_id = ? AND c.conversation_id = ? AND c.user_id = ? AND c.revision = ?
+        AND c.last_activity_at <= ? AND ${CHAT_MAY_EXPIRE_SQL} AND ${ACTIVE_PLACEMENT}`,
+    )
+    .bind(
+      operationId,
+      execution.organisationId,
+      conversationId,
+      userId,
+      candidate.revision,
+      cutoff,
+      ...placementBindings(execution),
+    )
+    .run();
+  const receipt = await readDeletionReceipt(
+    db,
+    { organisationId: execution.organisationId, userId },
+    conversationId,
+  );
+  if (receipt === null || receipt.operationId !== operationId)
+    return { kind: "rejected", code: "chat_delete_conflict" };
+  if (receipt.kind === "deleted") return { kind: "deleted", conversationId };
+  return eraseAdmittedChat(
+    env,
+    execution,
+    {
+      userId,
+      conversationId,
+      operationId,
+      expectedRevision: receipt.expectedRevision,
+    },
+    receipt.cleanup,
+    now,
+  );
+}
+
+/** The receipt of one admitted delete. */
+type AdmittedDeletion = Readonly<{
+  userId: UserId;
+  conversationId: ConversationId;
+  operationId: string;
+  expectedRevision: number;
+}>;
+
+/**
+ * The erase that the delete by a person and the expiry share. It erases
+ * each fork of the chat and each Session with its files, empties the Case
+ * unless a record cites it, retires those Actors and removes their
+ * databases (Plan 112), and then deletes the chat row. Each step repeats
+ * safely, so a failed erase finishes on the next request or pass.
+ */
+async function eraseAdmittedChat(
+  env: Env,
+  execution: OrganisationExecutionScope,
+  deletion: AdmittedDeletion,
+  cleanup: DeletionCleanup,
+  now: number,
+): Promise<ChatDeletionResult> {
+  const db = execution.database;
+  const { userId, conversationId, operationId, expectedRevision } = deletion;
+  const organisationId = execution.organisationId;
   await db
     .prepare(
       `UPDATE portal_chat_deletion SET status = 'cleaning'
@@ -126,10 +235,10 @@ export async function deleteArchivedChat(
       AND status = 'failed' AND ${ACTIVE_PLACEMENT}`,
     )
     .bind(
-      scope.organisationId,
+      organisationId,
       userId,
       conversationId,
-      command.operationId,
+      operationId,
       ...placementBindings(execution),
     )
     .run();
@@ -155,24 +264,27 @@ export async function deleteArchivedChat(
     }
     const caseId = await readConversationCaseId(
       db,
-      scope.organisationId,
+      organisationId,
       conversationId,
     );
+    const released = await releaseChatCase(env, execution, caseId);
+    if (!released.ok) return { kind: "rejected", code: released.error.code };
     const [settlement, removed] = await db.batch([
       db
         .prepare(
-          `UPDATE portal_chat_deletion SET status = 'deleted', cleanup_json = '[]', error = NULL
+          `UPDATE portal_chat_deletion SET status = 'deleted', cleanup_json = '[]', error = NULL, deleted_at = ?
         WHERE organisation_id = ? AND user_id = ? AND conversation_id = ? AND operation_id = ? AND status = 'cleaning'
           AND expected_revision = ? AND EXISTS (SELECT 1 FROM portal_conversation c
             WHERE c.organisation_id = portal_chat_deletion.organisation_id AND c.conversation_id = portal_chat_deletion.conversation_id
               AND c.revision = portal_chat_deletion.expected_revision) AND ${ACTIVE_PLACEMENT}`,
         )
         .bind(
-          scope.organisationId,
+          now,
+          organisationId,
           userId,
           conversationId,
-          command.operationId,
-          command.expectedRevision,
+          operationId,
+          expectedRevision,
           ...placementBindings(execution),
         ),
       db
@@ -183,18 +295,18 @@ export async function deleteArchivedChat(
           AND ${ACTIVE_PLACEMENT}`,
         )
         .bind(
-          scope.organisationId,
+          organisationId,
           conversationId,
-          command.expectedRevision,
+          expectedRevision,
           userId,
-          command.operationId,
+          operationId,
           ...placementBindings(execution),
         ),
       db
         .prepare(
           `UPDATE portal_chat_directory SET revision = revision + 1 WHERE organisation_id = ? AND changes() = 1 AND ${ACTIVE_PLACEMENT}`,
         )
-        .bind(scope.organisationId, ...placementBindings(execution)),
+        .bind(organisationId, ...placementBindings(execution)),
       prepareErasedCaseProject(execution, caseId),
       // A started side Case stays, with its proposal as its evidence (Plan 74).
       prepareSourceSideCaseErasure(execution, conversationId),
@@ -212,17 +324,17 @@ export async function deleteArchivedChat(
       WHERE organisation_id = ? AND user_id = ? AND conversation_id = ? AND operation_id = ? AND status = 'cleaning' AND ${ACTIVE_PLACEMENT}`,
       )
       .bind(
-        scope.organisationId,
+        organisationId,
         userId,
         conversationId,
-        command.operationId,
+        operationId,
         ...placementBindings(execution),
       )
       .run();
     return {
       kind: "failed",
       conversationId,
-      operationId: command.operationId,
+      operationId,
       message: "Chat cleanup did not finish. Retry deletion.",
     };
   }
@@ -325,10 +437,12 @@ async function eraseRetainedFork(
     organisationId,
     destinationId,
   );
+  const released = await releaseChatCase(env, execution, caseId);
+  if (!released.ok) return released;
   const [settlement] = await db.batch([
     db
       .prepare(
-        `UPDATE portal_chat_deletion SET status = 'deleted', cleanup_json = '[]', error = NULL
+        `UPDATE portal_chat_deletion SET status = 'deleted', cleanup_json = '[]', error = NULL, deleted_at = ?
       WHERE organisation_id = ? AND user_id = ? AND conversation_id = ? AND operation_id = ? AND status IN ('cleaning', 'failed')
         AND (NOT EXISTS (SELECT 1 FROM portal_conversation c WHERE c.organisation_id = portal_chat_deletion.organisation_id
           AND c.conversation_id = portal_chat_deletion.conversation_id)
@@ -337,6 +451,7 @@ async function eraseRetainedFork(
         AND ${ACTIVE_PLACEMENT}`,
       )
       .bind(
+        Date.now(),
         organisationId,
         userId,
         destinationId,
@@ -433,6 +548,12 @@ async function prepareDeletionCleanup(
   return { ok: true, value: current.cleanup.sessions };
 }
 
+/**
+ * Erases one Session of the chat, retires its registry row and removes its
+ * database (Plan 112). The row erase alone keeps the tables, about 80% of
+ * the stored bytes. A retired row means that an earlier attempt erased the
+ * content, so a repeat only removes the database again.
+ */
 async function eraseChatSession(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -440,6 +561,47 @@ async function eraseChatSession(
 ): Promise<DeletionStep<void>> {
   if (!(await execution.isActive()))
     return { ok: false, error: { code: "chat_delete_conflict" } };
+  const entry = await readActorRegistryEntryAtEpoch({
+    db: execution.database,
+    identity: {
+      objectKind: "session",
+      organisationId: execution.organisationId,
+      logicalObjectId: cleanup.sessionId,
+    },
+    placementEpoch: execution.placement.placementEpoch,
+  });
+  if (!entry.ok) throw new Error(entry.error.code);
+  if (entry.value.lifecycleStatus === "active") {
+    const erased = await eraseSessionContent(env, execution, cleanup);
+    if (!erased.ok) return erased;
+  }
+  const retired = await retireErasedActor(execution, entry.value);
+  if (!retired.ok) return retired;
+  const released = await actorStub(
+    env.SESSION,
+    retired.value.physicalObjectName,
+    retired.value.placement,
+  ).releaseErasedPortalChatSession(
+    actorActivationIdentity(retired.value, retired.value.activatedAt),
+  );
+  if (!released.ok) {
+    switch (released.error.code) {
+      case "chat_cleanup_conflict":
+        return { ok: false, error: { code: "chat_delete_conflict" } };
+      case "chat_cleanup_failed":
+        throw new Error(released.error.detail);
+      default:
+        return assertNever(released.error);
+    }
+  }
+  return { ok: true, value: undefined };
+}
+
+async function eraseSessionContent(
+  env: Env,
+  execution: OrganisationExecutionScope,
+  cleanup: SessionCleanup,
+): Promise<DeletionStep<void>> {
   const actor = await resolveActiveSessionActor({
     env: env,
     namespace: env.SESSION,
@@ -470,6 +632,77 @@ async function eraseChatSession(
     }
   }
   return { ok: true, value: undefined };
+}
+
+/**
+ * Empties the Case of an erased chat and removes its database, unless a
+ * record cites the Case (Plan 112). A cited Case keeps its journal, so that
+ * a Memory still opens its evidence. A chat with no turn has no Case Actor.
+ */
+async function releaseChatCase(
+  env: Env,
+  execution: OrganisationExecutionScope,
+  caseId: string | null,
+): Promise<DeletionStep<void>> {
+  if (caseId === null) return { ok: true, value: undefined };
+  const parsed = parseCaseId(caseId);
+  if (!parsed.ok) throw new Error(parsed.error.code);
+  const cited = await chatCaseCitations
+    .use()
+    .citedCases(env, execution, [caseId]);
+  if (cited.has(caseId)) return { ok: true, value: undefined };
+  if (!(await execution.isActive()))
+    return { ok: false, error: { code: "chat_delete_conflict" } };
+  const entry = await readActorRegistryEntryAtEpoch({
+    db: execution.database,
+    identity: {
+      objectKind: "case",
+      organisationId: execution.organisationId,
+      logicalObjectId: parsed.value,
+    },
+    placementEpoch: execution.placement.placementEpoch,
+  });
+  if (!entry.ok) {
+    if (entry.error.code === "registry_entry_missing")
+      return { ok: true, value: undefined };
+    throw new Error(entry.error.code);
+  }
+  const retired = await retireErasedActor(execution, entry.value);
+  if (!retired.ok) return retired;
+  const released = await actorStub(
+    env.CASE,
+    retired.value.physicalObjectName,
+    retired.value.placement,
+  ).releaseErasedChatCase(
+    actorActivationIdentity(retired.value, retired.value.activatedAt),
+  );
+  if (!released.ok) throw new Error(released.error.code);
+  return { ok: true, value: undefined };
+}
+
+/** The retired row of an erased Actor; an active row retires here. */
+async function retireErasedActor(
+  execution: OrganisationExecutionScope,
+  entry: ActorRegistryEntry,
+): Promise<
+  DeletionStep<VariantBy<ActorRegistryEntry, "lifecycleStatus", "retired">>
+> {
+  if (!(await execution.isActive()))
+    return { ok: false, error: { code: "chat_delete_conflict" } };
+  let current = entry;
+  if (current.lifecycleStatus === "active") {
+    const retired = await retireErasedActorRegistryEntry({
+      db: execution.database,
+      registryId: current.registryId,
+      expectedFenceToken: current.fenceToken,
+      now: Date.now(),
+    });
+    if (!retired.ok) throw new Error(retired.error.code);
+    current = retired.value;
+  }
+  if (current.lifecycleStatus !== "retired")
+    throw new Error("chat_actor_not_erasable");
+  return { ok: true, value: current };
 }
 
 async function chatSessionInventory(

@@ -13,6 +13,8 @@ import {
 } from "../portal-chat-cleanup";
 import { eraseActorContentSql } from "@kiji-kinetics/actor-runtime/actors/placement-execution-quiescence";
 import type { ActorExportError } from "@kiji-kinetics/actor-runtime/actors/actor-export";
+import type { ActorActivationIdentity } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import { inspectActorActivation } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { errorMessage } from "@kiji-kinetics/std";
 import { sessionPlacementR2Keys } from "./support";
@@ -111,6 +113,48 @@ export class SessionPortalChatCleanup {
       organisationId: erasure.organisationId,
       sessionId: erasure.sessionId,
     } satisfies PortalChatErasure);
+  }
+
+  /**
+   * Removes the whole database of an erased Session (Plan 112). The row
+   * erase keeps the tables and indexes, about 80% of the stored bytes. The
+   * caller retired the registry row first, so no route wakes the Actor
+   * again. A Session that a later call woke after the release has no
+   * activation: its constructor made empty tables, which go too.
+   */
+  async releaseErasedPortalChatStorage(
+    activation: ActorActivationIdentity,
+  ): Promise<Result<void, PortalChatCleanupError>> {
+    try {
+      const identity = activation.identity;
+      const sql = this.shared.ctx.storage.sql;
+      const current = inspectActorActivation(sql, activation);
+      if (identity.objectKind !== "session" || current.kind === "mismatch")
+        return { ok: false, error: { code: "chat_cleanup_conflict" } };
+      if (current.kind === "match") {
+        const erasure = await readPortalChatErasure(this.shared.ctx.storage);
+        // A placement move that exports this Actor keeps its database.
+        if (
+          !canAdmitSessionWork(sql, {
+            requestingOrganisationId: identity.organisationId,
+            sessionId: identity.logicalObjectId,
+            placement: activation.placement,
+          }) ||
+          erasure?.kind !== "erased" ||
+          erasure.organisationId !== identity.organisationId ||
+          erasure.sessionId !== identity.logicalObjectId
+        )
+          return { ok: false, error: { code: "chat_cleanup_conflict" } };
+      }
+      await this.shared.ctx.storage.deleteAlarm();
+      await this.shared.ctx.storage.deleteAll();
+      return { ok: true, value: undefined };
+    } catch (error) {
+      return {
+        ok: false,
+        error: { code: "chat_cleanup_failed", detail: errorMessage(error) },
+      };
+    }
   }
 
   async drainPortalChatCleanup(identity: {

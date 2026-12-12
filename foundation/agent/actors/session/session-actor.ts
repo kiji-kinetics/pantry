@@ -65,7 +65,10 @@ import type {
   HarnessCheckpointRecord,
   HarnessTurnLease,
 } from "@kiji-kinetics/contracts";
-import type { ActorActivationRequest } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
+import type {
+  ActorActivationIdentity,
+  ActorActivationRequest,
+} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseRequestId,
@@ -467,6 +470,15 @@ export abstract class SessionActor
     } finally {
       this.shared.portalChatCleanup = null;
     }
+  }
+
+  /** Plan 112: removes the database of an erased, retired Session. */
+  async releaseErasedPortalChatSession(
+    activation: ActorActivationIdentity,
+  ): Promise<Result<void, PortalChatCleanupError>> {
+    if (this.shared.portalChatCleanup !== null)
+      return { ok: false, error: { code: "chat_cleanup_conflict" } };
+    return this.chatCleanup.releaseErasedPortalChatStorage(activation);
   }
 
   async quiescePortalChatCleanup(input: {

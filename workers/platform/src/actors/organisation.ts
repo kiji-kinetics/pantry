@@ -1907,6 +1907,19 @@ export class OrganisationDO
   }
 
   /** The accepted revision of each named Memory that has one. */
+  /** The Cases of `caseIds` that a Memory in use cites (Plan 112). */
+  async readMemoryCitedCases(
+    input: Readonly<{
+      organisationId: OrganisationId;
+      caseIds: readonly string[];
+    }>,
+  ) {
+    return this.command(
+      input.organisationId,
+      this.admittedReadMemoryCitedCases.bind(this, input.caseIds),
+    );
+  }
+
   async readAcceptedMemoryRevisions(
     input: Readonly<{
       organisationId: OrganisationId;

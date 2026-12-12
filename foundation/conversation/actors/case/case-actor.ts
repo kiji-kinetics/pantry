@@ -773,6 +773,35 @@ export abstract class CaseActor
     };
   }
 
+  /**
+   * Plan 112: removes the whole database of the Case of an erased chat. The
+   * caller retired the registry row first, so no route wakes the Case
+   * again. A Case that a later call woke after the release has no
+   * activation: its constructor made empty tables, which go too.
+   */
+  async releaseErasedChatCase(
+    activation: ActorActivationIdentity,
+  ): Promise<
+    Result<null, ActorExportError | { readonly code: "case_release_conflict" }>
+  > {
+    if (this.discarded) return { ok: true, value: null };
+    const current = this.ctx.storage.transactionSync(
+      inspectActorActivation.bind(null, this.ctx.storage.sql, activation),
+    );
+    if (activation.identity.objectKind !== "case" || current.kind === "mismatch")
+      return { ok: false, error: { code: "case_release_conflict" } };
+    if (current.kind === "match") {
+      const quiesced = await this.quiesceConversationExecution({
+        expectedFenceToken: activation.fenceToken,
+      });
+      if (!quiesced.ok) return quiesced;
+    }
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    this.discarded = true;
+    return { ok: true, value: null };
+  }
+
   protected override async referencedArchiveKeys(): Promise<
     Result<Iterable<string>, ActorExportError>
   > {
