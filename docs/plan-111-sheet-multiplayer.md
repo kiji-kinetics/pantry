@@ -5,9 +5,12 @@ Status: accepted by the owner on 11 December 2026, with the default of each deci
 pointer anchor in its first release (read only). Phase 2 (the Books) is on `dev` too
 (`b19735a30`). Phases 3 (the recipe sheets) and 4 (Follow) are on `dev` too (12 December
 2026). Phases 1 to 4 are released: production `pantry` `3f999bde` and `pantry-ledger`
-`54bb6552` (whole `dev` `c7ed2c600`, 12 December 2026, 14:11 UTC). Open: the second release
-of the pointer anchor (`SHEET_POINTER_ANCHORS_SENT` set to true, a release of its own), not
-before 13 December 2026, 14:11 UTC. Phase 2
+`54bb6552` (whole `dev` `c7ed2c600`, 12 December 2026, 14:11 UTC). The second release of
+the pointer anchor (`SHEET_POINTER_ANCHORS_SENT` set to true) is live too: `pantry`
+`005c6fa6` (12 December 2026, 16:11 UTC), from the branch `release-pointer-anchors`. The
+owner chose to release it two hours after the first release, not one day after: a rollback
+of `pantry` must stop at the first release (FND-10 says why). Nothing of this plan is open.
+Phase 2
 measured three facts that differ from this plan; each line below gives the measured number:
 the `changed` frame carries no sequence number, an open writes two rows, and a check of
 access reads about five D1 statements. The facts are from `origin/dev` `79b52b1bb`. This plan follows Plan 110 (the Books)
