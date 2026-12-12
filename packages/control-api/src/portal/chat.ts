@@ -194,6 +194,8 @@ export type ChatConversationSummary = Readonly<{
   parentConversationId: ConversationId | null;
   /** Where the chat started (Plan 87); null when its first message carried no page. */
   origin: ChatOrigin | null;
+  /** When the expiry deletes this old chat (Plan 112); null for a chat that stays. */
+  deleteAt: number | null;
 }> &
   ChatMetadata;
 
@@ -238,6 +240,7 @@ type ChatListEntry = Readonly<
     | "sharing"
     | "parentConversationId"
     | "origin"
+    | "deleteAt"
   >
 >;
 
@@ -248,6 +251,7 @@ export type ChatPageData = {
   readonly pendingDeletions: readonly PendingChatDeletion[];
   readonly nextActiveCursor: string | null;
   readonly nextArchivedCursor: string | null;
+  readonly nextOldCursor: string | null;
   readonly projectDirectory: ProjectDirectory;
   readonly model:
     | {
@@ -268,6 +272,11 @@ export type ChatPageData = {
   readonly conversations: readonly (ChatListEntry & ActiveConversationMetadata)[];
   readonly archivedConversations: readonly (ChatListEntry &
     ArchivedConversationMetadata)[];
+  /** The old chats that the expiry deletes, soonest first (Plan 112). */
+  readonly oldConversations: readonly (ChatListEntry &
+    ActiveConversationMetadata)[];
+  /** The expiry rule of the Organisation's plan; null keeps each chat. */
+  readonly chatHistory: ChatHistoryRule | null;
   readonly conversation: Chat | null;
   readonly emailReview: EmailReviewQueue;
   readonly slackDrafts: readonly SlackDraftView[];
@@ -277,6 +286,21 @@ export type ChatPageData = {
   /** Where the open chat came from, when it is a side Case. */
   readonly sideCaseSource: ChatSideCaseSource | null;
 };
+
+/** Days with no message before a chat is old, then days until its delete. */
+export type ChatHistoryRule = Readonly<{ listDays: number; oldDays: number }>;
+
+export function parseChatHistoryRule(raw: unknown): ChatHistoryRule | null {
+  return isRecord(raw) &&
+    typeof raw.listDays === "number" &&
+    Number.isSafeInteger(raw.listDays) &&
+    raw.listDays > 0 &&
+    typeof raw.oldDays === "number" &&
+    Number.isSafeInteger(raw.oldDays) &&
+    raw.oldDays > 0
+    ? { listDays: raw.listDays, oldDays: raw.oldDays }
+    : null;
+}
 
 export type ChatModelOption = {
   readonly id: string;
@@ -387,6 +411,10 @@ export function parseChatSummary(raw: unknown): ChatConversationSummary {
       ? raw.parentConversationId
       : null,
     origin: parseChatOrigin(raw.origin),
+    deleteAt:
+      typeof raw.deleteAt === "number" && Number.isSafeInteger(raw.deleteAt)
+        ? raw.deleteAt
+        : null,
     ...parseChatMetadata(raw),
   };
 }

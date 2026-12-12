@@ -79,7 +79,9 @@ import type {
   Chat,
   ChatConversationSummary,
   ChatMessage,
+  ChatPageData,
 } from "@kiji-kinetics/control-api/portal/chat";
+import { ChatExpiryNotice, keepChat, openChatDeleteAt } from "./chat-expiry";
 import {
   ChatDelivery,
   type ChatStreamState,
@@ -151,6 +153,8 @@ type Props = {
 type ChatPageProps = Props & { readonly language: Language };
 export type State = {
   readonly forking: boolean;
+  /** A Keep of the open old chat is under way (Plan 112). */
+  readonly keeping: boolean;
   readonly forkConfirmation: {
     readonly sourceId: ConversationId;
     readonly messageId: string;
@@ -210,6 +214,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   declare context: React.ContextType<typeof ChatDisplayContext>;
   state: State = {
     forking: false,
+    keeping: false,
     forkConfirmation: null,
     queued: [],
     queueOpen: true,
@@ -1233,6 +1238,31 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   ) {
     return chatMessageViews.revealSelectedFork.apply(this, args);
   }
+  /** The delete date and Keep of an open old chat (Plan 112). */
+  private renderExpiryNotice(
+    data: ChatPageData,
+    conversation: Chat,
+  ): React.ReactNode {
+    const deleteAt = openChatDeleteAt(data, conversation.id);
+    if (deleteAt === null) return null;
+    return (
+      <ChatExpiryNotice
+        deleteAt={deleteAt}
+        busy={this.state.keeping}
+        onKeep={this.keepOpenChat.bind(this, conversation)}
+      />
+    );
+  }
+  private async keepOpenChat(conversation: Chat): Promise<void> {
+    if (this.state.keeping) return;
+    this.setState({ keeping: true });
+    try {
+      if (await keepChat(this.props.organisationId, conversation))
+        await this.refresh();
+    } finally {
+      if (this.mounted) this.setState({ keeping: false });
+    }
+  }
   private renderBranchNavigation(
     ...args: Parameters<typeof chatMessageViews.renderBranchNavigation>
   ) {
@@ -1746,6 +1776,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                       conversationId: conversation.id,
                     }}
                   >
+                    {this.renderExpiryNotice(data, conversation)}
                     {this.renderBranchNavigation(conversation)}
                     {renderChatTimeline(
                       conversation.timeline,

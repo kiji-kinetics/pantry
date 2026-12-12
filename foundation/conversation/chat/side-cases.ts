@@ -128,7 +128,7 @@ export function isValidSideCaseContent(
  * erase of a chat keeps such a Case, so that the side Case keeps its source.
  */
 export async function sideCaseCitesCase(
-  db: D1Database,
+  db: OrganisationDatabase,
   organisationId: string,
   caseId: string,
 ): Promise<boolean> {

@@ -31,15 +31,27 @@ import {
   type Member,
   type MemoryFixture,
 } from "./memory-support";
-import { openRouterText } from "./slack-journey-support";
+import {
+  offeredToolNames,
+  openRouterText,
+  openRouterToolCall,
+  requireLastToolOutput,
+} from "./slack-journey-support";
+import { currentRequest, lastCalledTool } from "./chat-permission-support";
 import { network } from "./network";
 import { WriteMeter } from "./write-meter";
+
+declare module "vitest" {
+  interface TaskMeta {
+    chatExpiry?: Record<string, unknown>;
+  }
+}
 
 const DAY = 24 * 60 * 60 * 1_000;
 const RETENTION_PATH = "/v1/control/operator/chat-retention";
 
 it(
-  "deletes the chats past their date after the notice period, keeps pinned and working chats and the Case that a Memory cites, frees the Actor storage, and writes nothing on the next pass",
+  "lists old chats with their delete date, keeps a chat that a person or the agent keeps, deletes the chats past their date after the notice period, keeps pinned and working chats and the Case that a Memory cites, frees the Actor storage, and writes nothing on the next pass",
   { timeout: 240_000 },
   chatExpiryJourney,
 );
@@ -87,15 +99,26 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
     await (await putRetention(author, { planId: "beta", periods })).json(),
   ).toMatchObject({ plan: { changedAt } });
 
-  // 2. Five chats with a turn each. One is pinned, one cites a Memory, one
-  //    runs a turn that waits for the model, and one is recent.
+  // 2. Seven chats with a turn each. One is pinned, one cites a Memory, one
+  //    runs a turn that waits for the model, one is recent, the person keeps
+  //    one when it is old, and the agent keeps one when the person asks.
   const plain = await chatWithTurn(fixture, "expiry_plain");
   const cited = await chatWithTurn(fixture, "expiry_cited");
   const pinned = await chatWithTurn(fixture, "expiry_pinned");
   const recent = await chatWithTurn(fixture, "expiry_recent");
+  const keptLater = await chatWithTurn(fixture, "expiry_kept");
+  const keptByAgent = await chatWithTurn(fixture, "expiry_agent");
+  await startTurn(fixture, keptByAgent, "expiry_agent_keep", KEEP_REQUEST);
+  await expect
+    .poll(workKind.bind(null, author, keptByAgent), { timeout: 25_000 })
+    .toBe("ready");
+  expect(held.keepOutputs).toHaveLength(1);
+  expect(held.keepOutputs[0]).toContain("chat_kept");
   const working = newConversationId();
   await createConversation(author, working, fixture.route);
-  expect((await pin(fixture, pinned)).status).toBe(200);
+  expect((await patchChat(fixture, pinned, { action: "pin" })).status).toBe(
+    200,
+  );
   const memoryId = await proposeCitingMemory(author, cited);
   const plainActors = await chatActors(organisationId, plain);
   const citedActors = await chatActors(organisationId, cited);
@@ -107,8 +130,37 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   await expect
     .poll(workKind.bind(null, author, working), { timeout: 25_000 })
     .toBe("running");
-  await backdate(organisationId, [plain, cited, pinned, working], 61 * DAY);
+  await backdate(
+    organisationId,
+    [plain, cited, pinned, working, keptLater, keptByAgent],
+    61 * DAY,
+  );
   await backdate(organisationId, [recent], 10 * DAY);
+
+  // 2b. The chat list shows the old chats apart, soonest delete first, each
+  //     with its date: the whole old period after the change of the rule.
+  //     Keep returns a chat to the list, pinned.
+  const lists = await chatLists(fixture);
+  expect(lists.rule).toEqual(periods);
+  expect(lists.old.map((chat) => chat.id).sort()).toEqual(
+    [plain, cited, keptLater].sort(),
+  );
+  for (const chat of lists.old)
+    expect(chat.deleteAt).toBe(changedAt + 30 * DAY);
+  expect(lists.current.map((chat) => chat.id)).toEqual(
+    expect.arrayContaining([recent, working, pinned, keptByAgent]),
+  );
+  expect(lists.current.map((chat) => chat.id)).not.toContain(plain);
+  expect((await patchChat(fixture, keptLater, { action: "keep" })).status).toBe(
+    200,
+  );
+  const afterKeep = await chatLists(fixture);
+  expect(afterKeep.old.map((chat) => chat.id)).not.toContain(keptLater);
+  expect(afterKeep.current).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: keptLater, deleteAt: null }),
+    ]),
+  );
 
   // 3. In the notice period after the change, the pass deletes nothing.
   const scope = await requireOrganisationExecutionScope(env, organisationId);
@@ -129,7 +181,7 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   expect(remaining).not.toContain(plain);
   expect(remaining).not.toContain(cited);
   expect(remaining).toEqual(
-    expect.arrayContaining([pinned, working, recent]),
+    expect.arrayContaining([pinned, working, recent, keptLater, keptByAgent]),
   );
   const receipts = await fixtureDatabase()
     .prepare(
@@ -187,13 +239,18 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
 
   // 8. Ninety days later the receipts of the first deletes go. The recent
   //    chat and the finished working chat are now past their date too; the
-  //    pinned chat stays.
+  //    pinned chat and the kept chats stay.
   const late = await deleteExpiredChats(env, scope, deleteAt + 91 * DAY);
   expect(late).toEqual({ deleted: 2, kept: 0, failed: 0, receiptsRemoved: 2 });
-  expect(await chatIds(organisationId)).toEqual([pinned]);
+  expect((await chatIds(organisationId)).sort()).toEqual(
+    [pinned, keptLater, keptByAgent].sort(),
+  );
 
   task.meta.chatExpiry = {
     periods,
+    oldChatsListed: lists.old.length,
+    keptByKeep: true,
+    keptByAgentTool: held.keepOutputs.length === 1,
     noticePass: notice,
     remaining: remaining.length,
     receipts: receipts.results.length,
@@ -204,10 +261,17 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/** The model: it answers at once, or holds its answer until a release. */
+const KEEP_REQUEST = "Please keep this chat, I need it later.";
+
+/**
+ * The model: it answers at once, or holds its answer until a release. On
+ * the request to keep the chat it calls `keep_chat`, after a tool search
+ * when the catalogue does not list the tool.
+ */
 class HeldModel {
   #gate: Promise<void> | null = null;
   #open: (() => void) | null = null;
+  readonly keepOutputs: string[] = [];
 
   hold(): void {
     this.#gate = new Promise((resolve) => {
@@ -220,9 +284,31 @@ class HeldModel {
     this.#gate = null;
   }
 
-  async respond(
-    _input: Parameters<HttpResponseResolver>[0],
-  ): Promise<Response> {
+  async respond({
+    request,
+  }: Parameters<HttpResponseResolver>[0]): Promise<Response> {
+    const body: unknown = await request.json();
+    if (!isRecord(body)) throw new Error("Invalid model request");
+    if (currentRequest(body).includes(KEEP_REQUEST)) {
+      const called = lastCalledTool(body);
+      if (called === "keep_chat") {
+        this.keepOutputs.push(requireLastToolOutput(body));
+        return openRouterText(
+          JSON.stringify({ kind: "reply", text: "This chat is now pinned." }),
+          "expiry_keep_reply",
+        );
+      }
+      if (
+        !offeredToolNames(body).includes("keep_chat") &&
+        called !== "tool_search"
+      )
+        return openRouterToolCall(
+          "tool_search",
+          { query: "keep_chat" },
+          "call_expiry_search",
+        );
+      return openRouterToolCall("keep_chat", {}, "call_expiry_keep");
+    }
     if (this.#gate !== null) await this.#gate;
     return openRouterText(
       JSON.stringify({ kind: "reply", text: "Noted the supplier cutoff." }),
@@ -245,6 +331,7 @@ async function startTurn(
   fixture: MemoryFixture,
   id: ConversationId,
   requestId: string,
+  text = "Check the proofing schedule.",
 ): Promise<void> {
   const stored = await storedConversation(fixture.author, id);
   if (stored === null) throw new Error("conversation missing");
@@ -253,21 +340,61 @@ async function startTurn(
     conversationId: id,
     requestId,
     model: stored.conversation.modelRoute.model,
-    text: "Check the proofing schedule.",
+    text,
     browserContext: { kind: "unavailable" },
   });
   expect(started.status, await started.clone().text()).toBe(200);
 }
 
-function pin(fixture: MemoryFixture, id: ConversationId): Promise<Response> {
+function patchChat(
+  fixture: MemoryFixture,
+  id: ConversationId,
+  body: Readonly<{ action: "pin" | "keep" }>,
+): Promise<Response> {
   return exports.default.fetch(
     `https://localhost${fixture.paths.chat}/conversations/${id}`,
     {
       method: "PATCH",
       headers: commerceHeaders(fixture.author.session),
-      body: JSON.stringify({ action: "pin" }),
+      body: JSON.stringify(body),
     },
   );
+}
+
+type ListedChat = Readonly<{ id: string; deleteAt: number | null }>;
+
+/** The author's chat page: the current list, the old list and the rule. */
+async function chatLists(fixture: MemoryFixture): Promise<{
+  current: readonly ListedChat[];
+  old: readonly ListedChat[];
+  rule: unknown;
+}> {
+  const response = await exports.default.fetch(
+    `https://localhost${fixture.paths.chat}?observe=true`,
+    { headers: commerceHeaders(fixture.author.session) },
+  );
+  const body: unknown = await response.json();
+  if (
+    !isRecord(body) ||
+    !Array.isArray(body.conversations) ||
+    !Array.isArray(body.oldConversations)
+  )
+    throw new Error(`Invalid chat page: ${JSON.stringify(body)}`);
+  return {
+    current: body.conversations.map(listedChat),
+    old: body.oldConversations.map(listedChat),
+    rule: body.chatHistory,
+  };
+}
+
+function listedChat(raw: unknown): ListedChat {
+  if (
+    !isRecord(raw) ||
+    typeof raw.id !== "string" ||
+    (raw.deleteAt !== null && typeof raw.deleteAt !== "number")
+  )
+    throw new Error(`Invalid listed chat: ${JSON.stringify(raw)}`);
+  return { id: raw.id, deleteAt: raw.deleteAt };
 }
 
 function putRetention(user: Member, body: unknown): Promise<Response> {

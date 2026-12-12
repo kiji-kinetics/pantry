@@ -1,8 +1,8 @@
 # Plan 112 — Chat expiry, and chat history as a part of a plan
 
-Status: proposed, 11 December 2026. Phase 1 done on 12 December 2026: the sizes and the
-prices below are measured (see "Measured in production"). Nothing else is built. The facts
-are from `origin/dev` `074c91a59`. The owner decided the periods of the base rule on 11
+Status: phase 2 built on branch `plan-112-chat-expiry`, 12 December 2026. Not pushed, not
+released. Phase 1 done on 12 December 2026: the sizes and the prices below are measured
+(see "Measured in production"). The facts are from `origin/dev` `074c91a59`. The owner decided the periods of the base rule on 11
 December: 30 days with no activity, then 30 more days, then the delete. The owner also
 decided the business model: a more expensive plan keeps the chats, as Slack does.
 
@@ -168,6 +168,32 @@ Prices, read on 12 December 2026 from the Cloudflare pages for Workers Paid:
 - Durable Objects: one object holds 10 GB. SQLite storage billing started in January 2026.
 - R2: the price becomes $0.0185 a GB-month on 15 March 2027 for this account.
 - The included amounts are for the whole account, not for one shop.
+
+## Built in phase 2 (12 December 2026)
+
+- **The rule is a setting of Kiji staff, not a code value.** The owner asked on 12
+  December that platform admins set the expiry. Each plan has one row of
+  `plan_chat_retention` in the global D1 (`list_days`, `old_days`), which a
+  `support_admin` sets through `PUT /v1/control/operator/chat-retention`
+  (`docs/runbooks/chat-retention.md`). A plan with no row keeps each chat, so the release
+  deletes nothing until staff set a rule. This replaces the field `chatHistoryDays` of
+  section 4 for the base rule; phase 3 adds only the Billing line.
+- **`deleteAll()` is needed.** Measured in local workerd: a Session with one turn stores
+  573 to 581 kB; the row erase of today leaves 462,848 B (80%); `deleteAll()` leaves
+  4,096 B. A Case: 253,952 B, 208,896 B after the row erase, 4,096 B after
+  `deleteAll()`. The erase therefore retires the registry rows and then removes the
+  whole database of each Session and of the Case.
+- **D6 default.** A delete by a person also empties the Case, as the expiry does. A Case
+  that a Memory cites, that a started side Case names, or that waits for an approval
+  that a person can still decide keeps its journal.
+- The Portal: old chats leave the chat list and show in the archived view with the rule
+  line, "Deleted on …" and **Keep**; an open old chat shows the same line. **Keep**
+  restores and pins the chat in one change. The agent tool `keep_chat` does the same.
+- Proof: `tests/e2e/chat-expiry.test.ts`, with the changes to `chat-shared-runtime` and
+  `portal-chat-finalization` for the retired Actors and the Case of a deleted chat.
+- Not built: the proof of a shared chat pinned by another member, of a chat with a file
+  and of the next file collection after a delete (Proof, phase 2). The Billing line, cold
+  chats and D3 stay in phases 3 to 5.
 
 ## Design
 

@@ -36,17 +36,22 @@ import { projectReferenceIdentity } from "@kiji-kinetics/control-api";
 import { assertNever, errorMessage } from "@kiji-kinetics/std";
 import { ActionMenu } from "@kiji-kinetics/ui/action-menu";
 import { DialogHeading, cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
-import { mutateChatDirectory, mutateProject, permanentlyDeleteChat, updateChatConversation, readProjectReferences, readChat } from "./api";
+import { mutateChatDirectory, mutateProject, permanentlyDeleteChat, updateChatConversation, readProjectReferences, readChat, type ChatListCursors } from "./api";
 import type { Chat, ChatConversationSummary, ChatPageData, PendingChatDeletion } from "@kiji-kinetics/control-api/portal/chat";
 import { ThreadTitle } from "./thread-title";
 import { ChatOriginLine } from "./origin-chips";
 import { chatText } from "./chat-messages";
+import {
+  ChatHistoryRuleLine,
+  KeepChatButton,
+  chatDeleteDate,
+} from "./chat-expiry";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import "./organizer.css";
 
-type MetadataAction = "pin" | "unpin" | "archive" | "restore";
+type MetadataAction = "pin" | "unpin" | "archive" | "restore" | "keep";
 
 const ORGANIZER_MESSAGES = defineMessages({
   en: {
@@ -61,6 +66,7 @@ const ORGANIZER_MESSAGES = defineMessages({
       restore: "restored",
       pin: "pinned",
       unpin: "unpinned",
+      keep: "kept",
     } satisfies Record<MetadataAction, string>,
     changed: (title: string, done: string) => `${title}: ${done}.`,
     sharedNeedsShared:
@@ -157,6 +163,7 @@ const ORGANIZER_MESSAGES = defineMessages({
       restore: "復元しました",
       pin: "ピン留めしました",
       unpin: "ピン留めを外しました",
+      keep: "残しました",
     },
     changed: (title, done) => `${title}: ${done}。`,
     sharedNeedsShared:
@@ -329,8 +336,10 @@ type State = Readonly<{
   error: string | null;
   extraActive: ChatPageData["conversations"];
   extraArchived: ChatPageData["archivedConversations"];
+  extraOld: ChatPageData["oldConversations"];
   activePagination: Pagination;
   archivedPagination: Pagination;
+  oldPagination: Pagination;
 }>;
 
 export class ChatOrganizer extends React.Component<Props, State> {
@@ -345,8 +354,10 @@ export class ChatOrganizer extends React.Component<Props, State> {
     error: null,
     extraActive: [],
     extraArchived: [],
+    extraOld: [],
     activePagination: { kind: "initial" },
     archivedPagination: { kind: "initial" },
+    oldPagination: { kind: "initial" },
   };
   private readonly dialog = React.createRef<HTMLDialogElement>();
   private readonly cancelButton = React.createRef<HTMLButtonElement>();
@@ -377,8 +388,10 @@ export class ChatOrganizer extends React.Component<Props, State> {
         collapsed: collapsedProjects(this.props.data.projectDirectory),
         extraActive: [],
         extraArchived: [],
+        extraOld: [],
         activePagination: { kind: "initial" },
         archivedPagination: { kind: "initial" },
+        oldPagination: { kind: "initial" },
       });
     syncDialog(
       this.dialog,
@@ -648,7 +661,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
   }
 
   private async metadata(
-    action: "pin" | "unpin" | "archive" | "restore",
+    action: MetadataAction,
     conversation: ChatConversationSummary,
   ): Promise<void> {
     if (this.state.busy !== null) return;
@@ -1188,6 +1201,11 @@ export class ChatOrganizer extends React.Component<Props, State> {
             <span className="chat-organizer-name">
               <ThreadTitle title={conversation.title} />
               <ChatOriginLine origin={conversation.origin} />
+              {conversation.deleteAt === null ? null : (
+                <span className="chat-expiry-date">
+                  {chatDeleteDate(conversation.deleteAt)}
+                </span>
+              )}
             </span>
             {conversation.sharing.visibility === "shared" ? <Users size={13} aria-label={text.sharedChat} className="chat-shared-marker" /> : null}
             {this.props.openingId === conversation.id ? (
@@ -1210,7 +1228,14 @@ export class ChatOrganizer extends React.Component<Props, State> {
             )}
           </a>
           <div className="chat-organizer-actions">
-            {active ? (
+            {conversation.deleteAt === null ? null : (
+              <KeepChatButton
+                title={conversation.title}
+                disabled={busy}
+                onKeep={this.metadata.bind(this, "keep", conversation)}
+              />
+            )}
+            {active && conversation.deleteAt !== null ? null : active ? (
               <>
                 <ActionMenu
                   className="project-menu"
@@ -1645,7 +1670,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
             this.renderArchived()
           )}
         </nav>
-        {this.nextCursor() === null ? null : (
+        {this.nextCursors() === null ? null : (
           <button
             className="chat-directory-load-more"
             type="button"
@@ -1660,18 +1685,29 @@ export class ChatOrganizer extends React.Component<Props, State> {
       </>
     );
   }
+  /**
+   * The archived view: the old chats first, soonest delete first, then the
+   * chats that the person archived (Plan 112).
+   */
   private renderArchived(): React.ReactNode {
+    const old = mergeChats(this.state.extraOld, this.props.data.oldConversations);
     const conversations = mergeChats(
       this.state.extraArchived,
       this.props.data.archivedConversations,
     );
     const deletions = this.props.data.pendingDeletions;
-    if (conversations.length === 0 && deletions.length === 0)
+    const rule = <ChatHistoryRuleLine rule={this.props.data.chatHistory} />;
+    if (old.length === 0 && conversations.length === 0 && deletions.length === 0)
       return (
-        <p className="chat-history-empty">{organizerText().noArchived}</p>
+        <>
+          {rule}
+          <p className="chat-history-empty">{organizerText().noArchived}</p>
+        </>
       );
     return (
       <>
+        {rule}
+        {old.map(renderOrganizerRow.bind(null, this))}
         {conversations.map(renderOrganizerRow.bind(null, this))}
         {deletions.map(this.renderPendingDeletion.bind(this))}
       </>
@@ -1718,26 +1754,41 @@ export class ChatOrganizer extends React.Component<Props, State> {
       this.setState({ busy: null });
     }
   }
-  private nextCursor(): string | null {
-    const pagination =
+  /** The next page of each list of the open tab; null when none has more. */
+  private nextCursors(): ChatListCursors | null {
+    const cursors: ChatListCursors =
       this.state.tab === "chats"
-        ? this.state.activePagination
-        : this.state.archivedPagination;
-    if (pagination.kind === "loaded") return pagination.next;
-    return this.state.tab === "chats"
-      ? this.props.data.nextActiveCursor
-      : this.props.data.nextArchivedCursor;
+        ? {
+            active: pageCursor(
+              this.state.activePagination,
+              this.props.data.nextActiveCursor,
+            ),
+            archived: null,
+            old: null,
+          }
+        : {
+            active: null,
+            archived: pageCursor(
+              this.state.archivedPagination,
+              this.props.data.nextArchivedCursor,
+            ),
+            old: pageCursor(
+              this.state.oldPagination,
+              this.props.data.nextOldCursor,
+            ),
+          };
+    return cursors.active === null &&
+      cursors.archived === null &&
+      cursors.old === null
+      ? null
+      : cursors;
   }
   private async loadMore(): Promise<void> {
-    const cursor = this.nextCursor();
-    if (this.state.busy !== null || cursor === null) return;
+    const cursors = this.nextCursors();
+    if (this.state.busy !== null || cursors === null) return;
     const tab = this.state.tab;
     const revision = this.props.data.projectDirectory.revision;
     const query = this.props.query;
-    const cursors =
-      tab === "chats"
-        ? { active: cursor, archived: null }
-        : { active: null, archived: cursor };
     this.setState({ busy: "pagination" });
     try {
       const page = await readChat(
@@ -1763,13 +1814,25 @@ export class ChatOrganizer extends React.Component<Props, State> {
           activePagination: { kind: "loaded", next: page.nextActiveCursor },
         });
       else
+        // A list with no more pages asked for its first page again: keep it.
         this.setState({
           busy: null,
-          extraArchived: mergeChats(
-            this.state.extraArchived,
-            page.archivedConversations,
-          ),
-          archivedPagination: { kind: "loaded", next: page.nextArchivedCursor },
+          extraArchived:
+            cursors.archived === null
+              ? this.state.extraArchived
+              : mergeChats(this.state.extraArchived, page.archivedConversations),
+          archivedPagination:
+            cursors.archived === null
+              ? this.state.archivedPagination
+              : { kind: "loaded", next: page.nextArchivedCursor },
+          extraOld:
+            cursors.old === null
+              ? this.state.extraOld
+              : mergeChats(this.state.extraOld, page.oldConversations),
+          oldPagination:
+            cursors.old === null
+              ? this.state.oldPagination
+              : { kind: "loaded", next: page.nextOldCursor },
         });
     } catch (error) {
       this.setState({ busy: null });
@@ -1944,6 +2007,14 @@ function differentReference(
   b: ProjectReference,
 ): boolean {
   return !sameReference(a, b);
+}
+
+/** The next cursor of a list: the page data's until a load replaced it. */
+function pageCursor(
+  pagination: Pagination,
+  initial: string | null,
+): string | null {
+  return pagination.kind === "loaded" ? pagination.next : initial;
 }
 
 function mergeChats<T extends ChatConversationSummary>(

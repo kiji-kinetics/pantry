@@ -5,6 +5,7 @@ import {
   SIDE_CASE_TITLE_MAX_LENGTH,
 } from "@kiji-kinetics/control-api";
 import type {
+  HarnessChatKeep,
   HarnessFollowUpRequest,
   HarnessFollowUpSchedule,
   HarnessMemoryProposal,
@@ -20,6 +21,7 @@ export type TurnToolServices = {
   readonly proposeMemory: HarnessMemoryProposal;
   readonly scheduleFollowUp: HarnessFollowUpSchedule;
   readonly proposeSideCase: HarnessSideCaseProposal;
+  readonly keepChat: HarnessChatKeep;
 };
 
 const defineTurnTool = defineToolFamily<TurnToolServices>()("turn");
@@ -173,6 +175,45 @@ export const sideCaseProposal = defineTurnTool({
       ? undefined
       : (request) => proposeSideCase(request),
 });
+
+/**
+ * The chat keep tool of a Portal chat turn (Plan 112). It is selected by the
+ * turn's origin, not by a capability grant, and its handler checks the
+ * person and the chat again. It sets the pin of the person who asked, so
+ * the expiry of old chats does not delete the chat. The pin carries no
+ * content of the turn, so the effect has no exit check.
+ */
+export const chatKeep = defineTurnTool({
+  name: "keep_chat",
+  description:
+    "Keep this chat from the automatic delete of old chats. Call it only when the person asks you to keep, save or not delete this chat. It pins the chat for the person who asked; a pinned chat stays until someone unpins or deletes it. Tell the person that the chat is now pinned. Call it directly, outside Code Mode.",
+  input: jsonSchema({
+    type: "object",
+    properties: {},
+    additionalProperties: false,
+  }),
+  decodeOnly: true,
+  decode: parseChatKeepArgs,
+  effect: "receipt",
+  rerun: {
+    kind: "any_caller",
+    reason:
+      "A keep sets the pin of the person, so a repeated call finds the pin and changes nothing.",
+  },
+  selection: { kind: "turn", flag: "chatKeep" },
+  directOnly: true,
+  unavailable: "Keeping a chat is unavailable",
+  prepare: ({ keepChat }) =>
+    keepChat === undefined
+      ? undefined
+      : async () => uncheckedEffect(() => keepChat()),
+});
+
+function parseChatKeepArgs(input: unknown): null {
+  if (!isRecord(input) || !hasExactKeys(input, []))
+    throw new TypeError("keep_chat takes no arguments");
+  return null;
+}
 
 function parseMemoryProposalArgs(input: unknown): HarnessMemoryProposalRequest {
   if (

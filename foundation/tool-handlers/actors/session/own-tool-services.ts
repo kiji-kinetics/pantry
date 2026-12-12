@@ -10,6 +10,7 @@ import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { scheduleFollowUpForHarness } from "../harness-follow-up";
 import { proposeMemoryForHarness } from "../harness-memory-proposal";
 import { proposeSideCaseForHarness } from "../harness-side-case-proposal";
+import { keepChatForHarness } from "../harness-chat-keep";
 import {
   createAttachmentInspectionTool,
   createMessageLinkTool,
@@ -108,6 +109,7 @@ export function sessionOwnToolServices(
         session.wiring.slackThreadSideCase,
         turn,
       ),
+      keepChat: keepChatForHarness.bind(null, turn),
     },
   };
 }

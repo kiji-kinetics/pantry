@@ -117,8 +117,18 @@ Each placed Actor has one row in `durable_object_registry` for each placement ep
 - The registry lifecycle is `reserved`, `active`, `exporting`, `retired` or
   `quarantined`. Only `reserved` and `active` rows resolve.
 - `actors/actor-registry.ts` writes only D1 rows. Only a method of the Actor empties
-  its storage: `discardQuarantinedState` of a Case, `eraseUnregisteredState` and
-  `eraseInactivePlacementState`.
+  its storage: `discardQuarantinedState` of a Case, `eraseUnregisteredState`,
+  `eraseInactivePlacementState`, and the release of an erased chat (below).
+- A `retired` row has two causes: a move retired the source, or the erase of a chat
+  retired the Case and the Sessions of the chat (Plan 112).
+  `retireErasedActorRegistryEntry` moves an `active` row to `retired` under its fence
+  token. Then `releaseErasedChatCase` and `releaseErasedPortalChatSession` remove the
+  whole SQLite database with `deleteAll()`. The row erase of a chat keeps the tables and
+  the indexes, about 80% of the bytes; `deleteAll()` leaves about 4 kB. A released
+  Session keeps only its erasure record, and its cleanup and harness erase answer that
+  nothing is left. A move copies a retired row to the new epoch with a new, empty
+  object and the same `retired_at`; the release accepts such an object, and the
+  Organisation purge records the copy as erased without a call to it.
 - A request that stops between steps 2 and 4 leaves a `reserved` row. The fifteen-minute
   sweep (`actors/actor-registry-sweep.ts`) reconciles each Organisation with a
   reservation older than 15 minutes. It activates the Actor, or it quarantines the row.

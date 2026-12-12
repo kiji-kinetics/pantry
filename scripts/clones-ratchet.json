@@ -1,5 +1,5 @@
 {
-  "total": {"copies":503,"lines":8102},
+  "total": {"copies":502,"lines":8087},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -163,7 +163,6 @@
     "foundation/agent/actors/session/capability-claims.ts = foundation/agent/actors/session/capability-claims.ts": {"copies":3,"lines":43},
     "foundation/agent/actors/session/run-budget.ts = foundation/agent/actors/session/run-budget.ts": {"copies":1,"lines":17},
     "foundation/agent/actors/session/session-actor.ts = foundation/agent/actors/session/session-harness-turns.ts": {"copies":1,"lines":19},
-    "foundation/agent/actors/session/session-harness-turns.ts = foundation/agent/actors/session/session-harness-turns.ts": {"copies":1,"lines":15},
     "foundation/agent/case-context-discovery/evidence.ts = foundation/authority/authorization/access-grants/turn-authority.ts": {"copies":1,"lines":8},
     "foundation/agent/control/routes/agents/codex.ts = foundation/agent/control/routes/agents/codex.ts": {"copies":1,"lines":18},
     "foundation/agent/control/routes/agents/inference.ts = surfaces/slack/server/control/routes/slack-reasoning-effort.ts": {"copies":1,"lines":22},

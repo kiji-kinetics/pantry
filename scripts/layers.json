@@ -324,6 +324,7 @@
     "person": "foundation/tenancy",
     "person_authz_audit": "foundation/authority",
     "person_authz_role": "foundation/authority",
+    "plan_chat_retention": "foundation/tenancy",
     "policy_snapshot": "foundation/authority",
     "portal_chat_conversation_access_operation": "foundation/conversation",
     "portal_chat_deletion": "foundation/conversation",

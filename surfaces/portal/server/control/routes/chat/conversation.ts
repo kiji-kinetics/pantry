@@ -268,7 +268,7 @@ function parseConversationMetadataAction(
     return { kind: raw.action, expectedRevision: raw.expectedRevision };
   if (
     Object.keys(raw).length === 1 &&
-    (raw.action === "pin" || raw.action === "unpin")
+    (raw.action === "pin" || raw.action === "unpin" || raw.action === "keep")
   )
     return { kind: raw.action };
   return null;

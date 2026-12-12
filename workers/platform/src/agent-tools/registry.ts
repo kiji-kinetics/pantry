@@ -147,6 +147,7 @@ import { slackMessageProposal } from "@kiji-kinetics/surface-slack/server/agent-
 import { portalOpenPage } from "@kiji-kinetics/surface-portal/server/agent-tools/portal/navigation";
 import { pendingDecisionsRead } from "@kiji-kinetics/agent-tools/decisions/decisions";
 import {
+  chatKeep,
   followUp,
   memoryProposal,
   sideCaseProposal,
@@ -281,6 +282,7 @@ export const TOOLS = [
   followUp,
   sideCaseProposal,
   pendingDecisionsRead,
+  chatKeep,
 ] as const;
 
 export const TOOL_REGISTRY = createToolRegistry(TOOLS);

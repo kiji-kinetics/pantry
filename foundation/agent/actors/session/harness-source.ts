@@ -1,6 +1,11 @@
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { SessionSideCase } from "./conversation-port";
-import { turnMayProposeSideCase } from "./turn-tool-offers";
+import {
+  turnMayKeepChat,
+  turnMayProposeMemory,
+  turnMayProposeSideCase,
+  turnMayScheduleFollowUp,
+} from "./turn-tool-offers";
 import type {
   AcceptedHarnessEventCursor,
   AcceptedInputRef,
@@ -60,6 +65,7 @@ import type { SessionToolContext } from "../../agent-tools/context";
 import type {
   HarnessSideCaseProposalRequest,
   HarnessSideCaseProposalResult,
+  TurnToolFlags,
 } from "@kiji-kinetics/agent-tools/catalog/types";
 
 /**
@@ -100,10 +106,7 @@ export async function resolveCanonicalEmbeddedHarnessCheckpointBinding(input: {
   harnessInstructions: string;
   assignment: CaseAssignment;
   bakerySurfaceCommands: readonly string[];
-  memoryProposal: boolean;
-  followUp: boolean;
-  permissionRequest: boolean;
-  sideCaseProposal: boolean;
+  turnTools: TurnToolFlags;
 }): Promise<
   Result<CanonicalEmbeddedHarnessResolution, CanonicalEmbeddedHarnessRunError>
 > {
@@ -139,10 +142,7 @@ export async function resolveCanonicalEmbeddedHarnessCheckpointBinding(input: {
     input.registry,
     capabilities.value,
     input.bakerySurfaceCommands,
-    input.memoryProposal,
-    input.followUp,
-    input.permissionRequest,
-    input.sideCaseProposal,
+    input.turnTools,
   );
   const runtime = selectRuntimeForHarnessCatalog(
     input.runtime,
@@ -448,22 +448,25 @@ export function sideCaseHarnessInstructions(
 }
 
 /**
- * The origin-selected tools of a turn that starts: a permission request, and
- * a side Case proposal on a Portal chat step. Both read the Session's chat
- * binding once.
+ * The origin-selected tools of a turn. The permission request reads the
+ * Session's chat binding once; the side Case proposal and the chat keep of a
+ * Portal chat step use the same answer.
  */
 export async function turnToolSelection(
   mayRequestPermission: SessionToolWiring["mayRequestPermission"],
   input: Parameters<SessionToolWiring["mayRequestPermission"]>[0],
-): Promise<{ permissionRequest: boolean; sideCaseProposal: boolean }> {
+): Promise<TurnToolFlags> {
   const permissionRequest = await mayRequestPermission(input);
   return {
+    memoryProposal: turnMayProposeMemory(input.authority),
+    followUp: turnMayScheduleFollowUp(input.authority, input.turnId),
     permissionRequest,
     sideCaseProposal: turnMayProposeSideCase(
       input.authority,
       input.turnId,
       permissionRequest,
     ),
+    chatKeep: turnMayKeepChat(input.authority, input.turnId, permissionRequest),
   };
 }
 

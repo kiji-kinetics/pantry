@@ -17,11 +17,6 @@ import {
   writeHarnessTurnContinuation,
   finishHarnessTurnContinuation,
 } from "../agent-session-continuation";
-import {
-  turnMayProposeMemory,
-  turnMayProposeSideCase,
-  turnMayScheduleFollowUp,
-} from "./turn-tool-offers";
 import type { AgentSessionLifecycle, HarnessTurnLease } from "@kiji-kinetics/contracts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
@@ -797,15 +792,16 @@ export class SessionHarnessTurns {
     );
     if (!harnessInput.ok) return harnessInput;
     phaseStartedAt = Date.now();
-    const permissionRequest = await this.shared
-      .sessionTools()
-      .mayRequestPermission({
+    const turnTools = await turnToolSelection(
+      this.shared.sessionTools().mayRequestPermission,
+      {
         db: input.execution.scope.database,
         organisationId: String(input.execution.scope.organisationId),
         authority: input.lease.requestAuthority,
         sessionId: String(input.lease.session.sessionId),
         turnId: String(input.lease.turn.turnId),
-      });
+      },
+    );
     const binding = await resolveCanonicalEmbeddedHarnessCheckpointBinding({
       registry: this.shared.sessionTools().registry,
       state: session.value.lifecycle,
@@ -815,17 +811,7 @@ export class SessionHarnessTurns {
       bakerySurfaceCommands: this.shared
         .sessionTools()
         .pageEffects.authorizedCommands(input.lease.requestAuthority),
-      memoryProposal: turnMayProposeMemory(input.lease.requestAuthority),
-      followUp: turnMayScheduleFollowUp(
-        input.lease.requestAuthority,
-        String(input.lease.turn.turnId),
-      ),
-      permissionRequest,
-      sideCaseProposal: turnMayProposeSideCase(
-        input.lease.requestAuthority,
-        String(input.lease.turn.turnId),
-        permissionRequest,
-      ),
+      turnTools,
     });
     traceSessionHarnessPreparation(
       input,
@@ -881,17 +867,7 @@ export class SessionHarnessTurns {
       bakerySurfaceCommands: this.shared
         .sessionTools()
         .pageEffects.authorizedCommands(input.lease.requestAuthority),
-      memoryProposal: turnMayProposeMemory(input.lease.requestAuthority),
-      followUp: turnMayScheduleFollowUp(
-        input.lease.requestAuthority,
-        String(input.lease.turn.turnId),
-      ),
-      permissionRequest,
-      sideCaseProposal: turnMayProposeSideCase(
-        input.lease.requestAuthority,
-        String(input.lease.turn.turnId),
-        permissionRequest,
-      ),
+      turnTools,
       registry: tools.registry,
       // Each area gives the services of its tool families. The Session gives
       // the services of the families that the foundation owns.
@@ -1803,12 +1779,7 @@ export class SessionHarnessTurns {
         bakerySurfaceCommands: this.shared
           .sessionTools()
           .pageEffects.authorizedCommands(input.start.requestAuthority),
-        memoryProposal: turnMayProposeMemory(input.start.requestAuthority),
-        followUp: turnMayScheduleFollowUp(
-          input.start.requestAuthority,
-          String(input.start.turnId),
-        ),
-        ...(await turnToolSelection(
+        turnTools: await turnToolSelection(
           this.shared.sessionTools().mayRequestPermission,
           {
             db: execution.scope.database,
@@ -1817,7 +1788,7 @@ export class SessionHarnessTurns {
             sessionId: String(assignment.sessionId),
             turnId: String(input.start.turnId),
           },
-        )),
+        ),
       });
     traceSessionHarnessPreparation(
       input,

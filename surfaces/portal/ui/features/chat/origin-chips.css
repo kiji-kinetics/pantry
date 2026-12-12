@@ -1,4 +1,6 @@
-.chat-origin-line {
+/* The second line of a chat row: where it started, or its delete date. */
+.chat-origin-line,
+.chat-expiry-date {
   display: block;
   min-width: 0;
   overflow: hidden;
