@@ -917,16 +917,9 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
       forkId,
     ),
   ).toBeNull();
-  const interruptedForkActor = await resolveActiveSessionActor({
-    env,
-    namespace: env.SESSION,
-    organisationId: ORGANISATION_ID,
-    sessionId: forkSessionId.value,
-    now: Date.now(),
-  });
-  if (!interruptedForkActor.ok)
-    throw new Error(interruptedForkActor.error.code);
-  await evictDurableObject(interruptedForkActor.value);
+  // The erased fork Session is retired before the interrupted publication,
+  // so no route wakes it again (Plan 112).
+  expect(await sessionLifecycle(forkSessionId.value)).toBe("retired");
   await fixtureDatabase().exec("DROP TRIGGER interrupt_fork_deletion");
   const rootCleanupRelocation = await cleanupRelocationRace(
     viewer,
@@ -963,20 +956,7 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
       )
     ).status,
   ).toBe(200);
-  await evictDurableObject(retainedSession.value);
-  const erasedSession = await resolveActiveSessionActor({
-    env,
-    namespace: env.SESSION,
-    organisationId: ORGANISATION_ID,
-    sessionId: sessionId.value,
-    now: Date.now(),
-  });
-  if (!erasedSession.ok) throw new Error(erasedSession.error.code);
-  expect(
-    await erasedSession.value.inspectHarnessHistoryReferences({
-      requestingOrganisationId: ORGANISATION_ID,
-    }),
-  ).toEqual({ ok: true, value: [] });
+  expect(await sessionLifecycle(sessionId.value)).toBe("retired");
   for (const key of historyObjects.value)
     expect(await env.ARCHIVE.head(key)).toBeNull();
   for (const key of forkObjects.value)
@@ -1964,4 +1944,14 @@ async function storedWorkKind(
 ) {
   const stored = await readConversation(fixtureDatabase(), scope, conversationId);
   return stored?.conversation.work.kind;
+}
+
+async function sessionLifecycle(sessionId: string): Promise<string | null> {
+  const row = await fixtureDatabase()
+    .prepare(
+      "SELECT lifecycle_status FROM durable_object_registry WHERE organisation_id = ? AND object_kind = 'session' AND logical_object_id = ?",
+    )
+    .bind(ORGANISATION_ID, sessionId)
+    .first<{ lifecycle_status: string }>();
+  return row?.lifecycle_status ?? null;
 }

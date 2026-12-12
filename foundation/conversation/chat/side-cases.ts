@@ -123,6 +123,27 @@ export function isValidSideCaseContent(
  * same content returns the first proposal. A chat holds at most three open
  * proposals; a fourth one is not stored.
  */
+/**
+ * Whether a started side Case names `caseId` as its source (Plan 112). The
+ * erase of a chat keeps such a Case, so that the side Case keeps its source.
+ */
+export async function sideCaseCitesCase(
+  db: D1Database,
+  organisationId: string,
+  caseId: string,
+): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT 1 AS cited FROM side_case_proposal
+      WHERE organisation_id = ? AND source_case_id = ?
+        AND status IN ('starting', 'started')
+      LIMIT 1`,
+    )
+    .bind(organisationId, caseId)
+    .first<{ cited: number }>();
+  return row !== null;
+}
+
 export async function storeSideCaseProposal(
   execution: OrganisationExecutionScope,
   input: Readonly<{

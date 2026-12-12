@@ -462,6 +462,21 @@ export function advanceActorActivationSchema(
   };
 }
 
+/**
+ * True when the Actor holds its activation. An Actor whose storage its
+ * owner released holds none: its tables are gone, or a later wake made
+ * them empty again.
+ */
+export function hasActorActivation(sql: ActorActivationSql): boolean {
+  return (
+    sql
+      .exec(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'state_object_activation'",
+      )
+      .toArray().length === 1 && readActivation(sql) !== undefined
+  );
+}
+
 export function inspectActorActivation(
   sql: ActorActivationSql,
   expected: ActorActivationIdentity,

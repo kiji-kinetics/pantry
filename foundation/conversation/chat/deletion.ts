@@ -25,6 +25,7 @@ import {
 import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { chatCaseCitations } from "./case-citations";
+import { sideCaseCitesCase } from "./side-cases";
 import { CHAT_MAY_EXPIRE_SQL } from "./expiry-rule";
 import {
   parseCaseId,
@@ -636,8 +637,9 @@ async function eraseSessionContent(
 
 /**
  * Empties the Case of an erased chat and removes its database, unless a
- * record cites the Case (Plan 112). A cited Case keeps its journal, so that
- * a Memory still opens its evidence. A chat with no turn has no Case Actor.
+ * record cites the Case (Plan 112): a Memory, a started side Case or an
+ * approval that waits. A cited Case keeps its journal, so that a Memory
+ * still opens its evidence. A chat with no turn has no Case Actor.
  */
 async function releaseChatCase(
   env: Env,
@@ -650,7 +652,15 @@ async function releaseChatCase(
   const cited = await chatCaseCitations
     .use()
     .citedCases(env, execution, [caseId]);
-  if (cited.has(caseId)) return { ok: true, value: undefined };
+  if (
+    cited.has(caseId) ||
+    (await sideCaseCitesCase(
+      execution.database,
+      execution.organisationId,
+      caseId,
+    ))
+  )
+    return { ok: true, value: undefined };
   if (!(await execution.isActive()))
     return { ok: false, error: { code: "chat_delete_conflict" } };
   const entry = await readActorRegistryEntryAtEpoch({
@@ -666,6 +676,17 @@ async function releaseChatCase(
     if (entry.error.code === "registry_entry_missing")
       return { ok: true, value: undefined };
     throw new Error(entry.error.code);
+  }
+  if (entry.value.lifecycleStatus === "active") {
+    const waits = await actorStub(
+      env.CASE,
+      entry.value.physicalObjectName,
+      entry.value.placement,
+    ).holdsOpenApproval(
+      actorActivationIdentity(entry.value, entry.value.activatedAt),
+    );
+    if (!waits.ok) return { ok: false, error: { code: "chat_delete_conflict" } };
+    if (waits.value) return { ok: true, value: undefined };
   }
   const retired = await retireErasedActor(execution, entry.value);
   if (!retired.ok) return retired;

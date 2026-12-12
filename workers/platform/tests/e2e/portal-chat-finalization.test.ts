@@ -4280,10 +4280,17 @@ async function verifyProjectChatDeletion(
     keys: ["portal-chat-erasure"],
     retainedRows: 0,
   });
-  expect(await caseActor.value.inspect()).toMatchObject({
-    ok: true,
-    value: { entries: sharedEvidence.value.entries },
-  });
+  // The delete empties the chat's own Case (Plan 112, D6); a record that
+  // the chat does not own stays.
+  expect(
+    await fixtureDatabase()
+      .prepare(
+        `SELECT lifecycle_status FROM durable_object_registry
+        WHERE organisation_id = ? AND object_kind = 'case' AND logical_object_id = ?`,
+      )
+      .bind(ORGANISATION_ID, identities.value.caseId)
+      .first("lifecycle_status"),
+  ).toBe("retired");
   expect(
     await env.ARCHIVE.head("plan52-shared-business-evidence"),
   ).not.toBeNull();

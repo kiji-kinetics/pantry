@@ -297,9 +297,7 @@ export async function inspectOrganisationHarnessHistory(input: {
     const sessions: OrganisationHarnessHistoryInventory["sessions"][number][] =
       [];
     const allReferences: string[] = [];
-    for (const entry of registryInventory.entries.filter(
-      isErasableSessionRegistryEntry,
-    )) {
+    for (const entry of sessionRowsWithStorage(registryInventory.entries)) {
       const actor = actorStub(
         input.sessionNamespace,
         entry.physicalObjectName,
@@ -1535,6 +1533,31 @@ async function reconcileOrganisationHarnessErasure(input: {
       if (entry === undefined) {
         throw new Error("organisation_harness_erasure_registry_entry_missing");
       }
+      if (isRetiredCopy(entry, sessionEntries)) {
+        // Its object is new and empty: nothing to ask, nothing to erase.
+        await persistSessionHarnessInventory({
+          db: input.db,
+          organisationId: input.organisationId,
+          registryId: session.registryId,
+          referenceKeys: [],
+          candidateKeys: session.candidateKeys,
+          now: input.now,
+        });
+        await persistSessionHarnessErasure({
+          db: input.db,
+          organisationId: input.organisationId,
+          registryId: session.registryId,
+          candidateKeys: session.candidateKeys,
+          erasureCounts: {
+            historyRows: 0,
+            checkpointRows: 0,
+            leaseRows: 0,
+            deliveryRows: 0,
+          },
+          now: input.now,
+        });
+        continue;
+      }
       const actor = actorStub(
         input.sessionNamespace,
         entry.physicalObjectName,
@@ -2404,6 +2427,38 @@ function isErasableSessionRegistryEntry(entry: ActorRegistryEntry): boolean {
   return (
     isSessionRegistryEntry(entry) &&
     (entry.lifecycleStatus === "active" || entry.lifecycleStatus === "retired")
+  );
+}
+
+/** The Session rows whose objects hold storage. */
+function sessionRowsWithStorage(
+  entries: readonly ActorRegistryEntry[],
+): readonly ActorRegistryEntry[] {
+  return entries.filter(
+    (entry) =>
+      isErasableSessionRegistryEntry(entry) && !isRetiredCopy(entry, entries),
+  );
+}
+
+/**
+ * A placement move copies a retired row into the new epoch with a new,
+ * empty object and the same retire time, so only the first row of one
+ * retirement holds the Session's storage. Plan 112 retires the Session of an
+ * erased chat, and a later move copies that row.
+ */
+function isRetiredCopy(
+  entry: ActorRegistryEntry,
+  entries: readonly ActorRegistryEntry[],
+): boolean {
+  return (
+    entry.lifecycleStatus === "retired" &&
+    entries.some(
+      (earlier) =>
+        earlier.lifecycleStatus === "retired" &&
+        earlier.identity.logicalObjectId === entry.identity.logicalObjectId &&
+        earlier.placement.placementEpoch < entry.placement.placementEpoch &&
+        earlier.retiredAt === entry.retiredAt,
+    )
   );
 }
 
