@@ -14,6 +14,12 @@ rules of section 1A with the export route. The proofs are `services/ledger/tests
 `plan-110-books-binding-d1-patch.sql` and the capability backfill, with `pantry-ledger`
 deployed before the Platform.
 
+Owner decision of 12 December 2026 ([D6 of Plan 113](plan-113-year-end-and-self-filing.md)):
+the baker keeps the books and files with no accountant and no accounting software. So the
+writers for freee, Money Forward and Yayoi (phase 4) and the connectors (phases 8 to 10) are
+stopped by D6 of Plan 113, until a paying shop asks. Phase 4 keeps the archive download and
+one plain journal CSV for a shop that still has an accountant.
+
 Owner: two parts. The ledger engine (`services/ledger`) is a service of its own: the
 entries, the documents, the month close and the export files. It knows no bakery and no
 Pantry. A new area, Books (`areas/books`), is the Pantry adapter: it turns the events of the
@@ -29,8 +35,8 @@ money event of the shop becomes a balanced entry: the sales and the cash of each
 deliveries and their invoices, the payouts, the receipts, the fixed costs and the bank
 lines. The waste is a list in the accountant pack, not an entry (section 2). A person
 confirms only what is not certain. At the end of each month the cash
-and the bank agree with their statements, and the accountant gets the month in the import
-format of their software. The accountant keeps the tax decisions.
+and the bank agree with their statements, and a shop that still has an accountant gets the
+month as one plain journal CSV (D6 of Plan 113). The accountant keeps the tax decisions.
 
 ## Economics
 
@@ -51,7 +57,8 @@ format of their software. The accountant keeps the tax decisions.
 The owner's decisions of 10 December 2026:
 
 - **The ledger is the core.** Each export (freee, Money Forward, Yayoi, later Xero) reads
-  the ledger and changes only the format.
+  the ledger and changes only the format. The product exports are stopped by D6 of Plan
+  113, until a paying shop asks.
 - **An entry never changes.** A correction is a reversal and a new entry. Each entry names
   its source: an order day, a delivery, a payout, a receipt, a fixed entry, a bank line or
   a payroll file.
@@ -194,12 +201,12 @@ The owner's decisions of 10 December 2026:
 
 **The engine and the adapter.** The plan follows the pattern of the commerce engine.
 
-| Part               | Where                                                              | What it holds                                                                                                                                           |
-| ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The ledger engine  | `services/ledger`, the Worker `pantry-ledger`                      | One SQLite Durable Object for each set of books: the accounts, the entries, the drafts, the periods, the documents, the statements and the export files |
-| The contract       | `packages/ledger-contracts`, `packages/ledger-client`              | The TypeBox schemas of each route and record, and the client                                                                                            |
-| A country pack     | `services/ledger/src/packs/jp`                                     | Data and format code of one country: the chart templates, the tax categories, the invoice states with their dates, the writers for freee, MF and Yayoi  |
-| The Pantry adapter | `areas/books` (`@kiji-kinetics/area-books`, `area-books-contract`) | The map from a day close, a payout, an invoice and a receipt to an entry; the waste list of the pack; the Books page; the agent tools; the connectors   |
+| Part               | Where                                                              | What it holds                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The ledger engine  | `services/ledger`, the Worker `pantry-ledger`                      | One SQLite Durable Object for each set of books: the accounts, the entries, the drafts, the periods, the documents, the statements and the export files                            |
+| The contract       | `packages/ledger-contracts`, `packages/ledger-client`              | The TypeBox schemas of each route and record, and the client                                                                                                                       |
+| A country pack     | `services/ledger/src/packs/jp`                                     | Data and format code of one country: the chart templates, the tax categories, the invoice states with their dates, the writers for freee, MF and Yayoi (stopped by D6 of Plan 113) |
+| The Pantry adapter | `areas/books` (`@kiji-kinetics/area-books`, `area-books-contract`) | The map from a day close, a payout, an invoice and a receipt to an entry; the waste list of the pack; the Books page; the agent tools; the connectors (stopped by D6 of Plan 113)  |
 
 - **The engine is generic.** It knows an account, an entry, a line, a period, a document and
   a statement. It knows no order, no recipe, no Square and no bakery. A source is a kind and
@@ -873,13 +880,20 @@ proof (the balances and the statement figures) stays in `ledger_period`.
 
 | File                | Content                                                                                                                                                                   |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `journal-<fmt>.csv` | The entries of the month in the format of freee, Money Forward or Yayoi                                                                                                   |
+| `journal.csv`       | The entries of the month in one plain journal format, one row for each line, for a shop that still has an accountant                                                      |
 | `documents/`        | Each document of the month, and `documents.csv`: date, counterparty, T-number, amounts, entry, SHA-256. The T-number is `registrationNumber` of the entry (engine step 5) |
 | `waste.csv`         | Each waste and damage movement of the month: date, item, quantity, reason, cost (section 2). No entry posts it                                                            |
 | `trial-balance.csv` | The trial balance at the end of the month                                                                                                                                 |
 | `stock-value.csv`   | Each item: quantity, unit cost, value, the date of its last count (the stored list of the close)                                                                          |
 
-One CSV module writes the three formats from the ledger.
+One CSV module writes the plain journal from the ledger.
+
+- A cell of text that starts with `=`, `+`, `-` or `@` is written so that a spreadsheet
+  runs no formula.
+
+**The writers for freee, Money Forward and Yayoi** are stopped by D6 of Plan 113, until a
+paying shop asks. The text below stays as their design for that day, and
+`services/ledger/docs/journal-import-formats.md` keeps the facts that they need.
 
 - **One writer for each product.** Most entries have more than two lines (複合仕訳): a day of
   sales, a payout with its fee, a pay run. Each product writes such an entry in its own
@@ -889,10 +903,10 @@ One CSV module writes the three formats from the ledger.
 - **One map for each product:** the accounts, the sub-accounts and the tax categories.
 - The columns, the encoding and the line ends come from the sample file of each product.
   The import file of Yayoi is Shift_JIS.
-- A cell of text that starts with `=`, `+`, `-` or `@` is written so that a spreadsheet
-  runs no formula.
 
-**Connectors** (INT-01). Each one sends the same entries to the software itself.
+**Connectors** (INT-01). Each one sends the same entries to the software itself. The
+connectors are stopped by D6 of Plan 113, until a paying shop asks. The text below stays as
+their design for that day.
 
 | Provider      | Access                                                                                                                                       | Write                                                                              | Limits and price                                                                              |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -1029,9 +1043,10 @@ Each phase ships alone and is useful alone.
    invoices from the Inbox as documents (電子取引) that a person confirms, the lot cost
    through Kitchen, each payout entry type and the fees, disputes, the month-end stock. The
    open items (`ledger_clearing`) and the document versions, as migration steps.
-4. **The accountant pack.** The CSV module with a writer for freee, Money Forward and
-   Yayoi, the pack with its waste list, the archive download by month, the delete rule of
-   ORG-01, `books_month_export`.
+4. **The accountant pack.** The CSV module with the plain journal, the pack with its waste
+   list, the archive download by month, the delete rule of ORG-01, `books_month_export`.
+   The writers for freee, Money Forward and Yayoi are stopped by D6 of Plan 113, until a
+   paying shop asks.
 5. **Receipt photos and bills.** **Add a receipt**, the model read of images and PDF pages,
    the agent drafts, the auto-post limit for Portal receipts, who paid, "No receipt", the
    silent mark `copy` of the scanner rules, the Documents list with its search, the office
@@ -1099,11 +1114,13 @@ Each phase ships alone and is useful alone.
 7. **Bank, card and wages.** The statement upload with no line two times, the matching of
    one line to many entries, cards, cash to the bank, the receipt asks, the payroll CSV, the
    month close with its balance proof and the `closing` state, `books_month_close`.
-8. **freee.** The provider and the D1 patches for its name, the shared lease, the master
-   map, the push of manual journals, the double-count check.
-9. **Money Forward.** The same, with the API key route.
-10. **Xero.** The same, with a chart for Australia, New Zealand or Singapore. Only after a
-    paying shop outside Japan asks.
+8. **freee.** Stopped by D6 of Plan 113, until a paying shop asks. The provider and the D1
+   patches for its name, the shared lease, the master map, the push of manual journals, the
+   double-count check.
+9. **Money Forward.** Stopped by D6 of Plan 113, until a paying shop asks. The same, with
+   the API key route.
+10. **Xero.** Stopped by D6 of Plan 113, until a paying shop asks. The same, with a chart
+    for Australia, New Zealand or Singapore. Only after a paying shop outside Japan asks.
 
 ## Proof
 
@@ -1135,11 +1152,12 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
    categories and invoice states, the lot cost, the file after a run of the attachment
    collection, a payout with a refund and a fee, and the stock entries of two months of one
    business year.
-4. `books-month-pack.test.ts`: a closed month with a refund on a later day. Assert that each
-   CSV has the columns of its product's sample file, that an entry of five lines has the
-   row marks of its product, and that its totals equal the trial balance. A second pack of
-   the month has the same stock list after a price change. A Computer Use check imports the
-   files into a freee and a Money Forward test company before the release.
+4. `books-month-pack.test.ts`: a closed month with a refund on a later day. Assert that the
+   journal CSV has one row for each line, that an entry of five lines keeps its five rows
+   under one entry, and that its totals equal the trial balance. A second pack of the month
+   has the same stock list after a price change. The checks of the product formats (the
+   columns of each sample file, the row marks, an import into a freee and a Money Forward
+   test company) wait with the writers (D6 of Plan 113).
 5. `books-receipts.test.ts`: an operator adds a receipt of a known supplier under the limit,
    and it posts by itself; an unknown one waits; a photo older than the input period or
    with too few pixels posts its entry, and its document is a `copy`; a corrected draft
@@ -1152,7 +1170,7 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
    lines and asks one time for the receipt of the card line; the person answers "No
    receipt", and the line posts as an expense with 控除不可. The close is refused until the bank balance and the safe
    count agree, then succeeds; a later entry goes to the next month.
-7. `freee-books-push.test.ts`: OAuth with a company choice, the master map with one account
+7. `freee-books-push.test.ts` (stopped with phase 8 by D6 of Plan 113): OAuth with a company choice, the master map with one account
    that has no match, one manual journal for each entry, no second journal after a lost
    answer, one refresh for two parallel pushes, the double-count notice when the fake
    company has other sales, and when its bank sync books a payout a second time. Then
@@ -1167,6 +1185,9 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
 - **Cost:** the CSV needs no provider review and no token. The connector adds the OAuth
   flow and the lease; the API has no price.
 - **Default:** CSV first, freee next. Phases 9 and 10 wait until a paying shop asks.
+- **Changed on 12 December 2026:** D6 of Plan 113 stops the three product writers and the
+  connectors of phases 8 to 10, until a paying shop asks. The pack keeps one plain journal
+  CSV.
 
 ### D2 — The sales source in the books
 
