@@ -981,6 +981,52 @@ export async function retireActorRegistryEntry(input: {
     : { ok: false, error: { code: "registry_retirement_conflict" } };
 }
 
+/**
+ * The registry row of one Actor at one placement epoch, in any lifecycle,
+ * for an erase that must know if an earlier attempt already retired it.
+ */
+export async function readActorRegistryEntryAtEpoch(input: {
+  readonly db: OrganisationDatabase;
+  readonly identity: ActorIdentity;
+  readonly placementEpoch: number;
+}): Promise<Result<ActorRegistryEntry, ActorRegistryError>> {
+  return readRegistryEntry(input.db.withSession("first-primary"), {
+    organisationId: input.identity.organisationId,
+    objectKind: input.identity.objectKind,
+    logicalObjectId: input.identity.logicalObjectId,
+    placementEpoch: input.placementEpoch,
+  });
+}
+
+/**
+ * Retires an active Actor whose owner erased its content (Plan 112). The
+ * retired row is then the record of the erase: no route wakes the Actor
+ * again, and the daily file collection no longer calls it. The Actor leaves
+ * service at one time, so `exporting_at` equals `retired_at`.
+ */
+export async function retireErasedActorRegistryEntry(input: {
+  readonly db: OrganisationDatabase;
+  readonly registryId: ActorRegistryId;
+  readonly expectedFenceToken: ActorFenceToken;
+  readonly now: number;
+}): Promise<Result<ActorRegistryEntry, ActorRegistryError>> {
+  const session = input.db.withSession("first-primary");
+  await session
+    .prepare(
+      `UPDATE durable_object_registry
+       SET lifecycle_status = 'retired', exporting_at = ?, retired_at = ?
+       WHERE registry_id = ? AND fence_token = ? AND lifecycle_status = 'active'`,
+    )
+    .bind(input.now, input.now, input.registryId, input.expectedFenceToken)
+    .run();
+  const current = await readRegistryEntryById(session, input.registryId);
+  if (!current.ok) return current;
+  return current.value.lifecycleStatus === "retired" &&
+    current.value.fenceToken === input.expectedFenceToken
+    ? current
+    : { ok: false, error: { code: "registry_retirement_conflict" } };
+}
+
 export async function discardQuarantinedActorRegistryEntry(input: {
   readonly db: OrganisationDatabase;
   readonly registryId: ActorRegistryId;
@@ -1060,11 +1106,12 @@ export async function quarantineActorRegistryEntry(input: {
     : { ok: false, error: { code: "registry_quarantine_conflict" } };
 }
 
+/** The identity an Actor was activated with. A retired row keeps it. */
 export function actorActivationIdentity(
   entry: VariantBy<
     ActorRegistryEntry,
     "lifecycleStatus",
-    "reserved" | "active"
+    "reserved" | "active" | "retired"
   >,
   requestedAt: number,
 ): ActorActivationIdentity {

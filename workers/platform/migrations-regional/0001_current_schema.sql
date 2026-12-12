@@ -3539,6 +3539,9 @@ CREATE TABLE portal_chat_deletion (
   status TEXT NOT NULL CHECK (status IN ('cleaning', 'failed', 'deleted')),
   cleanup_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(cleanup_json)),
   error TEXT,
+  -- Plan 112: when the delete finished. The daily step removes a receipt
+  -- 90 days later.
+  deleted_at INTEGER,
   PRIMARY KEY (organisation_id, user_id, conversation_id),
   UNIQUE (organisation_id, conversation_id),
   UNIQUE (organisation_id, user_id, operation_id)
@@ -3567,6 +3570,10 @@ CREATE TABLE portal_conversation (
   PRIMARY KEY (organisation_id, conversation_id),
   FOREIGN KEY (organisation_id, case_id) REFERENCES case_project (organisation_id, case_id)
 );
+-- Plan 112: the daily step reads the chats of an Organisation by the time of
+-- their last message.
+CREATE INDEX idx_portal_conversation_last_activity
+  ON portal_conversation (organisation_id, last_activity_at);
 CREATE TRIGGER portal_conversation_shared_insert BEFORE INSERT ON portal_conversation
 WHEN NEW.access_kind = 'shared' AND NOT EXISTS (
   SELECT 1 FROM case_project cp JOIN project p ON p.organisation_id = cp.organisation_id AND p.project_id = cp.project_id

@@ -445,6 +445,16 @@ CREATE TABLE control_support_role (
   revoked_at INTEGER,
   CHECK (revoked_at IS NULL OR revoked_at >= granted_at)
 );
+-- Plan 112: how long a Portal chat with no message stays, for each plan.
+-- Kiji staff set it through the operator route. A plan with no row keeps
+-- each chat. A change gives each chat at least old_days of notice.
+CREATE TABLE plan_chat_retention (
+  plan_id TEXT PRIMARY KEY,
+  list_days INTEGER NOT NULL CHECK (list_days BETWEEN 1 AND 3650),
+  old_days INTEGER NOT NULL CHECK (old_days BETWEEN 7 AND 3650),
+  changed_at INTEGER NOT NULL CHECK (changed_at > 0),
+  changed_by_user_id TEXT NOT NULL REFERENCES app_user (user_id)
+) STRICT;
 CREATE TABLE vault_root_rotation_job (
   rotation_id TEXT PRIMARY KEY,
   source_key_version TEXT NOT NULL CHECK (source_key_version IN ('v1', 'v2')),

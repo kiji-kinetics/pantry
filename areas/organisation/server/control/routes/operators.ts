@@ -41,6 +41,12 @@ import {
 } from "@kiji-kinetics/connections/data/provider-attempt";
 import { archiveOrganisation } from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
 import {
+  changePlanChatRetention,
+  listPlanChatRetention,
+  parseChatRetentionChange,
+  type PlanChatRetention,
+} from "@kiji-kinetics/tenancy/chat-retention";
+import {
   parseIntegrationAccountId,
   parseProviderConnectionAttemptId,
   parseOrganisationId,
@@ -99,6 +105,7 @@ export type OperatorControlRoute =
     }>
   | Readonly<{ kind: "operatorOnboarding" }>
   | Readonly<{ kind: "operatorGmailPilotBudget" }>
+  | Readonly<{ kind: "operatorChatRetention" }>
   | Readonly<{ kind: "operatorVaultRootRotations" }>
   | Readonly<{ kind: "operatorVaultRootRotation"; rotationIdRaw: string }>
   | Readonly<{
@@ -119,6 +126,8 @@ export function matchOperatorControlRoute(
       return { kind: "operatorOnboarding" };
     case "/v1/control/operator/gmail-pilot-budget":
       return { kind: "operatorGmailPilotBudget" };
+    case "/v1/control/operator/chat-retention":
+      return { kind: "operatorChatRetention" };
     case "/v1/control/operator/vault/root-rotations":
       return { kind: "operatorVaultRootRotations" };
   }
@@ -197,6 +206,8 @@ export function handleOperatorControlRoute(
       return handleOperatorOnboarding(request, env, url);
     case "operatorGmailPilotBudget":
       return handleOperatorGmailPilotBudget(request, env);
+    case "operatorChatRetention":
+      return handleOperatorChatRetention(request, env);
     case "operatorVaultRootRotations":
       return handleOperatorVaultRootRotations(request, env);
     case "operatorVaultRootRotation":
@@ -307,6 +318,56 @@ async function handleOperatorGmailPilotBudget(
       status: budget.status,
     })),
   });
+}
+
+/**
+ * The chat periods of each plan (Plan 112): how long a Portal chat with no
+ * message stays in the list, and how long it then stays as an old chat
+ * before the delete. Each support role reads them; only `support_admin`
+ * changes them. `periods: null` keeps each chat of the plan.
+ */
+async function handleOperatorChatRetention(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  if (request.method === "GET") {
+    const authenticated = await authenticateControlRead(request, env);
+    if (!authenticated.ok) return authenticated.response;
+    const role = await resolveControlSupportRole({
+      db: env.DB,
+      userId: authenticated.value.session.userId,
+    });
+    if (role === null) return controlError("support_role_required", 403);
+    const plans = await listPlanChatRetention(env.DB);
+    return controlJson({ kind: "success", plans: plans.map(chatRetentionWire) });
+  }
+  if (request.method !== "PUT") return controlError("method_not_allowed", 405);
+  const authorized = await authorizeSupportAdmin(request, env, true);
+  if (!authorized.ok) return authorized.response;
+  const body = await readJsonRecord(request);
+  const change = body.ok ? parseChatRetentionChange(body.value) : null;
+  if (change === null) return controlError("chat_retention_invalid", 422);
+  const changed = await changePlanChatRetention(env.DB, {
+    change,
+    userId: authorized.userId,
+    now: Date.now(),
+  });
+  return controlJson({ kind: "success", plan: chatRetentionWire(changed) });
+}
+
+function chatRetentionWire(entry: PlanChatRetention) {
+  return {
+    planId: entry.plan.id,
+    name: entry.plan.name,
+    periods:
+      entry.retention === null
+        ? null
+        : {
+            listDays: entry.retention.listDays,
+            oldDays: entry.retention.oldDays,
+          },
+    changedAt: entry.retention?.changedAt ?? null,
+  };
 }
 
 function positiveConfigInteger(

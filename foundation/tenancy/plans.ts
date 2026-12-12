@@ -35,6 +35,11 @@ export function organisationPlan(id: OrganisationPlanId): OrganisationPlan {
   return PLAN_CATALOG[id];
 }
 
+/** Each plan of the catalog, in a fixed order. */
+export function organisationPlans(): readonly OrganisationPlan[] {
+  return Object.values(PLAN_CATALOG);
+}
+
 /** The catalog entry of a stored plan value, or null for an unknown value. */
 export function parseOrganisationPlan(raw: unknown): OrganisationPlan | null {
   return typeof raw === "string" && Object.hasOwn(PLAN_CATALOG, raw)

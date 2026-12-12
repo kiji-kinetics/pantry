@@ -85,6 +85,8 @@ import {
   readShownMemoryStanding,
 } from "@kiji-kinetics/area-brain/server/memory/access";
 import { memoryService } from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
+import { chatCaseCitations } from "@kiji-kinetics/conversation/chat/case-citations";
+import { memoryCitedCases } from "@kiji-kinetics/area-brain/server/memory/cited-cases";
 import { connectorEvalStore } from "@kiji-kinetics/area-brain-contract/server/evals/connector-eval-store";
 import {
   createConnectorEvalSchema,
@@ -270,6 +272,10 @@ memoryService.register({
   proposeMemoryFromCorrection: (...input) =>
     proposeMemoryFromCorrection(...input),
   proposeEvalFromCorrection: (...input) => proposeEvalFromCorrection(...input),
+});
+
+chatCaseCitations.register({
+  citedCases: (...input) => memoryCitedCases(...input),
 });
 
 connectorEvalStore.register({

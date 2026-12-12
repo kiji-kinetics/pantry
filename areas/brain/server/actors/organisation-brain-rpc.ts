@@ -74,6 +74,17 @@ export interface OrganisationBrainRpc {
       OrganisationCommandFailure | MemoryReadError | { code: "memory_invalid" }
     >
   >;
+  readMemoryCitedCases(
+    input: Readonly<{
+      organisationId: OrganisationId;
+      caseIds: readonly string[];
+    }>,
+  ): Promise<
+    Result<
+      readonly string[],
+      OrganisationCommandFailure | MemoryReadError | { code: "memory_invalid" }
+    >
+  >;
   commandMemory(
     input: Readonly<{
       organisationId: OrganisationId;
