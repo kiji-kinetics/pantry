@@ -6,6 +6,7 @@ import type {
   LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { typedCellText } from "@kiji-kinetics/ui/index";
 
 /*
  * The lines of an entry as a person types them in the Books workbook (Plan
@@ -76,7 +77,7 @@ function draftLineOf(
  * digits and commas of a Japanese input method count (１，２００).
  */
 function amountOf(text: string): number | null {
-  const digits = text.normalize("NFKC").replace(/[,\s¥円]/gu, "");
+  const digits = typedCellText(text).replace(/[,\s¥円]/gu, "");
   if (!/^[0-9]{1,13}$/u.test(digits)) return null;
   const value = Number(digits);
   return value > 0 ? value : null;

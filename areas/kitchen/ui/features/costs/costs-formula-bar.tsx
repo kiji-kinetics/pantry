@@ -38,6 +38,7 @@ import {
   type ProjectedCostsSheet,
 } from "./costs-sheet-draft";
 import { useMessages } from "@kiji-kinetics/ui/language";
+import { typedCellText } from "@kiji-kinetics/ui/index";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
 
@@ -286,7 +287,7 @@ export function commitEditableProductCell(
     input;
   const text = COSTS_MESSAGES[portalLanguage()];
   const words = text.formula;
-  const trimmed = raw.trim();
+  const trimmed = typedCellText(raw);
   const digits = currencyDigits(row.currency);
   const scale = 10 ** digits;
 
@@ -825,8 +826,9 @@ function getSolverHint(
   const digits = currencyDigits(row.currency);
   const scale = 10 ** digits;
 
-  if (rawDraft !== null && !isFormulaExpression(rawDraft)) {
-    const num = Number(rawDraft.trim());
+  const typed = rawDraft === null ? null : typedCellText(rawDraft);
+  if (typed !== null && !isFormulaExpression(typed)) {
+    const num = Number(typed);
     if (Number.isFinite(num)) {
       if (column === "margin") {
         const solved = backSolveGrossPriceMinorForMargin({

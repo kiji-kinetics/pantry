@@ -1176,7 +1176,10 @@ editable cell as a `.sheet-cell` around one control. The control carries
 `handleSheetKeyDown(event, row, column, commit?)` on a key, and the cell calls
 `handleSheetCellMouseDown` on a press, so that a press anywhere in the cell
 selects its control. `readonlySheetCell(row, column, label, content, align?)`
-makes a cell that the keys reach and nobody types in, such as a total.
+makes a cell that the keys reach and nobody types in, such as a total. Read
+what a person typed in a text cell or a sheet bar with `typedCellText(raw)`: it
+trims the text and makes the full-width digits and signs of a Japanese input
+method plain.
 
 The keys are those of a spreadsheet: Enter and the down arrow go down,
 Shift+Enter and the up arrow go up, the left and right arrows go across, and Tab

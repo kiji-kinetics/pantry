@@ -210,6 +210,15 @@ function findFocusableCell(
 }
 
 /**
+ * The text that a person typed in a cell or a sheet bar, with no space at the
+ * ends. The full-width forms of a Japanese input method become plain ones:
+ * １，２００ is 1,200, ＝ is = and －５ is -5.
+ */
+export function typedCellText(raw: string): string {
+  return raw.normalize("NFKC").trim();
+}
+
+/**
  * Selects all text in an input without throwing on input types (such as
  * `number` in some browsers) that do not support selection ranges.
  */

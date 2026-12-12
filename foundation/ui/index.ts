@@ -122,4 +122,5 @@ export {
   handleSheetKeyDown,
   readonlySheetCell,
   selectInputSafely,
+  typedCellText,
 } from "./sheet-grid";

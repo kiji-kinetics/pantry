@@ -1,7 +1,8 @@
 // E2E browser verification for Costs & margins (KIT-04) Undo/Redo:
 // Ctrl+Z / Ctrl+Shift+Z (and Undo / Redo header buttons) across live cell
 // keystroke coalescing, cross-cell focus, uncommitted back-solve cancellation,
-// formula bar Escape cancel, Reset undo/redo, Search box isolation, and 12w Cash.
+// formula bar Escape cancel, full-width digits in the formula bar, Reset
+// undo/redo, Search box isolation, and 12w Cash.
 const costsUndoEvidence =
   globalThis.bakeryEvidence ?? "output/playwright/costs-undo-redo";
 
@@ -203,6 +204,19 @@ async function verifyCostsUndoRedoBrowser(page) {
     priceCell,
     solvedPrice,
     "Escape in formula bar cancels without committing",
+  );
+
+  // A Japanese input method types full-width digits: the formula bar takes
+  // them as plain digits, and Undo takes the price back.
+  await priceCell.click();
+  await selectAllAndType(page, fxInput, "１２００");
+  await page.keyboard.press("Enter");
+  await expectValue(priceCell, "1200", "Full-width digits in the formula bar");
+  await page.keyboard.press("Control+z");
+  await expectValue(
+    priceCell,
+    solvedPrice,
+    "Ctrl+Z undoes the price of full-width digits",
   );
 
   // Reset clears draft and is itself undoable and redoable.
