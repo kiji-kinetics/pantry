@@ -120,6 +120,10 @@ the tier ([ENG-04](../specs/engineering/04-testing.md) gives what each tier test
 - The nightly run tests `dev` in full. If it failed, find the fault before the next
   release: a `quick` run does not test every journey.
 - Run the long Kitchen journeys on a Mac before a Kitchen release (ENG-04).
+- CI does not open the demo. The demo (`apps/portal/src/demo`) answers each Portal
+  read in the tab, so a new field of a read needs a demo answer too. Before a release
+  that changes a Portal read or the demo, start the Portal dev server and run
+  `PANTRY_PORTAL_URL=<its address> pnpm frontend:journeys --demo`.
 
 ## Guards before the upload
 

@@ -184,16 +184,70 @@ async function demoJourney(page) {
     "Purchasing shows no payout record that contradicts the bank.",
   );
 
-  // The chat answers from the same shop. Today has no text field of its own.
+  // The chat answers from the same shop, in its own panel: Today shows the
+  // count of orders too, so each check reads the panel. The chat opens with
+  // no error, the new chat goes into the history, and it opens again from
+  // there after another chat. The example shop keeps each chat (Plan 112):
+  // no row of the history shows a delete date.
   await open("Today");
   await tab.getByRole("link", { name: "Ask", exact: true }).click();
-  const box = tab.getByRole("textbox").last();
-  await box.fill("How are the sales today?");
-  await box.press("Enter");
-  expect(
-    await shows(`${ordersBefore + 1} orders`),
-    "The chat does not know the sale.",
+  const chat = tab.getByRole("complementary", { name: "Chat", exact: true });
+  const thread = chat.getByRole("region", { name: "AI conversation" });
+  const box = thread.getByPlaceholder("Ask anything…");
+  const appears = (locator) =>
+    locator
+      .first()
+      .waitFor({ timeout: 10_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+  const chatOpens = await appears(box);
+  const chatAlerts = (await chat.getByRole("alert").allInnerTexts()).filter(
+    (text) => text.trim().length > 0,
   );
+  expect(
+    chatOpens && chatAlerts.length === 0,
+    `The chat does not open. ${chatAlerts.join(" | ") || "It has no message field."}`,
+  );
+  if (chatOpens) {
+    await box.fill("How are the sales today?");
+    await box.press("Enter");
+    const sale = thread
+      .getByRole("log")
+      .getByRole("article", { name: "Assistant" })
+      .filter({ hasText: `${ordersBefore + 1} orders` });
+    expect(await appears(sale), "The chat does not know the sale.");
+    const asked = new URL(tab.url()).searchParams.get("conversation");
+    const threads = chat.getByRole("navigation", { name: "Chat threads" });
+    const reopen = async (link) => {
+      await chat.getByRole("button", { name: "Open history" }).click();
+      const shown = await appears(link);
+      if (shown) await link.first().click();
+      await tab.waitForTimeout(1_200);
+      return shown;
+    };
+    expect(
+      (await reopen(
+        threads.getByRole("link", { name: "What should we bake next?" }),
+      )) && (await sale.count()) === 0,
+      "Another chat of the history does not open.",
+    );
+    await chat.getByRole("button", { name: "Open history" }).click();
+    expect(
+      (await appears(threads.getByRole("link"))) &&
+        (await threads.getByText(/^Deleted on /u).count()) === 0,
+      "The history of the example shop is empty or shows a delete date.",
+    );
+    await chat.getByRole("button", { name: "Close chat history" }).click();
+    expect(
+      asked !== null &&
+        (await reopen(threads.locator(`a[href*="conversation=${asked}"]`))) &&
+        (await appears(sale)),
+      "The asked chat does not open again from the history.",
+    );
+    await tab.screenshot({ path: `${artifacts}/chat.png` });
+  }
   expect(
     (await misses()).length === 0,
     `No answer for ${(await misses()).join(", ")}`,

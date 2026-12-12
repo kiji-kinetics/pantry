@@ -608,6 +608,13 @@ export function chatArea(request: DemoRequest): DemoAnswer | null {
       body: page(open, (query.get("search") ?? "").toLowerCase()),
     };
   }
+  // The example chats run no Case ("No AI model runs"), so no chat has work
+  // to link. The server answers the same for a chat with no Case to read.
+  if (/^\/chat\/[^/]+\/execution$/u.test(path) && isRead(request))
+    return {
+      status: 404,
+      body: { ok: false, error: "case_execution_not_found" },
+    };
   const chat =
     named === null ? null : chatOf(decodeURIComponent(named[1] ?? ""));
   switch (named?.[2]) {
