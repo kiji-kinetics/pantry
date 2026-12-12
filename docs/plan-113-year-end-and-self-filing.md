@@ -11,10 +11,15 @@ the rule checks, the list of dates, the returns and the files that a person hand
 
 ## Goal
 
-A small shop closes its year in Pantry and files its own tax returns, with no accountant
-and no other filing software. Pantry makes the year-end entries, checks the books against
-the written rules, calculates each box of each return, and gives the files to hand in. The
-person reads the result, signs and files.
+**The objective (owner, 12 December 2026):** Pantry saves the baker as much money as
+possible. The baker keeps the books, makes each filing and files, and pays for no tax
+accountant and no accounting software. Each design choice in the Books is measured against
+this: the fees that the shop no longer pays, the software that it no longer buys, and the
+tax that the law lets it keep.
+
+A small shop closes its year in Pantry and files its own tax returns. Pantry makes the
+year-end entries, checks the books against the written rules, calculates each box of each
+return, and gives the files to hand in. The person reads the result, signs and files.
 
 Pantry does not replace a tax accountant for a hard case. It makes the plain case of a
 small shop so clear that the owner can do it alone.
@@ -221,6 +226,8 @@ The agent does not file a return. A person without the right stays refused.
 8. **Direct sending.** The size comes from phase 1.
 9. **The sole proprietor.** 青色申告決算書, the income return and the consumption tax
    return, with the values to enter on the free page of the tax office. About 6 days.
+10. **Pay** (decision D5). Pay, the pay slip, the year-end adjustment and the yearly
+    reports. About 12 days.
 
 A company files its first return two months after its first year end. Phases 1 to 7 must
 be on production one month before that date for the first shop that uses them.
@@ -289,13 +296,37 @@ fixture. A fake outside service only records calls and answers them.
 - **Default:** none in this plan. The list of dates names a credit that the shop may be
   able to use, with its source.
 
+### D5 — Pay and the year-end adjustment of pay
+
+- **Recommendation:** build it, as phase 10. The objective is no accountant and no
+  accounting software. A shop with one employee must calculate pay, withhold tax and
+  insurance, adjust the tax at the year end and send the yearly reports. With no pay in
+  Pantry, the shop buys pay software or pays an office for it.
+- **Cost:** about 12 days: pay from the withholding table and the insurance rates (rows of
+  the rule table), the pay slip, the year-end adjustment, and the yearly reports to the tax
+  office and the city. About 2 days each year for the new rates. This reverses the rule of
+  Plan 110 that Pantry calculates no pay.
+- **Default:** phase 10, after the first company return. Until then the list of dates names
+  each due date.
+
+### D6 — The exports of Plan 110 for accounting software
+
+- **Recommendation:** stop them until a paying shop asks. Phase 4 of Plan 110 writes the
+  journal in the formats of freee, Money Forward and Yayoi, and phases 8 to 10 connect to
+  freee, Money Forward and Xero. Each one serves software that the shop no longer needs.
+- **Keep:** the archive download of phase 4, because the retention rule and the delete rule
+  need it, and one plain journal CSV for a shop that still has an accountant.
+- **Cost:** none. It saves about 5 days for the three writers and about 15 days for the
+  connectors.
+- **Default:** the writers and the connectors wait. Plan 110 changes only on the owner's
+  word.
+
 ## Not in this plan
 
-| Item                                                      | Why                                                                          |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| The calculation of pay and the year-end adjustment of pay | Plan 110: Pantry calculates no pay. The list of dates names the due dates    |
-| The yearly wage reports and the withholding reports       | They depend on pay data that Pantry does not have                            |
-| A shop outside the scope                                  | A larger company, a group, more than one place, income outside Japan         |
-| Help in a tax audit                                       | A tax accountant does this, when it happens                                  |
-| A country other than Japan                                | Each country is a pack of its own, after a paying shop asks                  |
-| A formal proof of the code                                | It checks code against our table, not our table against the law. See proof 8 |
+| Item                                                     | Why                                                                          |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Pay, the year-end adjustment of pay and the wage reports | Decision D5: phase 10 by default. Until then the list of dates names them    |
+| A shop outside the scope                                 | A larger company, a group, more than one place, income outside Japan         |
+| Help in a tax audit                                      | A tax accountant does this, when it happens                                  |
+| A country other than Japan                               | Each country is a pack of its own, after a paying shop asks                  |
+| A formal proof of the code                               | It checks code against our table, not our table against the law. See proof 8 |
