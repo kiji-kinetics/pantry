@@ -3,17 +3,17 @@
 // same document, so a second upload adds nothing. The mark `copy` is not
 // stored: it follows from the pixel count, the arrival and the date of the
 // first entry that the document proves, by the scanner rule of the pack.
-import type {
-  LedgerActor,
-  LedgerCopyReason,
-  LedgerDocument,
-  LedgerDocumentFound,
-  LedgerDocumentKind,
-  LedgerDocumentList,
-  LedgerDocumentQuery,
+import {
+  type LedgerActor,
+  type LedgerCopyReason,
+  type LedgerDocument,
+  type LedgerDocumentFound,
+  type LedgerDocumentKind,
+  type LedgerDocumentList,
+  type LedgerDocumentQuery,
+  ledgerLocalDate,
 } from "@kiji-kinetics/ledger-contracts";
 
-import { localDate } from "./local-date.ts";
 import type { LocalScannerRule } from "./packs/pack.ts";
 import {
   sqlActor,
@@ -247,7 +247,7 @@ function scannerMisses(
   if (pixelCount !== null && pixelCount < rule.minPixels) misses.push("pixels");
   if (
     bookDate !== null &&
-    localDate(receivedAt, rule.timeZone) > inputDeadline(rule, bookDate)
+    ledgerLocalDate(receivedAt, rule.timeZone) > inputDeadline(rule, bookDate)
   )
     misses.push("late");
   return misses;

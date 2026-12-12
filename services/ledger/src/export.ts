@@ -116,7 +116,7 @@ export async function exportBooksPage(
 
   let chain =
     parsed?.chain ??
-    (await sha256Hex(`ledger.export.v2\n${canonicalJson(head)}`));
+    (await sha256Hex(`ledger.export.v3\n${canonicalJson(head)}`));
   for (const each of [...pageEntries, ...pageDocuments])
     chain = await sha256Hex(`${chain}\n${canonicalJson(each)}`);
   const next = (nextPhase: "e" | "d", nextAfter: string) =>

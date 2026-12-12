@@ -24,7 +24,7 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `server/receipts.ts` (Add a receipt with who paid, the rows that wait, "No receipt", the
   document search), `server/receipt-read.ts` (the one-time read of a receipt photo: its
   instructions, its answer, the fill of the row and the rule of D4 that posts it, under the
-  limit that `books_binding` keeps) and
+  limit that `books_binding` keeps; see "The checks of a read" below) and
   `server/ledger-scope.ts` (the client of the books and the refusals). `server/actors/` holds
   the two actor parts of the read: the Organisation actor starts it after **Add a receipt**
   (`receipt-read.ts`), and the Session runs the turn (`receipt-read-turn.ts`).
@@ -105,6 +105,19 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   the shop is 未払金 (its one card sub-account, else none), and a member's own money is 未払金 of
   a person sub-account `member-<user id>` that the first payment adds, or 役員借入金 (company)
   or 事業主借 (sole proprietor) for the owner.
+- **The checks of a read.** A receipt that Sous Chef read posts with no person only when each
+  field is read, the member said who paid, the total is under the limit, and four checks
+  hold. The shop is known: an earlier live entry found by the T-number that the model read,
+  then by the exact name, gives the account. The tax that the receipt prints for each rate
+  fits the amount within 1 yen, and the lines sum to the total. The date is not after today
+  and not more than 60 days before it, on the clock of the books (`timeZone` of the books
+  state, `ledgerLocalDate`). No other live entry or waiting row has the same shop, date and
+  total. A row that waits names the failed checks in its reason
+  (`receiptReadReason` of the contract: `tax`, `amounts`, `date`, `duplicate`), and the page
+  shows a sentence for each in English or Japanese. The entry and the row keep the
+  T-number (`registrationNumber`). A failed read leaves the row as it was.
+- **A large month.** The Books page reads at most 5,000 entries of a month;
+  `entriesTruncated` of the month view says that more exist, and the journal says so.
 - **"No receipt"** posts an expense with no document, keyed by the request: the payee is the
   counterparty, the purpose the memo. A purchase line takes 少額特例 under ¥10,000 with tax, else
   控除不可. Books never warns about tax on the page (owner rule).

@@ -160,7 +160,8 @@ export async function readBooksMonth(
     value: {
       month,
       trialBalance: trialBalance.value,
-      entries: entries.value,
+      entries: entries.value.entries,
+      entriesTruncated: entries.value.truncated,
       drafts: drafts.value.drafts,
     },
   };
@@ -169,12 +170,17 @@ export async function readBooksMonth(
 /** The most pages of a month that the Books page reads: 5,000 entries. */
 const MONTH_PAGE_LIMIT = 10;
 
-/** Each entry of a query, page after page. */
+/**
+ * Each entry of a query, page after page, up to the page limit. `truncated`
+ * says that more entries follow the last page that it read.
+ */
 async function allEntries(
   ledger: LedgerClient,
   booksId: string,
   query: Readonly<{ month: string }>,
-): Promise<BooksResult<LedgerEntry[]>> {
+): Promise<
+  BooksResult<Readonly<{ entries: LedgerEntry[]; truncated: boolean }>>
+> {
   const entries: LedgerEntry[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MONTH_PAGE_LIMIT; page += 1) {
@@ -187,7 +193,7 @@ async function allEntries(
     cursor = listed.value.nextCursor;
     if (cursor === null) break;
   }
-  return { ok: true, value: entries };
+  return { ok: true, value: { entries, truncated: cursor !== null } };
 }
 
 export async function readAccountLedger(

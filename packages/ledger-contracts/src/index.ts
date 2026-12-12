@@ -9,13 +9,9 @@ export {
   ledgerBooksFormSchema,
   type LedgerPack,
   type LedgerActor,
-  ledgerAccountSchema,
   type LedgerAccount,
-  ledgerTaxCategorySchema,
   type LedgerTaxCategory,
-  ledgerInvoiceStateSchema,
   type LedgerInvoiceState,
-  ledgerBooksSchema,
   type LedgerBooks,
   type LedgerBooksState,
   parseLedgerBooksState,
@@ -53,6 +49,7 @@ export {
   ledgerDocumentListSchema,
   parseLedgerDocumentList,
   ledgerCounterpartySchema,
+  LEDGER_SET_UP_FIELDS,
   parseLedgerErasure,
   type LedgerExportPage,
   type LedgerExportEntry,
@@ -110,3 +107,4 @@ export {
   ledgerRoutePath,
 } from "./routes.ts";
 export { jpChartTemplate } from "./packs/jp-chart.ts";
+export { ledgerDateBefore, ledgerLocalDate } from "./local-date.ts";

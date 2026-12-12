@@ -33,11 +33,13 @@ export async function addReceipt(
   bytes: Uint8Array,
   bookDate: string,
   paidBy?: "drawer" | "card" | "me",
+  type: "image/png" | "image/jpeg" = "image/png",
 ): Promise<Readonly<{ status: number; body: unknown }>> {
   const form = new FormData();
   form.set("bookDate", bookDate);
   if (paidBy !== undefined) form.set("paidBy", paidBy);
-  form.set("file", new File([bytes], "receipt.png", { type: "image/png" }));
+  const name = type === "image/png" ? "receipt.png" : "receipt.jpg";
+  form.set("file", new File([bytes], name, { type }));
   const headers = commerceHeaders(person.session);
   headers.delete("content-type");
   headers.set("idempotency-key", crypto.randomUUID());

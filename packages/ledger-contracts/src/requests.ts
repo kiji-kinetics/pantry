@@ -19,6 +19,7 @@ import {
   ledgerDateSchema,
   ledgerMonthSchema,
   ledgerPackSchema,
+  ledgerRegistrationNumberSchema,
   ledgerSideSchema,
   ledgerSourceSchema,
   ledgerSubAccountRoleSchema,
@@ -71,6 +72,7 @@ const postLedgerEntrySchema = StrictObject({
   source: ledgerSourceSchema,
   memo: memoSchema,
   counterparty: Type.Optional(ledgerCounterpartySchema),
+  registrationNumber: Type.Optional(ledgerRegistrationNumberSchema),
   actor: ledgerActorSchema,
   confirmer: Type.Optional(ledgerActorSchema),
   /** The entry that this one corrects. That entry must be reversed first. */
@@ -124,6 +126,8 @@ const correctLedgerEntrySchema = StrictObject({
   bookDate: ledgerDateSchema,
   memo: memoSchema,
   counterparty: Type.Optional(ledgerCounterpartySchema),
+  /** The default is the registration number of the entry. */
+  registrationNumber: Type.Optional(ledgerRegistrationNumberSchema),
   lines: linesSchema,
   /** More documents that the corrected entry proves. */
   documentIds: Type.Optional(documentIdsSchema),
@@ -237,6 +241,7 @@ const createLedgerDraftSchema = StrictObject({
   source: ledgerSourceSchema,
   memo: memoSchema,
   counterparty: Type.Optional(ledgerCounterpartySchema),
+  registrationNumber: Type.Optional(ledgerRegistrationNumberSchema),
   reason: Type.Optional(memoSchema),
   /** A line may lack its account or its amount; the confirm completes it. */
   lines: draftLinesSchema,
@@ -257,6 +262,8 @@ const confirmLedgerDraftSchema = StrictObject({
   memo: memoSchema,
   /** The default is the draft's counterparty. */
   counterparty: Type.Optional(ledgerCounterpartySchema),
+  /** The default is the draft's registration number. */
+  registrationNumber: Type.Optional(ledgerRegistrationNumberSchema),
   lines: linesSchema,
   /**
    * Who confirms: a person, or the app when its rule posts the draft with no
@@ -280,6 +287,8 @@ const reviseLedgerDraftSchema = StrictObject({
   bookDate: ledgerDateSchema,
   memo: memoSchema,
   counterparty: ledgerCounterpartySchema,
+  /** None when absent. */
+  registrationNumber: Type.Optional(ledgerRegistrationNumberSchema),
   reason: memoSchema,
   lines: draftLinesSchema,
   actor: ledgerActorSchema,
@@ -321,6 +330,8 @@ export type LedgerEntryQuery = Readonly<{
   sourceId?: string;
   /** The exact counterparty of the entry. */
   counterparty?: string;
+  /** The exact registration number of the counterparty. */
+  registrationNumber?: string;
   /** The `nextCursor` of the page before. */
   cursor?: string;
 }>;

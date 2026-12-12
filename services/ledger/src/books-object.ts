@@ -230,6 +230,7 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
             "sourceKind",
             "sourceId",
             "counterparty",
+            "registrationNumber",
             "cursor",
           ].flatMap((name) => {
             const value = url.searchParams.get(name);

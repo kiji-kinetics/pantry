@@ -1,3 +1,4 @@
+import type { BooksReceiptCheck } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
 /*
@@ -141,6 +142,18 @@ export const BOOKS_MESSAGES = defineMessages({
       },
       fillIn:
         "Fill in the memo, the account, the tax and the amounts, then confirm.",
+      readReceipt: "Sous Chef read the receipt. Look at it, then confirm.",
+      /** Between two sentences of the reason of a row. */
+      sentenceGap: " ",
+      readChecks: {
+        tax: "The tax of a rate was not read.",
+        amounts:
+          "The tax on the receipt does not fit the amount, or the lines do not add up to the total.",
+        date: "The date is after today or more than 60 days ago.",
+        duplicate: "Another entry or row has the same shop, date and total.",
+      } satisfies Readonly<Record<BooksReceiptCheck, string>>,
+      truncated:
+        "This month has more than 5,000 entries. The journal shows the first 5,000.",
       showDocument: "Show the document",
       documentOf: (what: string) => `Show the document of ${what}`,
       confirm: "Confirm",
@@ -431,6 +444,19 @@ export const BOOKS_MESSAGES = defineMessages({
         app: "Pantry が",
       },
       fillIn: "摘要、勘定科目、税区分、金額を入力してから確認してください。",
+      readReceipt:
+        "Sous Chef がレシートを読み取りました。内容を見てから確認してください。",
+      sentenceGap: "",
+      readChecks: {
+        tax: "税率ごとの消費税額を読み取れませんでした。",
+        amounts:
+          "レシートの消費税額が金額と合わないか、明細の合計が総額と合いません。",
+        date: "日付が今日より後か、60日より前です。",
+        duplicate:
+          "取引先・日付・総額が同じ仕訳または確認待ちの行がほかにあります。",
+      } satisfies Readonly<Record<BooksReceiptCheck, string>>,
+      truncated:
+        "この月の仕訳は5,000件を超えています。仕訳帳には最初の5,000件を表示しています。",
       showDocument: "書類を表示",
       documentOf: (what: string) => `${what}の書類を表示`,
       confirm: "確認",

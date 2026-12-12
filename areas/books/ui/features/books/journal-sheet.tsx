@@ -6,7 +6,10 @@ import {
   type LedgerEntry,
   type LedgerLine,
 } from "@kiji-kinetics/ledger-contracts";
-import type { BooksMonthView } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import {
+  receiptReadChecks,
+  type BooksMonthView,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   Button,
   SearchField,
@@ -713,6 +716,7 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
             ? null
             : ` · ${text.waitingCount(props.waiting.length)}`}{" "}
           · {text.hint}
+          {props.read.entriesTruncated ? ` · ${text.truncated}` : null}
         </span>
         {props.notice === null ? null : (
           <span role="status" className="books-notice">
@@ -722,6 +726,20 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
       </p>
     </div>
   );
+}
+
+/**
+ * Why a row waits, in the person's language: each check of a receipt that
+ * Sous Chef read, else the reason that its maker wrote.
+ */
+function waitingReason(text: BooksText["journal"], reason: string): string {
+  const checks = receiptReadChecks(reason);
+  if (checks !== null)
+    return [
+      text.readReceipt,
+      ...checks.map((each) => text.readChecks[each]),
+    ].join(text.sentenceGap);
+  return reason === "" ? text.fillIn : reason;
 }
 
 /** What the bar shows for the selected cell of the journal. */
@@ -922,9 +940,7 @@ function WaitingBar(
           {busy ? text.confirming : text.confirm}
         </Button>
       </div>
-      <p className="books-muted">
-        {row.draft.reason === "" ? text.fillIn : row.draft.reason}
-      </p>
+      <p className="books-muted">{waitingReason(text, row.draft.reason)}</p>
       {props.error === null ? null : (
         <p className="error-text" role="alert">
           {props.error}

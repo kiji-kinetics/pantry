@@ -33,6 +33,14 @@ const memoSchema = textLimit(Type.String({ maxLength: 200 }));
 export const ledgerCounterpartySchema = textLimit(
   Type.String({ maxLength: 120 }),
 );
+/**
+ * The tax registration number of the counterparty, as its document prints
+ * it: a T-number in Japan. The engine checks no country's form; a pack's app
+ * does.
+ */
+export const ledgerRegistrationNumberSchema = Type.String({
+  pattern: "^[A-Za-z0-9-]{1,32}$",
+});
 
 const LEDGER_ACCOUNT_KINDS = [
   "asset",
@@ -108,7 +116,7 @@ const ledgerSubAccountSchema = StrictObject({
   defaultTaxCategory: Type.Union([ledgerCodeSchema, Type.Null()]),
 });
 
-export const ledgerAccountSchema = StrictObject({
+const ledgerAccountSchema = StrictObject({
   code: ledgerCodeSchema,
   nameJa: nameSchema,
   nameEn: nameSchema,
@@ -128,7 +136,7 @@ const LEDGER_TAX_GROUPS = [
   "outside",
 ] as const;
 
-export const ledgerTaxCategorySchema = StrictObject({
+const ledgerTaxCategorySchema = StrictObject({
   code: ledgerCodeSchema,
   nameJa: nameSchema,
   nameEn: nameSchema,
@@ -138,7 +146,7 @@ export const ledgerTaxCategorySchema = StrictObject({
 });
 export type LedgerTaxCategory = Static<typeof ledgerTaxCategorySchema>;
 
-export const ledgerInvoiceStateSchema = StrictObject({
+const ledgerInvoiceStateSchema = StrictObject({
   code: ledgerCodeSchema,
   nameJa: nameSchema,
   nameEn: nameSchema,
@@ -155,7 +163,7 @@ export const ledgerInvoiceStateSchema = StrictObject({
 });
 export type LedgerInvoiceState = Static<typeof ledgerInvoiceStateSchema>;
 
-export const ledgerBooksSchema = StrictObject({
+const ledgerBooksSchema = StrictObject({
   booksId: ledgerCodeSchema,
   form: ledgerBooksFormSchema,
   /** The first month of the business year (事業年度), 1 to 12. */
@@ -178,16 +186,24 @@ export const ledgerBooksSchema = StrictObject({
 });
 export type LedgerBooks = Static<typeof ledgerBooksSchema>;
 
+/**
+ * The fields of books that are set up: the books, the chart and the data of
+ * the pack. An app's view of the books adds its own fields to them.
+ */
+export const LEDGER_SET_UP_FIELDS = {
+  state: Type.Literal("set_up"),
+  books: ledgerBooksSchema,
+  accounts: Type.Array(ledgerAccountSchema),
+  taxCategories: Type.Array(ledgerTaxCategorySchema),
+  invoiceStates: Type.Array(ledgerInvoiceStateSchema),
+  /** The time zone of the pack: today and a month are dates on its clock. */
+  timeZone: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+};
+
 /** The state of a set of books, with its chart and the data of its pack. */
 const ledgerBooksStateSchema = Type.Union([
   StrictObject({ state: Type.Literal("not_set_up") }),
-  StrictObject({
-    state: Type.Literal("set_up"),
-    books: ledgerBooksSchema,
-    accounts: Type.Array(ledgerAccountSchema),
-    taxCategories: Type.Array(ledgerTaxCategorySchema),
-    invoiceStates: Type.Array(ledgerInvoiceStateSchema),
-  }),
+  StrictObject(LEDGER_SET_UP_FIELDS),
 ]);
 export type LedgerBooksState = Static<typeof ledgerBooksStateSchema>;
 export const parseLedgerBooksState = recordParser(
@@ -218,6 +234,8 @@ const ENTRY_FACTS = {
   memo: memoSchema,
   /** "" when the entry names no other party. */
   counterparty: ledgerCounterpartySchema,
+  /** The registration number of the counterparty, or null (step 5). */
+  registrationNumber: Type.Union([ledgerRegistrationNumberSchema, Type.Null()]),
   actor: ledgerActorSchema,
   confirmer: Type.Union([ledgerActorSchema, Type.Null()]),
   reversesEntryId: Type.Union([Type.String(), Type.Null()]),
@@ -368,6 +386,8 @@ export const ledgerDraftSchema = StrictObject({
   memo: memoSchema,
   /** Who the money went to or came from, as the document names it. */
   counterparty: ledgerCounterpartySchema,
+  /** The registration number of the counterparty on its document, or null. */
+  registrationNumber: Type.Union([ledgerRegistrationNumberSchema, Type.Null()]),
   /** Why the draft waits, for the person who confirms it. */
   reason: memoSchema,
   lines: Type.Array(ledgerDraftLineSchema),

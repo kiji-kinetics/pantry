@@ -164,7 +164,7 @@ export function insertDraft(
 ): void {
   const { input } = row;
   sql.exec(
-    "INSERT INTO ledger_draft (draft_id, state, version, book_date, period, source_kind, source_id, memo, counterparty, reason, lines, document_ids, actor_kind, actor_id, request_digest, created_at) VALUES (?, 'waiting', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO ledger_draft (draft_id, state, version, book_date, period, source_kind, source_id, memo, counterparty, registration_number, reason, lines, document_ids, actor_kind, actor_id, request_digest, created_at) VALUES (?, 'waiting', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     row.draftId,
     input.bookDate,
     input.bookDate.slice(0, 7),
@@ -172,6 +172,7 @@ export function insertDraft(
     input.source.id,
     input.memo,
     input.counterparty ?? "",
+    input.registrationNumber ?? null,
     input.reason ?? "",
     storedLines(input.lines),
     JSON.stringify([...new Set(input.documentIds ?? [])]),
@@ -244,11 +245,12 @@ export function writeDraftRevision(
   input: ReviseLedgerDraft,
 ): LedgerDraft {
   sql.exec(
-    "UPDATE ledger_draft SET version = version + 1, book_date = ?, period = ?, memo = ?, counterparty = ?, reason = ?, lines = ? WHERE draft_id = ? AND state = 'waiting' AND version = ?",
+    "UPDATE ledger_draft SET version = version + 1, book_date = ?, period = ?, memo = ?, counterparty = ?, registration_number = ?, reason = ?, lines = ? WHERE draft_id = ? AND state = 'waiting' AND version = ?",
     input.bookDate,
     input.bookDate.slice(0, 7),
     input.memo,
     input.counterparty,
+    input.registrationNumber ?? null,
     input.reason,
     storedLines(input.lines),
     draft.draftId,
@@ -299,6 +301,7 @@ function draftOf(row: SqlRow): LedgerDraft {
     },
     memo: sqlText(row, "memo"),
     counterparty: sqlText(row, "counterparty"),
+    registrationNumber: sqlOptionalText(row, "registration_number"),
     reason: sqlText(row, "reason"),
     lines: JSON.parse(sqlText(row, "lines")) as LedgerDraftLine[],
     documentIds: JSON.parse(sqlText(row, "document_ids")) as string[],

@@ -30,6 +30,7 @@ import {
   type ReviseLedgerDraft,
   type SetUpLedgerBooks,
   ledgerEntryStatus,
+  ledgerLocalDate,
 } from "@kiji-kinetics/ledger-contracts";
 import { machineTransition } from "@kiji-kinetics/std/state-machine";
 
@@ -44,7 +45,6 @@ import {
   writeDraftRevision,
 } from "./drafts.ts";
 import { ledgerPack, type LedgerPackData } from "./packs/index.ts";
-import { localDate } from "./local-date.ts";
 import type { LocalScannerRule } from "./packs/pack.ts";
 import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
 import {
@@ -239,6 +239,7 @@ export class LedgerBooksStore {
       accounts: this.#accounts(),
       taxCategories: [...pack.taxCategories],
       invoiceStates: [...pack.invoiceStates],
+      timeZone: pack.timeZone,
     };
   }
 
@@ -539,6 +540,7 @@ export class LedgerBooksStore {
           source: entry.source,
           memo: input.memo,
           counterparty: input.counterparty ?? entry.counterparty,
+          ...registration(input.registrationNumber ?? entry.registrationNumber),
           actor: input.actor,
           ...confirmer,
           replacesEntryId: entryId,
@@ -595,6 +597,7 @@ export class LedgerBooksStore {
         source: entry.source,
         memo: input.memo ?? entry.memo,
         counterparty: entry.counterparty,
+        ...registration(entry.registrationNumber),
         actor: input.actor,
         ...(input.confirmer === undefined
           ? {}
@@ -676,6 +679,7 @@ export class LedgerBooksStore {
           source: draft.source,
           memo: input.memo,
           counterparty: input.counterparty ?? draft.counterparty,
+          ...registration(input.registrationNumber ?? draft.registrationNumber),
           actor: draft.actor,
           confirmer: input.actor,
           lines: input.lines,
@@ -825,6 +829,10 @@ export class LedgerBooksStore {
     if (query.counterparty !== undefined) {
       conditions.push("e.counterparty = ?");
       bindings.push(query.counterparty);
+    }
+    if (query.registrationNumber !== undefined) {
+      conditions.push("e.registration_number = ?");
+      bindings.push(query.registrationNumber);
     }
     if (query.accountCode !== undefined) {
       conditions.push(
@@ -1016,7 +1024,7 @@ export class LedgerBooksStore {
 
   /** Today on the clock of the books' time zone, as YYYY-MM-DD. */
   #today(books: LedgerBooks): string {
-    return localDate(this.#clock.now(), ledgerPack(books.pack).timeZone);
+    return ledgerLocalDate(this.#clock.now(), ledgerPack(books.pack).timeZone);
   }
 
   accounts(): LedgerAccount[] {
@@ -1118,7 +1126,7 @@ export class LedgerBooksStore {
         "seq",
       ) + 1;
     this.#sql.exec(
-      "INSERT INTO ledger_entry (entry_id, seq, book_date, period, source_kind, source_id, memo, counterparty, actor_kind, actor_id, confirmer_kind, confirmer_id, reverses_entry_id, replaces_entry_id, request_key, request_digest, posted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO ledger_entry (entry_id, seq, book_date, period, source_kind, source_id, memo, counterparty, registration_number, actor_kind, actor_id, confirmer_kind, confirmer_id, reverses_entry_id, replaces_entry_id, request_key, request_digest, posted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       entryId,
       seq,
       input.bookDate,
@@ -1127,6 +1135,7 @@ export class LedgerBooksStore {
       input.source.id,
       input.memo,
       input.counterparty ?? "",
+      input.registrationNumber ?? null,
       input.actor.kind,
       input.actor.id,
       input.confirmer?.kind ?? null,
@@ -1456,6 +1465,13 @@ export class LedgerBooksStore {
   }
 }
 
+/** The registration number of a post input, when there is one. */
+function registration(
+  value: string | null | undefined,
+): Readonly<{ registrationNumber?: string }> {
+  return value == null ? {} : { registrationNumber: value };
+}
+
 /** The stored facts of an entry row with its lines: the read and the export share them. */
 export function entryFacts(sql: SqlStorage, row: SqlRow) {
   const entryId = sqlText(row, "entry_id");
@@ -1469,6 +1485,7 @@ export function entryFacts(sql: SqlStorage, row: SqlRow) {
     },
     memo: sqlText(row, "memo"),
     counterparty: sqlText(row, "counterparty"),
+    registrationNumber: sqlOptionalText(row, "registration_number"),
     actor: sqlActor(row, "actor")!,
     confirmer: sqlActor(row, "confirmer"),
     reversesEntryId: sqlOptionalText(row, "reverses_entry_id"),

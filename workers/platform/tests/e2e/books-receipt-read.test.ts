@@ -1,14 +1,20 @@
 // Plan 110, phase 5: the one-time read of a receipt photo. After Add a
 // receipt, Sous Chef reads the photo once, with no tools, and Books fills the
-// row that waits; the rule of D4 posts it when each condition holds. An admin
-// sets the limit of D4 on the Books page, and the chat agent proposes a new
-// limit on a card that only an admin or the owner confirms.
+// row that waits; the rule of D4 posts it when each condition holds. A
+// misread amount (its printed tax does not fit), a missing printed tax, an
+// old date and a second receipt of the same shop, date and total wait, each
+// with its reason; a known shop is found by its T-number when the receipt
+// spells its name another way. An admin sets the limit of D4 on the Books
+// page, and the chat agent proposes a new limit on a card that only an admin
+// or the owner confirms.
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
 import { encodeBase64, isRecord } from "@kiji-kinetics/std";
 import type { LedgerDraft } from "@kiji-kinetics/ledger-contracts";
 
 import { writeArtifact } from "./bake-support";
+import { receiptReadReason } from "@kiji-kinetics/area-books-contract/ui/books-view";
+
 import {
   addReceipt,
   books,
@@ -35,7 +41,7 @@ import { openRouterText } from "./slack-journey-support";
 const INSTRUCTIONS = "You read one photo of a receipt";
 
 it(
-  "reads receipt photos once with no tools, posts a known small receipt with who paid, leaves each other row filled or as it was, and changes the limit on the page or on the agent's card",
+  "reads receipt photos once with no tools, posts a known small receipt with who paid, finds a known shop by its T-number, holds a misread amount, a missing tax, an old date and a duplicate with their reasons, leaves each other row filled or as it was, and changes the limit on the page or on the agent's card",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -51,7 +57,11 @@ it(
       "operator",
     );
     const now = new Date();
+    // The books read today on the clock of Tokyo, which is never behind UTC.
     const today = now.toISOString().slice(0, 10);
+    const longAgo = new Date(now.getTime() - 75 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     const thisMonth = today.slice(0, 7);
     const setUp = await books(fixture, owner, "POST", "/setup", {
       form: "company",
@@ -93,6 +103,11 @@ it(
       noPayer: photo(2_480, 3_508, 14),
       unread: photo(2_480, 3_508, 15),
       held: photo(2_480, 3_508, 16),
+      misread: photo(2_480, 3_508, 17),
+      noTax: photo(2_480, 3_508, 18),
+      old: photo(2_480, 3_508, 19),
+      duplicate: photo(2_480, 3_508, 20),
+      byNumber: photo(2_480, 3_508, 21),
     };
     const model = readingModel([
       [
@@ -101,7 +116,7 @@ it(
           bookDate: today,
           counterparty: "Corner shop",
           registrationNumber: "T1234567890123",
-          lines: [{ ratePercent: 8, amount: 1_080 }],
+          lines: [{ ratePercent: 8, amount: 1_080, tax: 80 }],
           total: 1_080,
           accountCode: "advertising",
         },
@@ -112,7 +127,7 @@ it(
           bookDate: today,
           counterparty: "Kappabashi Tools",
           registrationNumber: null,
-          lines: [{ ratePercent: 10, amount: 4_400 }],
+          lines: [{ ratePercent: 10, amount: 4_400, tax: 400 }],
           total: 4_400,
           accountCode: "supplies",
         },
@@ -124,8 +139,8 @@ it(
           counterparty: "Corner shop",
           registrationNumber: "T1234567890123",
           lines: [
-            { ratePercent: 8, amount: 10_800 },
-            { ratePercent: 10, amount: 1_100 },
+            { ratePercent: 8, amount: 10_800, tax: 800 },
+            { ratePercent: 10, amount: 1_100, tax: 100 },
           ],
           total: 11_900,
           accountCode: null,
@@ -137,19 +152,82 @@ it(
           bookDate: today,
           counterparty: "Corner shop",
           registrationNumber: null,
-          lines: [{ ratePercent: 8, amount: 540 }],
+          lines: [{ ratePercent: 8, amount: 540, tax: 40 }],
           total: 540,
           accountCode: null,
         },
       ],
       [photos.unread, "The photo is too dark to read."],
+      // A receipt of ¥2,160 at 8% that prints ¥160 of tax, read as ¥2,760:
+      // one rate, so the lines agree with the total, but ¥160 is not the
+      // tax of ¥2,760 (¥204).
+      [
+        photos.misread,
+        {
+          bookDate: today,
+          counterparty: "Corner shop",
+          registrationNumber: "T1234567890123",
+          lines: [{ ratePercent: 8, amount: 2_760, tax: 160 }],
+          total: 2_760,
+          accountCode: null,
+        },
+      ],
+      [
+        photos.noTax,
+        {
+          bookDate: today,
+          counterparty: "Corner shop",
+          registrationNumber: null,
+          lines: [{ ratePercent: 10, amount: 330, tax: null }],
+          total: 330,
+          accountCode: null,
+        },
+      ],
+      [
+        photos.old,
+        {
+          bookDate: longAgo,
+          counterparty: "Corner shop",
+          registrationNumber: "T1234567890123",
+          lines: [{ ratePercent: 8, amount: 864, tax: 64 }],
+          total: 864,
+          accountCode: null,
+        },
+      ],
+      // The milk of the "No receipt" expense: the same shop, date and total.
+      [
+        photos.duplicate,
+        {
+          bookDate: today,
+          counterparty: "Corner shop",
+          registrationNumber: null,
+          lines: [{ ratePercent: 8, amount: 800, tax: 59 }],
+          total: 800,
+          accountCode: null,
+        },
+      ],
+      // The Corner shop under another name, with its T-number.
+      [
+        photos.byNumber,
+        {
+          bookDate: today,
+          counterparty: "ｺｰﾅｰｼｮｯﾌﾟ 駅前店",
+          registrationNumber: "T1234567890123",
+          lines: [
+            { ratePercent: 8, amount: 1_620, tax: 120 },
+            { ratePercent: 10, amount: 220, tax: 20 },
+          ],
+          total: 1_840,
+          accountCode: "advertising",
+        },
+      ],
       [
         photos.held,
         {
           bookDate: today,
           counterparty: "Corner shop",
           registrationNumber: "T1234567890123",
-          lines: [{ ratePercent: 8, amount: 648 }],
+          lines: [{ ratePercent: 8, amount: 648, tax: 48 }],
           total: 648,
           accountCode: null,
         },
@@ -179,6 +257,7 @@ it(
     expect(postedEntry).toMatchObject({
       bookDate: today,
       counterparty: "Corner shop",
+      registrationNumber: "T1234567890123",
       actor: { kind: "person", id: operator.userId },
       lines: [
         {
@@ -264,7 +343,94 @@ it(
       reason: unreadAdded.reason,
     });
 
-    // 6. The limit of D4 on the Books page: an operator cannot change it.
+    // 6. The checks of the read. Each row fills, waits for a person and
+    //    names the checks that failed; nothing posts.
+    const misreadRow = await readRow(
+      fixture,
+      operator,
+      photos.misread,
+      today,
+      "drawer",
+      owner,
+    );
+    expect(misreadRow).toMatchObject({
+      state: "waiting",
+      reason: receiptReadReason(["amounts"]),
+      registrationNumber: "T1234567890123",
+      lines: [
+        { accountCode: "supplies", amount: 2_760 },
+        { side: "credit", accountCode: "suspense_payments", amount: 2_760 },
+      ],
+    });
+    const noTaxRow = await readRow(
+      fixture,
+      owner,
+      photos.noTax,
+      today,
+      "drawer",
+    );
+    expect(noTaxRow).toMatchObject({
+      state: "waiting",
+      reason: receiptReadReason(["tax"]),
+    });
+    const oldRow = await readRow(fixture, owner, photos.old, longAgo, "drawer");
+    expect(oldRow).toMatchObject({
+      state: "waiting",
+      bookDate: longAgo,
+      reason: receiptReadReason(["date"]),
+    });
+    const duplicateRow = await readRow(
+      fixture,
+      owner,
+      photos.duplicate,
+      today,
+      "drawer",
+    );
+    expect(duplicateRow).toMatchObject({
+      state: "waiting",
+      reason: receiptReadReason(["duplicate"]),
+    });
+
+    // 7. The Corner shop with another spelling of its name: its T-number
+    //    finds the shop, so the receipt of two rates posts with the
+    //    account of the shop's earlier entry, not the model's choice.
+    const byNumberAdded = draftOf(
+      (await addReceipt(fixture, operator, photos.byNumber, today, "drawer"))
+        .body,
+    );
+    await expect
+      .poll(() => entryOfSource(fixture, owner, thisMonth, byNumberAdded), {
+        timeout: 60_000,
+      })
+      .toBeDefined();
+    const byNumberEntry = await entryOfSource(
+      fixture,
+      owner,
+      thisMonth,
+      byNumberAdded,
+    );
+    expect(byNumberEntry).toMatchObject({
+      counterparty: "ｺｰﾅｰｼｮｯﾌﾟ 駅前店",
+      registrationNumber: "T1234567890123",
+      confirmer: { kind: "app", id: "books.receipt_rule" },
+      lines: [
+        {
+          accountCode: "supplies",
+          amount: 1_620,
+          taxCategory: "purchase_8_reduced",
+          invoiceState: "qualified",
+        },
+        {
+          accountCode: "supplies",
+          amount: 220,
+          taxCategory: "purchase_10",
+          invoiceState: "qualified",
+        },
+        { accountCode: "suspense_payments", side: "credit", amount: 1_840 },
+      ],
+    });
+
+    // 8. The limit of D4 on the Books page: an operator cannot change it.
     //    An admin sets "Never", and the same known small receipt with who
     //    paid then fills and waits for a person.
     const limitPath = "/receipt-post-limit";
@@ -294,14 +460,14 @@ it(
     });
 
     // Each read was one model call with the photo and no tools.
-    expect(model.reads).toHaveLength(6);
+    expect(model.reads).toHaveLength(11);
     for (const read of model.reads) {
       expect(read.tools).toBe(0);
       expect(read.sawPhoto).toBe(true);
       expect(read.sawAccounts).toBe(true);
     }
 
-    // 7. The owner asks the agent for a limit of ¥5,000 and allows the
+    // 9. The owner asks the agent for a limit of ¥5,000 and allows the
     //    capability that the agent asks for. The card says the change;
     //    nothing changes until a person confirms it, and an operator cannot
     //    confirm it. The owner confirms, and the books keep ¥5,000.
@@ -351,6 +517,13 @@ it(
     await writeArtifact("plan-110/books-receipt-read.json", {
       posted: postedEntry,
       filled: { newShop: newShopRow, overLimit: overRow, noPayer: noPayerRow },
+      checks: {
+        misreadAmount: misreadRow,
+        noPrintedTax: noTaxRow,
+        oldDate: oldRow,
+        duplicate: duplicateRow,
+      },
+      postedByRegistrationNumber: byNumberEntry,
       unread: unreadRow,
       heldUnderNever: heldRow,
       limitCard: { summary: card.summary, actionLabel: card.actionLabel },
@@ -374,12 +547,13 @@ async function readRow(
   bytes: Uint8Array,
   bookDate: string,
   paidBy?: "drawer" | "card" | "me",
+  reader: Member = person,
 ): Promise<LedgerDraft | undefined> {
   const added = draftOf(
     (await addReceipt(fixture, person, bytes, bookDate, paidBy)).body,
   );
   const filled = async () =>
-    (await month(fixture, person, bookDate.slice(0, 7))).drafts.find(
+    (await month(fixture, reader, bookDate.slice(0, 7))).drafts.find(
       (each) => each.draftId === added.draftId && each.version > added.version,
     );
   await expect.poll(filled, { timeout: 60_000 }).toBeDefined();

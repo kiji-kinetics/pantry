@@ -145,6 +145,7 @@ export async function readBooksReceipt(
     draftId: input.draftId,
     read: read.value.read,
     actor: { kind: "agent", id: input.authority.userId },
+    now: new Date().toISOString(),
   });
   return filled.ok
     ? { ok: true, value: filled.value.outcome }

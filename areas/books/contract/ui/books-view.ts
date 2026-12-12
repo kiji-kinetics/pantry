@@ -10,9 +10,7 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import {
   ledgerAccountLedgerSchema,
-  ledgerAccountSchema,
   ledgerBooksFormSchema,
-  ledgerBooksSchema,
   ledgerCodeSchema,
   ledgerCounterpartySchema,
   ledgerDateSchema,
@@ -20,12 +18,11 @@ import {
   ledgerDocumentSchema,
   ledgerDraftSchema,
   ledgerEntrySchema,
-  ledgerInvoiceStateSchema,
   ledgerLineInputSchema,
   ledgerMonthSchema,
   ledgerPeriodSchema,
-  ledgerTaxCategorySchema,
   ledgerTrialBalanceSchema,
+  LEDGER_SET_UP_FIELDS,
 } from "@kiji-kinetics/ledger-contracts";
 
 /**
@@ -36,6 +33,47 @@ import {
  */
 export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
 
+/**
+ * The checks of a receipt that Sous Chef read (Plan 110, phase 5). A row
+ * waits for a person when one fails: `tax`, a rate whose printed tax was not
+ * read; `amounts`, a printed tax that does not fit the amount of its rate, or
+ * lines that do not sum to the total; `date`, a date after today or more
+ * than 60 days before it; `duplicate`, another live entry or row that waits
+ * with the same shop, date and total.
+ */
+const BOOKS_RECEIPT_CHECKS = ["tax", "amounts", "date", "duplicate"] as const;
+export type BooksReceiptCheck = (typeof BOOKS_RECEIPT_CHECKS)[number];
+
+const RECEIPT_READ_REASON = "Sous Chef read the receipt.";
+const RECEIPT_CHECK_PATTERN =
+  /^Sous Chef read the receipt\.(?: Check: ([a-z, ]+)\.)?$/u;
+
+/**
+ * The reason of a row that Sous Chef read: English for the agent and the
+ * engine, with the failed checks as their codes, so the page shows each one
+ * in the person's language.
+ */
+export function receiptReadReason(
+  failed: readonly BooksReceiptCheck[],
+): string {
+  return failed.length === 0
+    ? RECEIPT_READ_REASON
+    : `${RECEIPT_READ_REASON} Check: ${failed.join(", ")}.`;
+}
+
+/** The failed checks of a row that Sous Chef read, or null for another row. */
+export function receiptReadChecks(
+  reason: string,
+): readonly BooksReceiptCheck[] | null {
+  const match = RECEIPT_CHECK_PATTERN.exec(reason);
+  if (match === null) return null;
+  return (match[1] ?? "")
+    .split(", ")
+    .filter((code): code is BooksReceiptCheck =>
+      BOOKS_RECEIPT_CHECKS.some((each) => each === code),
+    );
+}
+
 const receiptPostLimitSchema = Type.Integer({
   minimum: 0,
   maximum: BOOKS_SMALL_AMOUNT_LIMIT,
@@ -44,11 +82,7 @@ const receiptPostLimitSchema = Type.Integer({
 const booksViewSchema = Type.Union([
   StrictObject({ state: Type.Literal("not_set_up") }),
   StrictObject({
-    state: Type.Literal("set_up"),
-    books: ledgerBooksSchema,
-    accounts: Type.Array(ledgerAccountSchema),
-    taxCategories: Type.Array(ledgerTaxCategorySchema),
-    invoiceStates: Type.Array(ledgerInvoiceStateSchema),
+    ...LEDGER_SET_UP_FIELDS,
     periods: Type.Array(ledgerPeriodSchema),
     /**
      * D4: a receipt that a member adds posts by itself under this total, in
@@ -65,6 +99,11 @@ const booksMonthViewSchema = StrictObject({
   month: ledgerMonthSchema,
   trialBalance: ledgerTrialBalanceSchema,
   entries: Type.Array(ledgerEntrySchema),
+  /**
+   * True when the month has more entries than the page reads (5,000): the
+   * journal then shows the first 5,000 in book order.
+   */
+  entriesTruncated: Type.Boolean(),
   /** The drafts of the month that wait for a person, on top of the journal. */
   drafts: Type.Array(ledgerDraftSchema),
 });

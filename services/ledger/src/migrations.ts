@@ -66,6 +66,20 @@ CREATE INDEX ledger_entry_counterparty ON ledger_entry (counterparty, book_date)
       );
     },
   },
+  {
+    // The registration number of the counterparty (a T-number in Japan),
+    // as its document prints it: an app finds a known supplier by it when
+    // the name on a receipt is spelled another way. Null for each entry
+    // and draft before this step.
+    version: 5,
+    name: "registration",
+    run(sql) {
+      sql.exec(`
+ALTER TABLE ledger_entry ADD COLUMN registration_number TEXT;
+ALTER TABLE ledger_draft ADD COLUMN registration_number TEXT;
+CREATE INDEX ledger_entry_registration ON ledger_entry (registration_number, book_date) WHERE registration_number IS NOT NULL;`);
+    },
+  },
 ];
 
 type LedgerMigrationResult = Readonly<{

@@ -209,6 +209,7 @@ function demoEntries(now: number): LedgerEntry[] {
       source: { kind: source.split(":")[0]!, id: source.split(":")[1]! },
       memo,
       counterparty: COUNTERPARTY_OF[memo]?.name ?? "",
+      registrationNumber: null,
       actor: { kind: "person", id: DEMO_PERSON.userId },
       confirmer: null,
       reversesEntryId: links.reversesEntryId ?? null,
@@ -597,6 +598,7 @@ function demoWaiting(now: number): Readonly<{
     source: { kind: "receipt", id: documents[number - 1]!.document.documentId },
     memo: "",
     counterparty,
+    registrationNumber: null,
     reason,
     lines,
     documentIds: [documents[number - 1]!.document.documentId],
@@ -672,6 +674,7 @@ export const booksArea: DemoArea = (request) => {
       accounts: [...ACCOUNTS],
       taxCategories: [...TAX_CATEGORIES],
       invoiceStates: [],
+      timeZone: "Asia/Tokyo",
       periods: months.map((month) => ({
         month,
         state: month < monthOf(now, 1) ? "closed" : "open",
@@ -689,6 +692,7 @@ export const booksArea: DemoArea = (request) => {
       month: month[1],
       trialBalance: trialBalance(entries, month[1]!),
       entries: entries.filter((entry) => entry.period === month[1]),
+      entriesTruncated: false,
       drafts: waiting.drafts.filter(
         (draft) => draft.bookDate.slice(0, 7) === month[1],
       ),

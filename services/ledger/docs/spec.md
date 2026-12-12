@@ -121,6 +121,9 @@ across systems is derived by one read each time, and no row stores it.
   (`retainedEarningsAccountCode`). The `jp` pack names `retained_earnings` (繰越利益剰余金)
   for a company and `owner_capital` (元入金) for a sole proprietor. A `plain` pack names its
   own in the setup.
+- `read_books` gives the pack's tax categories, invoice states and time zone with the
+  chart, so an app reads today on the clock of the books (`ledgerLocalDate` of the
+  contract, which the engine uses too).
 - A pack holds the data of one country (`src/packs`). The chart templates of `jp` are
   in the contract (`jpChartTemplate` of `ledger-contracts`), because an app posts to their
   account codes. `jp` has the chart templates of a
@@ -168,9 +171,14 @@ across systems is derived by one read each time, and no row stores it.
 - Each entry names its actor (a person, an agent or the app) and its confirmer, and its
   `counterparty`: the supplier, the shop or the person on the other side, or "" (step 3 of
   the migrations). A reversal keeps the counterparty of its entry.
+- An entry can carry `registrationNumber`: the tax registration number of the
+  counterparty as its document prints it (a T-number in Japan), or null (step 5). The
+  engine checks only letters, digits and `-`, at most 32; the app checks a country's
+  form. A reversal keeps it, and a correction keeps it unless it gives another.
 - `list_entries` gives at most 500 entries in book order, and `nextCursor` for the next
   page (the query `cursor`), or null after the last page. The queries `month`,
-  `accountCode`, `sourceKind`, `sourceId` and `counterparty` (exact) narrow it.
+  `accountCode`, `sourceKind`, `sourceId`, `counterparty` (exact) and
+  `registrationNumber` (exact) narrow it, together.
 
 ## 5. Periods and reports
 
@@ -202,12 +210,14 @@ across systems is derived by one read each time, and no row stores it.
   entries in the order of `seq`, with their lines and their document links as stored (no
   derived field), then the document rows in the order of their id, at most 500 on a page.
   The last page has the counts and the export digest: a SHA-256 chain, `h₀ =
-sha256("ledger.export.v2\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ₋₁ +
+sha256("ledger.export.v3\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ₋₁ +
 "\n" +` the canonical JSON of entry or document `i`). The cursor
   `<phase>.<after>.<revision>.<hash>` carries the chain, so the digest does not depend on the
   page size. Each change of the books counts in `ledger_life.revision`; a page whose
   revision differs from the first page's answers `export_stale`, and the export starts
-  again. A new entry, link, document or month changes the digest. The import (Plan 110,
+  again. A new entry, link, document or month changes the digest. The prefix `v3` came
+  with `registrationNumber` (step 5): each entry carries it, so the digest of the same
+  books differs from a `v2` digest. The import (Plan 110,
   later) ends when its digest equals the export digest.
 
 ## 6. Documents
@@ -237,7 +247,8 @@ sha256("ledger.export.v2\n" +` the canonical JSON of the head`)` and `hᵢ = sha
 
 - A draft is an entry that waits for a person (`ledger_draft`, step 2 of the migrations): a
   receipt that a person added, later a bill or a day that could not post. It has a date, a
-  source, a memo, the counterparty, the reason why it waits, its documents and lines. A line
+  source, a memo, the counterparty and its registration number (step 5), the reason why
+  it waits, its documents and lines. A line
   may lack its account, its tax category or its amount, but it names no code that the chart
   or the pack lacks. A draft changes no balance, and the export does not carry it.
 - A draft is the machine `ledger_draft` (`src/draft.machine.ts`), owned by `src/drafts.ts`:
@@ -245,13 +256,15 @@ sha256("ledger.export.v2\n" +` the canonical JSON of the head`)` and `hᵢ = sha
   waiting with new values and the next version. Each decision and each revision carries
   the `version` of the draft that its maker saw; another version answers
   `decision_stale`, and a draft that is not waiting answers `draft_not_waiting`.
-- `revise_draft` gives a waiting draft a new date, memo, counterparty, reason and lines,
+- `revise_draft` gives a waiting draft a new date, memo, counterparty, registration number
+  (none when absent), reason and lines,
   such as the fields that a model read from its receipt. A person who saw the version
   before gets `decision_stale` on a confirm and sees the new values.
 - `create_draft` is keyed by the source: a repeat answers the first draft, and a different
   request for the source answers `draft_exists`.
 - `confirm_draft` carries the entry as the person confirms it: the date, the memo, the
-  counterparty (the draft's, when it gives none) and whole lines. In one transaction it
+  counterparty and the registration number (the draft's, when it gives none) and whole
+  lines. In one transaction it
   posts the entry with the draft's source, actor and documents, with the confirmer as the
   entry's confirmer, and moves the draft to `posted` with the entry id. The confirmer is a
   person, or the app when its own rule posts a draft with no person (a receipt under the
