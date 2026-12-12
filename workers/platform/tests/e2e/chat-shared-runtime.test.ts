@@ -61,8 +61,6 @@ import {
   type UserId,
 } from "@kiji-kinetics/control-api";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
-import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
-import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   requireActiveOrganisationActor,
@@ -73,6 +71,7 @@ import { deriveDirectCaseIdentities } from "@kiji-kinetics/conversation/actors/c
 import { readConversation, saveConversation } from "@kiji-kinetics/conversation/chat/store";
 import { readProjectDirectory } from "@kiji-kinetics/conversation/chat/projects";
 import { requireDefaultProjectId } from "../fixtures/default-project";
+import { grantChatHistoryRead } from "./organisation-fixture";
 import { conversationCaseIdentity } from "@kiji-kinetics/conversation/chat/conversation-access";
 import {
   authorizeChatTurnAccess,
@@ -143,7 +142,7 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
   )
     .bind(Date.now(), ORGANISATION_ID)
     .run();
-  for (const user of [owner, editor, viewer]) await grantHistory(user);
+  await grantChatHistoryRead(ORGANISATION_ID, [owner, editor, viewer], "receipt_shared");
   const organisation = await requireActiveOrganisationActor({
     env,
     organisationId: ORGANISATION_ID,
@@ -1603,27 +1602,6 @@ async function member(
     personId: joining.personId,
     session: joining.client.session,
   };
-}
-async function grantHistory(user: Member): Promise<void> {
-  const result = await createAccessGrant({
-    db: fixtureDatabase(),
-    organisationId: ORGANISATION_ID,
-    grantId: `grant_${user.userId}`,
-    subject: { kind: "person", personId: user.personId },
-    target: {
-      kind: "platform_capability",
-      capabilityId: CONTEXT_CASE_READ_CAPABILITY,
-      capabilityVersion: 1,
-    },
-    provenance: {
-      kind: "baseline",
-      profile: "read_and_propose",
-      profileVersion: 1,
-      materializationReceiptId: "receipt_shared",
-    },
-    now: Date.now(),
-  });
-  if (!result.ok) throw new Error(result.error.code);
 }
 function post(user: Member, path: string, body: unknown): Promise<Response> {
   return exports.default.fetch(`https://localhost${path}`, {

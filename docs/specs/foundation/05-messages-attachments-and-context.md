@@ -434,7 +434,9 @@ The agent loads more context with its tools, when the task needs it.
   day costs one R2 list and these two writes a day and wakes no Actor. Otherwise one
   collection calls each of its Case and Session Actors that is not retired. The erase
   of a chat retires its Sessions and, unless a record cites it, its Case (FND-03), so
-  the next collection asks none of them and deletes the files that they named.
+  the next collection asks none of them and deletes the files that they named. The
+  erase itself deletes no key under `attachments/<organisation>/`
+  (`attachmentPrefix`): the same stored file can belong to another chat.
 - **Untrusted content.** The text of a file, a frame, the facts of a media file and the
   text of a link are message input. They give no tool, no capability and no authority.
   Pantry never runs a file. It reads one entry of a DOCX or ODT file and expands no

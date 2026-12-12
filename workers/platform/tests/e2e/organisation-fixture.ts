@@ -21,6 +21,8 @@ import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { resolveOrganisationModelRouteForSelection } from "@kiji-kinetics/agent/models/route";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceHeaders, type commerceClient } from "./commerce-support";
 
@@ -118,7 +120,7 @@ export async function activateOrganisation(
   const scope = await requireOrganisationExecutionScope(env, organisationId);
   const now = Date.now();
   const attemptId = `attempt_fixture_${organisationId}`;
-  const receiptId = `receipt_fixture_${organisationId}`;
+  const receiptId = fixtureActivationReceiptId(organisationId);
   // The receipt that the onboarding projection and a person's Commerce
   // proposal read, as activation writes it.
   await scope.database.batch([
@@ -170,13 +172,65 @@ export async function activateOrganisation(
     status: "active",
     createdAt: native.createdAt,
   });
+  await publishOrganisationPolicy(organisationId);
+}
+
+/** The activation receipt that `activateOrganisation` writes. */
+function fixtureActivationReceiptId(organisationId: OrganisationId): string {
+  return `receipt_fixture_${organisationId}`;
+}
+
+/** Compiles the policy of the Organisation from its grants, and activates it. */
+export async function publishOrganisationPolicy(
+  organisationId: OrganisationId,
+): Promise<void> {
+  const scope = await requireOrganisationExecutionScope(env, organisationId);
   const policy = await compilePublishAndActivateOrganisationPolicy({
     bindings: { db: scope.database, kv: env.POLICY_KV },
     organisationId,
-    organisation,
+    organisation: await requireActiveOrganisationActor({
+      env,
+      organisationId,
+      now: Date.now(),
+    }),
     now: Date.now(),
   });
   if (!policy.ok) throw new Error(JSON.stringify(policy.error));
+}
+
+/**
+ * Lets each person read the chat history of the Organisation, as the
+ * baseline profile `read_and_propose` grants it after the activation receipt.
+ * Each member of a shared chat needs it, or no answer of the chat reaches
+ * every member. Publish the policy after the grants.
+ */
+export async function grantChatHistoryRead(
+  organisationId: OrganisationId,
+  people: readonly Readonly<{ userId: string; personId: string }>[],
+  activationReceiptId = fixtureActivationReceiptId(organisationId),
+): Promise<void> {
+  const scope = await requireOrganisationExecutionScope(env, organisationId);
+  for (const person of people) {
+    const granted = await createAccessGrant({
+      db: scope.database,
+      organisationId,
+      grantId: `grant_${person.userId}`,
+      subject: { kind: "person", personId: person.personId },
+      target: {
+        kind: "platform_capability",
+        capabilityId: CONTEXT_CASE_READ_CAPABILITY,
+        capabilityVersion: 1,
+      },
+      provenance: {
+        kind: "baseline",
+        profile: "read_and_propose",
+        profileVersion: 1,
+        materializationReceiptId: activationReceiptId,
+      },
+      now: Date.now(),
+    });
+    if (!granted.ok) throw new Error(granted.error.code);
+  }
 }
 
 /** Selects the organisation's model route and returns it. */

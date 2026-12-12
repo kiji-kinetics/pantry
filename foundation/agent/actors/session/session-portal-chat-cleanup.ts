@@ -21,6 +21,7 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { errorMessage } from "@kiji-kinetics/std";
 import { sessionPlacementR2Keys } from "./support";
+import { attachmentPrefix } from "../../messages/attachment-reachability";
 
 import type { SessionShared } from "./session-shared";
 
@@ -109,8 +110,11 @@ export class SessionPortalChatCleanup {
       if (key !== PORTAL_CHAT_ERASURE_KEY) keys.push(key);
     }
     if (keys.length > 0) await this.shared.ctx.storage.delete(keys);
-    if (erasure.objectKeys.length > 0)
-      await this.shared.env.ARCHIVE.delete([...erasure.objectKeys]);
+    // The files of the chat stay for the daily file collection: another chat
+    // may name the same stored file (Plan 112).
+    const files = attachmentPrefix(erasure.organisationId);
+    const owned = erasure.objectKeys.filter((key) => !key.startsWith(files));
+    if (owned.length > 0) await this.shared.env.ARCHIVE.delete(owned);
     await this.shared.ctx.storage.put(PORTAL_CHAT_ERASURE_KEY, {
       kind: "erased",
       organisationId: erasure.organisationId,

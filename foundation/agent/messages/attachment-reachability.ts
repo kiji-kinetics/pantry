@@ -111,6 +111,16 @@ export function attachmentObjectReachable(
 }
 
 /**
+ * The prefix of each message file of an Organisation, its pointers and its
+ * derived objects. The collection owns each key under it: it deletes a key
+ * only when nothing names it. A chat file is stored once for each content,
+ * so a delete of one chat must leave its files to the collection.
+ */
+export function attachmentPrefix(organisationId: OrganisationId): string {
+  return `attachments/${organisationId}/`;
+}
+
+/**
  * Whether one list of the organisation's prefix finds an object past the
  * grace period, or more objects than one page holds. With neither, no object
  * can be deleted, so the collection needs no inventory.
@@ -122,7 +132,7 @@ export async function hasAttachmentsPastGrace(input: {
   readonly retainUploadedAfter: number;
 }): Promise<boolean> {
   const page = await input.archive.list({
-    prefix: `attachments/${input.organisationId}/`,
+    prefix: attachmentPrefix(input.organisationId),
     limit: 1_000,
   });
   return (
@@ -144,7 +154,7 @@ export async function collectMessageAttachments(input: {
   | { readonly ok: true; readonly value: AttachmentCollectionReceipt }
   | { readonly ok: false; readonly error: AttachmentCollectionError }
 > {
-  const prefix = `attachments/${input.organisationId}/`;
+  const prefix = attachmentPrefix(input.organisationId);
   const reachable = new Set(input.reachableSourceKeys);
   const unreachable: string[] = [];
   let scanned = 0;

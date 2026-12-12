@@ -191,9 +191,17 @@ Prices, read on 12 December 2026 from the Cloudflare pages for Workers Paid:
   restores and pins the chat in one change. The agent tool `keep_chat` does the same.
 - Proof: `tests/e2e/chat-expiry.test.ts`, with the changes to `chat-shared-runtime` and
   `portal-chat-finalization` for the retired Actors and the Case of a deleted chat.
-- Not built: the proof of a shared chat pinned by another member, of a chat with a file
-  and of the next file collection after a delete (Proof, phase 2). The Billing line, cold
-  chats and D3 stay in phases 3 to 5.
+- Proof, added on 13 December: in `chat-expiry`, a shared chat that only another member
+  pinned survives the pass, and the next file collection deletes the file of a deleted
+  chat, its pointers and its prepared text, but keeps a file that a kept chat also
+  names. This proof found a fault: the erase of a Session deleted the stored files of
+  its messages at once, also a file that another chat named. The erase now leaves each
+  file to the collection (FND-05).
+- Found by the same proof, not in this plan: a private instruction to remember a fact
+  enters the context of the person's later turns, so the next turn of a shared chat
+  ends with "This response includes context that cannot be shared with every project
+  member."
+- The Billing line, cold chats and D3 stay in phases 3 to 5.
 
 ## Design
 
