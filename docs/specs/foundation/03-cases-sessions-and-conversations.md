@@ -218,6 +218,11 @@ then reports its usage (`actors/session-goal-usage.ts`).
   Case and removes their databases (FND-02). It keeps the Case of a chat when a Memory
   cites it, a started side Case names it, or it waits for an approval that a person
   can still decide; such a Case keeps its journal.
+- The erase deletes the R2 objects of the Sessions, such as their checkpoints, but not
+  the files of the chat. A file is stored once for each content, so another chat can
+  name the same file. The next daily file collection deletes each file that no chat
+  names (FND-05).
+- A pin of any member keeps a shared chat for each member.
 
 ### Thread forks
 
@@ -373,19 +378,19 @@ Organisation role admin. Each change also checks the Project or chat role, with 
 exceptions: `POST /cases/commands` checks only the Organisation role, and
 `create_project` needs only an active member.
 
-| Route                                                                    | Purpose                                                                                          |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `GET`, `POST /projects`                                                  | The catalogue; `create_project`, `edit_project`, `delete_project`, `set_default_project`         |
-| `GET /projects/references`, `GET /projects/:projectId/cases`             | Search for a reference; the Cases of one Project (at most 200)                                   |
-| `GET`, `POST /projects/:projectId/access`                                | Members; `share_project`, `set_project_member`, `remove_project_member`                          |
-| `GET`, `POST /cases/:caseId/project`                                     | Read the association; `move_case`                                                                |
-| `POST /cases/commands`                                                   | Open a Case from one instruction                                                                 |
-| `GET`, `POST /chat/projects`                                             | The personal sidebar; `set_project_placement`, `move_chat`                                       |
-| `POST /chat/projects/chats`                                              | Start a new chat in a Project                                                                    |
+| Route                                                                    | Purpose                                                                                                  |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `GET`, `POST /projects`                                                  | The catalogue; `create_project`, `edit_project`, `delete_project`, `set_default_project`                 |
+| `GET /projects/references`, `GET /projects/:projectId/cases`             | Search for a reference; the Cases of one Project (at most 200)                                           |
+| `GET`, `POST /projects/:projectId/access`                                | Members; `share_project`, `set_project_member`, `remove_project_member`                                  |
+| `GET`, `POST /cases/:caseId/project`                                     | Read the association; `move_case`                                                                        |
+| `POST /cases/commands`                                                   | Open a Case from one instruction                                                                         |
+| `GET`, `POST /chat/projects`                                             | The personal sidebar; `set_project_placement`, `move_chat`                                               |
+| `POST /chat/projects/chats`                                              | Start a new chat in a Project                                                                            |
 | `PATCH /chat/conversations/:id`                                          | The actions `fork`, `delete`, `rate_response`, `rename`, `archive`, `restore`, `pin`, `unpin` and `keep` |
-| `GET`, `POST /chat/conversations/:id/goal`                               | Read the goal of the chat's Case; a goal command                                                 |
-| `GET`, `POST /chat/conversations/:id/access`                             | `share_conversation`, `move_shared_conversation`                                                 |
-| `POST /chat/conversations/:id/side-cases/:proposalId/start`, `…/dismiss` | Start or dismiss a side Case                                                                     |
+| `GET`, `POST /chat/conversations/:id/goal`                               | Read the goal of the chat's Case; a goal command                                                         |
+| `GET`, `POST /chat/conversations/:id/access`                             | `share_conversation`, `move_shared_conversation`                                                         |
+| `POST /chat/conversations/:id/side-cases/:proposalId/start`, `…/dismiss` | Start or dismiss a side Case                                                                             |
 
 The main code: `workers/platform/src/` with `actors/case/`, `actors/connector/`,
 `actors/case-direct-processing.ts`, `projects/`, `chat/store.ts`, `chat/forks.ts`,
