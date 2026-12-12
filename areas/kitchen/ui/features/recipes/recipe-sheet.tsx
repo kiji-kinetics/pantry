@@ -44,6 +44,7 @@ import { RecipeTimeline } from "./recipe-timeline";
 import type { RecipesText } from "./recipes-messages";
 import {
   IngredientCell,
+  recipeCellKey,
   ingredientChoices,
   OutputKindField,
   SheetFooter,
@@ -209,6 +210,7 @@ export function RecipeSheet(props: Props): React.ReactNode {
           <IngredientCell
             words={words}
             rowIndex={rowIndex}
+            recipeId={props.recipeId}
             number={rowIndex + 1}
             itemId={line.itemId}
             choices={ingredientChoices({
@@ -259,6 +261,11 @@ export function RecipeSheet(props: Props): React.ReactNode {
             disabled={!editable}
             data-sheet-row={rowIndex}
             data-sheet-col="quantity"
+            data-sheet-key={recipeCellKey(
+              props.recipeId,
+              line.itemId,
+              "quantity",
+            )}
             aria-label={words.quantityOf(lineName(line, rowIndex))}
             value={line.amount}
             onChange={(event) =>
@@ -281,6 +288,7 @@ export function RecipeSheet(props: Props): React.ReactNode {
       render: (line, rowIndex) =>
         unitCell({
           rowIndex,
+          sheetKey: recipeCellKey(props.recipeId, line.itemId, "unit"),
           label: words.unitOf(lineName(line, rowIndex)),
           unit: line.unit,
           baseUnit: itemOf(line.itemId)?.baseUnit,

@@ -5,6 +5,7 @@
 import gateway from "../../workers/platform/src/integration-gateway";
 import { postManualEntry, setUpBooks } from "../../areas/books/server/books";
 import { booksChanged } from "../../areas/books/server/actors/books-collaboration-rooms";
+import { recipeSheetChanged } from "../../areas/kitchen/server/actors/recipe-sheet-rooms";
 import { OrganisationExecutionScope } from "../../foundation/tenancy/organisation-execution-scope";
 import { parseOrganisationId } from "../../foundation/kernel/ids";
 import { requireActiveOrganisationActor } from "../../foundation/actor-runtime/actors/actor-router";
@@ -52,9 +53,33 @@ export default {
           url.searchParams.get("label") ?? "Supplies",
         ),
       );
+    if (url.pathname === "/test/recipes/changed" && request.method === "POST")
+      return recipeChanged(env, url.searchParams);
     return gateway.fetch(request, env, context);
   },
 };
+
+/**
+ * A new revision of a recipe, as a save tells the room of the Recipes page.
+ * The Recipes preview keeps its recipes in each page, so a journey sends the
+ * signal of a save here.
+ */
+async function recipeChanged(
+  env: Env,
+  params: URLSearchParams,
+): Promise<Response> {
+  const organisationId = parseOrganisationId(params.get("organisation") ?? "");
+  const recipeId = params.get("recipe");
+  if (!organisationId.ok || recipeId === null)
+    return new Response(null, { status: 400 });
+  await recipeSheetChanged(
+    env,
+    organisationId.value,
+    [recipeId],
+    params.get("user"),
+  );
+  return new Response(null, { status: 204 });
+}
 
 /**
  * One active Organisation with an owner ("Owner"), a second administrator

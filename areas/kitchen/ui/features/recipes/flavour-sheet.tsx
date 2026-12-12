@@ -40,6 +40,7 @@ import { RecipeMethod, stepIngredients } from "./recipe-method";
 import type { RecipesText } from "./recipes-messages";
 import {
   IngredientCell,
+  recipeCellKey,
   ingredientChoices,
   OutputKindField,
   SheetFooter,
@@ -204,6 +205,7 @@ export function FlavourSheet(props: Props): React.ReactNode {
           <IngredientCell
             words={words}
             rowIndex={rowIndex}
+            recipeId={base.id}
             number={entry.number}
             itemId={row.itemId}
             choices={ingredientChoices({
@@ -259,6 +261,7 @@ export function FlavourSheet(props: Props): React.ReactNode {
         entry.kind === "line"
           ? unitCell({
               rowIndex,
+              sheetKey: recipeCellKey(base.id, entry.row.itemId, "unit"),
               label: words.unitOf(rowName(entry.row, entry.number)),
               unit: entry.row.unit,
               baseUnit: itemOf(entry.row.itemId)?.baseUnit,
@@ -313,6 +316,7 @@ export function FlavourSheet(props: Props): React.ReactNode {
                   maxLength={RECIPE_FLAVOUR_LIMITS.name}
                   data-sheet-row={rowIndex}
                   data-sheet-col={column}
+                  data-sheet-key={`${member.id}:name`}
                   aria-label={words.flavourNameOf(name)}
                   placeholder={words.newFlavour}
                   value={member.draft.flavour?.name ?? ""}
@@ -364,6 +368,7 @@ export function FlavourSheet(props: Props): React.ReactNode {
                     className="sheet-cell-select"
                     data-sheet-row={rowIndex}
                     data-sheet-col={column}
+                    data-sheet-key={`${member.id}:output`}
                     aria-label={words.outputItemOf(name)}
                     onKeyDown={(event) => {
                       handleSheetKeyDown(event, rowIndex, column);
@@ -398,6 +403,11 @@ export function FlavourSheet(props: Props): React.ReactNode {
                 disabled={!editable || row.itemId === ""}
                 data-sheet-row={rowIndex}
                 data-sheet-col={column}
+                data-sheet-key={recipeCellKey(
+                  member.id,
+                  row.itemId,
+                  "quantity",
+                )}
                 aria-label={words.quantityIn(rowName(row, entry.number), name)}
                 title={
                   tone === "same"

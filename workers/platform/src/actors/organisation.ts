@@ -91,10 +91,8 @@ import {
 import { commerceCollaborationRooms } from "@kiji-kinetics/area-commerce/server/actors/commerce-collaboration-rooms";
 import { inboxCollaborationRooms } from "@kiji-kinetics/area-inbox/server/actors/inbox-collaboration-rooms";
 import { kitchenCollaborationRooms } from "@kiji-kinetics/area-kitchen/server/actors/kitchen-collaboration-rooms";
-import {
-  BooksRooms,
-  booksCollaborationRooms,
-} from "@kiji-kinetics/area-books/server/actors/books-collaboration-rooms";
+import type { RecipeSheetChange } from "@kiji-kinetics/area-kitchen/server/actors/recipe-sheet-rooms";
+import { OrganisationPageRooms } from "./organisation/page-rooms";
 import {
   ProductDescriptionDraftRooms,
   type DraftAgentEdit,
@@ -949,7 +947,7 @@ export class OrganisationDO
     CommerceBoardPresenceEntry
   >();
   readonly #costsSheets: CostsSheetRooms;
-  readonly #booksRooms: BooksRooms;
+  readonly #pageRooms: OrganisationPageRooms;
   readonly #descriptionDrafts: ProductDescriptionDraftRooms;
   readonly #emailDrafts: EmailDraftRooms;
   readonly #mailReplyDrafts: MailReplyDraftRooms;
@@ -967,7 +965,7 @@ export class OrganisationDO
     createSocketSweepSchema(this.ctx.storage.sql);
     installSocketAutoResponse(this.ctx);
     this.#costsSheets = new CostsSheetRooms(this.ctx, this.env);
-    this.#booksRooms = new BooksRooms(this.ctx, this.env);
+    this.#pageRooms = new OrganisationPageRooms(this.ctx, this.env);
     this.#descriptionDrafts = new ProductDescriptionDraftRooms(
       this.ctx,
       this.env,
@@ -1069,7 +1067,6 @@ export class OrganisationDO
       menuBoards: this.#menuBoards,
       menuDrafts: this.#menuDrafts,
     });
-    const books = booksCollaborationRooms(this.#booksRooms);
     return {
       routes: [
         kitchen.routes.costsSheet,
@@ -1079,14 +1076,14 @@ export class OrganisationDO
         inbox.routes.mailReplyDraft,
         inbox.routes.emailDraft,
         cafe.routes.menuDraft,
-        books.route,
+        ...this.#pageRooms.routes(),
       ],
       sockets: {
         ...kitchen.sockets,
         ...commerce.sockets,
         ...inbox.sockets,
         ...cafe.sockets,
-        ...books.sockets,
+        ...this.#pageRooms.sockets(),
       },
     };
   }
@@ -1429,18 +1426,27 @@ export class OrganisationDO
   }
 
   /**
-   * Plan 111: the books of the Organisation changed in `month`; each open
-   * Books page reads it again. With no page open, nothing runs.
+   * Plan 111: a change for the open pages of a presence room. No admission
+   * here: with no page open this reads nothing, and the room checks the
+   * placement and each socket's access before it sends.
    */
-  async booksChanged(
+  async #pageChange(send: () => Promise<void>) {
+    await this.trackExecution(send);
+    return { ok: true as const, value: null };
+  }
+
+  /** Plan 111: the books changed in `month`; each open Books page reads it. */
+  booksChanged(
     input: Readonly<{ organisationId: OrganisationId; month: string | null }>,
   ) {
-    // No admission here: with no page open this reads nothing, and the room
-    // checks the placement and each socket's access before it sends.
-    await this.trackExecution(() =>
-      this.#booksRooms.changed(input.organisationId, input.month),
+    return this.#pageChange(() =>
+      this.#pageRooms.booksChanged(input.organisationId, input.month),
     );
-    return { ok: true as const, value: null };
+  }
+
+  /** Plan 111: new revisions of recipes; each open Recipes page offers them. */
+  recipeSheetChanged(input: RecipeSheetChange) {
+    return this.#pageChange(() => this.#pageRooms.recipesChanged(input));
   }
 
   /**
@@ -1453,7 +1459,7 @@ export class OrganisationDO
       readBooksReceipt(
         { env: this.env, scope, isActive: () => scope.isActive() },
         input,
-        (month) => this.#booksRooms.changed(input.organisationId, month),
+        (month) => this.#pageRooms.booksChanged(input.organisationId, month),
       ),
     ).then(
       (outcome) => {

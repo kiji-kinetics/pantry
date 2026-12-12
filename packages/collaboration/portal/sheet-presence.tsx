@@ -63,7 +63,7 @@ const MESSAGES = defineMessages({
 });
 
 /** Where a person is on a sheet page: the sheet, and the cell or none. */
-type SheetSelection<Sheet extends string = string> = Readonly<{
+export type SheetSelection<Sheet extends string = string> = Readonly<{
   sheet: Sheet;
   cellKey: string | null;
 }>;
@@ -513,9 +513,15 @@ function useLayerPlaces(
     };
     window.addEventListener("scroll", schedule, true);
     window.addEventListener("resize", schedule);
+    // A line that the page adds above a sheet moves its cells with no
+    // scroll: a change of the size of the surface places the layer again.
+    const surface = layer.current?.parentElement;
+    const resized = new ResizeObserver(schedule);
+    if (surface != null) resized.observe(surface);
     return () => {
       window.removeEventListener("scroll", schedule, true);
       window.removeEventListener("resize", schedule);
+      resized.disconnect();
       if (frame !== null) cancelAnimationFrame(frame);
     };
   }, [layer, place]);

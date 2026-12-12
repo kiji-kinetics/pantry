@@ -295,7 +295,13 @@ output/playwright/plan-111/books`): the ledger engine runs in the same local Wor
 behind its binding `LEDGER`. Two people see each other's pointer, cell and edit; a
 day close of seven entries shows on the other page after one read of the month; and a
 save of an entry that the other person changed first is refused with the name of that
-person, while the typed row stays.
+person, while the typed row stays. `browser-recipes.js` is the journey of the Recipes page
+(`--journey scripts/plan-111/browser-recipes.js --entry
+"/kitchen-preview.html?page=recipes" --artifacts output/playwright/plan-111/recipes`):
+the cell mark and the pointer on the same recipe, a save of the other person that shows
+"… saved a new revision" with **Load it** while the typed quantity stays, and a click on
+a chip that opens the recipe of that person. The recipes of the preview live in each
+page, so the fixture Worker sends the signal of the save (`/test/recipes/changed`).
 
 ### Journeys on real services
 

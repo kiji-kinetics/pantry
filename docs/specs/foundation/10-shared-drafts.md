@@ -154,8 +154,8 @@ to the spec of its area.
 ### The presence parts of a sheet
 
 `sheet-presence.tsx` holds the presence parts of a page that is a spreadsheet
-(Plan 111). Costs & margins (KIT-04) and the Books page (the Books guide,
-`areas/books/AGENTS.md`) use them.
+(Plan 111). Costs & margins (KIT-04), the Books page (the Books guide,
+`areas/books/AGENTS.md`) and the Recipes page (the Kitchen guide) use them.
 
 - A page gives each cell a text key that is the same on each screen, in the attribute
   `data-sheet-key`. A table cell takes it from `sheetKey` of its cell props
@@ -168,7 +168,8 @@ to the spec of its area.
   with a selection goes to the place of that person.
 - `SheetPointers` shows the pointer of each other person: an arrow and a name label in
   the colour of the person. A pointer with an anchor shows on the cell of that key on
-  this page, wherever the cell is here, and stays on it when the page scrolls. If the
+  this page, wherever the cell is here, and stays on it when the page scrolls or when
+  the surface changes its size, as when a line shows above the sheet. If the
   page does not show the cell, or a scrolled container hides it, the pointer does not
   show. A pointer with no anchor shows at its share of the page surface.
 - A pointer glides to each new place in 80 ms. With "reduce motion", it does not glide.
@@ -183,16 +184,17 @@ to the spec of its area.
   key, with a dashed line and its words above: the Books use it for "Aiko edits this
   entry".
 - `sheetCellAnchor` finds the cell under the pointer for the client. It is for a room
-  that pages of the first release of Plan 111 never open, such as the Books room.
+  that pages of the first release of Plan 111 never open, such as the Books room and
+  the recipe room.
   `sheetPointerAnchor` is the same, but only while `SHEET_POINTER_ANCHORS_SENT` is
   true: Costs uses it, because an older page can share its room.
 - `SheetTabPeers` shows the dots of the people on a tab.
 
 ### A room of presence only
 
-A page with no shared document can still show its people to each other: the Books page is
-the first (Plan 111). `PresenceRoom` (`worker/presence-room.ts`) is such a room. It has
-no document, no sync and no storage.
+A page with no shared document can still show its people to each other: the Books page and
+the Recipes page (Plan 111). `PresenceRoom` (`worker/presence-room.ts`) is such a room. It
+has no document, no sync and no storage.
 
 - `RoomSockets` (`worker/room-sockets.ts`) is the part that both kinds of room share:
   the open, the queue, the access checks and their reuse, the pointer and the selection
@@ -204,7 +206,8 @@ no document, no sync and no storage.
   selection and its pointer, as in a document room.
 - An event of the page goes to each socket of the room whose access still holds,
   checked as for presence: at most 10 s late. An event carries no content: a page reads
-  the content through its checked routes. The Books send `changed` with a month.
+  the content through its checked routes. The Books send `changed` with a month; the
+  recipes send `changed` with a recipe and the person who saved it.
 - A feature names the room's protocol with `createPresenceProtocol`
   (`src/presence-protocol.ts`): its version, its frame limit, its selection check and
   the fields of each event. The presence frames are the same as in the sync protocol
@@ -213,9 +216,21 @@ no document, no sync and no storage.
   one room for each Organisation, such as the Costs sheet and the Books. It builds a
   room at its first use, drops it when its last socket closed, and opens a socket with
   the person's name from D1.
+- `PresenceRooms` (in `worker/presence-room.ts`) is the presence rooms of one page in
+  the Organisation actor. A feature gives its kind, its protocol, the path of its
+  socket and the least role that joins, and an optional check of its own (the Books
+  refuse each role but an admin and the owner). It gives the actor the socket route
+  and `send`, which builds no room when no page is open.
+- On the Worker's side (`worker/room-signal.ts`), `forwardRoomSocket` checks the role
+  and the origin of a socket and sends it to the actor, and `signalRoomPages` tells the
+  actor of a change: with the admitted scope of the change it reads no D1, and a
+  failure is traced and changes nothing.
 - In the Portal, `PresenceClient` (`portal/presence-client.ts`) is the client of such a
   room. It and the document client share `RoomPresence` (in `document-client.ts`): the
-  socket, the pointer tracker and the people of the room.
+  socket, the pointer tracker and the people of the room. A sheet page uses it through
+  `useSheetRoom` (`portal/sheet-room.tsx`): the page says where the person is and what
+  an event means; the hook follows the focused cell, and `SheetRoomPeople` and
+  `SheetRoomLayer` draw the chips, the pointers and the cell marks.
 - The idle cost: an open writes the sweep row and sets its alarm, a pointer and a
   selection write no row, and the sweep after the last close deletes the row and arms
   no alarm (`e2e/idle-tenant-cost.test.ts`).
@@ -336,14 +351,15 @@ no document, no sync and no storage.
 - **Server.** In `packages/collaboration/worker/`: `room-sockets.ts` (the sockets and
   the presence of a room), `collaboration-room.ts` (the room of a document),
   `presence-room.ts` (a room of presence only), `organisation-rooms.ts` (one room for
-  each Organisation), `collaboration-room-dispatch.ts` (the route and socket dispatch),
+  each Organisation), `room-signal.ts` (the Worker's side of a room of presence only),
+  `collaboration-room-dispatch.ts` (the route and socket dispatch),
   `collaboration-agent.ts` (the agent name) and `collaboration-slack-thread.ts` (the
   Slack thread link). `commerce-collaboration-rooms.ts` and
   `inbox-collaboration-rooms.ts` join the two drafts of this spec to the dispatch.
   `product-description-draft.ts` and `email-draft.ts` hold their storage and rules.
 - **Portal.** `packages/collaboration/portal/`: `document-client.ts`,
   `presence-client.ts`, `text-client.ts`, `socket-liveness.ts`, `pointer-tracker.ts`,
-  `participant-colors.ts`, `draft-presence.tsx`, `sheet-presence.tsx`,
+  `participant-colors.ts`, `draft-presence.tsx`, `sheet-presence.tsx`, `sheet-room.tsx`,
   `sheet-pointer-release.ts`, `agent-cursors.tsx` and `draft-leave-dialog.tsx`. The description editor and its Slack thread control
   (`slack-thread-control.tsx`, with its requests in `requests.ts`) are in
   `areas/commerce/ui/features/commerce/description-draft/`.
@@ -369,6 +385,7 @@ no document, no sync and no storage.
 | `workflow_canvas`     | `@kiji-kinetics/workflow-canvas-crdt`     | `workflow_canvas_crdt.v1`     | `workflow_canvas_sync.v2`     | KIT-01                   |
 | `workflow_draft`      | `@kiji-kinetics/workflow-canvas-crdt`     | `workflow_canvas_crdt.v2`     | `workflow_draft_sync.v1`      | KIT-03                   |
 | `books`               | `@kiji-kinetics/area-books-contract`      | None: presence only           | `books_room.v1`               | The Books guide          |
+| `recipe_sheet`        | `@kiji-kinetics/area-kitchen-contract`    | None: presence only           | `recipe_sheet_room.v1`        | The Kitchen guide        |
 
 The sync protocol has nine message kinds by default. A frame is JSON with
 `protocolVersion`, `kind` and the exact fields of its kind. Bytes are base64url. Another
@@ -396,7 +413,8 @@ field or another version fails with `invalid_message`.
   `presence_update` and `pointer_update`; from the server `joined` (`sessionId`,
   `access`), `presence_changed` (`participants`) and `failure` (`code`: one of the
   first four codes below). Its protocol adds its events, each with its own fields. The
-  Books add `changed` (`month`: `YYYY-MM` or null).
+  Books add `changed` (`month`: `YYYY-MM` or null). The recipe room adds `changed`
+  (`recipeId`, and `by`: the user who saved, or null).
 - Failure codes of each room: `invalid_message`, `access_revoked`,
   `storage_unavailable`, `room_full`, `invalid_state`, `invalid_update`,
   `invalid_state_vector`, `update_too_large`, `state_too_large` and

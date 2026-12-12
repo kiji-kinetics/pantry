@@ -3,8 +3,14 @@
   margin-top: 28px;
   color: var(--ink);
 }
+/* The surface of the room of the page: the pointers and the cell marks of
+   the other people are a layer over it (Plan 111). */
+.recipes-room {
+  position: relative;
+}
 .recipes-toolbar,
-.recipes-toolbar-view {
+.recipes-toolbar-view,
+.recipes-toolbar-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -29,6 +35,16 @@
   text-underline-offset: 3px;
 }
 .recipes-page p {
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+/* Another person saved a new revision: one line, and Load it. */
+.recipes-revision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 16px 0;
   color: var(--ink-2);
   line-height: 1.6;
 }

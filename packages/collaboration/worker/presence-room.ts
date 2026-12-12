@@ -3,12 +3,22 @@ import type {
   PresenceRoomClientMessage,
 } from "@kiji-kinetics/collaboration";
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { authorizeOrganisationSocket } from "@kiji-kinetics/control/worker/admission/organisation-socket";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
+  parseOrganisationId,
+  type OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { CollaborationRoomRoute } from "./collaboration-room-dispatch";
+import { OrganisationRooms } from "./organisation-rooms";
+import {
+  collaborationSocketFeatures,
+  openRoomSockets,
   RoomSockets,
+  type CollaborationRoomKind,
   type CollaborationParticipantAccess,
   type CollaborationParticipantCheck,
   type CollaborationSocketFeatures,
@@ -27,7 +37,7 @@ type Join = Variant<PresenceRoomClientMessage<unknown>, "join">;
  * change of its data, and the room sends it to each socket whose access
  * holds. An event carries no content.
  */
-export class PresenceRoom<
+class PresenceRoom<
   Selection,
   Event extends Readonly<{ kind: string }>,
 > implements CollaborationSocketRoom {
@@ -48,10 +58,7 @@ export class PresenceRoom<
       route: CollaborationSocketRoute;
       closeReason: string;
       onEmpty: () => void;
-      participantAccess?(
-        participant: CollaborationParticipantCheck,
-        scope: OrganisationExecutionScope,
-      ): Promise<CollaborationParticipantAccess>;
+      participantAccess?: ParticipantAccess;
     }>,
   ) {
     const protocol = input.protocol;
@@ -149,5 +156,117 @@ export class PresenceRoom<
       }),
     );
     await this.#sockets.refreshPresence("reuse");
+  }
+}
+
+type ParticipantAccess = (
+  participant: CollaborationParticipantCheck,
+  scope: OrganisationExecutionScope,
+) => Promise<CollaborationParticipantAccess>;
+
+/**
+ * The presence rooms of one page in the Organisation actor, such as the Books
+ * and the recipe sheets: one room for each Organisation. A person joins
+ * through the socket route; a change of the page's data reaches each open
+ * page through `send`. With no page open, no room is built and `send` runs
+ * nothing.
+ */
+export class PresenceRooms<
+  Selection,
+  Event extends Readonly<{ kind: string }>,
+> extends OrganisationRooms<PresenceRoom<Selection, Event>> {
+  readonly #ctx: DurableObjectState;
+  readonly #kind: CollaborationRoomKind;
+  readonly #path: RegExp;
+  readonly #role: ControlRole;
+
+  constructor(
+    input: Readonly<{
+      ctx: DurableObjectState;
+      env: Env;
+      kind: CollaborationRoomKind;
+      protocol: PresenceProtocol<Selection, Event>;
+      frameLimit: number;
+      closeReason: string;
+      /** The path of the socket. Its first group is the Organisation. */
+      path: RegExp;
+      /** The least role that opens a socket. */
+      role: ControlRole;
+      /** The feature's own check, after the role (see `RoomSockets`). */
+      participantAccess?: ParticipantAccess;
+    }>,
+  ) {
+    const { kind, path, role, participantAccess, ...room } = input;
+    super(
+      input.env,
+      (organisationId, onEmpty) =>
+        new PresenceRoom({
+          ...room,
+          organisationId,
+          route: { kind, key: organisationId },
+          onEmpty,
+          ...(participantAccess === undefined ? {} : { participantAccess }),
+        }),
+    );
+    this.#ctx = input.ctx;
+    this.#kind = kind;
+    this.#path = path;
+    this.#role = role;
+  }
+
+  /** Sends `event` to the open pages of the Organisation, if any. */
+  async send(organisationId: OrganisationId, event: Event): Promise<void> {
+    const open = openRoomSockets(this.#ctx, this.#kind).some(
+      (socket) => socket.key === organisationId,
+    );
+    if (open) await this.room(organisationId).send(event);
+  }
+
+  /**
+   * The route of the socket, for the Organisation actor. The actor finds the
+   * room of a socket after a wake through `socketRoom`.
+   */
+  route(): CollaborationRoomRoute {
+    return (pathname) => {
+      const organisationId = organisationOfPath(this.#path, pathname);
+      if (organisationId === null) return null;
+      return {
+        checksOrganisationRecord: true,
+        authorize: async (request, env) => {
+          const authorized = await authorizeOrganisationSocket(
+            request,
+            env,
+            organisationId,
+            this.#role,
+          );
+          if (!authorized.ok) return authorized;
+          return {
+            ok: true,
+            organisationId: authorized.organisationId,
+            respond: (scope) =>
+              this.open(
+                authorized,
+                scope,
+                collaborationSocketFeatures(request),
+              ),
+          };
+        },
+      };
+    };
+  }
+}
+
+/** The Organisation that the first group of `path` names, or null. */
+function organisationOfPath(
+  path: RegExp,
+  pathname: string,
+): OrganisationId | null {
+  const raw = path.exec(pathname)?.[1];
+  if (raw === undefined) return null;
+  try {
+    const organisationId = parseOrganisationId(decodeURIComponent(raw));
+    return organisationId.ok ? organisationId.value : null;
+  } catch {
+    return null;
   }
 }

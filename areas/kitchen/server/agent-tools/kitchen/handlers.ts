@@ -33,6 +33,7 @@ import {
   saveRecipeDraft,
   type RecipeSaveResult,
 } from "../../recipe-commands";
+import { recipeSheetChanged } from "../../actors/recipe-sheet-rooms";
 import {
   parseSupplierCreation,
   registerSupplier,
@@ -233,15 +234,23 @@ export async function saveRecipeForEmbeddedHarness(
       operationId,
       result:
         "The recipe is saved as a new revision. Earlier production keeps its revision. Call recipe_read to see it.",
-      run: async (key) =>
-        recipeSaveRefusal(
-          await saveRecipeDraft(
-            work.context,
-            // A new recipe's id comes from the call, so a repeat finds it.
-            { ...request, recipeId: request.recipeId ?? `recipe_${key}` },
-            key,
-          ),
-        ),
+      run: async (key) => {
+        const saved = await saveRecipeDraft(
+          work.context,
+          // A new recipe's id comes from the call, so a repeat finds it.
+          { ...request, recipeId: request.recipeId ?? `recipe_${key}` },
+          key,
+        );
+        // The open Recipes pages hear of the revision (Plan 111).
+        if (saved.ok)
+          await recipeSheetChanged(
+            env,
+            execution.scope,
+            [saved.recipeId],
+            work.member.userId,
+          );
+        return recipeSaveRefusal(saved);
+      },
       settled: context.commerce.queueCommerceFeedRead.bind(
         null,
         env,

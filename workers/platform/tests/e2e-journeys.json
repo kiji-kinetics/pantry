@@ -162,6 +162,7 @@
         "chat-costs-commands",
         "costs-google-sheets-sync",
         "recipes",
+        "recipe-sheet-room",
         "production-plan-*",
         "schedule-runs",
         "chat-kitchen-observation",

@@ -87,11 +87,27 @@ function ingredientOption(choice: IngredientChoice): React.ReactNode {
   );
 }
 
+/**
+ * The `data-sheet-key` of a cell of a recipe sheet (Plan 111): the recipe,
+ * the ingredient of the row and the column, so that another person's
+ * pointer and selection find the same cell. A row with no ingredient has
+ * none.
+ */
+export function recipeCellKey(
+  recipeId: string,
+  itemId: string,
+  column: string,
+): string | undefined {
+  return itemId === "" ? undefined : `${recipeId}:${itemId}:${column}`;
+}
+
 /** The cell that chooses the ingredient of a row. A part links to its recipe. */
 export function IngredientCell(
   props: Readonly<{
     words: Words;
     rowIndex: number;
+    /** The recipe whose sheet shows the row, for its cell key. */
+    recipeId: string;
     /** The number of the ingredient in the grid, from 1. */
     number: number;
     itemId: string;
@@ -126,6 +142,11 @@ export function IngredientCell(
           className="sheet-cell-select"
           data-sheet-row={rowIndex}
           data-sheet-col="ingredient"
+          data-sheet-key={recipeCellKey(
+            props.recipeId,
+            props.itemId,
+            "ingredient",
+          )}
           aria-label={words.ingredientNumber(props.number)}
           onKeyDown={(event) => {
             handleSheetKeyDown(event, rowIndex, "ingredient");
@@ -183,6 +204,8 @@ export function IngredientCell(
 export function unitCell(
   props: Readonly<{
     rowIndex: number;
+    /** The cell key of the cell (`recipeCellKey`). */
+    sheetKey: string | undefined;
     label: string;
     unit: CostUnit | null;
     /** The base unit of the item of the row; undefined with no item. */
@@ -224,6 +247,7 @@ export function unitCell(
           className="sheet-cell-select"
           data-sheet-row={rowIndex}
           data-sheet-col="unit"
+          data-sheet-key={props.sheetKey}
           aria-label={props.label}
           onKeyDown={(event) => {
             handleSheetKeyDown(event, rowIndex, "unit");

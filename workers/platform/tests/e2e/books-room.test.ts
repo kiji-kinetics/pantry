@@ -9,13 +9,12 @@
 // `access_revoked`. The room stores nothing: an open, a pointer, a selection
 // and a close change no row but the sweep row of the Actor, and the next
 // sweep deletes that row.
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import {
   COLLABORATION_POINTER_ANCHOR_QUERY,
   createPresenceProtocol,
-  type CollaborationParticipant,
 } from "@kiji-kinetics/collaboration";
 import {
   BOOKS_ROOM_SPEC,
@@ -23,19 +22,21 @@ import {
   type BooksSelection,
 } from "@kiji-kinetics/area-books-contract/ui/books-room";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
-import type { OrganisationDO } from "../../src/actors/organisation";
 
 import { addReceipt, books, entryId, month, photo } from "./books-support";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 import {
   closeSocket,
-  controlReadHeaders,
   dueSocketSweepNow,
   nextCloseCode,
   openSocket,
-  PUBLIC_ORIGIN,
 } from "./hibernatable-socket-support";
+import {
+  changedRows,
+  PresencePage,
+  readSocketSweep,
+  socketStatus,
+} from "./presence-room-support";
 import { installMemoryFixture, joinMember } from "./memory-support";
 import { fixtureDatabase } from "./organisation-database";
 import {
@@ -49,69 +50,11 @@ const PROTOCOL = createPresenceProtocol<BooksSelection, BooksRoomEvent>(
   BOOKS_ROOM_SPEC,
 );
 
-type Participant = CollaborationParticipant<BooksSelection>;
+type BooksPage = PresencePage<BooksSelection, BooksRoomEvent>;
 
-/** One page of the Books, as the room sees it: its frames and its people. */
-class BooksPage {
-  readonly frames: string[] = [];
-  readonly changed: (string | null)[] = [];
-  readonly failures: string[] = [];
-  participants: readonly Participant[] = [];
-  sessionId: string | null = null;
-  access: "read" | "edit" | null = null;
-
-  constructor(readonly socket: WebSocket) {
-    socket.addEventListener("message", (event: MessageEvent) => {
-      if (typeof event.data !== "string") return;
-      this.frames.push(event.data);
-      const parsed = PROTOCOL.parseServerMessage(event.data);
-      if (!parsed.ok) return;
-      const message = parsed.value as Readonly<Record<string, unknown>>;
-      switch (message.kind) {
-        case "joined":
-          this.sessionId = message.sessionId as string;
-          this.access = message.access as "read" | "edit";
-          return;
-        case "presence_changed":
-          this.participants = message.participants as readonly Participant[];
-          return;
-        case "failure":
-          this.failures.push(message.code as string);
-          return;
-        case "changed":
-          this.changed.push(message.month as string | null);
-          return;
-      }
-    });
-  }
-
-  join(): void {
-    this.socket.send(PROTOCOL.encodeClientMessage({ kind: "join" }));
-  }
-
-  select(selection: BooksSelection | null): void {
-    this.socket.send(
-      PROTOCOL.encodeClientMessage({
-        kind: "presence_update",
-        state: selection === null ? "viewing" : "editing",
-        selection,
-      }),
-    );
-  }
-
-  point(x: number, y: number, anchor: string): void {
-    this.socket.send(
-      PROTOCOL.encodeClientMessage({
-        kind: "pointer_update",
-        position: { x, y },
-        anchor,
-      }),
-    );
-  }
-
-  other(sessionId: string | null): Participant | undefined {
-    return this.participants.find((each) => each.sessionId === sessionId);
-  }
+/** The months that the room told a page of, in order. */
+function changed(page: BooksPage): (string | null)[] {
+  return page.events.map((event) => event.month);
 }
 
 const NOVEMBER = "2026-11";
@@ -178,8 +121,14 @@ it(
     let ownerPage: BooksPage | null = null;
     let adminPage: BooksPage | null = null;
     const opened = await meter.during(async () => {
-      ownerPage = new BooksPage(await openSocket(url, owner.session));
-      adminPage = new BooksPage(await openSocket(url, admin.session));
+      ownerPage = new PresencePage(
+        await openSocket(url, owner.session),
+        PROTOCOL,
+      );
+      adminPage = new PresencePage(
+        await openSocket(url, admin.session),
+        PROTOCOL,
+      );
       ownerPage.join();
       adminPage.join();
       await expect.poll(() => ownerPage?.participants.length).toBe(2);
@@ -253,7 +202,7 @@ it(
       crypto.randomUUID(),
     );
     expect(first.status, JSON.stringify(first.body)).toBe(200);
-    await expect.poll(() => adminOn.changed).toEqual([NOVEMBER]);
+    await expect.poll(() => changed(adminOn)).toEqual([NOVEMBER]);
     const late = await books(
       fixture,
       admin,
@@ -290,7 +239,7 @@ it(
         ),
       ),
     );
-    await expect.poll(() => ownerOn.changed.length).toBe(1 + 7);
+    await expect.poll(() => changed(ownerOn).length).toBe(1 + 7);
 
     // 7. A receipt from the Register and an expense that the agent puts in
     //    the books as a row that waits: each tells the pages of its month.
@@ -303,8 +252,8 @@ it(
       "drawer",
     );
     expect(receipt.status, JSON.stringify(receipt.body)).toBe(200);
-    await expect.poll(() => adminOn.changed.at(-1)).toBe(today.slice(0, 7));
-    const beforeAgent = adminOn.changed.length;
+    await expect.poll(() => changed(adminOn).at(-1)).toBe(today.slice(0, 7));
+    const beforeAgent = changed(adminOn).length;
     const journey = installScriptedModel({
       STAGEMILK: {
         tool: "ledger_draft_propose",
@@ -325,8 +274,8 @@ it(
     expect(lastScriptedOutput(journey, "STAGEMILK")).toContain(
       "waits on the Books page",
     );
-    await expect.poll(() => adminOn.changed.length).toBe(beforeAgent + 1);
-    expect(adminOn.changed.at(-1)).toBe(today.slice(0, 7));
+    await expect.poll(() => changed(adminOn).length).toBe(beforeAgent + 1);
+    expect(changed(adminOn).at(-1)).toBe(today.slice(0, 7));
 
     // No frame of the room carries a memo, a payee or an amount.
     const frames = [...ownerOn.frames, ...adminOn.frames].join("\n");
@@ -357,8 +306,8 @@ it(
       rowsOfPresence: changedRows(presence),
       pointerFramesIn20Seconds: pointerFrames,
       d1StatementsIn20Seconds: pointerStatements,
-      signalsToOwner: ownerOn.changed,
-      signalsToAdmin: adminOn.changed,
+      signalsToOwner: changed(ownerOn),
+      signalsToAdmin: changed(adminOn),
       staleSave: late.body,
       adminFailures: adminOn.failures,
     };
@@ -374,34 +323,6 @@ it(
   },
 );
 
-/** The status of a socket request that the route may refuse. */
-async function socketStatus(
-  url: string,
-  session: IssuedControlSession,
-): Promise<number> {
-  const response = await exports.default.fetch(url, {
-    headers: {
-      ...controlReadHeaders(session),
-      Upgrade: "websocket",
-      Origin: PUBLIC_ORIGIN,
-    },
-  });
-  response.webSocket?.accept();
-  response.webSocket?.close(1000, "refused");
-  return response.status;
-}
-
-/** The rows that each object changed, without the lines of zero. */
-function changedRows(
-  counts: Readonly<Record<string, number>>,
-): Record<string, number> {
-  return Object.fromEntries(
-    Object.entries(counts).filter(
-      ([line, amount]) => amount !== 0 && line.startsWith("rows "),
-    ),
-  );
-}
-
 async function changeRole(
   organisationId: OrganisationId,
   userId: string,
@@ -413,16 +334,4 @@ async function changeRole(
     )
     .bind(role, organisationId, userId)
     .run();
-}
-
-function readSocketSweep(
-  _instance: OrganisationDO,
-  state: DurableObjectState,
-): number | null {
-  const row = state.storage.sql
-    .exec<{ due_at: number }>(
-      "SELECT due_at FROM hibernatable_socket_sweep WHERE singleton = 1",
-    )
-    .toArray()[0];
-  return row?.due_at ?? null;
 }

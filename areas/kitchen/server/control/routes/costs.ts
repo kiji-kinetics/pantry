@@ -27,6 +27,7 @@ import {
   resolveInventoryMutation,
   type InventoryControlMutation,
 } from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
+import { recipeSheetChanged } from "../../actors/recipe-sheet-rooms";
 
 export async function handleCosts(
   request: Request,
@@ -307,6 +308,13 @@ function saveContext(
     idempotencyKey: mutation.boundary.idempotencyKey,
     nowMs: Date.now(),
     settle: controlSessionCostsSheetSettlement(env, mutation.authorized),
+    recipesChanged: (recipeIds: readonly string[]) =>
+      recipeSheetChanged(
+        env,
+        mutation.authorized.executionScope,
+        recipeIds,
+        mutation.identity.userId,
+      ),
   };
 }
 

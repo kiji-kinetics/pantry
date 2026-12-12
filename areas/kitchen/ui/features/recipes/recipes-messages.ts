@@ -87,6 +87,18 @@ export const RECIPES_MESSAGES = defineMessages({
     },
     noPrice: "No price yet",
     unsaved: "Not saved",
+    // The other people on the page and their saves (Plan 111).
+    room: {
+      region: "People in the recipes",
+      savedBy: (name: string, recipe: string) =>
+        `${name} saved a new revision of ${recipe}.`,
+      savedOne: (recipe: string) => `${recipe} has a new revision.`,
+      savedMany: (count: number) =>
+        count === 1
+          ? "A recipe has a new revision."
+          : `${count} recipes have a new revision.`,
+      load: "Load it",
+    },
     lifecycle: {
       draft: "Draft",
       active: "Active",
@@ -267,6 +279,17 @@ export const RECIPES_MESSAGES = defineMessages({
     },
     noPrice: "価格が未設定",
     unsaved: "未保存",
+    room: {
+      region: "レシピを開いている人",
+      savedBy: (name, recipe) =>
+        `${name}さんが「${recipe}」の新しい版を保存しました。`,
+      savedOne: (recipe) => `「${recipe}」に新しい版があります。`,
+      savedMany: (count) =>
+        count === 1
+          ? "レシピに新しい版があります。"
+          : `${count}件のレシピに新しい版があります。`,
+      load: "読み込む",
+    },
     lifecycle: {
       draft: "下書き",
       active: "有効",

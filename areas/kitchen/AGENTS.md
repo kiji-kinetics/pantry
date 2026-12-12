@@ -16,6 +16,11 @@ particular to this area.
 - **Agent tool families** (`server/agent-tools/`): `bakery`, `costs`, `kitchen`.
 - **Portal features** (`ui/features/`): `bakes`, `costs`, `production-run`, `recipes`,
   `workflow-simulator`.
+- **Rooms of the Organisation actor** (`server/actors/`): the Costs sheet, the production
+  plan, the workflow canvas and draft (`kitchen-collaboration-rooms.ts`), and the room of
+  the Recipes page (`recipe-sheet-rooms.ts`, Plan 111). Each save of a recipe revision
+  calls `recipeSheetChanged`: the recipes route, the Costs save and the agent's
+  `recipe_save`. A new path that saves a revision calls it too.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas kitchen`, or
   [the layers page](../../docs/layers.md).
 

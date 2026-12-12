@@ -2,8 +2,9 @@
 
 Status: accepted by the owner on 11 December 2026, with the default of each decision (see
 "Decisions of the owner"). Phase 1 is on `dev` (`7fdd1b5b1`, 12 December 2026), with the
-pointer anchor in its first release (read only). Phase 2 (the Books) is built on the branch
-`plan-111-sheet-multiplayer`; phases 3 and 4 are not built. Nothing is released. Phase 2
+pointer anchor in its first release (read only). Phase 2 (the Books) is on `dev` too
+(`b19735a30`). Phase 3 (the recipe sheets) is built on the branch
+`plan-111-sheet-multiplayer`; phase 4 is not built. Nothing is released. Phase 2
 measured three facts that differ from this plan; each line below gives the measured number:
 the `changed` frame carries no sequence number, an open writes two rows, and a check of
 access reads about five D1 statements. The facts are from `origin/dev` `79b52b1bb`. This plan follows Plan 110 (the Books)
@@ -224,11 +225,17 @@ most two times in 10 s, not 40 times a second. Costs gets this too.
 ### 5. The recipe sheets
 
 - One `PresenceRoom` for each recipe, of a new kind `recipe_sheet`, with the access check of
-  the recipe routes.
+  the recipe routes. Built: one room for the Recipes page of each Organisation, and the
+  selection names the open recipe. A room for each recipe hides where the other people
+  are, so Follow (phase 4) could not open their recipe, and each open and close of a
+  sheet opened a socket.
 - The pointer, the cell mark and the chips as on the Books.
 - The draft of a person stays the person's own. After a save, the room sends `changed`, and
   each other page shows one line: "Mina saved a new revision" with **Load it**. The page
-  does not replace a draft that a person types in.
+  does not replace a draft that a person types in. Built: `changed` carries the recipe and
+  the user who saved it. A save on the Recipes page, a quantity save of Costs & margins
+  and the agent's `recipe_save` each send it. A page reads the recipes after each reopen
+  of its socket and shows the line for each recipe whose revision changed.
 
 ### 6. Follow a person
 

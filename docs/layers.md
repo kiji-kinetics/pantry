@@ -440,10 +440,11 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen/contract
 
-- Folders: 4
+- Folders: 5
   - `areas/kitchen/contract/server/`
   - `areas/kitchen/contract/server/agent-tools/bakery/`
   - `areas/kitchen/contract/server/agent-tools/kitchen/`
+  - `areas/kitchen/contract/ui/`
   - `areas/kitchen/contract/ui/features/`
 - Packages: `areas/kitchen/contract`
 

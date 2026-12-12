@@ -30,7 +30,7 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 import { readImageForm } from "@kiji-kinetics/control/worker/image-form";
 import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
-import { authorizeOrganisationSocket } from "@kiji-kinetics/control/worker/admission/organisation-socket";
+import { forwardRoomSocket } from "@kiji-kinetics/collaboration/worker/room-signal";
 import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { booksChanged } from "../../actors/books-collaboration-rooms";
 import type { BooksScope } from "../../ledger-scope";
@@ -116,8 +116,19 @@ export async function handleBooksControlRoute(
 ): Promise<Response> {
   const [first, second, third, fourth] = route.rest;
   // The room of the Books page lives in the Organisation actor (Plan 111).
-  if (first === "socket" && route.rest.length === 1)
-    return openBooksSocket(request, env, route);
+  if (first === "socket" && route.rest.length === 1) {
+    const organisationId = parseOrganisationId(route.organisationIdRaw);
+    // The socket of the Books room: an admin or the owner (Plan 111).
+    return organisationId.ok
+      ? forwardRoomSocket(
+          request,
+          env,
+          organisationId.value,
+          "admin",
+          "books_unavailable",
+        )
+      : controlError("not_found", 404);
+  }
   const mutation = request.method === "POST";
   if (!mutation && request.method !== "GET")
     return controlError("method_not_allowed", 405);
@@ -354,36 +365,6 @@ function answer<T>(result: Result<T, BooksFailure>): Response {
  * now and fills when the read ends. A start that fails leaves the row for a
  * person: a photo never stops an expense.
  */
-/**
- * The socket of the Books room: an admin or the owner, from the Portal's
- * origin. The Organisation actor checks the same again and holds the room.
- */
-async function openBooksSocket(
-  request: Request,
-  env: Env,
-  route: BooksControlRoute,
-): Promise<Response> {
-  const organisationId = parseOrganisationId(route.organisationIdRaw);
-  if (!organisationId.ok) return controlError("not_found", 404);
-  const authorized = await authorizeOrganisationSocket(
-    request,
-    env,
-    organisationId.value,
-    "admin",
-  );
-  if (!authorized.ok) return authorized.response;
-  try {
-    const organisation = await requireActiveOrganisationActor({
-      env,
-      organisationId: organisationId.value,
-      now: Date.now(),
-    });
-    return await organisation.fetch(request);
-  } catch {
-    return controlError("books_unavailable", 503);
-  }
-}
-
 async function startReceiptRead(
   env: Env,
   authorized: AuthorizedOrganisationRequest,

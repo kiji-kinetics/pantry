@@ -12,7 +12,7 @@ import {
   handlePurchasingControlRoute,
   type PurchasingControlAction,
 } from "./purchasing";
-import { handleRecipes } from "./recipes";
+import { handleRecipes, openRecipeSheetSocket } from "./recipes";
 
 /**
  * The Kitchen routes under `commerce/`: the bakery sample and scenarios,
@@ -30,6 +30,7 @@ export type KitchenCommerceRoute =
       action: BakeryAction;
     }>
   | Readonly<{ kind: "recipes"; organisationIdRaw: string }>
+  | Readonly<{ kind: "recipeSheetSocket"; organisationIdRaw: string }>
   | Readonly<{ kind: "costs"; organisationIdRaw: string }>
   | Readonly<{ kind: "inventoryProduction"; organisationIdRaw: string }>
   | Readonly<{
@@ -103,6 +104,9 @@ export function matchKitchenCommerceRoute(
       organisationIdRaw: supplierCreation,
       action: "create_supplier",
     };
+  const recipeSocket = organisationPath(pathname, "commerce/recipes/socket");
+  if (recipeSocket !== null)
+    return { kind: "recipeSheetSocket", organisationIdRaw: recipeSocket };
   const recipes = organisationPath(pathname, "commerce/recipes");
   if (recipes !== null) return { kind: "recipes", organisationIdRaw: recipes };
   const costs = organisationPath(pathname, "commerce/costs");
@@ -164,6 +168,8 @@ export function handleKitchenCommerceRoute(
       );
     case "recipes":
       return handleRecipes(request, env, route.organisationIdRaw);
+    case "recipeSheetSocket":
+      return openRecipeSheetSocket(request, env, route.organisationIdRaw);
     case "costs":
       return handleCosts(request, env, route.organisationIdRaw);
     case "inventoryDeliveries":

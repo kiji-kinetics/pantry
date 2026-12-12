@@ -479,6 +479,7 @@
     "workers/platform/src/actors/simulation-job.ts": "workers/platform",
     "workers/platform/src/actors/organisation.ts": "workers/platform",
     "workers/platform/src/actors/organisation/organisation-actor-base.ts": "workers/platform",
+    "workers/platform/src/actors/organisation/page-rooms.ts": "workers/platform",
     "workers/platform/src/actors/organisation/schema.ts": "workers/platform",
     "workers/platform/src/agent-tools/registry.ts": "workers/platform",
     "workers/platform/src/agent-tools/session-wiring.ts": "workers/platform",

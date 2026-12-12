@@ -60,6 +60,7 @@ export type CollaborationRoomKind =
   | "menu_draft"
   | "product_description"
   | "production_plan"
+  | "recipe_sheet"
   | "workflow_canvas"
   | "workflow_draft";
 
@@ -891,6 +892,7 @@ const ROOM_KINDS: ReadonlySet<string> = new Set<CollaborationRoomKind>([
   "menu_draft",
   "product_description",
   "production_plan",
+  "recipe_sheet",
   "workflow_canvas",
   "workflow_draft",
 ]);

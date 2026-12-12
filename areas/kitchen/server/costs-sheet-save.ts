@@ -103,6 +103,8 @@ type CommerceContext = Readonly<{
   idempotencyKey: string;
   nowMs: number;
   settle: CostsSheetSettlement;
+  /** Tells the open Recipes pages of the recipes with a new revision. */
+  recipesChanged(recipeIds: readonly string[]): Promise<void>;
 }>;
 
 const NOTHING_SAVED: CostsSheetSaved = { offerIds: [], inventoryItemIds: [] };
@@ -165,6 +167,7 @@ export async function saveCostsSheet(
     );
     savedRecipeIds = recipes.savedRecipeIds;
     failure = recipes.failure;
+    await input.recipesChanged(savedRecipeIds);
   }
   const rowsSaved =
     failure === null ? await writeRowSaves(input, rowSaves.all) : null;
@@ -266,7 +269,11 @@ export async function saveSupplyCost(
   input: Omit<CommerceContext, "db"> & Readonly<{ write: SupplyCostWrite }>,
 ): Promise<
   Result<
-    Readonly<{ entryId: string; entryRevision: number; merchantRevision: number }>,
+    Readonly<{
+      entryId: string;
+      entryRevision: number;
+      merchantRevision: number;
+    }>,
     CostsSaveRefusal
   >
 > {
@@ -490,7 +497,9 @@ function productIdsOfOffers(
   return productIdByOfferId;
 }
 
-function activeProductIds(snapshot: CommerceStockSnapshot): ReadonlySet<string> {
+function activeProductIds(
+  snapshot: CommerceStockSnapshot,
+): ReadonlySet<string> {
   return new Set(
     snapshot.commerce.resources.products
       .filter((product) => product.status === "active")

@@ -2,6 +2,9 @@ import { parseRecipeWrite } from "@kiji-kinetics/kitchen-control-api";
 import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
 import { recipeCollectionOf } from "../../recipe-commands";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
+import { forwardRoomSocket } from "@kiji-kinetics/collaboration/worker/room-signal";
+import { recipeSheetChanged } from "../../actors/recipe-sheet-rooms";
 import {
   controlError,
   controlJson,
@@ -78,10 +81,38 @@ export async function handleRecipes(
   if (!result.ok) return controlError("commerce_unavailable", 503);
   if (result.value.outcome === "rejected")
     return controlJson({ ok: false, error: result.value.error.code }, 409);
+  const authorized = mutation.value.authorized;
+  await recipeSheetChanged(
+    env,
+    authorized.executionScope,
+    [action.recipe.recipeId],
+    authorized.authenticated.session.userId,
+  );
   return finishInventoryOperation(request, env, mutation.value, {
     ok: true,
     result: result.value,
   });
+}
+
+/**
+ * The socket of the room of the Recipes page (Plan 111): each member who
+ * reads the recipes, from the Portal's origin.
+ */
+export function openRecipeSheetSocket(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+): Promise<Response> {
+  const organisationId = parseOrganisationId(organisationIdRaw);
+  return organisationId.ok
+    ? forwardRoomSocket(
+        request,
+        env,
+        organisationId.value,
+        "viewer",
+        "recipes_unavailable",
+      )
+    : Promise.resolve(controlError("not_found", 404));
 }
 
 function recipeIdentity(id: string, recipe: RecipeRevision): boolean {

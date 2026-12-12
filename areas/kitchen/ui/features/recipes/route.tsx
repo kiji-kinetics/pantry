@@ -52,12 +52,20 @@ import {
 } from "@kiji-kinetics/ui/page-components";
 import { RECIPES_MESSAGES, type RecipesText } from "./recipes-messages";
 import {
+  Button,
   ProductThumb,
   SearchField,
   SegmentedChoice,
 } from "@kiji-kinetics/ui/index";
 import "./styles.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import type { RecipeSheetEvent } from "@kiji-kinetics/area-kitchen-contract/ui/recipe-sheet-room";
+import {
+  RecipePeople,
+  RecipePresenceLayer,
+  useRecipeRoom,
+  type RecipeRoom,
+} from "./recipes-presence";
 
 type Props = Readonly<{
   organisationId: string;
@@ -71,6 +79,10 @@ type WorkspaceProps = Props &
     /** Whether the sheets show the method: an account preference. */
     methodShown: boolean;
     showMethod(shown: boolean): void;
+    /** The other people on the page (Plan 111). */
+    room: RecipeRoom;
+    /** The row whose sheet is open changed: the room hears of it. */
+    opened(open: string | null): void;
   }>;
 type Submission = Readonly<{ body: RecipeWrite; key: string }>;
 type Operation =
@@ -78,6 +90,13 @@ type Operation =
   | { kind: "saving"; submission: Submission }
   | { kind: "uncertain"; submission: Submission; message: string }
   | { kind: "failed"; message: string };
+/** A new revision that another person saved, which this page has not read. */
+type Revision = Readonly<{
+  /** The order of the signal on this page, to know which reads include it. */
+  seq: number;
+  recipeId: string;
+  by: string | null;
+}>;
 /** The changes of one recipe that are not saved, and the state of their save. */
 type Sheet = Readonly<{
   draft: RecipeDraft;
@@ -101,6 +120,8 @@ type State =
       sheets: ReadonlyMap<string, Sheet>;
       units: EntryUnits;
       notice: string;
+      /** The revisions that other people saved since the last read. */
+      revisions: readonly Revision[];
     });
 type Ready = Variant<State, "ready">;
 /** One recipe of the page: a saved recipe, or a new one that is not saved. */
@@ -121,6 +142,10 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   private readonly openRow = React.createRef<HTMLLIElement>();
   /** A link in a sheet opened another recipe: its row comes into view. */
   private jumped = false;
+  /** The order of the last revision signal of the room. */
+  private revisionSeq = 0;
+  /** The recipes that this page saves now: their signals are its own. */
+  private readonly ownSaves = new Set<string>();
   hasUnsavedChanges(): boolean {
     return this.state.kind === "ready" && this.state.sheets.size > 0;
   }
@@ -130,6 +155,9 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     void this.load();
   }
   componentDidUpdate(_: WorkspaceProps, previous: State): void {
+    const open = this.state.kind === "ready" ? this.state.open : null;
+    if ((previous.kind === "ready" ? previous.open : null) !== open)
+      this.props.opened(open);
     // A link to one recipe shows its sheet, also far down the list.
     if (
       (previous.kind === "loading" && this.state.kind === "ready") ||
@@ -168,6 +196,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           sheets: new Map(),
           units: readEntryUnits(this.props.organisationId),
           notice: "",
+          revisions: [],
         });
     } catch (error) {
       if (this.mounted)
@@ -175,20 +204,85 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     }
   }
   /**
-   * Reads the recipes again after a save and keeps the changes that are not
-   * saved. `saved` names the recipe whose changes are now a revision.
+   * Another person saved a new revision (Plan 111). The page shows a line
+   * with **Load it**, and changes nothing else: a sheet that the person
+   * types in stays as it is.
    */
-  private async reload(saved: string): Promise<void> {
+  revised(event: RecipeSheetEvent): void {
+    if (
+      this.ownSaves.has(event.recipeId) &&
+      event.by !== null &&
+      event.by === this.props.room.self
+    )
+      return;
+    const seq = ++this.revisionSeq;
+    this.update((state) => ({
+      revisions: [
+        ...state.revisions.filter(
+          (revision) => revision.recipeId !== event.recipeId,
+        ),
+        { seq, recipeId: event.recipeId, by: event.by },
+      ],
+    }));
+  }
+  /**
+   * The socket opened again: a revision may have come while it was closed.
+   * The page reads the recipes, and shows the line for each recipe whose
+   * revision is not the one that the page shows.
+   */
+  async checkRevisions(): Promise<void> {
+    let library: RecipeLibrary;
+    try {
+      library = await readRecipeLibrary(this.props.organisationId);
+    } catch {
+      return;
+    }
+    if (!this.mounted || this.state.kind !== "ready") return;
+    const shown = new Map(
+      this.state.collection.recipes.map((recipe) => [
+        recipe.recipeId,
+        recipe.revision,
+      ]),
+    );
+    for (const recipe of library.collection.recipes)
+      if (shown.get(recipe.recipeId) !== recipe.revision)
+        this.revised({ kind: "changed", recipeId: recipe.recipeId, by: null });
+  }
+  /** Shows the sheet of a row that the room names, from a chip. */
+  showRow(id: string): void {
+    this.showCard(null);
+    this.show(id);
+  }
+  /** The name of a row as it is saved: a recipe, or a set of flavours. */
+  rowName(id: string): string {
+    const state = this.state;
+    const recipe = state.kind === "ready" ? savedRecipe(state, id) : undefined;
+    if (recipe === undefined) return this.text.sheet.newRecipe;
+    const draft = recipeDraft(recipe, {});
+    return draft.flavour?.setName.trim() || draft.name;
+  }
+  /**
+   * Reads the recipes again and keeps the changes that are not saved: after
+   * a save, `saved` names the recipe whose changes are now a revision; null
+   * loads the revisions of other people. A sheet whose recipe has a newer
+   * revision keeps its changes, and its save then needs a clear yes.
+   */
+  private async reload(saved: string | null): Promise<void> {
+    const seen = this.revisionSeq;
     let library: RecipeLibrary;
     try {
       library = await readRecipeLibrary(this.props.organisationId);
     } catch (error) {
       if (!this.mounted) return;
-      this.update((state) => ({
-        sheets: without(state.sheets, saved),
-        creating: state.creating === saved ? null : state.creating,
-        notice: this.text.sheet.savedWith(recipeError(error)),
-      }));
+      this.update((state) =>
+        saved === null
+          ? { notice: recipeError(error) }
+          : {
+              sheets: without(state.sheets, saved),
+              creating: state.creating === saved ? null : state.creating,
+              notice: this.text.sheet.savedWith(recipeError(error)),
+            },
+      );
       return;
     }
     if (!this.mounted) return;
@@ -216,10 +310,36 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       return {
         ...library,
         sheets,
-        creating: state.creating === saved ? null : state.creating,
-        notice: this.text.saved,
+        creating:
+          saved !== null && state.creating === saved ? null : state.creating,
+        notice: saved === null ? "" : this.text.saved,
+        // The read holds each revision whose signal came before it started.
+        revisions: state.revisions.filter((revision) => revision.seq > seen),
       };
     });
+  }
+  /** The line of the revisions that other people saved, with **Load it**. */
+  private revisionLine(state: Ready): React.ReactNode {
+    const text = this.text.room;
+    const ids = state.revisions.map((revision) => revision.recipeId);
+    const only = state.revisions.length === 1 ? state.revisions[0] : undefined;
+    const recipe =
+      only === undefined ? undefined : savedRecipe(state, only.recipeId);
+    const name = only?.by == null ? null : this.props.room.nameOf(only.by);
+    const words =
+      recipe === undefined
+        ? text.savedMany(ids.length)
+        : name === null
+          ? text.savedOne(recipe.name)
+          : text.savedBy(name, recipe.name);
+    return (
+      <div className="recipes-revision" role="status">
+        <span>{words}</span>
+        <Button variant="secondary" onClick={() => void this.reload(null)}>
+          {text.load}
+        </Button>
+      </div>
+    );
   }
   /** The view of every sheet: the costs alone, or the costs and the method. */
   private chooseView(view: "costs" | "method"): void {
@@ -464,6 +584,18 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     };
     if (sheet.operation.kind === "saving") return;
     if (!state.sheets.has(id)) this.change(id, sheet.draft);
+    this.ownSaves.add(id);
+    try {
+      await this.saveSheet(state, id, sheet);
+    } finally {
+      this.ownSaves.delete(id);
+    }
+  }
+  private async saveSheet(
+    state: Ready,
+    id: string,
+    sheet: Sheet,
+  ): Promise<void> {
     const text = this.text.sheet;
     if (
       sheet.draft.flavour !== null &&
@@ -880,13 +1012,29 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
               onChange={this.chooseView.bind(this)}
             />
           </div>
-          {this.props.canEdit && (
-            <button className="primary-button" onClick={this.create.bind(this)}>
-              {text.create}
-            </button>
-          )}
+          <div className="recipes-toolbar-actions">
+            <RecipePeople
+              room={this.props.room}
+              label={text.room.region}
+              listLabel={text.title}
+              rowName={this.rowName.bind(this)}
+              onJump={this.showRow.bind(this)}
+            />
+            {this.props.canEdit && (
+              <button
+                className="primary-button"
+                onClick={this.create.bind(this)}
+              >
+                {text.create}
+              </button>
+            )}
+          </div>
         </div>
-        <p role="status">{state.notice}</p>
+        {state.revisions.length > 0 ? (
+          this.revisionLine(state)
+        ) : (
+          <p role="status">{state.notice}</p>
+        )}
         {visible.length === 0 ? (
           <p>
             {state.collection.recipes.length === 0 ? text.none : text.noMatch}
@@ -1003,25 +1151,38 @@ function matchesQuery(query: string, draft: RecipeDraft): boolean {
 
 export function RecipesPage(props: Props): React.ReactNode {
   const workspace = React.useRef<RecipesWorkspace | null>(null);
+  const surface = React.useRef<HTMLDivElement>(null);
   const blocker = useBlocker(hasUnsavedRecipe.bind(null, workspace));
   const language = useLanguage();
   const [methodShown, showMethod] = useMethodShown();
+  const [open, setOpen] = React.useState<string | null>(null);
+  // Plan 111: the other people on the page, and their new revisions.
+  const room = useRecipeRoom({
+    organisationId: props.organisationId,
+    surface,
+    open,
+    changed: (event) => workspace.current?.revised(event),
+    rejoined: () => void workspace.current?.checkRevisions(),
+  });
   return (
-    <>
+    <div ref={surface} className="recipes-room">
       <RecipesWorkspace
         ref={workspace}
         {...props}
         language={language}
         methodShown={methodShown}
         showMethod={showMethod}
+        room={room}
+        opened={setOpen}
       />
+      <RecipePresenceLayer room={room} open={open} />
       {blocker.state === "blocked" && (
         <DraftLeaveDialog
           blocker={blocker}
           title={RECIPES_MESSAGES[language].leaveRecipe}
         />
       )}
-    </>
+    </div>
   );
 }
 function hasUnsavedRecipe(

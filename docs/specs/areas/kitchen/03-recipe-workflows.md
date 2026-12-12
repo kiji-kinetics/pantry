@@ -411,6 +411,27 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
     does it with `recipe_save`.
   - `recipe_read` gives `flavour` and the `flavour` of each step to the chat agent,
     and `recipe_save` takes both.
+- **The people on the page** (Plan 111, FND-10). The people who have the Recipes page
+  open see each other: a chip for each person, the recipe that each has open, and on
+  the same recipe the pointer and the cell that each selected. It is a room of presence
+  only, of the kind `recipe_sheet`, one for each Organisation
+  (`server/actors/recipe-sheet-rooms.ts`, the protocol in
+  `contract/ui/recipe-sheet-room.ts`, the page's part in
+  `ui/features/recipes/recipes-presence.tsx`). Each member who reads the recipes joins
+  it; a viewer joins with read access and shows no cell. A cell key is
+  `<recipeId>:<inventoryItemId>:<column>` (`recipeCellKey`): it names no quantity and
+  no name, and a row with no ingredient has none. A click on a chip opens the recipe
+  of that person and shows the cell.
+  - The draft of a person stays the person's own. After each new revision, from the
+    page, from Costs & margins or from the agent's `recipe_save`, the room sends
+    `changed` with the recipe and the person who saved it. Each other page shows one
+    line: "Mina saved a new revision of Brown butter financier." with **Load it**. The
+    page changes nothing before **Load it**, and **Load it** keeps each typed sheet: a
+    sheet whose recipe has a newer revision says so, and its save needs a clear yes.
+    The page that saved shows no line for its own save.
+  - A signal that did not arrive while the socket was closed is not lost: after each
+    reopen, the page reads the recipes and shows the line for each recipe whose
+    revision changed.
 - A recipe has a card for the bench (`recipe-card.tsx`): "Open the recipe card" in the
   foot of a sheet, or the address `?card=<recipe id>`, shows it in place of the list.
   The card shows the ingredients and the steps for one, two or three batches, and for
