@@ -278,6 +278,12 @@ sha256("ledger.export.v3\n" +` the canonical JSON of the head`)` and `hᵢ = sha
   it waits, its documents and lines. A line
   may lack its account, its tax category or its amount, but it names no code that the chart
   or the pack lacks. A draft changes no balance, and the export does not carry it.
+- A draft line may give its `taxAmount`: the tax that its source gave, such as the sum of
+  the tax of each receipt of a day (積上げ). It needs an amount and a tax category, and it
+  fits in the amount (`entry_line_invalid`). The draft keeps it (null when absent, also
+  for a line stored before the field), and a confirm that sends the line with the same
+  amount and category sends it back; the confirm posts the line with the tax that it
+  sends.
 - A draft is the machine `ledger_draft` (`src/draft.machine.ts`), owned by `src/drafts.ts`:
   `waiting`, then `posted` (`confirm`) or `dismissed` (`dismiss`). `revise` keeps it
   waiting with new values and the next version. Each decision and each revision carries

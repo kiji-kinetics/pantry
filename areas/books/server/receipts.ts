@@ -25,6 +25,7 @@ import {
 import {
   NOT_SET_UP,
   boundLedger,
+  ensureSubAccount,
   failure,
   fromLedger,
   personActor,
@@ -409,18 +410,14 @@ async function payerLine(
     };
   }
   const code = memberSubAccountCode(member.userId);
-  if (!payables.subAccounts.some((sub) => sub.code === code)) {
-    const name = member.name.trim().slice(0, 80) || "Member";
-    const added = await ledger.addSubAccount(booksId, {
-      accountCode: payables.code,
-      code,
-      nameJa: name,
-      nameEn: name,
-      role: "person",
-    });
-    if (!added.ok && added.code !== "sub_account_exists")
-      return { ok: false, error: failure(added) };
-  }
+  const name = member.name.trim().slice(0, 80) || "Member";
+  const added = await ensureSubAccount(ledger, booksId, payables, {
+    code,
+    nameJa: name,
+    nameEn: name,
+    role: "person",
+  });
+  if (!added.ok) return added;
   return {
     ok: true,
     value: { accountCode: payables.code, subAccountCode: code },

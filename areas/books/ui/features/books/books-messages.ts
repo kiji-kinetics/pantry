@@ -1,4 +1,7 @@
-import type { BooksReceiptCheck } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import type {
+  BooksDayCloseCheck,
+  BooksReceiptCheck,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
 /*
@@ -182,6 +185,27 @@ export const BOOKS_MESSAGES = defineMessages({
         date: "The date is after today or more than 60 days ago.",
         duplicate: "Another entry or row has the same shop, date and total.",
       } satisfies Readonly<Record<BooksReceiptCheck, string>>,
+      closedDay:
+        "Pantry did not post this closed day. Check the lines, then confirm.",
+      dayChecks: {
+        rate: "A sale is not at 8% or 10%.",
+        refund_rate:
+          "A refund is of an order with two tax rates. Choose its rate.",
+        charge:
+          "The day has a service fee, a tip or a rounding. Choose its account.",
+        capture_time:
+          "A payment has no time of payment. Its order is not in the lines.",
+        payment_kind:
+          "A payment is of an unknown kind. Its order is not in the lines.",
+        paid_across_days:
+          "An order was paid on two days. It is not in the lines.",
+        order_totals:
+          "The lines of an order do not add up to its total. It is not in the lines.",
+        currency: "The day is in a currency that is not the one of the books.",
+        balance: "The debits do not equal the credits.",
+        month_closed: "The month of the day is closed.",
+        posting: "The books refused the entry.",
+      } satisfies Readonly<Record<BooksDayCloseCheck, string>>,
       truncated:
         "This month has more than 5,000 entries. The journal shows the first 5,000.",
       showDocument: "Show the document",
@@ -513,6 +537,27 @@ export const BOOKS_MESSAGES = defineMessages({
         duplicate:
           "取引先・日付・総額が同じ仕訳または確認待ちの行がほかにあります。",
       } satisfies Readonly<Record<BooksReceiptCheck, string>>,
+      closedDay:
+        "Pantry はこの締めた日を記帳しませんでした。明細を見てから確認してください。",
+      dayChecks: {
+        rate: "税率が8%でも10%でもない売上があります。",
+        refund_rate:
+          "税率が二つある注文の返金があります。その税率を選んでください。",
+        charge:
+          "サービス料、チップ、または端数調整があります。勘定科目を選んでください。",
+        capture_time:
+          "支払時刻のない支払いがあります。その注文は明細に入っていません。",
+        payment_kind:
+          "種類の分からない支払いがあります。その注文は明細に入っていません。",
+        paid_across_days:
+          "二日にわたって支払われた注文があります。その注文は明細に入っていません。",
+        order_totals:
+          "明細の合計が総額と合わない注文があります。その注文は明細に入っていません。",
+        currency: "帳簿と違う通貨の日です。",
+        balance: "借方と貸方の合計が合いません。",
+        month_closed: "この日の月は締められています。",
+        posting: "帳簿がこの仕訳を受け付けませんでした。",
+      } satisfies Readonly<Record<BooksDayCloseCheck, string>>,
       truncated:
         "この月の仕訳は5,000件を超えています。仕訳帳には最初の5,000件を表示しています。",
       showDocument: "書類を表示",

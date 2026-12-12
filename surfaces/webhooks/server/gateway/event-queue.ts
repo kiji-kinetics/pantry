@@ -22,10 +22,7 @@ import {
   parseCaseId,
   parseOrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import {
-  traceLog,
-  traceWarn,
-} from "@kiji-kinetics/kernel/observability";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import { buildWorkflowAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import {
   handleContextProjectionQueueMessage,
@@ -39,6 +36,7 @@ import {
 import { assertNever } from "@kiji-kinetics/std";
 import {
   EVENT_QUEUE_RETRY_DELAY_SECONDS,
+  handleBooksDayCloseQueueMessage,
   handleEmailChangeQueueMessage,
   handleCommerceOutboxReconcileQueueMessage,
   pinnedAgentForAutomation,
@@ -212,6 +210,9 @@ export async function handleEventQueueMessage(
       return;
     case "context.file_projection.v1":
       await handleFileContextProjectionQueueMessage(message, env, parsed.value);
+      return;
+    case "books.day_close.v1":
+      await handleBooksDayCloseQueueMessage(message, env, parsed.value);
       return;
     default:
       assertNever(parsed.value);

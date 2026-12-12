@@ -18,7 +18,7 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import {
   BOOKS_SMALL_AMOUNT_LIMIT,
-  receiptReadReason,
+  booksReason,
   type BooksReceiptCheck,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
@@ -215,7 +215,7 @@ export async function fillReceiptRow(
     memo,
     counterparty,
     ...(registrationNumber === null ? {} : { registrationNumber }),
-    reason: receiptReadReason(failed),
+    reason: booksReason("receipt", failed),
     lines: [
       ...debits.map((line) => ({
         side: "debit" as const,

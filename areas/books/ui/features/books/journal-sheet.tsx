@@ -7,7 +7,7 @@ import {
   type LedgerLine,
 } from "@kiji-kinetics/ledger-contracts";
 import {
-  receiptReadChecks,
+  readBooksReason,
   type BooksMonthView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
@@ -733,13 +733,13 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
  * Sous Chef read, else the reason that its maker wrote.
  */
 function waitingReason(text: BooksText["journal"], reason: string): string {
-  const checks = receiptReadChecks(reason);
-  if (checks !== null)
-    return [
-      text.readReceipt,
-      ...checks.map((each) => text.readChecks[each]),
-    ].join(text.sentenceGap);
-  return reason === "" ? text.fillIn : reason;
+  const read = readBooksReason(reason);
+  if (read === null) return reason === "" ? text.fillIn : reason;
+  const sentences =
+    read.kind === "receipt"
+      ? [text.readReceipt, ...read.checks.map((each) => text.readChecks[each])]
+      : [text.closedDay, ...read.checks.map((each) => text.dayChecks[each])];
+  return sentences.join(text.sentenceGap);
 }
 
 /** What the bar shows for the selected cell of the journal. */

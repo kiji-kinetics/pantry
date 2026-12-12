@@ -13,7 +13,7 @@ import { encodeBase64, isRecord } from "@kiji-kinetics/std";
 import type { LedgerDraft } from "@kiji-kinetics/ledger-contracts";
 
 import { writeArtifact } from "./bake-support";
-import { receiptReadReason } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import { booksReason } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import {
   addReceipt,
@@ -355,7 +355,7 @@ it(
     );
     expect(misreadRow).toMatchObject({
       state: "waiting",
-      reason: receiptReadReason(["amounts"]),
+      reason: booksReason("receipt", ["amounts"]),
       registrationNumber: "T1234567890123",
       lines: [
         { accountCode: "supplies", amount: 2_760 },
@@ -371,13 +371,13 @@ it(
     );
     expect(noTaxRow).toMatchObject({
       state: "waiting",
-      reason: receiptReadReason(["tax"]),
+      reason: booksReason("receipt", ["tax"]),
     });
     const oldRow = await readRow(fixture, owner, photos.old, longAgo, "drawer");
     expect(oldRow).toMatchObject({
       state: "waiting",
       bookDate: longAgo,
-      reason: receiptReadReason(["date"]),
+      reason: booksReason("receipt", ["date"]),
     });
     const duplicateRow = await readRow(
       fixture,
@@ -388,7 +388,7 @@ it(
     );
     expect(duplicateRow).toMatchObject({
       state: "waiting",
-      reason: receiptReadReason(["duplicate"]),
+      reason: booksReason("receipt", ["duplicate"]),
     });
 
     // 7. The Corner shop with another spelling of its name: its T-number

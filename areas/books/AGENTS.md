@@ -27,7 +27,12 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   document search), `server/receipt-read.ts` (the one-time read of a receipt photo: its
   instructions, its answer, the fill of the row and the rule of D4 that posts it, under the
   limit that `books_binding` keeps; see "The checks of a read" below) and
-  `server/ledger-scope.ts` (the client of the books and the refusals). `server/actors/` holds
+  `server/ledger-scope.ts` (the client of the books, the refusals and `ensureSubAccount`).
+  `server/day-close.ts` posts a day that the shop closed (phase 2): the event queue gives
+  the close id (`books.day_close.v1` of `contract/server/day-close-queue.ts`, through the
+  port `booksDayCloseIntake`), Books reads the close through the port `booksShopDayClose`
+  (Commerce's `readShopDayClose`), and posts one entry with the source
+  `pantry.day_close`, or a row that waits with the codes of `booksReason("day_close", …)`. `server/actors/` holds
   the two actor parts of the read: the Organisation actor starts it after **Add a receipt**
   (`receipt-read.ts`), and the Session runs the turn (`receipt-read-turn.ts`).
   `server/month-pack.ts` streams the ZIP file of a month (phase 4): the engine's CSV files
@@ -121,7 +126,7 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   and not more than 60 days before it, on the clock of the books (`timeZone` of the books
   state, `ledgerLocalDate`). No other live entry or waiting row has the same shop, date and
   total. A row that waits names the failed checks in its reason
-  (`receiptReadReason` of the contract: `tax`, `amounts`, `date`, `duplicate`), and the page
+  (`booksReason("receipt", …)` of the contract: `tax`, `amounts`, `date`, `duplicate`), and the page
   shows a sentence for each in English or Japanese. The entry and the row keep the
   T-number (`registrationNumber`). A failed read leaves the row as it was.
 - **A large month.** The Books page reads at most 5,000 entries of a month;

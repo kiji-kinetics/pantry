@@ -227,6 +227,11 @@ const draftLineInputSchema = StrictObject({
   side: ledgerSideSchema,
   amount: Type.Optional(PositiveInteger),
   taxCategory: Type.Optional(ledgerCodeSchema),
+  /**
+   * The tax that the source gives for the line, such as the sum of the tax
+   * of each receipt of a day (積上げ). It needs an amount and a category.
+   */
+  taxAmount: Type.Optional(NonNegativeInteger),
   memo: Type.Optional(memoSchema),
 });
 

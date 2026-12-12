@@ -45,6 +45,7 @@ import {
   createCommerceOutboxReconcileQueueMessage,
   type CommerceOutboxReconcileQueueMessage,
 } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { createBooksDayCloseQueueMessage } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
@@ -328,7 +329,7 @@ export async function reconcileCommerceOutbox(
      batch here wedged every later delivery behind one poisoned one, and
      retrying the queue message spun forever on an error retries cannot
      change. */
-  for (const { delivery, cursor } of pending.value) {
+  for (const { delivery, cursor, resources } of pending.value) {
     const verified = await verifyCommerceEngineDelivery({
       delivery,
       organisationId: input.message.organisationId,
@@ -422,6 +423,20 @@ export async function reconcileCommerceOutbox(
         purchasingReconciled = true;
       }
     }
+    // A day that the shop closed goes to the queue of Books (Plan 110
+    // phase 2). The drain does not wait for the ledger engine.
+    const closedDays = await enqueueClosedDays({
+      env: input.env,
+      message: input.message,
+      resources,
+      now,
+    });
+    if (!closedDays.ok)
+      return {
+        kind: "retry",
+        deliveryId: delivery.deliveryId,
+        code: "books_day_close_enqueue_failed",
+      };
     const acknowledgement = await acknowledgeCommerceDelivery({
       client,
       cursor,
@@ -473,7 +488,9 @@ function ignoreScreenSignalFailure(): number {
 }
 
 /** Whether an engine record of a delivery changes what purchasing reads. */
-function affectsPurchasing(observation: CommerceAggregateObservationV1): boolean {
+function affectsPurchasing(
+  observation: CommerceAggregateObservationV1,
+): boolean {
   switch (observation.kind) {
     case "inventory_movement":
     case "inventory_position":
@@ -527,6 +544,36 @@ function lazyLowStockRules(
 ): () => Promise<LowStockRules | null> {
   let rules: Promise<LowStockRules | null> | undefined;
   return () => (rules ??= readLowStockRules(client, merchantId));
+}
+
+/**
+ * Puts each close of a delivery on the event queue for Books. A delivery
+ * that the drain reads again sends its close again; Books posts it one time.
+ */
+async function enqueueClosedDays(
+  input: Readonly<{
+    env: Pick<Env, "EVENT_Q">;
+    message: CommerceOutboxReconcileQueueMessage;
+    resources: readonly CommerceEventResourceV1[];
+    now: number;
+  }>,
+): Promise<Readonly<{ ok: boolean }>> {
+  for (const resource of input.resources) {
+    if (resource.kind !== "shop_day_close") continue;
+    try {
+      await input.env.EVENT_Q.send(
+        createBooksDayCloseQueueMessage({
+          requestId: input.message.requestId,
+          receivedAt: input.now,
+          organisationId: input.message.organisationId,
+          closeId: resource.id,
+        }),
+      );
+    } catch {
+      return { ok: false };
+    }
+  }
+  return { ok: true };
 }
 
 /**
@@ -666,10 +713,8 @@ async function acknowledgeCommerceDelivery(
     rejection?: Readonly<{ reason: string }>;
   }>,
 ): Promise<CommerceDeliveryAcknowledgementResult> {
-  let outcome: Exclude<
-    CommerceDeliveryAcknowledgementResult["kind"],
-    "retry"
-  > = "acknowledged";
+  let outcome: Exclude<CommerceDeliveryAcknowledgementResult["kind"], "retry"> =
+    "acknowledged";
   if (input.rejection !== undefined) {
     const rejected = await input.client.acknowledgeDelivery({
       schemaVersion: "commerce.acknowledge-commerce-delivery.v2",
@@ -726,11 +771,7 @@ type FeedEvent = Readonly<{
 async function readCommerceFeed(
   client: CommerceAdminClient,
   merchantId: string,
-): Promise<
-  CommerceClientResult<
-    readonly FeedEvent[]
-  >
-> {
+): Promise<CommerceClientResult<readonly FeedEvent[]>> {
   const consumer = await client.readFeedConsumer(
     merchantId,
     PANTRY_FEED_CONSUMER_ID,

@@ -149,6 +149,16 @@ export function draftLineRefusal(
         code: "tax_category_unknown",
         message: `${at}: no tax category ${line.taxCategory}`,
       };
+    if (
+      line.taxAmount !== undefined &&
+      (line.amount === undefined ||
+        line.taxCategory === undefined ||
+        line.taxAmount > line.amount)
+    )
+      return {
+        code: "entry_line_invalid",
+        message: `${at}: a tax amount needs an amount and a tax category, and fits in the amount`,
+      };
   }
   return undefined;
 }
@@ -199,6 +209,7 @@ function storedLines(lines: CreateLedgerDraft["lines"]): string {
       side: line.side,
       amount: line.amount ?? null,
       taxCategory: line.taxCategory ?? null,
+      taxAmount: line.taxAmount ?? null,
       memo: line.memo ?? "",
     })),
   );
@@ -303,7 +314,11 @@ function draftOf(row: SqlRow): LedgerDraft {
     counterparty: sqlText(row, "counterparty"),
     registrationNumber: sqlOptionalText(row, "registration_number"),
     reason: sqlText(row, "reason"),
-    lines: JSON.parse(sqlText(row, "lines")) as LedgerDraftLine[],
+    // A line that was stored before the tax amount has none.
+    lines: (
+      JSON.parse(sqlText(row, "lines")) as (Omit<LedgerDraftLine, "taxAmount"> &
+        Partial<Pick<LedgerDraftLine, "taxAmount">>)[]
+    ).map((line) => ({ ...line, taxAmount: line.taxAmount ?? null })),
     documentIds: JSON.parse(sqlText(row, "document_ids")) as string[],
     actor: sqlActor(row, "actor")!,
     createdAt: sqlText(row, "created_at"),

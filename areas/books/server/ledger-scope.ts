@@ -5,7 +5,11 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { LedgerClient, LedgerResult } from "@kiji-kinetics/ledger-client";
-import type { LedgerActor } from "@kiji-kinetics/ledger-contracts";
+import type {
+  AddLedgerSubAccount,
+  LedgerAccount,
+  LedgerActor,
+} from "@kiji-kinetics/ledger-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 import {
   organisationLedger,
@@ -145,4 +149,26 @@ export function fromLedger<T>(result: LedgerResult<T>): BooksResult<T> {
   return result.ok
     ? { ok: true, value: result.value }
     : { ok: false, error: failure(result) };
+}
+
+/**
+ * Adds a sub-account that the account lacks, such as the sub-account of a
+ * member or of a payment provider. A sub-account that is there, or that a
+ * call at the same time added, counts as added.
+ */
+export async function ensureSubAccount(
+  ledger: LedgerClient,
+  booksId: string,
+  account: LedgerAccount,
+  sub: Omit<AddLedgerSubAccount, "accountCode">,
+): Promise<BooksResult<true>> {
+  if (account.subAccounts.some((each) => each.code === sub.code))
+    return { ok: true, value: true };
+  const added = await ledger.addSubAccount(booksId, {
+    ...sub,
+    accountCode: account.code,
+  });
+  return added.ok || added.code === "sub_account_exists"
+    ? { ok: true, value: true }
+    : { ok: false, error: failure(added) };
 }

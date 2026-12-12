@@ -1093,6 +1093,28 @@ Each phase ships alone and is useful alone.
    5. Store credit and gift cards, shipping, export sales and duty, disputes, and a
       capture with no order.
       The proof `day-close.test.ts` grows with each slice.
+
+   Built (13 December 2026, branch `plan-110-phase-2`, not released): slice 2, the part
+   of slice 1 that moves `lineRate` into the commerce contract (`lineTaxRateBasisPoints`),
+   and slice 4 except the list of days that the queue gave up on. The engine journey is
+   `services/commerce/tests/shop-day-close-journey.test.ts`; the Books journey is
+   `workers/platform/tests/e2e/books-day-close.test.ts`, in the CI group `books-*`.
+   - The queue of Books is `EVENT_Q` with the message `books.day_close.v1`, so the
+     release needs no new queue; its dead-letter queue is `pantry-event-dlq`.
+   - A refund in the summary carries the tax of its refunded lines, so it takes back the
+     tax of its receipt (積上げ). A draft line keeps the tax that its source gave
+     (`taxAmount`), and the Books page sends it back while a person keeps the line's
+     amount and category; an edit of a posted line keeps its tax too.
+   - Shipping and duty post (slice 5 in part). Store credit spent posts to 前受金; a gift
+     card sale and an expiry do not post yet.
+   - Not built yet: the rest of slice 1 (the sales timeline, `sales_read` and Sales
+     today on the shop's day), slice 3, the list of given-up days, and the rest of
+     slice 5.
+   - Limits found in the build. A day that the shop never closed is in no entry; the
+     month close of phase 7 must find such a day. A close after midnight takes the date
+     of the new day. The first close starts from a float of 0, so the cash step of
+     slice 3 asks for the float of the first day.
+
 3. **Purchases, payouts and stock.** The supplier T-number and the invoice state by date,
    invoices from the Inbox as documents (電子取引) that a person confirms, the lot cost
    through Kitchen, each payout entry type and the fees, disputes, the month-end stock. The

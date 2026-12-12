@@ -27,8 +27,11 @@ This spec links to it and does not repeat it.
   `pnpm lint:runtime-boundary` keeps the engine free of Pantry packages.
   `pnpm lint:ledger-spec` keeps the route table of the engine spec equal to the contract.
 - Books imports no file of another area. Kitchen's waste list reaches Books through the
-  port `booksWasteList`, and a confirmed card reaches Books through the port
-  `booksEntries`. The Worker wires both (`workers/platform/src/worker-ports.ts`).
+  port `booksWasteList`, a confirmed card through the port `booksEntries`, and the
+  close of a shop day through the port `booksShopDayClose` (Commerce reads the engine).
+  The queue consumer gives a closed day to Books through `booksDayCloseIntake` of the
+  contract (`server/day-close-queue.ts`). The Worker wires each
+  (`workers/platform/src/worker-ports.ts`).
 - The Organisation area calls `server/ledger-access.ts` of the contract for the delete
   rule and the purge. The Portal surface mounts the Books page, the Register part and the
   part of the delete dialog (`surfaces/portal/ui/page-code.ts`). So Café and the
@@ -232,6 +235,48 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   `ledger_draft_propose` with `receiptFile`. The books keep the file as the document of
   the row that waits. This row has no one-time read and never posts by itself.
 
+### The closed day of the shop
+
+The commerce engine closes a day of the shop (`commerce.close-shop-day.v1`, COM-01): the
+window, the summary of the sales, the tenders, the refunds and the exceptions, and the
+cash count. The feed drain puts the close id on `EVENT_Q` (`books.day_close.v1`, COM-03),
+and the queue consumer gives it to Books (`server/day-close.ts`).
+
+- **One entry for each day.** Books reads the close through the port and posts one entry
+  on the business date, with the source `pantry.day_close`/close id and the actor
+  `app`/`books.day_close`. A second delivery posts nothing. The memo is `日計 <date>`.
+- **The lines:**
+
+| Lines                     | Debit                                                                                                                        | Credit                                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tenders                   | 現金 (レジ) for cash; 売掛金 with the sub-account of the provider or `bank_transfer`; 前受金 for a gift card or store credit |                                                                                                                                                             |
+| Sales                     |                                                                                                                              | 売上高 with the sub-account of the channel, `sales_10` or `sales_8_reduced`, with the tax that the engine gave (the sum of the tax of each receipt, 積上げ) |
+| Charges                   |                                                                                                                              | Shipping: 売上高 (送料) at `sales_10`; duty: 預り金                                                                                                         |
+| Refunds                   | 売上高 at `sales_return_10` or `sales_return_8_reduced` (the tax rounded down by line)                                       | The tender of the refund                                                                                                                                    |
+| Cash count                | 現金過不足 (short) or 現金 (レジ) (over)                                                                                     | The other one                                                                                                                                               |
+| Cash paid from the drawer | 仮払金                                                                                                                       | 現金 (レジ)                                                                                                                                                 |
+| Cash to the safe          | 現金 (金庫): the counted cash less the next float                                                                            | 現金 (レジ); the other way when the float is above the count                                                                                                |
+
+- **Sub-accounts.** A payment provider gets a sub-account of 売掛金 (role
+  `payment_provider`) on its first day: `square` for the Square reader, Point of Sale and
+  online payments, `stripe`, `komoju`, `gmo_pg`, `gmo_stera`; a bank transfer
+  `bank_transfer`. A sale of the channel `marketplace` or `agent` adds that channel to
+  売上高. Phase 3 clears each provider's 売掛金 with its payout.
+- **A row that waits.** Books never refuses a delivery. When it cannot post the day
+  itself, it makes a row with all the lines and the reason `Pantry did not post the
+closed day. Check: <codes>.` The codes: `rate` (a sale that is not at 8% or 10%),
+  `refund_rate`, `charge` (a service fee, a tip or a rounding), `capture_time`,
+  `payment_kind`, `paid_across_days`, `order_totals` (the exceptions of the engine,
+  whose orders are not in the lines), `currency`, `balance`, `month_closed` and
+  `posting`. A line that Books cannot place has no account. The page shows each code in
+  the person's language. A sales line of the row keeps its tax (`taxAmount` of a draft
+  line), and the page sends it back while the person keeps the line's amount and
+  category; an edit of a posted line keeps its tax the same way.
+- **A retry.** A call that the ledger engine or the commerce engine does not answer
+  retries the queue message (5 times, 30 seconds apart), then the message goes to the
+  dead-letter queue `pantry-event-dlq`. A shop with no books, and a close that the engine
+  does not have, post nothing.
+
 ### The one-time read of a receipt photo
 
 After **Add a receipt** of a photo, the route asks the Organisation actor to start the
@@ -263,7 +308,7 @@ it was, for a person. A PDF has no read.
   1 yen from the tax of its amount, or the lines do not sum to the total. `date`: the
   date is after today or more than 60 days before it, on the clock of the books.
   `duplicate`: another live entry or row that waits has the same shop, date and total.
-  The reason of the row is `receiptReadReason`, for example
+  The reason of the row is `booksReason("receipt", …)`, for example
   `Sous Chef read the receipt. Check: amounts, date.`
 - **The rule of D4** posts the row with no person only when each field is read, no
   check failed, the shop is known, the total is under the limit, and the member said
@@ -385,9 +430,11 @@ calls one function of `server/books.ts`, `receipts.ts`, `month-pack.ts` or `arch
 
 ## Rules and limits
 
-- **Cost of each tenant.** Books and the engine have no cron, no alarm, no poll and no
-  queue. The books object writes nothing on its first call when the books are current.
-  An idle Organisation writes nothing for Books.
+- **Cost of each tenant.** Books and the engine have no cron, no alarm and no poll. A
+  closed day sends one message on the event queue (3 operations) and posts one entry
+  of about 15 lines: for 30 closes a month about 90 queue operations and 500 rows, far
+  below $0.01. The books object writes nothing on its first call when the books are
+  current. An idle Organisation closes no day and writes nothing for Books.
 - Each write starts from a person or the agent: the setup (one D1 row; the chart and the
   opening entry in the engine), an entry, a row, a document (one R2 object and its
   rows), a new limit (one D1 row; none for the same limit) and the owner's answer (one
@@ -406,7 +453,10 @@ calls one function of `server/books.ts`, `receipts.ts`, `month-pack.ts` or `arch
 [Plan 110](../../../plan-110-daily-close-and-accountant-pack.md) holds the work that is
 not built:
 
-- The day close and the entries from the shop's operations (phase 2).
+- The rest of phase 2: the cash step of Close the day and the Register entry, the agent
+  tools `day_close_read` and `day_close_propose`, the list of closed days with no entry
+  (after the dead-letter queue), gift card sales and expiries, disputes, captures with
+  no order and export sales. A day with no close is in no entry.
 - Purchases, payouts, the bills of the Inbox and the month-end stock (phase 3), and with
   it `stock-value.csv` of the pack.
 - Fixed entries (phase 6).

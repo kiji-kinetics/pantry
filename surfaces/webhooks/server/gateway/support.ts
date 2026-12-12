@@ -19,19 +19,15 @@ import type { CommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-co
 import type { EmailChangeQueueMessage } from "@kiji-kinetics/surface-email/server/mail/queue-messages";
 import type { IngressQueueMessageError } from "@kiji-kinetics/kernel/queue-fields";
 import { gmailConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
-import {
-  parseConnectorId,
-  type RequestId,
-} from "@kiji-kinetics/kernel/ids";
-import {
-  traceLog,
-  traceWarn,
-} from "@kiji-kinetics/kernel/observability";
+import { parseConnectorId, type RequestId } from "@kiji-kinetics/kernel/ids";
+import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
 import { commerceDeliveryIntake } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
-import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
-  assertNever,
-} from "@kiji-kinetics/std";
+  booksDayCloseIntake,
+  type BooksDayCloseQueueMessage,
+} from "@kiji-kinetics/area-books-contract/server/day-close-queue";
+import type { VariantBy } from "@kiji-kinetics/type-utils";
+import { assertNever } from "@kiji-kinetics/std";
 
 export type QuarantinedCaseActorRegistryEntry = VariantBy<
   ActorRegistryEntry,
@@ -160,6 +156,37 @@ export async function handleCommerceOutboxReconcileQueueMessage(
   }
 }
 
+/**
+ * A day that the shop closed (Plan 110 phase 2). Books posts it, or makes a
+ * row that waits; an engine that does not answer makes the queue retry it,
+ * and after the last retry the message goes to the dead-letter queue.
+ */
+export async function handleBooksDayCloseQueueMessage(
+  message: Message<unknown>,
+  env: Env,
+  body: BooksDayCloseQueueMessage,
+): Promise<void> {
+  const result = await booksDayCloseIntake
+    .use()
+    .postClosedDay({ env, message: body });
+  if (result.kind === "done") {
+    traceLog("event_queue.books_day_close", {
+      requestId: body.requestId,
+      message_id: message.id,
+      outcome: result.outcome,
+    });
+    message.ack();
+    return;
+  }
+  traceWarn("event_queue.books_day_close_retry", {
+    requestId: body.requestId,
+    message_id: message.id,
+    attempts: message.attempts,
+    error_code: result.code,
+  });
+  message.retry({ delaySeconds: EVENT_QUEUE_RETRY_DELAY_SECONDS });
+}
+
 export function queueErrorField(error: IngressQueueMessageError): string {
   if (error.code === "missing_field" || error.code === "invalid_field") {
     return error.field;
@@ -168,7 +195,9 @@ export function queueErrorField(error: IngressQueueMessageError): string {
   return "";
 }
 
-export function actorResolutionErrorResponse(error: ActorResolutionError): Response {
+export function actorResolutionErrorResponse(
+  error: ActorResolutionError,
+): Response {
   switch (error.code) {
     case "invalid_organisation_placement":
     case "organisation_placement_conflict":

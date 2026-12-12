@@ -29,6 +29,12 @@ Refactor 19 removed the commerce lab, Shopify, Stripe Connect and the read copy.
   4. An aggregate delivery with a paid order makes the Slack receipt (COM-04).
   5. An aggregate delivery with a movement, a position or a stock policy starts the
      replenishment check of Purchasing (see The inventory views).
+  6. A delivery of a closed shop day (resource `shop_day_close`, the event
+     `shop_day.closed`) puts the close id on `EVENT_Q` as `books.day_close.v1`
+     (Plan 110 phase 2). The drain does not wait for the ledger engine: the queue
+     consumer gives the message to Books ([BKS-01](../books/01-books.md)). A failed send
+     retries the drain; a replayed delivery sends the close again, and Books posts it
+     one time.
 - Each fact is kept by its identity or its revision, so a replayed delivery changes
   nothing. A change that Pantry does not follow, for example a product description,
   writes no row of the Organisation.

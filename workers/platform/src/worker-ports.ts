@@ -170,6 +170,12 @@ import {
 import { booksChanged } from "@kiji-kinetics/area-books/server/actors/books-collaboration-rooms";
 import { booksWasteList } from "@kiji-kinetics/area-books/server/waste-list";
 import { readKitchenWasteList } from "@kiji-kinetics/area-kitchen/server/waste-list";
+import { booksDayCloseIntake } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
+import {
+  booksShopDayClose,
+  receiveClosedDay,
+} from "@kiji-kinetics/area-books/server/day-close";
+import { readShopDayClose } from "@kiji-kinetics/area-commerce/server/shop-day-closes";
 import {
   correctLedgerEntry,
   reverseLedgerEntry,
@@ -532,6 +538,11 @@ const booksPortScope = (input: BooksPortScope) => ({
 // The waste list of the month pack (Plan 110 phase 4): Kitchen owns the
 // stock movements and their costs.
 booksWasteList.register(readKitchenWasteList);
+
+// A closed day of the shop (Plan 110 phase 2): the event queue gives the
+// close id to Books, and Books reads the close that the engine keeps.
+booksDayCloseIntake.register({ postClosedDay: receiveClosedDay });
+booksShopDayClose.register(readShopDayClose);
 
 booksEntries.register({
   reverseEntry: async ({

@@ -12,6 +12,7 @@
   "dependencies": {
     "@kiji-kinetics/actor-runtime": "workspace:*",
     "@kiji-kinetics/agent": "workspace:*",
+    "@kiji-kinetics/area-books-contract": "workspace:*",
     "@kiji-kinetics/area-integrations": "workspace:*",
     "@kiji-kinetics/authority": "workspace:*",
     "@kiji-kinetics/commerce-client": "workspace:*",

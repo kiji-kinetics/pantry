@@ -208,8 +208,9 @@ export async function setupRegisterShop(tag: string) {
 }
 
 /**
- * Publishes the first policy of a counter that sells the published café menu
- * and takes cash, with consumption tax included.
+ * Publishes a policy of a counter that sells the published café menu and
+ * takes cash, with consumption tax included: the first, at 10%, unless the
+ * journey gives the tax and the revision that it replaces.
  */
 export async function publishCashCounter(
   admin: CommerceAdminClient,
@@ -221,12 +222,16 @@ export async function publishCashCounter(
     configurationId: string;
     publishedBy: string;
   }>,
+  policy: Readonly<{ basisPoints: number; expectedRevision: number | null }> = {
+    basisPoints: 1_000,
+    expectedRevision: null,
+  },
 ): Promise<void> {
   await required(
     admin.publishPointOfSaleConfiguration({
       schemaVersion: "commerce.publish-point-of-sale-configuration.v1",
       merchantId: counter.merchantId,
-      expectedRevision: null,
+      expectedRevision: policy.expectedRevision,
       publishedAt: new Date().toISOString(),
       publishedBy: counter.publishedBy,
       configuration: {
@@ -243,7 +248,11 @@ export async function publishCashCounter(
         },
         cashEnabled: true,
         quoteTtlSeconds: 900,
-        tax: { kind: "percentage", basisPoints: 1_000, inclusion: "included" },
+        tax: {
+          kind: "percentage",
+          basisPoints: policy.basisPoints,
+          inclusion: "included",
+        },
         pickupReadyLeadTimeSeconds: 0,
         afterSalePolicy: {
           cancellationPolicyId: "cancellation_counter",

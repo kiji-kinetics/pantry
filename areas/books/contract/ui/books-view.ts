@@ -34,44 +34,88 @@ import {
 export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
 
 /**
- * The checks of a receipt that Sous Chef read (Plan 110, phase 5). A row
- * waits for a person when one fails: `tax`, a rate whose printed tax was not
- * read; `amounts`, a printed tax that does not fit the amount of its rate, or
- * lines that do not sum to the total; `date`, a date after today or more
- * than 60 days before it; `duplicate`, another live entry or row that waits
- * with the same shop, date and total.
+ * The reason of a row that Pantry made and a person checks: a lead sentence
+ * and the codes of the checks that failed. It is English for the agent and
+ * the engine; the page shows each check in the person's language.
+ *
+ * - `receipt`, a receipt that Sous Chef read (phase 5): `tax`, a rate whose
+ *   printed tax was not read; `amounts`, a printed tax that does not fit the
+ *   amount of its rate, or lines that do not sum to the total; `date`, a date
+ *   after today or more than 60 days before it; `duplicate`, another live
+ *   entry or row that waits with the same shop, date and total.
+ * - `day_close`, a closed day of the shop that Books does not post by itself
+ *   (phase 2): `rate`, a sale that is not at 8% or 10%; `refund_rate`, a
+ *   refund of an order with several rates; `charge`, a service fee, a tip or
+ *   a rounding; `capture_time`, a payment with no capture time;
+ *   `payment_kind`, a payment of an unknown kind; `paid_across_days`, an
+ *   order that was paid on two days; `order_totals`, an order whose lines do
+ *   not add up to its total; `currency`, a currency that is not the one of
+ *   the books; `balance`, debits that do not equal the credits;
+ *   `month_closed`, a month that is closed; `posting`, another refusal of
+ *   the ledger engine.
  */
-const BOOKS_RECEIPT_CHECKS = ["tax", "amounts", "date", "duplicate"] as const;
-export type BooksReceiptCheck = (typeof BOOKS_RECEIPT_CHECKS)[number];
+const BOOKS_REASONS = {
+  receipt: {
+    lead: "Sous Chef read the receipt.",
+    checks: ["tax", "amounts", "date", "duplicate"],
+  },
+  day_close: {
+    lead: "Pantry did not post the closed day.",
+    checks: [
+      "rate",
+      "refund_rate",
+      "charge",
+      "capture_time",
+      "payment_kind",
+      "paid_across_days",
+      "order_totals",
+      "currency",
+      "balance",
+      "month_closed",
+      "posting",
+    ],
+  },
+} as const;
 
-const RECEIPT_READ_REASON = "Sous Chef read the receipt.";
-const RECEIPT_CHECK_PATTERN =
-  /^Sous Chef read the receipt\.(?: Check: ([a-z, ]+)\.)?$/u;
+type BooksReasonKind = keyof typeof BOOKS_REASONS;
+type BooksReasonCheck<Kind extends BooksReasonKind> =
+  (typeof BOOKS_REASONS)[Kind]["checks"][number];
+export type BooksReceiptCheck = BooksReasonCheck<"receipt">;
+export type BooksDayCloseCheck = BooksReasonCheck<"day_close">;
 
-/**
- * The reason of a row that Sous Chef read: English for the agent and the
- * engine, with the failed checks as their codes, so the page shows each one
- * in the person's language.
- */
-export function receiptReadReason(
-  failed: readonly BooksReceiptCheck[],
+/** A reason as the page reads it: its kind and its failed checks. */
+type BooksReason = {
+  [Kind in BooksReasonKind]: Readonly<{
+    kind: Kind;
+    checks: readonly BooksReasonCheck<Kind>[];
+  }>;
+}[BooksReasonKind];
+
+const CHECK_LIST = /^(?: Check: ([a-z_, ]+)\.)?$/u;
+
+/** The reason of a row that Pantry made, with the codes of its failed checks. */
+export function booksReason<Kind extends BooksReasonKind>(
+  kind: Kind,
+  failed: readonly BooksReasonCheck<Kind>[],
 ): string {
-  return failed.length === 0
-    ? RECEIPT_READ_REASON
-    : `${RECEIPT_READ_REASON} Check: ${failed.join(", ")}.`;
+  const { lead } = BOOKS_REASONS[kind];
+  return failed.length === 0 ? lead : `${lead} Check: ${failed.join(", ")}.`;
 }
 
-/** The failed checks of a row that Sous Chef read, or null for another row. */
-export function receiptReadChecks(
-  reason: string,
-): readonly BooksReceiptCheck[] | null {
-  const match = RECEIPT_CHECK_PATTERN.exec(reason);
-  if (match === null) return null;
-  return (match[1] ?? "")
-    .split(", ")
-    .filter((code): code is BooksReceiptCheck =>
-      BOOKS_RECEIPT_CHECKS.some((each) => each === code),
-    );
+/** The kind and the failed checks of a reason, or null for a person's words. */
+export function readBooksReason(reason: string): BooksReason | null {
+  for (const kind of ["receipt", "day_close"] as const) {
+    const { lead, checks } = BOOKS_REASONS[kind];
+    if (!reason.startsWith(lead)) continue;
+    const match = CHECK_LIST.exec(reason.slice(lead.length));
+    if (match === null) return null;
+    const known: readonly string[] = checks;
+    const failed = (match[1] ?? "")
+      .split(", ")
+      .filter((code) => known.includes(code));
+    return { kind, checks: failed } as BooksReason;
+  }
+  return null;
 }
 
 const receiptPostLimitSchema = Type.Integer({

@@ -1,0 +1,552 @@
+// A closed day of the shop in the books (Plan 110 phase 2). The commerce
+// engine keeps the close: the window, the summary of the day and the cash
+// count. The feed drain puts the close id on the event queue, and this posts
+// the day as one entry, with the close id as its source: a second delivery
+// writes nothing. Books never refuses a delivery. A day that it cannot post
+// by itself becomes a row that waits, with the checks that failed. A call
+// that the ledger engine or the commerce engine does not answer is retried.
+//
+// The entry of one day (section 2 of the plan):
+//   sales       現金 (レジ), 売掛金 of each provider and of bank transfers,
+//               前受金 for a gift card or store credit / 売上高 of each
+//               channel and rate, with the tax of each receipt (積上げ);
+//               shipping at 10%; duty to 預り金
+//   refunds     売上高 at the return category of the rate, with the tax of
+//               the refunded lines / the tender
+//   cash count  現金過不足 against 現金 (レジ)
+//   paid out    仮払金 / 現金 (レジ), until a receipt or "No receipt" posts it
+//   to the safe 現金 (金庫) / 現金 (レジ): the counted cash less the next float
+import type {
+  CommerceShopDayCloseV1,
+  CommerceShopDayRatePercent,
+  CommerceShopDayTenderTotalV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-shop-day";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type {
+  AddLedgerSubAccount,
+  LedgerActor,
+  LedgerBooksState,
+  LedgerDraft,
+} from "@kiji-kinetics/ledger-contracts";
+import {
+  booksReason,
+  type BooksDayCloseCheck,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
+import type { BooksDayCloseIntake } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
+import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+
+import { booksChanged } from "./actors/books-collaboration-rooms";
+
+import {
+  UNAVAILABLE,
+  boundLedger,
+  ensureSubAccount,
+  failure,
+  type BooksScope,
+} from "./ledger-scope";
+import { setUpState } from "./receipts";
+
+/** The source of the entry of a closed day; its id is the close id. */
+const DAY_CLOSE_SOURCE = "pantry.day_close";
+
+/** The rule of Books that posts a closed day with no person. */
+const DAY_CLOSE_ACTOR: LedgerActor = { kind: "app", id: "books.day_close" };
+
+/**
+ * The close of one day as the commerce engine keeps it, or null when the
+ * engine has none with this id. Commerce owns the engine's client; the
+ * Worker wires its read to this port, so Books imports no Commerce file.
+ */
+export type BooksShopDayClosePort = (
+  input: Readonly<{
+    env: Env;
+    db: OrganisationDatabase;
+    organisationId: OrganisationId;
+    closeId: string;
+  }>,
+) => Promise<Result<CommerceShopDayCloseV1 | null, "commerce_unavailable">>;
+
+export const booksShopDayClose = definePort<BooksShopDayClosePort>(
+  "books_shop_day_close",
+);
+
+/** What the books did with one closed day. */
+type DayCloseOutcome =
+  /** The entry of the day is in the books, now or before. */
+  | "posted"
+  /** The day waits for a person: a row with the checks that failed. */
+  | "waiting"
+  /** The shop has no books, or the engine has no such close. */
+  | "skipped";
+
+/**
+ * The intake of a day that the shop closed, as the event queue gives it:
+ * the books of the Organisation post the day that the engine keeps, and the
+ * open Books pages hear of it (Plan 111).
+ */
+export const receiveClosedDay: BooksDayCloseIntake["postClosedDay"] = async ({
+  env,
+  message,
+}) => {
+  const { organisationId, closeId } = message;
+  const execution = await OrganisationExecutionScope.resolve(
+    env,
+    organisationId,
+  );
+  if (!execution.ok) return { kind: "retry", code: "organisation_unavailable" };
+  const db = execution.value.database;
+  const posted = await postClosedDay(
+    {
+      env,
+      db,
+      organisationId,
+      changed: (month) => booksChanged(env, organisationId, month),
+    },
+    () => booksShopDayClose.use()({ env, db, organisationId, closeId }),
+  );
+  return posted.ok
+    ? { kind: "done", outcome: posted.value }
+    : { kind: "retry", code: posted.error };
+};
+
+/** Posts one closed day. A failure is a call to retry. */
+async function postClosedDay(
+  scope: BooksScope,
+  readClose: () => Promise<
+    Result<CommerceShopDayCloseV1 | null, "commerce_unavailable">
+  >,
+): Promise<Result<DayCloseOutcome, string>> {
+  const bound = await boundLedger(scope);
+  if (!bound.ok)
+    return bound.error === UNAVAILABLE
+      ? { ok: false, error: UNAVAILABLE.code }
+      : { ok: true, value: "skipped" };
+  const { ledger, booksId } = bound.value;
+  const state = await setUpState(ledger, booksId);
+  if (!state.ok)
+    return state.error === UNAVAILABLE
+      ? { ok: false, error: UNAVAILABLE.code }
+      : { ok: true, value: "skipped" };
+  const read = await readClose();
+  if (!read.ok) return { ok: false, error: read.error };
+  const close = read.value;
+  if (close === null) return { ok: true, value: "skipped" };
+  const day = closedDayEntry(close, state.value);
+  for (const { accountCode, sub } of day.subAccounts) {
+    const account = state.value.accounts.find(
+      (each) => each.code === accountCode,
+    );
+    if (account === undefined) continue;
+    const added = await ensureSubAccount(ledger, booksId, account, sub);
+    if (!added.ok) return { ok: false, error: added.error.code };
+  }
+  const source = { kind: DAY_CLOSE_SOURCE, id: close.closeId };
+  const memo = `日計 ${close.businessDate}`;
+  const checks = [...day.checks];
+  const postable = postableLines(day.lines);
+  if (checks.length === 0 && postable !== null) {
+    const posted = await ledger.post(booksId, {
+      bookDate: close.businessDate,
+      source,
+      memo,
+      actor: DAY_CLOSE_ACTOR,
+      lines: postable,
+    });
+    if (posted.ok) return { ok: true, value: "posted" };
+    // A person confirmed the row of this day already.
+    if (posted.code === "source_conflict") return { ok: true, value: "posted" };
+    const refused = failure(posted);
+    if (refused === UNAVAILABLE) return { ok: false, error: refused.code };
+    checks.push(posted.code === "period_closed" ? "month_closed" : "posting");
+  }
+  const draft = {
+    bookDate: close.businessDate,
+    source,
+    memo,
+    actor: DAY_CLOSE_ACTOR,
+    reason: booksReason("day_close", checks),
+  };
+  const created = await ledger.createDraft(booksId, {
+    ...draft,
+    lines: day.lines.map(({ accountCode, subAccountCode, ...line }) =>
+      accountCode === null
+        ? line
+        : {
+            ...line,
+            accountCode,
+            ...(subAccountCode === undefined ? {} : { subAccountCode }),
+          },
+    ),
+  });
+  // A delivery after a person decided the row answers what they did.
+  if (created.ok)
+    return { ok: true, value: DRAFT_OUTCOMES[created.value.state] };
+  if (created.code === "draft_exists") return { ok: true, value: "waiting" };
+  if (failure(created) === UNAVAILABLE)
+    return { ok: false, error: UNAVAILABLE.code };
+  // The engine refused the lines: the row waits with none for the person
+  // to fill in, so the day is never lost.
+  const bare = await ledger.createDraft(booksId, {
+    ...draft,
+    reason: booksReason("day_close", [...checks, "posting"]),
+    lines: [{ side: "debit", memo }],
+  });
+  if (bare.ok || bare.code === "draft_exists")
+    return { ok: true, value: "waiting" };
+  return { ok: false, error: failure(bare).code };
+}
+
+const DRAFT_OUTCOMES = {
+  waiting: "waiting",
+  posted: "posted",
+  dismissed: "skipped",
+} as const satisfies Readonly<Record<LedgerDraft["state"], DayCloseOutcome>>;
+
+type SetUpBooks = Extract<LedgerBooksState, { state: "set_up" }>;
+
+/** A line of the day; an account of null is for the person to choose. */
+type DayLine = Readonly<{
+  accountCode: string | null;
+  subAccountCode?: string;
+  side: "debit" | "credit";
+  amount: number;
+  taxCategory?: string;
+  taxAmount?: number;
+  memo: string;
+}>;
+
+type SubAccount = Omit<AddLedgerSubAccount, "accountCode">;
+
+/** The lines as the engine posts them, or null when one has no account. */
+function postableLines(lines: readonly DayLine[]) {
+  const posted = [];
+  for (const { accountCode, subAccountCode, ...line } of lines) {
+    if (accountCode === null) return null;
+    posted.push({
+      ...line,
+      accountCode,
+      ...(subAccountCode === undefined ? {} : { subAccountCode }),
+    });
+  }
+  return posted;
+}
+
+/**
+ * The lines of a closed day, the checks that keep it from posting by
+ * itself, and the sub-accounts that its lines need.
+ */
+function closedDayEntry(
+  close: CommerceShopDayCloseV1,
+  books: SetUpBooks,
+): Readonly<{
+  lines: readonly DayLine[];
+  checks: ReadonlySet<BooksDayCloseCheck>;
+  subAccounts: readonly Readonly<{ accountCode: string; sub: SubAccount }>[];
+}> {
+  const { summary } = close;
+  const lines: DayLine[] = [];
+  const checks = new Set<BooksDayCloseCheck>();
+  const subAccounts = new Map<
+    string,
+    Readonly<{ accountCode: string; sub: SubAccount }>
+  >();
+  const line = (entry: DayLine) => {
+    if (entry.amount > 0) lines.push(entry);
+  };
+  const sub = (accountCode: string, wanted: SubAccount): string => {
+    const account = books.accounts.find((each) => each.code === accountCode);
+    if (!account?.subAccounts.some((each) => each.code === wanted.code))
+      subAccounts.set(`${accountCode}/${wanted.code}`, {
+        accountCode,
+        sub: wanted,
+      });
+    return wanted.code;
+  };
+  const tenderLine = (
+    tender: Pick<CommerceShopDayTenderTotalV1, "tender" | "provider">,
+  ): Pick<DayLine, "accountCode" | "subAccountCode"> => {
+    switch (tender.tender) {
+      case "cash":
+        return { accountCode: "cash", subAccountCode: "drawer" };
+      case "stored_value":
+        return { accountCode: "advances_received" };
+      case "bank_transfer":
+        return {
+          accountCode: "accounts_receivable",
+          subAccountCode: sub("accounts_receivable", BANK_TRANSFER),
+        };
+      case "provider":
+        return {
+          accountCode: "accounts_receivable",
+          subAccountCode: sub(
+            "accounts_receivable",
+            providerSubAccount(tender.provider ?? "provider"),
+          ),
+        };
+    }
+  };
+  const channelSub = (channel: string): string =>
+    sub("sales", CHANNELS[channel as keyof typeof CHANNELS]);
+
+  if (summary.currency !== books.books.currency) checks.add("currency");
+  for (const exception of summary.exceptions)
+    checks.add(EXCEPTION_CHECKS[exception.code]);
+
+  for (const tender of summary.tenders)
+    line({
+      ...tenderLine(tender),
+      side: "debit",
+      amount: tender.amount.amountMinor,
+      memo: TENDER_MEMOS[tender.tender],
+    });
+  for (const sale of summary.sales) {
+    const category = SALES_CATEGORIES[sale.ratePercent];
+    if (category === null) checks.add("rate");
+    line({
+      ...(category === null
+        ? { accountCode: null }
+        : {
+            accountCode: "sales",
+            subAccountCode: channelSub(sale.channel),
+            taxCategory: category,
+            taxAmount: sale.tax.amountMinor,
+          }),
+      side: "credit",
+      amount: sale.amount.amountMinor,
+      memo: `${CHANNEL_MEMOS[sale.channel]}売上 ${sale.ratePercent}%`,
+    });
+  }
+  for (const charge of summary.charges) {
+    const known = CHARGES[charge.kind];
+    if (known === null) checks.add("charge");
+    line({
+      ...(known === null
+        ? { accountCode: null }
+        : {
+            accountCode: known.accountCode,
+            taxCategory: known.taxCategory,
+            ...(known.accountCode === "sales"
+              ? { subAccountCode: sub("sales", CHANNELS.shipping) }
+              : {}),
+            // Shipping that gives no tax takes the tax of 10% in its amount.
+            ...(known.taxCategory === "sales_10" && charge.tax.amountMinor > 0
+              ? { taxAmount: charge.tax.amountMinor }
+              : {}),
+          }),
+      side: "credit",
+      amount: charge.amount.amountMinor,
+      memo: CHARGE_MEMOS[charge.kind],
+    });
+  }
+  for (const refund of summary.refunds) {
+    const category =
+      refund.ratePercent === null
+        ? null
+        : RETURN_CATEGORIES[refund.ratePercent];
+    if (category === null)
+      checks.add(refund.ratePercent === null ? "refund_rate" : "rate");
+    line({
+      ...(category === null
+        ? { accountCode: null }
+        : {
+            accountCode: "sales",
+            subAccountCode: channelSub(refund.channel),
+            taxCategory: category,
+            // The refund takes back the tax of its receipt (積上げ).
+            taxAmount: refund.tax.amountMinor,
+          }),
+      side: "debit",
+      amount: refund.amount.amountMinor,
+      memo: "返金",
+    });
+    line({
+      ...tenderLine(refund),
+      side: "credit",
+      amount: refund.amount.amountMinor,
+      memo: "返金",
+    });
+  }
+
+  // A move of cash: a debit of one place and a credit of the other. A
+  // signed amount below zero moves the other way.
+  const move = (
+    to: Pick<DayLine, "accountCode" | "subAccountCode">,
+    from: Pick<DayLine, "accountCode" | "subAccountCode">,
+    signed: number,
+    memo: string,
+  ) => {
+    line({
+      ...(signed < 0 ? from : to),
+      side: "debit",
+      amount: Math.abs(signed),
+      memo,
+    });
+    line({
+      ...(signed < 0 ? to : from),
+      side: "credit",
+      amount: Math.abs(signed),
+      memo,
+    });
+  };
+  const drawer = { accountCode: "cash", subAccountCode: "drawer" };
+  const safe = { accountCode: "cash", subAccountCode: "safe" };
+  const overShort = { accountCode: "cash_over_short" };
+  const difference = close.difference.amountMinor;
+  move(drawer, overShort, difference, difference < 0 ? "現金不足" : "現金過剰");
+  move(
+    { accountCode: "suspense_payments" },
+    drawer,
+    close.cashPaidOut.amountMinor,
+    "レジからの支払い",
+  );
+  // The counted cash less the next float goes to the safe; a float above
+  // the count comes from the safe.
+  const toSafe = close.countedCash.amountMinor - close.nextFloat.amountMinor;
+  move(safe, drawer, toSafe, toSafe < 0 ? "金庫からレジへ" : "レジから金庫へ");
+
+  const sideTotal = (side: DayLine["side"]) =>
+    lines
+      .filter((each) => each.side === side)
+      .reduce((sum, each) => sum + each.amount, 0);
+  if (sideTotal("debit") !== sideTotal("credit")) checks.add("balance");
+  return { lines, checks, subAccounts: [...subAccounts.values()] };
+}
+
+/** The checks of the exceptions that the engine leaves out of the sums. */
+const EXCEPTION_CHECKS: Readonly<
+  Record<
+    CommerceShopDayCloseV1["summary"]["exceptions"][number]["code"],
+    BooksDayCloseCheck
+  >
+> = {
+  capture_time_unknown: "capture_time",
+  payment_kind_unknown: "payment_kind",
+  order_paid_across_days: "paid_across_days",
+  order_totals_unmatched: "order_totals",
+  rate_unknown: "rate",
+  refund_rate_unknown: "refund_rate",
+  currency_mismatch: "currency",
+};
+
+/** The sales category of a rate; null for a rate that Books does not post. */
+const SALES_CATEGORIES: Readonly<
+  Record<CommerceShopDayRatePercent, string | null>
+> = { 0: null, 8: "sales_8_reduced", 10: "sales_10" };
+
+const RETURN_CATEGORIES: Readonly<
+  Record<CommerceShopDayRatePercent, string | null>
+> = { 0: null, 8: "sales_return_8_reduced", 10: "sales_return_10" };
+
+/**
+ * The charges of an order that Books posts: shipping is a sale at 10%, and
+ * duty that the shop collected is a deposit (預り金). A service fee, a tip
+ * and a rounding wait for a person, who chooses the account.
+ */
+const CHARGES: Readonly<
+  Record<
+    CommerceShopDayCloseV1["summary"]["charges"][number]["kind"],
+    Readonly<{ accountCode: string; taxCategory: string }> | null
+  >
+> = {
+  shipping: { accountCode: "sales", taxCategory: "sales_10" },
+  duty: { accountCode: "deposits_received", taxCategory: "outside_scope" },
+  service_fee: null,
+  tip: null,
+  rounding: null,
+};
+
+const CHARGE_MEMOS = {
+  shipping: "送料",
+  duty: "関税",
+  service_fee: "サービス料",
+  tip: "チップ",
+  rounding: "端数調整",
+} as const;
+
+const TENDER_MEMOS = {
+  cash: "現金売上",
+  bank_transfer: "銀行振込の売上",
+  stored_value: "ギフトカード・クレジットの利用",
+  provider: "決済サービスの売上",
+} as const;
+
+const CHANNEL_MEMOS = {
+  counter: "店頭",
+  online: "通販",
+  marketplace: "モール",
+  agent: "エージェント",
+} as const;
+
+/** The sub-account of 売上高 for each channel; the chart has the first three. */
+const CHANNELS = {
+  counter: {
+    code: "counter",
+    nameJa: "店頭",
+    nameEn: "Counter",
+    role: "channel",
+  },
+  online: { code: "online", nameJa: "通販", nameEn: "Online", role: "channel" },
+  shipping: {
+    code: "shipping",
+    nameJa: "送料",
+    nameEn: "Shipping",
+    role: "channel",
+    defaultTaxCategory: "sales_10",
+  },
+  marketplace: {
+    code: "marketplace",
+    nameJa: "モール",
+    nameEn: "Marketplace",
+    role: "channel",
+  },
+  agent: {
+    code: "agent",
+    nameJa: "エージェント",
+    nameEn: "Agent",
+    role: "channel",
+  },
+} as const satisfies Readonly<Record<string, SubAccount>>;
+
+const BANK_TRANSFER: SubAccount = {
+  code: "bank_transfer",
+  nameJa: "銀行振込",
+  nameEn: "Bank transfer",
+  role: "other",
+};
+
+/**
+ * The sub-account of 売掛金 for a payment provider: one for each account that
+ * pays the shop out, so that its payout clears it (phase 3). Square takes the
+ * card reader, Point of Sale and online payments in one account.
+ */
+function providerSubAccount(provider: string): SubAccount {
+  const known = PROVIDERS[provider];
+  if (known !== undefined) return { ...known, role: "payment_provider" };
+  const code = provider
+    .toLowerCase()
+    .replace(/[^a-z0-9_.-]/gu, "_")
+    .slice(0, 64);
+  return { code, nameJa: provider, nameEn: provider, role: "payment_provider" };
+}
+
+const SQUARE = { code: "square", nameJa: "Square", nameEn: "Square" } as const;
+
+const PROVIDERS: Readonly<
+  Record<string, Pick<SubAccount, "code" | "nameJa" | "nameEn">>
+> = {
+  square_terminal: SQUARE,
+  square_online: SQUARE,
+  square_pos: SQUARE,
+  stripe_online: { code: "stripe", nameJa: "Stripe", nameEn: "Stripe" },
+  komoju_online: { code: "komoju", nameJa: "KOMOJU", nameEn: "KOMOJU" },
+  gmo_pg_online: {
+    code: "gmo_pg",
+    nameJa: "GMOペイメントゲートウェイ",
+    nameEn: "GMO Payment Gateway",
+  },
+  gmo_stera: { code: "gmo_stera", nameJa: "stera", nameEn: "stera" },
+};

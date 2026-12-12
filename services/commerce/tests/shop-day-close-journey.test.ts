@@ -141,6 +141,8 @@ async function shopDayCloseJourney(): Promise<void> {
           channel: "counter",
           ratePercent: 10,
           amount: yen(500),
+          // The whole latte went back, so its receipt's tax goes back.
+          tax: yen(45),
         },
       ],
       exceptions: [],

@@ -371,6 +371,8 @@ const ledgerDraftLineSchema = StrictObject({
   side: ledgerSideSchema,
   amount: Type.Union([PositiveInteger, Type.Null()]),
   taxCategory: Type.Union([ledgerCodeSchema, Type.Null()]),
+  /** The tax that the source gave; null for the default of the category. */
+  taxAmount: Type.Union([NonNegativeInteger, Type.Null()]),
   memo: memoSchema,
 });
 export type LedgerDraftLine = Static<typeof ledgerDraftLineSchema>;

@@ -10,6 +10,11 @@ import {
   type CommerceOutboxReconcileQueueMessage,
 } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
+  BOOKS_DAY_CLOSE_MESSAGE_TYPE,
+  parseBooksDayCloseQueuePayload,
+  type BooksDayCloseQueueMessage,
+} from "@kiji-kinetics/area-books-contract/server/day-close-queue";
+import {
   FILE_PROJECTION_COMMAND_TYPE,
   parseFileProjectionCommand,
   type FileProjectionCommand,
@@ -37,7 +42,8 @@ export type IngressQueueMessage =
   | AgentScheduleDispatchQueueMessage
   | EmailChangeQueueMessage
   | FileProjectionCommand
-  | ContextProjectionCommand;
+  | ContextProjectionCommand
+  | BooksDayCloseQueueMessage;
 
 export function parseIngressQueueMessage(
   body: unknown,
@@ -63,6 +69,8 @@ export function parseIngressQueueMessage(
       return parseContextProjectionQueuePayload(body);
     case FILE_PROJECTION_COMMAND_TYPE:
       return parseFileProjectionQueuePayload(body);
+    case BOOKS_DAY_CLOSE_MESSAGE_TYPE:
+      return parseBooksDayCloseQueuePayload(body);
     default:
       return { ok: false, error: { code: "invalid_field", field: "type" } };
   }

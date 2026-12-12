@@ -1571,7 +1571,11 @@ who paused the plugin ships nothing either.
   method when known); the refunds whose attempt succeeded in the window or
   whose manual cash refund was recorded in it, one time each (cash for a
   manual cash refund, else the tender of its payment), with the rate of the
-  order when it has one; the cash (the float that the close before left, the
+  order when it has one and the tax that went back (the tax of each line that
+  went back whole, the part of a line's tax rounded down, and the tax that the
+  refund names apart; a cash refund with no attempt takes the tax in its
+  amount at the order's rate, rounded down), so a refund takes back the tax
+  of its receipt; the cash (the float that the close before left, the
   cash sales, the cash refunds); and the exceptions. An order with an
   exception adds no sales and no tenders: `capture_time_unknown`,
   `order_paid_across_days`, `currency_mismatch`, `payment_kind_unknown`,

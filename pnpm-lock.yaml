@@ -297,6 +297,9 @@ importers:
       '@kiji-kinetics/collaboration':
         specifier: workspace:*
         version: link:../../packages/collaboration
+      '@kiji-kinetics/commerce-contracts':
+        specifier: workspace:*
+        version: link:../../packages/commerce-contracts
       '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
@@ -690,6 +693,9 @@ importers:
       '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-books-contract':
+        specifier: workspace:*
+        version: link:../books/contract
       '@kiji-kinetics/area-cafe-contract':
         specifier: workspace:*
         version: link:../cafe/contract
@@ -3104,6 +3110,9 @@ importers:
       '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../foundation/agent
+      '@kiji-kinetics/area-books-contract':
+        specifier: workspace:*
+        version: link:../../areas/books/contract
       '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../areas/commerce/contract

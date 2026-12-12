@@ -190,15 +190,18 @@ export function shopDaySummary(
         ratePercent,
       },
       refund.amountMinor,
+      refundTax(order, refund, ratePercent),
     );
   }
 
   const tenderRows: CommerceShopDayTenderTotalV1[] = tenders
     .rows()
     .map((row) => ({ ...row.key, amount: money(row.amount) }));
-  const refundRows: CommerceShopDayRefundV1[] = refunds
-    .rows()
-    .map((row) => ({ ...row.key, amount: money(row.amount) }));
+  const refundRows: CommerceShopDayRefundV1[] = refunds.rows().map((row) => ({
+    ...row.key,
+    amount: money(row.amount),
+    tax: money(row.tax),
+  }));
   const cashOf = (
     rows: readonly { tender: string; amount: { amountMinor: number } }[],
   ) =>
@@ -460,7 +463,45 @@ type DayRefund = Readonly<{
   currency: string;
   /** Staff handed cash back, whatever the payment was. */
   cash: boolean;
+  /** The lines and the tax that went back; null for a cash refund alone. */
+  allocation: RefundAttempt["allocation"] | null;
 }>;
+
+/**
+ * The tax that a refund gives back, so that it takes back the tax of its
+ * receipt (積上げ): the tax of each line that goes back whole, the part of the
+ * tax of a line that goes back in part (rounded down), and the tax that the
+ * refund names apart, for a price with the tax added. A refund with no
+ * allocation takes the tax in its amount at the rate of its order, rounded
+ * down; one with no rate takes none.
+ */
+function refundTax(
+  order: CommerceOrderV1,
+  refund: DayRefund,
+  ratePercent: CommerceShopDayRatePercent | null,
+): number {
+  if (refund.allocation === null)
+    return ratePercent === null
+      ? 0
+      : Math.floor((refund.amountMinor * ratePercent) / (100 + ratePercent));
+  const taxIncluded = order.totals.taxIncluded === true;
+  let tax = 0;
+  for (const part of refund.allocation.lineAllocations) {
+    const line = order.lineItems.find((each) => each.id === part.orderLineId);
+    if (!taxIncluded || line === undefined) continue;
+    const total = line.lineTotal.amountMinor;
+    const back = part.amount.amountMinor;
+    tax = safeMoneySum(
+      tax,
+      back >= total
+        ? line.tax.amountMinor
+        : Math.floor((line.tax.amountMinor * back) / total),
+    );
+  }
+  for (const part of refund.allocation.taxAllocations)
+    tax = safeMoneySum(tax, part.amount.amountMinor);
+  return tax;
+}
 
 /**
  * The money that went back in the window: each succeeded refund attempt,
@@ -495,6 +536,7 @@ function refundsOfTheDay(
       amountMinor: cash.amountMinor,
       currency: cash.currency,
       cash: true,
+      allocation: null,
     });
   }
   return refunds;
@@ -512,6 +554,7 @@ function refundOfAttempt(
     amountMinor: money.amountMinor,
     currency: money.currency,
     cash: isManualCashRefund(database, merchantId, attempt.refundAttemptId),
+    allocation: attempt.allocation,
   };
 }
 

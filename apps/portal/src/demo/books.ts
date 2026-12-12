@@ -620,6 +620,7 @@ function demoWaiting(now: number): Readonly<{
     side,
     amount,
     taxCategory,
+    taxAmount: null,
     memo: "",
   });
   return {

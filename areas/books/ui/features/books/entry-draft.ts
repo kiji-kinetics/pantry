@@ -23,6 +23,20 @@ export type DraftLine = Readonly<{
   taxCategory: string;
   debit: string;
   credit: string;
+  /**
+   * The tax that the source gave the line, such as the sum of the tax of
+   * each receipt of a day (積上げ), or the tax of a posted line. The line
+   * keeps it while the person changes neither its amount nor its category;
+   * null for a line with none.
+   */
+  givenTax: GivenTax | null;
+}>;
+
+type GivenTax = Readonly<{
+  side: "debit" | "credit";
+  amount: number;
+  taxCategory: string;
+  taxAmount: number;
 }>;
 
 type Named = Readonly<{
@@ -47,6 +61,7 @@ export function blankLine(accountCode = ""): DraftLine {
     taxCategory: DEFAULT_TAX,
     debit: "",
     credit: "",
+    givenTax: null,
   };
 }
 
@@ -59,6 +74,7 @@ function draftLineOf(
     taxCategory: string | null;
     side: "debit" | "credit";
     amount: number | null;
+    taxAmount: number | null;
   }>,
 ): DraftLine {
   const amount = line.amount === null ? "" : String(line.amount);
@@ -69,6 +85,17 @@ function draftLineOf(
     taxCategory: line.taxCategory ?? DEFAULT_TAX,
     debit: line.side === "debit" ? amount : "",
     credit: line.side === "credit" ? amount : "",
+    givenTax:
+      line.amount === null ||
+      line.taxCategory === null ||
+      line.taxAmount === null
+        ? null
+        : {
+            side: line.side,
+            amount: line.amount,
+            taxCategory: line.taxCategory,
+            taxAmount: line.taxAmount,
+          },
   };
 }
 
@@ -125,6 +152,9 @@ export function postableLines(
     const credit = amountOf(line.credit);
     if (line.accountCode === "" || (debit === null) === (credit === null))
       return null;
+    const side = debit === null ? "credit" : "debit";
+    const amount = debit ?? credit ?? 0;
+    const given = line.givenTax;
     posted.push({
       accountCode: line.accountCode,
       ...(line.subAccountCode === NO_SUB_ACCOUNT
@@ -133,8 +163,14 @@ export function postableLines(
       ...(line.taxCategory === DEFAULT_TAX
         ? {}
         : { taxCategory: line.taxCategory }),
-      side: debit === null ? "credit" : "debit",
-      amount: debit ?? credit ?? 0,
+      side,
+      amount,
+      ...(given !== null &&
+      given.side === side &&
+      given.amount === amount &&
+      given.taxCategory === line.taxCategory
+        ? { taxAmount: given.taxAmount }
+        : {}),
     });
   }
   const totals = draftTotals(lines);

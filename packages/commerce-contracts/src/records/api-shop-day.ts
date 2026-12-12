@@ -132,6 +132,12 @@ const shopDayRefundV1Schema = ReadonlyStrictObject({
   /** The rate of the order; null when the order has lines at several rates. */
   ratePercent: Type.Union([shopDayRatePercentSchema, Type.Null()]),
   amount: wireMoneySchema,
+  /**
+   * The tax that went back: the tax of each line that went back whole, the
+   * part of a line's tax rounded down, and the tax that the refund names
+   * apart. So a refund takes back the tax of its receipt (積上げ).
+   */
+  tax: wireMoneySchema,
 });
 export type CommerceShopDayRefundV1 = Static<typeof shopDayRefundV1Schema>;
 
