@@ -1,6 +1,7 @@
 import type {
   CollaborationAgentActivity,
   CollaborationParticipant,
+  PresenceClientMessage,
   SyncClientMessage,
 } from "@kiji-kinetics/collaboration";
 import { assertNever, backoffDelay } from "@kiji-kinetics/std";
@@ -50,6 +51,90 @@ type SocketEvents = Readonly<{
  * One document room's socket. It pings the room, and after a lost socket it
  * connects again after 2, 4, 8, then 10 s, until a sync restarts the backoff.
  */
+/**
+ * The socket of a room, the tracker of the person's pointer on the surface
+ * and the people of the room, for a client of any room. With
+ * `pointerAnchor`, the socket tells the room that the page reads a pointer
+ * that names an element.
+ */
+export class RoomPresence<Failure, Selection, Message> {
+  readonly socket: DocumentSocket<Failure, Message>;
+  readonly pointer: PointerTracker;
+  /** The people of the room, from its last presence frame. */
+  participants: readonly CollaborationParticipant<Selection>[] = [];
+  /** The session of this page in the room, once the room answered. */
+  sessionId: string | null = null;
+  readonly #live: () => boolean;
+  readonly #frame: (pointer: PresenceClientMessage<Selection>) => Message;
+
+  constructor(
+    config: Readonly<{
+      url: string;
+      surface: HTMLElement;
+      pointerAnchor?: PointerAnchorFinder;
+    }>,
+    encode: (message: Message) => string,
+    events: SocketEvents,
+    pointer: Readonly<{
+      /** The room takes a pointer now. */
+      live(): boolean;
+      frame(pointer: PresenceClientMessage<Selection>): Message;
+    }>,
+  ) {
+    this.#live = pointer.live;
+    this.#frame = pointer.frame;
+    this.socket = new DocumentSocket(
+      config.pointerAnchor === undefined
+        ? config.url
+        : withPointerAnchors(config.url),
+      encode,
+      events,
+    );
+    this.pointer = new PointerTracker({
+      surface: config.surface,
+      anchor: config.pointerAnchor,
+      hasCompany: this.#hasCompany.bind(this),
+      send: this.#sendPointer.bind(this),
+    });
+  }
+
+  /** The people as the page shows them. */
+  view(): DocumentParticipant<Selection>[] {
+    const sessionId = this.sessionId;
+    return this.participants.map(
+      (participant): DocumentParticipant<Selection> => ({
+        ...participant,
+        isSelf: participant.sessionId === sessionId,
+      }),
+    );
+  }
+
+  /** The socket closed: nobody shows until the room answers again. */
+  lost(): void {
+    this.pointer.lost();
+    this.participants = [];
+  }
+
+  #hasCompany(): boolean {
+    const sessionId = this.sessionId;
+    return this.participants.some(
+      (participant) => participant.sessionId !== sessionId,
+    );
+  }
+
+  #sendPointer(pointer: TrackedPointer | null): boolean {
+    if (!this.#live()) return false;
+    this.socket.send(
+      this.#frame(
+        pointer === null
+          ? { kind: "pointer_update", position: null }
+          : { kind: "pointer_update", ...pointer },
+      ),
+    );
+    return true;
+  }
+}
+
 export class DocumentSocket<Failure, Message> {
   readonly #url: string;
   readonly #encode: (message: Message) => string;
@@ -349,21 +434,19 @@ export class DocumentClient<
     Code,
     Room
   >;
-  readonly #socket: DocumentSocket<
+  readonly #presence: RoomPresence<
     Code,
+    Selection,
     SyncClientMessage<Selection, StateVector, Update>
   >;
   #replica: Replica;
   #pending: Pending<StateVector> = { kind: "idle" };
-  #participants: readonly CollaborationParticipant<Selection>[] = [];
   #agents: readonly CollaborationAgentActivity[] = [];
   #access: "read" | "edit" = "read";
-  #sessionId: string | null = null;
   #generation: number | null = null;
   #revision = 0;
   #acknowledgedRevision = 0;
   #syncFailures = 0;
-  readonly #pointer: PointerTracker;
   readonly #beforeUnload = this.#onBeforeUnload.bind(this);
 
   /** Call `connect` once the page holds the client. */
@@ -379,10 +462,12 @@ export class DocumentClient<
   ) {
     this.#config = config;
     this.#replica = config.create();
-    this.#socket = new DocumentSocket(
-      config.pointerAnchor === undefined
-        ? config.url
-        : withPointerAnchors(config.url),
+    this.#presence = new RoomPresence<
+      Code,
+      Selection,
+      SyncClientMessage<Selection, StateVector, Update>
+    >(
+      config,
       config.encode,
       {
         connecting: this.emit.bind(this),
@@ -390,13 +475,8 @@ export class DocumentClient<
         received: this.#received.bind(this),
         closed: this.#closed.bind(this),
       },
+      { live: this.#live.bind(this), frame: (pointer) => pointer },
     );
-    this.#pointer = new PointerTracker({
-      surface: config.surface,
-      anchor: config.pointerAnchor,
-      hasCompany: this.#hasCompany.bind(this),
-      send: this.#sendPointer.bind(this),
-    });
     window.addEventListener("beforeunload", this.#beforeUnload);
   }
 
@@ -414,16 +494,16 @@ export class DocumentClient<
   }
 
   get connection(): DocumentConnection {
-    return this.#socket.kind;
+    return this.#presence.socket.kind;
   }
 
   connect(): void {
-    this.#socket.connect();
+    this.#presence.socket.connect();
   }
 
   dispose(): void {
-    this.#pointer.dispose();
-    this.#socket.close();
+    this.#presence.pointer.dispose();
+    this.#presence.socket.close();
     window.removeEventListener("beforeunload", this.#beforeUnload);
     this.#replica.destroy();
   }
@@ -437,20 +517,20 @@ export class DocumentClient<
 
   isSynced(): boolean {
     return (
-      this.#socket.kind === "connected" &&
-      this.#socket.isOpen() &&
+      this.#presence.socket.kind === "connected" &&
+      this.#presence.socket.isOpen() &&
       this.#settled()
     );
   }
 
   /** Connects again after a failure that `retry.recovery` allows. */
   retry(): void {
-    const code = this.#socket.failure;
+    const code = this.#presence.socket.failure;
     if (code === null || this.#config.retry?.recovery(code) !== "retry") {
       return;
     }
     this.#syncFailures = 0;
-    this.#socket.connect();
+    this.#presence.socket.connect();
   }
 
   /**
@@ -458,14 +538,14 @@ export class DocumentClient<
    * edit waits for the room or the socket is not connected.
    */
   resync(): boolean {
-    if (this.#socket.kind !== "connected" || !this.#settled()) {
+    if (this.#presence.socket.kind !== "connected" || !this.#settled()) {
       return false;
     }
     const vector = this.#replica.stateVector();
     if (!vector.ok) {
       return false;
     }
-    this.#socket.mark("awaiting_sync");
+    this.#presence.socket.mark("awaiting_sync");
     this.#send({ kind: "sync_request", stateVector: vector.value });
     return true;
   }
@@ -506,47 +586,41 @@ export class DocumentClient<
 
   /** Pointer positions go as fractions of `element`, or of the surface. */
   setPointerSurface(element: HTMLElement | null): void {
-    this.#pointer.setSurface(element);
+    this.#presence.pointer.setSurface(element);
   }
 
   hidePointer(): void {
-    this.#pointer.hide();
+    this.#presence.pointer.hide();
   }
 
   fail(code: Code): void {
     if (this.#retries(code)) {
       this.#syncFailures++;
-      this.#socket.reconnect();
+      this.#presence.socket.reconnect();
       return;
     }
-    this.#socket.fail(code);
-    this.#pointer.lost();
+    this.#presence.socket.fail(code);
+    this.#presence.pointer.lost();
     this.#config.lost?.();
     this.emit();
   }
 
   /** Shows the view again. */
   emit(): void {
-    const connection = this.#socket.kind;
+    const connection = this.#presence.socket.kind;
     if (connection === "closed") {
       return;
     }
     const settled = this.#settled();
-    const sessionId = this.#sessionId;
     const base = {
       replica: this.#replica,
       connection,
       access: this.#access,
-      participants: this.#participants.map(
-        (participant): DocumentParticipant<Selection> => ({
-          ...participant,
-          isSelf: participant.sessionId === sessionId,
-        }),
-      ),
+      participants: this.#presence.view(),
       agents: this.#agents,
       settled,
     };
-    const code = this.#socket.failure;
+    const code = this.#presence.socket.failure;
     this.#config.emit(
       code === null
         ? { ...base, status: statusOf(connection, settled) }
@@ -575,7 +649,7 @@ export class DocumentClient<
   ): void {
     switch (message.kind) {
       case "sync_response": {
-        if (this.#socket.kind !== "awaiting_sync") {
+        if (this.#presence.socket.kind !== "awaiting_sync") {
           return this.fail(this.#config.invalidMessage);
         }
         const generation = this.#config.generation?.(message) ?? null;
@@ -589,14 +663,14 @@ export class DocumentClient<
           return;
         }
         this.#access = message.access;
-        this.#sessionId = message.sessionId;
+        this.#presence.sessionId = message.sessionId;
         const applied = this.#replica.apply(message.missingUpdate);
         if (!applied.ok) {
           return this.fail(applied.error.code);
         }
         this.#config.synced?.(message);
         if (this.#config.retry === undefined) {
-          this.#socket.resetBackoff();
+          this.#presence.socket.resetBackoff();
         }
         this.#pending = { kind: "idle" };
         if (message.access === "edit") {
@@ -604,7 +678,7 @@ export class DocumentClient<
           if (!update.ok) {
             return this.fail(update.error.code);
           }
-          this.#socket.mark("syncing");
+          this.#presence.socket.mark("syncing");
           this.#submit(update.value, "sync");
         } else {
           this.#connected();
@@ -643,7 +717,7 @@ export class DocumentClient<
         break;
       }
       case "presence_changed":
-        this.#participants = message.participants;
+        this.#presence.participants = message.participants;
         this.#agents = message.agents;
         break;
       case "failure":
@@ -662,13 +736,13 @@ export class DocumentClient<
     this.#revision = 0;
     this.#acknowledgedRevision = 0;
     this.#pending = { kind: "idle" };
-    this.#socket.reopen();
+    this.#presence.socket.reopen();
   }
 
   #connected(): void {
-    this.#socket.mark("connected");
+    this.#presence.socket.mark("connected");
     if (this.#config.retry !== undefined) {
-      this.#socket.resetBackoff();
+      this.#presence.socket.resetBackoff();
       this.#syncFailures = 0;
     }
   }
@@ -689,12 +763,11 @@ export class DocumentClient<
   }
 
   #send(message: SyncClientMessage<Selection, StateVector, Update>): void {
-    this.#socket.send(message);
+    this.#presence.socket.send(message);
   }
 
   #closed(): void {
-    this.#pointer.lost();
-    this.#participants = [];
+    this.#presence.lost();
     if (this.#config.keepAgents !== true) {
       this.#agents = [];
     }
@@ -706,14 +779,17 @@ export class DocumentClient<
     const retry = this.#config.retry;
     return (
       retry !== undefined &&
-      this.#socket.hasSocket() &&
+      this.#presence.socket.hasSocket() &&
       retry.recovery(code) === "retry" &&
       this.#syncFailures < retry.limit
     );
   }
 
   #live(): boolean {
-    return this.#socket.kind === "connected" || this.#socket.kind === "syncing";
+    return (
+      this.#presence.socket.kind === "connected" ||
+      this.#presence.socket.kind === "syncing"
+    );
   }
 
   #settled(): boolean {
@@ -724,25 +800,6 @@ export class DocumentClient<
   }
 
   /** A participant other than this page's own session is in the room. */
-  #hasCompany(): boolean {
-    const sessionId = this.#sessionId;
-    return this.#participants.some(
-      (participant) => participant.sessionId !== sessionId,
-    );
-  }
-
-  #sendPointer(pointer: TrackedPointer | null): boolean {
-    if (!this.#live()) {
-      return false;
-    }
-    this.#send(
-      pointer === null
-        ? { kind: "pointer_update", position: null }
-        : { kind: "pointer_update", ...pointer },
-    );
-    return true;
-  }
-
   #onBeforeUnload(event: BeforeUnloadEvent): void {
     if (!this.hasUnsyncedEdits()) {
       return;

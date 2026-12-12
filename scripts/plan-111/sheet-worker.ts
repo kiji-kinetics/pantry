@@ -1,7 +1,12 @@
 // The Worker that the sheet multiplayer journeys run against (Plan 111).
 // Every /v1 request uses production routing. The /test routes build the
-// fixture and sign a person in, which a browser cannot do on its own.
+// fixture and sign a person in, which a browser cannot do on its own. The
+// ledger engine of the Books is its own local Worker (`sheet-provider.mjs`).
 import gateway from "../../workers/platform/src/integration-gateway";
+import { postManualEntry, setUpBooks } from "../../areas/books/server/books";
+import { booksChanged } from "../../areas/books/server/actors/books-collaboration-rooms";
+import { OrganisationExecutionScope } from "../../foundation/tenancy/organisation-execution-scope";
+import { parseOrganisationId } from "../../foundation/kernel/ids";
 import { requireActiveOrganisationActor } from "../../foundation/actor-runtime/actors/actor-router";
 import type { Env } from "../../foundation/kernel/env";
 import { compilePublishAndActivateOrganisationPolicy } from "../../foundation/authority/policy-snapshot";
@@ -37,6 +42,16 @@ export default {
       return Response.json(await seed(env));
     if (url.pathname === "/test/session" && request.method === "POST")
       return login(env, names, url.searchParams.get("user"), true);
+    if (url.pathname === "/test/books/entries" && request.method === "POST")
+      return Response.json(
+        await postEntries(
+          env,
+          url.searchParams.get("organisation") ?? "",
+          url.searchParams.get("user") ?? "",
+          Number(url.searchParams.get("count") ?? "1"),
+          url.searchParams.get("label") ?? "Supplies",
+        ),
+      );
     return gateway.fetch(request, env, context);
   },
 };
@@ -72,6 +87,24 @@ async function seed(env: Env) {
     now,
   });
   if (!published.ok) throw new Error(published.error.code);
+  const books = await booksScope(env, organisationId);
+  const setUp = await setUpBooks(books, {
+    userId: owner.userId,
+    now,
+    request: {
+      form: "company",
+      businessYearStartMonth: 4,
+      firstMonth: "2026-04",
+      taxMethod: "standard",
+      openingMemo: "Opening balances",
+      openingLines: [
+        { accountCode: "ordinary_deposits", side: "debit", amount: 3_000_000 },
+        { accountCode: "capital_stock", side: "credit", amount: 3_000_000 },
+      ],
+    },
+  });
+  if (!setUp.ok) throw new Error(setUp.error.code);
+  await postEntries(env, organisationId, owner.userId, 12);
   return {
     organisationId,
     users: {
@@ -80,4 +113,53 @@ async function seed(env: Env) {
       Member: member.userId,
     },
   };
+}
+
+async function booksScope(env: Env, organisationId: string) {
+  const parsed = parseOrganisationId(organisationId);
+  if (!parsed.ok) throw new Error("No such Organisation");
+  const scope = await OrganisationExecutionScope.resolve(env, parsed.value);
+  if (!scope.ok) throw new Error(scope.error.code);
+  return {
+    env,
+    db: scope.value.database,
+    organisationId: parsed.value,
+    changed: (month: string | null) => booksChanged(env, scope.value, month),
+  };
+}
+
+/**
+ * Posts `count` entries of this month, as a day close posts its entries:
+ * each tells the open Books pages of the change, as a route does.
+ */
+async function postEntries(
+  env: Env,
+  organisationId: string,
+  userId: string,
+  count: number,
+  label = "Supplies",
+) {
+  const books = await booksScope(env, organisationId);
+  const today = new Date().toISOString().slice(0, 10);
+  const posted: string[] = [];
+  await Promise.all(
+    Array.from({ length: count }, async (_, index) => {
+      const amount = 1_000 + index * 10;
+      const entry = await postManualEntry(books, {
+        userId,
+        requestKey: crypto.randomUUID(),
+        request: {
+          bookDate: today,
+          memo: `${label} ${index + 1}`,
+          lines: [
+            { accountCode: "supplies", side: "debit", amount },
+            { accountCode: "ordinary_deposits", side: "credit", amount },
+          ],
+        },
+      });
+      if (!entry.ok) throw new Error(entry.error.code);
+      posted.push(entry.value.entryId);
+    }),
+  );
+  return { posted };
 }

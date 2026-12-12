@@ -1,5 +1,5 @@
 {
-  "total": {"copies":505,"lines":8130},
+  "total": {"copies":503,"lines":8102},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -10,7 +10,6 @@
     "areas/brain/server/memory/access.ts = areas/brain/server/memory/access.ts": {"copies":1,"lines":15},
     "areas/brain/server/memory/store.ts = areas/brain/server/memory/store.ts": {"copies":1,"lines":19},
     "areas/cafe/server/actors/menu-boards.ts = areas/cafe/server/actors/menu-boards.ts": {"copies":5,"lines":88},
-    "areas/cafe/server/actors/menu-boards.ts = areas/kitchen/server/actors/costs-sheet-draft.ts": {"copies":1,"lines":14},
     "areas/cafe/server/actors/menu-draft.ts = areas/inbox/server/actors/email-draft.ts": {"copies":1,"lines":20},
     "areas/cafe/server/control/admission/menu-draft.ts = areas/inbox/server/control/admission/email-draft.ts": {"copies":1,"lines":14},
     "areas/cafe/server/control/routes/commerce-menu-publication.ts = areas/cafe/server/control/routes/commerce-menu-publication.ts": {"copies":1,"lines":10},
@@ -61,7 +60,6 @@
     "areas/inbox/server/actors/connector/connector-email-actor.ts = areas/inbox/server/actors/connector/connector-email-actor.ts": {"copies":13,"lines":149},
     "areas/inbox/server/actors/email-active-content.ts = areas/inbox/server/actors/whatsapp-active-content.ts": {"copies":3,"lines":68},
     "areas/inbox/server/actors/email-case-processing.ts = areas/inbox/server/actors/email-case-processing.ts": {"copies":3,"lines":47},
-    "areas/inbox/server/actors/email-draft.ts = areas/kitchen/server/actors/costs-sheet-draft.ts": {"copies":1,"lines":13},
     "areas/inbox/server/actors/email-harness-tools.ts = areas/inbox/server/actors/whatsapp-harness-tools.ts": {"copies":1,"lines":21},
     "areas/inbox/server/actors/inbox-turns/session-turns.ts = areas/inbox/server/actors/inbox-turns/session-turns.ts": {"copies":4,"lines":86},
     "areas/inbox/server/actors/inbox-turns/session-turns.ts = foundation/agent/actors/session/transient-harness.ts": {"copies":2,"lines":39},
@@ -205,7 +203,7 @@
     "foundation/tenancy/data/shared-rows/placement-row.ts = foundation/tenancy/data/shared-rows/placement-row.ts": {"copies":1,"lines":21},
     "packages/bakery-workflow/src/draft.ts = packages/bakery-workflow/src/draft.ts": {"copies":1,"lines":8},
     "packages/collaboration/src/text-collaboration.ts = packages/collaboration/worker/collaboration-room.ts": {"copies":1,"lines":16},
-    "packages/collaboration/src/yjs-encoding.ts = packages/collaboration/worker/collaboration-room.ts": {"copies":1,"lines":16},
+    "packages/collaboration/src/yjs-encoding.ts = packages/collaboration/worker/collaboration-room.ts": {"copies":1,"lines":15},
     "packages/commerce-client/src/admin-client.ts = packages/commerce-client/src/storefront-client.ts": {"copies":1,"lines":31},
     "packages/commerce-client/src/entity-plane/primitives.ts = services/commerce/src/entity-plane/parsers.ts": {"copies":1,"lines":10},
     "packages/commerce-client/src/patisserie-menu.ts = packages/commerce-client/src/patisserie-menu.ts": {"copies":2,"lines":44},

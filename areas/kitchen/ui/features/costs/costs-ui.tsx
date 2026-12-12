@@ -230,7 +230,6 @@ export function CostsKpiStrip(
         </div>
         <div className="costs-overhead-chips">
           <label
-            data-cell-key={OVERHEAD_LABOR_CELL_KEY}
             className={`costs-overhead-chip${props.laborDirty ? " is-dirty" : ""}${laborPeers?.length ? " has-peer-focus" : ""}`}
             style={sheetPeerCellStyle(laborPeers)}
             data-sheet-key={OVERHEAD_LABOR_CELL_KEY}
@@ -261,7 +260,6 @@ export function CostsKpiStrip(
           </label>
 
           <label
-            data-cell-key={OVERHEAD_RENT_CELL_KEY}
             className={`costs-overhead-chip${props.rentDirty ? " is-dirty" : ""}${rentPeers?.length ? " has-peer-focus" : ""}`}
             style={sheetPeerCellStyle(rentPeers)}
             data-sheet-key={OVERHEAD_RENT_CELL_KEY}
@@ -417,7 +415,6 @@ export function CostsAssumptionsPopover(
 
         <div className="costs-pop-grid">
           <label
-            data-cell-key={SCENARIO_BAKE_WASTE_CELL_KEY}
             className={`costs-pop-field${bakeWastePeers?.length ? " has-peer-focus" : ""}`}
             style={sheetPeerCellStyle(bakeWastePeers)}
             data-sheet-key={SCENARIO_BAKE_WASTE_CELL_KEY}
@@ -461,7 +458,6 @@ export function CostsAssumptionsPopover(
           </label>
 
           <label
-            data-cell-key={SCENARIO_PREP_REJECT_CELL_KEY}
             className={`costs-pop-field${prepRejectPeers?.length ? " has-peer-focus" : ""}`}
             style={sheetPeerCellStyle(prepRejectPeers)}
             data-sheet-key={SCENARIO_PREP_REJECT_CELL_KEY}
@@ -505,7 +501,6 @@ export function CostsAssumptionsPopover(
           </label>
 
           <label
-            data-cell-key={SCENARIO_CHANNEL_FEE_CELL_KEY}
             className={`costs-pop-field${channelFeePeers?.length ? " has-peer-focus" : ""}`}
             style={sheetPeerCellStyle(channelFeePeers)}
             data-sheet-key={SCENARIO_CHANNEL_FEE_CELL_KEY}
@@ -544,7 +539,6 @@ export function CostsAssumptionsPopover(
           </label>
 
           <label
-            data-cell-key={SCENARIO_INCLUDED_TAX_CELL_KEY}
             className={`costs-pop-field${includedTaxPeers?.length ? " has-peer-focus" : ""}`}
             style={sheetPeerCellStyle(includedTaxPeers)}
             data-sheet-key={SCENARIO_INCLUDED_TAX_CELL_KEY}
@@ -587,7 +581,7 @@ export function CostsAssumptionsPopover(
         </div>
 
         <div
-          data-cell-key={SCENARIO_LOT_COST_BASIS_CELL_KEY}
+          data-sheet-key={SCENARIO_LOT_COST_BASIS_CELL_KEY}
           className="costs-pop-toggle-row"
         >
           <span>{text.valuation}</span>

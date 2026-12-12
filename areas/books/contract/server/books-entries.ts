@@ -1,6 +1,8 @@
 // The reversal or the correction of a ledger entry that the chat agent
 // proposed (Plan 110). The draft carries what the card shows; the Worker
 // wires the port to Books, and the confirmation of the draft calls it.
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { Type, type Static } from "typebox";
 import {
   StrictObject,
@@ -94,6 +96,13 @@ export function parseLedgerEntryReverseDraft(
   };
 }
 
+/**
+ * The bindings that tell the open Books pages of a change (Plan 111): the
+ * placement of the Organisation and its actor.
+ */
+export type BooksRoomEnv = OrganisationPlacementBindings &
+  Pick<Env, "ORGANISATION">;
+
 export type BooksEntriesPort = Readonly<{
   /**
    * Reverses one entry for a person and, with a correction, posts the
@@ -104,7 +113,7 @@ export type BooksEntriesPort = Readonly<{
    */
   reverseEntry: (
     input: Readonly<{
-      env: LedgerEnv;
+      env: LedgerEnv & BooksRoomEnv;
       db: OrganisationDatabase;
       organisationId: OrganisationId;
       userId: string;

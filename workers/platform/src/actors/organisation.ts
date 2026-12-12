@@ -92,6 +92,10 @@ import { commerceCollaborationRooms } from "@kiji-kinetics/area-commerce/server/
 import { inboxCollaborationRooms } from "@kiji-kinetics/area-inbox/server/actors/inbox-collaboration-rooms";
 import { kitchenCollaborationRooms } from "@kiji-kinetics/area-kitchen/server/actors/kitchen-collaboration-rooms";
 import {
+  BooksRooms,
+  booksCollaborationRooms,
+} from "@kiji-kinetics/area-books/server/actors/books-collaboration-rooms";
+import {
   ProductDescriptionDraftRooms,
   type DraftAgentEdit,
   type DraftAgentReadRequest,
@@ -945,6 +949,7 @@ export class OrganisationDO
     CommerceBoardPresenceEntry
   >();
   readonly #costsSheets: CostsSheetRooms;
+  readonly #booksRooms: BooksRooms;
   readonly #descriptionDrafts: ProductDescriptionDraftRooms;
   readonly #emailDrafts: EmailDraftRooms;
   readonly #mailReplyDrafts: MailReplyDraftRooms;
@@ -962,6 +967,7 @@ export class OrganisationDO
     createSocketSweepSchema(this.ctx.storage.sql);
     installSocketAutoResponse(this.ctx);
     this.#costsSheets = new CostsSheetRooms(this.ctx, this.env);
+    this.#booksRooms = new BooksRooms(this.ctx, this.env);
     this.#descriptionDrafts = new ProductDescriptionDraftRooms(
       this.ctx,
       this.env,
@@ -1063,6 +1069,7 @@ export class OrganisationDO
       menuBoards: this.#menuBoards,
       menuDrafts: this.#menuDrafts,
     });
+    const books = booksCollaborationRooms(this.#booksRooms);
     return {
       routes: [
         kitchen.routes.costsSheet,
@@ -1072,12 +1079,14 @@ export class OrganisationDO
         inbox.routes.mailReplyDraft,
         inbox.routes.emailDraft,
         cafe.routes.menuDraft,
+        books.route,
       ],
       sockets: {
         ...kitchen.sockets,
         ...commerce.sockets,
         ...inbox.sockets,
         ...cafe.sockets,
+        ...books.sockets,
       },
     };
   }
@@ -1420,6 +1429,21 @@ export class OrganisationDO
   }
 
   /**
+   * Plan 111: the books of the Organisation changed in `month`; each open
+   * Books page reads it again. With no page open, nothing runs.
+   */
+  async booksChanged(
+    input: Readonly<{ organisationId: OrganisationId; month: string | null }>,
+  ) {
+    // No admission here: with no page open this reads nothing, and the room
+    // checks the placement and each socket's access before it sends.
+    await this.trackExecution(() =>
+      this.#booksRooms.changed(input.organisationId, input.month),
+    );
+    return { ok: true as const, value: null };
+  }
+
+  /**
    * Plan 110: starts the one-time read of a receipt photo of the books and
    * answers at once. The read runs as tracked work of the actor; when it
    * fails, or the actor stops, the row waits for a person as it was.
@@ -1429,6 +1453,7 @@ export class OrganisationDO
       readBooksReceipt(
         { env: this.env, scope, isActive: () => scope.isActive() },
         input,
+        (month) => this.#booksRooms.changed(input.organisationId, month),
       ),
     ).then(
       (outcome) => {

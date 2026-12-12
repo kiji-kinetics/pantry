@@ -6,6 +6,7 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { LedgerClient, LedgerResult } from "@kiji-kinetics/ledger-client";
 import type { LedgerActor } from "@kiji-kinetics/ledger-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   organisationLedger,
   type LedgerEnv,
@@ -22,6 +23,11 @@ export type BooksScope = Readonly<{
   env: LedgerEnv;
   db: OrganisationDatabase;
   organisationId: OrganisationId;
+  /**
+   * Tells the open Books pages that a month changed (Plan 111), after each
+   * change that the engine accepts. Null for any month.
+   */
+  changed?: (month: string | null) => Promise<void>;
 }>;
 
 export const UNAVAILABLE: BooksFailure = {
@@ -48,9 +54,67 @@ export async function boundLedger(
     scope.organisationId,
     binding.booksId,
   );
-  return ledger === null
-    ? { ok: false, error: UNAVAILABLE }
-    : { ok: true, value: { ledger, booksId: binding.booksId } };
+  if (ledger === null) return { ok: false, error: UNAVAILABLE };
+  const changed = scope.changed;
+  return {
+    ok: true,
+    value: {
+      ledger: changed === undefined ? ledger : signalling(ledger, changed),
+      booksId: binding.booksId,
+    },
+  };
+}
+
+/**
+ * The changes of the books, and the month that each accepted change names:
+ * the month of its entry or of its row that waits; null for the setup.
+ */
+const CHANGES: Readonly<Record<string, (value: unknown) => string | null>> = {
+  post: entryMonth,
+  correct: entryMonth,
+  reverse: entryMonth,
+  confirmDraft: draftMonth,
+  createDraft: draftMonth,
+  reviseDraft: draftMonth,
+  dismissDraft: draftMonth,
+  setUp: () => null,
+};
+
+function entryMonth(value: unknown): string | null {
+  return isRecord(value) && typeof value.period === "string"
+    ? value.period
+    : null;
+}
+
+function draftMonth(value: unknown): string | null {
+  return isRecord(value) && typeof value.bookDate === "string"
+    ? value.bookDate.slice(0, 7)
+    : null;
+}
+
+/** The client of the books, which tells the pages of each accepted change. */
+function signalling(
+  ledger: LedgerClient,
+  changed: (month: string | null) => Promise<void>,
+): LedgerClient {
+  return new Proxy(ledger, {
+    get(target, key, receiver) {
+      const value: unknown = Reflect.get(target, key, receiver);
+      if (typeof value !== "function") return value;
+      // The client keeps its state in private fields: each method runs on
+      // the client itself, not on this proxy.
+      const month = typeof key === "string" ? CHANGES[key] : undefined;
+      if (month === undefined) return value.bind(target);
+      return async (...args: unknown[]) => {
+        const result = (await Reflect.apply(value, target, args)) as {
+          ok: boolean;
+          value?: unknown;
+        };
+        if (result.ok) await changed(month(result.value));
+        return result;
+      };
+    },
+  });
 }
 
 export function failure(

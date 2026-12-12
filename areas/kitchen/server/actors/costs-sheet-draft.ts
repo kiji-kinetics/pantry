@@ -21,9 +21,11 @@ import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { controlError } from "@kiji-kinetics/control/worker/http";
-import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type { ControlSessionId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type {
+  ControlSessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -35,9 +37,8 @@ import {
   type CollaborationRoomBacking,
   type CollaborationRoomProtocol,
   type CollaborationRoomServerMessage,
-  type CollaborationSocketFeatures,
-  type CollaborationSocketRoom,
 } from "@kiji-kinetics/collaboration/worker/collaboration-room";
+import { OrganisationRooms } from "@kiji-kinetics/collaboration/worker/organisation-rooms";
 
 const COSTS_SHEET_ID = "costs-sheet";
 const COMPACT_STATE_BYTES = 48 * 1024;
@@ -115,45 +116,29 @@ export type CostsSheetSettleInput = Readonly<{
   origin: CostsSheetChangeOrigin;
 }>;
 
-export class CostsSheetRooms {
-  readonly #rooms = new Map<OrganisationId, SheetRoom>();
+export class CostsSheetRooms extends OrganisationRooms<SheetRoom> {
   readonly #ctx: DurableObjectState;
   readonly #storage: DurableObjectStorage;
-  readonly #env: Env;
 
   constructor(ctx: DurableObjectState, env: Env) {
+    super(
+      env,
+      (organisationId, onEmpty) =>
+        new CollaborationRoom({
+          ctx,
+          env,
+          organisationId,
+          protocol: COSTS_SHEET_ROOM_PROTOCOL,
+          backing: new CostsSheetBacking(ctx, organisationId),
+          route: { kind: "costs_sheet", key: organisationId },
+          closeReason: "Costs sheet disconnected",
+          onEmpty,
+        }),
+    );
     this.#ctx = ctx;
     this.#storage = ctx.storage;
-    this.#env = env;
     ctx.storage.transactionSync(
       createCostsSheetSchema.bind(null, ctx.storage.sql),
-    );
-  }
-
-  socketRoom(
-    organisationId: OrganisationId,
-    key: string,
-  ): CollaborationSocketRoom | null {
-    return key === organisationId ? this.#room(organisationId) : null;
-  }
-
-  async open(
-    authorized: AuthorizedOrganisationRequest,
-    scope: OrganisationExecutionScope,
-    features: CollaborationSocketFeatures,
-  ): Promise<Response> {
-    const identity = await resolveUser({
-      db: this.#env.DB,
-      userId: authorized.authenticated.session.userId,
-    });
-    if (identity === null || identity.displayName.length > 256) {
-      return controlError("access_revoked", 403);
-    }
-    return this.#room(authorized.organisationId).open(
-      authorized,
-      identity.displayName,
-      scope,
-      features,
     );
   }
 
@@ -206,7 +191,7 @@ export class CostsSheetRooms {
     if (!created.ok) {
       return controlError(created.error.code, 503);
     }
-    const cleared = await this.#room(authorized.organisationId).mutate(
+    const cleared = await this.room(authorized.organisationId).mutate(
       {
         scope,
         origin: {
@@ -255,7 +240,7 @@ export class CostsSheetRooms {
     if (!created.ok) {
       return created;
     }
-    const edited = await this.#room(input.organisationId).mutate(
+    const edited = await this.room(input.organisationId).mutate(
       {
         scope,
         origin: mutationOrigin(input.origin),
@@ -310,7 +295,8 @@ export class CostsSheetRooms {
       lastPulledAt:
         typeof row.last_pulled_at === "number" ? row.last_pulled_at : null,
       lastSyncError:
-        typeof row.last_sync_error === "string" && row.last_sync_error.length > 0
+        typeof row.last_sync_error === "string" &&
+        row.last_sync_error.length > 0
           ? row.last_sync_error
           : null,
       updatedByUserId: String(row.updated_by_app_user ?? ""),
@@ -380,7 +366,7 @@ export class CostsSheetRooms {
     if (!created.ok) {
       return created;
     }
-    return this.#room(input.organisationId).mutate(
+    return this.room(input.organisationId).mutate(
       {
         scope,
         origin: mutationOrigin(input.origin),
@@ -397,29 +383,6 @@ export class CostsSheetRooms {
       ),
       await agentLabel(input.origin, input.cellKeys),
     );
-  }
-
-  #room(organisationId: OrganisationId): SheetRoom {
-    const existing = this.#rooms.get(organisationId);
-    if (existing !== undefined) {
-      return existing;
-    }
-    const room = new CollaborationRoom({
-      ctx: this.#ctx,
-      env: this.#env,
-      organisationId,
-      protocol: COSTS_SHEET_ROOM_PROTOCOL,
-      backing: new CostsSheetBacking(this.#ctx, organisationId),
-      route: { kind: "costs_sheet", key: organisationId },
-      closeReason: "Costs sheet disconnected",
-      onEmpty: this.#remove.bind(this, organisationId),
-    });
-    this.#rooms.set(organisationId, room);
-    return room;
-  }
-
-  #remove(organisationId: OrganisationId): void {
-    this.#rooms.delete(organisationId);
   }
 }
 
@@ -441,14 +404,11 @@ const COSTS_SHEET_ROOM_PROTOCOL: CollaborationRoomProtocol<
   encodeServerMessage: encodeRoomServerMessage,
 };
 
-class CostsSheetBacking
-  implements
-    CollaborationRoomBacking<
-      CostsSheetDoc,
-      CostsSheetRoomMetadata,
-      CostsSheetFailureCode
-    >
-{
+class CostsSheetBacking implements CollaborationRoomBacking<
+  CostsSheetDoc,
+  CostsSheetRoomMetadata,
+  CostsSheetFailureCode
+> {
   readonly #ctx: DurableObjectState;
   readonly #organisationId: OrganisationId;
 
@@ -787,7 +747,9 @@ function persistSheet(
   );
 }
 
-function readStoredSheetIfAny(sql: SqlStorage): SheetResult<StoredSheet | null> {
+function readStoredSheetIfAny(
+  sql: SqlStorage,
+): SheetResult<StoredSheet | null> {
   const exists =
     sql
       .exec(

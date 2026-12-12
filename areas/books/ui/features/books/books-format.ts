@@ -84,11 +84,34 @@ export function failureText(error: unknown, messages: BooksText): string {
     return messages.adminOnly;
   if (error instanceof ControlApiError && error.status === 503)
     return messages.unavailable;
-  const code =
-    error instanceof ControlApiError && isRecord(error.details)
-      ? error.details.error
-      : undefined;
-  if (typeof code === "string" && Object.hasOwn(messages.refused, code))
+  const code = refusalCode(error);
+  if (code !== null && Object.hasOwn(messages.refused, code))
     return messages.refused[code as keyof BooksText["refused"]];
   return refusalMessage(error) ?? messages.failed;
+}
+
+/** The code of a refusal of the Books routes, or null. */
+function refusalCode(error: unknown): string | null {
+  return error instanceof ControlApiError &&
+    isRecord(error.details) &&
+    typeof error.details.error === "string"
+    ? error.details.error
+    : null;
+}
+
+/** The refusals of a row that changed since the page showed it. */
+const STALE = new Set([
+  "entry_already_reversed",
+  "entry_already_replaced",
+  "draft_not_waiting",
+  "decision_stale",
+]);
+
+/**
+ * A refusal because another person changed the row first: the page reads it
+ * again, and the typed row stays (Plan 111).
+ */
+export function isStaleRefusal(error: unknown): boolean {
+  const code = refusalCode(error);
+  return code !== null && STALE.has(code);
 }

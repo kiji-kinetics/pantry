@@ -146,6 +146,34 @@ export async function startFixtureWorker({
   return worker;
 }
 
+/**
+ * Starts a second Worker of a fixture from its own Wrangler config, such as
+ * a service that the fixture Worker reaches through a binding. It runs
+ * locally, with its state in `persistence`.
+ */
+export async function startServiceWorker({
+  config,
+  env,
+  persistence,
+  port,
+  bindings = {},
+}) {
+  const worker = await unstable_startWorker({
+    config,
+    env,
+    bindings,
+    dev: {
+      remote: false,
+      persist: persistence,
+      server: { hostname: "127.0.0.1", port },
+      inspector: false,
+      watch: false,
+    },
+  });
+  await worker.ready;
+  return worker;
+}
+
 /** On SIGTERM or SIGINT, disposes of the Worker and exits. */
 export function stopOnSignal(worker) {
   async function stop() {

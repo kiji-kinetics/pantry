@@ -411,7 +411,6 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
           disabled={!props.canEdit}
           data-sheet-row={rowIndex}
           data-sheet-col="in_batch"
-          data-cell-key={cell.cellKey}
           aria-label={text.inBatchCell(line.name)}
           value={cellValue(cell)}
           onFocus={(event) => {
@@ -445,10 +444,6 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
       width: 120,
       minWidth: 112,
       value: (line) => line.quantityPerBatch,
-      cellProps: (line) => {
-        const cell = editable.get(line.inventoryItemId);
-        return cell === undefined ? undefined : { cellKey: cell.cellKey };
-      },
       render: quantityCell,
     },
     {

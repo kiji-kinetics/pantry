@@ -1,0 +1,44 @@
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import "@kiji-kinetics/surface-portal/ui/styles.css";
+import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
+import { BooksRoute } from "@kiji-kinetics/surface-portal/ui/page-code";
+
+/*
+ * The Books page inside the Portal frame, on the books of a real
+ * Organisation: `?organisation=<id>` names an Organisation of the Worker
+ * behind this origin, under the browser's own session. A journey with more
+ * than one person on the page uses it (Plan 111).
+ */
+const root = document.getElementById("root");
+if (root === null || !import.meta.env.DEV)
+  throw new Error("Books preview is development-only.");
+const ORGANISATION =
+  new URLSearchParams(window.location.search).get("organisation") ?? "";
+
+function BooksPreview(): React.ReactNode {
+  return (
+    <div className="portal-shell portal-shell-workspace">
+      <main className="portal-main" data-page="books">
+        <div className="portal-main-inner">
+          <WorkspacePageHeading
+            workspace={{
+              organisationHandle: "preview",
+              workspaceHandle: "shop",
+            }}
+            page="books"
+            resourceId={null}
+            chatOpen={false}
+          />
+          <React.Suspense fallback={null}>
+            <BooksRoute organisationId={ORGANISATION} canRead />
+          </React.Suspense>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+const router = createMemoryRouter([{ path: "*", element: <BooksPreview /> }]);
+createRoot(root).render(<RouterProvider router={router} />);

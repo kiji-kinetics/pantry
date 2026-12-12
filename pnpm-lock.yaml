@@ -294,6 +294,9 @@ importers:
       '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
+      '@kiji-kinetics/collaboration':
+        specifier: workspace:*
+        version: link:../../packages/collaboration
       '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
@@ -364,6 +367,12 @@ importers:
       '@kiji-kinetics/ledger-contracts':
         specifier: workspace:*
         version: link:../../../packages/ledger-contracts
+      '@kiji-kinetics/std':
+        specifier: workspace:*
+        version: link:../../../packages/std
+      '@kiji-kinetics/tenancy':
+        specifier: workspace:*
+        version: link:../../../foundation/tenancy
       typebox:
         specifier: 1.3.27
         version: 1.3.27

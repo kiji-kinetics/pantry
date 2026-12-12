@@ -68,9 +68,8 @@ type SheetSelection<Sheet extends string = string> = Readonly<{
   cellKey: string | null;
 }>;
 
-type SheetParticipant<
-  Selection extends SheetSelection = SheetSelection,
-> = DocumentParticipant<Selection>;
+type SheetParticipant<Selection extends SheetSelection = SheetSelection> =
+  DocumentParticipant<Selection>;
 
 /** A person or an agent on a cell or a sheet. */
 export type SheetPeer = Readonly<{
@@ -102,10 +101,11 @@ export function buildSheetPresence<Sheet extends string>(
   const colorBySession = participantColors(participants);
   const peersByCell = new Map<string, SheetPeer[]>();
   const peersBySheet = new Map<Sheet, SheetPeer[]>();
+  const self = selfUserId(participants);
 
   for (const participant of participants) {
     const selection = participant.selection;
-    if (participant.isSelf || selection === null) continue;
+    if (participant.userId === self || selection === null) continue;
     const peer: SheetPeer = {
       id: participant.sessionId,
       label: participant.displayName,
@@ -135,6 +135,16 @@ export function buildSheetPresence<Sheet extends string>(
   }
 
   return { colorBySession, peersByCell, peersBySheet };
+}
+
+/**
+ * The person of this page. A second tab of the same person shows no mark
+ * and no pointer here: it is the same person.
+ */
+export function selfUserId(
+  participants: readonly DocumentParticipant<unknown>[],
+): string | null {
+  return participants.find((participant) => participant.isSelf)?.userId ?? null;
 }
 
 /** The peers of one sheet. */
@@ -382,18 +392,26 @@ function peerColorStyle(
 }
 
 /**
- * The cell under a pointer event, for the client of a sheet page. A page
+ * The cell under a pointer event, for the client of a room that pages of
+ * the first release of Plan 111 never open, such as the Books room. A page
  * that gives this to its client also reads the pointers that name a cell.
- * The pages send the cell only from the second release of Plan 111 on.
  */
-export const sheetPointerAnchor: PointerAnchorFinder = (target) => {
-  if (!SHEET_POINTER_ANCHORS_SENT || !(target instanceof Element)) return null;
+export const sheetCellAnchor: PointerAnchorFinder = (target) => {
+  if (!(target instanceof Element)) return null;
   const element = target.closest("[data-sheet-key]");
   const anchor = element?.getAttribute("data-sheet-key") ?? "";
   return element === null || anchor.length === 0 || anchor.length > 256
     ? null
     : { anchor, element };
 };
+
+/**
+ * The cell under a pointer event, for the client of a room that a page of
+ * the first release can share, such as Costs: such a page closes on a
+ * pointer with a cell. The pages send it from the second release on.
+ */
+export const sheetPointerAnchor: PointerAnchorFinder = (target) =>
+  SHEET_POINTER_ANCHORS_SENT ? sheetCellAnchor(target) : null;
 
 /** The cell of a key inside `surface`, or null when the page does not show it. */
 function findSheetCell(
@@ -427,37 +445,16 @@ export function SheetPointers<Selection extends SheetSelection>(
 
   // Each frame of the room renders the layer again, and the pointers glide
   // to their new places.
-  React.useLayoutEffect(() => {
-    if (layer.current !== null) placePointers(layer.current, true);
-  });
-
-  // The page scrolled or changed its size: a cell is at a new place, and the
-  // pointer goes with it at once.
-  React.useEffect(() => {
-    let frame: number | null = null;
-    const place = () => {
-      frame = null;
-      if (layer.current !== null) placePointers(layer.current, false);
-    };
-    const schedule = () => {
-      if (frame === null) frame = requestAnimationFrame(place);
-    };
-    window.addEventListener("scroll", schedule, true);
-    window.addEventListener("resize", schedule);
-    return () => {
-      window.removeEventListener("scroll", schedule, true);
-      window.removeEventListener("resize", schedule);
-      if (frame !== null) cancelAnimationFrame(frame);
-    };
-  }, []);
+  useLayerPlaces(layer, placePointers);
 
   const now = Date.now();
+  const self = selfUserId(props.participants);
   return (
     <div ref={layer} className="sheet-pointer-layer" aria-hidden="true">
       {props.participants.map((participant) => {
         const pointer = participant.pointer;
         if (
-          participant.isSelf ||
+          participant.userId === self ||
           pointer === null ||
           now - pointer.updatedAt >= COLLABORATION_POINTER_IDLE_MS
         ) {
@@ -491,6 +488,152 @@ export function SheetPointers<Selection extends SheetSelection>(
       })}
     </div>
   );
+}
+
+/**
+ * Places the children of a layer over the surface: after each render with
+ * `moved` true, and at once with `moved` false when the page scrolled or
+ * changed its size, so that a cell is at a new place.
+ */
+function useLayerPlaces(
+  layer: React.RefObject<HTMLDivElement | null>,
+  place: (layer: HTMLElement, moved: boolean) => void,
+): void {
+  React.useLayoutEffect(() => {
+    if (layer.current !== null) place(layer.current, true);
+  });
+  React.useEffect(() => {
+    let frame: number | null = null;
+    const now = () => {
+      frame = null;
+      if (layer.current !== null) place(layer.current, false);
+    };
+    const schedule = () => {
+      if (frame === null) frame = requestAnimationFrame(now);
+    };
+    window.addEventListener("scroll", schedule, true);
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("resize", schedule);
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [layer, place]);
+}
+
+/** A mark of other people over a cell, or over a group of cells. */
+export type SheetCellMark = Readonly<{
+  id: string;
+  /** The key of the cell; with `group`, the start of the keys of the cells. */
+  key: string;
+  group: boolean;
+  color: string;
+  label: string;
+}>;
+
+/**
+ * The marks of the cells that other people selected, and of the rows that
+ * they edit, over the surface. A mark finds its cell by `data-sheet-key`, so
+ * the sheet itself draws no presence. A mark whose cell is not on the screen
+ * does not show.
+ */
+export function sheetCellMarks(
+  peersByCell: ReadonlyMap<string, readonly SheetPeer[]>,
+): SheetCellMark[] {
+  const marks: SheetCellMark[] = [];
+  for (const [key, peers] of peersByCell) {
+    const primary = peers[0];
+    if (primary === undefined || primary.agent !== null) continue;
+    marks.push({
+      id: `cell:${key}`,
+      key,
+      group: false,
+      color: primary.color,
+      label:
+        peers.length > 1
+          ? `${primary.label} +${peers.length - 1}`
+          : primary.label,
+    });
+  }
+  return marks;
+}
+
+export function SheetCellMarks(
+  props: Readonly<{ marks: readonly SheetCellMark[] }>,
+): React.ReactNode {
+  const layer = React.useRef<HTMLDivElement>(null);
+  useLayerPlaces(layer, placeMarks);
+  return (
+    <div ref={layer} className="sheet-pointer-layer" aria-hidden="true">
+      {props.marks.map((mark) => (
+        <span
+          key={mark.id}
+          className={`sheet-cell-mark${mark.group ? " is-group" : ""}`}
+          data-mark-key={mark.key}
+          data-mark-group={mark.group}
+          style={peerColorStyle(mark.color, null)}
+          hidden
+        >
+          <span className="sheet-cell-mark-tag">{mark.label}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function placeMarks(layer: HTMLElement): void {
+  const surface = layer.parentElement;
+  if (surface === null) return;
+  const frame = layer.getBoundingClientRect();
+  for (const node of layer.children) {
+    if (!(node instanceof HTMLElement)) continue;
+    const key = node.dataset.markKey ?? "";
+    const cells =
+      node.dataset.markGroup === "true"
+        ? [
+            ...surface.querySelectorAll<HTMLElement>(
+              `[data-sheet-key^="${CSS.escape(key)}"]`,
+            ),
+          ]
+        : [findSheetCell(surface, key)];
+    let box: {
+      left: number;
+      top: number;
+      right: number;
+      bottom: number;
+    } | null = null;
+    for (const cell of cells) {
+      if (cell === null || visiblePoint(cell, 0.5, 0.5, surface) === null)
+        continue;
+      const rect = cell.getBoundingClientRect();
+      box =
+        box === null
+          ? {
+              left: rect.left,
+              top: rect.top,
+              right: rect.right,
+              bottom: rect.bottom,
+            }
+          : {
+              left: Math.min(box.left, rect.left),
+              top: Math.min(box.top, rect.top),
+              right: Math.max(box.right, rect.right),
+              bottom: Math.max(box.bottom, rect.bottom),
+            };
+    }
+    if (box === null) {
+      node.hidden = true;
+      continue;
+    }
+    node.hidden = false;
+    node.style.transform = `translate(${box.left - frame.left}px, ${box.top - frame.top}px)`;
+    node.style.width = `${box.right - box.left}px`;
+    node.style.height = `${box.bottom - box.top}px`;
+    // In the last rows of the surface, the tag goes above the cell.
+    node.dataset.labelAbove = String(
+      box.bottom - frame.top > frame.height - 24,
+    );
+  }
 }
 
 /**

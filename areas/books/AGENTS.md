@@ -33,6 +33,22 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   a band above the sheet (`document-band.tsx`). The band of **Add a receipt** asks who paid and
   has "No receipt" (`receipt-forms.tsx`). The Documents sheet (`documents-sheet.tsx`) searches
   every document; each cell has a `data-sheet-key` of its document and column (Plan 111).
+- **The room of the page** (Plan 111, FND-10): the people who have the Books open see each
+  other. `server/actors/books-collaboration-rooms.ts` holds one `PresenceRoom` of the kind
+  `books` for each Organisation, in the Organisation actor; only an admin and the owner get a
+  socket (`/books/socket`). It stores nothing. The selection is `{ sheet, cellKey, editing }`:
+  `sheet` is the month and the sheet (`2026-12/journal`), a journal cell key is
+  `entry:<id>:<line>:<column>` or `draft:<id>:<line>:<column>` (a new entry has none), and
+  `editing` is `entry:<id>`, `draft:<id>`, `"new"` or null. Each other person's cell shows a
+  mark, and an entry that another person edits shows "Aiko edits this entry": a warning, not a
+  lock. The protocol is `contract/ui/books-room.ts` (`books_room.v1`); the page's part is
+  `ui/features/books/books-presence.tsx`.
+- **Live data.** After each change that the engine accepts, `boundLedger` tells the room the
+  month (`BooksScope.changed`), and the room sends `changed` to each open page. A page waits
+  300 ms for more frames, then reads the month once; it also reads once after each reopen of
+  its socket. The route, the agent tools, the agent's confirmed reversal (`booksEntries`) and
+  the receipt read all give `changed`. A save that another person's change refused reads the
+  month again and names that person; the typed row stays.
 - **The Register** shows **Add a receipt** (`register-receipt.tsx`) for an operator. Café imports
   no Books file: the Portal surface gives the part to the Register's `headingActions` slot.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas books`, or

@@ -414,9 +414,6 @@ export function CostsActualsSheet(
       width: 82,
       minWidth: 68,
       value: (row) => row.plannedUnits,
-      cellProps: (row) => ({
-        cellKey: `actuals:${row.productId}:plan_u`,
-      }),
       render: (row, rowIndex) =>
         renderNavigableCell({
           row,
@@ -434,9 +431,6 @@ export function CostsActualsSheet(
       width: 86,
       minWidth: 72,
       value: (row) => (hasOrders ? row.actualUnitsSold : null),
-      cellProps: (row) => ({
-        cellKey: `actuals:${row.productId}:actual_u`,
-      }),
       render: (row, rowIndex) =>
         renderNavigableCell({
           row,
@@ -462,9 +456,6 @@ export function CostsActualsSheet(
       width: 92,
       minWidth: 78,
       value: (row) => (hasOrders ? row.volumeDeltaUnits : null),
-      cellProps: (row) => ({
-        cellKey: `actuals:${row.productId}:vol_delta`,
-      }),
       render: (row, rowIndex) => {
         const delta = row.volumeDeltaUnits;
         const tone =
@@ -498,9 +489,6 @@ export function CostsActualsSheet(
       minWidth: 82,
       value: (row) => Math.round(row.theoreticalUnitCogsMinor),
       format: fmtMoney,
-      cellProps: (row) => ({
-        cellKey: `actuals:${row.productId}:theo_cogs`,
-      }),
       render: (row, rowIndex) =>
         renderNavigableCell({
           row,
@@ -523,9 +511,6 @@ export function CostsActualsSheet(
       minWidth: 96,
       value: (row) => Math.round(row.actualUnitCogsMinor),
       format: fmtMoney,
-      cellProps: (row) => ({
-        cellKey: `actuals:${row.productId}:actual_cogs`,
-      }),
       render: (row, rowIndex) => {
         const isBomOpenForRow =
           props.bomOpen && props.selectedProductId === row.productId;
@@ -575,9 +560,6 @@ export function CostsActualsSheet(
       width: 136,
       minWidth: 116,
       value: (row) => row.actualWastePct ?? row.plannedWastePct,
-      cellProps: (row) => ({
-        cellKey: `actuals:${row.productId}:waste`,
-      }),
       render: (row, rowIndex) => {
         const planText = `${row.plannedWastePct.toFixed(1)}%`;
         if (row.actualWastePct === null) {
@@ -626,9 +608,6 @@ export function CostsActualsSheet(
       minWidth: 118,
       value: (row) => row.actualMarginPct ?? row.plannedMarginPct,
       format: (v) => `${v.toFixed(1)}%`,
-      cellProps: (row) => ({
-        cellKey: `actuals:${row.productId}:margin`,
-      }),
       render: (row, rowIndex) =>
         renderNavigableCell({
           row,
@@ -667,9 +646,6 @@ export function CostsActualsSheet(
           : minor < 0
             ? `−${fmtMoney(Math.abs(minor))}`
             : fmtMoney(0),
-      cellProps: (row) => ({
-        cellKey: `actuals:${row.productId}:profit_delta`,
-      }),
       render: (row, rowIndex) => {
         const rounded = Math.round(row.profitDeltaMinor);
         const tone =

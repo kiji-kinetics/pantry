@@ -445,7 +445,6 @@ export function CostsLotsDrawer(
             </div>
             <div className="costs-bulk-drawer-grid">
               <label
-                data-cell-key={bulkMinKey}
                 className={`costs-pop-field${bulkMinPeers?.length ? " has-peer-focus" : ""}`}
                 style={sheetPeerCellStyle(bulkMinPeers)}
                 data-sheet-key={bulkMinKey}
@@ -486,7 +485,6 @@ export function CostsLotsDrawer(
               </label>
 
               <label
-                data-cell-key={bulkQtyKey}
                 className={`costs-pop-field${bulkQtyPeers?.length ? " has-peer-focus" : ""}`}
                 style={sheetPeerCellStyle(bulkQtyPeers)}
                 data-sheet-key={bulkQtyKey}
@@ -527,7 +525,6 @@ export function CostsLotsDrawer(
               </label>
 
               <label
-                data-cell-key={bulkPriceKey}
                 className={`costs-pop-field${bulkPricePeers?.length ? " has-peer-focus" : ""}`}
                 style={sheetPeerCellStyle(bulkPricePeers)}
                 data-sheet-key={bulkPriceKey}
@@ -799,7 +796,6 @@ export function CostsLotsDrawer(
 
                     <div className="costs-lot-drawer-inputs">
                       <label
-                        data-cell-key={refKey}
                         className={`costs-pop-field${refPeers?.length ? " has-peer-focus" : ""}`}
                         style={sheetPeerCellStyle(refPeers)}
                         data-sheet-key={refKey}
@@ -838,7 +834,6 @@ export function CostsLotsDrawer(
                       </label>
 
                       <label
-                        data-cell-key={totalKey}
                         className={`costs-pop-field${totalPeers?.length ? " has-peer-focus" : ""}`}
                         style={sheetPeerCellStyle(totalPeers)}
                         data-sheet-key={totalKey}

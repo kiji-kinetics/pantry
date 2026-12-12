@@ -34,6 +34,7 @@ import { BOOKS_MESSAGES } from "./books-messages";
 import {
   currentMonth,
   failureText,
+  isStaleRefusal,
   monthWords,
   type SetUpBooks,
 } from "./books-format";
@@ -47,6 +48,12 @@ import {
 } from "./entry-draft";
 import { AddReceiptBand, DocumentBand, type BandState } from "./document-band";
 import { DocumentsSheet } from "./documents-sheet";
+import {
+  BooksPeople,
+  BooksPresenceLayer,
+  useBooksRoom,
+  useChangedByText,
+} from "./books-presence";
 import {
   changeTarget,
   JournalSheet,
@@ -119,6 +126,20 @@ type Changed = Readonly<{ month: string; draft: LedgerDraft | null }>;
 
 const CHANGE = "change";
 
+/** The row of a change as the room of the page names it (Plan 111). */
+function roomRowOf(change: BooksChange): string | null {
+  switch (change.kind) {
+    case "correct":
+    case "reverse":
+      return `entry:${change.entryId}`;
+    case "confirm":
+    case "dismiss":
+      return `draft:${change.draftId}`;
+    default:
+      return null;
+  }
+}
+
 function without(waiting: Typed["waiting"], draftId: string): Typed["waiting"] {
   return Object.fromEntries(
     Object.entries(waiting).filter(([id]) => id !== draftId),
@@ -161,6 +182,26 @@ export function Workbook(
   const [changes, setChanges] = React.useState(0);
   /** The row that the last change was about, for its error. */
   const [changeAt, setChangeAt] = React.useState("entry");
+  /** The same row as the room names it, for a save that came too late. */
+  const [changeRow, setChangeRow] = React.useState<string | null>(null);
+  const surface = React.useRef<HTMLElement>(null);
+  // Plan 111: the other people in the books, and a read when they change it.
+  const room = useBooksRoom({
+    organisationId,
+    surface,
+    place: { month, sheet },
+    editing:
+      draft === null
+        ? null
+        : draft.entryId === null
+          ? "new"
+          : `entry:${draft.entryId}`,
+    read: (shown) => {
+      if (shown) setChanges((count) => count + 1);
+      void props.reload();
+    },
+  });
+  const changedBy = useChangedByText();
 
   const reader = React.useCallback(
     (signal: AbortSignal) => readBooksMonth(organisationId, month, signal),
@@ -235,9 +276,21 @@ export function Workbook(
   );
   const state = write.state(CHANGE);
   const busy = state.kind === "running";
+  // A save that the engine refused because another person changed the row
+  // first says who it was; the page then shows the row as it is now.
+  const editor =
+    state.kind === "failed" && isStaleRefusal(state.error) && changeRow !== null
+      ? room.lastEditor(changeRow)
+      : null;
   const error =
     state.kind === "failed"
-      ? { at: changeAt, text: failureText(state.error, messages) }
+      ? {
+          at: changeAt,
+          text:
+            editor === null
+              ? failureText(state.error, messages)
+              : changedBy(editor),
+        }
       : null;
 
   /**
@@ -252,8 +305,15 @@ export function Workbook(
     after?: () => void,
   ) => {
     setChangeAt(at);
+    setChangeRow(roomRowOf(change));
     void write.run(CHANGE, change).then((outcome) => {
+      if (outcome.kind === "failed" && isStaleRefusal(outcome.error)) {
+        // Another person changed the row: read it again; the typed row stays.
+        room.settle();
+        setChanges((count) => count + 1);
+      }
       if (outcome.kind !== "done") return;
+      room.settle();
       after?.();
       history.start(keep(history.value));
       setReversing(null);
@@ -467,11 +527,32 @@ export function Workbook(
 
   return (
     <section
+      ref={surface}
       className="books books-workbook"
       aria-label={messages.page}
       onKeyDown={sheetHistoryKeys(history, !busy)}
     >
+      <BooksPresenceLayer room={room} />
       <PageHeadingActions>
+        <BooksPeople
+          room={room}
+          sheetLabel={(each) =>
+            each === "accounts"
+              ? text.accounts
+              : each === "documents"
+                ? text.documents
+                : text.journal
+          }
+          onJump={(nextMonth, nextSheet) => {
+            if (months.includes(nextMonth)) setMonth(nextMonth);
+            if (
+              nextSheet === "journal" ||
+              nextSheet === "accounts" ||
+              nextSheet === "documents"
+            )
+              setSheet(nextSheet);
+          }}
+        />
         <SheetHistoryButtons
           canUndo={!busy && history.canUndo}
           canRedo={!busy && history.canRedo}

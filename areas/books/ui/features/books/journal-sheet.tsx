@@ -113,6 +113,33 @@ export function changeTarget(entry: EntryDraft): string {
   return entry.waiting?.draftId ?? "entry";
 }
 
+function journalRowId(row: JournalRow): string {
+  return row.kind === "draft"
+    ? `draft:${row.line.key}`
+    : `${row.entry.entryId}:${row.line.lineNo}`;
+}
+
+/**
+ * The name of a journal row on each screen (Plan 111): its entry or its row
+ * that waits, and its line. An entry in edit keeps the name of its posted
+ * lines. A new entry has no id that a second page knows.
+ */
+function journalRowKey(row: JournalRow): string {
+  if (row.kind === "line")
+    return `entry:${row.entry.entryId}:${row.line.lineNo}`;
+  if (row.waiting !== null)
+    return `draft:${row.waiting.draftId}:${row.index + 1}`;
+  if (row.entry.entryId !== null)
+    return `entry:${row.entry.entryId}:${row.index + 1}`;
+  return `new:${row.line.key}`;
+}
+
+/** The cell key of a journal cell, for the other people. */
+function sheetKeyOf(row: JournalRow, column: string): string | undefined {
+  const key = journalRowKey(row);
+  return key.startsWith("new:") ? undefined : `${key}:${column}`;
+}
+
 function bookOrder(a: LedgerEntry, b: LedgerEntry): number {
   if (a.bookDate !== b.bookDate) return a.bookDate < b.bookDate ? -1 : 1;
   return a.postedAt < b.postedAt ? -1 : a.postedAt > b.postedAt ? 1 : 0;
@@ -138,8 +165,10 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
   const { view, draft, reversing } = props;
   const [showAll, setShowAll] = React.useState(false);
   const [query, setQuery] = React.useState("");
+  // The selected cell by the name of its row: a read of the month can put
+  // new rows above it, as when another person posts (Plan 111).
   const [selected, setSelected] = React.useState<{
-    row: number;
+    rowId: string;
     column: string;
   } | null>(null);
 
@@ -263,7 +292,10 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
     label,
     kind: "display",
     ...options,
-    cellProps: (row) => ({ className: cellClass(row) }),
+    cellProps: (row) => ({
+      className: cellClass(row),
+      sheetKey: sheetKeyOf(row, id),
+    }),
     render,
   });
   const readonly = (
@@ -549,7 +581,10 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
     return null;
   };
 
-  const chosen = selected === null ? undefined : rows[selected.row];
+  const chosen =
+    selected === null
+      ? undefined
+      : rows.find((row) => journalRowKey(row) === selected.rowId);
   const chosenColumn = columns.find((each) => each.id === selected?.column);
   const bar = barOf(text, view, chosen, selected?.column ?? "", editedNumber);
   const chosenDocument =
@@ -582,8 +617,10 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
             "[data-sheet-row][data-sheet-col]",
           );
           if (cell === null) return;
+          const row = rows[Number(cell.dataset.sheetRow)];
+          if (row === undefined) return;
           setSelected({
-            row: Number(cell.dataset.sheetRow),
+            rowId: journalRowKey(row),
             column: cell.dataset.sheetCol ?? "",
           });
         }}
@@ -656,11 +693,7 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
           className="books-grid"
           rows={rows}
           columns={columns}
-          rowId={(row) =>
-            row.kind === "draft"
-              ? `draft:${row.line.key}`
-              : `${row.entry.entryId}:${row.line.lineNo}`
-          }
+          rowId={journalRowId}
           rowLabel={(row) =>
             row.kind === "draft"
               ? row.waiting === null

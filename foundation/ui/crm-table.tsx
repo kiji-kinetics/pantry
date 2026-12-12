@@ -80,7 +80,11 @@ type CrmCalculation = "none" | "count" | "unique" | "sum" | "average";
 type CrmCellProps = {
   readonly className?: string;
   readonly style?: React.CSSProperties;
-  readonly cellKey?: string;
+  /**
+   * The name of the cell on each screen, such as the id of its record and
+   * its column: the presence parts of a sheet find a cell by it (Plan 111).
+   */
+  readonly sheetKey?: string;
 };
 
 type ColumnBase<Row> = {
@@ -561,14 +565,12 @@ class CrmTableView<Row> extends React.Component<
   ): React.ReactNode {
     const baseStyle = this.cellStyle(column);
     const style =
-      extra?.style === undefined
-        ? baseStyle
-        : { ...baseStyle, ...extra.style };
+      extra?.style === undefined ? baseStyle : { ...baseStyle, ...extra.style };
     return (
       <td
         key={column.id}
         className={extra?.className}
-        data-cell-key={extra?.cellKey}
+        data-sheet-key={extra?.sheetKey}
         data-pinned={this.state.pinned.includes(column.id)}
         data-pinned-edge={this.lastPinnedId() === column.id}
         data-numeric={column.kind === "number" || column.align === "end"}
@@ -605,9 +607,8 @@ class CrmTableView<Row> extends React.Component<
       this.props.actions && this.props.actions.length > 0,
     );
     const rowActions =
-      this.props.actions?.filter(
-        (action) => action.available?.(row) ?? true,
-      ) ?? [];
+      this.props.actions?.filter((action) => action.available?.(row) ?? true) ??
+      [];
     const expanded = this.props.renderExpandedRow?.(row, index);
     const hasExpanded =
       expanded !== undefined && expanded !== null && expanded !== false;
@@ -620,9 +621,7 @@ class CrmTableView<Row> extends React.Component<
         data-active={this.props.isRowActive?.(row) ?? false}
         data-expanded={hasExpanded || undefined}
         onClick={
-          this.props.onRowClick
-            ? () => this.props.onRowClick?.(row)
-            : undefined
+          this.props.onRowClick ? () => this.props.onRowClick?.(row) : undefined
         }
       >
         {this.props.selection && (
@@ -753,7 +752,9 @@ class CrmTableView<Row> extends React.Component<
     return (
       <section
         className={
-          this.props.className ? `crm-table ${this.props.className}` : "crm-table"
+          this.props.className
+            ? `crm-table ${this.props.className}`
+            : "crm-table"
         }
         aria-label={this.props.label}
       >
@@ -812,35 +813,35 @@ class CrmTableView<Row> extends React.Component<
                   {this.props.rows.length > 0 &&
                     (this.props.hideCalculations !== true ||
                       (this.props.summaryRows?.length ?? 0) > 0) && (
-                    <tfoot>
-                      {this.props.hideCalculations !== true && (
-                        <tr>
-                          {this.props.selection && (
-                            <td
-                              className="crm-selection"
-                              data-pinned-edge={this.lastPinnedId() === null}
-                            />
-                          )}
-                          {columns.map(this.renderCalculation.bind(this))}
-                          {actions && <td className="crm-actions" />}
-                        </tr>
-                      )}
-                      {this.props.summaryRows?.map((row) => (
-                        <tr key={row.id} className="crm-summary-row">
-                          {this.props.selection && (
-                            <td
-                              className="crm-selection"
-                              data-pinned-edge={this.lastPinnedId() === null}
-                            />
-                          )}
-                          {columns.map((column) =>
-                            this.renderSummaryCell(row, column),
-                          )}
-                          {actions && <td className="crm-actions" />}
-                        </tr>
-                      ))}
-                    </tfoot>
-                  )}
+                      <tfoot>
+                        {this.props.hideCalculations !== true && (
+                          <tr>
+                            {this.props.selection && (
+                              <td
+                                className="crm-selection"
+                                data-pinned-edge={this.lastPinnedId() === null}
+                              />
+                            )}
+                            {columns.map(this.renderCalculation.bind(this))}
+                            {actions && <td className="crm-actions" />}
+                          </tr>
+                        )}
+                        {this.props.summaryRows?.map((row) => (
+                          <tr key={row.id} className="crm-summary-row">
+                            {this.props.selection && (
+                              <td
+                                className="crm-selection"
+                                data-pinned-edge={this.lastPinnedId() === null}
+                              />
+                            )}
+                            {columns.map((column) =>
+                              this.renderSummaryCell(row, column),
+                            )}
+                            {actions && <td className="crm-actions" />}
+                          </tr>
+                        ))}
+                      </tfoot>
+                    )}
                 </table>
               </ScrollArea.Content>
             </ScrollArea.Viewport>

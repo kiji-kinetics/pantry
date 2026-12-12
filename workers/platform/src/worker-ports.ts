@@ -162,6 +162,7 @@ import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/devi
 import { runDeviceCommand } from "@kiji-kinetics/area-devices/server/commands";
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import { booksEntries } from "@kiji-kinetics/area-books-contract/server/books-entries";
+import { booksChanged } from "@kiji-kinetics/area-books/server/actors/books-collaboration-rooms";
 import {
   correctLedgerEntry,
   reverseLedgerEntry,
@@ -519,7 +520,13 @@ booksEntries.register({
     requestKey,
     correction,
   }) => {
-    const scope = { env, db, organisationId };
+    const scope = {
+      env,
+      db,
+      organisationId,
+      changed: (month: string | null) =>
+        booksChanged(env, organisationId, month),
+    };
     const posted =
       correction === undefined
         ? await reverseLedgerEntry(scope, { userId, entryId, memo, requestKey })

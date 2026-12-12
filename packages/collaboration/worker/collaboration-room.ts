@@ -3,70 +3,57 @@ import {
   authorizeSessionTurnExecution,
   type SessionTurnExecution,
 } from "@kiji-kinetics/conversation/chat/turn-access";
-import { createContinueSerialQueue } from "@kiji-kinetics/async-control/serial-queue";
 import {
-  COLLABORATION_POINTER_ANCHOR_QUERY,
   COLLABORATION_SOCKET_LIMIT,
   type CollaborationAgentActivity,
-  isCollaborationPointer,
-  isCollaborationPresenceState,
   type CollaborationParticipant,
-  type CollaborationPointer,
-  type CollaborationPointerAnchor,
-  type CollaborationPointerPosition,
-  type CollaborationPresenceState,
   type EncodedValue,
+  type PresenceClientMessage,
 } from "@kiji-kinetics/collaboration";
-import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
-import {
-  listOrganisationMembers,
-  type ActiveOrganisationMembership,
-} from "@kiji-kinetics/tenancy/data/control-plane";
+import { listOrganisationMembers } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import {
-  parseControlSessionId,
-  type ControlSessionId,
-  type OrganisationId,
+import type {
+  ControlSessionId,
+  OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
-import { newRequestId } from "@kiji-kinetics/kernel/ids";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { admitActorRecovery } from "@kiji-kinetics/actor-runtime/actors/actor-activation";
+import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { socketSessionMembership } from "@kiji-kinetics/agent/actors/socket-session-access";
 import {
-  isOrganisationExecutionActive,
-  organisationExecutionAdmissionOpen,
-} from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
-import {
-  SOCKET_MOVED,
-  SOCKET_SILENCE_LIMIT_MS,
-  acceptSocket,
-  closeSocket,
-  openSockets,
-  socketLastSeenAt,
-  socketRouteTag,
-} from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
-import {
-  socketSessionAccess,
-  socketSessionMembership,
-} from "@kiji-kinetics/agent/actors/socket-session-access";
+  RoomSockets,
+  accessRevoked,
+  placementConflict,
+  type CollaborationParticipantAccess,
+  type CollaborationParticipantCheck,
+  type CollaborationSocketFeatures,
+  type CollaborationSocketRoute,
+  type RoomFailureCodes,
+} from "./room-sockets";
 
-type CollaborationRoomClientMessage<Update, StateVector, Selection> =
-  | Readonly<{
-      kind: "pointer_update";
-      position: CollaborationPointerPosition | null;
-      anchor?: CollaborationPointerAnchor;
-    }>
-  | Readonly<{
-      kind: "presence_update";
-      state: CollaborationPresenceState;
-      selection: Selection | null;
-    }>
+export {
+  PRESENCE_ACCESS_REUSE_MS,
+  accessRevoked,
+  collaborationSocketFeatures,
+  collaborationSocketRoute,
+  openRoomSockets,
+  type CollaborationParticipantAccess,
+  type CollaborationParticipantCheck,
+  type CollaborationRoomKind,
+  type CollaborationRoomSocket,
+  type CollaborationSocketRoom,
+  type CollaborationSocketRoute,
+} from "./room-sockets";
+
+/** What a client sends to a room of a shared document. */
+type DocumentClientMessage<Update, StateVector> =
   | Readonly<{ kind: "sync_request"; stateVector: StateVector }>
   | Readonly<{ kind: "submit_update"; updateId: string; update: Update }>;
+
+type CollaborationRoomClientMessage<Update, StateVector, Selection> =
+  PresenceClientMessage<Selection> | DocumentClientMessage<Update, StateVector>;
 
 export type CollaborationRoomServerMessage<
   Update,
@@ -100,12 +87,7 @@ export type CollaborationRoomProtocol<
   FailureCode extends string,
 > = Readonly<{
   frameLimit: number;
-  failureCodes: Readonly<{
-    invalidMessage: FailureCode;
-    accessRevoked: FailureCode;
-    storageUnavailable: FailureCode;
-    roomFull: FailureCode;
-  }>;
+  failureCodes: RoomFailureCodes<FailureCode>;
   parseClientMessage(
     frame: unknown,
   ): Result<
@@ -167,14 +149,6 @@ export type CollaborationRoomBacking<
   ): Promise<CollaborationParticipantAccess>;
 }>;
 
-export type CollaborationParticipantCheck = Readonly<{
-  controlSessionId: ControlSessionId;
-  membership: ActiveOrganisationMembership;
-}>;
-
-export type CollaborationParticipantAccess =
-  "read" | "edit" | "refused" | "unavailable";
-
 export type CollaborationMutationOrigin =
   | Readonly<{
       kind: "session_turn";
@@ -229,103 +203,6 @@ type CollaborationMutation<Update, Value, Error> = () => Result<
   Error
 >;
 
-export type CollaborationRoomKind =
-  | "costs_sheet"
-  | "email_draft"
-  | "mail_reply_draft"
-  | "menu_board"
-  | "menu_draft"
-  | "product_description"
-  | "production_plan"
-  | "workflow_canvas"
-  | "workflow_draft";
-
-/** The room that a socket belongs to. The host reads it after a wake. */
-export type CollaborationSocketRoute = Readonly<{
-  kind: CollaborationRoomKind;
-  key: string;
-}>;
-
-/**
- * Everything the room knows about one participant. It lives in the socket's
- * attachment, so it survives while the Actor leaves memory. It holds the
- * control session's identity, never the browser's bearer token.
- */
-type CollaborationSocketAttachment<Selection> = Readonly<{
-  route: CollaborationSocketRoute;
-  sessionId: string;
-  controlSessionId: ControlSessionId;
-  userId: UserId;
-  displayName: string;
-  openedAccess: "read" | "edit";
-  state: CollaborationPresenceState;
-  selection: Selection | null;
-  activeAt: number;
-  pointer: CollaborationPointer | null;
-  lastMessageAt: number;
-  /** The page of this socket reads a pointer with an anchor. */
-  pointerAnchors: boolean;
-}>;
-
-/** What the page of a socket said at the open that it can read. */
-export type CollaborationSocketFeatures = Readonly<{
-  pointerAnchors: boolean;
-}>;
-
-const NO_SOCKET_FEATURES: CollaborationSocketFeatures = {
-  pointerAnchors: false,
-};
-
-/** The features that the query of a socket request names. */
-export function collaborationSocketFeatures(
-  request: Request,
-): CollaborationSocketFeatures {
-  return {
-    pointerAnchors:
-      new URL(request.url).searchParams.get(
-        COLLABORATION_POINTER_ANCHOR_QUERY,
-      ) === "1",
-  };
-}
-
-/** What the Actor's socket handlers need from a room of any kind. */
-export interface CollaborationSocketRoom {
-  receive(socket: WebSocket, data: string | ArrayBuffer): void;
-  closed(socket: WebSocket): void;
-  sweep(): Promise<void>;
-}
-
-type CollaborationPeer<Selection> = Readonly<{
-  socket: WebSocket;
-  attachment: CollaborationSocketAttachment<Selection>;
-}>;
-
-/**
- * A socket's access, checked again now. `access_unavailable` means the check
- * could not run; the socket closes, and its client reconnects through the
- * open path, which checks access again before it syncs.
- */
-type CollaborationAccess = Result<
-  "read" | "edit",
-  Readonly<{ code: "access_revoked" | "access_unavailable" }>
->;
-
-/**
- * How long a presence refresh reuses a socket's last passed access check and
- * the Actor's last admitted scope. A moving pointer refreshes presence up to
- * 20 times a second; a live access check reads D1 twice for each peer, and a
- * live admission of the scope reads D1 twice more. A sync, an edit and its broadcast, and the
- * sweep always check live. A person whose access ends can still see pointers
- * and selections for up to this long, but no content.
- */
-export const PRESENCE_ACCESS_REUSE_MS = 10_000;
-
-type CheckedAccess = Readonly<{ access: "read" | "edit"; checkedAt: number }>;
-type CheckedScope = Readonly<{
-  scope: OrganisationExecutionScope;
-  checkedAt: number;
-}>;
-
 export class CollaborationRoom<
   Update,
   StateVector,
@@ -334,7 +211,6 @@ export class CollaborationRoom<
   FailureCode extends string,
   Document extends CollaborationRoomDocument<Update, StateVector, FailureCode>,
 > {
-  readonly #ctx: DurableObjectState;
   readonly #storage: DurableObjectStorage;
   readonly #env: Env;
   readonly #organisationId: OrganisationId;
@@ -346,29 +222,11 @@ export class CollaborationRoom<
     FailureCode
   >;
   readonly #backing: CollaborationRoomBacking<Document, Metadata, FailureCode>;
-  readonly #route: CollaborationSocketRoute;
-  readonly #tag: Promise<string>;
-  readonly #onEmpty: () => void;
-  readonly #closeReason: string;
-  readonly #queue = createContinueSerialQueue();
-  // Messages of one socket that wait in the queue. A wake resets the count,
-  // because the queue of the earlier activation is gone with it.
-  readonly #queued = new WeakMap<WebSocket, number>();
-  // The last live access check of each socket that passed. A wake starts
-  // empty, so the first presence refresh after it checks live.
-  readonly #checkedAccess = new WeakMap<WebSocket, CheckedAccess>();
-  // The last admitted scope of the Actor. A presence refresh reuses it for
-  // `PRESENCE_ACCESS_REUSE_MS`: the admission reads D1 twice, and a moving
-  // pointer refreshes presence up to 20 times a second. A wake starts empty.
-  #checkedScope: CheckedScope | null = null;
-  // Set while one presence refresh waits in the queue. Pointer and presence
-  // frames between them only change their socket's own state.
-  #presenceQueued = false;
-  #pendingOpens = 0;
-  #pendingMutations = 0;
-  // Set when the host drops the room. The Organisation's sweep can still hold
-  // the room after that, and a new room then serves the same sockets.
-  #dropped = false;
+  readonly #sockets: RoomSockets<
+    Selection,
+    FailureCode,
+    DocumentClientMessage<Update, StateVector>
+  >;
   readonly #agents = new Map<string, ActiveAgentOperation>();
   // Keyed by the agent's Session: one held label for each agent.
   readonly #heldAgents = new Map<string, HeldAgentActivity>();
@@ -393,124 +251,60 @@ export class CollaborationRoom<
       onEmpty: () => void;
     }>,
   ) {
-    this.#ctx = input.ctx;
     this.#storage = input.ctx.storage;
     this.#env = input.env;
     this.#organisationId = input.organisationId;
     this.#protocol = input.protocol;
     this.#backing = input.backing;
-    this.#route = input.route;
-    this.#tag = socketRouteTag(input.route.kind, input.route.key);
-    this.#closeReason = input.closeReason;
-    this.#onEmpty = input.onEmpty;
+    const protocol = input.protocol;
+    const backing = input.backing;
+    this.#sockets = new RoomSockets({
+      ctx: input.ctx,
+      env: input.env,
+      organisationId: input.organisationId,
+      route: input.route,
+      closeReason: input.closeReason,
+      onEmpty: input.onEmpty,
+      frameLimit: protocol.frameLimit,
+      failureCodes: protocol.failureCodes,
+      parse: (frame) => protocol.parseClientMessage(frame),
+      handle: this.#message.bind(this),
+      presenceFrame: (participants) =>
+        protocol.encodeServerMessage({
+          kind: "presence_changed",
+          participants,
+          agents: this.#visibleAgents(),
+        }),
+      failureFrame: (code) =>
+        protocol.encodeServerMessage({ kind: "failure", code }),
+      participantAccess:
+        backing.participantAccess === undefined
+          ? undefined
+          : backing.participantAccess.bind(backing),
+      beforePresence: this.#checkAgents.bind(this),
+      release: this.#releaseAgents.bind(this),
+    });
   }
 
   open(
     authorized: AuthorizedOrganisationRequest,
     displayName: string,
     scope: OrganisationExecutionScope,
-    features: CollaborationSocketFeatures = NO_SOCKET_FEATURES,
+    features: CollaborationSocketFeatures = { pointerAnchors: false },
   ): Promise<Response> {
-    this.#pendingOpens++;
-    return this.#queue
-      .enqueue(this.#open.bind(this, authorized, displayName, scope, features))
-      .then(this.#opened.bind(this), this.#openFailed.bind(this));
+    return this.#sockets.open(authorized, displayName, scope, features, () =>
+      this.#backing.initialize(authorized.authenticated.session.userId, scope),
+    );
   }
 
   /** A message on one of this room's sockets, from the Actor's handler. */
   receive(socket: WebSocket, data: string | ArrayBuffer): void {
-    if (
-      typeof data !== "string" ||
-      data.length > this.#protocol.frameLimit ||
-      new TextEncoder().encode(data).byteLength > this.#protocol.frameLimit
-    ) {
-      this.#malformed(socket, "frame_size");
-      return;
-    }
-    const parsed = this.#protocol.parseClientMessage(data);
-    if (!parsed.ok) {
-      this.#malformed(socket, "frame_shape", parsed.error.code);
-      return;
-    }
-    const message = parsed.value;
-    // A pointer or presence frame changes only its own socket's state. The
-    // room writes it at once and sends presence from one waiting refresh, so
-    // a moving pointer never fills the queue while access checks are slow.
-    if (
-      message.kind === "pointer_update" ||
-      message.kind === "presence_update"
-    ) {
-      this.#notePresence(socket, message);
-      return;
-    }
-    const queued = (this.#queued.get(socket) ?? 0) + 1;
-    if (queued > 8) {
-      this.#malformed(socket, "queue_limit");
-      return;
-    }
-    this.#queued.set(socket, queued);
-    void this.#queue
-      .enqueue(this.#message.bind(this, socket, message))
-      .catch(this.#unexpected.bind(this, socket));
-  }
-
-  #notePresence(
-    socket: WebSocket,
-    message: Variant<
-      CollaborationRoomClientMessage<Update, StateVector, Selection>,
-      "pointer_update" | "presence_update"
-    >,
-  ): void {
-    const current = this.#attachment(socket);
-    if (current === null) return;
-    const now = Date.now();
-    let next: CollaborationSocketAttachment<Selection>;
-    if (message.kind === "pointer_update") {
-      next = {
-        ...current,
-        lastMessageAt: now,
-        pointer:
-          message.position === null
-            ? null
-            : message.anchor === undefined
-              ? { position: message.position, updatedAt: now }
-              : {
-                  position: message.position,
-                  updatedAt: now,
-                  anchor: message.anchor,
-                },
-      };
-    } else {
-      const state = current.openedAccess === "read" ? "viewing" : message.state;
-      const changed =
-        current.state !== message.state ||
-        JSON.stringify(current.selection) !== JSON.stringify(message.selection);
-      next = {
-        ...current,
-        lastMessageAt: now,
-        activeAt: changed ? now : current.activeAt,
-        state,
-        selection: state === "editing" ? message.selection : null,
-      };
-    }
-    if (!this.#write(socket, next) || this.#presenceQueued) return;
-    this.#presenceQueued = true;
-    void this.#queue
-      .enqueue(this.#queuedPresence.bind(this))
-      .catch(this.#ignore.bind(this));
-  }
-
-  async #queuedPresence(): Promise<void> {
-    this.#presenceQueued = false;
-    if (!this.#dropped) await this.#refreshPresence("reuse");
+    this.#sockets.receive(socket, data);
   }
 
   /** A socket of this room closed or failed, from the Actor's handler. */
   closed(socket: WebSocket): void {
-    this.#queued.delete(socket);
-    void this.#queue
-      .enqueue(this.#afterClose.bind(this))
-      .catch(this.#ignore.bind(this));
+    this.#sockets.closed(socket);
   }
 
   /**
@@ -518,11 +312,7 @@ export class CollaborationRoom<
    * ended, then sends presence once. The Actor's alarm runs it.
    */
   sweep(): Promise<void> {
-    return this.#queue.enqueue(this.#sweep.bind(this));
-  }
-
-  async #sweep(): Promise<void> {
-    if (!this.#dropped) await this.#refreshPresence("live");
+    return this.#sockets.sweep();
   }
 
   /**
@@ -530,11 +320,7 @@ export class CollaborationRoom<
    * document. It runs after the work that the queue already holds.
    */
   end(code: FailureCode): Promise<void> {
-    return this.#queue.enqueue(this.#end.bind(this, code));
-  }
-
-  async #end(code: FailureCode): Promise<void> {
-    for (const peer of await this.#peers()) this.#fail(peer.socket, code);
+    return this.#sockets.end(code);
   }
 
   /**
@@ -560,7 +346,7 @@ export class CollaborationRoom<
         }>
     >
   > {
-    this.#pendingMutations++;
+    this.#sockets.holdWork();
     let registration: AgentOperationRegistration = { kind: "none" };
     let accepted = false;
     try {
@@ -589,7 +375,7 @@ export class CollaborationRoom<
         // The real edit takes the place of the agent's draft preview.
         this.#releasePreviews(activity.agent.sessionId);
       }
-      const result = await this.#queue.enqueue(
+      const result = await this.#sockets.enqueue(
         (this.#mutate<Value, Error>).bind(this, authority, mutation),
       );
       accepted = result.ok;
@@ -604,9 +390,11 @@ export class CollaborationRoom<
               this.#holdAgent(appliedActivity(registration.entry.activity));
           }
         }
-        await this.#queue.enqueue(this.#refreshPresence.bind(this, "reuse"));
+        await this.#sockets.enqueue(
+          this.#sockets.refreshPresence.bind(this.#sockets, "reuse"),
+        );
       }
-      this.#mutationFinished();
+      await this.#sockets.releaseWork();
     }
   }
 
@@ -633,8 +421,8 @@ export class CollaborationRoom<
       activity.agent.sessionId !== authority.origin.execution.sessionId
     )
       return accessRevoked();
-    if (this.#dropped) return { ok: true, value: null };
-    this.#pendingMutations++;
+    if (this.#sockets.dropped) return { ok: true, value: null };
+    this.#sockets.holdWork();
     try {
       const key = JSON.stringify([
         activity.agent.sessionId,
@@ -651,17 +439,17 @@ export class CollaborationRoom<
         const admission = await this.#admitMutation(authority);
         if (!admission.ok) {
           this.#releasePreview(key);
-          await this.#queue.enqueue(this.#publishPresence.bind(this));
+          await this.#publishPresence();
           return admission;
         }
         admittedAt = Date.now();
       } else if (Date.now() >= authority.deadlineAt) {
         this.#releasePreview(key);
-        await this.#queue.enqueue(this.#publishPresence.bind(this));
+        await this.#publishPresence();
         return accessRevoked();
       }
       // A late frame never brings a preview back after its edit started.
-      if (this.#dropped || this.#agentEditing(activity.agent.sessionId))
+      if (this.#sockets.dropped || this.#agentEditing(activity.agent.sessionId))
         return { ok: true, value: null };
       this.#releasePreview(key);
       this.#releaseHeldAgent(activity.agent.sessionId);
@@ -674,10 +462,10 @@ export class CollaborationRoom<
           AGENT_PREVIEW_LIFETIME_MS,
         ),
       });
-      await this.#queue.enqueue(this.#publishPresence.bind(this));
+      await this.#publishPresence();
       return { ok: true, value: null };
     } finally {
-      this.#mutationFinished();
+      await this.#sockets.releaseWork();
     }
   }
 
@@ -695,7 +483,7 @@ export class CollaborationRoom<
     const key = JSON.stringify([agentSessionId, operationId]);
     if (!this.#previews.has(key)) return;
     this.#releasePreview(key);
-    await this.#queue.enqueue(this.#publishPresence.bind(this));
+    await this.#publishPresence();
   }
 
   #agentEditing(sessionId: string): boolean {
@@ -720,97 +508,27 @@ export class CollaborationRoom<
   #previewExpired(key: string, activity: CollaborationAgentActivity): void {
     if (this.#previews.get(key)?.activity !== activity) return;
     this.#previews.delete(key);
-    void this.#queue.enqueue(this.#publishPresence.bind(this));
+    void this.#publishPresence();
   }
 
-  async #open(
-    authorized: AuthorizedOrganisationRequest,
-    displayName: string,
-    scope: OrganisationExecutionScope,
-    features: CollaborationSocketFeatures,
-  ): Promise<Response> {
-    if (
-      scope.organisationId !== this.#organisationId ||
-      !(await isOrganisationExecutionActive(this.#storage.sql, scope))
-    )
-      return this.#rejectedSocket(this.#protocol.failureCodes.accessRevoked);
-    const tag = await this.#tag;
-    if (openSockets(this.#ctx, tag).length >= COLLABORATION_SOCKET_LIMIT) {
-      return this.#rejectedSocket(this.#protocol.failureCodes.roomFull);
-    }
-    const initialized = await this.#backing.initialize(
-      authorized.authenticated.session.userId,
-      scope,
-    );
-    if (!initialized.ok) {
-      return this.#rejectedSocket(initialized.error.code);
-    }
-    const featureAccess = await this.#participantAccess(
-      {
-        controlSessionId: authorized.authenticated.session.controlSessionId,
-        membership: authorized.membership,
-      },
-      scope,
-    );
-    if (!featureAccess.ok)
-      return this.#rejectedSocket(
-        featureAccess.error.code === "access_unavailable"
-          ? this.#protocol.failureCodes.storageUnavailable
-          : this.#protocol.failureCodes.accessRevoked,
-      );
-    if (!(await isOrganisationExecutionActive(this.#storage.sql, scope)))
-      return this.#rejectedSocket(this.#protocol.failureCodes.accessRevoked);
-    const attachment: CollaborationSocketAttachment<Selection> = {
-      route: this.#route,
-      sessionId: crypto.randomUUID(),
-      controlSessionId: authorized.authenticated.session.controlSessionId,
-      userId: authorized.authenticated.session.userId,
-      displayName,
-      openedAccess: featureAccess.value,
-      state: "viewing",
-      selection: null,
-      activeAt: 0,
-      pointer: null,
-      lastMessageAt: Date.now(),
-      pointerAnchors: features.pointerAnchors,
-    };
-    return (
-      acceptSocket(this.#ctx, tag, attachment) ??
-      this.#rejectedSocket(this.#protocol.failureCodes.invalidMessage)
-    );
-  }
-
+  /** A sync or an update of a socket, in the queue. */
   async #message(
     socket: WebSocket,
-    message: Variant<
-      CollaborationRoomClientMessage<Update, StateVector, Selection>,
-      "sync_request" | "submit_update"
-    >,
+    message: DocumentClientMessage<Update, StateVector>,
   ): Promise<void> {
-    this.#queued.set(socket, Math.max(0, (this.#queued.get(socket) ?? 1) - 1));
-    const current = this.#attachment(socket);
-    if (current === null) {
-      return;
-    }
-    // Written before the wait for the scope, so that a presence frame that
-    // arrives meanwhile is not lost under this older copy of the state.
-    if (!this.#write(socket, { ...current, lastMessageAt: Date.now() })) return;
-    const admission = await this.#captureScope();
+    const admission = await this.#sockets.captureScope();
     if (!admission.ok) {
-      await this.#closeAll();
+      await this.#sockets.closeAll();
       return;
     }
     const scope = admission.value;
+    const access = await this.#sockets.contentAccess(socket, scope);
+    if (access === null) return;
     switch (message.kind) {
-      case "sync_request": {
-        const access = await this.#contentAccess(socket, scope);
-        if (access === null) return;
+      case "sync_request":
         await this.#sync(socket, scope, access, message.stateVector);
         return;
-      }
-      case "submit_update": {
-        const access = await this.#contentAccess(socket, scope);
-        if (access === null) return;
+      case "submit_update":
         await this.#submit(
           socket,
           scope,
@@ -819,26 +537,9 @@ export class CollaborationRoom<
           message.update,
         );
         return;
-      }
+      default:
+        return assertNever(message);
     }
-  }
-
-  async #contentAccess(
-    socket: WebSocket,
-    scope: OrganisationExecutionScope,
-  ): Promise<"read" | "edit" | null> {
-    const attachment = this.#attachment(socket);
-    if (attachment === null) return null;
-    const access = await this.#authorize(socket, attachment, scope);
-    if (!(await isOrganisationExecutionActive(this.#storage.sql, scope))) {
-      await this.#closeAll();
-      return null;
-    }
-    if (!access.ok) {
-      this.#refuse(socket, access.error.code);
-      return null;
-    }
-    return access.value;
   }
 
   async #sync(
@@ -849,24 +550,24 @@ export class CollaborationRoom<
   ): Promise<void> {
     const stored = await this.#backing.readForSync(scope);
     if (!stored.ok) {
-      this.#fail(socket, stored.error.code);
+      this.#sockets.fail(socket, stored.error.code);
       return;
     }
     try {
       if (!(await isOrganisationExecutionActive(this.#storage.sql, scope))) {
-        await this.#closeAll();
+        await this.#sockets.closeAll();
         return;
       }
-      const attachment = this.#attachment(socket);
+      const attachment = this.#sockets.attachment(socket);
       if (attachment === null) return;
       const vector = stored.value.document.stateVector();
       const update = stored.value.document.syncUpdate(remoteStateVector);
       if (!vector.ok) {
-        this.#fail(socket, vector.error.code);
+        this.#sockets.fail(socket, vector.error.code);
         return;
       }
       if (!update.ok) {
-        this.#fail(socket, update.error.code);
+        this.#sockets.fail(socket, update.error.code);
         return;
       }
       this.#send(socket, {
@@ -880,7 +581,7 @@ export class CollaborationRoom<
     } finally {
       stored.value.document.destroy();
     }
-    await this.#refreshPresence("reuse");
+    await this.#sockets.refreshPresence("reuse");
   }
 
   async #submit(
@@ -891,35 +592,35 @@ export class CollaborationRoom<
     update: Update,
   ): Promise<void> {
     if (access !== "edit") {
-      this.#fail(socket, this.#protocol.failureCodes.accessRevoked);
+      this.#sockets.fail(socket, this.#protocol.failureCodes.accessRevoked);
       return;
     }
     if (!(await isOrganisationExecutionActive(this.#storage.sql, scope))) {
-      await this.#closeAll();
+      await this.#sockets.closeAll();
       return;
     }
-    const attachment = this.#attachment(socket);
+    const attachment = this.#sockets.attachment(socket);
     if (attachment === null) return;
     const stored = this.#backing.readDocument();
     if (!stored.ok) {
-      this.#fail(socket, stored.error.code);
+      this.#sockets.fail(socket, stored.error.code);
       return;
     }
     let changed = false;
     try {
       const before = stored.value.state();
       if (!before.ok) {
-        this.#fail(socket, before.error.code);
+        this.#sockets.fail(socket, before.error.code);
         return;
       }
       const applied = stored.value.apply(update);
       if (!applied.ok) {
-        this.#fail(socket, applied.error.code);
+        this.#sockets.fail(socket, applied.error.code);
         return;
       }
       const state = stored.value.state();
       if (!state.ok) {
-        this.#fail(socket, state.error.code);
+        this.#sockets.fail(socket, state.error.code);
         return;
       }
       const encodedState = state.value.encode();
@@ -1006,7 +707,7 @@ export class CollaborationRoom<
     const scope = authority.scope;
     try {
       if (this.#agents.size > 0) {
-        await this.#refreshPresence("reuse");
+        await this.#sockets.refreshPresence("reuse");
         if (!(await authorizeCollaborationMutation(this.#env, authority)))
           return accessRevoked();
         if (!(await isOrganisationExecutionActive(this.#storage.sql, scope)))
@@ -1030,7 +731,7 @@ export class CollaborationRoom<
         return { ok: false, error: { code: "stored_access_ended" } };
       return { ok: true, value: result.value.value };
     } finally {
-      await this.#refreshPresence("reuse");
+      await this.#sockets.refreshPresence("reuse");
     }
   }
 
@@ -1039,134 +740,29 @@ export class CollaborationRoom<
     update: Update,
     scope: OrganisationExecutionScope,
   ): Promise<void> {
-    for (const peer of await this.#peers()) {
+    for (const peer of await this.#sockets.peers()) {
       if (peer.socket === sender) {
         continue;
       }
-      const allowed = await this.#authorize(
+      const allowed = await this.#sockets.authorize(
         peer.socket,
         peer.attachment,
         scope,
       );
       if (!(await isOrganisationExecutionActive(this.#storage.sql, scope))) {
-        await this.#closeAll();
+        await this.#sockets.closeAll();
         return;
       }
       if (!allowed.ok) {
-        this.#refuse(peer.socket, allowed.error.code);
+        this.#sockets.refuse(peer.socket, allowed.error.code);
       } else {
         this.#send(peer.socket, { kind: "update_broadcast", update });
       }
     }
   }
 
-  /** Checks a socket's access live, and keeps a passed result for presence. */
-  async #authorize(
-    socket: WebSocket,
-    attachment: CollaborationSocketAttachment<Selection>,
-    scope: OrganisationExecutionScope,
-  ): Promise<CollaborationAccess> {
-    const access = await this.#liveAccess(attachment, scope);
-    if (access.ok)
-      this.#checkedAccess.set(socket, {
-        access: access.value,
-        checkedAt: Date.now(),
-      });
-    else this.#checkedAccess.delete(socket);
-    return access;
-  }
-
-  /** A socket's access for presence: a recent passed check, or a live one. */
-  async #presenceAccess(
-    peer: CollaborationPeer<Selection>,
-    scope: OrganisationExecutionScope,
-  ): Promise<CollaborationAccess> {
-    const checked = this.#checkedAccess.get(peer.socket);
-    if (
-      checked !== undefined &&
-      Date.now() - checked.checkedAt < PRESENCE_ACCESS_REUSE_MS
-    )
-      return { ok: true, value: checked.access };
-    return this.#authorize(peer.socket, peer.attachment, scope);
-  }
-
-  async #liveAccess(
-    attachment: CollaborationSocketAttachment<Selection>,
-    scope: OrganisationExecutionScope,
-  ): Promise<CollaborationAccess> {
-    if (scope.organisationId !== this.#organisationId) return accessRevoked();
-    const checked = await socketSessionAccess({
-      env: this.#env,
-      scope,
-      controlSessionId: attachment.controlSessionId,
-      userId: attachment.userId,
-      action: "disclose",
-      requiredRole: "viewer",
-    });
-    if (checked.kind === "unavailable")
-      return { ok: false, error: { code: "access_unavailable" } };
-    if (checked.kind === "refused") return accessRevoked();
-    const featureAccess = await this.#participantAccess(
-      {
-        controlSessionId: attachment.controlSessionId,
-        membership: checked.membership,
-      },
-      scope,
-    );
-    if (!featureAccess.ok) return featureAccess;
-    const access = featureAccess.value;
-    if (attachment.openedAccess === "edit" && access === "read") {
-      return accessRevoked();
-    }
-    return { ok: true, value: access };
-  }
-
-  /** The role's access, lowered or refused by the feature's own check. */
-  async #participantAccess(
-    participant: CollaborationParticipantCheck,
-    scope: OrganisationExecutionScope,
-  ): Promise<CollaborationAccess> {
-    const roleAccess =
-      participant.membership.role === "viewer" ? "read" : "edit";
-    if (this.#backing.participantAccess === undefined)
-      return { ok: true, value: roleAccess };
-    const checked = await this.#backing.participantAccess(participant, scope);
-    switch (checked) {
-      case "refused":
-        return accessRevoked();
-      case "unavailable":
-        return { ok: false, error: { code: "access_unavailable" } };
-      case "read":
-        return { ok: true, value: "read" };
-      case "edit":
-        return { ok: true, value: roleAccess };
-      default:
-        return assertNever(checked);
-    }
-  }
-
-  async #afterClose(): Promise<void> {
-    if ((await this.#peers()).length > 0) await this.#refreshPresence("reuse");
-    this.#cleanup((await this.#peers()).length);
-  }
-
-  /**
-   * Checks the agents and the peers, then sends presence. The sweep checks
-   * each peer live; a pointer, a presence frame, a sync or a close reuses a
-   * recent check (`PRESENCE_ACCESS_REUSE_MS`).
-   */
-  async #refreshPresence(checks: "live" | "reuse"): Promise<void> {
-    const reused = checks === "reuse" ? this.#recentScope() : null;
-    const admission: Result<
-      OrganisationExecutionScope,
-      Readonly<{ code: "organisation_placement_conflict" }>
-    > = reused === null
-      ? await this.#captureScope()
-      : { ok: true, value: reused };
-    if (!admission.ok) {
-      await this.#closeAll();
-      return;
-    }
+  /** Drops the agents and the previews whose authority ended. */
+  async #checkAgents(): Promise<void> {
     for (const [key, { authority }] of this.#agents) {
       if (
         Date.now() >= authority.deadlineAt ||
@@ -1182,44 +778,13 @@ export class CollaborationRoom<
       )
         this.#releasePreview(key);
     }
-    const now = Date.now();
-    for (const peer of await this.#peers()) {
-      if (
-        now -
-          socketLastSeenAt(
-            this.#ctx,
-            peer.socket,
-            peer.attachment.lastMessageAt,
-          ) >
-        SOCKET_SILENCE_LIMIT_MS
-      ) {
-        this.#close(peer.socket);
-      } else {
-        const access =
-          checks === "live"
-            ? await this.#authorize(
-                peer.socket,
-                peer.attachment,
-                admission.value,
-              )
-            : await this.#presenceAccess(peer, admission.value);
-        if (!access.ok) this.#refuse(peer.socket, access.error.code);
-      }
-    }
-    // With a reused scope, the Actor's own record of a move is the check:
-    // the placement in D1 was read with the scope, at most 10 s ago.
-    if (
-      reused === null
-        ? !(await isOrganisationExecutionActive(
-            this.#storage.sql,
-            admission.value,
-          ))
-        : !organisationExecutionAdmissionOpen(this.#storage.sql)
-    ) {
-      await this.#closeAll();
-      return;
-    }
-    await this.#publishPresence();
+  }
+
+  /** The held labels and the previews: nobody sees them with no socket. */
+  #releaseAgents(): void {
+    for (const sessionId of [...this.#heldAgents.keys()])
+      this.#releaseHeldAgent(sessionId);
+    for (const key of [...this.#previews.keys()]) this.#releasePreview(key);
   }
 
   #holdAgent(activity: CollaborationAgentActivity): void {
@@ -1244,7 +809,7 @@ export class CollaborationRoom<
     if (this.#heldAgents.get(activity.agent.sessionId)?.activity !== activity)
       return;
     this.#heldAgents.delete(activity.agent.sessionId);
-    void this.#queue.enqueue(this.#publishPresence.bind(this));
+    void this.#publishPresence();
   }
 
   /**
@@ -1271,114 +836,11 @@ export class CollaborationRoom<
     return visible;
   }
 
-  async #publishPresence(): Promise<void> {
-    const peers = await this.#peers();
-    const participants: CollaborationParticipant<Selection>[] = [];
-    // The same people for a page of an older bundle, which refuses a pointer
-    // with an anchor. Without the anchor, the position is a place inside a
-    // cell and means nothing on the page, so that pointer does not show.
-    const withoutAnchors: CollaborationParticipant<Selection>[] = [];
-    for (const peer of peers) {
-      const participant: CollaborationParticipant<Selection> = {
-        sessionId: peer.attachment.sessionId,
-        userId: peer.attachment.userId,
-        displayName: peer.attachment.displayName,
-        state: peer.attachment.state,
-        selection: peer.attachment.selection,
-        activeAt: peer.attachment.activeAt,
-        pointer: peer.attachment.pointer,
-      };
-      participants.push(participant);
-      withoutAnchors.push(
-        participant.pointer?.anchor === undefined
-          ? participant
-          : { ...participant, pointer: null },
-      );
-    }
-    const agents = this.#visibleAgents();
-    for (const peer of peers) {
-      this.#send(peer.socket, {
-        kind: "presence_changed",
-        participants: peer.attachment.pointerAnchors
-          ? participants
-          : withoutAnchors,
-        agents,
-      });
-    }
-  }
-
-  async #captureScope(): Promise<
-    Result<
-      OrganisationExecutionScope,
-      Readonly<{ code: "organisation_placement_conflict" }>
-    >
-  > {
-    const admission = await admitActorRecovery(this.#env, this.#storage);
-    if (
-      admission.kind !== "admitted" ||
-      admission.scope.organisationId !== this.#organisationId ||
-      !(await isOrganisationExecutionActive(this.#storage.sql, admission.scope))
-    ) {
-      this.#checkedScope = null;
-      return placementConflict();
-    }
-    this.#checkedScope = { scope: admission.scope, checkedAt: Date.now() };
-    return { ok: true, value: admission.scope };
-  }
-
-  /**
-   * The last admitted scope, for a presence refresh that reuses checks: only
-   * when it is recent and the Actor's own record says that no move started.
-   * A move of the Organisation can thus show presence, and no content, for
-   * up to `PRESENCE_ACCESS_REUSE_MS` more.
-   */
-  #recentScope(): OrganisationExecutionScope | null {
-    const checked = this.#checkedScope;
-    return checked !== null &&
-      Date.now() - checked.checkedAt < PRESENCE_ACCESS_REUSE_MS &&
-      organisationExecutionAdmissionOpen(this.#storage.sql)
-      ? checked.scope
-      : null;
-  }
-
-  async #peers(): Promise<CollaborationPeer<Selection>[]> {
-    const peers: CollaborationPeer<Selection>[] = [];
-    for (const socket of openSockets(this.#ctx, await this.#tag)) {
-      const attachment = this.#attachment(socket);
-      if (attachment !== null) peers.push({ socket, attachment });
-    }
-    return peers;
-  }
-
-  #attachment(
-    socket: WebSocket,
-  ): CollaborationSocketAttachment<Selection> | null {
-    if (socket.readyState !== WebSocket.OPEN) return null;
-    const attachment = parseSocketAttachment<Selection>(
-      socket.deserializeAttachment(),
+  /** Sends presence from the queue, after the work that it holds. */
+  #publishPresence(): Promise<void> {
+    return this.#sockets.enqueue(
+      this.#sockets.publishPresence.bind(this.#sockets),
     );
-    if (
-      attachment === null ||
-      attachment.route.kind !== this.#route.kind ||
-      attachment.route.key !== this.#route.key
-    ) {
-      this.#close(socket);
-      return null;
-    }
-    return attachment;
-  }
-
-  #write(
-    socket: WebSocket,
-    attachment: CollaborationSocketAttachment<Selection>,
-  ): boolean {
-    try {
-      socket.serializeAttachment(attachment);
-      return true;
-    } catch {
-      this.#malformed(socket, "attachment_write");
-      return false;
-    }
   }
 
   #send(
@@ -1391,239 +853,8 @@ export class CollaborationRoom<
       FailureCode
     >,
   ): void {
-    try {
-      socket.send(this.#protocol.encodeServerMessage(message));
-    } catch {
-      this.#close(socket);
-    }
+    this.#sockets.send(socket, this.#protocol.encodeServerMessage(message));
   }
-
-  #fail(socket: WebSocket, code: FailureCode): void {
-    this.#send(socket, { kind: "failure", code });
-    this.#close(socket);
-  }
-
-  /**
-   * Ends a socket for a message that the room does not take. The client
-   * shows one text for all of them, so the trace names the cause.
-   */
-  #malformed(
-    socket: WebSocket,
-    reason: "frame_size" | "queue_limit" | "frame_shape" | "attachment_write",
-    code: FailureCode = this.#protocol.failureCodes.invalidMessage,
-  ): void {
-    traceWarn("collaboration.socket_refused", {
-      requestId: newRequestId(),
-      room: this.#route.kind,
-      reason,
-      code,
-    });
-    this.#fail(socket, code);
-  }
-
-  #unexpected(socket: WebSocket): void {
-    this.#fail(socket, this.#protocol.failureCodes.storageUnavailable);
-  }
-
-  #ignore(): void {}
-
-  /**
-   * A refused socket ends with a failure that its client shows as final. A
-   * socket whose check could not run closes, so that its client reconnects
-   * and is checked again before it syncs; its unsent edits stay with it.
-   */
-  #refuse(
-    socket: WebSocket,
-    code: "access_revoked" | "access_unavailable",
-  ): void {
-    if (code === "access_unavailable") this.#close(socket);
-    else this.#fail(socket, this.#protocol.failureCodes.accessRevoked);
-  }
-
-  #close(socket: WebSocket): void {
-    this.#queued.delete(socket);
-    closeSocket(socket, 1000, this.#closeReason);
-  }
-
-  /**
-   * The placement changed under the room. Each client reconnects, without a
-   * failure that it would show as final, and reaches the Actor that serves
-   * the Organisation now.
-   */
-  async #closeAll(): Promise<void> {
-    for (const sessionId of [...this.#heldAgents.keys()])
-      this.#releaseHeldAgent(sessionId);
-    for (const key of [...this.#previews.keys()]) this.#releasePreview(key);
-    for (const peer of await this.#peers()) {
-      this.#queued.delete(peer.socket);
-      closeSocket(peer.socket, SOCKET_MOVED.code, SOCKET_MOVED.reason);
-    }
-  }
-
-  async #opened(response: Response): Promise<Response> {
-    this.#pendingOpens--;
-    this.#cleanup((await this.#peers()).length);
-    return response;
-  }
-
-  async #openFailed(): Promise<Response> {
-    this.#pendingOpens--;
-    this.#cleanup((await this.#peers()).length);
-    return this.#rejectedSocket(this.#protocol.failureCodes.storageUnavailable);
-  }
-
-  async #mutationFinished(): Promise<void> {
-    this.#pendingMutations--;
-    this.#cleanup((await this.#peers()).length);
-  }
-
-  // The room holds no state that the sockets and storage do not hold, so a
-  // host may drop it when it is idle and build it again for the next event.
-  // A held agent label is the one exception: with no socket open nobody sees
-  // it, so it goes with the room. Its timer would otherwise publish the
-  // dropped room's presence to the sockets of the next room. A dropped room
-  // does not sweep, for the same reason, and tells its host only once, so a
-  // late call cannot remove the next room from the host.
-  #cleanup(openPeers: number): void {
-    if (
-      !this.#dropped &&
-      openPeers === 0 &&
-      this.#pendingOpens === 0 &&
-      this.#pendingMutations === 0
-    ) {
-      for (const sessionId of [...this.#heldAgents.keys()])
-        this.#releaseHeldAgent(sessionId);
-      for (const key of [...this.#previews.keys()]) this.#releasePreview(key);
-      this.#dropped = true;
-      this.#onEmpty();
-    }
-  }
-
-  // A browser cannot read the body of a refused upgrade, so a refusal is sent
-  // on a socket that closes at once. The socket never waits, so it uses the
-  // standard API.
-  #rejectedSocket(code: FailureCode): Response {
-    const pair = new WebSocketPair();
-    pair[1].accept();
-    pair[1].send(this.#protocol.encodeServerMessage({ kind: "failure", code }));
-    pair[1].close(1000, this.#closeReason);
-    return new Response(null, { status: 101, webSocket: pair[0] });
-  }
-}
-
-const ROOM_KINDS: ReadonlySet<string> = new Set<CollaborationRoomKind>([
-  "costs_sheet",
-  "email_draft",
-  "mail_reply_draft",
-  "menu_board",
-  "menu_draft",
-  "product_description",
-  "production_plan",
-  "workflow_canvas",
-  "workflow_draft",
-]);
-
-/** The route of a socket's attachment, for the Actor's dispatch. */
-export function collaborationSocketRoute(
-  value: unknown,
-): CollaborationSocketRoute | null {
-  if (
-    !isRecord(value) ||
-    !isRecord(value.route) ||
-    typeof value.route.kind !== "string" ||
-    !ROOM_KINDS.has(value.route.kind) ||
-    typeof value.route.key !== "string"
-  )
-    return null;
-  return {
-    kind: value.route.kind as CollaborationRoomKind,
-    key: value.route.key,
-  };
-}
-
-/** An open socket of a room, with the room's key and the socket's user. */
-export type CollaborationRoomSocket = Readonly<{
-  socket: WebSocket;
-  key: string;
-  userId: UserId;
-}>;
-
-/**
- * The open sockets of every room of `kind`. The host sends a frame on them
- * without the room, such as a signal that carries no content.
- */
-export function openRoomSockets(
-  ctx: DurableObjectState,
-  kind: CollaborationRoomKind,
-): CollaborationRoomSocket[] {
-  const sockets: CollaborationRoomSocket[] = [];
-  for (const socket of openSockets(ctx)) {
-    const attachment = parseSocketAttachment(socket.deserializeAttachment());
-    if (attachment?.route.kind === kind)
-      sockets.push({
-        socket,
-        key: attachment.route.key,
-        userId: attachment.userId,
-      });
-  }
-  return sockets;
-}
-
-function parseSocketAttachment<Selection>(
-  value: unknown,
-): CollaborationSocketAttachment<Selection> | null {
-  const route = collaborationSocketRoute(value);
-  if (route === null || !isRecord(value)) return null;
-  const controlSessionId =
-    typeof value.controlSessionId === "string"
-      ? parseControlSessionId(value.controlSessionId)
-      : null;
-  const userId =
-    typeof value.userId === "string" ? parseUserId(value.userId) : null;
-  if (
-    controlSessionId === null ||
-    !controlSessionId.ok ||
-    userId === null ||
-    !userId.ok ||
-    typeof value.sessionId !== "string" ||
-    typeof value.displayName !== "string" ||
-    (value.openedAccess !== "read" && value.openedAccess !== "edit") ||
-    !isCollaborationPresenceState(value.state) ||
-    !isNonNegativeInteger(value.activeAt) ||
-    !isCollaborationPointer(value.pointer) ||
-    !isNonNegativeInteger(value.lastMessageAt)
-  )
-    return null;
-  return {
-    route,
-    sessionId: value.sessionId,
-    controlSessionId: controlSessionId.value,
-    userId: userId.value,
-    displayName: value.displayName,
-    openedAccess: value.openedAccess,
-    state: value.state,
-    // The room wrote this selection after the protocol parsed it.
-    selection: (value.selection ?? null) as Selection | null,
-    activeAt: value.activeAt,
-    pointer: value.pointer,
-    lastMessageAt: value.lastMessageAt,
-    // A socket from before Plan 111 has no such field.
-    pointerAnchors: value.pointerAnchors === true,
-  };
-}
-
-export function accessRevoked(): Result<
-  never,
-  Readonly<{ code: "access_revoked" }>
-> {
-  return { ok: false, error: { code: "access_revoked" } };
-}
-
-function placementConflict(): Result<
-  never,
-  Readonly<{ code: "organisation_placement_conflict" }>
-> {
-  return { ok: false, error: { code: "organisation_placement_conflict" } };
 }
 
 function sameBytes(left: Uint8Array, right: Uint8Array): boolean {

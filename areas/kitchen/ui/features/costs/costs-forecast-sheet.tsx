@@ -848,12 +848,6 @@ export function CostsForecastSheet(
       width: 106,
       minWidth: 96,
       value: (row) => numericCellForWeek(row.id, wk),
-      cellProps: (row) => ({
-        cellKey:
-          row.id === "demand_index"
-            ? forecastWeekIndexCellKey(wIdx)
-            : forecastReadonlySelectionKey(row.id, wk.weekCode),
-      }),
       render: (row, rowIndex) => {
         if (row.id === "demand_index") {
           const cellKey = forecastWeekIndexCellKey(wIdx);
@@ -946,9 +940,6 @@ export function CostsForecastSheet(
       width: 112,
       minWidth: 98,
       value: (row) => numericTotalForRow(row.id, forecast),
-      cellProps: (row) => ({
-        cellKey: forecastReadonlySelectionKey(row.id, "total"),
-      }),
       render: (row, rowIndex) => {
         const selKey = forecastReadonlySelectionKey(row.id, "total");
         const peers = presence.peersByCell.get(selKey);

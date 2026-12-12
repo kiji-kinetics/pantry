@@ -73,6 +73,13 @@ export {
   type CollaborationAgentColor,
   type CollaborationAgentColorKey,
 } from "./agent-presence.ts";
+export type { PresenceClientMessage } from "./presence-frames.ts";
+export {
+  createPresenceProtocol,
+  type PresenceFailureCode,
+  type PresenceProtocol,
+  type PresenceRoomClientMessage,
+} from "./presence-protocol.ts";
 export {
   type SyncClientMessage,
   type SyncFailureCode,

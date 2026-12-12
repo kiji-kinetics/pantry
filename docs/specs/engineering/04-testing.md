@@ -289,6 +289,13 @@ person. `browser-costs.js` is the journey of Costs & margins: no pointer frame f
 person alone, the pointer of one person on the same cell of a window of another size,
 the cell mark, a viewer with no cell, and a page of each release of the pointer anchor
 in one room. The screenshots and `results.json` go to `output/playwright/plan-111`.
+`browser-books.js` is the journey of the Books page (`--journey
+scripts/plan-111/browser-books.js --entry /books-preview.html --artifacts
+output/playwright/plan-111/books`): the ledger engine runs in the same local Worker,
+behind its binding `LEDGER`. Two people see each other's pointer, cell and edit; a
+day close of seven entries shows on the other page after one read of the month; and a
+save of an entry that the other person changed first is refused with the name of that
+person, while the typed row stays.
 
 ### Journeys on real services
 

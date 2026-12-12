@@ -50,6 +50,8 @@ import {
   type LedgerEntryReverseRequest,
   type LedgerReadRequest,
 } from "./services";
+import { booksChanged } from "../../actors/books-collaboration-rooms";
+import type { BooksScope } from "../../ledger-scope";
 
 /** What a turn gets for the Books tools (Plan 110). */
 export function booksToolServices(
@@ -73,11 +75,13 @@ export function booksToolServices(
 const ADMIN_ONLY =
   "Only an admin or the owner can read the books, and the person who asked cannot. Nothing was read. Tell the person; do not ask for a permission or retry.";
 
-function scopeOf(context: SessionToolContext) {
+function scopeOf(context: SessionToolContext): BooksScope {
+  const scope = context.execution.scope;
   return {
     env: context.env,
-    db: context.execution.scope.database,
-    organisationId: context.execution.scope.organisationId,
+    db: scope.database,
+    organisationId: scope.organisationId,
+    changed: (month) => booksChanged(context.env, scope, month),
   };
 }
 

@@ -2231,9 +2231,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         width: 92,
         minWidth: 78,
         value: (row) => row.dailyTargetUnits,
-        cellProps: (row) => ({
-          cellKey: selectionKeyForProductColumn(row.productId, "units"),
-        }),
         render: (row, rowIndex) =>
           this.renderEditableMarginCell({
             row,
@@ -2259,9 +2256,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
             ? Number(row.effectiveSpoilagePct.toFixed(1))
             : null,
         format: (val) => `${val.toFixed(1)}%`,
-        cellProps: (row) => ({
-          cellKey: selectionKeyForProductColumn(row.productId, "spoil"),
-        }),
         render: (row, rowIndex) => {
           if (row.fulfillmentKind !== "stocked") {
             const cellKey = selectionKeyForProductColumn(
@@ -2315,9 +2309,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         minWidth: 80,
         value: (row) => row.grossPriceMinor,
         format: fmtMoney,
-        cellProps: (row) => ({
-          cellKey: selectionKeyForProductColumn(row.productId, "price"),
-        }),
         render: (row, rowIndex) =>
           this.renderEditableMarginCell({
             row,
@@ -2340,9 +2331,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         minWidth: 82,
         value: (row) => Math.round(row.effectiveCogsUnitMinor),
         format: fmtMoney,
-        cellProps: (row) => ({
-          cellKey: selectionKeyForProductColumn(row.productId, "cogs"),
-        }),
         render: (row, rowIndex) => {
           const isBomOpenForRow =
             state.bomOpen && state.selectedProductId === row.productId;
@@ -2403,9 +2391,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         minWidth: 70,
         value: (row) => Math.round(row.wasteAndSurplusUnitMinor),
         format: fmtMoney,
-        cellProps: (row) => ({
-          cellKey: selectionKeyForProductColumn(row.productId, "waste"),
-        }),
         render: (row, rowIndex) =>
           this.renderEditableMarginCell({
             row,
@@ -2434,9 +2419,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         minWidth: 72,
         value: (row) => Math.round(row.includedTaxMinor + row.channelFeeMinor),
         format: fmtMoney,
-        cellProps: (row) => ({
-          cellKey: selectionKeyForProductColumn(row.productId, "taxFee"),
-        }),
         render: (row, rowIndex) => {
           const cellKey = selectionKeyForProductColumn(row.productId, "taxFee");
           const peers = presence.peersByCell.get(cellKey);
@@ -2483,9 +2465,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         minWidth: 78,
         value: (row) => Math.round(row.netContributionUnitMinor),
         format: fmtSignedMoney,
-        cellProps: (row) => ({
-          cellKey: selectionKeyForProductColumn(row.productId, "unitNet"),
-        }),
         render: (row, rowIndex) =>
           this.renderEditableMarginCell({
             row,
@@ -2509,9 +2488,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         minWidth: 106,
         value: (row) => Number(row.netMarginPct.toFixed(1)),
         format: (val) => `${val.toFixed(1)}%`,
-        cellProps: (row) => ({
-          cellKey: selectionKeyForProductColumn(row.productId, "margin"),
-        }),
         render: (row, rowIndex) => {
           const pct = row.netMarginPct;
           const barColor =
@@ -2554,9 +2530,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         minWidth: 90,
         value: (row) => Math.round(row.dailyNetContributionMinor),
         format: fmtSignedMoney,
-        cellProps: (row) => ({
-          cellKey: selectionKeyForProductColumn(row.productId, "netDay"),
-        }),
         render: (row, rowIndex) =>
           this.renderEditableMarginCell({
             row,
@@ -2630,9 +2603,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         width: 72,
         minWidth: 62,
         value: (row) => row.weekUnits[dayIdx] ?? 0,
-        cellProps: (row) => ({
-          cellKey: productDayCellKey(row.productId, dayIdx),
-        }),
         render: (row, rowIndex) => {
           const dayKey = productDayCellKey(row.productId, dayIdx);
           const dayPeers = presence.peersByCell.get(dayKey);
@@ -2708,9 +2678,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         width: 84,
         minWidth: 72,
         value: (row) => row.sevenDayUnits,
-        cellProps: (row) => ({
-          cellKey: `${row.productId}:sevenDayUnits`,
-        }),
         render: (row, rowIndex) => (
           <div
             className="sheet-cell is-readonly"
@@ -2734,9 +2701,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         minWidth: 64,
         value: (row) => Number((row.sevenDayUnits / 7).toFixed(1)),
         format: (val) => val.toFixed(1),
-        cellProps: (row) => ({
-          cellKey: `${row.productId}:avgDay`,
-        }),
         render: (row, rowIndex) => (
           <div
             className="sheet-cell is-readonly"
@@ -2760,9 +2724,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         minWidth: 84,
         value: (row) => Math.round(row.sevenDayGrossRevenueMinor),
         format: fmtMoney,
-        cellProps: (row) => ({
-          cellKey: `${row.productId}:sevenDayGross`,
-        }),
         render: (row, rowIndex) => (
           <div
             className="sheet-cell is-readonly"
@@ -2791,9 +2752,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         minWidth: 88,
         value: (row) => Math.round(row.sevenDayNetContributionMinor),
         format: fmtSignedMoney,
-        cellProps: (row) => ({
-          cellKey: `${row.productId}:sevenDayContrib`,
-        }),
         render: (row, rowIndex) => (
           <div
             className="sheet-cell is-readonly"

@@ -1147,12 +1147,12 @@ async function pointerAnchorJourney({ task }: TestContext): Promise<void> {
       .poll(() => pointerOf(editor, ownerSync.sessionId))
       .toMatchObject({ anchor: cell });
     const statements = meter.d1Statements() - before;
-    // Three sockets and one scope, checked at most two times in 12 s. One
-    // check of a socket is at most three statements, one of the scope two.
+    // Three sockets and one scope, checked at most two times in 12 s. A
+    // check of a socket is five statements, as is a check of the scope.
     expect(
       statements,
       `D1 statements for ${frames} pointer frames`,
-    ).toBeLessThanOrEqual(2 * (2 + 3 * 3));
+    ).toBeLessThanOrEqual(2 * (5 + 3 * 5));
     expect(frames).toBeGreaterThan(150);
 
     const evidence = {

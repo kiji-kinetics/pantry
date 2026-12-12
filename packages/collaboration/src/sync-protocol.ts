@@ -1,25 +1,23 @@
-import { assertNever, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
+import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
 import {
   isCollaborationAgentActivities,
   type CollaborationAgentActivity,
 } from "./agent-presence.ts";
 import {
-  COLLABORATION_SOCKET_LIMIT,
   decodeProtocolBytes,
   encodeProtocolBytes,
   encodeProtocolFrame,
   hasExactMessageFields,
   isCollaborationOperationId,
-  isCollaborationPointer,
-  isCollaborationPointerAnchor,
-  isCollaborationPointerPosition,
-  isCollaborationPresenceState,
   isShortProtocolText,
   parseProtocolFrame,
   type CollaborationParticipant,
-  type CollaborationPointerAnchor,
-  type CollaborationPointerPosition,
 } from "./wire.ts";
+import {
+  parseParticipants,
+  parsePresenceClientMessage,
+  type PresenceClientMessage,
+} from "./presence-frames.ts";
 
 /**
  * The sync protocol of one shared document room: the same nine message kinds
@@ -108,17 +106,7 @@ export type SyncParsed<T, Code extends string> =
 type Encoded = { encode(): Uint8Array };
 
 export type SyncClientMessage<Selection, StateVector, Update> =
-  | Readonly<{
-      kind: "pointer_update";
-      position: CollaborationPointerPosition | null;
-      /** What the pointer is over. Only with a position. */
-      anchor?: CollaborationPointerAnchor;
-    }>
-  | Readonly<{
-      kind: "presence_update";
-      state: "viewing" | "editing";
-      selection: Selection | null;
-    }>
+  | PresenceClientMessage<Selection>
   | Readonly<{ kind: "sync_request"; stateVector: StateVector }>
   | Readonly<{ kind: "submit_update"; updateId: string; update: Update }>;
 
@@ -221,7 +209,6 @@ export function createSyncProtocol<
   >;
   type Message<Kind> = Extract<Server, { kind: Kind }>;
   type Signal = SyncSignal<Extension["signal"]>;
-  type Participant = CollaborationParticipant<Selection>;
   const metadata = spec.roomMetadata ?? DOCUMENT_REVISION;
   const syncTail = spec.syncResponseFields ?? NO_FIELDS;
   const accepted = spec.updateAcceptedFields ?? NO_FIELDS;
@@ -259,22 +246,6 @@ export function createSyncProtocol<
     return encodeProtocolFrame(spec.protocol, value);
   }
 
-  function isParticipant(value: unknown): value is Participant {
-    return (
-      isRecord(value) &&
-      Object.keys(value).length === 7 &&
-      isShortProtocolText(value.sessionId) &&
-      isShortProtocolText(value.userId) &&
-      isShortProtocolText(value.displayName) &&
-      isCollaborationPresenceState(value.state) &&
-      spec.isSelection(value.selection) &&
-      typeof value.activeAt === "number" &&
-      Number.isSafeInteger(value.activeAt) &&
-      value.activeAt >= 0 &&
-      isCollaborationPointer(value.pointer)
-    );
-  }
-
   function isFailureCode(value: unknown): value is Code {
     return typeof value === "string" && failureCodes.has(value);
   }
@@ -284,41 +255,10 @@ export function createSyncProtocol<
     if (raw === null) return invalid();
     switch (raw.kind) {
       case "pointer_update":
-        if (
-          hasExactMessageFields(raw, "position") &&
-          isCollaborationPointerPosition(raw.position)
-        )
-          return {
-            ok: true,
-            value: { kind: "pointer_update", position: raw.position },
-          };
-        // Plan 111: a pointer over a named element, such as a sheet cell.
-        return hasExactMessageFields(raw, "position", "anchor") &&
-          raw.position !== null &&
-          isCollaborationPointerPosition(raw.position) &&
-          isCollaborationPointerAnchor(raw.anchor)
-          ? {
-              ok: true,
-              value: {
-                kind: "pointer_update",
-                position: raw.position,
-                anchor: raw.anchor,
-              },
-            }
-          : invalid();
-      case "presence_update":
-        return hasExactMessageFields(raw, "state", "selection") &&
-          isCollaborationPresenceState(raw.state) &&
-          spec.isSelection(raw.selection)
-          ? {
-              ok: true,
-              value: {
-                kind: "presence_update",
-                state: raw.state,
-                selection: raw.selection,
-              },
-            }
-          : invalid();
+      case "presence_update": {
+        const presence = parsePresenceClientMessage(raw, spec.isSelection);
+        return presence === null ? invalid() : { ok: true, value: presence };
+      }
       case "sync_request": {
         if (!hasExactMessageFields(raw, "stateVector")) return invalid();
         const bytes = decodeProtocolBytes(raw.stateVector);
@@ -433,25 +373,14 @@ export function createSyncProtocol<
       case "presence_changed": {
         if (
           !hasExactMessageFields(raw, "participants", ...presence.fields) ||
-          !presence.isValid(raw) ||
-          !Array.isArray(raw.participants) ||
-          raw.participants.length > COLLABORATION_SOCKET_LIMIT
+          !presence.isValid(raw)
         )
           return invalid();
-        const participants: Participant[] = [];
-        for (const item of raw.participants) {
-          if (!isParticipant(item)) return invalid();
-          // A copy in the field order of the wire, whatever order arrived.
-          participants.push({
-            sessionId: item.sessionId,
-            userId: item.userId,
-            displayName: item.displayName,
-            state: item.state,
-            selection: item.selection,
-            activeAt: item.activeAt,
-            pointer: item.pointer,
-          });
-        }
+        const participants = parseParticipants(
+          raw.participants,
+          spec.isSelection,
+        );
+        if (participants === null) return invalid();
         return {
           ok: true,
           value: {

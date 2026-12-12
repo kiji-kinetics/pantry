@@ -10,6 +10,7 @@
     "OPENROUTER_API_KEY": "synthetic-sheet-fixture-simulated-provider",
     "PANTRY_VAULT_ACTIVE_KEY_VERSION": "v1",
     "SESSION_TOKEN_SECRET": "synthetic-sheet-fixture-session-token-secret",
+    "LEDGER_SERVICE_TOKEN": "synthetic-sheet-fixture-ledger-token",
   },
   "exports": {
     "OrganisationDO": { "type": "durable-object", "storage": "sqlite" },
@@ -33,6 +34,7 @@
       },
     ],
   },
+
   "d1_databases": [
     {
       "binding": "DB",

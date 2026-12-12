@@ -235,9 +235,6 @@ export function CostsSuppliesSheet(
         const n = Number(draftFor(item).packQuantity);
         return Number.isFinite(n) ? n : null;
       },
-      cellProps: (item) => ({
-        cellKey: supplyFieldCellKey(item.id, "packQuantity"),
-      }),
       render: (item, rowIndex) =>
         numberCell(item, rowIndex, "packQuantity", {
           column: "pack_qty",
@@ -256,9 +253,6 @@ export function CostsSuppliesSheet(
       width: 88,
       minWidth: 76,
       value: (item) => draftFor(item).packUnit,
-      cellProps: (item) => ({
-        cellKey: supplyFieldCellKey(item.id, "packUnit"),
-      }),
       render: (item, rowIndex) => {
         const draft = draftFor(item);
         const key = supplyFieldCellKey(item.id, "packUnit");
@@ -324,9 +318,6 @@ export function CostsSuppliesSheet(
         return Number.isFinite(n) ? Math.round(n * 10 ** digits) : null;
       },
       format: fmtMoney,
-      cellProps: (item) => ({
-        cellKey: supplyFieldCellKey(item.id, "packPriceMajor"),
-      }),
       render: (item, rowIndex) =>
         numberCell(item, rowIndex, "packPriceMajor", {
           column: "pack_price",
@@ -344,7 +335,6 @@ export function CostsSuppliesSheet(
       width: 96,
       minWidth: 80,
       value: (item) => usageByItemId.get(item.id)?.usedInProductCount ?? 0,
-      cellProps: (item) => ({ cellKey: `supply:${item.id}:usedIn` }),
       render: (item, rowIndex) =>
         readonlySheetCell(
           rowIndex,
@@ -363,9 +353,6 @@ export function CostsSuppliesSheet(
       minWidth: 150,
       value: (item) => Math.round(spendOf(item)),
       format: fmtMoney,
-      cellProps: (item) => ({
-        cellKey: `supply:${item.id}:dailySpend`,
-      }),
       render: (item, rowIndex) =>
         readonlySheetCell(
           rowIndex,
@@ -397,7 +384,6 @@ export function CostsSuppliesSheet(
         Math.round(
           (usageByItemId.get(item.id)?.tenPctHikeWeeklyImpactMinor ?? 0) / 7,
         ),
-      cellProps: (item) => ({ cellKey: `supply:${item.id}:priceRise` }),
       render: (item, rowIndex) => {
         const daily = Math.round(
           (usageByItemId.get(item.id)?.tenPctHikeWeeklyImpactMinor ?? 0) / 7,
@@ -423,9 +409,6 @@ export function CostsSuppliesSheet(
       width: 96,
       minWidth: 80,
       value: (item) => usageByItemId.get(item.id)?.sevenDayBaseUsage ?? 0,
-      cellProps: (item) => ({
-        cellKey: `supply:${item.id}:usage7d`,
-      }),
       render: (item, rowIndex) => {
         const usage = usageByItemId.get(item.id);
         return readonlySheetCell(
@@ -449,9 +432,6 @@ export function CostsSuppliesSheet(
       width: 132,
       minWidth: 108,
       value: (item) => supplyStockCoverageSortValue(usageByItemId.get(item.id)),
-      cellProps: (item) => ({
-        cellKey: `supply:${item.id}:stockCoverage`,
-      }),
       render: (item, rowIndex) =>
         renderSupplyCoverageCell({
           item,
@@ -480,9 +460,6 @@ export function CostsSuppliesSheet(
               null);
       },
       format: fmtMoney,
-      cellProps: (item) => ({
-        cellKey: `supply:${item.id}:lotCost`,
-      }),
       render: (item, rowIndex) =>
         renderSupplyLotCostCell({
           item,
@@ -508,9 +485,6 @@ export function CostsSuppliesSheet(
         if (usage.costSource === "recipe") return words.tiers.recipe;
         return usage.bulkUnlocked ? words.tiers.bulk : words.tiers.standard;
       },
-      cellProps: (item) => ({
-        cellKey: `supply:${item.id}:tier`,
-      }),
       render: (item, rowIndex) => {
         const usage = usageByItemId.get(item.id);
         const tag =

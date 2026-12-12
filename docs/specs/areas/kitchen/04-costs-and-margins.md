@@ -301,7 +301,8 @@ The columns that take a formula are `COST_FORMULA_COLUMNS`: `units`, `spoil`, `p
   `costs-presence.tsx` holds only what Costs knows: the sheet of a cell key, the name of
   each place and the heading row. Each cell that a person can select carries its cell
   key in `data-sheet-key`, so a pointer over a cell shows on the same cell of a window
-  of another size. The sync words show beside the chips only when they say more than
+  of another size. The cell itself carries the key and its mark, not its table cell:
+  one key names one element. The sync words show beside the chips only when they say more than
   "Synced": a connection that is not ready, a pause, view only, or unsaved changes. A
   pointer hides after 5 s with no move (`COLLABORATION_POINTER_IDLE_MS`) and when its
   window loses the focus.

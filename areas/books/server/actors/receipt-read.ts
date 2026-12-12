@@ -60,12 +60,14 @@ export type BooksReceiptReadActor = PlacedActorRpc & {
 export async function readBooksReceipt(
   context: OneTimeReadContext,
   input: BooksReceiptReadInput,
+  changed?: BooksScope["changed"],
 ): Promise<Result<ReceiptFill["outcome"], Readonly<{ code: string }>>> {
   const { env, scope } = context;
   const books: BooksScope = {
     env,
     db: scope.database,
     organisationId: input.organisationId,
+    changed,
   };
   const file = await readBooksDocumentFile(books, input.documentId);
   if (!file.ok) return refused(file.error.code);

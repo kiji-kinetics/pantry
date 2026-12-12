@@ -25,7 +25,8 @@ to the spec of its area.
   state as it was. The two other classes check a received update on a copy in the same
   way.
 - A room belongs to one Organisation, one kind of document and one key, for example a
-  product id. The set of kinds is closed (`CollaborationRoomKind`). The key comes from
+  product id. The set of kinds is closed (`CollaborationRoomKind`). A room of presence
+  only has no document (see "A room of presence only"). The key comes from
   the route, after the admission checks.
 - One serial queue runs the work of a room: each open, message, agent edit and sweep.
 - For a `submit_update`, the room restores the document from the stored state, applies
@@ -73,8 +74,8 @@ to the spec of its area.
   state of each socket. A person who had edit access and now has the viewer role gets
   `access_revoked`.
 - A presence refresh reuses a socket's last passed check for 10 s
-  (`PRESENCE_ACCESS_REUSE_MS`). A live check reads D1 twice for each socket, and a
-  moving pointer refreshes presence up to 20 times a second. The sweep, each sync, each
+  (`PRESENCE_ACCESS_REUSE_MS`). A live check reads D1 for each socket, and a moving
+  pointer refreshes presence up to 20 times a second. The sweep, each sync, each
   edit and each broadcast check live. So a person whose access ends gets no more content
   at once, but can see pointers and selections for up to 10 s. A wake starts with no
   reused checks.
@@ -83,9 +84,10 @@ to the spec of its area.
   the check of the placement fence reads D1 again. With a reused scope, the room checks
   only the Actor's own record of a move (`organisationExecutionAdmissionOpen`), with no
   read of D1. So after a move of the Organisation, a page can see pointers and
-  selections for up to 10 s more, and no content. Two people who move their pointers
-  for 12 s cost 22 D1 statements or fewer, not two for each frame
-  (`e2e/collaboration-drafts.test.ts`).
+  selections for up to 10 s more, and no content. A check of the scope and a check of
+  a socket are each about five D1 statements. Two people who move their pointers for
+  20 s cost 30 statements, about 90 a minute, not several for each frame
+  (`e2e/books-room.test.ts`, `e2e/collaboration-drafts.test.ts`).
 - If an access check cannot run, the room closes the socket with no failure frame. The
   client connects again and keeps its unsent changes.
 - When the Organisation moves or its state is erased, the Actor closes each socket with
@@ -152,10 +154,15 @@ to the spec of its area.
 ### The presence parts of a sheet
 
 `sheet-presence.tsx` holds the presence parts of a page that is a spreadsheet
-(Plan 111). Costs & margins uses them (KIT-04).
+(Plan 111). Costs & margins (KIT-04) and the Books page (the Books guide,
+`areas/books/AGENTS.md`) use them.
 
 - A page gives each cell a text key that is the same on each screen, in the attribute
-  `data-sheet-key`. The selection of a sheet room is `{ sheet, cellKey }`.
+  `data-sheet-key`. A table cell takes it from `sheetKey` of its cell props
+  (`CrmCellProps`). The selection of a sheet room is `{ sheet, cellKey }`; a room can
+  add fields, as the Books add `editing`.
+- A second tab of the same person shows no mark and no pointer on the page: it is the
+  same person (`selfUserId`). Its chip shows.
 - `SheetPeople` shows a chip for each person and each agent in the room, and the words
   of the connection when they say more than "Synced". A click on the chip of a person
   with a selection goes to the place of that person.
@@ -168,8 +175,50 @@ to the spec of its area.
 - `SheetCellPeerTag` and `sheetPeerCellStyle` mark a cell that another person selected:
   a border of 2 px and a light tint in the colour of the person, and a name tag. Two
   people on one cell show as the first name and "+1". An agent that edits a cell shows
-  its tag and its cursor.
+  its tag and its cursor. The cell draws them itself: Costs uses these.
+- `SheetCellMarks` draws the same marks over the sheet, in a layer of the surface, so
+  that the sheet itself draws no presence: it finds each cell by its key, and a mark
+  whose cell is not on the screen does not show. `sheetCellMarks` makes the marks of
+  the selected cells. A mark of a group covers every cell whose key starts with its
+  key, with a dashed line and its words above: the Books use it for "Aiko edits this
+  entry".
+- `sheetCellAnchor` finds the cell under the pointer for the client. It is for a room
+  that pages of the first release of Plan 111 never open, such as the Books room.
+  `sheetPointerAnchor` is the same, but only while `SHEET_POINTER_ANCHORS_SENT` is
+  true: Costs uses it, because an older page can share its room.
 - `SheetTabPeers` shows the dots of the people on a tab.
+
+### A room of presence only
+
+A page with no shared document can still show its people to each other: the Books page is
+the first (Plan 111). `PresenceRoom` (`worker/presence-room.ts`) is such a room. It has
+no document, no sync and no storage.
+
+- `RoomSockets` (`worker/room-sockets.ts`) is the part that both kinds of room share:
+  the open, the queue, the access checks and their reuse, the pointer and the selection
+  of each socket, the sweep, the refusals and the end of the room. `CollaborationRoom`
+  adds the document, the sync and the agents to it; `PresenceRoom` adds the join and
+  the events.
+- A client sends `join` after each open of its socket. The room checks the access live
+  and answers `joined` with the session id and the access. Then the client sends its
+  selection and its pointer, as in a document room.
+- An event of the page goes to each socket of the room whose access still holds,
+  checked as for presence: at most 10 s late. An event carries no content: a page reads
+  the content through its checked routes. The Books send `changed` with a month.
+- A feature names the room's protocol with `createPresenceProtocol`
+  (`src/presence-protocol.ts`): its version, its frame limit, its selection check and
+  the fields of each event. The presence frames are the same as in the sync protocol
+  (`src/presence-frames.ts`).
+- `OrganisationRooms` (`worker/organisation-rooms.ts`) holds the rooms of one kind with
+  one room for each Organisation, such as the Costs sheet and the Books. It builds a
+  room at its first use, drops it when its last socket closed, and opens a socket with
+  the person's name from D1.
+- In the Portal, `PresenceClient` (`portal/presence-client.ts`) is the client of such a
+  room. It and the document client share `RoomPresence` (in `document-client.ts`): the
+  socket, the pointer tracker and the people of the room.
+- The idle cost: an open writes the sweep row and sets its alarm, a pointer and a
+  selection write no row, and the sweep after the last close deletes the row and arms
+  no alarm (`e2e/idle-tenant-cost.test.ts`).
 
 ### Agents in a room
 
@@ -282,14 +331,18 @@ to the spec of its area.
   `agent-presence.ts`. Each document has its own package, but the workflow canvas and
   the workflow draft share one package. All of them pin `yjs` 13.6.32 and the V1
   update encoding.
-- **Server.** In `workers/platform/src/actors/`: `collaboration-room.ts` (the room),
-  `collaboration-room-dispatch.ts` (the route and socket dispatch),
+- **Module source.** Also `presence-frames.ts` (the presence frames of each room) and
+  `presence-protocol.ts` (the protocol of a room of presence only).
+- **Server.** In `packages/collaboration/worker/`: `room-sockets.ts` (the sockets and
+  the presence of a room), `collaboration-room.ts` (the room of a document),
+  `presence-room.ts` (a room of presence only), `organisation-rooms.ts` (one room for
+  each Organisation), `collaboration-room-dispatch.ts` (the route and socket dispatch),
   `collaboration-agent.ts` (the agent name) and `collaboration-slack-thread.ts` (the
   Slack thread link). `commerce-collaboration-rooms.ts` and
   `inbox-collaboration-rooms.ts` join the two drafts of this spec to the dispatch.
   `product-description-draft.ts` and `email-draft.ts` hold their storage and rules.
 - **Portal.** `packages/collaboration/portal/`: `document-client.ts`,
-  `text-client.ts`, `socket-liveness.ts`, `pointer-tracker.ts`,
+  `presence-client.ts`, `text-client.ts`, `socket-liveness.ts`, `pointer-tracker.ts`,
   `participant-colors.ts`, `draft-presence.tsx`, `sheet-presence.tsx`,
   `sheet-pointer-release.ts`, `agent-cursors.tsx` and `draft-leave-dialog.tsx`. The description editor and its Slack thread control
   (`slack-thread-control.tsx`, with its requests in `requests.ts`) are in
@@ -315,6 +368,7 @@ to the spec of its area.
 | `costs_sheet`         | `@kiji-kinetics/costs-sheet-crdt`         | `costs_sheet_crdt.v1`         | `costs_sheet_sync.v1`         | KIT-04                   |
 | `workflow_canvas`     | `@kiji-kinetics/workflow-canvas-crdt`     | `workflow_canvas_crdt.v1`     | `workflow_canvas_sync.v2`     | KIT-01                   |
 | `workflow_draft`      | `@kiji-kinetics/workflow-canvas-crdt`     | `workflow_canvas_crdt.v2`     | `workflow_draft_sync.v1`      | KIT-03                   |
+| `books`               | `@kiji-kinetics/area-books-contract`      | None: presence only           | `books_room.v1`               | The Books guide          |
 
 The sync protocol has nine message kinds by default. A frame is JSON with
 `protocolVersion`, `kind` and the exact fields of its kind. Bytes are base64url. Another
@@ -338,6 +392,11 @@ field or another version fails with `invalid_message`.
   and `presence_changed`. It can also add server kinds with no fields. The workflow
   canvas adds `lastChange` and the kind `chat_changed` (KIT-01). The workflow draft
   sends no `agents` and adds the kind `revision_changed` (KIT-03).
+- A room of presence only has five kinds: from the client `join` (no field),
+  `presence_update` and `pointer_update`; from the server `joined` (`sessionId`,
+  `access`), `presence_changed` (`participants`) and `failure` (`code`: one of the
+  first four codes below). Its protocol adds its events, each with its own fields. The
+  Books add `changed` (`month`: `YYYY-MM` or null).
 - Failure codes of each room: `invalid_message`, `access_revoked`,
   `storage_unavailable`, `room_full`, `invalid_state`, `invalid_update`,
   `invalid_state_vector`, `update_too_large`, `state_too_large` and
@@ -520,6 +579,7 @@ Boundaries:
 - Where a source differs from the code, this spec follows the code.
 - E2E journeys in `workers/platform/tests/e2e/`: `product-description-draft.test.ts`,
   `description-draft-reconnect.test.ts`, `collaboration-drafts.test.ts`,
+  `books-room.test.ts`,
   `slack-draft-permission.test.ts`, `slack-email-draft-label.test.ts`,
   `pi-commerce-description.test.ts` and `commerce-propose-permission.test.ts`. In
   `collaboration-drafts.test.ts`, an agent's menu edit whose person loses the membership

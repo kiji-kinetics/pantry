@@ -180,6 +180,55 @@
   top: -10px;
 }
 
+/* A cell that another person selected, drawn over the sheet: a border of
+   2 px, a light tint and the name under the cell. */
+.sheet-cell-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 2px;
+  background: var(--peer-tint);
+  box-shadow: inset 0 0 0 2px var(--peer-color);
+  pointer-events: none;
+}
+
+.sheet-cell-mark[hidden] {
+  display: none;
+}
+
+/* The rows of an entry that another person edits: a dashed line around
+   them, with the warning above. */
+.sheet-cell-mark.is-group {
+  background: transparent;
+  box-shadow: none;
+  outline: 2px dashed var(--peer-color);
+  outline-offset: -1px;
+}
+
+.sheet-cell-mark-tag {
+  position: absolute;
+  top: 100%;
+  left: -1px;
+  height: 16px;
+  padding: 0 5.5px;
+  border-radius: 4px;
+  background: var(--peer-color);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+.sheet-cell-mark[data-label-above="true"] .sheet-cell-mark-tag,
+.sheet-cell-mark.is-group .sheet-cell-mark-tag {
+  top: auto;
+  bottom: 100%;
+}
+
 /* The pointers of the other people, over the whole surface of the page. */
 .sheet-pointer-layer {
   position: absolute;

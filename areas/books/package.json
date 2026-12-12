@@ -24,6 +24,7 @@
     "@kiji-kinetics/area-brain-contract": "workspace:*",
     "@kiji-kinetics/area-inbox-contract": "workspace:*",
     "@kiji-kinetics/authority": "workspace:*",
+    "@kiji-kinetics/collaboration": "workspace:*",
     "@kiji-kinetics/contract-schema": "workspace:*",
     "@kiji-kinetics/contracts": "workspace:*",
     "@kiji-kinetics/control": "workspace:*",

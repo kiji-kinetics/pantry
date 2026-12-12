@@ -473,9 +473,6 @@ function PriceTestTable(
       width: 124,
       minWidth: 104,
       value: (row) => text.sensitivity[props.sensitivityOf(row.productId)],
-      cellProps: (row) => ({
-        cellKey: productSensitivityCellKey(row.productId),
-      }),
       render: (row, rowIndex) => {
         const key = productSensitivityCellKey(row.productId);
         const peers = props.presence.peersByCell.get(key);

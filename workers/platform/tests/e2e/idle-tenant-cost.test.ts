@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
@@ -13,7 +14,26 @@ import {
   attachmentCollectionRecordKey,
   runOrganisationDailyPass,
 } from "@kiji-kinetics/conversation/messages/attachment-collection";
-import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import {
+  COLLABORATION_POINTER_ANCHOR_QUERY,
+  createPresenceProtocol,
+} from "@kiji-kinetics/collaboration";
+import {
+  BOOKS_ROOM_SPEC,
+  type BooksRoomEvent,
+  type BooksSelection,
+} from "@kiji-kinetics/area-books-contract/ui/books-room";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { readSocketSweepDueAt } from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { runArmedAlarm } from "./durable-object-alarm-support";
+import {
+  closeSocket,
+  dueSocketSweepNow,
+  expectPong,
+  openSocket,
+} from "./hibernatable-socket-support";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { ORGANISATION_DAILY_STEPS } from "../../src/organisation-daily-steps";
 import { PlanJourney } from "./production-plan-support";
@@ -236,7 +256,23 @@ async function idleTenantCostJourney({ task }: TestContext): Promise<void> {
     outcome: { kind: "nothing_old" },
   });
 
+  // 8. The owner opens the Books page alone, selects a cell and moves the
+  //    pointer, then leaves (Plan 111). The room stores nothing: the open
+  //    writes the sweep row and sets its alarm, the selection and the
+  //    pointer write no row, and the sweep after the close deletes the row
+  //    and arms no alarm.
+  const booksRoom = await idleBooksRoom(meter, owner.session, organisationId);
+  expect(booksRoom.open, "rows written by the open of the Books room").toEqual({
+    "rows ORGANISATION": 2,
+  });
+  expect(booksRoom.presence, "rows written by a pointer and a cell").toEqual(
+    {},
+  );
+  expect(booksRoom.sweepRowAfterClose).toBeNull();
+  expect(booksRoom.alarmAfterClose).toBeNull();
+
   task.meta.idleTenantCost = {
+    booksRoom,
     crons,
     firstHour,
     objectStart: start,
@@ -256,4 +292,77 @@ async function idleTenantCostJourney({ task }: TestContext): Promise<void> {
     { method: "PUT", body: JSON.stringify(task.meta.idleTenantCost) },
   );
   expect(artifact.status).toBe(200);
+}
+
+/** The writes of one person alone on the Books page, from open to close. */
+async function idleBooksRoom(
+  meter: WriteMeter,
+  session: IssuedControlSession,
+  organisationId: OrganisationId,
+) {
+  const books = createPresenceProtocol<BooksSelection, BooksRoomEvent>(
+    BOOKS_ROOM_SPEC,
+  );
+  const organisation = await requireActiveOrganisationActor({
+    env,
+    organisationId,
+    now: Date.now(),
+  });
+  let socket: WebSocket | null = null;
+  const open = await meter.during(async () => {
+    socket = await openSocket(
+      `https://localhost/v1/control/organisations/${organisationId}/books/socket?${COLLABORATION_POINTER_ANCHOR_QUERY}=1`,
+      session,
+    );
+    const joined = new Promise<void>((resolve) =>
+      socket?.addEventListener("message", (event: MessageEvent) => {
+        if (String(event.data).includes('"joined"')) resolve();
+      }),
+    );
+    socket.send(books.encodeClientMessage({ kind: "join" }));
+    await joined;
+  });
+  if (socket === null) throw new Error("The Books socket did not open");
+  const page: WebSocket = socket;
+  const presence = await meter.during(async () => {
+    page.send(
+      books.encodeClientMessage({
+        kind: "presence_update",
+        state: "editing",
+        selection: {
+          sheet: "2026-12/journal",
+          cellKey: "entry:entry_idle:1:memo",
+          editing: null,
+        },
+      }),
+    );
+    page.send(
+      books.encodeClientMessage({
+        kind: "pointer_update",
+        position: { x: 0.5, y: 0.5 },
+        anchor: "entry:entry_idle:1:memo",
+      }),
+    );
+    await expectPong(page);
+  });
+  const close = await meter.during(async () => {
+    await closeSocket(page);
+    await runInDurableObject(organisation, dueSocketSweepNow);
+    await runArmedAlarm(organisation);
+  });
+  return {
+    open,
+    presence,
+    close,
+    sweepRowAfterClose: await runInDurableObject(
+      organisation,
+      (_instance: unknown, state: DurableObjectState) =>
+        readSocketSweepDueAt(state.storage.sql),
+    ),
+    alarmAfterClose: await runInDurableObject(
+      organisation,
+      (_instance: unknown, state: DurableObjectState) =>
+        state.storage.getAlarm(),
+    ),
+  };
 }

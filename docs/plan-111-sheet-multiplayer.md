@@ -1,9 +1,12 @@
 # Plan 111 — Multiplayer on the sheets: the Books, Costs and the recipe sheets
 
 Status: accepted by the owner on 11 December 2026, with the default of each decision (see
-"Decisions of the owner"). Phase 1 is built on the branch `plan-111-sheet-multiplayer`, with
-the pointer anchor in its first release (read only); phases 2 to 4 are not built. Nothing is
-released. The facts are from `origin/dev` `79b52b1bb`. This plan follows Plan 110 (the Books)
+"Decisions of the owner"). Phase 1 is on `dev` (`7fdd1b5b1`, 12 December 2026), with the
+pointer anchor in its first release (read only). Phase 2 (the Books) is built on the branch
+`plan-111-sheet-multiplayer`; phases 3 and 4 are not built. Nothing is released. Phase 2
+measured three facts that differ from this plan; each line below gives the measured number:
+the `changed` frame carries no sequence number, an open writes two rows, and a check of
+access reads about five D1 statements. The facts are from `origin/dev` `79b52b1bb`. This plan follows Plan 110 (the Books)
 and uses the multiplayer module of FND-10. A review by Gemini on the same day changed six
 points: the room class, the sweep row, the access reads, the cell key, the release order of
 the wire and the edit mark.
@@ -201,13 +204,15 @@ most two times in 10 s, not 40 times a second. Costs gets this too.
   the same person shows no mark.
 - **Live data.** After each write of the Books (a post, a correction, a reversal, a confirm,
   "Not for the shop", a new receipt, the setup), the Books tell the room, and the room sends
-  the frame `changed` with the month, the last sequence number of the ledger and no content.
+  the frame `changed` with the month and no content. Built: the ledger engine has no
+  sequence number of its books (its contract has none), so the frame carries the month only.
   Each page that shows the month reads it again through its checked route. A write by an
   agent and, later, the posting of a day close send the same frame.
 - **No storm, no lost signal.** A page waits 300 ms after a `changed` frame and reads one
   time for all frames of that time: a day close posts up to seven entries. A page also reads
   one time after each open of the socket, so a signal that did not arrive does not leave a
-  page old. A page whose last read has the sequence number of the frame does not read.
+  page old. Built: with no sequence number, a page reads after each group of frames; a read
+  that the page starts itself, as after its own save, takes the frames that wait.
 - **A stale save.** If a person saves a change to an entry that a second person changed in
   the same moment, the engine refuses the second save (Plan 110, 1A). The page then reads
   the month again and says who changed the entry. No typed row is lost: the draft stays in
@@ -265,13 +270,15 @@ checks these numbers against the price page.
   3,600 s × 0.128 GB = 461 GB-seconds = $0.0058. The sum is about $0.007, less than ¥2.
 - **A shop with 10 hours of shared work a month: about $0.07.**
 - **The `changed` frame of the Books**: one Actor request for each write to the ledger. A
-  café with 300 entries a month: 300 requests = $0.00005. With no write, no request.
-- **Row writes: the sweep row only.** One write at each open of a socket and one at each
-  sweep: 40 an hour with two people, 12 an hour with one. At $1 for a million rows, 10 hours
-  of shared work are 400 writes = $0.0004. Presence is in the socket attachment, and a
+  café with 300 entries a month: 300 requests = $0.00005. With no write, no request. The
+  route and the agent tools find the actor from their admitted scope, with no D1 read.
+- **Row writes: the sweep row only.** Measured: an open writes the sweep row and sets its
+  alarm, two row changes; each sweep the same. So 80 an hour with two people and 24 with
+  one. At $1 for a million rows, 10 hours of shared work are 800 writes = $0.0008. Presence is in the socket attachment, and a
   `PresenceRoom` stores no document.
-- **D1 reads.** With the 10 s reuse of the admitted scope, two people cost about 2,200 row
-  reads in an hour (the scope and the access of each socket), which is under $0.00001.
+- **D1 reads.** With the 10 s reuse of the admitted scope, two people cost about 5,400 D1
+  statements in an hour: measured, 30 in 20 s, because a check of the scope and a check of
+  a socket are each about five statements. That is still under $0.0001.
   Without the reuse, as Costs runs today, a moving pointer costs up to 144,000 reads in an
   hour: still about $0.0001, but each read delays the pointer by the time of a D1 query.
 - **Reads after `changed`.** Each open page reads the month one time for each group of
@@ -317,6 +324,8 @@ screenshot of both pages as its artifact.
 5. **Idle cost.** `tests/e2e/idle-tenant-cost.test.ts`: an open, a pointer, a selection and
    a close of the Books room write the sweep row only, and the close deletes it. A person
    alone sends no pointer frame. A minute of pointer motion reads D1 at most 36 times.
+   Built: the open writes the sweep row and its alarm (two changes), and two people who move
+   their pointers for 20 s run 30 D1 statements (`books-room.test.ts`), about 90 a minute.
 6. **An old page stays in the room.** A page with the bundle of the first release and a page
    that sends `anchor` share a room. No socket closes, and each page draws the pointer of
    the other.
