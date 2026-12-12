@@ -556,8 +556,11 @@ function readZip(bytes: Uint8Array): Map<string, Uint8Array> {
 function text(files: Map<string, Uint8Array>, path: string): string {
   const bytes = files.get(path);
   if (bytes === undefined) throw new Error(`No ${path} in the pack`);
-  // Keep the byte order mark: the file must start with it.
-  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+  // Keep the byte order mark: the file must start with it. A byte that is
+  // not UTF-8 fails the read.
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+    bytes,
+  );
 }
 
 /** The rows of a CSV file with fields in quotes, after its BOM. */
