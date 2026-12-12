@@ -107,10 +107,7 @@ export function HeldOutputPrompt(props: Props): React.ReactNode {
       />
     );
   const view = load.view;
-  const destination =
-    view.destination === null
-      ? messages.slackThreadInSentence
-      : `#${view.destination}`;
+  const destination = view.destination ?? messages.slackThreadInSentence;
   const item =
     view.answer === null
       ? {

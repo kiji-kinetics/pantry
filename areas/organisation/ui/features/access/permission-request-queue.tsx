@@ -135,9 +135,7 @@ function heldDestinationText(
   messages: AccessMessages,
   held: HeldOutputSummary,
 ): string {
-  return held.destination === null
-    ? messages.slackThreadInSentence
-    : `#${held.destination}`;
+  return held.destination ?? messages.slackThreadInSentence;
 }
 
 function requesterText(

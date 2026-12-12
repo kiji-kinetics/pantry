@@ -179,7 +179,8 @@ it(
     expect(await heldStatus(requestId)).toBe("pending");
     expect(posts()).toHaveLength(1);
 
-    // 3. The owner may read the books, and sees why the answer waits.
+    // 3. The owner may read the books, and sees why the answer waits and
+    //    where it goes: the label of the channel, with one `#`.
     expect((await pendingOf(owner)).map((held) => held.requestId)).toEqual([
       requestId,
     ]);
@@ -190,6 +191,7 @@ it(
       status: "pending",
       reason: "private_source",
       source: "role_record",
+      destination: "#bakery",
       answer: ANSWER,
     });
 
