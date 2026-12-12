@@ -152,7 +152,10 @@ export type HeldOutputSummary = Readonly<{
    * Organisation, so the person who asked confirms the step (Plan 89).
    */
   reason: "private_source" | "outside_organisation" | "outside_written";
-  /** The channel's name, when Pantry knows it. */
+  /**
+   * The channel's label as its provider writes it, such as `#kitchen`, when
+   * Pantry knows it. A page shows it as it is.
+   */
   destination: string | null;
   /** What a held tool effect would do. Null for an answer. */
   effect: string | null;

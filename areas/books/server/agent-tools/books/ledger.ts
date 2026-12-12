@@ -27,7 +27,7 @@ export const ledgerRead = defineBooksTool({
     "view source: the entries of one source (sourceKind and sourceId), such as a reversal and its replacement. " +
     "view drafts: the rows that wait for a person on the Books page, of every month, such as a receipt that a person added; a line may lack its account or its amount. A person fills them in and confirms them on the Books page: say what waits, and what to fill in. " +
     "view documents: the receipts and bills of the books, with the date, the amount and the counterparty of the entry that each one proves; search with from and to (YYYY-MM-DD), minAmount and maxAmount (yen), and part of counterparty, alone or together. mark copy means that the paper stays the original. " +
-    "Amounts are yen, with tax. Do not post amounts to a Slack channel.",
+    "Amounts are yen, with tax. Answer where the person asks: Pantry itself holds an answer that would reach a person who may not read the books, until a person who may read them allows it.",
   input: Type.Object(
     {
       view: Type.Union([

@@ -346,7 +346,10 @@ async function chatConversationId(
   );
 }
 
-/** The channel's name from the newest discovery, when Pantry knows it. */
+/**
+ * The channel's label from the newest discovery, when Pantry knows it. The
+ * provider's adapter wrote it whole (`#kitchen`), so a page adds no sign.
+ */
 async function destinationName(
   authorized: OrganisationReader,
   stored: HeldOutputRequest,

@@ -96,7 +96,7 @@ const LIFETIME_MS = 7 * 24 * 60 * 60_000;
 const heldSummary: HeldOutputSummary = {
   requestId: "e".repeat(32),
   reason: "private_source",
-  destination: "kitchen",
+  destination: "#kitchen",
   effect: null,
   conversationId: null,
   createdAt: Date.now() - 12 * 60_000,
