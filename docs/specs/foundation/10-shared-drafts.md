@@ -140,9 +140,11 @@ to the spec of its area.
   the room sends a pointer with an anchor only to such a socket. To another socket, it
   sends that participant with no pointer. Today the Costs room reads the query.
 - The pages send the anchor only when `SHEET_POINTER_ANCHORS_SENT`
-  (`sheet-pointer-release.ts`) is true. It is false in the first release of Plan 111,
-  which only teaches the pages and the room to read the anchor, and true from the
-  second release on, at least one day later.
+  (`sheet-pointer-release.ts`) is true. It was false in the first release of Plan 111
+  (12 December 2026), which only taught the pages and the room to read the anchor. It
+  is true from the second release on (13 December 2026). A rollback of `pantry` to a
+  version before the first release makes the Costs room close the socket of a page
+  that sends an anchor, so roll back no further than the first release.
 - The Portal draws a caret, a tinted selection and a name label for each other person.
   The label fades after 5 s with no activity.
 - One rule gives the colours of the people in a room (`participant-colors.ts`): a hash
