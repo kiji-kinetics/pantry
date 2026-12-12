@@ -69,6 +69,7 @@ import {
   postNoReceipt,
   readBooksMonth,
   reverseEntry,
+  setReceiptPostLimit,
 } from "./requests";
 
 /*
@@ -119,7 +120,15 @@ type BooksChange =
       bookDate: string;
       paidBy: BooksPaidBy | null;
     }>
-  | Readonly<{ kind: "noReceipt"; request: BooksNoReceiptRequest }>;
+  | Readonly<{ kind: "noReceipt"; request: BooksNoReceiptRequest }>
+  | Readonly<{ kind: "limit"; limit: number }>;
+
+/**
+ * After a photo, Sous Chef fills its row in some seconds, with no event to
+ * the page yet (Plan 111 brings one). The page reads the month again at these
+ * times, three reads in all.
+ */
+const READ_FOLLOW_UP_MS = [5_000, 12_000, 25_000] as const;
 
 /** What a change answers: the month to show, and a new row that waits. */
 type Changed = Readonly<{ month: string; draft: LedgerDraft | null }>;
@@ -180,6 +189,15 @@ export function Workbook(
   const [band, setBand] = React.useState<BandState | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [changes, setChanges] = React.useState(0);
+  /** A count of photos that Sous Chef reads; each starts the follow-up reads. */
+  const [reading, setReading] = React.useState(0);
+  React.useEffect(() => {
+    if (reading === 0) return;
+    const timers = READ_FOLLOW_UP_MS.map((delay) =>
+      setTimeout(() => setChanges((count) => count + 1), delay),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [reading]);
   /** The row that the last change was about, for its error. */
   const [changeAt, setChangeAt] = React.useState("entry");
   /** The same row as the room names it, for a save that came too late. */
@@ -280,6 +298,13 @@ export function Workbook(
           return entryMonth(
             await postNoReceipt(organisationId, change.request, idempotencyKey),
           );
+        case "limit":
+          await setReceiptPostLimit(
+            organisationId,
+            change.limit,
+            idempotencyKey,
+          );
+          return { month, draft: null };
       }
     },
   );
@@ -309,7 +334,7 @@ export function Workbook(
   const send = (
     change: BooksChange,
     at: string,
-    done: string,
+    done: string | null,
     keep: (current: Typed) => Typed = () => NOTHING_TYPED,
     after?: () => void,
   ) => {
@@ -339,10 +364,16 @@ export function Workbook(
             ? null
             : { kind: "document", documentId, draftId: added.draftId },
         );
+        const photo =
+          change.kind === "receipt" && change.file.type !== "application/pdf";
+        if (added.state === "waiting" && photo)
+          setReading((count) => count + 1);
         setNotice(
-          added.state === "waiting"
-            ? messages.band.added
-            : messages.band.inBooks,
+          added.state !== "waiting"
+            ? messages.band.inBooks
+            : photo
+              ? messages.band.addedRead
+              : messages.band.added,
         );
       }
     });
@@ -474,6 +505,9 @@ export function Workbook(
             messages.band.added,
             (current) => current,
           )
+        }
+        changeLimit={(limit) =>
+          send({ kind: "limit", limit }, "receipt", null, (current) => current)
         }
         postNoReceipt={(request) =>
           send(

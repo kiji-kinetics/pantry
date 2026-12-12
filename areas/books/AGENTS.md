@@ -10,10 +10,12 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
 - **Packages:** `@kiji-kinetics/area-books` (`server/` for the Worker, `ui/` for the Portal) and
   `@kiji-kinetics/area-books-contract` (`contract/`). The engine is `services/ledger` (the Worker
   `pantry-ledger`) with `@kiji-kinetics/ledger-contracts` and `@kiji-kinetics/ledger-client`.
-- **Agent tool family** (`server/agent-tools/books/`): `ledger_read`, `ledger_entry_reverse` and
+- **Agent tool family** (`server/agent-tools/books/`): `ledger_read`, `ledger_entry_reverse`,
   `ledger_draft_propose` (an expense from a person's words, with the photo or the PDF of the
   message when one is the receipt, as a row that waits; capability
-  `books.entry.propose`, operator and up). A new capability needs
+  `books.entry.propose`, operator and up) and `ledger_receipt_limit_set` (a new limit of D4
+  on a card; capability `books.settings.change`, admin and owner). A card's change reaches
+  Books through the port `booksEntries` of the contract, which the Worker wires. A new capability needs
   `node scripts/capability-policy-backfill-sql.mjs` on each regional database before the release.
   With `correction`, the reversal card also posts the corrected entry, as an edit on the page does.
   `ledger_read` view `drafts` lists the rows that wait; a person confirms them on the page. View
@@ -21,7 +23,8 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
 - **Server modules:** `server/books.ts` (setup, months, manual entries, reversals, corrections),
   `server/receipts.ts` (Add a receipt with who paid, the rows that wait, "No receipt", the
   document search), `server/receipt-read.ts` (the one-time read of a receipt photo: its
-  instructions, its answer, the fill of the row and the rule of D4 that posts it) and
+  instructions, its answer, the fill of the row and the rule of D4 that posts it, under the
+  limit that `books_binding` keeps) and
   `server/ledger-scope.ts` (the client of the books and the refusals). `server/actors/` holds
   the two actor parts of the read: the Organisation actor starts it after **Add a receipt**
   (`receipt-read.ts`), and the Session runs the turn (`receipt-read-turn.ts`).

@@ -10,7 +10,12 @@ import { portalLocale } from "@kiji-kinetics/ui/language-state";
 
 import { BOOKS_MESSAGES } from "./books-messages";
 import { failureText, type SetUpBooks } from "./books-format";
-import { NoReceiptForm, PaidByChoice, ReceiptPicker } from "./receipt-forms";
+import {
+  NoReceiptForm,
+  PaidByChoice,
+  ReceiptLimitChoice,
+  ReceiptPicker,
+} from "./receipt-forms";
 import { readBooksDocument, readDocumentFile } from "./requests";
 
 /*
@@ -198,6 +203,8 @@ export function AddReceiptBand(
     error: string | null;
     choose: (file: File, paidBy: BooksPaidBy | null) => void;
     postNoReceipt: (request: BooksNoReceiptRequest) => void;
+    /** A new limit under which a receipt posts by itself (D4). */
+    changeLimit: (limit: number) => void;
     onClose: () => void;
   }>,
 ): React.ReactNode {
@@ -241,6 +248,11 @@ export function AddReceiptBand(
               {messages.receipt.noReceipt}
             </Button>
           </div>
+          <ReceiptLimitChoice
+            view={props.view}
+            disabled={props.busy}
+            onChange={props.changeLimit}
+          />
         </>
       )}
       {props.error === null ? null : (

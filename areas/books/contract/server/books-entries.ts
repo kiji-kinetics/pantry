@@ -1,5 +1,6 @@
-// The reversal or the correction of a ledger entry that the chat agent
-// proposed (Plan 110). The draft carries what the card shows; the Worker
+// The changes of the books that the chat agent proposes and a person confirms
+// on a card (Plan 110): the reversal or the correction of a ledger entry, and
+// a setting of the books. The draft carries what the card shows; the Worker
 // wires the port to Books, and the confirmation of the draft calls it.
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organisation-execution-scope";
@@ -18,6 +19,7 @@ import {
   ledgerLineInputSchema,
 } from "@kiji-kinetics/ledger-contracts";
 
+import { BOOKS_SMALL_AMOUNT_LIMIT } from "../ui/books-view";
 import type { LedgerEnv } from "./ledger-access";
 
 /**
@@ -103,6 +105,39 @@ export function parseLedgerEntryReverseDraft(
 export type BooksRoomEnv = OrganisationPlacementBindings &
   Pick<Env, "ORGANISATION">;
 
+/**
+ * A new limit of D4 that the agent staged for an admin or the owner: a
+ * receipt that a member adds posts by itself under it, in yen with tax.
+ */
+export type BooksReceiptLimitDraft = Readonly<{
+  receiptPostLimit: number;
+  /** The limit before the change, for the card. */
+  previousLimit: number;
+}>;
+
+/** The draft of a stored or a sent body, or null. */
+export function parseBooksReceiptLimitDraft(
+  value: unknown,
+): BooksReceiptLimitDraft | null {
+  if (typeof value !== "object" || value === null) return null;
+  const record = value as Record<string, unknown>;
+  const limit = (name: string) => {
+    const field = record[name];
+    return Number.isInteger(field) &&
+      (field as number) >= 0 &&
+      (field as number) <= BOOKS_SMALL_AMOUNT_LIMIT
+      ? (field as number)
+      : null;
+  };
+  const receiptPostLimit = limit("receiptPostLimit");
+  const previousLimit = limit("previousLimit");
+  return receiptPostLimit === null ||
+    previousLimit === null ||
+    Object.keys(record).length !== 2
+    ? null
+    : { receiptPostLimit, previousLimit };
+}
+
 export type BooksEntriesPort = Readonly<{
   /**
    * Reverses one entry for a person and, with a correction, posts the
@@ -121,6 +156,15 @@ export type BooksEntriesPort = Readonly<{
       memo: string;
       requestKey: string;
       correction?: LedgerEntryCorrection;
+    }>,
+  ) => Promise<Result<true, string>>;
+  /** Sets the limit of D4. The error is the code of the refusal. */
+  setReceiptPostLimit: (
+    input: Readonly<{
+      env: LedgerEnv;
+      db: OrganisationDatabase;
+      organisationId: OrganisationId;
+      receiptPostLimit: number;
     }>,
   ) => Promise<Result<true, string>>;
 }>;

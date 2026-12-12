@@ -76,6 +76,7 @@ export const CAPABILITY_KEYS = {
   booksLedgerRead: "books.ledger.read",
   booksEntryReverse: "books.entry.reverse",
   booksEntryPropose: "books.entry.propose",
+  booksSettingsChange: "books.settings.change",
   rosterRead: "cafe.roster.read",
   rosterSave: "cafe.roster.save",
   kitchenScenarioRead: "kitchen.scenario.read",
@@ -578,6 +579,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Propose the reversal of an entry of the books"),
     description: capabilityText(
       "Propose the reversal of one entry of the books, as on the Books page. An admin or the owner confirms it on a card. The books get a new entry with each line on the other side; the first entry stays.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.booksSettingsChange]: {
+    label: capabilityText("Propose a change of a setting of the books"),
+    description: capabilityText(
+      "Propose a change of a setting of the books, as on the Books page, such as the amount under which a receipt posts by itself. An admin or the owner confirms it on a card.",
     ),
     category: "agent_operations",
     risk: "propose",

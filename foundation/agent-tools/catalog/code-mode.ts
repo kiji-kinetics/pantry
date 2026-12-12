@@ -296,6 +296,7 @@ function capabilityFromResourceScope(
     case CAPABILITY_KEYS.booksLedgerRead:
     case CAPABILITY_KEYS.booksEntryReverse:
     case CAPABILITY_KEYS.booksEntryPropose:
+    case CAPABILITY_KEYS.booksSettingsChange:
     case CAPABILITY_KEYS.rosterRead:
     case CAPABILITY_KEYS.rosterSave:
     case CAPABILITY_KEYS.kitchenScenarioRead:

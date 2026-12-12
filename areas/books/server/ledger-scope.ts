@@ -43,10 +43,19 @@ export function personActor(userId: string): LedgerActor {
   return { kind: "person", id: userId };
 }
 
-/** The client of the Organisation's books, or a refusal when it has none. */
-export async function boundLedger(
-  scope: BooksScope,
-): Promise<BooksResult<Readonly<{ ledger: LedgerClient; booksId: string }>>> {
+/**
+ * The client of the Organisation's books with the limit of D4, or a refusal
+ * when it has none.
+ */
+export async function boundLedger(scope: BooksScope): Promise<
+  BooksResult<
+    Readonly<{
+      ledger: LedgerClient;
+      booksId: string;
+      receiptPostLimit: number;
+    }>
+  >
+> {
   const binding = await readBooksBinding(scope.db, scope.organisationId);
   if (binding === null) return { ok: false, error: NOT_SET_UP };
   const ledger = await organisationLedger(
@@ -61,6 +70,7 @@ export async function boundLedger(
     value: {
       ledger: changed === undefined ? ledger : signalling(ledger, changed),
       booksId: binding.booksId,
+      receiptPostLimit: binding.receiptPostLimit,
     },
   };
 }

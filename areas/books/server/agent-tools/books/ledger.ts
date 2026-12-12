@@ -8,6 +8,7 @@ import {
   type LedgerDraftProposeRequest,
   type LedgerEntryReverseRequest,
   type LedgerReadRequest,
+  type LedgerReceiptLimitRequest,
 } from "./services";
 
 /** The books of the Books page for the Portal chat agent (Plan 110). */
@@ -20,7 +21,7 @@ const DATE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u;
 export const ledgerRead = defineBooksTool({
   name: "ledger_read",
   description:
-    "Read the books of the shop, as the Books page shows them. Only an admin or the owner may read them. view overview: the setup, the chart of accounts and the months with their state and entry count. " +
+    "Read the books of the shop, as the Books page shows them. Only an admin or the owner may read them. view overview: the setup, the chart of accounts, the months with their state and entry count, and receiptPostLimit: a receipt that a member adds posts by itself under it (0: never). " +
     "view trial_balance: the 残高試算表 of month (YYYY-MM): for each account the balance before the month, the debits, the credits and the balance after it. " +
     "view account_ledger: the 総勘定元帳 of accountCode in month, with a running balance. view entries: each entry of month with its lines. " +
     "view source: the entries of one source (sourceKind and sourceId), such as a reversal and its replacement. " +
@@ -336,4 +337,32 @@ export const ledgerDraftPropose = defineBooksTool({
     proposeDraft === undefined
       ? undefined
       : (request, call) => proposeDraft(request, call.operationId),
+});
+
+export const ledgerReceiptLimitSet = defineBooksTool({
+  name: "ledger_receipt_limit_set",
+  description:
+    "Propose a new limit under which a receipt posts by itself, as on the Books page. Sous Chef reads each receipt photo that a member adds; the receipt posts with no person when its shop is in earlier entries, the member said who paid and the total is under the limit. Each other receipt waits on the Books page. " +
+    "Give receiptPostLimit in yen with tax, from 0 (each receipt waits for a person) to 10000. ledger_read view overview gives the limit now. It changes nothing: an admin or the owner who asked confirms on a card.",
+  input: Type.Object(
+    {
+      receiptPostLimit: Type.Integer({ minimum: 0, maximum: 10_000 }),
+    },
+    { additionalProperties: false },
+  ),
+  decode: (input): LedgerReceiptLimitRequest => ({
+    receiptPostLimit: input.receiptPostLimit,
+  }),
+  effect: "proposal",
+  rerun: { kind: "none" },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.booksSettingsChange,
+  },
+  directOnly: true,
+  unavailable: "a change of the limit is unavailable",
+  handler: ({ proposeReceiptLimit }) =>
+    proposeReceiptLimit === undefined
+      ? undefined
+      : (request) => proposeReceiptLimit(request),
 });

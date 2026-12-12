@@ -28,6 +28,7 @@ import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/devi
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import {
   booksEntries,
+  parseBooksReceiptLimitDraft,
   parseLedgerEntryReverseDraft,
   type LedgerEntryReverseDraft,
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
@@ -578,6 +579,28 @@ async function applyClaimedDraft(
       organisationId,
       stored,
       stored.command.reversal,
+      now,
+      scope,
+      boundary,
+    );
+  }
+  if (stored.command.family === "books_receipt_limit") {
+    const set = await booksEntries.use().setReceiptPostLimit({
+      env,
+      db: execution.value.database,
+      organisationId,
+      receiptPostLimit: stored.command.change.receiptPostLimit,
+    });
+    return settleClaimedChange(
+      execution.value,
+      organisationId,
+      stored,
+      set.ok
+        ? { ok: true, value: true }
+        : {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "change" },
+          },
       now,
       scope,
       boundary,
@@ -1338,9 +1361,11 @@ function draftMutationScope(
                   ? "shop_hours.change"
                   : stored.command.family === "ledger_entry_reverse"
                     ? "books.entry.reverse"
-                    : stored.command.family === "offer_price_allowance"
-                      ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
-                      : `agent.operations.${stored.command.operation.kind}`,
+                    : stored.command.family === "books_receipt_limit"
+                      ? "books.settings.change"
+                      : stored.command.family === "offer_price_allowance"
+                        ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
+                        : `agent.operations.${stored.command.operation.kind}`,
   };
 }
 
@@ -1566,6 +1591,15 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "reversal" },
           }
         : { ok: true, value: { family: "ledger_entry_reverse", reversal } };
+    }
+    if (body.family === "books_receipt_limit") {
+      const change = parseBooksReceiptLimitDraft(body.change);
+      return change === null
+        ? {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "change" },
+          }
+        : { ok: true, value: { family: "books_receipt_limit", change } };
     }
     if (body.family === "shop_hours") {
       const change = parseShopHoursChange(body.change);

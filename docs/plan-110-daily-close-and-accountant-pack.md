@@ -719,13 +719,20 @@ the one day of a Slack attachment in the session store does not matter.
     assistant moves onto the same parts. A photo of a record reaches the model as a
     `record_image` input, which has no message file and no history.
   - The Organisation actor starts the read after **Add a receipt** of a photo, and the
-    upload answers at once. A PDF waits for a person until the model reads PDF pages.
+    upload answers at once.
   - Books fills the row that waits: the date, the counterparty, the lines by tax rate with
     their invoice state (a T-number gives `qualified`), and the account of the
     counterparty's earlier entries, else the model's choice from the chart. When each rule
     above holds, Books posts the row as Sous Chef for the member. A failed read leaves the
     row as it was, for a person.
-  - The limit of D4 is ¥10,000 until the Books page has its setting.
+  - An admin or the owner sets the limit of D4 in the band of **Add a receipt**: never,
+    under ¥5,000 or under ¥10,000. The agent stages another limit on a card
+    (`ledger_receipt_limit_set`). The limit is a column of `books_binding`, at most
+    ¥10,000, the limit of the small-amount rule: so a receipt that posts with no T-number
+    keeps 少額特例. The page reads the month again 5, 12 and 25 seconds after a photo,
+    because the read sends no event to the page until Plan 111.
+  - A PDF waits for a person. Pi 1.6.0 sends the model only text and image parts, so the
+    read of PDF pages waits for a file part in Pi or for a renderer of PDF pages.
 - **A bill from an email never posts without a person.** Anybody can send an email with
   the name of a known supplier, and a Session that read an email cannot write without a
   person (FND-07). The draft waits on the Books page and in the agent's list. A bill from a
@@ -758,7 +765,9 @@ the one day of a Slack attachment in the session store does not matter.
 - The files are in the R2 bucket of the engine, not in the attachment store of Pantry. So
   the daily attachment collection does not see them.
 - The scanner route needs an office rule (事務処理規程). Phase 5 gives the shop a template of
-  it. Before phase 5, read the current NTA questions and answers (July 2026 edition).
+  it. Before phase 5, read the current NTA questions and answers (July 2026 edition). The
+  NTA site stopped on 9 December 2026 after it detected suspicious traffic (its notice,
+  read on 12 December), so the template waits for the site.
 - **A photo never stops or delays an expense.** A photo with too few pixels, or one after
   the input period, posts its entry as any other. Its document only gets the silent mark
   `copy`, and the paper stays the original. There is no refusal, no warning and no question
@@ -887,15 +896,16 @@ One CSV module writes the three formats from the ledger.
 
 ### 7. Agent access (FND-09)
 
-| Tool                   | Effect   | Capability                                        | Role            | What it does                                                                      |
-| ---------------------- | -------- | ------------------------------------------------- | --------------- | --------------------------------------------------------------------------------- |
-| `day_close_read`       | read     | `commerce.entity_plane.context` (as `sales_read`) | Operator and up | The summary and the exceptions of a day, or of the open days                      |
-| `day_close_propose`    | proposal | `commerce.day_close.record` (new)                 | Operator and up | Stages the cash count and the close from a message ("52,300 in the drawer")       |
-| `ledger_read`          | read     | `books.ledger.read` (new)                         | Admin and owner | Balances, the trial balance, the entries of an account or of a source, the drafts |
-| `ledger_draft_propose` | receipt  | `books.entry.propose` (new)                       | Operator and up | Stages a draft from a document, a bank line or a message                          |
-| `ledger_entry_reverse` | proposal | `books.entry.reverse` (new)                       | Admin and owner | Stages the reversal of an entry                                                   |
-| `books_month_close`    | receipt  | `books.month.close` (new)                         | Admin and owner | Closes a month when its checks pass; else lists what fails                        |
-| `books_month_export`   | receipt  | `books.export` (new)                              | Admin and owner | Builds the pack. The file opens in the Portal only                                |
+| Tool                       | Effect   | Capability                                        | Role            | What it does                                                                      |
+| -------------------------- | -------- | ------------------------------------------------- | --------------- | --------------------------------------------------------------------------------- |
+| `day_close_read`           | read     | `commerce.entity_plane.context` (as `sales_read`) | Operator and up | The summary and the exceptions of a day, or of the open days                      |
+| `day_close_propose`        | proposal | `commerce.day_close.record` (new)                 | Operator and up | Stages the cash count and the close from a message ("52,300 in the drawer")       |
+| `ledger_read`              | read     | `books.ledger.read` (new)                         | Admin and owner | Balances, the trial balance, the entries of an account or of a source, the drafts |
+| `ledger_draft_propose`     | receipt  | `books.entry.propose` (new)                       | Operator and up | Stages a draft from a document, a bank line or a message                          |
+| `ledger_entry_reverse`     | proposal | `books.entry.reverse` (new)                       | Admin and owner | Stages the reversal of an entry                                                   |
+| `ledger_receipt_limit_set` | proposal | `books.settings.change` (new)                     | Admin and owner | Stages a new limit of D4 on a card                                                |
+| `books_month_close`        | receipt  | `books.month.close` (new)                         | Admin and owner | Closes a month when its checks pass; else lists what fails                        |
+| `books_month_export`       | receipt  | `books.export` (new)                              | Admin and owner | Builds the pack. The file opens in the Portal only                                |
 
 - The Books tools are the family `books` in `areas/books/server/agent-tools/`, at the end of
   the list in `registry.ts`. The new capabilities go into `capability-catalogue.ts`, and
@@ -1008,9 +1018,11 @@ Each phase ships alone and is useful alone.
    Portal chat. Sous Chef reads the file in its turn and gives `receiptFile`; the books keep
    the file, and the file is the source of the row, as for **Add a receipt**. So the same
    photo again adds no row, a repeat after a confirm answers that the expense is in the
-   books, and a file that is not a photo or a PDF stays out. Still in this phase: the
-   office rule template, the setting of the limit on the Books page, and the read of a
-   PDF. The model read needs a
+   books, and a file that is not a photo or a PDF stays out. Slice 6: the setting of the
+   limit (D4) in the band of **Add a receipt** and on the agent's card
+   (`ledger_receipt_limit_set`, capability `books.settings.change`), with the D1 patch
+   `plan-110-receipt-post-limit-d1-patch.sql`. Still in this phase: the office rule template
+   (the NTA site is down) and the read of a PDF (it waits for Pi). The model read needs a
    Session: each model call of Pantry runs in the Session of a Case, under its model route,
    its budget and its admission, and Pantry has no read of one file outside a Case. The
    owner chose the one-time read on 11 December 2026 (section 3 gives its parts). Slice 5
@@ -1142,7 +1154,8 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
 - **Cost:** a lower limit sends more receipts to a person; a higher one posts more without a
   look. A wrong entry is reversed in one step. Each emailed bill costs the person one
   confirmation, about 60 a month for a café.
-- **Default:** ¥10,000. An admin can change it on the Books page.
+- **Default:** ¥10,000. An admin can change it on the Books page (built in phase 5: never,
+  under ¥5,000 or under ¥10,000; ¥10,000 is the highest).
 
 ## Not in this plan
 

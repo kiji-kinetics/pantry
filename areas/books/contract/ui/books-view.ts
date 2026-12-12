@@ -28,6 +28,19 @@ import {
   ledgerTrialBalanceSchema,
 } from "@kiji-kinetics/ledger-contracts";
 
+/**
+ * The limit of the small-amount rule (少額特例): a purchase under ¥10,000
+ * with tax keeps its input tax with no qualified invoice, for a shop with
+ * sales of ¥100M or less, until 30 September 2029 (the pack's date). It is
+ * also the highest limit under which a receipt posts by itself (D4).
+ */
+export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
+
+const receiptPostLimitSchema = Type.Integer({
+  minimum: 0,
+  maximum: BOOKS_SMALL_AMOUNT_LIMIT,
+});
+
 const booksViewSchema = Type.Union([
   StrictObject({ state: Type.Literal("not_set_up") }),
   StrictObject({
@@ -37,6 +50,12 @@ const booksViewSchema = Type.Union([
     taxCategories: Type.Array(ledgerTaxCategorySchema),
     invoiceStates: Type.Array(ledgerInvoiceStateSchema),
     periods: Type.Array(ledgerPeriodSchema),
+    /**
+     * D4: a receipt that a member adds posts by itself under this total, in
+     * yen with tax, when its shop is known and the member said who paid. 0
+     * posts none.
+     */
+    receiptPostLimit: receiptPostLimitSchema,
   }),
 ]);
 export type BooksView = Static<typeof booksViewSchema>;
@@ -88,6 +107,15 @@ export type BooksSetupRequest = Static<typeof booksSetupRequestSchema>;
 export const parseBooksSetupRequest = recordParser(
   booksSetupRequestSchema,
   "books.setup",
+);
+
+/** A new limit of D4 from an admin on the Books page. */
+const booksReceiptPostLimitRequestSchema = StrictObject({
+  receiptPostLimit: receiptPostLimitSchema,
+});
+export const parseBooksReceiptPostLimitRequest = recordParser(
+  booksReceiptPostLimitRequestSchema,
+  "books.receipt_post_limit",
 );
 
 /** A manual entry (振替伝票) of an admin. */

@@ -49,6 +49,7 @@ import {
   type LedgerDraftProposeRequest,
   type LedgerEntryReverseRequest,
   type LedgerReadRequest,
+  type LedgerReceiptLimitRequest,
 } from "./services";
 import { booksChanged } from "../../actors/books-collaboration-rooms";
 import type { BooksScope } from "../../ledger-scope";
@@ -63,6 +64,14 @@ export function booksToolServices(
     proposeEntryReverse: withToolContext(turn)(
       (context: SessionToolContext, request: LedgerEntryReverseRequest) =>
         proposeEntryReverseForEmbeddedHarness(
+          context,
+          stageConfigurationDraft,
+          request,
+        ),
+    ),
+    proposeReceiptLimit: withToolContext(turn)(
+      (context: SessionToolContext, request: LedgerReceiptLimitRequest) =>
+        proposeReceiptLimitForEmbeddedHarness(
           context,
           stageConfigurationDraft,
           request,
@@ -122,6 +131,7 @@ function readLedgerForEmbeddedHarness(
               subAccounts: account.subAccounts.map((sub) => sub.code),
             })),
             months: view.periods,
+            receiptPostLimit: view.receiptPostLimit,
           };
         }
         case "trial_balance":
@@ -247,6 +257,49 @@ async function proposeEntryReverseForEmbeddedHarness(
         entryTotalText: yen(total),
         reason: request.reason,
         ...(correction === undefined ? {} : { correction }),
+      },
+    },
+    {},
+  );
+}
+
+/** A new limit of D4 on a card, for an admin or the owner who asked. */
+async function proposeReceiptLimitForEmbeddedHarness(
+  context: SessionToolContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: LedgerReceiptLimitRequest,
+): Promise<unknown> {
+  const scope = scopeOf(context);
+  const view = await readMemberRecord(context, {
+    source: "books_ledger",
+    recordId: "books",
+    mayRead: (member) => roleMayConfigure(member.role),
+    refusal: () =>
+      new BooksRequestError(
+        "Only an admin or the owner can change a setting of the books, and the person who asked cannot. Nothing changed. Tell the person; do not ask for a permission or retry.",
+      ),
+    read: async () => valueOf(await readBooksView(scope)),
+  });
+  if (view.state !== "set_up")
+    throw new BooksRequestError(
+      "The books are not set up. An admin sets them up on the Books page. Tell the person.",
+    );
+  if (view.receiptPostLimit === request.receiptPostLimit)
+    throw new BooksRequestError(
+      `The limit is already ${request.receiptPostLimit} yen. Nothing changed. Tell the person.`,
+    );
+  const staging = await beginProposalStaging(
+    context,
+    "Books receipt limit change",
+    { portalChat: true },
+  );
+  return stageConfigurationDraft(
+    staging,
+    {
+      family: "books_receipt_limit",
+      change: {
+        receiptPostLimit: request.receiptPostLimit,
+        previousLimit: view.receiptPostLimit,
       },
     },
     {},

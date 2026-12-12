@@ -1,13 +1,23 @@
 // Plan 110, phase 5: the one-time read of a receipt photo. After Add a
 // receipt, Sous Chef reads the photo once, with no tools, and Books fills the
-// row that waits; the rule of D4 posts it when each condition holds.
+// row that waits; the rule of D4 posts it when each condition holds. An admin
+// sets the limit of D4 on the Books page, and the chat agent proposes a new
+// limit on a card that only an admin or the owner confirms.
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
 import { encodeBase64, isRecord } from "@kiji-kinetics/std";
 import type { LedgerDraft } from "@kiji-kinetics/ledger-contracts";
 
 import { writeArtifact } from "./bake-support";
-import { addReceipt, books, draftOf, month, photo } from "./books-support";
+import {
+  addReceipt,
+  books,
+  draftOf,
+  month,
+  photo,
+  view,
+} from "./books-support";
+import { draftAction, onlyDraft } from "./chat-journey-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -15,12 +25,17 @@ import {
   type MemoryFixture,
 } from "./memory-support";
 import { network } from "./network";
+import {
+  installScriptedModel,
+  lastScriptedOutput,
+  scriptedChat,
+} from "./scripted-agent-support";
 import { openRouterText } from "./slack-journey-support";
 
 const INSTRUCTIONS = "You read one photo of a receipt";
 
 it(
-  "reads receipt photos once with no tools, posts a known small receipt with who paid, and leaves each other row filled or as it was for a person",
+  "reads receipt photos once with no tools, posts a known small receipt with who paid, leaves each other row filled or as it was, and changes the limit on the page or on the agent's card",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -77,6 +92,7 @@ it(
       overLimit: photo(2_480, 3_508, 13),
       noPayer: photo(2_480, 3_508, 14),
       unread: photo(2_480, 3_508, 15),
+      held: photo(2_480, 3_508, 16),
     };
     const model = readingModel([
       [
@@ -127,6 +143,17 @@ it(
         },
       ],
       [photos.unread, "The photo is too dark to read."],
+      [
+        photos.held,
+        {
+          bookDate: today,
+          counterparty: "Corner shop",
+          registrationNumber: "T1234567890123",
+          lines: [{ ratePercent: 8, amount: 648 }],
+          total: 648,
+          accountCode: null,
+        },
+      ],
     ]);
     network.use(model.handler);
 
@@ -237,22 +264,108 @@ it(
       reason: unreadAdded.reason,
     });
 
+    // 6. The limit of D4 on the Books page: an operator cannot change it.
+    //    An admin sets "Never", and the same known small receipt with who
+    //    paid then fills and waits for a person.
+    const limitPath = "/receipt-post-limit";
+    expect(await limitOf(fixture, owner)).toBe(10_000);
+    const byOperator = await books(fixture, operator, "POST", limitPath, {
+      receiptPostLimit: 0,
+    });
+    expect(byOperator.status).not.toBe(200);
+    expect(await limitOf(fixture, owner)).toBe(10_000);
+    const tooHigh = await books(fixture, admin, "POST", limitPath, {
+      receiptPostLimit: 50_000,
+    });
+    expect(tooHigh.status).toBe(422);
+    const never = await books(fixture, admin, "POST", limitPath, {
+      receiptPostLimit: 0,
+    });
+    expect(never.status, JSON.stringify(never.body)).toBe(200);
+    expect(never.body).toEqual({ receiptPostLimit: 0 });
+    const heldRow = await readRow(fixture, admin, photos.held, today, "drawer");
+    expect(heldRow).toMatchObject({
+      state: "waiting",
+      counterparty: "Corner shop",
+      lines: [
+        { accountCode: "supplies", amount: 648 },
+        { side: "credit", accountCode: "suspense_payments", amount: 648 },
+      ],
+    });
+
     // Each read was one model call with the photo and no tools.
-    expect(model.reads).toHaveLength(5);
+    expect(model.reads).toHaveLength(6);
     for (const read of model.reads) {
       expect(read.tools).toBe(0);
       expect(read.sawPhoto).toBe(true);
       expect(read.sawAccounts).toBe(true);
     }
 
+    // 7. The owner asks the agent for a limit of ¥5,000 and allows the
+    //    capability that the agent asks for. The card says the change;
+    //    nothing changes until a person confirms it, and an operator cannot
+    //    confirm it. The owner confirms, and the books keep ¥5,000.
+    const journey = installScriptedModel({
+      LIMITFIVE: {
+        tool: "ledger_receipt_limit_set",
+        args: { receiptPostLimit: 5_000 },
+        ask: ["books.settings.change"],
+      },
+    });
+    const chat = await scriptedChat(fixture, owner, "LIMITFIVE");
+    expect(lastScriptedOutput(journey, "LIMITFIVE")).toContain(
+      "configuration_drafted",
+    );
+    const card = await onlyDraft(fixture, owner, chat);
+    expect(card).toMatchObject({
+      state: "pending",
+      actionLabel: "Change the limit",
+      staffMayConfirm: false,
+      summary:
+        "A receipt that a member adds posts by itself under ¥5,000, not never.",
+    });
+    expect(await limitOf(fixture, owner)).toBe(0);
+    const cardByOperator = await draftAction(
+      fixture,
+      operator,
+      chat,
+      card,
+      "confirm",
+    );
+    expect(cardByOperator.status).not.toBe(200);
+    expect(await limitOf(fixture, owner)).toBe(0);
+    const cardConfirmed = await draftAction(
+      fixture,
+      owner,
+      chat,
+      card,
+      "confirm",
+    );
+    expect(cardConfirmed.status, await cardConfirmed.clone().text()).toBe(200);
+    expect(await cardConfirmed.json()).toMatchObject({
+      draft: { state: "settled", receiptCode: "accepted" },
+    });
+    const limitAfterCard = await limitOf(fixture, owner);
+    expect(limitAfterCard).toBe(5_000);
+
     await writeArtifact("plan-110/books-receipt-read.json", {
       posted: postedEntry,
       filled: { newShop: newShopRow, overLimit: overRow, noPayer: noPayerRow },
       unread: unreadRow,
+      heldUnderNever: heldRow,
+      limitCard: { summary: card.summary, actionLabel: card.actionLabel },
+      limitAfterCard,
       modelCalls: model.reads,
     });
   },
 );
+
+/** The limit of D4 that the Books page shows. */
+async function limitOf(fixture: MemoryFixture, person: Member) {
+  const books = await view(fixture, person);
+  if (books.state !== "set_up") throw new Error("The books are not set up.");
+  return books.receiptPostLimit;
+}
 
 /** Adds a receipt and waits until the read filled its row. */
 async function readRow(

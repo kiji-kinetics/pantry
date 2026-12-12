@@ -14,7 +14,7 @@ import {
 import { useMessages } from "@kiji-kinetics/ui/language";
 
 import { BOOKS_MESSAGES } from "./books-messages";
-import { accountLabel, type SetUpBooks } from "./books-format";
+import { accountLabel, money, type SetUpBooks } from "./books-format";
 
 /*
  * The forms of a receipt (Plan 110, phase 5): who paid, the file of a receipt
@@ -49,6 +49,47 @@ export function PaidByChoice(
       {props.value === null ? null : (
         <span className="books-muted">{text.paidByNote[props.value]}</span>
       )}
+    </div>
+  );
+}
+
+/** The limits that the page offers; the agent may have set another. */
+const POST_LIMITS = [0, 5_000, 10_000] as const;
+
+/**
+ * The limit of D4: a receipt that a member adds posts by itself under it,
+ * when its shop is in earlier entries and the member said who paid.
+ */
+export function ReceiptLimitChoice(
+  props: Readonly<{
+    view: SetUpBooks;
+    disabled: boolean;
+    onChange: (limit: number) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).band;
+  const current = props.view.receiptPostLimit;
+  const limits = [...new Set<number>([...POST_LIMITS, current])].sort(
+    (a, b) => a - b,
+  );
+  return (
+    <div className="books-paid-by">
+      <span className="books-field-label">{text.postsByItself}</span>
+      <SegmentedChoice
+        label={text.postsByItself}
+        size="sm"
+        options={limits.map((limit) => ({
+          value: String(limit),
+          label:
+            limit === 0
+              ? text.limitNever
+              : text.limitUnder(money(props.view, limit)),
+        }))}
+        value={String(current)}
+        disabled={props.disabled}
+        onChange={(value) => props.onChange(Number(value))}
+      />
+      <span className="books-muted">{text.limitNote}</span>
     </div>
   );
 }

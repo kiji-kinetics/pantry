@@ -1,7 +1,10 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { ShopHoursChange } from "@kiji-kinetics/control-api";
-import type { LedgerEntryReverseDraft } from "@kiji-kinetics/area-books-contract/server/books-entries";
+import type {
+  BooksReceiptLimitDraft,
+  LedgerEntryReverseDraft,
+} from "@kiji-kinetics/area-books-contract/server/books-entries";
 import type {
   ControlSessionId,
   OrganisationId,
@@ -91,7 +94,9 @@ export type OperatorDraftCommand =
   | Readonly<{
       family: "ledger_entry_reverse";
       reversal: LedgerEntryReverseDraft;
-    }>;
+    }>
+  /** A new limit under which a receipt posts by itself (Plan 110, D4). */
+  | Readonly<{ family: "books_receipt_limit"; change: BooksReceiptLimitDraft }>;
 
 /**
  * The draft is work of the day, so an operator confirms it. Each other draft

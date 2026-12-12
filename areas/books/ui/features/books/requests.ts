@@ -5,6 +5,7 @@ import {
   parseBooksDraftView,
   parseBooksEntryView,
   parseBooksMonthView,
+  parseBooksReceiptPostLimitRequest,
   parseBooksView,
   type BooksAccountLedgerView,
   type BooksCorrectionRequest,
@@ -106,6 +107,29 @@ export async function setUpBooks(
     ),
     "books",
   );
+}
+
+/**
+ * Sets the limit under which a receipt that a member adds posts by itself
+ * (D4). The answer is the limit that the books keep.
+ */
+export async function setReceiptPostLimit(
+  organisationId: string,
+  receiptPostLimit: number,
+  idempotencyKey: string,
+): Promise<number> {
+  return valid(
+    parseBooksReceiptPostLimitRequest(
+      await controlMutation(
+        booksPath(organisationId, "receipt-post-limit"),
+        "POST",
+        { receiptPostLimit },
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "limit",
+  ).receiptPostLimit;
 }
 
 /** A change of one entry: the answer is the entry that the change posted. */

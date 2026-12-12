@@ -12,6 +12,7 @@ import {
   recordParser,
   textLimit,
 } from "@kiji-kinetics/contract-schema";
+import { BOOKS_SMALL_AMOUNT_LIMIT } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   ledgerEntryStatus,
   type LedgerActor,
@@ -25,10 +26,7 @@ import {
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
-import { SMALL_AMOUNT_LIMIT, setUpState } from "./receipts";
-
-/** D4: a receipt that a member adds posts by itself under this total, with tax. */
-const AUTO_POST_LIMIT = 10_000;
+import { setUpState } from "./receipts";
 
 /** The confirmer of a row that the rule of D4 posts. */
 const RECEIPT_RULE: LedgerActor = { kind: "app", id: "books.receipt_rule" };
@@ -130,7 +128,7 @@ export async function fillReceiptRow(
 ): Promise<BooksResult<ReceiptFill>> {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
-  const { ledger, booksId } = bound.value;
+  const { ledger, booksId, receiptPostLimit } = bound.value;
   const draft = await ledger.readDraft(booksId, input.draftId);
   if (!draft.ok) return { ok: false, error: failure(draft) };
   if (draft.value.state !== "waiting")
@@ -221,7 +219,7 @@ export async function fillReceiptRow(
     read.lines.length === 0 ||
     sum !== read.total ||
     known === null ||
-    read.total >= AUTO_POST_LIMIT ||
+    read.total >= receiptPostLimit ||
     creditAccount === null ||
     debits.some((line) => line.taxCategory === undefined)
   )
@@ -230,7 +228,7 @@ export async function fillReceiptRow(
   const invoiceState =
     read.registrationNumber !== null
       ? "qualified"
-      : read.total < SMALL_AMOUNT_LIMIT
+      : read.total < BOOKS_SMALL_AMOUNT_LIMIT
         ? "small_amount"
         : null;
   const hasState = state.value.invoiceStates.some(

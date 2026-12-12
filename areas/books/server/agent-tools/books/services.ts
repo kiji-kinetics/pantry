@@ -38,6 +38,9 @@ export type LedgerDraftProposeRequest = BooksMessageDraft &
     receiptFile: number | null;
   }>;
 
+/** A new limit of D4 that the agent proposes. */
+export type LedgerReceiptLimitRequest = Readonly<{ receiptPostLimit: number }>;
+
 /** A request of the books that was refused, in words that the agent can act on. */
 export class BooksRequestError extends ToolRequestError {}
 
@@ -46,6 +49,9 @@ export type BooksToolServices = {
   readonly readLedger: (request: LedgerReadRequest) => Promise<unknown>;
   readonly proposeEntryReverse: (
     request: LedgerEntryReverseRequest,
+  ) => Promise<unknown>;
+  readonly proposeReceiptLimit: (
+    request: LedgerReceiptLimitRequest,
   ) => Promise<unknown>;
   readonly proposeDraft: (
     request: LedgerDraftProposeRequest,

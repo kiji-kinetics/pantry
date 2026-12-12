@@ -168,6 +168,7 @@ import { booksChanged } from "@kiji-kinetics/area-books/server/actors/books-coll
 import {
   correctLedgerEntry,
   reverseLedgerEntry,
+  setReceiptPostLimit,
 } from "@kiji-kinetics/area-books/server/books";
 import { readShopHoursAt } from "@kiji-kinetics/area-cafe/server/data/shop-hours";
 import { saveShopHoursChange } from "@kiji-kinetics/area-cafe/server/shop-hours-save";
@@ -514,7 +515,8 @@ shopHours.register({
 });
 
 // A confirmed reversal or correction of a ledger entry that the chat agent
-// proposed posts its entries as the Books page does (Plan 110).
+// proposed posts its entries as the Books page does, and a confirmed setting
+// changes as on the Books page (Plan 110).
 booksEntries.register({
   reverseEntry: async ({
     env,
@@ -550,6 +552,20 @@ booksEntries.register({
     return posted.ok
       ? { ok: true, value: true }
       : { ok: false, error: posted.error.code };
+  },
+  setReceiptPostLimit: async ({
+    env,
+    db,
+    organisationId,
+    receiptPostLimit,
+  }) => {
+    const set = await setReceiptPostLimit(
+      { env, db, organisationId },
+      receiptPostLimit,
+    );
+    return set.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: set.error.code };
   },
 });
 

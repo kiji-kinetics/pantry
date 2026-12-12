@@ -97,6 +97,7 @@ import {
   ledgerDraftPropose,
   ledgerEntryReverse,
   ledgerRead,
+  ledgerReceiptLimitSet,
 } from "@kiji-kinetics/area-books/server/agent-tools/books/ledger";
 import { billingAccountRead } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/billing";
 import { organisationLogoChange } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/logo";
@@ -269,6 +270,7 @@ export const TOOLS = [
   ledgerRead,
   ledgerEntryReverse,
   ledgerDraftPropose,
+  ledgerReceiptLimitSet,
   // The tools that a page command selects (Plan 87): the Kitchen workspace,
   // Costs & margins, the Pastry Bench, Café › Register and the navigation of
   // the Portal frame.

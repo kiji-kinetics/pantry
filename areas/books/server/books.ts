@@ -20,8 +20,13 @@ import type {
   BooksView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
-import { bindBooks, readBooksBinding } from "./data/books-binding";
 import {
+  bindBooks,
+  readBooksBinding,
+  writeReceiptPostLimit,
+} from "./data/books-binding";
+import {
+  NOT_SET_UP,
   UNAVAILABLE,
   boundLedger,
   failure,
@@ -52,8 +57,30 @@ export async function readBooksView(
   if (!periods.ok) return { ok: false, error: failure(periods) };
   return {
     ok: true,
-    value: { ...state.value, periods: periods.value.periods },
+    value: {
+      ...state.value,
+      periods: periods.value.periods,
+      receiptPostLimit: binding.receiptPostLimit,
+    },
   };
+}
+
+/**
+ * Sets the limit of D4: a receipt that a member adds posts by itself under
+ * it. The same limit again writes nothing.
+ */
+export async function setReceiptPostLimit(
+  scope: BooksScope,
+  limit: number,
+): Promise<BooksResult<Readonly<{ receiptPostLimit: number }>>> {
+  const binding = await writeReceiptPostLimit(
+    scope.db,
+    scope.organisationId,
+    limit,
+  );
+  return binding === null
+    ? { ok: false, error: NOT_SET_UP }
+    : { ok: true, value: { receiptPostLimit: binding.receiptPostLimit } };
 }
 
 /**

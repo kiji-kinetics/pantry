@@ -1383,7 +1383,11 @@ CREATE TABLE books_binding (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
   books_id TEXT NOT NULL UNIQUE CHECK (length(books_id) > 0),
   created_at INTEGER NOT NULL,
-  created_by_user_id TEXT NOT NULL CHECK (length(created_by_user_id) > 0)
+  created_by_user_id TEXT NOT NULL CHECK (length(created_by_user_id) > 0),
+  -- D4: a receipt that a member adds posts by itself under this total, in
+  -- yen with tax; 0 posts none. At most the limit of the small-amount rule.
+  receipt_post_limit INTEGER NOT NULL DEFAULT 10000
+    CHECK (receipt_post_limit BETWEEN 0 AND 10000)
 ) STRICT;
 CREATE TABLE organisation_communication_destination (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),

@@ -142,6 +142,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "依頼した人の言葉から、ショップの経費を「帳簿」のページで確認を待つ行として帳簿に入れます。仕訳は確定しません。管理者またはオーナーが行を確かめて確定します。オペレーター、管理者、オーナーが使えます。",
   "Propose the reversal of one entry of the books, as on the Books page. An admin or the owner confirms it on a card. The books get a new entry with each line on the other side; the first entry stays.":
     "「帳簿」のページと同じように、帳簿の1つの仕訳の取消を提案します。管理者またはオーナーがカードで確定します。帳簿には各行の貸借を逆にした新しい仕訳が入り、元の仕訳は残ります。",
+  "Propose a change of a setting of the books": "帳簿の設定の変更を提案する",
+  "Propose a change of a setting of the books, as on the Books page, such as the amount under which a receipt posts by itself. An admin or the owner confirms it on a card.":
+    "「帳簿」のページと同じように、帳簿の設定の変更を提案します。たとえば、領収書が自動で記帳される金額の上限です。管理者またはオーナーがカードで確定します。",
   "Read the staff roster": "スタッフのシフトを読む",
   "Read the people of the shop, their shifts in a week and the times when the shop is open and nobody works, as on the Hours & roster page. Only for an operator, an admin or the owner.":
     "「営業時間とシフト」のページと同じように、ショップの人、1週間のシフト、ショップが開いているのに誰も働いていない時間を読みます。オペレーター、管理者、オーナーだけが使えます。",

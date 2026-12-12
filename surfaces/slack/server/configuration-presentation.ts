@@ -15,7 +15,10 @@ import {
 } from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
 
 export { previewCode };
-import type { LedgerEntryReverseDraft } from "@kiji-kinetics/area-books-contract/server/books-entries";
+import type {
+  BooksReceiptLimitDraft,
+  LedgerEntryReverseDraft,
+} from "@kiji-kinetics/area-books-contract/server/books-entries";
 import type { OfferPriceAllowanceCommand } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 import { presentJevDraftCommand } from "@kiji-kinetics/area-integrations-contract/server/jev-draft";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -64,6 +67,8 @@ export function presentConfigurationCommand(
   if (draft.family === "shop_hours") return presentShopHours(draft.change);
   if (draft.family === "ledger_entry_reverse")
     return presentLedgerReversal(draft.reversal);
+  if (draft.family === "books_receipt_limit")
+    return presentReceiptLimit(draft.change);
   return draft.family === "offer_price_allowance"
     ? presentOfferPriceAllowance(draft.allowance)
     : presentAgentOperation(draft.operation);
@@ -88,6 +93,23 @@ function presentLedgerReversal(
     actionLabel: "Correct the entry",
     consequence:
       "The books get the reversal of the entry and the corrected entry, which replaces it. The first entry stays in the books; the Books page shows the corrected entry.",
+    portalSection: "overview",
+  };
+}
+
+/** A new limit under which a receipt that a member adds posts by itself (D4). */
+function presentReceiptLimit(
+  change: BooksReceiptLimitDraft,
+): ConfigurationCommandPresentation {
+  const words = (limit: number) =>
+    limit === 0 ? "never" : `under ¥${limit.toLocaleString("en")}`;
+  return {
+    summary: `A receipt that a member adds posts by itself ${words(change.receiptPostLimit)}, not ${words(change.previousLimit)}.`,
+    actionLabel: "Change the limit",
+    consequence:
+      change.receiptPostLimit === 0
+        ? "Each receipt waits on the Books page for an admin or the owner to confirm it."
+        : "A receipt from a shop of earlier entries posts by itself under the limit, when the member said who paid. Each other receipt waits on the Books page.",
     portalSection: "overview",
   };
 }

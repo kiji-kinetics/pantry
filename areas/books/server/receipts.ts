@@ -14,11 +14,12 @@ import type {
   LedgerDraft,
   LedgerEntry,
 } from "@kiji-kinetics/ledger-contracts";
-import type {
-  BooksDraftConfirmRequest,
-  BooksDraftDismissRequest,
-  BooksNoReceiptRequest,
-  BooksPaidBy,
+import {
+  BOOKS_SMALL_AMOUNT_LIMIT,
+  type BooksDraftConfirmRequest,
+  type BooksDraftDismissRequest,
+  type BooksNoReceiptRequest,
+  type BooksPaidBy,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import {
@@ -39,13 +40,6 @@ export type BooksMember = Readonly<{
   /** The name of a sub-account of 未払金 when the member paid. */
   name: string;
 }>;
-
-/**
- * The limit of the small-amount rule (少額特例): a purchase under ¥10,000
- * with tax keeps its input tax with no qualified invoice, for a shop with
- * sales of ¥100M or less, until 30 September 2029 (the pack's date).
- */
-export const SMALL_AMOUNT_LIMIT = 10_000;
 
 type SetUpState = Extract<LedgerBooksState, { state: "set_up" }>;
 type PayerLine = Readonly<{ accountCode: string; subAccountCode?: string }>;
@@ -456,7 +450,7 @@ function noReceiptInvoiceState(
   const category = state.taxCategories.find((each) => each.code === code);
   if (category?.group !== "purchase") return null;
   const invoiceState =
-    request.amount < SMALL_AMOUNT_LIMIT ? "small_amount" : "no_credit";
+    request.amount < BOOKS_SMALL_AMOUNT_LIMIT ? "small_amount" : "no_credit";
   return state.invoiceStates.some((each) => each.code === invoiceState)
     ? invoiceState
     : null;

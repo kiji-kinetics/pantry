@@ -207,10 +207,17 @@ export const BOOKS_MESSAGES = defineMessages({
       addDetail: "A photo or a PDF, at most 10 MB.",
       choose: "Take a photo or choose a file",
       addHint:
-        "Lay the receipt flat and take all of it. It then waits in this journal for you to fill in and confirm.",
+        "Lay the receipt flat and take all of it. Sous Chef reads a photo and fills in its row in this journal.",
       adding: "Adding the receipt…",
       added:
         "The receipt waits in the journal. Fill in its row and confirm it.",
+      addedRead:
+        "The receipt waits in the journal. Sous Chef reads it and fills in its row. A small receipt from a known shop posts by itself.",
+      postsByItself: "Posts by itself",
+      limitNever: "Never",
+      limitUnder: (amount: string) => `Under ${amount}`,
+      limitNote:
+        "A receipt from a shop of earlier entries, when you say who paid.",
       inBooks: "This file is already in the books.",
     },
     receipt: {
@@ -485,9 +492,15 @@ export const BOOKS_MESSAGES = defineMessages({
       addDetail: "写真または PDF、10 MB まで。",
       choose: "写真を撮るか、ファイルを選ぶ",
       addHint:
-        "領収書を平らに置き、全体を写してください。その後、この仕訳帳で入力して確認します。",
+        "領収書を平らに置き、全体を写してください。写真は Sous Chef が読み、この仕訳帳の行に入力します。",
       adding: "領収書を追加しています…",
       added: "領収書は仕訳帳で確認待ちです。行を入力して確認してください。",
+      addedRead:
+        "領収書は仕訳帳で確認待ちです。Sous Chef が読んで行に入力します。知っている店の少額の領収書は自動で記帳されます。",
+      postsByItself: "自動で記帳",
+      limitNever: "しない",
+      limitUnder: (amount: string) => `${amount}未満`,
+      limitNote: "以前の仕訳にある店の領収書で、支払った人を選んだとき。",
       inBooks: "このファイルはすでに帳簿にあります。",
     },
     receipt: {

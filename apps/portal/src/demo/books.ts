@@ -678,6 +678,7 @@ export const booksArea: DemoArea = (request) => {
         entryCount: entries.filter((entry) => entry.period === month).length,
         closedAt: month < monthOf(now, 1) ? `${month}-28T09:00:00.000Z` : null,
       })),
+      receiptPostLimit: 10_000,
     };
     return answer(view);
   }
