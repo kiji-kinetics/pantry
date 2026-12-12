@@ -156,8 +156,8 @@ to the spec of its area.
 ### The presence parts of a sheet
 
 `sheet-presence.tsx` holds the presence parts of a page that is a spreadsheet
-(Plan 111). Costs & margins (KIT-04), the Books page (the Books guide,
-`areas/books/AGENTS.md`) and the Recipes page (the Kitchen guide) use them.
+(Plan 111). Costs & margins (KIT-04), the Books page
+([BKS-01](../areas/books/01-books.md)) and the Recipes page (the Kitchen guide) use them.
 
 - A page gives each cell a text key that is the same on each screen, in the attribute
   `data-sheet-key`. A table cell takes it from `sheetKey` of its cell props

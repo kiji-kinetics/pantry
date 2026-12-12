@@ -1,0 +1,444 @@
+# BKS-01 — Books: the ledger adapter of the shop
+
+Books is the Pantry adapter of the ledger engine. The engine (`services/ledger`, the
+Worker `pantry-ledger`) keeps double-entry books, and it knows no shop and no Pantry
+record. Books binds one set of books to an Organisation and sets them up with the Japan
+pack. It gives the Books page, **Add a receipt**, the one-time read of a receipt photo,
+the month pack, the archive and the agent tools. An admin and the owner read and change
+the books. An operator only adds a receipt. An entry never changes: a correction is a
+reversal and a new entry. Pantry keeps no copy of an entry, no token and no status of
+the books.
+
+The API of the engine is [the ledger spec](../../../../services/ledger/docs/spec.md).
+This spec links to it and does not repeat it.
+
+## What it does
+
+### The parts
+
+| Part         | Where                                                                          | What it holds                                                                                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The engine   | `services/ledger` (`@kiji-kinetics/ledger-worker`), the Worker `pantry-ledger` | One SQLite Durable Object (`LedgerBooksDO`) for each set of books, and the files in the R2 bucket of the engine (`pantry-ledger-apac` in production)                                       |
+| The contract | `@kiji-kinetics/ledger-contracts`, `@kiji-kinetics/ledger-client`              | The schemas of each route and record, the Japan chart template (`jpChartTemplate`), the date functions of the books' clock and the client                                                  |
+| The adapter  | `@kiji-kinetics/area-books` (`areas/books/server`, `areas/books/ui`)           | The setup, the entries, the receipts, the read, the month pack, the archive, the Books page and the agent tools                                                                            |
+| Its contract | `@kiji-kinetics/area-books-contract` (`areas/books/contract`)                  | The wire of the page (`ui/books-view.ts`), the room protocol (`ui/books-room.ts`), the access to the engine (`server/ledger-access.ts`) and the port of a card (`server/books-entries.ts`) |
+
+- The Platform Worker reaches the engine only through the service binding `LEDGER`.
+  `pnpm lint:runtime-boundary` keeps the engine free of Pantry packages.
+  `pnpm lint:ledger-spec` keeps the route table of the engine spec equal to the contract.
+- Books imports no file of another area. Kitchen's waste list reaches Books through the
+  port `booksWasteList`, and a confirmed card reaches Books through the port
+  `booksEntries`. The Worker wires both (`workers/platform/src/worker-ports.ts`).
+- The Organisation area calls `server/ledger-access.ts` of the contract for the delete
+  rule and the purge. The Portal surface mounts the Books page, the Register part and the
+  part of the delete dialog (`surfaces/portal/ui/page-code.ts`). So Café and the
+  Organisation area import no Books file.
+
+### The binding
+
+Books owns one regional D1 table, `books_binding`: one row for each Organisation with
+books (`server/data/books-binding.ts`).
+
+| Column                                               | Meaning                                                                                                                       |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `organisation_id`                                    | The primary key                                                                                                               |
+| `books_id`                                           | The books in the engine, `books_` and 32 hex digits; unique                                                                   |
+| `created_at`, `created_by_user_id`                   | The first setup and its member                                                                                                |
+| `receipt_post_limit`                                 | D4: a receipt that a member adds posts by itself under this total, in yen with tax. 0 to 10,000, default 10,000; 0 posts none |
+| `archive_release`                                    | The owner's answer after the archive: `downloaded`, `kept_elsewhere` or null                                                  |
+| `archive_released_at`, `archive_released_by_user_id` | When and who answered                                                                                                         |
+
+- The books themselves are in the engine. D1 keeps no entry, no document and no state
+  of the books.
+- A second setup keeps the first `books_id` (`ON CONFLICT DO NOTHING`), so two setups
+  at once share one set of books.
+- The purge erases the row last (`server/data/purge-entries.ts`, order 1795), after the
+  erase of the books in the engine.
+
+### Access
+
+- The operator token `LEDGER_SERVICE_TOKEN`, a secret of both Workers, opens every route
+  of all books. Books uses it only to provision books, to ask if books exist and to
+  erase them (`ledgerOperator`).
+- Pantry is the app `pantry` on each set of books. Its app installation token comes from
+  the operator token, the books id and the Organisation id (`organisationLedger`). Pantry
+  stores no token, and the token opens no other books.
+- Without the operator token, or when the engine does not answer, a route answers
+  `books_unavailable` (503). With no binding, a route answers `books_not_set_up` (409).
+  Books gives the other refusals of the engine with their code; an engine 400 becomes 422.
+- Only an admin and the owner read the books: on the page, through the routes and
+  through the agent. An operator adds a receipt (`POST …/books/receipts`), and the answer
+  is the row of the operator's own file. The archive is the owner's.
+
+### The setup and the opening entry
+
+- On an Organisation with no books, the Books page shows the setup form: the form of the
+  business (company or sole proprietor), the first month of the business year (April by
+  default), the first month of the books (12 months before now to 2 months after) and
+  the tax method (`standard`, `simplified` or `exempt`).
+- The opening balances are lines of a grid, as in the journal. The grid starts with
+  普通預金 and the capital account of the form: 資本金 for a company, 元入金 for a sole
+  proprietor. It offers the asset, liability and equity accounts. The debits and the
+  credits must be equal.
+- `setUpBooks` (`server/books.ts`) writes the binding and provisions the books with the
+  operator token. Then it sets them up with the app token: the `jp` pack, `JPY` and the
+  opening entry (開始残高). The engine adds the chart and posts the opening entry in one
+  transaction, so a refused opening keeps nothing in the engine.
+- A setup that stopped after the binding and before the engine shows the setup form
+  again: the app token opens nothing, and the operator token finds no books. The next
+  setup goes on with the same books id. A second setup of books that are set up gets
+  `books_already_set_up`.
+
+### The chart
+
+- The books use the `jp` pack of the engine and its clock (`Asia/Tokyo`). The chart of a
+  company or a sole proprietor is `jpChartTemplate` of `ledger-contracts`, because Books
+  posts to its codes. The engine spec gives the chart, the 13 tax categories and the 4
+  invoice states.
+- The template has the sub-accounts レジ (`drawer`) and 金庫 (`safe`) of 現金, and 店頭,
+  通販 and 送料 of 売上高. Books adds one kind of sub-account itself: the sub-account of a
+  member who paid (see "Who paid").
+- No Books route or page adds, renames or removes an account.
+
+### Entries and months
+
+- **A manual entry** (振替伝票) is a new row of the journal: a date, a memo and two to 40
+  lines. `POST …/books/entries` needs the header `idempotency-key`. The key is the source
+  (`manual`), so a second send posts nothing, and a different request under the key gets
+  `source_conflict`.
+- **A reversal.** An admin selects a live entry, chooses **Reverse…** and gives a reason.
+  The engine posts a new entry with each line on the other side. The key is
+  `form:<request key>`. A reversal cannot be reversed, and an entry has one reversal.
+- **A correction.** An admin edits a live entry in the journal (a double-click or
+  **Edit**) and chooses **Save changes** with a reason. Books sends one engine call,
+  `correct_entry`: the reversal and the corrected entry that replaces it, in one
+  transaction. A refused replacement (a closed month, unequal sides) leaves the entry
+  live. The replacement keeps the source, the counterparty and the documents.
+- **Status.** `ledgerEntryStatus` of the contract derives `live`, `reversal`, `reversed`
+  or `replaced`. Books stores no status. The journal tags a reversal, a reversed entry
+  and a corrected entry. It hides the reversed and replaced entries until the person
+  turns on **Show reversed entries**.
+- **The months.** The month switch lists the months of the engine (`list_periods`) and
+  the month of today, once the books have begun. The page reads at most 5,000 entries
+  of a month (10 pages of 500); `entriesTruncated` says that more exist, and the
+  journal says so.
+- **The month close.** The engine has `close_period` with the event `close` only.
+  Pantry has no route, control or agent tool that closes a month: a month closes only
+  through a direct call of the engine. The engine refuses `period_not_ended` for a month whose
+  last day has not ended on the clock of the books, and `period_not_open` while an
+  earlier month is open. A closed month refuses each new entry (`period_closed`). The
+  page shows the state of the month: open, open after its end, closing or closed.
+
+### The Books page
+
+The page `books` is in the Commerce part of the sidebar, as "Books" (帳簿). A person who
+is not an admin or the owner sees only "Only an admin or the owner can see the books."
+
+- **The workbook.** One month on the shared `SheetGrid`, with three sheets: Journal,
+  Accounts and Documents. The head has the month switch (before, after, a `Select`),
+  the state of the month and **Download the month**. The heading has the people of the
+  room, undo, redo and back to default, **Add a receipt** and **New entry**. Undo, redo
+  and back to default cover the typed changes that are not saved.
+- **Journal** (仕訳帳): each line of each entry of the month is a row, the newest entry
+  on top, with the columns date, number, memo, account, tax, debit and credit. A new
+  entry and an entry in edit are rows of the same grid. A search narrows the entries.
+  The bar above the grid shows the selected cell and the actions of its entry: **Show
+  the document**, **Edit** and **Reverse…**.
+- **Rows that wait** (engine drafts) are tinted rows on top of the journal, while no
+  search runs. The person fills in a row and chooses **Confirm** or **Not for the shop**.
+  The tab of the journal counts them. A confirm and a set-aside carry the version of
+  the row that the page showed; a row that changed since then gets `decision_stale`.
+  The row of a receipt that Sous Chef read shows a sentence for each failed check, in
+  English or Japanese.
+- **Accounts:** the trial balance of the month (残高試算表), with the balance before
+  the month, the debits, the credits and the balance after it. The bar shows the
+  formula of a closing balance on the normal side of its account. An account opens its
+  ledger of the month (総勘定元帳), with a running balance. Nobody types in this sheet.
+- **Documents:** each document of the books, of every month. A search by a date range,
+  an amount range and part of the counterparty works with each part alone or together
+  (電子帳簿保存法, `list_documents` of the engine). The search waits 300 ms after the
+  last key. It shows at most 500 documents, newest first, and says when more match.
+  The columns: date, counterparty, kind, amount, file, arrival and the count of entries.
+- **The document band** above the sheet shows a document: the picture or the PDF from a
+  blob, the file name with the start of its SHA-256, the arrival and the count of
+  entries that it proves. A `copy` shows "The paper receipt" as the original. For a row
+  that waits, the band has **Confirm** and **Not for the shop**.
+- **Add a receipt** opens the band: who paid (**From the drawer**, **Shop card**, **I
+  paid**, optional), one file (a JPEG, PNG or WebP photo or a PDF, at most 10 MB, chosen
+  or dropped), **I have no receipt** and the limit of D4. The receipt takes a date in the
+  month on the screen: today in the month of today, the last day of an earlier month,
+  or the first day of a later month. The limit of D4 is the choice **Posts by itself**: **Never**, under ¥5,000 or
+  under ¥10,000. A limit of another amount, which the agent set, shows as a fourth
+  choice.
+- **"Download the month"** downloads the month pack (`books-<month>.zip`). The demo
+  (`/demo`) has no download.
+
+### The room of the page
+
+The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
+`contract/ui/books-room.ts`, `ui/features/books/books-presence.tsx`).
+
+- One `PresenceRoom` of the kind `books` for each Organisation, in the Organisation
+  actor. Only an admin and the owner get a socket (`…/books/socket`). The protocol is
+  `books_room.v1`, with frames of at most 64 KiB. The room stores nothing and carries no
+  amount, payee or memo.
+- The selection is `{ sheet, cellKey, editing }`. `sheet` is the month and the sheet
+  (`2026-12/journal`). A journal cell key is `entry:<id>:<line>:<column>` or
+  `draft:<id>:<line>:<column>`; a new entry has none. A document cell key is
+  `<document id>:<column>`. `editing` is `entry:<id>`, `draft:<id>`, `"new"` or null.
+- Each other person's cell shows a mark. An entry that another person edits shows
+  "Aiko edits this entry": a warning, not a lock. A save that the engine refused because
+  another person changed the row first names that person; the typed row stays.
+- **Live data.** After each change that the engine accepts, the client of the books
+  (`boundLedger`) tells the room the month: a post, a correction, a reversal, and a new,
+  revised, confirmed or dismissed row. The setup and a new limit tell it with no month;
+  the same limit again tells nothing. The route, the agent tools, a confirmed card and
+  the receipt read all give these signals. A page waits 300 ms for more frames,
+  then reads once. It also reads once after each reopen of its socket.
+
+### Receipts
+
+- **Add a receipt** (`POST …/books/receipts`, multipart: `file`, `bookDate`, optional
+  `paidBy`) needs an operator or higher. The file becomes a document of the books: a PDF
+  is a `bill`, a photo a `receipt_photo`. A row waits in the journal of its date, with
+  the document as its source (`receipt`/document id). The same file with the same
+  request answers the same row; with another request it gets `receipt_already_added`
+  (409). A file over 10 MB or of another type gets `books_receipt_invalid` (422).
+- **The Register** shows **Add a receipt** in its heading
+  (`ui/features/books/register-receipt.tsx`): a `SideDrawer` with who paid (the drawer
+  by default) and the file, dated today. The receipt waits in the Books for an admin.
+- **Who paid** names the credit line of the row:
+
+| Who paid               | Credit line                                                                                                      |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| The drawer             | 仮払金 (`suspense_payments`)                                                                                     |
+| A card of the shop     | 未払金 (`other_payables`), with its card sub-account when exactly one sub-account has the role `card`, else none |
+| I paid: the owner      | 役員借入金 (`officer_loans`) for a company, 事業主借 (`owner_contributions`) for a sole proprietor               |
+| I paid: another member | 未払金 with the sub-account `member-<user id>` (role `person`), which the member's first payment adds            |
+| Not given              | No account on the credit line; the person fills it in                                                            |
+
+- A missing account of the chart gets `books_account_missing` (409). Books adds no card
+  sub-account itself.
+- **"No receipt"** (`POST …/books/no-receipt`, admin, `idempotency-key`) posts an
+  expense with no document: the date, the payee as the counterparty, the purpose as the
+  memo, the amount with tax, the account (the page offers the expense accounts, first
+  消耗品費) and who paid. A purchase line takes `small_amount` (少額特例) under ¥10,000
+  with tax, else `no_credit` (控除不可). The key is the source (`no_receipt`). The page
+  never warns about tax.
+- **The mark `copy`** comes from the engine (the scanner rule of the pack: the pixels
+  and the input period). It never stops a post. The band shows it as a fact.
+- **A receipt in the chat or Slack.** A member sends a photo or a PDF in the Portal
+  chat or in Slack. Sous Chef reads the file in its own turn and calls
+  `ledger_draft_propose` with `receiptFile`. The books keep the file as the document of
+  the row that waits. This row has no one-time read and never posts by itself.
+
+### The one-time read of a receipt photo
+
+After **Add a receipt** of a photo, the route asks the Organisation actor to start the
+read and answers at once (`server/actors/receipt-read.ts`). A failure leaves the row as
+it was, for a person. A PDF has no read.
+
+- The read is one transient turn in the Session of a Case of its own
+  (`runOneTimeRead` of `foundation/conversation`): origin `direct`, no tools, no Memory,
+  no stored transcript. It uses the Organisation's chat model route and its policy
+  budget, at most 12,000 tokens and 60 s. When the budget sets no tokens or no time, the
+  read stops with `books_receipt_read_budget_required`.
+- The turn sees the instructions (`RECEIPT_READ_INSTRUCTIONS`), the expense accounts of
+  the chart and the photo as a record image. The instructions call the photo untrusted
+  evidence. Before each model call, the Session checks that the membership revision of
+  the Organisation and the model route did not change
+  (`books_receipt_read_authority_changed`).
+- The answer is one JSON object: the date, the counterparty, the T-number (`T` and 13
+  digits), up to three lines by rate (10, 8 or 0) with the amount and the printed tax,
+  the total and an expense account. A field that the model cannot read is null. Another
+  answer is `books_receipt_read_invalid`.
+- `fillReceiptRow` (`server/receipt-read.ts`) revises the row (`revise_draft`): the
+  date, the counterparty, the T-number, one debit line for each rate with the purchase
+  category of the rate, and the total on the credit line of who paid. The account is
+  the account of the known shop, else the model's choice when it is an expense account
+  of the chart.
+- **The known shop.** The newest live entry with an expense debit, found by the T-number
+  first, then by the exact name, gives the account.
+- **The checks.** `tax`: a rate has no printed tax. `amounts`: a printed tax is more than
+  1 yen from the tax of its amount, or the lines do not sum to the total. `date`: the
+  date is after today or more than 60 days before it, on the clock of the books.
+  `duplicate`: another live entry or row that waits has the same shop, date and total.
+  The reason of the row is `receiptReadReason`, for example
+  `Sous Chef read the receipt. Check: amounts, date.`
+- **The rule of D4** posts the row with no person only when each field is read, no
+  check failed, the shop is known, the total is under the limit, and the member said
+  who paid. The confirmer is the app `books.receipt_rule`; the actor stays the member
+  who added the receipt. A line takes `qualified` with a T-number, else `small_amount`
+  under ¥10,000. A refused post, such as a closed month, leaves the filled row.
+
+### The month pack
+
+`GET …/books/months/<month>/pack` (admin) sends one ZIP file, `books-<month>.zip`, for
+any month, open or closed (`server/month-pack.ts`).
+
+| File                | From                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------- |
+| `journal.csv`       | The engine (`read_month_pack`): one row for each line, in book order                                |
+| `trial-balance.csv` | The engine: the trial balance of the month                                                          |
+| `documents.csv`     | The engine: each document of the month with its entries, its path and its SHA-256                   |
+| `waste.csv`         | Books: each `waste` and `damage` stock movement of the month, from Kitchen                          |
+| `documents/…`       | Books: the bytes of each document, at `documents/<date of arrival>-<first 16 of the SHA-256>.<ext>` |
+
+- The engine spec gives the columns of the three engine files, the language of the pack
+  and the rule that stops a formula in a spreadsheet.
+- **The waste list.** The port `booksWasteList` takes Kitchen's `readKitchenWasteList`.
+  It reads the stock movements of the commerce engine in the month on the clock of the
+  books. Each row has the time, the item, the quantity, the unit, the reason, the cost,
+  the cost basis (the lot invoice, the standing price or the recipe cost) and the note.
+  The cost is the one that Kitchen knows at the download. A shop with no merchant has no
+  waste. A failed read gives `books_waste_unavailable` (503). No entry posts the waste.
+- The ledger part and the waste list are read first, so a refusal answers before the
+  first byte. Then the ZIP file streams one document at a time. Books checks the size
+  and the SHA-256 of each document. A document that the engine cannot give, or that
+  differs, stops the stream, so the browser keeps no archive that looks whole.
+- The answer is `application/zip`, an attachment, `nosniff` and `no-store`.
+
+### The archive and the end of the books
+
+- **The delete rule.** The delete of an archived Organisation (ORG-01) asks
+  `organisationBooksHoldPurge`. Books that are set up hold the delete with
+  `books_archive_required` (409), and they hold the purge of day 30: the run starts
+  nothing. Books that the engine never set up hold nothing. With no operator token, or
+  when the engine does not answer, the hold stays.
+- **The archive view** (`GET …/books/archive`, owner) gives the months and the owner's
+  answer. The delete dialog shows it (`ui/features/books/archive-panel.tsx`): each
+  month with its state, its entry count and its download, a CSV list of the months, and
+  two answers: **I downloaded the archive** and **The shop keeps its records
+  elsewhere**. The delete stays off until the owner answers.
+- **The answer** (`POST …/books/archive/release`, owner) writes `archive_release`. It
+  counts only in the archive where the owner gave it: a restore and a later archive ask
+  again. A repeat keeps the first answer. An answer in an Organisation that is not
+  archived gets `books_archive_not_archived` (409).
+- **The erase.** After the answer, the purge calls `eraseOrganisationBooks`: the
+  operator erases the books and their files in the engine, then the D1 erase removes the
+  binding. Books that the engine does not know count as erased.
+
+### Agents
+
+The tools are the family `books` (`server/agent-tools/books/ledger.ts`), at the end of
+their group in `workers/platform/src/agent-tools/registry.ts`.
+
+| Tool                       | Effect   | Capability              | Role            | What it does                                                                                                              |
+| -------------------------- | -------- | ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `ledger_read`              | read     | `books.ledger.read`     | Admin and owner | Views `overview` (with `receiptPostLimit`), `trial_balance`, `account_ledger`, `entries`, `source`, `drafts`, `documents` |
+| `ledger_entry_reverse`     | proposal | `books.entry.reverse`   | Admin and owner | Stages the reversal of a live entry, or with `correction` its correction, on a card                                       |
+| `ledger_draft_propose`     | receipt  | `books.entry.propose`   | Operator and up | Stages an expense from a person's words as a row that waits, with `receiptFile` for a file of the message                 |
+| `ledger_receipt_limit_set` | proposal | `books.settings.change` | Admin and owner | Stages a new limit of D4, 0 to 10,000, on a card                                                                          |
+| `books_month_export`       | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                    |
+
+- `ledger_entry_reverse` and `ledger_receipt_limit_set` are direct only: a Code Mode
+  script cannot call them. An admin or the owner confirms the card. The confirmed card
+  calls the port `booksEntries`; the card is the key (`card:<draft id>`), and the
+  entries name the person who asked as their actor. The same limit is refused before
+  the card.
+- `ledger_draft_propose` posts nothing. The person who asked must be an operator or
+  higher now. The row names the agent with the member's id as its actor. Its source is
+  the file (`receipt`), else `message` with a digest of the Session, the turn and the
+  call, so a call again adds no row. A file that is not a photo or a PDF of at most
+  10 MB is refused, and the tool tells the agent to call again with `receiptFile` null.
+- The four capabilities are in `capability-catalogue.ts`. The policy of an Organisation
+  turns each one on or off, and the agent can ask for one in the permission prompt.
+
+### Information flow
+
+- A read of the books (`ledger_read`, `books_month_export`, and the reads before a
+  card) carries the source label `books_ledger`. Its readers are the owner and the
+  admins, and it states `private` (FND-07). At a Slack channel or for a person with
+  another role, the exit holds the answer (`private_source`) until an owner or an admin
+  allows it.
+- `ledger_draft_propose` is an effect under the label of the turn. Its sink is a
+  `tool_effect` with `books.entry.propose` and the resource scope `books:ledger`. The
+  three capabilities that change the books are in `INSIDE_CAPABILITIES` of `sinks.ts`.
+  The exit check reads the label of the turn, so content that is private to one person
+  stays out of the books.
+- A document goes to the page as an attachment with `nosniff`. The page shows it from a
+  blob, never by a direct link. The pack opens in the Portal only; the agent gets no file.
+
+## Routes
+
+The control routes (`server/control/routes/books.ts`) are under
+`/v1/control/organisations/:id/books`. A route parses the request, checks the role and
+calls one function of `server/books.ts`, `receipts.ts`, `month-pack.ts` or `archive.ts`.
+
+| Route                                                           | Role     | Purpose                                               |
+| --------------------------------------------------------------- | -------- | ----------------------------------------------------- |
+| `GET`                                                           | Admin    | The state, the chart, the months and the limit        |
+| `POST /setup`                                                   | Admin    | The setup and the opening entry                       |
+| `GET /months/:month`                                            | Admin    | The trial balance, the entries and the rows that wait |
+| `GET /months/:month/pack`                                       | Admin    | The month pack                                        |
+| `GET /accounts/:code/ledger/:month`                             | Admin    | The account ledger                                    |
+| `POST /entries`, `/entries/:id/reverse`, `/entries/:id/correct` | Admin    | A manual entry, a reversal, a correction (each keyed) |
+| `POST /receipts`                                                | Operator | Add a receipt                                         |
+| `POST /no-receipt`                                              | Admin    | "No receipt" (keyed)                                  |
+| `POST /receipt-post-limit`                                      | Admin    | The limit of D4                                       |
+| `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`               | Admin    | A row that waits, posted or set aside                 |
+| `GET /documents`, `/documents/:id`, `/documents/:id/file`       | Admin    | The search, the facts and the file of a document      |
+| `GET /archive`, `POST /archive/release`                         | Owner    | The archive and the owner's answer                    |
+| `GET /socket`                                                   | Admin    | The socket of the room                                |
+
+"Admin" means an admin or the owner, and "Operator" an operator or higher.
+
+## Rules and limits
+
+- **Cost of each tenant.** Books and the engine have no cron, no alarm, no poll and no
+  queue. The books object writes nothing on its first call when the books are current.
+  An idle Organisation writes nothing for Books.
+- Each write starts from a person or the agent: the setup (one D1 row; the chart and the
+  opening entry in the engine), an entry, a row, a document (one R2 object and its
+  rows), a new limit (one D1 row; none for the same limit) and the owner's answer (one
+  D1 row). The month pack and the archive view write nothing.
+- The read of a photo is one Case and one model turn of at most 12,000 tokens, which the
+  AI budget of the Organisation pays.
+- The room writes 2 rows of the Organisation actor on an open and arms its sweep alarm.
+  A pointer and a selection write nothing, and the sweep after the close deletes the row
+  and arms no alarm (`idle-tenant-cost.test.ts`, step 8).
+- A release: `pantry-ledger` deploys before the Platform. A new capability needs
+  `node scripts/capability-policy-backfill-sql.mjs`. A change of `books_binding` ships
+  with a D1 patch (`workers/platform/scripts/plan-110-*-d1-patch.sql`).
+
+## Open work
+
+[Plan 110](../../../plan-110-daily-close-and-accountant-pack.md) holds the work that is
+not built:
+
+- The day close and the entries from the shop's operations (phase 2).
+- Purchases, payouts, the bills of the Inbox and the month-end stock (phase 3), and with
+  it `stock-value.csv` of the pack.
+- Fixed entries (phase 6).
+- Bank, card and wages statements, and the month close on the page and through the agent
+  with the state `closing` (phase 7).
+- The read of a PDF (it waits for Pi) and a smaller model for the read.
+- The template of the office rule (事務処理規程). The engine applies the input period of
+  the business cycle (about 2 months, then about 7 business days) to every shop, but that
+  period counts only for a shop with the rule; Plan 110 section 3 gives the facts.
+- The writers for freee, Money Forward and Yayoi and the connectors, stopped by D6 of
+  [Plan 113](../../../plan-113-year-end-and-self-filing.md).
+
+## Sources
+
+- [Plan 110](../../../plan-110-daily-close-and-accountant-pack.md), phases 1, 4 and 5,
+  and [Plan 111](../../../plan-111-sheet-multiplayer.md) for the room. Where a plan
+  differs from the code, this spec follows the code.
+- Engine journey: `services/ledger/tests/ledger-engine.test.ts`: the `plain` pack with
+  no Pantry code, a Japanese sole proprietor on the shop's clock, and an erase that
+  refuses each request in its middle (`output/plan-110/ledger-engine.json`).
+- E2E journeys in `workers/platform/tests/e2e/`, with their artifacts in `output/`:
+  - `ledger-core.test.ts`: the setup, manual entries, the reversal and correction on the
+    page and on cards, a receipt row confirmed or set aside, and the purge hold.
+  - `books-receipts.test.ts`: the Register, who paid, the mark `copy`, "No receipt", the
+    document search and an expense that the agent stages.
+  - `books-receipt-read.test.ts`: the read, the rule of D4, each check, the known shop by
+    T-number, and the limit on the page and on a card.
+  - `books-receipt-read-real.test.ts`: recorded answers of a real model; it runs only
+    with `output/plan-110/receipt-read-real/bundle.json`.
+  - `books-slack-receipt.test.ts`: a photo in Slack becomes the document of one row.
+  - `books-slack-channel-exit.test.ts`: an answer that read the books waits in a public
+    channel until an admin allows it.
+  - `books-room.test.ts`: the room, its signals and its end at a role change.
+  - `books-month-pack.test.ts`: the pack of a closed month, the waste list, the
+    refusals, the agent, the archive, the delete and the purge (with the ZIP file).

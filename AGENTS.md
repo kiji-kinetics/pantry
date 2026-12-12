@@ -157,6 +157,7 @@ in that area.
 | Commerce     | `areas/commerce`, `services/commerce` (the engine)                                | [COM-01](docs/specs/areas/commerce/01-commerce-domain.md) to COM-05                                        |
 | Café         | `areas/cafe`: menus, boards, the order queue, the Register                        | [CAFE-01](docs/specs/areas/cafe/01-menus-boards-and-the-order-queue.md)                                    |
 | Kitchen      | `areas/kitchen`: views, physics, recipe workflows, costs                          | [KIT-01](docs/specs/areas/kitchen/01-orchestration-views.md) to KIT-05                                     |
+| Books        | `areas/books`, `services/ledger`: the books, receipts, month packs                | [BKS-01](docs/specs/areas/books/01-books.md)                                                               |
 | Inbox        | `areas/inbox`: email and WhatsApp conversations                                   | [INB-01](docs/specs/areas/inbox/01-one-inbox.md)                                                           |
 | Brain        | `areas/brain`: Memory, Evals, Case execution                                      | [BRN-01](docs/specs/areas/brain/01-brain.md)                                                               |
 | Integrations | `areas/integrations`: providers                                                   | [INT-01](docs/specs/areas/integrations/01-integrations-and-connectors.md)                                  |

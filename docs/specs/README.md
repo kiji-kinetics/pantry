@@ -4,7 +4,7 @@ A spec describes what is built, for one subsystem. A plan describes work that is
 built. [Refactor 17](../refactor-17.md) gives the rules and the reasons.
 
 State on 2026-11-24: each of the 33 specs is written (step S2 of Refactor 17). KIT-05
-came on 7 December 2026, so the index lists 34 specs. A
+came on 7 December 2026 and BKS-01 on 13 December 2026, so the index lists 35 specs. A
 written spec is the reference for its subsystem. 57 source plans and 3 other source
 documents are in `docs/history/`. A plan that describes work that is not built stays in
 `docs/` (the rows "A plan" in the table of old numbers). A source document stays where
@@ -20,7 +20,7 @@ Then `node scripts/move-plan-to-history.mjs <plan>` moves each source plan uncha
 
 ```text
 surfaces/     portal · slack · email · whatsapp · webhooks · storefront · shop · voice · docs-site
-areas/        commerce · cafe · kitchen · inbox · brain · integrations · devices · organisation
+areas/        commerce · cafe · kitchen · books · inbox · brain · integrations · devices · organisation
 foundation/   std · kernel · contracts · tenancy · actor-runtime · authority · connections
               control · agent-tools · agent · conversation · collaboration · ui · testing
 ```
@@ -64,6 +64,7 @@ each source file its module.
 | KIT-03  | [Recipe workflows](areas/kitchen/03-recipe-workflows.md)                               | `areas/kitchen/`      | Plans 61A, 61E and 84, `workflow-canvas-design-profile.md`                            | Written 2026-11-23 |
 | KIT-04  | [Costs and margins](areas/kitchen/04-costs-and-margins.md)                             | `areas/kitchen/`      | Plan 86                                                                               | Written 2026-11-23 |
 | KIT-05  | [Sell-outs and the bake plan](areas/kitchen/05-sell-outs-and-the-bake-plan.md)         | `areas/kitchen/`      | Plan 106                                                                              | Written 2026-12-07 |
+| BKS-01  | [Books: the ledger adapter of the shop](areas/books/01-books.md)                       | `areas/books/`        | Plan 110 (phases 1, 4 and 5), Plan 111 (the room of the Books page)                   | Written 2026-12-13 |
 | INB-01  | [One Inbox](areas/inbox/01-one-inbox.md)                                               | `areas/inbox/`        | Plan 83                                                                               | Written 2026-11-23 |
 | BRN-01  | [Brain](areas/brain/01-brain.md)                                                       | `areas/brain/`        | Plans 42J and 42K                                                                     | Written 2026-11-23 |
 | INT-01  | [Integrations and connectors](areas/integrations/01-integrations-and-connectors.md)    | `areas/integrations/` | `architecture/integrations.md`, `integrations/google-oauth.md`                        | Written 2026-11-23 |

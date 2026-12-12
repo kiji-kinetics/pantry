@@ -816,23 +816,34 @@ the one day of a Slack attachment in the session store does not matter.
 
 **The Electronic Bookkeeping Act (電子帳簿保存法).**
 
-| Rule                      | A bill by email (電子取引)                                                                                                                     | A receipt photo (スキャナ保存)                                                                                                                              |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Keep as data              | Required since 1 January 2024. A printout does not replace it                                                                                  | Allowed in place of the paper                                                                                                                               |
-| Unchanged original        | The R2 bucket of the engine, under `books/<booksId>/<sha256>`, never written over. A document row never changes; a correction is a new version | The same. The image keeps its original pixels. A removal is a mark on a new version, not a delete                                                           |
-| Time of arrival and edits | The arrival time and each version, with the person                                                                                             | The same. This replaces a time stamp                                                                                                                        |
-| Input period              | —                                                                                                                                              | Within the business cycle (at most about 2 months) and then about 7 business days. A later photo posts its entry; its document gets the mark `copy`         |
-| Quality                   | —                                                                                                                                              | 200 dpi or more, in colour. Books reads the pixel count at the upload (about 3.87 million pixels for an A4 page). A smaller image posts; its mark is `copy` |
-| Link to the books         | `ledger_entry_document` joins a document to each entry that it proves                                                                          | The same                                                                                                                                                    |
-| Search                    | By date, amount and counterparty, with a range for date and amount, and with two or more of them together (the Documents list)                 | The same                                                                                                                                                    |
-| Retention                 | 7 years after the filing deadline; 10 for a year with a loss carried forward. Pantry keeps 10 years after the end of the business year         | The same                                                                                                                                                    |
+| Rule                      | A bill by email (電子取引)                                                                                                                     | A receipt photo (スキャナ保存)                                                                                                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep as data              | Required since 1 January 2024. A printout does not replace it                                                                                  | Allowed in place of the paper                                                                                                                                                             |
+| Unchanged original        | The R2 bucket of the engine, under `books/<booksId>/<sha256>`, never written over. A document row never changes; a correction is a new version | The same. The image keeps its original pixels. A removal is a mark on a new version, not a delete                                                                                         |
+| Time of arrival and edits | The arrival time and each version, with the person                                                                                             | The same. This replaces a time stamp                                                                                                                                                      |
+| Input period              | —                                                                                                                                              | About 7 business days; with the office rule, the business cycle (at most about 2 months) and then about 7 business days. A later photo posts its entry; its document gets the mark `copy` |
+| Quality                   | —                                                                                                                                              | 200 dpi or more, in colour. Books reads the pixel count at the upload (about 3.87 million pixels for an A4 page). A smaller image posts; its mark is `copy`                               |
+| Link to the books         | `ledger_entry_document` joins a document to each entry that it proves                                                                          | The same                                                                                                                                                                                  |
+| Search                    | By date, amount and counterparty, with a range for date and amount, and with two or more of them together (the Documents list)                 | The same                                                                                                                                                                                  |
+| Retention                 | 7 years after the filing deadline; 10 for a year with a loss carried forward. Pantry keeps 10 years after the end of the business year         | The same                                                                                                                                                                                  |
 
 - The files are in the R2 bucket of the engine, not in the attachment store of Pantry. So
   the daily attachment collection does not see them.
-- The scanner route needs an office rule (事務処理規程). Phase 5 gives the shop a template of
-  it. Before phase 5, read the current NTA questions and answers (July 2026 edition). The
-  NTA site stopped on 9 December 2026 after it detected suspicious traffic (its notice,
-  read on 12 December), so the template waits for the site.
+- The scanner route needs an office rule (事務処理規程) for the period of the table. The
+  regulation (施行規則 article 2(6)(i), revision of 1 April 2025, read through the e-Gov API
+  on 13 December 2026) has two input periods: (イ) promptly after the receipt, about 7
+  business days (NTA Q&A, scanner volume of July 2026, Q23), and (ロ) promptly after the
+  normal business cycle, at most about 2 months. (ロ) applies only when the shop has a rule
+  for each step from the receipt to the input (Q53: who does each step, who checks it). The
+  engine applies (ロ) to every shop (`scannerRule` of the Japan pack), but no shop has the
+  rule yet: Pantry has no template. Until a shop adopts the rule, a photo after about 7
+  business days is not a valid scanner record, and the paper stays the original (Q24). The
+  NTA sample is `スキャナによる電子保存規程` (`0021006-031_a.docx`, page of sample rules).
+- Other facts of the same Q&A: a smartphone photo counts as a scan (Q5); 200 dpi is 2,338 ×
+  1,654 pixels for A4, about 3.87 million (Q26); colour is 256 levels for each of red, green
+  and blue (Q5). A record of each version replaces the time stamp only when it shows that
+  the input was in the period, for example the time of a server that follows NTP (Q31): the
+  engine stores the arrival time from the Worker clock.
 - **A photo never stops or delays an expense.** A photo with too few pixels, or one after
   the input period, posts its entry as any other. Its document only gets the silent mark
   `copy`, and the paper stays the original. There is no refusal, no warning and no question
@@ -1064,7 +1075,24 @@ Each phase ships alone and is useful alone.
    safe, the Register entry, the posting from the feed through the queue of Books with a
    draft on a failure and a retry when the engine does not answer, store
    credit, shipping and export lines, one rate, channel and day function,
-   `day_close_read` and `day_close_propose`.
+   `day_close_read` and `day_close_propose`. The slices, in this order (13 December 2026):
+   1. One rate, one channel and one day: `lineRate` moves into the commerce contract, so the
+      receipt and the day summary give the same rate; the sales timeline counts a counter
+      sale only for a `point_of_sale` channel, with marketplace and agent orders apart;
+      `sales_read` and Sales today use the day of the shop's time zone.
+   2. The engine close: `commerce.close-shop-day.v1`, `shop_day_close`, the window, the
+      summary by rate, channel and tender, `day_already_closed`, `shop_hours_not_set` and
+      the feed event `shop_day.closed`, with the commerce spec in the same commit.
+   3. The Close the day sheet: the cash step and the summary step, the entry from the
+      Register, `day_close_read` and `day_close_propose` (capability
+      `commerce.day_close.record`, with its backfill).
+   4. Books posts the day: the queue of Books with its dead-letter queue, the feed drain,
+      the entries of a day (sales, refunds, the cash count, cash paid from the drawer,
+      cash to the safe), a draft on a refusal, a retry when the engine does not answer,
+      the days that the queue gave up on the Books page, and the idle tenant journey.
+   5. Store credit and gift cards, shipping, export sales and duty, disputes, and a
+      capture with no order.
+      The proof `day-close.test.ts` grows with each slice.
 3. **Purchases, payouts and stock.** The supplier T-number and the invoice state by date,
    invoices from the Inbox as documents (電子取引) that a person confirms, the lot cost
    through Kitchen, each payout entry type and the fees, disputes, the month-end stock. The

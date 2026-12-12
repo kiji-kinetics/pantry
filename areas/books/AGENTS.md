@@ -4,9 +4,9 @@ The books of the shop in the ledger engine: the Pantry adapter of [Plan
 110](../../docs/plan-110-daily-close-and-accountant-pack.md). Read [the root
 guide](../../AGENTS.md) first; this file adds only what is particular to this area.
 
-- **Specs:** none yet. The engine's API is [the ledger spec](../../services/ledger/docs/spec.md);
-  `pnpm lint:ledger-spec` keeps its route table equal to the contract. When phase 1 is in
-  production, its content goes into a spec of this folder.
+- **Specs:** [BKS-01](../../docs/specs/areas/books/01-books.md) describes what this area does.
+  The engine's API is [the ledger spec](../../services/ledger/docs/spec.md);
+  `pnpm lint:ledger-spec` keeps its route table equal to the contract.
 - **Packages:** `@kiji-kinetics/area-books` (`server/` for the Worker, `ui/` for the Portal) and
   `@kiji-kinetics/area-books-contract` (`contract/`). The engine is `services/ledger` (the Worker
   `pantry-ledger`) with `@kiji-kinetics/ledger-contracts` and `@kiji-kinetics/ledger-client`.

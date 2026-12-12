@@ -320,10 +320,10 @@ No `deleteAll`: the life row and the installation stay as the tombstone, for eve
 the provision answers `books_erased` (the id is never used again), the erase answers its first
 result and lists the prefix again for a file that a stopped `add_document` left, and each
 other route answers `books_erased`. The purge of a Pantry Organisation (ORG-01) calls the
-erase before it erases the binding row; until Plan 110 phase 4, Pantry does not start the
-purge of an Organisation whose books are set up. The books are legal records for up to 10 years: Plan
-110 phase 4 adds the archive rule of Pantry before the purge, and the pack of each closed
-month in R2 and the export are the backup.
+erase before it erases the binding row. Pantry does not start the purge of an Organisation
+whose books are set up until the owner answers after the archive (BKS-01). The books are
+legal records for up to 10 years: the shop's copy is the pack of each month that the owner
+downloads, and the export moves the books. The engine keeps no other backup.
 
 ## 8. Routes
 
