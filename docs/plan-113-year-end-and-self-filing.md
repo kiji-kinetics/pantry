@@ -311,15 +311,14 @@ fixture. A fake outside service only records calls and answers them.
 
 ### D6 — The exports of Plan 110 for accounting software
 
-- **Recommendation:** stop them until a paying shop asks. Phase 4 of Plan 110 writes the
-  journal in the formats of freee, Money Forward and Yayoi, and phases 8 to 10 connect to
-  freee, Money Forward and Xero. Each one serves software that the shop no longer needs.
-- **Keep:** the archive download of phase 4, because the retention rule and the delete rule
-  need it, and one plain journal CSV for a shop that still has an accountant.
-- **Cost:** none. It saves about 5 days for the three writers and about 15 days for the
-  connectors.
-- **Default:** the writers and the connectors wait. Plan 110 changes only on the owner's
-  word.
+- **Decided (owner, 12 December 2026):** they stop until a paying shop asks. Phase 4 of
+  Plan 110 planned the journal in the formats of freee, Money Forward and Yayoi, and phases
+  8 to 10 planned connections to freee, Money Forward and Xero. Each one serves software
+  that the shop no longer needs.
+- **Stays:** the archive download of phase 4, because the retention rule and the delete rule
+  need it, and one plain journal CSV for a shop that still has an accountant. The reference
+  of the three import formats also stays, for the day that a shop asks.
+- **Saved:** about 5 days for the three writers and about 15 days for the connectors.
 
 ## Not in this plan
 
