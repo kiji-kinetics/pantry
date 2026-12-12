@@ -15,6 +15,8 @@ async (page) => {
   // 4. Aiko selects a cell: Ben sees its border and her name tag.
   // 5. Mina shows as a chip on Aiko's page, with no cell.
   // 6. Aiko's window loses the focus: her pointer leaves Ben's page.
+  // 7. Ben follows Aiko (Plan 111, phase 4). She opens the ingredients:
+  //    his page opens them too. A key of Ben stops the follow.
   const WORKER = "http://127.0.0.1:8811";
   const PORTAL = "http://127.0.0.1:3111";
   const fixtures = JOURNEY_FIXTURES;
@@ -208,6 +210,30 @@ async (page) => {
       (pointers) => !pointers.some((pointer) => pointer.name === "Owner"),
       3_000,
     );
+
+    // 7. Ben follows Aiko; she opens the ingredients.
+    await ben.mouse.move(400, 300);
+    await ben.mouse.wheel(0, -3000);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const chip = ben.locator('.sheet-people button.sheet-peer-avatar[aria-label^="Owner"]');
+    const box = await chip.boundingBox();
+    await ben.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await ben.getByRole("menuitem", { name: "Follow Owner" }).click();
+    await ben.locator(".sheet-follow-tag").waitFor({ state: "visible" });
+    await aiko.locator('[data-surface-target="tab:supplies"]').first().click();
+    await until(
+      "Ben's page opens the sheet that Aiko opened",
+      () =>
+        ben
+          .locator('[data-surface-target="tab:supplies"]')
+          .first()
+          .getAttribute("aria-selected"),
+      (selected) => selected === "true",
+    );
+    await capture(ben, "costs-follow-ben");
+    await ben.keyboard.press("Shift");
+    await ben.locator(".sheet-follow-tag").waitFor({ state: "detached" });
+    check("a key of the follower stops the follow", true);
     return { result: "passed", checks, captures, frames: { aiko: aikoFrames, ben: benFrames } };
   } catch (error) {
     await capture(aiko, "failed-aiko").catch(() => {});

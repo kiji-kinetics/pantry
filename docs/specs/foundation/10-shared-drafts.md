@@ -165,7 +165,15 @@ to the spec of its area.
   same person (`selfUserId`). Its chip shows.
 - `SheetPeople` shows a chip for each person and each agent in the room, and the words
   of the connection when they say more than "Synced". A click on the chip of a person
-  with a selection goes to the place of that person.
+  with a selection goes to the place of that person. With a `SheetFollower`, the click
+  opens a menu instead: "Go to <place>" and "Follow <name>".
+- Follow (`sheet-follow.tsx`, Plan 111 phase 4) is client code only: it reads the
+  selection that the room sends already. `SheetFollowFrame` takes the page to each new
+  place of the person (the page's `go` changes the sheet, the month or the tab, then
+  the cell comes into view), and draws a line in the colour of that person around the
+  surface with "Following Aiko" and **Stop**. A scroll, a click or a key of the
+  follower stops it, and so does the leave of the person. A class page holds a
+  `SheetFollower` as a field (Costs); `useSheetRoom` holds one for a presence room.
 - `SheetPointers` shows the pointer of each other person: an arrow and a name label in
   the colour of the person. A pointer with an anchor shows on the cell of that key on
   this page, wherever the cell is here, and stays on it when the page scrolls or when
@@ -228,9 +236,10 @@ has no document, no sync and no storage.
 - In the Portal, `PresenceClient` (`portal/presence-client.ts`) is the client of such a
   room. It and the document client share `RoomPresence` (in `document-client.ts`): the
   socket, the pointer tracker and the people of the room. A sheet page uses it through
-  `useSheetRoom` (`portal/sheet-room.tsx`): the page says where the person is and what
-  an event means; the hook follows the focused cell, and `SheetRoomPeople` and
-  `SheetRoomLayer` draw the chips, the pointers and the cell marks.
+  `useSheetRoom` (`portal/sheet-room.tsx`): the page says where the person is, how to
+  go to the place of another person, and what an event means; the hook follows the
+  focused cell, and `SheetRoomPeople` and `SheetRoomLayer` draw the chips, the
+  pointers, the cell marks and the line of a follow.
 - The idle cost: an open writes the sweep row and sets its alarm, a pointer and a
   selection write no row, and the sweep after the last close deletes the row and arms
   no alarm (`e2e/idle-tenant-cost.test.ts`).
@@ -360,6 +369,7 @@ has no document, no sync and no storage.
 - **Portal.** `packages/collaboration/portal/`: `document-client.ts`,
   `presence-client.ts`, `text-client.ts`, `socket-liveness.ts`, `pointer-tracker.ts`,
   `participant-colors.ts`, `draft-presence.tsx`, `sheet-presence.tsx`, `sheet-room.tsx`,
+  `sheet-follow.tsx`,
   `sheet-pointer-release.ts`, `agent-cursors.tsx` and `draft-leave-dialog.tsx`. The description editor and its Slack thread control
   (`slack-thread-control.tsx`, with its requests in `requests.ts`) are in
   `areas/commerce/ui/features/commerce/description-draft/`.

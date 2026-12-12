@@ -300,8 +300,12 @@ person, while the typed row stays. `browser-recipes.js` is the journey of the Re
 "/kitchen-preview.html?page=recipes" --artifacts output/playwright/plan-111/recipes`):
 the cell mark and the pointer on the same recipe, a save of the other person that shows
 "… saved a new revision" with **Load it** while the typed quantity stays, and a click on
-a chip that opens the recipe of that person. The recipes of the preview live in each
-page, so the fixture Worker sends the signal of the save (`/test/recipes/changed`).
+a chip that opens the recipe of that person, and a follow that opens the next recipe of
+that person until Escape. The recipes of the preview live in each page, so the fixture
+Worker sends the signal of the save (`/test/recipes/changed`). `browser-follow.js` (with
+`--entry /books-preview.html`) is the follow on the Books page: the follower's page goes
+to the month and the cell of the other person, and a scroll stops it. The Costs journey
+ends with a follow to another sheet of the workbook.
 
 ### Journeys on real services
 

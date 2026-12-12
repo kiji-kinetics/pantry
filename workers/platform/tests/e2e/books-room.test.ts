@@ -279,7 +279,14 @@ it(
 
     // No frame of the room carries a memo, a payee or an amount.
     const frames = [...ownerOn.frames, ...adminOn.frames].join("\n");
-    for (const content of ["Water of November", "Milk", "Corner shop", "8080"])
+    // (A number such as 8080 can be a part of a time or an id, so the check
+    // looks for the field of an amount, not for its digits.)
+    for (const content of [
+      "Water of November",
+      "Milk",
+      "Corner shop",
+      '"amount"',
+    ])
       expect(frames).not.toContain(content);
 
     // 8. The admin's role ends: the next access check ends the admin's

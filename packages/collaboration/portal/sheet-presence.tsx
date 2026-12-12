@@ -8,7 +8,9 @@ import {
 } from "@kiji-kinetics/collaboration";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
+import { ActionMenu } from "@kiji-kinetics/ui/action-menu";
 import type { DocumentParticipant } from "./document-client";
+import type { SheetFollower } from "./sheet-follow";
 import { participantColor, participantColors } from "./participant-colors";
 import type { PointerAnchorFinder } from "./pointer-tracker";
 import { SHEET_POINTER_ANCHORS_SENT } from "./sheet-pointer-release";
@@ -30,6 +32,9 @@ const MESSAGES = defineMessages({
     editing: (name: string) => `${name} · editing`,
     you: (name: string) => `${name} (you)`,
     jump: (name: string, place: string) => `${name} · ${place} (click to jump)`,
+    at: (name: string, place: string) => `${name} · ${place}`,
+    goTo: (place: string) => `Go to ${place}`,
+    follow: (name: string) => `Follow ${name}`,
     liveUnsaved: (live: number, unsaved: number) =>
       `${live > 0 ? `${live} live · ` : ""}${unsaved} unsaved`,
     liveStatus: (live: number, status: string) => `${live} live · ${status}`,
@@ -47,6 +52,9 @@ const MESSAGES = defineMessages({
     editing: (name) => `${name} · 編集中`,
     you: (name) => `${name}（あなた）`,
     jump: (name, place) => `${name} · ${place}（クリックで移動）`,
+    at: (name, place) => `${name} · ${place}`,
+    goTo: (place) => `${place}へ移動`,
+    follow: (name) => `${name}さんをフォロー`,
     liveUnsaved: (live, unsaved) =>
       `${live > 0 ? `${live}人が参加中 · ` : ""}未保存 ${unsaved}件`,
     liveStatus: (live, status) => `${live}人が参加中 · ${status}`,
@@ -193,6 +201,8 @@ export function SheetPeople<Selection extends SheetSelection>(
     /** Where a person is, in the words of the page. */
     placeLabel: (selection: Selection) => string;
     onJump: (participant: SheetParticipant<Selection>) => void;
+    /** With a follower, a chip offers Follow beside the jump (Plan 111). */
+    follower?: SheetFollower;
     onRetry: () => void;
   }>,
 ): React.ReactNode {
@@ -260,10 +270,48 @@ export function SheetPeople<Selection extends SheetSelection>(
                 </span>
               );
             }
-            const tooltip = words.jump(
-              participant.displayName,
-              props.placeLabel(selection),
-            );
+            const place = props.placeLabel(selection);
+            const follower = props.follower;
+            if (follower !== undefined) {
+              const label = words.at(participant.displayName, place);
+              return (
+                <ActionMenu
+                  key={participant.sessionId}
+                  label={label}
+                  align="end"
+                  trigger={
+                    <button
+                      type="button"
+                      className="sheet-peer-avatar is-clickable"
+                      style={{ backgroundColor: color }}
+                      title={label}
+                      aria-label={label}
+                    >
+                      {initials}
+                    </button>
+                  }
+                  sections={[
+                    {
+                      id: "person",
+                      items: [
+                        {
+                          id: "go",
+                          label: words.goTo(place),
+                          onSelect: () => props.onJump(participant),
+                        },
+                        {
+                          id: "follow",
+                          label: words.follow(participant.displayName),
+                          onSelect: () =>
+                            follower.follow(participant.sessionId),
+                        },
+                      ],
+                    },
+                  ]}
+                />
+              );
+            }
+            const tooltip = words.jump(participant.displayName, place);
             return (
               <button
                 key={participant.sessionId}

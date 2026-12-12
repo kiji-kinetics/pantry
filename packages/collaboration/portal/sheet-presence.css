@@ -286,3 +286,31 @@
   top: auto;
   bottom: 100%;
 }
+
+/* Follow a person (Plan 111): a line in the colour of that person around
+   the surface, and the words with Stop at the foot of the window. */
+.sheet-follow-frame {
+  position: absolute;
+  inset: -6px;
+  z-index: 6;
+  border: 2px solid var(--sheet-follow-color);
+  border-radius: 14px;
+  pointer-events: none;
+}
+.sheet-follow-tag {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 4px 16px;
+  border-radius: 999px;
+  background: var(--sheet-follow-color);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+  transform: translateX(-50%);
+  pointer-events: auto;
+}

@@ -13,8 +13,10 @@ async (page) => {
   // 4. Ben types a quantity. Aiko saves a new revision: Ben's page shows
   //    "Owner saved a new revision of …" with Load it, and his typed
   //    quantity stays. Load it keeps it too.
-  // 5. Ben closes his sheet and clicks Aiko's chip: his page opens her recipe
-  //    and shows her cell.
+  // 5. Ben closes his sheet and goes to Aiko's place from her chip: his page
+  //    opens her recipe and shows her cell.
+  // 6. Ben follows Aiko. She opens another recipe: his page opens it too.
+  //    Ben presses Escape: the follow stops.
   const WORKER = "http://127.0.0.1:8811";
   const PORTAL = "http://127.0.0.1:3111";
   const fixtures = JOURNEY_FIXTURES;
@@ -226,10 +228,47 @@ async (page) => {
       (count) => count === 0,
     );
     await aiko.locator(`[data-sheet-key="${first}"]`).focus();
-    await ben.locator(".sheet-peer-avatar.is-clickable").first().click();
+    const chip = ben.locator(".sheet-peer-avatar.is-clickable").first();
+    await chip.click();
+    await ben.getByRole("menuitem", { name: /^Go to / }).click();
     await ben.locator(`[data-sheet-key="${first}"]`).waitFor({ state: "visible" });
     check("Ben's page opened Aiko's recipe from her chip", true, recipeId);
     await capture(ben, "recipes-jump-ben");
+
+    // 6. Ben follows Aiko; she opens the second recipe. (The chips are at
+    //    the top of the page: Ben scrolls up to them first.)
+    await ben.mouse.move(500, 400);
+    await ben.mouse.wheel(0, -3000);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    // A press and a release where the chip is, as a person clicks it.
+    const box = await chip.boundingBox();
+    await ben.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await ben.getByRole("menuitem", { name: "Follow Owner" }).click();
+    await ben.locator(".sheet-follow-tag").waitFor({ state: "visible" });
+    await until(
+      "the menu closes after Follow",
+      () => ben.locator('[role="menu"]').count(),
+      (count) => count === 0,
+      3_000,
+    );
+    const next = aiko.locator(".recipe-list-item").nth(1);
+    const nextPanel = await next.getAttribute("aria-controls");
+    await next.click();
+    await aiko
+      .locator(`#${nextPanel} [data-sheet-key$=":quantity"]`)
+      .first()
+      .click();
+    await ben.locator(`#${nextPanel}`).waitFor({ state: "visible" });
+    check("Ben's page opened the recipe that Aiko opened", true, nextPanel);
+    check(
+      "no chip menu stays open on Ben's page",
+      (await ben.locator('[role="menu"]').count()) === 0,
+      await ben.locator('[role="menu"]').evaluateAll((nodes) => nodes.map((node) => node.outerHTML.slice(0, 300))),
+    );
+    await capture(ben, "recipes-follow-ben");
+    await ben.keyboard.press("Escape");
+    await ben.locator(".sheet-follow-tag").waitFor({ state: "detached" });
+    check("Escape stops the follow", true);
     return { result: "passed", checks, captures };
   } catch (error) {
     await capture(aiko, "recipes-failure-aiko").catch(() => {});

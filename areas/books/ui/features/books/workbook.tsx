@@ -196,6 +196,15 @@ export function Workbook(
         : draft.entryId === null
           ? "new"
           : `entry:${draft.entryId}`,
+    go: (nextMonth, nextSheet) => {
+      if (months.includes(nextMonth)) setMonth(nextMonth);
+      if (
+        nextSheet === "journal" ||
+        nextSheet === "accounts" ||
+        nextSheet === "documents"
+      )
+        setSheet(nextSheet);
+    },
     read: (shown) => {
       if (shown) setChanges((count) => count + 1);
       void props.reload();
@@ -543,15 +552,6 @@ export function Workbook(
                 ? text.documents
                 : text.journal
           }
-          onJump={(nextMonth, nextSheet) => {
-            if (months.includes(nextMonth)) setMonth(nextMonth);
-            if (
-              nextSheet === "journal" ||
-              nextSheet === "accounts" ||
-              nextSheet === "documents"
-            )
-              setSheet(nextSheet);
-          }}
         />
         <SheetHistoryButtons
           canUndo={!busy && history.canUndo}

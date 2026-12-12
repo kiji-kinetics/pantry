@@ -137,6 +137,8 @@ import {
 import {
   CostsPresenceBar,
   SheetCellPeerTag,
+  SheetFollower,
+  SheetFollowFrame,
   SheetPointers,
   buildCostsPresence,
   sheetPeerCellStyle,
@@ -243,6 +245,8 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
   state: State = { kind: "loading" };
   private mounted = false;
   private readonly surfaceRef = React.createRef<HTMLDivElement>();
+  /** Whom the page follows (Plan 111, phase 4). */
+  private readonly follower = new SheetFollower();
   private sheetClient: CostsSheetClient | null = null;
   private initialSyncSeen = false;
   private lastObservedSavedAt: string | null = null;
@@ -1248,6 +1252,15 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           participants={state.sheetView.participants}
           colorBySession={presence.colorBySession}
         />
+        <SheetFollowFrame
+          follower={this.follower}
+          participants={state.sheetView.participants}
+          colorBySession={presence.colorBySession}
+          surface={this.surfaceRef}
+          go={(selection) => {
+            if (selection.sheet !== state.tab) this.selectTab(selection.sheet);
+          }}
+        />
 
         <div className="costs-workspace-split">
           <div className="costs-page-canvas">
@@ -1279,6 +1292,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                 presence={presence}
                 unsavedCount={dirtyInfo.totalDirtyCount + dirtyRecipeKeys.size}
                 onJumpToTab={(sheet) => this.selectTab(sheet)}
+                follower={this.follower}
                 onRetry={() => this.sheetClient?.retry()}
                 actions={headerActions}
               />

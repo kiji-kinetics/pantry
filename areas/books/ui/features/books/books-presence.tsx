@@ -57,6 +57,12 @@ const BOOKS_ROOM_PROTOCOL = createPresenceProtocol<
 /** How long the page waits after a `changed` frame, for the frames after it. */
 const CHANGED_WAIT_MS = 300;
 
+/** The month and the sheet of a selection's `sheet` (`2026-12/journal`). */
+function placeOf(selection: BooksSelection): BooksPlace {
+  const [month = "", sheet = ""] = selection.sheet.split("/");
+  return { month, sheet };
+}
+
 /** The row of a cell key, as `editing` names it: `entry:<id>`, `draft:<id>`. */
 function rowOfKey(cellKey: string): string | null {
   const [kind, id] = cellKey.split(":");
@@ -80,7 +86,8 @@ export type BooksRoom = SheetRoom<BooksSelection> &
  * The page's place in the Books room. `editing` is the row that the person
  * types in: `entry:<id>` for an entry, `"new"` for a new entry, or null; a
  * focused row that waits counts too. `read` reads the books again, and the
- * month when `month` is true.
+ * month when `month` is true. `go` shows a month and a sheet, for a jump to
+ * another person and a follow.
  */
 export function useBooksRoom(
   input: Readonly<{
@@ -89,6 +96,7 @@ export function useBooksRoom(
     place: BooksPlace;
     editing: string | null;
     read: (month: boolean) => void;
+    go: (month: string, sheet: string) => void;
   }>,
 ): BooksRoom {
   const latest = React.useRef(input);
@@ -137,6 +145,10 @@ export function useBooksRoom(
       if (count > 1) latest.current.read(true);
     },
     event: (event) => changed(event.month),
+    go: (selection) => {
+      const place = placeOf(selection);
+      latest.current.go(place.month, place.sheet);
+    },
   });
 
   // The last other person who edited each row, for a save that the engine
@@ -166,14 +178,9 @@ export function BooksPeople(
   props: Readonly<{
     room: BooksRoom;
     sheetLabel: (sheet: string) => string;
-    onJump: (month: string, sheet: string, cellKey: string | null) => void;
   }>,
 ): React.ReactNode {
   const text = useMessages(MESSAGES);
-  const placeOf = (selection: BooksSelection) => {
-    const [month = "", sheet = ""] = selection.sheet.split("/");
-    return { month, sheet };
-  };
   return (
     <SheetRoomPeople
       room={props.room}
@@ -187,10 +194,6 @@ export function BooksPeople(
         return selection.editing === BOOKS_NEW_ENTRY
           ? `${words} (${text.newEntry})`
           : words;
-      }}
-      onJump={(selection) => {
-        const place = placeOf(selection);
-        props.onJump(place.month, place.sheet, selection.cellKey);
       }}
     />
   );

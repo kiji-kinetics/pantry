@@ -3,8 +3,10 @@
 Status: accepted by the owner on 11 December 2026, with the default of each decision (see
 "Decisions of the owner"). Phase 1 is on `dev` (`7fdd1b5b1`, 12 December 2026), with the
 pointer anchor in its first release (read only). Phase 2 (the Books) is on `dev` too
-(`b19735a30`). Phase 3 (the recipe sheets) is built on the branch
-`plan-111-sheet-multiplayer`; phase 4 is not built. Nothing is released. Phase 2
+(`b19735a30`). Phases 3 (the recipe sheets) and 4 (Follow) are on `dev` too (12 December
+2026). Nothing is released. Open: the release of phases 1 to 4; then, one day or more after
+that release, the second release of the pointer anchor (`SHEET_POINTER_ANCHORS_SENT` set to
+true, a release of its own). Phase 2
 measured three facts that differ from this plan; each line below gives the measured number:
 the `changed` frame carries no sequence number, an open writes two rows, and a check of
 access reads about five D1 statements. The facts are from `origin/dev` `79b52b1bb`. This plan follows Plan 110 (the Books)
@@ -243,7 +245,10 @@ most two times in 10 s, not 40 times a second. Costs gets this too.
   month, the sheet or the tab and scrolls the cell of that person into view.
 - A line in the colour of the person runs around the sheet, with "Following Aiko" and
   **Stop**. A scroll, a click, a key or Esc of the follower stops it.
-- It is client code only. It reads the selection that the room sends already.
+- It is client code only. It reads the selection that the room sends already. Built: the
+  chip opens a menu, "Go to <place>" and "Follow <name>", on the Books, Costs and the
+  Recipes page (`sheet-follow.tsx` of the module). The words and Stop are at the foot of
+  the window, so that they stay in view while the page moves.
 
 ### 7. Text, layers and access
 

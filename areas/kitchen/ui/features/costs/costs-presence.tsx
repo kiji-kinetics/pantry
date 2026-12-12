@@ -7,6 +7,7 @@ import {
   type SheetPeer,
   type SheetPresence,
 } from "@kiji-kinetics/collaboration/portal/sheet-presence";
+import type { SheetFollower } from "@kiji-kinetics/collaboration/portal/sheet-follow";
 import type { CostsSheetTab } from "@kiji-kinetics/costs-sheet-crdt";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { COSTS_CHAIN_MESSAGES } from "./costs-chain-messages";
@@ -25,6 +26,10 @@ export {
   SheetTabPeers,
   sheetPeerCellStyle,
 } from "@kiji-kinetics/collaboration/portal/sheet-presence";
+export {
+  SheetFollower,
+  SheetFollowFrame,
+} from "@kiji-kinetics/collaboration/portal/sheet-follow";
 
 /** The other people and the agents of the workbook, by cell and by sheet. */
 export type CostsPresenceIndex = SheetPresence<CostsSheetTab>;
@@ -71,6 +76,8 @@ export function CostsPresenceBar(
     presence: CostsPresenceIndex;
     unsavedCount?: number;
     onJumpToTab: (sheet: CostsSheetTab) => void;
+    /** Whom the page follows (Plan 111, phase 4). */
+    follower: SheetFollower;
     onRetry: () => void;
     actions?: React.ReactNode;
   }>,
@@ -122,6 +129,7 @@ export function CostsPresenceBar(
           if (participant.selection !== null)
             props.onJumpToTab(participant.selection.sheet);
         }}
+        follower={props.follower}
         onRetry={props.onRetry}
       />
       {props.actions}

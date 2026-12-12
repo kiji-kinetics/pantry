@@ -248,10 +248,16 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       if (shown.get(recipe.recipeId) !== recipe.revision)
         this.revised({ kind: "changed", recipeId: recipe.recipeId, by: null });
   }
-  /** Shows the sheet of a row that the room names, from a chip. */
+  /**
+   * Shows the sheet of a row that the room names: a jump from a chip, or
+   * each place of a person whom the page follows. A row that is open stays
+   * as it is, so a follow moves only to the cell.
+   */
   showRow(id: string): void {
-    this.showCard(null);
-    this.show(id);
+    const state = this.state;
+    if (state.kind !== "ready") return;
+    if (state.card !== null) this.showCard(null);
+    if (state.open !== rowOf(entriesOf(state), id)) this.show(id);
   }
   /** The name of a row as it is saved: a recipe, or a set of flavours. */
   rowName(id: string): string {
@@ -1018,7 +1024,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
               label={text.room.region}
               listLabel={text.title}
               rowName={this.rowName.bind(this)}
-              onJump={this.showRow.bind(this)}
             />
             {this.props.canEdit && (
               <button
@@ -1163,6 +1168,7 @@ export function RecipesPage(props: Props): React.ReactNode {
     open,
     changed: (event) => workspace.current?.revised(event),
     rejoined: () => void workspace.current?.checkRevisions(),
+    show: (row) => workspace.current?.showRow(row),
   });
   return (
     <div ref={surface} className="recipes-room">

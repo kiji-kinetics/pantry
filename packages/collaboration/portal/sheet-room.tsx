@@ -5,6 +5,12 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { webSocketUrl } from "./document-client";
 import { PresenceClient, type PresenceState } from "./presence-client";
 import {
+  revealSheetCell,
+  SheetFollowFrame,
+  useSheetFollower,
+  type SheetFollower,
+} from "./sheet-follow";
+import {
   buildSheetPresence,
   sheetCellAnchor,
   sheetCellMarks,
@@ -29,16 +35,18 @@ const MESSAGES = defineMessages({
   ja: { failed: "ほかの人の表示が止まりました。" },
 });
 
-/** How long a jump to a cell waits for the page to show the cell. */
-const JUMP_WAIT_MS = 5_000;
-
 export type SheetRoom<Selection> = Readonly<{
   state: PresenceState<Selection>;
   /** The `data-sheet-key` of the focused cell of the surface, or null. */
   cellKey: string | null;
+  surface: React.RefObject<HTMLElement | null>;
   retry(): void;
-  /** Scrolls the cell into view when the page shows it. */
-  reveal(cellKey: string): void;
+  /** Takes the page to the place of a selection and shows its cell. */
+  jump(selection: Selection): void;
+  /** Whom the page follows (Plan 111, phase 4). */
+  follower: SheetFollower;
+  /** Takes the page to the sheet of a selection. */
+  go(selection: Selection): void;
 }>;
 
 const INITIAL: PresenceState<never> = {
@@ -51,7 +59,9 @@ const INITIAL: PresenceState<never> = {
 /**
  * The page's place in its room. `path` is the path of the socket. The room
  * gets `selection(cellKey)` again after each render that changes it; `event`
- * and `joined` get the events of the room and each join of the socket.
+ * and `joined` get the events of the room and each join of the socket. `go`
+ * takes the page to the sheet of another person's selection, for a jump and
+ * a follow.
  */
 export function useSheetRoom<
   Selection extends SheetSelection,
@@ -64,6 +74,7 @@ export function useSheetRoom<
     selection(cellKey: string | null): Selection | null;
     event(event: Event): void;
     joined?(count: number): void;
+    go(selection: Selection): void;
   }>,
 ): SheetRoom<Selection> {
   const [state, setState] = React.useState<PresenceState<Selection>>(INITIAL);
@@ -71,7 +82,7 @@ export function useSheetRoom<
   const client = React.useRef<PresenceClient<Selection, Event> | null>(null);
   const latest = React.useRef(input);
   latest.current = input;
-  const jump = React.useRef<{ cellKey: string; until: number } | null>(null);
+  const follower = useSheetFollower();
   const { path, protocol, surface } = input;
 
   React.useEffect(() => {
@@ -115,30 +126,18 @@ export function useSheetRoom<
     client.current?.select(latest.current.selection(cellKey));
   });
 
-  // A jump waits until the page shows the cell of the person.
-  React.useEffect(() => {
-    const target = jump.current;
-    const element = surface.current;
-    if (target === null || element === null) return;
-    if (Date.now() > target.until) {
-      jump.current = null;
-      return;
-    }
-    const cell = element.querySelector<HTMLElement>(
-      `[data-sheet-key="${CSS.escape(target.cellKey)}"]`,
-    );
-    if (cell === null) return;
-    jump.current = null;
-    cell.scrollIntoView({ block: "nearest", inline: "nearest" });
-  });
-
   return {
     state,
     cellKey,
+    surface,
     retry: () => client.current?.retry(),
-    reveal: (key) => {
-      jump.current = { cellKey: key, until: Date.now() + JUMP_WAIT_MS };
+    jump: (selection) => {
+      latest.current.go(selection);
+      if (selection.cellKey !== null)
+        revealSheetCell(surface, selection.cellKey);
     },
+    follower,
+    go: (selection) => latest.current.go(selection),
   };
 }
 
@@ -150,16 +149,14 @@ export function sheetRoomPresence<Selection extends SheetSelection>(
 }
 
 /**
- * The chips of the people in the room, for the heading of the page. A click
- * on a chip shows the place of that person: `onJump` goes there, and the
- * cell comes into view when the page shows it.
+ * The chips of the people in the room, for the heading of the page. A chip
+ * offers to go to the place of that person, and to follow that person.
  */
 export function SheetRoomPeople<Selection extends SheetSelection>(
   props: Readonly<{
     room: SheetRoom<Selection>;
     label: string;
     placeLabel: (selection: Selection) => string;
-    onJump: (selection: Selection) => void;
   }>,
 ): React.ReactNode {
   const text = useMessages(MESSAGES);
@@ -184,11 +181,9 @@ export function SheetRoomPeople<Selection extends SheetSelection>(
         colorBySession={sheetRoomPresence(room).colorBySession}
         placeLabel={props.placeLabel}
         onJump={(participant) => {
-          const selection = participant.selection;
-          if (selection === null) return;
-          if (selection.cellKey !== null) room.reveal(selection.cellKey);
-          props.onJump(selection);
+          if (participant.selection !== null) room.jump(participant.selection);
         }}
+        follower={room.follower}
         onRetry={room.retry}
       />
     </div>
@@ -197,8 +192,8 @@ export function SheetRoomPeople<Selection extends SheetSelection>(
 
 /**
  * The pointers of the other people on `sheet` and the marks of the cells
- * that they selected, with the page's own `marks`. Its parent is the
- * surface of the room.
+ * that they selected, with the page's own `marks`, and the line of a
+ * follow. Its parent is the surface of the room.
  */
 export function SheetRoomLayer<Selection extends SheetSelection>(
   props: Readonly<{
@@ -222,6 +217,13 @@ export function SheetRoomLayer<Selection extends SheetSelection>(
           (participant) => participant.selection?.sheet === sheet,
         )}
         colorBySession={presence.colorBySession}
+      />
+      <SheetFollowFrame
+        follower={room.follower}
+        participants={room.state.participants}
+        colorBySession={presence.colorBySession}
+        surface={room.surface}
+        go={room.go}
       />
     </>
   );

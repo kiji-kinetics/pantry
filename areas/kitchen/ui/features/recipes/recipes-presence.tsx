@@ -41,7 +41,8 @@ export type RecipeRoom = SheetRoom<RecipeSheetSelection> &
  * The page's place in the room of the Recipes page. `open` is the row whose
  * sheet is open, or null for the list. `changed` gets each new revision;
  * `rejoined` runs after each open of the socket after the first, when a
- * revision may have come while the socket was closed.
+ * revision may have come while the socket was closed. `show` opens the
+ * sheet of a row, for a jump to another person and a follow.
  */
 export function useRecipeRoom(
   input: Readonly<{
@@ -50,6 +51,7 @@ export function useRecipeRoom(
     open: string | null;
     changed(event: RecipeSheetEvent): void;
     rejoined(): void;
+    show(row: string): void;
   }>,
 ): RecipeRoom {
   const latest = React.useRef(input);
@@ -66,6 +68,9 @@ export function useRecipeRoom(
       if (count > 1) latest.current.rejoined();
     },
     event: (event) => latest.current.changed(event),
+    go: (selection) => {
+      if (selection.sheet !== LIST) latest.current.show(selection.sheet);
+    },
   });
   const { participants } = room.state;
   return {
@@ -85,7 +90,6 @@ export function RecipePeople(
     /** The name of the row whose sheet a person has open. */
     rowName(row: string): string;
     listLabel: string;
-    onJump(row: string): void;
   }>,
 ): React.ReactNode {
   return (
@@ -97,9 +101,6 @@ export function RecipePeople(
           ? props.listLabel
           : props.rowName(selection.sheet)
       }
-      onJump={(selection) => {
-        if (selection.sheet !== LIST) props.onJump(selection.sheet);
-      }}
     />
   );
 }
