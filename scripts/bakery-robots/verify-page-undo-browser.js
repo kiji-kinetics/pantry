@@ -42,6 +42,23 @@ function pageUndoOven(organisationId) {
   };
 }
 
+/**
+ * The oven on the floor plan, with the plan open. The Floor plan button is a
+ * toggle, and the page opens with the dock that the tab remembers. So the
+ * journey reads the button's state: a plan that is still drawing (its
+ * markers wait for their size) is open, and a second click would close it.
+ */
+async function showPageUndoFloorPlan(page) {
+  const toggle = page.getByRole("button", { name: "Floor plan", exact: true });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true")
+    await toggle.click();
+  const oven = page.locator(
+    '.workflow-scene [role="group"][aria-label="Equipment floor plan"] button[data-resource="bake"]',
+  );
+  await oven.waitFor();
+  return oven;
+}
+
 /** The page of one Organisation leaves, and the page of another one opens. */
 async function openPageUndoOrganisation(page, organisationId) {
   const play = page.getByRole("button", { name: "Play shift", exact: true });
@@ -53,14 +70,7 @@ async function openPageUndoOrganisation(page, organisationId) {
     window.pageUndo.mount(organisation);
   }, organisationId);
   await play.waitFor({ timeout: 60000 });
-  const map = page.locator(
-    '.workflow-scene [role="group"][aria-label="Equipment floor plan"]',
-  );
-  if (!(await map.isVisible()))
-    await page.getByRole("button", { name: "Floor plan", exact: true }).click();
-  const oven = map.locator('button[data-resource="bake"]');
-  await oven.waitFor();
-  return oven;
+  return showPageUndoFloorPlan(page);
 }
 
 function pageUndoContext(page) {
@@ -222,11 +232,7 @@ async function verifyPageUndoBrowser(page) {
   // 4. A person turns and moves the oven, and undoes the move. Then another
   // Organisation opens in the same tab.
   const redo = page.getByRole("button", { name: "Redo", exact: true });
-  await page.getByRole("button", { name: "Floor plan", exact: true }).click();
-  const oven = page.locator(
-    '.workflow-scene [role="group"][aria-label="Equipment floor plan"] button[data-resource="bake"]',
-  );
-  await oven.waitFor();
+  const oven = await showPageUndoFloorPlan(page);
   await oven.click();
   await oven.press("r");
   const marker = await oven.boundingBox();
