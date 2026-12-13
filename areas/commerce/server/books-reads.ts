@@ -73,6 +73,35 @@ export async function readShopDayClose(
 }
 
 /**
+ * The closes of the shop whose local date is from `from` to `to`, the
+ * newest first, or null when the shop has no merchant: Books reads them for
+ * a day that can be the first in its books.
+ */
+export async function readShopDayCloses(
+  input: BooksReadScope & Readonly<{ from: string; to: string }>,
+): Promise<Result<readonly CommerceShopDayCloseV1[] | null, Unavailable>> {
+  const shop = await shopMerchant(input);
+  if (!shop.ok) return shop;
+  return shop.value === null
+    ? { ok: true, value: null }
+    : listCloses(shop.value, input);
+}
+
+/** The closes of the dates from `from` to `to`, the newest first. */
+async function listCloses(
+  shop: Readonly<{ client: CommerceAdminClient; merchantId: string }>,
+  dates: Readonly<{ from: string; to: string }>,
+): Promise<Result<readonly CommerceShopDayCloseV1[], Unavailable>> {
+  const closes = await shop.client.listShopDayCloses(shop.merchantId, {
+    from: dates.from,
+    to: dates.to,
+  });
+  return closes.ok
+    ? { ok: true, value: closes.value.closes }
+    : { ok: false, error: "commerce_unavailable" };
+}
+
+/**
  * The payouts that arrive in a window of calendar days, with the sums of the
  * entries of each payout that the engine read; null when the shop has no
  * merchant. Each read may read the entries of up to 32 more payouts.
@@ -125,11 +154,8 @@ export async function readMonthShopDays(
   if (!shop.ok) return shop;
   if (shop.value === null) return { ok: true, value: null };
   const { client, merchantId } = shop.value;
-  const closes = await client.listShopDayCloses(merchantId, {
-    from: input.from,
-    to: input.to,
-  });
-  if (!closes.ok) return { ok: false, error: "commerce_unavailable" };
+  const closes = await listCloses(shop.value, input);
+  if (!closes.ok) return closes;
   // A shop with no hours or no sale has no open day.
   const open = await client.readShopDay(merchantId);
   if (!open.ok && !(open.error.kind === "http" && open.error.status === 409))
@@ -154,7 +180,7 @@ export async function readMonthShopDays(
   return {
     ok: true,
     value: {
-      closes: [...closes.value.closes].sort((left, right) =>
+      closes: [...closes.value].sort((left, right) =>
         left.closedAt.localeCompare(right.closedAt),
       ),
       openSalesDates,

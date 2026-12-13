@@ -479,9 +479,15 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       }
       case "read_account_ledger": {
         const month = route.params.month!;
+        const subAccountCode = url.searchParams.get("subAccountCode");
         const books = store.books();
         if (!MONTH.test(month))
           return refusal({ code: "request_invalid", message: "Not a month" });
+        if (subAccountCode !== null && !CODE.test(subAccountCode))
+          return refusal({
+            code: "request_invalid",
+            message: "Not a sub-account code",
+          });
         if (books === undefined)
           return refusal({
             code: "books_not_set_up",
@@ -496,7 +502,10 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
             code: "account_unknown",
             message: "No such account",
           });
-        return json(200, accountLedger(sql, books, accounts, account, month));
+        return json(
+          200,
+          accountLedger(sql, books, accounts, account, month, subAccountCode),
+        );
       }
       case "provision_books":
       case "erase_books":

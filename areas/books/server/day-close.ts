@@ -23,6 +23,15 @@
 //   cash count  現金過不足 against 現金 (レジ)
 //   paid out    仮払金 / 現金 (レジ), until a receipt or "No receipt" posts it
 //   to the safe 現金 (金庫) / 現金 (レジ): the counted cash less the next float
+//
+// The entry moves 現金 (レジ) from the float that the day started with to
+// the next float. So the first day in the books needs the books to hold its
+// opening float in 現金 (レジ), from the opening entry. When they do not,
+// the day waits with a line of the difference, whose other account the
+// person chooses: where the float came from, or where the money went. A day
+// is the first only when the shop has no close before it since the first
+// month of the books: a day that the shop closed before the books existed
+// starts the books, and the month close posts it.
 import type {
   CommerceShopDayCloseV1,
   CommerceShopDayRatePercent,
@@ -33,6 +42,7 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
+import type { LedgerClient, LedgerResult } from "@kiji-kinetics/ledger-client";
 import type {
   LedgerActor,
   LedgerDraft,
@@ -70,17 +80,36 @@ const DAY_CLOSE_ACTOR: LedgerActor = { kind: "app", id: "books.day_close" };
  * Worker wires its read to this port, so Books imports no Commerce file.
  */
 export type BooksShopDayClosePort = (
-  input: Readonly<{
-    env: Env;
-    db: OrganisationDatabase;
-    organisationId: OrganisationId;
-    closeId: string;
-  }>,
+  input: CommerceReadScope & Readonly<{ closeId: string }>,
 ) => Promise<Result<CommerceShopDayCloseV1 | null, "commerce_unavailable">>;
 
 export const booksShopDayClose = definePort<BooksShopDayClosePort>(
   "books_shop_day_close",
 );
+
+/**
+ * The closes of the shop whose local date is from `from` to `to`, the
+ * newest first, or null when the shop has no merchant. Books reads them
+ * only for a day that can be the first in its books.
+ */
+export type BooksShopDayClosesPort = (
+  input: CommerceReadScope & Readonly<{ from: string; to: string }>,
+) => Promise<
+  Result<readonly CommerceShopDayCloseV1[] | null, "commerce_unavailable">
+>;
+
+export const booksShopDayCloses = definePort<BooksShopDayClosesPort>(
+  "books_shop_day_closes",
+);
+
+type CommerceReadScope = Readonly<{
+  env: Env;
+  db: OrganisationDatabase;
+  organisationId: OrganisationId;
+}>;
+
+/** The scope of a day: the books, and the Worker env of a Commerce read. */
+type DayScope = BooksScope & Readonly<{ env: Env }>;
 
 /** What the books did with one closed day. */
 type DayCloseOutcome =
@@ -124,13 +153,15 @@ export const receiveClosedDay: BooksDayCloseIntake["postClosedDay"] = async ({
 /**
  * The lines that a closed day posts by itself, or null when it would wait
  * for a person. The month close reads them before it posts a day that has
- * no entry.
+ * no entry. They leave out the first-day check: a first day whose float is
+ * not in the books also fails the check of 現金 (レジ) of the close, which
+ * then posts nothing.
  */
 export function closedDayLines(
   close: CommerceShopDayCloseV1,
   books: SetUpState,
 ): readonly LedgerLineInput[] | null {
-  const day = closedDayEntry(close, books);
+  const day = closedDayEntry(close, books, null);
   return day.checks.size === 0 ? postableLines(day.lines) : null;
 }
 
@@ -139,7 +170,7 @@ export function closedDayLines(
  * up on, as its delivery does: the month close calls it.
  */
 export function postMissingDay(
-  scope: BooksScope,
+  scope: DayScope,
   close: CommerceShopDayCloseV1,
 ): Promise<Result<DayCloseOutcome, string>> {
   return postClosedDay(scope, () =>
@@ -149,7 +180,7 @@ export function postMissingDay(
 
 /** Posts one closed day. A failure is a call to retry. */
 async function postClosedDay(
-  scope: BooksScope,
+  scope: DayScope,
   readClose: () => Promise<
     Result<CommerceShopDayCloseV1 | null, "commerce_unavailable">
   >,
@@ -169,7 +200,17 @@ async function postClosedDay(
   if (!read.ok) return { ok: false, error: read.error };
   const close = read.value;
   if (close === null) return { ok: true, value: "skipped" };
-  const day = closedDayEntry(close, state.value);
+  const place = await placeInTheBooks(scope, {
+    ledger,
+    booksId,
+    firstMonth: state.value.books.firstMonth,
+    close,
+  });
+  if (!place.ok) return place;
+  // A late delivery of a day that is in the books, by itself or through
+  // its row: the first-day read below would now see the day itself.
+  if (place.value === "posted") return { ok: true, value: "posted" };
+  const day = closedDayEntry(close, state.value, place.value);
   for (const { accountCode, sub } of day.subAccounts) {
     const account = state.value.accounts.find(
       (each) => each.code === accountCode,
@@ -237,6 +278,85 @@ async function postClosedDay(
   return { ok: false, error: failure(bare).code };
 }
 
+/**
+ * Where the day is in the books: `posted` when its entry is there; for the
+ * first day in the books, the balance of 現金 (レジ) at the end of the day
+ * before; null for a later day: it starts from the next float of the day
+ * before. A day is later when the books hold another closed day (posted,
+ * or a row that waits), or when the shop closed a day before it since the
+ * first month of the books, which the books do not hold yet. A read that
+ * the ledger engine refuses skips the first-day check.
+ */
+async function placeInTheBooks(
+  scope: DayScope,
+  input: Readonly<{
+    ledger: LedgerClient;
+    booksId: string;
+    firstMonth: string;
+    close: CommerceShopDayCloseV1;
+  }>,
+): Promise<Result<"posted" | number | null, string>> {
+  const { ledger, booksId, close } = input;
+  const fail = (refused: LedgerResult<unknown> & { ok: false }) =>
+    failure(refused) === UNAVAILABLE
+      ? ({ ok: false, error: UNAVAILABLE.code } as const)
+      : ({ ok: true, value: null } as const);
+  const own = await ledger.listEntries(booksId, {
+    sourceKind: DAY_CLOSE_SOURCE,
+    sourceId: close.closeId,
+  });
+  if (!own.ok) return fail(own);
+  if (own.value.entries.length > 0) return { ok: true, value: "posted" };
+  const days = await ledger.listEntries(booksId, {
+    sourceKind: DAY_CLOSE_SOURCE,
+  });
+  if (!days.ok) return fail(days);
+  if (days.value.entries.length > 0) return { ok: true, value: null };
+  const rows = await ledger.listDrafts(booksId);
+  if (!rows.ok) return fail(rows);
+  if (
+    rows.value.drafts.some(
+      (each) =>
+        each.source.kind === DAY_CLOSE_SOURCE &&
+        each.source.id !== close.closeId,
+    )
+  )
+    return { ok: true, value: null };
+  const booksStart = `${input.firstMonth}-01`;
+  if (close.businessDate < booksStart) return { ok: true, value: null };
+  const closes = await booksShopDayCloses.use()({
+    env: scope.env,
+    db: scope.db,
+    organisationId: scope.organisationId,
+    from: booksStart,
+    to: close.businessDate,
+  });
+  if (!closes.ok) return { ok: false, error: closes.error };
+  if (
+    (closes.value ?? []).some(
+      (each) =>
+        each.closeId !== close.closeId && each.closedAt < close.closedAt,
+    )
+  )
+    return { ok: true, value: null };
+  const drawer = await ledger.accountLedger(
+    booksId,
+    "cash",
+    close.businessDate.slice(0, 7),
+    "drawer",
+  );
+  if (!drawer.ok) return fail(drawer);
+  // The opening entry is dated the first day of the books, which can be the
+  // day of the close: the balance takes each line up to the day's end.
+  const before = drawer.value.rows.filter(
+    (each) => each.bookDate <= close.businessDate,
+  );
+  return {
+    ok: true,
+    value: before.at(-1)?.balance ?? drawer.value.opening,
+  };
+}
+
 const DRAFT_OUTCOMES = {
   waiting: "waiting",
   posted: "posted",
@@ -264,6 +384,7 @@ type Place = Pick<DayLine, "accountCode" | "subAccountCode">;
 function closedDayEntry(
   close: CommerceShopDayCloseV1,
   books: SetUpState,
+  drawerBefore: number | null,
 ): Readonly<{
   lines: readonly DayLine[];
   checks: ReadonlySet<BooksDayCloseCheck>;
@@ -494,6 +615,14 @@ function closedDayEntry(
   // the count comes from the safe.
   const toSafe = close.countedCash.amountMinor - close.nextFloat.amountMinor;
   move(safe, drawer, toSafe, toSafe < 0 ? "金庫からレジへ" : "レジから金庫へ");
+  // The first day in the books: the drawer of the books must hold the float
+  // that the drawer started with.
+  const gap =
+    drawerBefore === null ? 0 : close.openingFloat.amountMinor - drawerBefore;
+  if (gap !== 0) {
+    checks.add("opening_float");
+    move(drawer, { accountCode: null }, gap, "開始時の釣銭");
+  }
 
   const sideTotal = (side: DayLine["side"]) =>
     lines

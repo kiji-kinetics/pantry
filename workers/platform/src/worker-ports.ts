@@ -189,12 +189,14 @@ import { closeShopDayFromSheet } from "@kiji-kinetics/area-kitchen/server/bakes/
 import { booksDayCloseIntake } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
 import {
   booksShopDayClose,
+  booksShopDayCloses,
   receiveClosedDay,
 } from "@kiji-kinetics/area-books/server/day-close";
 import {
   readBankPayoutEntries,
   readMonthShopDays,
   readShopDayClose,
+  readShopDayCloses,
 } from "@kiji-kinetics/area-commerce/server/books-reads";
 import { booksShopDays } from "@kiji-kinetics/area-books/server/month-close";
 import {
@@ -602,9 +604,11 @@ booksSuppliers.register({
 });
 
 // A closed day of the shop (Plan 110 phase 2): the event queue gives the
-// close id to Books, and Books reads the close that the engine keeps.
+// close id to Books, and Books reads the close that the engine keeps, and
+// the closes before it for a day that can be the first in the books.
 booksDayCloseIntake.register({ postClosedDay: receiveClosedDay });
 booksShopDayClose.register(readShopDayClose);
+booksShopDayCloses.register(readShopDayCloses);
 
 // The shop days of a month for its close (Plan 110 phase 7): the closes of
 // the month and the dates with sales that no close has.

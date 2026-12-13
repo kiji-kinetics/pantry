@@ -3,17 +3,21 @@
 // back in cash. The barista closes the shop's first day on the Close the day
 // sheet: a viewer gets no day and closes nothing, and a cash sale after the
 // barista's read refuses the close, so the barista counts again. The drawer
-// started with a float of ¥1,000; ¥500 went on milk, and the count is ¥100
-// less than the drawer should hold. A repeat of the request answers the same
+// started with a float of ¥1,000, which the opening entry of the books holds
+// in 現金 (レジ) beside ¥50,000 in 現金 (金庫); ¥500 went on milk, and the
+// count is ¥100 less than the drawer should hold. A repeat of the request answers the same
 // close, and a second close of the day is refused. The feed drain puts the
 // close on the event queue, and the queue consumer posts one entry with the
 // close as its source. While the ledger engine does not answer, the day
 // waits for a retry and nothing is posted. The entry keeps the tax of each
 // receipt (積上げ), and the drawer holds the next float in the books. A second
 // delivery posts nothing more. A second shop charges no consumption tax at
-// its counter: Books does not post a sale at 0%, so the day waits as a row
-// with its reason; the owner confirms it with the account they choose. The
-// artifact is `output/plan-110/books-day-close.json`.
+// its counter, and its drawer started with a float of ¥500 that its books do
+// not hold. Books does not post a sale at 0%, and the first day in the books
+// must start from their 現金 (レジ): the day waits as a row with both
+// reasons and a line of the float. The owner confirms it with the accounts
+// they choose, the float from the bank, and the books' drawer then holds the
+// next float. The artifact is `output/plan-110/books-day-close.json`.
 //
 // The second journey closes a day through the chat agent (slice 3b). The
 // owner asks: the agent reads the day and stages a card with the owner's
@@ -102,6 +106,28 @@ const HOURS = {
 };
 const jpy = (amountMinor: number) => ({ amountMinor, currency: "JPY" });
 
+/**
+ * The opening entry of a shop whose drawer starts with a float of ¥1,000:
+ * the float in 現金 (レジ), ¥50,000 in the safe and the rest in the bank.
+ * The first closed day posts by itself only from the float in the drawer.
+ */
+const FLOAT_IN_THE_DRAWER: Parameters<typeof setUpBooks>[2] = [
+  {
+    accountCode: "cash",
+    subAccountCode: "drawer",
+    side: "debit",
+    amount: 1_000,
+  },
+  {
+    accountCode: "cash",
+    subAccountCode: "safe",
+    side: "debit",
+    amount: 50_000,
+  },
+  { accountCode: "ordinary_deposits", side: "debit", amount: 949_000 },
+  { accountCode: "capital_stock", side: "credit", amount: 1_000_000 },
+];
+
 type Shop = Awaited<ReturnType<typeof setupRegisterShop>>;
 /** A shop with books, and its owner, as the Books routes need them. */
 type BooksShop = Readonly<{
@@ -117,7 +143,7 @@ it(
     const shop = await setupRegisterShop("dayclose");
     const admin = adminClient();
     await required(admin.setShopHours(shop.merchantId, { hours: HOURS }));
-    await setUpBooks(shop);
+    await setUpBooks(shop, undefined, FLOAT_IN_THE_DRAWER);
     const staff = shop.staff;
     const cookie = await sellForCash(
       staff.session,
@@ -240,6 +266,8 @@ it(
     ).toHaveLength(0);
 
     // 5. The feed drain puts the close on the queue; the consumer posts it.
+    //    The books hold the day's opening float in 現金 (レジ), so the first
+    //    day posts by itself; the ¥50,000 in 現金 (金庫) is not the drawer.
     const drained = await drainCommerceFeed(shop.organisationId);
     expect(drained.kind).toBe("drained");
     const entry = await postedDay(shop, close);
@@ -296,8 +324,10 @@ it(
       dayEntries(await month(shop, shop.owner, businessMonth), close),
     ).toHaveLength(1);
 
-    // 7. A second shop charges no consumption tax at its counter. Books
-    //    does not post a sale at 0%: the day waits with its reason.
+    // 7. A second shop charges no consumption tax at its counter, and its
+    //    drawer started with a float of ¥500 that its books do not hold.
+    //    Books does not post a sale at 0%, and the first day in the books
+    //    starts from their 現金 (レジ): the day waits with both reasons.
     const exempt = await setupRegisterShop("dayclose-exempt");
     await required(admin.setShopHours(exempt.merchantId, { hours: HOURS }));
     await setUpBooks(exempt);
@@ -310,11 +340,14 @@ it(
     );
     const plainAmount = plain.quote?.amount.amountMinor ?? 0;
     // The whole count stays in the drawer as the next float.
+    const exemptFloat = 500;
     const exemptClose = await closeDay(admin, exempt, {
-      countedCash: plainAmount,
+      openingFloat: exemptFloat,
+      countedCash: exemptFloat + plainAmount,
       cashPaidOut: 0,
-      nextFloat: plainAmount,
+      nextFloat: exemptFloat + plainAmount,
     });
+    expect(exemptClose.difference.amountMinor).toBe(0);
     expect(exemptClose.summary.sales).toEqual([
       {
         channel: "counter",
@@ -326,7 +359,9 @@ it(
     ]);
     await drainCommerceFeed(exempt.organisationId);
     const waiting = await waitingDay(exempt, exemptClose);
-    expect(waiting.reason).toBe(booksReason("day_close", ["rate"]));
+    expect(waiting.reason).toBe(
+      booksReason("day_close", ["rate", "opening_float"]),
+    );
     expect(waiting.lines).toEqual([
       expect.objectContaining({
         accountCode: "cash",
@@ -340,8 +375,22 @@ it(
         amount: plainAmount,
         taxAmount: null,
       }),
+      expect.objectContaining({
+        accountCode: "cash",
+        subAccountCode: "drawer",
+        side: "debit",
+        amount: exemptFloat,
+        memo: "開始時の釣銭",
+      }),
+      expect.objectContaining({
+        accountCode: null,
+        side: "credit",
+        amount: exemptFloat,
+        memo: "開始時の釣銭",
+      }),
     ]);
-    // The owner books the sale as sales outside the tax and confirms.
+    // The owner books the sale as sales outside the tax and the float as
+    // money from the bank, and confirms.
     const confirmed = await books(
       exempt,
       exempt.owner,
@@ -365,6 +414,19 @@ it(
             amount: plainAmount,
             taxCategory: "outside_scope",
           },
+          {
+            accountCode: "cash",
+            subAccountCode: "drawer",
+            side: "debit",
+            amount: exemptFloat,
+            memo: "開始時の釣銭",
+          },
+          {
+            accountCode: "ordinary_deposits",
+            side: "credit",
+            amount: exemptFloat,
+            memo: "開始時の釣銭",
+          },
         ],
       },
     );
@@ -375,7 +437,14 @@ it(
       exemptClose.businessDate.slice(0, 7),
     );
     expect(exemptMonth.drafts).toHaveLength(0);
-    expect(dayEntries(exemptMonth, exemptClose)).toHaveLength(1);
+    const exemptEntries = dayEntries(exemptMonth, exemptClose);
+    expect(exemptEntries).toHaveLength(1);
+    // The books' drawer started at nothing and now holds the next float.
+    const exemptEntry = exemptEntries[0]!;
+    expect(
+      lineSum(exemptEntry, "cash", "debit", "drawer") -
+        lineSum(exemptEntry, "cash", "credit", "drawer"),
+    ).toBe(exemptClose.nextFloat.amountMinor);
     // A later delivery of the confirmed day posts nothing more.
     expect(
       await receiveClosedDay({
@@ -422,7 +491,16 @@ it(
       },
       exemptDay: {
         sales: exemptClose.summary.sales,
+        openingFloat: exemptClose.openingFloat.amountMinor,
+        nextFloat: exemptClose.nextFloat.amountMinor,
         waitingReason: waiting.reason,
+        waitingLines: waiting.lines.map((each) => ({
+          account: each.accountCode,
+          sub: each.subAccountCode,
+          side: each.side,
+          amount: each.amount,
+          memo: each.memo,
+        })),
         confirmed: confirmed.status,
       },
     });
@@ -453,7 +531,7 @@ it(
       owner,
       staff: barista,
     };
-    await setUpBooks(shop);
+    await setUpBooks(shop, undefined, FLOAT_IN_THE_DRAWER);
     await sellForCash(barista.session, organisationId, locationId, [
       COOKIE_ENTRY,
     ]);
@@ -1080,6 +1158,7 @@ async function closeDay(
   admin: CommerceAdminClient,
   shop: Shop,
   cash: Readonly<{
+    openingFloat?: number;
     countedCash: number;
     cashPaidOut: number;
     nextFloat: number;
@@ -1092,6 +1171,9 @@ async function closeDay(
       countedCash: jpy(cash.countedCash),
       cashPaidOut: jpy(cash.cashPaidOut),
       nextFloat: jpy(cash.nextFloat),
+      ...(cash.openingFloat === undefined
+        ? {}
+        : { openingFloat: jpy(cash.openingFloat) }),
     }),
   );
   expect(closed.outcome).toBe("applied");

@@ -1191,7 +1191,13 @@ Each phase ships alone and is useful alone.
      of the new day. The first close starts from a float of 0, so the cash step of
      slice 3 asks for the float of the first day (built: `openingFloat`). That float
      must be in the opening entry of the books as 現金 (レジ): the day's entry moves the
-     drawer from the opening float to the next float.
+     drawer from the opening float to the next float. Built: the first day that the books
+     post compares the balance of 現金 (レジ) before it (the engine's 補助元帳,
+     `read_account_ledger` with `subAccountCode`) with its opening float; a difference
+     waits (`opening_float`) with a line for the person to place. A day is the first only
+     when the shop has no close before it since the first month of the books (a Commerce
+     read, for a day before which the books hold no day): a day closed before the books
+     existed starts them, and the month close posts it.
 
 3. **Purchases, payouts and stock.** The supplier T-number and the invoice state by date,
    invoices from the Inbox as documents (電子取引) that a person confirms, the lot cost

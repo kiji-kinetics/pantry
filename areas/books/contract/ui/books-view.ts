@@ -59,7 +59,8 @@ export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
  *   the books; `dispute_lost`, a chargeback that the shop lost, whose loss
  *   account a person chooses; `capture_placed`, a payment with no order that
  *   staff made into an order by hand, whose money a person places;
- *   `balance`, debits that do not equal the credits; `month_closed`, a month
+ *   `opening_float`, the first day in the books, whose drawer started with
+ *   a float that is not the 現金 (レジ) of the books; `balance`, debits that do not equal the credits; `month_closed`, a month
  *   that is closed; `posting`, another refusal of the ledger engine.
  * - `payout`, a payout of a payment provider (phase 3): `payout_type`, an
  *   entry type that Books does not know, whose account a person chooses;
@@ -93,6 +94,7 @@ const BOOKS_REASONS = {
       "currency",
       "dispute_lost",
       "capture_placed",
+      "opening_float",
       "balance",
       "month_closed",
       "posting",

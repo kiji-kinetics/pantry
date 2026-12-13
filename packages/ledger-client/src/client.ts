@@ -606,10 +606,12 @@ export class LedgerClient {
     );
   }
 
+  /** 総勘定元帳 of an account; with a sub-account, its 補助元帳. */
   accountLedger(
     booksId: string,
     accountCode: string,
     month: string,
+    subAccountCode?: string,
   ): Promise<LedgerResult<LedgerAccountLedger>> {
     return this.#call(
       "read_account_ledger",
@@ -617,6 +619,9 @@ export class LedgerClient {
       { accountCode, month },
       undefined,
       parseLedgerAccountLedger,
+      subAccountCode === undefined
+        ? undefined
+        : new URLSearchParams({ subAccountCode }),
     );
   }
 

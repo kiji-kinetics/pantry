@@ -240,7 +240,9 @@ across systems is derived by one read each time, and no row stores it.
   and 事業主貸 open at zero and their balance opens in 元入金. No entry moves them, so the
   balances agree in each year with no year-end entry.
 - `read_account_ledger` is the 総勘定元帳 of one account in one month, with a running balance
-  and the other accounts of each entry.
+  and the other accounts of each entry. With `?subAccountCode=<code>` it is the 補助元帳 of
+  that sub-account: only its lines, and a balance before the month and a running balance of
+  its own. The answer has the same shape; an unknown sub-account has no lines.
 - `export_books` gives the whole books in pages. It writes nothing; a read token can call
   it. The first page has the head: the books, the chart and the months. Then come the
   entries in the order of `seq`, with their lines and their document links as stored (no

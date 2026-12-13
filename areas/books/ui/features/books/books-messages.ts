@@ -376,6 +376,8 @@ export const BOOKS_MESSAGES = defineMessages({
         dispute_lost: "A chargeback was lost. Choose the account of the loss.",
         capture_placed:
           "A payment with no order became an order by hand. Choose where its money goes.",
+        opening_float:
+          "The float at the start of the day is not the 現金 (レジ) of the books. Choose the account of the difference.",
         balance: "The debits do not equal the credits.",
         month_closed: "The month of the day is closed.",
         posting: "The books refused the entry.",
@@ -999,6 +1001,8 @@ export const BOOKS_MESSAGES = defineMessages({
           "チャージバックで負けました。損失の勘定科目を選んでください。",
         capture_placed:
           "注文のない支払いが手で注文になりました。そのお金の行き先を選んでください。",
+        opening_float:
+          "その日の開始時の釣銭が、帳簿の現金 (レジ) と合いません。差額の勘定科目を選んでください。",
         balance: "借方と貸方の合計が合いません。",
         month_closed: "この日の月は締められています。",
         posting: "帳簿がこの仕訳を受け付けませんでした。",

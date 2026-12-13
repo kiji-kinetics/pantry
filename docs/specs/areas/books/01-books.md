@@ -29,7 +29,8 @@ This spec links to it and does not repeat it.
 - Books imports no file of another area. Kitchen's waste list reaches Books through the
   port `booksWasteList`, Kitchen's stock of a month end through the port
   `booksStockValue`, a confirmed card through the port `booksEntries`, the close of a
-  shop day through the port `booksShopDayClose` and the payouts of a month through the
+  shop day through the port `booksShopDayClose`, the closes before it through the port
+  `booksShopDayCloses`, and the payouts of a month through the
   port `booksBankPayouts` (Commerce reads the engine in
   `areas/commerce/server/books-reads.ts`).
   The queue consumer gives a closed day to Books through `booksDayCloseIntake` of the
@@ -354,6 +355,23 @@ and the queue consumer gives it to Books (`server/day-close.ts`).
   of the shop with its own payment, and the engine keeps no link from it to the capture:
   if staff take its payment again (cash or a bank transfer), that order posts its own
   sale and tender. So Books cannot know where the money goes, and the person places it.
+- **The first day in the books.** The entry of a day moves 現金 (レジ) from the float
+  that the day started with to the next float. So the first day in the books reads the
+  balance of 現金 (レジ) at the end of the day before it, through the 補助元帳 of the
+  engine (`read_account_ledger` with `subAccountCode=drawer`), and compares it with the
+  day's `openingFloat`. A day is the first when no day close is posted or waits, and the
+  shop has no close before it since the first month of the books (Commerce, through the
+  port `booksShopDayCloses`). A close before it that the books do not hold, such as a day
+  that the shop closed before the books existed, makes it a later day; the month close
+  posts that earlier day. The opening
+  entry of the books holds the float as 現金 (レジ). When it does not, the day waits
+  (`opening_float`) with a line of the difference against 現金 (レジ) (memo 開始時の釣銭)
+  whose other account the person chooses: where the float came from (the safe, the bank,
+  the owner) or where the money went. A later day starts from the next float of the day
+  before and is not compared. A late delivery of a day whose entry is in the books
+  answers `posted` at once. The check reads the ledger engine twice for a day after a day
+  in the books; before the first day in the books it also reads the rows, the closes of
+  Commerce and the 補助元帳. It writes nothing.
 - **Gift cards.** Store credit and a gift card that pays posts to 前受金, and a refund to
   store credit too. The sale of a gift card and the expiry of its balance post nothing:
   Pantry has no path to sell or issue a gift card (COM spec §17, owner 23 October 2026),
@@ -367,7 +385,9 @@ closed day. Check: <codes>.` The codes: `rate` (a sale that is not at 8% or 10%)
   another currency), `dispute_lost` (a lost chargeback: "A chargeback was lost. Choose the
   account of the loss."), `capture_placed` (a capture with no order whose order staff
   made by hand: "A payment with no order became an order by hand. Choose where its money
-  goes."), `balance`, `month_closed` and `posting`. A dispute or a capture with no known
+  goes."), `opening_float` (the first day in the books: "The float at the start of the
+  day is not the 現金 (レジ) of the books. Choose the account of the difference."),
+  `balance`, `month_closed` and `posting`. A dispute or a capture with no known
   provider gives `payment_kind`. A line that Books cannot place has no account. The page shows each code in
   the person's language. A sales line of the row keeps its tax (`taxAmount` of a draft
   line), and the page sends it back while the person keeps the line's amount and
@@ -510,7 +530,9 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
      that close (KIT-05).
   4. `day_entries`: each closed day has its entry or a row. A day with neither (the
      books did not exist, or the queue gave up) posts at the close; a day that cannot
-     post by itself fails the check.
+     post by itself fails the check. The plan of the close leaves out the first-day
+     check: a first day whose float is not in the books fails `drawer`, so the close
+     posts nothing.
   5. `nothing_waits`: no row waits in the month, no payout of the close would wait, and
      no payout is unread.
   6. `drawer`: 現金 (レジ) after the entries of the close equals the next float of the last

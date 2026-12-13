@@ -48,7 +48,8 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `server/day-close.ts` posts a day that the shop closed (phase 2): the event queue gives
   the close id (`books.day_close.v1` of `contract/server/day-close-queue.ts`, through the
   port `booksDayCloseIntake`), Books reads the close through the port `booksShopDayClose`
-  (Commerce's `readShopDayClose`), and posts one entry with the source
+  (Commerce's `readShopDayClose`), and the closes before the first day in the books
+  through `booksShopDayCloses` (`readShopDayCloses`), and posts one entry with the source
   `pantry.day_close`, or a row that waits with the codes of `booksReason("day_close", …)`. `server/actors/` holds
   the two actor parts of the read: the Organisation actor starts it after **Add a receipt**
   (`receipt-read.ts`), and the Session runs the turn (`receipt-read-turn.ts`).
